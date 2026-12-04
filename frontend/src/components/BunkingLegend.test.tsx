@@ -11,6 +11,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, it, expect } from 'vitest'
 import { BunkingLegendButton, WeekendLegendButton } from './BunkingLegend'
 import { BATHHOUSE_BLUE, CONSENT_AMBER } from './weekend/mapColors'
+import { cssValueUsesColor } from '../test/test-helpers'
 
 /** Every case here goes through `BunkingLegendButton`, not a direct
  *  `isOpen`/`onClose`-controlled render (kindred#2158): the file's own
@@ -220,10 +221,10 @@ describe('WeekendLegendButton', () => {
     expect(swatches.some((el) => el.style.backgroundColor === probe.style.backgroundColor)).toBe(
       true
     )
-    // `box-shadow` is a shorthand jsdom does not re-normalise the same way,
-    // so the hex survives verbatim — matching how `LodgingMap.test.tsx` pins
+    // Whether jsdom keeps the hex inside a `box-shadow` depends on its version,
+    // so match either spelling of the token, as `LodgingMap.test.tsx` does for
     // `CONSENT_AMBER` on the mark's own ring.
-    expect(swatches.some((el) => el.style.boxShadow.includes(CONSENT_AMBER))).toBe(true)
+    expect(swatches.some((el) => cssValueUsesColor(el.style.boxShadow, CONSENT_AMBER))).toBe(true)
   })
 
   it('carries none of the summer-only camper/bunk content', async () => {

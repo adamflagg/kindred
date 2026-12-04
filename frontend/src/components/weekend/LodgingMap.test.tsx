@@ -15,6 +15,7 @@ import { LodgingMap } from './LodgingMap'
 // The token lives with the popover, which `LodgingMap` imports — the reverse
 // would close an import cycle.
 import { CONSENT_AMBER } from './MapUnitPopover'
+import { cssValueUsesColor } from '../../test/test-helpers'
 
 // Opening a family opens FamilyDetailsPanel, which reaches AccessibilityFlagList
 // -> usePermissions -> useAuth and throws without a provider. Mocked exactly as
@@ -580,7 +581,7 @@ describe('LodgingMap', () => {
     expect(mark.title).toMatch(/sharing not consented/i)
     // And the ring is amber rather than the area hue, so it is findable
     // without hovering every pin.
-    expect(mark.querySelector('span')?.style.boxShadow).toContain(CONSENT_AMBER)
+    expect(cssValueUsesColor(mark.querySelector('span')?.style.boxShadow, CONSENT_AMBER)).toBe(true)
   })
 
   it('draws NO halo on a consented shared room — the mark is struck (kindred#2179)', () => {

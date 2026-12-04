@@ -349,8 +349,11 @@ describe('FloatingQueueBadge — the toggle and close buttons', () => {
 describe('FloatingQueueBadge — placement', () => {
   it('shifts out from under an open details panel', () => {
     const { container } = render(<Harness isPanelOpen={true} />)
-    const badge = container.querySelector('[data-floating-badge]')
-    expect(badge).toHaveStyle({ transform: 'translateX(-28.5rem)' })
+    const badge = container.querySelector<HTMLElement>('[data-floating-badge]')
+    // The inline (specified) value, not `toHaveStyle`'s computed one: jsdom 31
+    // resolves `rem` to px in computed styles (`translateX(-456px)`), while the
+    // inline value is what the component sets, in every jsdom version.
+    expect(badge?.style.transform).toBe('translateX(-28.5rem)')
   })
 
   it('sits still when no panel is open', () => {

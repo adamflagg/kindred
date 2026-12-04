@@ -55,3 +55,21 @@ export function createMockUser(
     email: overrides.email ?? 'emma@example.com',
   }
 }
+
+/**
+ * True when a serialised CSS value (an inline `box-shadow`, `border`, …) uses
+ * `color`, in whichever spelling jsdom chose for it.
+ *
+ * jsdom's serialisation of a colour inside a shorthand is version-dependent:
+ * jsdom 30 keeps the authored hex in `box-shadow` (`0 0 0 2px #fbbf24`), while
+ * jsdom 31's CSS engine rewrites it to `rgb(251, 191, 36) 0px 0px 0px 2px`.
+ * Running the token through a probe element's `color` gives the `rgb()` form
+ * the same engine produces, so the check stays an honest "same token" match
+ * rather than a hard-coded `rgb()` guess.
+ */
+export function cssValueUsesColor(value: string | undefined, color: string): boolean {
+  if (!value) return false
+  const probe = document.createElement('div')
+  probe.style.color = color
+  return value.includes(color) || (probe.style.color !== '' && value.includes(probe.style.color))
+}
