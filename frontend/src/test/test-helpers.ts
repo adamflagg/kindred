@@ -73,3 +73,28 @@ export function cssValueUsesColor(value: string | undefined, color: string): boo
   probe.style.color = color
   return value.includes(color) || (probe.style.color !== '' && value.includes(probe.style.color))
 }
+
+/**
+ * Replaces `window.reportError` with a mock for one test; call the returned
+ * `restore` in `afterEach`.
+ *
+ * `ErrorBoundary.componentDidCatch` reports through `window.reportError` when
+ * the environment has one, and falls back to `console.error` otherwise. jsdom
+ * 30 had no `reportError`, so tests silently took the fallback; jsdom 31 does,
+ * and its real implementation dispatches a window `error` event that Vitest
+ * counts as an unhandled error and fails the run on. Restoring by descriptor
+ * works whether the property was an own property, inherited from
+ * `Window.prototype`, or absent.
+ */
+export function stubWindowReportError() {
+  const own = Object.getOwnPropertyDescriptor(window, 'reportError')
+  const mock = vi.fn()
+  Object.defineProperty(window, 'reportError', { value: mock, configurable: true, writable: true })
+  return {
+    mock,
+    restore() {
+      if (own) Object.defineProperty(window, 'reportError', own)
+      else delete (window as { reportError?: unknown }).reportError
+    },
+  }
+}
