@@ -11,6 +11,7 @@ import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-rou
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import WeekendRosterPage from './WeekendRosterPage'
+import { stubWindowReportError } from '../test/test-helpers'
 
 const sessionsQuery = { data: undefined as unknown, isLoading: false, error: null as Error | null }
 const rosterQuery = { data: undefined as unknown, isLoading: false, error: null as Error | null }
@@ -1023,12 +1024,17 @@ describe('tab-level error isolation', () => {
   // blanks the header, scenario picker AND tab strip along with the panel
   // that actually broke — the fix under test is that it does not.
   const originalConsoleError = console.error
+  let reportError: ReturnType<typeof stubWindowReportError>
   beforeEach(() => {
     console.error = vi.fn() // React logs the caught error; expected here.
+    // The boundary reports it too; unstubbed, jsdom 31 turns that into an
+    // unhandled error that fails the run.
+    reportError = stubWindowReportError()
     lodgingBoardShouldThrow = true
   })
   afterEach(() => {
     console.error = originalConsoleError
+    reportError.restore()
     lodgingBoardShouldThrow = false
   })
 

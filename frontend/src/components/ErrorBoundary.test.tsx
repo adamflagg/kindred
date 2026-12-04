@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vite
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { ErrorBoundary } from './ErrorBoundary'
 import { shouldAutoReload, autoReload } from '../utils/autoReload'
+import { stubWindowReportError } from '../test/test-helpers'
 
 // Mock the autoReload module - must be before imports that use it
 vi.mock('../utils/autoReload', () => ({
@@ -25,13 +26,17 @@ function ThrowError({ error }: { error: Error }): ReactNode {
   throw error
 }
 
-// Suppress React's error boundary console output in tests
+// Suppress React's error boundary console output in tests, and capture the
+// boundary's own `window.reportError` call (see `stubWindowReportError`).
 const originalConsoleError = console.error
+let reportError: ReturnType<typeof stubWindowReportError>
 beforeEach(() => {
   console.error = vi.fn()
+  reportError = stubWindowReportError()
 })
 afterEach(() => {
   console.error = originalConsoleError
+  reportError.restore()
 })
 
 describe('ErrorBoundary', () => {
@@ -44,6 +49,45 @@ describe('ErrorBoundary', () => {
       )
 
       expect(screen.getByText('Child content')).toBeInTheDocument()
+    })
+  })
+
+  describe('error reporting', () => {
+    it('reports a caught error through window.reportError when the environment has it', () => {
+      const error = new Error('Reported error')
+
+      render(
+        <ErrorBoundary>
+          <ThrowError error={error} />
+        </ErrorBoundary>
+      )
+
+      expect(reportError.mock).toHaveBeenCalledWith(
+        expect.objectContaining({ error, errorBoundary: true })
+      )
+      expect(console.error).not.toHaveBeenCalledWith(
+        'Error caught by boundary:',
+        expect.anything(),
+        expect.anything()
+      )
+    })
+
+    it('falls back to console.error when window.reportError is absent', () => {
+      // `afterEach`'s restore puts the original back.
+      Object.defineProperty(window, 'reportError', { value: undefined, configurable: true })
+      const error = new Error('Unreported error')
+
+      render(
+        <ErrorBoundary>
+          <ThrowError error={error} />
+        </ErrorBoundary>
+      )
+
+      expect(console.error).toHaveBeenCalledWith(
+        'Error caught by boundary:',
+        error,
+        expect.anything()
+      )
     })
   })
 
