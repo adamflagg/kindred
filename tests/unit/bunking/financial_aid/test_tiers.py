@@ -147,6 +147,13 @@ def test_the_dependents_criterion_counts_only_in_tier_shift_mode() -> None:
     assert _final(reducing, application=app(dependents=5))[0] == 3
 
 
+def test_at_least_counts_a_value_equal_to_its_minimum() -> None:
+    """ "Four or more dependents": exactly four counts. The tests around it used 3 and 5."""
+    weights = {"camp": {"dependents": "1"}, "teen": {}, "family": {}}
+    shifting = with_levers(fictional_rules(), {"income.dependents_mode": "tier_shift", "equity.weights": weights})
+    assert _final(shifting, application=app(dependents=4))[0] == 2
+
+
 def test_the_dependents_threshold_is_a_per_criterion_lever() -> None:
     # Exercises "equity.criteria.min_value": raising the fixture's "4 or more
     # dependents" threshold to 6 moves a household of 5 from meeting the criterion
