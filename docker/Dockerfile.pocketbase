@@ -52,6 +52,15 @@ COPY --link --from=healthcheck-builder /build/healthcheck /usr/local/bin/healthc
 COPY --link pocketbase/pb_hooks /pb_hooks
 COPY --link pocketbase/pb_migrations /pb_migrations
 
+# The camp name for Google Sheets workbook titles: pocketbase/google/branding.go
+# loadCampName reads /app/config/branding.local.json (HOME=/app, below). Copied
+# BY NAME like Dockerfile.api (kindred#2575), anchored on the COMMITTED
+# branding.json so the glob always matches something -- the private file is
+# optional, scripts/build/docker-build.sh deletes its symlink when kindred-local
+# is absent, and a COPY whose glob matches nothing fails the build. Without the
+# private file the binary falls back to its generic name.
+COPY --link --chown=65532:65532 config/branding*.json /app/config/
+
 VOLUME /pb_data
 
 USER nonroot
