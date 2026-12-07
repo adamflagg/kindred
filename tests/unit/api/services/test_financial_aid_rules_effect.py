@@ -148,6 +148,9 @@ class _Rules:
     ) -> tuple[list[AidWrite], list[SectionName]]:
         raise AssertionError("measuring never locks")
 
+    async def unlock_writes(self, year: int, sections: Collection[SectionName]) -> list[AidWrite]:
+        raise AssertionError("measuring never unlocks")
+
 
 def _season_on(priced_by: list[int | None]):  # type: ignore[no-untyped-def]
     async def season_on(pricing: PricingRules, year: int) -> Season:
