@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { ApiAidUseFormOut } from '../../../types/api-types'
+import type { ApiAidIncome, ApiAidUseFormOut } from '../../../types/api-types'
 import { householdPage } from './householdFixtures'
 import {
   correctLabel,
@@ -9,6 +9,7 @@ import {
   formChoices,
   formOutcomeWords,
   formOwner,
+  incomeConflictWords,
   settleWords,
   formHint,
 } from './formsModel'
@@ -54,6 +55,52 @@ const corrected = (field: string, effective: string) =>
 const resolved = <F extends { detail: object }>(flag: F): F => ({
   ...flag,
   detail: { ...flag.detail, resolved_by_correction: true },
+})
+
+describe('incomeConflictWords: what the income-conflict banner says disagrees', () => {
+  const page = (flags: ApiAidIncome['flags'], answers = plainAnswers()) =>
+    householdPage({ incomes: [income({ flags, answers })] })
+
+  it('names each open income answer with every form’s figure, never an answer conflict', () => {
+    expect(incomeConflictWords(page([INCOME_FLAG, CHILDREN_FLAG]), 1000001)).toBe(
+      'Gross income: $84,000 (Emma) vs $88,000 (Samuel); ' +
+        'Expected gross income: $86,500 (Emma) vs $90,000 (Samuel); ' +
+        'Housing expenses: $30,000 (Emma) vs $36,000 (Samuel)'
+    )
+  })
+
+  it('leaves out an answer already corrected', () => {
+    const answers = corrected('total_gross_income', '84000.00')
+    expect(incomeConflictWords(page([INCOME_FLAG], answers), 1000001)).toBe(
+      'Expected gross income: $86,500 (Emma) vs $90,000 (Samuel); ' +
+        'Housing expenses: $30,000 (Emma) vs $36,000 (Samuel)'
+    )
+  })
+
+  it('names forms that give the same figure together', () => {
+    const flag = {
+      code: 'income_conflict',
+      detail: {
+        fields: {
+          total_gross_income: [
+            { value: 84000, person_cm_ids: [1000002, 1000010] },
+            { value: 64000, person_cm_ids: [1000099] },
+          ],
+        },
+        resolved_by_correction: false,
+      },
+    }
+    expect(incomeConflictWords(page([flag]), 1000001)).toBe(
+      'Gross income: $84,000 (Emma and Samuel) vs $64,000 (person 1000099)'
+    )
+  })
+
+  it('says nothing once resolved, with no conflict, or for a household with no income on the page', () => {
+    expect(incomeConflictWords(page([resolved(INCOME_FLAG)]), 1000001)).toBeNull()
+    expect(incomeConflictWords(page([CHILDREN_FLAG]), 1000001)).toBeNull()
+    expect(incomeConflictWords(page([]), 1000001)).toBeNull()
+    expect(incomeConflictWords(page([INCOME_FLAG]), 1000003)).toBeNull()
+  })
 })
 
 describe('formChoices: one Use X’s Form per form the open conflicts name', () => {

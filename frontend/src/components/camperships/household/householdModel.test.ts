@@ -680,4 +680,30 @@ describe('groupHolds (one banner for a problem several campers share)', () => {
     const groups = groupHolds([req('r1', 'Ada Reyes', [conflict, conflict])])
     expect(groups).toHaveLength(2)
   })
+
+  it("carries each banner's detail, null with none handed in", () => {
+    const detail = () => 'Gross income: $84,000 (Ada) vs $64,000 (Ben)'
+    const reqs = [req('r1', 'Ada Reyes', [conflict]), req('r2', 'Ben Reyes', [conflict])]
+    expect(groupHolds(reqs, detail)[0]?.detail).toBe(detail())
+    expect(groupHolds(reqs)[0]?.detail).toBeNull()
+  })
+
+  it('keeps one problem apart where its detail differs (two households, two disagreements)', () => {
+    const detail = (request: { row: { request_id: string } }) =>
+      request.row.request_id === 'r3'
+        ? 'Gross income: $1 (Cy) vs $2 (Di)'
+        : 'Gross income: $3 (Ada) vs $4 (Ben)'
+    const groups = groupHolds(
+      [
+        req('r1', 'Ada Reyes', [conflict]),
+        req('r2', 'Ben Reyes', [conflict]),
+        req('r3', 'Cy Reyes', [conflict]),
+      ],
+      detail
+    )
+    expect(groups.map((g) => g.requests.map((r) => r.row.request_id))).toEqual([
+      ['r1', 'r2'],
+      ['r3'],
+    ])
+  })
 })

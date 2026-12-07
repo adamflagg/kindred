@@ -67,6 +67,30 @@ export function formChoices(page: ApiAidHouseholdPage, income: ApiAidIncome): Fo
   return ids.map((personCmId) => ({ personCmId, name: formOwner(page, personCmId) }))
 }
 
+/**
+ * The income-conflict banner's words (owner feedback on #3387): each open INCOME answer the forms
+ * disagree on, with every form's figure: "Gross income: $82,000 (Emma) vs $64,000 (Noah)", several
+ * joined by "; ". Only `income_conflict` holds the request, so an answer conflict is left out. Null
+ * when the household has no income on the page or nothing open.
+ */
+export function incomeConflictWords(
+  page: ApiAidHouseholdPage,
+  householdCmId: number
+): string | null {
+  const income = page.incomes.find((i) => i.household_cm_id === householdCmId)
+  if (income === undefined) return null
+  const each = openConflicts(income)
+    .filter((c) => c.code === 'income_conflict')
+    .map((c) => {
+      const figures = c.variants.map(
+        (v) =>
+          `${answerValue(c.field, String(v.value))} (${listWords(v.personCmIds.map((id) => formOwner(page, id)))})`
+      )
+      return `${answerWords(c.field)}: ${figures.join(' vs ')}`
+    })
+  return each.length === 0 ? null : each.join('; ')
+}
+
 /** "4 answers disagree" (bold) and " between Emma's form and Noah's form."; null with none open. */
 export function disagreeWords(
   page: ApiAidHouseholdPage,

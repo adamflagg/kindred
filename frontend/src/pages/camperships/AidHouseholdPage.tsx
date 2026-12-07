@@ -21,10 +21,7 @@ import { bandSubtitle, bandTitle } from '../../components/camperships/household/
 import { HouseholdTotals } from '../../components/camperships/household/HouseholdTotals'
 import { HouseholdTabs } from '../../components/camperships/household/HouseholdTabs'
 import { QueueWalkStrip } from '../../components/camperships/household/QueueWalkStrip'
-import {
-  UseFormButtons,
-  UseFormStrip,
-} from '../../components/camperships/household/UseFormControls'
+import { UseFormStrip } from '../../components/camperships/household/UseFormControls'
 import { useFormsControl } from '../../components/camperships/household/useFormsControl'
 import { WorkingRequestCard } from '../../components/camperships/household/WorkingRequestCard'
 import {
@@ -65,7 +62,7 @@ function HouseholdBody({
   programNames: Readonly<Record<string, string>>
   hash: string
 }) {
-  // Use X's Form (round 3, section 3): the banner's buttons and the Income tab's strip share it.
+  // Use X's Form (round 3, section 3): the Income tab's strip, above the disagreeing answers.
   const forms = useFormsControl(page)
   return (
     <>
@@ -78,11 +75,6 @@ function HouseholdBody({
                 <HoldActions
                   request={request}
                   code={code}
-                  before={
-                    code === 'household_income_conflict' ? (
-                      <UseFormButtons page={page} request={request} control={forms} />
-                    ) : undefined
-                  }
                   after={
                     code === 'duplicate_survivor_withdrawn' ? (
                       <WithdrawnRequestLink

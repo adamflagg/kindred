@@ -2,12 +2,22 @@ import type { ReactNode } from 'react'
 
 import type { ApiAidHouseholdPage, ApiAidHouseholdRequest } from '../../../types/api-types'
 import { StatusPill } from '../kit/Pills'
-import { camperOf, groupHolds, holdWords, joinNames } from './householdModel'
+import { incomeConflictWords } from './formsModel'
+import { camperOf, groupHolds, holdWords, joinNames, type HoldDetail } from './householdModel'
+
+/** The income conflict says which answer the forms disagree on and each form's figure (owner feedback on #3387). */
+const detailOf =
+  (page: ApiAidHouseholdPage): HoldDetail =>
+  (request, hold) =>
+    hold.code === 'household_income_conflict'
+      ? incomeConflictWords(page, request.row.household_cm_id)
+      : null
 
 /**
- * The hold banners (§6.3 item 3; main spec §10.5): one per hold on the page's requests (a problem several campers share is one banner naming them), with its
- * words, the camper and the server's message. They are page content, not chrome (§4.1). `actions`
- * puts each hold's actions in place (PR 8).
+ * The hold banners (§6.3 item 3; main spec §10.5): one per hold on the page's requests (a problem
+ * several campers share is one banner naming them), with its words, the camper, the server's message
+ * and, for an income conflict, the figures that disagree. They are page content, not chrome (§4.1).
+ * `actions` puts each hold's actions in place (PR 8).
  */
 export function HoldBanners({
   page,
@@ -16,11 +26,11 @@ export function HoldBanners({
   page: ApiAidHouseholdPage
   actions?: ((request: ApiAidHouseholdRequest, code: string) => ReactNode) | undefined
 }) {
-  const holds = groupHolds(page.requests)
+  const holds = groupHolds(page.requests, detailOf(page))
   if (holds.length === 0) return null
   return (
     <div className="space-y-3">
-      {holds.map(({ key, hold, requests }) => (
+      {holds.map(({ key, hold, requests, detail }) => (
         // D25: the mock's .holdb grammar, one line with its fix at the right.
         <div
           key={key}
@@ -29,6 +39,7 @@ export function HoldBanners({
           <StatusPill tone="red">{holdWords(hold.code)}</StatusPill>
           <b>{joinNames(requests.map(camperOf))}</b>
           <span>{hold.message}</span>
+          {detail !== null && <span className="font-semibold">{detail}</span>}
           {/* A reason form opened in the slot takes its own full-width line, on the banner's green tint. */}
           {actions && (
             <div className="ml-auto has-[form]:ml-0 has-[form]:basis-full">

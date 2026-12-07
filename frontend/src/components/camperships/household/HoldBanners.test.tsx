@@ -5,6 +5,7 @@ import type { ApiAidGridRow } from '../../../types/api-types'
 import { gridRow, ROW_LIAM } from '../requests/gridFixtures'
 import { householdPage, householdRequest } from './householdFixtures'
 import { HoldBanners } from './HoldBanners'
+import { GROSS_CONFLICT, income } from './sectionsFixtures'
 
 describe('HoldBanners (§6.3 item 3)', () => {
   it("names each hold by its words, its camper and the server's message", () => {
@@ -99,6 +100,36 @@ describe('HoldBanners (§6.3 item 3)', () => {
       expect(
         screen.getByRole('button', { name: 'fix household_income_conflict for Ada Reyes' })
       ).toBeInTheDocument()
+    })
+
+    // Owner feedback on #3387: the bar says which answer disagrees and each form's figure.
+    it('says in the bar which answer the forms disagree on, and each form’s figure', () => {
+      const page = householdPage({
+        requests: [
+          householdRequest(
+            gridRow({
+              request_id: 'r1',
+              person_cm_id: 1000002,
+              household_cm_id: 1000001,
+              camper_name: 'Ada Reyes',
+              holds: [conflict],
+            })
+          ),
+          householdRequest(
+            gridRow({
+              request_id: 'r2',
+              person_cm_id: 1000010,
+              household_cm_id: 1000001,
+              camper_name: 'Ben Reyes',
+              holds: [conflict],
+            })
+          ),
+        ],
+        incomes: [income({ flags: [GROSS_CONFLICT] })],
+      })
+      render(<HoldBanners page={page} />)
+      expect(screen.getAllByText(conflict.message)).toHaveLength(1)
+      expect(screen.getByText('Gross income: $84,000 (Ada) vs $90,000 (Ben)')).toBeInTheDocument()
     })
 
     it('keeps a releasable hold on two campers as two banners', () => {

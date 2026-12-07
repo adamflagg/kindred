@@ -1,13 +1,12 @@
-/** Use X's Form (round 3, section 3): the strip above the disagreeing answers, and the hold banner's buttons. */
+/** Use X's Form (round 3, section 3): the strip above the disagreeing answers, the one place it is offered (#3387). */
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ApiAidHouseholdPage, ApiAidUseFormOut } from '../../../types/api-types'
-import { ROW_EMMA } from '../requests/gridFixtures'
-import { householdPage, householdRequest } from './householdFixtures'
+import { householdPage } from './householdFixtures'
 import { income } from './sectionsFixtures'
-import { UseFormButtons, UseFormStrip } from './UseFormControls'
+import { UseFormStrip } from './UseFormControls'
 import { useFormsControl } from './useFormsControl'
 
 const spy = vi.fn()
@@ -86,36 +85,23 @@ const flags = (resolved = false) => [
   },
 ]
 
-const HELD = householdRequest({
-  ...ROW_EMMA,
-  holds: [
-    { code: 'household_income_conflict', severity: 'hold', message: 'The applications differ' },
-  ],
-})
 const pageWith = (incomeFlags: ReturnType<typeof flags> | []): ApiAidHouseholdPage =>
   householdPage({ incomes: [income({ flags: incomeFlags })] })
 
-/** The page's one control, shared by the banner and the strip, as the household page holds it. */
+/** The page's one control, as the household page holds it. */
 function Harness({ page }: { page: ApiAidHouseholdPage }) {
   const control = useFormsControl(page)
   return (
-    <>
-      <div data-testid="banner">
-        <UseFormButtons page={page} request={HELD} control={control} />
-      </div>
-      <div data-testid="strip">
-        <UseFormStrip page={page} income={page.incomes[0]!} control={control} />
-      </div>
-    </>
+    <div data-testid="strip">
+      <UseFormStrip page={page} income={page.incomes[0]!} control={control} />
+    </div>
   )
 }
 
-const within = (where: string, name: string) =>
-  Array.from(screen.getByTestId(where).querySelectorAll('button')).find(
+const inStrip = (name: string) =>
+  Array.from(screen.getByTestId('strip').querySelectorAll('button')).find(
     (b) => b.textContent === name
   )!
-const inBanner = (name: string) => within('banner', name)
-const inStrip = (name: string) => within('strip', name)
 
 beforeEach(() => {
   spy.mockReset()
@@ -134,10 +120,10 @@ describe("Use X's Form: shown only for an open conflict, one button per form", (
     expect(screen.queryByRole('button', { name: /^Use .*'s Form$/ })).toBeNull()
   })
 
-  it('puts one button per form in the banner and in the strip, with the strip’s words', () => {
+  it('puts one button per form in the strip, with the strip’s words', () => {
     render(<Harness page={pageWith(flags())} />)
-    expect(screen.getAllByRole('button', { name: "Use Emma's Form" })).toHaveLength(2)
-    expect(screen.getAllByRole('button', { name: "Use Samuel's Form" })).toHaveLength(2)
+    expect(screen.getAllByRole('button', { name: "Use Emma's Form" })).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: "Use Samuel's Form" })).toHaveLength(1)
     expect(screen.getByTestId('strip')).toHaveTextContent(
       "4 answers disagree between Emma's form and Samuel's form."
     )
@@ -145,18 +131,9 @@ describe("Use X's Form: shown only for an open conflict, one button per form", (
   })
 
   // Owner ruling 10-05: the buttons touch only the disagreeing answers, and say so beside them.
-  it('says beside the buttons, in the banner and the strip, that they touch only the answers that disagree', () => {
+  it('says beside the buttons that they touch only the answers that disagree', () => {
     render(<Harness page={pageWith(flags())} />)
-    expect(screen.getByTestId('banner')).toHaveTextContent('for the 4 answers that disagree')
     expect(screen.getByTestId('strip')).toHaveTextContent('for the 4 answers that disagree')
-  })
-
-  it('puts no buttons on a banner whose household has no open conflict', () => {
-    const page = householdPage({
-      incomes: [income({ household_cm_id: 1000003, flags: flags() })],
-    })
-    render(<Harness page={page} />)
-    expect(screen.getByTestId('banner')).toBeEmptyDOMElement()
   })
 })
 
@@ -173,25 +150,6 @@ describe("Use X's Form: one click, one POST", () => {
     })
   })
 
-  it('sends the strip’s reason from the banner when one is typed, and an empty one when not', async () => {
-    const { unmount } = render(<Harness page={pageWith(flags())} />)
-    await userEvent.click(inBanner("Use Samuel's Form"))
-    expect(spy).toHaveBeenLastCalledWith({
-      year: 2027,
-      householdCmId: 1000001,
-      body: { person_cm_id: 1000010, reason: '' },
-    })
-    unmount()
-    render(<Harness page={pageWith(flags())} />)
-    await userEvent.type(screen.getByLabelText('Reason (optional)'), 'Called the family')
-    await userEvent.click(inBanner("Use Emma's Form"))
-    expect(spy).toHaveBeenLastCalledWith({
-      year: 2027,
-      householdCmId: 1000001,
-      body: { person_cm_id: 1000002, reason: 'Called the family' },
-    })
-  })
-
   it('sends once while one is outstanding, every button disabled', async () => {
     let settle: (value: unknown) => void = () => undefined
     outcome = new Promise((resolve) => {
@@ -204,7 +162,7 @@ describe("Use X's Form: one click, one POST", () => {
       button.click()
     })
     expect(spy).toHaveBeenCalledTimes(1)
-    expect(inBanner("Use Samuel's Form")).toBeDisabled()
+    expect(inStrip("Use Samuel's Form")).toBeDisabled()
     await act(async () => {
       settle(wrote())
       await outcome
@@ -213,7 +171,7 @@ describe("Use X's Form: one click, one POST", () => {
   })
 })
 
-describe("Use X's Form: what it did, said where it was clicked", () => {
+describe("Use X's Form: what it did", () => {
   it('says how many answers it used the form for', async () => {
     render(<Harness page={pageWith(flags())} />)
     await userEvent.click(inStrip("Use Emma's Form"))
@@ -242,15 +200,15 @@ describe("Use X's Form: what it did, said where it was clicked", () => {
     ).toBeInTheDocument()
   })
 
-  it("shows the server's refusal as sent, beside the banner that sent it", async () => {
+  it("shows the server's refusal as sent", async () => {
     outcome = Promise.reject(new Error('that form leaves every disagreeing answer blank'))
     outcome.catch(() => undefined)
     render(<Harness page={pageWith(flags())} />)
-    await userEvent.click(inBanner("Use Emma's Form"))
+    await userEvent.click(inStrip("Use Emma's Form"))
     expect(
       await screen.findAllByText('that form leaves every disagreeing answer blank')
     ).not.toHaveLength(0)
-    expect(screen.getByTestId('banner')).toHaveTextContent(
+    expect(screen.getByTestId('strip')).toHaveTextContent(
       'that form leaves every disagreeing answer blank'
     )
   })

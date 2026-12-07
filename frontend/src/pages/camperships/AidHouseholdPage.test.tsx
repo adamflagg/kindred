@@ -232,7 +232,9 @@ describe('AidHouseholdPage (§6.3)', () => {
     expect(screen.getAllByRole('button', { name: 'Correct…' })).toHaveLength(correctable.length)
   })
 
-  it("offers Use X's Form in the income-conflict banner and above the answers, for casework only (round 3)", async () => {
+  // Owner feedback on #3387: the banner says what disagrees and links to the income; the choice of
+  // form is made above the disagreeing answers, where the figures sit side by side.
+  it("offers Use X's Form above the answers only, for casework only; the banner names the figures and links the income", async () => {
     const conflicted = householdPage({
       requests: [
         householdRequest(
@@ -258,11 +260,18 @@ describe('AidHouseholdPage (§6.3)', () => {
     cleanup()
     granted = ['financial_aid.view', 'financial_aid.casework']
     renderAt('/aid/households/1000001')
-    // The flag opens Income by itself: one button in the banner, one in the strip.
-    expect(screen.getAllByRole('button', { name: "Use Emma's Form" })).toHaveLength(2)
-    expect(screen.getAllByRole('button', { name: "Use Samuel's Form" })).toHaveLength(2)
+    // The flag opens Income by itself: the strip's buttons, and none in the banner.
+    expect(screen.getAllByRole('button', { name: "Use Emma's Form" })).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: "Use Samuel's Form" })).toHaveLength(1)
     expect(screen.getByTestId('forms-strip')).toHaveTextContent(
       "1 answer disagrees between Emma's form and Samuel's form."
+    )
+    const banner = screen.getByText('The forms differ').parentElement!
+    expect(banner).toHaveTextContent('Gross income: $84,000 (Emma) vs $90,000 (Samuel)')
+    expect(within(banner).queryByRole('button', { name: /^Use .*'s Form$/ })).toBeNull()
+    expect(within(banner).getByRole('link', { name: 'Enter the Income ↓' })).toHaveAttribute(
+      'href',
+      '#income'
     )
   })
 

@@ -257,7 +257,14 @@ export interface HoldGroup {
   key: string
   hold: RequestHold
   requests: ApiAidHouseholdRequest[]
+  /** What exactly is wrong, beside the server's message (the income conflict's figures); null for none. */
+  detail: string | null
 }
+
+/** A banner's detail for one request's hold: null for none. */
+export type HoldDetail = (request: ApiAidHouseholdRequest, hold: RequestHold) => string | null
+
+const NO_DETAIL: HoldDetail = () => null
 
 /** Never grouped: the manual hold is lifted per request, a revived duplicate links to its own twin. */
 const NEVER_GROUPED = new Set(['manual_hold', 'duplicate_survivor_withdrawn'])
@@ -275,15 +282,19 @@ function isShared(hold: RequestHold): boolean {
 
 /**
  * The page's hold banners: one per (request × hold), except that a shared problem (`isShared`) with
- * the same code, message and severity on several requests is one banner naming them all. A group
- * sits where its first member would have been.
+ * the same code, message, severity and detail on several requests is one banner naming them all (two
+ * households' different disagreements stay two). A group sits where its first member would have been.
  */
-export function groupHolds(requests: readonly ApiAidHouseholdRequest[]): HoldGroup[] {
+export function groupHolds(
+  requests: readonly ApiAidHouseholdRequest[],
+  detailOf: HoldDetail = NO_DETAIL
+): HoldGroup[] {
   const groups: HoldGroup[] = []
   const byShape = new Map<string, HoldGroup>()
   for (const request of requests) {
     request.row.holds.forEach((hold, at) => {
-      const shape = JSON.stringify([hold.code, hold.message, hold.severity])
+      const detail = detailOf(request, hold)
+      const shape = JSON.stringify([hold.code, hold.message, hold.severity, detail])
       const open = isShared(hold) ? byShape.get(shape) : undefined
       // A request already in the group is a second identical hold on it, not another camper.
       if (open && !open.requests.includes(request)) {
@@ -297,6 +308,7 @@ export function groupHolds(requests: readonly ApiAidHouseholdRequest[]): HoldGro
         key: `${request.row.request_id}:${hold.code}:${String(nth)}`,
         hold,
         requests: [request],
+        detail,
       }
       groups.push(group)
       if (isShared(hold) && !open) byShape.set(shape, group)
