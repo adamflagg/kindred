@@ -80,6 +80,8 @@ def test_a_criterion_reading_an_answer_under_the_other_reach_is_refused(source: 
     assert issue.path == f"equity.criteria.{len(rules.equity.criteria) - 1}.source"
     assert field in issue.message
     assert ("whole family" if reach == "family" else "one camper") in issue.message
+    # It names the source that reads that kind of answer.
+    assert issue.message.endswith("Set its source to " + ("household" if reach == "family" else "camper"))
 
 
 def test_a_mismatch_through_an_also_field_is_refused() -> None:
