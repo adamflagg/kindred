@@ -27,7 +27,8 @@ const (
 	// maxRequestRetries caps retries on HTTP 429 responses for regular requests
 	// (makeRequestWithURL), auth requests (authenticateAtURL), and every
 	// makeRequest/makeRequestWithTimeout call (doRequest). makeRequestNoRetry does not
-	// retry at all -- its callers own the retry.
+	// retry a 429 -- its callers own that retry -- though a GET's transport failure is still
+	// retried (sendWithRetry).
 	maxRequestRetries = 10
 
 	// rateLimitBaseBackoff is makeRequest's first wait after a 429 whose body carries no
@@ -459,10 +460,12 @@ func (c *Client) makeRequest(method, endpoint string, params map[string]string) 
 		requestPolicy{retry429: true, retryTransport: true})
 }
 
-// makeRequestNoRetry is makeRequest for a caller that owns the 429 retry itself: one attempt,
-// bound to ctx, and a 429 comes back at once as a *RateLimitError carrying the wait instead
-// of being retried here. Only the custom-field-values fetches use it -- their syncs wrap each
-// fetch in ratelimit.ExecuteWithRetry, and a retry here too would nest the two loops.
+// makeRequestNoRetry is makeRequest for a caller that owns the 429 retry itself: bound to ctx,
+// and a 429 comes back at once as a *RateLimitError carrying the wait instead of being retried
+// here. Only the custom-field-values fetches use it -- their syncs wrap each fetch in
+// ratelimit.ExecuteWithRetry, and a 429 retry here too would nest the two loops. A GET's
+// transport failure is still retried (sendWithRetry): ExecuteWithRetry retries only a
+// *RateLimitError, so the two do not nest.
 func (c *Client) makeRequestNoRetry(
 	ctx context.Context, method, endpoint string, params map[string]string,
 ) ([]byte, error) {
