@@ -52,3 +52,14 @@ Worktrees don't have a running PocketBase by default. Integration tests that hit
 ## Coverage
 
 `.coverage` is a generated binary artifact — never `Read` it as a file. Use `uv run coverage report` instead.
+
+## Mutation gate (aid code)
+
+CI's **Aid Mutation Gate** (`scripts/ci/mutation_gate.py`, owner's rule of 2026-12-07) runs mutmut on every PR that touches `bunking/financial_aid/`. It mutates only the functions the PR changed, and fails if **any mutant on a changed line survives**. Old gaps in code you did not touch are not your PR's problem; a line you touch is.
+
+- **When it fails**, the annotation names the line and the mutant. Read it with `uv run mutmut show <name>`, then write the test that tells the original from the mutant. That is usually the missing half of a condition (`a and b` tested only with both true) or a boundary (`<` vs `<=` never pinned).
+- **When no test can tell them apart** (the mutant cannot change behaviour), mark the line `# pragma: no mutate  # <why>`. Say why; a bare pragma is a review finding.
+- **Run it locally** before pushing aid work: `kheavy uv run python scripts/ci/mutation_gate.py --base origin/main --max-children 12`. About 90 seconds for one function; most of that is mutmut's baseline run of the aid tests.
+- **String mutations are off** in `[tool.mutmut]`: they only reword messages. A string the logic compares is still covered through the `==` on its line.
+- **A whole-package run** (`kheavy uv run mutmut run --max-children 12`) takes about 20 minutes here. On 2026-12-07 it left 257 of 1,982 rules mutants and 865 of 4,783 calculator and decisions mutants alive; about half were message wording.
+- Tests that read files from disk need those files in `also_copy`. Tests that scan the whole repo fail in mutmut's partial copy; `--deselect` them in `pytest_add_cli_args` (tests-python still runs them).

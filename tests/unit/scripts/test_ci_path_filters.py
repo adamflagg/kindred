@@ -973,3 +973,38 @@ def test_rule_probe_step_can_be_triggered_by_everything_that_changes_a_rule():
     ]
     uncovered = [f for f in required if not _matches(f, patterns)]
     assert not uncovered, f"{RULE_PROBE_STEP} cannot be triggered by {uncovered}"
+
+
+# --------------------------- aid mutation gate ---------------------------
+# scripts/ci/mutation_gate.py fails a PR that leaves a mutant alive on a changed aid
+# line (owner, 2026-12-07). A gate that cannot see those files goes *skipped*, which
+# CI Gate counts as OK -- the false green this file exists to prevent.
+
+
+def test_mutation_aid_gate_covers_every_tracked_aid_python_file():
+    patterns = _patterns_gating("mutation-aid")
+    uncovered = [f for f in _tracked("bunking/financial_aid/*") if f.endswith(".py") and not _matches(f, patterns)]
+    assert not uncovered, f"{len(uncovered)} aid files cannot trigger mutation-aid: {uncovered[:5]}"
+
+
+def test_mutation_aid_gate_covers_its_script_config_and_workflow():
+    """The gate script, the [tool.mutmut] config in pyproject.toml, the mutmut pin in
+    uv.lock and the job's own definition all change what the gate checks."""
+    patterns = _patterns_gating("mutation-aid")
+    for path in ("scripts/ci/mutation_gate.py", "pyproject.toml", "uv.lock", ".github/workflows/ci.yml"):
+        assert _matches(path, patterns), path
+
+
+def test_mutation_aid_does_not_run_on_unrelated_python_changes():
+    """Every aid PR pays for a full stats run of the aid tests; a solver PR should not."""
+    assert not _matches("bunking/solver/direct_solver.py", _patterns_gating("mutation-aid"))
+
+
+def test_mutation_aid_runs_only_on_pull_requests():
+    """It diffs against the PR's base; a push to main has no base to diff against."""
+    assert "github.event_name == 'pull_request'" in _ci()["jobs"]["mutation-aid"]["if"]
+
+
+def test_mutation_aid_checks_out_full_history_for_the_merge_base_diff():
+    checkout = _ci()["jobs"]["mutation-aid"]["steps"][0]
+    assert checkout["with"]["fetch-depth"] == 0

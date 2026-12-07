@@ -173,3 +173,22 @@ def test_zizmor_is_pinned_with_a_renovate_marker():
     script = _step("security-lint", "Install and run zizmor")["run"]
     assert re.search(r"# renovate: datasource=pypi depName=zizmor\n\s*ZIZMOR_VERSION=", script), script
     assert 'pipx run --spec "zizmor==${ZIZMOR_VERSION}" zizmor' in script
+
+
+# --------------------------- aid mutation gate ---------------------------
+
+
+@pytest.mark.parametrize(
+    ("result", "passes"),
+    [("success", True), ("skipped", True), ("failure", False), ("cancelled", False)],
+)
+def test_ci_gate_verdict_on_the_aid_mutation_gate(result: str, passes: bool) -> None:
+    """Skipped is fine (no aid change, or a push to main); anything else blocks."""
+    summary = _job("summary")
+    assert "mutation-aid" in summary["needs"]
+    step = summary["steps"][0]
+    assert step["env"]["MUTATION_AID"] == "${{ needs.mutation-aid.result }}"
+    env = dict.fromkeys(step["env"], "success")
+    env |= {"MUTATION_AID": result, "EVENT_NAME": "pull_request", "PATH": "/usr/bin:/bin"}
+    proc = subprocess.run(["bash", "-c", step["run"]], env=env, capture_output=True, text=True)
+    assert (proc.returncode == 0) is passes, proc.stdout + proc.stderr
