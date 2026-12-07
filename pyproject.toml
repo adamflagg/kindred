@@ -166,7 +166,8 @@ plugins = ["pydantic.mypy"]
 # probe scripts that are never shipped and never imported. The pre-push hook
 # runs `mypy . --explicit-package-bases`, which walks them anyway and blocks
 # the push for anyone who happens to have one on disk.
-exclude = "^docs/plans/"
+# mutants/ is mutmut's working copy of the tree (see [tool.mutmut]); same reason.
+exclude = "^(docs/plans|mutants)/"
 # Strict mode - catch type errors, async/sync mismatches, missing attributes
 strict = true
 warn_return_any = true

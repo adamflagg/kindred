@@ -15,6 +15,7 @@ exclude = [
     "pocketbase/pb_data",
     "scripts/archive",
     "docs/reference/skeleton-*.py",  # Documentation skeletons, not meant to run
+    "mutants",  # mutmut's working copy of the tree ([tool.mutmut] in pyproject.toml)
 ]
 
 # Target Python 3.14+
