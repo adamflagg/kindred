@@ -156,6 +156,21 @@ describe('Pull Now', () => {
     )
     expect(household).toHaveLength(PULL_REFRESH_MS.length)
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['financial-aid', 'grid'] })
+    // A pull can make a household's first request, so the jump box's index refreshes each time too, as Link…'s does.
+    const jump = invalidate.mock.calls.filter(
+      ([f]) => JSON.stringify(f) === JSON.stringify({ queryKey: ['financial-aid', 'jump-index'] })
+    )
+    expect(jump).toHaveLength(PULL_REFRESH_MS.length)
+  })
+
+  it("refreshes the jump box's index as the pull settles", async () => {
+    fetchSpy.mockImplementation(() =>
+      Promise.resolve(new Response(JSON.stringify({ status: 'started' }), { status: 202 }))
+    )
+    const invalidate = vi.spyOn(client, 'invalidateQueries')
+    const { result } = renderHook(() => useAidPullForm(), { wrapper })
+    await act(() => result.current.mutateAsync({ year: 2027 }))
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['financial-aid', 'jump-index'] })
   })
 
   it('stops refreshing once the page is left', async () => {

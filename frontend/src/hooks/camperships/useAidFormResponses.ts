@@ -94,8 +94,10 @@ export function useAidPullForm() {
     },
     []
   )
-  const write = useAidWrite((fetchWithAuth, vars: { readonly year: number }) =>
-    pullAidGoogleForm(fetchWithAuth, vars.year)
+  // A pull can make a household's first request, so the jump box's index refreshes too, as Link…'s does.
+  const write = useAidWrite(
+    (fetchWithAuth, vars: { readonly year: number }) => pullAidGoogleForm(fetchWithAuth, vars.year),
+    { jumpIndex: true }
   )
   return {
     ...write,
@@ -105,7 +107,7 @@ export function useAidPullForm() {
       timers.current = PULL_REFRESH_MS.map((ms) =>
         // The landed pull rebuilds the season's requests: every aid read refreshes, as a write's settle does
         // (Form intake and Today, the household page's answer sets, the Requests grid).
-        setTimeout(() => void invalidateAidMoneyQueries(queryClient), ms)
+        setTimeout(() => void invalidateAidMoneyQueries(queryClient, { jumpIndex: true }), ms)
       )
       return out
     },
