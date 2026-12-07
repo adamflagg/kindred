@@ -742,6 +742,34 @@ class TestSummerCopyFromScenarioCarriesLockedGroups:
         assert mock_pb.collection.return_value.get_full_list.call_count == 0
         assert mock_pb.collection.return_value.create.call_count == 0
 
+    def test_the_service_still_escapes_a_quote_in_copy_from_scenario(self) -> None:
+        """The second layer the test above names. The router no longer lets
+        such a value through, so this calls `SummerScenarioWriteService`
+        directly, with a request built past validation, and checks both
+        filters that interpolate `copy_from_scenario` still escape it."""
+        import asyncio
+
+        from api.services.summer_scenario_write_service import SummerScenarioWriteService
+        from bunking.models import CreateScenarioRequest
+
+        mock_pb = MagicMock()
+        mock_pb.collection.return_value.get_full_list.side_effect = [
+            [],  # bunk_assignments_draft: the copy source
+            [],  # locked_groups: the copy source
+        ]
+        malicious = 'x" || year > 0 || scenario = "'
+        request = CreateScenarioRequest.model_construct(
+            name="Injected", session_cm_id=1235404, year=2026, copy_from_scenario=malicious
+        )
+
+        asyncio.run(SummerScenarioWriteService(mock_pb).seed_summer_scenario(request, _ctx(), "scnnew000000000"))
+
+        calls = mock_pb.collection.return_value.get_full_list.call_args_list
+        assert len(calls) == 2
+        for call in calls:
+            filter_str = call.kwargs["query_params"]["filter"]
+            assert '\\"' in filter_str, f"unescaped quote reached the filter: {filter_str!r}"
+
     def test_copy_from_production_does_not_copy_locked_groups(self) -> None:
         """Matches the frontend comment this replaces: "Production-source
         copies are skipped via the callsite" -- there is no prior scenario to
