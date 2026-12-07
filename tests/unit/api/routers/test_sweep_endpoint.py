@@ -20,12 +20,12 @@ class TestSweepRequest:
         assert req.time_budgets == [30, 60, 180, 300]
 
     def test_scenario_only_is_valid(self) -> None:
-        req = SweepRequest(scenario_id="scen_abc")
-        assert req.scenario_id == "scen_abc"
+        req = SweepRequest(scenario_id="scenabc00000000")
+        assert req.scenario_id == "scenabc00000000"
 
     def test_rejects_both_session_and_scenario(self) -> None:
         with pytest.raises(ValidationError, match="Exactly one"):
-            SweepRequest(session_cm_id=2, year=2026, scenario_id="scen_abc")
+            SweepRequest(session_cm_id=2, year=2026, scenario_id="scenabc00000000")
 
     def test_rejects_neither_source(self) -> None:
         with pytest.raises(ValidationError, match="Exactly one"):

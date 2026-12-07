@@ -279,7 +279,7 @@ class TestMergeEndpointSoftDelete:
 
         # Setup mock data
         request_1 = Mock()
-        request_1.id = "req_1"
+        request_1.id = "req100000000000"
         request_1.requester_cm_id = 12345
         request_1.requested_cm_id = 67890
         request_1.session_cm_id = 1000002
@@ -289,7 +289,7 @@ class TestMergeEndpointSoftDelete:
         request_1.metadata = {}
 
         request_2 = Mock()
-        request_2.id = "req_2"
+        request_2.id = "req200000000000"
         request_2.requester_cm_id = 12345
         request_2.requested_cm_id = 67890
         request_2.session_cm_id = 1000002
@@ -299,16 +299,16 @@ class TestMergeEndpointSoftDelete:
         request_2.metadata = {}
 
         mock_request_repo.get_by_id.side_effect = lambda id: {
-            "req_1": request_1,
-            "req_2": request_2,
+            "req100000000000": request_1,
+            "req200000000000": request_2,
         }.get(id)
         mock_request_repo.soft_delete_for_merge.return_value = True
 
         response = client.post(
             "/api/requests/merge",
             json={
-                "request_ids": ["req_1", "req_2"],
-                "keep_target_from": "req_1",
+                "request_ids": ["req100000000000", "req200000000000"],
+                "keep_target_from": "req100000000000",
                 "final_type": "bunk_with",
             },
         )
@@ -316,7 +316,7 @@ class TestMergeEndpointSoftDelete:
         assert response.status_code == 200
 
         # Verify soft_delete_for_merge was called instead of delete
-        mock_request_repo.soft_delete_for_merge.assert_called_once_with("req_2", "req_1")
+        mock_request_repo.soft_delete_for_merge.assert_called_once_with("req200000000000", "req100000000000")
         # Verify delete was NOT called
         mock_request_repo.delete.assert_not_called()
 
@@ -327,7 +327,7 @@ class TestMergeEndpointSoftDelete:
         client, mock_request_repo, mock_source_link_repo = client_with_mocks
 
         request_1 = Mock()
-        request_1.id = "req_1"
+        request_1.id = "req100000000000"
         request_1.requester_cm_id = 12345
         request_1.requested_cm_id = 67890
         request_1.session_cm_id = 1000002
@@ -337,7 +337,7 @@ class TestMergeEndpointSoftDelete:
         request_1.metadata = {}
 
         request_2 = Mock()
-        request_2.id = "req_2"
+        request_2.id = "req200000000000"
         request_2.requester_cm_id = 12345
         request_2.requested_cm_id = 67890
         request_2.session_cm_id = 1000002
@@ -347,16 +347,16 @@ class TestMergeEndpointSoftDelete:
         request_2.metadata = {}
 
         mock_request_repo.get_by_id.side_effect = lambda id: {
-            "req_1": request_1,
-            "req_2": request_2,
+            "req100000000000": request_1,
+            "req200000000000": request_2,
         }.get(id)
         mock_request_repo.soft_delete_for_merge.return_value = True
 
         response = client.post(
             "/api/requests/merge",
             json={
-                "request_ids": ["req_1", "req_2"],
-                "keep_target_from": "req_1",
+                "request_ids": ["req100000000000", "req200000000000"],
+                "keep_target_from": "req100000000000",
                 "final_type": "bunk_with",
             },
         )
@@ -366,7 +366,7 @@ class TestMergeEndpointSoftDelete:
 
         # Check response uses new terminology
         assert "merged_request_ids" in data
-        assert "req_2" in data["merged_request_ids"]
+        assert "req200000000000" in data["merged_request_ids"]
         # Old terminology should NOT be present
         assert "deleted_request_ids" not in data
 
@@ -411,13 +411,13 @@ class TestSplitEndpointRestore:
 
         # The kept (surviving) request
         kept_request = Mock()
-        kept_request.id = "req_merged"
+        kept_request.id = "reqmerged000000"
         kept_request.source_fields = ["share_bunk_with", "bunking_notes"]
-        kept_request.metadata = {"merged_from": ["req_soft_deleted"]}
+        kept_request.metadata = {"merged_from": ["reqsoftdeleted0"]}
 
         # Soft-deleted (merged) request that should be restored
         merged_request = Mock()
-        merged_request.id = "req_soft_deleted"
+        merged_request.id = "reqsoftdeleted0"
         merged_request.source_field = "bunking_notes"
 
         mock_request_repo.get_by_id.return_value = kept_request
@@ -427,10 +427,10 @@ class TestSplitEndpointRestore:
         response = client.post(
             "/api/requests/split",
             json={
-                "request_id": "req_merged",
+                "request_id": "reqmerged000000",
                 "split_sources": [
                     {
-                        "original_request_id": "req_soft_deleted",  # Now uses absorbed request ID directly
+                        "original_request_id": "reqsoftdeleted0",  # Now uses absorbed request ID directly
                         "new_type": "bunk_with",
                         "new_target_id": None,
                     }
@@ -441,7 +441,7 @@ class TestSplitEndpointRestore:
         assert response.status_code == 200
 
         # Verify restore_from_merge was called
-        mock_request_repo.restore_from_merge.assert_called_once_with("req_soft_deleted")
+        mock_request_repo.restore_from_merge.assert_called_once_with("reqsoftdeleted0")
         # Verify create was NOT called (we restored, didn't create new)
         mock_request_repo.create.assert_not_called()
 
@@ -451,7 +451,7 @@ class TestSplitEndpointRestore:
 
         # A request that was never merged (no absorbed requests)
         kept_request = Mock()
-        kept_request.id = "req_single"
+        kept_request.id = "reqsingle000000"
         kept_request.source_fields = ["share_bunk_with"]
         kept_request.metadata = {}
 
@@ -461,10 +461,10 @@ class TestSplitEndpointRestore:
         response = client.post(
             "/api/requests/split",
             json={
-                "request_id": "req_single",
+                "request_id": "reqsingle000000",
                 "split_sources": [
                     {
-                        "original_request_id": "some_id",
+                        "original_request_id": "someid000000000",
                         "new_type": "bunk_with",
                         "new_target_id": None,
                     }
@@ -483,12 +483,12 @@ class TestSplitEndpointRestore:
         client, mock_request_repo, _mock_source_link_repo = client_with_mocks
 
         kept_request = Mock()
-        kept_request.id = "req_merged"
+        kept_request.id = "reqmerged000000"
         kept_request.source_fields = ["share_bunk_with", "bunking_notes"]
-        kept_request.metadata = {"merged_from": ["req_soft_deleted"]}
+        kept_request.metadata = {"merged_from": ["reqsoftdeleted0"]}
 
         merged_request = Mock()
-        merged_request.id = "req_soft_deleted"
+        merged_request.id = "reqsoftdeleted0"
         merged_request.source_field = "bunking_notes"
 
         mock_request_repo.get_by_id.return_value = kept_request
@@ -498,10 +498,10 @@ class TestSplitEndpointRestore:
         response = client.post(
             "/api/requests/split",
             json={
-                "request_id": "req_merged",
+                "request_id": "reqmerged000000",
                 "split_sources": [
                     {
-                        "original_request_id": "req_soft_deleted",  # Now uses absorbed request ID directly
+                        "original_request_id": "reqsoftdeleted0",  # Now uses absorbed request ID directly
                         "new_type": "bunk_with",
                         "new_target_id": None,
                     }
@@ -514,7 +514,7 @@ class TestSplitEndpointRestore:
 
         # Check response uses new terminology
         assert "restored_request_ids" in data
-        assert "req_soft_deleted" in data["restored_request_ids"]
+        assert "reqsoftdeleted0" in data["restored_request_ids"]
         # Old terminology should NOT be present
         assert "created_request_ids" not in data
 

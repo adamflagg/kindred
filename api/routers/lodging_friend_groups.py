@@ -36,6 +36,7 @@ from api.services.lodging_friend_group_service import (
 from api.services.lodging_repository import LodgingRepository
 from api.services.lodging_roster_service import SessionNotFoundError
 from bunking.auth_middleware import AuthUser, get_current_user
+from bunking.pb_ids import PBRecordId
 from bunking.rbac.dependencies import require_permission
 from bunking.rbac.permissions import Permission
 
@@ -98,7 +99,7 @@ async def create_friend_group(
 
 @router.patch("/{group_id}", response_model=FriendGroup)
 async def update_friend_group(
-    group_id: str,
+    group_id: PBRecordId,
     request: FriendGroupUpdateRequest,
     user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE)),
 ) -> FriendGroup:
@@ -117,7 +118,7 @@ async def update_friend_group(
 
 @router.delete("/{group_id}", response_model=FriendGroupDeleteResponse)
 async def delete_friend_group(
-    group_id: str,
+    group_id: PBRecordId,
     user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE)),
 ) -> FriendGroupDeleteResponse:
     """Dissolve a group. Its membership cascades away with it (1500000146)."""

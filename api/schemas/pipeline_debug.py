@@ -12,6 +12,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from bunking.pb_ids import PBRecordId
+
 # =============================================================================
 # Pipeline Runs
 # =============================================================================
@@ -136,19 +138,19 @@ class RunPhase1Request(BaseModel):
 class RunPhase2Request(BaseModel):
     """Request to run Phase 2 in isolation."""
 
-    trace_id: str = Field(description="Trace ID to load Phase 1 output from")
+    trace_id: PBRecordId = Field(description="Trace ID to load Phase 1 output from")
 
 
 class RunPhase3Request(BaseModel):
     """Request to run Phase 3 in isolation."""
 
-    trace_id: str = Field(description="Trace ID to load Phase 2 output from")
+    trace_id: PBRecordId = Field(description="Trace ID to load Phase 2 output from")
 
 
 class RunFromPhaseRequest(BaseModel):
     """Request to cascade from a specific phase."""
 
-    trace_id: str = Field(description="Trace ID to load prior phase outputs from")
+    trace_id: PBRecordId = Field(description="Trace ID to load prior phase outputs from")
     year: int = Field(description="Camp year")
     session_cm_ids: list[int] = Field(description="Session CM IDs")
     dry_run: bool = Field(default=True, description="If False, write to production")

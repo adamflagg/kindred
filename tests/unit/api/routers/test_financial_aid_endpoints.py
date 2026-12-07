@@ -38,7 +38,7 @@ from tests.unit.rbac.permission_personas import (
 VIEW, CASEWORK, RULES = Permission.FINANCIAL_AID_VIEW, Permission.FINANCIAL_AID_CASEWORK, Permission.FINANCIAL_AID_RULES
 
 SOURCE = AidSourceRow(
-    id="src1",
+    id="src100000000000",
     description_key="k",
     description="K",
     source_name="K",
@@ -52,7 +52,14 @@ SOURCE = AidSourceRow(
     note="n",
 )
 LINK = HouseholdLinkRow(
-    id="l1", year=2026, household_cm_id=600, family_key="hh-100", source="staff", excluded=False, note="n", actor="a"
+    id="l10000000000000",
+    year=2026,
+    household_cm_id=600,
+    family_key="hh-100",
+    source="staff",
+    excluded=False,
+    note="n",
+    actor="a",
 )
 LINK_BODY = {"year": 2026, "household_cm_id": 600, "family_key": "hh-100", "note": "Same family"}
 SOURCE_BODY = {
@@ -78,14 +85,14 @@ ROUTES: list[tuple[str, str, dict[str, Any] | None, str | tuple[str, ...], int]]
     ("GET", "/api/financial-aid/data-quality?year=2026", None, VIEW, 200),
     # Owner ruling 2026-10-01: view OR grantors may read the source list (development edits its mappings).
     ("GET", "/api/financial-aid/sources", None, (VIEW, Permission.FINANCIAL_AID_GRANTORS), 200),
-    ("PATCH", "/api/financial-aid/sources/src1", SOURCE_BODY, RULES, 200),
+    ("PATCH", "/api/financial-aid/sources/src100000000000", SOURCE_BODY, RULES, 200),
     ("POST", "/api/financial-aid/household-links", LINK_BODY, CASEWORK, 201),
-    ("DELETE", "/api/financial-aid/household-links/l1?reason=merged%20by%20mistake", None, CASEWORK, 204),
+    ("DELETE", "/api/financial-aid/household-links/l10000000000000?reason=merged%20by%20mistake", None, CASEWORK, 204),
     ("POST", "/api/financial-aid/overrides/bulk", OVERRIDE_BODY, RULES, 200),
     # Owner ruling 2026-10-01: remapping a description to a grantor is the grantor directory's permission.
     (
         "PUT",
-        "/api/financial-aid/sources/src1/grantor",
+        "/api/financial-aid/sources/src100000000000/grantor",
         {"grantor_key": "regional_fund", "note": "n"},
         Permission.FINANCIAL_AID_GRANTORS,
         200,
@@ -172,10 +179,13 @@ def test_development_remaps_a_description_but_never_classifies_one() -> None:
     _stub_services()
     client = _client(PERSONA_DEVELOPMENT)
     mapping = {"grantor_key": "regional_fund", "note": "Development true-up"}
-    assert client.put("/api/financial-aid/sources/src1/grantor", json=mapping).status_code == 200
-    assert client.patch("/api/financial-aid/sources/src1", json=SOURCE_BODY).status_code == 403
+    assert client.put("/api/financial-aid/sources/src100000000000/grantor", json=mapping).status_code == 200
+    assert client.patch("/api/financial-aid/sources/src100000000000", json=SOURCE_BODY).status_code == 403
     assert client.post("/api/financial-aid/overrides/bulk", json=OVERRIDE_BODY).status_code == 403
-    assert _client(PERSONA_REGISTRAR).put("/api/financial-aid/sources/src1/grantor", json=mapping).status_code == 403
+    assert (
+        _client(PERSONA_REGISTRAR).put("/api/financial-aid/sources/src100000000000/grantor", json=mapping).status_code
+        == 403
+    )
 
 
 def test_the_actor_is_the_callers_email() -> None:
@@ -227,7 +237,7 @@ def test_household_link_delete_blank_reason_is_422_and_never_writes() -> None:
     """A whitespace-only reason must not reach commit_aid_writes (4a's helper
     raises ValueError there, which would otherwise surface as a 500)."""
     _, writes = _stub_services()
-    response = _client(PERSONA_FINANCE).delete("/api/financial-aid/household-links/l1?reason=%20%20%20")
+    response = _client(PERSONA_FINANCE).delete("/api/financial-aid/household-links/l10000000000000?reason=%20%20%20")
     assert response.status_code == 422
     writes.return_value.delete_link.assert_not_called()
 
@@ -252,7 +262,7 @@ def test_the_old_flag_disposition_routes_are_gone(method: str, url: str) -> None
 def test_a_household_link_that_lost_a_race_with_the_sync_is_409() -> None:
     _, writes = _stub_services()
     writes.return_value.create_link = AsyncMock(
-        side_effect=AidWriteConflictError(collection="aid_household_links", record_id="l1")
+        side_effect=AidWriteConflictError(collection="aid_household_links", record_id="l10000000000000")
     )
     response = _client(PERSONA_FINANCE).post("/api/financial-aid/household-links", json=LINK_BODY)
     assert (response.status_code, response.json()["detail"]) == (409, CONFLICT_MESSAGE)
@@ -277,10 +287,10 @@ def test_a_grantors_only_user_reads_the_source_list() -> None:
 @pytest.mark.parametrize(
     ("method", "url", "body", "service_method"),
     [
-        ("PATCH", "/api/financial-aid/sources/src1", SOURCE_BODY, "classify_source"),
+        ("PATCH", "/api/financial-aid/sources/src100000000000", SOURCE_BODY, "classify_source"),
         (
             "PUT",
-            "/api/financial-aid/sources/src1/grantor",
+            "/api/financial-aid/sources/src100000000000/grantor",
             {"grantor_key": "regional_fund", "note": "n"},
             "map_source_grantor",
         ),
@@ -293,7 +303,7 @@ def test_a_source_write_that_lost_a_race_is_409(
     setattr(
         writes.return_value,
         service_method,
-        AsyncMock(side_effect=AidWriteConflictError(collection="aid_sources", record_id="src1")),
+        AsyncMock(side_effect=AidWriteConflictError(collection="aid_sources", record_id="src100000000000")),
     )
     response = _client(PERSONA_FINANCE).request(method, url, json=body)
     assert response.status_code == 409, response.text  # read the status first: an unmapped error is a plain-text 500

@@ -31,6 +31,7 @@ from bunking.models import (
     ScenarioAssignmentUpdate,
     UpdateScenarioRequest,
 )
+from bunking.pb_ids import PBRecordId
 from bunking.rbac.dependencies import require_permission
 from bunking.rbac.permissions import Permission
 from bunking.solver.constants import DEFAULT_BUNK_CAPACITY
@@ -485,7 +486,7 @@ async def evaluate_score(
 
 @router.get("/{scenario_id}")
 async def get_scenario(
-    scenario_id: Annotated[str, Path(description="Scenario ID")],
+    scenario_id: Annotated[PBRecordId, Path(description="Scenario ID")],
     include_assignments: Annotated[bool, Query(description="Include bunk assignments")] = True,
     user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE)),
 ) -> SavedScenario | dict[str, Any]:
@@ -540,7 +541,7 @@ async def get_scenario(
 
 @router.put("/{scenario_id}")
 async def update_scenario(
-    scenario_id: str,
+    scenario_id: PBRecordId,
     request: UpdateScenarioRequest,
     user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE)),
 ) -> SavedScenario:
@@ -581,7 +582,7 @@ async def update_scenario(
 
 @router.delete("/{scenario_id}")
 async def delete_scenario(
-    scenario_id: str, user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE))
+    scenario_id: PBRecordId, user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE))
 ) -> dict[str, str]:
     """Delete a scenario and all its data."""
     try:
@@ -627,7 +628,7 @@ async def delete_scenario(
 
 @router.put("/{scenario_id}/assignments")
 async def update_scenario_assignment(
-    scenario_id: str,
+    scenario_id: PBRecordId,
     update: ScenarioAssignmentUpdate,
     user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE)),
 ) -> dict[str, Any]:
@@ -801,7 +802,7 @@ async def update_scenario_assignment(
 
 @router.post("/{scenario_id}/analyze")
 async def analyze_scenario(
-    scenario_id: str, user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE))
+    scenario_id: PBRecordId, user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE))
 ) -> None:
     """Analyze the current assignments in a scenario."""
     raise HTTPException(status_code=501, detail="Analysis functionality is being reimplemented")
@@ -809,7 +810,7 @@ async def analyze_scenario(
 
 @router.post("/{scenario_id}/solve")
 async def solve_scenario(
-    scenario_id: str,
+    scenario_id: PBRecordId,
     background_tasks: BackgroundTasks,
     user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE)),
 ) -> dict[str, str]:
@@ -895,7 +896,7 @@ async def solve_scenario(
 
 @router.post("/{scenario_id}/clear")
 async def clear_scenario(
-    scenario_id: str,
+    scenario_id: PBRecordId,
     request: ClearScenarioRequest,
     user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE)),
 ) -> dict[str, str | int]:

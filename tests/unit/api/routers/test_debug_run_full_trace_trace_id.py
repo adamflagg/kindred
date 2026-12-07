@@ -344,7 +344,7 @@ class TestRunFromPhaseStopAtPhase:
             response = client.post(
                 "/api/debug/run-from-phase/phase2",
                 json={
-                    "trace_id": "existing_trace_id",
+                    "trace_id": "existingtraceid",
                     "year": 2025,
                     "session_cm_ids": [1000001],
                     "dry_run": True,

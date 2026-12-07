@@ -80,14 +80,14 @@ def test_merge_blocks_parent_plus_staff_nbw(monkeypatch: pytest.MonkeyPatch) -> 
     """parent bunk_request_form NBW + staff_not_bunk_with NBW for the same pair
     must be refused at the guard with a 400 carrying the guard message."""
     records = {
-        "r1": _nbw_record("r1", "bunk_request_form", confidence_score=0.95),
-        "r2": _nbw_record("r2", "staff_not_bunk_with", confidence_score=0.80),
+        "r10000000000000": _nbw_record("r10000000000000", "bunk_request_form", confidence_score=0.95),
+        "r20000000000000": _nbw_record("r20000000000000", "staff_not_bunk_with", confidence_score=0.80),
     }
     _patch_repos(monkeypatch, records)
 
     body = MergeRequestsRequest(
-        request_ids=["r1", "r2"],
-        keep_target_from="r1",
+        request_ids=["r10000000000000", "r20000000000000"],
+        keep_target_from="r10000000000000",
         final_type="not_bunk_with",
     )
 
@@ -102,14 +102,14 @@ def test_merge_allows_two_parent_nbw(monkeypatch: pytest.MonkeyPatch) -> None:
     """Two parent bunk_request_form NBW records (both non-hard) must NOT trip the
     guard — a safe merge proceeds without the guard's 400."""
     records = {
-        "r1": _nbw_record("r1", "bunk_request_form", confidence_score=0.95),
-        "r2": _nbw_record("r2", "bunk_request_form", confidence_score=0.80),
+        "r10000000000000": _nbw_record("r10000000000000", "bunk_request_form", confidence_score=0.95),
+        "r20000000000000": _nbw_record("r20000000000000", "bunk_request_form", confidence_score=0.80),
     }
     _patch_repos(monkeypatch, records)
 
     body = MergeRequestsRequest(
-        request_ids=["r1", "r2"],
-        keep_target_from="r1",
+        request_ids=["r10000000000000", "r20000000000000"],
+        keep_target_from="r10000000000000",
         final_type="not_bunk_with",
     )
 
@@ -122,4 +122,4 @@ def test_merge_allows_two_parent_nbw(monkeypatch: pytest.MonkeyPatch) -> None:
         pytest.fail(f"merge_requests raised HTTPException (guard_fired={guard_fired}): {exc.status_code} {exc.detail}")
 
     # Completed without the guard firing — that's the contract.
-    assert result.merged_request_id == "r1"
+    assert result.merged_request_id == "r10000000000000"

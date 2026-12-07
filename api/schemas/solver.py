@@ -6,6 +6,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field, model_validator
 
+from bunking.pb_ids import PBRecordId
+
 
 class SolverRequest(BaseModel):
     """Request to run the solver for a session."""
@@ -61,7 +63,7 @@ class SweepRequest(BaseModel):
 
     session_cm_id: int | None = None
     year: int | None = None
-    scenario_id: str | None = None
+    scenario_id: PBRecordId | None = None
     time_budgets: list[int] = Field(default_factory=lambda: [30, 60, 180, 300])
     label: str | None = Field(default=None, max_length=120)
 

@@ -27,6 +27,7 @@ from api.utils.pb_filters import pb_escape
 from bunking.auth_middleware import AuthUser
 from bunking.config import ConfigLoader
 from bunking.logging_config import get_logger
+from bunking.pb_ids import SolverRunKey
 from bunking.rbac.dependencies import require_permission
 from bunking.rbac.permissions import Permission
 from bunking.satisfaction.bucket import is_counted_request
@@ -361,7 +362,7 @@ async def post_run_sweep(
 
 @router.post("/solver/run-sweep/{sweep_id}/cancel", status_code=204)
 async def post_cancel_sweep(
-    sweep_id: str,
+    sweep_id: SolverRunKey,
     user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE)),
 ) -> None:
     """Cancel an in-flight sweep. Idempotent — unknown sweep_id is a no-op."""
@@ -370,7 +371,7 @@ async def post_cancel_sweep(
 
 @router.get("/solver/run/{run_id}")
 async def get_solver_run(
-    run_id: str, user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE))
+    run_id: SolverRunKey, user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE))
 ) -> dict[str, Any]:
     """Get status and results of a solver run."""
     if run_id not in solver_runs:
@@ -594,7 +595,7 @@ async def pre_validate_solver(
 
 @router.post("/solver/run/{run_id}/analyze")
 async def analyze_solver_run(
-    run_id: str, user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE))
+    run_id: SolverRunKey, user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE))
 ) -> None:
     """Analyze an existing solver run results."""
     raise HTTPException(status_code=501, detail="Analysis functionality is being reimplemented")
@@ -602,7 +603,7 @@ async def analyze_solver_run(
 
 @router.post("/solver/apply/{run_id}")
 async def apply_solver_results(
-    run_id: str, user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE))
+    run_id: SolverRunKey, user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE))
 ) -> dict[str, str]:
     """Apply the results of a solver run to its scenario's draft assignments."""
     session_cm_id = None

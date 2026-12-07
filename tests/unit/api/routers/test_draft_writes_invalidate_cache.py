@@ -219,7 +219,7 @@ class TestClearScenarioInvalidatesCache:
         # directly on `.session`, which no real response ever does.
         camp_session = SimpleNamespace(id="sess_pb", cm_id=1235404, session_type="main")
         scenario_pb_with_session = SimpleNamespace(
-            id="scn_abc", name="May 7", session="sess_pb", expand={"session": camp_session}
+            id="scnabc000000000", name="May 7", session="sess_pb", expand={"session": camp_session}
         )
 
         mock_cache = MagicMock()
@@ -240,10 +240,10 @@ class TestClearScenarioInvalidatesCache:
             patch("api.routers.scenarios.graph_cache", mock_cache),
         ):
             client = TestClient(app)
-            resp = client.post("/api/scenarios/scn_abc/clear", json=body)
+            resp = client.post("/api/scenarios/scnabc000000000/clear", json=body)
             assert resp.status_code == 200, f"{resp.status_code}: {resp.text}"
 
-        mock_cache.invalidate_scenario.assert_called_once_with(1235404, 2026, "scn_abc")
+        mock_cache.invalidate_scenario.assert_called_once_with(1235404, 2026, "scnabc000000000")
 
 
 # ---------------------------------------------------------------------------
@@ -257,7 +257,7 @@ class TestDeleteScenarioInvalidatesCache:
 
         camp_session = SimpleNamespace(id="sess_pb", cm_id=1235404, year=2026)
         scenario_pb = SimpleNamespace(
-            id="scn_abc",
+            id="scnabc000000000",
             name="May 7",
             session="sess_pb",
             expand={"session": camp_session},
@@ -278,10 +278,10 @@ class TestDeleteScenarioInvalidatesCache:
             patch("api.routers.scenarios.graph_cache", mock_cache),
         ):
             client = TestClient(app)
-            resp = client.delete("/api/scenarios/scn_abc")
+            resp = client.delete("/api/scenarios/scnabc000000000")
             assert resp.status_code == 200, f"{resp.status_code}: {resp.text}"
 
-        mock_cache.invalidate_scenario.assert_called_once_with(1235404, 2026, "scn_abc")
+        mock_cache.invalidate_scenario.assert_called_once_with(1235404, 2026, "scnabc000000000")
 
 
 # ---------------------------------------------------------------------------
@@ -295,7 +295,7 @@ class TestUpdateScenarioAssignmentInvalidatesCache:
 
         camp_session = SimpleNamespace(id="sess_pb", cm_id=1235404, year=2026)
         scenario_pb = SimpleNamespace(
-            id="scn_abc",
+            id="scnabc000000000",
             name="May 7",
             session=camp_session,
             expand={"session": camp_session},
@@ -346,10 +346,10 @@ class TestUpdateScenarioAssignmentInvalidatesCache:
             patch("api.routers.scenarios.build_session_context", AsyncMock(return_value=ctx)),
         ):
             client = TestClient(app)
-            resp = client.put("/api/scenarios/scn_abc/assignments", json=body)
+            resp = client.put("/api/scenarios/scnabc000000000/assignments", json=body)
             assert resp.status_code == 200, f"{resp.status_code}: {resp.text}"
 
-        mock_cache.invalidate_scenario.assert_called_once_with(1235404, 2026, "scn_abc")
+        mock_cache.invalidate_scenario.assert_called_once_with(1235404, 2026, "scnabc000000000")
 
 
 # ---------------------------------------------------------------------------

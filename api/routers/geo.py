@@ -16,6 +16,7 @@ from starlette.responses import Response
 from api.constants.geo import GeoCategory
 from api.utils.validators import check_duration_session_exclusive, parse_summer_session_types
 from bunking.auth_middleware import AuthUser
+from bunking.pb_ids import PBRecordId
 from bunking.rbac.dependencies import require_permission
 from bunking.rbac.permissions import Permission
 
@@ -183,7 +184,7 @@ async def create_override(
 
 @router.patch("/overrides/{override_id}", response_model=OverrideResponse)
 async def update_override(
-    override_id: str,
+    override_id: PBRecordId,
     data: dict[str, Any],
     user: AuthUser = Depends(require_permission(Permission.METRICS_GEO)),
 ) -> OverrideResponse:
@@ -194,7 +195,7 @@ async def update_override(
 
 @router.delete("/overrides/{override_id}", status_code=204)
 async def delete_override(
-    override_id: str,
+    override_id: PBRecordId,
     user: AuthUser = Depends(require_permission(Permission.METRICS_GEO)),
 ) -> Response:
     """Delete a geo override."""

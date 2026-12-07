@@ -57,6 +57,7 @@ from api.services.lodging_write_service import (
 )
 from api.services.person_housing_service import PersonHousingService
 from bunking.auth_middleware import AuthUser, get_current_user
+from bunking.pb_ids import PBRecordId
 from bunking.rbac.dependencies import require_permission
 from bunking.rbac.permissions import Permission
 
@@ -649,7 +650,7 @@ async def execute_push(
 
 @router.post("/push/{push_id}/unpush", response_model=UnpushResponse)
 async def unpush(
-    push_id: str,
+    push_id: PBRecordId,
     year: int = Query(..., description="Year of the weekend", ge=2000, le=2100),
     session_cm_id: int = Query(..., description="CampMinder id of the weekend session", gt=0),
     user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE)),

@@ -4,6 +4,8 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_serializer, field_validator
 
+from bunking.pb_ids import PBRecordId
+
 
 class RequestType(Enum):
     """Types of bunk requests (solver/scenario layer).
@@ -197,7 +199,7 @@ class CreateScenarioRequest(BaseModel):
     year: int  # Required: year for the scenario
     description: str | None = None
     copy_from_production: bool | None = None  # Deprecated, kept for backward compatibility
-    copy_from_scenario: str | None = None  # ID of scenario to copy from
+    copy_from_scenario: PBRecordId | None = None  # ID of scenario to copy from
 
     @property
     def should_copy_from_production(self) -> bool:

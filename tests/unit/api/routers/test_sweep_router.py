@@ -178,14 +178,14 @@ class TestSweepInflightGuard:
                 "id": existing_run_id,
                 "session_cm_id": 1000001,
                 "status": "running",
-                "scenario": "scen-target",
+                "scenario": "scentarget00000",
             }
         }
 
         with _sweep_client(solver_runs_state) as client:
             resp = client.post(
                 "/api/solver/run-sweep",
-                json={"scenario_id": "scen-target"},
+                json={"scenario_id": "scentarget00000"},
             )
 
         assert resp.status_code == 409
@@ -203,7 +203,7 @@ class TestSweepExceptionHandling:
         with _sweep_client(scenario_get_one_side_effect=not_found) as client:
             resp = client.post(
                 "/api/solver/run-sweep",
-                json={"scenario_id": "missing-scen"},
+                json={"scenario_id": "missingscen0000"},
             )
 
         assert resp.status_code == 404, f"Expected 404, got {resp.status_code}: {resp.text}"
@@ -242,7 +242,7 @@ class TestSweepExceptionHandling:
         with _sweep_client(scenario_get_one_side_effect=RuntimeError("internal boom")) as client:
             resp = client.post(
                 "/api/solver/run-sweep",
-                json={"scenario_id": "scen-x"},
+                json={"scenario_id": "scenx0000000000"},
             )
 
         assert resp.status_code == 500
@@ -284,7 +284,7 @@ class TestSweepPreCreationLock:
         with _sweep_client(solver_runs_state) as client:
             resp = client.post(
                 "/api/solver/run-sweep",
-                json={"scenario_id": "scen-target"},
+                json={"scenario_id": "scentarget00000"},
             )
 
         assert resp.status_code == 202, resp.text
@@ -292,7 +292,7 @@ class TestSweepPreCreationLock:
         sweep_entries = [r for r in solver_runs_state.values() if r.get("config", {}).get("sweep_id")]
         assert sweep_entries, "expected pre-created sweep child entries"
         for entry in sweep_entries:
-            assert entry.get("scenario") == "scen-target", (
+            assert entry.get("scenario") == "scentarget00000", (
                 f"pre-created sweep child must include scenario_id; got {entry}"
             )
 
@@ -449,7 +449,7 @@ def _scenario_get_one_with_expand_gating(
     *,
     cm_id: int,
     year: int,
-    scenario_id: str = "scen-real",
+    scenario_id: str = "scenreal0000000",
 ) -> Any:
     """get_one side_effect that mimics real PocketBase behavior: the expanded
     session record (with `cm_id`) only appears when the caller passes
@@ -539,7 +539,7 @@ class TestSweepScenarioRecordRealShape:
         with _sweep_client_with_real_scenario_pb(cm_id=1000001, year=2026) as (client, snapshot_mock):
             resp = client.post(
                 "/api/solver/run-sweep",
-                json={"scenario_id": "scen-real"},
+                json={"scenario_id": "scenreal0000000"},
             )
 
         assert resp.status_code == 202, (
@@ -562,7 +562,7 @@ class TestSweepScenarioRecordRealShape:
         ):
             resp = client.post(
                 "/api/solver/run-sweep",
-                json={"scenario_id": "scen-real"},
+                json={"scenario_id": "scenreal0000000"},
             )
             assert resp.status_code == 202, resp.text
 

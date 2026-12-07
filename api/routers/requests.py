@@ -13,6 +13,7 @@ from pydantic import BaseModel, field_validator
 from api.utils.pb_filters import pb_escape
 from bunking.auth_middleware import AuthUser
 from bunking.logging_config import get_logger
+from bunking.pb_ids import PBRecordId
 from bunking.rbac.dependencies import require_permission
 from bunking.rbac.permissions import Permission
 from bunking.satisfaction.request_registry import would_downgrade_hard_separation
@@ -128,8 +129,8 @@ def ensure_source_link_exists(
 class MergeRequestsRequest(BaseModel):
     """Request body for merge endpoint."""
 
-    request_ids: list[str]
-    keep_target_from: str
+    request_ids: list[PBRecordId]
+    keep_target_from: PBRecordId
     final_type: str
 
     @field_validator("request_ids")
@@ -164,7 +165,7 @@ class SplitSourceConfig(BaseModel):
 
     # This is the absorbed bunk_request ID (soft-deleted request that was merged)
     # Previously named original_request_id when using source links
-    original_request_id: str  # Keep name for backwards compatibility with frontend
+    original_request_id: PBRecordId  # Keep name for backwards compatibility with frontend
     new_type: str
     new_target_id: int | None = None
 
@@ -181,7 +182,7 @@ class SplitSourceConfig(BaseModel):
 class SplitRequestsRequest(BaseModel):
     """Request body for split endpoint."""
 
-    request_id: str
+    request_id: PBRecordId
     split_sources: list[SplitSourceConfig]
 
     @field_validator("split_sources")
