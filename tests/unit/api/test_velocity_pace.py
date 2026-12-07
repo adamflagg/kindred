@@ -131,7 +131,8 @@ class TestPacePriorBasisUnavailable:
         async def flaky(year: int, *, strict: bool = False) -> dict[str, str]:
             if strict and year == 2026:
                 raise RuntimeError("config unavailable")
-            return await good(year)
+            dates: dict[str, str] = await good(year)
+            return dates
 
         mock_repository.fetch_registration_dates.side_effect = flaky
 
