@@ -207,8 +207,8 @@ def test_a_go_person_level_line_is_not_narrowed_to_the_campers_one_request() -> 
     credit = line(1, HH, "250", person=CAMPER, level="person")
     requests = [Req("r1", HH, CAMPER, SUMMER)]
     assert _line_group(credit, requests) == (None, "unplaced")
-    placed, _, unplaced = campminder_money([credit], requests, additions=())
-    assert (placed, unplaced) == ({}, {HH: Decimal(250)})
+    money = campminder_money([credit], reads(requests))
+    assert (money.placed, money.unplaced) == ({}, {HH: Decimal(250)})
 
 
 def test_a_go_person_level_line_does_not_reach_a_linked_households_request() -> None:
@@ -329,7 +329,9 @@ def test_a_removed_added_request_holds_no_campminder_money() -> None:
     # The D170 functions apply that filter themselves, from the raw requests and the additions.
     found = aid_on_no_request_lines(money, reads([removed], additions=[addition]))
     assert [a.line.transaction_cm_id for a in found] == [1]
-    assert campminder_money(money, [removed], additions=[addition])[1] == {(1000001, SUMMER): Decimal(2258)}
+    assert campminder_money(money, reads([removed], additions=[addition])).no_request == {
+        (1000001, SUMMER): Decimal(2258)
+    }
 
 
 def test_only_a_removed_addition_lets_go_of_the_money() -> None:
@@ -508,3 +510,63 @@ def test_a_siblings_unmatched_request_does_not_take_the_one_enrolled_campers_unc
     own = reads([Req("r2", HOME, KID_A, 0, "unmatched_session")], attendees=_kids_enrolled(KID_A))
     assert aid_on_no_request_lines(money, own) == []
     assert aid_on_request(money, own) == {(HOME, KID_A, SUMMER): Decimal(700)}  # held: on the unmatched request
+
+
+# -- CSTATE-AEI-G5: the 2026 loader places every line exactly where D170 does ----------------------------------------
+# campminder_money is the loader's read of the same split: what a request holds, keyed by whose it is (d170_person), and
+# what is on no request, by family x session. Over every request shape the conservation test walks, they agree.
+
+
+def test_the_loader_places_every_line_where_d170_does() -> None:
+    from api.services.financial_aid_campminder_money import holding_requests
+
+    for enrolled in ((KID_A,), (KID_A, KID_B)):
+        for states in itertools.product(("absent", "active", "removed"), repeat=len(_SLOTS)):
+            requests, additions = _season(states)
+            d170 = reads(requests, _FAMILY, additions=additions, attendees=_kids_enrolled(*enrolled))
+            money = campminder_money(_CONSERVED_LINES, d170)
+            held = {(h, whose, s): amount for (h, s, whose), amount in money.placed.items()}
+            assert held == aid_on_request(_CONSERVED_LINES, d170), (enrolled, states)
+            on_d170: dict[tuple[int, int], Decimal] = {}
+            for found in aid_on_no_request_lines(_CONSERVED_LINES, d170):
+                if found.group is not None:
+                    on_d170[found.group] = on_d170.get(found.group, ZERO_D) + found.line.amount
+            assert money.no_request == on_d170, (enrolled, states)
+            # Every live line with no family x session is the loader's "not placeable on one request".
+            holding = holding_requests(requests, additions)
+            unplaced = sum(
+                (
+                    ln.amount
+                    for ln in _CONSERVED_LINES
+                    if ln.live() and _line_group(ln, holding, [HOME, LINKED])[0] is None
+                ),
+                ZERO_D,
+            )
+            assert sum(money.unplaced.values(), ZERO_D) == unplaced, (enrolled, states)
+
+
+def test_a_siblings_credited_money_is_on_no_request_for_the_loader_as_for_d170() -> None:
+    lines = [line(1, HOME, "1000", session=SUMMER, person=KID_A), line(2, HOME, "500", session=SUMMER, person=KID_B)]
+    money = campminder_money(lines, reads([Req("r1", HOME, KID_A, SUMMER)], attendees=_kids_enrolled(KID_A, KID_B)))
+    assert money.placed == {(HOME, SUMMER, KID_A): Decimal(1000)}
+    assert money.no_request == {(HOME, SUMMER): Decimal(500)}
+
+
+# -- G19-10: every line a household link placed, for the loader's dry run to list ---------------------------------------
+
+
+def test_a_line_a_link_placed_is_named_with_the_household_it_went_to_and_the_link() -> None:
+    lines = [line(1, LINKED, "300", session=SUMMER, person=KID_A), line(2, HOME, "1000", session=SUMMER, person=KID_A)]
+    money = campminder_money(lines, reads([Req("r1", HOME, KID_A, SUMMER)], _FAMILY, attendees=_kids_enrolled(KID_A)))
+    assert [(v.line.transaction_cm_id, v.group, v.whose, v.held, v.family_keys) for v in money.via_link] == [
+        (1, (HOME, SUMMER), KID_A, True, ("fam1",))
+    ]
+
+
+def test_a_link_placed_line_no_request_holds_is_still_listed() -> None:
+    """A sibling's money posted under the linked household lands on the family x session but no request of the
+    camper's: it is on no request, and the dry run still lists it, since the link is what put it on this family."""
+    lines = [line(1, LINKED, "300", session=SUMMER, person=KID_B)]
+    money = campminder_money(lines, reads([Req("r1", HOME, KID_A, SUMMER)], _FAMILY, attendees=_kids_enrolled(KID_A)))
+    assert [(v.group, v.held) for v in money.via_link] == [((HOME, SUMMER), False)]
+    assert money.no_request == {(HOME, SUMMER): Decimal(300)}

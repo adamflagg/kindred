@@ -308,14 +308,15 @@ class GraphCacheManager:
 
             return len(keys_to_remove)
 
-    def clear(self) -> None:
-        """Clear all cached graphs."""
+    def clear(self) -> int:
+        """Clear all cached graphs. Returns how many were cleared."""
         with self._lock:
             count = len(self._cache)
             self._cache.clear()
             self._cache_times.clear()
             self._access_times.clear()
             logger.info(f"Cleared {count} cached graphs")
+        return count
 
     def cleanup_expired(self) -> int:
         """Remove expired entries from cache.

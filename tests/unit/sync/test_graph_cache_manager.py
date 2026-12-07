@@ -296,8 +296,8 @@ class TestGraphCacheManager(unittest.TestCase):
         self.cache.cache_bunk_graph(101, 1, 2025, self.graph2)
         self.cache.cache_session_graph(2, 2025, self.graph1)
 
-        # Clear
-        self.cache.clear()
+        # Clear: it answers how many graphs it dropped (the cache-clear call reports it, CSTATE-MGL-G4)
+        assert self.cache.clear() == 3
 
         # Everything should be gone
         assert self.cache.get_session_graph(1, 2025) is None

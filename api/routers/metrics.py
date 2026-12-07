@@ -888,32 +888,40 @@ def invalidate_server_caches(sync_type: str | None) -> dict[str, int]:
     layer 1, against DEVELOPMENT_HISTORY_TABLES (attendees, persons,
     camp_sessions): only a sync writes them. No warm follows its clear: the
     report is opened rarely, and its next open pays one read per season it prices (two in all).
+
+    The answer names each cache the call cleared, with the entries it held, and "cleared" is their sum. It used to be
+    the metrics cache's count alone, so the 2026 loader's aid_postings clear answered {"cleared": 0} even as it
+    cleared the Camperships season (CSTATE-MGL-G4); that clear now answers with "aid_season" in it.
     """
     # A named sync's warm settles; a clear no sync asked for (the registration-config hook) warms at once.
     settle = SYNC_WARM_SETTLE_SECONDS if sync_type else 0.0
+    # What this call cleared: each cache it cleared, by name, with the entries it held (CSTATE-MGL-G4). A cache it
+    # left alone is absent; a cleared cache that held nothing answers 0.
+    report: dict[str, int] = {}
     # Scoped like the lodging cache: a sync that writes nothing a metrics read reads (the ledger, staff, custom
     # values) leaves every metrics figure as it was.
-    cleared = metrics_cache.invalidate_all() if sync_writes_any(sync_type, METRICS_READ_TABLES) else 0
+    if sync_writes_any(sync_type, METRICS_READ_TABLES):
+        report["metrics"] = metrics_cache.invalidate_all()
     clear_person_id_cache()
     if sync_invalidates_lodging_cache(sync_type):
-        lodging_cache.invalidate_all()
+        report["lodging"] = lodging_cache.invalidate_all()
         schedule_lodging_warm(settle=settle)
     if sync_writes_any(sync_type, AID_SYNC_INPUT_TABLES):
-        aid_inputs_cache.invalidate_all()
+        report["aid_inputs"] = aid_inputs_cache.invalidate_all()
     if sync_writes_any(sync_type, DEVELOPMENT_HISTORY_TABLES):
-        development_history_cache.invalidate_all()  # no warm: see the docstring
+        report["development_history"] = development_history_cache.invalidate_all()  # no warm: see the docstring
     if sync_changes_aid_season(sync_type):
-        aid_season_cache.invalidate_all()
+        report["aid_season"] = aid_season_cache.invalidate_all()
         schedule_aid_warm(settle=settle)  # layer 2, and layer 1 when this sync cleared it too
     if sync_changes_form_intake(sync_type):
-        form_intake_cache.invalidate_all()
+        report["form_intake"] = form_intake_cache.invalidate_all()
     # graph_cache (kindred#2803): until now only scenario, solver and position
     # writes cleared it, so a sync rewriting attendees or bunk assignments left
     # the production graph stale for its whole 15-minute TTL. Scoped the same
     # way as the lodging cache, against the tables the builder declares.
     if sync_writes_any(sync_type, SocialGraphBuilder.READ_TABLES):
-        graph_cache.clear()
-    return {"cleared": cleared}
+        report["graph"] = graph_cache.clear()
+    return {"cleared": sum(report.values()), **report}
 
 
 @router.post("/cache/invalidate")

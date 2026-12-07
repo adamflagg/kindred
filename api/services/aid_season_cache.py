@@ -178,11 +178,15 @@ class AidSeasonCache:
             for key in [k for k in self._inflight if k[0] == year]:
                 del self._inflight[key]
 
-    def invalidate_all(self) -> None:
+    def invalidate_all(self) -> int:
+        """Drop every entry and stop every build in flight from being stored. Returns the entries dropped (the
+        cache-clear call reports it)."""
         with self._lock:
             self._epoch += 1
+            count = len(self._entries)
             self._entries.clear()
             self._inflight.clear()
+        return count
 
 
 # The event loop the warm runs on, bound by the API's lifespan. None: no warm (tests, or before startup).

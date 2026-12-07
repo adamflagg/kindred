@@ -234,13 +234,13 @@ class TestCacheInvalidationEndpoint:
 
         resp = test_client.post("/api/metrics/cache/invalidate")
         assert resp.status_code == 200
-        assert resp.json()["cleared"] == 2
+        assert resp.json()["metrics"] == 2
         assert fresh_cache.get_stats()["cache_size"] == 0
 
     def test_invalidation_endpoint_returns_zero_when_empty(self, test_client, fresh_cache):
         resp = test_client.post("/api/metrics/cache/invalidate")
         assert resp.status_code == 200
-        assert resp.json()["cleared"] == 0
+        assert resp.json()["metrics"] == 0
 
     def test_invalidation_endpoint_also_clears_geo_person_id_cache(self, test_client, fresh_cache):
         """The same /cache/invalidate endpoint must also clear the geo _PERSON_ID_CACHE.

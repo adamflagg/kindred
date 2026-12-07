@@ -17,6 +17,14 @@ have written had 2026 been run in it, read-only and labelled:
     LATEST POSTED ROUND; if that would take it below $0, it stops at $0 and the rest goes on the round before. The
     sheet's own amount stays in each round's receipt (snapshot "decided", and snapshot "reproduced"). A household
     whose camp aid CampMinder could not place on one request keeps the sheet's amounts, and the report says so.
+    The money is placed PER CAMPER, by D170's own split (financial_aid_campminder_money.campminder_money; #49, owner
+    ruling; CSTATE-AEI-G5): a camper's money only on that camper's own request, never a sibling's, so the load posts
+    each request what Form intake shows it holding. A sibling's money with no request of its own is reported, not
+    posted. The household's money (a Family Camp weekend's, or a line two enrolled siblings could share) goes on the
+    family x session's requests together (allocate_per_camper).
+  * Every line a household link placed (aid_household_links, D26) is listed in the report (campminder_via_link: the
+    household it was posted under, its amount, the household it went to and the link), and the console counts them,
+    so a stale link is visible before a --write moves money through it (G19-10).
   * Every row is marked: actor `system:2026-sheet-load`, and each Posted row lock_source "reproduced", which the
     receipt reads as "2026, reproduced from the repaired sheet". There is no decision date (effective_on is unset).
 
@@ -68,7 +76,7 @@ import secrets
 import string
 import sys
 from collections import defaultdict
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -80,9 +88,23 @@ import jwt
 import requests
 from pydantic import BaseModel, ConfigDict, TypeAdapter, ValidationError, model_validator
 
-from api.services.financial_aid_campminder_money import Group, campminder_money
+from api.services.financial_aid_campminder_money import (
+    D170Reads,
+    Group,
+    Holder,
+    LinkPlaced,
+    campminder_money,
+    family_camp_sessions,
+)
 from api.services.financial_aid_decisions_repository import FinancialAidDecisionsRepository
-from api.services.financial_aid_intake_types import STATUS_ACTIVE, STATUS_UNMATCHED, AdditionRecord, RequestKey
+from api.services.financial_aid_intake_types import (
+    STATUS_ACTIVE,
+    STATUS_UNMATCHED,
+    AdditionRecord,
+    AttendeeRow,
+    RequestKey,
+    SessionRow,
+)
 from api.services.financial_aid_reconciliation import CampLine
 from api.services.financial_aid_repository import FinancialAidRepository
 from api.services.financial_aid_rules_service import PRICING_SECTIONS, AidRulesRepository, FinancialAidRulesService
@@ -116,8 +138,9 @@ _CACHE_WARNING: Final = f"""
 !! The dashboard is still showing the OLD season: the API's Camperships season cache doesn't see this write.
 !! Clear it now, as a dashboard user with registration.manage (an admin passes), then read the new figures:
 !!     curl -sS -X POST "https://<dashboard host>{CACHE_CLEAR}" -H "Authorization: Bearer <that user's token>"
-!! (the call a finished aid_postings sync makes; it leaves the lodging cache alone). Otherwise the dashboard
-!! catches up only when the cached season expires or the next sync finishes.
+!! (the call a finished aid_postings sync makes; it leaves the lodging cache alone). Its answer names each cache
+!! it cleared: "aid_season" in it means the Camperships season was cleared ("cleared" sums them all).
+!! Otherwise the dashboard catches up only when the cached season expires or the next sync finishes.
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"""
 REASON: Final = "2026's awards, reproduced from the repaired sheet with CampMinder's posted money (D67, 10-07)"
 AID_DECISIONS: Final = "aid_decisions"
@@ -125,6 +148,7 @@ _STAGE: Final = re.compile(r"^\s*([123])\b")
 _TOP_UP_STAGE: Final = re.compile(r"\+\s*\$")
 _UNMATCHED: Final = "unmatched"
 _UNPLACED: Final = "Q-L12"
+_VIA_LINK: Final = "link"  # a line a household link placed: check the link before --write (G19-10)
 _OUTSIDE: Final = "outside"  # money outside the budget (D121); never a program's name
 _UNCLASSIFIED: Final = "unclassified"
 # The statuses a request is still live in (decisions_service._LIVE): a withdrawn or duplicate request is never
@@ -364,6 +388,7 @@ class LoadPlan:
     campminder_on_loaded: Decimal = ZERO
     campminder_unloaded: Decimal = ZERO
     campminder_unplaced: Decimal = ZERO
+    via_link: list[LinkPlaced] = field(default_factory=list)
 
 
 # --- CampMinder's money per request -----------------------------------------------------------------------------------
@@ -390,6 +415,35 @@ def allocate(slots: Mapping[Slot, Decimal], target: Decimal) -> dict[Slot, Decim
         moved = max(out[slot] + delta, ZERO)
         delta -= moved - out[slot]
         out[slot] = moved
+    return out
+
+
+def _latest(slots: Mapping[Slot, Decimal]) -> Slot:
+    """The slot allocate moves first: the highest round, then the larger amount, then the request id."""
+    return max(slots, key=lambda slot: (slot[1], slots[slot], slot[0]))
+
+
+def allocate_per_camper(
+    engine: Mapping[Slot, Decimal], person_of: Mapping[str, int], own: Mapping[int, Decimal], shared: Decimal
+) -> dict[Slot, Decimal]:
+    """A family x session's rounds moved to CampMinder's money PER CAMPER (#49, owner ruling; CSTATE-AEI-G5): each
+    camper's requests add up to the money credited to that camper (`own`, d170_person's), as D170 and Form intake
+    read it. The household's money (`shared`: a Family Camp weekend's, or a line two enrolled siblings could share) goes
+    on the requests of the campers nothing is credited to, together; when every camper has money of their own, on the
+    camper whose round allocate would move first. With one request this is allocate(engine, own + shared)."""
+    slots_of: dict[int, dict[Slot, Decimal]] = defaultdict(dict)
+    for slot, amount in engine.items():
+        slots_of[person_of[slot[0]]][slot] = amount
+    targets: dict[int, Decimal] = {p: own[p] for p in slots_of if p and p in own}
+    rest = {slot: amount for p, slots in slots_of.items() if p not in targets for slot, amount in slots.items()}
+    out: dict[Slot, Decimal] = {}
+    if rest:
+        out.update(allocate(rest, shared))
+    elif shared:
+        first = person_of[_latest(engine)[0]]
+        targets[first] += shared
+    for p, target in targets.items():
+        out.update(allocate(slots_of[p], target))
     return out
 
 
@@ -633,6 +687,15 @@ def _campminder_only(
     return out
 
 
+def _via_link_words(via: LinkPlaced) -> str:
+    where = "held by a request there" if via.held else "on no request there"
+    link = f"family {', '.join(via.family_keys)}" if via.family_keys else "a chain of links"
+    return (
+        f"posted under this household, placed through a household link on household {via.group[0]}'s family x session"
+        f" ({where}); link: {link}. A stale link moves money: check it before --write"
+    )
+
+
 def _sheet_total(award: SheetAward) -> Decimal:
     return (award.r1 or ZERO) + (award.r2 or ZERO) + award.extra
 
@@ -649,6 +712,8 @@ def plan_load(
     overrides: Sequence[LoadOverride] = (),
     links: Iterable[Any] = (),
     additions: Iterable[AdditionRecord],  # required: the D170 holding rule reads them (holding_requests)
+    family_camp: Callable[[int], bool],  # required, with attendees: whose a line is (d170_person), as D170 reads it
+    attendees: Sequence[AttendeeRow],
 ) -> LoadPlan:
     plan = LoadPlan()
 
@@ -696,7 +761,6 @@ def plan_load(
     by_id = {r.id: r for r in requests}
     # Each request the sheet loads, reproduced by the engine; then CampMinder's money per family x session.
     made: dict[str, tuple[SheetAward, _Reproduced]] = {}
-    loaded_only: set[Group] = set()
     for rid, found in matched.items():
         if len(found) > 1:
             for award in found:
@@ -722,12 +786,32 @@ def plan_load(
         if not by_id[rid].session_cm_id and (chosen := applied.get(award.row)) is not None:
             by_id[rid] = replace(by_id[rid], session_cm_id=chosen.sheet_session or 0)
     requests = list(by_id.values())
-    # An added request staff removed holds no money (holding_requests, applied inside), as D170 reads it.
-    money, no_request, unplaced = campminder_money(lines, requests, links, additions=additions)
+    # D170's own split (CSTATE-AEI-G5): a camper's money only on that camper's own request (#49, owner ruling: PER
+    # CAMPER); an added request staff removed holds none (holding_requests, applied inside).
+    money = campminder_money(lines, D170Reads(requests, list(additions), list(links), family_camp, attendees))
+    unplaced = money.unplaced
     plan.campminder_total = sum((line.amount for line in lines if line.live()), ZERO)
     plan.campminder_unplaced = sum(unplaced.values(), ZERO)
     for household, amount in sorted(unplaced.items()):
         report(None, "campminder_unplaced", _UNPLACED, household_cm_id=household, campminder_amount=amount)
+    # G19-10: a stale link moves money, so every line a link placed is listed for a person to check before --write.
+    plan.via_link = money.via_link
+    for via in money.via_link:
+        report(None, "campminder_via_link", _VIA_LINK, household_cm_id=via.line.household_cm_id,
+               person_cm_id=via.whose or None, session_cm_id=via.group[1], campminder_amount=via.line.amount,
+               note=_via_link_words(via))  # fmt: skip
+    # What each family x session's requests hold, by whose it is (0: the household's).
+    held_in: dict[Group, dict[int, Decimal]] = defaultdict(dict)
+    for (household, session, whose), amount in money.placed.items():
+        held_in[(household, session)][whose] = amount
+    covered: set[Holder] = set()  # the money a loaded request takes; the rest is reported, never posted
+
+    def holding(group: Group, persons: Collection[int]) -> dict[int, Decimal] | None:
+        """What these campers' requests on the family x session hold, by whose: their own money and the household's
+        (0). None when they hold none and the household has money no family x session could take (the sheet's
+        stands: that money may be theirs)."""
+        mine = {p: a for p, a in held_in.get(group, {}).items() if p == 0 or p in persons}
+        return None if not mine and group[0] in unplaced else mine
 
     groups: dict[Group, list[str]] = defaultdict(list)
     for rid in made:
@@ -737,20 +821,22 @@ def plan_load(
         alone[_group(by_id[rid])].append(rid)
     for group, rids in sorted(alone.items()):
         household, session = group
-        cm_only: Decimal | None = money.get(group, ZERO if household not in unplaced else None)
-        if group in groups or len(rids) > 1 or cm_only is None:
+        mine = holding(group, {by_id[rids[0]].person_cm_id})
+        if group in groups or len(rids) > 1 or mine is None:
             for rid in rids:
                 request = by_id[rid]
-                kind = "campminder_unmatched" if cm_only is None else "override_conflict"
+                kind = "campminder_unmatched" if mine is None else "override_conflict"
                 why = (
                     "CampMinder's money in this household could not be placed by session: nothing recorded"
-                    if cm_only is None
+                    if mine is None
                     else "another request in this family x session is loaded too: CampMinder's money is not split"
                 )
                 report(None, kind, household_cm_id=household, person_cm_id=request.person_cm_id,
                        session_cm_id=session, note=why)  # fmt: skip
             continue
         (rid,) = rids
+        covered.update((*group, p) for p in mine)
+        cm_only = sum(mine.values(), ZERO)
         tracker = trackers.get(household, _UNCLASSIFIED)
         report(None, "campminder_only", tracker, household_cm_id=household, person_cm_id=by_id[rid].person_cm_id,
                session_cm_id=session, campminder_amount=cm_only, posted_amount=cm_only,
@@ -770,14 +856,20 @@ def plan_load(
             )
         )  # fmt: skip
         plan.loaded.append(LoadedRequest(rid, household, ZERO, ZERO, cm_only, False, cm_only))
-        loaded_only.add(group)
     posted: dict[Slot, Decimal] = {}
     source: dict[str, Decimal | None] = {}
     for group, rids in sorted(groups.items()):
         household, session = group
         engine = {(rid, n): amount for rid in rids for n, amount in made[rid][1].engine.items()}
-        cm: Decimal | None = money.get(group, ZERO if household not in unplaced else None)
-        posted.update(engine if cm is None else allocate(engine, cm))
+        person_of = {rid: by_id[rid].person_cm_id for rid in rids}
+        mine = holding(group, set(person_of.values()))
+        cm: Decimal | None = None
+        if mine is None:
+            posted.update(engine)
+        else:
+            covered.update((*group, p) for p in mine)
+            cm = sum(mine.values(), ZERO)
+            posted.update(allocate_per_camper(engine, person_of, mine, mine.get(0, ZERO)))
         sheet_total = sum((sum(made[rid][1].expected.values(), ZERO) for rid in rids), ZERO)
         posted_total = sum((posted[slot] for slot in engine), ZERO)
         outside = any(made[rid][1].outside for rid in rids)
@@ -841,16 +933,19 @@ def plan_load(
             )
         )
 
-    loaded_groups = set(groups) | loaded_only
     for rule in overrides:
         if rule not in used:
             report(None, "override_unused", household_cm_id=rule.household,
                    person_cm_id=rule.person if rule.person is not None else rule.to_person,
                    session_cm_id=rule.session if rule.decision == "campminder" else rule.sheet_session,
                    sheet_row=rule.sheet_row, note=f"{rule.decision} override matched nothing")  # fmt: skip
-    for group, amount in sorted([*money.items(), *no_request.items()]):
-        if group in loaded_groups:
-            continue
+    unloaded: dict[Group, Decimal] = defaultdict(lambda: ZERO)
+    for holder, amount in money.placed.items():
+        if holder not in covered:
+            unloaded[holder[:2]] += amount
+    for group, amount in money.no_request.items():
+        unloaded[group] += amount
+    for group, amount in sorted(unloaded.items()):
         plan.campminder_unloaded += amount
         household, session = group
         statuses = sorted({r.status for r in requests if _group(r) == group})
@@ -998,6 +1093,8 @@ class LoadStore(Protocol):
     async def camp_lines(self, year: int) -> list[CampLine]: ...
     async def links(self, year: int) -> list[Any]: ...
     async def additions(self, year: int) -> list[AdditionRecord]: ...
+    async def sessions(self, year: int) -> list[SessionRow]: ...
+    async def attendees(self, year: int) -> list[AttendeeRow]: ...
     async def commit(self, writes: Sequence[AidWrite]) -> None: ...
 
 
@@ -1033,6 +1130,13 @@ class PocketBaseStore:
 
     async def additions(self, year: int) -> list[AdditionRecord]:
         return await self._repo.fetch_request_additions(year)
+
+    async def sessions(self, year: int) -> list[SessionRow]:
+        return await self._repo.fetch_sessions(year)
+
+    async def attendees(self, year: int) -> list[AttendeeRow]:
+        """The registered attendees, as D170 reads them (d170_person: whose a line credited to no camper is)."""
+        return await self._repo.fetch_registered_attendees(year)
 
     async def commit(self, writes: Sequence[AidWrite]) -> None:
         await self._repo.commit(writes, actor=LOADER, reason=REASON, allow_chunking=True)
@@ -1082,6 +1186,13 @@ def summary_lines(plan: LoadPlan, totals: SheetTotals) -> list[str]:
         f"{_money(plan.campminder_on_loaded)} · on requests the sheet doesn't load {_money(plan.campminder_unloaded)}"
         f" · not placeable on one request {_money(plan.campminder_unplaced)}",
     ]
+    if plan.via_link:
+        count = len(plan.via_link)
+        lines.append(
+            f"  placed through a household link: {count} line{'' if count == 1 else 's'} "
+            f"{_money(sum((v.line.amount for v in plan.via_link), ZERO))} (campminder_via_link in the report: a stale "
+            "link moves money, so check each before --write)"
+        )
     by_kind: dict[tuple[str, str], list[ReportRow]] = defaultdict(list)
     for row in plan.report:
         by_kind[(row.kind, row.tracker)].append(row)
@@ -1147,12 +1258,15 @@ async def _run(args: argparse.Namespace, store: LoadStore) -> int:
     trackers: dict[int, str] = {}
     if args.trackers is not None:
         trackers = {int(k): str(v) for k, v in json.loads(args.trackers.read_text(encoding="utf-8")).items()}
-    requests, existing, lines, links, additions = await asyncio.gather(
-        store.requests(args.year),
-        store.events_of(args.year),
-        store.camp_lines(args.year),
-        store.links(args.year),
-        store.additions(args.year),
+    (requests, existing, lines, links, additions), (sessions, attendees) = await asyncio.gather(
+        asyncio.gather(
+            store.requests(args.year),
+            store.events_of(args.year),
+            store.camp_lines(args.year),
+            store.links(args.year),
+            store.additions(args.year),
+        ),
+        asyncio.gather(store.sessions(args.year), store.attendees(args.year)),
     )
     try:
         plan = plan_load(
@@ -1166,6 +1280,8 @@ async def _run(args: argparse.Namespace, store: LoadStore) -> int:
             overrides=overrides,
             links=links,
             additions=additions,
+            family_camp=family_camp_sessions(sessions),
+            attendees=attendees,
         )
     except (OverrideError, RulesError) as exc:  # ids only, as the person fixing the local file needs them
         print(f"{exc}. Nothing was written.", file=sys.stderr)
