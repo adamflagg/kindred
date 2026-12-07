@@ -19,11 +19,20 @@ Scans every data-table cell of a SQLite artifact and asserts the ABSENCE of leak
 8. ``nonempty_aid_table`` — any table whose name starts with ``aid_`` has rows.
    Financial aid (campership) holds per-family awards, grants and their change
    history. Matched by prefix, denylist-independent, like check 6.
+9. ``oauth_client_secret`` — an auth collection in PB's ``_collections`` still
+   stores a non-empty OAuth2 ``clientSecret``. Runs in every mode: a credential
+   needs no denylist to be recognised.
+10. ``source_token_secret`` — an auth collection's token signing secret
+   (``authToken`` and friends) equals one in the source DB. Build time only, since
+   only the build has the source DB to compare against.
+11. ``unreadable_auth_options`` — an auth collection's options are not readable
+   JSON, so checks 9 and 10 cannot prove the secrets are gone. Fails closed.
 
 The denylist/email/phone/camp scans run over the data tables (``_``-prefixed system
 tables are excluded — their schema vocabulary false-matches the name denylist). The
-auth-emptiness and ``_params`` settings checks cover the system tables that DO matter,
-so the committed artifact self-verifies in CI without the real DB.
+auth-emptiness, ``_params`` settings and ``_collections`` auth-secret checks cover the
+system tables that DO matter, so the committed artifact self-verifies in CI without
+the real DB.
 
 Two modes:
 - **full** (build time): denylist + camp tokens supplied from the real DB / local
@@ -41,7 +50,7 @@ import json
 import re
 import sqlite3
 import sys
-from collections.abc import Iterator
+from collections.abc import Iterator, Set
 from dataclasses import dataclass
 
 # ---------------------------------------------------------------------------
@@ -125,6 +134,17 @@ MUST_BE_EMPTY_SYSTEM: tuple[str, ...] = (
     "_authOrigins",
     "_mfas",
     "_otps",
+)
+
+# Token signing secrets every PocketBase auth collection keeps in _collections.options
+# (``{"authToken": {"secret": ..., "duration": ...}, ...}``). Whoever holds one can
+# sign tokens of that kind for the environment the DB came from.
+AUTH_TOKEN_OPTION_KEYS: tuple[str, ...] = (
+    "authToken",
+    "passwordResetToken",
+    "emailChangeToken",
+    "verificationToken",
+    "fileToken",
 )
 
 # Find email- and phone-shaped substrings inside any cell value (incl. JSON text).
@@ -306,6 +326,78 @@ def _iter_cells(conn: sqlite3.Connection, table: str) -> Iterator[tuple[str, str
                 yield col, s
 
 
+def _auth_collection_options(conn: sqlite3.Connection) -> Iterator[tuple[str, object]]:
+    """Yield (collection name, parsed options) for every auth collection in
+    ``_collections``. Options that are not valid JSON are yielded as ``None``."""
+    if not _table_exists(conn, "_collections"):
+        return
+    for name, raw in conn.execute("SELECT name, options FROM _collections WHERE type='auth'"):
+        try:
+            yield str(name), json.loads(raw) if raw else {}
+        except TypeError, ValueError:
+            yield str(name), None
+
+
+def _client_secret_paths(node: object, path: str = "options") -> Iterator[str]:
+    """JSON paths of every non-empty ``clientSecret`` anywhere inside ``node``.
+
+    Walks the whole options object rather than only ``oauth2.providers`` so a
+    secret moved by a future PocketBase layout change is still caught."""
+    if isinstance(node, dict):
+        for key, value in node.items():
+            child = f"{path}.{key}"
+            if key == "clientSecret" and value:
+                yield child
+            else:
+                yield from _client_secret_paths(value, child)
+    elif isinstance(node, list):
+        for i, value in enumerate(node):
+            yield from _client_secret_paths(value, f"{path}[{i}]")
+
+
+def _token_secrets(options: object) -> Iterator[tuple[str, str]]:
+    """(token key, secret) for each non-empty token signing secret in ``options``."""
+    if not isinstance(options, dict):
+        return
+    for key in AUTH_TOKEN_OPTION_KEYS:
+        token = options.get(key)
+        if isinstance(token, dict) and isinstance(token.get("secret"), str) and token["secret"]:
+            yield key, token["secret"]
+
+
+def read_auth_token_secrets(db_path: str) -> frozenset[str]:
+    """Every token signing secret held by the auth collections of the DB at
+    ``db_path``, opened read-only. Used at build time to prove none of the source
+    DB's secrets reached the artifact."""
+    conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    try:
+        return frozenset(secret for _, opts in _auth_collection_options(conn) for _, secret in _token_secrets(opts))
+    finally:
+        conn.close()
+
+
+def auth_collection_violations(
+    conn: sqlite3.Connection, source_token_secrets: Set[str] = frozenset()
+) -> list[Violation]:
+    """Checks 9-11 over ``_collections``. A detail names the collection and the
+    field, never the secret value, so a failing scan log leaks nothing."""
+    violations: list[Violation] = []
+    for name, opts in _auth_collection_options(conn):
+        if opts is None:
+            violations.append(Violation("unreadable_auth_options", "_collections", f"{name}: options are not JSON"))
+            continue
+        for path in _client_secret_paths(opts):
+            violations.append(Violation("oauth_client_secret", "_collections", f"{name}: non-empty {path}"))
+        for key, secret in _token_secrets(opts):
+            if secret in source_token_secrets:
+                violations.append(
+                    Violation(
+                        "source_token_secret", "_collections", f"{name}: {key} token secret copied from source DB"
+                    )
+                )
+    return violations
+
+
 def scan(
     db_path: str,
     *,
@@ -313,8 +405,12 @@ def scan(
     drop_list: tuple[str, ...] | list[str] = DROP_LIST_TABLES,
     camp_tokens: list[str] | None = None,
     name_scan_exclude: frozenset[str] = _NAME_SCAN_EXCLUDE,
+    source_token_secrets: Set[str] = frozenset(),
 ) -> list[Violation]:
-    """Return every leak Violation found in the artifact at ``db_path`` (empty == clean)."""
+    """Return every leak Violation found in the artifact at ``db_path`` (empty == clean).
+
+    ``source_token_secrets`` (build time, from ``read_auth_token_secrets`` on the
+    source DB) turns on check 10; checks 9 and 11 always run."""
     violations: list[Violation] = []
     deny_tokens = _denylist_token_set(denylist)
     camp_lower = [t.casefold() for t in (camp_tokens or []) if t]
@@ -398,6 +494,10 @@ def scan(
                 for tok in camp_lower:
                     if tok in folded:
                         violations.append(Violation("camp_token", "_params", f"{col}: matched camp token"))
+
+        # 9-11. _collections auth options: no OAuth2 client secret, no token secret
+        # shared with the source DB, and options readable enough to prove both.
+        violations.extend(auth_collection_violations(conn, source_token_secrets))
     finally:
         conn.close()
     return violations
@@ -417,13 +517,17 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - CLI wiring
 
     denylist: list[str] | None = None
     camp_tokens: list[str] | None = None
+    source_token_secrets: frozenset[str] = frozenset()
     if not args.artifact_only:
         if args.real_db:
             denylist = build_denylist_from_db(args.real_db)
+            source_token_secrets = read_auth_token_secrets(args.real_db)
         if args.branding:
             camp_tokens = build_camp_tokens(args.branding)
 
-    violations = scan(args.artifact, denylist=denylist, camp_tokens=camp_tokens)
+    violations = scan(
+        args.artifact, denylist=denylist, camp_tokens=camp_tokens, source_token_secrets=source_token_secrets
+    )
     if violations:
         print(f"LEAK SCAN FAILED — {len(violations)} violation(s):", file=sys.stderr)
         for v in violations:

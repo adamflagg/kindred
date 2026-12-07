@@ -8,9 +8,11 @@ Pipeline (never mutates the real DB — copies it via SQLite's backup API):
      lodging_* table (see LODGING_TABLE_PREFIX) and every aid_* table (see AID_TABLE_PREFIX)
   4. clear auth/system tables that carry real emails (users, _superusers, ...)
   5. anonymize PII (anonymizer); relabel + token-scrub brand language (debrand)
-  6. scrub _params (camp name / SMTP sender) and strip brand-token schema columns
+  6. scrub _params (camp name / SMTP sender), clear every auth collection's OAuth2
+     providers and rotate its token signing secrets, and strip brand-token schema columns
   7. VACUUM  <-- critical: physically purges deleted real rows from the file
-  8. build-time leak scan (real-value denylist + camp tokens + system-table emptiness);
+  8. build-time leak scan (real-value denylist + camp tokens + system-table emptiness +
+     no OAuth2 client secret and no token secret shared with the real DB);
      ABORT and write nothing if any violation is found
   9. gzip -> tests/fixtures/synthetic_pb/data.db.gz + MANIFEST.json
 
@@ -22,6 +24,7 @@ import argparse
 import gzip
 import hashlib
 import json
+import secrets
 import shutil
 import sqlite3
 import sys
@@ -215,6 +218,39 @@ def _scrub_params(conn: sqlite3.Connection) -> None:
     conn.execute("UPDATE _params SET value = ? WHERE id = ?", (json.dumps(settings), pid))
 
 
+def _scrub_auth_collection_options(conn: sqlite3.Connection) -> None:
+    """Remove the source environment's credentials from every auth collection.
+
+    PocketBase keeps them in ``_collections.options``, which the builder otherwise
+    copies verbatim: the OIDC provider config (``oauth2.providers[]``, including its
+    ``clientSecret``) and the token signing secrets (``authToken.secret`` and the
+    other ``*Token.secret`` keys). Providers are cleared and OAuth2 disabled; each
+    token secret is replaced with a fresh random value rather than blanked, because
+    PocketBase refuses a secret shorter than 30 characters and the fixture must
+    stay bootable. Durations and every other option are kept."""
+    if not _exists(conn, "_collections"):
+        return
+    rows = conn.execute("SELECT id, options FROM _collections WHERE type='auth'").fetchall()
+    for cid, raw in rows:
+        # Unparseable options are left as they are: scan_leaks reports them as
+        # unreadable_auth_options and the build refuses to write the artifact.
+        try:
+            options = json.loads(raw) if raw else {}
+        except TypeError, ValueError:
+            continue
+        if not isinstance(options, dict):
+            continue
+        oauth2 = options.get("oauth2")
+        if isinstance(oauth2, dict):
+            oauth2["providers"] = []
+            oauth2["enabled"] = False
+        for key in scan_leaks.AUTH_TOKEN_OPTION_KEYS:
+            token = options.get(key)
+            if isinstance(token, dict):
+                token["secret"] = secrets.token_hex(25)
+        conn.execute("UPDATE _collections SET options = ? WHERE id = ?", (json.dumps(options), cid))
+
+
 def _strip_brand_schema_columns(conn: sqlite3.Connection) -> None:
     """Rename brand-token columns out of the (empty) staff_applications physical schema so
     the camp name survives nowhere in the artifact — not even as a field identifier in the
@@ -253,13 +289,16 @@ def _row_counts(db_path: Path) -> dict[str, int]:
         conn.close()
 
 
-def _system_table_violations(db_path: Path, camp_tokens: list[str]) -> list[str]:
-    """Belt-and-suspenders for _-prefixed tables (scan_leaks skips them).
+def _system_table_violations(
+    db_path: Path, camp_tokens: list[str], source_token_secrets: frozenset[str] = frozenset()
+) -> list[str]:
+    """Belt-and-suspenders for _-prefixed tables (scan_leaks skips their cells).
 
     System tables hold schema/settings, not camper PII, so the name denylist would
     only false-match schema vocabulary (field names like 'city'/'staff'/'year').
-    We check two things that DO matter: auth tables are empty, and the distinctive
-    camp brand token is absent from _params/_collections.
+    We check what DOES matter: auth tables are empty, the distinctive camp brand
+    token is absent from _params/_collections, and no auth collection keeps an
+    OAuth2 client secret or a token secret from the source DB.
     """
     problems: list[str] = []
     conn = sqlite3.connect(db_path)
@@ -280,6 +319,7 @@ def _system_table_violations(db_path: Path, camp_tokens: list[str]) -> list[str]
                     for ct in camp_tokens:
                         if ct.casefold() in folded:
                             problems.append(f"{t}: camp token {ct!r} present")
+        problems.extend(str(v) for v in scan_leaks.auth_collection_violations(conn, source_token_secrets))
     finally:
         conn.close()
     return problems
@@ -339,9 +379,10 @@ def build(real_db: Path, out: Path, branding: Path) -> int:
     # latter renames the field name inside PB's _collections JSON metadata.
     debrand.scrub_tokens(str(scratch), camp_replacements + list(_BRAND_SCHEMA_COLUMN_RENAMES))
 
-    print("[6/9] scrubbing _params + brand-token schema columns")
+    print("[6/9] scrubbing _params, auth collection secrets + brand-token schema columns")
     conn = sqlite3.connect(scratch)
     _scrub_params(conn)
+    _scrub_auth_collection_options(conn)
     _strip_brand_schema_columns(conn)
     conn.commit()
     conn.close()
@@ -366,9 +407,15 @@ def build(real_db: Path, out: Path, branding: Path) -> int:
     pool = fixtures_pools.pool_tokens()
     deny_tokens = scan_leaks._denylist_token_set(denylist) - pool
     # camp_tokens derived from branding above (no hardcoded brand fallback).
+    source_token_secrets = scan_leaks.read_auth_token_secrets(str(real_db))
 
-    violations = scan_leaks.scan(str(scratch), denylist=list(deny_tokens), camp_tokens=camp_tokens)
-    sys_problems = _system_table_violations(scratch, camp_tokens)
+    violations = scan_leaks.scan(
+        str(scratch),
+        denylist=list(deny_tokens),
+        camp_tokens=camp_tokens,
+        source_token_secrets=source_token_secrets,
+    )
+    sys_problems = _system_table_violations(scratch, camp_tokens, source_token_secrets)
     if violations or sys_problems:
         print("\nLEAK SCAN FAILED — refusing to write artifact.", file=sys.stderr)
         for v in violations[:50]:

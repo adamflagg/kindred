@@ -21,6 +21,7 @@ import importlib
 import json
 import sqlite3
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -251,3 +252,148 @@ def test_subject_notes_are_emptied_from_the_synthetic_seed(scan_leaks_mod):
     builder empties every DROP_LIST_TABLES table and the leak gate fails if a
     row survives, so the table belongs on that list (board notes, 1500000189)."""
     assert "subject_notes" in scan_leaks_mod.DROP_LIST_TABLES
+
+
+# ---------------------------------------------------------------------------
+# _collections auth options: OAuth2 client secrets and token signing secrets
+# ---------------------------------------------------------------------------
+
+# Invented values only. Neither is a real credential.
+_INVENTED_CLIENT_SECRET = "INVENTED-CLIENT-SECRET-not-a-real-one-0002"
+_INVENTED_SOURCE_SECRET = "invented-source-token-secret-bbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+_TOKEN_KEYS = ("authToken", "passwordResetToken", "emailChangeToken", "verificationToken", "fileToken")
+
+
+def _source_auth_options(name: str, *, with_oauth: bool) -> dict[str, object]:
+    opts: dict[str, object] = {
+        k: {"duration": 3600, "secret": f"{_INVENTED_SOURCE_SECRET}-{name}-{k}"} for k in _TOKEN_KEYS
+    }
+    providers = (
+        [
+            {
+                "name": "oidc",
+                "clientId": "invented-client-id",
+                "clientSecret": _INVENTED_CLIENT_SECRET,
+                "authURL": "https://idp.example.com/authorize",
+            }
+        ]
+        if with_oauth
+        else []
+    )
+    opts["oauth2"] = {"enabled": with_oauth, "providers": providers, "mappedFields": {"name": "name"}}
+    opts["passwordAuth"] = {"enabled": True, "identityFields": ["email"]}
+    return opts
+
+
+def _add_collections_table(conn: sqlite3.Connection) -> None:
+    """A PB-like ``_collections`` table: users (OIDC configured), _superusers, and a
+    base collection whose options must pass through untouched."""
+    conn.execute("CREATE TABLE _collections (id TEXT PRIMARY KEY, name TEXT, type TEXT, options JSON)")
+    conn.executemany(
+        "INSERT INTO _collections (id, name, type, options) VALUES (?, ?, ?, ?)",
+        [
+            ("c_users", "users", "auth", json.dumps(_source_auth_options("users", with_oauth=True))),
+            ("c_super", "_superusers", "auth", json.dumps(_source_auth_options("_superusers", with_oauth=False))),
+            ("c_persons", "persons", "base", json.dumps({"note": "base options stay as they are"})),
+        ],
+    )
+
+
+def _auth_options_by_name(conn: sqlite3.Connection) -> dict[str, dict[str, Any]]:
+    return {n: json.loads(o) for n, o in conn.execute("SELECT name, options FROM _collections WHERE type='auth'")}
+
+
+def test_scrub_auth_collection_options_clears_oauth_and_rotates_secrets(build_mod, tmp_path):
+    conn = sqlite3.connect(tmp_path / "scratch.db")
+    _add_collections_table(conn)
+    before = _auth_options_by_name(conn)
+
+    build_mod._scrub_auth_collection_options(conn)
+
+    after = _auth_options_by_name(conn)
+    seen: set[str] = set()
+    for name, opts in after.items():
+        assert opts["oauth2"]["providers"] == [], f"{name}: oauth2 providers must be cleared"
+        assert opts["oauth2"]["enabled"] is False, f"{name}: oauth2 must be disabled"
+        for key in _TOKEN_KEYS:
+            new = opts[key]["secret"]
+            assert new != before[name][key]["secret"], f"{name}.{key}: secret was not rotated"
+            # PocketBase rejects a token secret shorter than 30 characters.
+            assert isinstance(new, str), f"{name}.{key}: rotated secret must be a string"
+            assert len(new) >= 30, f"{name}.{key}: rotated secret too short"
+            seen.add(new)
+            assert opts[key]["duration"] == before[name][key]["duration"], "token duration must be kept"
+        assert opts["passwordAuth"] == before[name]["passwordAuth"], "unrelated options must be kept"
+    assert len(seen) == 2 * len(_TOKEN_KEYS), "every rotated secret must be distinct"
+
+    (base_opts,) = conn.execute("SELECT options FROM _collections WHERE name='persons'").fetchone()
+    assert json.loads(base_opts) == {"note": "base options stay as they are"}
+    conn.close()
+
+
+def test_system_table_violations_flag_surviving_client_secret(build_mod, tmp_path):
+    db = tmp_path / "scratch.db"
+    conn = sqlite3.connect(db)
+    _add_collections_table(conn)
+    conn.commit()
+    conn.close()
+
+    problems = build_mod._system_table_violations(db, ["Camp Wildwood"])
+    assert any("client" in p.lower() and "secret" in p.lower() for p in problems), problems
+    assert not any(_INVENTED_CLIENT_SECRET in p for p in problems), "a problem echoed the secret"
+
+
+def test_system_table_violations_flag_token_secret_copied_from_source(build_mod, scan_leaks_mod, tmp_path):
+    source = tmp_path / "source.db"
+    conn = sqlite3.connect(source)
+    _add_collections_table(conn)
+    conn.commit()
+    conn.close()
+    artifact = tmp_path / "artifact.db"
+    conn = sqlite3.connect(artifact)
+    _add_collections_table(conn)
+    # Clear only the OAuth provider: the token secrets are still the source's.
+    for cid, opts in conn.execute("SELECT id, options FROM _collections WHERE type='auth'").fetchall():
+        o = json.loads(opts)
+        o["oauth2"] = {"enabled": False, "providers": []}
+        conn.execute("UPDATE _collections SET options=? WHERE id=?", (json.dumps(o), cid))
+    conn.commit()
+    conn.close()
+
+    source_secrets = scan_leaks_mod.read_auth_token_secrets(str(source))
+    problems = build_mod._system_table_violations(artifact, ["Camp Wildwood"], source_secrets)
+    assert len([p for p in problems if "token secret" in p.lower()]) == 2 * len(_TOKEN_KEYS), problems
+    assert not any(_INVENTED_SOURCE_SECRET in p for p in problems), "a problem echoed the secret"
+
+
+def test_build_strips_oauth_client_secret_and_rotates_token_secrets(build_mod, scan_leaks_mod, tmp_path):
+    """End to end: a source DB with OIDC configured on users yields an artifact with
+    no OAuth provider, no client secret, and no token secret shared with the source,
+    and the artifact-only leak scan (what pre-commit and CD run) passes on it."""
+    real_db = tmp_path / "fake_real_data.db"
+    _make_lodging_fixture_db(real_db)
+    conn = sqlite3.connect(real_db)
+    _add_collections_table(conn)
+    conn.commit()
+    conn.close()
+    source_secrets = scan_leaks_mod.read_auth_token_secrets(str(real_db))
+    assert len(source_secrets) == 2 * len(_TOKEN_KEYS)
+
+    branding = _write_branding(tmp_path / "branding.local.json", {"camp_name": "Camp Wildwood"})
+    out = tmp_path / "out" / "data.db.gz"
+    assert build_mod.build(real_db, out, branding) == 0
+
+    raw = gzip.decompress(out.read_bytes())
+    assert _INVENTED_CLIENT_SECRET.encode() not in raw, "client secret survived in the artifact bytes"
+    assert _INVENTED_SOURCE_SECRET.encode() not in raw, "a source token secret survived in the artifact bytes"
+
+    artifact = tmp_path / "artifact.db"
+    conn = _read_gzipped_sqlite(out, artifact)
+    try:
+        for name, opts in _auth_options_by_name(conn).items():
+            assert opts["oauth2"]["providers"] == [], name
+            for key in _TOKEN_KEYS:
+                assert opts[key]["secret"] not in source_secrets, f"{name}.{key} kept the source secret"
+    finally:
+        conn.close()
+    assert scan_leaks_mod.scan(str(artifact), denylist=None) == []
