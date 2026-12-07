@@ -440,7 +440,12 @@ func reconcileStrandedAssignments(app core.App, year int, stats *Stats, dryRun b
 			})
 		}
 		strandedProd := findStrandedAssignments(validPairs, plannedSessions, prodCandidates)
-		orphanProd := findEnrollmentOrphans(enrolledSessions, enrolledPairs, prodCandidates)
+		// Bunk staff have no attendee row by design, so "not enrolled" is not a
+		// signal for them. Their assignments are retained on purpose (they record
+		// who worked which bunks), so they stay out of the ENROLLMENT-orphan count
+		// only; a staff row whose bunk lost its plan is still stranded above.
+		orphanProd := findEnrollmentOrphans(enrolledSessions, enrolledPairs,
+			dropBunkStaff(app, year, prodCandidates))
 		flaggedProd := dedupeByRecordID(strandedProd, orphanProd)
 		stats.ProdAuditWarnings = len(flaggedProd)
 		if len(flaggedProd) > 0 {
@@ -471,6 +476,46 @@ func reconcileStrandedAssignments(app core.App, year int, stats *Stats, dryRun b
 		"errors", stats.Errors,
 	)
 	return nil
+}
+
+// dropBunkStaff returns candidates minus those held by the year's bunk staff
+// (staff.bunk_staff = true, matched to persons by CampMinder id, the way
+// BunkAssignmentsSync.loadMappings identifies them). Read-only. If the staff
+// lookup fails it returns the candidates unchanged: this feeds an observe-only
+// audit, and over-reporting is the safe failure.
+func dropBunkStaff(app core.App, year int, candidates []strandedCandidate) []strandedCandidate {
+	staff, err := app.FindRecordsByFilter("staff", fmt.Sprintf("bunk_staff = true && year = %d", year), "", 0, 0)
+	if err != nil {
+		slog.Warn("stranded_assignment_cleanup: bunk staff lookup failed; staff rows left in audit", "error", err)
+		return candidates
+	}
+	staffCMIDs := make(map[int]bool, len(staff))
+	for _, st := range staff {
+		if id := st.GetInt("person_id"); id > 0 {
+			staffCMIDs[id] = true
+		}
+	}
+	if len(staffCMIDs) == 0 {
+		return candidates
+	}
+	persons, err := app.FindRecordsByFilter("persons", fmt.Sprintf("year = %d", year), "", 0, 0)
+	if err != nil {
+		slog.Warn("stranded_assignment_cleanup: persons lookup failed; staff rows left in audit", "error", err)
+		return candidates
+	}
+	staffPBIDs := make(map[string]bool, len(staffCMIDs))
+	for _, p := range persons {
+		if staffCMIDs[p.GetInt("cm_id")] {
+			staffPBIDs[p.Id] = true
+		}
+	}
+	kept := make([]strandedCandidate, 0, len(candidates))
+	for _, c := range candidates {
+		if !staffPBIDs[c.PersonID] {
+			kept = append(kept, c)
+		}
+	}
+	return kept
 }
 
 // reconcileLodgingOrphans is #2028's weekend mirror of the enrollment-orphan
