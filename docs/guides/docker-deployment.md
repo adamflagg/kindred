@@ -348,7 +348,14 @@ docker pull ghcr.io/adamflagg/kindred-init:1.2.0
 ### Authentication
 
 - PocketBase OAuth2 auto-configures from OIDC_ISSUER
-- All API routes require authentication
+- All API routes require authentication. The API accepts the PocketBase auth token the
+  dashboard sends. It also accepts provider-issued JWTs, but only when the api container has
+  `OIDC_CLIENT_ID`, and then only tokens whose audience is that client id. Without it the API
+  takes PocketBase tokens only, which is all the dashboard needs. If your deployment's compose
+  differs from this repo's, pass `OIDC_CLIENT_ID` to the api service there too.
+- Admin and permissions come from the user's PocketBase `users` record (the provider-token
+  path finds it through the user's `oidc` sign-in link, never by email). A token for someone
+  with no record gets no access, whatever groups it claims.
 - Admin UI requires superuser credentials
 
 ### Best Practices

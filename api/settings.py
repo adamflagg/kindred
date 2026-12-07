@@ -65,7 +65,10 @@ class Settings(BaseSettings):
     )
     admin_group_name: str = Field(
         default="admin",
-        description="Name of the admin group in OIDC claims",
+        description=(
+            "Admin group name. Not used for authorization by the API: is_admin comes only from the "
+            "PocketBase users record, which PocketBase sets from its own ADMIN_GROUP_NAME at sign-in"
+        ),
     )
     skip_pb_auth: bool = Field(
         default=False,
