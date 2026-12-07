@@ -289,7 +289,9 @@ def price_request(item: RequestToPrice, rules: AidRules | None) -> PricedRequest
             ):
                 # A household whose two applications differ has no income to price from, so the calculator also says
                 # income_missing: the same root cause shown as a second bar. Only the conflict shows, and it clears
-                # when staff enter the income to use. A released conflict explains nothing, so the reason shows again.
+                # when staff enter the income to use. The conflict is UNRELEASABLE (holds.py), so released_holds never
+                # names it today; the check mirrors the hold test below, so income_missing is hidden only while the
+                # conflict is itself one of the holds.
                 issues = [i for i in issues if i.code != "income_missing"]
     holds = tuple(
         i for i in issues if i.severity in _UNPRICEABLE or (i.severity == "hold" and i.code not in item.released_holds)

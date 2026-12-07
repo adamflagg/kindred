@@ -115,6 +115,16 @@ def _without_undone(events: Sequence[DecisionEvent]) -> list[DecisionEvent]:
     return [e for e in events if e.id not in undone]
 
 
+def _standing_posts(events: Sequence[DecisionEvent], until: date) -> dict[tuple[str, int], bool]:
+    """Each round's standing at the end of `until`: True when its latest post or unpost recorded by then is a post.
+    Families helped and development's awards both replay a round this way, so the two cannot drift apart."""
+    standing: dict[tuple[str, int], bool] = {}
+    for event in sorted(events, key=lambda e: (e.created, e.id)):
+        if event.kind in ("post", "unpost") and _day(event.created) <= until:
+            standing[(event.request_id, event.round)] = event.kind == "post"
+    return standing
+
+
 def _recorded_day(row: RegisterRow) -> date:
     # _live_grants keeps only dated rows
     return _day(row.recorded_at) if row.recorded_at is not None else date.min
@@ -171,14 +181,10 @@ def _finance(
         """Households with a posting standing at the end of `until`: a round's latest post or unpost recorded by then
         decides it (an undone tick is not help, a re-tick is), and a request whose posted money CampMinder had
         reversed by then (D54) is not helped either."""
-        standing: dict[tuple[str, int], bool] = {}
-        for e in sorted(history, key=lambda e: (e.created, e.id)):
-            if e.kind in ("post", "unpost") and _day(e.created) <= until:
-                standing[(e.request_id, e.round)] = e.kind == "post"
         return len(
             {
                 request_household.get(request_id, request_id)
-                for (request_id, _), posted in standing.items()
+                for (request_id, _), posted in _standing_posts(history, until).items()
                 if posted and not ((day := reversed_on.get(request_id)) is not None and day <= until)
             }
         )
@@ -204,12 +210,8 @@ def _awards_by(
     """The headline's Grants/Awards (reports.development.Awards: each attendee and session once, any aid) over what
     was known by the end of `until`: the posts standing then (a round's latest post or undo recorded by then), on
     their request's camper and session, and the outside grants recorded by then."""
-    standing: dict[tuple[str, int], bool] = {}
-    for event in sorted(events, key=lambda e: (e.created, e.id)):
-        if event.kind in ("post", "unpost") and _day(event.created) <= until:
-            standing[(event.request_id, event.round)] = event.kind == "post"
     awards = Awards()
-    for (request_id, _), posted in standing.items():
+    for (request_id, _), posted in _standing_posts(events, until).items():
         request = requests.get(request_id)
         if posted and request is not None:
             awards.add(None, request.person_cm_id, request.household_cm_id, request.session_cm_id)

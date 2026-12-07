@@ -119,8 +119,10 @@ def test_an_unsettled_income_conflict_is_one_hold_not_two() -> None:
 
 
 def test_a_released_income_conflict_lets_the_missing_income_show_again() -> None:
-    """Only a conflict still holding explains the missing figure: once staff release it, a request with no income
-    is stopped by income_missing itself, and that reason must not be hidden."""
+    """Only a conflict still holding explains the missing figure: if the conflict were released, a request with no
+    income is stopped by income_missing itself, and that reason must not be hidden. Staff cannot release the conflict
+    today (it is UNRELEASABLE in holds.py, so with_holds never passes it); this pins that the filter follows the hold
+    test, should that change."""
     conflict = CalcIssue(code="household_income_conflict", severity="hold", message="The applications differ")
     priced = price_request(
         item(
