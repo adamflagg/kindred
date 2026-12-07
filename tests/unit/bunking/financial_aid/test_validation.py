@@ -1,5 +1,6 @@
 """Policy checks over a structurally valid document: errors block approval, warnings inform."""
 
+from datetime import date
 from decimal import Decimal
 
 import pytest
@@ -765,23 +766,14 @@ def test_no_reserve_or_amount_code_survives() -> None:
     assert not codes & {"mixed_pool_kinds", "pool_amounts_not_total", "unknown_reserve_pool", "reserves_exceed_pool"}
 
 
-# --- stages and milestones ------------------------------------------------------------
+# --- milestones ------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    ("earlier", "later"),
-    [
-        ("milestones.application_deadline", "milestones.r1_run"),
-        ("milestones.r1_run", "milestones.response_deadline"),
-        ("milestones.r2_window_start", "milestones.r2_window_end"),
-        ("milestones.r3_window_start", "milestones.r3_window_end"),
-    ],
-)
-def test_milestones_run_forward(earlier: str, later: str) -> None:
-    rules = with_levers(fictional_rules(), {earlier: "2031-07-01", later: "2031-06-01"})
-    report = validate_rules(rules)
-    assert ("milestones_out_of_order", later) in {(e.code, e.path) for e in report.errors}
-    assert {e.code for e in report.errors} == {"milestones_out_of_order"}
+def test_the_application_deadline_alone_completes_the_dates() -> None:
+    """Owner 2026-12-07: the deadline is the one date a season sets, and it alone leaves the rules complete."""
+    rules = with_lever(fictional_rules(), "milestones.application_deadline", "2031-01-15")
+    assert rules.milestones.model_dump() == {"application_deadline": date(2031, 1, 15)}
+    assert validate_rules(rules).errors == []
 
 
 # --- final review minors ----------------------------------------------------------------

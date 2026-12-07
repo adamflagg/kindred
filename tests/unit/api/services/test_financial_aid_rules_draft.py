@@ -640,10 +640,10 @@ async def test_the_approved_read_stays_on_the_approved_version_while_a_draft_is_
 @pytest.mark.asyncio
 async def test_a_season_description_section_edited_in_a_draft_stays_readable() -> None:
     service = await _approved_v1(FakeStore())
-    moved = with_lever(fictional_rules(), "milestones.r1_run", "2031-03-02")
+    moved = with_lever(fictional_rules(), "milestones.application_deadline", "2031-02-02")
     await service.save_sections(2031, 1, moved, actor=TREASURER)  # v2: milestones draft
     milestones = {s.section: s for s in (await service.approved_view(2031)).sections}["milestones"]
-    assert (milestones.version, milestones.content["r1_run"]) == (1, "2031-03-01")  # type: ignore[index]
+    assert (milestones.version, milestones.content["application_deadline"]) == (1, "2031-02-01")  # type: ignore[index]
 
 
 @pytest.mark.asyncio

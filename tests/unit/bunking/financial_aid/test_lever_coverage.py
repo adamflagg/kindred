@@ -20,22 +20,14 @@ _HERE = Path(__file__).parent
 _NOT_LEVERS = {"schema_version", "year"}
 
 # Levers that nothing in this sub-project READS. Validation may check their shape or
-# their consistency (pools summing to 100%, milestones in order), and test_schema.py
+# their consistency (pools summing to 100%), and test_schema.py
 # proves a bad value is refused, but no award, trace or lookup changes when they do --
 # so there is no behaviour to test yet. Each was verified by grep outside schema.py and
 # validation.py (final review, 2026-09-25). Unlike _NOT_LEVERS (never meaningfully
 # changeable, like a schema version number), each WILL become a normal lever once
 # something reads it: the sub-project that wires one must delete its entry here and add
 # a behavioural test, the same as any other lever.
-_SP10 = "sub-project 10 (decisions, stages and rounds) reads it; the calculator does not"
 _WIRED_BY_LATER_SUBPROJECT: dict[str, str] = {
-    "milestones.application_deadline": _SP10,
-    "milestones.r1_run": _SP10,
-    "milestones.response_deadline": _SP10,
-    "milestones.r2_window_start": _SP10,
-    "milestones.r2_window_end": _SP10,
-    "milestones.r3_window_start": _SP10,
-    "milestones.r3_window_end": _SP10,
     "awards.rounding": (
         "no sub-project yet: it allows one value, and the calculator always rounds half up "
         "(money.round_dollars); whoever adds a second value must read it"
@@ -102,7 +94,7 @@ def test_the_lever_list_reaches_every_section() -> None:
         "awards.decision_types.*.extra_amount",
         "budget.pools.*.share_pct",
         "quality_checks.checks.*.threshold",
-        "milestones.r3_window_end",
+        "milestones.application_deadline",
     ):
         assert expected in levers
     assert len(levers) >= 75

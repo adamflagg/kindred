@@ -284,12 +284,6 @@ const LABELS: Readonly<Record<string, string>> = {
   enabled: 'On',
   severity: 'Severity',
   application_deadline: 'Application deadline',
-  r1_run: 'Round 1 run',
-  response_deadline: 'Response deadline',
-  r2_window_start: 'Round 2 opens',
-  r2_window_end: 'Round 2 closes',
-  r3_window_start: 'Round 3 opens',
-  r3_window_end: 'Round 3 closes',
 }
 
 const MONEY_KEYS: ReadonlySet<string> = new Set([
@@ -318,15 +312,7 @@ const PERCENT_KEYS: ReadonlySet<string> = new Set([
   'max_total_pct_of_cost',
   'share_pct',
 ])
-const DATE_KEYS: ReadonlySet<string> = new Set([
-  'application_deadline',
-  'r1_run',
-  'response_deadline',
-  'r2_window_start',
-  'r2_window_end',
-  'r3_window_start',
-  'r3_window_end',
-])
+const DATE_KEYS: ReadonlySet<string> = new Set(['application_deadline'])
 
 export type SettingUnit = 'money' | 'percent' | 'date' | 'plain'
 

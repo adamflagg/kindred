@@ -16,6 +16,7 @@ from bunking.financial_aid.rules.schema import (
     EquityCriterion,
     EquitySection,
     IncomeSection,
+    MilestonesSection,
     ProgramProfile,
     QualityCheck,
     R1Percent,
@@ -352,3 +353,19 @@ def test_stages_is_no_longer_a_section() -> None:
     """The cull leaves thirteen sections."""
     assert "stages" not in SECTION_NAMES
     assert len(SECTION_NAMES) == 13
+
+
+RETIRED_DATES = ("r1_run", "response_deadline", "r2_window_start", "r2_window_end", "r3_window_start", "r3_window_end")
+
+
+def test_the_application_deadline_is_the_only_date() -> None:
+    """Owner 2026-12-07: nothing read the six round dates (Rounds 2 and 3 run together and end with the season)."""
+    assert set(MilestonesSection.model_fields) == {"application_deadline"}
+
+
+def test_a_stored_document_with_the_retired_round_dates_loads_and_never_writes_them() -> None:
+    """Saved versions still carry the six dates: they are popped on load, and the deadline survives."""
+    doc = fictional_rules_json()
+    doc["milestones"] = {"application_deadline": "2031-02-01"} | dict.fromkeys(RETIRED_DATES, "2031-03-01")
+    dumped = AidRules.model_validate(doc).model_dump(mode="json")
+    assert dumped["milestones"] == {"application_deadline": "2031-02-01"}

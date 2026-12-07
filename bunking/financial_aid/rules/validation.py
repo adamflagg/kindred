@@ -167,7 +167,6 @@ def validate_rules(rules: AidRules, context: ValidationContext | None = None) ->
     _check_cost(rules, context, issues)
     _check_grants(rules, issues)
     _check_budget(rules, issues)
-    _check_milestones(rules, issues)
     _check_quality_checks(rules, issues)
     return ValidationReport(issues=issues.items)
 
@@ -749,22 +748,6 @@ def _check_budget(rules: AidRules, issues: _Issues) -> None:
         issues.error(
             "budget", "pool_shares_not_100", "budget.pools", f"Pool shares sum to {total.normalize():f}%, not 100%"
         )
-
-
-_MILESTONE_ORDER: tuple[tuple[str, str], ...] = (
-    ("application_deadline", "r1_run"),
-    ("r1_run", "response_deadline"),
-    ("r2_window_start", "r2_window_end"),
-    ("r3_window_start", "r3_window_end"),
-)
-
-
-def _check_milestones(rules: AidRules, issues: _Issues) -> None:
-    milestones = rules.milestones
-    for earlier, later in _MILESTONE_ORDER:
-        a, b = getattr(milestones, earlier), getattr(milestones, later)
-        if a is not None and b is not None and a > b:
-            issues.error("milestones", "milestones_out_of_order", f"milestones.{later}", f"{later} is before {earlier}")
 
 
 # Checks that compare against a threshold, and cannot fire without one.

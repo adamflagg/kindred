@@ -292,15 +292,7 @@ def fictional_rules_json() -> dict[str, Any]:
                 "family_cost_missing": {"severity": "hold"},
             }
         },
-        "milestones": {
-            "application_deadline": "2031-02-01",
-            "r1_run": "2031-03-01",
-            "response_deadline": "2031-03-20",
-            "r2_window_start": "2031-03-01",
-            "r2_window_end": "2031-06-30",
-            "r3_window_start": "2031-05-01",
-            "r3_window_end": "2031-08-15",
-        },
+        "milestones": {"application_deadline": "2031-02-01"},
     }
 
 

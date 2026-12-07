@@ -578,13 +578,19 @@ class QualityChecksSection(RulesModel):
 
 
 class MilestonesSection(RulesModel):
+    """The season's one date. The application deadline is the default "received through" date for reports and
+    what-ifs, the arrival curve's anchor and the Round 1 phase cut (D155)."""
+
     application_deadline: date | None = None
-    r1_run: date | None = None
-    response_deadline: date | None = None
-    r2_window_start: date | None = None
-    r2_window_end: date | None = None
-    r3_window_start: date | None = None
-    r3_window_end: date | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _culled(cls, data: Any) -> Any:
+        # Owner 2026-12-07: nothing read the round dates. Rounds 2 and 3 run side by side and end with the season,
+        # so they have no window of their own; Round 1's run and response dates drove nothing either.
+        return _without(
+            data, "r1_run", "response_deadline", "r2_window_start", "r2_window_end", "r3_window_start", "r3_window_end"
+        )
 
 
 # --- the document ---------------------------------------------------------------------

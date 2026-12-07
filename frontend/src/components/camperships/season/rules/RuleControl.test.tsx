@@ -89,7 +89,7 @@ describe('RuleControl', () => {
   it('boxes a date and a picker', () => {
     render(
       <RuleControl
-        path={['r1_run']}
+        path={['application_deadline']}
         value={null}
         spec={{ kind: 'date' }}
         raw=""
@@ -97,13 +97,13 @@ describe('RuleControl', () => {
         onChange={vi.fn()}
       />
     )
-    expect(screen.getByLabelText('Round 1 run')).toHaveAttribute('type', 'date')
+    expect(screen.getByLabelText('Application deadline')).toHaveAttribute('type', 'date')
   })
 
   it('a milestone date uses the kit date token, so its calendar icon follows dark mode', () => {
     render(
       <RuleControl
-        path={['r1_run']}
+        path={['application_deadline']}
         value={null}
         spec={{ kind: 'date' }}
         raw=""
@@ -112,7 +112,7 @@ describe('RuleControl', () => {
       />
     )
     // CS_FIELD has no dark color-scheme, which left the native calendar icon dim in dark mode (#3147 scan).
-    expect(screen.getByLabelText('Round 1 run')).toHaveClass(...CS_DATE_FIELD.split(' '))
+    expect(screen.getByLabelText('Application deadline')).toHaveClass(...CS_DATE_FIELD.split(' '))
   })
 
   it('shows a fraction as a percent and sends it back as a fraction', () => {
@@ -138,7 +138,7 @@ describe('RuleControl', () => {
   it('names a box problem in amber', () => {
     render(
       <RuleControl
-        path={['r1_run']}
+        path={['application_deadline']}
         value={null}
         spec={{ kind: 'date' }}
         raw="x"
