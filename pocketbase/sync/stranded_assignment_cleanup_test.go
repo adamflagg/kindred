@@ -1512,3 +1512,58 @@ func TestStrandedAssignmentCleanup_ProdAuditExcludesBunkStaff(t *testing.T) {
 		t.Errorf("staff row must be retained: %v", err)
 	}
 }
+
+// The staff exclusion is narrow: only people flagged bunk_staff for the year
+// leave the enrollment-orphan count, and a staff row whose bunk lost its plan
+// is still stranded.
+func TestStrandedAssignmentCleanup_ProdAuditStaffExclusionIsNarrow(t *testing.T) {
+	t.Parallel()
+	app, err := pbtests.NewTestApp()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer app.Cleanup()
+	setupStrandedCollections(t, app)
+
+	staffCol := core.NewBaseCollection("staff")
+	staffCol.Fields.Add(&core.NumberField{Name: "person_id"})
+	staffCol.Fields.Add(&core.BoolField{Name: "bunk_staff"})
+	staffCol.Fields.Add(&core.NumberField{Name: "year"})
+	if err = app.Save(staffCol); err != nil {
+		t.Fatal(err)
+	}
+
+	sess := saveRec(t, app, "camp_sessions", map[string]any{"cm_id": 100, "year": 2026})
+	bunk := saveRec(t, app, "bunks", map[string]any{"cm_id": 1, "name": "G-Bet", "year": 2026})
+	planless := saveRec(t, app, "bunks", map[string]any{"cm_id": 2, "name": "G-Gimel", "year": 2026})
+	bunkStaffer := saveRec(t, app, "persons", map[string]any{"cm_id": 9101, "year": 2026})
+	notBunkStaff := saveRec(t, app, "persons", map[string]any{"cm_id": 9102, "year": 2026})
+	otherYearStaff := saveRec(t, app, "persons", map[string]any{"cm_id": 9103, "year": 2026})
+	enrolled := saveRec(t, app, "persons", map[string]any{"cm_id": 9002, "year": 2026})
+	saveRec(t, app, "staff", map[string]any{"person_id": 9101, "bunk_staff": true, "year": 2026})
+	saveRec(t, app, "staff", map[string]any{"person_id": 9102, "bunk_staff": false, "year": 2026})
+	saveRec(t, app, "staff", map[string]any{"person_id": 9103, "bunk_staff": true, "year": 2025})
+	saveRec(t, app, "bunk_plans", map[string]any{"bunk": bunk.Id, "session": sess.Id, "year": 2026})
+	saveRec(t, app, "attendees", map[string]any{"person": enrolled.Id, "session": sess.Id, "status_id": 2, "year": 2026})
+	// Stranded: staff row on a bunk with no plan in a planned session.
+	saveRec(t, app, "bunk_assignments", map[string]any{
+		"person": bunkStaffer.Id, "session": sess.Id, "bunk": planless.Id, "year": 2026,
+	})
+	// Orphans: not bunk staff this year (flag false / staff row from another year).
+	saveRec(t, app, "bunk_assignments", map[string]any{
+		"person": notBunkStaff.Id, "session": sess.Id, "bunk": bunk.Id, "year": 2026,
+	})
+	saveRec(t, app, "bunk_assignments", map[string]any{
+		"person": otherYearStaff.Id, "session": sess.Id, "bunk": bunk.Id, "year": 2026,
+	})
+
+	svc := NewStrandedAssignmentCleanupSync(app)
+	svc.SetYear(2026)
+	if err = svc.Sync(context.Background()); err != nil {
+		t.Fatalf("Sync: %v", err)
+	}
+
+	if svc.Stats.ProdAuditWarnings != 3 {
+		t.Errorf("want 3 warnings (stranded staff row + two non-bunk-staff orphans), got %d", svc.Stats.ProdAuditWarnings)
+	}
+}
