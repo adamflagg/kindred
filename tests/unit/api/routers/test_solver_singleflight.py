@@ -438,7 +438,7 @@ class TestScenarioSolverSingleFlight:
         shared_solver_runs: dict[str, Any] = {}
 
         with _scenario_client(shared_solver_runs) as client:
-            resp = client.post("/api/scenarios/test-scenario-uuid/solve")
+            resp = client.post("/api/scenarios/testscenariouui/solve")
 
         assert resp.status_code == 200, f"Expected 200 on first call: {resp.status_code}: {resp.text}"
         # After a successful solve kick-off, exactly one entry must be in solver_runs
@@ -527,7 +527,7 @@ class TestScenarioSolverSingleFlight:
         }
 
         with _scenario_client(solver_runs_state) as client:
-            resp = client.post("/api/scenarios/new-scenario-uuid/solve")
+            resp = client.post("/api/scenarios/newscenariouuid/solve")
 
         assert resp.status_code == 409, (
             f"Expected 409 — scenario endpoint must guard against duplicate runs. Got {resp.status_code}: {resp.text}"
@@ -542,7 +542,7 @@ class TestScenarioSolverSingleFlight:
         solver_runs_state: dict[str, Any] = {}
 
         with _scenario_client(solver_runs_state) as client:
-            resp = client.post("/api/scenarios/new-scenario-uuid/solve")
+            resp = client.post("/api/scenarios/newscenariouuid/solve")
 
         assert resp.status_code == 200, (
             f"Expected 200 — no existing run should allow the scenario solve. Got {resp.status_code}: {resp.text}"

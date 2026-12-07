@@ -20,7 +20,7 @@ import httpx
 import pytest
 from pocketbase.errors import ClientResponseError
 
-from api.services.pb_superuser_client import SuperuserPocketBase
+from api.services.pb_superuser_client import RefusedRecordPathError, SuperuserPocketBase
 
 EMAIL = "admin@example.com"
 PASSWORD = "fictional-password"
@@ -328,3 +328,87 @@ class TestAuthenticate:
 
         assert client.auth_store.token == NEW
         assert fake.auth_calls == 1
+
+
+# --- The record-path guard ------------------------------------------------------------------------------------------
+#
+# The SDK puts a record id into ``/api/collections/<c>/records/<id>`` with urllib.parse.quote, which keeps '.', and
+# httpx removes dot segments, so an id of '..' would send the superuser's request to the collection's own endpoint --
+# a schema read, update or delete. The client refuses such a request before anything goes on the wire.
+
+
+def _recording_client() -> tuple[SuperuserPocketBase, list[tuple[str, str]]]:
+    sent: list[tuple[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append((request.method, request.url.path))
+        return httpx.Response(200, json={"id": "abcdefghij12345", "collectionId": "c", "collectionName": "x"})
+
+    client = SuperuserPocketBase(
+        "http://pb.test", credentials=lambda: (EMAIL, PASSWORD), transport=httpx.MockTransport(handler)
+    )
+    client.auth_store.save(OLD, None)
+    return client, sent
+
+
+NOT_RECORD_IDS = ["..", ".", "", "%2E%2E", ".%2E", "abc", "abcdefghij12345/..", "../geo_overrides", "ABCDEFGHIJ12345"]
+
+
+class TestRecordPathGuard:
+    @pytest.mark.parametrize("record_id", NOT_RECORD_IDS)
+    def test_get_update_and_delete_refuse_an_id_that_is_not_a_record_id(self, record_id: str) -> None:
+        client, sent = _recording_client()
+        records = client.collection("geo_overrides")
+
+        for call in (
+            lambda: records.get_one(record_id),
+            lambda: records.update(record_id, {"listRule": ""}),
+            lambda: records.delete(record_id),
+        ):
+            with pytest.raises(RefusedRecordPathError) as refused:
+                call()
+            # A 404, so a caller that treats a missing record by status treats this the same way.
+            assert refused.value.status == 404
+            assert isinstance(refused.value, ClientResponseError)
+
+        assert sent == []
+
+    def test_a_record_id_goes_through(self) -> None:
+        client, sent = _recording_client()
+
+        client.collection("geo_overrides").update("abcdefghij12345", {"name": "x"})
+
+        assert sent == [("PATCH", "/api/collections/geo_overrides/records/abcdefghij12345")]
+
+    @pytest.mark.parametrize(
+        "path",
+        [
+            "/api/collections/geo_overrides/records/..",
+            "/api/collections/geo_overrides/../settings",
+            "/api/collections/geo_overrides/records/%2e%2E",
+            "/api/collections/geo_overrides/records/./x",
+            "/api/collections/geo_overrides/records/..?expand=x",
+        ],
+    )
+    def test_a_raw_path_with_a_dot_segment_is_refused(self, path: str) -> None:
+        client, sent = _recording_client()
+
+        with pytest.raises(RefusedRecordPathError):
+            client.send(path, {"method": "PATCH", "body": {}})
+        with pytest.raises(RefusedRecordPathError):
+            client.send_raw(path, {"method": "GET"})
+
+        assert sent == []
+
+    def test_paths_that_name_no_record_are_untouched(self) -> None:
+        client, sent = _recording_client()
+
+        client.send("/api/collections/geo_overrides/records", {"method": "GET"})
+        client.send("/api/collections/geo_overrides/records", {"method": "POST", "body": {}})
+        client.send(REFRESH_PATH, {"method": "POST"})
+
+        assert [path for _, path in sent] == [
+            "/api/collections/geo_overrides/records",
+            "/api/collections/geo_overrides/records",
+            REFRESH_PATH,
+        ]

@@ -376,6 +376,7 @@ from bunking.financial_aid.scenarios import (
     round2_by_tier_totals,
 )
 from bunking.logging_config import get_logger
+from bunking.pb_ids import PBRecordId
 from bunking.rbac.dependencies import require_admin, require_any_permission, require_permission
 from bunking.rbac.permissions import Permission
 
@@ -614,14 +615,14 @@ async def _open_season_of_year(year: _Year) -> None:
     await _refuse_done(year)
 
 
-async def _open_season_of_request(request_id: Annotated[str, Path(min_length=1, max_length=15)]) -> None:
+async def _open_season_of_request(request_id: PBRecordId) -> None:
     """A write keyed by a request: the request's own season. No such request: the write answers its own 404."""
     year = await dependencies.aid_record_year(AID_REQUESTS, request_id)
     if year is not None:
         await _refuse_done(year)
 
 
-async def _open_season_of_link(link_id: str) -> None:
+async def _open_season_of_link(link_id: PBRecordId) -> None:
     """A household link's delete: the link's own season."""
     year = await dependencies.aid_record_year(AID_HOUSEHOLD_LINKS, link_id)
     if year is not None:
@@ -791,7 +792,7 @@ async def use_aid_form(
 @router.post("/requests/{request_id}/session", response_model=RequestOut, dependencies=[_OPEN_REQUEST])
 async def resolve_aid_request_session(
     body: SessionResolve,
-    request_id: str = Path(min_length=1, max_length=15),
+    request_id: PBRecordId,
     user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_CASEWORK)),
 ) -> RequestOut:
     try:
@@ -803,7 +804,7 @@ async def resolve_aid_request_session(
 @router.post("/requests/{request_id}/duplicate", response_model=RequestOut, dependencies=[_OPEN_REQUEST])
 async def mark_aid_request_duplicate(
     body: DuplicateMark,
-    request_id: str = Path(min_length=1, max_length=15),
+    request_id: PBRecordId,
     user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_CASEWORK)),
 ) -> RequestOut:
     try:
@@ -815,7 +816,7 @@ async def mark_aid_request_duplicate(
 @router.put("/requests/{request_id}/headcount", response_model=RequestOut, dependencies=[_OPEN_REQUEST])
 async def set_aid_request_headcount(
     body: HeadcountSet,
-    request_id: str = Path(min_length=1, max_length=15),
+    request_id: PBRecordId,
     user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_CASEWORK)),
 ) -> RequestOut:
     try:
@@ -829,7 +830,7 @@ async def set_aid_request_headcount(
 @router.put("/requests/{request_id}/payer-shares", response_model=RequestOut, dependencies=[_OPEN_REQUEST])
 async def set_aid_request_payer_shares(
     body: PayerSharesSet,
-    request_id: str = Path(min_length=1, max_length=15),
+    request_id: PBRecordId,
     user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_CASEWORK)),
 ) -> RequestOut:
     shares = [ShareSpec(s.household_cm_id, s.share_pct) for s in body.shares]
@@ -844,7 +845,7 @@ async def set_aid_request_payer_shares(
 )
 async def set_aid_request_household_share(
     body: HouseholdShareSet,
-    request_id: str = Path(min_length=1, max_length=15),
+    request_id: PBRecordId,
     household_cm_id: int = Path(gt=0),
     user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_CASEWORK)),
 ) -> RequestOut:
@@ -934,7 +935,7 @@ async def add_aid_requests_bulk(
 async def retire_aid_request_addition(
     body: AdditionRetire,
     year: _Year,
-    addition_id: str = Path(min_length=1, max_length=15),
+    addition_id: PBRecordId,
     user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_CASEWORK)),
 ) -> AddedRequestOut:
     """Remove an added request, staff-added or rule-made (a registration ask, PR 4b): the addition is retired and its
@@ -954,7 +955,7 @@ async def retire_aid_request_addition(
 )
 async def review_aid_request_addition(
     year: _Year,
-    addition_id: str = Path(min_length=1, max_length=15),
+    addition_id: PBRecordId,
     user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_CASEWORK)),
 ) -> AddedRequestOut:
     """Mark Reviewed (owner Q2-A): a request the dashboard made from a registration ask is right, so it leaves Form
@@ -1050,7 +1051,7 @@ async def _repick_form_supersede(year: int) -> None:
         logger.warning("Adult aid form pull after a link/ignore failed year=%s", year, exc_info=True)
 
 
-_FORM_RESPONSE_ID = Annotated[str, Path(min_length=1, max_length=15)]
+_FORM_RESPONSE_ID = PBRecordId
 
 
 @router.post(
@@ -1125,7 +1126,7 @@ async def pull_google_form(
 )
 async def review_form_change(
     year: _Year,
-    request_id: str = Path(min_length=1, max_length=15),
+    request_id: PBRecordId,
     user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_CASEWORK)),
 ) -> FormChangeReviewedOut:
     """Mark Reviewed (owner Q2): a decided request's adult aid form changed or was deleted in Google, and the change
@@ -1229,7 +1230,7 @@ async def list_sources(
 
 
 @router.patch("/sources/{source_id}", response_model=AidSourceRow)
-async def classify_source(source_id: str, body: AidSourceUpdate, user: AuthUser = _RULES) -> AidSourceRow:
+async def classify_source(source_id: PBRecordId, body: AidSourceUpdate, user: AuthUser = _RULES) -> AidSourceRow:
     try:
         return await _writes().classify_source(source_id, body, user.email)
     except AidWriteConflictError as exc:
@@ -1239,7 +1240,7 @@ async def classify_source(source_id: str, body: AidSourceUpdate, user: AuthUser 
 
 
 @router.put("/sources/{source_id}/grantor", response_model=AidSourceRow)
-async def map_source_grantor(source_id: str, body: SourceGrantorIn, user: AuthUser = _GRANTORS) -> AidSourceRow:
+async def map_source_grantor(source_id: PBRecordId, body: SourceGrantorIn, user: AuthUser = _GRANTORS) -> AidSourceRow:
     try:
         return await _writes().map_source_grantor(source_id, body, user.email)
     except AidWriteConflictError as exc:
@@ -1259,7 +1260,7 @@ async def create_household_link(body: HouseholdLinkCreate, user: AuthUser = _CAS
 
 
 @router.delete("/household-links/{link_id}", status_code=204, response_class=Response, dependencies=[_OPEN_LINK])
-async def delete_household_link(link_id: str, reason: _Reason, user: AuthUser = _CASEWORK) -> Response:
+async def delete_household_link(link_id: PBRecordId, reason: _Reason, user: AuthUser = _CASEWORK) -> Response:
     try:
         await _writes().delete_link(link_id, user.email, reason)
     except (FinancialAidNotFoundError, FinancialAidValidationError) as exc:

@@ -14,6 +14,7 @@ from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
 
 from bunking.auth_middleware import AuthUser
 from bunking.logging_config import get_logger
+from bunking.pb_ids import PBRecordId
 from bunking.rbac.dependencies import require_admin
 from bunking.sync.bunk_request_processor.core.models import ParseRequest
 from bunking.sync.bunk_request_processor.data.data_access_context import DataAccessContext
@@ -349,7 +350,9 @@ async def list_parse_analysis(
 
 
 @router.get("/parse-analysis/{item_id}", response_model=ParseAnalysisDetailItem)
-async def get_parse_analysis_detail(item_id: str, user: AuthUser = Depends(require_admin)) -> ParseAnalysisDetailItem:
+async def get_parse_analysis_detail(
+    item_id: PBRecordId, user: AuthUser = Depends(require_admin)
+) -> ParseAnalysisDetailItem:
     """Get detailed parse analysis result including raw AI response."""
     debug_repo = get_debug_parse_repository()
     item = debug_repo.get_by_id(item_id)
@@ -428,7 +431,7 @@ async def parse_phase1_only(request: Phase1OnlyRequest, user: AuthUser = Depends
 
 @router.delete("/parse-analysis/by-original/{original_request_id}", response_model=ClearAnalysisResponse)
 async def clear_single_parse_analysis(
-    original_request_id: str, user: AuthUser = Depends(require_admin)
+    original_request_id: PBRecordId, user: AuthUser = Depends(require_admin)
 ) -> ClearAnalysisResponse:
     """Clear debug parse result for a single original request.
 
@@ -886,7 +889,7 @@ async def get_parse_results_batch_dual(
 
 @router.get("/parse-result/{original_request_id}", response_model=ParseResultWithSource)
 async def get_parse_result_with_fallback(
-    original_request_id: str, user: AuthUser = Depends(require_admin)
+    original_request_id: PBRecordId, user: AuthUser = Depends(require_admin)
 ) -> ParseResultWithSource:
     """Get Phase 1 parse result for an original request with fallback.
 
@@ -1405,7 +1408,7 @@ def get_traces_by_camper(
 
 @router.get("/pipeline-traces/{trace_id}", response_model=PipelineTraceResponse)
 def get_pipeline_trace(
-    trace_id: str,
+    trace_id: PBRecordId,
     user: AuthUser = Depends(require_admin),
 ) -> PipelineTraceResponse:
     """Get full trace JSON for drill-down."""

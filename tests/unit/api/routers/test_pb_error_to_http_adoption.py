@@ -152,15 +152,15 @@ class TestGetScenarioPbError:
             yield TestClient(app, raise_server_exceptions=False)
 
     def test_pb_404_returns_404(self, client_404: TestClient) -> None:
-        resp = client_404.get("/api/scenarios/nonexistent-id")
+        resp = client_404.get("/api/scenarios/nonexistentid00")
         assert resp.status_code == 404, f"Expected 404, got {resp.status_code}: {resp.json()}"
 
     def test_pb_500_returns_502(self, client_500: TestClient) -> None:
-        resp = client_500.get("/api/scenarios/any-id")
+        resp = client_500.get("/api/scenarios/anyid0000000000")
         assert resp.status_code == 502, f"Expected 502, got {resp.status_code}: {resp.json()}"
 
     def test_detail_does_not_leak_pb_body(self, client_404: TestClient) -> None:
-        resp = client_404.get("/api/scenarios/nonexistent-id")
+        resp = client_404.get("/api/scenarios/nonexistentid00")
         body = resp.json()
         assert "sensitive" not in str(body).lower()
         assert "PocketBase" not in str(body)
@@ -197,15 +197,15 @@ class TestUpdateScenarioPbError:
             yield TestClient(app, raise_server_exceptions=False)
 
     def test_pb_404_returns_404(self, client_404: TestClient) -> None:
-        resp = client_404.put("/api/scenarios/nonexistent-id", json={"name": "Updated"})
+        resp = client_404.put("/api/scenarios/nonexistentid00", json={"name": "Updated"})
         assert resp.status_code == 404, f"Expected 404, got {resp.status_code}: {resp.json()}"
 
     def test_pb_500_returns_502(self, client_500: TestClient) -> None:
-        resp = client_500.put("/api/scenarios/any-id", json={"name": "Updated"})
+        resp = client_500.put("/api/scenarios/anyid0000000000", json={"name": "Updated"})
         assert resp.status_code == 502, f"Expected 502, got {resp.status_code}: {resp.json()}"
 
     def test_detail_does_not_leak_pb_body(self, client_404: TestClient) -> None:
-        resp = client_404.put("/api/scenarios/nonexistent-id", json={"name": "Updated"})
+        resp = client_404.put("/api/scenarios/nonexistentid00", json={"name": "Updated"})
         body = resp.json()
         assert "sensitive" not in str(body).lower()
         assert "PocketBase" not in str(body)
@@ -242,15 +242,15 @@ class TestDeleteScenarioPbError:
             yield TestClient(app, raise_server_exceptions=False)
 
     def test_pb_404_returns_404(self, client_404: TestClient) -> None:
-        resp = client_404.delete("/api/scenarios/nonexistent-id")
+        resp = client_404.delete("/api/scenarios/nonexistentid00")
         assert resp.status_code == 404, f"Expected 404, got {resp.status_code}: {resp.json()}"
 
     def test_pb_500_returns_502(self, client_500: TestClient) -> None:
-        resp = client_500.delete("/api/scenarios/any-id")
+        resp = client_500.delete("/api/scenarios/anyid0000000000")
         assert resp.status_code == 502, f"Expected 502, got {resp.status_code}: {resp.json()}"
 
     def test_detail_does_not_leak_pb_body(self, client_404: TestClient) -> None:
-        resp = client_404.delete("/api/scenarios/nonexistent-id")
+        resp = client_404.delete("/api/scenarios/nonexistentid00")
         body = resp.json()
         assert "sensitive" not in str(body).lower()
         assert "PocketBase" not in str(body)
@@ -287,15 +287,15 @@ class TestSolveScenarioPbError:
             yield TestClient(app, raise_server_exceptions=False)
 
     def test_pb_404_returns_404(self, client_404: TestClient) -> None:
-        resp = client_404.post("/api/scenarios/nonexistent-id/solve")
+        resp = client_404.post("/api/scenarios/nonexistentid00/solve")
         assert resp.status_code == 404, f"Expected 404, got {resp.status_code}: {resp.json()}"
 
     def test_pb_500_returns_502(self, client_500: TestClient) -> None:
-        resp = client_500.post("/api/scenarios/any-id/solve")
+        resp = client_500.post("/api/scenarios/anyid0000000000/solve")
         assert resp.status_code == 502, f"Expected 502, got {resp.status_code}: {resp.json()}"
 
     def test_detail_does_not_leak_pb_body(self, client_404: TestClient) -> None:
-        resp = client_404.post("/api/scenarios/nonexistent-id/solve")
+        resp = client_404.post("/api/scenarios/nonexistentid00/solve")
         body = resp.json()
         assert "sensitive" not in str(body).lower()
         assert "PocketBase" not in str(body)
@@ -332,15 +332,15 @@ class TestClearScenarioPbError:
             yield TestClient(app, raise_server_exceptions=False)
 
     def test_pb_404_returns_404(self, client_404: TestClient) -> None:
-        resp = client_404.post("/api/scenarios/nonexistent-id/clear", json={"year": 2025})
+        resp = client_404.post("/api/scenarios/nonexistentid00/clear", json={"year": 2025})
         assert resp.status_code == 404, f"Expected 404, got {resp.status_code}: {resp.json()}"
 
     def test_pb_500_returns_502(self, client_500: TestClient) -> None:
-        resp = client_500.post("/api/scenarios/any-id/clear", json={"year": 2025})
+        resp = client_500.post("/api/scenarios/anyid0000000000/clear", json={"year": 2025})
         assert resp.status_code == 502, f"Expected 502, got {resp.status_code}: {resp.json()}"
 
     def test_detail_does_not_leak_pb_body(self, client_404: TestClient) -> None:
-        resp = client_404.post("/api/scenarios/nonexistent-id/clear", json={"year": 2025})
+        resp = client_404.post("/api/scenarios/nonexistentid00/clear", json={"year": 2025})
         body = resp.json()
         assert "sensitive" not in str(body).lower()
         assert "PocketBase" not in str(body)
@@ -387,15 +387,15 @@ class TestUpdateScenarioAssignmentPbError:
         }
 
     def test_pb_404_returns_404(self, client_404: TestClient) -> None:
-        resp = client_404.put("/api/scenarios/any-id/assignments", json=self._payload())
+        resp = client_404.put("/api/scenarios/anyid0000000000/assignments", json=self._payload())
         assert resp.status_code == 404, f"Expected 404, got {resp.status_code}: {resp.json()}"
 
     def test_pb_500_returns_502(self, client_500: TestClient) -> None:
-        resp = client_500.put("/api/scenarios/any-id/assignments", json=self._payload())
+        resp = client_500.put("/api/scenarios/anyid0000000000/assignments", json=self._payload())
         assert resp.status_code == 502, f"Expected 502, got {resp.status_code}: {resp.json()}"
 
     def test_detail_does_not_leak_pb_body(self, client_404: TestClient) -> None:
-        resp = client_404.put("/api/scenarios/any-id/assignments", json=self._payload())
+        resp = client_404.put("/api/scenarios/anyid0000000000/assignments", json=self._payload())
         body = resp.json()
         assert "sensitive" not in str(body).lower()
         assert "PocketBase" not in str(body)
@@ -432,7 +432,7 @@ class TestUpdateScenarioAssignmentHttpExceptionNotLogged:
         mock_pb = MagicMock()
         mock_pb.collection.return_value.get_full_list.return_value = []
         # get_one (saved scenario) returns a stub object so we get past that line.
-        mock_pb.collection.return_value.get_one.return_value = MagicMock(id="any-id", session=None)
+        mock_pb.collection.return_value.get_one.return_value = MagicMock(id="anyid0000000000", session=None)
 
         app = _make_app(router)
         with (
@@ -452,14 +452,14 @@ class TestUpdateScenarioAssignmentHttpExceptionNotLogged:
         }
 
     def test_returns_404(self, client_person_not_found: TestClient) -> None:
-        resp = client_person_not_found.put("/api/scenarios/any-id/assignments", json=self._payload())
+        resp = client_person_not_found.put("/api/scenarios/anyid0000000000/assignments", json=self._payload())
         assert resp.status_code == 404, f"Expected 404, got {resp.status_code}: {resp.json()}"
 
     def test_does_not_log_at_error(self, client_person_not_found: TestClient, caplog: pytest.LogCaptureFixture) -> None:
         import logging
 
         with caplog.at_level(logging.ERROR, logger="api.routers.scenarios"):
-            resp = client_person_not_found.put("/api/scenarios/any-id/assignments", json=self._payload())
+            resp = client_person_not_found.put("/api/scenarios/anyid0000000000/assignments", json=self._payload())
 
         assert resp.status_code == 404
         error_records = [

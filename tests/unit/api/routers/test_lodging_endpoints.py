@@ -740,7 +740,7 @@ WRITE_ENDPOINTS: list[tuple[str, str, str, dict[str, Any]]] = [
     (
         "POST",
         "/api/lodging/push/{push_id}/unpush",
-        "/api/lodging/push/push_1/unpush?year=2026&session_cm_id=1000001",
+        "/api/lodging/push/push10000000000/unpush?year=2026&session_cm_id=1000001",
         {},
     ),
 ]
@@ -809,7 +809,7 @@ def _write_client(user: AuthUser, mock_pb: MagicMock) -> TestClient:
     # MagicMock's auto-vivified `.year`/`.session_cm_id` never equal the real
     # ints, which read as exactly that mismatch.
     mock_pb.collection.return_value.get_one.return_value = _rec(
-        id="push_1", year=2026, session_cm_id=1000001, changes=[], unpushed_at=""
+        id="push10000000000", year=2026, session_cm_id=1000001, changes=[], unpushed_at=""
     )
     return TestClient(_build_app(user, mock_pb))
 
@@ -2202,7 +2202,7 @@ class TestExecutePushEndpoint:
         """Also pins the `pushed_by` adaptation: `AuthUser` has no `.id` --
         the router reads `user.email`, the same identity
         `lodging_friend_groups.py` already records a creator/editor by."""
-        result = PushExecuteResponse(push_id="push_1", added=2, removed=1, replaced=1, kept=0, matched=0)
+        result = PushExecuteResponse(push_id="push10000000000", added=2, removed=1, replaced=1, kept=0, matched=0)
         app = _build_app(_manage_user(), mock_pb)
         with patch("api.routers.lodging.LodgingWriteService") as service_cls:
             service_cls.return_value.execute_push = AsyncMock(return_value=result)
@@ -2210,7 +2210,7 @@ class TestExecutePushEndpoint:
                 response = TestClient(app).post(self.URL, json=self.BODY)
 
         assert response.status_code == 200
-        assert response.json()["push_id"] == "push_1"
+        assert response.json()["push_id"] == "push10000000000"
         call_args = service_cls.return_value.execute_push.await_args
         assert call_args.kwargs["pushed_by"] == "bunking@example.com"
         assert call_args.args[0].scenario == "scn_1"
@@ -2260,7 +2260,7 @@ class TestUnpushEndpoint:
     PARAMS: ClassVar[dict[str, int]] = {"year": 2026, "session_cm_id": 1000001}
 
     @staticmethod
-    def _url(push_id: str = "push_1") -> str:
+    def _url(push_id: str = "push10000000000") -> str:
         return f"/api/lodging/push/{push_id}/unpush"
 
     def test_user_without_the_permission_gets_403(self, mock_pb: MagicMock) -> None:
@@ -2272,7 +2272,7 @@ class TestUnpushEndpoint:
         assert Permission.BUNKING_MANAGE in response.json()["detail"]
 
     def test_bunking_staff_can_unpush(self, mock_pb: MagicMock) -> None:
-        result = UnpushResponse(push_id="push_1", restored=1, deleted=2)
+        result = UnpushResponse(push_id="push10000000000", restored=1, deleted=2)
         app = _build_app(_manage_user(), mock_pb)
         with patch("api.routers.lodging.LodgingWriteService") as service_cls:
             service_cls.return_value.unpush = AsyncMock(return_value=result)
@@ -2280,23 +2280,23 @@ class TestUnpushEndpoint:
                 response = TestClient(app).post(self._url(), params=self.PARAMS)
 
         assert response.status_code == 200
-        assert response.json() == {"push_id": "push_1", "restored": 1, "deleted": 2}
-        service_cls.return_value.unpush.assert_awaited_once_with("push_1", 2026, 1000001)
+        assert response.json() == {"push_id": "push10000000000", "restored": 1, "deleted": 2}
+        service_cls.return_value.unpush.assert_awaited_once_with("push10000000000", 2026, 1000001)
 
     def test_an_unknown_push_is_a_404(self, mock_pb: MagicMock) -> None:
         app = _build_app(_manage_user(), mock_pb)
         with patch("api.routers.lodging.LodgingWriteService") as service_cls:
-            service_cls.return_value.unpush = AsyncMock(side_effect=PushNotFoundError("push_1"))
+            service_cls.return_value.unpush = AsyncMock(side_effect=PushNotFoundError("push10000000000"))
             with patch("api.routers.lodging.pb", mock_pb):
                 response = TestClient(app).post(self._url(), params=self.PARAMS)
 
         assert response.status_code == 404
-        assert "push_1" in response.json()["detail"]
+        assert "push10000000000" in response.json()["detail"]
 
     def test_an_already_unpushed_push_is_a_409(self, mock_pb: MagicMock) -> None:
         app = _build_app(_manage_user(), mock_pb)
         with patch("api.routers.lodging.LodgingWriteService") as service_cls:
-            service_cls.return_value.unpush = AsyncMock(side_effect=AlreadyUnpushedError("push_1"))
+            service_cls.return_value.unpush = AsyncMock(side_effect=AlreadyUnpushedError("push10000000000"))
             with patch("api.routers.lodging.pb", mock_pb):
                 response = TestClient(app).post(self._url(), params=self.PARAMS)
 

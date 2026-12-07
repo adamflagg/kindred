@@ -55,8 +55,8 @@ class TestMergeEndpointValidation:
         response = client.post(
             "/api/requests/merge",
             json={
-                "request_ids": ["single_id"],
-                "keep_target_from": "single_id",
+                "request_ids": ["singleid0000000"],
+                "keep_target_from": "singleid0000000",
                 "final_type": "bunk_with",
             },
         )
@@ -71,8 +71,8 @@ class TestMergeEndpointValidation:
         response = client.post(
             "/api/requests/merge",
             json={
-                "request_ids": ["id_1", "id_2"],
-                "keep_target_from": "not_in_list",
+                "request_ids": ["id1000000000000", "id2000000000000"],
+                "keep_target_from": "notinlist000000",
                 "final_type": "bunk_with",
             },
         )
@@ -85,8 +85,8 @@ class TestMergeEndpointValidation:
         response = client.post(
             "/api/requests/merge",
             json={
-                "request_ids": ["id_1", "id_2"],
-                "keep_target_from": "id_1",
+                "request_ids": ["id1000000000000", "id2000000000000"],
+                "keep_target_from": "id1000000000000",
                 "final_type": "invalid_type",
             },
         )
@@ -128,7 +128,7 @@ class TestMergeEndpointSuccess:
 
         # Setup mock data
         request_1 = Mock()
-        request_1.id = "req_1"
+        request_1.id = "req100000000000"
         request_1.requester_cm_id = 12345
         request_1.requested_cm_id = 67890
         request_1.session_cm_id = 1000002
@@ -138,7 +138,7 @@ class TestMergeEndpointSuccess:
         request_1.metadata = {}
 
         request_2 = Mock()
-        request_2.id = "req_2"
+        request_2.id = "req200000000000"
         request_2.requester_cm_id = 12345
         request_2.requested_cm_id = 67890
         request_2.session_cm_id = 1000002
@@ -147,13 +147,16 @@ class TestMergeEndpointSuccess:
         request_2.confidence_score = 0.85
         request_2.metadata = {}
 
-        mock_request_repo.get_by_id.side_effect = lambda id: {"req_1": request_1, "req_2": request_2}.get(id)
+        mock_request_repo.get_by_id.side_effect = lambda id: {
+            "req100000000000": request_1,
+            "req200000000000": request_2,
+        }.get(id)
 
         response = client.post(
             "/api/requests/merge",
             json={
-                "request_ids": ["req_1", "req_2"],
-                "keep_target_from": "req_1",
+                "request_ids": ["req100000000000", "req200000000000"],
+                "keep_target_from": "req100000000000",
                 "final_type": "bunk_with",
             },
         )
@@ -162,8 +165,8 @@ class TestMergeEndpointSuccess:
 
         # Verify source links were transferred
         mock_source_link_repo.transfer_all_sources.assert_called_once_with(
-            from_request_id="req_2",
-            to_request_id="req_1",
+            from_request_id="req200000000000",
+            to_request_id="req100000000000",
         )
 
     def test_merge_combines_source_fields(self, client_with_mocks: tuple[TestClient, Mock, Mock]) -> None:
@@ -171,7 +174,7 @@ class TestMergeEndpointSuccess:
         client, mock_request_repo, mock_source_link_repo = client_with_mocks
 
         request_1 = Mock()
-        request_1.id = "req_1"
+        request_1.id = "req100000000000"
         request_1.requester_cm_id = 12345
         request_1.requested_cm_id = 67890
         request_1.session_cm_id = 1000002
@@ -181,7 +184,7 @@ class TestMergeEndpointSuccess:
         request_1.metadata = {}
 
         request_2 = Mock()
-        request_2.id = "req_2"
+        request_2.id = "req200000000000"
         request_2.requester_cm_id = 12345
         request_2.requested_cm_id = 67890
         request_2.session_cm_id = 1000002
@@ -190,13 +193,16 @@ class TestMergeEndpointSuccess:
         request_2.confidence_score = 0.85
         request_2.metadata = {}
 
-        mock_request_repo.get_by_id.side_effect = lambda id: {"req_1": request_1, "req_2": request_2}.get(id)
+        mock_request_repo.get_by_id.side_effect = lambda id: {
+            "req100000000000": request_1,
+            "req200000000000": request_2,
+        }.get(id)
 
         response = client.post(
             "/api/requests/merge",
             json={
-                "request_ids": ["req_1", "req_2"],
-                "keep_target_from": "req_1",
+                "request_ids": ["req100000000000", "req200000000000"],
+                "keep_target_from": "req100000000000",
                 "final_type": "bunk_with",
             },
         )
@@ -215,7 +221,7 @@ class TestMergeEndpointSuccess:
         client, mock_request_repo, mock_source_link_repo = client_with_mocks
 
         request_1 = Mock()
-        request_1.id = "req_1"
+        request_1.id = "req100000000000"
         request_1.requester_cm_id = 12345
         request_1.requested_cm_id = 67890
         request_1.session_cm_id = 1000002
@@ -225,7 +231,7 @@ class TestMergeEndpointSuccess:
         request_1.metadata = {}
 
         request_2 = Mock()
-        request_2.id = "req_2"
+        request_2.id = "req200000000000"
         request_2.requester_cm_id = 12345
         request_2.requested_cm_id = 67890
         request_2.session_cm_id = 1000002
@@ -234,13 +240,16 @@ class TestMergeEndpointSuccess:
         request_2.confidence_score = 0.98  # Higher
         request_2.metadata = {}
 
-        mock_request_repo.get_by_id.side_effect = lambda id: {"req_1": request_1, "req_2": request_2}.get(id)
+        mock_request_repo.get_by_id.side_effect = lambda id: {
+            "req100000000000": request_1,
+            "req200000000000": request_2,
+        }.get(id)
 
         response = client.post(
             "/api/requests/merge",
             json={
-                "request_ids": ["req_1", "req_2"],
-                "keep_target_from": "req_1",
+                "request_ids": ["req100000000000", "req200000000000"],
+                "keep_target_from": "req100000000000",
                 "final_type": "bunk_with",
             },
         )
@@ -256,7 +265,7 @@ class TestMergeEndpointSuccess:
         client, mock_request_repo, mock_source_link_repo = client_with_mocks
 
         request_1 = Mock()
-        request_1.id = "req_1"
+        request_1.id = "req100000000000"
         request_1.requester_cm_id = 12345
         request_1.requested_cm_id = 67890
         request_1.session_cm_id = 1000002
@@ -266,7 +275,7 @@ class TestMergeEndpointSuccess:
         request_1.metadata = {}
 
         request_2 = Mock()
-        request_2.id = "req_2"
+        request_2.id = "req200000000000"
         request_2.requester_cm_id = 12345
         request_2.requested_cm_id = 67890
         request_2.session_cm_id = 1000002
@@ -275,14 +284,17 @@ class TestMergeEndpointSuccess:
         request_2.confidence_score = 0.85
         request_2.metadata = {}
 
-        mock_request_repo.get_by_id.side_effect = lambda id: {"req_1": request_1, "req_2": request_2}.get(id)
+        mock_request_repo.get_by_id.side_effect = lambda id: {
+            "req100000000000": request_1,
+            "req200000000000": request_2,
+        }.get(id)
         mock_request_repo.soft_delete_for_merge.return_value = True
 
         response = client.post(
             "/api/requests/merge",
             json={
-                "request_ids": ["req_1", "req_2"],
-                "keep_target_from": "req_1",
+                "request_ids": ["req100000000000", "req200000000000"],
+                "keep_target_from": "req100000000000",
                 "final_type": "bunk_with",
             },
         )
@@ -290,7 +302,7 @@ class TestMergeEndpointSuccess:
         assert response.status_code == 200
 
         # Verify req_2 was soft-deleted (not hard-deleted)
-        mock_request_repo.soft_delete_for_merge.assert_called_once_with("req_2", "req_1")
+        mock_request_repo.soft_delete_for_merge.assert_called_once_with("req200000000000", "req100000000000")
         mock_request_repo.delete.assert_not_called()
 
     def test_merge_returns_merged_request_id(self, client_with_mocks: tuple[TestClient, Mock, Mock]) -> None:
@@ -298,7 +310,7 @@ class TestMergeEndpointSuccess:
         client, mock_request_repo, mock_source_link_repo = client_with_mocks
 
         request_1 = Mock()
-        request_1.id = "req_1"
+        request_1.id = "req100000000000"
         request_1.requester_cm_id = 12345
         request_1.requested_cm_id = 67890
         request_1.session_cm_id = 1000002
@@ -308,7 +320,7 @@ class TestMergeEndpointSuccess:
         request_1.metadata = {}
 
         request_2 = Mock()
-        request_2.id = "req_2"
+        request_2.id = "req200000000000"
         request_2.requester_cm_id = 12345
         request_2.requested_cm_id = 67890
         request_2.session_cm_id = 1000002
@@ -317,19 +329,22 @@ class TestMergeEndpointSuccess:
         request_2.confidence_score = 0.85
         request_2.metadata = {}
 
-        mock_request_repo.get_by_id.side_effect = lambda id: {"req_1": request_1, "req_2": request_2}.get(id)
+        mock_request_repo.get_by_id.side_effect = lambda id: {
+            "req100000000000": request_1,
+            "req200000000000": request_2,
+        }.get(id)
 
         response = client.post(
             "/api/requests/merge",
             json={
-                "request_ids": ["req_1", "req_2"],
-                "keep_target_from": "req_1",
+                "request_ids": ["req100000000000", "req200000000000"],
+                "keep_target_from": "req100000000000",
                 "final_type": "bunk_with",
             },
         )
 
         assert response.status_code == 200
-        assert response.json()["merged_request_id"] == "req_1"
+        assert response.json()["merged_request_id"] == "req100000000000"
 
     def test_merge_promotes_winning_source_field_by_priority(
         self, client_with_mocks: tuple[TestClient, Mock, Mock]
@@ -343,7 +358,7 @@ class TestMergeEndpointSuccess:
 
         # Kept request is a low-priority staff note (bunking_notes = priority 2)
         request_1 = Mock()
-        request_1.id = "req_1"
+        request_1.id = "req100000000000"
         request_1.requester_cm_id = 12345
         request_1.requested_cm_id = 67890
         request_1.session_cm_id = 1000002
@@ -355,7 +370,7 @@ class TestMergeEndpointSuccess:
 
         # Deleted request is the high-priority parent form (bunk_request_form = priority 4)
         request_2 = Mock()
-        request_2.id = "req_2"
+        request_2.id = "req200000000000"
         request_2.requester_cm_id = 12345
         request_2.requested_cm_id = 67890
         request_2.session_cm_id = 1000002
@@ -365,13 +380,16 @@ class TestMergeEndpointSuccess:
         request_2.confidence_score = 0.85
         request_2.metadata = {}
 
-        mock_request_repo.get_by_id.side_effect = lambda id: {"req_1": request_1, "req_2": request_2}.get(id)
+        mock_request_repo.get_by_id.side_effect = lambda id: {
+            "req100000000000": request_1,
+            "req200000000000": request_2,
+        }.get(id)
 
         response = client.post(
             "/api/requests/merge",
             json={
-                "request_ids": ["req_1", "req_2"],
-                "keep_target_from": "req_1",
+                "request_ids": ["req100000000000", "req200000000000"],
+                "keep_target_from": "req100000000000",
                 "final_type": "bunk_with",
             },
         )
@@ -388,7 +406,7 @@ class TestMergeEndpointSuccess:
 
         # Kept request is admin-UI manual entry (manual = priority 4)
         request_1 = Mock()
-        request_1.id = "req_1"
+        request_1.id = "req100000000000"
         request_1.requester_cm_id = 12345
         request_1.requested_cm_id = 67890
         request_1.session_cm_id = 1000002
@@ -400,7 +418,7 @@ class TestMergeEndpointSuccess:
 
         # Deleted request is a low-priority staff note (bunking_notes = priority 2)
         request_2 = Mock()
-        request_2.id = "req_2"
+        request_2.id = "req200000000000"
         request_2.requester_cm_id = 12345
         request_2.requested_cm_id = 67890
         request_2.session_cm_id = 1000002
@@ -410,13 +428,16 @@ class TestMergeEndpointSuccess:
         request_2.confidence_score = 0.85
         request_2.metadata = {}
 
-        mock_request_repo.get_by_id.side_effect = lambda id: {"req_1": request_1, "req_2": request_2}.get(id)
+        mock_request_repo.get_by_id.side_effect = lambda id: {
+            "req100000000000": request_1,
+            "req200000000000": request_2,
+        }.get(id)
 
         response = client.post(
             "/api/requests/merge",
             json={
-                "request_ids": ["req_1", "req_2"],
-                "keep_target_from": "req_1",
+                "request_ids": ["req100000000000", "req200000000000"],
+                "keep_target_from": "req100000000000",
                 "final_type": "bunk_with",
             },
         )
@@ -431,7 +452,7 @@ class TestMergeEndpointSuccess:
 
         # Both sources are priority 4; kept request is the parent form
         request_1 = Mock()
-        request_1.id = "req_1"
+        request_1.id = "req100000000000"
         request_1.requester_cm_id = 12345
         request_1.requested_cm_id = 67890
         request_1.session_cm_id = 1000002
@@ -442,7 +463,7 @@ class TestMergeEndpointSuccess:
         request_1.metadata = {}
 
         request_2 = Mock()
-        request_2.id = "req_2"
+        request_2.id = "req200000000000"
         request_2.requester_cm_id = 12345
         request_2.requested_cm_id = 67890
         request_2.session_cm_id = 1000002
@@ -452,13 +473,16 @@ class TestMergeEndpointSuccess:
         request_2.confidence_score = 0.99
         request_2.metadata = {}
 
-        mock_request_repo.get_by_id.side_effect = lambda id: {"req_1": request_1, "req_2": request_2}.get(id)
+        mock_request_repo.get_by_id.side_effect = lambda id: {
+            "req100000000000": request_1,
+            "req200000000000": request_2,
+        }.get(id)
 
         response = client.post(
             "/api/requests/merge",
             json={
-                "request_ids": ["req_1", "req_2"],
-                "keep_target_from": "req_1",
+                "request_ids": ["req100000000000", "req200000000000"],
+                "keep_target_from": "req100000000000",
                 "final_type": "bunk_with",
             },
         )
@@ -505,8 +529,8 @@ class TestMergeEndpointErrors:
         response = client.post(
             "/api/requests/merge",
             json={
-                "request_ids": ["req_1", "req_2"],
-                "keep_target_from": "req_1",
+                "request_ids": ["req100000000000", "req200000000000"],
+                "keep_target_from": "req100000000000",
                 "final_type": "bunk_with",
             },
         )
@@ -519,24 +543,27 @@ class TestMergeEndpointErrors:
         client, mock_request_repo, mock_source_link_repo = client_with_mocks
 
         request_1 = Mock()
-        request_1.id = "req_1"
+        request_1.id = "req100000000000"
         request_1.requester_cm_id = 12345
         request_1.session_cm_id = 1000002
         request_1.request_type = Mock(value="bunk_with")
 
         request_2 = Mock()
-        request_2.id = "req_2"
+        request_2.id = "req200000000000"
         request_2.requester_cm_id = 99999  # Different requester
         request_2.session_cm_id = 1000002
         request_2.request_type = Mock(value="bunk_with")
 
-        mock_request_repo.get_by_id.side_effect = lambda id: {"req_1": request_1, "req_2": request_2}.get(id)
+        mock_request_repo.get_by_id.side_effect = lambda id: {
+            "req100000000000": request_1,
+            "req200000000000": request_2,
+        }.get(id)
 
         response = client.post(
             "/api/requests/merge",
             json={
-                "request_ids": ["req_1", "req_2"],
-                "keep_target_from": "req_1",
+                "request_ids": ["req100000000000", "req200000000000"],
+                "keep_target_from": "req100000000000",
                 "final_type": "bunk_with",
             },
         )
@@ -549,24 +576,27 @@ class TestMergeEndpointErrors:
         client, mock_request_repo, mock_source_link_repo = client_with_mocks
 
         request_1 = Mock()
-        request_1.id = "req_1"
+        request_1.id = "req100000000000"
         request_1.requester_cm_id = 12345
         request_1.session_cm_id = 1000002
         request_1.request_type = Mock(value="bunk_with")
 
         request_2 = Mock()
-        request_2.id = "req_2"
+        request_2.id = "req200000000000"
         request_2.requester_cm_id = 12345
         request_2.session_cm_id = 1000003  # Different session
         request_2.request_type = Mock(value="bunk_with")
 
-        mock_request_repo.get_by_id.side_effect = lambda id: {"req_1": request_1, "req_2": request_2}.get(id)
+        mock_request_repo.get_by_id.side_effect = lambda id: {
+            "req100000000000": request_1,
+            "req200000000000": request_2,
+        }.get(id)
 
         response = client.post(
             "/api/requests/merge",
             json={
-                "request_ids": ["req_1", "req_2"],
-                "keep_target_from": "req_1",
+                "request_ids": ["req100000000000", "req200000000000"],
+                "keep_target_from": "req100000000000",
                 "final_type": "bunk_with",
             },
         )

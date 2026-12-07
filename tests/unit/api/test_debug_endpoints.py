@@ -71,8 +71,8 @@ class TestListParseAnalysisEndpoint:
         mock_repos["debug_repo"].list_with_originals.return_value = (
             [
                 {
-                    "id": "debug_123",
-                    "original_request_id": "orig_req_456",
+                    "id": "debug1230000000",
+                    "original_request_id": "origreq45600000",
                     "requester_name": "Emma Johnson",
                     "requester_cm_id": 12345,
                     "source_field": "bunk_request_form",
@@ -109,7 +109,7 @@ class TestListParseAnalysisEndpoint:
         assert data["total"] == 1
 
         item = data["items"][0]
-        assert item["id"] == "debug_123"
+        assert item["id"] == "debug1230000000"
         assert item["requester_name"] == "Emma Johnson"
         assert item["source_field"] == "bunk_request_form"
         assert len(item["parsed_intents"]) == 1
@@ -197,8 +197,8 @@ class TestGetParseAnalysisDetailEndpoint:
         client, mock_repos = client_with_mocks
 
         mock_repos["debug_repo"].get_by_id.return_value = {
-            "id": "debug_123",
-            "original_request_id": "orig_req_456",
+            "id": "debug1230000000",
+            "original_request_id": "origreq45600000",
             "requester_name": "Emma Johnson",
             "requester_cm_id": 12345,
             "source_field": "bunk_request_form",
@@ -208,11 +208,11 @@ class TestGetParseAnalysisDetailEndpoint:
             "is_valid": True,
         }
 
-        response = client.get("/api/debug/parse-analysis/debug_123")
+        response = client.get("/api/debug/parse-analysis/debug1230000000")
 
         assert response.status_code == 200
         data = response.json()
-        assert data["id"] == "debug_123"
+        assert data["id"] == "debug1230000000"
         assert "ai_raw_response" in data  # Detail includes raw response
 
     def test_get_detail_returns_404_for_nonexistent(
@@ -223,7 +223,7 @@ class TestGetParseAnalysisDetailEndpoint:
 
         mock_repos["debug_repo"].get_by_id.return_value = None
 
-        response = client.get("/api/debug/parse-analysis/nonexistent_id")
+        response = client.get("/api/debug/parse-analysis/nonexistentid00")
 
         assert response.status_code == 404
 
@@ -866,7 +866,7 @@ class TestGetParseResultWithFallbackEndpoint:
 
     def _create_mock_original(
         self,
-        request_id: str = "orig_req_456",
+        request_id: str = "origreq45600000",
         preferred_name: str | None = None,
         first_name: str = "Emma",
         last_name: str = "Johnson",
@@ -895,8 +895,8 @@ class TestGetParseResultWithFallbackEndpoint:
 
         # Debug result exists
         mock_deps["debug_repo"].get_by_original_request.return_value = {
-            "id": "debug_123",
-            "original_request_id": "orig_req_456",
+            "id": "debug1230000000",
+            "original_request_id": "origreq45600000",
             "parsed_intents": [
                 {
                     "request_type": "bunk_with",
@@ -914,12 +914,12 @@ class TestGetParseResultWithFallbackEndpoint:
             "prompt_version": "v1.2.0",
         }
 
-        response = client.get("/api/debug/parse-result/orig_req_456")
+        response = client.get("/api/debug/parse-result/origreq45600000")
 
         assert response.status_code == 200
         data = response.json()
         assert data["source"] == "debug"
-        assert data["id"] == "debug_123"
+        assert data["id"] == "debug1230000000"
         assert len(data["parsed_intents"]) == 1
         assert data["parsed_intents"][0]["target_name"] == "Mia"
 
@@ -953,7 +953,7 @@ class TestGetParseResultWithFallbackEndpoint:
             "is_valid": True,
         }
 
-        response = client.get("/api/debug/parse-result/orig_req_456")
+        response = client.get("/api/debug/parse-result/origreq45600000")
 
         assert response.status_code == 200
         data = response.json()
@@ -966,7 +966,7 @@ class TestGetParseResultWithFallbackEndpoint:
         client, mock_deps = client_with_mocks
 
         # Set up original request
-        mock_original = self._create_mock_original(request_id="orig_req_789")
+        mock_original = self._create_mock_original(request_id="origreq78900000")
         mock_deps["loader"].load_by_ids.return_value = [mock_original]
 
         # No debug result
@@ -974,7 +974,7 @@ class TestGetParseResultWithFallbackEndpoint:
         # No production fallback
         mock_deps["debug_repo"].get_production_fallback.return_value = None
 
-        response = client.get("/api/debug/parse-result/orig_req_789")
+        response = client.get("/api/debug/parse-result/origreq78900000")
 
         assert response.status_code == 200
         data = response.json()
@@ -991,8 +991,8 @@ class TestGetParseResultWithFallbackEndpoint:
 
         # Both debug and production exist
         mock_deps["debug_repo"].get_by_original_request.return_value = {
-            "id": "debug_123",
-            "original_request_id": "orig_req_456",
+            "id": "debug1230000000",
+            "original_request_id": "origreq45600000",
             "parsed_intents": [{"request_type": "bunk_with", "target_name": "Debug Target"}],
             "is_valid": True,
         }
@@ -1002,7 +1002,7 @@ class TestGetParseResultWithFallbackEndpoint:
             "parsed_intents": [{"request_type": "bunk_with", "target_name": "Production Target"}],
         }
 
-        response = client.get("/api/debug/parse-result/orig_req_456")
+        response = client.get("/api/debug/parse-result/origreq45600000")
 
         assert response.status_code == 200
         data = response.json()
@@ -1053,7 +1053,7 @@ class TestGetParseResultAlwaysIncludesOriginal:
 
     def _create_mock_original(
         self,
-        request_id: str = "orig_req_456",
+        request_id: str = "origreq45600000",
         preferred_name: str | None = None,
         first_name: str = "Emma",
         last_name: str = "Johnson",
@@ -1082,15 +1082,15 @@ class TestGetParseResultAlwaysIncludesOriginal:
 
         # Debug result exists but may not have expanded original data
         mock_deps["debug_repo"].get_by_original_request.return_value = {
-            "id": "debug_123",
-            "original_request_id": "orig_req_456",
+            "id": "debug1230000000",
+            "original_request_id": "origreq45600000",
             "parsed_intents": [{"request_type": "bunk_with", "target_name": "Mia"}],
             "is_valid": True,
             "token_count": 150,
             # Note: NO requester_name, source_field, original_text here
         }
 
-        response = client.get("/api/debug/parse-result/orig_req_456")
+        response = client.get("/api/debug/parse-result/origreq45600000")
 
         assert response.status_code == 200
         data = response.json()
@@ -1121,7 +1121,7 @@ class TestGetParseResultAlwaysIncludesOriginal:
             "is_valid": True,
         }
 
-        response = client.get("/api/debug/parse-result/orig_req_456")
+        response = client.get("/api/debug/parse-result/origreq45600000")
 
         assert response.status_code == 200
         data = response.json()
@@ -1138,7 +1138,7 @@ class TestGetParseResultAlwaysIncludesOriginal:
 
         # Set up original request
         mock_original = self._create_mock_original(
-            request_id="orig_req_789",
+            request_id="origreq78900000",
             preferred_name="Emmy",
             first_name="Emma",
             last_name="Smith",
@@ -1153,7 +1153,7 @@ class TestGetParseResultAlwaysIncludesOriginal:
         # No production result
         mock_deps["debug_repo"].get_production_fallback.return_value = None
 
-        response = client.get("/api/debug/parse-result/orig_req_789")
+        response = client.get("/api/debug/parse-result/origreq78900000")
 
         assert response.status_code == 200
         data = response.json()
@@ -1172,7 +1172,7 @@ class TestGetParseResultAlwaysIncludesOriginal:
         # Original request not found
         mock_deps["loader"].load_by_ids.return_value = []
 
-        response = client.get("/api/debug/parse-result/nonexistent_id")
+        response = client.get("/api/debug/parse-result/nonexistentid00")
 
         assert response.status_code == 404
         assert "not found" in response.json()["detail"].lower()
@@ -1190,7 +1190,7 @@ class TestGetParseResultAlwaysIncludesOriginal:
         mock_deps["debug_repo"].get_by_original_request.return_value = None
         mock_deps["debug_repo"].get_production_fallback.return_value = None
 
-        response = client.get("/api/debug/parse-result/orig_req_456")
+        response = client.get("/api/debug/parse-result/origreq45600000")
 
         assert response.status_code == 200
         data = response.json()
@@ -1482,13 +1482,13 @@ class TestClearSingleDebugResultEndpoint:
 
         mock_repos["debug_repo"].delete_by_original_request.return_value = True
 
-        response = client.delete("/api/debug/parse-analysis/by-original/orig_req_456")
+        response = client.delete("/api/debug/parse-analysis/by-original/origreq45600000")
 
         assert response.status_code == 200
         data = response.json()
         assert data["deleted_count"] == 1
 
-        mock_repos["debug_repo"].delete_by_original_request.assert_called_once_with("orig_req_456")
+        mock_repos["debug_repo"].delete_by_original_request.assert_called_once_with("origreq45600000")
 
     def test_clear_single_returns_zero_when_not_found(
         self, client_with_mocks: tuple[TestClient, dict[str, Mock]]
@@ -1498,7 +1498,7 @@ class TestClearSingleDebugResultEndpoint:
 
         mock_repos["debug_repo"].delete_by_original_request.return_value = False
 
-        response = client.delete("/api/debug/parse-analysis/by-original/nonexistent_id")
+        response = client.delete("/api/debug/parse-analysis/by-original/nonexistentid00")
 
         assert response.status_code == 200
         data = response.json()

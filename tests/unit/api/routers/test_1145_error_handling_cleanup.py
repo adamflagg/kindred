@@ -138,7 +138,7 @@ def _debug_client_with_pb_side_effect(side_effect: Any) -> Iterator[TestClient]:
         ("get", "/api/scenarios/score?session_id=1&year=2025", None),
         (
             "put",
-            "/api/scenarios/abc/assignments",
+            "/api/scenarios/abc000000000000/assignments",
             {"person_id": 1, "bunk_id": 2, "session_cm_id": 3, "year": 2025},
         ),
     ],
@@ -162,7 +162,7 @@ class TestUpdateScenarioGenericExceptionNoLeak:
         # there is no get_one preflight, so only the update side-effect needs setup.
         mock_pb.collection.return_value.update.side_effect = _generic_boom()
         with _scenarios_client_with_pb(mock_pb) as client:
-            resp = client.put("/api/scenarios/abc", json={"name": "Updated"})
+            resp = client.put("/api/scenarios/abc000000000000", json={"name": "Updated"})
         _assert_generic_500_no_leak(resp)
 
 
@@ -172,10 +172,10 @@ class TestDeleteScenarioGenericExceptionNoLeak:
     def test_no_leak(self) -> None:
         mock_pb = MagicMock()
         # get_one succeeds, but get_full_list (draft assignments lookup) raises non-PB error
-        mock_pb.collection.return_value.get_one.return_value = MagicMock(id="abc", name="x")
+        mock_pb.collection.return_value.get_one.return_value = MagicMock(id="abc000000000000", name="x")
         mock_pb.collection.return_value.get_full_list.side_effect = _generic_boom()
         with _scenarios_client_with_pb(mock_pb) as client:
-            resp = client.delete("/api/scenarios/abc")
+            resp = client.delete("/api/scenarios/abc000000000000")
         _assert_generic_500_no_leak(resp)
 
 
@@ -216,21 +216,21 @@ class TestGetPipelineTracePbError:
 
     def test_pb_404_returns_404_with_trace_id_message(self) -> None:
         with _debug_client_with_pb_side_effect(_make_pb_error(status=404)) as client:
-            resp = client.get("/api/debug/pipeline-traces/missing-id")
+            resp = client.get("/api/debug/pipeline-traces/missingid000000")
         assert resp.status_code == 404
         # The custom user-friendly detail is preserved (not the generic pb_error_to_http one).
-        assert "missing-id" in resp.text
+        assert "missingid000000" in resp.text
 
     def test_pb_500_returns_502(self) -> None:
         with _debug_client_with_pb_side_effect(_make_pb_error(status=500)) as client:
-            resp = client.get("/api/debug/pipeline-traces/any-id")
+            resp = client.get("/api/debug/pipeline-traces/anyid0000000000")
         # After fix: non-404 PB errors route via pb_error_to_http → 502.
         assert resp.status_code == 502
 
     def test_non_pb_exception_with_status_attr_falls_through(self) -> None:
         """Duck-typing trap: non-PB exception with .status=404 must NOT be treated as 404."""
         with _debug_client_with_pb_side_effect(_FakeStatusError(status=404)) as client:
-            resp = client.get("/api/debug/pipeline-traces/any-id")
+            resp = client.get("/api/debug/pipeline-traces/anyid0000000000")
         # After fix (explicit ClientResponseError), this falls to the global handler.
         assert resp.status_code == 500
         assert resp.json() == {"detail": "Internal server error"}
@@ -239,7 +239,7 @@ class TestGetPipelineTracePbError:
         with _debug_client_with_pb_side_effect(
             _make_pb_error(status=404, data="sensitive PocketBase internals")
         ) as client:
-            resp = client.get("/api/debug/pipeline-traces/missing-id")
+            resp = client.get("/api/debug/pipeline-traces/missingid000000")
         body_lower = resp.text.lower()
         assert "sensitive" not in body_lower
         assert "pocketbase" not in body_lower
@@ -257,21 +257,21 @@ class TestLoadTraceRecordHelper:
     def test_pb_404_raises_404_http_exception(self, mock_pb: MagicMock) -> None:
         mock_pb.collection.return_value.get_one.side_effect = _make_pb_error(status=404)
         with pytest.raises(HTTPException) as exc_info:
-            _load_trace_record("missing-id")
+            _load_trace_record("missingid000000")
         assert exc_info.value.status_code == 404
-        assert "missing-id" in str(exc_info.value.detail)
+        assert "missingid000000" in str(exc_info.value.detail)
 
     def test_pb_500_raises_502_http_exception(self, mock_pb: MagicMock) -> None:
         mock_pb.collection.return_value.get_one.side_effect = _make_pb_error(status=500)
         with pytest.raises(HTTPException) as exc_info:
-            _load_trace_record("any-id")
+            _load_trace_record("anyid0000000000")
         assert exc_info.value.status_code == 502
 
     def test_non_pb_exception_with_status_attr_propagates(self, mock_pb: MagicMock) -> None:
         """Duck-typing trap: must re-raise the original, not coerce to a 404 HTTPException."""
         mock_pb.collection.return_value.get_one.side_effect = _FakeStatusError(status=404)
         with pytest.raises(_FakeStatusError):
-            _load_trace_record("any-id")
+            _load_trace_record("anyid0000000000")
 
 
 # ===========================================================================
@@ -288,7 +288,7 @@ class TestGetScenarioGenericExceptionNoLeak:
         mock_pb = MagicMock()
         mock_pb.collection.return_value.get_one.side_effect = _generic_boom()
         with _scenarios_client_with_pb(mock_pb) as client:
-            resp = client.get("/api/scenarios/abc")
+            resp = client.get("/api/scenarios/abc000000000000")
         _assert_generic_500_no_leak(resp)
 
 
@@ -300,7 +300,7 @@ class TestSolveScenarioGenericExceptionNoLeak:
         # solve_scenario fetches the scenario first via get_one — make that explode.
         mock_pb.collection.return_value.get_one.side_effect = _generic_boom()
         with _scenarios_client_with_pb(mock_pb) as client:
-            resp = client.post("/api/scenarios/abc/solve")
+            resp = client.post("/api/scenarios/abc000000000000/solve")
         _assert_generic_500_no_leak(resp)
 
 
@@ -309,10 +309,10 @@ class TestClearScenarioGenericExceptionNoLeak:
 
     def test_no_leak(self) -> None:
         mock_pb = MagicMock()
-        mock_pb.collection.return_value.get_one.return_value = MagicMock(id="abc")
+        mock_pb.collection.return_value.get_one.return_value = MagicMock(id="abc000000000000")
         mock_pb.collection.return_value.get_full_list.side_effect = _generic_boom()
         with _scenarios_client_with_pb(mock_pb) as client:
-            resp = client.post("/api/scenarios/abc/clear", json={"year": 2025})
+            resp = client.post("/api/scenarios/abc000000000000/clear", json={"year": 2025})
         _assert_generic_500_no_leak(resp)
 
 

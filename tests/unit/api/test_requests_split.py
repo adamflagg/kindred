@@ -123,13 +123,13 @@ class TestSplitEndpointSuccess:
 
         # The kept (surviving) request
         kept_request = Mock()
-        kept_request.id = "kept_request_id"
+        kept_request.id = "keptrequestid00"
         kept_request.source_fields = ["Share Bunk With", "BunkingNotes Notes"]
-        kept_request.metadata = {"merged_from": ["absorbed_request_id"]}
+        kept_request.metadata = {"merged_from": ["absorbedrequest"]}
 
         # The absorbed request (soft-deleted via merged_into)
         absorbed_request = Mock()
-        absorbed_request.id = "absorbed_request_id"
+        absorbed_request.id = "absorbedrequest"
         absorbed_request.source_field = "BunkingNotes Notes"
 
         mock_request_repo.get_by_id.return_value = kept_request
@@ -139,10 +139,10 @@ class TestSplitEndpointSuccess:
         response = client.post(
             "/api/requests/split",
             json={
-                "request_id": "kept_request_id",
+                "request_id": "keptrequestid00",
                 "split_sources": [
                     {
-                        "original_request_id": "absorbed_request_id",  # Now uses absorbed request ID
+                        "original_request_id": "absorbedrequest",  # Now uses absorbed request ID
                         "new_type": "bunk_with",
                         "new_target_id": None,
                     }
@@ -153,19 +153,19 @@ class TestSplitEndpointSuccess:
         assert response.status_code == 200
 
         # Should have restored the absorbed request
-        mock_request_repo.restore_from_merge.assert_called_once_with("absorbed_request_id")
+        mock_request_repo.restore_from_merge.assert_called_once_with("absorbedrequest")
 
     def test_split_updates_source_fields(self, client_with_mocks: tuple[TestClient, Mock, Mock]) -> None:
         """Test that split updates the kept request's source_fields."""
         client, mock_request_repo, mock_source_link_repo = client_with_mocks
 
         kept_request = Mock()
-        kept_request.id = "kept_request_id"
+        kept_request.id = "keptrequestid00"
         kept_request.source_fields = ["Share Bunk With", "BunkingNotes Notes"]
-        kept_request.metadata = {"merged_from": ["absorbed_request_id"]}
+        kept_request.metadata = {"merged_from": ["absorbedrequest"]}
 
         absorbed_request = Mock()
-        absorbed_request.id = "absorbed_request_id"
+        absorbed_request.id = "absorbedrequest"
         absorbed_request.source_field = "BunkingNotes Notes"
 
         mock_request_repo.get_by_id.return_value = kept_request
@@ -175,10 +175,10 @@ class TestSplitEndpointSuccess:
         response = client.post(
             "/api/requests/split",
             json={
-                "request_id": "kept_request_id",
+                "request_id": "keptrequestid00",
                 "split_sources": [
                     {
-                        "original_request_id": "absorbed_request_id",
+                        "original_request_id": "absorbedrequest",
                         "new_type": "bunk_with",
                         "new_target_id": None,
                     }
@@ -200,16 +200,16 @@ class TestSplitEndpointSuccess:
         client, mock_request_repo, mock_source_link_repo = client_with_mocks
 
         kept_request = Mock()
-        kept_request.id = "kept_request_id"
+        kept_request.id = "keptrequestid00"
         kept_request.source_fields = ["Share Bunk With", "BunkingNotes Notes"]
-        kept_request.metadata = {"merged_from": ["absorbed_1", "absorbed_2"]}
+        kept_request.metadata = {"merged_from": ["absorbed1000000", "absorbed2000000"]}
 
         absorbed_1 = Mock()
-        absorbed_1.id = "absorbed_1"
+        absorbed_1.id = "absorbed1000000"
         absorbed_1.source_field = "BunkingNotes Notes"
 
         absorbed_2 = Mock()
-        absorbed_2.id = "absorbed_2"
+        absorbed_2.id = "absorbed2000000"
         absorbed_2.source_field = "Internal Notes"
 
         mock_request_repo.get_by_id.return_value = kept_request
@@ -219,10 +219,10 @@ class TestSplitEndpointSuccess:
         response = client.post(
             "/api/requests/split",
             json={
-                "request_id": "kept_request_id",
+                "request_id": "keptrequestid00",
                 "split_sources": [
-                    {"original_request_id": "absorbed_1", "new_type": "bunk_with", "new_target_id": None},
-                    {"original_request_id": "absorbed_2", "new_type": "bunk_with", "new_target_id": None},
+                    {"original_request_id": "absorbed1000000", "new_type": "bunk_with", "new_target_id": None},
+                    {"original_request_id": "absorbed2000000", "new_type": "bunk_with", "new_target_id": None},
                 ],
             },
         )
@@ -230,8 +230,8 @@ class TestSplitEndpointSuccess:
         assert response.status_code == 200
         data = response.json()
         assert "restored_request_ids" in data
-        assert "absorbed_1" in data["restored_request_ids"]
-        assert "absorbed_2" in data["restored_request_ids"]
+        assert "absorbed1000000" in data["restored_request_ids"]
+        assert "absorbed2000000" in data["restored_request_ids"]
 
 
 class TestSplitEndpointErrors:
@@ -271,10 +271,10 @@ class TestSplitEndpointErrors:
         response = client.post(
             "/api/requests/split",
             json={
-                "request_id": "nonexistent",
+                "request_id": "nonexistent0000",
                 "split_sources": [
                     {
-                        "original_request_id": "absorbed_123",
+                        "original_request_id": "absorbed1230000",
                         "new_type": "age_preference",
                         "new_target_id": None,
                     }
@@ -290,7 +290,7 @@ class TestSplitEndpointErrors:
         client, mock_request_repo, _mock_source_link_repo = client_with_mocks
 
         kept_request = Mock()
-        kept_request.id = "single_request"
+        kept_request.id = "singlerequest00"
         kept_request.source_fields = ["Share Bunk With"]
 
         mock_request_repo.get_by_id.return_value = kept_request
@@ -299,10 +299,10 @@ class TestSplitEndpointErrors:
         response = client.post(
             "/api/requests/split",
             json={
-                "request_id": "single_request",
+                "request_id": "singlerequest00",
                 "split_sources": [
                     {
-                        "original_request_id": "some_id",
+                        "original_request_id": "someid000000000",
                         "new_type": "age_preference",
                         "new_target_id": None,
                     }
@@ -318,11 +318,11 @@ class TestSplitEndpointErrors:
         client, mock_request_repo, _mock_source_link_repo = client_with_mocks
 
         kept_request = Mock()
-        kept_request.id = "kept_request_id"
+        kept_request.id = "keptrequestid00"
         kept_request.source_fields = ["Share Bunk With", "BunkingNotes Notes"]
 
         absorbed_request = Mock()
-        absorbed_request.id = "absorbed_1"
+        absorbed_request.id = "absorbed1000000"
         absorbed_request.source_field = "BunkingNotes Notes"
 
         mock_request_repo.get_by_id.return_value = kept_request
@@ -331,10 +331,10 @@ class TestSplitEndpointErrors:
         response = client.post(
             "/api/requests/split",
             json={
-                "request_id": "kept_request_id",
+                "request_id": "keptrequestid00",
                 "split_sources": [
                     {
-                        "original_request_id": "wrong_absorbed_id",  # Not in merged requests
+                        "original_request_id": "wrongabsorbedid",  # Not in merged requests
                         "new_type": "bunk_with",
                         "new_target_id": None,
                     }
@@ -383,11 +383,11 @@ class TestSplitEndpointPrimaryValidation:
         client, mock_request_repo, _mock_source_link_repo = client_with_mocks
 
         kept_request = Mock()
-        kept_request.id = "kept_request_id"
+        kept_request.id = "keptrequestid00"
         kept_request.source_fields = ["Share Bunk With", "BunkingNotes Notes"]
 
         absorbed_request = Mock()
-        absorbed_request.id = "absorbed_request_id"
+        absorbed_request.id = "absorbedrequest"
         absorbed_request.source_field = "BunkingNotes Notes"
 
         mock_request_repo.get_by_id.return_value = kept_request
@@ -397,10 +397,10 @@ class TestSplitEndpointPrimaryValidation:
         response = client.post(
             "/api/requests/split",
             json={
-                "request_id": "kept_request_id",
+                "request_id": "keptrequestid00",
                 "split_sources": [
                     {
-                        "original_request_id": "kept_request_id",  # Same as the request_id!
+                        "original_request_id": "keptrequestid00",  # Same as the request_id!
                         "new_type": "bunk_with",
                         "new_target_id": None,
                     }
@@ -416,12 +416,12 @@ class TestSplitEndpointPrimaryValidation:
         client, mock_request_repo, _mock_source_link_repo = client_with_mocks
 
         kept_request = Mock()
-        kept_request.id = "kept_request_id"
+        kept_request.id = "keptrequestid00"
         kept_request.source_fields = ["Share Bunk With", "BunkingNotes Notes"]
-        kept_request.metadata = {"merged_from": ["absorbed_request_id"]}
+        kept_request.metadata = {"merged_from": ["absorbedrequest"]}
 
         absorbed_request = Mock()
-        absorbed_request.id = "absorbed_request_id"
+        absorbed_request.id = "absorbedrequest"
         absorbed_request.source_field = "BunkingNotes Notes"
 
         mock_request_repo.get_by_id.return_value = kept_request
@@ -432,10 +432,10 @@ class TestSplitEndpointPrimaryValidation:
         response = client.post(
             "/api/requests/split",
             json={
-                "request_id": "kept_request_id",
+                "request_id": "keptrequestid00",
                 "split_sources": [
                     {
-                        "original_request_id": "absorbed_request_id",  # Valid absorbed request
+                        "original_request_id": "absorbedrequest",  # Valid absorbed request
                         "new_type": "bunk_with",
                         "new_target_id": None,
                     }
@@ -479,16 +479,16 @@ class TestSplitEndpointMergedFromUpdate:
         client, mock_request_repo, _mock_source_link_repo = client_with_mocks
 
         kept_request = Mock()
-        kept_request.id = "kept_request_id"
+        kept_request.id = "keptrequestid00"
         kept_request.source_fields = ["Share Bunk With", "BunkingNotes Notes", "Internal Notes"]
-        kept_request.metadata = {"merged_from": ["absorbed_1", "absorbed_2"]}
+        kept_request.metadata = {"merged_from": ["absorbed1000000", "absorbed2000000"]}
 
         absorbed_1 = Mock()
-        absorbed_1.id = "absorbed_1"
+        absorbed_1.id = "absorbed1000000"
         absorbed_1.source_field = "BunkingNotes Notes"
 
         absorbed_2 = Mock()
-        absorbed_2.id = "absorbed_2"
+        absorbed_2.id = "absorbed2000000"
         absorbed_2.source_field = "Internal Notes"
 
         mock_request_repo.get_by_id.return_value = kept_request
@@ -499,9 +499,9 @@ class TestSplitEndpointMergedFromUpdate:
         response = client.post(
             "/api/requests/split",
             json={
-                "request_id": "kept_request_id",
+                "request_id": "keptrequestid00",
                 "split_sources": [
-                    {"original_request_id": "absorbed_1", "new_type": "bunk_with", "new_target_id": None},
+                    {"original_request_id": "absorbed1000000", "new_type": "bunk_with", "new_target_id": None},
                 ],
             },
         )
@@ -512,8 +512,8 @@ class TestSplitEndpointMergedFromUpdate:
         mock_request_repo.update_merged_from.assert_called_once()
         call_args = mock_request_repo.update_merged_from.call_args
         updated_merged_from = call_args[0][1] if len(call_args[0]) > 1 else call_args[1].get("merged_from", [])
-        assert "absorbed_1" not in updated_merged_from
-        assert "absorbed_2" in updated_merged_from
+        assert "absorbed1000000" not in updated_merged_from
+        assert "absorbed2000000" in updated_merged_from
 
 
 if __name__ == "__main__":

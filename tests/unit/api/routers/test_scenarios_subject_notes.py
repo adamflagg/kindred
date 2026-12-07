@@ -53,7 +53,7 @@ def _create(body: dict[str, Any], *, session_type: str, notes: MagicMock, seed_e
     pb.collection.return_value.create.return_value = SimpleNamespace(
         id="scn_new", name="Option B", is_active=True, description=""
     )
-    pb.collection.return_value.get_one.return_value = SimpleNamespace(id="scn_source")
+    pb.collection.return_value.get_one.return_value = SimpleNamespace(id="scnsource000000")
     pb.collection.return_value.get_full_list.return_value = []
     summer = MagicMock()
     summer.seed_summer_scenario = AsyncMock(side_effect=seed_error)
@@ -80,10 +80,10 @@ def _notes(**kwargs: Any) -> MagicMock:
 @pytest.mark.parametrize("session_type", ["main", "family", "adult"])
 def test_copy_from_scenario_copies_plan_notes_to_the_new_scenario(session_type: str) -> None:
     notes = _notes(return_value=2)
-    response, _ = _create({"copy_from_scenario": "scn_source"}, session_type=session_type, notes=notes)
+    response, _ = _create({"copy_from_scenario": "scnsource000000"}, session_type=session_type, notes=notes)
     assert response.status_code == 200, response.text
     # Scoped to the NEW scenario's session family and year, like the draft copies.
-    notes.copy_plan_notes.assert_awaited_once_with("scn_source", "scn_new", session_cm_ids=[1000001], year=2026)
+    notes.copy_plan_notes.assert_awaited_once_with("scnsource000000", "scn_new", session_cm_ids=[1000001], year=2026)
 
 
 @pytest.mark.parametrize("body", [{"copy_from_production": False}, {"copy_from_production": True}, {}])
@@ -96,7 +96,7 @@ def test_blank_and_production_creations_copy_no_notes(body: dict[str, Any]) -> N
 
 def test_a_failed_note_copy_deletes_the_new_scenario() -> None:
     notes = _notes(side_effect=RuntimeError("pb down mid-copy"))
-    response, pb = _create({"copy_from_scenario": "scn_source"}, session_type="main", notes=notes)
+    response, pb = _create({"copy_from_scenario": "scnsource000000"}, session_type="main", notes=notes)
     assert response.status_code == 500
     pb.collection.return_value.delete.assert_called_once_with("scn_new")
 
@@ -105,7 +105,10 @@ def test_a_failed_note_copy_deletes_the_new_scenario() -> None:
 def test_a_seeding_failure_never_reaches_the_note_copy(session_type: str) -> None:
     notes = _notes(return_value=0)
     response, pb = _create(
-        {"copy_from_scenario": "scn_source"}, session_type=session_type, notes=notes, seed_error=RuntimeError("seed")
+        {"copy_from_scenario": "scnsource000000"},
+        session_type=session_type,
+        notes=notes,
+        seed_error=RuntimeError("seed"),
     )
     assert response.status_code == 500
     notes.copy_plan_notes.assert_not_awaited()
@@ -115,11 +118,11 @@ def test_a_seeding_failure_never_reaches_the_note_copy(session_type: str) -> Non
 def test_clearing_a_scenario_never_touches_subject_notes() -> None:
     pb = MagicMock()
     pb.collection.return_value.get_one.return_value = SimpleNamespace(
-        id="scn_1", expand={"session": SimpleNamespace(id="sess_pb", cm_id=1000005, session_type="family")}
+        id="scn100000000000", expand={"session": SimpleNamespace(id="sess_pb", cm_id=1000005, session_type="family")}
     )
     pb.collection.return_value.get_full_list.return_value = []
     with patch("api.routers.scenarios.pb", pb), patch("api.routers.scenarios.graph_cache", MagicMock()):
-        response = TestClient(_app()).post("/api/scenarios/scn_1/clear", json={"year": 2026})
+        response = TestClient(_app()).post("/api/scenarios/scn100000000000/clear", json={"year": 2026})
     assert response.status_code == 200, response.text
     assert "subject_notes" not in [call.args[0] for call in pb.collection.call_args_list]
 

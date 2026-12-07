@@ -163,7 +163,7 @@ class TestListScenariosFiltersThroughTheRelation:
         session_record = _rec(id="sess_pb", cm_id=1235404)
         mock_pb.collection.return_value.get_full_list.return_value = [
             _rec(
-                id="scn_1",
+                id="scn100000000000",
                 name="Plan A",
                 session="sess_pb",
                 expand={"session": session_record},
@@ -193,7 +193,7 @@ class TestGetScenarioAssignmentsAreProgramAware:
     def test_a_weekend_scenario_reads_lodging_assignments_draft(self) -> None:
         weekend_session = _rec(id="sess_pb", cm_id=2000001, session_type="family")
         scenario = _rec(
-            id="scn_1",
+            id="scn100000000000",
             name="Family Weekend",
             session="sess_pb",
             expand={"session": weekend_session},
@@ -208,7 +208,7 @@ class TestGetScenarioAssignmentsAreProgramAware:
 
         app = _build_app()
         with patch("api.routers.scenarios.pb", mock_pb):
-            resp = TestClient(app).get("/api/scenarios/scn_1")
+            resp = TestClient(app).get("/api/scenarios/scn100000000000")
         assert resp.status_code == 200, resp.text
 
         collections_touched = {call.args[0] for call in mock_pb.collection.call_args_list}
@@ -218,7 +218,7 @@ class TestGetScenarioAssignmentsAreProgramAware:
     def test_a_summer_scenario_still_reads_bunk_assignments_draft(self) -> None:
         summer_session = _rec(id="sess_pb", cm_id=1235404, session_type="main")
         scenario = _rec(
-            id="scn_1",
+            id="scn100000000000",
             name="May 7",
             session="sess_pb",
             expand={"session": summer_session},
@@ -233,7 +233,7 @@ class TestGetScenarioAssignmentsAreProgramAware:
 
         app = _build_app()
         with patch("api.routers.scenarios.pb", mock_pb):
-            resp = TestClient(app).get("/api/scenarios/scn_1")
+            resp = TestClient(app).get("/api/scenarios/scn100000000000")
         assert resp.status_code == 200, resp.text
 
         collections_touched = {call.args[0] for call in mock_pb.collection.call_args_list}
@@ -485,7 +485,7 @@ class TestWeekendCreationRoutesThroughLodgingWriteService:
             "name": "Family Weekend Option B",
             "session_cm_id": 2000001,
             "year": 2026,
-            "copy_from_scenario": "scn_source",
+            "copy_from_scenario": "scnsource000000",
         }
         with (
             patch("api.routers.scenarios.pb", mock_pb),
@@ -500,7 +500,7 @@ class TestWeekendCreationRoutesThroughLodgingWriteService:
         assert resp.status_code == 200, resp.text
 
         mock_write_service.copy_scenario_to_scenario.assert_awaited_once_with(
-            year=2026, session_cm_id=2000001, from_scenario="scn_source", to_scenario="scn_new"
+            year=2026, session_cm_id=2000001, from_scenario="scnsource000000", to_scenario="scn_new"
         )
 
     def test_a_blank_weekend_scenario_calls_neither_copy(self) -> None:
@@ -559,7 +559,7 @@ class TestCopyFromScenarioValidatesTheSourceExists:
             "name": "Option B",
             "session_cm_id": 1235404,
             "year": 2026,
-            "copy_from_scenario": "scn_deleted",
+            "copy_from_scenario": "scndeleted00000",
         }
         with (
             patch("api.routers.scenarios.pb", mock_pb),
@@ -582,7 +582,7 @@ class TestCopyFromScenarioValidatesTheSourceExists:
             "name": "Family Weekend Option B",
             "session_cm_id": 2000001,
             "year": 2026,
-            "copy_from_scenario": "scn_deleted",
+            "copy_from_scenario": "scndeleted00000",
         }
         with (
             patch("api.routers.scenarios.pb", mock_pb),
@@ -598,7 +598,7 @@ class TestCopyFromScenarioValidatesTheSourceExists:
 
     def test_a_live_source_scenario_still_proceeds(self) -> None:
         mock_pb = MagicMock()
-        mock_pb.collection.return_value.get_one.return_value = _rec(id="scn_source", name="Option A")
+        mock_pb.collection.return_value.get_one.return_value = _rec(id="scnsource000000", name="Option A")
         mock_pb.collection.return_value.create.return_value = _rec(
             id="scn_new", name="Option B", is_active=True, description=""
         )
@@ -609,7 +609,7 @@ class TestCopyFromScenarioValidatesTheSourceExists:
             "name": "Option B",
             "session_cm_id": 1235404,
             "year": 2026,
-            "copy_from_scenario": "scn_source",
+            "copy_from_scenario": "scnsource000000",
         }
         with (
             patch("api.routers.scenarios.pb", mock_pb),
@@ -650,7 +650,7 @@ class TestSummerCopyFromScenarioCarriesLockedGroups:
             "name": "Option B",
             "session_cm_id": 1235404,
             "year": 2026,
-            "copy_from_scenario": "scn_source",
+            "copy_from_scenario": "scnsource000000",
         }
         with (
             patch("api.routers.scenarios.pb", mock_pb),
@@ -688,7 +688,7 @@ class TestSummerCopyFromScenarioCarriesLockedGroups:
             "name": "Option B",
             "session_cm_id": 1235404,
             "year": 2026,
-            "copy_from_scenario": "scn_source",
+            "copy_from_scenario": "scnsource000000",
         }
         with (
             patch("api.routers.scenarios.pb", mock_pb),
@@ -712,16 +712,13 @@ class TestSummerCopyFromScenarioCarriesLockedGroups:
         year = {year}` past its own scoping (PocketBase binds `&&` tighter
         than `||` -- `LodgingRepository.fetch_draft_assignments`'s own
         docstring warns of exactly this shape) and clone every locked_groups
-        row in the table into the new scenario."""
+        row in the table into the new scenario.
+
+        It is a record id, so it is now typed as one (`bunking.pb_ids`): the
+        value is refused at the request boundary, before any filter is built
+        or anything is written. The service still escapes it, as a second
+        layer."""
         mock_pb = MagicMock()
-        mock_pb.collection.return_value.create.return_value = _rec(
-            id="scn_new", name="Injected", is_active=True, description=""
-        )
-        mock_pb.collection.return_value.get_full_list.side_effect = [
-            [],  # bunk_assignments_draft
-            [],  # locked_groups
-            [],  # subject_notes: the source scenario's plan-only notes (none)
-        ]
         malicious = 'x" || year > 0 || scenario = "'
 
         app = _build_app()
@@ -740,17 +737,10 @@ class TestSummerCopyFromScenarioCarriesLockedGroups:
             ),
         ):
             resp = TestClient(app).post("/api/scenarios", json=body)
-        assert resp.status_code == 200, resp.text
 
-        # First call is bunk_assignments_draft's own copy-source lookup,
-        # second is locked_groups' -- both interpolate the same value.
-        draft_call = mock_pb.collection.return_value.get_full_list.call_args_list[0]
-        draft_filter = draft_call.kwargs["query_params"]["filter"]
-        assert '\\"' in draft_filter, f"unescaped quote reached the draft filter: {draft_filter!r}"
-
-        locked_groups_call = mock_pb.collection.return_value.get_full_list.call_args_list[1]
-        filter_str = locked_groups_call.kwargs["query_params"]["filter"]
-        assert '\\"' in filter_str, f"unescaped quote reached the filter: {filter_str!r}"
+        assert resp.status_code == 422, resp.text
+        assert mock_pb.collection.return_value.get_full_list.call_count == 0
+        assert mock_pb.collection.return_value.create.call_count == 0
 
     def test_copy_from_production_does_not_copy_locked_groups(self) -> None:
         """Matches the frontend comment this replaces: "Production-source
@@ -837,7 +827,7 @@ class TestAFailedSeedLeavesNoOrphanScenario:
             "name": "Option B",
             "session_cm_id": 1235404,
             "year": 2026,
-            "copy_from_scenario": "scn_source",
+            "copy_from_scenario": "scnsource000000",
         }
         with (
             patch("api.routers.scenarios.pb", mock_pb),
@@ -887,7 +877,9 @@ class TestClearScenarioIsProgramAware:
 
     def test_weekend_clear_deletes_lodging_assignments_draft_not_bunk(self) -> None:
         weekend_session = _rec(id="sess_pb", cm_id=2000001, session_type="family")
-        scenario = _rec(id="scn_1", name="Family Weekend", session="sess_pb", expand={"session": weekend_session})
+        scenario = _rec(
+            id="scn100000000000", name="Family Weekend", session="sess_pb", expand={"session": weekend_session}
+        )
         placement = _rec(id="placement_1")
 
         mock_pb = MagicMock()
@@ -899,7 +891,7 @@ class TestClearScenarioIsProgramAware:
             patch("api.routers.scenarios.pb", mock_pb),
             patch("api.routers.scenarios.graph_cache", MagicMock()),
         ):
-            resp = TestClient(app).post("/api/scenarios/scn_1/clear", json={"year": 2026})
+            resp = TestClient(app).post("/api/scenarios/scn100000000000/clear", json={"year": 2026})
         assert resp.status_code == 200, resp.text
         assert "Cleared 1" in resp.json()["message"]
 
@@ -923,7 +915,9 @@ class TestClearScenarioIsProgramAware:
         that a weekend clear stays weekend-scoped at all.
         """
         weekend_session = _rec(id="sess_pb", cm_id=2000001, session_type="family")
-        scenario = _rec(id="scn_1", name="Family Weekend", session="sess_pb", expand={"session": weekend_session})
+        scenario = _rec(
+            id="scn100000000000", name="Family Weekend", session="sess_pb", expand={"session": weekend_session}
+        )
 
         mock_pb = MagicMock()
         mock_pb.collection.return_value.get_one.return_value = scenario
@@ -934,7 +928,7 @@ class TestClearScenarioIsProgramAware:
             patch("api.routers.scenarios.pb", mock_pb),
             patch("api.routers.scenarios.graph_cache", MagicMock()),
         ):
-            resp = TestClient(app).post("/api/scenarios/scn_1/clear", json={"year": 2026})
+            resp = TestClient(app).post("/api/scenarios/scn100000000000/clear", json={"year": 2026})
         assert resp.status_code == 200, resp.text
 
         query_params = mock_pb.collection.return_value.get_full_list.call_args.kwargs["query_params"]
@@ -955,7 +949,9 @@ class TestClearScenarioIsProgramAware:
         `idx_lodging_draft_session_year` onto `session_cm_id` too.
         """
         weekend_session = _rec(id="sess_pb", cm_id=2000001, session_type="family")
-        scenario = _rec(id="scn_1", name="Family Weekend", session="sess_pb", expand={"session": weekend_session})
+        scenario = _rec(
+            id="scn100000000000", name="Family Weekend", session="sess_pb", expand={"session": weekend_session}
+        )
 
         mock_pb = MagicMock()
         mock_pb.collection.return_value.get_one.return_value = scenario
@@ -966,13 +962,13 @@ class TestClearScenarioIsProgramAware:
             patch("api.routers.scenarios.pb", mock_pb),
             patch("api.routers.scenarios.graph_cache", MagicMock()),
         ):
-            resp = TestClient(app).post("/api/scenarios/scn_1/clear", json={"year": 2026})
+            resp = TestClient(app).post("/api/scenarios/scn100000000000/clear", json={"year": 2026})
         assert resp.status_code == 200, resp.text
 
         filter_str = mock_pb.collection.return_value.get_full_list.call_args.kwargs["query_params"]["filter"]
         assert "session_cm_id = 2000001" in filter_str
         assert 'session = "sess_pb"' not in filter_str
-        assert 'scenario = "scn_1"' in filter_str
+        assert 'scenario = "scn100000000000"' in filter_str
         assert "year = 2026" in filter_str
 
     def test_the_summer_clear_still_keys_on_the_session_relation(self) -> None:
@@ -982,7 +978,7 @@ class TestClearScenarioIsProgramAware:
         "unknown field" error, not a wrong answer.
         """
         summer_session = _rec(id="sess_pb", cm_id=1235404, session_type="main")
-        scenario = _rec(id="scn_1", name="May 7", session="sess_pb", expand={"session": summer_session})
+        scenario = _rec(id="scn100000000000", name="May 7", session="sess_pb", expand={"session": summer_session})
 
         mock_pb = MagicMock()
         mock_pb.collection.return_value.get_one.return_value = scenario
@@ -993,7 +989,7 @@ class TestClearScenarioIsProgramAware:
             patch("api.routers.scenarios.pb", mock_pb),
             patch("api.routers.scenarios.graph_cache", MagicMock()),
         ):
-            resp = TestClient(app).post("/api/scenarios/scn_1/clear", json={"year": 2026})
+            resp = TestClient(app).post("/api/scenarios/scn100000000000/clear", json={"year": 2026})
         assert resp.status_code == 200, resp.text
 
         filter_str = mock_pb.collection.return_value.get_full_list.call_args.kwargs["query_params"]["filter"]
@@ -1011,7 +1007,9 @@ class TestClearScenarioIsProgramAware:
         instead, exactly as an unresolvable relation is.
         """
         weekend_session = _rec(id="sess_pb", cm_id=0, session_type="family")
-        scenario = _rec(id="scn_1", name="Family Weekend", session="sess_pb", expand={"session": weekend_session})
+        scenario = _rec(
+            id="scn100000000000", name="Family Weekend", session="sess_pb", expand={"session": weekend_session}
+        )
 
         mock_pb = MagicMock()
         mock_pb.collection.return_value.get_one.return_value = scenario
@@ -1021,7 +1019,7 @@ class TestClearScenarioIsProgramAware:
             patch("api.routers.scenarios.pb", mock_pb),
             patch("api.routers.scenarios.graph_cache", MagicMock()),
         ):
-            resp = TestClient(app).post("/api/scenarios/scn_1/clear", json={"year": 2026})
+            resp = TestClient(app).post("/api/scenarios/scn100000000000/clear", json={"year": 2026})
 
         assert resp.status_code == 409, resp.text
         mock_pb.collection.return_value.get_full_list.assert_not_called()
@@ -1034,7 +1032,9 @@ class TestClearScenarioIsProgramAware:
         across 8 scenarios -- not a hypothetical for a session-scoped read
         here."""
         weekend_session = _rec(id="sess_pb", cm_id=2000001, session_type="family")
-        scenario = _rec(id="scn_1", name="Family Weekend", session="sess_pb", expand={"session": weekend_session})
+        scenario = _rec(
+            id="scn100000000000", name="Family Weekend", session="sess_pb", expand={"session": weekend_session}
+        )
 
         mock_pb = MagicMock()
         mock_pb.collection.return_value.get_one.return_value = scenario
@@ -1045,7 +1045,7 @@ class TestClearScenarioIsProgramAware:
             patch("api.routers.scenarios.pb", mock_pb),
             patch("api.routers.scenarios.graph_cache", MagicMock()),
         ):
-            resp = TestClient(app).post("/api/scenarios/scn_1/clear", json={"year": 2026})
+            resp = TestClient(app).post("/api/scenarios/scn100000000000/clear", json={"year": 2026})
         assert resp.status_code == 200, resp.text
 
         query_params = mock_pb.collection.return_value.get_full_list.call_args.kwargs["query_params"]
@@ -1057,7 +1057,9 @@ class TestClearScenarioIsProgramAware:
         says "Cleared 0" when the weekend scenario really is empty, which is
         the same string for a different, now-correct, reason."""
         weekend_session = _rec(id="sess_pb", cm_id=2000001, session_type="adult")
-        scenario = _rec(id="scn_1", name="Adult Weekend", session="sess_pb", expand={"session": weekend_session})
+        scenario = _rec(
+            id="scn100000000000", name="Adult Weekend", session="sess_pb", expand={"session": weekend_session}
+        )
 
         mock_pb = MagicMock()
         mock_pb.collection.return_value.get_one.return_value = scenario
@@ -1068,7 +1070,7 @@ class TestClearScenarioIsProgramAware:
             patch("api.routers.scenarios.pb", mock_pb),
             patch("api.routers.scenarios.graph_cache", MagicMock()),
         ):
-            resp = TestClient(app).post("/api/scenarios/scn_1/clear", json={"year": 2026})
+            resp = TestClient(app).post("/api/scenarios/scn100000000000/clear", json={"year": 2026})
         assert resp.status_code == 200, resp.text
         assert "Cleared 0" in resp.json()["message"]
 
@@ -1076,7 +1078,7 @@ class TestClearScenarioIsProgramAware:
         """Pins the EXISTING behaviour: a session_type this surface does not
         recognise as weekend must keep clearing bunk_assignments_draft."""
         summer_session = _rec(id="sess_pb", cm_id=1235404, session_type="main")
-        scenario = _rec(id="scn_1", name="May 7", session="sess_pb", expand={"session": summer_session})
+        scenario = _rec(id="scn100000000000", name="May 7", session="sess_pb", expand={"session": summer_session})
         assignment = _rec(id="assign_1")
 
         mock_pb = MagicMock()
@@ -1088,7 +1090,7 @@ class TestClearScenarioIsProgramAware:
             patch("api.routers.scenarios.pb", mock_pb),
             patch("api.routers.scenarios.graph_cache", MagicMock()),
         ):
-            resp = TestClient(app).post("/api/scenarios/scn_1/clear", json={"year": 2026})
+            resp = TestClient(app).post("/api/scenarios/scn100000000000/clear", json={"year": 2026})
         assert resp.status_code == 200, resp.text
 
         collections_touched = {call.args[0] for call in mock_pb.collection.call_args_list}
@@ -1109,7 +1111,7 @@ class TestClearScenarioRefusesADanglingSession:
     def test_a_dangling_session_relation_is_a_409_not_a_silent_summer_guess(self) -> None:
         # No `expand` key at all -- exactly what a real PocketBase Record
         # looks like when the relation target no longer resolves.
-        scenario = _rec(id="scn_1", name="Orphaned", session="sess_gone", expand={})
+        scenario = _rec(id="scn100000000000", name="Orphaned", session="sess_gone", expand={})
 
         mock_pb = MagicMock()
         mock_pb.collection.return_value.get_one.return_value = scenario
@@ -1119,7 +1121,7 @@ class TestClearScenarioRefusesADanglingSession:
             patch("api.routers.scenarios.pb", mock_pb),
             patch("api.routers.scenarios.graph_cache", MagicMock()),
         ):
-            resp = TestClient(app).post("/api/scenarios/scn_1/clear", json={"year": 2026})
+            resp = TestClient(app).post("/api/scenarios/scn100000000000/clear", json={"year": 2026})
 
         assert resp.status_code == 409, resp.text
         # Never guessed at either draft table.
@@ -1138,7 +1140,7 @@ class TestSolveScenarioRejectsAMalformedSession:
     """
 
     def test_a_dangling_session_relation_is_422_not_a_doomed_run(self) -> None:
-        scenario = _rec(id="scn_1", name="Orphaned", session="sess_gone", expand={}, year=2026)
+        scenario = _rec(id="scn100000000000", name="Orphaned", session="sess_gone", expand={}, year=2026)
 
         mock_pb = MagicMock()
         mock_pb.collection.return_value.get_one.return_value = scenario
@@ -1149,13 +1151,15 @@ class TestSolveScenarioRejectsAMalformedSession:
             patch("api.routers.scenarios.solver_runs", {}),
             patch("api.routers.scenarios.run_solver_task_v2"),
         ):
-            resp = TestClient(app).post("/api/scenarios/scn_1/solve")
+            resp = TestClient(app).post("/api/scenarios/scn100000000000/solve")
 
         assert resp.status_code == 422, resp.text
 
     def test_a_zero_year_is_also_422(self) -> None:
         weekend_session = _rec(id="sess_pb", cm_id=2000001)
-        scenario = _rec(id="scn_1", name="No year", session="sess_pb", expand={"session": weekend_session}, year=0)
+        scenario = _rec(
+            id="scn100000000000", name="No year", session="sess_pb", expand={"session": weekend_session}, year=0
+        )
 
         mock_pb = MagicMock()
         mock_pb.collection.return_value.get_one.return_value = scenario
@@ -1166,13 +1170,15 @@ class TestSolveScenarioRejectsAMalformedSession:
             patch("api.routers.scenarios.solver_runs", {}),
             patch("api.routers.scenarios.run_solver_task_v2"),
         ):
-            resp = TestClient(app).post("/api/scenarios/scn_1/solve")
+            resp = TestClient(app).post("/api/scenarios/scn100000000000/solve")
 
         assert resp.status_code == 422, resp.text
 
     def test_a_healthy_scenario_still_starts_a_run(self) -> None:
         weekend_session = _rec(id="sess_pb", cm_id=2000001)
-        scenario = _rec(id="scn_1", name="Healthy", session="sess_pb", expand={"session": weekend_session}, year=2026)
+        scenario = _rec(
+            id="scn100000000000", name="Healthy", session="sess_pb", expand={"session": weekend_session}, year=2026
+        )
 
         mock_pb = MagicMock()
         mock_pb.collection.return_value.get_one.return_value = scenario
@@ -1183,6 +1189,6 @@ class TestSolveScenarioRejectsAMalformedSession:
             patch("api.routers.scenarios.solver_runs", {}),
             patch("api.routers.scenarios.run_solver_task_v2"),
         ):
-            resp = TestClient(app).post("/api/scenarios/scn_1/solve")
+            resp = TestClient(app).post("/api/scenarios/scn100000000000/solve")
 
         assert resp.status_code == 200, resp.text

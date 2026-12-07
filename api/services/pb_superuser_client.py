@@ -17,6 +17,14 @@ covers the two halves:
   happen, so the retry is cheap.
 * ``refresh_or_reauthenticate`` is a probe for the silent case: auth-refresh
   answers 401 for a guest, i.e. a dead token, and renews a live one.
+
+Because this client is a superuser, it also refuses any request whose path
+would not address what it names (``_send``): a dot segment anywhere, or a
+``records/<id>`` whose id is not a PocketBase record id. The SDK quotes a record
+id with ``urllib.parse.quote``, which keeps '.', and httpx removes dot segments,
+so an id of '..' would turn a record PATCH or DELETE into one on the collection
+itself -- a schema change no route grants. Routes type their ids
+(``bunking.pb_ids``); this is the backstop for one that does not.
 """
 
 from __future__ import annotations
@@ -24,10 +32,13 @@ from __future__ import annotations
 import threading
 from collections.abc import Callable
 from typing import Any
+from urllib.parse import unquote
 
+import httpx
 from pocketbase.errors import ClientResponseError
 
 from bunking.logging_config import get_logger
+from bunking.pb_ids import is_pb_record_id
 from pocketbase import PocketBase
 
 from ..constants.collections import SUPERUSERS
@@ -36,6 +47,29 @@ logger = get_logger(__name__)
 
 _AUTH_DENIED = frozenset({401, 403})
 _REFRESH_PATH = f"/api/collections/{SUPERUSERS}/auth-refresh"
+_DOT_SEGMENTS = frozenset({".", ".."})
+
+
+class RefusedRecordPathError(ClientResponseError):
+    """A request the superuser client would not send, because its path does not address one record.
+
+    Status 404 -- no record has that id -- so a caller that handles a missing
+    record by status handles this the same way, and none mistakes it for an
+    outage or a denial.
+    """
+
+
+def _refusal(path: str) -> str | None:
+    """Why ``path`` must not be sent, or None when it may be."""
+    segments = path.split("?", 1)[0].lstrip("/").split("/")
+    # Decoded too: a caller that pre-encoded '%2E%2E' must not get it past here.
+    if any(unquote(segment) in _DOT_SEGMENTS for segment in segments):
+        return "a dot segment"
+    # /api/collections/<collection>/records/<id>[/...]
+    if len(segments) > 4 and segments[:2] == ["api", "collections"] and segments[3] == "records":
+        if not is_pb_record_id(segments[4]):
+            return f"record id {segments[4]!r}, which is not a PocketBase record id"
+    return None
 
 
 def _copy_config(req_config: dict[str, Any]) -> dict[str, Any]:
@@ -80,6 +114,20 @@ class SuperuserPocketBase(PocketBase):
             if self.auth_store.token != stale_token:
                 return
             self.authenticate()
+
+    def _send(self, path: str, req_config: dict[str, Any]) -> httpx.Response:
+        """Every request's way onto the wire (``send``, ``send_raw``, each retry): refuse a path that would not
+        address what it names before anything is sent."""
+        reason = _refusal(path)
+        if reason is not None:
+            logger.warning(f"Refused a superuser PocketBase request: {path!r} has {reason}")
+            raise RefusedRecordPathError(
+                f"Refused PocketBase path with {reason}",
+                url=path,
+                status=404,
+                data={"status": 404, "message": "The requested resource wasn't found."},
+            )
+        return super()._send(path, req_config)
 
     def send(self, path: str, req_config: dict[str, Any]) -> Any:
         """Send a request; on 401/403 with the stored token, re-auth and retry once."""

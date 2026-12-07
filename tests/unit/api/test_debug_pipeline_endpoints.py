@@ -76,7 +76,7 @@ def _make_pb_run_record(
 def _make_pb_summary_record(
     record_id: str = "rec_sum_1",
     run_id: str = "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6",
-    trace: str = "rec_trace_1",
+    trace: str = "rectrace1000000",
     original_request: str = "rec_orig_1",
     requester_cm_id: int = 12345,
     requester_name: str = "Emma Johnson",
@@ -113,7 +113,7 @@ def _make_pb_summary_record(
 
 
 def _make_pb_trace_record(
-    record_id: str = "rec_trace_1",
+    record_id: str = "rectrace1000000",
     run_id: str = "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6",
     requester_cm_id: int = 12345,
     trace_data: dict[str, Any] | None = None,
@@ -363,12 +363,12 @@ class TestGetPipelineTrace:
         trace_record = _make_pb_trace_record()
         mock_pb.collection.return_value.get_one.return_value = trace_record
 
-        response = client.get("/api/debug/pipeline-traces/rec_trace_1")
+        response = client.get("/api/debug/pipeline-traces/rectrace1000000")
 
         assert response.status_code == 200
         data = response.json()
         assert "trace" in data
-        assert data["trace"]["id"] == "rec_trace_1"
+        assert data["trace"]["id"] == "rectrace1000000"
         assert data["trace"]["trace_data"]["pre_phase1"]["action"] == "parsed"
 
     def test_not_found_returns_404(self, client_with_mock_pb: tuple[TestClient, MagicMock]) -> None:
@@ -378,7 +378,7 @@ class TestGetPipelineTrace:
 
         mock_pb.collection.return_value.get_one.side_effect = ClientResponseError(url="", status=404, data={})
 
-        response = client.get("/api/debug/pipeline-traces/nonexistent")
+        response = client.get("/api/debug/pipeline-traces/nonexistent0000")
 
         assert response.status_code == 404
 
