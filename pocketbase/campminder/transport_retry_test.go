@@ -117,9 +117,9 @@ func TestGetPersons_GivesUpAfterThreeAttempts(t *testing.T) {
 	}
 }
 
-// CSTATE-SD-G12: the pre-built-URL path honours the caller's context. A cancelled caller sends
+// CSTATE-SD-G12: the pre-built-URL path honors the caller's context. A cancelled caller sends
 // nothing and is not retried.
-func TestGetPersons_HonoursACancelledContext(t *testing.T) {
+func TestGetPersons_HonorsACancelledContext(t *testing.T) {
 	waits := recordCtxSleeps(t)
 	var calls atomic.Int32
 	srv := slowThenOK(&calls, 0, personsBody)

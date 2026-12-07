@@ -248,15 +248,15 @@ func (s *SessionsSync) Sync(ctx context.Context) error {
 
 		// Track as processed using base class tracking
 		yearValue := pbData["year"]
-		year, ok := yearValue.(int)
+		rowYear, ok := yearValue.(int)
 		if !ok {
 			slog.Error("Invalid year type in pbData")
 			s.Stats.Rejected++
 			continue
 		}
-		s.TrackProcessedKey(key, year)
+		s.TrackProcessedKey(key, rowYear)
 
-		if keepClosedSeasonSessionName(closed, existingRecords[CompositeKey(key, year)], pbData) {
+		if keepClosedSeasonSessionName(closed, existingRecords[CompositeKey(key, rowYear)], pbData) {
 			namesKept++
 		}
 

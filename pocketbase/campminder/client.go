@@ -359,7 +359,7 @@ func (c *Client) makeRequestWithURL(ctx context.Context, method, fullURL string)
 			return nil, fmt.Errorf("authentication failed: %w", err)
 		}
 
-		resp, body, err := c.sendWithRetry(ctx, c.httpClient, method, func() (*http.Request, error) {
+		ans, err := c.sendWithRetry(ctx, c.httpClient, method, func() (*http.Request, error) {
 			req, reqErr := http.NewRequestWithContext(ctx, method, fullURL, http.NoBody)
 			if reqErr != nil {
 				return nil, fmt.Errorf("create request: %w", reqErr)
@@ -375,9 +375,9 @@ func (c *Client) makeRequestWithURL(ctx context.Context, method, fullURL string)
 		}
 
 		// Handle rate limiting
-		if resp.StatusCode == http.StatusTooManyRequests && retryCount < maxRequestRetries {
+		if ans.status == http.StatusTooManyRequests && retryCount < maxRequestRetries {
 			// hint+5 (clamped at rateLimitMaxHintedWait), else Retry-After+5, else 60; then jittered.
-			waitTime := jitterWait(time.Duration(c.parseRateLimitSecondsFor(string(body), resp.Header)) * time.Second)
+			waitTime := jitterWait(time.Duration(c.parseRateLimitSecondsFor(string(ans.body), ans.header)) * time.Second)
 			slog.Warn("CampMinder rate limited",
 				"wait_seconds", waitTime.Seconds(),
 				"retry", retryCount+1,
@@ -387,12 +387,19 @@ func (c *Client) makeRequestWithURL(ctx context.Context, method, fullURL string)
 			continue
 		}
 
-		if resp.StatusCode != http.StatusOK {
-			return nil, fmt.Errorf("API error %d: %s", resp.StatusCode, string(body))
+		if ans.status != http.StatusOK {
+			return nil, fmt.Errorf("API error %d: %s", ans.status, string(ans.body))
 		}
 
-		return body, nil
+		return ans.body, nil
 	}
+}
+
+// answer is one HTTP response, read in full and closed.
+type answer struct {
+	status int
+	header http.Header
+	body   []byte
 }
 
 // sendWithRetry sends the request newReq builds and reads its body. A GET that fails before
@@ -403,41 +410,41 @@ func (c *Client) makeRequestWithURL(ctx context.Context, method, fullURL string)
 // included, is an answer and is returned to the caller as is.
 func (c *Client) sendWithRetry(
 	ctx context.Context, hc *http.Client, method string, newReq func() (*http.Request, error),
-) (*http.Response, []byte, error) {
+) (answer, error) {
 	for attempt := 1; ; attempt++ {
 		req, err := newReq()
 		if err != nil {
-			return nil, nil, err
+			return answer{}, err
 		}
-		resp, body, err := send(hc, req)
+		ans, err := send(hc, req)
 		if err == nil {
-			return resp, body, nil
+			return ans, nil
 		}
 		if method != http.MethodGet || attempt >= transportAttempts || ctx.Err() != nil {
-			return nil, nil, err
+			return answer{}, err
 		}
 		wait := transportRetryWaits[attempt-1]
 		slog.Warn("CampMinder request failed, retrying",
 			"path", req.URL.Path, "attempt", attempt, "max_attempts", transportAttempts,
 			"wait", wait, "timeout", isTimeout(err))
 		if waitErr := sleepCtxFn(ctx, wait); waitErr != nil {
-			return nil, nil, fmt.Errorf("%w (retry wait interrupted: %w)", err, waitErr)
+			return answer{}, fmt.Errorf("%w (retry wait interrupted: %w)", err, waitErr)
 		}
 	}
 }
 
 // send makes one request and reads its whole body; a failure of either is a transport error.
-func send(hc *http.Client, req *http.Request) (*http.Response, []byte, error) {
+func send(hc *http.Client, req *http.Request) (answer, error) {
 	resp, err := hc.Do(req)
 	if err != nil {
-		return nil, nil, fmt.Errorf("request failed: %w", err)
+		return answer{}, fmt.Errorf("request failed: %w", err)
 	}
+	defer func() { _ = resp.Body.Close() }()
 	body, err := io.ReadAll(resp.Body)
-	_ = resp.Body.Close()
 	if err != nil {
-		return nil, nil, fmt.Errorf("read response: %w", err)
+		return answer{}, fmt.Errorf("read response: %w", err)
 	}
-	return resp, body, nil
+	return answer{status: resp.StatusCode, header: resp.Header, body: body}, nil
 }
 
 // isTimeout reports whether err is a timeout, for the retry log line.
@@ -503,22 +510,22 @@ func (c *Client) doRequest(
 			return nil, fmt.Errorf("authentication failed: %w", err)
 		}
 		newReq := func() (*http.Request, error) { return c.newAPIRequest(ctx, method, fullURL, params) }
-		var resp *http.Response
-		var body []byte
+		var ans answer
 		var err error
 		if policy.retryTransport {
-			resp, body, err = c.sendWithRetry(ctx, hc, method, newReq)
+			ans, err = c.sendWithRetry(ctx, hc, method, newReq)
 		} else {
 			var req *http.Request
 			if req, err = newReq(); err == nil {
-				resp, body, err = send(hc, req)
+				ans, err = send(hc, req)
 			}
 		}
 		if err != nil {
 			return nil, err
 		}
+		body := ans.body
 
-		if resp.StatusCode == http.StatusTooManyRequests {
+		if ans.status == http.StatusTooManyRequests {
 			if !policy.retry429 {
 				rle := &RateLimitError{Endpoint: endpoint, Wait: rateLimitWait(string(body), 0)}
 				slog.Warn("CampMinder rate limited", "endpoint", endpoint, "wait", rle.Wait, "retry", "caller")
@@ -527,14 +534,14 @@ func (c *Client) doRequest(
 			if attempt >= maxRequestRetries {
 				return nil, fmt.Errorf("rate limit exceeded (429) after %d retries", maxRequestRetries)
 			}
-			wait := rateLimitWaitFor(string(body), resp.Header, attempt)
+			wait := rateLimitWaitFor(string(body), ans.header, attempt)
 			slog.Warn("CampMinder rate limited",
 				"endpoint", endpoint, "wait", wait, "retry", attempt+1, "max_retries", maxRequestRetries)
 			sleepFn(wait)
 			continue
 		}
-		if resp.StatusCode >= 400 {
-			return nil, fmt.Errorf("API error %d: %s", resp.StatusCode, string(body))
+		if ans.status >= 400 {
+			return nil, fmt.Errorf("API error %d: %s", ans.status, string(body))
 		}
 		return body, nil
 	}

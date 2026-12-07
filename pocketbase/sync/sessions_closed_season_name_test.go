@@ -28,8 +28,8 @@ func sessionNameRun(t *testing.T, app core.App, year int, closed bool, incoming 
 	for cmID, name := range incoming {
 		pbData := map[string]any{"cm_id": cmID, "name": name, "year": year}
 		keepClosedSeasonSessionName(closed, existing[CompositeKey(cmID, year)], pbData)
-		if err := s.ProcessSimpleRecord("camp_sessions", cmID, pbData, existing, []string{"cm_id", "name"}); err != nil {
-			t.Fatalf("ProcessSimpleRecord %d: %v", cmID, err)
+		if perr := s.ProcessSimpleRecord("camp_sessions", cmID, pbData, existing, []string{"cm_id", "name"}); perr != nil {
+			t.Fatalf("ProcessSimpleRecord %d: %v", cmID, perr)
 		}
 	}
 	rows, err := app.FindRecordsByFilter("camp_sessions", "year = 2019", "", 0, 0)
