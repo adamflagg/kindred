@@ -25,6 +25,7 @@ import { codeWords } from '../requests/attention'
 import { LIVE_REQUEST_STATUSES } from '../requests/gridEditor'
 import { ROUND_STATUS_WORDS } from '../requests/stage'
 import { CM_PENDING_WORD } from '../requests/views'
+import { fixLink, UNRELEASABLE_CODES } from './holds'
 
 const nonEmpty = (text: string) => text.trim() !== ''
 
@@ -240,6 +241,80 @@ export function cardCost(request: ApiAidHouseholdRequest): number | null {
 /** A card's name: the camper, or for a household-level request the household's label, as Requests reads it. */
 export function camperOf(request: ApiAidHouseholdRequest): string {
   return camperLabel(request.row)
+}
+
+/** "Ada", "Ada and Ben", "Ada, Ben and Cy": a list in words (the campers in one slot, the forms, the answers). */
+export function joinNames(names: readonly string[]): string {
+  if (names.length <= 1) return names.join('')
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1] ?? ''}`
+}
+
+type RequestHold = ApiAidHouseholdRequest['row']['holds'][number]
+
+/** One banner: a hold and the requests it covers (one, unless the problem is shared). */
+export interface HoldGroup {
+  /** Stable across a refetch: the first member's request, the code, and which of its code's holds. */
+  key: string
+  hold: RequestHold
+  requests: ApiAidHouseholdRequest[]
+  /** What exactly is wrong, beside the server's message (the income conflict's figures); null for none. */
+  detail: string | null
+}
+
+/** A banner's detail for one request's hold: null for none. */
+export type HoldDetail = (request: ApiAidHouseholdRequest, hold: RequestHold) => string | null
+
+const NO_DETAIL: HoldDetail = () => null
+
+/** Never grouped: the manual hold is lifted per request, a revived duplicate links to its own twin. */
+const NEVER_GROUPED = new Set(['manual_hold', 'duplicate_survivor_withdrawn'])
+
+/**
+ * A hold whose banner actions do not depend on which camper it sits on: nothing to release (an
+ * unreleasable code, or a warn) and no fix link into one request's card.
+ */
+function isShared(hold: RequestHold): boolean {
+  if (NEVER_GROUPED.has(hold.code)) return false
+  if (!UNRELEASABLE_CODES.has(hold.code) && hold.severity === 'hold') return false
+  const link = fixLink(hold.code, '')
+  return !link?.href.startsWith('#request-')
+}
+
+/**
+ * The page's hold banners: one per (request × hold), except that a shared problem (`isShared`) with
+ * the same code, message, severity and detail on several requests is one banner naming them all (two
+ * households' different disagreements stay two). A group sits where its first member would have been.
+ */
+export function groupHolds(
+  requests: readonly ApiAidHouseholdRequest[],
+  detailOf: HoldDetail = NO_DETAIL
+): HoldGroup[] {
+  const groups: HoldGroup[] = []
+  const byShape = new Map<string, HoldGroup>()
+  for (const request of requests) {
+    request.row.holds.forEach((hold, at) => {
+      const detail = detailOf(request, hold)
+      const shape = JSON.stringify([hold.code, hold.message, hold.severity, detail])
+      const open = isShared(hold) ? byShape.get(shape) : undefined
+      // A request already in the group is a second identical hold on it, not another camper.
+      if (open && !open.requests.includes(request)) {
+        open.requests.push(request)
+        return
+      }
+      const nth = request.row.holds
+        .slice(0, at)
+        .filter((earlier) => earlier.code === hold.code).length
+      const group = {
+        key: `${request.row.request_id}:${hold.code}:${String(nth)}`,
+        hold,
+        requests: [request],
+        detail,
+      }
+      groups.push(group)
+      if (isShared(hold) && !open) byShape.set(shape, group)
+    })
+  }
+  return groups
 }
 
 /** CampMinder's person record, the one CampMinder link the app already uses. */

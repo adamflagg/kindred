@@ -1,8 +1,4 @@
-import type {
-  ApiAidHouseholdPage,
-  ApiAidHouseholdRequest,
-  ApiAidIncome,
-} from '../../../types/api-types'
+import type { ApiAidHouseholdPage, ApiAidIncome } from '../../../types/api-types'
 import { disagreeWords, formChoices, formHint, type FormChoice } from './formsModel'
 import {
   HH_AMBER_NOTE,
@@ -14,7 +10,7 @@ import {
   HH_FORMS_STRIP_ROW,
   HH_NOTE,
 } from './householdStyles'
-import type { FormsControl, Outcome, Where } from './useFormsControl'
+import type { FormsControl, Outcome } from './useFormsControl'
 
 function OutcomeLines({ outcome }: { outcome: Outcome }) {
   return (
@@ -30,12 +26,10 @@ function FormButtons({
   income,
   choices,
   control,
-  from,
 }: {
   income: ApiAidIncome
   choices: readonly FormChoice[]
   control: FormsControl
-  from: Where
 }) {
   // Owner ruling 10-05: a form is used only for the answers that disagree, and the words say so.
   const hint = formHint(income)
@@ -47,7 +41,7 @@ function FormButtons({
           type="button"
           className={HH_BUTTON}
           disabled={control.busy}
-          onClick={() => control.send(income, choice, from)}
+          onClick={() => control.send(income, choice)}
         >
           {`Use ${choice.name}'s Form`}
         </button>
@@ -58,36 +52,10 @@ function FormButtons({
 }
 
 /**
- * The income-conflict banner's "Use X's Form" buttons, ahead of "Enter the Income ↓": one per form
- * the request's household's open conflicts name, sending the strip's reason when one is typed. What
- * a click from here did shows beside them.
- */
-export function UseFormButtons({
-  page,
-  request,
-  control,
-}: {
-  page: ApiAidHouseholdPage
-  request: ApiAidHouseholdRequest
-  control: FormsControl
-}) {
-  const income = page.incomes.find((i) => i.household_cm_id === request.row.household_cm_id)
-  if (income === undefined) return null
-  const choices = formChoices(page, income)
-  const outcome = control.outcomeOf(income.household_cm_id)
-  const said = outcome !== null && outcome.from === 'banner' ? outcome : null
-  if (choices.length === 0 && said === null) return null
-  return (
-    <span className="inline-flex flex-wrap items-center gap-2">
-      {said !== null && <OutcomeLines outcome={said} />}
-      <FormButtons income={income} choices={choices} control={control} from="banner" />
-    </span>
-  )
-}
-
-/**
  * The strip above a household's disagreeing answers: "4 answers disagree between Emma's form and
- * Noah's form.", an optional reason, and one "Use X's Form" per form. Shown only while a conflict
+ * Noah's form.", an optional reason, and one "Use X's Form" per form. It is the one place a form is
+ * chosen for all its disagreeing answers at once (the hold banner names the figures and links here,
+ * owner feedback on #3387); the Correct… row's picks choose one answer at a time. Shown only while a conflict
  * flag is open; what the last Use X's Form did stays under it once the conflict is gone.
  */
 export function UseFormStrip({
@@ -129,7 +97,7 @@ export function UseFormStrip({
             className={HH_FORMS_REASON}
           />
         </label>
-        <FormButtons income={income} choices={choices} control={control} from="strip" />
+        <FormButtons income={income} choices={choices} control={control} />
       </div>
       {outcome !== null && (
         <div className="mt-1.5">

@@ -1,9 +1,11 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
+import type { ApiAidGridRow } from '../../../types/api-types'
 import { gridRow, ROW_LIAM } from '../requests/gridFixtures'
 import { householdPage, householdRequest } from './householdFixtures'
 import { HoldBanners } from './HoldBanners'
+import { GROSS_CONFLICT, income } from './sectionsFixtures'
 
 describe('HoldBanners (§6.3 item 3)', () => {
   it("names each hold by its words, its camper and the server's message", () => {
@@ -67,5 +69,117 @@ describe('HoldBanners (§6.3 item 3)', () => {
     expect(
       screen.getByRole('button', { name: 'fix placeholder_income for Liam Garcia' })
     ).toBeInTheDocument()
+  })
+
+  describe('a problem several campers share', () => {
+    const conflict: ApiAidGridRow['holds'][number] = {
+      code: 'household_income_conflict',
+      severity: 'hold',
+      message: 'The applications differ: call the family and enter the income to use',
+    }
+    const two = (hold: ApiAidGridRow['holds'][number]) =>
+      householdPage({
+        requests: [
+          householdRequest(gridRow({ request_id: 'r1', camper_name: 'Ada Reyes', holds: [hold] })),
+          householdRequest(gridRow({ request_id: 'r2', camper_name: 'Ben Reyes', holds: [hold] })),
+        ],
+      })
+
+    it('draws one banner naming both campers, with its actions once', () => {
+      render(
+        <HoldBanners
+          page={two(conflict)}
+          actions={(request, code) => (
+            <button type="button">{`fix ${code} for ${request.row.camper_name}`}</button>
+          )}
+        />
+      )
+      expect(screen.getAllByText(conflict.message)).toHaveLength(1)
+      expect(screen.getByText('Ada Reyes and Ben Reyes')).toBeInTheDocument()
+      expect(screen.getAllByRole('button')).toHaveLength(1)
+      expect(
+        screen.getByRole('button', { name: 'fix household_income_conflict for Ada Reyes' })
+      ).toBeInTheDocument()
+    })
+
+    // Owner feedback on #3387: the bar says which answer disagrees and each form's figure.
+    it('says in the bar which answer the forms disagree on, and each form’s figure', () => {
+      const page = householdPage({
+        requests: [
+          householdRequest(
+            gridRow({
+              request_id: 'r1',
+              person_cm_id: 1000002,
+              household_cm_id: 1000001,
+              camper_name: 'Ada Reyes',
+              holds: [conflict],
+            })
+          ),
+          householdRequest(
+            gridRow({
+              request_id: 'r2',
+              person_cm_id: 1000010,
+              household_cm_id: 1000001,
+              camper_name: 'Ben Reyes',
+              holds: [conflict],
+            })
+          ),
+        ],
+        incomes: [income({ flags: [GROSS_CONFLICT] })],
+      })
+      render(<HoldBanners page={page} />)
+      expect(screen.getAllByText(conflict.message)).toHaveLength(1)
+      expect(screen.getByText('Gross income: $84,000 (Ada) vs $90,000 (Ben)')).toBeInTheDocument()
+    })
+
+    it('keeps a releasable hold on two campers as two banners', () => {
+      render(
+        <HoldBanners
+          page={two({ code: 'cost_unknown', severity: 'hold', message: 'same words' })}
+        />
+      )
+      expect(screen.getAllByText('same words')).toHaveLength(2)
+      expect(screen.getByText('Ada Reyes')).toBeInTheDocument()
+      expect(screen.getByText('Ben Reyes')).toBeInTheDocument()
+    })
+
+    // Owner ruling on #3387: a camper at two sessions is two requests, but one name in the bar.
+    it('names a camper with two requests sharing the problem once, in first-seen order', () => {
+      render(
+        <HoldBanners
+          page={householdPage({
+            requests: [
+              householdRequest(
+                gridRow({ request_id: 'r1', camper_name: 'Ada Reyes', holds: [conflict] })
+              ),
+              householdRequest(
+                gridRow({ request_id: 'r2', camper_name: 'Ben Reyes', holds: [conflict] })
+              ),
+              householdRequest(
+                gridRow({ request_id: 'r3', camper_name: 'Ada Reyes', holds: [conflict] })
+              ),
+            ],
+          })}
+        />
+      )
+      expect(screen.getAllByText(conflict.message)).toHaveLength(1)
+      expect(screen.getByText('Ada Reyes and Ben Reyes')).toBeInTheDocument()
+    })
+
+    it('leaves a single camper as it was', () => {
+      render(
+        <HoldBanners
+          page={householdPage({
+            requests: [
+              householdRequest(
+                gridRow({ request_id: 'r1', camper_name: 'Ada Reyes', holds: [conflict] })
+              ),
+            ],
+          })}
+        />
+      )
+      expect(screen.getAllByText(conflict.message)).toHaveLength(1)
+      expect(screen.getByText('Ada Reyes')).toBeInTheDocument()
+    })
   })
 })

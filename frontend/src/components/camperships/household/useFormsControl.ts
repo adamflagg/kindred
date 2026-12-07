@@ -4,26 +4,22 @@ import { useAidUseForm } from '../../../hooks/camperships/useAidWrites'
 import type { ApiAidHouseholdPage, ApiAidIncome } from '../../../types/api-types'
 import { formChoices, formOutcomeWords, type FormChoice } from './formsModel'
 
-export type Where = 'banner' | 'strip'
-
-/** What the last Use X's Form on a household did, or the server's refusal, and where it was clicked. */
+/** What the last Use X's Form on a household did, or the server's refusal. */
 export interface Outcome {
-  readonly from: Where
   readonly words: readonly string[]
   readonly refused: boolean
 }
 
 /**
- * Use X's Form for the page (round 3, section 3): the strip's typed reason, per household, which the
- * hold banner's buttons send too; one POST at a time; and what the last one did. The household page
- * holds one, so the banner and the Income tab's strip share it.
+ * Use X's Form for the page (round 3, section 3): the strip's typed reason, per household; one POST
+ * at a time; and what the last one did. The household page holds one for the Income tab's strip.
  */
 export interface FormsControl {
   readonly busy: boolean
   readonly reasonOf: (householdCmId: number) => string
   readonly setReason: (householdCmId: number, text: string) => void
   readonly outcomeOf: (householdCmId: number) => Outcome | null
-  readonly send: (income: ApiAidIncome, choice: FormChoice, from: Where) => void
+  readonly send: (income: ApiAidIncome, choice: FormChoice) => void
 }
 
 export function useFormsControl(page: ApiAidHouseholdPage): FormsControl {
@@ -47,7 +43,7 @@ export function useFormsControl(page: ApiAidHouseholdPage): FormsControl {
     reasonOf: (householdCmId) => reasons[householdCmId] ?? '',
     setReason: (householdCmId, text) => setReasons((now) => ({ ...now, [householdCmId]: text })),
     outcomeOf: (householdCmId) => outcomes[householdCmId] ?? null,
-    send: (income, choice, from) => {
+    send: (income, choice) => {
       if (inFlight.current) return
       inFlight.current = true
       setBusy(true)
@@ -64,7 +60,6 @@ export function useFormsControl(page: ApiAidHouseholdPage): FormsControl {
         })
         .then((out) => {
           said(householdCmId, {
-            from,
             words: formOutcomeWords(choice.name, out, others),
             refused: false,
           })
@@ -72,7 +67,7 @@ export function useFormsControl(page: ApiAidHouseholdPage): FormsControl {
         })
         .catch((caught: unknown) => {
           const words = caught instanceof Error ? caught.message : "Couldn't use the form"
-          said(householdCmId, { from, words: [words], refused: true })
+          said(householdCmId, { words: [words], refused: true })
         })
         .finally(() => {
           inFlight.current = false

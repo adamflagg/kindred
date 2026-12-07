@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { ApiAidGridRow } from '../../../types/api-types'
 
 import { gridRow, roundOut, ROW_EMMA, ROW_OLIVIA, ROW_SAMUEL } from '../requests/gridFixtures'
 import {
@@ -21,9 +22,11 @@ import {
   earlierReceipts,
   expectedKindWords,
   expectedWords,
+  groupHolds,
   householdCsvName,
   householdChipName,
   householdName,
+  joinNames,
   latestReceipt,
   noteWords,
   opensByItself,
@@ -581,5 +584,126 @@ describe("a closed season's rounds", () => {
     const [line] = roundLines(householdRequest(gridRow({ rounds: [roundOut(1, 'held')] })))
     expect(line?.words).toBe('On hold')
     expect(line?.closed).toBe(false)
+  })
+})
+
+describe('joinNames (a list of campers in one bold slot)', () => {
+  it('reads as prose: one, two with "and", more with commas and a last "and"', () => {
+    expect(joinNames(['Ada'])).toBe('Ada')
+    expect(joinNames(['Ada', 'Ben'])).toBe('Ada and Ben')
+    expect(joinNames(['Ada', 'Ben', 'Cy'])).toBe('Ada, Ben and Cy')
+    expect(joinNames(['Ada', 'Ben', 'Cy', 'Di'])).toBe('Ada, Ben, Cy and Di')
+  })
+})
+
+describe('groupHolds (one banner for a problem several campers share)', () => {
+  type Hold = ApiAidGridRow['holds'][number]
+  const conflict: Hold = {
+    code: 'household_income_conflict',
+    severity: 'hold',
+    message: 'The applications differ: call the family and enter the income to use',
+  }
+  const req = (id: string, name: string, holds: Hold[]) =>
+    householdRequest(gridRow({ request_id: id, camper_name: name, holds }))
+
+  it('merges an unreleasable, household-scoped hold with the same message across campers', () => {
+    const groups = groupHolds([
+      req('r1', 'Ada Reyes', [conflict]),
+      req('r2', 'Ben Reyes', [conflict]),
+    ])
+    expect(groups).toHaveLength(1)
+    expect(groups[0]?.requests.map((r) => r.row.request_id)).toEqual(['r1', 'r2'])
+    expect(groups[0]?.hold.code).toBe('household_income_conflict')
+  })
+
+  it('merges a warn (nothing to release) the same way', () => {
+    const warn: Hold = { code: 'cost_unknown', severity: 'warn', message: 'heads up' }
+    const groups = groupHolds([req('r1', 'Ada Reyes', [warn]), req('r2', 'Ben Reyes', [warn])])
+    expect(groups).toHaveLength(1)
+    expect(groups[0]?.requests).toHaveLength(2)
+  })
+
+  it('keeps a releasable hold one banner per camper (Release… writes per request)', () => {
+    const rel: Hold = { code: 'cost_unknown', severity: 'hold', message: 'same' }
+    const groups = groupHolds([req('r1', 'Ada Reyes', [rel]), req('r2', 'Ben Reyes', [rel])])
+    expect(groups).toHaveLength(2)
+  })
+
+  it('keeps request-scoped fix links apart (a #request-<id> link names one card)', () => {
+    const shares: Hold = { code: 'payer_shares_incomplete', severity: 'hold', message: 'same' }
+    const above: Hold = { code: 'award_above_cost', severity: 'hold', message: 'same' }
+    expect(
+      groupHolds([req('r1', 'Ada Reyes', [shares]), req('r2', 'Ben Reyes', [shares])])
+    ).toHaveLength(2)
+    expect(
+      groupHolds([req('r1', 'Ada Reyes', [above]), req('r2', 'Ben Reyes', [above])])
+    ).toHaveLength(2)
+  })
+
+  it('never groups the manual hold or a revived duplicate, even as a warn', () => {
+    for (const code of ['manual_hold', 'duplicate_survivor_withdrawn']) {
+      const h: Hold = { code, severity: 'warn', message: 'same' }
+      expect(groupHolds([req('r1', 'Ada Reyes', [h]), req('r2', 'Ben Reyes', [h])])).toHaveLength(2)
+    }
+  })
+
+  it('does not merge different messages, codes or severities', () => {
+    const other: Hold = { ...conflict, message: 'different' }
+    const warn: Hold = { ...conflict, severity: 'warn' }
+    expect(
+      groupHolds([
+        req('r1', 'Ada Reyes', [conflict]),
+        req('r2', 'Ben Reyes', [other]),
+        req('r3', 'Cy Reyes', [warn]),
+      ])
+    ).toHaveLength(3)
+  })
+
+  it('puts a group where its first member would have been, with stable keys', () => {
+    const solo: Hold = { code: 'rules_error', severity: 'hold', message: 'solo' }
+    const groups = groupHolds([
+      req('r1', 'Ada Reyes', [solo, conflict]),
+      req('r2', 'Ben Reyes', [conflict]),
+    ])
+    expect(groups.map((g) => g.hold.code)).toEqual(['rules_error', 'household_income_conflict'])
+    expect(groups[1]?.key).toBe('r1:household_income_conflict:0')
+    expect(groups[1]?.requests).toHaveLength(2)
+  })
+
+  it('leaves a group of one exactly as one request, one hold', () => {
+    const groups = groupHolds([req('r1', 'Ada Reyes', [conflict])])
+    expect(groups).toHaveLength(1)
+    expect(groups[0]?.requests).toHaveLength(1)
+  })
+
+  it('keeps two identical holds on one request apart (one camper is not a group)', () => {
+    const groups = groupHolds([req('r1', 'Ada Reyes', [conflict, conflict])])
+    expect(groups).toHaveLength(2)
+  })
+
+  it("carries each banner's detail, null with none handed in", () => {
+    const detail = () => 'Gross income: $84,000 (Ada) vs $64,000 (Ben)'
+    const reqs = [req('r1', 'Ada Reyes', [conflict]), req('r2', 'Ben Reyes', [conflict])]
+    expect(groupHolds(reqs, detail)[0]?.detail).toBe(detail())
+    expect(groupHolds(reqs)[0]?.detail).toBeNull()
+  })
+
+  it('keeps one problem apart where its detail differs (two households, two disagreements)', () => {
+    const detail = (request: { row: { request_id: string } }) =>
+      request.row.request_id === 'r3'
+        ? 'Gross income: $1 (Cy) vs $2 (Di)'
+        : 'Gross income: $3 (Ada) vs $4 (Ben)'
+    const groups = groupHolds(
+      [
+        req('r1', 'Ada Reyes', [conflict]),
+        req('r2', 'Ben Reyes', [conflict]),
+        req('r3', 'Cy Reyes', [conflict]),
+      ],
+      detail
+    )
+    expect(groups.map((g) => g.requests.map((r) => r.row.request_id))).toEqual([
+      ['r1', 'r2'],
+      ['r3'],
+    ])
   })
 })
