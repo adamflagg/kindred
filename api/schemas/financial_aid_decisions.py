@@ -78,7 +78,8 @@ class RoundOut(BaseModel):
     would_change_by: float | None
     # UB-3020-0 / OD-27: on a posted round Undo Posted could undo, what its amount works out to on today's rules once
     # the tick is gone (the undo form's "Undoing returns Round N to today's $X"). None on an unposted round, one whose
-    # undo is refused (a later round posted, a loaded read-only round), one that would price to nothing, and a past read.
+    # undo is refused (Accepted ticked, a later round posted, a loaded read-only round), one that would price to
+    # nothing, and a past read.
     undo_to: float | None = None
     counts_toward_budget: bool
     # A9 (spec §12.2): the round's money below the line (a named fund's, outside the budget) and the fund's label.

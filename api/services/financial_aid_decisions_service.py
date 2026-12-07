@@ -1521,9 +1521,16 @@ def undo_to(
 ) -> Decimal | None:
     """What posted round n works out to on `rules` once its Posted tick is undone (UB-3020-0): the request priced again
     with round n unposted. None when there is nothing to name: no inputs or rules, a round Undo Posted refuses (a
-    loaded read-only one, or a later round posted), or one that would not price to an amount (a hold)."""
+    loaded read-only one, one with Accepted ticked, or a later round posted), or one that would not price to an amount
+    (a hold)."""
     state = rounds.get(n, RoundState(round=n))
-    if item is None or rules is None or not state.posted or _reproduced_refusal(rounds, n) is not None:
+    if (
+        item is None
+        or rules is None
+        or not state.posted
+        or state.accepted
+        or _reproduced_refusal(rounds, n) is not None
+    ):
         return None
     if any(rounds.get(m, RoundState(round=m)).posted for m in range(n + 1, 4)):
         return None

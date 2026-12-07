@@ -63,6 +63,16 @@ async def test_a_round_with_a_later_round_posted_has_no_undo_to_because_its_undo
 
 
 @pytest.mark.asyncio
+async def test_an_accepted_posted_round_has_no_undo_to_because_its_undo_is_refused() -> None:
+    """`undo_posted` refuses while Accepted is ticked ("Uncheck Accepted on Round 1 first"), so no figure is named."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    _posted(store, EMMA, 1, "1300")
+    _event(store, EMMA, 1, "accept")
+    assert [r.undo_to for r in (await _row(store, EMMA)).rounds] == [None]
+
+
+@pytest.mark.asyncio
 async def test_a_read_only_loaded_round_has_no_undo_to() -> None:
     """A round the 2026 load reproduced from the sheet can't be undone (`_reproduced_refusal`), so no hint."""
     store = FakeDecisionsStore()
