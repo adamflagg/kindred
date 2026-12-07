@@ -70,7 +70,7 @@ csv_history/
 # reason it is named first.
 config/google_sheets.json
 # Read by the Go binary from the /config volume at runtime, never from an
-# image -- Dockerfile.pocketbase copies no config at all.
+# image -- Dockerfile.pocketbase copies only config/branding*.json.
 config/lodging_registry.json
 # Read by the Go binary from the /config volume at runtime, never from an
 # image.
