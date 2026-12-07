@@ -243,7 +243,7 @@ export function camperOf(request: ApiAidHouseholdRequest): string {
   return camperLabel(request.row)
 }
 
-/** "Ada", "Ada and Ben", "Ada, Ben and Cy": campers named together in one slot. */
+/** "Ada", "Ada and Ben", "Ada, Ben and Cy": a list in words (the campers in one slot, the forms, the answers). */
 export function joinNames(names: readonly string[]): string {
   if (names.length <= 1) return names.join('')
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1] ?? ''}`

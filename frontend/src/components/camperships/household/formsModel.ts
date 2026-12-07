@@ -10,7 +10,7 @@ import type {
   ApiAidIncome,
   ApiAidUseFormOut,
 } from '../../../types/api-types'
-import { answerValue, answerWords } from './householdModel'
+import { answerValue, answerWords, joinNames } from './householdModel'
 import { conflictsOf, type FieldConflict } from './incomeModel'
 
 /** A form a "Use X's Form" button names: whose it is, and how the page says their name. */
@@ -35,12 +35,6 @@ export function formOwner(page: ApiAidHouseholdPage, personCmId: number): string
   return row === undefined || row.camper_name === ''
     ? `person ${String(personCmId)}`
     : firstName(row.camper_name)
-}
-
-/** "a", "a and b", "a, b and c". */
-function listWords(items: readonly string[]): string {
-  const last = items.at(-1) ?? ''
-  return items.length <= 1 ? last : `${items.slice(0, -1).join(', ')} and ${last}`
 }
 
 const answerOf = (income: ApiAidIncome, field: string) =>
@@ -84,7 +78,7 @@ export function incomeConflictWords(
     .map((c) => {
       const figures = c.variants.map(
         (v) =>
-          `${answerValue(c.field, String(v.value))} (${listWords(v.personCmIds.map((id) => formOwner(page, id)))})`
+          `${answerValue(c.field, String(v.value))} (${joinNames(v.personCmIds.map((id) => formOwner(page, id)))})`
       )
       return `${answerWords(c.field)}: ${figures.join(' vs ')}`
     })
@@ -106,7 +100,7 @@ export function disagreeWords(
   const forms =
     owners.length === 2
       ? `${owners[0] ?? ''} form and ${owners[1] ?? ''} form`
-      : `${listWords(owners)} forms`
+      : `${joinNames(owners)} forms`
   return {
     count: open.length === 1 ? '1 answer disagrees' : `${String(open.length)} answers disagree`,
     rest: ` between ${forms}.`,
@@ -181,9 +175,9 @@ export function formsSayWords(
   if (conflict === undefined || conflict.variants.length < 2) return null
   const each = conflict.variants.map(
     (v) =>
-      `${answerValue(answer.field, String(v.value))} (${listWords(v.personCmIds.map((id) => formOwner(page, id)))})`
+      `${answerValue(answer.field, String(v.value))} (${joinNames(v.personCmIds.map((id) => formOwner(page, id)))})`
   )
-  return `the forms say ${listWords(each)}`
+  return `the forms say ${joinNames(each)}`
 }
 
 /** A quick pick in the Correct… row: it fills the Used field. `revert`: the way back to the form's figure. */
@@ -206,7 +200,7 @@ export function correctionPicks(
   const conflict = conflictsOf(income).find((c) => c.field === answer.field)
   if (conflict !== undefined && conflict.variants.length > 1) {
     return conflict.variants.map((v) => ({
-      label: `${listWords(v.personCmIds.map((id) => `${formOwner(page, id)}'s`))} ${answerValue(answer.field, String(v.value))}`,
+      label: `${joinNames(v.personCmIds.map((id) => `${formOwner(page, id)}'s`))} ${answerValue(answer.field, String(v.value))}`,
       value: String(v.value),
       revert: false,
     }))
@@ -238,7 +232,7 @@ export function formOutcomeWords(
     words.push(`Used ${name}'s form for ${String(n)} ${n === 1 ? 'answer' : 'answers'}.`)
   }
   if (out.skipped_blank.length > 0) {
-    const labels = listWords(out.skipped_blank.map(answerWords))
+    const labels = joinNames(out.skipped_blank.map(answerWords))
     const it = out.skipped_blank.length === 1 ? 'it' : 'them'
     const other = others.length === 1 ? `${others[0] ?? ''}'s` : 'another form'
     words.push(`${name}'s form left ${labels} blank: correct ${it} by hand or use ${other}.`)
