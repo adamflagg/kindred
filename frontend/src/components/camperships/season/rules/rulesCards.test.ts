@@ -57,14 +57,13 @@ describe('card content (spec §6.2 E)', () => {
     ])
   })
 
-  it('Dates opens with the Fix 1 line and lists all seven dates in two groups', () => {
+  it('Dates opens with the Fix 1 line and holds the application deadline alone', () => {
     const dates = CARD_SPECS.milestones!
     expect(dates.lead).toBe(
       'The application deadline is also the default "received through" date for reports and what-ifs.'
     )
-    expect(dates.groups.map((g) => [g.head, g.rows.length])).toEqual([
-      ['Applications and Round 1', 3],
-      ['Round 2 and Round 3', 4],
+    expect(dates.groups.map((g) => [g.head, g.rows.map((r) => r.label)])).toEqual([
+      [null, ['Application deadline']],
     ])
   })
 
@@ -90,7 +89,7 @@ describe('card content (spec §6.2 E)', () => {
     expect(settingText('0.75', 'frac', ['weights', 'prior_year'], names)).toBe('75%')
     expect(settingText(true, 'bool', ['require_round2'], names)).toBe('✓')
     expect(settingText('2027-02-01', 'date?', ['application_deadline'], names)).toBe('Feb 1, 2027')
-    expect(settingText(null, 'date?', ['r1_run'], names)).toBe('Not set')
+    expect(settingText(null, 'date?', ['application_deadline'], names)).toBe('Not set')
   })
 })
 

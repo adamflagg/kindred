@@ -10578,36 +10578,15 @@ export type MergeResponse = {
 
 /**
  * MilestonesSection
+ *
+ * The season's one date. The application deadline is the default "received through" date for reports and
+ * what-ifs, the arrival curve's anchor and the Round 1 phase cut (D155).
  */
 export type MilestonesSection = {
   /**
    * Application Deadline
    */
   application_deadline?: string | null
-  /**
-   * R1 Run
-   */
-  r1_run?: string | null
-  /**
-   * Response Deadline
-   */
-  response_deadline?: string | null
-  /**
-   * R2 Window Start
-   */
-  r2_window_start?: string | null
-  /**
-   * R2 Window End
-   */
-  r2_window_end?: string | null
-  /**
-   * R3 Window Start
-   */
-  r3_window_start?: string | null
-  /**
-   * R3 Window End
-   */
-  r3_window_end?: string | null
 }
 
 /**

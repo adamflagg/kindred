@@ -420,7 +420,7 @@ describe('the lifted settings (spec §6.2 F)', () => {
       kind: 'programs',
     })
     expect(fieldSpec(['criteria', '0', 'enabled'], true, {}, CONTEXT)).toEqual({ kind: 'yesno' })
-    expect(fieldSpec(['r1_run'], null, {}, CONTEXT)).toEqual({ kind: 'date' })
+    expect(fieldSpec(['application_deadline'], null, {}, CONTEXT)).toEqual({ kind: 'date' })
   })
 
   it('reads them back in the server form', () => {

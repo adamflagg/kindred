@@ -120,12 +120,6 @@ export const RULES_DOCUMENT: ApiAidRulesDocument = {
   },
   milestones: {
     application_deadline: '2027-01-31',
-    r1_run: null,
-    response_deadline: null,
-    r2_window_start: null,
-    r2_window_end: null,
-    r3_window_start: null,
-    r3_window_end: null,
   },
 }
 

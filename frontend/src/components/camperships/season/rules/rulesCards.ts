@@ -156,23 +156,7 @@ export const CARD_SPECS: Readonly<Partial<Record<ApiAidRulesSection, CardSpec>>>
   milestones: {
     lead: 'The application deadline is also the default "received through" date for reports and what-ifs.',
     groups: [
-      {
-        head: 'Applications and Round 1',
-        rows: [
-          row(['application_deadline'], 'Application deadline', '', 'date?'),
-          row(['r1_run'], 'Round 1 run', '', 'date?'),
-          row(['response_deadline'], 'Response deadline', '', 'date?'),
-        ],
-      },
-      {
-        head: 'Round 2 and Round 3',
-        rows: [
-          row(['r2_window_start'], 'Round 2 opens', '', 'date?'),
-          row(['r2_window_end'], 'Round 2 closes', '', 'date?'),
-          row(['r3_window_start'], 'Round 3 opens', '', 'date?'),
-          row(['r3_window_end'], 'Round 3 closes', '', 'date?'),
-        ],
-      },
+      { head: null, rows: [row(['application_deadline'], 'Application deadline', '', 'date?')] },
     ],
     readOnly: [],
   },

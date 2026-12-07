@@ -279,7 +279,7 @@ async def test_start_from_last_year() -> None:
     assert (started.year, started.version, started.parent_year, started.parent_version) == (2032, 1, 2031, 1)
     assert started.document.year == 2032
     assert started.document.income == fictional_rules().income
-    assert started.document.milestones.r1_run is None  # dates belong to a season
+    assert started.document.milestones.application_deadline is None  # dates belong to a season
     assert {s.state for s in started.section_status.values()} == {"draft"}  # a new season needs the board again
     # start_from_last_year is a write too, and is logged like the rest.
     [row] = store.operations[-1]

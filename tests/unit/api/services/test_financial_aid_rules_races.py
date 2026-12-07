@@ -108,7 +108,7 @@ async def test_a_stale_tick_lock_can_no_longer_undo_a_saves_knock_back() -> None
 
 
 def _new_deadline() -> AidRules:
-    return with_lever(fictional_rules(), "milestones.response_deadline", "2031-03-01")
+    return with_lever(fictional_rules(), "milestones.application_deadline", "2031-03-01")
 
 
 @pytest.mark.asyncio
