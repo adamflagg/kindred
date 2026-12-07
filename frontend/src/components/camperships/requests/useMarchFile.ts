@@ -5,12 +5,20 @@ import { useApiWithAuth } from '../../../hooks/useApiWithAuth'
 import { fetchAidMarchFile } from '../../../services/camperships/aidApi'
 import { buildCsvContent, downloadCsv } from '../../../utils/csvExport'
 import { queryKeys } from '../../../utils/queryKeys'
-import { MARCH_HEADERS, marchFileName, marchFileResultLine, marchFileRows } from './marchFile'
+import {
+  MARCH_HEADERS,
+  marchFileName,
+  marchFileResultLine,
+  marchFileRows,
+  noChildWords,
+} from './marchFile'
 
 export interface MarchFile {
   readonly busy: boolean
   /** The result line after a download; null before a click or once dismissed. */
   readonly said: string | null
+  /** The result line carries a warning (a Family Camp row left blank), so the status reads amber. */
+  readonly warned: boolean
   readonly error: string | null
   readonly download: () => void
   readonly dismiss: () => void
@@ -26,6 +34,7 @@ export function useMarchFile(year: number): MarchFile {
   const queryClient = useQueryClient()
   const [busy, setBusy] = useState(false)
   const [said, setSaid] = useState<string | null>(null)
+  const [warned, setWarned] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const inFlight = useRef(false)
 
@@ -42,8 +51,10 @@ export function useMarchFile(year: number): MarchFile {
       })
       downloadCsv(buildCsvContent([...MARCH_HEADERS], marchFileRows(file)), marchFileName(year))
       setSaid(marchFileResultLine(file))
+      setWarned(noChildWords(file) !== null)
     } catch (caught) {
       setSaid(null)
+      setWarned(false)
       setError(caught instanceof Error ? caught.message : "Couldn't make the March file")
     } finally {
       inFlight.current = false
@@ -54,10 +65,12 @@ export function useMarchFile(year: number): MarchFile {
   return {
     busy,
     said,
+    warned,
     error,
     download: () => void download(),
     dismiss: () => {
       setSaid(null)
+      setWarned(false)
       setError(null)
     },
   }

@@ -363,6 +363,11 @@ export interface RoundLine {
    * amount, but the budget counts that money nowhere, so it never reads as standing posted money.
    */
   readonly clawedBack: boolean
+  /**
+   * What Undo Posted returns this posted round to, on today's rules (`undo_to`, UB-3020-0 / OD-27); null
+   * when the server names none (an unposted round, a refused undo, a round that would not price).
+   */
+  readonly undoTo: number | null
   /** CLOSED-SEASONS-DONE (CSD-1): a closed season's round that was still waiting; it reads Closed, nothing to do. */
   readonly closed: boolean
 }
@@ -452,6 +457,7 @@ export function roundLines(request: ApiAidHouseholdRequest): RoundLine[] {
         cmPending,
         cmPendingMessage: cmPending ? (r.cm_pending_message ?? null) : null,
         clawedBack,
+        undoTo: r.undo_to ?? null,
         closed,
       }
     })

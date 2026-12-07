@@ -219,6 +219,7 @@ const ACTION_WORDS: Readonly<Record<string, Readonly<Record<string, string>>>> =
     save: 'Saved',
     approve: 'Approved',
     lock: 'Locked',
+    unlock: 'Unlocked',
     new_version: 'New version',
     start_from_last_year: 'Started from last year',
     discard: 'Draft discarded',

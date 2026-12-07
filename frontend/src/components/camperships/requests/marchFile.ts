@@ -57,6 +57,19 @@ export function zeroLeftOutWords(file: ApiAidMarchFile): string | null {
     : `${String(n)} Round 1 offers of $0 aren't in the file; they stay in Needs an offer, for a letter and Mark Posted by hand.`
 }
 
+/**
+ * UB-3097-4 (G-O1; owner bulk ruling 2026-12-06): the Family Camp requests whose rows are blank for want of an
+ * attending child to name, which CampMinder's staff cannot match on. The rows stay in the file; this says so
+ * before it is sent. Null when none, or on an answer from before the count existed.
+ */
+export function noChildWords(file: ApiAidMarchFile): string | null {
+  const n = file.no_child_requests ?? 0
+  if (n <= 0) return null
+  return n === 1
+    ? '⚠ 1 Family Camp request has no child attending to name, so its row has no name or Personal Id. Check it before you send the file.'
+    : `⚠ ${String(n)} Family Camp requests have no child attending to name, so their rows have no name or Personal Id. Check them before you send the file.`
+}
+
 /** The menu item's hint (P-21): what the file covers, and the one warning. The rest lives in the spec. */
 export const MARCH_FILE_HINT =
   'Every Round 1 offer, not only this list · send it once; twice double-posts'
@@ -64,10 +77,14 @@ export const MARCH_FILE_HINT =
 /**
  * The result line after a download (owner, 10-08: the count shows when clicked): the $0 count and where
  * those offers stay when some were left out; otherwise what the file holds, for checking against the screen.
+ * A blank-row warning (`noChildWords`) follows either.
  */
 export function marchFileResultLine(file: ApiAidMarchFile): string {
   const zero = zeroLeftOutWords(file)
-  return zero === null
-    ? `✓ March File downloaded: ${marchFileWords(file)}.`
-    : `✓ March File downloaded. ${zero}`
+  const lead =
+    zero === null
+      ? `✓ March File downloaded: ${marchFileWords(file)}.`
+      : `✓ March File downloaded. ${zero}`
+  const blank = noChildWords(file)
+  return blank === null ? lead : `${lead} ${blank}`
 }

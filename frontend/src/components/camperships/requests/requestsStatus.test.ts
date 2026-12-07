@@ -92,6 +92,19 @@ describe('requestsStatus', () => {
     ).toMatchObject({ tone: 'warn', dismiss: 'march' })
   })
 
+  it('reads a March File result carrying a blank-row warning in warn, not ok (UB-3097-4)', () => {
+    expect(
+      requestsStatus({
+        ...NONE,
+        march: {
+          said: '✓ March File downloaded. ⚠ 1 Family Camp request…',
+          error: null,
+          warned: true,
+        },
+      })
+    ).toMatchObject({ tone: 'warn', dismiss: 'march' })
+  })
+
   it('keeps a fresh result over the checked count, and says how many rows are still checked', () => {
     const result = { words: 'Checked Accepted on 1 request', lines: [], someAlreadyTicked: false }
     expect(requestsStatus({ ...NONE, selected: 2, result })?.text).toBe(

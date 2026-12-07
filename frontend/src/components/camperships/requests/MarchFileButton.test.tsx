@@ -58,7 +58,7 @@ function Harness() {
           selected: 0,
           hidden: 0,
           result: null,
-          march: { said: march.said, error: march.error },
+          march: { said: march.said, error: march.error, warned: march.warned },
         })}
         onDismiss={march.dismiss}
       />
@@ -113,6 +113,17 @@ describe('the March File menu item', () => {
     expect(
       await screen.findByText(
         "✓ March File downloaded. 3 Round 1 offers of $0 aren't in the file; they stay in Needs an offer, for a letter and Mark Posted by hand."
+      )
+    ).toBeInTheDocument()
+  })
+
+  it('warns about a Family Camp request with no child to name, on the result line (UB-3097-4)', async () => {
+    answer = { ...FILE, no_child_requests: 2 }
+    renderItem()
+    await click()
+    expect(
+      await screen.findByText(
+        '✓ March File downloaded: 1 row · 1 request. ⚠ 2 Family Camp requests have no child attending to name, so their rows have no name or Personal Id. Check them before you send the file.'
       )
     ).toBeInTheDocument()
   })

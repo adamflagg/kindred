@@ -767,7 +767,7 @@ class HouseholdPageService:
         )
         additions = additions_by_request_key(await self._additions(year) if self._additions is not None else [])
         requesters = requester_names(contacts, season.requests.values())
-        rows = [decisions.row_of(season, names, rid, requesters) for rid in scope.request_ids]
+        rows = [decisions.row_of(season, names, rid, requesters, with_undo_to=True) for rid in scope.request_ids]
         if done:  # CLOSED-SEASONS-DONE: history; no figure moves
             rows = [close_row(row) for row in rows]
         grant_rows = [

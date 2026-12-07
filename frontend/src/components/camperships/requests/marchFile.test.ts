@@ -9,6 +9,7 @@ import {
   marchFileRows,
   marchFileResultLine,
   marchFileWords,
+  noChildWords,
   zeroLeftOutWords,
 } from './marchFile'
 
@@ -100,6 +101,27 @@ describe('the March file', () => {
     )
     expect(marchFileResultLine({ ...FILE, zero_left_out: 0 })).toBe(
       '✓ March File downloaded: 4 rows · 3 requests.'
+    )
+  })
+
+  // UB-3097-4 (G-O1; owner bulk ruling 2026-12-06: add a warning).
+  it('warns how many Family Camp requests have a blank row for want of a child, and nothing when none', () => {
+    expect(noChildWords({ ...FILE, no_child_requests: 2 })).toBe(
+      '⚠ 2 Family Camp requests have no child attending to name, so their rows have no name or Personal Id. Check them before you send the file.'
+    )
+    expect(noChildWords({ ...FILE, no_child_requests: 1 })).toBe(
+      '⚠ 1 Family Camp request has no child attending to name, so its row has no name or Personal Id. Check it before you send the file.'
+    )
+    expect(noChildWords({ ...FILE, no_child_requests: 0 })).toBeNull()
+    expect(noChildWords(FILE)).toBeNull() // an answer from before the count existed
+  })
+
+  it('puts the warning on the result line, after the rows or after the $0 count', () => {
+    expect(marchFileResultLine({ ...FILE, zero_left_out: 0, no_child_requests: 1 })).toBe(
+      '✓ March File downloaded: 4 rows · 3 requests. ⚠ 1 Family Camp request has no child attending to name, so its row has no name or Personal Id. Check it before you send the file.'
+    )
+    expect(marchFileResultLine({ ...FILE, no_child_requests: 2 })).toBe(
+      "✓ March File downloaded. 3 Round 1 offers of $0 aren't in the file; they stay in Needs an offer, for a letter and Mark Posted by hand. ⚠ 2 Family Camp requests have no child attending to name, so their rows have no name or Personal Id. Check them before you send the file."
     )
   })
 })

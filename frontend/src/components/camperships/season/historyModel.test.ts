@@ -376,6 +376,20 @@ describe("an operation's line (D49: one readable line per operation)", () => {
     )
   })
 
+  it('words an Undo Posted that lifted rules locks: its decision, then "Unlocked" (CS-18)', () => {
+    const what = operationWords({
+      ...OP_POSTED_LOCKING,
+      summary: '1 request',
+      counts: [
+        { entity: 'aid_decisions', action: 'unpost', rows: 1 },
+        { entity: 'aid_rules', action: 'unlock', rows: 2 },
+      ],
+    }).what
+    expect(what).toContain(
+      `Rules v3 · ${SECTION_TITLES.income}, ${SECTION_TITLES.tiers} · Unlocked`
+    )
+  })
+
   it("follows an approval with its recorded effect, the server's words (H3, #2980)", () => {
     expect(operationWords(OP_RULES_APPROVE).what).toBe(
       `Rules v3 · ${SECTION_TITLES.awards}, ${SECTION_TITLES.budget} · Approved · v3 now prices the season · 41 unsent requests re-priced`

@@ -59,7 +59,7 @@ def test_view_alone_cannot_download_it() -> None:
 def test_the_route_reads_the_season_asked_for() -> None:
     service = _stub()
     response = _client().get(URL)
-    assert response.json() == {"year": 2031, "rows": [], "zero_left_out": 0}
+    assert response.json() == {"year": 2031, "rows": [], "zero_left_out": 0, "no_child_requests": 0}
     assert service.read.call_args.args == (2031,)
 
 

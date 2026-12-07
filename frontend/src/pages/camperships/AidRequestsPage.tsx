@@ -551,7 +551,7 @@ export default function AidRequestsPage() {
         selected: selectedRows.length,
         hidden: hiddenKeys.size,
         result,
-        march: marchOffered ? { said: march.said, error: march.error } : null,
+        march: marchOffered ? { said: march.said, error: march.error, warned: march.warned } : null,
       })
     : null
   const dismissStatus = (which: 'result' | 'march') => {

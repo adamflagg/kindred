@@ -429,21 +429,21 @@ describe('RoundChecklist (§5.2; D47)', () => {
     expect(screen.queryByText(/A posted amount stands/)).not.toBeInTheDocument()
   })
 
-  // Ruled 2026-10-05: no "Undoing returns Round N to today's $X" line, with no replacement. The
-  // server sends decided = posted = the locked amount on a posted round, so it could never show;
-  // the server-side would-change calculation is being deleted too.
+  // Owner 2026-12-06 (OD-27, UB-3020-0) restored the line the 2026-10-05 call had dropped: the server names
+  // what Undo Posted returns the round to (`undo_to`, on today's rules), and the form says so under the hint.
   it.each([
     ['a posted round', false],
     ['a reversed round', true],
   ])(
-    'says only "a box checked by mistake" on %s even when decided and posted differ',
+    'says "Undoing returns Round N to today\'s $X" under the hint on %s when the server names one',
     async (_label, clawedBack) => {
       const moved = householdRequest(
         gridRow({
           rounds: [
             roundOut(1, 'posted', {
-              decided: 1600,
+              decided: 1800,
               posted: 1800,
+              undo_to: 1600,
               posted_on: '2027-03-09',
               clawed_back: clawedBack,
             }),
@@ -453,10 +453,32 @@ describe('RoundChecklist (§5.2; D47)', () => {
       render(<RoundChecklist request={moved} line={lineOf(moved)} year={2027} />)
       await userEvent.click(screen.getByRole('checkbox', { name: /^Posted/ }))
       expect(screen.getByText('For a box checked by mistake.')).toBeInTheDocument()
-      expect(screen.queryByText(/Undoing returns/)).not.toBeInTheDocument()
-      expect(screen.queryByText(/today's/)).not.toBeInTheDocument()
+      expect(screen.getByText("Undoing returns Round 1 to today's $1,600.")).toBeInTheDocument()
     }
   )
+
+  it('names the figure even when it equals the locked amount', async () => {
+    const same = householdRequest(
+      gridRow({
+        rounds: [roundOut(1, 'posted', { posted: 1800, undo_to: 1800, posted_on: '2027-03-09' })],
+      })
+    )
+    render(<RoundChecklist request={same} line={lineOf(same)} year={2027} />)
+    await userEvent.click(screen.getByRole('checkbox', { name: /^Posted/ }))
+    expect(screen.getByText("Undoing returns Round 1 to today's $1,800.")).toBeInTheDocument()
+  })
+
+  it('says nothing about a figure when the server names none (a held round, a refused undo)', async () => {
+    const none = householdRequest(
+      gridRow({
+        rounds: [roundOut(1, 'posted', { posted: 1800, undo_to: null, posted_on: '2027-03-09' })],
+      })
+    )
+    render(<RoundChecklist request={none} line={lineOf(none)} year={2027} />)
+    await userEvent.click(screen.getByRole('checkbox', { name: /^Posted/ }))
+    expect(screen.getByText('For a box checked by mistake.')).toBeInTheDocument()
+    expect(screen.queryByText(/Undoing returns/)).not.toBeInTheDocument()
+  })
 
   // Ruled 2026-10-05: the grid never offers Accepted on a reversed round (ticks.ts acceptedTarget),
   // so neither does the household page; unticking one already accepted stays open.

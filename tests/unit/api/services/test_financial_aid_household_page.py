@@ -1303,6 +1303,23 @@ async def test_each_round_has_its_receipt_live_until_posted_then_the_lock_s_snap
 
 
 @pytest.mark.asyncio
+async def test_a_posted_round_on_the_page_names_what_undoing_it_returns_it_to() -> None:
+    """UB-3020-0: the household page asks for `undo_to` (the grid does not); an unposted round has none."""
+    store = _family()
+
+    async def register(year: int) -> list[RegisterRow]:
+        return []
+
+    decisions = FinancialAidDecisionsService(store, FakeRules(approved()), register, clock=lambda: T0)
+    await decisions.tick_posted(YEAR, PostedIn(rows=[PostedRow(request_id=LIAM, round=1, amount=Decimal(1500))]), ACTOR)
+    page = await _page_service(store).read(YEAR, GARCIA)
+    liam = next(card for card in page.requests if card.row.request_id == LIAM)
+    emma = next(card for card in page.requests if card.row.request_id == EMMA)
+    assert [r.undo_to for r in liam.row.rounds] == [1500.0]
+    assert [r.undo_to for r in emma.row.rounds] == [None]
+
+
+@pytest.mark.asyncio
 async def test_a_household_with_no_aid_activity_is_not_found() -> None:
     with pytest.raises(HouseholdNotFoundError):
         await _page_service(_family()).read(YEAR, 1000009)
