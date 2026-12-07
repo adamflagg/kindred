@@ -143,6 +143,29 @@ describe('HoldBanners (§6.3 item 3)', () => {
       expect(screen.getByText('Ben Reyes')).toBeInTheDocument()
     })
 
+    // Owner ruling on #3387: a camper at two sessions is two requests, but one name in the bar.
+    it('names a camper with two requests sharing the problem once, in first-seen order', () => {
+      render(
+        <HoldBanners
+          page={householdPage({
+            requests: [
+              householdRequest(
+                gridRow({ request_id: 'r1', camper_name: 'Ada Reyes', holds: [conflict] })
+              ),
+              householdRequest(
+                gridRow({ request_id: 'r2', camper_name: 'Ben Reyes', holds: [conflict] })
+              ),
+              householdRequest(
+                gridRow({ request_id: 'r3', camper_name: 'Ada Reyes', holds: [conflict] })
+              ),
+            ],
+          })}
+        />
+      )
+      expect(screen.getAllByText(conflict.message)).toHaveLength(1)
+      expect(screen.getByText('Ada Reyes and Ben Reyes')).toBeInTheDocument()
+    })
+
     it('leaves a single camper as it was', () => {
       render(
         <HoldBanners

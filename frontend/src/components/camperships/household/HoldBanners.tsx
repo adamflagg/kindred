@@ -37,7 +37,8 @@ export function HoldBanners({
           className="flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-[10px] border border-red-200 bg-red-50 px-3 py-2 text-[13px] dark:border-red-900/50 dark:bg-red-900/20"
         >
           <StatusPill tone="red">{holdWords(hold.code)}</StatusPill>
-          <b>{joinNames(requests.map(camperOf))}</b>
+          {/* A camper at two sessions is two requests but one name (owner ruling on #3387). */}
+          <b>{joinNames([...new Set(requests.map(camperOf))])}</b>
           {/* The words take the room left and wrap inside it, so the fix stays at the right of the first line. */}
           <span className="min-w-0 flex-1">
             {hold.message}
