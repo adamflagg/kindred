@@ -102,6 +102,7 @@ from api.services.financial_aid_calc_inputs import (
     ag_parent_of,
     calculator_inputs,
     effective_ask,
+    family_answers_by_request,
     priced_program,
     pricing_answers,
     request_issues,
@@ -222,6 +223,7 @@ from api.services.financial_aid_to_place import (
 )
 from bunking.financial_aid.calculator import ApplicationInputs, CalcIssue, GrantInput, RequestInputs
 from bunking.financial_aid.calculator.cost import CostResolution, resolve_cost
+from bunking.financial_aid.calculator.inputs import AnswerValue
 from bunking.financial_aid.change_log import AidOperationResult, AidWrite, AidWriteConflictError
 from bunking.financial_aid.change_replay import LogRow, Replayed, replay
 from bunking.financial_aid.decisions import (
@@ -551,7 +553,9 @@ def _to_price(
     grants: tuple[GrantInput, ...],
     rules: AidRules | None,
     cancelled: bool = False,
+    family: Mapping[str, AnswerValue] | None = None,
 ) -> RequestToPrice:
+    """`family`: the request's pooled FAMILY answers (family_answers_by_request, D165)."""
     ask = effective_ask(request, corrections)
     answers = pricing_answers(request, application, corrections)  # GF-2 = B: a request's own answers, if any
     live = request.status in _LIVE and not cancelled  # a cancelled request is not live (10b-2 Decision 14)
@@ -578,8 +582,8 @@ def _to_price(
         return build(ApplicationInputs(household_cm_id=request.household_cm_id), None, blocked, ())
     if rules is None:
         issues = tuple(request_issues(request, application.flags, answers, shares, None))
-        return build(to_application_inputs(application.household_cm_id, answers), None, "", issues)
-    converted = calculator_inputs(request, application, answers, corrections, sessions, shares, equity, rules)
+        return build(to_application_inputs(application.household_cm_id, answers, family), None, "", issues)
+    converted = calculator_inputs(request, application, answers, corrections, sessions, shares, equity, rules, family)
     return build(converted.application, converted.request, converted.blocked, converted.issues)
 
 
@@ -607,6 +611,7 @@ def _live_tier(
     equity: Mapping[int, EquityAnswers],
     grants: Mapping[str, Any],
     rules: AidRules | None,
+    family: Mapping[str, Mapping[str, AnswerValue]],
 ) -> int | None:
     """A cancelled request's income tier: the request priced as if live, read for its tier alone."""
     priced = price_request(
@@ -621,6 +626,7 @@ def _live_tier(
             tuple(grants.get(request.id, [])),
             rules,
             cancelled=False,
+            family=family.get(request.id),
         ),
         rules,
     )
@@ -1728,6 +1734,7 @@ class FinancialAidDecisionsService:
         # Sub-project 10b-2: a cancelled request is not live (spec §5.3, Decision 14), so it is priced that way.
         cancellations = cancellations_by_request(side.requests, cancel_events, enrollments, sessions)
         cost_overrides = overrides_by_request(side.corrections)
+        family = family_answers_by_request(side.requests, by_id, own)  # D165
         items = {
             r.id: with_holds(
                 _to_price(
@@ -1741,6 +1748,7 @@ class FinancialAidDecisionsService:
                     tuple(grants.get(r.id, [])),
                     document,
                     cancelled=r.id in cancellations,
+                    family=family.get(r.id),
                 ),
                 holds.get(r.id, NO_HOLDS),
             )
@@ -1763,7 +1771,7 @@ class FinancialAidDecisionsService:
                 if cost is not None:
                     cost_only[request.id] = cost
             if request.id in cancellations:
-                tier = _live_tier(request, by_id, own, session_map, shares, side.equity, grants, document)
+                tier = _live_tier(request, by_id, own, session_map, shares, side.equity, grants, document, family)
                 if tier is not None:
                     live_tiers[request.id] = tier
                 # Decision 19: a cancelled request keeps the program and pool live pricing gives it, so
@@ -2082,6 +2090,7 @@ class FinancialAidDecisionsService:
             own[correction.application_id].append(correction)
         document = rules.document if rules is not None else None
         rules_known = not any(gap.figure == "rules_history" for gap in gaps)
+        family = family_answers_by_request(requests.values(), applications, own)  # D165, as the requests then stood
         priced: dict[str, PricedRequest] = {}
         gapped: dict[str, str] = {}
         live_tiers: dict[str, int] = {}
@@ -2114,6 +2123,7 @@ class FinancialAidDecisionsService:
                             tuple(grants.get(request_id, [])) if gap is None else (),
                             document,
                             cancelled=cancelled,
+                            family=family.get(request_id),
                         ),
                         hold,
                     ),
@@ -2134,6 +2144,7 @@ class FinancialAidDecisionsService:
                             {request.person_cm_id: request.equity} if request.equity is not None else {},
                             grants,
                             document,
+                            family,
                         )
                         if tier is not None:
                             live_tiers[request_id] = tier

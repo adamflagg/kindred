@@ -61,6 +61,11 @@ class ApplicationInputs(_Input):
     figures: dict[IncomeFigure, Decimal | None] = Field(default_factory=dict)
     # Household-level equity answers, keyed by the criterion's `field` (e.g. "unemployment").
     answers: dict[str, AnswerValue] = Field(default_factory=dict)
+    # D-D165: the FAMILY answers (rules.schema.EQUITY_FIELD_REACH) given on any aid form of the family in this
+    # request's bucket, pooled: a household criterion is met by `answers` OR these, so a family answer reaches every
+    # applying member (two adults' own forms at one weekend, an adult's form beside the household's registration).
+    # Keyed like `answers`, plus "dependents" for the largest children count given. Equity only: never income.
+    family_answers: dict[str, AnswerValue] = Field(default_factory=dict)
     income_override: IncomeOverride | None = None
 
 

@@ -16,6 +16,12 @@ Unknowns stay unknown (spec principle 5):
 * a household-level request has no single camper, so its equity answers are left out.
   A household is never treated as answering "no".
 
+D-D165 (owner, 2026-10-15): a FAMILY answer (rules.schema.EQUITY_FIELD_REACH) reaches every request the family
+applied for in the bucket, an INDIVIDUAL one only its own camper. Requests on the household's CampMinder application
+already share one answer set; a request with its OWN answer set (an adult aid form, GF-2 = B) did not, so
+family_answers_by_request pools the family answers of the household's live requests per bucket and every request
+is priced with that pool (ApplicationInputs.family_answers). Buckets never cross (IN-BUCKETS), and income never pools.
+
 The calculator's program key is the RULES program that claims the request's session
 (resolve_program), never intake's FA question: the rules name programs their own way
 (a season's document may key a program differently from intake's answer, or split one program in two). A session no
@@ -24,7 +30,8 @@ program claims is blocked with a reason, never guessed.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections import defaultdict
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Final, get_args
@@ -57,10 +64,14 @@ from api.services.financial_aid_request_overrides import cost_override as reques
 from bunking.financial_aid.calculator import ApplicationInputs, CalcIssue, CostOverride, IncomeOverride, RequestInputs
 from bunking.financial_aid.calculator.inputs import AnswerValue, Headcount
 from bunking.financial_aid.rules import resolve_program
-from bunking.financial_aid.rules.schema import AidRules, IncomeFigure, QualityCheckKey
+from bunking.financial_aid.rules.schema import EQUITY_FIELD_REACH, AidRules, IncomeFigure, QualityCheckKey
 
 INTAKE_STEP: Final = "intake"
 _LIVE: Final = frozenset({STATUS_ACTIVE, STATUS_UNMATCHED})
+# D165: the household yes/no answers classed FAMILY, and the key the pooled children count goes under (the dependents
+# criterion's field, read from the aid form's num_children).
+_FAMILY_YES_NO: Final = tuple(name for name in BOOL_FIELDS if EQUITY_FIELD_REACH.get(name) == "family")
+_DEPENDENTS: Final = "dependents"
 
 
 @dataclass(frozen=True)
@@ -112,7 +123,11 @@ def _income_override(value: EffectiveValue) -> IncomeOverride | None:
     return IncomeOverride.model_validate({"mode": mode})
 
 
-def to_application_inputs(household_cm_id: int, answers: Mapping[str, EffectiveValue]) -> ApplicationInputs:
+def to_application_inputs(
+    household_cm_id: int,
+    answers: Mapping[str, EffectiveValue],
+    family: Mapping[str, AnswerValue] | None = None,
+) -> ApplicationInputs:
     figures: dict[Any, Decimal | None] = {figure: _money(answers[figure]) for figure in get_args(IncomeFigure)}
     return ApplicationInputs(
         household_cm_id=household_cm_id,
@@ -126,6 +141,7 @@ def to_application_inputs(household_cm_id: int, answers: Mapping[str, EffectiveV
         dependents=_count(answers["num_children"]),
         figures=figures,
         answers=_known({name: _yes_no(answers[name].effective) for name in BOOL_FIELDS}),
+        family_answers=dict(family or {}),
         income_override=_income_override(answers[INCOME_OVERRIDE_FIELD]),
     )
 
@@ -142,6 +158,50 @@ def pricing_answers(
     return effective_values(
         application.answers if application is not None else {}, APPLICATION_CORRECTABLE, corrections
     )
+
+
+def pool_family_answers(answer_sets: Iterable[Mapping[str, EffectiveValue]]) -> dict[str, AnswerValue]:
+    """D165: the FAMILY answers of the family's aid forms, pooled. A yes/no is Yes when any form says Yes (as
+    choose_household_answers pools a household's CampMinder rows); the children count is the largest any form gave.
+    Nothing else pools: income and the notes stay each request's own (GF-2 = B), and an answer no form gave is left
+    out, never passed on as No or 0."""
+    sets = list(answer_sets)
+    pooled: dict[str, AnswerValue] = {
+        name: "Yes" for name in _FAMILY_YES_NO if any(_yes_no(s[name].effective) == "Yes" for s in sets)
+    }
+    counts = [count for s in sets if (count := _count(s["num_children"])) is not None]
+    if counts:
+        pooled[_DEPENDENTS] = max(counts)
+    return pooled
+
+
+def family_answers_by_request(
+    requests: Iterable[RequestRecord],
+    applications: Mapping[str, ApplicationRecord],
+    corrections: Mapping[str, Sequence[CorrectionRecord]],
+) -> dict[str, dict[str, AnswerValue]]:
+    """D165: request id -> the pooled FAMILY answers of its household's live requests in its bucket (the intake
+    program: summer, B'mitzvah, Family Camp, adult weekends; buckets never cross). Each answer set is the one that
+    prices that request (pricing_answers, staff corrections applied): the household application's, once, for every
+    CampMinder request, and each adult aid form request's own. `corrections` are by application id. A request whose
+    application is missing gets no entry; a withdrawn or duplicate request's form reaches no one."""
+    groups: dict[tuple[str, str], list[RequestRecord]] = defaultdict(list)
+    for request in requests:
+        groups[(request.application_id, request.program_key)].append(request)
+    out: dict[str, dict[str, AnswerValue]] = {}
+    for (application_id, _bucket), members in groups.items():
+        application = applications.get(application_id)
+        if application is None:
+            continue
+        mine = corrections.get(application_id, ())
+        live = [m for m in members if m.status in _LIVE]
+        own_sets = [m for m in live if m.answers_source]
+        on_application = next((m for m in live if not m.answers_source), None)  # they all share one answer set
+        readers = [*own_sets, *([on_application] if on_application is not None else [])]
+        pooled = pool_family_answers(pricing_answers(m, application, mine) for m in readers)
+        for member in members:
+            out[member.id] = pooled
+    return out
 
 
 def ag_parent_of(session: SessionRow, sessions: Mapping[int, SessionRow]) -> tuple[int, str | None] | None:
@@ -310,12 +370,14 @@ def calculator_inputs(
     shares: Sequence[PayerShareRecord],
     equity: EquityAnswers | None,
     rules: AidRules,
+    family: Mapping[str, AnswerValue] | None = None,
 ) -> CalculatorInputs:
     """One live request converted under `rules`, the version the caller prices with. Nothing is
     dropped: a request that can't be priced comes back with request=None and the reason in
-    `blocked`. Shared by casework (one family) and the decisions service (the season, sub-project 10a)."""
+    `blocked`. Shared by casework (one family) and the decisions service (the season, sub-project 10a). `family` is
+    the request's entry in family_answers_by_request (D165)."""
     issues = tuple(request_issues(request, application.flags, answers, shares, rules))
-    app_inputs = to_application_inputs(application.household_cm_id, answers)
+    app_inputs = to_application_inputs(application.household_cm_id, answers, family)
     program_key, reason = priced_program(request, sessions, rules)
     if program_key is None:
         return CalculatorInputs(request.id, app_inputs, None, issues, reason)

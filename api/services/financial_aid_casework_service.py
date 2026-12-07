@@ -55,6 +55,7 @@ from api.services.camp_calendar import CAMP_TZ
 from api.services.financial_aid_calc_inputs import (
     CalculatorInputs,
     calculator_inputs,
+    family_answers_by_request,
     pricing_answers,
     request_issues,
 )
@@ -1471,6 +1472,7 @@ class FinancialAidCaseworkService:
         sessions = {s.cm_id: s for s in await self._store.fetch_sessions(year)}
         shares = await self._store.fetch_payer_shares(year, [r.id for r in requests])
         equity = await self._store.fetch_equity_answers(year, [r.person_cm_id for r in requests if r.person_cm_id])
+        family = family_answers_by_request(requests, {application.id: application}, {application.id: corrections})
         return [
             calculator_inputs(
                 request,
@@ -1481,6 +1483,7 @@ class FinancialAidCaseworkService:
                 shares,
                 equity.get(request.person_cm_id),
                 rules,
+                family.get(request.id),  # D165: the family's answers in the request's bucket
             )
             for request in requests
         ]

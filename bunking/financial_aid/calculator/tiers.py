@@ -3,7 +3,7 @@
 The income tier is the household's. The final tier is the request's:
     final = max(floor_tier, income tier - shift)
 where the shift sums this program's equity-class weights over the criteria the
-household and this camper meet, then rounds to whole tiers (ceil in 2026, so
+household (its own answers or, D165, any of its family's aid forms in the bucket) and this camper meet, then rounds to whole tiers (ceil in 2026, so
 one 0.5 weight is a full tier, and 0.5 + 0.5 is still one).
 
 A criterion is met if its `field` OR any of its `also_fields` qualifies under
@@ -49,14 +49,18 @@ def income_tier(income: Decimal, rules: AidRules) -> int | None:
     return tier
 
 
-def _answer(
+def _answers(
     criterion: EquityCriterion, field: str, application: ApplicationInputs, request: RequestInputs
-) -> AnswerValue:
+) -> tuple[AnswerValue, ...]:
+    """The answers that can meet `criterion` through `field`. A household (FAMILY, D165) criterion reads this
+    request's own answer and the family's pooled one; a camper (INDIVIDUAL) criterion only this camper's own."""
     if criterion.source == "household":
         if is_dependents_criterion(criterion) and field == criterion.field:
-            return application.dependents
-        return application.answers.get(field)
-    return request.equity_answers.get(field)
+            own: AnswerValue = application.dependents
+        else:
+            own = application.answers.get(field)
+        return own, application.family_answers.get(field)
+    return (request.equity_answers.get(field),)
 
 
 def _value_matches(criterion: EquityCriterion, value: AnswerValue) -> bool:
@@ -75,8 +79,7 @@ def _value_matches(criterion: EquityCriterion, value: AnswerValue) -> bool:
 
 def criterion_met(criterion: EquityCriterion, application: ApplicationInputs, request: RequestInputs) -> bool:
     for field in (criterion.field, *criterion.also_fields):
-        value = _answer(criterion, field, application, request)
-        if _value_matches(criterion, value):
+        if any(_value_matches(criterion, value) for value in _answers(criterion, field, application, request)):
             return True
     return False
 
