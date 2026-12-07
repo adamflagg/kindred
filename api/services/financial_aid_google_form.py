@@ -25,16 +25,26 @@ The rulings it carries:
     form answer; form_source as google_form.
   - The session follows registration, as every request's does: the person's ENROLLED sessions in the response's
     weekend set (the weekend and its Adult Reg sessions; counted_enrollments counts an Adult Reg enrolment as its
-    weekend). Not enrolled there: Session unclear.
+    weekend).
+  - IN-FORM-ONLY / IN-BUCKETS (registrar: "only enrolled can apply or be processed"): aid is judged per bucket from
+    that bucket's form plus enrolment. A linked adult enrolled in nothing of the response's bucket (applied,
+    waitlisted, incomplete, or another bucket only) gets NO request, never a Session-unclear one: a request with no
+    enrolment is an intake bug, not a hold. The response is left linked and counted (FormSpecs.not_enrolled, the
+    intake report's form_responses_not_enrolled); every build reads every linked response afresh, so the build
+    after they enrol makes the request. Only creation waits on enrolment: a request already made keeps its spec
+    when the adult leaves, as a CampMinder answer's does when a camper leaves a session.
   - Several responses: the newest (last_submitted_at, then responseId) of a person's live linked responses for one
     weekend makes the request; PR 1 marks the job's own older ones superseded, and a staff link it never touches.
-  - GF-4 = C / moot (owner: the form is "now uneditedable"; Q6: a second response after a decision is flagged, not
-    applied). Before any decision on the request, an edit or a newer response re-applies, and a response deleted in
-    Google withdraws it (no spec), as a vanished CampMinder answer does. Once a decision exists (any aid_decisions
-    event but a family's ask), a change is NOT applied: the request keeps the figures, ask and response it was
-    decided on, and is flagged `form_changed_after_decision` or `form_response_deleted`, until staff Mark Reviewed
-    that change (aid_requests.form_change_reviewed holds its fingerprint) or a different one arrives. "Deleted" is
-    any response no longer live and linked: deleted in Google, or Ignored or re-linked to someone else by staff.
+  - GF-4 = C (owner: "Staff own it from the first link: edits and deletes are only shown, never applied"; the form
+    is "now uneditedable"; Q6: a second response after a decision is flagged, not applied). Before any decision on
+    the request, an edit or a newer response re-applies (DESIGN §3.4 newest-wins, left in place by Q6). A response
+    deleted in Google is never applied, before a decision or after: the request keeps the figures, ask and response
+    it has and is flagged `form_response_deleted`. Before a decision, staff's own Ignore… or a re-link to someone
+    else still withdraws it: that is staff acting, not a silent change. Once a decision exists (any aid_decisions
+    event but a family's ask), no change is applied: the request keeps what it was decided on, and is flagged
+    `form_changed_after_decision` or `form_response_deleted` ("deleted" there is any response no longer live and
+    linked, staff's Ignore and re-link included). A flag stays until staff Mark Reviewed that change
+    (aid_requests.form_change_reviewed holds its fingerprint) or a different one arrives.
 
 2026 is frozen: nothing here runs before GOOGLE_FORM_FIRST_SEASON.
 """
@@ -220,6 +230,8 @@ def weekend_set(weekend_session_cm_id: int, sessions: Sequence[SessionRow]) -> f
 class FormSpecs:
     by_household: Mapping[int, tuple[RequestSpec, ...]] = field(default_factory=dict)
     without_household: int = 0
+    # Linked responses whose adult is enrolled in nothing of the response's bucket: no request yet (IN-BUCKETS).
+    not_enrolled: int = 0
 
 
 def _flag(code: str, fingerprint: str, reviewed: str, **detail: Any) -> list[Flag]:
@@ -247,16 +259,28 @@ def form_response_specs(
             enrolled[a.person_cm_id].add(a.session_cm_id)
     chosen = linked_by_key(responses)
     live_by_id = {r.response_id: r for r in responses if r.linked}
+    deleted_in_google = {
+        (r.response_id, r.person_cm_id)
+        for r in responses
+        if r.form_status == FORM_DELETED and r.match_status in LINKED_STATUSES and r.person_cm_id > 0
+    }
     frozen: dict[tuple[int, str, str], RequestSpec] = {}
     held_back: set[str] = set()  # responses a decided request did not apply: they make no request of their own
+    made: set[tuple[int, str, str]] = set()  # keys a request already holds (not withdrawn)
     for request in sorted(requests, key=lambda r: r.id):
-        if not (is_form_request(request) and request.id in decided and request.status != STATUS_WITHDRAWN):
-            continue
-        if not request.form_response_id:
+        if not is_form_request(request) or request.status == STATUS_WITHDRAWN:
             continue
         key = (request.person_cm_id, request.program_key, request.program_option_key)
+        made.add(key)
+        if not request.form_response_id:
+            continue
         current = chosen.get(key)
-        if current is not None and (current.response_id, current.last_submitted_at) == (
+        if request.id not in decided:
+            # Before a decision only a delete in Google is held back (GF-4 = C): an edit or a newer response
+            # re-applies, and staff's own Ignore or re-link withdraws, both through the usual build below.
+            if current is not None or (request.form_response_id, request.person_cm_id) not in deleted_in_google:
+                continue
+        elif current is not None and (current.response_id, current.last_submitted_at) == (
             request.form_response_id,
             request.form_submitted_at,
         ):
@@ -298,11 +322,16 @@ def form_response_specs(
         )
     by_household: dict[int, list[RequestSpec]] = defaultdict(list)
     without_household = 0
+    not_enrolled = 0
     for key, row in sorted(chosen.items()):
         if key in frozen or row.response_id in held_back:
             continue
         if row.household_cm_id <= 0:
             without_household += 1
+            continue
+        person_enrolled = frozenset(enrolled.get(row.person_cm_id, set()))
+        if key not in made and not _enrolled_in_bucket(row, sessions, person_enrolled):
+            not_enrolled += 1  # IN-BUCKETS: no request until they enrol; the response stays linked
             continue
         by_household[row.household_cm_id].append(
             _spec(
@@ -315,13 +344,22 @@ def form_response_specs(
                 row.ask,
                 OwnAnswers(own_answers(row), ANSWERS_SOURCE_GOOGLE_FORM, row.response_id, row.last_submitted_at),
                 sessions,
-                frozenset(enrolled.get(row.person_cm_id, set())),
+                person_enrolled,
                 [],
             )
         )
     for spec in frozen.values():
         by_household[spec.household_cm_id].append(spec)
-    return FormSpecs({h: tuple(specs) for h, specs in sorted(by_household.items())}, without_household)
+    return FormSpecs({h: tuple(specs) for h, specs in sorted(by_household.items())}, without_household, not_enrolled)
+
+
+def _enrolled_in_bucket(row: FormResponseRow, sessions: Sequence[SessionRow], person_enrolled: frozenset[int]) -> bool:
+    """The adult is enrolled (status 2) in the response's bucket: in its weekend set, or in any session of its program
+    (an Adult Reg enrolment counting as its Family Camp weekend). Another weekend of the same bucket counts: the
+    request is made and staff settle its session, as Form intake's own enrolled_in reads the bucket."""
+    if row.weekend_session_cm_id > 0 and person_enrolled & weekend_set(row.weekend_session_cm_id, sessions):
+        return True
+    return bool(resolve_session("", row.program_key, sessions, person_enrolled).candidates)
 
 
 def _weekend_of(option_key: str) -> int:

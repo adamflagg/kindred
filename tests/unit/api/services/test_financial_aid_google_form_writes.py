@@ -108,9 +108,25 @@ async def test_a_linked_response_makes_its_request_at_the_next_rebuild() -> None
     store = _suggested_store()
     (response,) = store.form_responses  # type: ignore[attr-defined]
     await FormResponseCaseworkService(store).link(2027, response.id, RACHEL, "", ACTOR)  # type: ignore[arg-type]
+    store.attendees = enrolled(RACHEL, RACHEL_HOUSEHOLD, ADULT_WEEKEND_A)  # type: ignore[attr-defined]
     await FinancialAidIntakeService(store).build(2027)  # type: ignore[arg-type]
     request = store.request_for(person=RACHEL, program="adult_weekend")  # type: ignore[attr-defined]
     assert request.form_response_id == response.response_id
+
+
+@pytest.mark.asyncio
+async def test_a_link_to_someone_registered_but_not_enrolled_makes_no_request_until_they_enrol() -> None:
+    # Link… may name anyone registered this season, but IN-BUCKETS makes a request only for an enrolled adult.
+    store = _suggested_store()
+    (response,) = store.form_responses  # type: ignore[attr-defined]
+    await FormResponseCaseworkService(store).link(2027, response.id, RACHEL, "", ACTOR)  # type: ignore[arg-type]
+    report = await FinancialAidIntakeService(store).build(2027)  # type: ignore[arg-type]
+    assert store.requests == {}  # type: ignore[attr-defined]
+    assert report.form_responses_not_enrolled == 1
+    store.attendees = enrolled(RACHEL, RACHEL_HOUSEHOLD, ADULT_WEEKEND_A)  # type: ignore[attr-defined]
+    await FinancialAidIntakeService(store).build(2027)  # type: ignore[arg-type]
+    request = store.request_for(person=RACHEL, program="adult_weekend")  # type: ignore[attr-defined]
+    assert (request.status, request.form_response_id) == ("active", response.response_id)
 
 
 @pytest.mark.asyncio

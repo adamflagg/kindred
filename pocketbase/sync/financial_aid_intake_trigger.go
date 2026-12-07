@@ -26,6 +26,9 @@ type intakeReportCounts struct {
 	RequestsUpdated      int `json:"requests_updated"`
 	RowsWithoutRequest   int `json:"rows_without_request"`
 	RowsWithoutHousehold int `json:"rows_without_household"`
+	// The adult aid Google Form's linked responses whose adult is enrolled in nothing of the response's kind of
+	// program: no request until they enrol (IN-BUCKETS). The pull's readback reads it here.
+	FormResponsesNotEnrolled int `json:"form_responses_not_enrolled"`
 }
 
 // TriggerFinancialAidIntake asks FastAPI to rebuild one season's intake. It is
@@ -47,6 +50,7 @@ func TriggerFinancialAidIntake(ctx context.Context, year int) error {
 		"requests_updated", report.RequestsUpdated,
 		"rows_without_request", report.RowsWithoutRequest,
 		"rows_without_household", report.RowsWithoutHousehold,
+		"form_responses_not_enrolled", report.FormResponsesNotEnrolled,
 	)
 	return nil
 }
