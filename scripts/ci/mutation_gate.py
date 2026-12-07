@@ -16,7 +16,9 @@ span overlaps a changed line and whose verdict is not "killed".
 
 Read `tests/unit/scripts/test_mutation_gate.py` for the contract. The failure it
 exists to prevent is a silent pass: a changed line that maps to no mutant, or a
-mutant that never ran being counted as killed.
+mutant that never ran being counted as killed. Where mutmut itself makes no mutant
+(a decorated function, a Protocol method), the gate cannot check the change and
+emits a warning naming it instead of passing it unremarked.
 """
 
 from __future__ import annotations
@@ -103,23 +105,66 @@ def _span(node: ast.AST) -> range:
     return range(first, node.end_lineno + 1)  # type: ignore[attr-defined]
 
 
-def touched_functions(source: str, lines: set[int]) -> set[str]:
-    """mutmut-mangled names of the top-level functions and methods containing `lines`.
+# mutmut's own skip rules (mutmut/mutation/file_mutation.py): it never mutates a
+# function with any decorator but one bare @staticmethod/@classmethod, these dunders,
+# or a method of a Protocol class. A changed line in one of those has no mutant, so
+# the gate cannot check it and says so rather than passing it silently.
+_PLAIN_DECORATORS = {"staticmethod", "classmethod"}
+_NEVER_MUTATED = {"__getattribute__", "__setattr__", "__new__"}
 
-    mutmut trampolines only module-level functions (`x_<name>`) and methods
-    (`xǁ<Class>ǁ<name>`); a nested def is mutated as part of the function around
-    it, and module- or class-level statements are not mutated at all.
-    """
-    functions = (ast.FunctionDef, ast.AsyncFunctionDef)
-    names: set[str] = set()
+_Function = ast.FunctionDef | ast.AsyncFunctionDef
+
+
+def _is_protocol(node: ast.ClassDef) -> bool:
+    for base in node.bases:
+        target = base.value if isinstance(base, ast.Subscript) else base
+        if (isinstance(target, ast.Name) and target.id == "Protocol") or (
+            isinstance(target, ast.Attribute) and target.attr == "Protocol"
+        ):
+            return True
+    return False
+
+
+def _mutmut_mutates(node: _Function) -> bool:
+    if node.name in _NEVER_MUTATED:
+        return False
+    decorators = node.decorator_list
+    return not decorators or (
+        len(decorators) == 1 and isinstance(decorators[0], ast.Name) and decorators[0].id in _PLAIN_DECORATORS
+    )
+
+
+def _functions(source: str) -> list[tuple[_Function, str, str, bool]]:
+    """(node, mutmut-mangled name, readable name, does mutmut mutate it) for each
+    top-level function and method. A nested def is mutated as part of the function
+    around it, and module- or class-level statements are not mutated at all."""
+    kinds = (ast.FunctionDef, ast.AsyncFunctionDef)
+    found: list[tuple[_Function, str, str, bool]] = []
     for node in ast.parse(source).body:
-        if isinstance(node, functions) and lines & set(_span(node)):
-            names.add(f"x_{node.name}")
+        if isinstance(node, kinds):
+            found.append((node, f"x_{node.name}", node.name, _mutmut_mutates(node)))
         elif isinstance(node, ast.ClassDef):
+            protocol = _is_protocol(node)
             for item in node.body:
-                if isinstance(item, functions) and lines & set(_span(item)):
-                    names.add(f"x{CLASS_SEP}{node.name}{CLASS_SEP}{item.name}")
-    return names
+                if isinstance(item, kinds):
+                    mangled = f"x{CLASS_SEP}{node.name}{CLASS_SEP}{item.name}"
+                    found.append((item, mangled, f"{node.name}.{item.name}", not protocol and _mutmut_mutates(item)))
+    return found
+
+
+def touched_functions(source: str, lines: set[int]) -> set[str]:
+    """mutmut-mangled names of the functions mutmut mutates that contain `lines`:
+    `x_<name>` for a module-level function, `xǁ<Class>ǁ<name>` for a method."""
+    return {mangled for node, mangled, _name, mutated in _functions(source) if mutated and lines & set(_span(node))}
+
+
+def unmutated_functions(source: str, lines: set[int]) -> list[tuple[int, str]]:
+    """(first line, name) of each function containing `lines` that mutmut never mutates."""
+    return sorted(
+        (_span(node).start, name)
+        for node, _mangled, name, mutated in _functions(source)
+        if not mutated and lines & set(_span(node))
+    )
 
 
 def mutant_patterns(module: str, functions: set[str]) -> list[str]:
@@ -154,9 +199,40 @@ def annotation(path: str, failure: Failure) -> str:
     )
 
 
+def _warn_unchecked(unchecked: list[tuple[str, int, str]]) -> None:
+    """Say which changed functions mutmut cannot mutate, so a pass is not read as checked."""
+    if not unchecked:
+        return
+    for path, line, name in unchecked:
+        print(
+            f"::warning file={path},line={line}::{name} changed, but mutmut never mutates it "
+            "(a decorator, a Protocol, or __new__/__setattr__/__getattribute__), so the mutation "
+            "gate did not check it. Review its tests by hand."
+        )
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as fh:
+            fh.write("### Aid mutation gate: changed but not mutated\n\n")
+            for path, line, name in unchecked:
+                fh.write(f"- `{path}:{line}` {name}\n")
+            fh.write("\n")
+
+
 def _git_diff(base: str) -> str:
     return subprocess.run(
-        ["git", "diff", "-U0", "--no-color", "--no-renames", f"{base}...HEAD", "--", SCOPE],
+        [
+            "git",
+            "diff",
+            "-U0",
+            "--no-color",
+            "--no-renames",
+            # Forced so a local diff.noprefix / diff.dstPrefix cannot move every path out of scope.
+            "--src-prefix=a/",
+            "--dst-prefix=b/",
+            f"{base}...HEAD",
+            "--",
+            SCOPE,
+        ],
         check=True,
         capture_output=True,
         text=True,
@@ -172,11 +248,15 @@ def main(argv: list[str] | None = None) -> int:
     changed = {path: lines for path, lines in changed_lines(_git_diff(args.base)).items() if in_scope(path)}
     targets: dict[str, set[int]] = {}
     patterns: list[str] = []
+    unchecked: list[tuple[str, int, str]] = []
     for path, lines in sorted(changed.items()):
-        functions = touched_functions(Path(path).read_text(encoding="utf-8"), lines)
+        source = Path(path).read_text(encoding="utf-8")
+        functions = touched_functions(source, lines)
         if functions:
             targets[path] = lines
             patterns.extend(mutant_patterns(module_name(path), functions))
+        unchecked.extend((path, line, name) for line, name in unmutated_functions(source, lines))
+    _warn_unchecked(unchecked)
 
     if not patterns:
         print("mutation gate: no changed aid function bodies; nothing to mutate.")

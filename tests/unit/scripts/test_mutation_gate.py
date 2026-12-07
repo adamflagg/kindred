@@ -182,10 +182,81 @@ def test_a_line_inside_a_method_uses_the_class_separator() -> None:
     assert gate.touched_functions(SOURCE, {17}) == {"xǁReportǁerrors_in"}
 
 
-def test_a_decorated_method_is_found_from_its_decorator_line_too() -> None:
-    assert gate.touched_functions(SOURCE, {20}) == {"xǁReportǁtotal"}  # @property
-    assert gate.touched_functions(SOURCE, {22}) == {"xǁReportǁtotal"}  # body
-    assert gate.touched_functions(SOURCE, {19}) == set()  # the blank line above it
+def test_a_decorated_method_is_not_a_mutation_target() -> None:
+    """mutmut never mutates a decorated function (bar a lone @staticmethod or
+    @classmethod), so naming one would pass a PR whose change was never checked."""
+    assert gate.touched_functions(SOURCE, {20}) == set()  # @property
+    assert gate.touched_functions(SOURCE, {22}) == set()  # body
+
+
+def test_a_changed_decorated_function_is_reported_as_unchecked() -> None:
+    assert gate.unmutated_functions(SOURCE, {22}) == [(20, "Report.total")]
+    assert gate.unmutated_functions(SOURCE, {20}) == [(20, "Report.total")]  # the decorator line
+    assert gate.unmutated_functions(SOURCE, {19}) == []  # the blank line above it
+    assert gate.unmutated_functions(SOURCE, {5, 17}) == []  # mutated functions are not unchecked
+
+
+UNMUTATED_SOURCE = textwrap.dedent(
+    """\
+    from typing import Protocol
+
+
+    class Shape(Protocol):
+        def area(self) -> int:
+            return 1 + 1
+
+
+    class Money:
+        def __new__(cls, x):
+            return super().__new__(cls) if x + 1 else None
+
+        @staticmethod
+        def plain(x):
+            return x + 1
+
+        @classmethod
+        def build(cls, x):
+            return x + 1
+
+        @staticmethod
+        @cache
+        def stacked(x):
+            return x + 1
+    """
+)
+
+
+def test_lone_staticmethod_and_classmethod_are_mutation_targets() -> None:
+    assert gate.touched_functions(UNMUTATED_SOURCE, {15, 19}) == {"xǁMoneyǁplain", "xǁMoneyǁbuild"}
+
+
+@pytest.mark.parametrize(
+    ("line", "name"),
+    [(6, "Shape.area"), (11, "Money.__new__"), (24, "Money.stacked")],
+)
+def test_functions_mutmut_skips_are_unchecked_not_targets(line: int, name: str) -> None:
+    """A Protocol's methods, the dunders mutmut never mutates, and a function with
+    any decorator beyond one bare @staticmethod/@classmethod."""
+    assert gate.touched_functions(UNMUTATED_SOURCE, {line}) == set()
+    [(_start, found)] = gate.unmutated_functions(UNMUTATED_SOURCE, {line})
+    assert found == name
+
+
+def test_the_gates_names_match_the_installed_mutmut() -> None:
+    """The gate re-derives mutmut's naming and skip rules. If a mutmut bump changes
+    either, every pattern would stop matching and every aid PR would pass vacuously;
+    this compares the gate with what mutmut really generates."""
+    file_mutation = pytest.importorskip("mutmut.mutation.file_mutation")
+    source = SOURCE.replace("return x\n", "return x + 1\n").replace("return [section]", "return [section + 1]")
+    every_line = set(range(1, source.count("\n") + 2))
+    mutated = file_mutation.mutate_file_contents("m.py", source)
+    assert {name.rsplit("__mutmut_", 1)[0] for name in mutated.mutant_names} == gate.touched_functions(
+        source, every_line
+    )
+    mutated = file_mutation.mutate_file_contents("m.py", UNMUTATED_SOURCE)
+    assert {name.rsplit("__mutmut_", 1)[0] for name in mutated.mutant_names} == gate.touched_functions(
+        UNMUTATED_SOURCE, set(range(1, 30))
+    )
 
 
 def test_an_async_function_is_a_function() -> None:
@@ -273,3 +344,39 @@ def test_annotation_points_at_the_file_and_line_and_says_how_to_fix_it() -> None
     assert "survived" in text
     assert f"mutmut show {KEY.format(n=1)}" in text
     assert "pragma: no mutate" in text
+
+
+# --------------------------- main ---------------------------
+
+
+def test_the_diff_forces_its_path_prefixes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A local `diff.dstPrefix` or `diff.noprefix` would otherwise move every path out
+    of scope, and the gate would report nothing to mutate."""
+    seen: list[list[str]] = []
+
+    class _Done:
+        stdout = ""
+
+    def fake_run(args: list[str], **_kwargs: object) -> _Done:
+        seen.append(args)
+        return _Done()
+
+    monkeypatch.setattr(gate.subprocess, "run", fake_run)
+    gate._git_diff("origin/main")
+    assert "--src-prefix=a/" in seen[0]
+    assert "--dst-prefix=b/" in seen[0]
+
+
+def test_a_changed_decorated_function_is_warned_about_not_passed_silently(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = "bunking/financial_aid/report.py"
+    (tmp_path / "bunking" / "financial_aid").mkdir(parents=True)
+    (tmp_path / path).write_text(SOURCE, encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    monkeypatch.setattr(gate, "_git_diff", lambda _base: f"+++ b/{path}\n@@ -22 +22 @@\n")
+    assert gate.main([]) == 0
+    out = capsys.readouterr().out
+    assert f"::warning file={path},line=20::" in out
+    assert "Report.total" in out
