@@ -70,7 +70,7 @@ func TestPostFinancialAidIntakeReadsTheRowsThatMadeNoRequest(t *testing.T) {
 }
 
 // The adult aid form's linked responses whose adult is enrolled in nothing of the response's kind of program make
-// no request (IN-BUCKETS); the report counts them so a pull's log says how many wait on enrolment.
+// no request (IN-BUCKETS); the report counts them so a pull's log says how many wait on enrollment.
 func TestPostFinancialAidIntakeReadsTheFormResponsesWaitingOnEnrolment(t *testing.T) {
 	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

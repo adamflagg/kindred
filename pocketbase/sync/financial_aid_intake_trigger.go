@@ -27,7 +27,7 @@ type intakeReportCounts struct {
 	RowsWithoutRequest   int `json:"rows_without_request"`
 	RowsWithoutHousehold int `json:"rows_without_household"`
 	// The adult aid Google Form's linked responses whose adult is enrolled in nothing of the response's kind of
-	// program: no request until they enrol (IN-BUCKETS). The pull's readback reads it here.
+	// program: no request until they enroll (IN-BUCKETS). The pull's readback reads it here.
 	FormResponsesNotEnrolled int `json:"form_responses_not_enrolled"`
 }
 
