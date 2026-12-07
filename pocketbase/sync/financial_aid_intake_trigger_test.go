@@ -69,6 +69,26 @@ func TestPostFinancialAidIntakeReadsTheRowsThatMadeNoRequest(t *testing.T) {
 	}
 }
 
+// The adult aid form's linked responses whose adult is enrolled in nothing of the response's kind of program make
+// no request (IN-BUCKETS); the report counts them so a pull's log says how many wait on enrollment.
+func TestPostFinancialAidIntakeReadsTheFormResponsesWaitingOnEnrolment(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"year":2027,"households":3,"requests_created":1,"requests_updated":0,` +
+			`"rows_without_request":0,"rows_without_household":0,"form_responses_not_enrolled":2}`))
+	}))
+	t.Cleanup(srv.Close)
+
+	report, err := postFinancialAidIntake(context.Background(), srv.URL, 2027)
+	if err != nil {
+		t.Fatalf("postFinancialAidIntake: %v", err)
+	}
+	if report.FormResponsesNotEnrolled != 2 {
+		t.Errorf("FormResponsesNotEnrolled = %d, want 2", report.FormResponsesNotEnrolled)
+	}
+}
+
 func TestPostFinancialAidIntakeToleratesAReportItCannotRead(t *testing.T) {
 	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

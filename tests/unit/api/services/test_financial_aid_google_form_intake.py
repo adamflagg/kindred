@@ -11,14 +11,19 @@ to a person. This PR turns a matched, live response into a request:
     household that filed both forms raises no cross-form income_conflict.
   - The request's key is "gform:<weekend session id>", so a relabelled choice is the same request; its origin is
     "form" and its form_source "google_form".
-  - GF-4 (owner: the form is no longer editable): before a decision an edit or newer response re-applies and a
-    deleted response withdraws the request; after a decision neither is applied, and the request is flagged.
+  - IN-FORM-ONLY / IN-BUCKETS: aid is judged per bucket from that bucket's form plus enrolment. A linked adult enrolled
+    in nothing of the response's bucket gets no request (counted, never a Session-unclear hold); the response stays
+    linked, so the build after they enrol makes it.
+  - GF-4 = C (owner: the form is no longer editable; staff own the request): before a decision an edit or newer
+    response re-applies; a response deleted in Google is never applied, before or after a decision: the request
+    stays and is flagged for Mark Reviewed. After a decision an edit is not applied either, and is flagged.
   - 2026 is frozen: nothing reads the mirror before GOOGLE_FORM_FIRST_SEASON (2027).
 
 Fictional data only (tests/CLAUDE.md)."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
@@ -119,11 +124,68 @@ async def test_an_adult_reg_family_camp_response_is_a_person_level_request_on_it
 
 
 @pytest.mark.asyncio
-async def test_a_matched_adult_not_yet_enrolled_waits_session_unclear() -> None:
+@pytest.mark.parametrize("status", [8, 4, 1])  # applied, waitlisted, incomplete: registered, not enrolled
+async def test_a_matched_adult_not_enrolled_in_the_bucket_gets_no_request(status: int) -> None:
+    # IN-BUCKETS: a request with no enrolment is an intake bug, never a hold state. No "Session unclear" request.
+    response = form_response()
+    store = gform_store(response, attendees=enrolled(RACHEL, RACHEL_HOUSEHOLD, ADULT_WEEKEND_A, status=status))
+    report = await FinancialAidIntakeService(store).build(2027)
+    assert store.requests == {}
+    assert report.requests_created == 0
+    assert report.form_responses_not_enrolled == 1
+    # The response is left as it was: still linked, so a later build can make the request.
+    assert store.form_responses == [response]
+
+
+@pytest.mark.asyncio
+async def test_an_adult_enrolled_only_in_another_bucket_gets_no_request() -> None:
+    # Enrolled at Family Camp 6 (Adult Reg) and in no adult weekend: the adult-weekend response makes nothing.
+    store = gform_store(form_response(), attendees=enrolled(RACHEL, RACHEL_HOUSEHOLD, ADULT_REG_6))
+    report = await FinancialAidIntakeService(store).build(2027)
+    assert store.requests == {}
+    assert report.form_responses_not_enrolled == 1
+
+
+@pytest.mark.asyncio
+async def test_an_adult_reg_enrolment_counts_for_its_family_camp_response() -> None:
+    response = form_response(
+        "resp-grace-1", person=GRACE, household=GRACE_HOUSEHOLD, program="family_camp", weekend=FAMILY_CAMP_6
+    )
+    store = gform_store(response, attendees=enrolled(GRACE, GRACE_HOUSEHOLD, ADULT_REG_6))
+    report = await FinancialAidIntakeService(store).build(2027)
+    assert store.request_for(person=GRACE, program="family_camp").status == "active"
+    assert report.form_responses_not_enrolled == 0
+
+
+@pytest.mark.asyncio
+async def test_the_build_after_the_adult_enrols_makes_the_request() -> None:
     store = gform_store(form_response(), attendees=enrolled(RACHEL, RACHEL_HOUSEHOLD, ADULT_WEEKEND_A, status=8))
-    await FinancialAidIntakeService(store).build(2027)
+    service = FinancialAidIntakeService(store)
+    first = await service.build(2027)
+    assert (store.requests, first.form_responses_not_enrolled) == ({}, 1)
+    store.attendees = enrolled(RACHEL, RACHEL_HOUSEHOLD, ADULT_WEEKEND_A)
+    second = await service.build(2027)
     request = store.request_for(person=RACHEL, program="adult_weekend")
-    assert (request.status, request.session_cm_id) == ("unmatched_session", 0)
+    assert (request.status, request.session_cm_id, request.form_response_id) == (
+        "active",
+        ADULT_WEEKEND_A,
+        "resp-rachel-1",
+    )
+    assert (second.requests_created, second.form_responses_not_enrolled) == (1, 0)
+
+
+@pytest.mark.asyncio
+async def test_an_existing_request_is_not_withdrawn_when_the_adult_leaves_the_weekend() -> None:
+    # Only creation waits on enrolment. A request already made keeps its spec, as a CampMinder answer's does when a
+    # camper leaves a session (Family Camp models summer): it shows not enrolled for staff, never a silent withdraw.
+    store = gform_store(form_response(), attendees=enrolled(RACHEL, RACHEL_HOUSEHOLD, ADULT_WEEKEND_A))
+    service = FinancialAidIntakeService(store)
+    await service.build(2027)
+    store.attendees = enrolled(RACHEL, RACHEL_HOUSEHOLD, ADULT_WEEKEND_A, status=8)
+    report = await service.build(2027)
+    request = store.request_for(person=RACHEL, program="adult_weekend")
+    assert request.status != "withdrawn"
+    assert report.form_responses_not_enrolled == 0
 
 
 @pytest.mark.asyncio
@@ -317,11 +379,88 @@ async def test_two_live_linked_responses_for_one_weekend_take_the_newest() -> No
 
 
 @pytest.mark.asyncio
-async def test_before_a_decision_a_deleted_response_withdraws_the_request() -> None:
+async def test_before_a_decision_a_response_deleted_in_google_is_flagged_and_the_request_stays() -> None:
+    # GF-4 = C: staff own the request from the first link. A delete in Google is shown, never applied.
     store = gform_store(form_response(), attendees=enrolled(RACHEL, RACHEL_HOUSEHOLD, ADULT_WEEKEND_A))
     service = FinancialAidIntakeService(store)
     await service.build(2027)
+    request = store.request_for(person=RACHEL, program="adult_weekend")
     store.form_responses = [form_response(form_status="deleted")]
+    await service.build(2027)
+    after = store.requests[request.id]
+    assert after.answers is not None
+    assert (after.status, after.ask, after.answers["total_gross_income"], after.form_response_id) == (
+        "active",
+        400.0,
+        80000.0,
+        "resp-rachel-1",
+    )
+    assert "form_response_deleted" in _flag_codes(after)
+
+
+@pytest.mark.asyncio
+async def test_before_a_decision_mark_reviewed_clears_a_deleted_response_and_the_request_still_stays() -> None:
+    store = gform_store(form_response(), attendees=enrolled(RACHEL, RACHEL_HOUSEHOLD, ADULT_WEEKEND_A))
+    service = FinancialAidIntakeService(store)
+    await service.build(2027)
+    request = store.request_for(person=RACHEL, program="adult_weekend")
+    store.form_responses = [form_response(form_status="deleted")]
+    await service.build(2027)
+    (flag,) = [f for f in store.requests[request.id].flags if f.get("code") == "form_response_deleted"]
+    store.requests[request.id] = replace(
+        store.requests[request.id], form_change_reviewed=str(flag["detail"]["fingerprint"])
+    )
+    await service.build(2027)
+    after = store.requests[request.id]
+    assert after.status == "active"
+    assert "form_response_deleted" not in _flag_codes(after)
+
+
+@pytest.mark.asyncio
+async def test_before_a_decision_a_deleted_response_with_a_newer_live_one_re_applies_the_newer() -> None:
+    store = gform_store(form_response(), attendees=enrolled(RACHEL, RACHEL_HOUSEHOLD, ADULT_WEEKEND_A))
+    service = FinancialAidIntakeService(store)
+    await service.build(2027)
+    store.form_responses = [
+        form_response(form_status="deleted"),
+        form_response("resp-rachel-2", submitted="2026-11-09T09:00:00Z", ask=450.0),
+    ]
+    await service.build(2027)
+    request = store.request_for(person=RACHEL, program="adult_weekend")
+    assert (request.status, request.ask, request.form_response_id) == ("active", 450.0, "resp-rachel-2")
+    assert "form_response_deleted" not in _flag_codes(request)
+
+
+@pytest.mark.asyncio
+async def test_before_a_decision_deleting_the_newest_response_does_not_fall_back_to_an_older_one() -> None:
+    # The pull skips a deleted row when it groups, so the older response it had superseded is auto-linked again.
+    # Re-applying that older one would apply the delete (GF-4 = C): the request keeps its response and is flagged.
+    store = gform_store(
+        form_response(match_status="superseded", superseded_by="resp-rachel-2"),
+        form_response("resp-rachel-2", submitted="2026-11-09T09:00:00Z", ask=450.0),
+        attendees=enrolled(RACHEL, RACHEL_HOUSEHOLD, ADULT_WEEKEND_A),
+    )
+    service = FinancialAidIntakeService(store)
+    await service.build(2027)
+    store.form_responses = [
+        form_response(),
+        form_response("resp-rachel-2", submitted="2026-11-09T09:00:00Z", ask=450.0, form_status="deleted"),
+    ]
+    await service.build(2027)
+    assert len(store.requests) == 1
+    request = store.request_for(person=RACHEL, program="adult_weekend")
+    assert (request.status, request.ask, request.form_response_id) == ("active", 450.0, "resp-rachel-2")
+    assert "form_response_deleted" in _flag_codes(request)
+    assert "form_changed_after_decision" not in _flag_codes(request)
+
+
+@pytest.mark.asyncio
+async def test_before_a_decision_staff_ignoring_the_response_still_withdraws_the_request() -> None:
+    # Ignore… is staff's own act on the response (a test, a duplicate, not asking): not a silent change from Google.
+    store = gform_store(form_response(), attendees=enrolled(RACHEL, RACHEL_HOUSEHOLD, ADULT_WEEKEND_A))
+    service = FinancialAidIntakeService(store)
+    await service.build(2027)
+    store.form_responses = [form_response(match_status="ignored", ignored_reason="a test response")]
     await service.build(2027)
     assert store.request_for(person=RACHEL, program="adult_weekend").status == "withdrawn"
 

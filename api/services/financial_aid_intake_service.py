@@ -194,6 +194,9 @@ class IntakeReport:
     registration_ask_unattributed: int = 0
     # Why the run did nothing, "" when it ran: a season below AID_INTAKE_FLOOR_YEAR is never taken in.
     skipped_reason: str = ""
+    # The adult aid Google Form (2027 on): linked responses whose adult is enrolled in nothing of the response's
+    # bucket, so they made no request yet (IN-BUCKETS). The build after the adult enrols makes it.
+    form_responses_not_enrolled: int = 0
 
 
 # Owner ruling: "2024 and prior dont need aid lists". Intake creates and changes nothing for an earlier season;
@@ -689,13 +692,15 @@ class FinancialAidIntakeService:
             registration_ask_added=len(asked.additions),
             registration_ask_ambiguous=len(asked.ambiguous),
             registration_ask_unattributed=len(asked.unattributed),
+            form_responses_not_enrolled=form.not_enrolled,
         )
         for warning in report.warnings:
             logger.warning("Financial-aid intake season warning year=%s %s", year, warning)
         logger.info(
             "Financial-aid intake built year=%s households=%s created=%s updated=%s unmatched=%s pending=%s "
             "awaiting_approved_rules=%s rows_without_request=%s rows_without_household=%s moved=%s "
-            "registration_ask_added=%s registration_ask_ambiguous=%s registration_ask_unattributed=%s operation_id=%s",
+            "registration_ask_added=%s registration_ask_ambiguous=%s registration_ask_unattributed=%s "
+            "form_responses_not_enrolled=%s operation_id=%s",
             year,
             report.households,
             report.requests_created,
@@ -709,6 +714,7 @@ class FinancialAidIntakeService:
             report.registration_ask_added,
             report.registration_ask_ambiguous,
             report.registration_ask_unattributed,
+            report.form_responses_not_enrolled,
             report.operation_id,
         )
         return report
