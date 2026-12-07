@@ -17,8 +17,8 @@ span overlaps a changed line and whose verdict is not "killed".
 Read `tests/unit/scripts/test_mutation_gate.py` for the contract. The failure it
 exists to prevent is a silent pass: a changed line that maps to no mutant, or a
 mutant that never ran being counted as killed. Where mutmut itself makes no mutant
-(a decorated function, a Protocol method), the gate cannot check the change and
-emits a warning naming it instead of passing it unremarked.
+(a decorated function, a Protocol method), the gate cannot check the change, so it
+fails it (owner, 2026-12-07): move that logic into a plain helper the gate can mutate.
 """
 
 from __future__ import annotations
@@ -199,20 +199,23 @@ def annotation(path: str, failure: Failure) -> str:
     )
 
 
-def _warn_unchecked(unchecked: list[tuple[str, int, str]]) -> None:
-    """Say which changed functions mutmut cannot mutate, so a pass is not read as checked."""
+def _fail_unchecked(unchecked: list[tuple[str, int, str]]) -> None:
+    """Fail each changed function mutmut cannot mutate (owner, 2026-12-07: "fail on decorated,
+    we're going to make helper functions as required"). A change mutmut cannot mutate is a change
+    nothing checked, so its logic moves into a plain helper the gate can mutate."""
     if not unchecked:
         return
     for path, line, name in unchecked:
         print(
-            f"::warning file={path},line={line}::{name} changed, but mutmut never mutates it "
+            f"::error file={path},line={line}::{name} changed, but mutmut never mutates it "
             "(a decorator, a Protocol, or __new__/__setattr__/__getattribute__), so the mutation "
-            "gate did not check it. Review its tests by hand."
+            "gate cannot check it. Move its logic into a plain module-level helper function and "
+            "call that from here; the gate mutates the helper."
         )
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         with open(summary, "a", encoding="utf-8") as fh:
-            fh.write("### Aid mutation gate: changed but not mutated\n\n")
+            fh.write("### Aid mutation gate: changed but cannot be mutated (fails)\n\n")
             for path, line, name in unchecked:
                 fh.write(f"- `{path}:{line}` {name}\n")
             fh.write("\n")
@@ -256,11 +259,12 @@ def main(argv: list[str] | None = None) -> int:
             targets[path] = lines
             patterns.extend(mutant_patterns(module_name(path), functions))
         unchecked.extend((path, line, name) for line, name in unmutated_functions(source, lines))
-    _warn_unchecked(unchecked)
+    _fail_unchecked(unchecked)
+    blocked = 1 if unchecked else 0
 
     if not patterns:
         print("mutation gate: no changed aid function bodies; nothing to mutate.")
-        return 0
+        return blocked
     print(f"mutation gate: {len(patterns)} function(s) in {len(targets)} file(s):")
     for pattern in patterns:
         print(f"  {pattern}")
@@ -274,7 +278,7 @@ def main(argv: list[str] | None = None) -> int:
     if "Filtered for specific mutants, but nothing matches" in output:
         # Every touched function produced no mutant (all pragma'd, or nothing to mutate).
         print("mutation gate: the changed functions have no mutants; nothing to check.")
-        return 0
+        return blocked
     if run.returncode != 0:
         print(output[-4000:])
         print("::error::mutmut itself failed (see above), so no verdict was reached.")
@@ -301,7 +305,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"mutation gate: {len(all_failures)} mutant(s) on changed lines were not killed.")
         return 1
     print("mutation gate: every mutant on a changed line was killed.")
-    return 0
+    return blocked
 
 
 if __name__ == "__main__":

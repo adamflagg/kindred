@@ -367,7 +367,7 @@ def test_the_diff_forces_its_path_prefixes(monkeypatch: pytest.MonkeyPatch) -> N
     assert "--dst-prefix=b/" in seen[0]
 
 
-def test_a_changed_decorated_function_is_warned_about_not_passed_silently(
+def test_a_changed_decorated_function_fails_the_gate(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     path = "bunking/financial_aid/report.py"
@@ -376,7 +376,11 @@ def test_a_changed_decorated_function_is_warned_about_not_passed_silently(
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
     monkeypatch.setattr(gate, "_git_diff", lambda _base: f"+++ b/{path}\n@@ -22 +22 @@\n")
-    assert gate.main([]) == 0
+    # Owner 2026-12-07: "fail on decorated, we're going to make helper functions as required."
+    # mutmut cannot mutate a decorated function, so a change to one is unchecked; the fix is to
+    # move its logic into a plain helper the gate can mutate.
+    assert gate.main([]) == 1
     out = capsys.readouterr().out
-    assert f"::warning file={path},line=20::" in out
+    assert f"::error file={path},line=20::" in out
     assert "Report.total" in out
+    assert "helper" in out
