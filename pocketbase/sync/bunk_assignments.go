@@ -125,7 +125,7 @@ func (s *BunkAssignmentsSync) Sync(ctx context.Context) error {
 		}
 
 		slog.Info("Fetching bunk assignments page", "page", page)
-		assignments, err := s.Client.GetBunkAssignments(bunkPlanIDs, bunkIDs, page, pageSize)
+		assignments, err := s.Client.GetBunkAssignments(ctx, bunkPlanIDs, bunkIDs, page, pageSize)
 		if err != nil {
 			return fmt.Errorf("fetching bunk assignments page %d: %w", page, err)
 		}

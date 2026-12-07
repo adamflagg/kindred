@@ -464,13 +464,13 @@ func TestAuthenticate_UsesCachedSubscriptionKey(t *testing.T) {
 }
 
 // TestMakeRequestWithURLRetry_UsesCachedSubscriptionKey is the regression test
-// for #1136 applied to makeRequestWithURLRetry, which has the same env-re-read pattern.
+// for #1136 applied to makeRequestWithURL, which has the same env-re-read pattern.
 //
 // Steps:
 //  1. Set env and construct a real client via NewClient.
 //  2. Unset the env var.
 //  3. Pre-seed accessToken/tokenExpiry so ensureAuthenticated() is a no-op.
-//  4. Call makeRequestWithURLRetry against a mock server and assert the header.
+//  4. Call makeRequestWithURL against a mock server and assert the header.
 func TestMakeRequestWithURLRetry_UsesCachedSubscriptionKey(t *testing.T) {
 	const wantKey = "cached-subscription-key-xyz789"
 
@@ -503,9 +503,9 @@ func TestMakeRequestWithURLRetry_UsesCachedSubscriptionKey(t *testing.T) {
 
 	client.httpClient = &http.Client{Timeout: 5 * time.Second}
 
-	_, err = client.makeRequestWithURLRetry("GET", srv.URL+"/some/endpoint", 0)
+	_, err = client.makeRequestWithURL(context.Background(), "GET", srv.URL+"/some/endpoint")
 	if err != nil {
-		t.Fatalf("makeRequestWithURLRetry() failed: %v", err)
+		t.Fatalf("makeRequestWithURL() failed: %v", err)
 	}
 
 	if gotKey != wantKey {
