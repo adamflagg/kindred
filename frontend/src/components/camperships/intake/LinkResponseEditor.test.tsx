@@ -91,14 +91,49 @@ describe('Link…', () => {
     expect(rowOf(1000131)).toHaveTextContent('FC4 Adults · applied')
   })
 
-  it('picks the first candidate, says what linking does, and links the one picked', async () => {
+  it('on a tie (owner, 12-06): picks no one, says to pick one, and links the one staff pick', async () => {
+    // DANA_LINK: both people match on name only.
     const { onLink } = renderEditor()
-    expect(within(rowOf(1000121)).getByRole('radio')).toBeChecked()
+    expect(within(rowOf(1000121)).getByRole('radio')).not.toBeChecked()
+    expect(within(rowOf(1000131)).getByRole('radio')).not.toBeChecked()
+    expect(screen.getByRole('button', { name: 'Link Response' })).toBeDisabled()
+    expect(
+      screen.getByText('Pick one: they match equally, so no one is picked for you')
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Nothing to link yet: leave it')).toBeNull()
+    await userEvent.click(within(rowOf(1000121)).getByRole('radio'))
     expect(screen.getByText('Links the response to Dana Okafor')).toBeInTheDocument()
     await userEvent.click(within(rowOf(1000131)).getByRole('radio'))
     expect(screen.getByText('Links the response to Dana Okafor-Reyes')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Link Response' }))
     expect(onLink).toHaveBeenCalledWith(1000131)
+  })
+
+  it('a tie on how many clues, even on different clues, picks no one', () => {
+    const [a, b] = DANA_LINK.candidates ?? []
+    renderEditor({
+      link: {
+        ...DANA_LINK,
+        candidates: [
+          { ...a!, signals: ['name', 'email'] },
+          { ...b!, signals: ['name', 'birthdate'] },
+        ],
+      },
+    })
+    expect(within(rowOf(1000121)).getByRole('radio')).not.toBeChecked()
+    expect(within(rowOf(1000131)).getByRole('radio')).not.toBeChecked()
+    expect(screen.getByRole('button', { name: 'Link Response' })).toBeDisabled()
+  })
+
+  it('one clear best (more clues than anyone else) is still picked for you', () => {
+    const [a, b] = DANA_LINK.candidates ?? []
+    renderEditor({
+      link: { ...DANA_LINK, candidates: [{ ...a!, signals: ['name', 'birthdate'] }, b!] },
+    })
+    expect(within(rowOf(1000121)).getByRole('radio')).toBeChecked()
+    expect(within(rowOf(1000131)).getByRole('radio')).not.toBeChecked()
+    expect(screen.getByText('Links the response to Dana Okafor')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Link Response' })).toBeEnabled()
   })
 
   it('finds someone else: Enter in the search adds them under the candidates', async () => {
@@ -155,6 +190,8 @@ describe('Link…', () => {
     const { onCancel } = renderEditor({
       onLink: vi.fn(() => Promise.reject(new Error('Already linked'))),
     })
+    // A tie: staff pick first.
+    await userEvent.click(within(rowOf(1000121)).getByRole('radio'))
     await userEvent.click(screen.getByRole('button', { name: 'Link Response' }))
     expect(await screen.findByText('Already linked')).toBeInTheDocument()
     await userEvent.type(screen.getByLabelText('Someone else'), '{Escape}')

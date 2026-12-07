@@ -611,12 +611,42 @@ export const typedLine = (l: LinkCandidatesOut): Array<{ label: string; value: s
   { label: ' · chose ', value: l.program_choice ?? '' },
 ]
 
+/**
+ * Who Link… picks before staff do: the one person who matched more clues than anyone else offered, or the only one
+ * offered. A tie on how many clues each matched (even different clues) picks no one, so staff choose (owner, 12-06;
+ * GF-1 Q1 = strict, where a tie never links itself either). The matcher lists the best first; this does not lean on it.
+ */
+export function preselected(candidates: readonly FormCandidateOut[]): number | null {
+  const counts = candidates.map((c) => signalsOf(c).length)
+  const most = Math.max(...counts)
+  const best = candidates.filter((_, i) => counts[i] === most)
+  return best.length === 1 ? (best[0]?.person_cm_id ?? null) : null
+}
+
 export function linkEffects(
   r: FormResponseOut,
   pick: FormCandidateOut | null,
-  names: SessionIndex
+  names: SessionIndex,
+  /** The people offered tie, so none is picked yet (`preselected`). */
+  tied = false
 ): FormEffect[] {
   const logged: FormEffect = { sym: 'info', lead: '', rest: 'Logged with your name' }
+  const ignoreInstead: FormEffect = {
+    sym: 'hand',
+    lead: '',
+    rest: 'A test or junk response: Ignore… instead',
+  }
+  if (pick === null && tied)
+    return [
+      {
+        sym: 'hand',
+        lead: '',
+        rest: 'Pick one: they match equally, so no one is picked for you',
+        then: '→ or leave it here until you know which',
+      },
+      ignoreInstead,
+      logged,
+    ]
   if (pick === null)
     return [
       {
@@ -625,7 +655,7 @@ export function linkEffects(
         rest: 'Nothing to link yet: leave it',
         then: `→ the hourly read links it once ${typedName(r)} registers`,
       },
-      { sym: 'hand', lead: '', rest: 'A test or junk response: Ignore… instead' },
+      ignoreInstead,
       logged,
     ]
   const session = firstSession(pick)

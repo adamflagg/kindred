@@ -41,6 +41,7 @@ import {
   linkEffects,
   matchEvidence,
   noteParts,
+  preselected,
   PULLED_WORDS,
   refusedBand,
   responseBecame,
@@ -452,6 +453,35 @@ describe('Link…', () => {
       { label: ' · born ', value: '1986-03-12' },
       { label: ' · ', value: 'sam.lee@example.com' },
       { label: ' · chose ', value: 'Family Camp 4: Labor Day (Sep 3-6)' },
+    ])
+  })
+
+  it('a tie between the people offered (owner, 12-06): nothing is picked, so staff choose', () => {
+    // Both on name only.
+    expect(preselected(DANA_LINK.candidates ?? [])).toBeNull()
+    // Each on two clues, but not the same two: still a tie, by how many each matched.
+    expect(preselected(RACHEL_LEE.candidates ?? [])).toBeNull()
+  })
+
+  it('one clear best (more clues than anyone else), or only one person: that one is picked', () => {
+    const [a, b] = RACHEL_LEE.candidates ?? []
+    expect(preselected([a!, { ...b!, signals: ['name'] }])).toBe(a!.person_cm_id)
+    // Best first is the matcher's order, but the pick does not lean on it.
+    expect(preselected([{ ...b!, signals: ['name'] }, a!])).toBe(a!.person_cm_id)
+    expect(preselected([b!])).toBe(b!.person_cm_id)
+    expect(preselected([])).toBeNull()
+  })
+
+  it('on a tie with nothing picked yet: says to pick one, not that there is nothing to link', () => {
+    expect(linkEffects(DANA, null, names, true)).toEqual([
+      {
+        sym: 'hand',
+        lead: '',
+        rest: 'Pick one: they match equally, so no one is picked for you',
+        then: '→ or leave it here until you know which',
+      },
+      { sym: 'hand', lead: '', rest: 'A test or junk response: Ignore… instead' },
+      { sym: 'info', lead: '', rest: 'Logged with your name' },
     ])
   })
 

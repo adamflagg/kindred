@@ -14,7 +14,7 @@ import {
 import { EditorActions, EditorForm } from '../kit/EditorLayout'
 import { Effects } from '../kit/Effects'
 import { CS_OK_INK } from '../kit/kitStyles'
-import { linkEffects, registrationYear, typedLine } from './adultFormModel'
+import { linkEffects, preselected, registrationYear, typedLine } from './adultFormModel'
 import type {
   FormResponseOut,
   LinkCandidatesOut,
@@ -69,7 +69,8 @@ export function LinkResponseEditor({
   const [found, setFound] = useState<readonly LinkCandidateOut[]>([])
   const [query, setQuery] = useState('')
   const offered = useMemo(() => link.candidates ?? [], [link.candidates])
-  const [pick, setPick] = useState<number | null>(offered[0]?.person_cm_id ?? null)
+  // A tie between the people offered picks no one, so staff choose (owner, 12-06); one clear best is picked.
+  const [pick, setPick] = useState<number | null>(() => preselected(offered))
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const inFlight = useRef(false)
@@ -175,7 +176,8 @@ export function LinkResponseEditor({
     [pick, names, year]
   )
 
-  const effects = linkEffects(response, picked, names).map((e) => ({
+  const tied = offered.length > 1 && preselected(offered) === null
+  const effects = linkEffects(response, picked, names, tied).map((e) => ({
     sym: e.sym,
     text: (
       <>

@@ -801,6 +801,8 @@ describe("the adult aid form's responses (adult aid form mock v2, steps 4–20)"
     expect(screen.queryByText('sam.lee@example.com')).toBeNull()
     await userEvent.click(within(dana).getByRole('button', { name: 'Link…' }))
     expect(await screen.findByText('sam.lee@example.com')).toBeInTheDocument()
+    // The two people tie on name, so no one is picked for staff (owner, 12-06).
+    await userEvent.click(screen.getByRole('radio', { name: 'Link to Dana Okafor' }))
     await userEvent.click(screen.getByRole('button', { name: 'Link Response' }))
     await waitFor(() =>
       expect(
@@ -900,7 +902,8 @@ describe("the adult aid form's responses (adult aid form mock v2, steps 4–20)"
     renderAt('/aid/requests/intake?year=2027&show=link')
     const dana = (await screen.findByText('“Dana Okafor”')).closest('tr') as HTMLElement
     await userEvent.click(within(dana).getByRole('button', { name: 'Link…' }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Link Response' }))
+    await userEvent.click(await screen.findByRole('radio', { name: 'Link to Dana Okafor' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Link Response' }))
     expect(
       await screen.findByText(
         'This response names no program, so it makes no request. Ignore… on the row clears it.'
