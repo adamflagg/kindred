@@ -106,13 +106,21 @@ async def _point_and_anchor(
     return point, anchor, camp_today
 
 
+async def read_same_day_point(
+    repo: MetricsRepository, year: int, today: date | None = None
+) -> SamePoint | SamePointUnavailableReason:
+    """The registration day ``year`` has reached, with no season end (Today, PM-8 A), or why it can't be read."""
+    found = await _point_and_anchor(repo, year, today)
+    return found if isinstance(found, str) else found[0]
+
+
 async def same_day_point(repo: MetricsRepository, year: int, today: date | None = None) -> SamePoint | None:
     """The registration day ``year`` has reached, with no season end (Today, PM-8 A).
 
     None only when the season's anchor cannot be read: then there is no same day to compare at.
     """
-    found = await _point_and_anchor(repo, year, today)
-    return None if isinstance(found, str) else found[0]
+    found = await read_same_day_point(repo, year, today)
+    return None if isinstance(found, str) else found
 
 
 @dataclass(frozen=True)

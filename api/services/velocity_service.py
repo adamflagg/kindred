@@ -669,6 +669,9 @@ class VelocityService:
             )
             return VelocityResponse(
                 year=year,
+                # MG-8: no anchor is no pace comparison, never the field's 'same_point' default
+                prior_basis="unavailable",
+                prior_unavailable_reason="no_registration_anchor",
                 season_start="",
                 combined=empty_combined,
                 by_session=[],

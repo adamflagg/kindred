@@ -61,7 +61,7 @@ from .extractors import (
     summers_at_camp_by_person,
 )
 from .reconstruction import attendees_at_cutoff
-from .same_point import SamePointUnavailableReason, read_live_same_point, registration_anchor, same_day_point
+from .same_point import SamePointUnavailableReason, read_live_same_point, read_same_day_point, registration_anchor
 
 if TYPE_CHECKING:
     from .metrics_repository import MetricsRepository
@@ -132,8 +132,13 @@ class RegistrationService:
         cutoff: date | None = None
         if same_point_of is not None:
             if all_year:
+                # The compare year's own missing anchor (below) is the 'no_registration_anchor' default
                 prior_basis, prior_unavailable_reason = "unavailable", "no_registration_anchor"
-                point = await same_day_point(self.repo, same_point_of, today)
+                day = await read_same_day_point(self.repo, same_point_of, today)
+                if isinstance(day, str):
+                    point, prior_unavailable_reason = None, day
+                else:
+                    point = day
             else:
                 prior_basis = "final"
                 live = await read_live_same_point(self.repo, same_point_of, today)

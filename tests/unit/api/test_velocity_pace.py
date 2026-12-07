@@ -142,6 +142,21 @@ class TestPacePriorBasisUnavailable:
         assert result.prior_unavailable_reason == "season_dates_unreadable"
 
     @pytest.mark.asyncio
+    async def test_a_season_with_no_dates_says_unavailable(self, service, mock_repository):
+        """No anchor returns early with no curves; its basis still says why, never the 'same_point' default."""
+        _wire_fold_years(mock_repository)
+
+        async def no_dates(year: int, *, strict: bool = False) -> dict[str, str]:
+            return {}
+
+        mock_repository.fetch_registration_dates.side_effect = no_dates
+
+        result = await service.get_velocity(year=2026, compare_years=[2025], today=date(2026, 1, 20))
+
+        assert result.prior_basis == "unavailable"
+        assert result.prior_unavailable_reason == "no_registration_anchor"
+
+    @pytest.mark.asyncio
     async def test_a_season_that_is_over_is_final_with_no_reason(self, service, mock_repository):
         _wire_fold_years(mock_repository)
 

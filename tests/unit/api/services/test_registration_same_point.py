@@ -276,6 +276,30 @@ class TestRegistrationSameDayAllYear:
         assert result.as_of_date is None
 
     @pytest.mark.asyncio
+    async def test_unreadable_dates_say_unreadable_not_unset(self) -> None:
+        """A failed read of the viewed season's dates is 'couldn't be read', not 'no dates set' (MG-8)."""
+        repo = _repo(PRIOR_ATTENDEES)
+        repo.fetch_registration_dates.side_effect = RuntimeError("config unavailable")
+
+        result = await RegistrationService(repo).calculate_registration(
+            PRIOR, same_point_of=CURRENT, today=date(2026, 3, 2), all_year=True
+        )
+
+        assert result.prior_basis == "unavailable"
+        assert result.prior_unavailable_reason == "season_dates_unreadable"
+
+    @pytest.mark.asyncio
+    async def test_a_viewed_season_with_no_dates_says_unset(self) -> None:
+        service = RegistrationService(_repo(PRIOR_ATTENDEES, dates={PRIOR: ANCHORS[PRIOR]}))
+
+        result = await service.calculate_registration(
+            PRIOR, same_point_of=CURRENT, today=date(2026, 3, 2), all_year=True
+        )
+
+        assert result.prior_basis == "unavailable"
+        assert result.prior_unavailable_reason == "no_registration_anchor"
+
+    @pytest.mark.asyncio
     async def test_all_year_needs_same_point_of(self) -> None:
         service = RegistrationService(_repo(PRIOR_ATTENDEES))
 
