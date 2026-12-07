@@ -4053,7 +4053,8 @@ export type Day1YearData = {
  * full_cost_after_aid: the family's normal award first (it counts toward the budget as usual); the type then pays
  * what that award and the request's outside grants leave of the cost, never below $0 and with no extra amount
  * (owner 10-06).
- * top_up: a fixed amount added to the award (the appeal top-up).
+ * top_up: a fixed amount added to the award: Round 3 money (TOP_UP_ROUND) for a family who can't attend even with
+ * their Round 2 award.
  * discretionary: staff type the amount on the request (`discretionary_amount`).
  *
  * `counts_toward_budget` says whether this type's money is the camp's own budget money. When
@@ -4107,7 +4108,8 @@ export type DecisionTypeInput = {
  * full_cost_after_aid: the family's normal award first (it counts toward the budget as usual); the type then pays
  * what that award and the request's outside grants leave of the cost, never below $0 and with no extra amount
  * (owner 10-06).
- * top_up: a fixed amount added to the award (the appeal top-up).
+ * top_up: a fixed amount added to the award: Round 3 money (TOP_UP_ROUND) for a family who can't attend even with
+ * their Round 2 award.
  * discretionary: staff type the amount on the request (`discretionary_amount`).
  *
  * `counts_toward_budget` says whether this type's money is the camp's own budget money. When

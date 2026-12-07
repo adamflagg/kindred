@@ -314,6 +314,24 @@ async def test_a_new_season_starts_every_program_on_its_class_tables() -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_new_season_starts_its_fixed_top_up_on_round_3() -> None:
+    """Owner 2026-12-06: the +$300 top-up is Round 3 money ("extra" for families who can't attend even with their
+    Round 2 award). Round is a fixed setting staff can't move, so a new season never inherits a Round 2 top-up; the
+    other named types keep their rounds, and last season's own stored document is never rewritten."""
+    service = _service()
+    await service.create_version(fictional_rules(), actor=FINANCE)  # the top-up on Round 2, as 2026's file
+    started, _ = await service.start_from_last_year(2032, actor=FINANCE)
+    types = started.document.awards.decision_types
+    assert {k: (t.kind, t.round) for k, t in types.items()} == {
+        "full_cost_program": ("full_cost", 1),
+        "appeal_top_up": ("top_up", 3),
+        "discretionary": ("discretionary", 3),
+    }
+    assert types["appeal_top_up"].amount == Decimal(250)
+    assert (await service.load(2031)).document.awards.decision_types["appeal_top_up"].round == 2  # untouched
+
+
+@pytest.mark.asyncio
 async def test_a_minimum_only_program_prices_from_its_class_table_in_the_new_season() -> None:
     """§14.3: the fixture's adult weekend (class family, no Round 1 table) got the minimum only; started, it reads the
     family table. This is the number that moves for a season's minimum-only programs."""

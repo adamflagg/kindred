@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal, InvalidOperation
-from typing import Annotated, Any, Literal, Self, get_args
+from typing import Annotated, Any, Final, Literal, Self, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
@@ -406,6 +406,13 @@ class GrantsSection(RulesModel):
 # --- awards ---------------------------------------------------------------------------
 
 
+# The round a fixed top-up belongs to. Owner 2026-12-06: "+300 top up is round 3 yes. its like 'extra' money for
+# people who can't attend even with their round 2 awards so they return again" (R-G1-118, R-G3-114). 2026's file held
+# it on Round 2; a stored document keeps what it says (a locked round's money stays where it was posted), but every
+# new season starts it here (start_from_last_year) and the 2026 loader keys it nowhere else.
+TOP_UP_ROUND: Final = 3
+
+
 class DecisionType(RulesModel):
     """A named kind of decision.
 
@@ -414,7 +421,8 @@ class DecisionType(RulesModel):
     full_cost_after_aid: the family's normal award first (it counts toward the budget as usual); the type then pays
       what that award and the request's outside grants leave of the cost, never below $0 and with no extra amount
       (owner 10-06).
-    top_up: a fixed amount added to the award (the appeal top-up).
+    top_up: a fixed amount added to the award: Round 3 money (TOP_UP_ROUND) for a family who can't attend even with
+      their Round 2 award.
     discretionary: staff type the amount on the request (`discretionary_amount`).
 
     `counts_toward_budget` says whether this type's money is the camp's own budget money. When
