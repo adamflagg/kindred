@@ -217,6 +217,17 @@ func TestOAuth2SignUpIdentityIsTheIdPs(t *testing.T) {
 			},
 			ExpectedStatus:     http.StatusForbidden,
 			NotExpectedContent: []string{`"token"`},
+			AfterTestFunc: func(t testing.TB, app *tests.TestApp, _ *http.Response) {
+				// Refused before PocketBase's link cleanup or verify path runs:
+				// the row is left exactly as it was.
+				if findUser(t, app, "newhire@example.com").Verified() {
+					t.Error("verified = true, want the refused row left unverified")
+				}
+				if got := externalAuthIDs(t, app, "newhire@example.com"); !slices.Equal(got, []string{"idp-attacker"}) {
+					t.Errorf("links = %v, want [idp-attacker] left untouched", got)
+				}
+				assertNoUser(t, app, "attacker@example.com")
+			},
 		},
 		{
 			// The address owner's own sign-in still claims the row: PocketBase

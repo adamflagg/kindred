@@ -84,9 +84,9 @@ func registerSignUpIdentityGuard(app core.App) {
 	app.OnRecordAuthWithOAuth2Request("users").Bind(&hook.Handler[*core.RecordAuthWithOAuth2RequestEvent]{
 		Priority: signUpIdentityGuardPriority,
 		Func: func(e *core.RecordAuthWithOAuth2RequestEvent) error {
-			idpEmail := ""
+			idpEmail, idpSubject := "", ""
 			if e.OAuth2User != nil {
-				idpEmail = e.OAuth2User.Email
+				idpEmail, idpSubject = e.OAuth2User.Email, e.OAuth2User.Id
 			}
 
 			if e.IsNewRecord {
@@ -95,14 +95,14 @@ func registerSignUpIdentityGuard(app core.App) {
 				}
 				if sent, _ := e.CreateData[core.FieldNameEmail].(string); sent != "" && !strings.EqualFold(sent, idpEmail) {
 					slog.Warn("Refused an OAuth2 sign-up whose email is not the identity provider's",
-						"provider", e.ProviderName)
+						"provider", e.ProviderName, "idp_subject", idpSubject)
 					return apis.NewForbiddenError("Sign-up email must match the identity provider's.", nil)
 				}
 				e.CreateData = map[string]any{}
 				e.Set(signUpIDPEmailKey, idpEmail)
 			} else if e.Record != nil && !e.Record.Verified() && !strings.EqualFold(e.Record.Email(), idpEmail) {
 				slog.Warn("Refused an OAuth2 sign-in to an unverified account whose email is not the identity provider's",
-					"user_id", e.Record.Id, "provider", e.ProviderName)
+					"user_id", e.Record.Id, "provider", e.ProviderName, "idp_subject", idpSubject)
 				return apis.NewForbiddenError("This account's email does not match the identity provider's.", nil)
 			}
 
@@ -255,7 +255,11 @@ func saveAdminChange(app core.App, userID string, isAdmin bool) bool {
 //   - Admin sync (optional, gated on ADMIN_GROUP_NAME) — saves an is_admin change
 //   - Last login tracking (always) — stamps last_login, last_seen, emailVisibility
 //
-// Each hook writes only its own fields, so neither depends on the other's order.
+// The sign-up identity guard replaces CreateData wholesale, so it binds at
+// signUpIdentityGuardPriority (-100), ahead of the other two. A hook that adds a
+// server-owned field to CreateData must bind above that priority, or the guard
+// drops the field. Past that, each hook writes only its own fields, so admin
+// sync and last-login tracking do not depend on each other's order.
 func RegisterOIDCHooks(app core.App) {
 	registerSignUpIdentityGuard(app)
 
