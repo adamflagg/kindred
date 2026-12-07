@@ -136,6 +136,45 @@ describe('Link…', () => {
     expect(screen.getByRole('button', { name: 'Link Response' })).toBeEnabled()
   })
 
+  it('a refreshed list that now ties drops the automatic pick, but keeps a pick staff made', async () => {
+    const [a, b] = DANA_LINK.candidates ?? []
+    const clear = { ...DANA_LINK, candidates: [{ ...a!, signals: ['name', 'birthdate'] }, b!] }
+    const tied = {
+      ...DANA_LINK,
+      candidates: [
+        { ...a!, signals: ['name', 'birthdate'] },
+        { ...b!, signals: ['name', 'email'] },
+      ],
+    } satisfies LinkCandidatesOut
+    const props = {
+      response: DANA,
+      names,
+      onLink: vi.fn(() => Promise.resolve()),
+      onCancel: vi.fn(),
+      search: vi.fn(() => Promise.resolve([])),
+    }
+    const { rerender } = render(
+      <MemoryRouter>
+        <LinkResponseEditor {...props} link={clear} />
+      </MemoryRouter>
+    )
+    expect(within(rowOf(1000121)).getByRole('radio')).toBeChecked()
+    rerender(
+      <MemoryRouter>
+        <LinkResponseEditor {...props} link={tied} />
+      </MemoryRouter>
+    )
+    expect(within(rowOf(1000121)).getByRole('radio')).not.toBeChecked()
+    expect(screen.getByRole('button', { name: 'Link Response' })).toBeDisabled()
+    await userEvent.click(within(rowOf(1000131)).getByRole('radio'))
+    rerender(
+      <MemoryRouter>
+        <LinkResponseEditor {...props} link={{ ...tied }} />
+      </MemoryRouter>
+    )
+    expect(within(rowOf(1000131)).getByRole('radio')).toBeChecked()
+  })
+
   it('finds someone else: Enter in the search adds them under the candidates', async () => {
     const { search, onLink } = renderEditor()
     await userEvent.type(screen.getByLabelText('Someone else'), 'Ochoa{Enter}')

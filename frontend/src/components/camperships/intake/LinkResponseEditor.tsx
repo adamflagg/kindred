@@ -69,8 +69,11 @@ export function LinkResponseEditor({
   const [found, setFound] = useState<readonly LinkCandidateOut[]>([])
   const [query, setQuery] = useState('')
   const offered = useMemo(() => link.candidates ?? [], [link.candidates])
-  // A tie between the people offered picks no one, so staff choose (owner, 12-06); one clear best is picked.
-  const [pick, setPick] = useState<number | null>(() => preselected(offered))
+  // A tie between the people offered picks no one, so staff choose (owner, 12-06); one clear best is picked. Derived
+  // from the current list, so a refreshed list that now ties drops it. Staff's own pick outranks it and survives one.
+  const auto = useMemo(() => preselected(offered), [offered])
+  const [chosen, setPick] = useState<number | null>(null)
+  const pick = chosen ?? auto
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const inFlight = useRef(false)
@@ -176,7 +179,7 @@ export function LinkResponseEditor({
     [pick, names, year]
   )
 
-  const tied = offered.length > 1 && preselected(offered) === null
+  const tied = offered.length > 1 && auto === null
   const effects = linkEffects(response, picked, names, tied).map((e) => ({
     sym: e.sym,
     text: (
