@@ -278,8 +278,16 @@ def form_response_specs(
         if request.id not in decided:
             # Before a decision only a delete in Google is held back (GF-4 = C): an edit or a newer response
             # re-applies, and staff's own Ignore or re-link withdraws, both through the usual build below.
-            if current is not None or (request.form_response_id, request.person_cm_id) not in deleted_in_google:
+            if (request.form_response_id, request.person_cm_id) not in deleted_in_google:
                 continue
+            if current is not None and (current.last_submitted_at, current.response_id) > (
+                request.form_submitted_at,
+                request.form_response_id,
+            ):
+                continue
+            # The pull skips a deleted row when it groups, so an older response it had superseded comes back
+            # linked: falling back to it would apply the delete. Held, flagged as the delete it is.
+            current = None
         elif current is not None and (current.response_id, current.last_submitted_at) == (
             request.form_response_id,
             request.form_submitted_at,

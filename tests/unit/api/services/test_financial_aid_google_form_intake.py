@@ -432,6 +432,29 @@ async def test_before_a_decision_a_deleted_response_with_a_newer_live_one_re_app
 
 
 @pytest.mark.asyncio
+async def test_before_a_decision_deleting_the_newest_response_does_not_fall_back_to_an_older_one() -> None:
+    # The pull skips a deleted row when it groups, so the older response it had superseded is auto-linked again.
+    # Re-applying that older one would apply the delete (GF-4 = C): the request keeps its response and is flagged.
+    store = gform_store(
+        form_response(match_status="superseded", superseded_by="resp-rachel-2"),
+        form_response("resp-rachel-2", submitted="2026-11-09T09:00:00Z", ask=450.0),
+        attendees=enrolled(RACHEL, RACHEL_HOUSEHOLD, ADULT_WEEKEND_A),
+    )
+    service = FinancialAidIntakeService(store)
+    await service.build(2027)
+    store.form_responses = [
+        form_response(),
+        form_response("resp-rachel-2", submitted="2026-11-09T09:00:00Z", ask=450.0, form_status="deleted"),
+    ]
+    await service.build(2027)
+    assert len(store.requests) == 1
+    request = store.request_for(person=RACHEL, program="adult_weekend")
+    assert (request.status, request.ask, request.form_response_id) == ("active", 450.0, "resp-rachel-2")
+    assert "form_response_deleted" in _flag_codes(request)
+    assert "form_changed_after_decision" not in _flag_codes(request)
+
+
+@pytest.mark.asyncio
 async def test_before_a_decision_staff_ignoring_the_response_still_withdraws_the_request() -> None:
     # Ignore… is staff's own act on the response (a test, a duplicate, not asking): not a silent change from Google.
     store = gform_store(form_response(), attendees=enrolled(RACHEL, RACHEL_HOUSEHOLD, ADULT_WEEKEND_A))
