@@ -9,7 +9,7 @@ The Solver Service is the `kindred-api` FastAPI application. It provides constra
 
 ## Authentication
 
-Endpoints verify a PocketBase JWT (`bunking/auth_middleware.py`); the frontend sends it through `fetchWithAuth`. Solver, scenario, validation, satisfaction and request-merge endpoints require the `bunking.manage` permission (`Permission.BUNKING_MANAGE`, `require_permission(...)` in each router) and answer 401/403 otherwise. The social-graph reads only need a signed-in user, except that passing `scenario_id` also requires `bunking.manage`. `/health` is open.
+Endpoints verify a PocketBase JWT (`bunking/auth_middleware.py`); the frontend sends it through `fetchWithAuth`. Solver, scenario, validation and request-merge endpoints require the `bunking.manage` permission (`Permission.BUNKING_MANAGE`, `require_permission(...)` in each router) and answer 401/403 otherwise. The social-graph and satisfaction reads only need a signed-in user, except that passing a scenario (`scenario_id`, or `scenario` on satisfaction) also requires `bunking.manage`. `/health` is open.
 
 ## Core Concepts
 
@@ -452,7 +452,7 @@ Validate current bunking assignments for a session, checking for constraint viol
 ---
 
 #### GET /api/satisfaction
-Per-camper request satisfaction for a session and scenario. Query: `session` (CampMinder id), `year`, optional `scenario` (omit for production). The scope widens to AG-related sessions automatically.
+Per-camper request satisfaction for a session and scenario. Query: `session` (CampMinder id), `year`, optional `scenario` (omit for production). The scope widens to AG-related sessions automatically. Any signed-in user may read production; a `scenario` read needs `bunking.manage` and answers 403 without it.
 
 ---
 
