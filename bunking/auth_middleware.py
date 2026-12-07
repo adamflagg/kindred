@@ -222,6 +222,8 @@ class AuthMiddleware(BaseHTTPMiddleware):
             if cached and cached.get("expires", 0) > time.time():
                 user.permissions = set(cached.get("permissions", []))
                 user.is_admin = bool(cached.get("is_admin", user.is_admin))
+                if user.oidc_subject is not None and cached.get("email"):
+                    user.email = cached["email"]
                 return
 
             admin_token = await self._get_pb_admin_token()
@@ -289,11 +291,16 @@ class AuthMiddleware(BaseHTTPMiddleware):
                             user.permissions = set(cached_perms)
                         # Sync is_admin from PB record (authoritative, set by Go OIDC hook)
                         user.is_admin = bool(record.get("is_admin"))
+                        # Routers record user.email as the actor on writes. For an OIDC user
+                        # that must be the bound record's email, not the token's email claim.
+                        if user.oidc_subject is not None and record.get("email"):
+                            user.email = record["email"]
 
                         # Cache the result for 60 seconds
                         self._permissions_cache[cache_key] = {
                             "permissions": list(user.permissions),
                             "is_admin": user.is_admin,
+                            "email": user.email,
                             "expires": time.time() + 60,
                         }
                 else:

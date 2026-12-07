@@ -271,6 +271,18 @@ def test_token_email_alone_does_not_borrow_a_users_row(with_client_id: TestClien
     assert with_client_id.get("/api/aid", headers=_bearer(token)).status_code == 403
 
 
+def test_identity_comes_from_the_linked_users_record_not_the_email_claim(with_client_id: TestClient) -> None:
+    """Write endpoints record user.email as the actor, so it must be the bound record's email.
+
+    Checked twice: the second request is answered from the permissions cache.
+    """
+    token = _idp_token(sub="sub-emma", email="liam.garcia@example.test", groups=["staff"])
+    for _ in range(2):
+        response = with_client_id.get("/api/aid", headers=_bearer(token))
+        assert response.status_code == 200
+        assert response.json()["email"] == EMMA["email"]
+
+
 def test_oidc_and_pocketbase_access_never_share_a_cache_entry(
     with_client_id: TestClient, fake_pb: FakePocketBase
 ) -> None:
