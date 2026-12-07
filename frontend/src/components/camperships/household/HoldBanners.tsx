@@ -38,8 +38,11 @@ export function HoldBanners({
         >
           <StatusPill tone="red">{holdWords(hold.code)}</StatusPill>
           <b>{joinNames(requests.map(camperOf))}</b>
-          <span>{hold.message}</span>
-          {detail !== null && <span className="font-semibold">{detail}</span>}
+          {/* The words take the room left and wrap inside it, so the fix stays at the right of the first line. */}
+          <span className="min-w-0 flex-1">
+            {hold.message}
+            {detail !== null && <span className="ml-2 font-semibold">{detail}</span>}
+          </span>
           {/* A reason form opened in the slot takes its own full-width line, on the banner's green tint. */}
           {actions && (
             <div className="ml-auto has-[form]:ml-0 has-[form]:basis-full">
