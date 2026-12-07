@@ -7,7 +7,7 @@ import os
 import time
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 import aiohttp
 import httpx
@@ -55,13 +55,26 @@ def _is_docker_environment() -> bool:
 class AuthUser:
     """Represents an authenticated user."""
 
-    def __init__(self, username: str, email: str, display_name: str, groups: list[str], is_admin: bool):
+    def __init__(
+        self,
+        username: str,
+        email: str,
+        display_name: str,
+        groups: list[str],
+        is_admin: bool,
+        *,
+        oidc_subject: str | None = None,
+    ):
         self.username = username
         self.email = email
         self.display_name = display_name
         self.groups = groups
         self.is_admin = is_admin
         self.permissions: set[str] = set()
+        # Set only for a user who came in through the OIDC JWT door: the token's sub, which
+        # binds them to a users record through its oidc external-auth link. None means a
+        # PocketBase token, whose email is the authenticated users record's own.
+        self.oidc_subject = oidc_subject
 
     def to_dict(self) -> dict[str, Any]:
         """Convert user to dictionary for JSON serialization."""
@@ -81,12 +94,18 @@ class AuthMiddleware(BaseHTTPMiddleware):
 
     Supports two modes:
     - bypass: Always authenticate as DevAdmin (development only)
-    - production: Validate JWT tokens from OIDC provider
+    - production: Validate PocketBase auth tokens (what the SPA sends) and, only when
+      OIDC_CLIENT_ID is set, OIDC JWTs whose audience is that client id
+
+    In production, is_admin and permissions come only from the PocketBase users record bound
+    to the authenticated principal, never from token claims. No record means no access.
     """
 
     def __init__(self, app: Any, auth_mode: str, admin_group: str):
         super().__init__(app)
         self.auth_mode = auth_mode.lower()
+        # Kept for the factory signature only. Admin is never read from token groups: it comes
+        # from the users record, whose is_admin PocketBase sets from its ADMIN_GROUP_NAME.
         self.admin_group = admin_group
         self._userinfo_cache: dict[str, dict[str, Any]] = {}
         self._pb_admin_token: str | None = None
@@ -120,8 +139,14 @@ class AuthMiddleware(BaseHTTPMiddleware):
             issuer = os.getenv("OIDC_ISSUER")
             if not issuer:
                 raise ValueError("OIDC_ISSUER must be set in production mode")
-            audience = os.getenv("OIDC_CLIENT_ID")
-            self.jwt_validator = JWTValidator(issuer, audience=audience)
+            # The OIDC JWT door opens only with a client id to check the audience against.
+            # The SPA never uses it (it sends PocketBase tokens), so leaving the id unset
+            # costs nothing: FastAPI then accepts PocketBase tokens only.
+            audience = os.getenv("OIDC_CLIENT_ID", "").strip()
+            if audience:
+                self.jwt_validator = JWTValidator(issuer, audience=audience)
+            else:
+                logger.info("OIDC_CLIENT_ID is not set: accepting PocketBase tokens only")
 
             # Initialize PocketBase token validator as fallback
             # This handles tokens issued by PocketBase (not OIDC directly)
@@ -177,15 +202,22 @@ class AuthMiddleware(BaseHTTPMiddleware):
         self._pb_admin_token_expires = 0.0
 
     async def _populate_user_permissions(self, user: AuthUser) -> None:
-        """Fetch cached_permissions and is_admin from PocketBase user record.
+        """Fetch cached_permissions and is_admin from the user's PocketBase users record.
 
-        Queries PocketBase for the user record by email, then populates
-        user.permissions from the cached_permissions field and syncs is_admin.
-        On failure, logs and continues with empty permissions (don't break auth).
+        This record is the only source of access. A PocketBase-token user is found by the
+        email of the record PocketBase authenticated. An OIDC-token user is found through the
+        oidc external-auth link for the token's sub, never by the token's email claim, which
+        is only an assertion. When no record is found or the lookup fails, the user keeps
+        what they were built with: no permissions and is_admin False.
         """
         try:
-            # Check permissions cache first (keyed by email, expires after 60s)
-            cache_key = f"perms:{user.email}"
+            # Check permissions cache first (expires after 60s). OIDC users get their own key
+            # space, so an email-keyed entry from a PocketBase sign-in is never reused for a
+            # token that merely names the same email.
+            if user.oidc_subject is not None:
+                cache_key = f"perms:oidc:{user.oidc_subject}"
+            else:
+                cache_key = f"perms:{user.email}"
             cached = self._permissions_cache.get(cache_key)
             if cached and cached.get("expires", 0) > time.time():
                 user.permissions = set(cached.get("permissions", []))
@@ -200,27 +232,58 @@ class AuthMiddleware(BaseHTTPMiddleware):
 
             async with httpx.AsyncClient(timeout=5.0) as client:
 
-                async def lookup(token: str) -> httpx.Response:
-                    return await client.get(
-                        f"{pb_url}/api/collections/users/records",
-                        params={"filter": f'email = "{pb_escape(user.email)}"', "perPage": 1},
-                        headers={"Authorization": token},
-                    )
+                async def lookup(token: str) -> tuple[int, dict[str, Any] | None]:
+                    """(status, users record or None). Status 200 with None means no record."""
+                    headers = {"Authorization": token}
+                    if user.oidc_subject is None:
+                        response = await client.get(
+                            f"{pb_url}/api/collections/users/records",
+                            params={"filter": f'email = "{pb_escape(user.email)}"', "perPage": 1},
+                            headers=headers,
+                        )
+                        if response.status_code != 200:
+                            return response.status_code, None
+                        items = response.json().get("items", [])
+                        return 200, (items[0] if items else None)
 
-                response = await lookup(admin_token)
-                if response.status_code in (401, 403):
+                    link = await client.get(
+                        f"{pb_url}/api/collections/_externalAuths/records",
+                        params={
+                            "filter": f'provider = "oidc" && providerId = "{pb_escape(user.oidc_subject)}"',
+                            "perPage": 1,
+                        },
+                        headers=headers,
+                    )
+                    if link.status_code != 200:
+                        return link.status_code, None
+                    links = link.json().get("items", [])
+                    record_ref = links[0].get("recordRef") if links else None
+                    if not record_ref:
+                        return 200, None
+                    # Read through the users collection, so a link to any other collection
+                    # (a superuser, say) finds nothing.
+                    response = await client.get(
+                        f"{pb_url}/api/collections/users/records/{quote(record_ref, safe='')}",
+                        headers=headers,
+                    )
+                    if response.status_code == 404:
+                        return 200, None
+                    if response.status_code != 200:
+                        return response.status_code, None
+                    return 200, response.json()
+
+                status, record = await lookup(admin_token)
+                if status in (401, 403):
                     # The cached token died early (its superuser's tokenKey
                     # changed). Drop it, sign in again, and retry once.
-                    logger.warning(f"PB user lookup returned {response.status_code}; re-authenticating once")
+                    logger.warning(f"PB user lookup returned {status}; re-authenticating once")
                     self._drop_pb_admin_token()
                     admin_token = await self._get_pb_admin_token()
                     if not admin_token:
                         return
-                    response = await lookup(admin_token)
-                if response.status_code == 200:
-                    items = response.json().get("items", [])
-                    if items:
-                        record = items[0]
+                    status, record = await lookup(admin_token)
+                if status == 200:
+                    if record:
                         cached_perms = record.get("cached_permissions") or []
                         if isinstance(cached_perms, list):
                             user.permissions = set(cached_perms)
@@ -234,7 +297,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
                             "expires": time.time() + 60,
                         }
                 else:
-                    logger.debug(f"PB user lookup returned {response.status_code}")
+                    logger.debug(f"PB user lookup returned {status}")
         except Exception:
             logger.debug("Could not fetch PB permissions, using empty set", exc_info=True)
 
@@ -251,12 +314,18 @@ class AuthMiddleware(BaseHTTPMiddleware):
 
         logger.debug(f"Token found, length: {len(token)}")
 
-        # Try OIDC validation first
+        # Try OIDC validation first (only built when OIDC_CLIENT_ID is set)
         claims: dict[str, Any] | None = None
+        oidc_subject: str | None = None
         if self.jwt_validator is not None:
             try:
                 claims = self.jwt_validator.validate_token(token)
                 if claims:
+                    oidc_subject = str(claims.get("sub") or "")
+                    if not oidc_subject:
+                        # No subject, nothing to bind to a users record.
+                        logger.warning("OIDC token has no sub claim; refusing it")
+                        return None
                     logger.debug("Token validated via OIDC")
             except Exception as e:
                 logger.debug(f"OIDC JWT validation error: {type(e).__name__}: {e}")
@@ -329,9 +398,17 @@ class AuthMiddleware(BaseHTTPMiddleware):
         # Log groups found
         logger.debug(f"User {username} groups: {groups}")
 
-        is_admin = self.admin_group in groups
-
-        return AuthUser(username=username, email=email, display_name=display_name, groups=groups, is_admin=is_admin)
+        # Never admin from token claims: _populate_user_permissions sets is_admin from the
+        # bound users record (which PocketBase maintains from ADMIN_GROUP_NAME at sign-in),
+        # and a user with no record stays non-admin.
+        return AuthUser(
+            username=username,
+            email=email,
+            display_name=display_name,
+            groups=groups,
+            is_admin=False,
+            oidc_subject=oidc_subject,
+        )
 
     async def _fetch_userinfo_if_needed(self, token: str, claims: dict[str, Any]) -> dict[str, Any]:
         """Fetch additional claims from userinfo endpoint if essential claims are missing."""

@@ -102,11 +102,13 @@ GITHUB_FEEDBACK_REPO=
 
 ### Authentication Configuration
 ```bash
-# production: validate JWTs from the OIDC provider
+# production: validate PocketBase auth tokens (and, with OIDC_CLIENT_ID set on the api
+#   container, provider JWTs whose audience is that client id)
 # bypass: always DevAdmin (development only; refused inside Docker unless explicitly permitted)
 AUTH_MODE=production
 
-# Users in this OIDC group get is_admin=true. Read by PocketBase.
+# Users in this OIDC group get is_admin=true. Read by PocketBase, which stores is_admin on the
+# users record at sign-in. The API takes is_admin only from that record, never from token claims.
 ADMIN_GROUP_NAME=admin
 
 # Comma-separated CORS origins for FastAPI (no wildcards in production)
@@ -125,6 +127,8 @@ OIDC_CLIENT_SECRET=your-oauth-secret
 ```
 
 Only the issuer is needed. The init container (`docker/init-entrypoint.sh`) and the dev script (`scripts/setup/configure_pocketbase_oauth.py`) discover the authorize, token and userinfo endpoints from `{OIDC_ISSUER}/.well-known/openid-configuration`, then register them with PocketBase. There are no `OIDC_AUTH_URL`, `OIDC_TOKEN_URL` or `OIDC_USER_URL` settings; those names are only local variables inside those two scripts. The registered scopes are `openid`, `email`, `profile` and `groups` (set in `init-entrypoint.sh`, not configurable). PocketBase also verifies back-channel logout tokens against `OIDC_ISSUER`, and the logout endpoint answers 404 while it is unset.
+
+**Which container reads what:** `OIDC_ISSUER` goes to pocketbase, init and api. `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` go to init, which registers the provider with PocketBase. `OIDC_CLIENT_ID` on the **api** container is optional. Without it the API accepts PocketBase auth tokens only, which is all the dashboard sends. With it the API also accepts a provider JWT, but only one whose `aud` is that client id. A JWT minted for any other client of the same provider is refused. Either way the API reads admin and permissions only from the PocketBase `users` record: a PocketBase token's own record, or the record linked to a provider token's `sub` through its `oidc` external-auth link. It never uses the token's email or groups, and a token with no linked record gets no access.
 
 **PKCE posture:** The OIDC client is registered as **confidential + PKCE**.
 PocketBase v0.23+ supports PKCE on OAuth2 providers via the `pkce: true` field on

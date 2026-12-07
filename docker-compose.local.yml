@@ -118,6 +118,9 @@ services:
       - POCKETBASE_ADMIN_EMAIL=${POCKETBASE_ADMIN_EMAIL:-admin@test.local}
       - POCKETBASE_ADMIN_PASSWORD=${POCKETBASE_ADMIN_PASSWORD:-testpassword123}
       - OIDC_ISSUER=${OIDC_ISSUER:-}
+      # Optional. Unset, the API accepts PocketBase tokens only (all the SPA sends). Set, it
+      # also accepts provider JWTs, but only those whose audience is this client id.
+      - OIDC_CLIENT_ID=${OIDC_CLIENT_ID:-}
       - AI_PROVIDER=${AI_PROVIDER:-}
       - AI_API_KEY=${AI_API_KEY:-}
       - AI_MODEL=${AI_MODEL:-}

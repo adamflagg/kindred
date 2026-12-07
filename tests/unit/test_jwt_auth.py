@@ -358,7 +358,7 @@ class TestJWTValidatorValidateToken:
 
             mock_get.side_effect = [discovery_response, jwks_response]
 
-            validator = JWTValidator("https://auth.example.com")
+            validator = JWTValidator("https://auth.example.com", audience="test-client")
 
             payload = {"sub": "user-123"}
             token = create_mock_token(payload)
@@ -380,7 +380,7 @@ class TestJWTValidatorValidateToken:
 
             mock_get.side_effect = [discovery_response, jwks_response]
 
-            validator = JWTValidator("https://auth.example.com")
+            validator = JWTValidator("https://auth.example.com", audience="test-client")
 
             # Create expired token - we'll mock the decode to raise ExpiredSignatureError
             payload = {"sub": "user-123", "exp": int(time.time()) - 3600}  # Expired 1 hour ago
@@ -412,7 +412,7 @@ class TestJWTValidatorValidateToken:
 
             mock_get.side_effect = [discovery_response, jwks_response]
 
-            validator = JWTValidator("https://auth.example.com")
+            validator = JWTValidator("https://auth.example.com", audience="test-client")
 
             payload = {"sub": "user-123", "iss": "https://wrong-issuer.com"}
             token = create_mock_token(payload)
@@ -442,7 +442,7 @@ class TestJWTValidatorValidateToken:
 
             mock_get.side_effect = [discovery_response, jwks_response]
 
-            validator = JWTValidator("https://auth.example.com")
+            validator = JWTValidator("https://auth.example.com", audience="test-client")
 
             payload = {"sub": "user-123"}
             token = create_mock_token(payload)
@@ -470,7 +470,7 @@ class TestJWTValidatorValidateToken:
 
             mock_get.side_effect = [discovery_response, jwks_response]
 
-            validator = JWTValidator("https://auth.example.com")
+            validator = JWTValidator("https://auth.example.com", audience="test-client")
 
             expected_claims = {
                 "sub": "user-123",
@@ -506,7 +506,7 @@ class TestJWTValidatorValidateToken:
 
             mock_get.side_effect = [discovery_response, jwks_response]
 
-            validator = JWTValidator("https://auth.example.com")
+            validator = JWTValidator("https://auth.example.com", audience="test-client")
 
             claims = {
                 "sub": "user-123",
@@ -537,7 +537,7 @@ class TestJWTValidatorValidateToken:
 
             mock_get.side_effect = [discovery_response, jwks_response]
 
-            validator = JWTValidator("https://auth.example.com")
+            validator = JWTValidator("https://auth.example.com", audience="test-client")
 
             claims = {
                 "sub": "user-123",
@@ -572,7 +572,7 @@ class TestJWTValidatorLogLevels:
 
             mock_get.return_value = discovery_response
 
-            validator = JWTValidator("https://auth.example.com")
+            validator = JWTValidator("https://auth.example.com", audience="test-client")
 
             payload = {"sub": "user-123"}
             # Token without kid in header
@@ -602,7 +602,7 @@ class TestJWTValidatorLogLevels:
 
             mock_get.side_effect = [discovery_response, jwks_response]
 
-            validator = JWTValidator("https://auth.example.com")
+            validator = JWTValidator("https://auth.example.com", audience="test-client")
 
             payload = {"sub": "user-123"}
             token = create_mock_token(payload)
@@ -641,7 +641,7 @@ class TestJWTAlgorithmRestriction:
 
             mock_get.side_effect = [discovery_response, jwks_response]
 
-            validator = JWTValidator("https://auth.example.com")
+            validator = JWTValidator("https://auth.example.com", audience="test-client")
 
             payload = {"sub": "user-123", "iss": "https://auth.example.com"}
             token = create_mock_token(payload)
@@ -701,10 +701,10 @@ class TestJWTAudienceVerification:
                 audience = call_kwargs.kwargs.get("audience") or call_kwargs[1].get("audience")
                 assert audience == "my-client-id"
 
-    def test_validate_token_skips_audience_when_not_configured(
+    def test_validate_token_refuses_every_token_when_no_audience_configured(
         self, mock_oidc_discovery: dict[str, Any], mock_jwks: dict[str, Any]
     ) -> None:
-        """Test that audience verification is disabled when no audience configured."""
+        """With no audience to check, a token minted for any client would pass, so none does."""
         with patch("httpx.get") as mock_get:
             discovery_response = MagicMock()
             discovery_response.json.return_value = mock_oidc_discovery
@@ -719,17 +719,13 @@ class TestJWTAudienceVerification:
             # No audience configured
             validator = JWTValidator("https://auth.example.com")
 
-            payload = {"sub": "user-123", "iss": "https://auth.example.com"}
+            payload = {"sub": "user-123", "iss": "https://auth.example.com", "aud": "another-client"}
             token = create_mock_token(payload)
 
             with patch("bunking.jwt_auth.jwt.decode") as mock_decode:
                 mock_decode.return_value = payload
-                validator.validate_token(token)
-
-                # Verify audience verification is disabled when no audience set
-                call_kwargs = mock_decode.call_args
-                options = call_kwargs.kwargs.get("options") or call_kwargs[1].get("options")
-                assert options["verify_aud"] is False
+                assert validator.validate_token(token) is None
+                mock_decode.assert_not_called()
 
 
 class TestPocketBaseTokenValidator:

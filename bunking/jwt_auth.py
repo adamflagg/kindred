@@ -210,6 +210,13 @@ class JWTValidator:
         Returns:
             The token claims if valid, None otherwise
         """
+        # A token is accepted only if it was issued to Kindred. Without a client id to check
+        # the audience against, a token the issuer minted for any other client would pass, so
+        # no audience means no token.
+        if not self.audience:
+            logger.warning("OIDC token refused: no audience (OIDC_CLIENT_ID) configured")
+            return None
+
         try:
             # Get signing key
             signing_key = self._get_signing_key(token)
@@ -219,20 +226,20 @@ class JWTValidator:
 
             # Validate token
             logger.debug(f"Validating token with issuer: {self.issuer}")
-            decode_kwargs: dict[str, Any] = {
-                "algorithms": ["RS256"],
-                "issuer": self.issuer,
-                "options": {
+            claims: dict[str, Any] = jwt.decode(
+                token,
+                signing_key,
+                algorithms=["RS256"],
+                issuer=self.issuer,
+                audience=self.audience,
+                options={
                     "verify_exp": True,
                     "verify_iat": True,
                     "verify_nbf": True,
                     "verify_iss": True,
-                    "verify_aud": self.audience is not None,
+                    "verify_aud": True,
                 },
-            }
-            if self.audience is not None:
-                decode_kwargs["audience"] = self.audience
-            claims: dict[str, Any] = jwt.decode(token, signing_key, **decode_kwargs)
+            )
             logger.debug(f"Token validated successfully, sub: {claims.get('sub')}")
 
             # Check required scopes if provided
