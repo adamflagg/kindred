@@ -2090,7 +2090,11 @@ class FinancialAidDecisionsService:
             own[correction.application_id].append(correction)
         document = rules.document if rules is not None else None
         rules_known = not any(gap.figure == "rules_history" for gap in gaps)
-        family = family_answers_by_request(requests.values(), applications, own)  # D165, as the requests then stood
+        # D165, as the requests then stood: an unrebuilt request carries TODAY's record (3c-2), so its form's answers
+        # are not the date's and reach no one; the request itself is gapped below.
+        family = family_answers_by_request(
+            (r for rid, r in requests.items() if rid not in unrebuilt), applications, own
+        )
         priced: dict[str, PricedRequest] = {}
         gapped: dict[str, str] = {}
         live_tiers: dict[str, int] = {}

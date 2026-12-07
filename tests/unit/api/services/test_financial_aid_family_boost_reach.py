@@ -262,6 +262,21 @@ async def test_a_past_date_prices_with_the_familys_pooled_answers_as_they_stood(
     assert priced.application.family_answers == {"unemployment": "Yes"}
 
 
+@pytest.mark.asyncio
+async def test_a_past_date_never_pools_the_answers_of_a_request_it_could_not_rebuild() -> None:
+    # 3c-2: a request whose history can't be replayed is carried with TODAY's record and never read as state. Its
+    # form's family answer is today's too, so it must not reach a sibling request priced as the date stood.
+    from tests.unit.api.services.test_financial_aid_decisions_service import _service
+
+    store = _decisions_store()
+    log_seeded(store, datetime(2027, 2, 1, 18, 0, tzinfo=UTC))
+    store.change_log[:] = [row for row in store.change_log if row.entity_id != "reqform00000001"]
+    past = await _service(store).past_season(YEAR, date(2027, 3, 8))
+    priced = past.priced["reqemma00000001"]
+    assert priced.inputs is not None  # Emma's own request is rebuilt and priced
+    assert priced.application.family_answers == {}
+
+
 def test_pricing_answers_of_the_pool_are_the_requests_own_for_a_form_request() -> None:
     # Guards the fixture above: the form request is priced from its own answers, not the application's.
     store = _decisions_store()
