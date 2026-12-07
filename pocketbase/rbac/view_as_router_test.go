@@ -228,11 +228,11 @@ func TestViewAsMiddleware(t *testing.T) {
 		{
 			// The squatting hole: OAuth2 first sign-up forwards client createData
 			// -- including a chosen id and email -- into the record create
-			// (apis/record_auth_with_oauth2.go). Without the namespace reservation
-			// in registerUsersWriteGuard (users_guard.go), a squatter could plant a
-			// real account at a persona's exact deterministic id/email, and every
-			// future admin preview of that persona would silently run as the
-			// squatter's real account instead of a stand-in.
+			// (apis/record_auth_with_oauth2.go). registerSignUpIdentityGuard
+			// (oidc_hooks.go) now refuses a createData email the IdP did not
+			// assert, so a squatter can no longer plant a real account at a
+			// persona's deterministic id/email; every future admin preview of
+			// that persona would otherwise run as the squatter's real account.
 			Name:   "OAuth2 first sign-up cannot squat the view-as persona namespace",
 			Method: http.MethodPost,
 			URL:    "/api/collections/users/auth-with-oauth2",
@@ -249,10 +249,40 @@ func TestViewAsMiddleware(t *testing.T) {
 					RawUser: map[string]any{"groups": []any{}},
 				})
 			},
+			ExpectedStatus:  http.StatusForbidden,
+			ExpectedContent: []string{"Sign-up email must match the identity provider"},
+			AfterTestFunc: func(t testing.TB, app *tests.TestApp, _ *http.Response) {
+				assertNoUser(t, app, "squatter@example.com")
+				assertNoUser(t, app, squattedEmail)
+				if _, err := app.FindRecordById("users", squattedID); err == nil {
+					t.Error("a row was created at the reserved persona id despite the refusal")
+				}
+			},
+		},
+		{
+			// The namespace reservation in registerUsersWriteGuard (users_guard.go)
+			// still holds when the persona email is the one the IdP asserts, so
+			// the email check above is not the only thing keeping it free.
+			Name:   "OAuth2 first sign-up with an IdP-asserted persona email is refused as reserved",
+			Method: http.MethodPost,
+			URL:    "/api/collections/users/auth-with-oauth2",
+			Body: strings.NewReader(`{
+				"provider": "` + testOAuth2Provider + `",
+				"code": "123",
+				"redirectURL": "https://example.com",
+				"createData": {"id": "` + squattedID + `", "email": "` + squattedEmail + `"}
+			}`),
+			TestAppFactory: factory,
+			BeforeTestFunc: func(t testing.TB, _ *tests.TestApp, _ *core.ServeEvent) {
+				useMockIDP(t, &auth.AuthUser{
+					Id: "idp-squatter", Email: squattedEmail, Name: "Alex Squatter",
+					RawUser: map[string]any{"groups": []any{}},
+				})
+			},
 			ExpectedStatus:  http.StatusBadRequest,
 			ExpectedContent: []string{"This id/email is reserved"},
 			AfterTestFunc: func(t testing.TB, app *tests.TestApp, _ *http.Response) {
-				assertNoUser(t, app, "squatter@example.com")
+				assertNoUser(t, app, squattedEmail)
 				if _, err := app.FindRecordById("users", squattedID); err == nil {
 					t.Error("a row was created at the reserved persona id despite the refusal")
 				}

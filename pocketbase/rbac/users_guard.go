@@ -61,6 +61,18 @@ func registerUsersWriteGuard(app core.App, adminGroup string) {
 		if info.Context != core.RequestInfoContextOAuth2 || adminGroup == "" {
 			e.Record.Set(fieldIsAdmin, false)
 		}
+
+		// An OAuth2 sign-up saves the email the IdP asserted, nothing else.
+		// registerSignUpIdentityGuard already empties createData and refuses a
+		// different email; this holds if a later hook or a PocketBase change
+		// puts a client email back into the payload. No stashed email means
+		// that guard never ran for this sign-up, so refuse rather than trust it.
+		if info.Context == core.RequestInfoContextOAuth2 {
+			idpEmail, _ := e.Get(signUpIDPEmailKey).(string)
+			if idpEmail == "" || !strings.EqualFold(e.Record.Email(), idpEmail) {
+				return apis.NewForbiddenError("Sign-up email must match the identity provider's.", nil)
+			}
+		}
 		return e.Next() //nolint:wrapcheck // standard PocketBase hook pattern
 	})
 
