@@ -2,8 +2,9 @@
 
 Auth override pattern mirrors test_bunk_graph_satisfaction_fields.py:
 - Build a minimal FastAPI app with just the satisfaction router.
-- Override get_current_user with an admin user (is_admin=True bypasses all
-  require_permission checks, since the checker short-circuits on is_admin).
+- Override get_current_user with an admin user (is_admin=True passes the
+  router's scenario check, which short-circuits on is_admin). The access tests
+  at the bottom of this file swap in non-admin users via _client_as.
 - Patch module-level deps (build_session_context, session_satisfaction) so
   no real PB or network calls occur.
 """
