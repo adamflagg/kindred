@@ -12,6 +12,7 @@ from typing import Any
 from unittest.mock import Mock, call
 
 import pytest
+from pocketbase.errors import ClientResponseError
 
 # Add the parent directory to the path
 test_dir = Path(__file__).resolve().parent
@@ -23,7 +24,7 @@ from bunking.sync.bunk_request_processor.core.models import (
     RequestStatus,
     RequestType,
 )
-from bunking.sync.bunk_request_processor.data.repositories.request_repository import RequestRepository
+from bunking.sync.bunk_request_processor.data.repositories.request_repository import CreateOutcome, RequestRepository
 from bunking.sync.bunk_request_processor.shared.constants import SourceField
 
 
@@ -103,7 +104,7 @@ class TestRequestRepository:
         # Test creation
         result = repository.create(request)
 
-        assert result is True
+        assert result is CreateOutcome.CREATED
 
         # Verify the data sent to create uses new field names
         # create() is called with positional arg: create(data)
@@ -143,7 +144,7 @@ class TestRequestRepository:
         mock_collection.create.return_value = Mock(id="xyz789")
 
         result = repository.create(request)
-        assert result is True
+        assert result is CreateOutcome.CREATED
 
         # Verify null requestee_id is handled
         # create() is called with positional arg: create(data)
@@ -788,3 +789,97 @@ class TestMapToDbSourceFragment:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+def _not_unique_error() -> ClientResponseError:
+    """The 400 PocketBase returns when the unique index on bunk_requests refuses a row."""
+    field = {"code": "validation_not_unique", "message": "Value must be unique."}
+    return ClientResponseError(
+        "Failed to create record.",
+        url="http://pb/api/collections/bunk_requests/records",
+        status=400,
+        data={
+            "status": 400,
+            "message": "Failed to create record.",
+            "data": {name: dict(field) for name in ("requester_id", "requestee_id", "session_id", "source_field")},
+        },
+    )
+
+
+class TestCreateOutcome:
+    """create() tells "already there" apart from "could not save" (PROC-REQ-SILENT-400).
+
+    The unique index (requester, requestee, type, year, session, source_field) makes a repeat
+    save of an existing request a 400. That is the request already being in place, so it is
+    reported as EXISTS and the caller skips it. Every other failure stays FAILED.
+    """
+
+    @pytest.fixture
+    def collection(self):
+        return Mock()
+
+    @pytest.fixture
+    def repository(self, collection):
+        client = Mock()
+        client.collection.return_value = collection
+        return RequestRepository(client)
+
+    @staticmethod
+    def _request() -> BunkRequest:
+        return BunkRequest(
+            requester_cm_id=1000001,
+            requested_cm_id=1000002,
+            request_type=RequestType.BUNK_WITH,
+            session_cm_id=1000003,
+            is_first_requested=True,
+            confidence_score=0.9,
+            source_field=SourceField.BUNK_REQUEST_FORM,
+            csv_position=0,
+            year=2026,
+            status=RequestStatus.RESOLVED,
+            metadata={},
+        )
+
+    def test_success_is_created(self, repository, collection):
+        collection.create.return_value = Mock(id="abc123")
+        assert repository.create(self._request()) is CreateOutcome.CREATED
+
+    def test_unique_violation_is_exists(self, repository, collection):
+        collection.create.side_effect = _not_unique_error()
+        assert repository.create(self._request()) is CreateOutcome.EXISTS
+
+    def test_other_validation_error_is_failed(self, repository, collection):
+        collection.create.side_effect = ClientResponseError(
+            "Failed to create record.",
+            status=400,
+            data={"status": 400, "data": {"requester_id": {"code": "validation_required", "message": "Missing."}}},
+        )
+        assert repository.create(self._request()) is CreateOutcome.FAILED
+
+    def test_unique_error_mixed_with_another_error_is_failed(self, repository, collection):
+        """One field being a duplicate does not excuse a second, different refusal."""
+        collection.create.side_effect = ClientResponseError(
+            "Failed to create record.",
+            status=400,
+            data={
+                "status": 400,
+                "data": {
+                    "requester_id": {"code": "validation_not_unique", "message": "Value must be unique."},
+                    "year": {"code": "validation_required", "message": "Missing."},
+                },
+            },
+        )
+        assert repository.create(self._request()) is CreateOutcome.FAILED
+
+    def test_server_error_is_failed(self, repository, collection):
+        collection.create.side_effect = ClientResponseError("boom", status=500, data={})
+        assert repository.create(self._request()) is CreateOutcome.FAILED
+
+    def test_unexpected_exception_is_failed(self, repository, collection):
+        collection.create.side_effect = ConnectionError("pocketbase down")
+        assert repository.create(self._request()) is CreateOutcome.FAILED
+
+    def test_error_without_field_detail_is_failed(self, repository, collection):
+        """A bare 400 with no field breakdown is not evidence of a duplicate."""
+        collection.create.side_effect = ClientResponseError("bad", status=400, data={})
+        assert repository.create(self._request()) is CreateOutcome.FAILED

@@ -88,6 +88,31 @@ class TestProcessRequests:
             assert data["already_processed"] == 10
 
     @pytest.mark.asyncio
+    async def test_process_requests_counts_existing_as_skipped_and_failed_saves_as_errors(self, client):
+        """PROC-REQ-SILENT-400: 21 already-existing requests are skipped, 2 failed saves are errors."""
+        mock_result = {
+            "success": True,
+            "statistics": {
+                "requests_created": 3,
+                "phase2_ambiguous": 1,
+                "requests_skipped_existing": 21,
+                "requests_save_failed": 2,
+            },
+            "already_processed": 0,
+        }
+
+        with patch("api.routers.internal.run_process_requests", new_callable=AsyncMock, return_value=mock_result):
+            response = await client.post(
+                "/api/internal/process-requests",
+                json={"year": 2026, "session": "all"},
+            )
+            assert response.status_code == 200
+            data = response.json()
+            assert data["created"] == 3
+            assert data["skipped"] == 22
+            assert data["errors"] == 2
+
+    @pytest.mark.asyncio
     async def test_process_requests_defaults(self, client):
         """Should use sensible defaults for optional fields."""
         mock_result = {

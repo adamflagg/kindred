@@ -3,7 +3,10 @@
 Handles all database operations related to BunkRequest records."""
 
 import json
+from enum import Enum
 from typing import Any
+
+from pocketbase.errors import ClientResponseError
 
 from api.utils.pb_filters import pb_escape
 from bunking.logging_config import get_logger
@@ -19,6 +22,34 @@ from ..pocketbase_wrapper import PocketBaseWrapper
 
 logger = get_logger(__name__)
 
+# PocketBase's field error code for a value the collection's unique index refuses.
+_NOT_UNIQUE_CODE = "validation_not_unique"
+
+
+class CreateOutcome(Enum):
+    """What happened when a bunk request was handed to PocketBase."""
+
+    CREATED = "created"
+    # The unique index (requester, requestee, type, year, session, source_field) already holds
+    # this request. Nothing is wrong: the request is in place, so the caller skips it.
+    EXISTS = "exists"
+    FAILED = "failed"
+
+
+def _is_unique_violation(error: ClientResponseError) -> bool:
+    """True when PocketBase refused the row only because the unique index already holds it.
+
+    Every field it names must be a not-unique error. A response that also names another
+    problem (a missing field, say) is a real failure, and one with no field detail at all
+    proves nothing about duplicates.
+    """
+    if error.status != 400:
+        return False
+    fields = error.data.get("data")
+    if not isinstance(fields, dict) or not fields:
+        return False
+    return all(isinstance(detail, dict) and detail.get("code") == _NOT_UNIQUE_CODE for detail in fields.values())
+
 
 class RequestRepository:
     """Repository for BunkRequest data access"""
@@ -31,21 +62,41 @@ class RequestRepository:
         """
         self.pb = pb_client
 
-    def create(self, request: BunkRequest) -> bool:
-        """Create a new bunk request in the database"""
+    def create(self, request: BunkRequest) -> CreateOutcome:
+        """Create a new bunk request in the database.
+
+        A request the unique index already holds comes back as ``EXISTS`` rather than a
+        failure, so re-running the processor over answers it has seen is harmless.
+        """
         try:
             data = self._map_to_db(request)
             result = self.pb.collection("bunk_requests").create(data)
-            return result is not None
+            return CreateOutcome.CREATED if result is not None else CreateOutcome.FAILED
+
+        except ClientResponseError as e:
+            if _is_unique_violation(e):
+                logger.debug(
+                    f"Bunk request already exists "
+                    f"(requester={request.requester_cm_id}, requestee={request.requested_cm_id}, "
+                    f"type={request.request_type.value}, session={request.session_cm_id}, "
+                    f"source={request.source_field})"
+                )
+                return CreateOutcome.EXISTS
+            self._log_create_failure(e, request)
+            return CreateOutcome.FAILED
 
         except Exception as e:
-            logger.warning(
-                f"Error creating bunk request: {e} "
-                f"(requester={request.requester_cm_id}, requestee={request.requested_cm_id}, "
-                f"type={request.request_type.value}, session={request.session_cm_id}, "
-                f"source={request.source_field})"
-            )
-            return False
+            self._log_create_failure(e, request)
+            return CreateOutcome.FAILED
+
+    @staticmethod
+    def _log_create_failure(error: Exception, request: BunkRequest) -> None:
+        logger.warning(
+            f"Error creating bunk request: {error} "
+            f"(requester={request.requester_cm_id}, requestee={request.requested_cm_id}, "
+            f"type={request.request_type.value}, session={request.session_cm_id}, "
+            f"source={request.source_field})"
+        )
 
     def update(self, request: BunkRequest) -> bool:
         """Update an existing bunk request"""

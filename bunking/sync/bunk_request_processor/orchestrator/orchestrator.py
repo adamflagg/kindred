@@ -33,7 +33,7 @@ from ..data.cache import CacheManager, CacheMonitor
 from ..data.cache.temporal_name_cache import TemporalNameCache
 from ..data.repositories.attendee_repository import AttendeeRepository
 from ..data.repositories.person_repository import PersonRepository
-from ..data.repositories.request_repository import RequestRepository
+from ..data.repositories.request_repository import CreateOutcome, RequestRepository
 from ..data.repositories.session_repository import SessionRepository
 from ..data.repositories.source_link_repository import SourceLinkRepository
 from ..debug.trace_collector import NoOpTraceCollector, TraceCollector
@@ -273,12 +273,20 @@ class RequestOrchestrator:
             "ai_high_confidence": 0,
             "ai_manual_review": 0,
             "phase1_failed": 0,
+            # Save-path outcomes: a request the unique index already holds is skipped, any other
+            # refused save is an error that holds its source answer back for the next run.
+            "requests_skipped_existing": 0,
+            "requests_save_failed": 0,
             # Phase C bidirectional enrollment reconciliation (#1069, #1375)
             "target_declined_count": 0,
             "target_reopened_count": 0,
             "target_declined_errors": 0,
         }
         self._phase1_first_error: str | None = None
+        # (requester_cm_id, source_field) -> original_bunk_requests id, for the rows of the current
+        # run, and the ids among them whose request could not be saved.
+        self._source_request_ids: dict[tuple[int, str], str] = {}
+        self._failed_source_request_ids: set[str] = set()
 
     def _load_ai_config(self) -> dict[str, Any]:
         """Load AI provider/model settings from env via ConfigLoader.
@@ -906,14 +914,25 @@ class RequestOrchestrator:
         if clear_existing:
             await self._clear_existing_requests(raw_requests)
 
+        # Remember which source answer each request came from, so a failed save can be reported
+        # back and its answer retried instead of being marked processed.
+        self._source_request_ids = {
+            (int(row["requester_cm_id"]), field): str(original_id)
+            for row in raw_requests
+            for field, original_id in row.get("_original_request_ids", {}).items()
+        }
+        self._failed_source_request_ids = set()
+
         # Convert raw requests to ParseRequest objects
         parse_requests, pre_parsed_results = await self._prepare_parse_requests(raw_requests)
 
-        return await self._execute_pipeline(
+        result = await self._execute_pipeline(
             parse_requests=parse_requests,
             pre_parsed_results=pre_parsed_results,
             progress_callback=progress_callback,
         )
+        result["failed_source_request_ids"] = sorted(self._failed_source_request_ids)
+        return result
 
     async def process_from_parse_requests(
         self,
@@ -2186,15 +2205,18 @@ class RequestOrchestrator:
     def _save_bunk_requests(self, validated_requests: list[BunkRequest]) -> list[BunkRequest]:
         """Save validated bunk requests to the database.
 
-        Handles both new requests and cross-run merge scenarios:
-        - New requests: Create record and primary source link
-        - Database match: Merge into existing, add source link
+        Each request ends one of three ways:
+        - Created: counted in the run's stats and returned.
+        - Already there (the unique index holds it): skipped and counted as skipped. The request
+          is in place, so the source answer behind it is done.
+        - Not saved: counted as an error, and the source answer behind it is remembered so the
+          caller leaves it unprocessed and the next run retries it.
 
         Args:
             validated_requests: List of validated BunkRequest objects
 
         Returns:
-            List of successfully saved requests
+            List of newly created requests
         """
         saved_requests = []
 
@@ -2204,30 +2226,44 @@ class RequestOrchestrator:
                 # intentionally unsupported: duplicate avoidance is handled upstream by
                 # content-hash change detection (clears `processed` on change) plus granular
                 # clear-then-recreate, so the deduplicator never flags a DB match to merge.
-                saved = self._save_new_request_with_source_link(bunk_request)
-
-                if saved:
-                    saved_requests.append(bunk_request)
-                    self._track_request_stats(bunk_request)
-                else:
-                    logger.warning(f"Failed to save bunk request for {bunk_request.requester_cm_id}")
-
+                outcome = self._save_new_request_with_source_link(bunk_request)
             except Exception as e:
                 logger.error(f"Failed to save bunk request: {e}")
+                outcome = CreateOutcome.FAILED
+
+            if outcome is CreateOutcome.CREATED:
+                saved_requests.append(bunk_request)
+                self._track_request_stats(bunk_request)
+            elif outcome is CreateOutcome.EXISTS:
+                self._stats["requests_skipped_existing"] += 1
+            else:
+                logger.warning(f"Failed to save bunk request for {bunk_request.requester_cm_id}")
+                self._record_save_failure(bunk_request)
+
+        if self._stats["requests_skipped_existing"]:
+            logger.info(f"Skipped {self._stats['requests_skipped_existing']} request(s) that already exist")
 
         return saved_requests
 
-    def _save_new_request_with_source_link(self, request: BunkRequest) -> bool:
+    def _record_save_failure(self, request: BunkRequest) -> None:
+        """Count a refused save and hold its source answer back from being marked processed."""
+        self._stats["requests_save_failed"] += 1
+        source_id = self._source_request_ids.get((request.requester_cm_id, request.source_field))
+        if source_id:
+            self._failed_source_request_ids.add(source_id)
+
+    def _save_new_request_with_source_link(self, request: BunkRequest) -> CreateOutcome:
         """Create a new bunk request with primary source link.
 
         Args:
             request: BunkRequest to create
 
         Returns:
-            True if creation succeeded
+            What happened: created, already there, or failed
         """
-        if not self.request_repository.create(request):
-            return False
+        outcome = self.request_repository.create(request)
+        if outcome is not CreateOutcome.CREATED:
+            return outcome
 
         # Add source link if we have original_request_id
         original_request_id = request.metadata.get("original_request_id")
@@ -2239,7 +2275,7 @@ class RequestOrchestrator:
                 source_field=request.source_field,
             )
 
-        return True
+        return CreateOutcome.CREATED
 
     def _apply_validation_pipeline(
         self, requests: list[BunkRequest]

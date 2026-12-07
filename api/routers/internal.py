@@ -34,6 +34,7 @@ from bunking.sync.bunk_request_processor.process_requests import (
     TriggerType,
     load_configuration,
     process_bunk_requests,
+    run_totals,
 )
 from bunking.sync.bunk_request_processor.shared.constants import validate_source_fields
 from pocketbase import PocketBase
@@ -220,10 +221,7 @@ async def process_requests(body: ProcessRequestsRequest) -> JSONResponse:
             status_code=200,
             content={
                 "success": result.get("success", False),
-                "created": stats.get("requests_created", 0),
-                "updated": 0,
-                "skipped": stats.get("phase2_ambiguous", 0),
-                "errors": 0 if result.get("success") else 1,
+                **run_totals(result),
                 "already_processed": result.get("already_processed", 0),
                 "warnings": warnings,
                 "phase1_failed": phase1_failed,
