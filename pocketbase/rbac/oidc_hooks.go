@@ -7,7 +7,9 @@ import (
 	"time"
 
 	"github.com/pocketbase/dbx"
+	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/pocketbase/tools/hook"
 	"github.com/pocketbase/pocketbase/tools/types"
 
 	"github.com/camp/kindred/pocketbase/audit"
@@ -41,6 +43,72 @@ func hasGroup(rawUser map[string]any, group string) bool {
 // buildLastLoginTimestamp returns the current UTC time formatted for PocketBase date fields.
 func buildLastLoginTimestamp() string {
 	return time.Now().UTC().Format("2006-01-02 15:04:05.000Z")
+}
+
+// signUpIDPEmailKey carries the IdP-asserted email from the OAuth2 request to
+// the users create request PocketBase issues for a sign-up. That internal
+// request copies the parent request's store (apis/batch.go
+// processInternalRequest), so registerUsersWriteGuard can read it there.
+const signUpIDPEmailKey = "kindredSignUpIdPEmail"
+
+// signUpIdentityGuardPriority runs registerSignUpIdentityGuard ahead of the
+// admin-sync and last-login hooks (default priority 0), which then add their
+// own server-owned fields to the CreateData this guard has emptied. The audit
+// log's sign-in hook (-1000) still wraps it.
+const signUpIdentityGuardPriority = -100
+
+// registerSignUpIdentityGuard makes an account's identity the IdP's, not the
+// client's. Roles are granted to a users row by its email and name, FastAPI
+// looks permissions up by that email, and the audit log records actions under
+// it, so a client must not choose either.
+//
+// PocketBase builds a sign-up from the client's createData and falls back to
+// the IdP's email and name only when the client sent none
+// (apis/record_auth_with_oauth2.go oauth2Submit). So on a new account:
+//
+//   - No IdP-asserted email: refused. There is nothing to bind the row to.
+//   - A createData email that is not the IdP's: refused. An email is an
+//     identity claim; quietly swapping in the IdP's would hide a forged request.
+//   - Everything else in createData (name, id, avatar, ...) is dropped, so
+//     PocketBase fills email and the mapped name from the IdP. A display name
+//     is not a lookup key, so overwriting it keeps sign-up working. The
+//     frontend never sends createData, so nothing legitimate depends on it.
+//
+// A sign-in to an existing UNverified row whose email is not the IdP's is
+// refused too. Only a client-chosen sign-up email leaves such a row behind
+// (PocketBase verifies a row whose email matched the IdP's), and without this
+// its IdP subject would keep signing in to it until the address owner did.
+// The address owner's own sign-in is unaffected: PocketBase finds the row by
+// that email, verifies it and drops the other link.
+func registerSignUpIdentityGuard(app core.App) {
+	app.OnRecordAuthWithOAuth2Request("users").Bind(&hook.Handler[*core.RecordAuthWithOAuth2RequestEvent]{
+		Priority: signUpIdentityGuardPriority,
+		Func: func(e *core.RecordAuthWithOAuth2RequestEvent) error {
+			idpEmail := ""
+			if e.OAuth2User != nil {
+				idpEmail = e.OAuth2User.Email
+			}
+
+			if e.IsNewRecord {
+				if idpEmail == "" {
+					return apis.NewForbiddenError("Sign-up needs an email from the identity provider.", nil)
+				}
+				if sent, _ := e.CreateData[core.FieldNameEmail].(string); sent != "" && !strings.EqualFold(sent, idpEmail) {
+					slog.Warn("Refused an OAuth2 sign-up whose email is not the identity provider's",
+						"provider", e.ProviderName)
+					return apis.NewForbiddenError("Sign-up email must match the identity provider's.", nil)
+				}
+				e.CreateData = map[string]any{}
+				e.Set(signUpIDPEmailKey, idpEmail)
+			} else if e.Record != nil && !e.Record.Verified() && !strings.EqualFold(e.Record.Email(), idpEmail) {
+				slog.Warn("Refused an OAuth2 sign-in to an unverified account whose email is not the identity provider's",
+					"user_id", e.Record.Id, "provider", e.ProviderName)
+				return apis.NewForbiddenError("This account's email does not match the identity provider's.", nil)
+			}
+
+			return e.Next()
+		},
+	})
 }
 
 // registerLastLoginHook registers a hook that sets last_login, last_seen and
@@ -183,11 +251,14 @@ func saveAdminChange(app core.App, userID string, isAdmin bool) bool {
 }
 
 // RegisterOIDCHooks registers OAuth2 login hooks:
+//   - Sign-up identity (always) — email and name come from the IdP, not createData
 //   - Admin sync (optional, gated on ADMIN_GROUP_NAME) — saves an is_admin change
 //   - Last login tracking (always) — stamps last_login, last_seen, emailVisibility
 //
 // Each hook writes only its own fields, so neither depends on the other's order.
 func RegisterOIDCHooks(app core.App) {
+	registerSignUpIdentityGuard(app)
+
 	adminGroup := os.Getenv("ADMIN_GROUP_NAME")
 	if adminGroup != "" {
 		registerAdminSyncHook(app, adminGroup)
