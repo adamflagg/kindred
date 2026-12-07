@@ -11,7 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from operator import attrgetter
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 from api.schemas.velocity import (
     DailyDataPoint,
@@ -43,7 +43,7 @@ from api.services.reconstruction import (
     reconstruct_daily_by_group,
     reconstruct_daily_multi,
 )
-from api.services.same_point import live_same_point, season_end
+from api.services.same_point import read_live_same_point, season_end
 from api.services.today_service import fold_embedded_sessions
 from api.utils.session_metrics import (
     build_ag_parent_map,
@@ -968,11 +968,15 @@ class VelocityService:
             session_swap_count = len(swap_pids)
 
         # PR 12, ruling #98: the viewed season decides; the one live rule PR 11 uses, no second one.
-        pace_point = await live_same_point(self.repo, year, ref_today)
+        pace = await read_live_same_point(self.repo, year, ref_today)
+        pace_basis: Literal["same_point", "final", "unavailable"] = (
+            "unavailable" if pace.unavailable is not None else "same_point" if pace.point is not None else "final"
+        )
 
         return VelocityResponse(
             year=year,
-            prior_basis="same_point" if pace_point is not None else "final",
+            prior_basis=pace_basis,
+            prior_unavailable_reason=pace.unavailable,
             season_start=season_start_dt.strftime("%Y-%m-%d"),
             combined=combined,
             by_session=by_session,

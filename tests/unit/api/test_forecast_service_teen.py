@@ -171,7 +171,7 @@ def _wire_week_mode(repo, sessions, attendees_by_year, anchors=None):
             return sessions
         return {sid: s for sid, s in sessions.items() if s.session_type in session_types}
 
-    async def fetch_dates(year):
+    async def fetch_dates(year, *, strict=False):
         return {"priority_reg_date": anchors[year]} if year in anchors else {}
 
     async def with_dates(year, expand_person=False):

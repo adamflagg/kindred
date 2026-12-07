@@ -272,6 +272,36 @@ describe('CancellationAnalysis — same point last year (PM-8 A)', () => {
     expect(screen.getByText(/Re-enrolled have no comparison/)).toBeInTheDocument()
   })
 
+  it("shows no comparison, and says why, when the season's dates could not be read (MG-8)", () => {
+    comparing()
+    withComparison({
+      prior_basis: 'unavailable',
+      prior_unavailable_reason: 'season_dates_unreadable',
+      total_cancelled: 1000,
+      has_other_sessions: 70,
+      was_enrolled: 50,
+    })
+    render(<CancellationAnalysis />)
+    expect(
+      screen.getByText("No comparison: 2026's registration dates couldn't be read.")
+    ).toBeInTheDocument()
+    expect(screen.queryByText('vs final')).toBeNull()
+    expect(within(card('Total Cancelled')).queryByText(/vs 2025/)).toBeNull()
+    expect(within(card('Has Other Sessions')).queryByText(/vs 2025/)).toBeNull()
+  })
+
+  it('says when the season has no registration dates set (MG-8)', () => {
+    comparing()
+    withComparison({
+      prior_basis: 'unavailable',
+      prior_unavailable_reason: 'no_registration_anchor',
+    })
+    render(<CancellationAnalysis />)
+    expect(
+      screen.getByText('No comparison: 2026 has no registration dates set.')
+    ).toBeInTheDocument()
+  })
+
   it('reads "vs final" once the season is over', () => {
     comparing()
     withComparison({ prior_basis: 'final', was_enrolled: 50 })

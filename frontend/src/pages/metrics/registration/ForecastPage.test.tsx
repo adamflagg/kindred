@@ -634,6 +634,52 @@ describe('ForecastPage like-with-like (#3209 rows 23, 24, 26)', () => {
     await waitFor(() => expect(screen.getByText('vs final')).toBeInTheDocument())
   })
 
+  it("drops the prior columns and says why when the season's dates could not be read (MG-8)", async () => {
+    setupMockFetch(
+      mockResponse(
+        [session()],
+        {},
+        { prior_basis: 'unavailable', prior_unavailable_reason: 'season_dates_unreadable' }
+      )
+    )
+    renderWithProviders(<ForecastPage />)
+    await waitFor(() =>
+      expect(
+        screen.getByText("No comparison: 2026's registration dates couldn't be read.")
+      ).toBeInTheDocument()
+    )
+    expect(screen.queryByText('Prior Yr')).not.toBeInTheDocument()
+    expect(screen.queryByText('vs final')).not.toBeInTheDocument()
+    expect(screen.queryByText('vs same point')).not.toBeInTheDocument()
+    expect(screen.queryByText('2yr Prior')).not.toBeInTheDocument()
+    // The row's own figures stay: only the comparison goes
+    expect(screen.getByText('Session 1')).toBeInTheDocument()
+    expect(screen.getByText('% Goal')).toBeInTheDocument()
+  })
+
+  it('says when the season has no registration dates set (MG-8)', async () => {
+    setupMockFetch(
+      mockResponse(
+        [session()],
+        {},
+        { prior_basis: 'unavailable', prior_unavailable_reason: 'no_registration_anchor' }
+      )
+    )
+    renderWithProviders(<ForecastPage />)
+    await waitFor(() =>
+      expect(
+        screen.getByText('No comparison: 2026 has no registration dates set.')
+      ).toBeInTheDocument()
+    )
+  })
+
+  it('shows no line on a real comparison', async () => {
+    setupMockFetch(mockResponse([session()], {}, { prior_basis: 'final' }))
+    renderWithProviders(<ForecastPage />)
+    await waitFor(() => expect(screen.getByText('vs final')).toBeInTheDocument())
+    expect(screen.queryByText(/No comparison/)).not.toBeInTheDocument()
+  })
+
   it('uses the section prior for the section total row', async () => {
     setupMockFetch(
       mockResponse(

@@ -78,6 +78,7 @@ import { useVelocityPace } from '../../../components/velocity/useVelocityPace'
 import { genderNote } from '../../../components/metrics/genderNotes'
 import { MetricsBusy, MetricsLoadError } from '../../../components/metrics/MetricsQueryGuard'
 import { DELTA_INK, deltaInk } from '../../../utils/deltaTokens'
+import { samePointUnavailableLine } from '../../../utils/samePointUnavailable'
 import { useLiveSync } from '../../../hooks/useLiveSync'
 import {
   liveLabelLines,
@@ -166,6 +167,8 @@ export default function VelocityPage() {
     sessions,
     controls.paceFold
   )
+  // MG-8: dates that can't be used are no comparison, said in one line where the pace card would be
+  const paceUnavailableLine = samePointUnavailableLine(currentYear, data)
 
   // Map week_number -> PhaseMarker for table badge lookup (page-specific)
   const phaseByWeek = useMemo(() => {
@@ -1255,16 +1258,20 @@ export default function VelocityPage() {
           )}
         </div>
 
+        {paceUnavailableLine && comparisonYear != null && chartData.sortedBySession.length > 1 && (
+          <p className="text-muted-foreground text-sm">{paceUnavailableLine}</p>
+        )}
+
         {pace && comparisonYear != null && chartData.sortedBySession.length > 1 && (
           <VelocityPaceCard
             model={pace}
             year={currentYear}
             priorYear={comparisonYear}
-            basis={data.prior_basis ?? 'same_point'}
+            basis={data.prior_basis === 'final' ? 'final' : 'same_point'}
             firstNoteN={pageNotes.length + 1}
             fold={controls.paceFold}
             onFold={controls.setPaceFold}
-            pending={deltaPending && (data.prior_basis ?? 'same_point') === 'same_point'}
+            pending={deltaPending && data.prior_basis !== 'final'}
           />
         )}
 

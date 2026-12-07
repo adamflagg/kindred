@@ -22,7 +22,7 @@ from api.schemas.metrics import (
 )
 from api.services.breakdown_calculator import calculate_percentage, compute_registration_breakdown
 from api.services.extractors import count_binary_fallbacks, extract_gender_identity, extract_grade
-from api.services.same_point import live_same_point
+from api.services.same_point import SamePointUnavailableReason, read_live_same_point
 from api.utils.session_metrics import (
     DEFAULT_SUMMER_SESSION_TYPES,
     SUMMER_TEEN_TYPES,
@@ -75,9 +75,16 @@ class WaitlistService:
             WaitlistMetricsResponse with summary counts and breakdowns.
         """
         prior_basis: Literal["final", "unavailable"] | None = None
+        prior_unavailable_reason: Literal["waitlist_not_rebuildable"] | SamePointUnavailableReason | None = None
         if same_point_of is not None:
-            live = await live_same_point(self.repository, same_point_of, today) is not None
-            prior_basis = "unavailable" if live else "final"
+            live = await read_live_same_point(self.repository, same_point_of, today)
+            if live.unavailable is not None:
+                # MG-8: dates that cannot be used say so, rather than reading as a season that is over
+                prior_basis, prior_unavailable_reason = "unavailable", live.unavailable
+            elif live.point is not None:
+                prior_basis, prior_unavailable_reason = "unavailable", "waitlist_not_rebuildable"
+            else:
+                prior_basis = "final"
         # Fetch ALL summer sessions for display + cross-session enrollment lookup.
         all_sessions = await self.repository.fetch_sessions(year, list(SUMMER_SESSION_TYPES))
 
@@ -292,7 +299,7 @@ class WaitlistService:
             by_gender=by_gender,
             gender_fallback_count=count_binary_fallbacks(all_waitlisted_pids, persons),
             prior_basis=prior_basis,
-            prior_unavailable_reason="waitlist_not_rebuildable" if prior_basis == "unavailable" else None,
+            prior_unavailable_reason=prior_unavailable_reason,
         )
 
     def _filter_to_sessions(

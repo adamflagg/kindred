@@ -113,7 +113,9 @@ export interface GenderHistoryGap {
 export interface VelocityResponse {
   year: number
   /** PR 12 (#98): the viewed season's comparison, same registration day while live, else final. */
-  prior_basis?: 'same_point' | 'final'
+  prior_basis?: 'same_point' | 'final' | 'unavailable'
+  /** Set with prior_basis 'unavailable' (MG-8): the season's dates could not be read, or none are set. */
+  prior_unavailable_reason?: 'season_dates_unreadable' | 'no_registration_anchor' | null
   season_start: string
   combined: VelocityCurve
   by_session: VelocityCurve[]

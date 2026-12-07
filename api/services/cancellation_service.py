@@ -25,7 +25,7 @@ from api.services.breakdown_calculator import calculate_percentage, compute_regi
 from api.services.camp_calendar import get_camp_date
 from api.services.extractors import count_binary_fallbacks, extract_gender_identity, extract_grade
 from api.services.reconstruction import attendees_at_cutoff, parse_date_only
-from api.services.same_point import live_same_point, registration_anchor
+from api.services.same_point import SamePointUnavailableReason, read_live_same_point, registration_anchor
 from api.utils.session_metrics import (
     DEFAULT_SUMMER_SESSION_TYPES,
     SUMMER_TEEN_TYPES,
@@ -87,14 +87,19 @@ class CancellationService:
         Returns:
             CancellationMetricsResponse with summary counts and breakdowns.
         """
-        prior_basis: Literal["same_point", "final"] | None = None
+        prior_basis: Literal["same_point", "final", "unavailable"] | None = None
+        prior_unavailable_reason: SamePointUnavailableReason | None = None
         day_offset: int | None = None
         prior_day_offset: int | None = None
         anchor: date | None = None
         cutoff: date | None = None
         if same_point_of is not None:
             prior_basis = "final"
-            point = await live_same_point(self.repository, same_point_of, today)
+            live = await read_live_same_point(self.repository, same_point_of, today)
+            point = live.point
+            if live.unavailable is not None:
+                # MG-8: dates that cannot be used are no comparison, never a quiet final
+                prior_basis, prior_unavailable_reason = "unavailable", live.unavailable
             anchor = await self._fetch_anchor(year) if point is not None else None
             if point is not None and anchor is not None:
                 prior_basis = "same_point"
@@ -322,6 +327,7 @@ class CancellationService:
             by_gender=by_gender,
             gender_fallback_count=count_binary_fallbacks(seen_for_summary, persons),
             prior_basis=prior_basis,
+            prior_unavailable_reason=prior_unavailable_reason,
             day_offset=day_offset,
             prior_day_offset=prior_day_offset,
             as_of_date=cutoff.isoformat() if cutoff is not None else None,

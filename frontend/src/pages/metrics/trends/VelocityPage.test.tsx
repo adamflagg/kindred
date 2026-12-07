@@ -745,11 +745,15 @@ describe('VelocityPage pace card (PR 12)', () => {
     folds_into_session_cm_id: 3,
   })
 
-  function usePace(basis: 'same_point' | 'final') {
+  function usePace(
+    basis: 'same_point' | 'final' | 'unavailable',
+    reason: 'season_dates_unreadable' | 'no_registration_anchor' | null = null
+  ) {
     useComparison([2025], 2025)
     mockState.data = {
       ...comparedData,
       prior_basis: basis,
+      prior_unavailable_reason: reason,
       prior_year_session_summaries: [s1, s2, s3, retired],
     }
     mockChart.sortedBySession = [
@@ -828,6 +832,30 @@ describe('VelocityPage pace card (PR 12)', () => {
       expect(cardSub(name)).toBe(`${cells['Latest Enrolled']} vs ${cells['2025 Final']}`)
     }
     expect(screen.getByText(/2026 final vs 2025 final/)).toBeInTheDocument()
+  })
+
+  it("drops the card and says why when the season's dates could not be read (MG-8)", () => {
+    usePace('unavailable', 'season_dates_unreadable')
+    render(<VelocityPage />)
+    expect(screen.queryByRole('heading', { name: 'Pace vs last year' })).not.toBeInTheDocument()
+    expect(
+      screen.getByText("No comparison: 2026's registration dates couldn't be read.")
+    ).toBeInTheDocument()
+  })
+
+  it('says when the season has no registration dates set (MG-8)', () => {
+    usePace('unavailable', 'no_registration_anchor')
+    render(<VelocityPage />)
+    expect(screen.queryByRole('heading', { name: 'Pace vs last year' })).not.toBeInTheDocument()
+    expect(
+      screen.getByText('No comparison: 2026 has no registration dates set.')
+    ).toBeInTheDocument()
+  })
+
+  it('shows no line while the season is live', () => {
+    usePace('same_point')
+    render(<VelocityPage />)
+    expect(screen.queryByText(/No comparison/)).not.toBeInTheDocument()
   })
 
   it('folds the retired embedded session only when the link asks (#97)', () => {

@@ -53,7 +53,7 @@ def mock_repository() -> AsyncMock:
     repo.fetch_attendees_with_dates = AsyncMock(return_value=[])
     repo.fetch_status_transitions = AsyncMock(return_value=[])
 
-    async def reg_dates(year: int) -> dict[str, str]:
+    async def reg_dates(year: int, *, strict: bool = False) -> dict[str, str]:
         return {"priority_reg_date": f"{year - 1}-11-01"}
 
     repo.fetch_registration_dates = AsyncMock(side_effect=reg_dates)

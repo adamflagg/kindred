@@ -2621,9 +2621,15 @@ export type CancellationMetricsResponse = {
   /**
    * Prior Basis
    *
-   * Set when same_point_of was asked (PM-8 A): 'same_point' when this year was read at the registration day that season has reached (cancelled by then, and enrolled elsewhere then), 'final' when it was read as it stands now (that season is over, or a season has no registration anchor)
+   * Set when same_point_of was asked (PM-8 A): 'same_point' when this year was read at the registration day that season has reached (cancelled by then, and enrolled elsewhere then), 'final' when it was read as it stands now (that season is over, or this year has no registration anchor), 'unavailable' when the season's registration dates could not be read or are not set (see prior_unavailable_reason): the figures are then the final read and must not be shown as a comparison
    */
-  prior_basis?: 'same_point' | 'final' | null
+  prior_basis?: 'same_point' | 'final' | 'unavailable' | null
+  /**
+   * Prior Unavailable Reason
+   *
+   * Set with prior_basis 'unavailable': why the comparison cannot be worked out
+   */
+  prior_unavailable_reason?: 'season_dates_unreadable' | 'no_registration_anchor' | null
   /**
    * Day Offset
    *
@@ -5415,9 +5421,15 @@ export type ForecastResponse = {
   /**
    * Prior Basis
    *
-   * same_point: prior years counted at the same registration day; final: their final enrollment
+   * same_point: prior years counted at the same registration day; final: their final enrollment; unavailable: the season's registration dates could not be read or are not set, so the prior columns are no comparison (they carry the final read and must not be shown)
    */
-  prior_basis?: 'same_point' | 'final'
+  prior_basis?: 'same_point' | 'final' | 'unavailable'
+  /**
+   * Prior Unavailable Reason
+   *
+   * Set with prior_basis 'unavailable': why the comparison cannot be worked out
+   */
+  prior_unavailable_reason?: 'season_dates_unreadable' | 'no_registration_anchor' | null
   /**
    * Prior Day Offset
    *
@@ -14610,7 +14622,7 @@ export type RegistrationMetricsResponse = {
   /**
    * Prior Basis
    *
-   * Set when same_point_of was asked: 'same_point' when this year was read at the registration day that season has reached (registered by then and not cancelled by then), 'final' when it was read as it stands now (that season is over, or a season has no registration anchor), 'unavailable' on an all_year read with no anchor to read a day from (see prior_unavailable_reason): no comparison
+   * Set when same_point_of was asked: 'same_point' when this year was read at the registration day that season has reached (registered by then and not cancelled by then), 'final' when it was read as it stands now (that season is over, or the compare year has no registration anchor), 'unavailable' when the season's dates could not be read or are not set, or on an all_year read with no anchor to read a day from (see prior_unavailable_reason): no comparison
    */
   prior_basis?: 'same_point' | 'final' | 'unavailable' | null
   /**
@@ -14618,7 +14630,7 @@ export type RegistrationMetricsResponse = {
    *
    * Why prior_basis is 'unavailable'
    */
-  prior_unavailable_reason?: 'no_registration_anchor' | null
+  prior_unavailable_reason?: 'season_dates_unreadable' | 'no_registration_anchor' | null
   /**
    * Day Offset
    *
@@ -16149,15 +16161,16 @@ export type RetentionMetricsResponse = {
   /**
    * Prior Basis
    *
-   * Set when same_point_of was asked: 'same_point' when the compare year was read at the registration day that season has reached (registered by then and not cancelled by then), 'final' when it was read as it stands now (that season is over, or a season has no registration anchor), 'unavailable' when the compare year's registration dates could not be read (see prior_unavailable_reason); the figures are then the final read and must not be shown as a comparison
+   * Set when same_point_of was asked: 'same_point' when the compare year was read at the registration day that season has reached (registered by then and not cancelled by then), 'final' when it was read as it stands now (that season is over), 'unavailable' when either season's registration dates could not be read or are not set (see prior_unavailable_reason); the figures are then the final read and must not be shown as a comparison
    */
   prior_basis?: 'same_point' | 'final' | 'unavailable' | null
   /**
    * Prior Unavailable Reason
    *
-   * Set with prior_basis 'unavailable': why the comparison cannot be worked out
+   * Set with prior_basis 'unavailable': why the comparison cannot be worked out. 'registration_dates_unreadable': the compare year's dates could not be read; 'season_dates_unreadable' / 'no_registration_anchor': the season being viewed has dates that could not be read, or none set, so there is no day to compare at (MG-8)
    */
-  prior_unavailable_reason?: 'registration_dates_unreadable' | null
+  prior_unavailable_reason?:
+    'registration_dates_unreadable' | 'season_dates_unreadable' | 'no_registration_anchor' | null
   /**
    * Day Offset
    *
@@ -16267,9 +16280,15 @@ export type RetentionTrendsResponse = {
   /**
    * Prior Basis
    *
-   * Set when the same-point series was asked for: 'same_point' while the newest season is live (each transition carries same_point_rate), 'final' when it is over or has no registration anchor
+   * Set when the same-point series was asked for: 'same_point' while the newest season is live (each transition carries same_point_rate), 'final' when it is over, 'unavailable' when its registration dates could not be read or are not set (see prior_unavailable_reason): no comparison
    */
-  prior_basis?: 'same_point' | 'final' | null
+  prior_basis?: 'same_point' | 'final' | 'unavailable' | null
+  /**
+   * Prior Unavailable Reason
+   *
+   * Set with prior_basis 'unavailable': why the comparison cannot be worked out
+   */
+  prior_unavailable_reason?: 'season_dates_unreadable' | 'no_registration_anchor' | null
   /**
    * Day Offset
    *
@@ -20973,9 +20992,15 @@ export type VelocityResponse = {
   /**
    * Prior Basis
    *
-   * #3207 PR 12, ruling #98: the viewed season decides how the pace card reads prior seasons. 'same_point' while it is live (live_same_point, before its priority date included), 'final' once it is over
+   * #3207 PR 12, ruling #98: the viewed season decides how the pace card reads prior seasons. 'same_point' while it is live (read_live_same_point, before its priority date included), 'final' once it is over, 'unavailable' when its registration dates could not be read or are not set (MG-8): no pace comparison
    */
-  prior_basis?: 'same_point' | 'final'
+  prior_basis?: 'same_point' | 'final' | 'unavailable'
+  /**
+   * Prior Unavailable Reason
+   *
+   * Set with prior_basis 'unavailable': why the comparison cannot be worked out
+   */
+  prior_unavailable_reason?: 'season_dates_unreadable' | 'no_registration_anchor' | null
   /**
    * Season Start
    *
@@ -21288,7 +21313,7 @@ export type WaitlistMetricsResponse = {
   /**
    * Prior Basis
    *
-   * Set when same_point_of was asked (PM-8 A): 'final' once that season is over, or when it has no registration anchor (this year as it stands is the comparison), 'unavailable' while it is live: a past waitlist can't be rebuilt for a day, so this year's figures (as they stand) are no comparison for it
+   * Set when same_point_of was asked (PM-8 A): 'final' once that season is over (this year as it stands is the comparison), 'unavailable' while it is live, or when its registration dates could not be read or are not set (MG-8): a past waitlist can't be rebuilt for a day, so this year's figures (as they stand) are no comparison for it
    */
   prior_basis?: 'final' | 'unavailable' | null
   /**
@@ -21296,7 +21321,8 @@ export type WaitlistMetricsResponse = {
    *
    * Why prior_basis is 'unavailable'
    */
-  prior_unavailable_reason?: 'waitlist_not_rebuildable' | null
+  prior_unavailable_reason?:
+    'waitlist_not_rebuildable' | 'season_dates_unreadable' | 'no_registration_anchor' | null
 }
 
 /**
@@ -24472,7 +24498,7 @@ export type GetRegistrationMetricsApiMetricsRegistrationGetData = {
     /**
      * Same Point Of
      *
-     * Read this year as a comparison for that season (decision 7): while it is live, at the same registration day (registered by then, not cancelled by then); after it, as this year stands now. The response's prior_basis says which. Enrolled status only
+     * Read this year as a comparison for that season (decision 7): while it is live, at the same registration day (registered by then, not cancelled by then); after it, as this year stands now. The response's prior_basis says which; 'unavailable' when that season's registration dates can't be read or are not set (MG-8). Enrolled status only
      */
     same_point_of?: number | null
     /**
@@ -24652,7 +24678,7 @@ export type GetWaitlistMetricsApiMetricsWaitlistGetData = {
     /**
      * Same Point Of
      *
-     * Read this year as a comparison for that season (PM-8 A). A past waitlist can't be rebuilt for a day: while that season is live the response's prior_basis is 'unavailable'; after it, 'final'
+     * Read this year as a comparison for that season (PM-8 A). A past waitlist can't be rebuilt for a day: while that season is live, or its registration dates can't be read or are not set (MG-8), the response's prior_basis is 'unavailable'; after it, 'final'
      */
     same_point_of?: number | null
   }

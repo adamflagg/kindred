@@ -243,7 +243,7 @@ def mock_repository():
 
     # Provide a default priority_reg_date per year (mimics old Nov 1 fallback behavior).
     # Tests that need specific dates or missing dates override this.
-    async def _default_reg_dates(year):
+    async def _default_reg_dates(year, *, strict=False):
         return {"priority_reg_date": f"{year - 1}-11-01"}
 
     repo.fetch_registration_dates = AsyncMock(side_effect=_default_reg_dates)
@@ -1301,7 +1301,7 @@ class TestDynamicSeasonStart:
         mock_repository.fetch_sessions.side_effect = mock_fetch_sessions
 
         # Each year has its own priority_reg_date
-        async def mock_fetch_reg_dates(year):
+        async def mock_fetch_reg_dates(year, *, strict=False):
             if year == 2026:
                 return {"priority_reg_date": "2025-11-15"}  # season_start = Nov 15
             return {"priority_reg_date": "2024-11-10"}  # season_start = Nov 10
@@ -1341,7 +1341,7 @@ class TestDynamicSeasonStart:
         mock_repository.fetch_sessions.side_effect = mock_fetch_sessions
 
         # Both years have priority reg ~mid-November
-        async def mock_fetch_reg_dates(year):
+        async def mock_fetch_reg_dates(year, *, strict=False):
             if year == 2026:
                 return {"priority_reg_date": "2025-11-12"}  # season_start = Nov 5
             return {"priority_reg_date": "2024-11-13"}  # season_start = Nov 6

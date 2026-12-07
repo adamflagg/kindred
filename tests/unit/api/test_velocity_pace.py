@@ -1,7 +1,7 @@
 """Velocity's pace card (#3207 PR 12): what the response adds for it.
 
 - ``prior_basis``: the viewed season decides the comparison (ruling #98). While the season is live
-  (``live_same_point``, the one rule PR 11 uses) prior seasons are read at the same registration day;
+  (``read_live_same_point``, the one rule PR 11 uses) prior seasons are read at the same registration day;
   once it is over they are read at their final. No other date flips it.
 - ``folds_into_session_cm_id`` on a prior session summary: ruling #97's fold. A prior embedded session
   with no match this year folds into the prior main session whose dates contain it
@@ -23,7 +23,7 @@ def mock_repository() -> AsyncMock:
     repo = AsyncMock()
     repo.fetch_status_transitions = AsyncMock(return_value=[])
 
-    async def _reg_dates(year: int) -> dict[str, str]:
+    async def _reg_dates(year: int, *, strict: bool = False) -> dict[str, str]:
         return {"priority_reg_date": f"{year - 1}-11-01"}
 
     repo.fetch_registration_dates = AsyncMock(side_effect=_reg_dates)
@@ -118,3 +118,33 @@ class TestTodayLineEndsWithTheSeason:
         assert (result.prior_basis == "same_point") is drawn
         if not drawn:
             assert result.live is None
+
+
+class TestPacePriorBasisUnavailable:
+    """MG-8: dates that cannot be read are no comparison, not 'final'."""
+
+    @pytest.mark.asyncio
+    async def test_unreadable_dates_say_unavailable(self, service, mock_repository):
+        _wire_fold_years(mock_repository)
+        good = mock_repository.fetch_registration_dates.side_effect
+
+        async def flaky(year: int, *, strict: bool = False) -> dict[str, str]:
+            if strict and year == 2026:
+                raise RuntimeError("config unavailable")
+            return await good(year)
+
+        mock_repository.fetch_registration_dates.side_effect = flaky
+
+        result = await service.get_velocity(year=2026, compare_years=[2025], today=date(2026, 1, 20))
+
+        assert result.prior_basis == "unavailable"
+        assert result.prior_unavailable_reason == "season_dates_unreadable"
+
+    @pytest.mark.asyncio
+    async def test_a_season_that_is_over_is_final_with_no_reason(self, service, mock_repository):
+        _wire_fold_years(mock_repository)
+
+        result = await service.get_velocity(year=2026, compare_years=[2025], today=date(2027, 3, 1))
+
+        assert result.prior_basis == "final"
+        assert result.prior_unavailable_reason is None

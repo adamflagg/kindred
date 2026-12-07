@@ -117,7 +117,7 @@ def _repo(history_start: str | None = None) -> AsyncMock:
     async def with_dates(year: int, session_cm_id: int | None = None, expand_person: bool = False) -> list[Any]:
         return list(PRIOR_ATTENDEES)
 
-    async def fetch_dates(year: int) -> dict[str, str]:
+    async def fetch_dates(year: int, *, strict: bool = False) -> dict[str, str]:
         return {"priority_reg_date": ANCHORS[year]} if year in ANCHORS else {}
 
     async def fetch_history(year: int, old_status: str | None = None, new_statuses: Any = None) -> list[Any]:
@@ -216,6 +216,49 @@ class TestCancellationsSamePoint:
         assert result.was_enrolled == 1  # Emma; Liam's change came after the cutoff
         assert result.was_waitlisted == 1  # Samuel
         assert result.total_re_enrolled == 1  # Emma; Olivia re-enrolled after it
+
+
+class TestCancellationsUnavailable:
+    """MG-8: dates that can't be used are no comparison, never a quiet final."""
+
+    @pytest.mark.asyncio
+    async def test_unreadable_dates_say_unavailable(self) -> None:
+        repo = _repo()
+        repo.fetch_registration_dates.side_effect = RuntimeError("config unavailable")
+
+        result = await CancellationService(repo).calculate_cancellations(
+            PRIOR, session_types=TYPES, same_point_of=CURRENT, today=date(2026, 3, 2)
+        )
+
+        assert result.prior_basis == "unavailable"
+        assert result.prior_unavailable_reason == "season_dates_unreadable"
+        assert result.as_of_date is None
+        assert result.day_offset is None
+
+    @pytest.mark.asyncio
+    async def test_a_season_with_no_dates_says_unavailable(self) -> None:
+        repo = _repo()
+
+        async def fetch_dates(year: int, *, strict: bool = False) -> dict[str, str]:
+            return {}
+
+        repo.fetch_registration_dates.side_effect = fetch_dates
+
+        result = await CancellationService(repo).calculate_cancellations(
+            PRIOR, session_types=TYPES, same_point_of=CURRENT, today=date(2026, 3, 2)
+        )
+
+        assert result.prior_basis == "unavailable"
+        assert result.prior_unavailable_reason == "no_registration_anchor"
+
+    @pytest.mark.asyncio
+    async def test_a_season_that_is_over_has_no_reason(self) -> None:
+        result = await CancellationService(_repo()).calculate_cancellations(
+            PRIOR, session_types=TYPES, same_point_of=CURRENT, today=date(2026, 7, 26)
+        )
+
+        assert result.prior_basis == "final"
+        assert result.prior_unavailable_reason is None
 
 
 class TestCancellationsFinal:

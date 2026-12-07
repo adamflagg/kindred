@@ -61,7 +61,7 @@ from .extractors import (
     summers_at_camp_by_person,
 )
 from .reconstruction import attendees_at_cutoff
-from .same_point import live_same_point, registration_anchor, same_day_point
+from .same_point import SamePointUnavailableReason, read_live_same_point, registration_anchor, same_day_point
 
 if TYPE_CHECKING:
     from .metrics_repository import MetricsRepository
@@ -126,7 +126,7 @@ class RegistrationService:
             raise ValueError("all_year reads at the same day of a season: pass same_point_of")
 
         prior_basis: Literal["same_point", "final", "unavailable"] | None = None
-        prior_unavailable_reason: Literal["no_registration_anchor"] | None = None
+        prior_unavailable_reason: SamePointUnavailableReason | None = None
         day_offset: int | None = None
         prior_day_offset: int | None = None
         cutoff: date | None = None
@@ -136,7 +136,11 @@ class RegistrationService:
                 point = await same_day_point(self.repo, same_point_of, today)
             else:
                 prior_basis = "final"
-                point = await live_same_point(self.repo, same_point_of, today)
+                live = await read_live_same_point(self.repo, same_point_of, today)
+                point = live.point
+                if live.unavailable is not None:
+                    # MG-8: dates that cannot be used are no comparison, never a quiet final
+                    prior_basis, prior_unavailable_reason = "unavailable", live.unavailable
             anchor = await self._fetch_anchor(year) if point is not None else None
             if point is not None and anchor is not None:
                 prior_basis, prior_unavailable_reason = "same_point", None

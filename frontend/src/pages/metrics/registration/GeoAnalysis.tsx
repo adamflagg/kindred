@@ -28,7 +28,7 @@ import {
 import { useGeoOverrideCoords } from '../../../hooks/useGeoOverrideCoords'
 import { MetricsQueryGuard } from '../../../components/metrics/MetricsQueryGuard'
 import { DefinitionNotes, DefRef } from '../../../components/camperships/kit/DefinitionNotes'
-import { describeGeoCompareBasis } from './overviewCompareBasis'
+import { describeGeoCompareBasis, samePointUnavailable } from './overviewCompareBasis'
 import { aggregateCityCountsByRegion, REGION_DISPLAY_NAMES } from '../../../utils/regionUtils'
 
 /** Default status filter for enrolled campers */
@@ -73,7 +73,11 @@ export default function GeoAnalysis() {
     { samePoint: true }
   )
   const { data, isLoading, error, refetch, isPlaceholderData } = primary
-  const compData = comparison?.data
+  // MG-8: a season whose registration dates can't be used has no comparison, never a quiet final
+  const { line: unavailableLine, comparison: compData } = samePointUnavailable(
+    currentYear,
+    comparison?.data
+  )
   const compareBasis = describeGeoCompareBasis(compareYear, compData)
   // On the priority date itself the changes wait a day (ruling 9), as on Overview and Cancellations.
   const pending = compareBasis?.pending ?? false
@@ -264,6 +268,9 @@ export default function GeoAnalysis() {
 
           return (
             <>
+              {unavailableLine && (
+                <p className="text-muted-foreground -mb-3 text-sm">{unavailableLine}</p>
+              )}
               {compareBasis && (
                 <p className="text-muted-foreground -mb-3 text-sm">
                   <span className="text-foreground font-medium">{compareBasis.label}</span>

@@ -12,6 +12,7 @@ import { formatDay } from '../pages/metrics/registration/overviewCompareBasis'
 import { deltaInk } from './deltaTokens'
 import { formatCount } from './numberFormat'
 import { PRIORITY_DAY_NOTE, isPriorityDayOffset, readsThroughNextDay } from './priorityDay'
+import { samePointUnavailableLine } from './samePointUnavailable'
 import { resolveSessionAlias } from './sessionAliases'
 import { FIRST_HISTORY_SUMMER } from './metricsTransforms'
 import { aggregateCityRetentionByRegion, REGION_DISPLAY_NAMES } from './regionUtils'
@@ -131,10 +132,13 @@ export function describeRetentionBasis(
 
 /** The one line shown instead of a comparison when last year's registration dates could not be read. */
 export function retentionUnavailableText(
-  priorResponse: Pick<RetentionMetrics, 'prior_basis'> | undefined,
+  priorResponse: Pick<RetentionMetrics, 'prior_basis' | 'prior_unavailable_reason'> | undefined,
   currentYear: number
 ): string | null {
   if (priorResponse?.prior_basis !== 'unavailable') return null
+  // MG-8: the viewed season's own dates, where the original reason is the compare year's
+  const season = samePointUnavailableLine(currentYear, priorResponse)
+  if (season !== null) return season
   return `No comparison: ${currentYear - 1}'s registration dates couldn't be read.`
 }
 

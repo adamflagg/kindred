@@ -27,7 +27,7 @@ def _repo() -> Mock:
         # 2026's last summer session starts 2026-07-26: the season is live until then
         return {1001: create_mock_session(1001, "Session 4", year, "main", f"{year}-07-26", f"{year}-08-08")}
 
-    async def fetch_dates(year: int) -> dict[str, str]:
+    async def fetch_dates(year: int, *, strict: bool = False) -> dict[str, str]:
         return {"priority_reg_date": ANCHORS[year]} if year in ANCHORS else {}
 
     repo.fetch_sessions = AsyncMock(side_effect=fetch_sessions)
@@ -49,6 +49,31 @@ class TestWaitlistSamePoint:
 
         assert result.prior_basis == "final"
         assert result.prior_unavailable_reason is None
+
+    @pytest.mark.asyncio
+    async def test_unreadable_dates_say_why_there_is_no_comparison(self) -> None:
+        """MG-8: not 'final': the season's dates could not be read, so nothing says it is over."""
+        repo = _repo()
+        repo.fetch_registration_dates.side_effect = RuntimeError("config unavailable")
+
+        result = await WaitlistService(repo).calculate_waitlist(2025, same_point_of=2026, today=date(2026, 8, 30))
+
+        assert result.prior_basis == "unavailable"
+        assert result.prior_unavailable_reason == "season_dates_unreadable"
+
+    @pytest.mark.asyncio
+    async def test_a_season_with_no_dates_says_why_there_is_no_comparison(self) -> None:
+        repo = _repo()
+
+        async def fetch_dates(year: int, *, strict: bool = False) -> dict[str, str]:
+            return {}
+
+        repo.fetch_registration_dates.side_effect = fetch_dates
+
+        result = await WaitlistService(repo).calculate_waitlist(2025, same_point_of=2026, today=date(2026, 3, 2))
+
+        assert result.prior_basis == "unavailable"
+        assert result.prior_unavailable_reason == "no_registration_anchor"
 
     @pytest.mark.asyncio
     async def test_a_plain_read_has_no_basis(self) -> None:

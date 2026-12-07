@@ -52,6 +52,7 @@ import { DefinitionNotes, DefRef } from '../../../components/camperships/kit/Def
 import { formatCount, formatPercent, formatSignedCount } from '../../../utils/numberFormat'
 import { CANCELLATIONS_NOTES } from '../cancelledNotes'
 import { describeCancellationsCompareBasis } from './cancellationsCompareBasis'
+import { samePointUnavailable } from './overviewCompareBasis'
 import { PRIORITY_DAY_PENDING } from '../../../utils/priorityDay'
 import { deltaInk } from '../../../utils/deltaTokens'
 
@@ -147,7 +148,11 @@ export default function CancellationAnalysis() {
     filterOptions
   )
   const { data, isLoading, error, refetch, isPlaceholderData } = primary
-  const compData = comparison?.data
+  // MG-8: a season whose registration dates can't be used has no comparison, never a quiet final
+  const { line: unavailableLine, comparison: compData } = samePointUnavailable(
+    currentYear,
+    comparison?.data
+  )
   // The compare query keeps its previous result too, so a new compare year gets the busy cue
   // as well: its label must not sit over the last compare year's numbers (D-UNCOVERED, #3207).
   const busy = isPlaceholderData || comparison?.isPlaceholderData === true
@@ -224,6 +229,9 @@ export default function CancellationAnalysis() {
       {(data) => {
         return (
           <div className="space-y-6">
+            {unavailableLine && (
+              <p className="text-muted-foreground -mb-3 text-sm">{unavailableLine}</p>
+            )}
             {compareBasis && (
               <p className="text-muted-foreground -mb-3 text-sm">
                 <span className="text-foreground font-medium">{compareBasis.label}</span>

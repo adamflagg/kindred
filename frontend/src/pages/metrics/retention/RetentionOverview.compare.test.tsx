@@ -325,6 +325,32 @@ describe("when last year's registration dates cannot be read", () => {
   })
 })
 
+describe("when this season's registration dates cannot be used (MG-8)", () => {
+  it.each([
+    ['season_dates_unreadable', "No comparison: 2026's registration dates couldn't be read."],
+    ['no_registration_anchor', 'No comparison: 2026 has no registration dates set.'],
+  ] as const)('says so once for %s, with no comparison figures', (reason, line) => {
+    prior = { ...priorFinal, prior_basis: 'unavailable', prior_unavailable_reason: reason }
+    render(<RetentionOverview />)
+    expect(screen.getAllByText(line)).toHaveLength(1)
+    expect(screen.queryByText(/pts/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/vs last year's final/)).not.toBeInTheDocument()
+    expect(charts.get('Retention by Grade')!.compare).toBeUndefined()
+  })
+
+  // The season may be over: with no dates there is no way to say it is still open
+  it("does not claim registration is open, which this season's dates alone could say", () => {
+    prior = {
+      ...priorFinal,
+      prior_basis: 'unavailable',
+      prior_unavailable_reason: 'season_dates_unreadable',
+    }
+    render(<RetentionOverview />)
+    expect(screen.queryByText('Still can; registration is open')).not.toBeInTheDocument()
+    expect(screen.queryByText('Not yet returned')).not.toBeInTheDocument()
+  })
+})
+
 describe('while the comparison loads', () => {
   it('shows no chip at all, and never Good / Low', () => {
     prior = undefined

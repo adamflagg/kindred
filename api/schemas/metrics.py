@@ -360,14 +360,21 @@ class RetentionMetricsResponse(BaseModel):
         description=(
             "Set when same_point_of was asked: 'same_point' when the compare year was read at the registration "
             "day that season has reached (registered by then and not cancelled by then), 'final' when it was "
-            "read as it stands now (that season is over, or a season has no registration anchor), 'unavailable' "
-            "when the compare year's registration dates could not be read (see prior_unavailable_reason); the "
+            "read as it stands now (that season is over), 'unavailable' when either season's registration dates "
+            "could not be read or are not set (see prior_unavailable_reason); the "
             "figures are then the final read and must not be shown as a comparison"
         ),
     )
-    prior_unavailable_reason: Literal["registration_dates_unreadable"] | None = Field(
+    prior_unavailable_reason: (
+        Literal["registration_dates_unreadable", "season_dates_unreadable", "no_registration_anchor"] | None
+    ) = Field(
         default=None,
-        description="Set with prior_basis 'unavailable': why the comparison cannot be worked out",
+        description=(
+            "Set with prior_basis 'unavailable': why the comparison cannot be worked out. "
+            "'registration_dates_unreadable': the compare year's dates could not be read; "
+            "'season_dates_unreadable' / 'no_registration_anchor': the season being viewed has dates "
+            "that could not be read, or none set, so there is no day to compare at (MG-8)"
+        ),
     )
     day_offset: int | None = Field(
         default=None,
@@ -441,11 +448,12 @@ class RegistrationMetricsResponse(BaseModel):
         description=(
             "Set when same_point_of was asked: 'same_point' when this year was read at the registration day "
             "that season has reached (registered by then and not cancelled by then), 'final' when it was read "
-            "as it stands now (that season is over, or a season has no registration anchor), 'unavailable' on "
-            "an all_year read with no anchor to read a day from (see prior_unavailable_reason): no comparison"
+            "as it stands now (that season is over, or the compare year has no registration anchor), 'unavailable' "
+            "when the season's dates could not be read or are not set, or on an all_year read with no anchor to "
+            "read a day from (see prior_unavailable_reason): no comparison"
         ),
     )
-    prior_unavailable_reason: Literal["no_registration_anchor"] | None = Field(
+    prior_unavailable_reason: Literal["season_dates_unreadable", "no_registration_anchor"] | None = Field(
         default=None, description="Why prior_basis is 'unavailable'"
     )
     day_offset: int | None = Field(
@@ -637,12 +645,16 @@ class RetentionTrendsResponse(BaseModel):
     """Response model for retention trends endpoint (3-year view)."""
 
     years: list[RetentionTrendYear] = Field(description="Retention data for each year transition")
-    prior_basis: Literal["same_point", "final"] | None = Field(
+    prior_basis: Literal["same_point", "final", "unavailable"] | None = Field(
         default=None,
         description=(
             "Set when the same-point series was asked for: 'same_point' while the newest season is live (each "
-            "transition carries same_point_rate), 'final' when it is over or has no registration anchor"
+            "transition carries same_point_rate), 'final' when it is over, 'unavailable' when its registration "
+            "dates could not be read or are not set (see prior_unavailable_reason): no comparison"
         ),
+    )
+    prior_unavailable_reason: Literal["season_dates_unreadable", "no_registration_anchor"] | None = Field(
+        default=None, description="Set with prior_basis 'unavailable': why the comparison cannot be worked out"
     )
     day_offset: int | None = Field(
         default=None,
@@ -722,14 +734,15 @@ class WaitlistMetricsResponse(BaseModel):
     prior_basis: Literal["final", "unavailable"] | None = Field(
         default=None,
         description=(
-            "Set when same_point_of was asked (PM-8 A): 'final' once that season is over, or when it has no "
-            "registration anchor (this year as it stands is the comparison), 'unavailable' while it is live: a "
-            "past waitlist can't be rebuilt for a day, so this year's figures (as they stand) are no comparison for it"
+            "Set when same_point_of was asked (PM-8 A): 'final' once that season is over (this year as it stands is "
+            "the comparison), 'unavailable' while it is live, or when its registration dates could not be read or "
+            "are not set (MG-8): a past waitlist can't be rebuilt for a day, so this year's figures (as they "
+            "stand) are no comparison for it"
         ),
     )
-    prior_unavailable_reason: Literal["waitlist_not_rebuildable"] | None = Field(
-        default=None, description="Why prior_basis is 'unavailable'"
-    )
+    prior_unavailable_reason: (
+        Literal["waitlist_not_rebuildable", "season_dates_unreadable", "no_registration_anchor"] | None
+    ) = Field(default=None, description="Why prior_basis is 'unavailable'")
 
 
 # ============================================================================
@@ -816,13 +829,18 @@ class CancellationMetricsResponse(BaseModel):
         description="Campers in the gender split with no Gender Identity answer, counted by the binary Gender field "
         "(owner ruling 58): the number the split's note states",
     )
-    prior_basis: Literal["same_point", "final"] | None = Field(
+    prior_basis: Literal["same_point", "final", "unavailable"] | None = Field(
         default=None,
         description=(
             "Set when same_point_of was asked (PM-8 A): 'same_point' when this year was read at the registration "
             "day that season has reached (cancelled by then, and enrolled elsewhere then), 'final' when it was read "
-            "as it stands now (that season is over, or a season has no registration anchor)"
+            "as it stands now (that season is over, or this year has no registration anchor), 'unavailable' when "
+            "the season's registration dates could not be read or are not set (see prior_unavailable_reason): "
+            "the figures are then the final read and must not be shown as a comparison"
         ),
+    )
+    prior_unavailable_reason: Literal["season_dates_unreadable", "no_registration_anchor"] | None = Field(
+        default=None, description="Set with prior_basis 'unavailable': why the comparison cannot be worked out"
     )
     day_offset: int | None = Field(
         default=None,

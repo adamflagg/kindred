@@ -176,12 +176,16 @@ class LiveEnrollment(BaseModel):
 
 class VelocityResponse(BaseModel):
     year: int
-    prior_basis: Literal["same_point", "final"] = Field(
+    prior_basis: Literal["same_point", "final", "unavailable"] = Field(
         "same_point",
         description=(
             "#3207 PR 12, ruling #98: the viewed season decides how the pace card reads prior seasons. 'same_point' "
-            "while it is live (live_same_point, before its priority date included), 'final' once it is over"
+            "while it is live (read_live_same_point, before its priority date included), 'final' once it is over, "
+            "'unavailable' when its registration dates could not be read or are not set (MG-8): no pace comparison"
         ),
+    )
+    prior_unavailable_reason: Literal["season_dates_unreadable", "no_registration_anchor"] | None = Field(
+        None, description="Set with prior_basis 'unavailable': why the comparison cannot be worked out"
     )
     season_start: str = Field(description="ISO date of season start (priority or early registration date)")
     combined: VelocityCurve

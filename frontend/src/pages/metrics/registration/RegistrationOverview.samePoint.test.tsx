@@ -137,6 +137,46 @@ describe('RegistrationOverview — same point last year (decision 7)', () => {
     expect(screen.queryByText(/rebuilt from each camper's registration date/)).toBeNull()
   })
 
+  it("says there is no comparison, and shows none, when the season's dates could not be read (MG-8)", () => {
+    withComparison(
+      metrics(2025, {
+        total_enrolled: 1200,
+        total_cancelled: 80,
+        prior_basis: 'unavailable',
+        prior_unavailable_reason: 'season_dates_unreadable',
+      })
+    )
+    render(<RegistrationOverview />)
+    expect(
+      screen.getByText("No comparison: 2026's registration dates couldn't be read.")
+    ).toBeInTheDocument()
+    expect(screen.queryByText('vs final')).toBeNull()
+    expect(screen.queryByText('vs same point')).toBeNull()
+    // Not a single card compares with 2025's final figures
+    expect(card('Total Enrolled').textContent).not.toMatch(/vs 2025/)
+    expect(card('Total Cancelled').textContent).not.toMatch(/vs 2025/)
+    expect(card('Total Waitlisted').textContent).not.toMatch(/vs 2025/)
+  })
+
+  it('says when the season has no registration dates set (MG-8)', () => {
+    withComparison(
+      metrics(2025, {
+        prior_basis: 'unavailable',
+        prior_unavailable_reason: 'no_registration_anchor',
+      })
+    )
+    render(<RegistrationOverview />)
+    expect(
+      screen.getByText('No comparison: 2026 has no registration dates set.')
+    ).toBeInTheDocument()
+  })
+
+  it('shows no such line on a real comparison', () => {
+    withComparison(metrics(2025, SAME_POINT))
+    render(<RegistrationOverview />)
+    expect(screen.queryByText(/No comparison/)).toBeNull()
+  })
+
   it('opts in to the same-point compare', () => {
     withComparison(metrics(2025, SAME_POINT))
     render(<RegistrationOverview />)

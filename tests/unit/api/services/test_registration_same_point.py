@@ -92,7 +92,7 @@ def _repo(attendees: list[_Att], dates: dict[int, str] | None = None) -> AsyncMo
         wanted = status_filter[0] if isinstance(status_filter, list) else (status_filter or "enrolled")
         return [a for a in attendees if a.status == wanted]
 
-    async def fetch_dates(year: int) -> dict[str, str]:
+    async def fetch_dates(year: int, *, strict: bool = False) -> dict[str, str]:
         return {"priority_reg_date": dates[year]} if year in dates else {}
 
     async def with_dates(year: int, session_cm_id: int | None = None, expand_person: bool = False) -> list[Any]:
@@ -195,6 +195,42 @@ class TestRegistrationSamePoint:
             await service.calculate_registration(
                 PRIOR, status_filter=["waitlisted"], same_point_of=CURRENT, today=date(2026, 3, 2)
             )
+
+
+class TestRegistrationUnavailable:
+    """MG-8: when the viewed season's dates can't be used, Overview has no comparison, never a final."""
+
+    @pytest.mark.asyncio
+    async def test_unreadable_dates_say_unavailable(self) -> None:
+        repo = _repo(PRIOR_ATTENDEES)
+        repo.fetch_registration_dates.side_effect = RuntimeError("config unavailable")
+
+        result = await RegistrationService(repo).calculate_registration(
+            PRIOR, same_point_of=CURRENT, today=date(2026, 3, 2)
+        )
+
+        assert result.prior_basis == "unavailable"
+        assert result.prior_unavailable_reason == "season_dates_unreadable"
+        assert result.as_of_date is None
+        assert result.day_offset is None
+
+    @pytest.mark.asyncio
+    async def test_a_season_with_no_dates_says_unavailable(self) -> None:
+        service = RegistrationService(_repo(PRIOR_ATTENDEES, dates={PRIOR: ANCHORS[PRIOR]}))
+
+        result = await service.calculate_registration(PRIOR, same_point_of=CURRENT, today=date(2026, 3, 2))
+
+        assert result.prior_basis == "unavailable"
+        assert result.prior_unavailable_reason == "no_registration_anchor"
+
+    @pytest.mark.asyncio
+    async def test_a_season_that_is_over_has_no_reason(self) -> None:
+        result = await RegistrationService(_repo(PRIOR_ATTENDEES)).calculate_registration(
+            PRIOR, same_point_of=CURRENT, today=date(2026, 9, 1)
+        )
+
+        assert result.prior_basis == "final"
+        assert result.prior_unavailable_reason is None
 
 
 class TestRegistrationSameDayAllYear:

@@ -35,7 +35,9 @@ export interface ForecastResponse {
   week_number: number | null
   day_offset: number | null
   /** Whether the prior columns are same-point-last-year or last year's final. */
-  prior_basis: 'same_point' | 'final'
+  prior_basis: 'same_point' | 'final' | 'unavailable'
+  /** Set with prior_basis 'unavailable' (MG-8): the season's dates could not be read, or none are set. */
+  prior_unavailable_reason?: 'season_dates_unreadable' | 'no_registration_anchor' | null
   /** Same-point reads: the day the priors were read at; one more than this year's day on a phase date. */
   prior_day_offset?: number | null
   /** Keys: camp, quest, teen. */

@@ -70,6 +70,28 @@ describe('points', () => {
   })
 })
 
+describe('an unreadable viewed season (MG-8)', () => {
+  it("says the season's dates could not be read, in the same line", () => {
+    const unreadable = prior({
+      prior_basis: 'unavailable',
+      prior_unavailable_reason: 'season_dates_unreadable',
+    })
+    expect(retentionUnavailableText(unreadable, 2026)).toBe(
+      "No comparison: 2026's registration dates couldn't be read."
+    )
+  })
+
+  it('says when the season has no registration dates set', () => {
+    const unset = prior({
+      prior_basis: 'unavailable',
+      prior_unavailable_reason: 'no_registration_anchor',
+    })
+    expect(retentionUnavailableText(unset, 2026)).toBe(
+      'No comparison: 2026 has no registration dates set.'
+    )
+  })
+})
+
 describe('an unreadable comparison year', () => {
   it('has no basis, and says why in one line', () => {
     const unreadable = prior({
