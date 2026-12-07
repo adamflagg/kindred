@@ -8,6 +8,7 @@ No real DB and no running server — pure mockable unit tests (run in CI + pre-p
 """
 
 import importlib
+import json
 import sqlite3
 from pathlib import Path
 
@@ -363,3 +364,176 @@ def test_denylist_tolerates_malformed_aid_adults(tmp_path, scan_module):
         real = tmp_path / f"real{i}.db"
         _make_households_db(real, aid_adults=bad)
         assert "Zephyrina" not in scan_module.build_denylist_from_db(str(real))
+
+
+# ---------------------------------------------------------------------------
+# PocketBase _collections auth options: OAuth2 client secrets and token secrets
+# ---------------------------------------------------------------------------
+
+# Invented values only. A violation's detail must never echo either one back.
+INVENTED_CLIENT_SECRET = "INVENTED-CLIENT-SECRET-not-a-real-one-0001"
+INVENTED_SOURCE_TOKEN_SECRET = "invented-source-token-secret-aaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+_TOKEN_KEYS = ("authToken", "passwordResetToken", "emailChangeToken", "verificationToken", "fileToken")
+
+
+def _auth_options(*, client_secret: str | None = "", token_secret: str = "fresh-random-secret") -> dict[str, object]:
+    opts: dict[str, object] = {k: {"duration": 3600, "secret": f"{token_secret}-{k}"} for k in _TOKEN_KEYS}
+    providers = []
+    if client_secret is not None:
+        providers.append({"name": "oidc", "clientId": "invented-client-id", "clientSecret": client_secret})
+    opts["oauth2"] = {"enabled": bool(providers), "providers": providers}
+    return opts
+
+
+def _make_db_with_collections(path: Path, rows: list[tuple[str, str, str, str]]) -> None:
+    """An artifact-shaped DB with a PB-like ``_collections`` table: (id, name, type, options)."""
+    conn = sqlite3.connect(path)
+    conn.execute("CREATE TABLE persons (id TEXT PRIMARY KEY, first_name TEXT, last_name TEXT)")
+    conn.execute("INSERT INTO persons VALUES ('p1', 'Emma', 'Johnson')")
+    conn.execute("CREATE TABLE _collections (id TEXT PRIMARY KEY, name TEXT, type TEXT, options JSON)")
+    conn.executemany("INSERT INTO _collections (id, name, type, options) VALUES (?, ?, ?, ?)", rows)
+    conn.commit()
+    conn.close()
+
+
+def test_flags_oauth_client_secret_in_artifact_only_mode(tmp_path, scan_module):
+    """An OIDC clientSecret surviving in _collections is a credential leak. The
+    --artifact-only scan (no denylist, no source DB) must still catch it."""
+    db = tmp_path / "artifact.db"
+    _make_db_with_collections(
+        db,
+        [
+            ("c1", "users", "auth", json.dumps(_auth_options(client_secret=INVENTED_CLIENT_SECRET))),
+            ("c2", "_superusers", "auth", json.dumps(_auth_options(client_secret=None))),
+        ],
+    )
+    violations = scan_module.scan(str(db), denylist=None)
+    hits = [v for v in violations if v.category == "oauth_client_secret"]
+    assert hits, f"expected an oauth_client_secret violation, got {violations}"
+    assert all(v.table == "_collections" for v in hits)
+    assert not any(INVENTED_CLIENT_SECRET in str(v) for v in violations), "a violation echoed the secret"
+
+
+def test_flags_client_secret_even_when_oauth2_disabled(tmp_path, scan_module):
+    """Disabling OAuth2 does not remove the stored secret, so it is still a leak."""
+    opts = _auth_options(client_secret=INVENTED_CLIENT_SECRET)
+    opts["oauth2"]["enabled"] = False  # type: ignore[index]
+    db = tmp_path / "artifact.db"
+    _make_db_with_collections(db, [("c1", "users", "auth", json.dumps(opts))])
+    violations = scan_module.scan(str(db), denylist=None)
+    assert any(v.category == "oauth_client_secret" for v in violations), violations
+
+
+def test_scrubbed_auth_collections_pass(tmp_path, scan_module):
+    """No providers and fresh token secrets is the clean state and must not trip
+    the check (real module defaults, no overrides)."""
+    db = tmp_path / "artifact.db"
+    _make_db_with_collections(
+        db,
+        [
+            ("c1", "users", "auth", json.dumps(_auth_options(client_secret=None))),
+            ("c2", "_superusers", "auth", json.dumps(_auth_options(client_secret=None))),
+            ("c3", "persons", "base", "{}"),
+        ],
+    )
+    assert scan_module.scan(str(db)) == []
+
+
+def test_empty_client_secret_passes(tmp_path, scan_module):
+    db = tmp_path / "artifact.db"
+    _make_db_with_collections(db, [("c1", "users", "auth", json.dumps(_auth_options(client_secret="")))])
+    assert scan_module.scan(str(db)) == []
+
+
+def test_flags_token_secret_matching_source_db(tmp_path, scan_module):
+    """Build time: a token secret copied verbatim from the source DB lets anyone
+    holding the artifact sign tokens for that environment."""
+    db = tmp_path / "artifact.db"
+    _make_db_with_collections(
+        db,
+        [
+            (
+                "c1",
+                "users",
+                "auth",
+                json.dumps(_auth_options(client_secret=None, token_secret=INVENTED_SOURCE_TOKEN_SECRET)),
+            )
+        ],
+    )
+    source = tmp_path / "source.db"
+    _make_db_with_collections(
+        source,
+        [
+            (
+                "c1",
+                "users",
+                "auth",
+                json.dumps(_auth_options(client_secret=None, token_secret=INVENTED_SOURCE_TOKEN_SECRET)),
+            )
+        ],
+    )
+    source_secrets = scan_module.read_auth_token_secrets(str(source))
+    assert len(source_secrets) == len(_TOKEN_KEYS)
+    violations = scan_module.scan(str(db), source_token_secrets=source_secrets)
+    hits = [v for v in violations if v.category == "source_token_secret"]
+    assert len(hits) == len(_TOKEN_KEYS), f"expected every copied token secret flagged, got {violations}"
+    assert not any(INVENTED_SOURCE_TOKEN_SECRET in str(v) for v in violations), "a violation echoed the secret"
+
+
+def test_rotated_token_secrets_pass_source_comparison(tmp_path, scan_module):
+    db = tmp_path / "artifact.db"
+    _make_db_with_collections(
+        db, [("c1", "users", "auth", json.dumps(_auth_options(client_secret=None, token_secret="rotated")))]
+    )
+    source = tmp_path / "source.db"
+    _make_db_with_collections(
+        source,
+        [
+            (
+                "c1",
+                "users",
+                "auth",
+                json.dumps(_auth_options(client_secret=None, token_secret=INVENTED_SOURCE_TOKEN_SECRET)),
+            )
+        ],
+    )
+    source_secrets = scan_module.read_auth_token_secrets(str(source))
+    assert scan_module.scan(str(db), source_token_secrets=source_secrets) == []
+
+
+def test_unparseable_auth_options_fail_closed(tmp_path, scan_module):
+    """If the scan cannot read an auth collection's options it cannot prove the
+    secrets are gone, so it must fail rather than pass."""
+    db = tmp_path / "artifact.db"
+    _make_db_with_collections(db, [("c1", "users", "auth", "{not json")])
+    violations = scan_module.scan(str(db), denylist=None)
+    assert any(v.category == "unreadable_auth_options" for v in violations), violations
+
+
+@pytest.mark.parametrize("raw", ['"{\\"oauth2\\": {}}"', "[]", "42", "null"])
+def test_non_object_auth_options_fail_closed(tmp_path, scan_module, raw):
+    """Options that parse as JSON but are not an object (a double-encoded string, a
+    list, a scalar) cannot be shown to be free of secrets either, so they fail closed
+    the same way unparseable options do."""
+    db = tmp_path / "artifact.db"
+    _make_db_with_collections(db, [("c1", "users", "auth", raw)])
+    violations = scan_module.scan(str(db), denylist=None)
+    assert any(v.category == "unreadable_auth_options" for v in violations), violations
+
+
+def test_flags_copied_secret_under_a_token_key_it_does_not_know(tmp_path, scan_module):
+    """Token secrets are found by shape, so a token kind added by a later PocketBase
+    release is still compared against the source DB."""
+    opts = _auth_options(client_secret=None, token_secret="rotated")
+    opts["inventedFutureToken"] = {"duration": 600, "secret": INVENTED_SOURCE_TOKEN_SECRET}
+    db = tmp_path / "artifact.db"
+    _make_db_with_collections(db, [("c1", "users", "auth", json.dumps(opts))])
+    source = tmp_path / "source.db"
+    _make_db_with_collections(
+        source, [("c1", "users", "auth", json.dumps({"inventedFutureToken": {"secret": INVENTED_SOURCE_TOKEN_SECRET}}))]
+    )
+    source_secrets = scan_module.read_auth_token_secrets(str(source))
+    assert source_secrets == {INVENTED_SOURCE_TOKEN_SECRET}
+    violations = scan_module.scan(str(db), source_token_secrets=source_secrets)
+    assert [v.category for v in violations] == ["source_token_secret"], violations
+    assert not any(INVENTED_SOURCE_TOKEN_SECRET in str(v) for v in violations)
