@@ -24,7 +24,6 @@ import argparse
 import gzip
 import hashlib
 import json
-import secrets
 import shutil
 import sqlite3
 import sys
@@ -218,16 +217,24 @@ def _scrub_params(conn: sqlite3.Connection) -> None:
     conn.execute("UPDATE _params SET value = ? WHERE id = ?", (json.dumps(settings), pid))
 
 
+def _fixture_token_secret(collection_id: str, key: str) -> str:
+    """The 50-character token secret the fixture carries for one collection's token
+    kind. Derived from public, fixed inputs, never from the source DB."""
+    return hashlib.sha256(f"{anonymizer.SEED}:auth-token-secret:{collection_id}:{key}".encode()).hexdigest()[:50]
+
+
 def _scrub_auth_collection_options(conn: sqlite3.Connection) -> None:
     """Remove the source environment's credentials from every auth collection.
 
     PocketBase keeps them in ``_collections.options``, which the builder otherwise
     copies verbatim: the OIDC provider config (``oauth2.providers[]``, including its
-    ``clientSecret``) and the token signing secrets (``authToken.secret`` and the
-    other ``*Token.secret`` keys). Providers are cleared and OAuth2 disabled; each
-    token secret is replaced with a fresh random value rather than blanked, because
-    PocketBase refuses a secret shorter than 30 characters and the fixture must
-    stay bootable. Durations and every other option are kept."""
+    ``clientSecret``) and the token signing secrets (``authToken.secret`` and every
+    other token config, found by shape via ``scan_leaks.token_option_keys``).
+    Providers are cleared and OAuth2 disabled. Each token secret is replaced rather
+    than blanked, because PocketBase refuses a secret shorter than 30 characters and
+    the fixture must stay bootable. The replacement derives from the anonymizer's
+    fixed seed, so the build stays reproducible; that is safe because the committed
+    fixture publishes the value either way. Durations and every other option are kept."""
     if not _exists(conn, "_collections"):
         return
     rows = conn.execute("SELECT id, options FROM _collections WHERE type='auth'").fetchall()
@@ -244,10 +251,8 @@ def _scrub_auth_collection_options(conn: sqlite3.Connection) -> None:
         if isinstance(oauth2, dict):
             oauth2["providers"] = []
             oauth2["enabled"] = False
-        for key in scan_leaks.AUTH_TOKEN_OPTION_KEYS:
-            token = options.get(key)
-            if isinstance(token, dict):
-                token["secret"] = secrets.token_hex(25)
+        for key in scan_leaks.token_option_keys(options):
+            options[key]["secret"] = _fixture_token_secret(cid, key)
         conn.execute("UPDATE _collections SET options = ? WHERE id = ?", (json.dumps(options), cid))
 
 

@@ -508,3 +508,32 @@ def test_unparseable_auth_options_fail_closed(tmp_path, scan_module):
     _make_db_with_collections(db, [("c1", "users", "auth", "{not json")])
     violations = scan_module.scan(str(db), denylist=None)
     assert any(v.category == "unreadable_auth_options" for v in violations), violations
+
+
+@pytest.mark.parametrize("raw", ['"{\\"oauth2\\": {}}"', "[]", "42", "null"])
+def test_non_object_auth_options_fail_closed(tmp_path, scan_module, raw):
+    """Options that parse as JSON but are not an object (a double-encoded string, a
+    list, a scalar) cannot be shown to be free of secrets either, so they fail closed
+    the same way unparseable options do."""
+    db = tmp_path / "artifact.db"
+    _make_db_with_collections(db, [("c1", "users", "auth", raw)])
+    violations = scan_module.scan(str(db), denylist=None)
+    assert any(v.category == "unreadable_auth_options" for v in violations), violations
+
+
+def test_flags_copied_secret_under_a_token_key_it_does_not_know(tmp_path, scan_module):
+    """Token secrets are found by shape, so a token kind added by a later PocketBase
+    release is still compared against the source DB."""
+    opts = _auth_options(client_secret=None, token_secret="rotated")
+    opts["inventedFutureToken"] = {"duration": 600, "secret": INVENTED_SOURCE_TOKEN_SECRET}
+    db = tmp_path / "artifact.db"
+    _make_db_with_collections(db, [("c1", "users", "auth", json.dumps(opts))])
+    source = tmp_path / "source.db"
+    _make_db_with_collections(
+        source, [("c1", "users", "auth", json.dumps({"inventedFutureToken": {"secret": INVENTED_SOURCE_TOKEN_SECRET}}))]
+    )
+    source_secrets = scan_module.read_auth_token_secrets(str(source))
+    assert source_secrets == {INVENTED_SOURCE_TOKEN_SECRET}
+    violations = scan_module.scan(str(db), source_token_secrets=source_secrets)
+    assert [v.category for v in violations] == ["source_token_secret"], violations
+    assert not any(INVENTED_SOURCE_TOKEN_SECRET in str(v) for v in violations)

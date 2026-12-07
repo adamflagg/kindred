@@ -397,3 +397,37 @@ def test_build_strips_oauth_client_secret_and_rotates_token_secrets(build_mod, s
     finally:
         conn.close()
     assert scan_leaks_mod.scan(str(artifact), denylist=None) == []
+
+
+def test_scrub_rotates_a_token_secret_under_a_key_it_does_not_know(build_mod, tmp_path):
+    """A token kind added by a later PocketBase release is still a signing secret.
+    The scrub finds token configs by shape (a top-level object holding ``secret``),
+    not by a fixed key list, so the new kind is rotated too."""
+    conn = sqlite3.connect(tmp_path / "scratch.db")
+    _add_collections_table(conn)
+    (opts,) = conn.execute("SELECT options FROM _collections WHERE id='c_users'").fetchone()
+    o = json.loads(opts)
+    o["inventedFutureToken"] = {"duration": 600, "secret": f"{_INVENTED_SOURCE_SECRET}-future"}
+    conn.execute("UPDATE _collections SET options=? WHERE id='c_users'", (json.dumps(o),))
+
+    build_mod._scrub_auth_collection_options(conn)
+
+    after = _auth_options_by_name(conn)["users"]["inventedFutureToken"]
+    assert _INVENTED_SOURCE_SECRET not in after["secret"]
+    assert len(after["secret"]) >= 30
+    assert after["duration"] == 600
+    conn.close()
+
+
+def test_scrub_is_deterministic_across_builds(build_mod, tmp_path):
+    """The rest of the pipeline is seeded, so two builds from the same source give
+    the same artifact. Rotated secrets must not break that: they derive from the
+    fixed seed, which is safe because the fixture publishes them either way."""
+    results = []
+    for i in range(2):
+        conn = sqlite3.connect(tmp_path / f"scratch{i}.db")
+        _add_collections_table(conn)
+        build_mod._scrub_auth_collection_options(conn)
+        results.append(_auth_options_by_name(conn))
+        conn.close()
+    assert results[0] == results[1]

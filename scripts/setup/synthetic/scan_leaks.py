@@ -25,8 +25,8 @@ Scans every data-table cell of a SQLite artifact and asserts the ABSENCE of leak
 10. ``source_token_secret`` — an auth collection's token signing secret
    (``authToken`` and friends) equals one in the source DB. Build time only, since
    only the build has the source DB to compare against.
-11. ``unreadable_auth_options`` — an auth collection's options are not readable
-   JSON, so checks 9 and 10 cannot prove the secrets are gone. Fails closed.
+11. ``unreadable_auth_options`` — an auth collection's options are not a readable
+   JSON object, so checks 9 and 10 cannot prove the secrets are gone. Fails closed.
 
 The denylist/email/phone/camp scans run over the data tables (``_``-prefixed system
 tables are excluded — their schema vocabulary false-matches the name denylist). The
@@ -134,17 +134,6 @@ MUST_BE_EMPTY_SYSTEM: tuple[str, ...] = (
     "_authOrigins",
     "_mfas",
     "_otps",
-)
-
-# Token signing secrets every PocketBase auth collection keeps in _collections.options
-# (``{"authToken": {"secret": ..., "duration": ...}, ...}``). Whoever holds one can
-# sign tokens of that kind for the environment the DB came from.
-AUTH_TOKEN_OPTION_KEYS: tuple[str, ...] = (
-    "authToken",
-    "passwordResetToken",
-    "emailChangeToken",
-    "verificationToken",
-    "fileToken",
 )
 
 # Find email- and phone-shaped substrings inside any cell value (incl. JSON text).
@@ -328,14 +317,16 @@ def _iter_cells(conn: sqlite3.Connection, table: str) -> Iterator[tuple[str, str
 
 def _auth_collection_options(conn: sqlite3.Connection) -> Iterator[tuple[str, object]]:
     """Yield (collection name, parsed options) for every auth collection in
-    ``_collections``. Options that are not valid JSON are yielded as ``None``."""
+    ``_collections``. Options that are not a JSON object (invalid JSON, or valid JSON
+    of another shape such as a double-encoded string) are yielded as ``None``."""
     if not _table_exists(conn, "_collections"):
         return
     for name, raw in conn.execute("SELECT name, options FROM _collections WHERE type='auth'"):
         try:
-            yield str(name), json.loads(raw) if raw else {}
+            options = json.loads(raw) if raw else {}
         except TypeError, ValueError:
-            yield str(name), None
+            options = None
+        yield str(name), options if isinstance(options, dict) else None
 
 
 def _client_secret_paths(node: object, path: str = "options") -> Iterator[str]:
@@ -355,14 +346,28 @@ def _client_secret_paths(node: object, path: str = "options") -> Iterator[str]:
             yield from _client_secret_paths(value, f"{path}[{i}]")
 
 
+def token_option_keys(options: object) -> list[str]:
+    """Keys of the token configs in an auth collection's options.
+
+    PocketBase keeps each token kind's signing secret at the top level of
+    ``_collections.options`` (``{"authToken": {"secret": ..., "duration": ...}, ...}``),
+    and whoever holds one can sign tokens of that kind for the environment the DB
+    came from. They are found by shape, any top-level object holding ``secret``,
+    rather than by a fixed list of names, so a token kind added by a later
+    PocketBase release is still scrubbed and scanned."""
+    if not isinstance(options, dict):
+        return []
+    return [key for key, value in options.items() if isinstance(value, dict) and "secret" in value]
+
+
 def _token_secrets(options: object) -> Iterator[tuple[str, str]]:
     """(token key, secret) for each non-empty token signing secret in ``options``."""
     if not isinstance(options, dict):
         return
-    for key in AUTH_TOKEN_OPTION_KEYS:
-        token = options.get(key)
-        if isinstance(token, dict) and isinstance(token.get("secret"), str) and token["secret"]:
-            yield key, token["secret"]
+    for key in token_option_keys(options):
+        secret = options[key]["secret"]
+        if isinstance(secret, str) and secret:
+            yield key, secret
 
 
 def read_auth_token_secrets(db_path: str) -> frozenset[str]:
@@ -384,7 +389,9 @@ def auth_collection_violations(
     violations: list[Violation] = []
     for name, opts in _auth_collection_options(conn):
         if opts is None:
-            violations.append(Violation("unreadable_auth_options", "_collections", f"{name}: options are not JSON"))
+            violations.append(
+                Violation("unreadable_auth_options", "_collections", f"{name}: options are not a JSON object")
+            )
             continue
         for path in _client_secret_paths(opts):
             violations.append(Violation("oauth_client_secret", "_collections", f"{name}: non-empty {path}"))
