@@ -105,6 +105,42 @@ def test_a_request_the_calculator_cannot_price_is_held_with_the_reason() -> None
     assert "income_missing" in {h.code for h in priced.holds}
 
 
+def test_an_unsettled_income_conflict_is_one_hold_not_two() -> None:
+    """The conflict leaves the household with no adjusted income, so the calculator also says income_missing. That is
+    the same root cause: only the conflict hold shows, and it clears when staff enter the income to use."""
+    conflict = CalcIssue(code="household_income_conflict", severity="hold", message="The applications differ")
+    priced = price_request(
+        item(application=app(prior_year_gross=None, current_year_gross=None), issues=(conflict,)), RULES
+    )
+    assert [h.code for h in priced.holds] == ["household_income_conflict"]
+    r1 = priced.view(1)
+    assert r1 is not None
+    assert (r1.status, r1.decided) == ("held", None)  # held either way: nothing is priced from a missing income
+
+
+def test_a_released_income_conflict_lets_the_missing_income_show_again() -> None:
+    """Only a conflict still holding explains the missing figure: once staff release it, a request with no income
+    is stopped by income_missing itself, and that reason must not be hidden."""
+    conflict = CalcIssue(code="household_income_conflict", severity="hold", message="The applications differ")
+    priced = price_request(
+        item(
+            application=app(prior_year_gross=None, current_year_gross=None),
+            issues=(conflict,),
+            released_holds=frozenset({"household_income_conflict"}),
+        ),
+        RULES,
+    )
+    assert [h.code for h in priced.holds] == ["income_missing"]
+
+
+def test_a_warning_level_income_conflict_does_not_hide_the_missing_income() -> None:
+    conflict = CalcIssue(code="household_income_conflict", severity="warn", message="The applications differ")
+    priced = price_request(
+        item(application=app(prior_year_gross=None, current_year_gross=None), issues=(conflict,)), RULES
+    )
+    assert "income_missing" in {h.code for h in priced.holds}
+
+
 def test_a_season_with_no_approved_rules_holds_every_request() -> None:
     priced = price_request(item(), None)
     r1 = priced.view(1)
