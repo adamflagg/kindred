@@ -768,6 +768,22 @@ def test_a_posted_fund_round_splits_the_same_way() -> None:
     )
 
 
+def test_two_fund_rounds_add_up_on_both_lines() -> None:
+    """Each split line is a running total. With one fund round per test, a line that kept only the last round
+    (or subtracted) passed every test above (mutation run, 2026-12-07)."""
+    fund = replace(
+        view(1, "posted", locked="3600", counts=False, extra="1600"),
+        extra_outside=True,
+        decision_type="named_full_cost_fund",
+    )
+    requests = [priced("req-k", 26, fund), priced("req-m", 27, fund)]
+    camp = pool_of(season_budget(requests, RULES, outside_grants={}), "camp_pool")
+    lines = {(t.key, t.counts_toward_budget): t for t in camp.decision_types}
+    inside, outside = lines[(None, True)], lines[("named_full_cost_fund", False)]
+    assert (inside.amount, inside.posted, inside.own) == (Decimal(4000), Decimal(4000), Decimal(0))
+    assert (outside.amount, outside.posted, outside.own) == (Decimal(3200), Decimal(3200), Decimal(3200))
+
+
 def test_a_fund_round_reduced_by_an_outside_grant_puts_only_its_smaller_remainder_below_the_line() -> None:
     """Owner 10-06 (a): the engine already took the $500 grant off the fund ($3,600 − $2,000 − $500 = $1,100), so the
     round's amount is $3,100 and its `extra` $1,100. The budget counts the $2,000 camp award, puts the $1,100 below the

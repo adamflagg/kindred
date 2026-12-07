@@ -266,6 +266,16 @@ def test_an_extra_term_can_add_a_figure() -> None:
     assert _income(rules, figures={"total_housing_expenses": "700000"}) == Decimal(80000)
 
 
+def test_several_extra_terms_add_up() -> None:
+    """Every test above used one term, so a loop that kept only the last term passed them all."""
+    rules = _with_terms(
+        {"figure": "total_rent", "direction": "deduct", "threshold": "20000", "rate": "0.5"},
+        {"figure": "total_housing_expenses", "direction": "add", "threshold": "500000", "rate": "0.1"},
+    )
+    # 60,000 less half the rent above 20,000 (5,000), plus a tenth of housing above 500,000 (20,000).
+    assert _income(rules, figures={"total_rent": "30000", "total_housing_expenses": "700000"}) == Decimal(75000)
+
+
 def test_an_unreported_extra_term_figure_counts_as_zero_like_expenses() -> None:
     rules = _with_terms({"figure": "total_rent", "direction": "deduct"})
     assert _income(rules) == Decimal(60000)

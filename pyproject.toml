@@ -82,6 +82,7 @@ dev = [
     # Code metrics
     "radon>=6.0.1",
     "pytest-xdist>=3.8.0",
+    "mutmut>=3.10.0",
 ]
 
 [tool.setuptools.packages.find]
@@ -165,7 +166,8 @@ plugins = ["pydantic.mypy"]
 # probe scripts that are never shipped and never imported. The pre-push hook
 # runs `mypy . --explicit-package-bases`, which walks them anyway and blocks
 # the push for anyone who happens to have one on disk.
-exclude = "^docs/plans/"
+# mutants/ is mutmut's working copy of the tree (see [tool.mutmut]); same reason.
+exclude = "^(docs/plans|mutants)/"
 # Strict mode - catch type errors, async/sync mismatches, missing attributes
 strict = true
 warn_return_any = true
@@ -201,3 +203,40 @@ follow_imports = "skip"
 module = ["tests.*"]
 disallow_untyped_defs = false
 disallow_untyped_calls = false
+
+
+# Mutation testing for aid code. CI runs scripts/ci/mutation_gate.py, which mutates
+# only the functions a PR changed and fails on any mutant left alive on a changed
+# line (owner, 2026-12-07). `uv run mutmut run` here mutates the whole aid package:
+# ~6,800 mutants, ~20 min on 12 workers. See tests/CLAUDE.md "Mutation gate".
+[tool.mutmut]
+source_paths = ["bunking/"]
+only_mutate = ["bunking/financial_aid/*"]
+# String mutations only reword messages; logic that compares strings is still
+# mutated through its ==/!= (owner, 2026-12-07).
+disable_mutation_types = ["string.wrap", "string.upper", "string.lower"]
+# mutmut copies source and tests into mutants/; these are files the selected tests
+# read from disk. Copy directories, not single files: a file whose parent folder is
+# missing from the copy makes mutmut's copy step fail.
+also_copy = [
+    "api/",
+    "scripts/",
+    "pocketbase/pb_migrations/",
+    "pocketbase/aidguard/",
+    "pocketbase/jotform/",
+    "pocketbase/sync/",
+    "frontend/src/components/camperships/season/rules/",
+    "frontend/src/components/admin/lodging/",
+    "frontend/src/types/",
+]
+pytest_add_cli_args = [
+    "-p", "no:cacheprovider", "-q", "--color=no",
+    # These scan the whole repo or the frontend, which mutants/ copies only in part,
+    # so they fail in the copy for reasons unrelated to aid code. tests-python runs them.
+    "--deselect", "tests/unit/api/services/test_aid_adults_guards.py::test_aid_adults_appears_only_where_it_is_allowed",
+    "--deselect", "tests/unit/api/services/test_camper_journey_service.py::TestAdultAgeMatchesTheClient::test_adult_age_is_the_same_cutoff_the_client_formats_ages_with",
+    "--deselect", "tests/unit/api/services/test_camper_journey_service.py::TestJourneyTypesMatchTheClient::test_the_journey_session_types_are_the_clients_camper_journey_types",
+    "--deselect", "tests/unit/api/services/test_financial_aid_says_the_dashboard.py::test_no_camperships_server_string_says_headcount",
+]
+# The calculator's tests live mostly under api/services (44 files), not beside it.
+pytest_add_cli_args_test_selection = ["tests/unit/bunking/financial_aid/", "tests/unit/api/services/"]

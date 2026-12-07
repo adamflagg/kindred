@@ -429,6 +429,32 @@ def test_a_dependent_reduction_outside_income_mode_cannot_bind() -> None:
     assert "dependent_reduction_cannot_bind" in {w.code for w in validate_rules(rules).warnings}
 
 
+# The warning needs BOTH a mode other than income_reduction AND a reduction above zero.
+# Each case below flips one condition from the case above, so each condition is shown to
+# decide the outcome on its own (the and->or, >0->>=0 and >0->>1 mutants all survived).
+
+
+def test_another_dependents_mode_with_no_reduction_does_not_warn() -> None:
+    rules = with_levers(
+        fictional_rules(), {"income.dependents_mode": "tier_shift", "income.per_dependent_reduction": "0"}
+    )
+    assert "dependent_reduction_cannot_bind" not in {w.code for w in validate_rules(rules).warnings}
+
+
+def test_the_smallest_reduction_outside_income_mode_still_warns() -> None:
+    rules = with_levers(
+        fictional_rules(), {"income.dependents_mode": "tier_shift", "income.per_dependent_reduction": "1"}
+    )
+    assert "dependent_reduction_cannot_bind" in {w.code for w in validate_rules(rules).warnings}
+
+
+def test_a_dependent_reduction_in_income_mode_binds_so_does_not_warn() -> None:
+    rules = with_levers(
+        fictional_rules(), {"income.dependents_mode": "income_reduction", "income.per_dependent_reduction": "2500"}
+    )
+    assert "dependent_reduction_cannot_bind" not in {w.code for w in validate_rules(rules).warnings}
+
+
 # --- programs -------------------------------------------------------------------------
 
 

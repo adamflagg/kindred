@@ -384,3 +384,6 @@ HANDOFF.md
 # were extracted from, and it lives at the repo root during that work. Ignore root-level
 # PDFs so a stray `git add -A` cannot publish a real facility layout. See CLAUDE.md §4.
 /*.pdf
+
+# mutmut working copy (scripts/ci/mutation_gate.py, [tool.mutmut])
+/mutants/

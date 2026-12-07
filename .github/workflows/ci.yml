@@ -44,6 +44,7 @@ jobs:
       dockerLint: ${{ steps.filter.outputs.dockerLint }}
       docker: ${{ steps.filter.outputs.docker }}
       actions: ${{ steps.filter.outputs.actions }}
+      aidMutation: ${{ steps.filter.outputs.aidMutation }}
       # Not a paths-filter result: the Go minor every setup-go step installs.
       # Every Go job already needs this job for its gate, so computing it here
       # costs no extra job and no extra checkout.
@@ -432,6 +433,14 @@ jobs:
             # checker self-references so edits to either re-run the check.
             - 'renovate.json'
             - 'scripts/ci/check_renovate_managers.py'
+          # The aid mutation gate mutates only aid source, so only aid source,
+          # the gate itself and what configures it can change its verdict.
+          aidMutation:
+            - 'bunking/financial_aid/**/*.py'
+            - 'scripts/ci/mutation_gate.py'
+            - 'pyproject.toml'
+            - 'uv.lock'
+            - '.github/workflows/ci.yml'
 
     # Rule: pocketbase/go.mod picks the minor; every build uses the latest
     # patch of it. Every setup-go step installs `go-version: <this minor>` with
@@ -1212,6 +1221,46 @@ jobs:
         SKIP_POCKETBASE_TESTS: true
       run: uv run pytest tests/ -v --tb=short
 
+  # Aid mutation gate (owner, 2026-12-07)
+  #
+  # Every mutant mutmut makes on a line this PR changed in bunking/financial_aid/
+  # must be killed by a test, or the line must carry `# pragma: no mutate  # why`.
+  # Mutating the whole aid package takes ~45 min on a runner, so the script
+  # mutates only the functions the PR touched. PR-only: it diffs against the base.
+  mutation-aid:
+    name: Aid Mutation Gate
+    needs: detect-changes
+    if: github.event_name == 'pull_request' && needs.detect-changes.outputs.aidMutation == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+        # The gate diffs `origin/<base>...HEAD`, which needs the merge base.
+        fetch-depth: 0
+
+    - name: Setup Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version-file: '.python-version'
+
+    - name: Install uv
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        enable-cache: true
+        prune-cache: true
+
+    - name: Install Python dependencies
+      run: uv sync --frozen
+
+    - name: Run the mutation gate
+      env:
+        SKIP_POCKETBASE_TESTS: true
+        BASE_REF: ${{ github.base_ref }}
+      run: uv run python scripts/ci/mutation_gate.py --base "origin/$BASE_REF"
+
   # Go tests (sharded across a matrix)
   #
   # This was a single ~390s job and the whole critical path -- the next-slowest
@@ -1819,7 +1868,7 @@ jobs:
   # Summary job - gate for PR merges
   summary:
     name: CI Gate
-    needs: [detect-changes, secret-scan, lodging-guard, private-names-guard, guard-self-tests, python-lint, go-lint, shell-lint, frontend-lint, docker-lint, security-audit-python, security-audit-go, security-audit-frontend, security-lint, dependency-review, tests-python, tests-go, tests-migrations, tests-frontend, guide-build, guide-impact]
+    needs: [detect-changes, secret-scan, lodging-guard, private-names-guard, guard-self-tests, python-lint, go-lint, shell-lint, frontend-lint, docker-lint, security-audit-python, security-audit-go, security-audit-frontend, security-lint, dependency-review, tests-python, tests-go, tests-migrations, tests-frontend, guide-build, guide-impact, mutation-aid]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -1842,6 +1891,7 @@ jobs:
         DEPENDENCY_REVIEW: ${{ needs.dependency-review.result }}
         EVENT_NAME: ${{ github.event_name }}
         TESTS_PYTHON: ${{ needs.tests-python.result }}
+        MUTATION_AID: ${{ needs.mutation-aid.result }}
         TESTS_GO: ${{ needs.tests-go.result }}
         TESTS_MIGRATIONS: ${{ needs.tests-migrations.result }}
         TESTS_FRONTEND: ${{ needs.tests-frontend.result }}
@@ -1924,6 +1974,10 @@ jobs:
         fi
         if [ "$TESTS_PYTHON" != "success" ] && [ "$TESTS_PYTHON" != "skipped" ]; then
           echo "Python tests failed!"
+          exit 1
+        fi
+        if [ "$MUTATION_AID" != "success" ] && [ "$MUTATION_AID" != "skipped" ]; then
+          echo "::error::Aid mutation gate failed: a mutant survived on a changed aid line. See the Aid Mutation Gate job."
           exit 1
         fi
         if [ "$TESTS_GO" != "success" ] && [ "$TESTS_GO" != "skipped" ]; then

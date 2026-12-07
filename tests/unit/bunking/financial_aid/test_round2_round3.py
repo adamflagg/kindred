@@ -345,3 +345,20 @@ def test_a_legacy_program_with_no_round_2_table_keeps_its_zero_round_2_when_roun
     )
     assert school.r1 is None
     assert (school.r2, school.r2_bound) == (Decimal(0), "no_table")
+
+
+# Round 3 rounds differently by what bound it: a capped award is floored, so it never
+# passes the cap by a rounding cent; an award bound by the request rounds half up like
+# every other round. Nothing pinned the difference (mutation run, 2026-12-07).
+
+
+def test_a_capped_round_3_rounds_down_so_it_never_passes_the_cap() -> None:
+    # 99.99% of 4,000 is 3,999.60, less Round 1 (3,000) and Round 2 (600): 399.60 of room.
+    rules = with_lever(fictional_rules(), "round3.max_total_pct_of_cost", "99.99")
+    result = _calc(rules, appeal_amount="1000", round3_amount="1000", **ELIGIBLE_R3)
+    assert (result.r3, result.r3_bound) == (Decimal(399), "cap")
+
+
+def test_a_round_3_bound_by_the_request_rounds_half_up() -> None:
+    result = _calc(round3_amount="250.50", **ELIGIBLE_R3)
+    assert (result.r3, result.r3_bound) == (Decimal(251), "request")
