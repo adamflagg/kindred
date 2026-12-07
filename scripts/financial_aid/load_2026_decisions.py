@@ -8,7 +8,9 @@ have written had 2026 been run in it, read-only and labelled:
     priced by the calculator from the sheet's own inputs, as parity_check does (494/494), one round at a time, each
     round locked before the next is priced (D43). The stage gives the round split and Accepted; the sheet's typed
     extra money becomes the rules' named types: a stage the parity config maps (a full-cost program outside the budget) keys that type,
-    a "+ $300" stage keys the rules' top-up on Round 2, and any other extra money keys the rules' discretionary type.
+    a "+ $300" stage keys the rules' top-up on Round 3 (owner 12-06: the +$300 is Round 3 money; rules that hold the
+    top-up in any other round are refused, and nothing is written), and any other extra money keys the rules'
+    discretionary type.
     A hold the engine raises is released (2026's staff decided the row anyway); the receipt names it.
   * The POSTED dollars are CampMinder's (owner, 10-07: "needs to show campminder actuals"): each request's net
     unreversed camp aid in the synced ledger. Where that differs from the sheet's rounds, the DIFFERENCE GOES ON THE
@@ -91,6 +93,7 @@ from bunking.financial_aid.decisions.pricing import RequestToPrice, lock_snapsho
 from bunking.financial_aid.decisions.rounds import FROM_CAMPMINDER, REPRODUCED
 from bunking.financial_aid.money import ZERO
 from bunking.financial_aid.rules import AidRules
+from bunking.financial_aid.rules.schema import TOP_UP_ROUND
 from scripts.financial_aid.parity_check import (
     AID_CALCULATOR,
     Diagnostics,
@@ -555,6 +558,22 @@ class OverrideError(ValueError):
     """The overrides file can't be applied as written: the load stops and writes nothing."""
 
 
+class RulesError(ValueError):
+    """The season's rules can't load the sheet as the owner ruled: the load stops and writes nothing."""
+
+
+def _refuse_top_up_off_round_3(awards: Sequence[SheetAward], rules: AidRules) -> None:
+    """Owner 2026-12-06: "+300 top up is round 3 yes" (R-G1-118, R-G3-114). A row the top-up keys is never loaded onto
+    another round: 2026's file held it on Round 2, and its type's round is a fixed setting only a rules change moves."""
+    for award in awards:
+        typed, _ = _named_type(award, rules)
+        if typed.kind == "top_up" and typed.round != TOP_UP_ROUND:
+            raise RulesError(
+                f"the rules hold the top-up type {typed.key!r} on Round {typed.round}, but the +$300 is Round "
+                f"{TOP_UP_ROUND} money (owner 2026-12-06): move it to Round {TOP_UP_ROUND} in the rules first"
+            )
+
+
 def _refuse_wide_skips(awards: Sequence[SheetAward], overrides: Sequence[LoadOverride]) -> None:
     """A skip without `sheet_row` must name one row: on two (a duplicate pair) it would skip both, silently."""
     for rule in overrides:
@@ -650,6 +669,7 @@ def plan_load(
     applied: dict[int, LoadOverride] = {}  # sheet row -> the override it was loaded under
     matched: dict[str, list[SheetAward]] = defaultdict(list)
     _refuse_wide_skips(awards, overrides)
+    _refuse_top_up_off_round_3(awards, rules)
     for award in awards:
         picked = [o for o in overrides if o.on_sheet_row and o.picks(award)]
         used.update(picked)
@@ -1147,7 +1167,7 @@ async def _run(args: argparse.Namespace, store: LoadStore) -> int:
             links=links,
             additions=additions,
         )
-    except OverrideError as exc:  # ids only, as the person fixing the local file needs them
+    except (OverrideError, RulesError) as exc:  # ids only, as the person fixing the local file needs them
         print(f"{exc}. Nothing was written.", file=sys.stderr)
         return 2
     write_report(args.report, plan.report)

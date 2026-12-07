@@ -109,7 +109,13 @@ from bunking.financial_aid.rules.lifecycle import (
     status_from_json,
     status_to_json,
 )
-from bunking.financial_aid.rules.schema import SECTION_NAMES, AwardTable, MilestonesSection, Round2Table
+from bunking.financial_aid.rules.schema import (
+    SECTION_NAMES,
+    TOP_UP_ROUND,
+    AwardTable,
+    MilestonesSection,
+    Round2Table,
+)
 from bunking.financial_aid.scenarios.describe import CARD_TITLES
 from bunking.logging_config import get_logger
 from bunking.pocketbase_batch import BatchRequestFailedError
@@ -1744,7 +1750,7 @@ class FinancialAidRulesService:
         are keyed by CampMinder session id, and CampMinder reuses session ids across years,
         so a carried price would silently price this year's session of the same id at last
         year's rate. Approvals are not carried: a new season's rules go to the board again.
-        Programs are written by equity class (§14.3).
+        Programs are written by equity class (§14.3), and a fixed top-up starts on Round 3 (owner 2026-12-06).
         """
         done = await self._done_reason(year, past_season_reason)
         if await self._store.list_versions(year):
@@ -1761,12 +1767,20 @@ class FinancialAidRulesService:
             for key, program in prior.document.programs.items()
         }
         round2 = prior.document.round2.model_copy(update={"program_tables": {}})
+        # Owner 2026-12-06: the fixed top-up is Round 3 money. Its round is a fixed setting staff can't move, so a new
+        # season starts it on Round 3 rather than inheriting 2026's Round 2. Idempotent, like the programs above.
+        types = {
+            key: named.model_copy(update={"round": TOP_UP_ROUND}) if named.kind == "top_up" else named
+            for key, named in prior.document.awards.decision_types.items()
+        }
+        awards = prior.document.awards.model_copy(update={"decision_types": types})
         document = prior.document.model_copy(
             update={
                 "year": year,
                 "milestones": MilestonesSection(),
                 "cost": cost,
                 "programs": programs,
+                "awards": awards,
                 "round2": round2,
             }
         )

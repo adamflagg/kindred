@@ -388,13 +388,63 @@ def test_a_difference_on_a_request_outside_the_budget_is_tracked_as_outside_by_n
     assert row.tracker == "outside"
 
 
-def test_a_300_stage_keys_the_rules_top_up_on_round_2() -> None:
+# Owner 2026-12-06: "+300 top up is round 3 yes. its like 'extra' money for people who can't attend even with their
+# round 2 awards so they return again." The +$300 is Round 3 money (R-G1-118, R-G3-114), so the rules' top-up type sits
+# on Round 3 and the loader keys it there; 2026's file held it on Round 2.
+ROUND3_TOP_UP = with_lever(RULES, "awards.decision_types.appeal_top_up.round", 3)
+
+
+def test_a_300_stage_keys_the_rules_top_up_on_round_3() -> None:
     award = _award(stage="2 Accepted + $300", appeal=Decimal(1000), r2=Decimal(600), extra=Decimal(250))
-    plan = _plan([award], lines=[_line("3850")])
+    plan = _plan([award], lines=[_line("3850")], rules=ROUND3_TOP_UP)
     (keyed,) = [e for e in plan.creates if e.kind == "award"]
-    assert (keyed.round, keyed.decision_type, keyed.amount) == (2, "appeal_top_up", Decimal(0))
-    assert _posts(plan) == {1: Decimal(3000), 2: Decimal(850)}
+    assert (keyed.round, keyed.decision_type, keyed.amount) == (3, "appeal_top_up", Decimal(0))
+    # Round 2 is the appeal alone; the top-up is Round 3's own money.
+    assert _posts(plan) == {1: Decimal(3000), 2: Decimal(600), 3: Decimal(250)}
+    (third,) = [e for e in plan.creates if e.kind == "post" and e.round == 3]
+    assert _snap(third)["top_up"] == "250"
+    assert {e.round for e in plan.creates if e.kind == "accept"} == {1, 2, 3}
     assert plan.report == []
+
+
+def test_an_offered_300_stage_posts_its_round_3_top_up_unaccepted() -> None:
+    award = _award(stage="2 Offered + $300", appeal=Decimal(1000), r2=Decimal(600), extra=Decimal(250))
+    plan = _plan([award], lines=[_line("3850")], rules=ROUND3_TOP_UP)
+    assert _posts(plan) == {1: Decimal(3000), 2: Decimal(600), 3: Decimal(250)}
+    assert [e for e in plan.creates if e.kind == "accept"] == []
+
+
+def test_a_campminder_shortfall_on_a_300_stage_comes_off_round_3_first() -> None:
+    # The difference goes on the latest posted round: with the top-up on Round 3, that is the top-up.
+    award = _award(stage="2 Accepted + $300", appeal=Decimal(1000), r2=Decimal(600), extra=Decimal(250))
+    plan = _plan([award], lines=[_line("3700")], rules=ROUND3_TOP_UP)
+    assert _posts(plan) == {1: Decimal(3000), 2: Decimal(600), 3: Decimal(100)}
+
+
+def test_rules_that_hold_the_top_up_on_round_2_are_refused_and_nothing_is_planned() -> None:
+    award = _award(stage="2 Accepted + $300", appeal=Decimal(1000), r2=Decimal(600), extra=Decimal(250))
+    with pytest.raises(loader.RulesError, match=r"Round 3"):
+        _plan([award], lines=[_line("3850")])  # the fixture holds the top-up on Round 2, as 2026's file did
+
+
+def test_rules_holding_the_top_up_on_round_2_load_a_sheet_with_no_300_stage() -> None:
+    # Only a row the top-up keys is refused: a season with no +$300 row loads as before.
+    plan = _plan([_award()], lines=[_line("3000")])
+    assert _posts(plan) == {1: Decimal(3000)}
+
+
+def test_the_run_stops_on_rules_that_hold_the_top_up_on_round_2(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(*args: Any, **kwargs: Any) -> loader.LoadPlan:
+        raise loader.RulesError("the rules hold the top-up on Round 2")
+
+    monkeypatch.setattr(loader, "plan_load", refuse)
+    store = _Store()
+    monkeypatch.setenv("POCKETBASE_URL", "http://127.0.0.1:1")
+    assert _run(tmp_path, store, "--write", monkeypatch=monkeypatch) == 2
+    assert store.commits == []
+    assert "Nothing was written" in capsys.readouterr().err
 
 
 def test_other_extra_money_is_the_rules_discretionary_type_on_round_3() -> None:
