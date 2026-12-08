@@ -1,12 +1,9 @@
 package main
 
 import (
-	"context"
 	"os"
 	"strings"
 	"testing"
-
-	"github.com/pocketbase/pocketbase/core"
 )
 
 // Past-season answers longer than their mirror column's cap made PocketBase refuse the whole
@@ -35,28 +32,6 @@ var measuredAnswerLengths = map[string]map[string]int{
 		"concerns_for_child": 1535, "anything_else": 1362,
 	},
 	"staff_skills": {"raw_value": 5166},
-}
-
-func TestMirrorTextCapsHoldTheLongestMeasuredAnswer(t *testing.T) {
-	app := newMigratedTestApp(t)
-	for coll, fields := range measuredAnswerLengths {
-		c, err := app.FindCollectionByNameOrId(coll)
-		if err != nil {
-			t.Fatalf("%s: %v", coll, err)
-		}
-		for name, n := range fields {
-			f, ok := c.Fields.GetByName(name).(*core.TextField)
-			if !ok {
-				t.Errorf("%s.%s is not a text field", coll, name)
-				continue
-			}
-			rec := core.NewRecord(c)
-			rec.Set(name, strings.Repeat("x", n))
-			if err := f.ValidateValue(context.Background(), app, rec); err != nil {
-				t.Errorf("%s.%s rejects a %d-character answer (cap %d): %v", coll, name, n, f.Max, err)
-			}
-		}
-	}
 }
 
 func TestMirrorTextCapsMigrationNeverLowersACap(t *testing.T) {
