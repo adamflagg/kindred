@@ -44,12 +44,7 @@ const writes = () =>
 const grantor = (key: string, name: string, retiredAt = '') => ({
   key,
   name,
-  aliases: [],
-  full_coverage: false,
-  covers_canteen: 'unknown' as const,
   pays_after_camp_aid: false,
-  eligibility: '',
-  contacts: '',
   retired_at: retiredAt,
   descriptions: [],
 })
