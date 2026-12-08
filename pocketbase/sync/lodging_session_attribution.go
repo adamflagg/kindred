@@ -151,13 +151,23 @@ func BuildHouseholdSessionIndex(app core.App, year int, sessionTypes []string) (
 }
 
 // BuildPersonSessionIndex maps person CampMinder id -> that person's actively
-// enrolled sessions. Used for adult weekends, which enroll real persons.
+// enrolled sessions. Used for adult weekends, which enroll real persons, and --
+// through buildSessionIndex's Adult Reg pairing (OD-52) -- for the Family Camp
+// weekend an Adult Reg enrolment is paired with, even though callers ask only
+// for `adult` sessions.
 func BuildPersonSessionIndex(app core.App, year int, sessionTypes []string) (map[int][]SessionWindow, error) {
 	return buildSessionIndex(app, year, sessionTypes, false, allParties)
 }
 
 // buildSessionIndex is the one place a party's candidate weekends are derived,
 // for the whole-year sync pass and for a single-party replay alike.
+//
+// sessionTypes names the sessions a party is enrolled in DIRECTLY. It does not
+// bound the result: every Adult Reg enrolment also contributes its paired
+// Family Camp weekend (loadAdultRegPairedWindows), whatever types were asked
+// for, so a person index built for `adult` sessions holds `family` windows too.
+// Every caller wants that today; a new caller that must not see Family Camp
+// windows has to filter them out itself.
 //
 // onlyCMID prunes the result to one party (allParties keeps everything). It
 // deliberately prunes in Go, AFTER the same queries the full pass runs, rather
@@ -343,6 +353,14 @@ func sessionIndexHasWindow(windows []SessionWindow, sessionCMID int) bool {
 //
 // Keyed on the CampMinder id for the same reason sessionIndexHasWindow is --
 // see that function.
+//
+// OD-52: the person index carries Family Camp weekends through Adult Reg
+// enrolments only, so once one Adult Reg adult attends a Family Camp weekend,
+// EVERY person-keyed row at that weekend is judged -- and a row for anyone not
+// enrolled there through Adult Reg is swept. Nothing writes such a row today:
+// the Family Camp board places households, and its only person cards are lone
+// Adult Reg adults (#3434). A future person-grain writer on Family Camp (the
+// "grandparent override" placement_grain describes) must widen this index first.
 func reliableEnrolledSessions(index map[int][]SessionWindow) map[int]bool {
 	out := make(map[int]bool)
 	for _, windows := range index {
