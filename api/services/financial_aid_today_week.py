@@ -11,7 +11,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
-from typing import Final, Literal
+from typing import Final, Literal, Protocol
 
 from api.constants.collections import AID_GRANTORS
 from api.schemas.financial_aid_decisions import GridRowOut
@@ -25,13 +25,12 @@ from api.services.aid_season_cache import AidSeasonCache
 from api.services.camp_calendar import CAMP_TZ
 from api.services.financial_aid_decisions_service import DecisionsStore, FinancialAidDecisionsService, PricingRules
 from api.services.financial_aid_grants_register import RegisterRow
-from api.services.financial_aid_grants_service import OneGrantsLoad
+from api.services.financial_aid_grants_service import GrantsLoader, OneGrantsLoad
 from api.services.financial_aid_household_page import HouseholdLabeler
 from api.services.financial_aid_intake_types import RequestRecord
 from api.services.financial_aid_rules_service import RulesNotFoundError, RulesVersion
 from api.services.financial_aid_today import (
     WAITING_TOO_LONG_DAYS,
-    GrantsReads,
     RulesDrafts,
     waiting_overdue_on,
     week_start,
@@ -318,6 +317,12 @@ def _section_items(version: RulesVersion | None, windows: _Counted) -> list[_Ite
     return items
 
 
+class GrantsReads(GrantsLoader, Protocol):
+    """The register load, and every fund's name for the grant and funder items."""
+
+    async def fund_names(self) -> dict[str, str]: ...
+
+
 class TodayWeekService:
     def __init__(
         self,
@@ -352,18 +357,17 @@ class TodayWeekService:
         # season() must start BEFORE shared.read(): the season cache's stamp depends on that order.
         # (The waiting rows' season() starts here, ahead of the gather's shared.read().)
         waiting_read = asyncio.ensure_future(self._priced_season(year, shared) if families else _no_season())
-        (_, register), events, requests, funder_log, grantors, rules = await asyncio.gather(
+        (_, register), events, requests, funder_log, grantor_names, rules = await asyncio.gather(
             shared.read(),
             self._store.fetch_decision_events(year),
             self._store.fetch_requests(year) if families or development else _none(),
             self._store.fetch_change_log(year, AID_GRANTORS),
-            self._grants.list_grantors(include_retired=True),
+            self._grants.fund_names(),
             self._latest_rules(year) if finance else _no_rules(),
         )
         waiting, reversed_on = await waiting_read
         request_household = {r.id: r.household_cm_id for r in requests}
         request_person = {r.id: r.person_cm_id for r in requests}
-        grantor_names = {g.key: g.name for g in grantors.grantors}
 
         standing = _without_undone(events)
         kept = self._feed(

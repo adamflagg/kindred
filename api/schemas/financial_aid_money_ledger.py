@@ -13,10 +13,9 @@ from api.schemas.source_family_labels import SourceFamilyLabelled
 
 LedgerLevelOut = Literal["household", "left", "no_request", "program_mismatch"]
 LedgerTotalOut = Literal["in_campminder_net", "outside_grants"]
-# The Ledger's source filter (who-pays spec §7): a fund's key, or "outside": every line of the Outside grants column (each
-# line the camp's own aid doesn't pay: an outside fund's, or one nobody has decided). An old source family still filters
-# by the line's stamped family while the screen sends one (PR 3 moves the screen to funds; PR 4 drops the families).
-# Shaped as a fund key is (GrantorKey), which every family value and "outside" also are.
+# The Ledger's source filter (who-pays spec §6, §7): a fund's key; "outside", every line of the Outside grants column
+# (each line the camp's own aid doesn't pay: an outside fund's, or one nobody has decided); or "undecided", the lines
+# nobody has decided who pays. Both words are reserved fund keys. Shaped as a fund key is (GrantorKey).
 LedgerSourceFilter = Annotated[str, StringConstraints(min_length=1, max_length=60, pattern=r"^[a-z][a-z0-9_]*$")]
 
 

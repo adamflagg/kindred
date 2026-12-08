@@ -13,15 +13,12 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from api.schemas.financial_aid_grants import CommitmentOut, GrantorOut, GrantorsResponse, GrantsResponse, PlaceGrantsOut
-from api.services.financial_aid_grants_service import GrantorInUseError, GrantorKeyTakenError, GrantorStateError
-from api.services.financial_aid_ledger_service import FinancialAidNotFoundError, FinancialAidValidationError
-from bunking.auth_middleware import AuthUser, get_current_user
+from bunking.auth_middleware import get_current_user
 from bunking.financial_aid.change_log import CONFLICT_MESSAGE, AidWriteConflictError
 from bunking.rbac.permissions import Permission
 from tests.unit.rbac.permission_personas import (
     PERSONA_DEVELOPMENT,
     PERSONA_FINANCE,
-    PERSONA_REGISTRAR,
     PERSONAS,
     persona_client,
     persona_user,
@@ -31,20 +28,8 @@ VIEW, CASEWORK = Permission.FINANCIAL_AID_VIEW, Permission.FINANCIAL_AID_CASEWOR
 GRANTORS = Permission.FINANCIAL_AID_GRANTORS
 
 GRANTOR = GrantorOut(
-    key="regional_fund",
-    name="Regional Fund",
-    aliases=[],
-    full_coverage=False,
-    covers_canteen="unknown",
-    pays_after_camp_aid=False,
-    eligibility="",
-    contacts="",
-    retired_at="",
-    descriptions=[],
+    key="regional_fund", name="Regional Fund", pays_after_camp_aid=False, retired_at="", descriptions=[]
 )
-GRANTOR_BODY = {"key": "regional_fund", "name": "Regional Fund", "note": "New grantor"}
-SAVE_BODY = {"name": "Regional Fund", "note": "Finance review"}
-RETIRE_BODY = {"reason": "Merged into the regional fund's new name"}
 PLACE_BODY = {"placements": [{"transaction_cm_id": 9001, "person_cm_id": 1001}]}
 
 COMMITMENT = CommitmentOut(
@@ -75,10 +60,6 @@ ROUTES: list[tuple[str, str, dict[str, Any] | None, str | tuple[str, ...], int]]
     ("GET", "/api/financial-aid/grantors", None, (VIEW, GRANTORS), 200),
     ("GET", "/api/financial-aid/grantors?include_retired=true", None, (VIEW, GRANTORS), 200),
     ("GET", "/api/financial-aid/grantors?year=2031", None, (VIEW, GRANTORS), 200),
-    ("POST", "/api/financial-aid/grantors", GRANTOR_BODY, GRANTORS, 201),
-    ("PUT", "/api/financial-aid/grantors/regional_fund", SAVE_BODY, GRANTORS, 200),
-    ("POST", "/api/financial-aid/grantors/regional_fund/retire", RETIRE_BODY, GRANTORS, 200),
-    ("POST", "/api/financial-aid/grantors/regional_fund/unretire", RETIRE_BODY, GRANTORS, 200),
     ("GET", "/api/financial-aid/grants/2031", None, VIEW, 200),
     ("POST", "/api/financial-aid/grants/2031/placements", PLACE_BODY, CASEWORK, 200),
     ("POST", "/api/financial-aid/grants/2031/commitments", COMMITMENT_BODY, CASEWORK, 201),
@@ -102,12 +83,6 @@ def _client(persona: str = PERSONA_FINANCE) -> TestClient:
 def _stub() -> Any:
     service = patch("api.routers.financial_aid.GrantsService").start().return_value
     service.list_grantors = AsyncMock(return_value=GrantorsResponse(grantors=[GRANTOR]))
-    service.create_grantor = AsyncMock(return_value=GRANTOR)
-    service.save_grantor = AsyncMock(return_value=GRANTOR)
-    service.retire_grantor = AsyncMock(
-        return_value=GRANTOR.model_copy(update={"retired_at": "2031-02-01 10:00:00.000Z"})
-    )
-    service.unretire_grantor = AsyncMock(return_value=GRANTOR)
     service.read = AsyncMock(
         return_value=GrantsResponse(year=2031, grants=[], needs_camper=[], unmapped=[], waiting=[], expected=[])
     )
@@ -145,13 +120,12 @@ def test_permission_matrix(
 def test_development_reaches_no_family_level_grants_route(
     method: str, url: str, body: dict[str, Any] | None, needs: str | tuple[str, ...], ok: int
 ) -> None:
-    """D57: development sees aggregates only, never a family's grants. The directory's writes are the one
-    exception (owner ruling 2026-10-01: financial_aid.grantors), proven below."""
+    """D57: development sees aggregates only, never a family's grants. The directory's read is the one exception
+    (owner ruling 2026-10-01: financial_aid.grantors), proven below; its writes are Money › Funders' /funds routes."""
     _stub()
     assert _client(PERSONA_DEVELOPMENT).request(method, url, json=body).status_code == 403
 
 
-GRANTOR_WRITES = [r for r in ROUTES if r[3] == GRANTORS]
 GRANTOR_READS = [r for r in ROUTES if r[3] == (VIEW, GRANTORS)]
 
 
@@ -177,64 +151,6 @@ def test_grantors_without_view_read_the_grantor_list(
     assert client.request(method, url, json=body).status_code == ok
 
 
-def test_the_grantor_writes_are_create_save_retire_and_unretire() -> None:
-    assert [(m, u.rsplit("/", 1)[-1]) for m, u, *_ in GRANTOR_WRITES] == [
-        ("POST", "grantors"),
-        ("PUT", "regional_fund"),
-        ("POST", "retire"),
-        ("POST", "unretire"),
-    ]
-
-
-@pytest.mark.parametrize("persona", [PERSONA_DEVELOPMENT, PERSONA_FINANCE])
-@pytest.mark.parametrize(("method", "url", "body", "needs", "ok"), GRANTOR_WRITES)
-def test_development_and_finance_edit_the_directory(
-    persona: str, method: str, url: str, body: dict[str, Any] | None, needs: str, ok: int
-) -> None:
-    """Owner ruling 2026-10-01: create, save, retire (and unretire) are financial_aid.grantors, which the
-    development and finance roles hold; finance keeps it through this permission, not through rules."""
-    _stub()
-    assert _client(persona).request(method, url, json=body).status_code == ok
-
-
-@pytest.mark.parametrize(("method", "url", "body", "needs", "ok"), GRANTOR_WRITES)
-def test_the_registrar_cannot_edit_the_directory(
-    method: str, url: str, body: dict[str, Any] | None, needs: str, ok: int
-) -> None:
-    _stub()
-    assert _client(PERSONA_REGISTRAR).request(method, url, json=body).status_code == 403
-
-
-@pytest.mark.parametrize(("method", "url", "body", "needs", "ok"), GRANTOR_WRITES)
-def test_rules_alone_no_longer_edits_the_directory(
-    method: str, url: str, body: dict[str, Any] | None, needs: str, ok: int
-) -> None:
-    from api.routers.financial_aid import router
-
-    _stub()
-    user = persona_user(PERSONA_FINANCE)
-    user.permissions = {VIEW, Permission.FINANCIAL_AID_RULES}
-    app = FastAPI()
-    app.include_router(router)
-    app.dependency_overrides[get_current_user] = lambda: user
-    response = TestClient(app, raise_server_exceptions=False).request(method, url, json=body)
-    assert response.status_code == 403
-
-
-@pytest.mark.parametrize(("method", "url", "body", "needs", "ok"), GRANTOR_WRITES)
-def test_an_admin_edits_the_directory_without_the_permission(
-    method: str, url: str, body: dict[str, Any] | None, needs: str, ok: int
-) -> None:
-    from api.routers.financial_aid import router
-
-    _stub()
-    admin = AuthUser(username="admin", email="admin@example.com", display_name="Admin", groups=[], is_admin=True)
-    app = FastAPI()
-    app.include_router(router)
-    app.dependency_overrides[get_current_user] = lambda: admin
-    assert TestClient(app, raise_server_exceptions=False).request(method, url, json=body).status_code == ok
-
-
 def test_the_directory_hides_retired_grantors_unless_asked() -> None:
     service = _stub()
     client = _client()
@@ -244,87 +160,30 @@ def test_the_directory_hides_retired_grantors_unless_asked() -> None:
     assert service.list_grantors.call_args.kwargs == {"include_retired": True}
 
 
-def test_a_retire_reaches_the_service_with_its_reason_and_actor() -> None:
-    service = _stub()
-    response = _client(PERSONA_DEVELOPMENT).post("/api/financial-aid/grantors/regional_fund/retire", json=RETIRE_BODY)
-    assert response.status_code == 200
-    assert response.json()["retired_at"] == "2031-02-01 10:00:00.000Z"
-    key, body, actor = service.retire_grantor.call_args.args
-    assert key == "regional_fund"
-    assert body.reason == RETIRE_BODY["reason"]
-    assert actor == persona_user(PERSONA_DEVELOPMENT).email
-
-
-@pytest.mark.parametrize("action", ["retire", "unretire"])
-@pytest.mark.parametrize("reason", ["", "   "])
-def test_a_retire_or_unretire_needs_a_reason(action: str, reason: str) -> None:
-    service = _stub()
-    url = f"/api/financial-aid/grantors/regional_fund/{action}"
-    assert _client().post(url, json={"reason": reason}).status_code == 422
-    assert _client().post(url, json={}).status_code == 422
-    assert not service.retire_grantor.called
-    assert not service.unretire_grantor.called
-
-
-def test_a_grantor_still_in_use_is_a_409_that_says_what_to_fix() -> None:
-    # Owner ruling 2026-10-14: only open grants block a retire. The detail keeps its `descriptions` key (always 0)
-    # so its shape doesn't change.
-    service = _stub()
-    service.retire_grantor = AsyncMock(side_effect=GrantorInUseError("Regional Fund", grants=1))
-    response = _client().post("/api/financial-aid/grantors/regional_fund/retire", json=RETIRE_BODY)
-    assert response.status_code == 409
-    detail = response.json()["detail"]
-    assert detail["descriptions"] == 0
-    assert detail["grants"] == 1
-    assert "1 open grant" in detail["message"]
-    assert "CampMinder description" not in detail["message"]
-
-
-@pytest.mark.parametrize("action", ["retire", "unretire"])
-def test_retiring_twice_or_unretiring_an_active_grantor_is_a_409(action: str) -> None:
-    service = _stub()
-    setattr(service, f"{action}_grantor", AsyncMock(side_effect=GrantorStateError("Regional Fund is already retired")))
-    response = _client().post(f"/api/financial-aid/grantors/regional_fund/{action}", json=RETIRE_BODY)
-    assert response.status_code == 409
-    assert response.json()["detail"] == "Regional Fund is already retired"
-
-
-def test_retiring_an_unknown_grantor_is_a_404() -> None:
-    service = _stub()
-    service.retire_grantor = AsyncMock(side_effect=FinancialAidNotFoundError("grantor 'nobody' not found"))
-    assert _client().post("/api/financial-aid/grantors/nobody/retire", json=RETIRE_BODY).status_code == 404
-
-
 def test_the_actor_is_the_callers_email() -> None:
     service = _stub()
     client = _client()
-    client.post("/api/financial-aid/grantors", json=GRANTOR_BODY)
-    client.put("/api/financial-aid/grantors/regional_fund", json=SAVE_BODY)
     client.post("/api/financial-aid/grants/2031/placements", json=PLACE_BODY)
     email = persona_user(PERSONA_FINANCE).email
-    assert service.create_grantor.call_args.args[1] == email
-    assert service.save_grantor.call_args.args[2] == email
     assert service.place.call_args.args[2] == email
 
 
 @pytest.mark.parametrize(
-    ("error", "status"),
+    ("method", "url"),
     [
-        (FinancialAidNotFoundError("no grantor"), 404),
-        (GrantorKeyTakenError("taken"), 409),
-        (FinancialAidValidationError("bad"), 422),
+        ("POST", "/api/financial-aid/grantors"),
+        ("PUT", "/api/financial-aid/grantors/regional_fund"),
+        ("POST", "/api/financial-aid/grantors/regional_fund/retire"),
+        ("POST", "/api/financial-aid/grantors/regional_fund/unretire"),
     ],
 )
-def test_service_refusals_map_to_404_409_and_422(error: Exception, status: int) -> None:
-    service = _stub()
-    service.create_grantor = AsyncMock(side_effect=error)
-    assert _client().post("/api/financial-aid/grantors", json=GRANTOR_BODY).status_code == status
-
-
-def test_a_grantor_note_is_required() -> None:
+def test_the_old_directory_writes_are_gone(method: str, url: str) -> None:
+    """Who-pays PR 3: the Funders tab's /funds routes create, rename, archive and restore a fund under the season lock,
+    with the money check and the camp-side rules (§9). The old directory writes, which had neither, are removed; the
+    directory is read-only, for the pickers."""
     _stub()
-    body = {k: v for k, v in GRANTOR_BODY.items() if k != "note"}
-    assert _client().post("/api/financial-aid/grantors", json=body).status_code == 422
+    body = {"key": "regional_fund", "name": "Regional Fund", "note": "n", "reason": "r"}
+    assert _client().request(method, url, json=body).status_code in (404, 405)
 
 
 def test_a_year_out_of_range_is_422() -> None:
@@ -338,24 +197,9 @@ def test_a_withdrawal_needs_a_reason() -> None:
     assert _client().post(url, json={"reason": "  "}).status_code == 422
 
 
-def test_a_grantor_that_pays_after_camp_aid_reaches_the_service() -> None:
-    """D143: the pays-after fact is accepted on create and save, on any grantor (who-pays spec §5: full coverage is no
-    longer a fact the directory writes, and pays-last lives on the fund's season terms)."""
-    service = _stub()
-    client = _client()
-    body = {**GRANTOR_BODY, "pays_after_camp_aid": True}
-    assert client.post("/api/financial-aid/grantors", json=body).status_code == 201
-    assert service.create_grantor.call_args.args[0].pays_after_camp_aid is True
-    save = {**SAVE_BODY, "pays_after_camp_aid": True}
-    assert client.put("/api/financial-aid/grantors/regional_fund", json=save).status_code == 200
-    assert service.save_grantor.call_args.args[1].pays_after_camp_aid is True
-
-
 @pytest.mark.parametrize(
     ("method", "url", "body", "service_method"),
     [
-        ("POST", "/api/financial-aid/grantors", GRANTOR_BODY, "create_grantor"),
-        ("PUT", "/api/financial-aid/grantors/regional_fund", SAVE_BODY, "save_grantor"),
         ("POST", "/api/financial-aid/grants/2031/placements", PLACE_BODY, "place"),
         ("POST", "/api/financial-aid/grants/2031/commitments", COMMITMENT_BODY, "create_commitment"),
     ],

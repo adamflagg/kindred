@@ -95,8 +95,10 @@ class Piece:
     fund_key: str = ""  # the fund that pays it (who-pays spec §5); "" while nobody has decided
 
 
-# LedgerSourceFilter's "outside" (api/schemas/financial_aid_money_ledger.py): every line of the Outside grants column.
+# LedgerSourceFilter's two reserved values (api/schemas/financial_aid_money_ledger.py; no fund may take either key):
+# "outside" is every line of the Outside grants column, "undecided" every line nobody has decided who pays.
 OUTSIDE_SOURCE: Final = "outside"
+UNDECIDED_SOURCE: Final = "undecided"
 
 
 @dataclass(frozen=True)
@@ -108,12 +110,14 @@ class LedgerFilters:
     level: str | None = None
 
     def _source_keeps(self, piece: Piece) -> bool:
-        """`source="outside"` is the Outside grants column itself (a piece that isn't camp aid), whatever its fund. Any
-        other value is a fund's key (who-pays spec §7), or an old source family the screen still sends (PR 3 moves it
-        to funds): a piece passes when either is its own."""
+        """`source="outside"` is the Outside grants column itself (a piece that isn't camp aid), whatever its fund;
+        `source="undecided"` the pieces nobody has decided who pays. Any other value is a fund's key (who-pays spec §6):
+        a piece passes when that fund pays it. The sync's stamped source family is no filter value."""
         if self.source == OUTSIDE_SOURCE:
             return not piece.camp
-        return self.source in (piece.fund_key, piece.source_family)
+        if self.source == UNDECIDED_SOURCE:
+            return not piece.camp and piece.fund_key == ""
+        return self.source == piece.fund_key
 
     def keeps(self, piece: Piece) -> bool:
         return (

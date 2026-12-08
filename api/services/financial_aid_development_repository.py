@@ -118,20 +118,20 @@ class PersonRecord:
 
 @dataclass(frozen=True)
 class SourceRecord:
-    """One aid_sources row: the description and its name, and the line's OLD classification fields. Who pays it, and
-    what that fund is in a season (side, incentive label, program families), are the who-pays rule's
-    (`DevelopmentRepository.payer_index`); the old fields are read only by Set a Group's line write and its dual write
-    of the fund's terms (who-pays PR 1), until PR 4 drops them."""
+    """One aid_sources row: the description and its name. Who pays it, and what that fund is in a season (side,
+    incentive label, program families), are the who-pays rule's (`DevelopmentRepository.payer_index`). The other
+    fields are the OLD classification, which production never reads or sets (who-pays PR 3): the test fakes still
+    build a payer from them by the backfill's rule. PR 4 drops them with the columns."""
 
     id: str
     description_key: str
     source_name: str
-    funder_type: str
-    incentive: bool
-    implied_program_families: tuple[str, ...]
-    grantor_key: str = ""  # aid_sources.grantor_key: the description's funder in the grantor directory ("" = none)
-    counts_as_aid: bool = True  # aid_sources.counts_as_aid: with grantor_key, whether the line pays through its fund
-    source_family: str = ""  # aid_sources.source_family: which aid form question (if any) the line's fund answers
+    funder_type: str = ""
+    incentive: bool = False
+    implied_program_families: tuple[str, ...] = ()
+    grantor_key: str = ""
+    counts_as_aid: bool = True
+    source_family: str = ""
 
 
 def _day(value: Any) -> date | None:
@@ -172,17 +172,10 @@ def person_record(record: Any) -> PersonRecord:
 
 
 def source_record(record: Any) -> SourceRecord:
-    families = getattr(record, "implied_program_families", None) or []
     return SourceRecord(
         id=str(record.id),
         description_key=str(getattr(record, "description_key", "") or ""),
         source_name=str(getattr(record, "source_name", "") or "") or str(getattr(record, "description", "") or ""),
-        funder_type=str(getattr(record, "funder_type", "") or ""),
-        incentive=bool(getattr(record, "incentive", False)),
-        implied_program_families=tuple(sorted(str(f) for f in families)),
-        grantor_key=str(getattr(record, "grantor_key", "") or ""),
-        counts_as_aid=bool(getattr(record, "counts_as_aid", False)),
-        source_family=str(getattr(record, "source_family", "") or ""),
     )
 
 

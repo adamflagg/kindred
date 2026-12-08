@@ -23,7 +23,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any, Final, Protocol, get_args
 
-from api.constants.collections import AID_ATTRIBUTION_OVERRIDES, AID_GRANTORS, AID_GRANTS
+from api.constants.collections import AID_ATTRIBUTION_OVERRIDES, AID_GRANTS
 from api.constants.filters import ACTIVE_ENROLLED_STATUS_ID
 from api.schemas.financial_aid import ProgramFamily
 from api.schemas.financial_aid_grants import (
@@ -33,11 +33,8 @@ from api.schemas.financial_aid_grants import (
     CommitmentIn,
     CommitmentOut,
     ExpectedOut,
-    GrantorCreate,
     GrantorDescription,
     GrantorOut,
-    GrantorRetireIn,
-    GrantorSave,
     GrantorSeasonOut,
     GrantorsResponse,
     GrantRowOut,
@@ -51,7 +48,7 @@ from api.schemas.financial_aid_grants import (
     WithdrawIn,
 )
 from api.services.camp_calendar import CAMP_TZ
-from api.services.financial_aid_fund_terms import TermsChange, payer_index_from_records, plan_terms_writes
+from api.services.financial_aid_fund_terms import payer_index_from_records
 from api.services.financial_aid_grants_register import (
     CAMPER_PROGRAM_FAMILIES,
     CamperSuggestion,
@@ -71,7 +68,6 @@ from api.services.financial_aid_grants_register import (
     program_family_for_session_type,
 )
 from api.services.financial_aid_grants_repository import GrantsRepository
-from api.services.financial_aid_intake_service import season_lock
 from api.services.financial_aid_intake_types import SessionRow
 from api.services.financial_aid_ledger_service import (
     FinancialAidNotFoundError,
@@ -101,21 +97,10 @@ from bunking.session_order import session_order
 if TYPE_CHECKING:
     from api.services.financial_aid_household_page import HouseholdLabeler
 
-# What the directory's writes set (who-pays spec §5): coverage, canteen, eligibility, contacts and aliases are no longer
-# written; reads still show what is stored until those columns are dropped.
-GRANTOR_FIELDS = ("name", "pays_after_camp_aid")
-# The stored facts a new grantor starts with, for the ones its writes no longer set.
-_UNSET_FACTS: Final[Mapping[str, Any]] = {
-    "aliases": [],
-    "full_coverage": False,
-    "covers_canteen": "unknown",
-    "eligibility": "",
-    "contacts": "",
-}
 # Keys no fund may take: the reserved payers (not_aid is "never counted"; own_aid is the camp's own fund, made by the
-# who-pays migration), "outside" (the Ledger's Source filter names the whole outside column by it) and every program
-# family (the ledger's vocabulary, which group and Source filters share).
-RESERVED_FUND_KEYS: Final = frozenset({NOT_AID, OWN_AID_KEY, "outside", *get_args(ProgramFamily)})
+# who-pays migration), "outside" and "undecided" (the Ledger's Source filter names the whole outside column and the
+# lines nobody has decided by them) and every program family (the ledger's vocabulary, which group filters share).
+RESERVED_FUND_KEYS: Final = frozenset({NOT_AID, OWN_AID_KEY, "outside", "undecided", *get_args(ProgramFamily)})
 
 
 class GrantorKeyTakenError(FinancialAidValidationError):
@@ -155,32 +140,19 @@ def refuse_retired_grantor(record: Any) -> None:
     """A retired grantor takes no new description or grant: pickers never offer one, and a new grant would undo
     what retiring it checked. Unretire it first."""
     if grantor_retired_at(record):
-        raise FinancialAidValidationError(f"{record.name} is retired; unretire it first")
+        raise FinancialAidValidationError(f"{record.name} is archived; restore it in Money › Funders first")
 
 
-def _grantor_snapshot(record: Any) -> dict[str, Any]:
-    return {
-        "name": str(record.name or ""),
-        "aliases": list(record.aliases or []),
-        "full_coverage": bool(record.full_coverage),
-        "covers_canteen": str(record.covers_canteen or "unknown"),
-        "pays_after_camp_aid": bool(record.pays_after_camp_aid),
-        "eligibility": str(record.eligibility or ""),
-        "contacts": str(record.contacts or ""),
-    }
-
-
-def _descriptions_by_grantor(sources: list[Any]) -> dict[str, list[GrantorDescription]]:
+def _descriptions_by_fund(sources: list[Any]) -> dict[str, list[GrantorDescription]]:
+    """Each fund's CampMinder descriptions: the lines whose payer is that fund (who-pays spec §5), never the old
+    grantor_key copy, which the payer route no longer keeps and PR 4 drops."""
     out: dict[str, list[GrantorDescription]] = defaultdict(list)
     for s in sources:
-        key = str(getattr(s, "grantor_key", "") or "")
-        if key:
+        key = str(getattr(s, "payer", "") or "")
+        if key and key != NOT_AID:
             out[key].append(
                 GrantorDescription(
-                    source_id=str(s.id),
-                    description_key=str(s.description_key),
-                    description=str(s.description or ""),
-                    source_family=str(s.source_family),
+                    source_id=str(s.id), description_key=str(s.description_key), description=str(s.description or "")
                 )
             )
     return {k: sorted(v, key=lambda d: d.description_key) for k, v in out.items()}
@@ -200,12 +172,6 @@ def grantor_seasons(year: int, rows: Sequence[RegisterRow]) -> dict[str, Grantor
     return {key: GrantorSeasonOut(year=year, count=count[key], amount=money(amount[key])) for key in count}
 
 
-def _grantor_out(
-    key: str, fields: dict[str, Any], descriptions: list[GrantorDescription], retired_at: str = ""
-) -> GrantorOut:
-    return GrantorOut(key=key, descriptions=descriptions, retired_at=retired_at, **fields)
-
-
 # --- the register read: record -> dataclass converters -----------------------------
 
 
@@ -213,8 +179,13 @@ def _expanded(record: Any, name: str) -> Any | None:
     return (getattr(record, "expand", None) or {}).get(name)
 
 
+# A register line's funder_type word: who pays it (who-pays spec §5's table), never the posting's stamped copy.
+_FUNDER_WORD: Final[Mapping[str, str]] = {"outside": "outside", "camp": "camp"}
+
+
 def _line(p: Any, payers: PayerIndex, year: int) -> GrantLine:
     key = effective_source_key(p)
+    meaning = payers.meaning(key, year)
     return GrantLine(
         transaction_cm_id=int(p.transaction_cm_id),
         household_cm_id=int(p.household_cm_id or 0),
@@ -222,7 +193,7 @@ def _line(p: Any, payers: PayerIndex, year: int) -> GrantLine:
         amount=aid_dollars(p.amount),
         source_key=key,
         source_family=str(p.source_family or "unclassified"),
-        funder_type=str(p.funder_type or ""),
+        funder_type=_FUNDER_WORD.get(meaning.side, "unknown"),
         post_date=str(p.post_date or ""),
         is_reversed=bool(p.is_reversed),
         reversal_date=str(p.reversal_date or ""),
@@ -230,7 +201,7 @@ def _line(p: Any, payers: PayerIndex, year: int) -> GrantLine:
         attributed_person_cm_id=int(p.attributed_person_cm_id or 0),
         attributed_session_cm_id=int(p.attributed_session_cm_id or 0),
         program_family=str(p.program_family or ""),
-        meaning=payers.meaning(key, year),
+        meaning=meaning,
     )
 
 
@@ -412,161 +383,45 @@ class GrantsService:
 
     # --- the grantor directory (financial_aid.grantors) ------------------------------
 
+    async def fund_names(self) -> dict[str, str]:
+        """Every fund's name by key, archived and camp-side ones included (history names the fund it was): Today's
+        This week feed reads only these, never the directory's season terms."""
+        return {str(g.key): str(g.name or "") for g in await self.repo.fetch_grantors()}
+
     async def list_grantors(self, *, include_retired: bool = False, year: int | None = None) -> GrantorsResponse:
-        """The directory. Retired grantors are left out (pickers never offer one) unless include_retired. With `year`,
-        each grantor carries its season's grant lines (grantor_seasons); without it the register is never read."""
-        # The camp's own fund is not an outside funder, and this directory and its pickers predate it: keep it off.
-        grantors = [
-            g
-            for g in await self.repo.fetch_grantors()
-            if g.key != OWN_AID_KEY and (include_retired or not grantor_retired_at(g))
-        ]
-        descriptions = _descriptions_by_grantor(await self.repo.fetch_sources())
+        """The directory the commitment picker reads (who-pays PR 3): the outside funds, since a commitment names an
+        outside fund only (§7). Side and pays-last are each fund's terms in `year` (its own row, else the latest
+        earlier one), the current season when none is asked; the camp's own programs and a fund with no terms are
+        no part of it. Archived funds are left out (pickers never offer one) unless include_retired. With `year`, each
+        fund carries its season's grant lines (grantor_seasons); without it the register is never read. Read-only:
+        Money › Funders' /funds routes make, rename, archive and restore funds."""
+        season = year if year is not None else await current_season_year(self.repo.pb)
+        grantors_raw, sources, terms_raw = await asyncio.gather(
+            self.repo.fetch_grantors(), self.repo.fetch_sources(), self.repo.fetch_fund_terms()
+        )
+        payers = payer_index_from_records(sources, grantors_raw, terms_raw)
+        descriptions = _descriptions_by_fund(sources)
         seasons = grantor_seasons(year, await self.register_rows(year)) if year is not None else {}
-
-        def season(key: str) -> GrantorSeasonOut | None:
-            if year is None:
-                return None
-            return seasons.get(key, GrantorSeasonOut(year=year, count=0, amount=0.0))
-
-        rows = [
-            _grantor_out(
-                str(g.key), _grantor_snapshot(g), descriptions.get(str(g.key), []), grantor_retired_at(g)
-            ).model_copy(update={"season": season(str(g.key))})
-            for g in grantors
-        ]
+        rows: list[GrantorOut] = []
+        for g in grantors_raw:
+            key = str(g.key)
+            terms = payers.fund_terms(key, season)
+            if terms is None or terms.side != "outside":
+                continue
+            retired_at = grantor_retired_at(g)
+            if retired_at and not include_retired:
+                continue
+            rows.append(
+                GrantorOut(
+                    key=key,
+                    name=str(g.name or ""),
+                    pays_after_camp_aid=terms.pays_last,
+                    retired_at=retired_at,
+                    descriptions=descriptions.get(key, []),
+                    season=None if year is None else seasons.get(key, GrantorSeasonOut(year=year, count=0, amount=0.0)),
+                )
+            )
         return GrantorsResponse(grantors=sorted(rows, key=lambda g: (g.name.lower(), g.key)))
-
-    async def create_grantor(self, body: GrantorCreate, actor: str) -> GrantorOut:
-        if body.key in RESERVED_FUND_KEYS:
-            raise FinancialAidValidationError(f"{body.key!r} is a reserved fund key; choose another")
-        season = await current_season_year(self.repo.pb)  # the directory spans seasons; log the current one
-        # Its fund terms are read, planned and committed under the season's lock, with every other writer of them.
-        async with season_lock(season):
-            return await self._create_grantor(body, actor, season)
-
-    async def _create_grantor(self, body: GrantorCreate, actor: str, season: int) -> GrantorOut:
-        existing = await self.repo.get_grantor(body.key)
-        if existing is not None:
-            retired = " (retired; unretire it instead)" if grantor_retired_at(existing) else ""
-            raise GrantorKeyTakenError(f"a grantor with key {body.key!r} already exists{retired}")
-        fields = body.model_dump(include=set(GRANTOR_FIELDS))
-        write = AidWrite(
-            collection=AID_GRANTORS,
-            action="create",
-            year=season,
-            data={"key": body.key, **fields, "note": body.note},
-            after={"key": body.key, **fields},
-            entity_id=body.key,
-        )
-        terms = await self._terms_writes(body.key, season, TermsChange(pays_last=body.pays_after_camp_aid))
-        await self._commit([write, *terms], actor=actor, reason=body.note)
-        return _grantor_out(body.key, {**_UNSET_FACTS, **fields}, [])
-
-    async def _terms_writes(self, fund_key: str, season: int, changes: TermsChange) -> list[AidWrite]:
-        """Who-pays PR 1's dual write: the current season's fund terms kept in step with a grantor write, to go in the
-        SAME operation. A grantor with no terms yet is a new outside fund (the directory holds outside funders; the
-        camp's own fund has its terms from the migration), so its first row is side outside, at the base year
-        (``plan_terms_writes``), so every season reads it."""
-        writes, _ = plan_terms_writes(
-            await self.repo.fetch_fund_terms(),
-            fund_key,
-            season,
-            changes,
-            current_season=season,
-            now=self._clock(),
-            new_side="outside",
-        )
-        return writes
-
-    async def save_grantor(self, key: str, body: GrantorSave, actor: str) -> GrantorOut:
-        season = await current_season_year(self.repo.pb)
-        # Under the season's lock, with every other writer of its fund terms (create_grantor).
-        async with season_lock(season):
-            return await self._save_grantor(key, body, actor, season)
-
-    async def _save_grantor(self, key: str, body: GrantorSave, actor: str, season: int) -> GrantorOut:
-        current = await self.repo.get_grantor(key)
-        if current is None:
-            raise FinancialAidNotFoundError(f"grantor {key!r} not found")
-        stored = _grantor_snapshot(current)
-        before = {f: stored[f] for f in GRANTOR_FIELDS}
-        after = body.model_dump(include=set(GRANTOR_FIELDS))
-        descriptions = _descriptions_by_grantor(await self.repo.fetch_sources()).get(key, [])
-        retired_at = grantor_retired_at(current)  # a retired grantor's facts can still be corrected
-        if changed_fields(before, after) == ({}, {}):
-            return _grantor_out(key, stored, descriptions, retired_at)  # nothing to write, nothing to log
-        write = AidWrite(
-            collection=AID_GRANTORS,
-            action="update",
-            year=season,
-            record_id=str(current.id),
-            before=before,
-            data={**after, "note": body.note},
-            after=after,
-            entity_id=key,
-        )
-        terms: list[AidWrite] = []
-        if after["pays_after_camp_aid"] != before["pays_after_camp_aid"]:  # pays-last lives on the season's terms
-            terms = await self._terms_writes(key, season, TermsChange(pays_last=bool(after["pays_after_camp_aid"])))
-        await self._commit([write, *terms], actor=actor, reason=body.note)
-        return _grantor_out(key, {**stored, **after}, descriptions, retired_at)
-
-    async def retire_grantor(self, key: str, body: GrantorRetireIn, actor: str) -> GrantorOut:
-        """Only once no open grant names the grantor (GrantorInUseError says how many). Owner ruling 2026-10-01
-        also required that no CampMinder description map to it; the owner superseded that half on 2026-10-14
-        ("You don't retire the individual fund. You retire the funder."). A description has exactly one funder
-        (aid_sources.grantor_key), so its descriptions stay mapped to it and history and reports still name it.
-        Retiring a retired grantor is refused (GrantorStateError) before any write, so the helper never sees a
-        no-op.
-
-        Known limit: the open-grant count is read before the write batch, and aid_grants carries no revision to
-        guard on, so a new grant racing a retire can leave a retired grantor still named. Nothing is lost
-        (history still resolves it) and unretire repairs it; with a handful of staff the window is tiny, so it is
-        accepted rather than adding revision fields."""
-        current = await self.repo.get_grantor(key)
-        if current is None:
-            raise FinancialAidNotFoundError(f"grantor {key!r} not found")
-        if grantor_retired_at(current):
-            raise GrantorStateError(f"{current.name} is already retired")
-        sources, open_grants = await asyncio.gather(
-            self.repo.fetch_sources(), self.repo.fetch_open_commitments_naming(key)
-        )
-        if open_grants:
-            raise GrantorInUseError(str(current.name), grants=len(open_grants))
-        retired_at = self._clock().astimezone(UTC).strftime("%Y-%m-%d %H:%M:%S.000Z")
-        await self._set_retired_at(current, key, retired_at, "retire", body.reason, actor)
-        descriptions = _descriptions_by_grantor(sources).get(key, [])
-        return _grantor_out(key, _grantor_snapshot(current), descriptions, retired_at)
-
-    async def unretire_grantor(self, key: str, body: GrantorRetireIn, actor: str) -> GrantorOut:
-        """Puts a retired grantor back in the pickers (development trues up the directory after the seed, and a
-        retire can be a mistake). Same permission, a reason required and logged; an active one is refused."""
-        current = await self.repo.get_grantor(key)
-        if current is None:
-            raise FinancialAidNotFoundError(f"grantor {key!r} not found")
-        if not grantor_retired_at(current):
-            raise GrantorStateError(f"{current.name} isn't retired")
-        await self._set_retired_at(current, key, "", "unretire", body.reason, actor)
-        descriptions = _descriptions_by_grantor(await self.repo.fetch_sources()).get(key, [])
-        return _grantor_out(key, _grantor_snapshot(current), descriptions)
-
-    async def _set_retired_at(
-        self, current: Any, key: str, retired_at: str, log_action: str, reason: str, actor: str
-    ) -> None:
-        season = await current_season_year(self.repo.pb)  # the directory spans seasons; log the current one
-        write = AidWrite(
-            collection=AID_GRANTORS,
-            action="update",
-            year=season,
-            record_id=str(current.id),
-            before={"retired_at": grantor_retired_at(current)},
-            data={"retired_at": retired_at, "note": reason},
-            after={"retired_at": retired_at},
-            log_action=log_action,
-            entity_id=key,
-        )
-        await self._commit([write], actor=actor, reason=reason, require_reason=True)
 
     # --- the register read (view) ------------------------------------------------
 

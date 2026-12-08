@@ -10,7 +10,6 @@ from typing import get_args
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from api.schemas.financial_aid import SourceFamily
 from api.schemas.financial_aid_money_ledger import (
     LedgerFamilyOut,
     LedgerLevelOut,
@@ -18,6 +17,7 @@ from api.schemas.financial_aid_money_ledger import (
     LedgerTotalOut,
     MoneyLedgerOut,
 )
+from api.services.financial_aid_grants_service import RESERVED_FUND_KEYS
 from api.services.financial_aid_intake_types import SessionRow
 from api.services.financial_aid_money_ledger import LedgerFilters, LedgerLevel, LedgerTotal
 from api.services.financial_aid_reconciliation import SplitPart
@@ -145,16 +145,17 @@ async def test_the_filters_narrow_each_familys_lines_before_they_are_summed() ->
     assert [(r.household_cm_id, r.in_campminder_net, r.outside_grants, r.lines) for r in household.rows] == [
         (1000001, 3000.0, 0.0, 1)
     ]
-    grants = await service.ledger(YEAR, filters=LedgerFilters(source="other_outside"))
+    grants = await service.ledger(YEAR, filters=LedgerFilters(source=FUND_A))
     assert [(r.household_cm_id, r.outside_grants) for r in grants.rows] == [(1000001, 250.0)]
     assert (grants.in_campminder_net, grants.outside_grants) == (0.0, 250.0)
 
 
-def test_the_ledgers_source_filter_takes_a_fund_key_an_old_family_or_outside() -> None:
-    """Who-pays spec §7: the Source filter is by fund key; the old family values and "outside" still pass while the
-    screen sends them (PR 3 moves the screen to funds). A value no key could be is refused at the door."""
+def test_the_ledgers_source_filter_takes_a_fund_key_outside_or_undecided() -> None:
+    """Who-pays spec §6: the Source filter is by fund key, with "outside" (the whole column) and "undecided" (the lines
+    nobody has decided), both reserved so no fund takes them. A value no key could be is refused at the door."""
+    assert {"outside", "undecided"} <= RESERVED_FUND_KEYS
     adapter: TypeAdapter[str] = TypeAdapter(LedgerSourceFilter)
-    for value in (FUND_A, "own_aid", *get_args(SourceFamily), "outside"):
+    for value in (FUND_A, "own_aid", "outside", "undecided"):
         assert adapter.validate_python(value) == value
     with pytest.raises(ValidationError):
         adapter.validate_python("Not A Key!")

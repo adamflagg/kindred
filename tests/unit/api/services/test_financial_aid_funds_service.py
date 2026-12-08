@@ -9,7 +9,6 @@ from typing import get_args
 import pytest
 
 from api.schemas.financial_aid import ProgramFamily
-from api.schemas.financial_aid_grants import GrantorCreate, GrantorSave
 from api.services.financial_aid_development_service import Grouping, group_of, pool_families
 from api.services.financial_aid_funds_service import fund_key_from_name
 from api.services.financial_aid_grants_service import RESERVED_FUND_KEYS
@@ -50,12 +49,6 @@ def test_a_name_with_no_letters_or_digits_makes_no_key() -> None:
 def test_no_fund_may_take_a_reserved_payer_the_ledgers_outside_or_a_program_family() -> None:
     assert {"not_aid", "own_aid", "outside"} <= RESERVED_FUND_KEYS
     assert set(get_args(ProgramFamily)) <= RESERVED_FUND_KEYS
-
-
-def test_the_grantor_directorys_writes_no_longer_carry_the_dropped_facts() -> None:
-    dropped = {"aliases", "full_coverage", "covers_canteen", "eligibility", "contacts"}
-    assert not dropped & set(GrantorCreate.model_fields)
-    assert not dropped & set(GrantorSave.model_fields)
 
 
 def test_a_reporting_group_is_the_families_its_pool_funds_that_season() -> None:

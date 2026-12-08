@@ -11,6 +11,7 @@ import pytest
 
 from api.services.financial_aid_development_repository import (
     DevelopmentRepository,
+    SourceRecord,
     attendance_record,
     counted_source_lines,
     person_record,
@@ -54,8 +55,9 @@ def test_a_person_without_a_birthdate_or_gender_reads_blank() -> None:
     assert (out.birthdate, out.gender_identity_name, out.gender_identity_write_in) == (None, "", "")
 
 
-def test_a_source_without_the_incentive_field_reads_need_based() -> None:
-    """Before Part C adds the field (D88), every source reads incentive false: need-based, the default."""
+def test_a_source_record_reads_none_of_the_old_classification() -> None:
+    """Who-pays PR 3: who pays a description, and its fund's label and families, are the rule's; the record reads only
+    the description and its name, so PR 4 can drop the old columns (the name falls back to the description)."""
     out = source_record(
         SimpleNamespace(
             id="src000000000001",
@@ -63,10 +65,12 @@ def test_a_source_without_the_incentive_field_reads_need_based() -> None:
             source_name="",
             description="Regional Grant",
             funder_type="outside",
+            incentive=True,
+            grantor_key="regional_fund",
             implied_program_families=["summer"],
         )
     )
-    assert (out.source_name, out.incentive, out.implied_program_families) == ("Regional Grant", False, ("summer",))
+    assert out == SourceRecord("src000000000001", "regional grant", "Regional Grant")
 
 
 def test_a_person_record_reads_the_gender_write_in_field() -> None:

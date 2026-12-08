@@ -325,24 +325,20 @@ class AidSourceRow(SourceFamilyLabelled):
     description: str
     source_name: str
     source_family: str
-    funder_type: str
-    counts_as_aid: bool
-    counts_toward_budget: bool
-    grantor_key: str
-    implied_program_families: list[str]
-    classified_by: str
+    counts_toward_budget: bool  # who pays it in the season read: its fund is on the camp's side (who-pays spec §5)
+    implied_program_families: list[str]  # its fund's program families in the season read (none for a by-request fund)
     note: str
     # Slice 3 PR-B (ask 2). The record's own facts, on every read and write echo:
     needs_group: bool = False  # D100: an outside or incentive source with no reporting group
     who_paid: WhoPaid | None = None  # D88: the camp's own money or another funder's; None while unclassified
-    incentive: bool = False  # D88's per-source flag (aid_sources.incentive); never funder_type
+    incentive: bool = False  # D88's label: its fund's, in the season read (who-pays spec §5)
     # Who pays it (who-pays spec §5): a fund's key, "not_aid" or "" (undecided); that fund's side in the season read;
     # and when the payer last changed ("" never).
     payer: str
     side: PayerSide
     decided_at: str
     # The list read only (a PATCH/PUT echo leaves these at their defaults):
-    grantor_name: str = ""  # the mapped grantor's name; "" when none is mapped
+    grantor_name: str = ""  # the name of the outside fund that pays it; "" for none
     lines: int | None = None  # with ?year=: the season's live lines this description classifies now
     amount: float | None = None  # with ?year=: their net, in aid dollars
     last_change: SourceChangeOut | None = None  # the last logged edit; None: never edited in the app

@@ -18,37 +18,9 @@ from api.schemas.source_family_labels import SourceFamilyLabelled
 GrantorKey = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60, pattern=r"^[a-z][a-z0-9_]*$")
 ]
-CoversCanteen = Literal["unknown", "yes", "no"]
 _Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 _Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)]
 _Note = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
-
-
-class GrantorFields(BaseModel):
-    """What the grantor directory's writes set. pays_after_camp_aid (D143): the grantor pays whatever the camp's award
-    leaves, so its grants never lower the award; it lives on the fund's season terms too (who-pays spec §5), and a
-    write sets the current season's. Coverage, canteen, eligibility, contacts and aliases are no longer written
-    (who-pays spec §5: not in the new model); the directory still reads them until they are dropped."""
-
-    name: _Name
-    pays_after_camp_aid: bool = False
-
-
-class GrantorCreate(GrantorFields):
-    key: GrantorKey
-    note: _Note
-
-
-class GrantorSave(GrantorFields):
-    """A whole-record save of an existing grantor; the key never changes."""
-
-    note: _Note
-
-
-class GrantorRetireIn(BaseModel):
-    """Retire or unretire a grantor (owner ruling 2026-10-01): the reason is required and logged."""
-
-    reason: _Note
 
 
 # --- Money › Funders: funds and their season terms (who-pays spec §5, §9) ------------------------------------------
@@ -151,13 +123,12 @@ class FundsResponse(BaseModel):
     funds: list[FundOut]
 
 
-class GrantorDescription(SourceFamilyLabelled):
-    """One CampMinder description mapped to the grantor, read from aid_sources (D58)."""
+class GrantorDescription(BaseModel):
+    """One CampMinder description the fund pays: a line whose payer is the fund (who-pays spec §5)."""
 
     source_id: str
     description_key: str
     description: str
-    source_family: str
 
 
 class GrantorSeasonOut(BaseModel):
@@ -169,14 +140,12 @@ class GrantorSeasonOut(BaseModel):
 
 
 class GrantorOut(BaseModel):
+    """An outside fund, as the commitment picker reads it (who-pays PR 3). `pays_after_camp_aid` is its "Pays last" in
+    the season read (its terms); aliases, coverage, canteen, eligibility and contacts are not in the new model (§5)."""
+
     key: str
     name: str
-    aliases: list[str]
-    full_coverage: bool
-    covers_canteen: CoversCanteen
     pays_after_camp_aid: bool
-    eligibility: str
-    contacts: str
     # "" while in use; when it was retired otherwise. A retired grantor is hidden from pickers and the default
     # directory list (GET /grantors?include_retired=true shows it), and kept for history.
     retired_at: str
@@ -196,7 +165,7 @@ WaitingReason = Literal["not_posted", "posted_then_reversed", "possible_match", 
 
 # Slice 3 ask 10: why a share lowers a round of its request, or why it lowers none.
 ShareOffsetOut = Literal[
-    "round", "after_offer", "not_offset_program", "not_received", "pays_after_camp_aid", "incentive", "not_priced"
+    "round", "after_offer", "not_offset_program", "not_received", "pays_after_camp_aid", "not_priced"
 ]
 
 
@@ -207,8 +176,9 @@ class RequestShareOut(BaseModel):
     that round's amount now (its decided amount while open, the amount it locked once posted, D43/D152; None while held
     or undecided, or before Round 2 exists). Otherwise `offsets` says why no round counts it: after_offer (known after
     Round 1 posted and no appeal subtracts grants, or known after the appeal: the offer stands, D43),
-    not_offset_program, not_received (the rules count received grants only), pays_after_camp_aid (D143), incentive
-    (D88), not_priced (the request can't be priced now). None on reads that don't price the season (Today, the
+    not_offset_program, not_received (the rules count received grants only), pays_after_camp_aid (D143), not_priced
+    (the request can't be priced now). There is no "incentive" reason: the incentive funder type is gone, and every
+    outside grant that doesn't pay last offsets (who-pays spec §5). None on reads that don't price the season (Today, the
     household page, and GET /grants/{year}?offsets=false)."""
 
     request_id: str

@@ -299,16 +299,16 @@ def _who_pays() -> FakeDevelopmentStore:
 
 async def test_the_sections_follow_who_pays_not_the_stamped_type() -> None:
     """A description is a funding source when an outside fund pays it in the season, the camp's own when the camp's
-    fund does, unclassified while undecided. One decided never aid stays where it was listed before (here, stamped
-    outside and naming the fund, in the fund's row): see the never-aid test below."""
+    fund does, unclassified while undecided. One decided never aid is no funding source: it is listed nowhere here,
+    whatever its stamped type said (who-pays PR 3: Money › Funders lists it under Not aid, where staff re-decide it)."""
     out = await _service(_who_pays()).funding_sources(YEAR)
     assert [(r.kind, r.name, r.section, r.editable) for r in out.rows] == [
         ("funder", "Community Fund A", "outside", True),
         ("description", "Mystery Fund", "unclassified", False),
         ("description", "Staff Discount", "camp", False),
     ]
-    assert [d.name for d in out.rows[0].descriptions] == ["Gift Card", "Town Grant"]
-    assert [(s.name, s.funder_type) for s in out.sources] == [("Gift Card", "outside"), ("Town Grant", "outside")]
+    assert [d.name for d in out.rows[0].descriptions] == ["Town Grant"]
+    assert [(s.name, s.funder_type) for s in out.sources] == [("Town Grant", "outside")]
     assert out.rows[2].descriptions[0].funder_type == "camp"
 
 
@@ -344,8 +344,7 @@ async def test_a_line_decided_never_aid_is_counted_nowhere() -> None:
         "Town Grant": (1, 200.0),
         "Mystery Fund": (1, 30.0),
         "Staff Discount": (0, 0.0),
-        "Gift Card": (0, 0.0),  # listed, as before, counting none of its lines
-    }
+    }  # the never-aid description is listed nowhere (who-pays PR 3), and none of its lines counts
 
 
 # --- a save edits the SEASON the screen shows: changed is decided against that season's terms (fix round 1, ruling i)

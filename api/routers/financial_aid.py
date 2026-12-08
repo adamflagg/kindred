@@ -104,10 +104,6 @@ from api.schemas.financial_aid_grants import (
     FundStateIn,
     FundTermsIn,
     FundTermsOut,
-    GrantorCreate,
-    GrantorOut,
-    GrantorRetireIn,
-    GrantorSave,
     GrantorsResponse,
     GrantsResponse,
     PlaceGrantsIn,
@@ -699,10 +695,6 @@ CLOSED_SEASON_OPEN_WRITES: Final[Mapping[tuple[str, str], str]] = {
             ("POST", "funds/{key}/restore"),
         )
     },
-    ("POST", "/api/financial-aid/grantors"): "funders are not year-scoped",
-    ("PUT", "/api/financial-aid/grantors/{key}"): "funders are not year-scoped",
-    ("POST", "/api/financial-aid/grantors/{key}/retire"): "funders are not year-scoped",
-    ("POST", "/api/financial-aid/grantors/{key}/unretire"): "funders are not year-scoped",
     **{
         (method, f"/api/financial-aid/rules/{{year}}/{tail}"): _RULES_LOCK
         for method, tail in (
@@ -1474,48 +1466,12 @@ async def list_grantors(
     year: int | None = Query(None, ge=2017, le=2100),
     user: AuthUser = _VIEW_OR_GRANTORS,
 ) -> GrantorsResponse:
-    # D57: view or grantors sees the directory, contacts included; edits are financial_aid.grantors.
-    # A retired grantor is left out (pickers never offer one) unless include_retired. `year` adds each grantor's
-    # live grant lines that season (Grants › Grantors' "grants / $ this season").
+    # D57: view or grantors sees the directory: the outside funds a commitment may name (who-pays PR 3). An archived
+    # fund is left out (pickers never offer one) unless include_retired. `year` reads each fund's side and pays-last
+    # in that season and adds its live grant lines there. Read-only: Money › Funders' /funds routes are the writes.
     if year is None:
         return await _grants().list_grantors(include_retired=include_retired)
     return await _grants().list_grantors(include_retired=include_retired, year=year)
-
-
-@router.post("/grantors", response_model=GrantorOut, status_code=201)
-async def create_grantor(body: GrantorCreate, user: AuthUser = _GRANTORS) -> GrantorOut:
-    try:
-        return await _grants().create_grantor(body, user.email)
-    except FinancialAidError as exc:
-        raise _grants_http(exc) from exc
-
-
-@router.put("/grantors/{key}", response_model=GrantorOut)
-async def save_grantor(key: _GrantorKeyPath, body: GrantorSave, user: AuthUser = _GRANTORS) -> GrantorOut:
-    try:
-        return await _grants().save_grantor(key, body, user.email)
-    except FinancialAidError as exc:
-        raise _grants_http(exc) from exc
-
-
-@router.post("/grantors/{key}/retire", response_model=GrantorOut)
-async def retire_grantor(key: _GrantorKeyPath, body: GrantorRetireIn, user: AuthUser = _GRANTORS) -> GrantorOut:
-    """409 while an open grant names it (the detail counts them; `descriptions` stays in it, always 0), or when it
-    is already retired; nothing is written or logged then. Its CampMinder descriptions don't block it and stay
-    mapped to it (owner ruling 2026-10-14, superseding the description half of 2026-10-01)."""
-    try:
-        return await _grants().retire_grantor(key, body, user.email)
-    except FinancialAidError as exc:
-        raise _grants_http(exc) from exc
-
-
-@router.post("/grantors/{key}/unretire", response_model=GrantorOut)
-async def unretire_grantor(key: _GrantorKeyPath, body: GrantorRetireIn, user: AuthUser = _GRANTORS) -> GrantorOut:
-    """409 when it isn't retired."""
-    try:
-        return await _grants().unretire_grantor(key, body, user.email)
-    except FinancialAidError as exc:
-        raise _grants_http(exc) from exc
 
 
 # --- Money › Funders: who pays each line, the funds, and their terms for a season (who-pays spec §5, §9) ------------

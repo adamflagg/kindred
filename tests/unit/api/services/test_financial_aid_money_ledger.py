@@ -304,7 +304,7 @@ def test_the_filters_keep_lines_by_source_program_and_level() -> None:
 
     assert kept(LedgerFilters()) == {9001, 9002, 9101}
     assert kept(LedgerFilters(level="household")) == {9002}
-    assert kept(LedgerFilters(source="other_outside")) == {9101}
+    assert kept(LedgerFilters(source=FUND_A)) == {9101}
     assert kept(LedgerFilters(program="summer")) == {9001}  # placed on Emma's summer request; the others name none
 
 
@@ -321,9 +321,10 @@ def test_the_columns_are_who_pays_sides_never_the_stamped_family() -> None:
     assert (row.in_campminder_net, row.outside_grants) == (Decimal(1500), Decimal(250))
 
 
-def test_the_source_filter_keeps_a_fund_and_still_the_old_families() -> None:
-    """The Source filter by fund key (who-pays spec §7); the old family values and "outside" keep working while the
-    screen still sends them (PR 3 moves it to funds)."""
+def test_the_source_filter_keeps_a_fund_the_outside_column_or_the_undecided_lines() -> None:
+    """Who-pays spec §6 (PR 3): the Source filter is by fund key. "outside" is the whole Outside grants column and
+    "undecided" the lines nobody has decided who pays (both reserved fund keys). The sync's stamped family is no
+    filter value any more: a family key keeps nothing."""
     store = _johnsons()
     on_emma = seed_line(store, 9001, "1500")
     placed = SeasonLedger(by_request={EMMA: (on_emma,)}, read=True)
@@ -341,9 +342,10 @@ def test_the_source_filter_keeps_a_fund_and_still_the_old_families() -> None:
     assert kept(LedgerFilters(source=OWN_AID)) == {9001}
     assert kept(LedgerFilters(source=FUND_A)) == {9101}
     assert kept(LedgerFilters(source=FUND_B)) == {9102}
-    assert kept(LedgerFilters(source="named_fund")) == {9102}
-    assert kept(LedgerFilters(source="camp_fa")) == {9001}
     assert kept(LedgerFilters(source="outside")) == {9101, 9102, 9103}
+    assert kept(LedgerFilters(source="undecided")) == {9103}
+    assert kept(LedgerFilters(source="named_fund")) == set()
+    assert kept(LedgerFilters(source="camp_fa")) == set()
 
 
 def test_the_lines_behind_a_total_sum_a_split_lines_parts_and_keep_a_reversed_line() -> None:

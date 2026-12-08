@@ -143,13 +143,6 @@ class NamedSource(NamedTuple):
     source_id: str
 
 
-def needs_group(source: Any) -> bool:
-    """D100 by the OLD fields: an outside (or still-incentive) source with no reporting group (no implied program
-    family). No reader uses it now (who-pays PR 2): every one reads the who-pays rule's LineMeaning.needs_group (the
-    fund's group in the season). It goes with the old fields in PR 4."""
-    return str(source.funder_type) in GRANT_FUNDER_TYPES and not list(source.implied_program_families or [])
-
-
 def who_paid(side: Side) -> WhoPaid | None:
     """D88's "who paid", from the side who pays the description (who-pays spec §5): the camp's own money, or another
     funder's; None while nobody has decided, or when it is decided never aid."""
@@ -338,16 +331,12 @@ def source_row(s: Any, meaning: LineMeaning) -> AidSourceRow:
         description=str(s.description or ""),
         source_name=str(s.source_name or ""),
         source_family=str(s.source_family),
-        funder_type=str(s.funder_type),
-        counts_as_aid=bool(s.counts_as_aid),
-        counts_toward_budget=bool(s.counts_toward_budget),
-        grantor_key=str(getattr(s, "grantor_key", "") or ""),
-        implied_program_families=list(s.implied_program_families or []),
-        classified_by=str(s.classified_by),
+        counts_toward_budget=meaning.counts_toward_budget,
+        implied_program_families=sorted(meaning.program_families),
         note=str(s.note or ""),
         needs_group=meaning.needs_group,
         who_paid=who_paid(meaning.side),
-        incentive=bool(getattr(s, "incentive", False)),
+        incentive=meaning.incentive,
         payer=str(getattr(s, "payer", "") or ""),
         side=meaning.side,
         decided_at=str(getattr(s, "decided_at", "") or ""),
@@ -460,8 +449,13 @@ class FinancialAidLedgerService:
         )
         rows: list[AidSourceRow] = []
         for s in sources:
-            row = source_row(s, payers.meaning(str(s.description_key), season))
-            update: dict[str, Any] = {"grantor_name": names.get(row.grantor_key, ""), "last_change": last.get(row.id)}
+            meaning = payers.meaning(str(s.description_key), season)
+            row = source_row(s, meaning)
+            # the outside fund that pays it, by its payer (who-pays spec §5); "" for none
+            update: dict[str, Any] = {
+                "grantor_name": names.get(meaning.grantor_key, ""),
+                "last_change": last.get(row.id),
+            }
             if year is not None:
                 lines, amount = counted.get(row.description_key, (0, _ZERO))
                 update |= {"lines": lines, "amount": money(amount)}
