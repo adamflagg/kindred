@@ -105,6 +105,7 @@ from bunking.financial_aid.reports.history import ReportedFigure
 from bunking.financial_aid.reports.recipients import SUMMER_AID_FAMILIES, OutsideCredit, sheet_ages
 from bunking.financial_aid.reports.zips import HouseholdAddress, ZipRow, ZipTable, every_camper, with_aid
 from bunking.financial_aid.rules import AidRules, resolve_program
+from bunking.financial_aid.rules.lookup import PARENT_PROGRAM_TYPES
 from bunking.financial_aid.rules.schema import SectionName
 
 FIRST_DEVELOPMENT_SEASON: Final = 2022  # §9.4: columns are seasons from 2022
@@ -275,7 +276,15 @@ def grouping(
     for cm_id, session in by_id.items():
         session_type = session.session_type
         family = PROGRAM_FAMILY_BY_SESSION_TYPE.get(session_type, "other")
-        key = resolve_program(document, cm_id, session_type, ag_parent=ag_parent_of(session, by_id)) or linked(session)
+        # An AG / Adult Reg session takes its parent's program (resolve_program's PARENT_PROGRAM_TYPES), through the
+        # link too: a renamed parent's counterparts decide before the session's own, which may sit under parents in
+        # different programs.
+        parent = by_id.get(session.parent_cm_id) if session_type in PARENT_PROGRAM_TYPES else None
+        key = (
+            resolve_program(document, cm_id, session_type, ag_parent=ag_parent_of(session, by_id))
+            or (linked(parent) if parent is not None else None)
+            or linked(session)
+        )
         program = document.programs[key] if key is not None else None
         if program is None or not program.open_to_aid:
             continue
@@ -988,8 +997,8 @@ class FinancialAidDevelopmentService:
             budget = first.document.budget.total if first is not None else None
             if season_year == year and season.rules is None:
                 borrowed = await self._groups_from(year)
-            document = borrowed if borrowed is not None and season_year == year else None
-            native = await self._native(season, payers, budget=budget, borrowed=document)
+            follows = borrowed if borrowed is not None and season_year == year else None
+            native = await self._native(season, payers, budget=budget, borrowed=follows)
             natives[season_year], latest = native.column, native.grouping
             if column is not None and column.season == season_year:
                 past = await self._decisions.past_season(season_year, column.as_of, "campminder")
@@ -997,7 +1006,7 @@ class FinancialAidDevelopmentService:
                 passed = budget if _budget_passed_by(first, column.as_of) else None
                 dated[(season_year, column.as_of)] = (
                     await self._native(
-                        past, payers, as_of=column.as_of, register=season.register, budget=passed, borrowed=document
+                        past, payers, as_of=column.as_of, register=season.register, budget=passed, borrowed=follows
                     )
                 ).column
         reported = [
@@ -1027,9 +1036,9 @@ class FinancialAidDevelopmentService:
         if borrowed is not None and latest.groups:
             # A past season will never get rules of its own, so it never says "until ... approved".
             reason = (
-                f"Groups follow {borrowed[0]}'s rules ({year} has no rules of its own)"
-                if borrowed[0] > year
-                else f"Groups follow {borrowed[0]}'s rules until {year}'s are approved"
+                f"Groups follow {borrowed.year}'s rules ({year} has no rules of its own)"
+                if borrowed.year > year
+                else f"Groups follow {borrowed.year}'s rules until {year}'s are approved"
             )
             not_built.append(NotBuiltOut(figure=GROUPS_FROM, reason=reason))
         if waiting := sorted(season for season, found in ages.items() if found is None):

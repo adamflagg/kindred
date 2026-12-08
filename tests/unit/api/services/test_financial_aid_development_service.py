@@ -1592,3 +1592,25 @@ async def test_a_past_report_groups_its_own_renamed_sessions_into_the_next_appro
         ("weekend_pool", "families"),
         ("bmitzvah_pool", "campers"),
     ]
+
+
+async def test_a_past_ag_session_under_a_renamed_parent_takes_the_program_its_parent_links_to() -> None:
+    """The AG rule (resolve_program's PARENT_PROGRAM_TYPES: an AG session takes its parent session's program) holds
+    through the link. In the rules season the summer group's AG sessions sit under parents in different programs
+    (one summer, one closed to aid), so an AG matched by its own group and type has no single answer; a renamed AG
+    session takes whatever its renamed parent links to instead of dropping out while its parent counts."""
+    rules = with_lever(_ids_only_rules(), "programs.other.session_cm_ids", [1000402, 1000302, 1000901])
+    counterparts = [
+        *_rules_season_sessions(),
+        SessionRow(1000901, "Staff Session", "main", group_cm_id=9008),  # its own group, closed to aid
+        SessionRow(1000905, "All-Gender Cabin (staff)", "ag", parent_cm_id=1000901, group_cm_id=SUMMER_GROUP),
+    ]
+    past = [
+        SessionRow(2000101, "Session 2 (old name)", "main", group_cm_id=SUMMER_GROUP),
+        SessionRow(
+            2000103, "All-Gender Cabin-Session 2 (old name)", "ag", parent_cm_id=2000101, group_cm_id=SUMMER_GROUP
+        ),
+    ]
+    found = grouping(rules, past, counterparts=counterparts)
+    assert found.by_session[2000101] == "camp_pool"
+    assert found.by_session[2000103] == "camp_pool"
