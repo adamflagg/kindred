@@ -106,51 +106,81 @@ class LineMeaning:
     fund: Fund | None
     terms: FundTerms | None
 
-    @property
-    def counts_as_aid(self) -> bool:
-        return self.side in ("camp", "outside")
-
-    @property
-    def counts_toward_budget(self) -> bool:
-        return self.side == "camp"
-
-    @property
-    def pays_last(self) -> bool:
-        return self.terms is not None and self.terms.pays_last
-
-    @property
-    def offsets_award(self) -> bool:
-        return self.side == "outside" and not self.pays_last
-
-    @property
-    def incentive(self) -> bool:
-        return self.terms is not None and self.terms.incentive
-
-    @property
-    def by_request(self) -> bool:
-        return self.terms is not None and self.terms.by_request
-
-    @property
-    def program_families(self) -> frozenset[str]:
-        if self.terms is None or self.terms.by_request:
-            return frozenset()
-        return self.terms.program_families
-
-    @property
-    def needs_group(self) -> bool:
-        return self.side == "outside" and not self.program_families
-
-    @property
-    def grantor_key(self) -> str:
-        return self.payer if self.side == "outside" else ""
-
-    @property
-    def aid_form_question(self) -> str:
-        return self.terms.aid_form_question if self.terms is not None else ""
+    # What the line means follows from those four, and is worked out once, by `line_meaning` (every LineMeaning is made
+    # there). Fields, not properties: mutmut never mutates a decorated function, so the aid mutation gate
+    # (scripts/ci/mutation_gate.py) can only check the rule in the module-level helpers `line_meaning` calls.
+    counts_as_aid: bool
+    counts_toward_budget: bool
+    pays_last: bool
+    offsets_award: bool  # an outside grant whose fund doesn't pay last
+    incentive: bool
+    by_request: bool
+    program_families: frozenset[str]  # none for a by-request fund
+    needs_group: bool  # outside, with no program families
+    grantor_key: str  # the payer when an outside fund pays
+    aid_form_question: str
 
 
-_UNDECIDED_MEANING: Final = LineMeaning(UNDECIDED, "undecided", None, None)
-_NOT_AID_MEANING: Final = LineMeaning(NOT_AID, "not_aid", None, None)
+def line_meaning(payer: str, side: Side, fund: Fund | None, terms: FundTerms | None) -> LineMeaning:
+    """The one place a LineMeaning is made: `payer`, `side`, `fund` and `terms`, and what follows from them."""
+    return LineMeaning(
+        payer=payer,
+        side=side,
+        fund=fund,
+        terms=terms,
+        counts_as_aid=_counts_as_aid(side),
+        counts_toward_budget=_counts_toward_budget(side),
+        pays_last=_pays_last(terms),
+        offsets_award=_offsets_award(side, terms),
+        incentive=_incentive(terms),
+        by_request=_by_request(terms),
+        program_families=_program_families(terms),
+        needs_group=_needs_group(side, terms),
+        grantor_key=_grantor_key(payer, side),
+        aid_form_question=_aid_form_question(terms),
+    )
+
+
+def _counts_as_aid(side: Side) -> bool:
+    return side in ("camp", "outside")
+
+
+def _counts_toward_budget(side: Side) -> bool:
+    return side == "camp"
+
+
+def _pays_last(terms: FundTerms | None) -> bool:
+    return terms is not None and terms.pays_last
+
+
+def _offsets_award(side: Side, terms: FundTerms | None) -> bool:
+    return side == "outside" and not _pays_last(terms)
+
+
+def _incentive(terms: FundTerms | None) -> bool:
+    return terms is not None and terms.incentive
+
+
+def _by_request(terms: FundTerms | None) -> bool:
+    return terms is not None and terms.by_request
+
+
+def _program_families(terms: FundTerms | None) -> frozenset[str]:
+    if terms is None or terms.by_request:
+        return frozenset()
+    return terms.program_families
+
+
+def _needs_group(side: Side, terms: FundTerms | None) -> bool:
+    return side == "outside" and not _program_families(terms)
+
+
+def _grantor_key(payer: str, side: Side) -> str:
+    return payer if side == "outside" else ""
+
+
+def _aid_form_question(terms: FundTerms | None) -> str:
+    return terms.aid_form_question if terms is not None else ""
 
 
 class PayerIndex:
@@ -185,18 +215,18 @@ class PayerIndex:
     def meaning(self, description_key: str, year: int) -> LineMeaning:
         payer = self._payers.get(description_key, UNDECIDED)
         if payer == UNDECIDED:
-            return _UNDECIDED_MEANING
+            return line_meaning(UNDECIDED, "undecided", None, None)
         if payer == NOT_AID:
-            return _NOT_AID_MEANING
+            return line_meaning(NOT_AID, "not_aid", None, None)
         fund = self._funds.get(payer)
         if fund is None:
             self._warn_once(payer, year, "aid payer %r names no fund (season %s); reading it as undecided")
-            return LineMeaning(payer, "undecided", None, None)
+            return line_meaning(payer, "undecided", None, None)
         terms = self.fund_terms(payer, year)
         if terms is None:
             self._warn_once(payer, year, "aid fund %r has no terms in or before %s; reading it as undecided")
-            return LineMeaning(payer, "undecided", None, None)
-        return LineMeaning(payer, terms.side, fund, terms)
+            return line_meaning(payer, "undecided", None, None)
+        return line_meaning(payer, terms.side, fund, terms)
 
     def _warn_once(self, payer: str, year: int, message: str) -> None:
         if (payer, year) not in self._warned:

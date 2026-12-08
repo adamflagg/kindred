@@ -169,6 +169,38 @@ def test_an_undecided_meaning_from_a_bad_payer_keeps_the_key() -> None:
     assert no_terms.terms is None
 
 
+def test_a_by_request_fund_has_no_families_even_when_its_terms_list_some() -> None:
+    index = _index([_terms(OWN, 2027, side="camp", by_request=True, program_families=frozenset({"overnight"}))])
+    m = index.meaning("own line", 2027)
+    assert m.terms is not None
+    assert m.terms == index.fund_terms(OWN, 2027)  # the season's own row, carried on the meaning
+    assert m.by_request
+    assert m.program_families == frozenset()  # by request: it reports under each request's program, never a list
+
+
+def test_a_fund_that_is_not_by_request_says_so_and_an_undecided_line_asks_no_form_question() -> None:
+    need = _index().meaning("need line", YEAR)
+    assert not need.by_request
+    assert need.program_families == frozenset({"overnight"})
+    undecided = _index().meaning("undecided line", YEAR)
+    assert (undecided.aid_form_question, undecided.by_request, undecided.pays_last) == ("", False, False)
+    assert not undecided.incentive
+    assert undecided.grantor_key == ""
+    assert not undecided.offsets_award
+
+
+def test_a_bad_payers_warning_names_the_season_it_was_read_in(caplog: pytest.LogCaptureFixture) -> None:
+    index = _index()
+    with caplog.at_level(logging.WARNING):
+        index.meaning("orphan line", YEAR)
+        index.meaning("orphan line", YEAR + 1)  # another season: its own warning, naming that season
+        index.meaning("need line", YEAR - 1)
+    messages = [r.getMessage() for r in caplog.records]
+    assert f"aid payer 'community_fund_missing' names no fund (season {YEAR}); reading it as undecided" in messages
+    assert f"aid payer 'community_fund_missing' names no fund (season {YEAR + 1}); reading it as undecided" in messages
+    assert f"aid fund '{NEED}' has no terms in or before {YEAR - 1}; reading it as undecided" in messages
+
+
 def test_each_bad_payer_and_year_warns_once_per_index(caplog: pytest.LogCaptureFixture) -> None:
     index = _index()
     with caplog.at_level(logging.WARNING):

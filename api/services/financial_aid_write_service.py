@@ -55,7 +55,7 @@ from api.services.financial_aid_repository import FinancialAidRepository
 from api.services.lodging_cache_warm import current_season_year
 from bunking.financial_aid.change_diff import changed_fields
 from bunking.financial_aid.change_log import AidWrite, AidWriteConflictError, commit_aid_writes, race_conflict
-from bunking.financial_aid.payer import NOT_AID, OWN_AID_KEY, UNDECIDED, payer_from_legacy
+from bunking.financial_aid.payer import NOT_AID, OWN_AID_KEY, UNDECIDED, PayerIndex, payer_from_legacy
 from bunking.pocketbase_batch import MAX_BATCH_REQUESTS, BatchRequestFailedError
 
 # A bulk load is ONE atomic operation: each changed row is two batch requests
@@ -412,11 +412,12 @@ class FinancialAidWriteService:
             commit_aid_writes, self.repo.pb, [write], actor=actor, reason=reason, require_reason=True
         )
 
-    def _source_target_problem(self, key: str, sources: dict[str, Any]) -> str | None:
-        target = sources.get(key)
-        if target is None:
+    def _source_target_problem(self, key: str, sources: dict[str, Any], payers: PayerIndex, year: int) -> str | None:
+        """Why `key` can't be a Reclassify target: it must be a description who pays decides is aid in `year` (a fund
+        pays it; who-pays spec §7), as To place's Reclassify checks it, never the description's old per-line fields."""
+        if key not in sources:
             return f"source {key!r} is not in aid_sources"
-        if target.classified_by == "unclassified" or not target.counts_as_aid:
+        if not payers.meaning(key, year).counts_as_aid:
             return f"source {key!r} is not classified as aid"
         return None
 
@@ -424,6 +425,7 @@ class FinancialAidWriteService:
         postings = await self.repo.fetch_posting_transaction_ids(body.year)
         sessions = await self.repo.fetch_session_ids(body.year)
         sources = {str(s.description_key): s for s in await self.repo.fetch_sources()}
+        payers = await self.repo.fetch_payer_index()
         existing = {int(o.transaction_cm_id): o for o in await self.repo.fetch_overrides(body.year)}
         result = BulkLoadResult(year=body.year, dry_run=body.dry_run)
         writes: list[AidWrite] = []
@@ -445,7 +447,7 @@ class FinancialAidWriteService:
                 )
                 continue
             target = normalize_aid_label(row.source_key_override) if row.source_key_override else ""
-            if target and (problem := self._source_target_problem(target, sources)):
+            if target and (problem := self._source_target_problem(target, sources, payers, body.year)):
                 result.rejected.append(LoadRejection(transaction_cm_id=row.transaction_cm_id, reason=problem))
                 continue
             payload: dict[str, Any] = {

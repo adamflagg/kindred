@@ -27,7 +27,7 @@ from api.services.financial_aid_ledger_service import FinancialAidNotFoundError,
 from api.services.financial_aid_write_service import FinancialAidWriteService
 from bunking.financial_aid.change_log import CONFLICT_MESSAGE, AidWrite, AidWriteConflictError, commit_aid_writes
 from bunking.pocketbase_batch import BatchRequest, BatchRequestFailedError, BatchResult
-from tests.unit.api.services.decisions_fakes import FUND_B, who_pays_index
+from tests.unit.api.services.decisions_fakes import FUND_A, FUND_B, OWN_AID, who_pays_index
 
 ACTOR = "finance@example.com"
 SOURCE_ID = "src000000000001"
@@ -379,6 +379,16 @@ def _override_repo(existing: list[SimpleNamespace] | None = None) -> MagicMock:
         ]
     )
     repo.fetch_overrides = AsyncMock(return_value=existing or [])
+    # Who pays each description (who-pays spec §5), agreeing with the old fields above.
+    repo.fetch_payer_index = AsyncMock(
+        return_value=who_pays_index(
+            {
+                "example camp financial assistance": OWN_AID,
+                "outside program award (reclassified)": FUND_A,
+                "mystery grant": "",
+            }
+        )
+    )
     return repo
 
 
@@ -495,6 +505,36 @@ async def test_a_reclassify_only_override_must_name_a_classified_aid_source() ->
         (9006, "source 'no such source' is not in aid_sources"),
         (9001, "source 'mystery grant' is not classified as aid"),
     ]
+
+
+@pytest.mark.asyncio
+async def test_a_reclassify_target_is_checked_by_who_pays_it_as_to_place_checks_it() -> None:
+    """The bulk load's Reclassify target is a description who pays decides is aid (who-pays spec §7, as To place's
+    Reclassify checks it), never the description's old per-line fields: an old "outside, counts" line no fund pays is
+    undecided, and a description the old fields never classified is aid once a fund pays it."""
+    repo = _override_repo()
+    repo.fetch_payer_index = AsyncMock(
+        return_value=who_pays_index({"outside program award (reclassified)": "", "mystery grant": FUND_A})
+    )
+    service, spy = _service(repo)
+    body = OverrideBulkLoad(
+        year=2026,
+        source="staff",
+        reason="Reclassified by who pays",
+        rows=[
+            OverrideRow(transaction_cm_id=9005, source_key_override="Outside Program Award (reclassified)"),
+            OverrideRow(transaction_cm_id=9006, source_key_override="mystery grant"),
+        ],
+    )
+
+    got = await service.load_overrides(body, ACTOR)
+
+    assert [(r.transaction_cm_id, r.reason) for r in got.rejected] == [
+        (9005, "source 'outside program award (reclassified)' is not classified as aid"),
+    ]
+    [write] = spy.writes
+    assert write.after is not None
+    assert write.after["source_key_override"] == "mystery grant"
 
 
 @pytest.mark.asyncio
