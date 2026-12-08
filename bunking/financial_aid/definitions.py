@@ -571,7 +571,7 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
         term="Three facts",
         text=(
             "Three facts: every source is listed by name with who paid ({camp} or another funder), whether it is an "
-            "incentive or need-based (a flag set on each source), and the source itself. Each outside "
+            "incentive or need-based (the label on its funder), and the source itself. Each outside "
             "source names its reporting group, one of the season's budget pools."
         ),
         spec="§5.7",
@@ -636,28 +636,39 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
         key="outside_grants_ledger",
         term="Outside grants",
         text=(
-            "Outside grants: every other funder's lines, net of reversals, including lines not classified yet. "
-            "Outside money is never Posted."
+            "Outside grants: every other funder's lines, net of reversals, including lines nobody has decided who pays "
+            "yet. Outside money is never Posted."
         ),
         spec="§5.5",
         rulings=("D26", "D58"),
     ),
+    # Money › Funders (who-pays spec §6, PR 3): the approved mock's three notes (money-funders-reorg.html).
     Definition(
-        key="funder",
-        term="Funder",
+        key="who_pays",
+        term="Who pays",
         text=(
-            "Funder: Camp is the camp's own aid. Each other header is an outside funder with its terms, eligibility "
-            'and contacts; "No funder yet" comes last.'
+            "Who pays: {camp}'s own aid programs, an outside funder, or Not aid. It is the one thing decided per "
+            "CampMinder line; whether it counts as aid, toward the budget, and lowers awards all follow from it."
         ),
         spec="§5.7",
         rulings=("D88", "D100"),
     ),
     Definition(
-        key="incentive",
-        term="Incentive or need-based",
-        text="Incentive or need-based: a flag on each description, never the funder type.",
+        key="group_and_label",
+        term="Reporting group and Label",
+        text=(
+            "Reporting group and Label: set once on the funder; its line names follow. The label is for Development's "
+            "report only."
+        ),
         spec="§5.7",
-        rulings=("D88",),
+        rulings=("D88", "D95", "D100"),
+    ),
+    Definition(
+        key="lines_this_season",
+        term="Lines this season",
+        text="Lines this season: live CampMinder lines and their net; reversed lines are left out.",
+        spec="§5.5",
+        rulings=("D58", "D74"),
     ),
     # Money › Grants (final UX 10-09, star 5; design-language section 12): the mock's five short notes. Cancelled and
     # Not counted lost their columns, so their notes say how the mark reads. These keys are on no other surface.
@@ -711,27 +722,6 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
         spec="§8.2",
         rulings=("D55", "D142"),
     ),
-    # Money › Sources (slice 3; PENDING OWNER, owner question 4). The three facts are #2967's source_facts.
-    Definition(
-        key="reporting_group",
-        term="Reporting group",
-        text=(
-            "Reporting group: the budget pool an outside source funds; household-level grant lines follow it. An "
-            "outside source with no programs set needs a group."
-        ),
-        spec="§8.1",
-        rulings=("D95", "D100", "D159"),
-    ),
-    Definition(
-        key="source_lines",
-        term="Lines this season",
-        text=(
-            "Lines this season: the season's live CampMinder lines a description classifies, counting any line "
-            "reclassified in To place, and their net. Reversed lines are left out."
-        ),
-        spec="§5.5",
-        rulings=("D58", "D74"),
-    ),
     # Grants (slice 3; PENDING OWNER, owner question 4).
     Definition(
         key="expected_grant",
@@ -747,10 +737,10 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
     ),
     Definition(
         key="last_dollar",
-        term="Pays after camp aid",
+        term="Pays last",
         text=(
-            "Pays after camp aid: a full-cost grantor that fills whatever {camp}'s award left, last. The calculator "
-            "never subtracts its grant from the award, but the family's share does."
+            "Pays last: {camp} awards first and this funder covers what's left. The calculator never subtracts its "
+            "grant from the award, but the family's share does."
         ),
         spec="§5.8",
         rulings=("D143", "D150"),
@@ -987,7 +977,7 @@ SURFACES: Final[Mapping[str, tuple[str, ...]]] = {
     "season-scenarios": ("scenario_spend", "scenario_remaining", "scenario_projected", "scenario_below_the_line"),
     "money-ledger": ("in_campminder_net", "outside_grants_ledger"),
     "money-to-place": ("not_yet_in_campminder", "to_place_suggestion", "placement_tick", "posted"),
-    "money-sources": ("funder", "incentive", "reporting_group", "source_lines"),  # Money › Funders
+    "money-sources": ("who_pays", "group_and_label", "lines_this_season"),  # Money › Funders
     "grants": ("register_amount", "register_offsets", "register_stands", "register_cancelled", "register_not_counted"),
     "reports-statistics": (
         "apps",

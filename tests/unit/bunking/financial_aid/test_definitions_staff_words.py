@@ -38,7 +38,7 @@ def test_no_definition_term_carries_an_internal_id() -> None:
 
 def test_three_facts_names_the_flag_in_plain_english() -> None:
     text = BY_KEY["source_facts"].text
-    assert "a flag set on each source" in text
+    assert "the label on its funder" in text  # who-pays spec §5: the label moved to the fund
     assert "funder_type" not in text
 
 

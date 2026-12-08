@@ -75,7 +75,7 @@ TodayKey = Literal[
     "cancel_reason",
     "to_place",
     "grants",
-    "late_full_coverage",
+    "late_outside_grant",
     # finance (financial_aid.rules)
     "pending_approval",
     "rules_sections",
@@ -85,11 +85,9 @@ TodayKey = Literal[
     "sources",
     "intake",
     "equity_field_never_true",
-    # development (financial_aid.grantors or .summary), spec 2026-10-10 §5.1
-    "no_contact",
-    "no_eligibility",
+    # development (financial_aid.grantors or .summary), spec 2026-10-10 §5.1; who-pays spec §6 (PR 3)
+    "needs_decision",
     "needs_group",
-    "no_grantor",
 ]
 TodayItemKind = Literal["requests", "grants", "sections", "descriptions", "fields", "lines", "funders", "campers"]
 
@@ -127,7 +125,7 @@ class TodayNextUpOut(BaseModel):
 class TodayLineOut(BaseModel):
     """One queue's dense line: "5 fam · 7 req", its reasons inline, and Open › to the view that lists
     exactly these rows. `families` is None where a line has no family (rules sections, descriptions).
-    A line that is no Requests view (late_full_coverage, intake) names its `request_ids`.
+    A line that is no Requests view (late_outside_grant, intake) names its `request_ids`.
     Reasons need not sum to `items`: a request Not reconciled on two payer shares counts once in items and
     under each share's state."""
 

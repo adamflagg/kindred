@@ -21,9 +21,8 @@ def test_slice_3s_three_surfaces_number_their_notes_in_this_order() -> None:
         "placement_tick",
         "posted",
     )
-    # Slice 3 (10-08): Money › Funders (Sources folded in) renders "Grants this season"; Money › Grants never did.
-    # Final audit: Funders explains its own four columns (the mock's notes); "Grants this season" is not one of them.
-    assert SURFACES.get("money-sources") == ("funder", "incentive", "reporting_group", "source_lines")
+    # Who-pays spec §6 (PR 3): Money › Funders carries the approved mock's three notes (money-funders-reorg.html).
+    assert SURFACES.get("money-sources") == ("who_pays", "group_and_label", "lines_this_season")
     # Final audit: the Register's five columns (Expected was cut, so its note goes); the Ledger names its Outside grants.
     assert SURFACES.get("grants") == (
         "register_amount",
@@ -42,12 +41,12 @@ def test_the_ledger_and_register_notes_say_what_the_mock_says() -> None:
         "In CampMinder (net): the family's live camp-aid lines this season, after any reclassifying, net of "
         "reversals. It isn't Posted; the tie-out line shows the gap."
     )
+    # Who-pays spec §6: "not classified" is "nobody has decided who pays" now; the column still holds those lines.
     assert _text("outside_grants_ledger") == (
-        "Outside grants: every other funder's lines, net of reversals, including lines not classified yet. "
-        "Outside money is never Posted."
+        "Outside grants: every other funder's lines, net of reversals, including lines nobody has decided who pays "
+        "yet. Outside money is never Posted."
     )
     assert "never typed" in _text("register_cancelled")
-    assert _text("funder").startswith("Funder:")
 
 
 def test_the_grants_notes_are_the_final_mocks_five_short_notes() -> None:
@@ -80,33 +79,33 @@ def test_the_grants_notes_are_the_final_mocks_five_short_notes() -> None:
     assert len(SURFACES["grants"]) <= 6  # design-language section 12: six notes at most
 
 
-def test_the_reporting_group_note_no_longer_points_at_today() -> None:
-    assert "on Today" not in _text("reporting_group")
-
-
-def test_funders_notes_are_the_final_mocks_four_short_ones() -> None:
-    """Final UX (owner 10-09, star 5; design-language section 12; money-funders.html): Money > Funders' four notes are
-    the mock's shorter words, with no per-surface sentence trailing the table. The meanings are unchanged (D88, D100,
-    D58, D74). These four keys are on no other surface, so no other page's notes change. "Changing it re-places
-    household-level lines" left note 3: the editor shows the server's GROUP_CHANGE_WARNING at the moment it applies."""
-    assert _text("funder") == (
-        "Funder: Camp is the camp's own aid. Each other header is an outside funder with its terms, eligibility and "
-        'contacts; "No funder yet" comes last.'
+def test_funders_notes_are_the_approved_mocks_three() -> None:
+    """Who-pays spec §6 (PR 3; money-funders-reorg.html): Money › Funders' three notes. The old four (Funder with "No
+    funder yet", the per-description incentive flag, Reporting group, Lines this season) described fields the new
+    model drops. The camp is named by the {camp} placeholder, filled from branding when served."""
+    assert _text("who_pays") == (
+        "Who pays: {camp}'s own aid programs, an outside funder, or Not aid. It is the one thing decided per "
+        "CampMinder line; whether it counts as aid, toward the budget, and lowers awards all follow from it."
     )
-    assert _text("incentive") == "Incentive or need-based: a flag on each description, never the funder type."
-    assert _text("reporting_group") == (
-        "Reporting group: the budget pool an outside source funds; household-level grant lines follow it. An outside "
-        "source with no programs set needs a group."
+    assert _text("group_and_label") == (
+        "Reporting group and Label: set once on the funder; its line names follow. The label is for Development's "
+        "report only."
     )
-    assert _text("source_lines") == (
-        "Lines this season: the season's live CampMinder lines a description classifies, counting any line "
-        "reclassified in To place, and their net. Reversed lines are left out."
+    assert _text("lines_this_season") == (
+        "Lines this season: live CampMinder lines and their net; reversed lines are left out."
     )
-    owners = [
-        s for s, keys in SURFACES.items() if {"funder", "incentive", "reporting_group", "source_lines"} & set(keys)
-    ]
+    owners = [s for s, keys in SURFACES.items() if {"who_pays", "group_and_label", "lines_this_season"} & set(keys)]
     assert owners == ["money-sources"]
-    assert len(SURFACES["money-sources"]) <= 6  # design-language section 12: six notes at most
+    for gone in ("funder", "incentive", "reporting_group", "source_lines"):
+        assert gone not in BY_KEY, gone
+
+
+def test_the_pays_last_help_says_pays_last() -> None:
+    """Who-pays spec §5: the funder's "Pays last" (the screen's word for pays_after_camp_aid)."""
+    definition = BY_KEY["last_dollar"]
+    assert definition.term == "Pays last"
+    assert "{camp} awards first" in definition.text
+    assert "full-cost" not in definition.text
 
 
 def test_to_place_notes_say_what_the_final_mock_says() -> None:
@@ -141,16 +140,6 @@ def test_no_note_says_tick_or_awaiting_tonights_sync() -> None:
 def test_expected_is_never_a_grant_and_a_season_counts_no_commitment() -> None:
     assert "never a grant" in _text("expected_grant")  # D56
     assert "commitment not yet in CampMinder are left out" in _text("grantor_season")  # owner question 3's default
-
-
-def test_a_reporting_group_change_re_places_every_households_household_level_lines() -> None:
-    """The ledger narrows a household-level line by group for every household (_sole_camper), as the shipped
-    GROUP_CHANGE_WARNING says; the note claims no narrower scope."""
-    text = _text("reporting_group")
-    # Final UX (money-funders.html note 3): the sentence about re-placing moved to the editor, which shows the
-    # server's own GROUP_CHANGE_WARNING when the group moves; the note keeps the claim "household-level lines follow it".
-    assert "household-level grant lines follow it" in text
-    assert "multi-program" not in text
 
 
 def test_expected_clears_on_a_line_or_an_open_commitment() -> None:
