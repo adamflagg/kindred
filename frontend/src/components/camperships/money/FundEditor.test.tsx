@@ -96,6 +96,27 @@ describe('FundEditor', () => {
     expect(within(editor).getByText('Covers: At Camp, Quest, Teen')).toBeInTheDocument()
   })
 
+  it('holds the Reporting group picker at 210px', () => {
+    const { editor } = renderEditor(FUND_C)
+    const box = within(editor)
+      .getByRole('button', { name: /^Reporting group:/ })
+      .closest('.w-\\[210px\\]')
+    expect(box).not.toBeNull()
+    expect(box?.className).toContain('flex-none')
+  })
+
+  it('labels the box "Incentive" at 12.5px, the explanation a muted aside beside it', () => {
+    const { editor } = renderEditor(FUND_C)
+    const box = within(editor).getByRole('checkbox', { name: 'Label Incentive' })
+    expect(within(box.closest('label') as HTMLElement).getByText('Incentive')).toHaveClass(
+      'text-[12.5px]'
+    )
+    const aside = within(editor).getByText(
+      "For Development's report only; changes no money. Unchecked is need-based."
+    )
+    expect(aside).toHaveClass('text-muted-foreground', 'text-xs')
+  })
+
   it('reads the by-request fund’s group as each request’s program, with no Archive…', () => {
     const { editor } = renderEditor(FUND_OWN)
     expect(within(editor).getByText("Each request's program")).toBeInTheDocument()

@@ -1,10 +1,10 @@
 import { useState } from 'react'
 
 import { getCampNameShort } from '../../../config/branding'
-import { CS_BTN, CS_BTN2, CS_PANEL_HEAD, CS_PMETA } from '../kit/csType'
+import { CS_BODY, CS_BTN, CS_BTN2, CS_PHEAD, CS_POPEN_META } from '../kit/csType'
 import { FundEditor, FundStateEditor, type PoolsState } from './FundEditor'
 import type { FundersFund } from './fundersModel'
-import { LEFT_PANEL, RIGHT_PANEL, TWO_PANELS } from './LineOpenRow'
+import { LEFT_PANEL, OPEN_INDENT, RIGHT_PANEL, TWO_PANELS } from './LineOpenRow'
 import type { Pool } from './sourcesModel'
 
 const plural = (n: number, one: string, many = `${one}s`) => `${String(n)} ${n === 1 ? one : many}`
@@ -51,7 +51,7 @@ export function FundOpenRow({
 
   if (mode === 'edit') {
     return (
-      <div data-testid="fund-panel">
+      <div data-testid="fund-panel" className={OPEN_INDENT}>
         <FundEditor
           fund={fund}
           terms={row.terms}
@@ -71,7 +71,7 @@ export function FundOpenRow({
   }
   if (mode === 'archive' || mode === 'restore') {
     return (
-      <div data-testid="fund-panel">
+      <div data-testid="fund-panel" className={OPEN_INDENT}>
         <FundStateEditor fund={fund} action={mode} onCancel={() => setMode('none')} onDone={done} />
       </div>
     )
@@ -80,27 +80,27 @@ export function FundOpenRow({
   return (
     <div data-testid="fund-panel" className={TWO_PANELS}>
       <div className={LEFT_PANEL}>
-        <p className={CS_PANEL_HEAD}>
+        <p className={CS_PHEAD}>
           {row.side === 'camp' ? `${camp}'s own aid program` : 'Outside funder'}
         </p>
-        <p>
+        <p className={CS_BODY}>
           {row.side === 'camp'
             ? 'Counts toward the budget.'
             : row.paysLast
               ? `Pays last: ${camp} awards first, this funder covers what's left.`
               : `Lowers ${camp}'s award dollar for dollar.`}
         </p>
-        <p className={CS_PMETA}>
+        <p className={CS_POPEN_META}>
           {`${plural(row.lineNames, 'line name')} in CampMinder · ${String(liveLineNames)} with lines this season`}
         </p>
-        <p className={CS_PMETA}>
+        <p className={CS_POPEN_META}>
           {fund.notes.trim() === '' ? 'No notes.' : `Notes: ${fund.notes}`}
         </p>
       </div>
       <div className={RIGHT_PANEL}>
-        <p className={CS_PANEL_HEAD}>What you can change</p>
+        <p className={CS_PHEAD}>What you can change</p>
         {!canEdit ? (
-          <p className={CS_PMETA}>{readOnlyWhy}</p>
+          <p className={CS_POPEN_META}>{readOnlyWhy}</p>
         ) : (
           <div className="flex flex-wrap gap-2">
             {row.archived ? (

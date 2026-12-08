@@ -286,6 +286,10 @@ describe('Grants › Register (§8.2)', () => {
     // money-grants.html: the late line's "extra for the family" rides in the title, not a second line.
     expect(screen.getByTitle(/after the offer: extra for the family/)).toBeInTheDocument()
     expect(screen.getByText('no grantor yet')).toBeInTheDocument()
+    // Who pays (spec §5): a line with no funder waits on a decision in Money › Funders.
+    expect(
+      screen.getByTitle(/^No grantor yet: ".*" needs a decision on Money › Funders$/)
+    ).toBeInTheDocument()
   })
 
   it('opens a row in three panels: the grant, the request it offsets, what can be done (ruling A)', async () => {

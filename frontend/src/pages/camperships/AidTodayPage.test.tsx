@@ -236,6 +236,17 @@ describe('AidTodayPage', () => {
     expect(container.textContent).not.toMatch(/Garcia|Chen|household/)
   })
 
+  it('development with nothing waiting says what upkeep now means: decisions and groups, no contacts', async () => {
+    granted = DEVELOPMENT
+    todayData = { ...FINANCE_TODAY, development: [] }
+    const { container } = renderPage()
+    await screen.findByText('Funder upkeep')
+    expect(
+      screen.getByText('Every line has a decision and every outside funder has a reporting group.')
+    ).toBeInTheDocument()
+    expect(container.textContent).not.toMatch(/contact|eligibility/i)
+  })
+
   it('development groups the sources by reporting group, with an Every group total', async () => {
     granted = DEVELOPMENT
     renderPage()

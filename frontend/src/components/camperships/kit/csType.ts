@@ -95,6 +95,9 @@ export const CS_PANEL_HEAD = 'text-muted-foreground text-[11.5px] leading-[1.5] 
  */
 export const CS_PHEAD =
   'text-muted-foreground text-[11px] leading-[15px] font-bold tracking-[.05em] uppercase'
+/** A section caption row inside a grid (mock money-funders-reorg `tr.cap`): CS_PHEAD's head at 800 (Money › Funders). */
+export const CS_CAPTION =
+  'text-muted-foreground text-[11px] leading-[15px] font-extrabold tracking-[.05em] uppercase'
 /** The opened row's own text size, 12.5/18 in the foreground (the adult aid form's three panels). */
 export const CS_POPEN_TEXT = 'text-[12.5px] leading-[18px]'
 /** The opened row's and the editors' meta, the mock's `.cf-pmeta` 12.5/18 (CS_PMETA's 12px stays elsewhere). */

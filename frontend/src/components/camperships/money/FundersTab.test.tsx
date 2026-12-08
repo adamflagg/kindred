@@ -304,6 +304,65 @@ const severalGroups = (f: ApiAidFund): ApiAidFund => ({
     : null,
 })
 
+describe('the look (visual audit against the mock)', () => {
+  it('says nothing matches when a search finds nothing, with no empty heads or captions', async () => {
+    renderTab()
+    await loaded()
+    await userEvent.type(screen.getByPlaceholderText('Funder or line name'), 'zzzqqq')
+    expect(await screen.findByText('No funder or line name matches.')).toBeInTheDocument()
+    expect(rowKeys()).toEqual([])
+  })
+
+  it('right-aligns the two figure headers, as their figures are', async () => {
+    renderTab()
+    await loaded()
+    for (const header of [/^Lines this season/, /^\$ this season/]) {
+      expect(screen.getByRole('columnheader', { name: header }).className).toContain('text-right')
+    }
+  })
+
+  it('draws a caption in 800 weight with 12px above it', async () => {
+    renderTab()
+    await loaded()
+    const words = within(rowByKey('caption:own')).getByText("Camp Alder's own aid")
+    expect(words).toHaveClass('font-extrabold', 'pt-3', 'uppercase')
+  })
+
+  it('indents a fund head, a line and "+ more" as the mock does', async () => {
+    renderTab()
+    await loaded()
+    const firstCell = (key: string) => rowByKey(key).querySelector('td')?.firstElementChild
+    expect(firstCell('fund:community_fund_a')?.className).toContain('gap-0')
+    expect(firstCell(`line:${LINE_A1.id}`)?.className).toMatch(/\bpl-4\b/)
+    expect(firstCell(`line:${LINE_A1.id}`)?.className).toContain('gap-0')
+    expect(firstCell('more:community_fund_a')?.className).toMatch(/\bpl-4\b/)
+  })
+
+  it('heads every panel of an opened line in the editors’ head style, indented under the line', async () => {
+    renderTab()
+    await loaded()
+    const panel = await openLine('New line X')
+    const head = within(panel).getByText('This line in CampMinder')
+    expect(head).toHaveClass('uppercase', 'text-[11px]')
+    expect(within(panel).getByText('What you can change')).toHaveClass('uppercase')
+    expect(panel.className).toContain('pl-[22px]')
+    expect(within(panel).getByText('New line X', { selector: 'p' })).toHaveClass('text-[13.5px]')
+    expect(within(panel).getByText(/this season ·/)).toHaveClass('text-[12.5px]')
+  })
+
+  it('heads an opened fund’s panels the same way', async () => {
+    renderTab()
+    const panel = await openFund('community_fund_a')
+    expect(within(panel).getByText('Outside funder')).toHaveClass('uppercase', 'text-[11px]')
+    expect(within(panel).getByText('What you can change')).toHaveClass('uppercase')
+    expect(panel.className).toContain('pl-[22px]')
+    expect(within(panel).getByText(/^Pays last: Camp Alder awards first/)).toHaveClass(
+      'text-[13.5px]'
+    )
+    expect(within(panel).getByText(/line names in CampMinder/)).toHaveClass('text-[12.5px]')
+  })
+})
+
 describe('Who pays for one line', () => {
   it('opens a line from ?row= and keeps it in the URL', async () => {
     renderTab(`/aid/money/funders?row=${LINE_A1.id}`)
@@ -323,9 +382,9 @@ describe('Who pays for one line', () => {
     expect(within(editor).getByText('Who pays for “New line X”?')).toBeInTheDocument()
     expect(within(editor).getByRole('button', { name: 'Save' })).toBeDisabled()
     await pickOption(editor, 'Who pays', /Community Fund A · pays last/)
-    expect(
-      within(editor).getByText(/It joins Community Fund A, which pays last/)
-    ).toBeInTheDocument()
+    expect(within(editor).getByTestId('who-pays-consequence').textContent).toMatch(
+      /^It joins Community Fund A, which pays last/
+    )
     await userEvent.type(within(editor).getByRole('textbox', { name: 'Note' }), 'confirmed')
     await userEvent.click(within(editor).getByRole('button', { name: 'Save' }))
     await waitFor(() =>

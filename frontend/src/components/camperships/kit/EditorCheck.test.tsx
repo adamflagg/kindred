@@ -67,6 +67,22 @@ describe('EditorCheck', () => {
     expect(box.closest('label')).toHaveClass('opacity-50', 'cursor-not-allowed')
   })
 
+  it('puts a muted aside beside the box, titled, and outside the box’s own label', () => {
+    render(
+      <EditorGrid columns={2}>
+        <EditorCheck id="x" label="Label" checked onChange={() => {}} aside="Changes no money.">
+          Incentive
+        </EditorCheck>
+      </EditorGrid>
+    )
+    const box = screen.getByRole('checkbox', { name: 'Label Incentive' })
+    const aside = screen.getByText('Changes no money.')
+    expect(aside).toHaveClass('text-muted-foreground', 'text-xs')
+    expect(aside).toHaveAttribute('title', 'Changes no money.')
+    expect(box.closest('label')?.contains(aside)).toBe(false)
+    expect(box.closest('label')?.parentElement?.contains(aside)).toBe(true)
+  })
+
   it('takes the rest of its row in a four-column grid (a sentence, like a typed reason)', () => {
     render(
       <EditorGrid>

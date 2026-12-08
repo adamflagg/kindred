@@ -23,7 +23,10 @@ import {
   AID_SEARCH_INPUT,
   CELL_BG,
   CS_BAND,
+  CS_BAND_EDGE,
   CS_BAND_WARN,
+  CS_BAND_WARN_EDGE,
+  CS_RULE,
   DETAIL_LINE,
   DETAIL_ROW,
   OPENED_ROW_LAYER,
@@ -361,8 +364,15 @@ const NO_GROUPINGS: readonly never[] = []
 const NO_KEYS: ReadonlySet<string> = new Set()
 /** A `rowTone` row's tint (§9), opaque in both themes (the row carries it; a pinned cell repeats it). */
 const TONE_BG = { group: CS_BAND, warn: CS_BAND_WARN } as const
-/** A group row's cell: unclipped, so a heading's words may run across the empty cells beside it. */
-const TONE_TD = 'border-border border-t border-b px-2 py-[5px] align-top font-semibold'
+/**
+ * A group row's cell: the band's grammar (§8, GROUP_ROW_BAND): its own top edge, bold 13.5 ink, and the column
+ * rule kept after the first cell. Unclipped, so a heading's words may run across the empty cells beside it.
+ */
+const TONE_TD_SHAPE = `border-border border-b px-2 py-[5px] align-top text-[13.5px] font-bold ${CS_RULE} first:border-l-0`
+const TONE_TD = {
+  group: `${TONE_TD_SHAPE} ${CS_BAND_EDGE}`,
+  warn: `${TONE_TD_SHAPE} ${CS_BAND_WARN_EDGE}`,
+} as const
 const FLEX_MIN = 250
 /** The selection's checkbox column (§4.10). */
 const SELECT_WIDTH = 30
@@ -920,7 +930,11 @@ export function AidTable<Row>({
               key={c.key}
               style={pinStyle(c)}
               title={c.headerTitle}
-              className={join(thClass, heldClasses(c, 'top-0', 'z-20'))}
+              className={join(
+                thClass,
+                heldClasses(c, 'top-0', 'z-20'),
+                c.align === 'right' && 'text-right'
+              )}
             >
               {c.help ? (
                 <Tooltip content={c.help} className={HELP_HEADER}>
@@ -1050,7 +1064,7 @@ export function AidTable<Row>({
                   style={pinStyle(c)}
                   data-fit-col={c.fitContent ? c.key : undefined}
                   className={join(
-                    tone ? TONE_TD : TD,
+                    tone ? TONE_TD[tone] : TD,
                     // A tone row's tint is on the row; only a pinned cell needs its own.
                     tone
                       ? isPinned(c) && (isHighlighted ? ROW_HIGHLIGHT : TONE_BG[tone])

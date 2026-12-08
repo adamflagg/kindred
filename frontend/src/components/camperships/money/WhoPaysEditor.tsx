@@ -14,7 +14,7 @@ import {
 } from '../kit/csType'
 import { EditorActions, EditorForm } from '../kit/EditorLayout'
 import {
-  consequenceWords,
+  consequenceSegments,
   isArchived,
   NOT_AID,
   whoPaysOptions,
@@ -128,23 +128,24 @@ export function WhoPaysEditor({
           </EditorActions>
         }
       >
-        {/* The mock's .row: the picker at its 300px, the note beside it. */}
-        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
+        {/* The mock's rows: the picker held at 300px (it must not jump as a pick changes its face), the note under it. */}
+        <div className="flex flex-col items-start gap-y-2">
           <label className="flex items-center gap-1.5">
             <span className={CS_FGRID_LABEL}>Who pays</span>
-            <AidPicker
-              label="Who pays"
-              size="field"
-              className="w-[300px]"
-              fill
-              value={picked}
-              options={options}
-              placeholder="— pick —"
-              onChange={(value) => {
-                setPicked(value)
-                setRefusal(null)
-              }}
-            />
+            <div className="w-[300px] flex-none">
+              <AidPicker
+                label="Who pays"
+                size="field"
+                fill
+                value={picked}
+                options={options}
+                placeholder="— pick —"
+                onChange={(value) => {
+                  setPicked(value)
+                  setRefusal(null)
+                }}
+              />
+            </div>
           </label>
           <label className="flex items-center gap-1.5">
             <span className={CS_FGRID_LABEL}>Note (optional)</span>
@@ -164,7 +165,17 @@ export function WhoPaysEditor({
             {refusal}
           </p>
         )}
-        <p className={`${CS_POPEN_TEXT} mt-1 mb-0.5`}>{consequenceWords(chosen)}</p>
+        <p data-testid="who-pays-consequence" className={`${CS_POPEN_TEXT} mt-1 mb-0.5`}>
+          {consequenceSegments(chosen).map((segment, i) =>
+            segment.bold === true ? (
+              <b key={i} className="font-bold">
+                {segment.text}
+              </b>
+            ) : (
+              <span key={i}>{segment.text}</span>
+            )
+          )}
+        </p>
       </EditorForm>
     </form>
   )

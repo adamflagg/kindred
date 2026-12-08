@@ -323,16 +323,20 @@ export function FundEditor({
               </span>
             ) : (
               <span className="flex min-w-0 items-center gap-2">
-                <AidPicker
-                  label="Reporting group"
-                  size="field"
-                  value={group ?? ''}
-                  options={groupOptions}
-                  disabled={poolsState !== 'ready'}
-                  {...(poolsState !== 'ready' ? { faceText: POOLS_FACE[poolsState] } : {})}
-                  placeholder={severalGroups ? before.reporting_group_label : '— pick —'}
-                  onChange={(value) => setGroup(value)}
-                />
+                {/* The mock's 210px box: the face never jumps as a group is picked. */}
+                <span className="w-[210px] flex-none">
+                  <AidPicker
+                    label="Reporting group"
+                    size="field"
+                    fill
+                    value={group ?? ''}
+                    options={groupOptions}
+                    disabled={poolsState !== 'ready'}
+                    {...(poolsState !== 'ready' ? { faceText: POOLS_FACE[poolsState] } : {})}
+                    placeholder={severalGroups ? before.reporting_group_label : '— pick —'}
+                    onChange={(value) => setGroup(value)}
+                  />
+                </span>
                 <span
                   className={`${CS_PMETA} ${CS_CUT}`}
                   title={covers === '' ? 'One group per funder. Its lines follow it.' : covers}
@@ -347,9 +351,9 @@ export function FundEditor({
             label="Label"
             checked={incentive}
             onChange={setIncentive}
+            aside="For Development's report only; changes no money. Unchecked is need-based."
           >
-            Incentive · for Development&apos;s report only; changes no money. Unchecked is
-            need-based.
+            <span className={CS_POPEN_TEXT}>Incentive</span>
           </EditorCheck>
           <EditorCheck
             id="fund-pays-last"

@@ -44,6 +44,10 @@ function renderEditor(source: ApiAidSourceRow, canPickCampSide = true) {
   return { editor: screen.getByTestId('who-pays-editor'), onCancel }
 }
 
+/** The consequence sentence's whole words (its bold runs are their own elements). */
+const consequence = (editor: HTMLElement) =>
+  within(editor).getByTestId('who-pays-consequence').textContent
+
 const pick = async (editor: HTMLElement, option: string | RegExp) => {
   await userEvent.click(within(editor).getByRole('button', { name: /^Who pays:/ }))
   await userEvent.click(await screen.findByRole('option', { name: option }))
@@ -53,9 +57,9 @@ describe('WhoPaysEditor', () => {
   it('asks for a pick first, saying what an undecided line does', () => {
     const { editor } = renderEditor(LINE_UNDECIDED_X)
     expect(within(editor).getByRole('button', { name: /^Who pays: — pick —/ })).toBeInTheDocument()
-    expect(
-      within(editor).getByText('Pick who pays. Until then it lowers no award and counts nowhere.')
-    ).toBeInTheDocument()
+    expect(consequence(editor)).toBe(
+      'Pick who pays. Until then it lowers no award and counts nowhere.'
+    )
     expect(within(editor).getByText('Pick who pays.')).toBeInTheDocument()
     expect(within(editor).getByRole('button', { name: 'Save' })).toBeDisabled()
   })
@@ -63,13 +67,11 @@ describe('WhoPaysEditor', () => {
   it('says what each pick does, in the camp’s name', async () => {
     const { editor } = renderEditor(LINE_UNDECIDED_X)
     await pick(editor, 'Camp aid')
-    expect(
-      within(editor).getByText(
-        /It joins Camp aid: Camp Alder's own aid, so it counts toward the budget/
-      )
-    ).toBeInTheDocument()
+    expect(consequence(editor)).toMatch(
+      /^It joins Camp aid: Camp Alder's own aid, so it counts toward the budget/
+    )
     await pick(editor, 'Not aid (never counted)')
-    expect(within(editor).getByText(/^Not aid: never counted/)).toBeInTheDocument()
+    expect(consequence(editor)).toMatch(/^Not aid: never counted/)
     expect(within(editor).getByRole('button', { name: 'Save' })).toBeEnabled()
   })
 
@@ -104,6 +106,29 @@ describe('WhoPaysEditor', () => {
       'Community Fund C',
       'Not aid (never counted)',
     ])
+  })
+
+  it('bolds the mock’s words in what a pick does', async () => {
+    const { editor } = renderEditor(LINE_UNDECIDED_X)
+    await pick(editor, 'Community Fund B')
+    const bold = Array.from(
+      within(editor).getByTestId('who-pays-consequence').querySelectorAll('b')
+    ).map((el) => el.textContent)
+    expect(bold).toEqual(['Community Fund B', "lowers Camp Alder's award dollar for dollar"])
+  })
+
+  it('holds the picker at 300px whatever it shows, with the note on its own row', async () => {
+    const { editor } = renderEditor(LINE_UNDECIDED_X)
+    const box = within(editor)
+      .getByRole('button', { name: /^Who pays:/ })
+      .closest('.w-\\[300px\\]')
+    expect(box).not.toBeNull()
+    expect(box?.className).toContain('flex-none')
+    expect(box?.className).not.toContain('w-full')
+    const note = within(editor).getByRole('textbox', { name: 'Note' })
+    const row = box?.closest('label')?.parentElement
+    expect(row?.className).toContain('flex-col')
+    expect(row?.contains(note)).toBe(true)
   })
 
   it('closes on Esc', async () => {

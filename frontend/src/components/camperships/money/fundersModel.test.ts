@@ -9,6 +9,9 @@ import {
   FUNDS,
   FUNDS_YEAR,
   LINE_A1,
+  LINE_A2,
+  LINE_A3,
+  LINE_A4,
   LINE_A5,
   LINE_B,
   LINE_MARKER,
@@ -19,6 +22,7 @@ import {
 } from './fundsFixtures'
 import {
   canChangeWhoPays,
+  consequenceSegments,
   consequenceWords,
   coversWords,
   fundersCounts,
@@ -226,7 +230,67 @@ describe('Needs a decision', () => {
   })
 })
 
+describe('the order of lines inside a fund', () => {
+  // The mock: live lines first, biggest $ this season first, then the lines with nothing this season A–Z. The
+  // three shown before "+ N more" are the three biggest, whatever order the server sent.
+  const shuffled = [
+    ...LINES.filter((l) => l.payer !== 'community_fund_a'),
+    LINE_A2,
+    LINE_A5,
+    LINE_A4,
+    LINE_A3,
+    LINE_A1,
+  ]
+  const fundALines = (view: Parameters<typeof fundersRows>[6] = {}, query = '') =>
+    fundersRows(shuffled, FUNDS, TERMS, FUNDS_YEAR, 'all', query, view)
+      .filter((r) => r.kind === 'line' && r.fundKey === 'community_fund_a')
+      .map((r) => (r.kind === 'line' ? r.source.id : ''))
+
+  it('shows the three biggest live lines before "more", whatever the server order', () => {
+    expect(fundALines()).toEqual([LINE_A1.id, LINE_A3.id, LINE_A4.id])
+  })
+
+  it('lists every line live-first by $ desc, then nothing-this-season A–Z, when opened or searched', () => {
+    const blank = { ...LINE_A2, id: 'srcfunda000000z', description: 'Community Fund A - Zeta' }
+    const order = [LINE_A1.id, LINE_A3.id, LINE_A4.id, LINE_A5.id, LINE_A2.id, blank.id]
+    const rows = fundersRows([blank, ...shuffled], FUNDS, TERMS, FUNDS_YEAR, 'all', '', {
+      expanded: new Set(['community_fund_a']),
+    })
+      .filter((r) => r.kind === 'line' && r.fundKey === 'community_fund_a')
+      .map((r) => (r.kind === 'line' ? r.source.id : ''))
+    expect(rows).toEqual(order)
+    expect(fundALines({}, 'region')).toEqual(order.slice(0, 5))
+  })
+})
+
 describe('search', () => {
+  it('shows nothing, so the table can say so, when nothing matches', () => {
+    expect(rowsOf('all', 'zzzqqq')).toEqual([])
+    expect(rowsOf('decide', 'zzzqqq')).toEqual([])
+    expect(rowsOf('all', 'zzzqqq', { showArchived: true })).toEqual([])
+  })
+
+  it('drops a caption with no match under it, and a head whose funder the search leaves out', () => {
+    const ids = shape(rowsOf('all', 'fund a'))
+    expect(ids).not.toContain('caption:caption:own')
+    expect(ids).not.toContain('needs-decision-head:decide')
+    expect(ids).toContain('caption:caption:outside')
+    // The funder with no group still asks when the search finds it.
+    const head = rowsOf('all', 'fund b').find((r) => r.kind === 'needs-decision-head')
+    expect(head).toMatchObject({
+      undecided: 0,
+      needsGroup: 1,
+      words: 'give 1 funder a reporting group',
+    })
+  })
+
+  it('keeps every caption while nothing is searched, empty or not', () => {
+    const lines = LINES.filter((l) => l.side !== 'camp')
+    const ids = shape(fundersRows(lines, [], [], FUNDS_YEAR, 'all', '', {}))
+    expect(ids).toContain('caption:caption:own')
+    expect(ids).toContain('caption:caption:outside')
+  })
+
   it('matches a fund by name, showing all its lines', () => {
     const ids = shape(rowsOf('all', 'fund a'))
     expect(ids.filter((id) => id.startsWith('fund:'))).toEqual(['fund:fund:community_fund_a'])
@@ -323,6 +387,34 @@ describe('what a pick does (the mock’s consequence line)', () => {
     expect(consequenceWords(pick('not_aid'))).toBe(
       'Not aid: never counted, never lowers an award. It stays listed under Not aid.'
     )
+  })
+
+  // The mock's <b> spans: the same words, with what matters in bold.
+  const bold = (value: string | undefined) =>
+    consequenceSegments(value === undefined ? undefined : pick(value))
+      .filter((s) => s.bold === true)
+      .map((s) => s.text)
+  const joined = (value: string | undefined) =>
+    consequenceSegments(value === undefined ? undefined : pick(value))
+      .map((s) => s.text)
+      .join('')
+
+  it('bolds what the mock bolds, and the words stay the same', () => {
+    expect(bold(undefined)).toEqual([])
+    expect(bold('not_aid')).toEqual(['Not aid:'])
+    expect(bold(FUND_MATCH.key)).toEqual([
+      'Match Program',
+      `${CAMP}'s own aid`,
+      'counts toward the budget',
+    ])
+    expect(bold(FUND_A.key)).toEqual(['Community Fund A', 'pays last'])
+    expect(bold(FUND_B.key)).toEqual([
+      'Community Fund B',
+      `lowers ${CAMP}'s award dollar for dollar`,
+    ])
+    for (const value of [undefined, 'not_aid', FUND_MATCH.key, FUND_A.key, FUND_B.key]) {
+      expect(joined(value)).toBe(consequenceWords(value === undefined ? undefined : pick(value)))
+    }
   })
 })
 

@@ -16,7 +16,7 @@ import {
   CS_BTN,
   CS_FLABEL,
   CS_LINK_CELL,
-  CS_PHEAD,
+  CS_CAPTION,
   CS_PMETA,
   CS_POPEN_TEXT,
   CS_TOOLBAR_STATUS,
@@ -565,33 +565,35 @@ function renderName(
     case 'caption':
     case 'archived-caption':
       return (
-        <span className={`${CS_PHEAD} block truncate pt-2`}>
+        <span className={`${CS_CAPTION} block truncate pt-3`}>
           {r.title}
           <span className="ml-1.5 font-medium tracking-normal normal-case">{`· ${r.meta}`}</span>
         </span>
       )
     case 'fund':
       return (
-        <span className="flex min-w-0 items-baseline gap-1.5">
+        <span className="flex min-w-0 items-baseline gap-0">
           {caret(highlighted)}
           <Cut
             text={r.fund.name}
             className={r.archived ? 'text-muted-foreground min-w-0 font-bold' : 'min-w-0 font-bold'}
           />
           {r.paysLast && (
-            <StatusPill
-              tone="ok"
-              title={`${getCampNameShort()} awards first; this funder covers what is left`}
-            >
-              Pays last
-            </StatusPill>
+            <span className="ml-1.5 flex-none">
+              <StatusPill
+                tone="ok"
+                title={`${getCampNameShort()} awards first; this funder covers what is left`}
+              >
+                Pays last
+              </StatusPill>
+            </span>
           )}
-          <span className={`${CS_PMETA} flex-none font-normal`}>{`· ${r.meta}`}</span>
+          <span className={`${CS_PMETA} ml-1.5 flex-none font-normal`}>{`· ${r.meta}`}</span>
         </span>
       )
     case 'line':
       return (
-        <span className="flex min-w-0 items-baseline gap-1.5 pl-3">
+        <span className="flex min-w-0 items-baseline gap-0 pl-4">
           {caret(highlighted)}
           <Cut text={r.source.description} className="min-w-0" />
         </span>
@@ -600,7 +602,7 @@ function renderName(
       return (
         <button
           type="button"
-          className={`${CS_LINK_CELL} block w-full truncate pl-3 text-left`}
+          className={`${CS_LINK_CELL} block w-full truncate pl-4 text-left`}
           onClick={(event) => {
             event.stopPropagation()
             expand(r.fundKey)

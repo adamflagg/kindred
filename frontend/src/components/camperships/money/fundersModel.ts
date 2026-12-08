@@ -239,9 +239,17 @@ function fundRow(
 /** How many lines a fund shows before "more" (the mock: three with money this season). */
 const FIRST_LINES = 3
 
+/** A fund's lines as the mock lists them: live ones first, biggest $ this season first, then the rest A–Z. */
+const lineOrder = (a: ApiAidSourceRow, b: ApiAidSourceRow) =>
+  Number(linesOf(b) > 0) - Number(linesOf(a) > 0) ||
+  amountOf(b) - amountOf(a) ||
+  a.description.localeCompare(b.description)
+
 /**
- * The table's rows, in the mock's order. Lines keep the server's order within a section. Search matches a line's
- * name or its fund's name (a fund hit shows all its lines) and opens every collapsed list.
+ * The table's rows, in the mock's order. A fund's lines run live-first by $ this season (`lineOrder`); other lines
+ * keep the server's order. Search matches a line's name or its fund's name (a fund hit shows all its lines) and
+ * opens every collapsed list; while searching, a caption or head with no match under it is left out, so nothing
+ * matching leaves no rows (the table's empty words).
  */
 export function fundersRows(
   sources: readonly ApiAidSourceRow[],
@@ -269,7 +277,7 @@ export function fundersRows(
   })
 
   const fundBlock = (fund: ApiAidFund) => {
-    const all = byPayer.get(fund.key) ?? []
+    const all = [...(byPayer.get(fund.key) ?? [])].sort(lineOrder)
     const shown = all.filter((s) => hit(s.description) || hit(fund.name))
     if (q !== '' && shown.length === 0 && !hit(fund.name)) return
     rows.push(fundRow(fund, t.get(fund.key), all))
@@ -304,7 +312,17 @@ export function fundersRows(
   }
 
   const live = funds.filter((f) => !isArchived(f))
-  const noGroup = live.filter((f) => fundNeedsGroup(f, t.get(f.key))).sort(byName)
+  /** A fund the search finds: by its name, or by one of its lines. */
+  const fundHit = (f: ApiAidFund) =>
+    hit(f.name) || (byPayer.get(f.key) ?? []).some((s) => hit(s.description))
+  const noGroup = live.filter((f) => fundNeedsGroup(f, t.get(f.key)) && fundHit(f)).sort(byName)
+  /** A caption that, while searching, is taken back when nothing under it matched. */
+  const caption = (row: FundersCaption | ArchivedCaption, fill: () => void) => {
+    const at = rows.length
+    rows.push(row)
+    fill()
+    if (q !== '' && rows.length === at + 1) rows.pop()
+  }
 
   // 1. Needs a decision.
   const undecided = sources.filter((s) => s.side === 'undecided' && hit(s.description))
@@ -332,25 +350,34 @@ export function fundersRows(
   if (filter === 'decide') return rows
 
   // 2. The camp's own aid.
-  rows.push({
-    kind: 'caption',
-    id: 'caption:own',
-    section: 'own',
-    title: `${camp()}'s own aid`,
-    meta: 'counts toward the budget',
-  })
-  for (const f of live.filter((f) => sideOf(t.get(f.key)) === 'camp').sort(campOrder(t)))
-    fundBlock(f)
+  caption(
+    {
+      kind: 'caption',
+      id: 'caption:own',
+      section: 'own',
+      title: `${camp()}'s own aid`,
+      meta: 'counts toward the budget',
+    },
+    () => {
+      for (const f of live.filter((f) => sideOf(t.get(f.key)) === 'camp').sort(campOrder(t)))
+        fundBlock(f)
+    }
+  )
 
   // 3. The outside funders, A–Z.
-  rows.push({
-    kind: 'caption',
-    id: 'caption:outside',
-    section: 'outside',
-    title: 'Outside funders',
-    meta: `never in the budget · each lowers ${camp()}'s award dollar for dollar unless it pays last`,
-  })
-  for (const f of live.filter((f) => sideOf(t.get(f.key)) === 'outside').sort(byName)) fundBlock(f)
+  caption(
+    {
+      kind: 'caption',
+      id: 'caption:outside',
+      section: 'outside',
+      title: 'Outside funders',
+      meta: `never in the budget · each lowers ${camp()}'s award dollar for dollar unless it pays last`,
+    },
+    () => {
+      for (const f of live.filter((f) => sideOf(t.get(f.key)) === 'outside').sort(byName))
+        fundBlock(f)
+    }
+  )
 
   // 4. Not aid.
   const notAid = sources.filter((s) => s.side === 'not_aid' && hit(s.description))
@@ -373,13 +400,17 @@ export function fundersRows(
 
   // 5. Archived, when shown.
   if (view.showArchived === true) {
-    rows.push({
-      kind: 'archived-caption',
-      id: 'caption:archived',
-      title: 'Archived',
-      meta: 'hidden from the pickers · kept for history',
-    })
-    for (const f of funds.filter(isArchived).sort(byName)) fundBlock(f)
+    caption(
+      {
+        kind: 'archived-caption',
+        id: 'caption:archived',
+        title: 'Archived',
+        meta: 'hidden from the pickers · kept for history',
+      },
+      () => {
+        for (const f of funds.filter(isArchived).sort(byName)) fundBlock(f)
+      }
+    )
   }
   return rows
 }
@@ -438,13 +469,25 @@ export const payerIsCampSide = (source: ApiAidSourceRow) => source.side === 'cam
 export const canChangeWhoPays = (source: ApiAidSourceRow, canPickCampSide: boolean) =>
   canPickCampSide || !payerIsCampSide(source)
 
-/** What picking `option` does (the mock's `consequence()`), in plain words. */
-export function consequenceWords(option: WhoPaysOption | undefined): string {
+/** One run of the consequence sentence; `bold` where the mock draws `<b>`. */
+export interface ConsequenceSegment {
+  readonly text: string
+  readonly bold?: boolean
+}
+
+const b = (text: string): ConsequenceSegment => ({ text, bold: true })
+const plain = (text: string): ConsequenceSegment => ({ text })
+
+/** What picking `option` does (the mock's `consequence()`), in runs, with the mock's bold words marked. */
+export function consequenceSegments(option: WhoPaysOption | undefined): ConsequenceSegment[] {
   if (option === undefined || option.value === '') {
-    return 'Pick who pays. Until then it lowers no award and counts nowhere.'
+    return [plain('Pick who pays. Until then it lowers no award and counts nowhere.')]
   }
   if (option.value === NOT_AID) {
-    return 'Not aid: never counted, never lowers an award. It stays listed under Not aid.'
+    return [
+      b('Not aid:'),
+      plain(' never counted, never lowers an award. It stays listed under Not aid.'),
+    ]
   }
   const name = option.fund?.name ?? option.label
   const t = option.terms
@@ -454,14 +497,41 @@ export function consequenceWords(option: WhoPaysOption | undefined): string {
       : t !== null && t.reporting_group_label !== ''
         ? t.reporting_group_label
         : 'no reporting group yet'
-  const reported = `Reported under ${group}, ${t?.incentive === true ? 'incentive' : 'need-based'}.`
+  const reported = ` Reported under ${group}, ${t?.incentive === true ? 'incentive' : 'need-based'}.`
   if (t?.side === 'camp') {
-    return `It joins ${name}: ${camp()}'s own aid, so it counts toward the budget and comes out of what's left. ${reported}`
+    return [
+      plain('It joins '),
+      b(name),
+      plain(': '),
+      b(`${camp()}'s own aid`),
+      plain(', so it '),
+      b('counts toward the budget'),
+      plain(` and comes out of what's left.${reported}`),
+    ]
   }
   if (t?.pays_last === true) {
-    return `It joins ${name}, which pays last: ${camp()} awards first and this funder covers what's left. ${reported}`
+    return [
+      plain('It joins '),
+      b(name),
+      plain(', which '),
+      b('pays last'),
+      plain(`: ${camp()} awards first and this funder covers what's left.${reported}`),
+    ]
   }
-  return `It joins ${name}: outside money, so it lowers ${camp()}'s award dollar for dollar and never touches the budget. ${reported}`
+  return [
+    plain('It joins '),
+    b(name),
+    plain(': outside money, so it '),
+    b(`lowers ${camp()}'s award dollar for dollar`),
+    plain(` and never touches the budget.${reported}`),
+  ]
+}
+
+/** What picking `option` does, in plain words (the segments joined). */
+export function consequenceWords(option: WhoPaysOption | undefined): string {
+  return consequenceSegments(option)
+    .map((s) => s.text)
+    .join('')
 }
 
 /**

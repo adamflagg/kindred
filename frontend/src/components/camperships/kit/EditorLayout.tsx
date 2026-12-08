@@ -14,6 +14,7 @@ import {
   CS_FORM2_MAIN,
   CS_FORM2_SIDE,
   CS_PHEAD,
+  CS_PMETA,
   CS_TOOLBAR_STATUS,
 } from './csType'
 
@@ -138,7 +139,8 @@ export function EditorField({
 /**
  * A checkbox field (rule 14): the caption in the label column, then the box and its sentence on one 30px row taking
  * the rest of the row. Both the caption and the sentence are labels for the box. `off` keeps it on screen, disabled
- * and dimmed, as any switched-off field.
+ * and dimmed, as any switched-off field. `aside` is a muted 12px note beside the box, not part of its label (the
+ * fund editor's "Incentive · For Development's report only…").
  */
 export function EditorCheck({
   id,
@@ -146,6 +148,7 @@ export function EditorCheck({
   checked,
   onChange,
   off = false,
+  aside,
   children,
 }: {
   readonly id: string
@@ -153,6 +156,7 @@ export function EditorCheck({
   readonly checked: boolean
   readonly onChange: (checked: boolean) => void
   readonly off?: boolean
+  readonly aside?: string | undefined
   readonly children: ReactNode
 }) {
   return (
@@ -175,6 +179,11 @@ export function EditorCheck({
           {children}
         </span>
       </label>
+      {aside !== undefined && (
+        <span className={`${CS_PMETA} ml-2 align-middle`} title={aside}>
+          {aside}
+        </span>
+      )}
     </EditorField>
   )
 }
