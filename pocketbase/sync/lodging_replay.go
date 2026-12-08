@@ -642,6 +642,8 @@ func (s *LodgingAssignmentsSync) sessionWindowsFor(
 
 // sessionTypesForGrain names the weekends a grain's cabin value can possibly
 // describe: family weekends for a household's answer, adult ones for a person's.
+// Either grain ALSO gets the Family Camp weekend an Adult Reg enrolment is
+// paired with (OD-52); buildSessionIndex adds that itself, outside these types.
 //
 // It is one function rather than a line in each replay path because the two
 // have to agree with the sync's two grain passes and with each other. A replay

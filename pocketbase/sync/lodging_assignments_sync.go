@@ -387,8 +387,11 @@ func (s *LodgingAssignmentsSync) syncHouseholdGrain(
 //
 // Measured against 2024/2025: every one of these values whose person has an
 // active enrollment is enrolled in an `adult` session and none in a `family` one,
-// so the candidate set is adult sessions. The handful with no enrollment at all
-// (5 in 2024, 4 in 2025) fall through to a no_session queue item.
+// so the candidate set is adult sessions -- plus, from OD-52, the Family Camp
+// weekend an Adult Reg (`family_adult`) enrolment is paired with, which
+// buildSessionIndex adds for every grain whatever sessionTypes names. The
+// handful with no enrollment at all (5 in 2024, 4 in 2025) fall through to a
+// no_session queue item.
 func (s *LodgingAssignmentsSync) syncPersonGrain(
 	ctx context.Context, year int, fieldTargets map[string]string, counts map[int]int, now time.Time,
 ) error {
