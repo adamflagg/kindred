@@ -68,6 +68,15 @@ describe('rule 1 — grain guard: adult weekends render no share marks at all', 
     expect(resolveShareCluster(p)).toEqual([])
   })
 
+  it('returns null / empty for an Adult Reg own card — its form asks no share question (OD-52)', () => {
+    const p = party({
+      adult_reg: true,
+      share: { preference: 'unknown', proximity: [], eligibility: 'not_asked' },
+    })
+    expect(resolveShareAnchor(p)).toBeNull()
+    expect(resolveShareCluster(p)).toEqual([])
+  })
+
   it('is on for a household-grain party with no share block at all', () => {
     const p = party()
     expect(resolveShareAnchor(p)).not.toBeNull()

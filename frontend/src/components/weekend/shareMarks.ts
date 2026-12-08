@@ -256,7 +256,8 @@ export function requestBlockText(share: ShareRequest | undefined, sourceField: s
  * card must not render a dotted "unanswered" mark for a question never asked.
  */
 export function resolveShareAnchor(party: RosterPartyRow): ShareAnchorSpec | null {
-  if (party.grain !== 'household') return null
+  // An Adult Reg own card (OD-52) was never asked either.
+  if (party.grain !== 'household' || party.adult_reg === true) return null
 
   const preference = party.share?.preference ?? 'unknown'
   const state = Object.hasOwn(ANCHOR_STATE, preference) ? ANCHOR_STATE[preference] : 'unanswered'
@@ -293,7 +294,7 @@ export function resolveShareAnchor(party: RosterPartyRow): ShareAnchorSpec | nul
  * spec (rule 5), not a bug to dedupe away.
  */
 export function resolveShareCluster(party: RosterPartyRow): ShareClusterMark[] {
-  if (party.grain !== 'household') return []
+  if (party.grain !== 'household' || party.adult_reg === true) return []
 
   const share = party.share
   const proximity: readonly ProximityKindValue[] = share?.proximity ?? []

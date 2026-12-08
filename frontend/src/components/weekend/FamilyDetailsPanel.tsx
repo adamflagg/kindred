@@ -143,11 +143,8 @@ export function FamilyDetailsPanel({
   // `partyFamilyLabel` falls all the way back through the adult list to the
   // salutation, so a party whose children carry no surname still has a
   // heading.
-  // An adults-only Adult Reg household has no children to name it, so it
-  // keeps the server's "Emma · Samuel Garcia", as its card does (OD-52).
   const isAdultRegCard = party.adult_reg === true
-  const identityLabel =
-    isAdultRegCard && isHousehold ? (party.display_name ?? '') : partyFamilyLabel(party)
+  const identityLabel = partyFamilyLabel(party)
   // Any Adult Reg adult puts a session label on every Party row (OD-52).
   const showsSessions = adults.some((adult) => adult.adult_reg === true)
   const arLabel = adultRegLabel(weekendName)
