@@ -9,6 +9,7 @@
  * GeoComparisonDetailList tables when compareYear is active.
  */
 
+import { CompareBasisLine } from './CompareBasisLine'
 import { useState, useMemo, useCallback } from 'react'
 import { Globe } from 'lucide-react'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
@@ -27,7 +28,7 @@ import {
 } from '../../../components/metrics/geo'
 import { useGeoOverrideCoords } from '../../../hooks/useGeoOverrideCoords'
 import { MetricsQueryGuard } from '../../../components/metrics/MetricsQueryGuard'
-import { DefinitionNotes, DefRef } from '../../../components/camperships/kit/DefinitionNotes'
+import { DefinitionNotes } from '../../../components/camperships/kit/DefinitionNotes'
 import { describeGeoCompareBasis, samePointUnavailable } from './overviewCompareBasis'
 import { aggregateCityCountsByRegion, REGION_DISPLAY_NAMES } from '../../../utils/regionUtils'
 
@@ -270,19 +271,7 @@ export default function GeoAnalysis() {
 
           return (
             <>
-              {unavailableLine && (
-                <p className="text-muted-foreground -mb-3 text-sm">{unavailableLine}</p>
-              )}
-              {compareBasis && (
-                <p className="text-muted-foreground -mb-3 text-sm">
-                  <span className="text-foreground font-medium">{compareBasis.label}</span>
-                  {': '}
-                  <span>{compareBasis.text}</span>
-                  {compareBasis.notes.map((note) => (
-                    <DefRef key={note.n} n={note.n} />
-                  ))}
-                </p>
-              )}
+              <CompareBasisLine basis={compareBasis} unavailableLine={unavailableLine} />
 
               {/* Summary Cards */}
               <GeoSummaryCards

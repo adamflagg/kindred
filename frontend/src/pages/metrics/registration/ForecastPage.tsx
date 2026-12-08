@@ -30,7 +30,6 @@ import {
   isPriorityDayOffset,
   readsThroughNextDay,
 } from '../../../utils/priorityDay'
-import { samePointUnavailableLine } from '../../../utils/samePointUnavailable'
 import { MetricsBusy, MetricsLoadError } from '../../../components/metrics/MetricsQueryGuard'
 import { deltaInk } from '../../../utils/deltaTokens'
 import { useTableSort } from '../../../hooks/useTableSort'
@@ -417,9 +416,9 @@ export default function ForecastPage() {
   }
 
   const { grand_total } = data
-  // MG-8: a season whose registration dates can't be used has no comparison: the prior columns go
+  // MG-8: a season whose registration dates can't be used has no comparison: the prior columns go.
+  // Forecast has no compare control, so it says nothing about it (no "No comparison" line).
   const showPrior = data.prior_basis !== 'unavailable'
-  const unavailableLine = samePointUnavailableLine(currentYear, data)
   const thisYearOffset = data.day_offset ?? todayOffset
   // Ruling 9: only the priority date itself waits a day for this year's data.
   const deltaPending = data.prior_basis === 'same_point' && isPriorityDayOffset(thisYearOffset)
@@ -490,7 +489,6 @@ export default function ForecastPage() {
               ? `Enrollment at Week ${data.week_number ?? Math.floor(dayOffset / 7)} (${dayOffset} days after priority reg)`
               : `Budget goals and revenue projections for ${currentYear}`}
           </p>
-          {unavailableLine && <p className="text-muted-foreground text-sm">{unavailableLine}</p>}
         </div>
 
         {/* Section tables */}

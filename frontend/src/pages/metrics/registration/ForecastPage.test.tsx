@@ -634,7 +634,7 @@ describe('ForecastPage like-with-like (#3209 rows 23, 24, 26)', () => {
     await waitFor(() => expect(screen.getByText('vs final')).toBeInTheDocument())
   })
 
-  it("drops the prior columns and says why when the season's dates could not be read (MG-8)", async () => {
+  it("drops the prior columns silently when the season's dates could not be read (MG-8)", async () => {
     setupMockFetch(
       mockResponse(
         [session()],
@@ -643,11 +643,9 @@ describe('ForecastPage like-with-like (#3209 rows 23, 24, 26)', () => {
       )
     )
     renderWithProviders(<ForecastPage />)
-    await waitFor(() =>
-      expect(
-        screen.getByText("No comparison: 2026's registration dates couldn't be read.")
-      ).toBeInTheDocument()
-    )
+    // Forecast has no compare control, so it shows no "No comparison" line, only drops the columns
+    await waitFor(() => expect(screen.getByText('Session 1')).toBeInTheDocument())
+    expect(screen.queryByText(/No comparison/)).not.toBeInTheDocument()
     expect(screen.queryByText('Prior Yr')).not.toBeInTheDocument()
     expect(screen.queryByText('vs final')).not.toBeInTheDocument()
     expect(screen.queryByText('vs same point')).not.toBeInTheDocument()
@@ -719,11 +717,11 @@ describe('ForecastPage like-with-like (#3209 rows 23, 24, 26)', () => {
         </MemoryRouter>
       </QueryClientProvider>
     )
-    await screen.findByText("No comparison: 2026's registration dates couldn't be read.")
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^vs final/ })).toBeNull())
     expect(order()).toEqual(['Session 2', 'Session 3', 'Session 4'])
   })
 
-  it('says when the season has no registration dates set (MG-8)', async () => {
+  it('drops the prior columns without a line when the season has no registration dates set (MG-8)', async () => {
     setupMockFetch(
       mockResponse(
         [session()],
@@ -732,11 +730,9 @@ describe('ForecastPage like-with-like (#3209 rows 23, 24, 26)', () => {
       )
     )
     renderWithProviders(<ForecastPage />)
-    await waitFor(() =>
-      expect(
-        screen.getByText('No comparison: 2026 has no registration dates set.')
-      ).toBeInTheDocument()
-    )
+    await waitFor(() => expect(screen.getByText('Session 1')).toBeInTheDocument())
+    expect(screen.queryByText(/No comparison/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Prior Yr')).not.toBeInTheDocument()
   })
 
   it('shows no line on a real comparison', async () => {

@@ -9,6 +9,7 @@
  * 5. Re-enrolled - cancelled then later re-enrolled (recovery)
  */
 
+import { CompareBasisLine } from './CompareBasisLine'
 import { useMemo } from 'react'
 import {
   XCircle,
@@ -231,19 +232,7 @@ export default function CancellationAnalysis() {
       {(data) => {
         return (
           <div className="space-y-6">
-            {unavailableLine && (
-              <p className="text-muted-foreground -mb-3 text-sm">{unavailableLine}</p>
-            )}
-            {compareBasis && (
-              <p className="text-muted-foreground -mb-3 text-sm">
-                <span className="text-foreground font-medium">{compareBasis.label}</span>
-                {': '}
-                <span>{compareBasis.text}</span>
-                {compareBasis.notes.map((note) => (
-                  <DefRef key={note.n} n={note.n} />
-                ))}
-              </p>
-            )}
+            <CompareBasisLine basis={compareBasis} unavailableLine={unavailableLine} />
 
             {/* Summary Cards */}
             <div

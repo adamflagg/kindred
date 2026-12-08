@@ -215,7 +215,7 @@ export default function WaitlistAnalysis() {
         return (
           <div className="space-y-6">
             {compareView.line && (
-              <p className="text-muted-foreground -mb-3 text-sm">{compareView.line}</p>
+              <p className="text-muted-foreground text-sm">{compareView.line}</p>
             )}
 
             {/* Summary Cards */}
