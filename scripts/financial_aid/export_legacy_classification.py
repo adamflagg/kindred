@@ -2,8 +2,9 @@
 
     uv run python scripts/financial_aid/export_legacy_classification.py <path-to-db> <output.json>
 
-Run it against the PocketBase backup taken before the deploy (owner or prod agent). It opens the SQLite file
-read-only and writes the values of the columns ``1500000263_aid_who_pays_drop_legacy.js`` removes, keyed by each
+Run it against the PocketBase backup taken before the deploy (owner or prod agent). The backup is a .zip: extract
+its ``data.db`` first and pass that file. Write the JSON beside the backup, never inside a repo tree: it holds funder
+contacts and line descriptions. It opens the SQLite file read-only and writes the values of the columns ``1500000263_aid_who_pays_drop_legacy.js`` removes, keyed by each
 record's natural key:
 
 - ``aid_sources``, by ``description_key``: source_family, funder_type, counts_as_aid, counts_toward_budget,
@@ -13,9 +14,9 @@ record's natural key:
   rest of the collection's unique key) and source_family, funder_type, counts_toward_budget
 
 Booleans read as true/false and json columns as their parsed value (an unset one as null). The console shows only
-the row counts, never the data. Exits 0 after writing; 1 when the database is missing, has already lost the columns
-(run it on the backup from before the deploy), or the output file already exists (it never overwrites); 2 on bad
-usage.
+the row counts, never the data. Exits 0 after writing; 1 when the database is missing or is not a SQLite file (the
+.zip itself), has already lost the columns (run it on the backup from before the deploy), the output's directory does
+not exist, or the output file already exists (it never overwrites); 2 on bad usage.
 """
 
 from __future__ import annotations
@@ -96,7 +97,12 @@ def export_db(path: Path) -> dict[str, dict[str, Any]]:
     """The dropped columns' values, by collection and natural key (the module docstring's shape)."""
     con = _open(path)
     try:
-        missing = _missing(con)
+        try:
+            missing = _missing(con)
+        except sqlite3.DatabaseError as exc:  # a .zip or any other non-SQLite file fails on the first read
+            raise ExportError(
+                f"{path} is not a SQLite database ({exc}): extract data.db from the backup first and pass that"
+            ) from exc
         if missing:
             raise ExportError(
                 f"{path} has no {', '.join(missing)}: export from the backup taken before the deploy that dropped them"
@@ -130,6 +136,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(USAGE, file=sys.stderr)
         return 2
     db, output = Path(args[0]), Path(args[1])
+    if not output.parent.is_dir():
+        print(f"{output.parent}: no such directory for the output (create it, outside any repo tree)", file=sys.stderr)
+        return 1
     if output.exists():
         print(f"{output} exists; the export never overwrites one", file=sys.stderr)
         return 1

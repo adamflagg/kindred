@@ -173,3 +173,29 @@ def test_a_missing_database_exits_1_without_creating_it(tmp_path: Path, capsys: 
     assert main([str(missing), str(tmp_path / "out.json")]) == 1
     assert not missing.exists()
     assert "nope.db" in capsys.readouterr().err
+
+
+def test_a_file_that_is_not_sqlite_is_refused_without_a_traceback(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The backup itself is a .zip: pointing the export at it must say to extract data.db, not raise."""
+    backup = tmp_path / "backup.zip"
+    backup.write_bytes(b"PK\x03\x04 this is a zip archive, not a database " * 20)
+    out = tmp_path / "legacy.json"
+    assert main([str(backup), str(out)]) == 1
+    assert not out.exists()
+    err = capsys.readouterr().err
+    assert "not a SQLite database" in err
+    assert "data.db" in err
+    assert "Traceback" not in err
+
+
+def test_a_missing_output_directory_is_refused_before_reading_anything(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "no-such-dir" / "legacy.json"
+    assert main([str(build_db(tmp_path / "a.db")), str(out)]) == 1
+    err = capsys.readouterr().err
+    assert "no-such-dir" in err
+    assert "directory" in err
+    assert not out.parent.exists()
