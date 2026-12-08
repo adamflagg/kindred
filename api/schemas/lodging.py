@@ -107,7 +107,9 @@ ProximityKind = Literal["near", "with", "similar_ages"]
 #   declined -- answered, and the answer was no
 #   unknown  -- silent on BOTH forms; places as no-share, but is a different
 #               fact from declining and must never be rendered as one
-ShareEligibility = Literal["open", "named", "declined", "unknown"]
+#   not_asked -- an Adult Reg own card: that form asks no share question, so
+#                there is no answer to judge (never a decline, never a warning)
+ShareEligibility = Literal["open", "named", "declined", "unknown", "not_asked"]
 
 # Which form produced the eligibility above. "registration" means the
 # authoritative form's share question was unanswered and the verdict fell back
@@ -844,6 +846,8 @@ class PartyAdult(BaseModel):
     # adult comes from the family_camp_adults form, which has no age, so it
     # stays None there. None (and CampMinder's 0) render nothing, never "Age 0".
     age: float | None = None
+    # This adult registered on the paired Adult Reg form (OD-52).
+    adult_reg: bool = False
 
 
 class PartyChild(BaseModel):
@@ -1227,6 +1231,9 @@ class RosterParty(BaseModel):
     grain: PartyGrain
     household_cm_id: int = 0
     person_cm_id: int = 0
+    # An Adult Reg OWN card (OD-52): every member registered on the paired
+    # Adult Reg form and no family of theirs is at this weekend.
+    adult_reg: bool = False
     display_name: str = ""
     # The surname to FILE this party under, which display_name cannot supply: a
     # household's display_name is CampMinder's mailing_title ("The Johnson

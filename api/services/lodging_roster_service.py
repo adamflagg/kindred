@@ -567,6 +567,15 @@ def _person_display_name(person: Any) -> str:
     return f"{first} {last}".strip()
 
 
+def _person_first_name(person: Any) -> str:
+    return _s(person, "preferred_name") or _s(person, "first_name")
+
+
+def _name_key(name: str) -> str:
+    """Casefolded, whitespace-collapsed -- how a typed slot name matches a person."""
+    return " ".join(name.split()).casefold()
+
+
 def _party_adult(adult: Any) -> PartyAdult:
     """A `family_camp_adults` row as the wire sees it.
 
@@ -2437,6 +2446,7 @@ class LodgingRosterService:
         adult_weekends_task: asyncio.Task[list[Any]] | None = None
         adult_needs_task: asyncio.Task[list[Any]] | None = None
         jotform_task: asyncio.Task[JotformBunkingRows] | None = None
+        adult_reg_task: asyncio.Task[list[Any]] | None = None
 
         # TaskGroup rather than asyncio.gather: typeshed only types gather
         # precisely up to six awaitables, and beyond that every result widens to
@@ -2535,6 +2545,10 @@ class LodgingRosterService:
                 )
             if reads_live_last_year:
                 live_last_year_task = tg.create_task(self.repository.fetch_live_assignments(year - 1))
+            if not is_adult:
+                # OD-52: the paired Adult Reg session is the same weekend for
+                # lodging, so its adults share this family board.
+                adult_reg_task = tg.create_task(self.repository.fetch_adult_reg_attendees(year, session_cm_id))
             adults_task = tg.create_task(self.repository.fetch_family_camp_adults(year))
             registrations_task = tg.create_task(self.repository.fetch_family_camp_registrations(year))
             # kindred#2330. The RAW per-field, per-child request answers --
@@ -2574,7 +2588,10 @@ class LodgingRosterService:
             # resolve_combined then sees both tiers.
             merges_task = tg.create_task(self.repository.fetch_slot_merges(year, session_cm_id, scenario))
 
-        households = await self._resolve_households(session_type, attendees_task.result(), households_task.result())
+        adult_reg_attendees = adult_reg_task.result() if adult_reg_task is not None else []
+        households = await self._resolve_households(
+            session_type, [*attendees_task.result(), *adult_reg_attendees], households_task.result()
+        )
 
         write_ins = write_ins_task.result()
         unit_summaries = self._build_units(
@@ -2724,6 +2741,7 @@ class LodgingRosterService:
             ),
             adults_by_household=adults_task.result(),
             registrations=registrations_task.result(),
+            adult_reg_attendees=adult_reg_attendees,
             request_values=request_values_task.result(),
             include_staff_notes=include_staff_notes,
             bunking_requests=bunking_requests,
@@ -2857,6 +2875,13 @@ class LodgingRosterService:
                     else self.repository.fetch_write_ins(year, entry_cm_id)
                 )
                 attendees_task = inner.create_task(self.repository.fetch_attendees_for_session(year, session_pb_id))
+                # Same Adult Reg read as build_roster, or the lander's party
+                # counts would disagree with the board's.
+                adult_reg_task = (
+                    None
+                    if _s(session, "session_type") == ADULT_SESSION_TYPE
+                    else inner.create_task(self.repository.fetch_adult_reg_attendees(year, entry_cm_id))
+                )
                 # One placement source, exactly as build_roster chooses it.
                 placements_task = inner.create_task(
                     self.repository.fetch_draft_assignments(year, entry_cm_id, scenario)
@@ -2879,8 +2904,9 @@ class LodgingRosterService:
             # weekends resolving different missing households at once can
             # never step on each other or leak one weekend's fresh fetch into
             # another's.
+            adult_reg_attendees = adult_reg_task.result() if adult_reg_task is not None else []
             session_households = await self._resolve_households(
-                _s(session, "session_type"), attendees_task.result(), households
+                _s(session, "session_type"), [*attendees_task.result(), *adult_reg_attendees], households
             )
 
             unit_summaries = self._build_units(
@@ -2965,6 +2991,7 @@ class LodgingRosterService:
                 prior_cm_ids=prior_cm_ids,
                 adults_by_household=adults_by_household,
                 registrations=registrations,
+                adult_reg_attendees=adult_reg_attendees,
                 assignments=placements_task.result(),
                 unit_index=unit_index,
             )
@@ -3594,6 +3621,9 @@ class LodgingRosterService:
         prior_cm_ids: set[int],
         adults_by_household: dict[str, list[Any]],
         registrations: dict[str, Any],
+        # OD-52. REQUIRED, like `session_start` below: a caller that forgot it
+        # would drop Adult Reg adults from one surface and not the other.
+        adult_reg_attendees: list[Any],
         assignments: list[Any],
         unit_index: _BathroomIndex,
         # kindred#2075, keyed by household cm_id. DEFAULTED, unlike
@@ -3652,6 +3682,8 @@ class LodgingRosterService:
             request_values=request_values or {},
             include_staff_notes=include_staff_notes,
             placement_by_household=placement_by_household,
+            placement_by_person=placement_by_person,
+            adult_reg_attendees=adult_reg_attendees,
             bathroom_index=unit_index,
         )
 
@@ -3784,6 +3816,8 @@ class LodgingRosterService:
         request_values: Mapping[str, list[RequestValueRow]],
         include_staff_notes: bool,
         placement_by_household: dict[int, _Placement],
+        placement_by_person: dict[int, _Placement],
+        adult_reg_attendees: list[Any],
         bathroom_index: _BathroomIndex,
     ) -> list[RosterParty]:
         if session_start is None:
@@ -3812,6 +3846,7 @@ class LodgingRosterService:
             children_by_household.setdefault(household_pb_id, []).append(person)
 
         parties: list[RosterParty] = []
+        party_by_household_pb_id: dict[str, RosterParty] = {}
         for household_pb_id, children in children_by_household.items():
             household = households.get(household_pb_id)
             household_cm_id = _i(household, "cm_id") if household is not None else 0
@@ -3828,59 +3863,217 @@ class LodgingRosterService:
             beds = sum(1 for adult in adults if is_attending_adult_name(_adult_display_name(adult)))
             beds += sum(1 for child in children if _consumes_a_bed(child, session_start))
 
-            parties.append(
+            party = RosterParty(
+                grain="household",
+                household_cm_id=household_cm_id,
+                display_name=_household_display_name(household, household_cm_id),
+                sort_name=_household_sort_name(
+                    children_oldest_first, _household_display_name(household, household_cm_id)
+                ),
+                # EVERY row, placeholders and blanks included -- see
+                # `_adult_display_name` for the coalesce and why it is
+                # load-bearing. Filtering here instead would blind the
+                # frontend to what the server declined to count, and the
+                # frontend applies the same predicate at render time
+                # (`householdIdentity.isAttendingAdultName`).
+                adults=[_party_adult(adult) for adult in adults],
+                children=[_party_child(child, session_start=session_start) for child in children_oldest_first],
+                party_size=beds,
+                unit_code=placement.unit_code,
+                unit_name=placement.unit_name,
+                is_merged_slot=placement.is_merged_slot,
+                unit_codes=list(placement.unit_codes),
+                effective_bathroom=cast(
+                    EffectiveBathroom, _resolve_party_bathroom(list(placement.unit_codes), bathroom_index)
+                ),
+                arrival_eta=_s(registration, "arrival_eta") if registration is not None else "",
+                is_returning=household_cm_id in prior_cm_ids,
+                # "" means UNKNOWN, and covers three different facts
+                # (kindred#2075): a first-timer, a family who skipped last
+                # year, and a family whose last visit predates 2022. The
+                # card renders nothing for all three -- see the schema
+                # field, which is where the reasoning lives. Not gated on
+                # `is_returning`: the two derive from different tables and
+                # a cabin we have is a cabin we can show.
+                last_year_cabin=last_year_cabins.get(household_cm_id, ""),
+                share=self._build_share(
+                    registration,
+                    request_values.get(household_pb_id, []),
+                    include_staff_notes=include_staff_notes,
+                ),
+                flags=self._build_flags(
+                    registration,
+                    # The two COMPUTED flags on the summary (staff ruling,
+                    # 2026-08-21) -- see `_has_child_under_two`,
+                    # `_has_bed_exempt_child` and their schema fields for
+                    # why neither can be read from the registration row
+                    # like their siblings.
+                    has_child_under_two=_has_child_under_two(children, session_start),
+                    has_bed_exempt_child=_has_bed_exempt_child(children, session_start),
+                ),
+            )
+            parties.append(party)
+            party_by_household_pb_id[household_pb_id] = party
+
+        parties.extend(
+            self._fold_in_adult_reg(
+                party_by_household_pb_id,
+                adult_reg_attendees,
+                weekend_person_cm_ids={
+                    _i(person, "cm_id") or _i(attendee, "person_id")
+                    for attendee in attendees
+                    if (person := (getattr(attendee, "expand", None) or {}).get("person")) is not None
+                },
+                households=households,
+                prior_cm_ids=prior_cm_ids,
+                last_year_cabins=last_year_cabins,
+                placement_by_household=placement_by_household,
+                placement_by_person=placement_by_person,
+                bathroom_index=bathroom_index,
+            )
+        )
+        parties.sort(key=lambda p: (p.sort_name.casefold(), p.display_name.casefold()))
+        return parties
+
+    def _fold_in_adult_reg(
+        self,
+        party_by_household_pb_id: dict[str, RosterParty],
+        adult_reg_attendees: list[Any],
+        *,
+        weekend_person_cm_ids: set[int],
+        households: dict[str, Any],
+        prior_cm_ids: set[int],
+        last_year_cabins: dict[int, str],
+        placement_by_household: dict[int, _Placement],
+        placement_by_person: dict[int, _Placement],
+        bathroom_index: _BathroomIndex,
+    ) -> list[RosterParty]:
+        """OD-52: put the paired Adult Reg adults on the board.
+
+        An adult whose household has people at the weekend joins that family's
+        party (mutated in place, bed counted). Everyone else becomes an OWN
+        card, which is returned. Adult Reg asks no share question, so own
+        cards carry `not_asked`.
+        """
+        adult_reg_people: list[tuple[Any, int]] = []
+        seen: set[int] = set()
+        for attendee in adult_reg_attendees:
+            person = (getattr(attendee, "expand", None) or {}).get("person")
+            if person is None:
+                continue
+            person_cm_id = _i(person, "cm_id") or _i(attendee, "person_id")
+            # Enrolled in both: the weekend's own row wins.
+            if person_cm_id in weekend_person_cm_ids or person_cm_id in seen:
+                continue
+            seen.add(person_cm_id)
+            adult_reg_people.append((person, person_cm_id))
+
+        leftover_by_household: dict[str, list[tuple[Any, int]]] = {}
+        singles: list[tuple[Any, int]] = []
+        for person, person_cm_id in adult_reg_people:
+            household_pb_id = _s(person, "household")
+            family_party = party_by_household_pb_id.get(household_pb_id) if household_pb_id else None
+            if family_party is not None:
+                name = _person_display_name(person)
+                slot = next(
+                    (a for a in family_party.adults if _name_key(a.display_name) == _name_key(name)),
+                    None,
+                )
+                if slot is not None:
+                    # Typed into a slot too: one adult, flagged, one bed.
+                    slot.adult_reg = True
+                else:
+                    family_party.adults.append(
+                        PartyAdult(
+                            adult_number=max((a.adult_number for a in family_party.adults), default=0) + 1,
+                            display_name=name,
+                            age=_f(person, "age") or None,
+                            adult_reg=True,
+                        )
+                    )
+                    family_party.party_size += 1
+            elif household_pb_id:
+                leftover_by_household.setdefault(household_pb_id, []).append((person, person_cm_id))
+            else:
+                singles.append((person, person_cm_id))
+
+        own: list[RosterParty] = []
+        for household_pb_id, group in leftover_by_household.items():
+            household = households.get(household_pb_id)
+            household_cm_id = _i(household, "cm_id") if household is not None else 0
+            if len(group) == 1 or household_cm_id <= 0:
+                singles.extend(group)
+                continue
+            group.sort(key=lambda g: (_s(g[0], "last_name").casefold(), _person_first_name(g[0]).casefold()))
+            placement = placement_by_household.get(household_cm_id, _NO_PLACEMENT)
+            last_names = {_s(person, "last_name").strip() for person, _ in group}
+            if len(last_names) == 1 and (shared_last := next(iter(last_names))):
+                display_name = " · ".join(_person_first_name(person) for person, _ in group) + f" {shared_last}"
+            else:
+                display_name = " · ".join(_person_display_name(person) for person, _ in group)
+            own.append(
                 RosterParty(
                     grain="household",
                     household_cm_id=household_cm_id,
-                    display_name=_household_display_name(household, household_cm_id),
-                    sort_name=_household_sort_name(
-                        children_oldest_first, _household_display_name(household, household_cm_id)
-                    ),
-                    # EVERY row, placeholders and blanks included -- see
-                    # `_adult_display_name` for the coalesce and why it is
-                    # load-bearing. Filtering here instead would blind the
-                    # frontend to what the server declined to count, and the
-                    # frontend applies the same predicate at render time
-                    # (`householdIdentity.isAttendingAdultName`).
-                    adults=[_party_adult(adult) for adult in adults],
-                    children=[_party_child(child, session_start=session_start) for child in children_oldest_first],
-                    party_size=beds,
-                    unit_code=placement.unit_code,
-                    unit_name=placement.unit_name,
-                    is_merged_slot=placement.is_merged_slot,
-                    unit_codes=list(placement.unit_codes),
-                    effective_bathroom=cast(
-                        EffectiveBathroom, _resolve_party_bathroom(list(placement.unit_codes), bathroom_index)
-                    ),
-                    arrival_eta=_s(registration, "arrival_eta") if registration is not None else "",
+                    adult_reg=True,
+                    display_name=display_name,
+                    sort_name=_s(group[0][0], "last_name") or _last_token(display_name),
+                    adults=[
+                        PartyAdult(
+                            adult_number=index,
+                            display_name=_person_display_name(person),
+                            age=_f(person, "age") or None,
+                            adult_reg=True,
+                        )
+                        for index, (person, _) in enumerate(group, start=1)
+                    ],
+                    children=[],
+                    party_size=len(group),
+                    **self._placement_fields(placement, bathroom_index),
                     is_returning=household_cm_id in prior_cm_ids,
-                    # "" means UNKNOWN, and covers three different facts
-                    # (kindred#2075): a first-timer, a family who skipped last
-                    # year, and a family whose last visit predates 2022. The
-                    # card renders nothing for all three -- see the schema
-                    # field, which is where the reasoning lives. Not gated on
-                    # `is_returning`: the two derive from different tables and
-                    # a cabin we have is a cabin we can show.
                     last_year_cabin=last_year_cabins.get(household_cm_id, ""),
-                    share=self._build_share(
-                        registration,
-                        request_values.get(household_pb_id, []),
-                        include_staff_notes=include_staff_notes,
-                    ),
-                    flags=self._build_flags(
-                        registration,
-                        # The two COMPUTED flags on the summary (staff ruling,
-                        # 2026-08-21) -- see `_has_child_under_two`,
-                        # `_has_bed_exempt_child` and their schema fields for
-                        # why neither can be read from the registration row
-                        # like their siblings.
-                        has_child_under_two=_has_child_under_two(children, session_start),
-                        has_bed_exempt_child=_has_bed_exempt_child(children, session_start),
-                    ),
+                    share=ShareRequestSummary(eligibility="not_asked"),
                 )
             )
-        parties.sort(key=lambda p: (p.sort_name.casefold(), p.display_name.casefold()))
-        return parties
+
+        for person, person_cm_id in singles:
+            placement = placement_by_person.get(person_cm_id, _NO_PLACEMENT)
+            household_cm_id = _i(person, "household_id")
+            own.append(
+                RosterParty(
+                    grain="person",
+                    person_cm_id=person_cm_id,
+                    adult_reg=True,
+                    display_name=_person_display_name(person),
+                    sort_name=_s(person, "last_name") or _last_token(_person_display_name(person)),
+                    adults=[
+                        PartyAdult(
+                            adult_number=1,
+                            display_name=_person_display_name(person),
+                            age=_f(person, "age") or None,
+                            adult_reg=True,
+                        )
+                    ],
+                    party_size=1,
+                    **self._placement_fields(placement, bathroom_index),
+                    is_returning=household_cm_id in prior_cm_ids,
+                    last_year_cabin=last_year_cabins.get(household_cm_id, ""),
+                    share=ShareRequestSummary(eligibility="not_asked"),
+                )
+            )
+        return own
+
+    @staticmethod
+    def _placement_fields(placement: _Placement, bathroom_index: _BathroomIndex) -> dict[str, Any]:
+        return {
+            "unit_code": placement.unit_code,
+            "unit_name": placement.unit_name,
+            "is_merged_slot": placement.is_merged_slot,
+            "unit_codes": list(placement.unit_codes),
+            "effective_bathroom": cast(
+                EffectiveBathroom, _resolve_party_bathroom(list(placement.unit_codes), bathroom_index)
+            ),
+        }
 
     def _build_share(
         self,
