@@ -353,7 +353,8 @@ func (c *Client) ensureAuthenticated(ctx context.Context) error {
 
 // makeRequestWithURL makes an authenticated API request with a pre-built URL, bound to ctx.
 // It retries HTTP 429 up to maxRequestRetries times, and a GET's transport failure as
-// sendWithRetry does. ctx ends the call at the next request or retry wait.
+// sendWithRetry does. ctx ends the call at its next request or transport-retry wait; a 429 wait
+// (sleepFn) is not cut short, so a cancelled caller returns once that wait is over.
 func (c *Client) makeRequestWithURL(ctx context.Context, method, fullURL string) ([]byte, error) {
 	for retryCount := 0; ; retryCount++ {
 		if err := c.ensureAuthenticated(ctx); err != nil {
