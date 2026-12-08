@@ -975,6 +975,52 @@ def test_rule_probe_step_can_be_triggered_by_everything_that_changes_a_rule():
     assert not uncovered, f"{RULE_PROBE_STEP} cannot be triggered by {uncovered}"
 
 
+# Every other pocketbase test file built only WITHOUT the race detector (it, too,
+# applies the migration chain through newMigratedTestApp) runs in a sibling
+# non-race step. The -race shards never build such a file, so a test no non-race
+# step names never runs in CI at all -- which is how the migrated-schema tests
+# of kindred#3430 first shipped.
+NON_RACE_SCHEMA_STEP = "Migrated-schema tests (no race detector)"
+
+
+def _non_race_go_test_files() -> list[str]:
+    return [
+        p
+        for p in _tracked("pocketbase/*_test.go", "pocketbase/**/*_test.go")
+        if (REPO_ROOT / p).read_text().splitlines()[0] == "//go:build !race"
+    ]
+
+
+def test_every_non_race_go_test_runs_in_a_non_race_step():
+    """A `//go:build !race` test runs only if a non-race step names it and proves it PASSED."""
+    job = _job_with_step(RULE_PROBE_STEP)
+    runs = [
+        str(st["run"])
+        for st in _ci()["jobs"][job]["steps"]
+        if str(st.get("name") or "").endswith("(no race detector)") and "-race" not in str(st.get("run") or "")
+    ]
+    files = _non_race_go_test_files()
+    assert RULE_PROBE_FILE in files
+    for path in files:
+        # The steps run `go test .` from ./pocketbase, which builds that package alone.
+        assert PurePosixPath(path).parent == PurePosixPath("pocketbase"), f"{path}: no non-race step builds its package"
+        for name in _go_test_names(path):
+            named = [r for r in runs if re.search(rf"\b{name}\b", r) and "--- PASS: $t (" in r]
+            assert named, f"{path}: {name} is built only without -race, and no non-race step in {job} runs it"
+
+
+def test_non_race_schema_step_can_be_triggered_by_a_migration_or_its_tests():
+    job = _job_with_step(NON_RACE_SCHEMA_STEP)
+    patterns = _patterns_gating_step(job, NON_RACE_SCHEMA_STEP)
+    required = [
+        "pocketbase/pb_migrations/1500000999_example.js",
+        "pocketbase/main_text_caps_raise_schema_test.go",
+        ".github/workflows/ci.yml",
+    ]
+    uncovered = [f for f in required if not _matches(f, patterns)]
+    assert not uncovered, f"{NON_RACE_SCHEMA_STEP} cannot be triggered by {uncovered}"
+
+
 # --------------------------- aid mutation gate ---------------------------
 # scripts/ci/mutation_gate.py fails a PR that leaves a mutant alive on a changed aid
 # line (owner, 2026-12-07). A gate that cannot see those files goes *skipped*, which
