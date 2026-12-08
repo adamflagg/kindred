@@ -33,7 +33,7 @@ func addAidCohortCollections(t *testing.T, app core.App) {
 	ensure("financial_aid_applications", []string{"person_id", "year"}, []string{"is_applicant"})
 	ensure("financial_transactions",
 		[]string{"year", "person_cm_id", "household_cm_id", "financial_category_cm_id"}, nil)
-	ensure("households", []string{"cm_id", "year"}, nil, retiredAtField) // migration 1500000259
+	ensure("households", []string{"cm_id", "year"}, nil, retiredAtField) // migration 1500000261
 	ensure("persons", []string{"cm_id", "household_id", "year"}, nil, retiredAtField)
 }
 

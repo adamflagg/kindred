@@ -266,7 +266,7 @@ func newHouseholdsTestApp(t *testing.T) core.App {
 		col.Fields.Add(&core.TextField{Name: f})
 	}
 	col.Fields.Add(&core.NumberField{Name: "year"})
-	col.Fields.Add(&core.DateField{Name: retiredAtField}) // migration 1500000259
+	col.Fields.Add(&core.DateField{Name: retiredAtField}) // migration 1500000261
 	col.Fields.Add(&core.AutodateField{Name: "created", OnCreate: true})
 	if saveErr := app.Save(col); saveErr != nil {
 		t.Fatalf("save households: %v", saveErr)

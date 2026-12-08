@@ -33,7 +33,7 @@ func aidAdultsTestApp(t *testing.T) core.App {
 		households.Fields.Add(&core.TextField{Name: name})
 	}
 	households.Fields.Add(&core.JSONField{Name: "aid_adults", MaxSize: 20000, Hidden: true})
-	households.Fields.Add(&core.DateField{Name: retiredAtField}) // migration 1500000259
+	households.Fields.Add(&core.DateField{Name: retiredAtField}) // migration 1500000261
 	if err := app.Save(households); err != nil {
 		t.Fatalf("save households: %v", err)
 	}

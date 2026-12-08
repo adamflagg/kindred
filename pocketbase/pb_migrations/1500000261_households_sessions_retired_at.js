@@ -9,7 +9,8 @@
  * (a season-setup draft) is still deleted. A later sync that sees the row again clears the stamp.
  *
  * Additive and nullable. No backfill: rows deleted before this migration are gone, and every live
- * row is correctly not retired. Numbered 1500000259 because 1500000258 is the Funders migration.
+ * row is correctly not retired. Numbered 1500000261: 1500000258 is the Funders migration and
+ * 1500000260 the mirror text caps.
  */
 migrate(
   (app) => {

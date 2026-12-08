@@ -28,7 +28,7 @@ import (
 
 // newRetireTestApp builds persons, households and camp_sessions as production declares the fields
 // these paths touch -- retired_at is a date field on all three (migrations 1500000252 and
-// 1500000259) -- a staff collection with production's person relation and UNIQUE(year, person),
+// 1500000261) -- a staff collection with production's person relation and UNIQUE(year, person),
 // and three session references of each shape: attendees.session (a relation),
 // aid_requests.session_cm_id and bunk_requests.session_id (a CampMinder id plus year).
 func newRetireTestApp(t *testing.T) core.App {

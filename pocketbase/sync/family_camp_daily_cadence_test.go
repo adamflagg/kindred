@@ -38,7 +38,7 @@ func cadenceTestApp(t *testing.T) core.App {
 	households := core.NewBaseCollection("households")
 	households.Fields.Add(&core.NumberField{Name: "cm_id"})
 	households.Fields.Add(&core.NumberField{Name: "year"})
-	households.Fields.Add(&core.DateField{Name: retiredAtField}) // migration 1500000259
+	households.Fields.Add(&core.DateField{Name: retiredAtField}) // migration 1500000261
 	if err := app.Save(households); err != nil {
 		t.Fatalf("save households: %v", err)
 	}
