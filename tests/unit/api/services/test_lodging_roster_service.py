@@ -30,7 +30,7 @@ from unittest.mock import AsyncMock, MagicMock, call, patch
 
 import pytest
 
-from api.schemas.lodging import LodgingUnitSummary, RosterCounts
+from api.schemas.lodging import AccessibilityFlagSummary, LodgingUnitSummary, RosterCounts
 from api.services.jotform_bunking import JotformBunkingRows
 from api.services.lodging_repository import RequestValueRow
 from api.services.lodging_roster_service import (
@@ -40,6 +40,7 @@ from api.services.lodging_roster_service import (
     SessionNotFoundError,
     _BathroomIndex,
     _effective_sleeps,
+    _or_flags,
     _party_child,
     _resolve_family_availability,
     _resolve_write_in_covers,
@@ -1295,6 +1296,26 @@ def _placement_row(*, household_cm_id: int = 0, person_cm_id: int = 0, code: str
         units=["u1"],
         expand={"units": [_rec(id="u1", code=code, name="Ridge A")]},
     )
+
+
+class TestOrFlags:
+    """`_or_flags` ORs every field of the summary, so it is only right while
+    every field is a boolean. A field of another kind would be coerced to a
+    bool, or fail validation, on Adult Reg cards alone."""
+
+    def test_every_flag_summary_field_is_a_boolean(self) -> None:
+        fields = AccessibilityFlagSummary.model_fields
+        assert fields
+        assert {name: f.annotation for name, f in fields.items() if f.annotation is not bool} == {}
+
+    def test_a_need_raised_by_either_summary_is_kept(self) -> None:
+        merged = _or_flags(
+            AccessibilityFlagSummary(needs_power=True),
+            AccessibilityFlagSummary(needs_fridge=True),
+        )
+        assert merged.needs_power is True
+        assert merged.needs_fridge is True
+        assert merged.needs_private_bathroom is False
 
 
 class TestAdultRegOnFamilyBoard:
