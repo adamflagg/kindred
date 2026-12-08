@@ -31,6 +31,7 @@ from api.services.financial_aid_grants_service import (
     GrantsService,
     OneGrantsLoad,
 )
+from api.services.financial_aid_intake_service import season_lock
 from api.services.financial_aid_ledger_service import FinancialAidNotFoundError, FinancialAidValidationError
 from bunking.financial_aid.change_log import CONFLICT_MESSAGE, AidWriteConflictError
 from bunking.pocketbase_batch import BatchRequest, BatchRequestFailedError, BatchResult
@@ -1587,3 +1588,25 @@ async def test_create_grantor_refuses_a_reserved_fund_key(key: str) -> None:
     with pytest.raises(FinancialAidValidationError, match="reserved"):
         await service.create_grantor(_create(key=key), ACTOR)
     assert not spy.called
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("write", ["create", "save"])
+async def test_a_grantor_write_waits_for_the_seasons_lock(write: str) -> None:
+    """A grantor write sets its fund's current-season terms, so it reads, plans and commits them under that season's
+    lock, with every other writer of them (classify, map, Set a Group): nothing commits while another holds it."""
+    service, spy = _service(_repo(grantor=None if write == "create" else _grantor()))
+    call = (
+        service.create_grantor(_create(), ACTOR)
+        if write == "create"
+        else service.save_grantor("regional_fund", _save(contacts="Archive copy"), ACTOR)
+    )
+    lock = season_lock(2031)
+    await lock.acquire()
+    task = asyncio.create_task(call)
+    for _ in range(10):
+        await asyncio.sleep(0)
+    assert not spy.called
+    lock.release()
+    await task
+    assert spy.called

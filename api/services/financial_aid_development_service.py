@@ -71,6 +71,7 @@ from api.services.financial_aid_development_repository import (
 )
 from api.services.financial_aid_fund_terms import FundLine, line_terms_writes
 from api.services.financial_aid_grants_register import PROGRAM_FAMILY_BY_SESSION_TYPE, RegisterRow, camp_day
+from api.services.financial_aid_intake_service import season_lock
 from api.services.financial_aid_intake_types import SessionRow
 from api.services.financial_aid_ledger_service import (
     GRANT_FUNDER_TYPES,
@@ -783,7 +784,14 @@ class FinancialAidDevelopmentService:
         implied_program_families) and its incentive flag (D88), with its aid_change_log row. Only what changed is
         written: the families are rewritten only when the group itself changes, so finance's narrower program setting
         (D100: "specific programs within them") or a source over several groups survives an incentive-only save.
-        Nothing changed: nothing written."""
+        Nothing changed: nothing written. Read, derived and committed under `year`'s season lock, with every other
+        writer of a fund's terms: an edit that read the lines before another committed would drop its families."""
+        async with season_lock(year):
+            return await self._save_funding_source(year, source_id, body, actor=actor)
+
+    async def _save_funding_source(
+        self, year: int, source_id: str, body: FundingSourceIn, *, actor: str
+    ) -> FundingSourceOut:
         source = await self._development.source(source_id)
         if source is None:
             raise FundingSourceNotFoundError(f"No aid source {source_id}")
@@ -850,7 +858,14 @@ class FinancialAidDevelopmentService:
         ONE logged operation, each writing only what changed (Decision 43). "The group as shown" is the row's: a row
         shown as several groups, saved with the group absent (or shown unchanged), keeps every description's families;
         an explicit null group clears them. Unclassified sources are
-        never members (N3): they are listed read-only, and classifying them is the Sources route's."""
+        never members (N3): they are listed read-only, and classifying them is the Sources route's. Under `year`'s
+        season lock, as save_funding_source is."""
+        async with season_lock(year):
+            return await self._save_funder(year, grantor_key, body, actor=actor)
+
+    async def _save_funder(
+        self, year: int, grantor_key: str, body: FundingSourceIn, *, actor: str
+    ) -> FundingSourceRowOut:
         grantors = {g.key: g for g in await self._development.grantors()}
         members = [
             s

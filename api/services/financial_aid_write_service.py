@@ -43,6 +43,7 @@ from api.schemas.financial_aid import (
 )
 from api.services.financial_aid_fund_terms import FundLine, fund_line_from_record, line_terms_writes, pb_stamp
 from api.services.financial_aid_grants_service import refuse_retired_grantor
+from api.services.financial_aid_intake_service import season_lock
 from api.services.financial_aid_ledger_service import (
     GRANT_FUNDER_TYPES,
     FinancialAidNotFoundError,
@@ -194,6 +195,14 @@ class FinancialAidWriteService:
             raise
 
     async def classify_source(self, source_id: str, body: AidSourceUpdate, actor: str) -> AidSourceRow:
+        season = await current_season_year(self.repo.pb)  # aid_sources span seasons; log the current one
+        # The line, its fund's other lines and the fund's terms are read, derived and committed under the season's
+        # lock: an edit that read the lines before another committed would write the fund's terms without that
+        # edit's families (aid_fund_terms has no revision guard).
+        async with season_lock(season):
+            return await self._classify_source(source_id, body, actor, season)
+
+    async def _classify_source(self, source_id: str, body: AidSourceUpdate, actor: str, season: int) -> AidSourceRow:
         current = await self.repo.get_source(source_id)
         if current is None:
             raise FinancialAidNotFoundError(f"aid source {source_id} not found")
@@ -223,7 +232,6 @@ class FinancialAidWriteService:
         after = {**before, **patch}
         if _unchanged(before, after):
             return source_row(current)  # nothing to write, nothing to log
-        season = await current_season_year(self.repo.pb)  # aid_sources span seasons; log the current one
         write = AidWrite(
             collection=AID_SOURCES, action="update", year=season, record_id=source_id, before=before, data=patch
         )
@@ -247,7 +255,13 @@ class FinancialAidWriteService:
     async def map_source_grantor(self, source_id: str, body: SourceGrantorIn, actor: str) -> AidSourceRow:
         """Names (or clears) the grantor a CampMinder description belongs to (spec §8.2, D58).
         Writes only grantor_key: a mapping is not a classification, so classified_by stays as it was
-        (Decision 9). The file never rewrites a row that exists (D105), so nothing else touches it."""
+        (Decision 9). The file never rewrites a row that exists (D105), so nothing else touches it.
+        Serialised with every other writer of the season's fund terms, as classify_source is."""
+        season = await current_season_year(self.repo.pb)
+        async with season_lock(season):
+            return await self._map_source_grantor(source_id, body, actor, season)
+
+    async def _map_source_grantor(self, source_id: str, body: SourceGrantorIn, actor: str, season: int) -> AidSourceRow:
         current = await self.repo.get_source(source_id)
         if current is None:
             raise FinancialAidNotFoundError(f"aid source {source_id} not found")
@@ -282,7 +296,6 @@ class FinancialAidWriteService:
         ):
             before.update(_payer_before(current))
             data.update(payer)
-        season = await current_season_year(self.repo.pb)
         write = AidWrite(
             collection=AID_SOURCES,
             action="update",

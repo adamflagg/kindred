@@ -30,7 +30,12 @@
  * a line with no families does not vote). Incentive is its lines' flag; aid_form_question
  * comes from its lines' source_family (one_happy_camper -> one_happy_camper, synagogue_federation -> synagogue);
  * pays_after_camp_aid is copied from the grantor. Mixed incentive flags or both form questions -> STOP. So is a line
- * naming a grantor that does not exist, the reserved key, or the camp-side fund.
+ * naming a grantor that does not exist, the reserved key, or the camp-side fund, and so is an own_aid grantor that
+ * already exists: the backfill makes that fund, and never guesses that one it did not make is it (down deletes the one
+ * it made).
+ *
+ * Every object keyed by a stored value (a grantor key, a family, a source_family) is made with Object.create(null), so
+ * a key such as "constructor" or "__proto__" is an ordinary entry, never an inherited property.
  *
  * Any STOP throws with the whole list BEFORE a record is written, and the migration's transaction rolls the schema
  * back with it: the backfill never defaults, and a stopped boot is fixed by hand, then re-run.
@@ -46,7 +51,20 @@
 const OWN_AID = "own_aid"
 const NOT_AID = "not_aid"
 const TERMS_YEAR = 2017
-const FORM_QUESTION_BY_FAMILY = { one_happy_camper: "one_happy_camper", synagogue_federation: "synagogue" }
+const FORM_QUESTION_BY_FAMILY = Object.assign(Object.create(null), {
+  one_happy_camper: "one_happy_camper",
+  synagogue_federation: "synagogue",
+})
+
+/** An empty object with no prototype: a stored value used as a key never reads an inherited property. */
+function emptyMap() {
+  return Object.create(null)
+}
+
+/** A fund's votes, every map prototype-free. */
+function emptyVote() {
+  return { families: emptyMap(), familySets: emptyMap(), incentive: emptyMap(), questions: emptyMap() }
+}
 
 /** A line's implied_program_families as a string array; null when the stored value is not a list. */
 function readFamilies(row) {
@@ -71,16 +89,19 @@ function readFamilies(row) {
  */
 function decideWhoPays(sourceRows, grantorRows) {
   const stops = []
-  const grantorByKey = {}
+  const grantorByKey = emptyMap()
   for (const grantor of grantorRows) {
     grantorByKey[grantor.getString("key")] = grantor
   }
   if (grantorByKey[NOT_AID]) {
     stops.push({ grantor: NOT_AID, reason: "a grantor holds the reserved key" })
   }
+  if (grantorByKey[OWN_AID]) {
+    stops.push({ grantor: OWN_AID, reason: "an own_aid grantor already exists; the backfill makes that fund itself" })
+  }
 
   const payers = []
-  const votes = {} // outside fund key -> { families, incentive, questions }
+  const votes = emptyMap() // outside fund key -> { families, familySets, incentive, questions }
   let ownAidChangedAt = ""
   const sorted = sourceRows.slice().sort((a, b) => (a.getString("description_key") < b.getString("description_key") ? -1 : 1))
   for (const row of sorted) {
@@ -115,7 +136,7 @@ function decideWhoPays(sourceRows, grantorRows) {
           stops.push({ source: key, reason: "implied_program_families is not a list" })
           continue
         }
-        const vote = votes[grantorKey] || (votes[grantorKey] = { families: {}, familySets: {}, incentive: {}, questions: {} })
+        const vote = votes[grantorKey] || (votes[grantorKey] = emptyVote())
         for (const family of families) {
           vote.families[family] = true
         }
@@ -150,7 +171,7 @@ function decideWhoPays(sourceRows, grantorRows) {
   ]
   const outsideKeys = Object.keys(grantorByKey).filter((k) => k !== OWN_AID && k !== NOT_AID).sort()
   for (const fundKey of outsideKeys) {
-    const vote = votes[fundKey] || { families: {}, familySets: {}, incentive: {}, questions: {} }
+    const vote = votes[fundKey] || emptyVote()
     const incentiveFlags = Object.keys(vote.incentive)
     const questions = Object.keys(vote.questions).sort()
     if (Object.keys(vote.familySets).length > 1) {
@@ -174,7 +195,7 @@ function decideWhoPays(sourceRows, grantorRows) {
       changed_at: grantor.getString("updated"),
     })
   }
-  return { payers: payers, terms: terms, stops: stops, hasOwnAid: Boolean(grantorByKey[OWN_AID]), ownAidChangedAt: ownAidChangedAt }
+  return { payers: payers, terms: terms, stops: stops, ownAidChangedAt: ownAidChangedAt }
 }
 
 migrate((app) => {
@@ -221,22 +242,21 @@ migrate((app) => {
     throw new Error("who-pays backfill stopped: " + JSON.stringify(decided.stops))
   }
 
-  if (!decided.hasOwnAid) {
-    const ownAid = new Record(grantors)
-    ownAid.set("key", OWN_AID)
-    ownAid.set("name", "Camp's own aid")
-    ownAid.set("covers_canteen", "unknown")
-    ownAid.set("notes", "")
-    app.save(ownAid)
-    // Dated like the lines it absorbs, by SQL (a save stamps "now"), so today's check on grantors' updated sees no
-    // change from the migration. With no line to date it by, the save's own time stands.
-    if (decided.ownAidChangedAt !== "") {
-      app
-        .db()
-        .newQuery("UPDATE aid_grantors SET created = {:at}, updated = {:at} WHERE id = {:id}")
-        .bind({ at: decided.ownAidChangedAt, id: ownAid.id })
-        .execute()
-    }
+  // No own_aid grantor exists (that STOPs above), so this is the one down deletes.
+  const ownAid = new Record(grantors)
+  ownAid.set("key", OWN_AID)
+  ownAid.set("name", "Camp's own aid")
+  ownAid.set("covers_canteen", "unknown")
+  ownAid.set("notes", "")
+  app.save(ownAid)
+  // Dated like the lines it absorbs, by SQL (a save stamps "now"), so today's check on grantors' updated sees no
+  // change from the migration. With no line to date it by, the save's own time stands.
+  if (decided.ownAidChangedAt !== "") {
+    app
+      .db()
+      .newQuery("UPDATE aid_grantors SET created = {:at}, updated = {:at} WHERE id = {:id}")
+      .bind({ at: decided.ownAidChangedAt, id: ownAid.id })
+      .execute()
   }
 
   // By SQL, so the line's own `updated` keeps its value (a record save would move it to now).
@@ -264,6 +284,7 @@ migrate((app) => {
 }, (app) => {
   app.delete(app.findCollectionByNameOrId("aid_fund_terms"))
 
+  // up STOPs when an own_aid grantor already exists, so the one here is the one up made.
   for (const ownAid of app.findRecordsByFilter("aid_grantors", "key = {:key}", "", 0, 0, { key: "own_aid" })) {
     app.delete(ownAid)
   }

@@ -3,6 +3,7 @@ and its reporting group, which development and finance set. Fictional sources on
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -21,6 +22,7 @@ from api.services.financial_aid_development_service import (
     FundingSourceNotFoundError,
 )
 from api.services.financial_aid_grants_register import RegisterRow
+from api.services.financial_aid_intake_service import season_lock
 from api.services.financial_aid_reports_service import ReportsRefusedError
 from bunking.financial_aid.change_log import CONFLICT_MESSAGE, AidWrite, AidWriteConflictError
 from bunking.pocketbase_batch import BatchRequest, BatchRequestFailedError, BatchResult
@@ -791,3 +793,39 @@ async def test_set_group_carries_the_funds_form_question_from_its_lines() -> Non
     _, [terms] = _split(operation)
     assert terms.data is not None
     assert terms.data["aid_form_question"] == "synagogue"
+
+
+async def test_set_a_group_waits_for_the_seasons_lock() -> None:
+    """Set a Group re-derives its fund's terms for the season from every line, so it reads, derives and commits under
+    that season's lock, with every other writer of them: nothing commits while another holds it."""
+    store = _store()
+    lock = season_lock(YEAR)
+    await lock.acquire()
+    task = asyncio.create_task(
+        _service(store).save_funding_source(
+            YEAR, YEARS_AT_CAMP.id, FundingSourceIn(group="camp_pool", note="set by development"), actor=DEVELOPMENT
+        )
+    )
+    for _ in range(10):
+        await asyncio.sleep(0)
+    assert store.operations == []
+    lock.release()
+    await task
+    assert len(store.operations) == 1
+
+
+async def test_a_funder_row_save_waits_for_the_seasons_lock() -> None:
+    store = _by_funder()
+    lock = season_lock(YEAR)
+    await lock.acquire()
+    task = asyncio.create_task(
+        _service(store).save_funder(
+            YEAR, "regional_fund", FundingSourceIn(group="camp_pool", incentive=True, note="flagged"), actor=DEVELOPMENT
+        )
+    )
+    for _ in range(10):
+        await asyncio.sleep(0)
+    assert store.operations == []
+    lock.release()
+    await task
+    assert len(store.operations) == 1

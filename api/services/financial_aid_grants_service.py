@@ -70,6 +70,7 @@ from api.services.financial_aid_grants_register import (
     program_family_for_session_type,
 )
 from api.services.financial_aid_grants_repository import GrantsRepository
+from api.services.financial_aid_intake_service import season_lock
 from api.services.financial_aid_intake_types import SessionRow
 from api.services.financial_aid_ledger_service import (
     FinancialAidNotFoundError,
@@ -425,12 +426,17 @@ class GrantsService:
             # not_aid is the payer meaning "never counted", so no fund may take it; own_aid is the camp's own fund
             # (who-pays spec §5), made by the migration, never by the directory.
             raise FinancialAidValidationError(f"{body.key!r} is a reserved fund key; choose another")
+        season = await current_season_year(self.repo.pb)  # the directory spans seasons; log the current one
+        # Its fund terms are read, planned and committed under the season's lock, with every other writer of them.
+        async with season_lock(season):
+            return await self._create_grantor(body, actor, season)
+
+    async def _create_grantor(self, body: GrantorCreate, actor: str, season: int) -> GrantorOut:
         existing = await self.repo.get_grantor(body.key)
         if existing is not None:
             retired = " (retired; unretire it instead)" if grantor_retired_at(existing) else ""
             raise GrantorKeyTakenError(f"a grantor with key {body.key!r} already exists{retired}")
         fields = body.model_dump(include=set(GRANTOR_FIELDS))
-        season = await current_season_year(self.repo.pb)  # the directory spans seasons; log the current one
         write = AidWrite(
             collection=AID_GRANTORS,
             action="create",
@@ -459,6 +465,12 @@ class GrantsService:
         return writes
 
     async def save_grantor(self, key: str, body: GrantorSave, actor: str) -> GrantorOut:
+        season = await current_season_year(self.repo.pb)
+        # Under the season's lock, with every other writer of its fund terms (create_grantor).
+        async with season_lock(season):
+            return await self._save_grantor(key, body, actor, season)
+
+    async def _save_grantor(self, key: str, body: GrantorSave, actor: str, season: int) -> GrantorOut:
         current = await self.repo.get_grantor(key)
         if current is None:
             raise FinancialAidNotFoundError(f"grantor {key!r} not found")
@@ -468,7 +480,6 @@ class GrantsService:
         retired_at = grantor_retired_at(current)  # a retired grantor's facts can still be corrected
         if changed_fields(before, after) == ({}, {}):
             return _grantor_out(key, before, descriptions, retired_at)  # nothing to write, nothing to log
-        season = await current_season_year(self.repo.pb)
         write = AidWrite(
             collection=AID_GRANTORS,
             action="update",

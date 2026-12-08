@@ -7,6 +7,7 @@ batch call is faked."""
 
 from __future__ import annotations
 
+import asyncio
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
@@ -1199,3 +1200,74 @@ async def test_mapping_a_line_to_a_reserved_fund_key_is_refused(key: str) -> Non
     with pytest.raises(FinancialAidValidationError, match="reserved"):
         await service.map_source_grantor(SOURCE_ID, _mapping(key), ACTOR)
     spy.commit.assert_not_called()
+
+
+# --- concurrent edits to one fund's lines (CodeRabbit on #3425) ------------------------------------------------------
+
+
+class _LiveStore:
+    """aid_sources and aid_fund_terms as a PocketBase that hands control back on every read and every commit, so two
+    staff edits interleave the way two requests do: each read sees only what has COMMITTED so far."""
+
+    def __init__(self, sources: list[SimpleNamespace], terms: list[SimpleNamespace]) -> None:
+        self.sources = {str(s.id): s for s in sources}
+        self.terms = terms
+
+    async def get_source(self, source_id: str) -> SimpleNamespace | None:
+        await asyncio.sleep(0)
+        found = self.sources.get(source_id)
+        return None if found is None else SimpleNamespace(**vars(found))
+
+    async def fetch_sources(self) -> list[SimpleNamespace]:
+        await asyncio.sleep(0)
+        return [SimpleNamespace(**vars(s)) for s in self.sources.values()]
+
+    async def fetch_fund_terms(self) -> list[SimpleNamespace]:
+        await asyncio.sleep(0)
+        return [SimpleNamespace(**vars(t)) for t in self.terms]
+
+    def commit(self, pb: Any, writes: list[AidWrite], **_: Any) -> None:
+        for write in writes:
+            if write.collection == "aid_sources":
+                vars(self.sources[str(write.record_id)]).update(write.data or {})
+            elif write.action == "create":
+                self.terms.append(SimpleNamespace(id=f"new-{len(self.terms)}", **(write.data or {})))
+            else:
+                [row] = [t for t in self.terms if t.id == write.record_id]
+                vars(row).update(write.data or {})
+
+
+@pytest.mark.asyncio
+async def test_two_concurrent_edits_to_one_funds_lines_both_reach_its_terms() -> None:
+    """Two staff map two lines to one fund at once. Each edit re-derives the fund's season terms from every line, so
+    an edit that read the lines before the other committed would write the fund's families without the other line's,
+    and the later commit would drop them. Serialised per season, the fund ends up paying for both lines' families."""
+    summer = _source(
+        funder_type="outside", counts_as_aid=True, implied_program_families=["summer"], payer="", decided_at=""
+    )
+    quest = _source(
+        id="src000000000002",
+        description_key="regional grant - south",
+        funder_type="outside",
+        counts_as_aid=True,
+        implied_program_families=["quest"],
+        payer="",
+        decided_at="",
+    )
+    store = _LiveStore([summer, quest], [_terms_record(2026)])
+    repo = MagicMock()
+    repo.get_source = store.get_source
+    repo.fetch_sources = store.fetch_sources
+    repo.fetch_fund_terms = store.fetch_fund_terms
+    repo.get_grantor = AsyncMock(return_value=_FUND_A)
+    patch("api.services.financial_aid_write_service.commit_aid_writes", store.commit).start()
+    patch("api.services.financial_aid_write_service.current_season_year", AsyncMock(return_value=2026)).start()
+    service = FinancialAidWriteService(repo, clock=lambda: NOW)
+
+    await asyncio.gather(
+        service.map_source_grantor(SOURCE_ID, _mapping("community_fund_a"), ACTOR),
+        service.map_source_grantor("src000000000002", _mapping("community_fund_a"), ACTOR),
+    )
+
+    [terms] = [t for t in store.terms if t.fund_key == "community_fund_a" and t.year == 2026]
+    assert sorted(terms.program_families) == ["quest", "summer"]

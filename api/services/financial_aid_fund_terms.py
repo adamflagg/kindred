@@ -29,6 +29,7 @@ from datetime import UTC, datetime
 from typing import Any, Final, Literal
 
 from api.constants.collections import AID_FUND_TERMS
+from api.services.financial_aid_intake_service import season_lock
 from api.services.financial_aid_ledger_service import FinancialAidValidationError
 from api.services.financial_aid_repository import FinancialAidRepository
 from bunking.financial_aid.change_log import AidWrite, commit_aid_writes, race_conflict
@@ -288,7 +289,15 @@ class FundTermsService:
         """Set ``changes`` on ``fund_key``'s terms for season ``year``, pinning the later seasons that were inheriting
         (module docstring), in one commit_aid_writes operation of its own. Returns the terms ``year`` reads afterwards.
         An edit that changes nothing writes nothing and returns the row the season already reads. A fund with no terms
-        in or before ``year`` needs ``changes.side`` (``plan_terms_writes``)."""
+        in or before ``year`` needs ``changes.side`` (``plan_terms_writes``). Read, planned and committed under
+        ``year``'s season lock, with every other writer of a fund's terms (classify, map, Set a Group, the grantor
+        directory): without it an edit that read the terms before another committed could write over it."""
+        async with season_lock(year):
+            return await self._write(fund_key, year, changes, reason=reason, actor=actor, current_season=current_season)
+
+    async def _write(
+        self, fund_key: str, year: int, changes: TermsChange, *, reason: str, actor: str, current_season: int
+    ) -> FundTerms:
         writes, edited = plan_terms_writes(
             await self.repo.fetch_fund_terms(),
             fund_key,

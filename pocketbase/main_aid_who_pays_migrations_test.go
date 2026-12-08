@@ -131,6 +131,47 @@ func TestAidWhoPaysMigrationDatesOwnAidLikeItsLines(t *testing.T) {
 	}
 }
 
+// A grantor key such as "constructor" is valid (GrantorKey), so every object the backfill keys by a stored value has
+// no prototype: on a plain {} that key reads an inherited function, which skips the missing-grantor STOP and makes
+// the vote write throw.
+func TestAidWhoPaysMigrationKeysNoObjectByAnInheritedProperty(t *testing.T) {
+	t.Parallel()
+	content, err := os.ReadFile(aidWhoPaysMigration(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := string(content)
+	for _, want := range []string{
+		"return Object.create(null)",
+		"const grantorByKey = emptyMap()",
+		"const votes = emptyMap()",
+		"const FORM_QUESTION_BY_FAMILY = Object.assign(Object.create(null), {",
+		"families: emptyMap(), familySets: emptyMap(), incentive: emptyMap(), questions: emptyMap()",
+	} {
+		if !strings.Contains(file, want) {
+			t.Errorf("missing %s", want)
+		}
+	}
+	if regexp.MustCompile(`=\s*\{\s*\}|:\s*\{\s*\}`).MatchString(file) {
+		t.Error("an object literal {} keyed by a stored value inherits Object.prototype; use emptyMap()")
+	}
+}
+
+// down deletes every own_aid grantor, so up must be the only maker of one: an own_aid grantor that already exists
+// STOPs the backfill (never reused, never guessed), and up creates its own unconditionally.
+func TestAidWhoPaysMigrationStopsOnAnExistingOwnAid(t *testing.T) {
+	t.Parallel()
+	up := readAidMigrationUp(t, aidWhoPaysMigration(t))
+	want := `stops.push({ grantor: OWN_AID, ` +
+		`reason: "an own_aid grantor already exists; the backfill makes that fund itself" })`
+	if !strings.Contains(up, want) {
+		t.Errorf("missing %s", want)
+	}
+	if strings.Contains(up, "hasOwnAid") {
+		t.Error("up must not reuse an existing own_aid grantor (down would delete one it did not make)")
+	}
+}
+
 // Words that appear in funding-source names but name no funder on their own. "Camp" is the generic camp-side fund's
 // name ("Camp's own aid"); the rest are ordinary words a comment may need.
 var aidWhoPaysGenericWords = []string{

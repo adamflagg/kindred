@@ -7,6 +7,7 @@ copy of the old values. Every row of one edit is one commit_aid_writes operation
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from types import SimpleNamespace
@@ -16,6 +17,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from api.services.financial_aid_fund_terms import FundTermsService, TermsChange
+from api.services.financial_aid_intake_service import season_lock
 from api.services.financial_aid_ledger_service import FinancialAidValidationError
 from bunking.financial_aid.change_log import AidWrite, AidWriteConflictError
 from bunking.financial_aid.payer import FundTerms, terms_for
@@ -359,3 +361,21 @@ async def test_the_repository_reads_every_seasons_terms() -> None:
     assert collection == "aid_fund_terms"
     assert "filter" not in params
     assert params["sort"].startswith("fund_key,year,")
+
+
+@pytest.mark.asyncio
+async def test_a_terms_edit_waits_for_the_seasons_lock(spy: AidCommitSpy) -> None:
+    """A terms edit reads, plans and commits under its season's lock, with every other writer of a fund's terms
+    (classify, map, Set a Group, the grantor directory): nothing commits while another holds it."""
+    service = _service(_record(2017, BASE_2017))
+    lock = season_lock(2026)
+    await lock.acquire()
+    task = asyncio.create_task(
+        service.write(FUND, 2026, TermsChange(incentive=True), reason=REASON, actor=STAFF, current_season=2026)
+    )
+    for _ in range(10):
+        await asyncio.sleep(0)
+    assert not spy.called
+    lock.release()
+    await task
+    assert spy.called
