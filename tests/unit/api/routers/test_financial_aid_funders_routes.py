@@ -9,8 +9,10 @@ xdist."""
 from __future__ import annotations
 
 import asyncio
+import re
 from collections.abc import Iterator
 from datetime import UTC, datetime
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -423,6 +425,39 @@ def test_a_new_fund_gets_its_key_from_its_name_and_its_first_terms_at_the_base_y
     out = response.json()
     assert out["key"] == "valley_foundation_2nd_fund"
     assert out["terms"]["reporting_group"] == "summer_pool"
+
+
+_MIGRATIONS = Path(__file__).resolve().parents[4] / "pocketbase" / "pb_migrations"
+
+
+def _required_grantor_fields() -> set[str]:
+    """aid_grantors' required fields as the migrations leave them: the create's required fields, plus any added
+    required later, less any an up-migration removes. The unit store never enforces ``required``; PocketBase does, and
+    one missing field fails the whole create (covers_canteen stays required until PR 4 drops it)."""
+    required: set[str] = set()
+    for path in sorted(_MIGRATIONS.glob("*.js")):
+        text = path.read_text()
+        if "aid_grantors" not in text:
+            continue
+        up = text.split("}, (app) =>", 1)[0]
+        create = re.search(r'name: "aid_grantors",(.*?)indexes:', up, re.DOTALL)
+        if create:
+            required |= set(re.findall(r'name: "(\w+)", required: true', create.group(1)))
+        if 'findCollectionByNameOrId("aid_grantors")' in up:
+            required |= set(re.findall(r'grantors\.fields\.add\(new Field\(\{[^}]*name: "(\w+)", required: true', up))
+            required -= set(re.findall(r'grantors\.fields\.removeByName\("(\w+)"\)', up))
+    return required
+
+
+def test_a_new_fund_sends_every_field_the_schema_requires(store: Store, sent: Sent) -> None:
+    required = _required_grantor_fields()
+    assert {"key", "name"} <= required  # the parse found the collection
+    response = _client().post("/api/financial-aid/funds", json=_new_fund("Valley Foundation"))
+    assert response.status_code == 201, response.text
+    (fund,) = sent.to("aid_grantors")
+    assert fund.body is not None
+    missing = {field for field in required if fund.body.get(field) in (None, "")}
+    assert missing == set()
 
 
 def test_only_rules_creates_a_camp_side_fund(store: Store, sent: Sent) -> None:

@@ -214,7 +214,9 @@ class FundsService:
                 collection=AID_GRANTORS,
                 action="create",
                 year=season,
-                data={**fund, **({"note": body.note} if body.note else {})},
+                # covers_canteen is still a required select until PR 4's migration drops it; "unknown" is its old
+                # neutral value, so a new fund can be saved on today's schema. Not a fund fact, so not in `after`.
+                data={**fund, "covers_canteen": "unknown", **({"note": body.note} if body.note else {})},
                 after=fund,
                 entity_id=key,
             )
