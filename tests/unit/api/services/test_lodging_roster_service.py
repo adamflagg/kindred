@@ -1347,6 +1347,46 @@ class TestAdultRegOnFamilyBoard:
         assert party.party_size == 3
 
     @pytest.mark.asyncio
+    async def test_adult_reg_adult_typed_by_legal_name_counts_once(self) -> None:
+        # CampMinder carries a preferred name, but the slot holds the legal one.
+        adult_reg = _adult_reg(1000050, "William", "Chen", "hh_1", 2000001)
+        adult_reg.expand["person"].preferred_name = "Liam"
+        repo = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_households={"hh_1": _household()},
+            fetch_attendees_for_session=[_child()],
+            fetch_family_camp_adults={"hh_1": [_adult(1, "Olivia Johnson"), _adult(2, "William Chen")]},
+            fetch_adult_reg_attendees=[adult_reg],
+        )
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+
+        party = roster.parties[0]
+        assert [a.adult_reg for a in party.adults] == [False, True]
+        assert party.party_size == 3
+
+    @pytest.mark.asyncio
+    async def test_two_adult_reg_adults_with_one_name_never_share_a_slot(self) -> None:
+        # Sr and Jr: one typed slot is one person, so the second adult is added.
+        repo = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_households={"hh_1": _household()},
+            fetch_attendees_for_session=[_child()],
+            fetch_family_camp_adults={"hh_1": [_adult(1, "Liam Chen")]},
+            fetch_adult_reg_attendees=[
+                _adult_reg(1000050, "Liam", "Chen", "hh_1", 2000001),
+                _adult_reg(1000051, "Liam", "Chen", "hh_1", 2000001),
+            ],
+        )
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+
+        party = roster.parties[0]
+        assert [a.adult_reg for a in party.adults] == [True, True]
+        # Liam (slot) + Liam (added) + Emma (child).
+        assert party.party_size == 3
+
+    @pytest.mark.asyncio
     async def test_lone_adult_reg_adult_gets_a_person_card(self) -> None:
         repo = _repo(
             fetch_session=FAMILY_SESSION,

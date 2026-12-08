@@ -2765,7 +2765,8 @@ class LodgingRosterService:
 
         `build_roster` makes SIXTEEN reads (fourteen concurrent tasks issuing
         fifteen reads -- `_housing_names` is one task making two -- plus
-        `fetch_session` alone before them), of which TEN are constant across
+        `fetch_session` alone before them; a family weekend adds one more,
+        OD-52's Adult Reg attendees), of which TEN are constant across
         every weekend of the year. EIGHT of the ten are year-scoped: the unit
         registry, households, the prior-household set, family-camp adults,
         registrations, the unresolved-alias count, last year's cabins
@@ -2802,7 +2803,9 @@ class LodgingRosterService:
 
         FIVE session-scoped reads per weekend, with or without a scenario:
         availability, one write-in source, attendees, one placement source, and
-        slot merges (the last of these unconditional since 1500000140). The two
+        slot merges (the last of these unconditional since 1500000140). A
+        family weekend adds a SIXTH, its paired Adult Reg attendees (OD-52), as
+        `build_roster` does. The two
         "one source" reads are the scenario-aware pair -- the live table or the
         scenario's draft, never both. A `Semaphore` below
         bounds how many weekends' worth of those run at once -- kindred#1920,
@@ -3975,8 +3978,15 @@ class LodgingRosterService:
             family_party = party_by_household_pb_id.get(household_pb_id) if household_pb_id else None
             if family_party is not None:
                 name = _person_display_name(person)
+                # A slot is typed by hand, so it may hold the preferred or the
+                # legal first name; either one is this adult. A slot already
+                # claimed is someone else of the same name (Sr/Jr).
+                keys = {
+                    _name_key(name),
+                    _name_key(f"{_s(person, 'first_name')} {_s(person, 'last_name')}"),
+                }
                 slot = next(
-                    (a for a in family_party.adults if _name_key(a.display_name) == _name_key(name)),
+                    (a for a in family_party.adults if not a.adult_reg and _name_key(a.display_name) in keys),
                     None,
                 )
                 if slot is not None:
