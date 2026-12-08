@@ -884,6 +884,13 @@ def test_the_income_conflict_check_cannot_be_made_a_warning_or_switched_off(chec
     assert "household_income_conflict_must_hold" in {i.code for i in report.errors_in("quality_checks")}
 
 
+@pytest.mark.parametrize("check", [{"severity": "hold"}, {"severity": "warn"}, {"enabled": False}])
+def test_finance_may_set_the_household_answer_conflict_check_either_way(check: dict[str, object]) -> None:
+    # OD-30 = A (owner 2026-12-08): "Hold by default (finance can switch to a note)." Unlike income, not fixed.
+    rules = with_lever(fictional_rules(), "quality_checks.checks.household_answer_conflict", check)
+    assert validate_rules(rules).errors_in("quality_checks") == []
+
+
 def test_an_income_conflict_check_that_holds_or_is_not_listed_is_fine() -> None:
     held = with_lever(fictional_rules(), "quality_checks.checks.household_income_conflict", {"severity": "hold"})
     assert "household_income_conflict_must_hold" not in validate_rules(held).codes()

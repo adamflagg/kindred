@@ -328,6 +328,9 @@ describe("the rules' own keys read in the document's words, never as codes (#15)
     expect(labelOf(['checks', 'py_confirm_tier_change'], names('quality_checks'))).toBe(
       'Tier change'
     )
+    expect(labelOf(['checks', 'household_answer_conflict'], names('quality_checks'))).toBe(
+      'Forms disagree'
+    )
     expect(labelOf(['checks', 'some_new_check'], names('quality_checks'))).toBe('Some new check')
     expect(
       formatSetting('warn', ['checks', 'income_above', 'severity'], names('quality_checks'))

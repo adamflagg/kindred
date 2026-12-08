@@ -22,6 +22,11 @@ describe('holds (main spec §10.5; Decision 25)', () => {
       label: 'Enter the Income ↓',
       href: '#income',
     })
+    // OD-30: the other answers are fixed where the income is, by choosing which form to use.
+    expect(fixLink('household_answer_conflict', 'reqliam00000002')).toEqual({
+      label: 'Choose Which Form ↓',
+      href: '#income',
+    })
     expect(fixLink('payer_shares_incomplete', 'reqliam00000002')).toEqual({
       label: 'Set the Shares ↓',
       href: '#request-reqliam00000002',

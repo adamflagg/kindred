@@ -26,7 +26,13 @@ import {
   parsePercent,
 } from './caseworkModel'
 import type { EditorExits } from './editorExits'
-import { correctLabel, correctionPicks, formsSayWords, settleWords } from './formsModel'
+import {
+  correctLabel,
+  correctionPicks,
+  formsSayWords,
+  householdHeldBy,
+  settleWords,
+} from './formsModel'
 import { answerWords, camperOf, labelOf, labelWords } from './householdModel'
 import { HH_LINK } from './householdStyles'
 import { EditorActions, EditorField, EditorForm, EditorGrid } from '../kit/EditorLayout'
@@ -227,7 +233,11 @@ function CorrectionForm({
 
   const usedId = useId()
   const label = answerWords(answer.field)
-  const settles = settleWords(income, answer)
+  const settles = settleWords(
+    income,
+    answer,
+    householdHeldBy(page, income.household_cm_id, 'household_answer_conflict')
+  )
   const used =
     kind === 'flag' ? (
       <AidPicker

@@ -10,6 +10,7 @@ import {
   formOutcomeWords,
   formOwner,
   incomeConflictWords,
+  answerConflictWords,
   settleWords,
   formHint,
 } from './formsModel'
@@ -55,6 +56,23 @@ const corrected = (field: string, effective: string) =>
 const resolved = <F extends { detail: object }>(flag: F): F => ({
   ...flag,
   detail: { ...flag.detail, resolved_by_correction: true },
+})
+
+describe('answerConflictWords: what the forms-disagree banner says disagrees (OD-30)', () => {
+  const page = (flags: ApiAidIncome['flags'], answers = plainAnswers()) =>
+    householdPage({ incomes: [income({ flags, answers })] })
+
+  it('names each open answer other than income with every form’s figure, never an income one', () => {
+    expect(answerConflictWords(page([INCOME_FLAG, CHILDREN_FLAG]), 1000001)).toBe(
+      'Children: 3 (Emma) vs 2 (Samuel)'
+    )
+  })
+
+  it('is null once the answer is corrected', () => {
+    expect(
+      answerConflictWords(page([resolved(CHILDREN_FLAG)], corrected('num_children', '3')), 1000001)
+    ).toBeNull()
+  })
 })
 
 describe('incomeConflictWords: what the income-conflict banner says disagrees', () => {
@@ -223,7 +241,14 @@ describe('settleWords: what saving one correction settles', () => {
     )
   })
 
-  it('names no hold for an answer conflict, which holds nothing', () => {
+  it('says the hold clears when the answer conflict holds a request (OD-30)', () => {
+    const children = answer('num_children', '2')
+    expect(settleWords(income({ flags: [CHILDREN_FLAG] }), children, true)).toBe(
+      'This settles the last one. The hold clears.'
+    )
+  })
+
+  it('names no hold for an answer conflict while it holds nothing', () => {
     const children = answer('num_children', '2')
     expect(settleWords(income({ flags: [CHILDREN_FLAG] }), children)).toBe(
       'This settles the last answer the forms disagree on.'

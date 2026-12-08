@@ -118,7 +118,7 @@ it("derives a named award's row note from its kind, in generic words (spec §6.2
 describe('the quality checks lead (owner word ruling: "on hold", never "holds")', () => {
   it("uses the checks table's own severity words, Hold and Note", () => {
     expect(CARD_SPECS.quality_checks!.lead).toBe(
-      'Hold → the request waits until staff look · Note → only informs · Award above cost and Household income conflict always hold. The list of checks is read-only.'
+      'Hold → the request waits until staff look · Note → only informs · Award above cost and Household income conflict always hold. Forms disagree is the forms giving different children, expenses, rent or savings. The list of checks is read-only.'
     )
   })
 })

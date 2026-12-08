@@ -24,6 +24,8 @@ const TODAY = '2027-04-01'
 describe('codeWords (Decision 7)', () => {
   it('names a known check, and puts an unknown one into words', () => {
     expect(codeWords('household_income_conflict')).toBe('Income conflict')
+    // OD-30 = A: the forms disagreeing on an answer other than income (children, expenses, rent, savings).
+    expect(codeWords('household_answer_conflict')).toBe('Forms disagree')
     expect(codeWords('some_new_check')).toBe('Some new check')
   })
 
@@ -424,6 +426,10 @@ describe('the next step (batch 4; labels owner-approved in title case, 10-03)', 
       link('Enter the Income', 'income')
     )
     expect(nextOf(hold('placeholder_income'), 'holds')).toEqual(link('Enter the Income', 'income'))
+    // OD-30: the forms disagreeing on another answer is settled on the same Income tab.
+    expect(nextOf(hold('household_answer_conflict'), 'holds')).toEqual(
+      link('Choose Which Form', 'income')
+    )
   })
 
   it("sends the other holds to the request's card", () => {

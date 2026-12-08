@@ -23,6 +23,7 @@ export function fixLink(code: string, requestId: string): { label: string; href:
   if (code === 'household_income_conflict' || code === 'placeholder_income') {
     return { label: 'Enter the Income ↓', href: '#income' }
   }
+  if (code === 'household_answer_conflict') return { label: 'Choose Which Form ↓', href: '#income' }
   if (code === 'payer_shares_incomplete')
     return { label: 'Set the Shares ↓', href: `#request-${requestId}` }
   if (code === 'award_above_cost')

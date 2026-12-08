@@ -236,6 +236,37 @@ describe('whyWords: the amber line keeps only the why', () => {
     expect(whyWords(PAGE, odd, c.ans, c.conflict)).toBe('The forms disagree.')
   })
 
+  it('names the round the answer conflict holds, after what is used meanwhile (OD-30)', () => {
+    const answerHeld = (round: number) =>
+      householdRequest(
+        gridRow({
+          ...ROW_EMMA,
+          request_id: `reqansw0000000${String(round)}`,
+          household_cm_id: 1000001,
+          holds: [{ code: 'household_answer_conflict', severity: 'hold', message: 'm' }],
+          stage: { round, code: 'held', label: `R${String(round)} · On hold` },
+        })
+      )
+    const most = income({
+      answers: withAnswer('total_housing_expenses', {}, '36000.00'),
+      flags: [HOUSING_MOST],
+    })
+    const a = setup(most, 'total_housing_expenses')
+    expect(whyWords(householdPage({ requests: [answerHeld(1)] }), most, a.ans, a.conflict)).toBe(
+      'The forms disagree. Until one is picked, the figure most forms give is used. Round 1 waits on hold until then.'
+    )
+    // A figure no form gives says what it waits for in words, not "then".
+    const odd = income({ answers: withAnswer('num_children', {}, '5'), flags: [CHILDREN_TIE] })
+    const c = setup(odd, 'num_children')
+    expect(whyWords(householdPage({ requests: [answerHeld(1)] }), odd, c.ans, c.conflict)).toBe(
+      'The forms disagree. Round 1 waits on hold until one is picked.'
+    )
+    // The income conflict's own hold is not this one: no clause.
+    expect(whyWords(householdPage({ requests: [held(2)] }), most, a.ans, a.conflict)).toBe(
+      'The forms disagree. Until one is picked, the figure most forms give is used.'
+    )
+  })
+
   it('goes once a correction settles it; an income override still says so', () => {
     const corrected = income({
       answers: withAnswer('total_gross_income', { effective: '84000', corrected: true }),

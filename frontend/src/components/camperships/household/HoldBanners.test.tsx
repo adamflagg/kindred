@@ -132,6 +132,53 @@ describe('HoldBanners (§6.3 item 3)', () => {
       expect(screen.getByText('Gross income: $84,000 (Ada) vs $90,000 (Ben)')).toBeInTheDocument()
     })
 
+    it('says in the bar which other answer the forms disagree on (OD-30)', () => {
+      const answers: ApiAidGridRow['holds'][number] = {
+        code: 'household_answer_conflict',
+        severity: 'hold',
+        message: 'The forms disagree on an answer other than income: choose which form to use',
+      }
+      const children = {
+        code: 'household_answer_conflict',
+        detail: {
+          fields: {
+            num_children: [
+              { value: 3, person_cm_ids: [1000002] },
+              { value: 2, person_cm_ids: [1000010] },
+            ],
+          },
+          resolved_by_correction: false,
+        },
+      }
+      const page = householdPage({
+        requests: [
+          householdRequest(
+            gridRow({
+              request_id: 'r1',
+              person_cm_id: 1000002,
+              household_cm_id: 1000001,
+              camper_name: 'Ada Reyes',
+              holds: [answers],
+            })
+          ),
+          householdRequest(
+            gridRow({
+              request_id: 'r2',
+              person_cm_id: 1000010,
+              household_cm_id: 1000001,
+              camper_name: 'Ben Reyes',
+              holds: [answers],
+            })
+          ),
+        ],
+        incomes: [income({ flags: [children] })],
+      })
+      render(<HoldBanners page={page} />)
+      // Releasable, so each camper keeps its own banner (a release is per request), each with the figures.
+      expect(screen.getAllByText('Forms disagree')).toHaveLength(2)
+      expect(screen.getAllByText('Children: 3 (Ada) vs 2 (Ben)')).toHaveLength(2)
+    })
+
     it('keeps a releasable hold on two campers as two banners', () => {
       render(
         <HoldBanners
