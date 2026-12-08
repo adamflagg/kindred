@@ -17,7 +17,8 @@ from typing import Any
 import pytest
 from openpyxl import Workbook
 
-from api.services.financial_aid_intake_types import AdditionRecord
+from api.services.financial_aid_campminder_money import D170Reads, aid_on_no_request_lines, aid_on_request
+from api.services.financial_aid_intake_types import AdditionRecord, AttendeeRow, SessionRow
 from api.services.financial_aid_reconciliation import CampLine
 from api.services.financial_aid_to_place import LinkRow
 from bunking.financial_aid.calculator import GrantInput
@@ -107,6 +108,7 @@ def _plan(
     overrides: Sequence[loader.LoadOverride] = (),
     links: Sequence[LinkRow] = (),
     additions: Sequence[AdditionRecord] = (),
+    attendees: Sequence[AttendeeRow] = (),
 ) -> loader.LoadPlan:
     return plan_load(
         awards,
@@ -119,7 +121,16 @@ def _plan(
         overrides=overrides,
         links=links,
         additions=additions,
+        family_camp=_family_camp,
+        attendees=attendees,
     )
+
+
+FAMILY_CAMP_SESSION = 1000201
+
+
+def _family_camp(session: int) -> bool:
+    return session == FAMILY_CAMP_SESSION
 
 
 def _link(household: int, family_key: str = "fam-1000001", *, excluded: bool = False) -> LinkRow:
@@ -302,6 +313,107 @@ def test_the_family_camp_request_is_found_by_household_and_session() -> None:
     assert _posts(plan, FAMILY) == {1: Decimal(1350)}
 
 
+# --- #49 (owner ruling: PER CAMPER) in the loader too: CSTATE-AEI-G5 -----------------------------------------------------
+# D170 and Form intake read a camper's CampMinder money as held only by that camper's own request. The loader must post
+# it the same way, or the January re-run puts a sibling's money on the other sibling's request while D170 shows it on
+# no request.
+
+
+def test_a_siblings_money_stays_off_the_other_siblings_request() -> None:
+    liam_line = _line("900", txn=1000901, person=1000003)  # Liam's own money; Liam asked for no aid
+    plan = _plan([_award()], lines=[_line("3000"), liam_line])
+    assert _posts(plan) == {1: Decimal(3000)}
+    assert [(r.kind, r.household_cm_id, r.session_cm_id, r.campminder_amount) for r in plan.report] == [
+        ("campminder_without_load", 1000001, 1000102, Decimal(900))
+    ]
+    assert (plan.campminder_on_loaded, plan.campminder_unloaded) == (Decimal(3000), Decimal(900))
+
+
+def test_each_siblings_request_posts_its_own_campers_money() -> None:
+    requests = [_request(), _request(LIAM, person=1000003)]
+    awards = [_award(), _award(row=3, person_cm_id=1000003, request=req(person_cm_id=1000003))]  # 3,000 each
+    lines = [_line("3400"), _line("2600", txn=1000901, person=1000003)]  # the family x session's 6,000, split unevenly
+    plan = _plan(awards, requests, lines)
+    assert (_posts(plan, EMMA), _posts(plan, LIAM)) == ({1: Decimal(3400)}, {1: Decimal(2600)})
+
+
+def test_household_money_beside_each_siblings_own_goes_on_the_round_allocate_moves_first() -> None:
+    """Every camper has money of their own, and the household has some besides (a line two enrolled siblings could
+    share): the household's goes where allocate would move first, the highest round, then the larger, then the id."""
+    requests = [_request(), _request(LIAM, person=1000003)]
+    awards = [_award(), _award(row=3, person_cm_id=1000003, request=req(person_cm_id=1000003))]
+    attendees = [AttendeeRow(p, 1000001, 1000102, 2) for p in (1000002, 1000003)]
+    lines = [_line("3000"), _line("2500", txn=1000901, person=1000003), _line("500", txn=1000902, person=0)]
+    plan = _plan(awards, requests, lines, attendees=attendees)
+    assert (_posts(plan, EMMA), _posts(plan, LIAM)) == ({1: Decimal(3000)}, {1: Decimal(3000)})
+
+
+def test_household_money_goes_on_the_sibling_with_none_of_their_own() -> None:
+    requests = [_request(), _request(LIAM, person=1000003)]
+    awards = [_award(), _award(row=3, person_cm_id=1000003, request=req(person_cm_id=1000003))]
+    attendees = [AttendeeRow(p, 1000001, 1000102, 2) for p in (1000002, 1000003)]
+    lines = [_line("3200"), _line("2700", txn=1000902, person=0)]
+    plan = _plan(awards, requests, lines, attendees=attendees)
+    assert (_posts(plan, EMMA), _posts(plan, LIAM)) == ({1: Decimal(3200)}, {1: Decimal(2700)})
+
+
+def _same_placement_as_d170(
+    plan: loader.LoadPlan, requests: list[LoadRequest], lines: list[CampLine], attendees: list[AttendeeRow]
+) -> None:
+    """Each loaded request posts exactly what D170Reads holds on it (Form intake's on-request cell), and what the load
+    leaves on no request is exactly D170's money on no request."""
+    d170 = D170Reads(requests, (), (), _family_camp, attendees)
+    held = aid_on_request(lines, d170)
+    for request in requests:
+        posted = sum(_posts(plan, request.id).values(), Decimal(0))
+        assert posted == held.get((request.household_cm_id, request.person_cm_id, request.session_cm_id), 0)
+    on_d170 = sum((a.line.amount for a in aid_on_no_request_lines(lines, d170)), Decimal(0))
+    assert plan.campminder_unloaded == on_d170
+
+
+def test_the_loader_places_a_sibling_familys_money_where_d170_does() -> None:
+    """CSTATE-AEI-G5's fixture: Emma and Liam each asked, Olivia (their sister, enrolled too) did not."""
+    requests = [_request(), _request(LIAM, person=1000003)]
+    awards = [_award(), _award(row=3, person_cm_id=1000003, request=req(person_cm_id=1000003))]
+    attendees = [AttendeeRow(p, 1000001, 1000102, 2) for p in (1000002, 1000003, 1000004)]
+    lines = [
+        _line("3400"),
+        _line("2600", txn=1000901, person=1000003),
+        _line("800", txn=1000902, person=1000004),  # Olivia's: on no request
+    ]
+    plan = _plan(awards, requests, lines, attendees=attendees)
+    _same_placement_as_d170(plan, requests, lines, attendees)
+    assert plan.campminder_unloaded == Decimal(800)
+
+
+def test_money_credited_to_no_camper_is_the_one_enrolled_campers_in_the_loader_too() -> None:
+    """d170_person: a line credited to no camper is the household's one enrolled camper's. Here that is Liam, who asked
+    for nothing, so Emma's request does not take it (her enrollment there is no longer active)."""
+    requests = [_request()]
+    attendees = [AttendeeRow(1000003, 1000001, 1000102, 2), AttendeeRow(1000002, 1000001, 1000102, 4)]
+    lines = [_line("900", person=0)]
+    plan = _plan([_award()], requests, lines, attendees=attendees)
+    _same_placement_as_d170(plan, requests, lines, attendees)
+    assert _posts(plan) == {1: Decimal(0)}
+
+
+def test_a_family_camp_weekends_credited_line_is_the_households_request_in_the_loader_too() -> None:
+    family = _request(FAMILY, household=1000001, person=0, session=FAMILY_CAMP_SESSION)
+    award = _award(
+        session_cm_id=FAMILY_CAMP_SESSION,
+        request=req(person_cm_id=1000002, session_cm_id=FAMILY_CAMP_SESSION, program_key="family_camp",
+                    headcount={"standard": 3}),
+        r1=Decimal(1350),
+    )  # fmt: skip
+    lines = [
+        _line("1000", session=FAMILY_CAMP_SESSION),
+        _line("350", txn=1000901, person=0, session=FAMILY_CAMP_SESSION),
+    ]
+    plan = _plan([award], [family], lines)
+    assert _posts(plan, FAMILY) == {1: Decimal(1350)}
+    assert plan.report == []
+
+
 # --- linked households (aid_household_links, D26) ---------------------------------------------------------------------
 
 
@@ -360,11 +472,47 @@ def test_a_household_line_with_one_session_at_home_is_not_widened_by_a_linked_ho
     assert "campminder_unplaced" not in _kinds(plan)
 
 
+# G19-10: a stale link moves money. Before the January re-run writes, the dry run's report lists every line a household
+# link placed (the household it was posted under, its amount, and the link that carried it), so a person can check each.
+
+
+def test_the_report_lists_every_line_a_household_link_placed() -> None:
+    requests, awards = _siblings()
+    plan = _plan(awards, requests, _under_linked(), links=[_link(1000001), _link(LINKED)])
+    via = [r for r in plan.report if r.kind == "campminder_via_link"]
+    assert [(r.household_cm_id, r.person_cm_id, r.session_cm_id, r.campminder_amount) for r in via] == [
+        (LINKED, 1000002, 1000102, Decimal(2911)),
+        (LINKED, 1000003, 1000102, Decimal(2911)),
+    ]
+    for row in via:
+        assert "1000001" in row.note  # the household whose request it went to
+        assert "fam-1000001" in row.note  # the link that carried it
+
+
+def test_a_line_on_its_own_households_request_is_not_listed_as_link_placed() -> None:
+    linked = _request(LIAM, household=LINKED, person=1000003)
+    awards = [_award(), _award(row=3, person_cm_id=1000003, household_cm_id=LINKED, request=req(person_cm_id=1000003))]
+    plan = _plan(awards, [_request(), linked], [_line("3000"), _line("3000", txn=1000901, household=LINKED, person=1000003)],
+                 links=[_link(1000001), _link(LINKED)])  # fmt: skip
+    assert "campminder_via_link" not in _kinds(plan)
+
+
+def test_the_console_counts_the_link_placed_lines_without_naming_anyone(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = _Store(lines=[_line("3400", household=LINKED)], links=[_link(1000001), _link(LINKED)])
+    assert _run(tmp_path, store, monkeypatch=monkeypatch) == 0
+    out = capsys.readouterr().out
+    assert "placed through a household link: 1 line $3,400" in out
+    assert str(LINKED) not in out
+    assert "campminder_via_link" in (tmp_path / "r.csv").read_text()
+
+
 def test_a_household_line_with_no_request_at_home_takes_the_linked_households_one_session() -> None:
     plan = _plan([_award()], lines=[_line("3000", household=LINKED, person=0, session=0)],
                  links=[_link(1000001), _link(LINKED)])  # fmt: skip
     assert _posts(plan) == {1: Decimal(3000)}
-    assert plan.report == []
+    assert _kinds(plan) == {"campminder_via_link": 1}  # the link placed it: listed for a person to check (G19-10)
 
 
 # --- named decision types and extra money ------------------------------------------------------------------------------
@@ -791,7 +939,8 @@ def test_a_loaded_request_staff_later_wrote_on_keeps_its_loaded_rows_on_a_re_run
         id="evstaff00000001", request_id=EMMA, round=1, kind="accept", created=T0, actor="registrar@example.com"
     )
     existing = [*_loaded(first), staff]
-    second = _plan(awards, requests, [_line("3100"), _line("3000", txn=1000901, person=1000003)], existing=existing)
+    # Liam's own money moves, so the re-run rewrites his rows (per camper: Emma's money never reaches his request).
+    second = _plan(awards, requests, [_line("3100"), _line("3100", txn=1000901, person=1000003)], existing=existing)
     deleted = {w.record_id for w in plan_writes(second, 2031) if w.action == "delete"}
     emmas = {e.id for e in existing if e.request_id == EMMA and e.actor == LOADER}
     assert emmas
@@ -940,7 +1089,9 @@ class _Store:
         links: list[LinkRow] | None = None,
         requests: list[LoadRequest] | None = None,
         additions: list[AdditionRecord] | None = None,
+        attendees: list[AttendeeRow] | None = None,
     ) -> None:
+        self.attendee_rows = attendees or []
         self.events = existing or []
         self.commits: list[list[AidWrite]] = []
         self.lines = lines if lines is not None else [_line("3400")]
@@ -956,6 +1107,15 @@ class _Store:
 
     async def additions(self, year: int) -> list[AdditionRecord]:
         return self.addition_rows
+
+    async def sessions(self, year: int) -> list[SessionRow]:
+        return [
+            SessionRow(1000102, "Session 2", "main", "", "", 0),
+            SessionRow(FAMILY_CAMP_SESSION, "Family Camp 1", "family", "", "", 0),
+        ]
+
+    async def attendees(self, year: int) -> list[AttendeeRow]:
+        return self.attendee_rows
 
     async def events_of(self, year: int) -> list[DecisionEvent]:
         return self.events
@@ -1003,6 +1163,13 @@ def test_a_dry_run_prints_aggregates_writes_the_report_and_writes_nothing(
     report = (tmp_path / "r.csv").read_text()
     assert "campminder_differs" in report
     assert "no_campminder_id" in report
+
+
+def test_the_run_reads_the_seasons_registered_attendees(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # A line credited to no camper, with Liam the one camper enrolled: Liam's money, not Emma's request's (d170_person).
+    store = _Store(lines=[_line("3400", person=0)], attendees=[AttendeeRow(1000003, 1000001, 1000102, 2)])
+    assert _run(tmp_path, store, monkeypatch=monkeypatch) == 0
+    assert "campminder_without_load" in (tmp_path / "r.csv").read_text()
 
 
 def test_the_run_reads_the_seasons_household_links(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1104,6 +1271,15 @@ def test_a_write_ends_by_telling_the_operator_to_clear_the_season_cache(
     assert _CACHE_CLEAR in out
     assert "registration.manage" in out
     assert out.index("Replaced") < out.index(_CACHE_CLEAR)  # the last thing the operator reads
+
+
+def test_the_cache_warning_says_which_answer_shows_the_season_was_cleared(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # CSTATE-MGL-G4: "cleared" alone counts no Camperships cache; the answer names the season cache when it cleared it.
+    monkeypatch.setenv("POCKETBASE_URL", "http://pocketbase.invalid:8090")
+    assert _run(tmp_path, _Store(), "--write", monkeypatch=monkeypatch) == 0
+    assert '"aid_season"' in capsys.readouterr().out
 
 
 def test_a_run_that_writes_nothing_asks_for_no_cache_clear(

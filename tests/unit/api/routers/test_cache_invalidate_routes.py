@@ -36,7 +36,7 @@ def test_internal_route_clears_caches_without_a_user(client: TestClient) -> None
         cache.invalidate_all.return_value = 3
         r = client.post(INTERNAL)
     assert r.status_code == 200
-    assert r.json() == {"cleared": 3}
+    assert r.json()["metrics"] == 3
 
 
 def test_internal_route_scopes_by_sync_type(client: TestClient) -> None:
@@ -80,7 +80,7 @@ def test_browser_route_allows_registration_manage(client: TestClient) -> None:
         cache.invalidate_all.return_value = 2
         r = client.post(BROWSER)
     assert r.status_code == 200
-    assert r.json() == {"cleared": 2}
+    assert r.json()["metrics"] == 2
 
 
 def test_browser_route_refuses_unrelated_permission(client: TestClient) -> None:
@@ -115,4 +115,42 @@ def test_the_metrics_cache_clears_only_when_the_sync_writes_a_table_metrics_read
         r = client.post(INTERNAL, params={} if sync_type is None else {"sync_type": sync_type})
     assert r.status_code == 200
     assert cache.invalidate_all.called is clears
-    assert r.json() == {"cleared": 4 if clears else 0}
+    assert r.json().get("metrics") == (4 if clears else None)
+
+
+# CSTATE-MGL-G4: the answer used to be {"cleared": <metrics entries>} alone, so the 2026 loader's aid_postings clear
+# answered {"cleared": 0} even as it cleared the Camperships season. It now names every cache it cleared, with how many
+# entries each held, and "cleared" is their sum.
+
+
+def test_an_aid_postings_clear_reports_the_camperships_season_cache_it_cleared(client: TestClient) -> None:
+    app.dependency_overrides[get_current_user] = lambda: _user(admin=True)
+    with (
+        patch("api.routers.metrics.metrics_cache") as metrics,
+        patch("api.routers.metrics.aid_season_cache") as season,
+        patch("api.routers.metrics.form_intake_cache") as intake,
+    ):
+        season.invalidate_all.return_value = 2
+        intake.invalidate_all.return_value = 1
+        r = client.post(BROWSER, params={"sync_type": "aid_postings"})
+    assert r.status_code == 200
+    body = r.json()
+    assert (body["aid_season"], body["form_intake"]) == (2, 1)
+    assert "metrics" not in body  # aid_postings writes nothing a metrics read reads: not cleared, not reported
+    metrics.invalidate_all.assert_not_called()
+    assert body["cleared"] == sum(v for k, v in body.items() if k != "cleared")
+
+
+def test_a_cleared_cache_that_held_nothing_is_still_named(client: TestClient) -> None:
+    """A cold season cache cleared is still cleared: it answers 0, and its name says the call reached it."""
+    with patch("api.routers.metrics.aid_season_cache") as season:
+        season.invalidate_all.return_value = 0
+        r = client.post(INTERNAL, params={"sync_type": "aid_postings"})
+    assert r.json()["aid_season"] == 0
+
+
+def test_a_clear_no_sync_names_reports_every_cache(client: TestClient) -> None:
+    r = client.post(INTERNAL)
+    assert set(r.json()) == {
+        "cleared", "metrics", "lodging", "aid_inputs", "aid_season", "form_intake", "development_history", "graph",
+    }  # fmt: skip

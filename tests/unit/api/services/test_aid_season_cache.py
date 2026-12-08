@@ -326,6 +326,18 @@ async def test_invalidate_all_drops_every_entry_and_an_in_flight_build_is_not_st
 
 
 @pytest.mark.asyncio
+async def test_invalidate_all_answers_how_many_seasons_it_dropped() -> None:
+    """CSTATE-MGL-G4: the cache-clear call reports what it cleared, so it must be told."""
+    store = _store()
+    cache = AidSeasonCache()
+    service = _service(store, cache)
+    await service.season(YEAR - 1)
+    await service.season(YEAR)
+    assert cache.invalidate_all() == 2
+    assert cache.invalidate_all() == 0
+
+
+@pytest.mark.asyncio
 async def test_a_reader_that_leaves_never_cancels_the_build_the_others_wait_on() -> None:
     """A browser that disconnects mid-build cancels its own request, not everyone's."""
     store = _store()
