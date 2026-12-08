@@ -831,6 +831,46 @@ func TestAidPostingsSyncDoesNotWarnAtExactlyHalfUnclassified(t *testing.T) {
 	}
 }
 
+// TestAidPostingsSyncWarnsWhenMostDecidedAidIsUnclassifiedBesideNotAidLines: who-pays spec §5 syncs not_aid
+// lines now, and they are decided (just not aid), so they are left out of the denominator. 2 of the 3 live aid
+// lines are unclassified: that warns, however many not_aid lines sit beside them (2 of 5 would not).
+func TestAidPostingsSyncWarnsWhenMostDecidedAidIsUnclassifiedBesideNotAidLines(t *testing.T) {
+	t.Parallel()
+	f := newAidFixture(t)
+	seedAidSiblings(f, 2026)
+	f.paidSource("Placeholder Credit", aidPayerNotAid)
+	f.txn(9001, 2026, -750, aidCategoryFinancialAssistance, aidTestCampAid, 100, 1001, 0, false) // classified
+	f.txn(9002, 2026, -100, aidCategoryFinancialAssistance, "Mystery Grant A", 100, 1002, 0, false)
+	f.txn(9003, 2026, -200, aidCategoryFinancialAssistance, "Mystery Grant B", 100, 1002, 0, false)
+	f.txn(9004, 2026, -300, aidCategoryFinancialAssistance, "Placeholder Credit", 100, 1002, 0, false)
+	f.txn(9005, 2026, -400, aidCategoryFinancialAssistance, "Placeholder Credit", 100, 1001, 0, false)
+
+	s := f.run(f.writeConfig(aidTestConfig), 2026)
+
+	if got := s.GetStats().AidLedgerWarnings; got != 1 {
+		t.Errorf("2 of 3 live aid lines unclassified (not_aid aside) must warn once, got AidLedgerWarnings=%d",
+			got)
+	}
+}
+
+// TestAidPostingsSyncNotAidLinesAreNotUnclassified: not_aid lines are decided, so a season of them beside one
+// classified line never warns (they count in neither the numerator nor the denominator).
+func TestAidPostingsSyncNotAidLinesAreNotUnclassified(t *testing.T) {
+	t.Parallel()
+	f := newAidFixture(t)
+	seedAidSiblings(f, 2026)
+	f.paidSource("Placeholder Credit", aidPayerNotAid)
+	f.txn(9001, 2026, -750, aidCategoryFinancialAssistance, aidTestCampAid, 100, 1001, 0, false) // classified
+	f.txn(9004, 2026, -300, aidCategoryFinancialAssistance, "Placeholder Credit", 100, 1002, 0, false)
+	f.txn(9005, 2026, -400, aidCategoryFinancialAssistance, "Placeholder Credit", 100, 1001, 0, false)
+
+	s := f.run(f.writeConfig(aidTestConfig), 2026)
+
+	if got := s.GetStats().AidLedgerWarnings; got != 0 {
+		t.Errorf("not_aid lines are decided and must not warn, got AidLedgerWarnings=%d", got)
+	}
+}
+
 // ---------------------------------------------------------------------------
 // F2/P2(b): financial_transactions failing earlier in the same run must not let
 // aid_postings report clean success off yesterday's data.

@@ -40,6 +40,7 @@ type aidPostingDraft struct {
 	Amount             float64
 	SourceKey          string
 	SourceUnclassified bool
+	NotAid             bool // the description's payer is not_aid: decided, just never aid
 	ImpliedFamilies    []string
 	EffectiveSourceKey string
 	SourceFamily       string

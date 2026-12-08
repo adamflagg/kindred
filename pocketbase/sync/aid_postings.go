@@ -443,7 +443,7 @@ func (s *AidPostingsSync) syncYear(
 		drafts = append(drafts, &aidPostingDraft{
 			Year: year, TransactionCMID: in.TransactionCMID, CategoryCMID: category, HouseholdCMID: in.HouseholdCMID,
 			PersonCMID: in.PersonCMID, Amount: amount, SourceKey: key,
-			SourceUnclassified: src.Payer == "", ImpliedFamilies: families,
+			SourceUnclassified: src.Payer == "", NotAid: src.Payer == aidPayerNotAid, ImpliedFamilies: families,
 			EffectiveSourceKey: class.Key, SourceFamily: class.Family, FunderType: class.FunderType,
 			CountsTowardBudget: class.CountsTowardBudget, IsReversed: t.GetBool("is_reversed"),
 			PostDate: t.GetDateTime("post_date"), EffectiveDate: t.GetDateTime("effective_date"),
@@ -500,10 +500,12 @@ func (s *AidPostingsSync) staleInputAsOf() (stale bool, asOf string) {
 // aid postings carry SourceUnclassified (F1): the budget/level-share view goes quietly empty
 // well before every source is unclassified, so a strict majority is the loud-enough signal,
 // not "any at all" (a single always-unclassified description is normal and not a warning).
+// A not_aid line is synced now (who-pays spec §5) but is decided, just not aid: it is left out
+// of the count, or a season of them would hide a mostly-unclassified one.
 func (s *AidPostingsSync) warnIfMostlyUnclassified(year int, drafts []*aidPostingDraft) {
 	live, unclassified := 0, 0
 	for _, d := range drafts {
-		if d.IsReversed {
+		if d.IsReversed || d.NotAid {
 			continue
 		}
 		live++
