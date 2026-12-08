@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 
 import {
   CS_CARD_HEADING,
+  CS_CUT,
   CS_EDITOR,
   CS_EDITOR_ON_WHITE,
   CS_EDROW,
@@ -140,7 +141,8 @@ export function EditorField({
  * A checkbox field (rule 14): the caption in the label column, then the box and its sentence on one 30px row taking
  * the rest of the row. Both the caption and the sentence are labels for the box. `off` keeps it on screen, disabled
  * and dimmed, as any switched-off field. `aside` is a muted 12px note beside the box, not part of its label (the
- * fund editor's "Incentive · For Development's report only…").
+ * fund editor's Pays last: "Doesn't lower our award" · "{camp} awards first…"). Box and note share one row; the
+ * note is cut, with a title, when the row is short.
  */
 export function EditorCheck({
   id,
@@ -149,6 +151,7 @@ export function EditorCheck({
   onChange,
   off = false,
   aside,
+  wide = true,
   children,
 }: {
   readonly id: string
@@ -157,33 +160,38 @@ export function EditorCheck({
   readonly onChange: (checked: boolean) => void
   readonly off?: boolean
   readonly aside?: string | undefined
+  /** Off: the box takes one column, so it can sit beside another field (the fund editor's Program group | Pays
+   *  last). On (the default): it takes the rest of the row. */
+  readonly wide?: boolean
   readonly children: ReactNode
 }) {
   return (
-    <EditorField label={label} htmlFor={id} off={off} wide>
-      <label
-        className={`${CS_FIELD_CHECK} ${off ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
-      >
-        <input
-          id={id}
-          type="checkbox"
-          className="accent-primary flex-none"
-          checked={checked}
-          disabled={off}
-          onChange={(event) => onChange(event.target.checked)}
-        />
-        <span
-          className="min-w-0 truncate"
-          title={typeof children === 'string' ? children : undefined}
+    <EditorField label={label} htmlFor={id} off={off} wide={wide}>
+      <span className="flex min-w-0 items-center gap-2">
+        <label
+          className={`${CS_FIELD_CHECK} ${off ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'} ${aside !== undefined ? 'flex-none' : ''}`}
         >
-          {children}
-        </span>
-      </label>
-      {aside !== undefined && (
-        <span className={`${CS_PMETA} ml-2 align-middle`} title={aside}>
-          {aside}
-        </span>
-      )}
+          <input
+            id={id}
+            type="checkbox"
+            className="accent-primary flex-none"
+            checked={checked}
+            disabled={off}
+            onChange={(event) => onChange(event.target.checked)}
+          />
+          <span
+            className="min-w-0 truncate"
+            title={typeof children === 'string' ? children : undefined}
+          >
+            {children}
+          </span>
+        </label>
+        {aside !== undefined && (
+          <span className={`${CS_PMETA} ${CS_CUT} min-w-0`} title={aside}>
+            {aside}
+          </span>
+        )}
+      </span>
     </EditorField>
   )
 }

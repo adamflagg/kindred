@@ -180,13 +180,45 @@ describe('FundEditor', () => {
   it('shows Pays last with the camp-first explanation for an outside funder, and no side on an edit', () => {
     const { editor } = renderEditor(FUND_A)
     expect(within(editor).getByRole('checkbox', { name: /Pays last/ })).toBeEnabled()
+    // Owner 2026-12-08 (layout): the box reads the consequence; the why is the muted note beside it, cut with a title
+    // when the right half is narrow, so the row never wraps.
     expect(
-      within(editor).getByText(
-        "Camp Alder awards first; this funder covers the rest, so it doesn't lower our award."
-      )
+      within(editor).getByRole('checkbox', { name: /Doesn't lower our award/ })
     ).toBeInTheDocument()
+    const why = within(editor).getByText('Camp Alder awards first; this funder covers the rest.')
+    expect(why).toHaveClass('truncate')
+    expect(why).toHaveAttribute('title', 'Camp Alder awards first; this funder covers the rest.')
     expect(within(editor).queryByText(/Who pays it/)).toBeNull()
     expect(within(editor).queryByText(/never in the budget/)).toBeNull()
+  })
+
+  // Owner 2026-12-08 (layout): Program group and Label stay in the left column, one under the other; Pays last sits
+  // on the right of Program group's row; the camp's side and the side picker take a row of their own.
+  const captions = (editor: HTMLElement) =>
+    Array.from(within(editor).getAllByTestId('aid-editor-grid')[1]!.children)
+      .filter((el) => el.matches('span, label') && el.textContent !== '')
+      .map((el) => el.textContent)
+
+  it('lays an outside funder as Program group | Pays last, then Label under Program group', () => {
+    const { editor } = renderEditor(FUND_A)
+    expect(captions(editor)).toEqual(['Program group', 'Pays last', 'Label'])
+    const pays = within(editor).getByRole('checkbox', { name: /Pays last/ })
+    expect(pays.closest('div')).not.toHaveClass('col-[2/-1]')
+  })
+
+  it('gives the camp’s Program group its own row, so Label sits under it and each request’s program stays on one line', () => {
+    const { editor } = renderEditor(FUND_OWN)
+    expect(captions(editor)).toEqual(['Program group', 'Label'])
+    const value = within(editor).getByText("Each request's program")
+    expect(value).toHaveClass('whitespace-nowrap')
+    expect(value.closest('div')).toHaveClass('col-[2/-1]')
+  })
+
+  it('gives the side picker a row of its own on create, ahead of Program group | Pays last and Label', () => {
+    const { editor } = renderEditor(null)
+    expect(captions(editor)).toEqual(['Who pays it', 'Program group', 'Pays last', 'Label'])
+    const picker = within(editor).getByRole('button', { name: /^Who pays it:/ })
+    expect(picker.closest('div.col-\\[2\\/-1\\]')).not.toBeNull()
   })
 
   it('holds Archive… while its lines have money this season, and says so', () => {

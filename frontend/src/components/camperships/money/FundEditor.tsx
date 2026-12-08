@@ -300,7 +300,8 @@ export function FundEditor({
         <p className={`${CS_PHEAD} mt-2.5 mb-1`}>{`Settings for ${String(year)}`}</p>
         <EditorGrid>
           {isNew && canPickCampSide && (
-            <EditorField label="Who pays it">
+            // A row of its own: Program group and Label stay in the left column below it (owner 2026-12-08).
+            <EditorField label="Who pays it" wide>
               <AidPicker
                 label="Who pays it"
                 size="field"
@@ -313,10 +314,14 @@ export function FundEditor({
               />
             </EditorField>
           )}
-          <EditorField label="Program group">
+          {/* Outside: Program group | Pays last on one row, Label under Program group. The camp's side has no Pays
+              last, so Program group takes the row and Label still sits under it (owner 2026-12-08). */}
+          <EditorField label="Program group" wide={side === 'camp'}>
             {byRequest ? (
               <span className="flex min-w-0 items-center gap-2">
-                <span className={CS_POPEN_TEXT}>Each request&apos;s program</span>
+                <span className={`${CS_POPEN_TEXT} flex-none whitespace-nowrap`}>
+                  Each request&apos;s program
+                </span>
                 <span
                   className={`${CS_PMETA} ${CS_CUT}`}
                   title={`${fund.name} is reported under the program of the request it pays.`}
@@ -349,6 +354,18 @@ export function FundEditor({
               </span>
             )}
           </EditorField>
+          {side === 'outside' && (
+            <EditorCheck
+              id="fund-pays-last"
+              label="Pays last"
+              checked={draftPaysLast}
+              onChange={setPaysLast}
+              wide={false}
+              aside={`${camp} awards first; this funder covers the rest.`}
+            >
+              Doesn&apos;t lower our award
+            </EditorCheck>
+          )}
           <EditorField label="Label">
             <span className="flex min-w-0 items-center gap-2">
               <AidSegmented
@@ -365,16 +382,6 @@ export function FundEditor({
               </span>
             </span>
           </EditorField>
-          {side === 'outside' && (
-            <EditorCheck
-              id="fund-pays-last"
-              label="Pays last"
-              checked={draftPaysLast}
-              onChange={setPaysLast}
-            >
-              {`${camp} awards first; this funder covers the rest, so it doesn't lower our award.`}
-            </EditorCheck>
-          )}
         </EditorGrid>
       </EditorForm>
     </form>
