@@ -249,7 +249,7 @@ class FundTermsService:
         self,
         fund_key: str,
         year: int,
-        changes: TermsChange,
+        changes: TermsChange | Callable[[FundTerms | None], TermsChange],
         *,
         reason: str | None,
         actor: str,
@@ -266,7 +266,10 @@ class FundTermsService:
 
         ``refuse``, when given, is called under that lock with the terms ``year`` reads before the edit (None: none
         yet) and raises to refuse the edit before anything is planned (who-pays spec §9's checks on the fund's side, so
-        a side another edit just changed is the side judged). ``reason`` is optional (None: no reason logged)."""
+        a side another edit just changed is the side judged). ``changes`` may likewise be a function of those terms,
+        called under the lock after ``refuse``, for an edit whose meaning depends on what the season holds (the Funders
+        tab keeps a fund's families when its reporting group is echoed unchanged). ``reason`` is optional (None: no
+        reason logged)."""
         async with season_lock(current_season):
             return await self._write(
                 fund_key, year, changes, reason=reason, actor=actor, current_season=current_season, refuse=refuse
@@ -276,7 +279,7 @@ class FundTermsService:
         self,
         fund_key: str,
         year: int,
-        changes: TermsChange,
+        changes: TermsChange | Callable[[FundTerms | None], TermsChange],
         *,
         reason: str | None,
         actor: str,
@@ -284,9 +287,13 @@ class FundTermsService:
         refuse: Callable[[FundTerms | None], None] | None,
     ) -> FundTerms:
         records = await self.repo.fetch_fund_terms()
-        if refuse is not None:
+        if refuse is not None or not isinstance(changes, TermsChange):
             own = [fund_terms_from_record(r) for r in records if str(r.fund_key) == fund_key]
-            refuse(terms_for({(t.fund_key, t.year): t for t in own}, fund_key, year))
+            reads = terms_for({(t.fund_key, t.year): t for t in own}, fund_key, year)
+            if refuse is not None:
+                refuse(reads)
+            if not isinstance(changes, TermsChange):
+                changes = changes(reads)
         writes, edited = plan_terms_writes(
             records,
             fund_key,

@@ -8,6 +8,7 @@ xdist."""
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from types import SimpleNamespace
@@ -18,9 +19,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 from api.routers import financial_aid
+from api.schemas.financial_aid import PayerIn
+from api.schemas.financial_aid_grants import FundSave, FundStateIn
 from api.services.financial_aid_development_service import Grouping
-from api.services.financial_aid_fund_terms import payer_index_from_records
+from api.services.financial_aid_fund_terms import FundTermsService, TermsChange, payer_index_from_records
 from api.services.financial_aid_funds_service import FundsService
+from api.services.financial_aid_intake_service import season_lock
 from api.services.financial_aid_write_service import FinancialAidWriteService
 from bunking.financial_aid.reports.development import DevGroup
 from bunking.pocketbase_batch import BatchRequest, BatchResult
@@ -106,8 +110,10 @@ class Store:
         ]
         self.postings: list[SimpleNamespace] = []
         self.commitments: list[SimpleNamespace] = []
+        self.reads: list[str] = []  # each line or fund looked up, in order: when a write first read its record
 
     async def get_source(self, source_id: str) -> Any | None:
+        self.reads.append(source_id)
         return next((s for s in self.sources if s.id == source_id), None)
 
     async def fetch_sources(self) -> list[Any]:
@@ -117,6 +123,7 @@ class Store:
         return list(self.grantors)
 
     async def get_grantor(self, key: str) -> Any | None:
+        self.reads.append(key)
         return next((g for g in self.grantors if g.key == key), None)
 
     async def fetch_fund_terms(self) -> list[Any]:
@@ -251,7 +258,7 @@ def test_the_payer_route_needs_grantors_or_rules(store: Store, sent: Sent) -> No
 @pytest.mark.parametrize("payer", ["community_fund_z", ARCHIVED, "Not Aid"])
 def test_payer_must_be_a_live_fund_or_reserved(store: Store, sent: Sent, payer: str) -> None:
     response = _put_payer(PERSONA_FINANCE, NEW_LINE, payer)
-    assert response.status_code in (400, 422), response.text
+    assert response.status_code == 422, response.text
     assert sent.batches == []
 
 
@@ -278,6 +285,74 @@ def test_the_same_payer_moves_no_decided_at(store: Store, sent: Sent) -> None:
     assert response.json()["decided_at"] == OLD_STAMP
 
 
+@pytest.mark.parametrize("payer", ["not_aid", FUND_B])
+def test_grantors_permission_cannot_move_a_line_off_a_camp_fund(store: Store, sent: Sent, payer: str) -> None:
+    # The camp line is paid by the camp's own aid: taking it off the camp's side is finance's call (spec §9).
+    response = _put_payer(PERSONA_DEVELOPMENT, CAMP_LINE, payer)
+    assert response.status_code == 403, response.text
+    assert sent.batches == []
+    response = _put_payer(PERSONA_FINANCE, CAMP_LINE, payer)
+    assert response.status_code == 200, response.text
+    (write,) = sent.to("aid_sources")
+    assert write.body == {"payer": payer, "decided_at": NOW_STAMP}
+
+
+def test_a_line_on_an_archived_or_missing_fund_is_not_held_on_the_camps_side(store: Store, sent: Sent) -> None:
+    # Fund C is camp-side but archived; "community_fund_z" names no fund. Neither holds a line for finance.
+    store.terms.append(_terms(ARCHIVED, CURRENT, "camp", []))
+    store.sources[1].payer = ARCHIVED
+    store.sources[2].payer = "community_fund_z"
+    assert _put_payer(PERSONA_DEVELOPMENT, GRANT_LINE, "not_aid").status_code == 200
+    assert _put_payer(PERSONA_DEVELOPMENT, NEW_LINE, FUND_B).status_code == 200
+    assert len(sent.to("aid_sources")) == 2
+
+
+def test_the_current_payers_side_is_the_current_seasons(store: Store, sent: Sent) -> None:
+    # Fund A was camp-side in 2020 and is outside again now: a line it pays is development's to move.
+    store.terms.append(_terms(FUND_A, 2020, "camp", []))
+    store.terms.append(_terms(FUND_A, CURRENT, "outside", ["summer"]))
+    assert _put_payer(PERSONA_DEVELOPMENT, GRANT_LINE, FUND_B).status_code == 200
+    # Fund B moved to the camp's side this season: a line it pays now is finance's.
+    store.sources[2].payer = FUND_B
+    store.terms.append(_terms(FUND_B, CURRENT, "camp", []))
+    assert _put_payer(PERSONA_DEVELOPMENT, NEW_LINE, "not_aid").status_code == 403
+    assert len(sent.to("aid_sources")) == 1
+
+
+def test_a_payer_change_with_no_note_clears_the_last_changes_note(store: Store, sent: Sent) -> None:
+    # The line's note is its LAST change's reason (spec §5): a change that gives none leaves none.
+    store.sources[1].note = "Award letter, March"
+    response = _put_payer(PERSONA_FINANCE, GRANT_LINE, FUND_B)
+    assert response.status_code == 200, response.text
+    (write,) = sent.to("aid_sources")
+    assert write.body == {"payer": FUND_B, "decided_at": NOW_STAMP, "note": ""}
+    assert response.json()["note"] == ""
+
+
+def test_the_same_payer_with_no_note_keeps_the_note_and_writes_nothing(store: Store, sent: Sent) -> None:
+    store.sources[1].note = "Award letter, March"
+    response = _put_payer(PERSONA_FINANCE, GRANT_LINE, FUND_A)
+    assert response.status_code == 200, response.text
+    assert sent.batches == []
+    assert response.json()["note"] == "Award letter, March"
+
+
+@pytest.mark.asyncio
+async def test_set_payer_waits_for_the_seasons_lock(store: Store, sent: Sent) -> None:
+    """Who pays reads the line and every fund's terms, judges the side, and commits under the current season's lock,
+    with every other writer of a line or a fund's terms: it reads nothing while another holds it."""
+    service = FinancialAidWriteService(store, clock=lambda: NOW)  # type: ignore[arg-type]
+    lock = season_lock(CURRENT)
+    await lock.acquire()
+    task = asyncio.create_task(service.set_payer(NEW_LINE, PayerIn(payer=FUND_A), "dev@example.com", rules=False))
+    for _ in range(10):
+        await asyncio.sleep(0)
+    assert store.reads == []
+    lock.release()
+    await task
+    assert len(sent.to("aid_sources")) == 1
+
+
 # --- funds -----------------------------------------------------------------------------------------------------------
 
 
@@ -290,7 +365,7 @@ def _new_fund(name: str, side: str = "outside", **terms: Any) -> dict[str, Any]:
 )
 def test_fund_key_not_aid_is_refused(store: Store, sent: Sent, name: str) -> None:
     response = _client().post("/api/financial-aid/funds", json=_new_fund(name))
-    assert response.status_code == 400, response.text
+    assert response.status_code == 422, response.text
     assert sent.batches == []
 
 
@@ -348,7 +423,7 @@ def test_a_new_fund_cannot_be_made_by_request(store: Store, sent: Sent) -> None:
 
 def test_an_unknown_reporting_group_is_refused(store: Store, sent: Sent) -> None:
     response = _client().post("/api/financial-aid/funds", json=_new_fund("Valley Fund", reporting_group="teen_pool"))
-    assert response.status_code == 400, response.text
+    assert response.status_code == 422, response.text
     assert sent.batches == []
 
 
@@ -421,7 +496,7 @@ def test_a_side_change_needs_rules(store: Store, sent: Sent) -> None:
 
 def test_a_by_request_fund_cannot_move_outside(store: Store, sent: Sent) -> None:
     response = _client().put(f"/api/financial-aid/funds/{OWN_AID}/terms/{CURRENT}", json={"side": "outside"})
-    assert response.status_code == 400, response.text
+    assert response.status_code == 422, response.text
     assert "request" in response.json()["detail"]
     assert sent.batches == []
 
@@ -430,7 +505,7 @@ def test_a_by_request_fund_takes_no_reporting_group(store: Store, sent: Sent) ->
     response = _client().put(
         f"/api/financial-aid/funds/{OWN_AID}/terms/{CURRENT}", json={"reporting_group": "summer_pool"}
     )
-    assert response.status_code == 400, response.text
+    assert response.status_code == 422, response.text
     assert sent.batches == []
 
 
@@ -443,6 +518,103 @@ def test_the_aid_form_question_is_one_of_the_forms_two(store: Store, sent: Sent,
 
 def test_terms_of_an_unknown_fund_are_not_found(store: Store, sent: Sent) -> None:
     assert _client().put(f"/api/financial-aid/funds/community_fund_z/terms/{CURRENT}", json={}).status_code == 404
+
+
+def _terms_row(sent: Sent, year: int) -> dict[str, Any]:
+    (row,) = [r for r in sent.to("aid_fund_terms") if r.body is not None and r.body.get("year", year) == year]
+    assert row.body is not None
+    return dict(row.body)
+
+
+# Fund A's 2017 row pays for "summer" only: narrower than its pool, summer_pool, which funds "summer" and "quest".
+
+
+def test_an_incentive_only_save_keeps_the_families_and_moves_no_changed_at(store: Store, sent: Sent) -> None:
+    response = _client(PERSONA_DEVELOPMENT).put(
+        f"/api/financial-aid/funds/{FUND_A}/terms/{CURRENT}", json={"incentive": True}
+    )
+    assert response.status_code == 200, response.text
+    row = _terms_row(sent, CURRENT)
+    assert (row["program_families"], row["incentive"], row["changed_at"]) == (["summer"], True, OLD_STAMP)
+    assert response.json()["program_families"] == ["summer"]
+
+
+def test_a_pays_last_only_save_keeps_the_families(store: Store, sent: Sent) -> None:
+    response = _client().put(f"/api/financial-aid/funds/{FUND_A}/terms/{CURRENT}", json={"pays_last": True})
+    assert response.status_code == 200, response.text
+    row = _terms_row(sent, CURRENT)
+    assert (row["program_families"], row["pays_after_camp_aid"]) == (["summer"], True)
+
+
+def test_a_save_echoing_the_group_keeps_narrower_families(store: Store, sent: Sent) -> None:
+    response = _client(PERSONA_DEVELOPMENT).put(
+        f"/api/financial-aid/funds/{FUND_A}/terms/{CURRENT}",
+        json={"reporting_group": "summer_pool", "incentive": True, "pays_last": False, "aid_form_question": ""},
+    )
+    assert response.status_code == 200, response.text
+    row = _terms_row(sent, CURRENT)
+    assert (row["program_families"], row["changed_at"]) == (["summer"], OLD_STAMP)
+
+
+def test_a_save_echoing_no_group_keeps_families_that_span_several_pools(store: Store, sent: Sent) -> None:
+    store.terms.append(_terms(FUND_B, CURRENT, "outside", ["family_camp", "summer"]))
+    listed = _client().get(f"/api/financial-aid/funds?year={CURRENT}").json()
+    (fund_b,) = [f for f in listed["funds"] if f["key"] == FUND_B]
+    assert fund_b["terms"]["reporting_group"] is None  # several groups read back as none
+    response = _client(PERSONA_DEVELOPMENT).put(
+        f"/api/financial-aid/funds/{FUND_B}/terms/{CURRENT}", json={"reporting_group": None, "incentive": True}
+    )
+    assert response.status_code == 200, response.text
+    (row,) = sent.to("aid_fund_terms")
+    assert row.body == {"incentive": True}  # an update of the season's own row: only what changed
+    assert response.json()["program_families"] == ["family_camp", "summer"]
+
+
+def test_a_new_group_rewrites_the_families_and_moves_changed_at(store: Store, sent: Sent) -> None:
+    response = _client(PERSONA_DEVELOPMENT).put(
+        f"/api/financial-aid/funds/{FUND_A}/terms/{CURRENT}", json={"reporting_group": "family_pool"}
+    )
+    assert response.status_code == 200, response.text
+    row = _terms_row(sent, CURRENT)
+    assert (row["program_families"], row["changed_at"]) == (["family_camp"], NOW_STAMP)
+
+
+@pytest.mark.parametrize("year", [2024, CURRENT])
+def test_grantors_may_echo_the_inherited_outside_side_for_a_season_with_no_row(
+    store: Store, sent: Sent, year: int
+) -> None:
+    # Fund A has only its 2017 row: the season's side is the one it inherits (terms_for), outside, so no change.
+    response = _client(PERSONA_DEVELOPMENT).put(
+        f"/api/financial-aid/funds/{FUND_A}/terms/{year}", json={"side": "outside", "incentive": True}
+    )
+    assert response.status_code == 200, response.text
+    assert _terms_row(sent, year)["side"] == "outside"
+
+
+@pytest.mark.asyncio
+async def test_a_terms_writes_refuse_hook_runs_under_the_seasons_lock(store: Store, sent: Sent) -> None:
+    """The side judged is the side the season reads once no other writer can change it: refuse runs under the lock."""
+    seen: list[Any] = []
+    lock = season_lock(CURRENT)
+    await lock.acquire()
+    task = asyncio.create_task(
+        FundTermsService(store, clock=lambda: NOW).write(  # type: ignore[arg-type]
+            FUND_A,
+            CURRENT,
+            TermsChange(incentive=True),
+            reason=None,
+            actor="dev@example.com",
+            current_season=CURRENT,
+            refuse=lambda terms: seen.append((terms, lock.locked())),
+        )
+    )
+    for _ in range(10):
+        await asyncio.sleep(0)
+    assert seen == []
+    lock.release()
+    await task
+    ((terms, locked),) = seen
+    assert (terms.fund_key, terms.year, locked) == (FUND_A, 2017, True)
 
 
 # --- archive and restore ---------------------------------------------------------------------------------------------
@@ -493,6 +665,38 @@ def test_archive_and_restore(store: Store, sent: Sent) -> None:
     response = _client(PERSONA_DEVELOPMENT).post(f"/api/financial-aid/funds/{ARCHIVED}/restore", json={})
     assert response.status_code == 200, response.text
     assert sent.to("aid_grantors")[-1].body == {"retired_at": ""}
+
+
+def test_restoring_a_camp_side_fund_is_finances(store: Store, sent: Sent) -> None:
+    store.grantors.append(_grantor("camp_match", "Camp Match", retired_at="2025-05-01 00:00:00.000Z"))
+    store.terms.append(_terms("camp_match", 2017, "camp", []))
+    assert _client(PERSONA_DEVELOPMENT).post("/api/financial-aid/funds/camp_match/restore", json={}).status_code == 403
+    assert sent.batches == []
+    response = _client(PERSONA_FINANCE).post("/api/financial-aid/funds/camp_match/restore", json={})
+    assert response.status_code == 200, response.text
+    assert sent.to("aid_grantors")[-1].body == {"retired_at": ""}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("write", ["archive", "restore", "save"])
+async def test_a_fund_write_waits_for_the_seasons_lock(store: Store, sent: Sent, write: str) -> None:
+    """Archive, restore and a fund save read the fund, judge its side (and archive its lines), and commit under the
+    current season's lock, with every other writer of a fund or its terms: they read nothing while another holds it."""
+    service = FundsService(store, season_grouping=AsyncMock(return_value=GROUPING), clock=lambda: NOW)  # type: ignore[arg-type]
+    calls = {
+        "archive": lambda: service.archive_fund(FUND_B, FundStateIn(), "dev@example.com", rules=False),
+        "restore": lambda: service.restore_fund(ARCHIVED, FundStateIn(), "dev@example.com", rules=False),
+        "save": lambda: service.save_fund(FUND_B, FundSave(name="Fund B (North)"), "dev@example.com", rules=False),
+    }
+    lock = season_lock(CURRENT)
+    await lock.acquire()
+    task = asyncio.create_task(calls[write]())
+    for _ in range(10):
+        await asyncio.sleep(0)
+    assert store.reads == []
+    lock.release()
+    await task
+    assert len(sent.to("aid_grantors")) == 1
 
 
 def test_restoring_a_fund_in_use_is_refused(store: Store, sent: Sent) -> None:

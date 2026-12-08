@@ -580,7 +580,7 @@ def _funds() -> FundsService:
 
 def _funds_http(exc: FinancialAidError) -> HTTPException:
     """Who pays and the funds (who-pays spec §5, §9): a choice the permission doesn't reach is 403, a fund or line
-    that doesn't exist 404, a fund in use, a taken key or a lost race 409, any other refusal 400. Nothing written."""
+    that doesn't exist 404, a fund in use, a taken key or a lost race 409, any other refusal 422. Nothing written."""
     if isinstance(exc, AidWriteForbiddenError):
         return HTTPException(status_code=403, detail=str(exc))
     if isinstance(exc, FinancialAidNotFoundError):
@@ -589,7 +589,7 @@ def _funds_http(exc: FinancialAidError) -> HTTPException:
         return HTTPException(status_code=409, detail={"message": str(exc), "lines": exc.lines})
     if isinstance(exc, (GrantorInUseError, GrantorKeyTakenError, GrantorStateError, AidWriteConflictError)):
         return _grants_http(exc)
-    return HTTPException(status_code=400, detail=str(exc))
+    return HTTPException(status_code=422, detail=str(exc))
 
 
 def _grants_http(exc: FinancialAidError) -> HTTPException:

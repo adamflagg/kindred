@@ -239,9 +239,14 @@ class FundsService:
         )
 
     async def save_fund(self, key: str, body: FundSave, actor: str, *, rules: bool) -> FundOut:
-        """A fund's name and notes, for every season. Only what changed is written; nothing changed, nothing written."""
-        current = await self._fund(key)
+        """A fund's name and notes, for every season. Only what changed is written; nothing changed, nothing written.
+        Read, judged and committed under the current season's lock, with every other writer of a fund."""
         season = await current_season_year(self.repo.pb)
+        async with season_lock(season):
+            return await self._save_fund(key, body, actor, season, rules=rules)
+
+    async def _save_fund(self, key: str, body: FundSave, actor: str, season: int, *, rules: bool) -> FundOut:
+        current = await self._fund(key)
         await self._refuse_camp_side(key, season, rules=rules)
         before = {"name": str(current.name or ""), "notes": str(getattr(current, "notes", "") or "")}
         after = {"name": body.name, "notes": body.notes}
@@ -265,10 +270,16 @@ class FundsService:
         under ``year``'s rules, its label, pays-last, aid form question and (``rules`` only) its side. Only ``year``
         changes: ``FundTermsService.write`` pins the later seasons that were inheriting. Done seasons stay editable
         (CSD-8). Refused under the lock, on the terms the season reads then: a camp-side fund without ``rules``, a side
-        change without ``rules`` (403), and a by-request fund moved outside or given a group (400)."""
+        change without ``rules`` (403), and a by-request fund moved outside or given a group (422).
+
+        Only a real group change rewrites the families. A body that leaves ``reporting_group`` out, or echoes the group
+        the season's families read back as (``group_of``; None for families spanning several pools), keeps the stored
+        families, however much narrower than the pool they are, and so moves no ``changed_at``. Judged under the lock,
+        on the families the season holds then."""
         await self._fund(key)
         found = await self._grouping(year)
-        families = _families(year, body.reporting_group, found)
+        regroup = "reporting_group" in body.model_fields_set
+        families = _families(year, body.reporting_group, found) if regroup else None
         season = await current_season_year(self.repo.pb)
 
         def refuse(terms: FundTerms | None) -> None:
@@ -288,16 +299,20 @@ class FundsService:
                         "This fund pays for each request's own program: it has no reporting group"
                     )
 
-        terms = await FundTermsService(self.repo, clock=self._clock).write(
-            key,
-            year,
-            TermsChange(
+        def change(terms: FundTerms | None) -> TermsChange:
+            echoed = terms is not None and group_of(terms.program_families, found)[0] == body.reporting_group
+            return TermsChange(
                 side=body.side,
-                program_families=families,
+                program_families=None if echoed else families,
                 incentive=body.incentive,
                 pays_last=body.pays_last,
                 aid_form_question=body.aid_form_question,
-            ),
+            )
+
+        terms = await FundTermsService(self.repo, clock=self._clock).write(
+            key,
+            year,
+            change,
             reason=body.note or None,
             actor=actor,
             current_season=season,
@@ -308,11 +323,17 @@ class FundsService:
     async def archive_fund(self, key: str, body: FundStateIn, actor: str, *, rules: bool) -> FundOut:
         """Archive a fund: hidden from pickers, kept for history. Refused (409, nothing written) while any line it pays
         has money in the current season (FundInUseError counts them: live, non-zero postings whose description, after
-        any reclassification, it pays), or while an open grant names it (GrantorInUseError, as before)."""
+        any reclassification, it pays), or while an open grant names it (GrantorInUseError, as before). Read, checked
+        and committed under the current season's lock, so no line moves onto the fund between the count and the write
+        from this process."""
+        season = await current_season_year(self.repo.pb)
+        async with season_lock(season):
+            return await self._archive_fund(key, body, actor, season, rules=rules)
+
+    async def _archive_fund(self, key: str, body: FundStateIn, actor: str, season: int, *, rules: bool) -> FundOut:
         current = await self._fund(key)
         if grantor_retired_at(current):
             raise GrantorStateError(f"{current.name} is already archived")
-        season = await current_season_year(self.repo.pb)
         await self._refuse_camp_side(key, season, rules=rules)
         sources, postings, open_grants = await asyncio.gather(
             self.repo.fetch_sources(),
@@ -330,11 +351,16 @@ class FundsService:
         return _fund_out(current, retired_at=stamp)
 
     async def restore_fund(self, key: str, body: FundStateIn, actor: str, *, rules: bool) -> FundOut:
-        """Put an archived fund back in the pickers. Refused (409) when it isn't archived."""
+        """Put an archived fund back in the pickers. Refused (409) when it isn't archived. Under the current season's
+        lock, as archive is."""
+        season = await current_season_year(self.repo.pb)
+        async with season_lock(season):
+            return await self._restore_fund(key, body, actor, season, rules=rules)
+
+    async def _restore_fund(self, key: str, body: FundStateIn, actor: str, season: int, *, rules: bool) -> FundOut:
         current = await self._fund(key)
         if not grantor_retired_at(current):
             raise GrantorStateError(f"{current.name} isn't archived")
-        season = await current_season_year(self.repo.pb)
         await self._refuse_camp_side(key, season, rules=rules)
         await self._set_retired_at(current, key, "", "restore", body.note, actor, season)
         return _fund_out(current, retired_at="")

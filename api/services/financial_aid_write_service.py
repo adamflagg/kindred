@@ -93,6 +93,16 @@ def _payer_side(payer: str, payers: PayerIndex, season: int) -> Side:
     return terms.side
 
 
+def _on_camp_side(payer: str, payers: PayerIndex, season: int) -> bool:
+    """Whether the payer a line holds puts it on the camp's side in ``season``: a live fund whose terms for the
+    season are camp-side. A reserved value, a missing or archived fund, or one with no terms by then is not."""
+    fund = payers.funds().get(payer)
+    if fund is None or fund.archived:
+        return False
+    terms = payers.fund_terms(payer, season)
+    return terms is not None and terms.side == "camp"
+
+
 class AidWriteForbiddenError(FinancialAidError):
     """The signed-in person's permission doesn't reach this choice (who-pays spec §9): 403, nothing written."""
 
@@ -200,12 +210,13 @@ class FinancialAidWriteService:
 
     async def set_payer(self, source_id: str, body: PayerIn, actor: str, *, rules: bool) -> AidSourceRow:
         """Who pays a CampMinder line (who-pays spec §5): a live fund, ``not_aid`` or undecided. ``decided_at`` moves
-        only when the payer does; the note, optional, is kept as the line's last change's reason. A line's payer is
-        not per season, so the write reaches every season's reading of it.
+        only when the payer does. The note, optional, is the line's last change's reason: a payer change without one
+        clears it, and a note alone is saved without moving ``decided_at``. A line's payer is not per season, so the
+        write reaches every season's reading of it.
 
         ``rules`` (financial_aid.rules) may set any payer. Without it (financial_aid.grantors, spec §9) only an outside
-        fund, judged by its terms in the CURRENT season, or ``not_aid``: never a camp-side fund, nor undecided
-        (AidWriteForbiddenError, 403, nothing written). Read and committed under the current season's lock, as every
+        fund, judged by its terms in the CURRENT season, or ``not_aid``: never a camp-side fund, nor undecided, and
+        never on a line a camp-side fund pays now (AidWriteForbiddenError, 403, nothing written). Read and committed under the current season's lock, as every
         other aid_sources writer is."""
         season = await current_season_year(self.repo.pb)  # aid_sources span seasons; log the current one
         async with season_lock(season):
@@ -222,9 +233,12 @@ class FinancialAidWriteService:
                 "Only finance decides that a line is the camp's own aid or leaves it undecided; "
                 "pick an outside funder or Not aid"
             )
+        if not rules and _on_camp_side(str(getattr(current, "payer", "") or ""), payers, season):
+            raise AidWriteForbiddenError("Only finance moves a line off the camp's own aid")
         before = {**_payer_before(current), "note": str(getattr(current, "note", "") or "")}
         data = _payer_change(current, body.payer, pb_stamp(self._clock()))
-        if body.note and body.note != before["note"]:
+        # The note is the last change's reason (spec §5): a payer change without one clears it; a note alone is saved.
+        if (data or body.note) and body.note != before["note"]:
             data["note"] = body.note
         if not data:
             return source_row(current, payers.payer_meaning(body.payer, season))  # nothing to write or log
