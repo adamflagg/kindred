@@ -452,7 +452,8 @@ class GrantsService:
     async def _terms_writes(self, fund_key: str, season: int, changes: TermsChange) -> list[AidWrite]:
         """Who-pays PR 1's dual write: the current season's fund terms kept in step with a grantor write, to go in the
         SAME operation. A grantor with no terms yet is a new outside fund (the directory holds outside funders; the
-        camp's own fund has its terms from the migration), so its first row is the current season's, side outside."""
+        camp's own fund has its terms from the migration), so its first row is side outside, at the base year
+        (``plan_terms_writes``), so every season reads it."""
         writes, _ = plan_terms_writes(
             await self.repo.fetch_fund_terms(),
             fund_key,

@@ -20,7 +20,7 @@ from api.services.financial_aid_fund_terms import FundTermsService, TermsChange
 from api.services.financial_aid_intake_service import season_lock
 from api.services.financial_aid_ledger_service import FinancialAidValidationError
 from bunking.financial_aid.change_log import AidWrite, AidWriteConflictError
-from bunking.financial_aid.payer import FundTerms, terms_for
+from bunking.financial_aid.payer import BASE_TERMS_YEAR, FundTerms, terms_for
 from bunking.pocketbase_batch import BatchRequest, BatchRequestFailedError
 from tests.unit.api.services.aid_commit_spy import AidCommitSpy, spy_on_commits
 
@@ -306,16 +306,22 @@ async def test_a_fund_with_no_terms_yet_needs_its_side(spy: AidCommitSpy) -> Non
 
 
 @pytest.mark.asyncio
-async def test_a_fund_with_no_terms_yet_gets_its_first_row_from_the_side(spy: AidCommitSpy) -> None:
+async def test_a_fund_with_no_terms_yet_gets_its_first_row_from_the_side_at_the_base_year(
+    spy: AidCommitSpy,
+) -> None:
+    """A fund's FIRST row is at the base year (2017, the backfill's), whatever season the edit names: a line's payer
+    is not per season, so a first row at 2026 would leave the fund's 2017-2025 lines undecided. Every later season
+    inherits it, so nothing is pinned."""
     service = _service()
     result = await service.write(
         FUND, 2026, TermsChange(side="camp", by_request=True), reason=REASON, actor=STAFF, current_season=2027
     )
     writes = _by_year(spy)
-    assert set(writes) == {2026}  # nothing earlier to pin: 2027 had no terms to keep
-    assert dict(writes[2026].data or {}) == {
+    assert set(writes) == {BASE_TERMS_YEAR}
+    assert writes[BASE_TERMS_YEAR].entity_id == f"{FUND}:2017"
+    assert dict(writes[BASE_TERMS_YEAR].data or {}) == {
         "fund_key": FUND,
-        "year": 2026,
+        "year": 2017,
         "side": "camp",
         "by_request": True,
         "program_families": [],
@@ -325,6 +331,7 @@ async def test_a_fund_with_no_terms_yet_gets_its_first_row_from_the_side(spy: Ai
         "changed_at": NOW_STAMP,
     }
     assert result.side == "camp"
+    assert result.year == 2017
 
 
 @pytest.mark.asyncio
@@ -379,3 +386,25 @@ async def test_a_terms_edit_waits_for_the_seasons_lock(spy: AidCommitSpy) -> Non
     lock.release()
     await task
     assert spy.called
+
+
+def test_the_base_year_is_the_backfills() -> None:
+    """The migration (1500000258_aid_who_pays.js TERMS_YEAR) writes every fund's first row at 2017; a fund made later
+    starts there too."""
+    assert BASE_TERMS_YEAR == 2017
+
+
+@pytest.mark.asyncio
+async def test_a_fund_with_a_base_row_edited_in_a_later_season_still_writes_that_season(spy: AidCommitSpy) -> None:
+    """The base year is only for a fund with NO row: a fund that has its 2017 row and is edited in 2027 writes 2027,
+    and an edit to 2026 still pins 2027 first, as before."""
+    service = _service(_record(2017, BASE_2017))
+    await service.write(FUND, 2027, TermsChange(incentive=True), reason=REASON, actor=STAFF, current_season=2027)
+    writes = _by_year(spy)
+    assert set(writes) == {2027}
+    assert (writes[2027].action, dict(writes[2027].data or {})["year"]) == ("create", 2027)
+
+    await service.write(FUND, 2026, TermsChange(incentive=True), reason=REASON, actor=STAFF, current_season=2027)
+    writes = _by_year(spy)
+    assert set(writes) == {2026, 2027}
+    assert writes[2027].log_action == "pin"

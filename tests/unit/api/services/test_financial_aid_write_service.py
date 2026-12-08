@@ -1271,3 +1271,40 @@ async def test_two_concurrent_edits_to_one_funds_lines_both_reach_its_terms() ->
 
     [terms] = [t for t in store.terms if t.fund_key == "community_fund_a" and t.year == 2026]
     assert sorted(terms.program_families) == ["quest", "summer"]
+
+
+@pytest.mark.asyncio
+async def test_mapping_a_line_to_a_fund_with_no_terms_writes_its_first_row_at_the_base_year() -> None:
+    """A fund with no terms row yet gets its first at the base year (2017), not the current season: the line's payer
+    is not per season, so its earlier seasons must read the fund too."""
+    source = _source(
+        funder_type="outside", counts_as_aid=True, implied_program_families=["summer"], payer="", decided_at=""
+    )
+    repo = _mapping_repo(source, _FUND_A)
+    repo.fetch_sources = AsyncMock(return_value=[source])
+    service, spy = _service(repo)
+
+    await service.map_source_grantor(SOURCE_ID, _mapping("community_fund_a"), ACTOR)
+
+    terms = _terms_writes(spy)["community_fund_a"]
+    assert (terms.action, terms.year, terms.entity_id) == ("create", 2017, "community_fund_a:2017")
+    assert terms.data is not None
+    assert (terms.data["year"], terms.data["program_families"]) == (2017, ["summer"])
+
+
+@pytest.mark.asyncio
+async def test_classifying_a_line_onto_a_fund_with_no_terms_writes_its_first_row_at_the_base_year() -> None:
+    source = _source(grantor_key="community_fund_a", payer="", decided_at="")
+    repo = MagicMock()
+    repo.get_source = AsyncMock(return_value=source)
+    repo.fetch_sources = AsyncMock(return_value=[source])
+    service, spy = _service(repo)
+
+    await service.classify_source(
+        SOURCE_ID, _classification(funder_type="outside", counts_as_aid=True, implied_program_families=["quest"]), ACTOR
+    )
+
+    terms = _terms_writes(spy)["community_fund_a"]
+    assert (terms.action, terms.year) == ("create", 2017)
+    assert terms.data is not None
+    assert terms.data["program_families"] == ["quest"]

@@ -20,6 +20,10 @@ from typing import Final, Literal
 NOT_AID: Final = "not_aid"
 UNDECIDED: Final = ""
 OWN_AID_KEY: Final = "own_aid"
+# The season a fund's FIRST aid_fund_terms row is written at: the backfill's (1500000258_aid_who_pays.js TERMS_YEAR,
+# keep the two equal), and any fund made later. A line's payer is not per season, so a fund's terms must reach back to
+# its lines' earliest season; every later season inherits the row until one is edited (financial_aid_fund_terms.py).
+BASE_TERMS_YEAR: Final = 2017
 
 _OUTSIDE_TYPES: Final = frozenset({"outside", "incentive"})
 

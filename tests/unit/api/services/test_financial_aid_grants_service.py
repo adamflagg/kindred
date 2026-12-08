@@ -1525,9 +1525,11 @@ def _terms_record(year: int, **kw: Any) -> SimpleNamespace:
 
 
 @pytest.mark.asyncio
-async def test_create_grantor_writes_an_outside_terms_row_for_the_current_season() -> None:
-    """A new grantor is a new outside fund: its first terms row is the current season's, side outside, with pays-last
-    copied from the grantor, in the same operation as the grantor itself."""
+async def test_create_grantor_writes_an_outside_terms_row_at_the_base_year() -> None:
+    """A new grantor is a new outside fund: its first terms row is at the base year (2017, as the backfill's), side
+    outside, with pays-last copied from the grantor, in the same operation as the grantor itself. A line's payer is not
+    per season, so a first row at the current season would leave the fund's lines in EARLIER seasons undecided and
+    out of every total; at the base year every season inherits it."""
     service, spy = _clocked(_repo())
     await service.create_grantor(
         _create(key="community_fund_a", name="Community Fund A", full_coverage=True, pays_after_camp_aid=True), ACTOR
@@ -1535,11 +1537,11 @@ async def test_create_grantor_writes_an_outside_terms_row_for_the_current_season
     assert spy.commit.call_count == 1
     grantor, terms = spy.writes
     assert (grantor.collection, terms.collection) == ("aid_grantors", "aid_fund_terms")
-    assert (terms.action, terms.year, terms.entity_id) == ("create", 2031, "community_fund_a:2031")
+    assert (terms.action, terms.year, terms.entity_id) == ("create", 2017, "community_fund_a:2017")
     assert terms.data is not None
     assert {k: terms.data[k] for k in ("fund_key", "year", "side", "pays_after_camp_aid", "program_families")} == {
         "fund_key": "community_fund_a",
-        "year": 2031,
+        "year": 2017,
         "side": "outside",
         "pays_after_camp_aid": True,
         "program_families": [],

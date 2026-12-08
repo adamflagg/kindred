@@ -42,6 +42,7 @@ from datetime import date
 from typing import TYPE_CHECKING, Any, TypeVar
 
 from api.constants.collections import (
+    AID_FUND_TERMS,
     AID_HOUSEHOLD_LINKS,
     AID_POSTINGS,
     AID_SOURCES,
@@ -54,6 +55,7 @@ from api.constants.collections import (
     PERSONS,
 )
 from api.constants.sync_job_writes import sync_writes_any
+from bunking.financial_aid.payer import BASE_TERMS_YEAR
 from bunking.logging_config import get_logger
 
 if TYPE_CHECKING:
@@ -67,7 +69,8 @@ logger = get_logger(__name__)
 # one -- so it clears every year. aid_report_definitions feeds no season; it is here because the rule is the schema's,
 # not a guess about readers. Pinned to the generated PocketBase types by test_aid_season_cache.py.
 # aid_fund_terms is NOT here: a fund's terms are per season (who-pays spec §5a), so an edit clears only the seasons it
-# wrote (financial_aid_fund_terms.py gives each pinned season's row its own year).
+# wrote (financial_aid_fund_terms.py gives each pinned season's row its own year), except a write at the base year,
+# which every later season inherits unpinned (a fund's first row): on_aid_commit clears every season for that.
 SEASON_SPANNING_COLLECTIONS: frozenset[str] = frozenset({"aid_grantors", "aid_report_definitions", "aid_sources"})
 
 # What a sync's completion must clear this cache for: the sync-written collections a season build reads -- layer 1's
@@ -224,7 +227,12 @@ def on_aid_commit(writes: Sequence[AidWrite], actor: str) -> None:
         return
     # Form intake's explained season (financial_aid_form_intake_cache.py) reads the same aid tables, so it clears with
     # the priced season, scoped the same way.
-    spanning = any(w.collection in SEASON_SPANNING_COLLECTIONS for w in writes)
+    # A fund's terms row at the base year is the one every later season inherits with nothing pinned (a fund's first
+    # row lands there, financial_aid_fund_terms.plan_terms_writes), so a write to it reaches every season too.
+    spanning = any(
+        w.collection in SEASON_SPANNING_COLLECTIONS or (w.collection == AID_FUND_TERMS and w.year == BASE_TERMS_YEAR)
+        for w in writes
+    )
     years = frozenset(int(w.year) for w in writes)
     for cache in (aid_season_cache, form_intake_cache):
         if spanning:

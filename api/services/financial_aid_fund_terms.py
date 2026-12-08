@@ -33,7 +33,15 @@ from api.services.financial_aid_intake_service import season_lock
 from api.services.financial_aid_ledger_service import FinancialAidValidationError
 from api.services.financial_aid_repository import FinancialAidRepository
 from bunking.financial_aid.change_log import AidWrite, commit_aid_writes, race_conflict
-from bunking.financial_aid.payer import NOT_AID, OWN_AID_KEY, UNDECIDED, FundTerms, payer_from_legacy, terms_for
+from bunking.financial_aid.payer import (
+    BASE_TERMS_YEAR,
+    NOT_AID,
+    OWN_AID_KEY,
+    UNDECIDED,
+    FundTerms,
+    payer_from_legacy,
+    terms_for,
+)
 from bunking.pocketbase_batch import BatchRequestFailedError
 
 Side = Literal["camp", "outside"]
@@ -133,7 +141,13 @@ def plan_terms_writes(
     A fund with no terms in or before ``year`` gets its first row, whose side is ``changes.side``, else ``new_side``
     (a caller that knows what a NEW fund is, without forcing the side of one that has terms);
     FinancialAidValidationError when neither names it. Every other term starts off. Nothing is pinned then: the later
-    seasons had no terms to keep."""
+    seasons had no terms to keep. A fund with NO row at all gets that first row at ``BASE_TERMS_YEAR`` (2017, the
+    backfill's), not at ``year``: a line's payer is not per season, so a first row at ``year`` would leave the fund's
+    lines in earlier seasons reading no terms. Every season inherits it, and the returned terms are that row's.
+
+    A caller's lock is keyed on ``year`` even when the row lands at the base year. That is safe because two writers
+    that both read "no row" both plan a create of (fund, 2017), and the unique (fund_key, year) index refuses the
+    second batch whole (a 409); one that reads after the other committed sees the row and edits ``year`` as usual."""
     own = [r for r in records if str(r.fund_key) == fund_key]
     own_ids = {int(r.year): str(r.id) for r in own}
     rows = {(fund_key, terms.year): terms for terms in map(fund_terms_from_record, own)}
@@ -145,6 +159,8 @@ def plan_terms_writes(
             raise FinancialAidValidationError(
                 f"fund {fund_key!r} has no terms in or before {year}; name its side to give it its first"
             )
+        if not own:
+            year = BASE_TERMS_YEAR  # the fund's first row, which every season reads (docstring)
         base = FundTerms(
             fund_key=fund_key,
             year=year,

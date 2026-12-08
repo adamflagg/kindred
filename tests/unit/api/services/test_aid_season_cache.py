@@ -48,6 +48,7 @@ from api.services.financial_aid_rules_service import PRICING_SECTIONS, AidRulesR
 from bunking.financial_aid import change_log
 from bunking.financial_aid.change_log import AidWrite, add_commit_listener
 from bunking.financial_aid.decisions import DecisionEvent
+from bunking.financial_aid.payer import BASE_TERMS_YEAR
 from tests.unit.api.services.aid_commit_spy import spy_on_commits
 from tests.unit.api.services.decisions_fakes import (
     EMMA,
@@ -492,6 +493,25 @@ async def test_a_fund_terms_write_clears_only_its_own_season() -> None:
     on_aid_commit([write], STAFF)
     assert await service.season(YEAR) is not this
     assert await service.season(YEAR - 1) is last
+
+
+@pytest.mark.asyncio
+async def test_a_fund_terms_write_at_the_base_year_clears_every_season() -> None:
+    """A fund's FIRST row is written at the base year (2017) with nothing pinned, and every later season inherits it:
+    a write there clears every cached season, not only 2017."""
+    store = _store()
+    service = _service(store, aid_season_cache)
+    this, last = await service.season(YEAR), await service.season(YEAR - 1)
+    write = AidWrite(
+        collection=AID_FUND_TERMS,
+        action="create",
+        year=BASE_TERMS_YEAR,
+        data={"fund_key": "community_fund_a", "year": BASE_TERMS_YEAR, "side": "outside"},
+        entity_id=f"community_fund_a:{BASE_TERMS_YEAR}",
+    )
+    on_aid_commit([write], STAFF)
+    assert await service.season(YEAR) is not this
+    assert await service.season(YEAR - 1) is not last
 
 
 def test_the_generated_types_hold_fund_terms_with_a_year() -> None:
