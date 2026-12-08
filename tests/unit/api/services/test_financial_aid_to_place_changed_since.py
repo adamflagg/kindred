@@ -33,7 +33,7 @@ from api.services.financial_aid_decisions_service import (
 )
 from api.services.financial_aid_grants_register import RegisterRow
 from api.services.financial_aid_intake_types import CorrectionRecord
-from api.services.financial_aid_reconciliation import LedgerTick
+from api.services.financial_aid_reconciliation import LedgerTick, SplitPart
 from api.services.financial_aid_rules_service import RulesVersion
 from api.services.financial_aid_to_place import (
     REMOVAL_SERVICES,
@@ -449,6 +449,28 @@ async def test_a_family_line_with_nothing_after_the_posting_day_changes_nothing(
     elsewhere = await _season_with(replace(line, household_cm_id=1000009, person_cm_id=1000091))
     after = (Synced("aid_sources", AFTER, key="regional grant"), Synced("aid_fund_terms", AFTER, key="regional_fund"))
     assert changed_since(elsewhere, TICK, _since(synced=after)) == ()
+
+
+@pytest.mark.asyncio
+async def test_a_camp_aid_line_brings_neither_its_decision_nor_its_funds_terms() -> None:
+    """Fix round 1 (I4): the family-line moments are for a line LEAVING outside money. A line the camp's own fund
+    pays by request (own aid) never prices a request (D81/D146), so its description's decided_at and its fund's terms'
+    changed_at after the cut, with nothing else moved, change nothing. Accepted residual: a line moved from an outside
+    fund onto the camp's own after posting is caught once the next sync re-touches its posting (the touched lines)."""
+    own_aid = SeasonLine(7002, 1000001, 1000011, 0, "camp fa", "own_aid", "camp", True)
+    after = (Synced("aid_sources", AFTER, key="camp fa"), Synced("aid_fund_terms", AFTER, key="own_aid"))
+    assert changed_since(await _season_with(own_aid), TICK, _since(synced=after)) == ()
+
+
+@pytest.mark.asyncio
+async def test_a_grant_on_another_household_split_to_this_camper_refuses_when_ruled_not_aid() -> None:
+    """Fix round 1 (M5): a line split to one of the request's people is a family line, as a camp line is: a grant
+    posted on another household, split in part to Emma, ruled not aid after the cut, refuses."""
+    store = _store()
+    store.season_lines = [replace(_UNTOUCHED, household_cm_id=1000009, person_cm_id=1000091)]
+    store.splits[7001] = (SplitPart(1000011, 0, "summer", Decimal(100)),)
+    decided = Synced("aid_sources", AFTER, key="regional grant")
+    assert _codes(changed_since(await _season(store=store), TICK, _since(synced=(decided,)))) == ["grant"]
 
 
 @pytest.mark.asyncio

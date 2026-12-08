@@ -581,6 +581,7 @@ def season_line_index(lines: Iterable[SeasonLine], splits: Mapping[int, tuple[Sp
     for line in lines:
         by_household[line.household_cm_id].append(line)
         persons = {line.person_cm_id, line.attributed_person_cm_id}
+        # A line split to one of the people counts, as the camp lines' match does (fix round 1, M5).
         persons |= {part.person_cm_id for part in splits.get(line.transaction_cm_id, ())}
         for person in sorted(persons - {0}):
             by_person[person].append(line)
@@ -803,7 +804,14 @@ def _grant_moments(
     # ruled not aid, undecided again or moved to the camp side after the posting day has left today's register and
     # stays synced, so only its description's decided_at and its fund's season terms' changed_at can say it moved.
     # Looked up in the cached season's index (fix round 1, I2/I3): no postings read, no scan of the season's lines.
-    family_lines = season.season_lines.of(households, people)
+    # A line the camp's own fund pays by request (own aid) brings neither moment (fix round 1, I4): the bug is a line
+    # LEAVING outside money, and camp aid never prices a request (D81/D146), so its description's decided_at and its
+    # fund's changed_at would flag camp-aid families for nothing. Accepted residual: a line moved from an outside fund
+    # onto the camp's own after posting is caught only once the next sync re-touches its posting (the touched lines'
+    # path, grant_lines).
+    family_lines = [
+        line for line in season.season_lines.of(households, people) if not (line.side == "camp" and line.by_request)
+    ]
     sources |= {line.description_key for line in family_lines if line.description_key}
     funds = grantors | {line.payer for line in family_lines if line.payer not in (NOT_AID, UNDECIDED)}
     moments: list[datetime] = []
