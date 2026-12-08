@@ -9,7 +9,7 @@
  * Fictional data throughout.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { MemoryRouter, useLocation } from 'react-router'
@@ -1127,6 +1127,39 @@ describe('LodgingBoard — a male-only weekend reaches the queue (kindred#2859)'
     const filters = screen.getByTestId('unplaced-filters')
     expect(filters.querySelector('[aria-label="Child under 2"]')).toBeNull()
     expect(filters.querySelector('[aria-label="Power"]')).not.toBeNull()
+  })
+})
+
+describe('LodgingBoard — the Adult Reg queue filter (OD-52)', () => {
+  it('offers the chip off the WHOLE board, dimmed once every own card is placed', async () => {
+    const placedOwnCard = party({
+      grain: 'person',
+      household_cm_id: 0,
+      person_cm_id: 1000011,
+      display_name: 'Liam Garcia',
+      adults: [{ adult_number: 1, display_name: 'Liam Garcia', age: 41, adult_reg: true }],
+      children: [],
+      party_size: 1,
+      adult_reg: true,
+      unit_code: 'cedar-1',
+      unit_name: 'Cedar 1',
+    })
+    const unplacedFamily = party({ household_cm_id: 1000012, unit_code: '', unit_name: '' })
+    render(
+      <LodgingBoard
+        parties={[placedOwnCard, unplacedFamily]}
+        units={[unit()]}
+        year={2026}
+        sessionType="family"
+      />,
+      { wrapper }
+    )
+    await userEvent.click(screen.getByRole('button', { name: /1 unplaced parties/i }))
+    const chip = within(screen.getByTestId('unplaced-filters')).getByRole('button', {
+      name: 'Adult Reg',
+    })
+    expect(chip).toHaveTextContent('0')
+    expect(chip).toBeDisabled()
   })
 })
 

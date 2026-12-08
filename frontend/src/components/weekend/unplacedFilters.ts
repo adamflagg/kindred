@@ -27,14 +27,14 @@
  * vocabulary (`needGlyphs.ts`) and the share predicate (`shareEmphasis.ts`).
  * Both are imported below, never restated.
  */
-import { Baby, HeartHandshake, type LucideIcon } from 'lucide-react'
+import { Baby, FileText, HeartHandshake, type LucideIcon } from 'lucide-react'
 
 import type { RosterPartyRow } from '../../types/lodging'
 import { needGlyph } from './needGlyphs'
 import { anchorIsEmphasized, clusterIsEmphasized } from './shareEmphasis'
 import { resolveShareAnchor, resolveShareCluster } from './shareMarks'
 
-export type UnplacedFilterKey = 'under_two' | 'bathroom' | 'power' | 'sharing'
+export type UnplacedFilterKey = 'under_two' | 'bathroom' | 'power' | 'sharing' | 'adult_reg'
 
 export interface UnplacedFilterGroup {
   readonly key: UnplacedFilterKey
@@ -43,6 +43,8 @@ export interface UnplacedFilterGroup {
   readonly Icon: LucideIcon
   readonly hueClassName: string
   readonly matches: (party: RosterPartyRow) => boolean
+  /** Print the label beside the icon. Only the Adult Reg chip, as in its mock. */
+  readonly worded?: boolean
 }
 
 /**
@@ -109,9 +111,26 @@ export const UNPLACED_FILTER_GROUPS: readonly UnplacedFilterGroup[] = [
   },
 ]
 
+/**
+ * Adult Reg OWN cards on a Family Camp board (OD-52). A joined Adult Reg adult
+ * rides with their family and is not an unplaced Adult Reg card. Kept out of
+ * `UNPLACED_FILTER_GROUPS`, which the assign modal's pin row also draws.
+ */
+export const ADULT_REG_FILTER_GROUP: UnplacedFilterGroup = {
+  key: 'adult_reg',
+  label: 'Adult Reg',
+  // The printed board's mark after Adult Reg names.
+  Icon: FileText,
+  hueClassName: 'text-forest-800 dark:text-forest-300',
+  matches: (party) => party.adult_reg === true,
+  worded: true,
+}
+
 /** Lookup by key. Throws on an unknown key rather than returning undefined. */
 export function unplacedFilterGroup(key: UnplacedFilterKey): UnplacedFilterGroup {
-  const group = UNPLACED_FILTER_GROUPS.find((candidate) => candidate.key === key)
+  const group = [...UNPLACED_FILTER_GROUPS, ADULT_REG_FILTER_GROUP].find(
+    (candidate) => candidate.key === key
+  )
   if (!group) throw new Error(`Unknown unplaced filter group: ${key}`)
   return group
 }
@@ -127,12 +146,20 @@ export function unplacedFilterGroup(key: UnplacedFilterKey): UnplacedFilterGroup
  *
  * Dropped, NOT dimmed: the dim-never-hide rule is for a group that happens to
  * be empty this weekend. These groups cannot apply to the program at all.
+ *
+ * `hasAdultReg` (OD-52): a family weekend whose board holds any Adult Reg own
+ * card adds the Adult Reg chip. It dims at zero once they are all placed.
  */
 export function unplacedFilterGroupsFor(
   isAdultWeekend: boolean,
-  maleOnly: boolean
+  maleOnly: boolean,
+  hasAdultReg = false
 ): readonly UnplacedFilterGroup[] {
-  if (!isAdultWeekend) return UNPLACED_FILTER_GROUPS
+  if (!isAdultWeekend) {
+    return hasAdultReg
+      ? [...UNPLACED_FILTER_GROUPS, ADULT_REG_FILTER_GROUP]
+      : UNPLACED_FILTER_GROUPS
+  }
   return UNPLACED_FILTER_GROUPS.filter(
     (group) => group.key !== 'sharing' && !(maleOnly && group.key === 'under_two')
   )

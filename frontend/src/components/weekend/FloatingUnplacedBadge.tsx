@@ -38,6 +38,8 @@ export interface FloatingUnplacedBadgeProps {
   partyNoteSlots?: ((party: RosterPartyRow) => CardNoteSlots | undefined) | undefined
   /** The weekend's session is male-only (Men's), so "Child under 2" is dropped (kindred#2859). */
   maleOnly?: boolean
+  /** The board holds an Adult Reg own card, placed or not, so the chip is offered (OD-52). */
+  hasAdultReg?: boolean
 }
 
 // Module-level so their identity is stable across renders: the shell memoises
@@ -104,14 +106,15 @@ export function FloatingUnplacedBadge({
   sessionType,
   partyNoteSlots,
   maleOnly = false,
+  hasAdultReg = false,
 }: FloatingUnplacedBadgeProps) {
   const [isExpanded, setIsExpanded] = useState(false)
   const isAdultWeekend = isAdultSessionType(sessionType ?? '')
   // Oldest first by default (owner pick 2026-09-27). Local for `group`'s reason below.
   const [ageOrder, setAgeOrder] = useState<AgeOrder>('oldest')
   const filterGroups = useMemo(
-    () => unplacedFilterGroupsFor(isAdultWeekend, maleOnly),
-    [isAdultWeekend, maleOnly]
+    () => unplacedFilterGroupsFor(isAdultWeekend, maleOnly, hasAdultReg),
+    [isAdultWeekend, maleOnly, hasAdultReg]
   )
   // Single-select by ruling (kindred#2480): `null` or exactly one group, so a
   // party in two groups never needs a tie-break. Local, like `isExpanded` --
@@ -151,9 +154,11 @@ export function FloatingUnplacedBadge({
   // "…are open to sharing" reads; "…need open to sharing" does not. The two
   // need-shaped groups and the one state-shaped group take different verbs.
   const emptyFilterSentence = group
-    ? `No unplaced parties ${group === 'sharing' ? 'are' : 'need'} ${unplacedFilterGroup(
-        group
-      ).label.toLowerCase()}.`
+    ? group === 'adult_reg'
+      ? 'No unplaced Adult Reg cards.'
+      : `No unplaced parties ${group === 'sharing' ? 'are' : 'need'} ${unplacedFilterGroup(
+          group
+        ).label.toLowerCase()}.`
     : ''
   // The shell has carried `listRef`/`isDropTarget` since it was extracted,
   // annotated "the weekend's at C2". This is C2.
@@ -215,6 +220,7 @@ export function FloatingUnplacedBadge({
                 <Icon
                   className={`h-3.5 w-3.5 flex-shrink-0 ${isActive ? '' : spec.hueClassName}`}
                 />
+                {spec.worded === true && <span>{spec.label}</span>}
                 {count}
               </button>
             )

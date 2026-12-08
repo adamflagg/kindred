@@ -271,6 +271,8 @@ export function LodgingBoard({
   // dependency never matches, so the memo reads as though it caches while
   // re-running `areaTokens` on every keystroke elsewhere in the tree.
   const board = useMemo(() => buildBoard(parties, units), [parties, units])
+  // Off the whole board, so the queue's Adult Reg chip stays (dimmed) once all are placed.
+  const hasAdultReg = useMemo(() => parties.some((party) => party.adult_reg === true), [parties])
   // The drawn cards' identity, in render order — what `BoardMorphBoundary`
   // diffs to recognise the one commit that swaps rooms for a container.
   const slotCodes = useMemo(
@@ -977,6 +979,7 @@ export function LodgingBoard({
           canPlace={canPlace}
           sessionType={sessionType}
           maleOnly={maleOnly}
+          hasAdultReg={hasAdultReg}
           partyNoteSlots={partyNoteSlots}
         />
 
