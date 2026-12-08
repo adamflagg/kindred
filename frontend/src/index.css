@@ -1518,7 +1518,8 @@
 }
 
 /* The weekend board's printed sheet (PrintableLodgingBoard, OD-52): Letter landscape, the app chrome
-   (data-app-chrome) off the paper. The sheet is `hidden print:block` and the screen board `print:hidden`. */
+   (data-app-chrome) off the paper. The sheet is `hidden print:block` and the screen board `print:hidden`.
+   The page mounts the sheet only while the Housing tab shows, so this rule never touches another tab's print. */
 @page lodging-board {
   size: letter landscape;
   margin: 10mm;

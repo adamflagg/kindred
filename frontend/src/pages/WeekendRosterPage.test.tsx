@@ -5,7 +5,7 @@
  * between weekends belongs to the lander; this page's title doubles as the
  * switcher, mirroring the summer session header.
  */
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -31,8 +31,14 @@ vi.mock('../hooks/useWeekendRoster', () => ({
 // hook here is mocked for the same reason. The tab strip reads only the count.
 // The printed sheet repeats every unit name, which would make the board's own
 // text ambiguous here; PrintableLodgingBoard.test.tsx covers its content.
+// `printSuspends` holds the sheet in a never-settling load, as a slow chunk would.
+let printSuspends = false
+const NEVER = new Promise<never>(() => {})
 vi.mock('../components/weekend/PrintableLodgingBoard', () => ({
-  PrintableLodgingBoard: () => <div data-testid="printable-lodging-board" />,
+  PrintableLodgingBoard: () => {
+    if (printSuspends) throw NEVER
+    return <div data-testid="printable-lodging-board" />
+  },
 }))
 
 vi.mock('../hooks/useWeekendFriendGroups', () => ({
@@ -415,6 +421,35 @@ describe('header', () => {
     expect(screen.getByRole('navigation', { name: 'View' }).parentElement).toHaveClass(
       'print:hidden'
     )
+  })
+
+  it.each(['Roster', 'Map', 'Groups'])(
+    'mounts no printed sheet while the %s tab is showing, after Housing was opened',
+    async (other) => {
+      // The Housing tab stays mounted (hidden) once opened; its sheet must not,
+      // or the print rule drops the app chrome from every other tab's print.
+      renderPage('1000001', 'housing')
+      expect(await screen.findByTestId('printable-lodging-board')).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('tab', { name: new RegExp(`^${other}`) }))
+      expect(screen.queryByTestId('printable-lodging-board')).not.toBeInTheDocument()
+      await userEvent.click(screen.getByRole('tab', { name: /^Housing/ }))
+      expect(await screen.findByTestId('printable-lodging-board')).toBeInTheDocument()
+    }
+  )
+
+  it('paints the board while the printed sheet is still loading (OD-52)', async () => {
+    // The sheet is hidden on screen, so its chunk must never hold the board's
+    // spinner up: it waits behind its own boundary, which draws nothing.
+    printSuspends = true
+    try {
+      renderPage('1000001', 'housing')
+      await waitFor(() => {
+        expect(screen.queryByTestId('lodging-view-loading')).not.toBeInTheDocument()
+      })
+      expect(screen.queryByTestId('printable-lodging-board')).not.toBeInTheDocument()
+    } finally {
+      printSuspends = false
+    }
   })
 
   it.each(['roster', 'map'])(

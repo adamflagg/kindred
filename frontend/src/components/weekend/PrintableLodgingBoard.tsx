@@ -100,10 +100,6 @@ function partyLines(party: RosterPartyRow): PrintLine[] {
   return [...adults, ...children]
 }
 
-function hasAdultReg(party: RosterPartyRow): boolean {
-  return party.adult_reg === true || (party.adults ?? []).some((adult) => adult.adult_reg === true)
-}
-
 function AdultRegMark() {
   return (
     <FileText
@@ -123,7 +119,15 @@ export function PrintableLodgingBoard({
   const isAdult = isAdultSessionType(sessionType)
   const subLineRef = useRef<HTMLDivElement>(null)
   const adultRegName = `Adult Reg: ${weekendName}`
-  const includes = parties.some(hasAdultReg) ? adultRegName : null
+  const board = useMemo(() => buildBoard(parties, units), [parties, units])
+  // What PRINTS, not what is on the roster: an unplaced card is not on the
+  // paper, so the header and the footnote both read the drawn slots.
+  const printedAdultReg = board.areas.some((area) =>
+    area.slots.some((slot) =>
+      slot.parties.some((party) => partyLines(party).some((l) => l.adultReg))
+    )
+  )
+  const includes = printedAdultReg ? adultRegName : null
 
   // The paper is white whichever theme staff are on: the theme is a class on
   // <html>, so it comes off for the print and goes back after (the
@@ -152,13 +156,6 @@ export function PrintableLodgingBoard({
       after()
     }
   }, [includes])
-
-  const board = useMemo(() => buildBoard(parties, units), [parties, units])
-  const printedAdultReg = board.areas.some((area) =>
-    area.slots.some((slot) =>
-      slot.parties.some((party) => partyLines(party).some((l) => l.adultReg))
-    )
-  )
 
   return (
     <div data-print-lodging-board className="hidden bg-white p-1 text-[#111] print:block">

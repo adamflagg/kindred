@@ -199,6 +199,14 @@ describe('PrintableLodgingBoard', () => {
     expect(screen.queryByText(/registered on the Adult Reg form/)).not.toBeInTheDocument()
   })
 
+  it('says nothing of Adult Reg in the header when the only Adult Reg card is unplaced', () => {
+    // The header reads what PRINTS, as the footnote does: an unplaced card is
+    // not on the paper.
+    renderSheet([JOHNSON, { ...GARCIA, unit_code: '', unit_name: '' }])
+    expect(screen.getByText('Printed Dec 7, 2026')).toBeInTheDocument()
+    expect(screen.queryByText(/includes Adult Reg/)).not.toBeInTheDocument()
+  })
+
   it('writes Empty in a unit nobody is in', () => {
     renderSheet([JOHNSON])
     const box = unitBox('Lodge Room 3')

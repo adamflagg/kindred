@@ -694,14 +694,26 @@ export default function WeekendRosterPage() {
                               weekendName={weekendName}
                             />
                           </div>
-                          <PrintableLodgingBoard
-                            parties={parties}
-                            units={units}
-                            weekendName={weekendName}
-                            year={currentYear}
-                            sessionType={sessionType}
-                          />
                         </Suspense>
+                        {/* The printed sheet (OD-52) mounts ONLY while Housing
+                            is showing: `Activity` keeps this tab mounted once
+                            opened, and the print rule in index.css drops the app
+                            chrome whenever the sheet is in the DOM -- so a
+                            sheet left mounted would strip Roster's or Map's
+                            print too. Its own boundary draws nothing, because
+                            the sheet is hidden on screen and its chunk must
+                            never hold up the board's. */}
+                        {view === 'housing' && (
+                          <Suspense fallback={null}>
+                            <PrintableLodgingBoard
+                              parties={parties}
+                              units={units}
+                              weekendName={weekendName}
+                              year={currentYear}
+                              sessionType={sessionType}
+                            />
+                          </Suspense>
+                        )}
                       </SubjectNotesScope>
                     </ErrorBoundary>
                   </Activity>
