@@ -561,3 +561,42 @@ describe('useCamperHistory retired sessions (OD-08)', () => {
     expect(result.current.camperHistory[0]?.sessionRetiredAt).toBe('2026-09-14 18:00:00.000Z')
   })
 })
+
+// The current-year rows' key must move when an attendee's session is retired by a sync, or the refreshed attendee
+// list reuses the cached rows and the row stays unmarked until something unrelated refetches it.
+describe('useCamperHistory retired stamp in the key (OD-08)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockUseCamperJourney.mockImplementation(() => ({
+      rows: [],
+      currentYearParentRows: [],
+      counts: { summers: 0, familyWeekends: 0, adultWeekends: 0 },
+      isLoading: false,
+      error: null,
+      teenCabinsByWeekend: new Map(),
+      adultCabinsByWeekend: new Map(),
+      familyCabinsByWeekend: new Map(),
+    }))
+    mockFetchParentMainSessions.mockResolvedValue(new Map())
+  })
+
+  it("re-runs when an attendee's session gains a retired stamp and nothing else changed", async () => {
+    const before = currentCamper({ sessionCmId: 600, sessionType: 'main', bunkName: 'Cabin 5' })
+    const { result, rerender } = renderHook(
+      ({ attendees }: { attendees: Camper[] }) =>
+        useCamperHistory(8000101, YEAR, attendees[0] ?? null, attendees),
+      { wrapper: createWrapper(), initialProps: { attendees: [before] } }
+    )
+    await waitFor(() => expect(result.current.camperHistory).toHaveLength(1))
+    expect(result.current.camperHistory[0]?.sessionRetiredAt).toBeUndefined()
+
+    const after = currentCamper({ sessionCmId: 600, sessionType: 'main', bunkName: 'Cabin 5' })
+    ;(after.expand as unknown as { session: Record<string, unknown> }).session['retired_at'] =
+      '2026-09-14 18:00:00.000Z'
+    rerender({ attendees: [after] })
+
+    await waitFor(() =>
+      expect(result.current.camperHistory[0]?.sessionRetiredAt).toBe('2026-09-14 18:00:00.000Z')
+    )
+  })
+})

@@ -226,7 +226,11 @@ function WeekendRow({
               </span>
             )}
             {/* OD-08: CampMinder no longer returns this weekend. Listed and marked, not
-                hidden: only the weekend switcher hides it. */}
+                hidden: only the weekend switcher hides it. A deliberate divergence from
+                summer's SessionList, which hides a retired session: this lander already
+                badges rather than hides a cancelled weekend (header comment, #2092), and a
+                retired weekend still holds lodging rows and a deep link that must resolve
+                (owner-approved in the first scan of #3431). */}
             <RetiredMark retiredAt={session.retired_at} />
           </div>
           <div className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">

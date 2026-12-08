@@ -103,8 +103,8 @@ describe('DrillDownModal: records CampMinder no longer returns (OD-08)', () => {
     mockAttendees = [
       camper({
         person_id: 1000003,
-        first_name: 'Noah',
-        last_name: 'Kim',
+        first_name: 'Riley',
+        last_name: 'Sam',
         status: 'waitlisted',
         enrolled_sessions: [
           { session_name: 'Session 2', session_cm_id: 1001, retired_at: '' },
@@ -113,7 +113,7 @@ describe('DrillDownModal: records CampMinder no longer returns (OD-08)', () => {
       }),
     ]
     renderModal({ type: 'waitlist_has_enrollment', value: '1001', label: 'Waitlisted' })
-    const marks = within(rowOf('Noah Kim')).getAllByTestId('retired-mark')
+    const marks = within(rowOf('Riley Sam')).getAllByTestId('retired-mark')
     expect(marks).toHaveLength(1)
     const line = marks[0]!.parentElement as HTMLElement
     expect(line).toHaveTextContent(/4/)

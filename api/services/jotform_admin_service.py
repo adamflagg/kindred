@@ -232,11 +232,16 @@ class JotformAdminService:
     def __init__(self, repository: JotformRepository) -> None:
         self.repository = repository
 
-    async def build_forms(self, year: int) -> JotformFormsResponse:
+    async def build_forms(self, year: int, *, keep_cm_id: int | None = None) -> JotformFormsResponse:
         """The admin's one tab per weekend. A retired weekend (CampMinder stopped returning it: api.utils.retired) has
         no tab: owner ruling OD-08 = (a) hides a retired record wherever staff choose one. The queue still names it
-        (build_queue reads every session, since a filing's weekend is history)."""
-        sessions = [s for s in await self.repository.fetch_jotform_sessions(year) if not is_retired(s)]
+        (build_queue reads every session, since a filing's weekend is history). `keep_cm_id` keeps that one weekend
+        even if retired: save_form answers with the row it just wrote, which a sync may have retired meanwhile."""
+        sessions = [
+            s
+            for s in await self.repository.fetch_jotform_sessions(year)
+            if not is_retired(s) or int(s.cm_id) == keep_cm_id
+        ]
         forms = await self.repository.fetch_forms(year)
         submissions = await self.repository.fetch_submissions(year)
         counts = Counter(str(s.form) for s in submissions)
@@ -357,7 +362,7 @@ class JotformAdminService:
             clear_definition=repointed,
         )
         _roster_changed(year)
-        forms = await self.build_forms(year)
+        forms = await self.build_forms(year, keep_cm_id=session_cm_id)
         return next(row for row in forms.rows if row.session_cm_id == session_cm_id)
 
     async def build_queue(

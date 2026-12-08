@@ -275,3 +275,18 @@ async def test_a_form_cannot_be_saved_for_a_retired_weekend_staff_are_no_longer_
             YEAR, MW_RETIRED.cm_id, JotformFormWrite(form_ref="241234567890123", field_map={})
         )
     repo.upsert_form.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_a_save_still_answers_when_sync_retires_the_weekend_mid_save() -> None:
+    """The form is written while the weekend is live; if the nightly retires it before the save's answer is built, the
+    answer is still that weekend's row (the write committed), not a crash on the now-hidden tab list."""
+    repo = _jotform_repo()
+    mw_live = SimpleNamespace(**{**vars(MW_RETIRED), "retired_at": ""})
+    repo.fetch_jotform_sessions = AsyncMock(side_effect=[[WW, mw_live], [WW, MW_RETIRED]])
+    with patch("api.services.jotform_admin_service.schedule_lodging_warm"):
+        row = await JotformAdminService(repo).save_form(
+            YEAR, MW_RETIRED.cm_id, JotformFormWrite(form_ref="241234567890123", field_map={})
+        )
+    repo.upsert_form.assert_called_once()
+    assert row.session_cm_id == MW_RETIRED.cm_id

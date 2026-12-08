@@ -291,6 +291,7 @@ class MetricsSQLRepository:
                         name=r["_session_name"],
                         session_type=r["_session_type"],
                         parent_id=r["_session_parent_id"],
+                        retired_at=r["_session_retired_at"] or "",
                     ),
                     "bunk": SimpleNamespace(
                         name=r["_bunk_name"],
