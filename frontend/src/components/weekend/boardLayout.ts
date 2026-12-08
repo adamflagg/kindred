@@ -275,6 +275,11 @@ export interface ConsentFlag {
   unansweredCount: number
   /** Ready to render beside the slot. Never the medical narrative. */
   reason: string
+  /**
+   * Only Adult Reg cards share this room (OD-52). Their form asks no share
+   * question, so this is a neutral fact, never a warning. Absent otherwise.
+   */
+  notAsked?: true
 }
 
 /**
@@ -679,11 +684,24 @@ export function consentFlag(
   // slot that was never examined. Read off `sharing` for the same reason the
   // counts are: a person-grain party in its own room is not part of the
   // question being asked about the ones that overlap.
-  if (sharing.some((party) => party.grain === 'person')) return null
+  //
+  // An Adult Reg card on a Family Camp board (OD-52) is person grain too, but
+  // the family beside it WAS asked, so it must not silence that family's
+  // answer. Adult Reg cards are set aside and the rest judged as usual.
+  if (sharing.some((party) => party.grain === 'person' && party.adult_reg !== true)) return null
+  const judged = sharing.filter((party) => party.adult_reg !== true)
+  if (judged.length === 0) {
+    return {
+      declinedCount: 0,
+      unansweredCount: 0,
+      notAsked: true,
+      reason: 'Sharing not asked (Adult Reg)',
+    }
+  }
 
   let declinedCount = 0
   let unansweredCount = 0
-  for (const party of sharing) {
+  for (const party of judged) {
     // Absent eligibility is UNKNOWN, never open. These columns are written by
     // family_camp_derived, so they are empty until it re-runs, and empty must
     // fall to the side that does not consent.
@@ -701,6 +719,10 @@ export function consentFlag(
         // request names resolved to households (spec §7.3, unbuilt) — so the
         // panel shows the names and staff judge. Flagging it would fire on the
         // majority of eligible households.
+        break
+      case 'not_asked':
+        // An Adult Reg own card's verdict. Those are filtered out above; one
+        // reaching here would still be unjudged, never a warning.
         break
       default: {
         // Exhaustiveness guard. An implicit default would route a NEW

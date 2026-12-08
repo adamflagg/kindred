@@ -868,6 +868,102 @@ describe('buildBoard — consent flagging on ELIGIBILITY, not the gate', () => {
   })
 })
 
+describe('buildBoard — consent with Adult Reg cards on a Family Camp board (OD-52)', () => {
+  // The Adult Reg form asks no share question, so an Adult Reg card is never
+  // judged. The Family Camp side still is, and a person-grain Adult Reg card
+  // must not silence it the way an adult-weekend guest does.
+  function share(eligibility: ShareEligibilityValue) {
+    return {
+      preference: 'unknown' as const,
+      proximity: [],
+      request_text: '',
+      eligibility,
+      eligibility_source: 'form' as const,
+    }
+  }
+  function family(id: number, eligibility: ShareEligibilityValue) {
+    return party({
+      household_cm_id: id,
+      display_name: `Family ${String(id)}`,
+      unit_code: 'cedar-1',
+      unit_name: 'Cedar 1',
+      share: share(eligibility),
+    })
+  }
+  function adultRegPerson(personId: number) {
+    return party({
+      grain: 'person',
+      household_cm_id: 0,
+      person_cm_id: personId,
+      display_name: 'Liam Garcia',
+      adults: [{ adult_number: 1, display_name: 'Liam Garcia', adult_reg: true, age: 41 }],
+      children: [],
+      party_size: 1,
+      adult_reg: true,
+      unit_code: 'cedar-1',
+      unit_name: 'Cedar 1',
+      share: share('not_asked'),
+    })
+  }
+  function adultRegHousehold(id: number) {
+    return party({
+      household_cm_id: id,
+      display_name: 'Emma · Samuel Garcia',
+      adults: [
+        { adult_number: 1, display_name: 'Emma Garcia', adult_reg: true, age: 64 },
+        { adult_number: 2, display_name: 'Samuel Garcia', adult_reg: true, age: 66 },
+      ],
+      children: [],
+      party_size: 2,
+      adult_reg: true,
+      unit_code: 'cedar-1',
+      unit_name: 'Cedar 1',
+      share: share('not_asked'),
+    })
+  }
+  const consentOf = (parties: RosterPartyRow[]) =>
+    buildBoard(parties, [unit()]).areas[0]?.slots[0]?.consent
+
+  it('judges the Family Camp side when an Adult Reg person shares its room', () => {
+    const flag = consentOf([adultRegPerson(5001), family(301, 'declined')])
+    expect(flag).not.toBeNull()
+    expect(flag?.declinedCount).toBe(1)
+    expect(flag?.unansweredCount).toBe(0)
+    expect(flag?.notAsked).toBeUndefined()
+  })
+
+  it('does not flag an Adult Reg person beside a family that is open to sharing', () => {
+    expect(consentOf([adultRegPerson(5001), family(301, 'open')])).toBeNull()
+  })
+
+  it('never counts an Adult Reg household card as unanswered', () => {
+    const flag = consentOf([adultRegHousehold(401), family(301, 'unknown')])
+    expect(flag?.unansweredCount).toBe(1)
+    expect(flag?.declinedCount).toBe(0)
+  })
+
+  it('shows a neutral "not asked" when only Adult Reg cards share a room', () => {
+    expect(consentOf([adultRegPerson(5001), adultRegHousehold(401)])).toEqual({
+      declinedCount: 0,
+      unansweredCount: 0,
+      notAsked: true,
+      reason: 'Sharing not asked (Adult Reg)',
+    })
+  })
+
+  it('still leaves adult-weekend guests unjudged', () => {
+    const guest = (id: number) =>
+      party({
+        grain: 'person',
+        person_cm_id: id,
+        household_cm_id: 0,
+        unit_code: 'cedar-1',
+        unit_name: 'Cedar 1',
+      })
+    expect(consentOf([guest(501), guest(502)])).toBeNull()
+  })
+})
+
 describe('buildBoard — area grouping and colour', () => {
   it('groups units into one section per area', () => {
     const board = buildBoard(

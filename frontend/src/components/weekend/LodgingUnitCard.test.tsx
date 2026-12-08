@@ -941,6 +941,29 @@ describe('LodgingUnitCard — no shared-space ring (#2179)', () => {
     expect(card(container)).toHaveClass('border-amber-400')
   })
 
+  it('shows a NEUTRAL "not asked" line, with no amber, when only Adult Reg cards share (OD-52)', () => {
+    // Nobody was asked on the Adult Reg form, so this is a fact, not a warning.
+    const { container } = render(
+      <LodgingUnitCard
+        slot={slot({
+          parties: sharedParties,
+          consent: {
+            declinedCount: 0,
+            unansweredCount: 0,
+            notAsked: true,
+            reason: 'Sharing not asked (Adult Reg)',
+          },
+        })}
+        onOpenParty={vi.fn()}
+      />
+    )
+    expect(card(container)).not.toHaveClass('border-amber-400')
+    expect(card(container)).not.toHaveClass('ring-2')
+    const line = screen.getByText('Sharing not asked (Adult Reg)')
+    expect(line).toHaveClass('text-muted-foreground')
+    expect(line.className).not.toMatch(/amber/)
+  })
+
   it('still gives an active drop target its own ring on an occupied card', () => {
     // Removing a tier from an ordered table is exactly where the remaining
     // tiers silently reindex, so each one is re-pinned rather than assumed.
