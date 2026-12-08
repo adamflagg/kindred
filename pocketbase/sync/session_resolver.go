@@ -299,7 +299,8 @@ func (r *SessionResolver) sessionCMIDsOfType(year int, sessionType string) ([]in
 // guest's household answers are written by other household members about other weekends.
 //
 // Adult Reg (family_adult) attendees joined with kindred#3213, and stay out of the household
-// twin too: they are not linked into households yet.
+// twin too. The lodging board does join them onto their household's card (OD-52), but it reads
+// only their person-level answers, which this pass covers.
 func (r *SessionResolver) GetWeekendPersonIDsAnyStatus(year int) ([]int, error) {
 	sessionCMIDs, err := r.GetFamilyCampSessionCMIDs(year)
 	if err != nil {

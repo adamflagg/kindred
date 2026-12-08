@@ -1366,3 +1366,167 @@ describe('FamilyDetailsPanel — the Note section comes first (board notes)', ()
     expect(screen.getByText('Grandma comes Saturday.')).toBeInTheDocument()
   })
 })
+
+describe('FamilyDetailsPanel — Adult Reg adults on a Family Camp board (OD-52)', () => {
+  const W = 'Family Camp 2'
+  const notAsked = {
+    preference: 'unknown' as const,
+    proximity: [],
+    request_text: '',
+    eligibility: 'not_asked' as const,
+  }
+  const joinedFamily = () =>
+    party({
+      household_cm_id: 2001,
+      display_name: 'Chen',
+      adults: [
+        { adult_number: 1, display_name: 'Emma Chen', relationship: 'Mother' },
+        { adult_number: 2, display_name: 'Samuel Chen', relationship: 'Father' },
+        { adult_number: 3, display_name: 'Liam Chen', age: 68, adult_reg: true },
+      ],
+      children: [
+        { person_cm_id: 9101, display_name: 'Olivia Chen', last_name: 'Chen', age: 8, grade: 3 },
+        { person_cm_id: 9102, display_name: 'Riley Chen', last_name: 'Chen', age: 11, grade: 6 },
+      ],
+      party_size: 5,
+      unit_code: 'cabin-4',
+      unit_name: 'Cabin 4',
+    })
+  const ownPerson = (overrides: Partial<RosterPartyRow> = {}) =>
+    party({
+      grain: 'person',
+      household_cm_id: 0,
+      person_cm_id: 7001,
+      display_name: 'Riley Johnson',
+      adults: [{ adult_number: 1, display_name: 'Riley Johnson', age: 52, adult_reg: true }],
+      children: [],
+      party_size: 1,
+      adult_reg: true,
+      unit_code: '',
+      unit_name: '',
+      share: notAsked,
+      flags: {},
+      ...overrides,
+    })
+  const ownHousehold = () =>
+    party({
+      household_cm_id: 3001,
+      display_name: 'Emma · Samuel Garcia',
+      adults: [
+        { adult_number: 1, display_name: 'Emma Garcia', age: 64, adult_reg: true },
+        { adult_number: 2, display_name: 'Samuel Garcia', age: 66, adult_reg: true },
+      ],
+      children: [],
+      party_size: 2,
+      adult_reg: true,
+      unit_code: 'lodge-2',
+      unit_name: 'Lodge Room 2',
+      share: notAsked,
+      flags: {},
+    })
+  function show(p: RosterPartyRow) {
+    return render(
+      <FamilyDetailsPanel
+        party={p}
+        year={2027}
+        sessionType="family"
+        weekendName={W}
+        onClose={vi.fn()}
+      />,
+      { wrapper }
+    )
+  }
+  const tags = () => screen.getAllByTestId('party-session-tag').map((el) => el.textContent)
+
+  // Owner ruling 2026-12-08: an Adult Reg adult is the same as anyone else on
+  // the board. The panel names their session on the right and marks them with
+  // the paper-page icon, and explains nothing more: no "How ... is on this
+  // card" section, no highlighted row, no single-parent hint.
+  const marks = () => screen.queryAllByTestId('adult-reg-mark')
+  const rowOf = (name: string) => screen.getByText(name).closest('li') as HTMLElement
+
+  it('labels each member of a family with a joined adult by session', () => {
+    show(joinedFamily())
+    expect(tags()).toEqual([W, W, 'Adult Reg: Family Camp 2', W, W])
+    expect(within(rowOf('Liam Chen · 68')).getByTestId('party-session-tag')).toHaveTextContent(
+      'Adult Reg: Family Camp 2'
+    )
+  })
+
+  it('marks the joined adult with the Adult Reg icon, and nobody else', () => {
+    show(joinedFamily())
+    expect(marks()).toHaveLength(1)
+    expect(within(rowOf('Liam Chen · 68')).getByTestId('adult-reg-mark')).toBeInTheDocument()
+    expect(within(rowOf('Emma Chen')).queryByTestId('adult-reg-mark')).toBeNull()
+  })
+
+  it('draws the Adult Reg row and its session like every other row, with no highlight', () => {
+    show(joinedFamily())
+    const arRow = rowOf('Liam Chen · 68')
+    expect(arRow.className).toBe(rowOf('Emma Chen').className)
+    const arTag = within(arRow).getByTestId('party-session-tag')
+    expect(arTag.className).toBe(
+      within(rowOf('Emma Chen')).getByTestId('party-session-tag').className
+    )
+  })
+
+  it('explains nothing about how a joined adult is on the card', () => {
+    show(joinedFamily())
+    expect(screen.queryByRole('heading', { name: /^How / })).toBeNull()
+    expect(screen.queryByText('Joined by household')).toBeNull()
+    expect(screen.queryByText('Takes a bed here')).toBeNull()
+    expect(screen.queryByText('If the household changes')).toBeNull()
+    expect(screen.queryByText(/counted separately/)).toBeNull()
+  })
+
+  it('adds no single-parent hint when a joined adult makes two adults', () => {
+    show(
+      party({
+        adults: [
+          { adult_number: 1, display_name: 'Riley Sam', relationship: 'Mother' },
+          { adult_number: 2, display_name: 'Samuel Sam', age: 71, adult_reg: true },
+        ],
+      })
+    )
+    expect(screen.queryByText(/single-parent mark/)).toBeNull()
+  })
+
+  it('subtitles a lone Adult Reg card by its form, never as an adult weekend guest', () => {
+    show(ownPerson())
+    // The Party row carries the same label; the subtitle is the one outside it.
+    const outsideParty = screen
+      .getAllByText('Adult Reg: Family Camp 2')
+      .filter((el) => el.closest('[data-testid="family-panel-adults"]') === null)
+    expect(outsideParty).toHaveLength(1)
+    expect(screen.queryByText('Adult weekend guest')).not.toBeInTheDocument()
+  })
+
+  it('marks a lone own card and explains nothing', () => {
+    show(ownPerson())
+    expect(tags()).toEqual(['Adult Reg: Family Camp 2'])
+    expect(marks()).toHaveLength(1)
+    expect(screen.queryByRole('heading', { name: /^How / })).toBeNull()
+    expect(screen.queryByText('Not placed yet')).toBeNull()
+  })
+
+  it('marks both adults of an adults-only household and explains nothing', () => {
+    show(ownHousehold())
+    expect(tags()).toEqual(['Adult Reg: Family Camp 2', 'Adult Reg: Family Camp 2'])
+    expect(marks()).toHaveLength(2)
+    expect(screen.queryByRole('heading', { name: /^How / })).toBeNull()
+    expect(screen.queryByText('Placed in Lodge Room 2')).toBeNull()
+  })
+
+  it('asks no share question of an own card, and still shows its needs', () => {
+    show({ ...ownHousehold(), flags: { needs_power: true } })
+    const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
+    expect(headings).not.toContain('Share request')
+    expect(headings).toContain('Housing needs')
+  })
+
+  it('leaves a family with no Adult Reg adult exactly as it was', () => {
+    show(party())
+    expect(screen.queryAllByTestId('party-session-tag')).toHaveLength(0)
+    expect(screen.queryAllByTestId('adult-reg-mark')).toHaveLength(0)
+  })
+})

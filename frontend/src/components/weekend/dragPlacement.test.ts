@@ -614,6 +614,23 @@ describe('partyGrainBody', () => {
     const adult = party({ grain: 'person', household_cm_id: 0, person_cm_id: 5150 })
     expect(partyGrainBody(adult)).toEqual({ person_cm_id: 5150 })
   })
+
+  it("writes the row an Adult Reg card's placement was read from, when not its own (OD-52)", () => {
+    // A lone adult whose household card was placed, then a member cancelled:
+    // the card shows the household row's cabin, so moving or unplacing it
+    // must write that row, or the cabin would stick.
+    const lone = party({
+      grain: 'person',
+      household_cm_id: 0,
+      person_cm_id: 5150,
+      adult_reg: true,
+      placement_household_cm_id: 101,
+    })
+    expect(partyGrainBody(lone)).toEqual({ household_cm_id: 101 })
+
+    const pair = party({ household_cm_id: 101, adult_reg: true, placement_person_cm_id: 5150 })
+    expect(partyGrainBody(pair)).toEqual({ person_cm_id: 5150 })
+  })
 })
 
 describe('applyPlacement', () => {

@@ -9,12 +9,17 @@
  *
  * Fictional data throughout.
  */
+import { FileText } from 'lucide-react'
 import { describe, expect, it } from 'vitest'
 
 import type { RosterPartyRow } from '../../types/lodging'
 import { anchorIsEmphasized, clusterIsEmphasized } from './shareEmphasis'
 import { resolveShareAnchor, resolveShareCluster } from './shareMarks'
-import { UNPLACED_FILTER_GROUPS, unplacedFilterGroup } from './unplacedFilters'
+import {
+  UNPLACED_FILTER_GROUPS,
+  unplacedFilterGroup,
+  unplacedFilterGroupsFor,
+} from './unplacedFilters'
 
 function party(overrides: Partial<RosterPartyRow> = {}): RosterPartyRow {
   return {
@@ -133,5 +138,46 @@ describe('sharing — ONE calculation, shared with the emphasis treatment', () =
     expect(
       unplacedFilterGroup('sharing').matches(party({ grain: 'person', person_cm_id: 1000002 }))
     ).toBe(false)
+  })
+})
+
+describe('adult_reg — Adult Reg own cards on a Family Camp board (OD-52)', () => {
+  it('matches an Adult Reg own card only', () => {
+    expect(unplacedFilterGroup('adult_reg').matches(party({ adult_reg: true }))).toBe(true)
+    expect(unplacedFilterGroup('adult_reg').matches(party())).toBe(false)
+  })
+
+  it('leaves a family carrying a joined Adult Reg adult out — that adult rides with the family', () => {
+    const family = party({
+      adults: [
+        { adult_number: 1, display_name: 'Emma Chen' },
+        { adult_number: 2, display_name: 'Liam Chen', adult_reg: true, age: 68 },
+      ],
+    })
+    expect(unplacedFilterGroup('adult_reg').matches(family)).toBe(false)
+  })
+
+  it('is labelled "Adult Reg" with the paper-page mark the printed board uses', () => {
+    const group = unplacedFilterGroup('adult_reg')
+    expect(group.label).toBe('Adult Reg')
+    expect(group.Icon).toBe(FileText)
+  })
+
+  it('is offered on a family weekend only while some party is an Adult Reg card', () => {
+    expect(unplacedFilterGroupsFor(false, false, true).map((g) => g.key)).toEqual([
+      'under_two',
+      'bathroom',
+      'power',
+      'sharing',
+      'adult_reg',
+    ])
+    expect(unplacedFilterGroupsFor(false, false, false).map((g) => g.key)).not.toContain(
+      'adult_reg'
+    )
+    expect(unplacedFilterGroupsFor(true, false, true).map((g) => g.key)).not.toContain('adult_reg')
+  })
+
+  it('stays out of the four pinned groups the assign modal draws', () => {
+    expect(UNPLACED_FILTER_GROUPS.map((g) => g.key)).not.toContain('adult_reg')
   })
 })

@@ -384,7 +384,12 @@ function DetailCard({ entry, hue, onOpenParty, wholeBuildingKeys, isAdult }: Det
   // this tag exists to flag. Left ungated it would fire on nearly every
   // multi-guest adult cabin. Gated on the PARTY's own grain, not on
   // `sessionType`: a guest is never a family, whatever weekend they're on.
-  if (parties.length > 1 && !parties.some((party) => party.grain === 'person')) {
+  // An Adult Reg own card is person grain on a FAMILY board (OD-52), so it
+  // does not make this an adult cabin.
+  if (
+    parties.length > 1 &&
+    !parties.some((party) => party.grain === 'person' && party.adult_reg !== true)
+  ) {
     tags.push(`shared by ${String(parties.length)}`)
   }
   // kindred#2026, and it belongs HERE rather than only on the board because

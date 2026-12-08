@@ -89,6 +89,12 @@ const _exhaustivePartyAdult: Required<PartyAdultRow> = {
   // CampMinder's yy.mm, never birthdate-derived. `null` on a household adult
   // (the family_camp_adults form carries no age).
   age: 37.11,
+  // OD-52: registered on the paired Adult Reg form, joined onto this card or
+  // on an own card. The panel and the print mark read it.
+  adult_reg: false,
+  // OD-52: an Adult Reg adult's own id, so the panel reads their needs text by
+  // person. 0 on a family-form adult, whose slot carries no id.
+  person_cm_id: 0,
 }
 void _exhaustivePartyAdult
 
@@ -216,6 +222,12 @@ const _exhaustiveRosterParty: Required<RosterPartyRow> = {
   grain: 'household',
   household_cm_id: 2000001,
   person_cm_id: 0,
+  // OD-52: an Adult Reg OWN card. The queue filter and consent rule read it.
+  adult_reg: false,
+  // OD-52: the other-grain row an own card's placement was read from, which
+  // `partyGrainBody` writes instead of the card's own key.
+  placement_household_cm_id: 0,
+  placement_person_cm_id: 0,
   display_name: 'Emma Johnson Household',
   sort_name: 'Johnson',
   adults: [],

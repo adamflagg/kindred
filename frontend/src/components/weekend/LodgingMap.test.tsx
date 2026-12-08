@@ -2027,6 +2027,27 @@ describe('LodgingMap — a male-only weekend reaches the queue (kindred#2859)', 
   })
 })
 
+describe('LodgingMap — the Adult Reg queue filter (OD-52)', () => {
+  it('offers the chip when an Adult Reg own card is waiting', async () => {
+    const ownCard = party({
+      grain: 'person',
+      household_cm_id: 0,
+      person_cm_id: 1000011,
+      display_name: 'Liam Garcia',
+      adults: [{ adult_number: 1, display_name: 'Liam Garcia', age: 41, adult_reg: true }],
+      children: [],
+      party_size: 1,
+      adult_reg: true,
+      unit_code: '',
+      unit_name: '',
+    })
+    render(<LodgingMap parties={[ownCard]} units={UNITS} year={2026} sessionType="family" />)
+    await userEvent.click(screen.getByRole('button', { name: /1 unplaced parties/i }))
+    const filters = within(screen.getByTestId('unplaced-filters'))
+    expect(filters.getByRole('button', { name: 'Adult Reg' })).toHaveTextContent('1')
+  })
+})
+
 describe('LodgingMap — the weekend type reaches every card’s Jotform marks (kindred#2759)', () => {
   const guest = (overrides: Partial<RosterPartyRow>) =>
     party({

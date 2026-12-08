@@ -29,16 +29,28 @@ let canRead: boolean
 let medicalLoading: boolean
 let personNarrative:
   { person_cm_id: number; year: number; accommodation_explain: string } | undefined
-const usePersonNeedNarrative = vi.fn(
-  (_year: number, _person: number | null, _enabled: boolean) => ({
-    data: personNarrative,
-    isLoading: false,
-    error: null,
+// OD-52: per-person words, keyed by CampMinder id, for a card holding several
+// Adult Reg adults. A person absent here falls back to `personNarrative`.
+let narrativeByPerson: Record<number, string>
+const usePersonNeedNarrative = vi.fn((year: number, person: number | null, _enabled: boolean) => ({
+  data:
+    person !== null && narrativeByPerson[person] !== undefined
+      ? { person_cm_id: person, year, accommodation_explain: narrativeByPerson[person] }
+      : personNarrative,
+  isLoading: false,
+  error: null,
+}))
+const useHouseholdMedical = vi.fn(
+  (_year: number, _household: number | null, _enabled: boolean) => ({
+    data: medical,
+    isLoading: medicalLoading,
+    error: medicalError,
   })
 )
 
 vi.mock('../../hooks/useWeekendRoster', () => ({
-  useHouseholdMedical: () => ({ data: medical, isLoading: medicalLoading, error: medicalError }),
+  useHouseholdMedical: (year: number, household: number | null, enabled: boolean) =>
+    useHouseholdMedical(year, household, enabled),
   usePersonNeedNarrative: (year: number, person: number | null, enabled: boolean) =>
     usePersonNeedNarrative(year, person, enabled),
 }))
@@ -52,7 +64,9 @@ beforeEach(() => {
   canRead = true
   medicalLoading = false
   personNarrative = undefined
+  narrativeByPerson = {}
   usePersonNeedNarrative.mockClear()
+  useHouseholdMedical.mockClear()
 })
 
 function party(flags: Record<string, boolean>) {
@@ -592,5 +606,80 @@ describe('the section heading (owner ruling 2026-10-07)', () => {
       />
     )
     expect(container).toBeEmptyDOMElement()
+  })
+})
+
+describe('Adult Reg adults’ own words (OD-52)', () => {
+  const GRACE = { personCmId: 1000050, name: 'Grace Chen' }
+  const LIAM = { personCmId: 1000051, name: 'Liam Chen' }
+
+  it('reads each adult’s own text on an adults-only card, labelled, and no household row', () => {
+    narrativeByPerson = { 1000050: 'Grace needs a ground-floor bed.', 1000051: 'Liam uses a cane.' }
+    medical = {
+      ...DEFAULT_MEDICAL,
+      accommodation_explain: 'A grandchild’s answer from another weekend.',
+    }
+    render(
+      <HousingNeedDetails
+        party={party({ needs_accommodation: true })}
+        householdCmId={null}
+        adultRegWords={[GRACE, LIAM]}
+        year={2026}
+      />
+    )
+    expect(useHouseholdMedical).not.toHaveBeenCalledWith(2026, expect.anything(), true)
+    expect(usePersonNeedNarrative).toHaveBeenCalledWith(2026, 1000050, true)
+    expect(usePersonNeedNarrative).toHaveBeenCalledWith(2026, 1000051, true)
+    const row = screen.getByTestId('need-row-accommodation')
+    expect(within(row).getByTestId('adult-reg-words-1000050')).toHaveTextContent(
+      'Grace Chen: Grace needs a ground-floor bed.'
+    )
+    expect(within(row).getByTestId('adult-reg-words-1000051')).toHaveTextContent(
+      'Liam Chen: Liam uses a cane.'
+    )
+    expect(screen.queryByText(/grandchild/)).toBeNull()
+  })
+
+  it('shows a joined adult’s own text, named, beside the family’s', () => {
+    narrativeByPerson = { 1000050: 'Grace needs a ground-floor bed.' }
+    medical = { ...DEFAULT_MEDICAL, accommodation_explain: 'The family asks for a quiet unit.' }
+    render(
+      <HousingNeedDetails
+        party={party({ needs_accommodation: true })}
+        householdCmId={1000001}
+        adultRegWords={[GRACE]}
+        year={2026}
+      />
+    )
+    const row = screen.getByTestId('need-row-accommodation')
+    expect(within(row).getByText('The family asks for a quiet unit.')).toBeInTheDocument()
+    expect(within(row).getByTestId('adult-reg-words-1000050')).toHaveTextContent(
+      'Grace Chen: Grace needs a ground-floor bed.'
+    )
+  })
+
+  it('draws nothing for an adult who wrote nothing', () => {
+    render(
+      <HousingNeedDetails
+        party={party({ needs_accommodation: true })}
+        householdCmId={null}
+        adultRegWords={[GRACE]}
+        year={2026}
+      />
+    )
+    expect(screen.queryByTestId('adult-reg-words-1000050')).toBeNull()
+  })
+
+  it('never fetches an adult’s words without bunking.manage', () => {
+    canRead = false
+    render(
+      <HousingNeedDetails
+        party={party({ needs_accommodation: true })}
+        householdCmId={null}
+        adultRegWords={[GRACE]}
+        year={2026}
+      />
+    )
+    expect(usePersonNeedNarrative).not.toHaveBeenCalledWith(2026, 1000050, true)
   })
 })

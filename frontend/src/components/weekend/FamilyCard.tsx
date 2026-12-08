@@ -360,8 +360,17 @@ function FamilyCardIdentity({ party }: { party: RosterPartyRow }) {
    * (kindred#1925/#2046) and would false-positive a two-parent household
    * where one adult never RSVP'd for this session. `computeAttendingAdults`
    * already grain-gates, so no separate household check is needed.
+   *
+   * OD-52 owner ruling: the mark means the parent is the ONLY adult, so it
+   * goes once an Adult Reg adult joins the card, and it never lands on a
+   * joined Adult Reg adult — exactly one form adult and no Adult Reg one.
    */
-  const isSingleParent = attendingAdults.length === 1
+  const isSingleParent = attendingAdults.length === 1 && attendingAdults[0]?.adult_reg !== true
+  // An adults-only Adult Reg household (OD-52) has no children to title it,
+  // so its server-built "Emma · Samuel Garcia" names it, and line 2 would
+  // only repeat those adults.
+  const isAdultRegHousehold = isHousehold && party.adult_reg === true
+  const showAdultLine = attendingAdults.length > 0 && !isAdultRegHousehold
 
   return (
     <>
@@ -375,7 +384,7 @@ function FamilyCardIdentity({ party }: { party: RosterPartyRow }) {
           // squeeze it rather than wrap or clip.
           className="text-foreground min-w-0 flex-1 truncate text-sm leading-tight font-semibold"
         >
-          {isHousehold ? (
+          {isHousehold && !isAdultRegHousehold ? (
             <ChildList children={children} formatAge={displayTruncatedAge} />
           ) : (
             party.display_name
@@ -426,9 +435,9 @@ function FamilyCardIdentity({ party }: { party: RosterPartyRow }) {
           gets summer's own line 2 in the other branch below (kindred#2767):
           age on the left, the same last-year cabin span on the right. */}
       {isHousehold
-        ? (attendingAdults.length > 0 || lastYearCabin.length > 0) && (
+        ? (showAdultLine || lastYearCabin.length > 0) && (
             <span className="flex items-baseline gap-2">
-              {attendingAdults.length > 0 && (
+              {showAdultLine && (
                 <span
                   data-testid="family-card-adults"
                   // `min-w-0` is not decoration: without it a flex child

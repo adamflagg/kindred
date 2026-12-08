@@ -177,8 +177,14 @@ export type PartyGrainBody = { household_cm_id: number } | { person_cm_id: numbe
  * rather than present, so that happens to pass today — but the schema's rule
  * is "name exactly one", and sending the other id is a claim about the party
  * that is not true. Return only the one that identifies it.
+ *
+ * OD-52: an Adult Reg own card whose placement was read from the OTHER grain's
+ * row (it changed shape after it was placed) names that row instead, so a move
+ * updates and an unplace deletes the row the card is actually showing.
  */
 export function partyGrainBody(party: RosterPartyRow): PartyGrainBody {
+  if (party.placement_household_cm_id) return { household_cm_id: party.placement_household_cm_id }
+  if (party.placement_person_cm_id) return { person_cm_id: party.placement_person_cm_id }
   return party.grain === 'person'
     ? { person_cm_id: party.person_cm_id ?? 0 }
     : { household_cm_id: party.household_cm_id ?? 0 }

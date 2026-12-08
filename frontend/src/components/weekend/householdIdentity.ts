@@ -79,6 +79,11 @@ export function attendingAdults(party: RosterPartyRow): PartyAdultRow[] {
  */
 export function partyIdentityLabel(party: RosterPartyRow): string {
   if (party.grain !== 'household') return party.display_name ?? ''
+  // An Adult Reg own household (OD-52): the server built this name from the
+  // adults themselves, so it is safe, and it is what the card prints.
+  if (party.adult_reg === true && (party.display_name ?? '').length > 0) {
+    return party.display_name ?? ''
+  }
   const adults = attendingAdults(party)
   if (adults.length === 0) return party.display_name ?? ''
   return adults.map((adult) => adult.display_name ?? '').join(' · ')

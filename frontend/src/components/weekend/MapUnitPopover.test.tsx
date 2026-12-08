@@ -715,6 +715,27 @@ describe('MapUnitPopover — shareability (kindred#2026)', () => {
     )
     expect(screen.getByText(/shared by 2/)).toBeInTheDocument()
   })
+
+  it('still tags a family room shared with a lone Adult Reg card (OD-52)', () => {
+    // An Adult Reg own card is person grain, but on a Family Camp board it
+    // shares a family's room; it is not an adult-weekend guest.
+    const adultReg: RosterPartyRow = {
+      ...party('Liam Garcia'),
+      grain: 'person',
+      household_cm_id: 0,
+      person_cm_id: 7001,
+      adult_reg: true,
+      party_size: 1,
+    }
+    render(
+      <MapUnitPopover
+        units={[mapUnit(row(), [party('Johnson'), adultReg])]}
+        hue={HUE}
+        onOpenParty={vi.fn()}
+      />
+    )
+    expect(screen.getByText(/shared by 2/)).toBeInTheDocument()
+  })
 })
 
 describe('MapUnitPopover — a cluster of rooms', () => {

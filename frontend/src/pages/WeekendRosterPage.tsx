@@ -24,7 +24,7 @@
  * preference, proximity mode or request text looks wrong, the fix belongs in
  * the Go ingest so every surface sees the correction at once.
  */
-import { Heart, Home, Link2, Map as MapIcon, Users } from 'lucide-react'
+import { Heart, Home, Link2, Map as MapIcon, Printer, Users } from 'lucide-react'
 import { Activity, lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useParams } from 'react-router'
@@ -80,6 +80,11 @@ import { isRetired } from '../utils/retired'
  */
 const LodgingBoard = lazy(() =>
   import('../components/weekend/LodgingBoard').then((m) => ({ default: m.LodgingBoard }))
+)
+const PrintableLodgingBoard = lazy(() =>
+  import('../components/weekend/PrintableLodgingBoard').then((m) => ({
+    default: m.PrintableLodgingBoard,
+  }))
 )
 const LodgingMap = lazy(() =>
   import('../components/weekend/LodgingMap').then((m) => ({ default: m.LodgingMap }))
@@ -288,6 +293,10 @@ export default function WeekendRosterPage() {
   // list below it.
   const parties = useMemo(() => rosterQuery.data?.parties ?? [], [rosterQuery.data])
   const units = useMemo(() => rosterQuery.data?.units ?? [], [rosterQuery.data])
+  // The weekend as its title prints it; the Adult Reg labels reuse it (OD-52).
+  const weekendName = selectedSession
+    ? sessionName(selectedSession.name, selectedSession.session_type, 'identity')
+    : ''
 
   // These two build a whole model to read a length — `countBoardSlots` indexes
   // the entire board, and `countMapUnits` builds the board AND the map model on
@@ -387,7 +396,9 @@ export default function WeekendRosterPage() {
           is the same two wrappers. Nothing here navigates AWAY from the
           weekend: the lander is the brand link in AppLayout, and the lodging
           editor is under Manage. */}
-      <header className="mb-4">
+      {/* Off the paper only for the Housing tab's printed board (OD-52); every
+          other tab prints with its title and chrome, as it did before. */}
+      <header className={view === 'housing' ? 'mb-4 print:hidden' : 'mb-4'}>
         <div className="card-lodge p-3 sm:p-4">
           <div className="flex flex-wrap items-center gap-3">
             {/* The weekend IS the title, and the title IS the switcher — the
@@ -502,7 +513,13 @@ export default function WeekendRosterPage() {
           <>
             {/* Unified navigation region — tabs + contextual stats, sticky,
                 exactly as the summer session view stacks them. */}
-            <div className="bg-background/95 sticky top-0 z-10 backdrop-blur-sm">
+            <div
+              className={
+                view === 'housing'
+                  ? 'bg-background/95 sticky top-0 z-10 backdrop-blur-sm print:hidden'
+                  : 'bg-background/95 sticky top-0 z-10 backdrop-blur-sm'
+              }
+            >
               <nav className="border-border/50 border-b py-2" aria-label="View">
                 <div className="flex flex-wrap items-center gap-1.5" role="tablist">
                   {TABS.map((tab) => {
@@ -538,6 +555,18 @@ export default function WeekendRosterPage() {
                       </button>
                     )
                   })}
+                  {view === 'housing' && (
+                    // The printed board (OD-52) is the Housing tab's paper copy.
+                    <button
+                      type="button"
+                      data-testid="weekend-print-board"
+                      onClick={() => window.print()}
+                      className="text-muted-foreground hover:text-foreground ml-auto flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium"
+                    >
+                      <Printer className="h-4 w-4" />
+                      <span>Print</span>
+                    </button>
+                  )}
                 </div>
               </nav>
 
@@ -637,17 +666,39 @@ export default function WeekendRosterPage() {
                         canManage={canManageLodging}
                       >
                         <Suspense fallback={<TabLoadingFallback />}>
-                          <LodgingBoard
-                            parties={parties}
-                            units={units}
-                            year={currentYear}
-                            scenario={scenario}
-                            sessionCmId={selectedCmId ?? 0}
-                            canManage={canManageLodging}
-                            sessionType={sessionType}
-                            maleOnly={maleOnly}
-                          />
+                          <div className="print:hidden">
+                            <LodgingBoard
+                              parties={parties}
+                              units={units}
+                              year={currentYear}
+                              scenario={scenario}
+                              sessionCmId={selectedCmId ?? 0}
+                              canManage={canManageLodging}
+                              sessionType={sessionType}
+                              maleOnly={maleOnly}
+                              weekendName={weekendName}
+                            />
+                          </div>
                         </Suspense>
+                        {/* The printed sheet (OD-52) mounts ONLY while Housing
+                            is showing: `Activity` keeps this tab mounted once
+                            opened, and the print rule in index.css drops the app
+                            chrome whenever the sheet is in the DOM -- so a
+                            sheet left mounted would strip Roster's or Map's
+                            print too. Its own boundary draws nothing, because
+                            the sheet is hidden on screen and its chunk must
+                            never hold up the board's. */}
+                        {view === 'housing' && (
+                          <Suspense fallback={null}>
+                            <PrintableLodgingBoard
+                              parties={parties}
+                              units={units}
+                              weekendName={weekendName}
+                              year={currentYear}
+                              sessionType={sessionType}
+                            />
+                          </Suspense>
+                        )}
                       </SubjectNotesScope>
                     </ErrorBoundary>
                   </Activity>
@@ -673,6 +724,7 @@ export default function WeekendRosterPage() {
                            below already takes. */
                         sessionType={sessionType}
                         canManage={canManageLodging}
+                        weekendName={weekendName}
                       />
                     </ErrorBoundary>
                   </Activity>
@@ -727,6 +779,7 @@ export default function WeekendRosterPage() {
                           sessionCmId={selectedCmId ?? 0}
                           sessionType={sessionType}
                           maleOnly={maleOnly}
+                          weekendName={weekendName}
                         />
                       </Suspense>
                     </ErrorBoundary>
@@ -815,6 +868,7 @@ export default function WeekendRosterPage() {
                     onClose={closeFamilyPanel}
                     backdropInteractive
                     sessionType={sessionType}
+                    weekendName={weekendName}
                   />
                 </div>,
                 document.body

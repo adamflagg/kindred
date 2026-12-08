@@ -102,6 +102,21 @@ describe('namedAdults', () => {
 })
 
 describe('partyIdentityLabel', () => {
+  it('names an adults-only Adult Reg household as its card does (OD-52)', () => {
+    // The server builds "Emma · Samuel Garcia" from the adults themselves; it
+    // is not CampMinder's salutation, so every surface can share it.
+    const p = party({
+      adult_reg: true,
+      display_name: 'Emma · Samuel Garcia',
+      adults: [
+        { adult_number: 1, display_name: 'Emma Garcia', adult_reg: true },
+        { adult_number: 2, display_name: 'Samuel Garcia', adult_reg: true },
+      ],
+      children: [],
+    })
+    expect(partyIdentityLabel(p)).toBe('Emma · Samuel Garcia')
+  })
+
   it('joins the attending adults instead of the (possibly wrong) salutation', () => {
     // kindred#2084: measured against 2026's 382 rostered households, the
     // salutation disagreed with the real adult list on 26.7% of them, in

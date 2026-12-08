@@ -302,7 +302,9 @@ export function buildMapModel(parties: RosterPartyRow[], units: LodgingUnitRow[]
       mapUnits.push({
         unit: slot.unit,
         parties: slot.parties,
-        consent: slot.consent,
+        // The map spends amber on every flag; the board's neutral Adult Reg
+        // "not asked" line is not a warning, so it stays off the map.
+        consent: slot.consent?.notAsked ? null : slot.consent,
         hue: area.hue,
         roomCount: unitRoomCount(slot.unit, units),
         // `effectiveSleeps`, IMPORTED rather than re-derived: the kindred#2041

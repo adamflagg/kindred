@@ -721,7 +721,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
    */
   const ringState = resolveRingPrecedence({
     dropTarget: isUnitOver || isMergeOver,
-    consentFlagged: consent !== null,
+    consentFlagged: consent !== null && consent.notAsked !== true,
   })
 
   /*
@@ -1642,9 +1642,13 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
           to be shared. This sentence is the mark that survived that cut,
           because `consentReason` builds a whole statement rather than a
           count. */}
-      {consent && (
-        <p className="text-sm font-medium text-amber-700 dark:text-amber-400">{consent.reason}</p>
-      )}
+      {consent &&
+        (consent.notAsked ? (
+          // Adult Reg cards only (OD-52): nobody was asked, so muted, not amber.
+          <p className="text-muted-foreground text-sm">{consent.reason}</p>
+        ) : (
+          <p className="text-sm font-medium text-amber-700 dark:text-amber-400">{consent.reason}</p>
+        ))}
 
       {/*
         The occupant well — ONE element across both branches. Two wells drift;

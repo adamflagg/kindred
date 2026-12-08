@@ -11936,6 +11936,14 @@ export type PartyAdult = {
    * Age
    */
   age?: number | null
+  /**
+   * Adult Reg
+   */
+  adult_reg?: boolean
+  /**
+   * Person Cm Id
+   */
+  person_cm_id?: number
 }
 
 /**
@@ -16462,6 +16470,18 @@ export type RosterParty = {
    */
   person_cm_id?: number
   /**
+   * Adult Reg
+   */
+  adult_reg?: boolean
+  /**
+   * Placement Household Cm Id
+   */
+  placement_household_cm_id?: number
+  /**
+   * Placement Person Cm Id
+   */
+  placement_person_cm_id?: number
+  /**
    * Display Name
    */
   display_name?: string
@@ -18287,7 +18307,7 @@ export type ShareRequestSummary = {
   /**
    * Eligibility
    */
-  eligibility?: 'open' | 'named' | 'declined' | 'unknown'
+  eligibility?: 'open' | 'named' | 'declined' | 'unknown' | 'not_asked'
   /**
    * Eligibility Source
    */

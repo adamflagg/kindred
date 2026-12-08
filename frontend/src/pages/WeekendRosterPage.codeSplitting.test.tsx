@@ -33,6 +33,12 @@ vi.mock('../hooks/useWeekendRoster', () => ({
 // The Groups tab (kindred#1913) is a real React Query hook, and these page
 // tests deliberately render without a QueryClientProvider — every other data
 // hook here is mocked for the same reason. The tab strip reads only the count.
+// The printed sheet repeats every unit name; this file is about the board's
+// own chunk, and PrintableLodgingBoard.test.tsx covers the sheet.
+vi.mock('../components/weekend/PrintableLodgingBoard', () => ({
+  PrintableLodgingBoard: () => null,
+}))
+
 vi.mock('../hooks/useWeekendFriendGroups', () => ({
   useWeekendFriendGroups: () => ({ data: { groups: [] }, isLoading: false, error: null }),
   useFriendGroupMutations: () => ({

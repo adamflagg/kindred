@@ -5,7 +5,7 @@
  * between weekends belongs to the lander; this page's title doubles as the
  * switcher, mirroring the summer session header.
  */
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -29,6 +29,18 @@ vi.mock('../hooks/useWeekendRoster', () => ({
 // The Groups tab (kindred#1913) is a real React Query hook, and these page
 // tests deliberately render without a QueryClientProvider — every other data
 // hook here is mocked for the same reason. The tab strip reads only the count.
+// The printed sheet repeats every unit name, which would make the board's own
+// text ambiguous here; PrintableLodgingBoard.test.tsx covers its content.
+// `printSuspends` holds the sheet in a never-settling load, as a slow chunk would.
+let printSuspends = false
+const NEVER = new Promise<never>(() => {})
+vi.mock('../components/weekend/PrintableLodgingBoard', () => ({
+  PrintableLodgingBoard: () => {
+    if (printSuspends) throw NEVER
+    return <div data-testid="printable-lodging-board" />
+  },
+}))
+
 vi.mock('../hooks/useWeekendFriendGroups', () => ({
   useWeekendFriendGroups: () => ({ data: { groups: [] }, isLoading: false, error: null }),
   useFriendGroupMutations: () => ({
@@ -367,6 +379,93 @@ describe('header', () => {
     expect(screen.getByText('Family')).toBeInTheDocument()
     expect(screen.queryByText('May 22–25, 2026')).not.toBeInTheDocument()
   })
+
+  // Owner ruling 2026-12-08: Adult Reg adults are the same as anyone else, so
+  // the header carries no "with Adult Reg" chip; the icon beside each name is
+  // the only Adult Reg mark.
+  it('adds no Adult Reg chip to the header of a board with Adult Reg adults (OD-52)', () => {
+    rosterQuery.data = {
+      year: 2026,
+      session_cm_id: 1000001,
+      parties: [
+        {
+          grain: 'household',
+          household_cm_id: 2000001,
+          display_name: 'Chen',
+          adults: [{ adult_number: 3, display_name: 'Liam Chen', adult_reg: true, age: 68 }],
+          children: [{ person_cm_id: 9001, display_name: 'Olivia Chen', last_name: 'Chen' }],
+        },
+      ],
+      units: [],
+      counts: {},
+    }
+    renderPage()
+    expect(screen.getByRole('banner')).not.toHaveTextContent(/Adult Reg/)
+  })
+
+  it('names no Adult Reg session on a board without Adult Reg adults', () => {
+    renderPage()
+    expect(screen.queryByText(/Adult Reg/)).not.toBeInTheDocument()
+  })
+
+  it('prints the board from a Print button on the Housing tab (OD-52)', async () => {
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {})
+    renderPage()
+    await userEvent.click(screen.getByTestId('weekend-print-board'))
+    expect(print).toHaveBeenCalledTimes(1)
+    expect(await screen.findByTestId('printable-lodging-board')).toBeInTheDocument()
+    print.mockRestore()
+  })
+
+  it('keeps the page header off the printed board (OD-52)', () => {
+    // The Housing tab only: it is the tab whose print is the board sheet.
+    renderPage('1000001', 'housing')
+    expect(screen.getByRole('banner')).toHaveClass('print:hidden')
+    expect(screen.getByRole('navigation', { name: 'View' }).parentElement).toHaveClass(
+      'print:hidden'
+    )
+  })
+
+  it.each(['Roster', 'Map', 'Groups'])(
+    'mounts no printed sheet while the %s tab is showing, after Housing was opened',
+    async (other) => {
+      // The Housing tab stays mounted (hidden) once opened; its sheet must not,
+      // or the print rule drops the app chrome from every other tab's print.
+      renderPage('1000001', 'housing')
+      expect(await screen.findByTestId('printable-lodging-board')).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('tab', { name: new RegExp(`^${other}`) }))
+      expect(screen.queryByTestId('printable-lodging-board')).not.toBeInTheDocument()
+      await userEvent.click(screen.getByRole('tab', { name: /^Housing/ }))
+      expect(await screen.findByTestId('printable-lodging-board')).toBeInTheDocument()
+    }
+  )
+
+  it('paints the board while the printed sheet is still loading (OD-52)', async () => {
+    // The sheet is hidden on screen, so its chunk must never hold the board's
+    // spinner up: it waits behind its own boundary, which draws nothing.
+    printSuspends = true
+    try {
+      renderPage('1000001', 'housing')
+      await waitFor(() => {
+        expect(screen.queryByTestId('lodging-view-loading')).not.toBeInTheDocument()
+      })
+      expect(screen.queryByTestId('printable-lodging-board')).not.toBeInTheDocument()
+    } finally {
+      printSuspends = false
+    }
+  })
+
+  it.each(['roster', 'map'])(
+    'keeps the header and tabs when the %s tab is printed after Housing was opened',
+    async (other) => {
+      renderPage('1000001', 'housing')
+      await userEvent.click(screen.getByRole('tab', { name: new RegExp(`^${other}`, 'i') }))
+      expect(screen.getByRole('banner')).not.toHaveClass('print:hidden')
+      expect(screen.getByRole('navigation', { name: 'View' }).parentElement).not.toHaveClass(
+        'print:hidden'
+      )
+    }
+  )
 
   it('labels an adult weekend distinctly', () => {
     rosterQuery.data = { year: 2026, session_cm_id: 1000002, parties: [], units: [], counts: {} }

@@ -155,3 +155,47 @@ class TestDeterminismAndOrdering:
     def test_find_nickname_variations_returns_empty_for_unknown_name(self):
         variations = find_nickname_variations("Xqyzzyzzy")
         assert variations == []
+
+
+class TestIsNicknameOf:
+    """`is_nickname_of`: one name is the OTHER's nickname, in either direction.
+
+    Stricter than `names_match_via_nicknames`, whose groups join two full names
+    that merely share a short form. Used where a match MERGES two records, so
+    two different people must never pass.
+    """
+
+    def test_short_form_matches_its_full_name_both_ways(self):
+        from bunking.sync.bunk_request_processor.shared.nickname_groups import is_nickname_of
+
+        assert is_nickname_of("Sam", "Samuel")
+        assert is_nickname_of("samuel", "SAM")
+
+    def test_identical_names_match(self):
+        from bunking.sync.bunk_request_processor.shared.nickname_groups import is_nickname_of
+
+        assert is_nickname_of(" Emma ", "emma")
+
+    def test_spelling_variants_match(self):
+        from bunking.sync.bunk_request_processor.shared.nickname_groups import is_nickname_of
+
+        assert is_nickname_of("Sarah", "Sara")
+
+    def test_two_full_names_sharing_a_short_form_never_match(self):
+        from bunking.sync.bunk_request_processor.shared.nickname_groups import (
+            is_nickname_of,
+            names_match_via_nicknames,
+        )
+
+        # The group matcher joins these; they are two different people.
+        assert names_match_via_nicknames("Christopher", "Christina")
+        assert not is_nickname_of("Christopher", "Christina")
+        assert not is_nickname_of("Alexander", "Alexandra")
+        assert not is_nickname_of("Patrick", "Patricia")
+
+    def test_unrelated_and_empty_names_never_match(self):
+        from bunking.sync.bunk_request_processor.shared.nickname_groups import is_nickname_of
+
+        assert not is_nickname_of("Emma", "Olivia")
+        assert not is_nickname_of("", "")
+        assert not is_nickname_of("Sam", "")

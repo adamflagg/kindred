@@ -110,6 +110,28 @@ describe('buildMapModel', () => {
     return unit({ inventory_class: 'staff_default', is_family_available: false, ...overrides })
   }
 
+  it('carries no consent flag for a room only Adult Reg cards share (OD-52)', () => {
+    // The board's neutral "not asked" line is a fact, not a warning. The map
+    // spends amber on every flag it receives, so it gets none for this one.
+    const adultReg = (id: number) =>
+      party({
+        household_cm_id: id,
+        adult_reg: true,
+        unit_code: 'cedar-1',
+        unit_name: 'Cedar 1',
+        share: {
+          preference: 'unknown',
+          preference_raw: '',
+          proximity: [],
+          request_text: '',
+          eligibility: 'not_asked',
+        },
+      })
+    const model = buildMapModel([adultReg(401), adultReg(402)], [unit()])
+    expect(model.units[0]?.parties).toHaveLength(2)
+    expect(model.units[0]?.consent).toBeNull()
+  })
+
   it('drops staff housing, because the map is a projection of the board', () => {
     // The map inherits the board's exclusion rather than overriding it.
     //

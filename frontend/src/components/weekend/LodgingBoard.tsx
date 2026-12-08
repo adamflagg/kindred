@@ -109,6 +109,8 @@ export interface LodgingBoardProps {
   sessionType?: string
   /** The session is male-only (Men's): the unplaced queue drops "Child under 2" (kindred#2859). */
   maleOnly?: boolean
+  /** The weekend's name as its title prints it, for the panel's Adult Reg labels (OD-52). */
+  weekendName?: string
 }
 
 /**
@@ -178,6 +180,11 @@ function pruneConfirmedOverrides(
   return next ?? overrides
 }
 
+/** "1 room", "2 rooms": the area header used to read "1 families". */
+function countNoun(n: number, one: string, many: string): string {
+  return `${String(n)} ${n === 1 ? one : many}`
+}
+
 export function LodgingBoard({
   parties,
   units: serverUnits,
@@ -187,6 +194,7 @@ export function LodgingBoard({
   canManage = false,
   sessionType = '',
   maleOnly = false,
+  weekendName = '',
 }: LodgingBoardProps) {
   // ── The swap happens AT the gesture, not at the refetch (owner ruling,
   // kindred#2537: no perceptible delay between the click and the morph).
@@ -271,6 +279,8 @@ export function LodgingBoard({
   // dependency never matches, so the memo reads as though it caches while
   // re-running `areaTokens` on every keystroke elsewhere in the tree.
   const board = useMemo(() => buildBoard(parties, units), [parties, units])
+  // Off the whole board, so the queue's Adult Reg chip stays (dimmed) once all are placed.
+  const hasAdultReg = useMemo(() => parties.some((party) => party.adult_reg === true), [parties])
   // The drawn cards' identity, in render order — what `BoardMorphBoundary`
   // diffs to recognise the one commit that swaps rooms for a container.
   const slotCodes = useMemo(
@@ -827,7 +837,7 @@ export function LodgingBoard({
                               #2008 ruled — a two-half house counts as two,
                               not one. Reads `area.buildingCount`
                               (`buildBoard`), never re-derived here. */}
-                          {`${String(area.slots.length)} rooms · ${String(area.partyCount)} families · ${String(area.buildingCount)} buildings`}
+                          {`${countNoun(area.slots.length, 'room', 'rooms')} · ${countNoun(area.partyCount, 'family', 'families')} · ${countNoun(area.buildingCount, 'building', 'buildings')}`}
                         </span>
                         <span className="bg-border/70 ml-1 h-px flex-1" aria-hidden="true" />
                       </button>
@@ -977,6 +987,7 @@ export function LodgingBoard({
           canPlace={canPlace}
           sessionType={sessionType}
           maleOnly={maleOnly}
+          hasAdultReg={hasAdultReg}
           partyNoteSlots={partyNoteSlots}
         />
 
@@ -1000,6 +1011,7 @@ export function LodgingBoard({
             requestClose={requestClose}
             onClose={closePanel}
             sessionType={sessionType}
+            weekendName={weekendName}
             notesSlot={
               panelSubject === null ? undefined : (
                 <SubjectNotesSection

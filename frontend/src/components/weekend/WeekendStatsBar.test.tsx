@@ -380,3 +380,57 @@ describe('WeekendStatsBar on an adult weekend (kindred#2765)', () => {
     expect(container).not.toHaveTextContent(/shared-cabin/)
   })
 })
+
+describe('WeekendStatsBar — Adult Reg adults on a Family Camp board (OD-52)', () => {
+  const ar = { adult_reg: true }
+  const joinedFamily: RosterPartyRow = {
+    grain: 'household',
+    household_cm_id: 2001,
+    adults: [
+      { adult_number: 1, display_name: 'Emma Chen' },
+      { adult_number: 3, display_name: 'Liam Chen', age: 68, ...ar },
+    ],
+    children: [{ person_cm_id: 9001, display_name: 'Olivia Chen' }],
+  }
+  const ownHousehold: RosterPartyRow = {
+    grain: 'household',
+    household_cm_id: 3001,
+    adult_reg: true,
+    adults: [
+      { adult_number: 1, display_name: 'Emma Garcia', ...ar },
+      { adult_number: 2, display_name: 'Samuel Garcia', ...ar },
+    ],
+    children: [],
+  }
+  const ownPerson: RosterPartyRow = {
+    grain: 'person',
+    person_cm_id: 7001,
+    adult_reg: true,
+    adults: [{ adult_number: 1, display_name: 'Riley Johnson', ...ar }],
+    children: [],
+  }
+  function bar(parties: RosterPartyRow[], sessionType = 'family') {
+    return render(
+      <WeekendStatsBar
+        counts={counts()}
+        spotsNeeded={300}
+        spacesUnmeasured={0}
+        sessionType={sessionType}
+        parties={parties}
+      />
+    )
+  }
+
+  // Owner ruling 2026-12-08: Adult Reg adults are the same as anyone else, so
+  // the bar carries no Adult Reg breakdown; beds and placed simply include them.
+  it('adds no Adult Reg line, however many Adult Reg adults the board holds', () => {
+    const { container } = bar([joinedFamily, ownHousehold, ownPerson])
+    expect(screen.queryByTestId('adult-reg-stats')).not.toBeInTheDocument()
+    expect(container).not.toHaveTextContent(/Adult Reg/)
+  })
+
+  it('says nothing when the board has no Adult Reg adult', () => {
+    bar([{ ...joinedFamily, adults: [{ adult_number: 1, display_name: 'Emma Chen' }] }])
+    expect(screen.queryByTestId('adult-reg-stats')).not.toBeInTheDocument()
+  })
+})

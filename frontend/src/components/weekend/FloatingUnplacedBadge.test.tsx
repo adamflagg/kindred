@@ -635,3 +635,54 @@ describe('FloatingUnplacedBadge — an active chip the weekend drops', () => {
     ])
   })
 })
+
+describe('FloatingUnplacedBadge — the Adult Reg filter (OD-52)', () => {
+  const ownCard = party({
+    grain: 'person',
+    household_cm_id: 0,
+    person_cm_id: 7001,
+    display_name: 'Riley Johnson',
+    sort_name: 'Johnson',
+    adults: [{ adult_number: 1, display_name: 'Riley Johnson', age: 52, adult_reg: true }],
+    children: [],
+    party_size: 1,
+    adult_reg: true,
+  })
+  const family = party({
+    household_cm_id: 401,
+    sort_name: 'Sam',
+    children: [{ person_cm_id: 9401, display_name: 'Olivia Sam', age: 4, grade: 0 }],
+  })
+  function filters() {
+    return within(screen.getByTestId('unplaced-filters'))
+  }
+
+  it('offers an "Adult Reg" chip, worded, that narrows the queue to own cards', async () => {
+    render(
+      <FloatingUnplacedBadge
+        parties={[ownCard, family]}
+        onOpenParty={vi.fn()}
+        sessionType="family"
+        hasAdultReg={true}
+      />,
+      { wrapper }
+    )
+    await userEvent.click(screen.getByRole('button', { name: /unplaced parties/i }))
+    const arChip = filters().getByRole('button', { name: 'Adult Reg' })
+    expect(arChip).toHaveTextContent('Adult Reg')
+    expect(arChip).toHaveTextContent('1')
+    await userEvent.click(arChip)
+    expect(screen.getAllByTestId('family-card-name').map((el) => el.textContent)).toEqual([
+      'Riley Johnson',
+    ])
+  })
+
+  it('offers no Adult Reg chip on a weekend without Adult Reg cards', async () => {
+    render(
+      <FloatingUnplacedBadge parties={[family]} onOpenParty={vi.fn()} sessionType="family" />,
+      { wrapper }
+    )
+    await userEvent.click(screen.getByRole('button', { name: /unplaced parties/i }))
+    expect(filters().queryByRole('button', { name: 'Adult Reg' })).not.toBeInTheDocument()
+  })
+})

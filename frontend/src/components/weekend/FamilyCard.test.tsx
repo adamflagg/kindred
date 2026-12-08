@@ -646,6 +646,36 @@ describe('FamilyCard — what it shows', () => {
       expect(screen.getByTestId('family-card-single-parent')).toBeInTheDocument()
     })
 
+    // OD-52 owner ruling: the mark is for a parent who is the ONLY adult. Once
+    // an Adult Reg adult joins the card it goes away, and it never lands on a
+    // joined Adult Reg adult.
+    it('says nothing once an Adult Reg adult has joined the one form adult', () => {
+      render(
+        <FamilyCard
+          party={party({
+            adults: [
+              { adult_number: 1, display_name: 'Emma Johnson', relationship: 'Mother' },
+              { adult_number: 2, display_name: 'Samuel Johnson', adult_reg: true },
+            ],
+          })}
+          onOpen={vi.fn()}
+        />
+      )
+      expect(screen.queryByTestId('family-card-single-parent')).not.toBeInTheDocument()
+    })
+
+    it('never marks a family whose only attending adult is a joined Adult Reg adult', () => {
+      render(
+        <FamilyCard
+          party={party({
+            adults: [{ adult_number: 1, display_name: 'Samuel Johnson', adult_reg: true }],
+          })}
+          onOpen={vi.fn()}
+        />
+      )
+      expect(screen.queryByTestId('family-card-single-parent')).not.toBeInTheDocument()
+    })
+
     it('says nothing when no adult is named at all — a data gap, not a single parent', () => {
       render(<FamilyCard party={party({ adults: [] })} onOpen={vi.fn()} />)
       expect(screen.queryByTestId('family-card-single-parent')).not.toBeInTheDocument()
@@ -2267,5 +2297,84 @@ describe('adult guest Jotform marks (kindred#2759)', () => {
     expect(
       screen.getByRole('button', { name: 'Jotform: Has a bunking request' })
     ).toBeInTheDocument()
+  })
+})
+
+describe('FamilyCard — Adult Reg adults on a Family Camp board (OD-52)', () => {
+  const ownHousehold = party({
+    household_cm_id: 3001,
+    display_name: 'Emma · Samuel Garcia',
+    sort_name: 'Garcia',
+    adults: [
+      { adult_number: 1, display_name: 'Emma Garcia', age: 64, adult_reg: true },
+      { adult_number: 2, display_name: 'Samuel Garcia', age: 66, adult_reg: true },
+    ],
+    children: [],
+    party_size: 2,
+    adult_reg: true,
+    last_year_cabin: 'Lodge Room 2',
+    share: {
+      preference: 'unknown',
+      proximity: [],
+      request_text: '',
+      eligibility: 'not_asked',
+    },
+  })
+
+  it('titles an adults-only household card from its display name', () => {
+    render(<FamilyCard party={ownHousehold} sessionType="family" onOpen={vi.fn()} />)
+    expect(screen.getByTestId('family-card-name')).toHaveTextContent('Emma · Samuel Garcia')
+    expect(screen.getByTestId('family-card-headcount')).toHaveTextContent('2')
+  })
+
+  it('does not repeat the title as an adult line, and keeps last year’s cabin', () => {
+    render(<FamilyCard party={ownHousehold} sessionType="family" onOpen={vi.fn()} />)
+    expect(screen.queryByTestId('family-card-adults')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('family-card-single-parent')).not.toBeInTheDocument()
+    expect(screen.getByTestId('family-card-last-year-cabin')).toHaveTextContent('Lodge Room 2')
+  })
+
+  it('draws no "did not request sharing" chip on an Adult Reg card in a shared room', () => {
+    render(<FamilyCard party={ownHousehold} sharedSlot={true} onOpen={vi.fn()} />)
+    expect(screen.queryByText('Did not request sharing')).not.toBeInTheDocument()
+  })
+
+  it('clears the single-parent mark once a joined Adult Reg adult makes two adults', () => {
+    render(
+      <FamilyCard
+        party={party({
+          adults: [
+            { adult_number: 1, display_name: 'Riley Sam', relationship: 'Mother' },
+            { adult_number: 2, display_name: 'Samuel Sam', age: 71, adult_reg: true },
+          ],
+        })}
+        sessionType="family"
+        onOpen={vi.fn()}
+      />
+    )
+    expect(screen.queryByTestId('family-card-single-parent')).not.toBeInTheDocument()
+    expect(screen.getByTestId('family-card-adults')).toHaveTextContent('Riley · Samuel Sam')
+  })
+
+  it('draws a lone Adult Reg adult like a guest card: name, then age', () => {
+    render(
+      <FamilyCard
+        party={party({
+          grain: 'person',
+          household_cm_id: 0,
+          person_cm_id: 7001,
+          display_name: 'Riley Johnson',
+          adults: [{ adult_number: 1, display_name: 'Riley Johnson', age: 52, adult_reg: true }],
+          children: [],
+          party_size: 1,
+          adult_reg: true,
+        })}
+        sessionType="family"
+        onOpen={vi.fn()}
+      />
+    )
+    expect(screen.getByTestId('family-card-name')).toHaveTextContent('Riley Johnson')
+    expect(screen.getByTestId('family-card-age')).toHaveTextContent(/^Age 52$/)
+    expect(screen.queryByRole('button', { name: /^Jotform:/ })).not.toBeInTheDocument()
   })
 })

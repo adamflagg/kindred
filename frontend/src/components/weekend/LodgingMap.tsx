@@ -186,6 +186,8 @@ export interface LodgingMapProps {
   sessionType?: string
   /** The session is male-only (Men's): the unplaced queue drops "Child under 2" (kindred#2859). */
   maleOnly?: boolean
+  /** The weekend's name as its title prints it, for the panel's Adult Reg labels (OD-52). */
+  weekendName?: string
 }
 
 export function LodgingMap({
@@ -195,11 +197,14 @@ export function LodgingMap({
   sessionCmId = 0,
   sessionType = '',
   maleOnly = false,
+  weekendName = '',
 }: LodgingMapProps) {
   // MEMOISED, and not as a micro-optimisation: panning updates `view` on every
   // pointermove, and an unmemoised call would re-run buildBoard — area bucketing,
   // sorting, hue assignment, the lot — on every frame of a drag.
   const model = useMemo(() => buildMapModel(parties, units), [parties, units])
+  // Off the whole board, so the queue's Adult Reg chip stays (dimmed) once all are placed.
+  const hasAdultReg = useMemo(() => parties.some((party) => party.adult_reg === true), [parties])
   // kindred#2174: the board's own placement fact (kindred#2008), extended to
   // the map. Computed here rather than inside `buildMapModel` or the popover
   // itself — `MapUnitPopover` only ever sees a cluster's own members
@@ -1349,6 +1354,7 @@ export function LodgingMap({
         isPanelOpen={panelParty !== null}
         sessionType={sessionType}
         maleOnly={maleOnly}
+        hasAdultReg={hasAdultReg}
       />
 
       {panelParty !== null && (
@@ -1359,6 +1365,7 @@ export function LodgingMap({
           requestClose={requestClose}
           onClose={closePanel}
           sessionType={sessionType}
+          weekendName={weekendName}
         />
       )}
     </div>
