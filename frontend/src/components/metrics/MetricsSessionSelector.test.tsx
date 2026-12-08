@@ -264,7 +264,7 @@ describe('MetricsSessionSelector — selection stays listed (teens, durations)',
       ...baseMockContext,
       teenSessions: allTeensRetired,
       ...overrides,
-    } as MetricsSessionContextType)
+    })
     const user = userEvent.setup()
     render(<MetricsSessionSelector />)
     await user.click(screen.getByRole('button'))
