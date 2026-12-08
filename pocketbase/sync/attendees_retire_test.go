@@ -154,7 +154,7 @@ func TestAttendeesUpsertUnretiresAReturnedEnrollmentInAnOpenSeason(t *testing.T)
 	}
 }
 
-// addAttendeesRetiredAt gives a fixture's attendees the column migration 1500000262 adds.
+// addAttendeesRetiredAt gives a fixture's attendees the column migration 1500000265 adds.
 func addAttendeesRetiredAt(t *testing.T, app core.App) {
 	t.Helper()
 	col, err := app.FindCollectionByNameOrId("attendees")

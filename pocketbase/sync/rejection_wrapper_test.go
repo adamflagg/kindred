@@ -100,7 +100,7 @@ func newAttendeesTestApp(t *testing.T) core.App {
 	}
 
 	attendees := core.NewBaseCollection("attendees")
-	attendees.Fields.Add(&core.DateField{Name: retiredAtField}) // migration 1500000262 (NG-02)
+	attendees.Fields.Add(&core.DateField{Name: retiredAtField}) // migration 1500000265 (NG-02)
 	attendees.Fields.Add(&core.NumberField{Name: "person_id"})
 	attendees.Fields.Add(&core.TextField{Name: "status"})
 	attendees.Fields.Add(&core.NumberField{Name: "status_id"})

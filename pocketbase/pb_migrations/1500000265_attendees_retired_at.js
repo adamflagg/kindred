@@ -9,7 +9,7 @@
  * deleted, as before. A later sync that sees the enrollment again clears the stamp.
  *
  * Additive and nullable. No backfill: rows the pass deleted before this migration are gone, and
- * every row still here is correctly not retired. Numbered 1500000262, above 1500000261 (OD-08's
+ * every row still here is correctly not retired. Numbered 1500000265, above 1500000261 (OD-08's
  * households and sessions column, the PR this one stacks on).
  */
 migrate(

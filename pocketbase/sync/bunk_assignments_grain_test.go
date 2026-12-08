@@ -76,7 +76,7 @@ func setupBunkAssignmentGrainCollections(t *testing.T, app core.App) {
 	addBunkAssignmentsCollection(t, app, persons, sessions, bunks, bunkPlans)
 
 	attendees := core.NewBaseCollection("attendees")
-	attendees.Fields.Add(&core.DateField{Name: retiredAtField}) // migration 1500000262 (NG-02)
+	attendees.Fields.Add(&core.DateField{Name: retiredAtField}) // migration 1500000265 (NG-02)
 	attendees.Fields.Add(&core.NumberField{Name: "person_id", Required: true})
 	attendees.Fields.Add(&core.RelationField{Name: "session", CollectionId: sessions.Id, MaxSelect: 1})
 	attendees.Fields.Add(&core.NumberField{Name: "status_id"})

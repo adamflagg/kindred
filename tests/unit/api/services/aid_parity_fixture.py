@@ -83,7 +83,7 @@ _COLLECTION_FIELDS: Final[dict[str, frozenset[str]]] = {
         }
     ),
     "households": frozenset({"year", "cm_id"}),
-    # retired_at: the live-row clause every attendee read adds (NG-02 = D, migration 1500000262).
+    # retired_at: the live-row clause every attendee read adds (NG-02 = D, migration 1500000265).
     "attendees": frozenset({"year", "person_id", "status_id", "person.household_id", "person.cm_id", "retired_at"}),
     "person_custom_values": frozenset({"year", "person.cm_id", "field_definition", "field_definition.cm_id"}),
     "custom_field_defs": frozenset({"year", "cm_id"}),
