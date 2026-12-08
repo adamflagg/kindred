@@ -502,3 +502,10 @@ def test_other_holds_still_hold_a_fully_posted_request() -> None:
     other = CalcIssue(code="placeholder_income", severity="hold", message="x", step="quality")
     held = price_request(item(issues=(ANSWER_CONFLICT, other), rounds={1: POSTED_R1}), RULES).holds
     assert {h.code for h in held} == {"placeholder_income"}
+
+
+def test_forms_disagree_as_a_note_stays_on_a_fully_posted_request() -> None:
+    # OD-30 A lifts the HOLD only. When finance has made the check a note, the note still shows.
+    note = CalcIssue(code="household_answer_conflict", severity="warn", message="Forms disagree", step="quality")
+    priced = price_request(item(issues=(note,), rounds={1: POSTED_R1}), RULES)
+    assert [n.code for n in priced.notes] == ["household_answer_conflict"]

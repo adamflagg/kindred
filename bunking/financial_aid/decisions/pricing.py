@@ -296,8 +296,9 @@ def price_request(item: RequestToPrice, rules: AidRules | None) -> PricedRequest
                 issues = [i for i in issues if i.code != "income_missing"]
     if all(states[n].posted for n in ROUNDS if round_exists(states[n])):
         # OD-30 A (owner 2026-12-08): the forms-disagree check has nothing left to decide on a request with no open
-        # round. Per request, not per season: an unposted round (a new appeal) is still checked. The flag stays.
-        issues = [i for i in issues if i.code != _ANSWER_CONFLICT]
+        # round. Per request, not per season: an unposted round (a new appeal) is still checked. The flag stays, and
+        # only the hold is lifted: a note (finance's choice on Rules › Checks) still shows.
+        issues = [i for i in issues if not (i.code == _ANSWER_CONFLICT and i.severity == "hold")]
     holds = tuple(
         i for i in issues if i.severity in _UNPRICEABLE or (i.severity == "hold" and i.code not in item.released_holds)
     )
