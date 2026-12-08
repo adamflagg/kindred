@@ -152,6 +152,9 @@ class AllowRule:
 
 _S: Final = r"seasons/(?P<season>\d{4})"
 _ROW_KEY_LINE: Final = r"\[[^|\]]*\|(?P<{g}>\d+)\|[^\]]*\]"  # a register-row key "kind|<transaction>|<commitment>"
+# Anything inside the row except which requests it sits on: a share joining or leaving (or the whole list appearing)
+# is the code under test choosing its own scope, so it stays UNEXPLAINED. A share's offsets and round may change.
+_NOT_A_SHARE: Final = r"(?!.*/requests(\[[^\]]*\])?$)(/.*)?"
 _OUTSIDE_GRANTS: Final = r"(outside_grants|outside_grants_requests(/(families|requests))?)"
 _ATTRIBUTION: Final = (
     r"(attributed_session_cm_id|attributed_person_cm_id|attribution_level|attribution_method|program_family|request_id"
@@ -172,9 +175,11 @@ RULES: Final[dict[str, AllowRule]] = {
                 "award count, not a Development total."
             ),
             paths=(
-                PathRule(_S + r"/register/(grants|needs_camper|waiting)" + _ROW_KEY_LINE.format(g="line") + r"(/.*)?"),
                 PathRule(
-                    _S + r"/households/(?P<household>\d+)/grants" + _ROW_KEY_LINE.format(g="line") + r"(/.*)?",
+                    _S + r"/register/(grants|needs_camper|waiting)" + _ROW_KEY_LINE.format(g="line") + _NOT_A_SHARE
+                ),
+                PathRule(
+                    _S + r"/households/(?P<household>\d+)/grants" + _ROW_KEY_LINE.format(g="line") + _NOT_A_SHARE,
                 ),
                 PathRule(
                     _S
@@ -464,8 +469,9 @@ def _effective_key(posting: Mapping[str, Any]) -> str:
 
 
 def _scopes(before: Mapping[str, Any], after: Mapping[str, Any]) -> Scopes:
-    """Every row set a rule scopes to, read from the snapshots' own data (the before snapshot's, except the postings
-    the after sync added). No name is read anywhere."""
+    """Every row set a rule scopes to, read from the BEFORE snapshot only (the code under test never chooses its own
+    scope), except the one rule about postings the after sync added, which names them from after's postings and
+    before's descriptions. No name is read anywhere."""
     sources: Mapping[str, Mapping[str, Any]] = before.get("sources", {})
     terms: Mapping[str, Sequence[Mapping[str, Any]]] = before.get("fund_terms", {})
     incentive_desc = {k for k, s in sources.items() if s.get("funder_type") == "incentive"}
@@ -511,12 +517,16 @@ def _scopes(before: Mapping[str, Any], after: Mapping[str, Any]) -> Scopes:
             if p.get("ref_funder_type") == "incentive" or _effective_key(p) in incentive_desc
         }
         households = {str(postings[t].get("household_cm_id")) for t in lines}
-        # Only the requests those lines' register rows sit on (either side): never every request of the household.
+        # Only the requests those lines' BEFORE register rows sit on, never every request of the household and never
+        # the after side's (the code under test must not widen its own scope). A line the before register does not
+        # list falls back to its before posting's request.
         requests: set[str] = set()
-        for snap in (season, after_seasons.get(year, {})):
-            for grant in _rows(snap, "register", "grants"):
-                if grant.get("kind", "ledger") == "ledger" and str(grant.get("transaction_cm_id")) in lines:
-                    requests |= {str(r.get("request_id")) for r in grant.get("requests", [])}
+        registered: set[str] = set()
+        for grant in _rows(season, "register", "grants"):
+            if grant.get("kind", "ledger") == "ledger" and str(grant.get("transaction_cm_id")) in lines:
+                registered.add(str(grant.get("transaction_cm_id")))
+                requests |= {str(r.get("request_id")) for r in grant.get("requests", []) if isinstance(r, Mapping)}
+        requests |= {str(postings[t]["request_id"]) for t in lines - registered if postings[t].get("request_id")}
         grid_rows = _rows(season, "grid", "rows")
         pools = {str(r.get("pool")) for r in grid_rows if str(r.get("request_id")) in requests}
         scopes["incentive_line"][year] = frozenset(lines)
@@ -545,22 +555,26 @@ def _not_aid_names(
     season: Mapping[str, Any], funders: set[str], descriptions: set[str]
 ) -> tuple[frozenset[str], frozenset[str]]:
     """What Today's development lines name a not-aid funder or description by (`names`), and where they open
-    (`links`: "funder:<key>", "row:<aid_sources id>"), from the before snapshot's own reads."""
+    (`links`: "funder:<key>", "row:<aid_sources id>"), from the before snapshot's own reads: a not-aid funder's name
+    and every not-aid description's exact text (with or without a funder). A text that a counting description or
+    another funder also carries is left out, so removing it is never explained by a name it merely shares."""
     names: set[str] = set()
+    taken: set[str] = set()
     links = {f"funder:{f}" for f in funders}
     for grantor in _rows(season, "grantors", "grantors"):
-        if grantor.get("key") in funders:
-            names.add(str(grantor.get("name")))
+        (names if grantor.get("key") in funders else taken).add(str(grantor.get("name") or ""))
     for row in _rows(season, "funding_sources", "rows"):
-        if row.get("kind") == "funder" and row.get("grantor_key") in funders:
-            names.add(str(row.get("name")))
+        if row.get("kind") == "funder":
+            (names if row.get("grantor_key") in funders else taken).add(str(row.get("name") or ""))
     for source in _rows(season, "sources", "sources"):
+        texts = {str(source.get(f) or "") for f in ("source_name", "description")}
         if source.get("description_key") in descriptions:
+            names |= texts
             if source.get("id"):
                 links.add(f"row:{source['id']}")
-            if not source.get("grantor_key"):
-                names.add(str(source.get("source_name") or source.get("description") or ""))
-    return frozenset(n for n in names if n), frozenset(links)
+        else:
+            taken |= texts
+    return frozenset(n for n in names - taken if n), frozenset(links)
 
 
 def _camp_rows(before: Mapping[str, Any], after: Mapping[str, Any], camp_desc: set[str]) -> frozenset[str]:
@@ -658,7 +672,9 @@ def _timings(before: Mapping[str, Any], after: Mapping[str, Any]) -> tuple[list[
         for read in sorted(set(b_year) | set(a_year)):
             b, a = b_year.get(read, {}), a_year.get(read, {})
             for side, entry in (("before", b), ("after", a)):
-                if entry.get("bad_status"):
+                if (entry.get("warm_ms") or entry.get("cold_ms")) and not isinstance(entry.get("bad_status"), list):
+                    failures.append(f"{year} {read}: no read statuses recorded on the {side} side")
+                elif entry.get("bad_status"):
                     failures.append(f"{year} {read}: a timed read failed on the {side} side ({entry['bad_status']})")
             for kind in ("warm_ms", "cold_ms"):
                 label = f"{year} {read} {kind[:4]}"
@@ -909,8 +925,9 @@ def run_aid_sync(http: Http, year: int, *, timeout_s: float = 1800) -> None:
 
 
 def _strip_history(data: Any) -> Any:
-    """Season › History: its chip counts and total. The operations list is paged and dated, so it is left out."""
-    if isinstance(data, Mapping):
+    """Season › History: its chip counts and total. The operations list is paged and dated, so it is left out. A failed
+    read is kept whole, so `diff` still sees it failed."""
+    if isinstance(data, Mapping) and not _failed(data):
         return {k: data[k] for k in ("total", "kind_counts") if k in data}
     return data
 
@@ -931,7 +948,7 @@ def _read(http: Client, section: str, path: str, params: Mapping[str, Any], allo
     """One compared read. A failed read stops the snapshot unless its section is named in --allow-missing; then it is
     kept as {"_status": ...}, which `diff` reports UNEXPLAINED whatever the other side holds."""
     status, data, _ = http.request("GET", path, params=params)
-    if status < 300:
+    if status < 300 and _json_body(data):
         return data
     if section not in allow_missing:
         raise SystemExit(f"{section}: GET {path} answered {status}: {_fmt(data)} (--allow-missing {section} to go on)")
@@ -939,9 +956,18 @@ def _read(http: Client, section: str, path: str, params: Mapping[str, Any], allo
     return {"_status": status, "_detail": data}
 
 
-def _timed(http: Client, path: str, params: Mapping[str, Any], statuses: list[int]) -> float:
-    status, _, elapsed = http.request("GET", path, params=params)
-    statuses.append(status)
+def _json_body(data: Any) -> bool:
+    """Every read here answers a JSON object or list; anything else (an HTML error page behind a 200) failed."""
+    return isinstance(data, Mapping | list)
+
+
+def _timed(http: Client, path: str, params: Mapping[str, Any], bad: list[int | str]) -> float:
+    """One timed read; a failed one (an error page is fast) is recorded in `bad`, which fails its timing in `diff`."""
+    status, data, elapsed = http.request("GET", path, params=params)
+    if status >= 300:
+        bad.append(status)
+    elif not _json_body(data):
+        bad.append(f"{status} not JSON")
     return elapsed
 
 
@@ -1002,10 +1028,10 @@ def snapshot(
     for year in time_years:
         print(f"season {year}: warm timings", file=sys.stderr)
         for name, (path, params) in timed_reads(year).items():
-            statuses: list[int] = []
-            _timed(http, path, params, statuses)
-            runs = [_timed(http, path, params, statuses) for _ in range(warm_runs)]
-            snap["timings"].setdefault(str(year), {})[name] = {"warm_ms": runs, "statuses": statuses}
+            bad: list[int | str] = []
+            _timed(http, path, params, bad)
+            runs = [_timed(http, path, params, bad) for _ in range(warm_runs)]
+            snap["timings"].setdefault(str(year), {})[name] = {"warm_ms": runs, "bad_status": bad}
     for year in time_years:
         print(f"season {year}: cold timings", file=sys.stderr)
         for name, (path, params) in timed_reads(year).items():
@@ -1013,9 +1039,8 @@ def snapshot(
             runs = []
             for _ in range(cold_runs):
                 http.ok("POST", CACHE_CLEAR, params={"sync_type": "aid_postings"})
-                runs.append(_timed(http, path, params, entry["statuses"]))
+                runs.append(_timed(http, path, params, entry["bad_status"]))
             entry["cold_ms"] = runs
-            entry["bad_status"] = sorted({s for s in entry.pop("statuses") if s >= 300})
     return snap
 
 

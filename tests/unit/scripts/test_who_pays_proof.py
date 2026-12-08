@@ -257,9 +257,30 @@ def _base() -> dict[str, Any]:
                 },
                 "sources": {
                     "sources": [
-                        {"description_key": "community_fund_a", "who_paid": "another funder", "needs_group": False},
-                        {"description_key": "application_marker", "who_paid": "the camp", "needs_group": False},
-                        {"description_key": "lapsed_outside_grant", "who_paid": "another funder", "needs_group": True},
+                        {
+                            "id": "src00000000000a",
+                            "description_key": "community_fund_a",
+                            "source_name": "Community Fund A grant",
+                            "grantor_key": "community_fund_a",
+                            "who_paid": "another funder",
+                            "needs_group": False,
+                        },
+                        {
+                            "id": "src00000000000b",
+                            "description_key": "application_marker",
+                            "source_name": "Application marker",
+                            "grantor_key": "",
+                            "who_paid": "the camp",
+                            "needs_group": False,
+                        },
+                        {
+                            "id": "src00000000000c",
+                            "description_key": "lapsed_outside_grant",
+                            "source_name": "Lapsed outside grant",
+                            "grantor_key": "community_fund_b",
+                            "who_paid": "another funder",
+                            "needs_group": True,
+                        },
                     ]
                 },
                 "funding_sources": {
@@ -325,8 +346,8 @@ def _base() -> dict[str, Any]:
         },
         "timings": {
             Y: {
-                "requests": {"cold_ms": [1000.0, 1000.0, 1000.0], "warm_ms": [100.0] * 5},
-                "development": {"cold_ms": [2000.0, 2000.0, 2000.0], "warm_ms": [1000.0] * 5},
+                "requests": {"cold_ms": [1000.0, 1000.0, 1000.0], "warm_ms": [100.0] * 5, "bad_status": []},
+                "development": {"cold_ms": [2000.0, 2000.0, 2000.0], "warm_ms": [1000.0] * 5, "bad_status": []},
             }
         },
     }
@@ -882,3 +903,82 @@ def test_review_c1_no_rule_may_explain_a_failed_read_even_on_its_own_path() -> N
     _season(after)["register"]["unmapped"] = {"_status": 500, "_detail": {}}  # where undecided-in-needs-attention reads
     report = diff_snapshots(_base(), after, allow=ALL_RULES)
     assert _paths(report.unexplained) == {"seasons/2026/register/unmapped"}
+
+
+# --- Fix round 2 --------------------------------------------------------------------------------------------------
+
+
+def test_review2_the_after_register_cannot_widen_the_old_incentive_scope() -> None:
+    # The reviewer's probe: the code under test attaches line 9002 to a summer request, then summer's outside grants
+    # move. Neither may be explained: every scope comes from the before snapshot.
+    before, after = _base(), _base()
+    _grant(after, 9002)["requests"].append({"request_id": "req00000000001a", "amount": 50.0, "offsets": "round"})
+    _row(_season(after)["budget"]["pools"], pool="summer")["below"]["outside_grants"] = 450.0
+    report = diff_snapshots(before, after, allow=ALL_RULES)
+    unexplained = _paths(report.unexplained)
+    assert "seasons/2026/budget/pools[summer]/below/outside_grants" in unexplained
+    assert "seasons/2026/register/grants[ledger|9002|]/requests[req00000000001a]" in unexplained
+
+
+def test_review2_a_share_leaving_an_old_incentive_line_is_unexplained() -> None:
+    after = _base()
+    _grant(after, 9002)["requests"] = []
+    report = diff_snapshots(_base(), after, allow=ALL_RULES)
+    assert _paths(report.unexplained) == {"seasons/2026/register/grants[ledger|9002|]/requests[req00000000002b]"}
+
+
+def test_review2_without_its_register_row_the_line_scope_falls_back_to_the_posting_request() -> None:
+    before = _base()
+    _season(before)["register"]["grants"] = [
+        g for g in _season(before)["register"]["grants"] if g["transaction_cm_id"] != 9002
+    ]
+    _season(before)["postings"]["9002"]["request_id"] = "req00000000002b"
+    after = copy.deepcopy(before)
+    _row(_season(after)["budget"]["pools"], pool="family_camp")["below"]["outside_grants"] = 150.0
+    _allowed_only_by("old-incentive-type", before, after)
+
+
+def test_review2_a_failed_history_read_kept_by_allow_missing_never_diffs_clean() -> None:
+    http = FakeHttp({"/api/financial-aid/history/2026": (500, {"detail": "Internal server error"})}, _PB)
+    snap = snapshot(http, [2026], [], warm_runs=1, cold_runs=1, allow_missing=frozenset({"history"}))
+    assert snap["seasons"]["2026"]["history"]["_status"] == 500
+    assert not diff_snapshots(snap, copy.deepcopy(snap), allow=ALL_RULES).passed
+
+
+def test_review2_a_timing_with_no_status_record_fails() -> None:
+    after = _base()
+    del after["timings"][Y]["requests"]["bad_status"]
+    report = diff_snapshots(_base(), after, allow=ALL_RULES)
+    assert any("requests" in f for f in report.timing_failures)
+
+
+def test_review2_a_2xx_body_that_is_not_json_is_a_failed_read() -> None:
+    http = FakeHttp({"/api/financial-aid/decisions/2026/grid": (200, "<html>proxy error page</html>")}, _PB)
+    with pytest.raises(SystemExit, match="grid"):
+        snapshot(http, [2026], [], warm_runs=1, cold_runs=1)
+
+
+def test_review2_a_timed_read_that_is_not_json_fails_the_timing() -> None:
+    http = FakeHttp({"/api/financial-aid/decisions/2026/grid": (200, "<html>proxy error page</html>")}, _PB)
+    snap = snapshot(http, [], [2026], warm_runs=1, cold_runs=1)
+    assert snap["timings"]["2026"]["requests"]["bad_status"]
+
+
+def test_review2_a_counting_description_named_like_a_not_aid_funder_is_not_explained() -> None:
+    before = _base()
+    _row(_season(before)["sources"]["sources"], description_key="community_fund_a")["source_name"] = "Community Fund B"
+    after = copy.deepcopy(before)
+    line = _row(_season(after)["today"]["development"], key="needs_group")
+    line["items"] = 0
+    line["names"] = []
+    _never_allowed(before, after)
+
+
+def test_review2_a_not_aid_description_with_a_funder_is_named_by_its_own_text() -> None:
+    before = _base()
+    _row(_season(before)["today"]["development"], key="needs_group")["names"] = ["Lapsed outside grant"]
+    after = copy.deepcopy(before)
+    line = _row(_season(after)["today"]["development"], key="needs_group")
+    line["items"] = 0
+    line["names"] = []
+    _allowed_only_by("not-aid-description-words", before, after)
