@@ -1009,6 +1009,22 @@ class TestFetchAttendees:
         assert params["expand"] == "person"
 
 
+class TestFetchAdultRegAttendees:
+    @pytest.mark.asyncio
+    async def test_fetch_adult_reg_attendees_filters_paired_family_adult_session(
+        self, repo: LodgingRepository, pb: MagicMock
+    ) -> None:
+        await repo.fetch_adult_reg_attendees(2026, 1000001)
+
+        pb.collection.assert_called_with("attendees")
+        params = _last_query(pb)
+        assert params["filter"] == (
+            'session.session_type = "family_adult" && session.parent_id = 1000001 && year = 2026 && status_id = 2'
+        )
+        assert params["expand"] == "person"
+        assert params["sort"] == "id"
+
+
 class TestFetchUnits:
     @pytest.mark.asyncio
     async def test_expands_area_and_does_not_prefilter_containers(self, repo: LodgingRepository, pb: MagicMock) -> None:

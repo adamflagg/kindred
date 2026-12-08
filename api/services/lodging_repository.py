@@ -126,6 +126,9 @@ logger = get_logger(__name__)
 # constant cannot live in the one that would then have to import back.
 FAMILY_SESSION_TYPE = "family"
 ADULT_SESSION_TYPE = "adult"
+# The "Adult Reg: Family Camp N" session. Read only to fold its adults onto the
+# paired family board; deliberately NOT a weekend type (no board of its own).
+FAMILY_ADULT_SESSION_TYPE = "family_adult"
 
 # camp_sessions.session_type values that this surface owns. Summer types
 # (main/embedded/ag/quest/...) belong to the bunking board, not here.
@@ -710,6 +713,24 @@ class LodgingRepository:
             ATTENDEES,
             query_params={
                 "filter": f'session = "{pb_escape(session_pb_id)}" && year = {year} && {ACTIVE_ENROLLED_FILTER}',
+                "expand": "person",
+                "sort": STABLE_SORT,
+            },
+        )
+
+    async def fetch_adult_reg_attendees(self, year: int, weekend_cm_id: int) -> list[Any]:
+        """Enrolled attendees of the Adult Reg session(s) paired to a family weekend.
+
+        Paired means the `family_adult` session's `parent_id` is the weekend's
+        cm_id. Uncached, like `fetch_attendees_for_session`: it is per weekend.
+        """
+        return await self._page(
+            ATTENDEES,
+            query_params={
+                "filter": (
+                    f'session.session_type = "{pb_escape(FAMILY_ADULT_SESSION_TYPE)}"'
+                    f" && session.parent_id = {int(weekend_cm_id)} && year = {year} && {ACTIVE_ENROLLED_FILTER}"
+                ),
                 "expand": "person",
                 "sort": STABLE_SORT,
             },
