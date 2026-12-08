@@ -22,6 +22,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 from api.utils.pb_filters import pb_escape
+from api.utils.retired import LIVE_FILTER
 from api.utils.session_metrics import get_person_from_expand, get_session_from_expand
 from bunking.logging_config import get_logger
 from pocketbase import PocketBase
@@ -139,7 +140,7 @@ class OriginalRequestsLoader:
             previous_year = self.year - 1
             attendees = self.pb.collection("attendees").get_full_list(
                 query_params={
-                    "filter": f"(year = {self.year} || year = {previous_year}) && status = 'enrolled'",
+                    "filter": f"(year = {self.year} || year = {previous_year}) && status = 'enrolled' && {LIVE_FILTER}",
                     "expand": "person,session",
                 }
             )

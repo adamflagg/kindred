@@ -493,7 +493,7 @@ export default function SessionList() {
         const attendees = await pb
           .collection<AttendeesResponse<{ person?: PersonsResponse }>>('attendees')
           .getFullList({
-            filter: `(${sessionFilter}) && year = ${currentYear} && status = "enrolled"`,
+            filter: `(${sessionFilter}) && year = ${currentYear} && status = "enrolled" && retired_at = ""`,
             expand: 'person',
           })
 

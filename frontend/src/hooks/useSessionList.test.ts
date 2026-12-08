@@ -142,6 +142,18 @@ describe('useSessionList', () => {
     expect(attendeesCallArg?.filter).toContain('status_id = 2')
   })
 
+  it('skips retired attendee rows (NG-02): the enrolment count never includes them', async () => {
+    const sessionsGetFullList = vi.fn().mockResolvedValue([])
+    const attendeesGetFullList = vi.fn().mockResolvedValue([])
+    mockCollection.mockImplementation((name: string) => ({
+      getFullList: name === 'camp_sessions' ? sessionsGetFullList : attendeesGetFullList,
+    }))
+    const { result } = renderHook(() => useSessionList(), { wrapper: createWrapper() })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    const arg = attendeesGetFullList.mock.calls[0]?.[0] as { filter?: string } | undefined
+    expect(arg?.filter).toContain('retired_at = ""')
+  })
+
   it('assigns 0 attendee_count to sessions with no matching attendees', async () => {
     const sessionsGetFullList = vi
       .fn()

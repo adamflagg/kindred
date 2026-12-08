@@ -100,6 +100,7 @@ from ..schemas.pipeline_debug import (
 from ..settings import get_settings
 from ..utils.pb_error import pb_error_to_http
 from ..utils.pb_filters import pb_escape
+from ..utils.retired import LIVE_FILTER
 from ..utils.session_metrics import get_person_from_expand, get_session_from_expand
 
 logger = get_logger(__name__)
@@ -538,7 +539,7 @@ async def list_original_requests_by_camper(
     year's person PB record is used for the original_bunk_requests join.
     """
     # Look up via attendees — enrollment is the source of truth (year-scoped)
-    attendee_filter = f"year = {year} && {ACTIVE_ENROLLED_FILTER} && person.cm_id = {cm_id}"
+    attendee_filter = f"year = {year} && {ACTIVE_ENROLLED_FILTER} && {LIVE_FILTER} && person.cm_id = {cm_id}"
     attendees = pb.collection(ATTENDEES).get_list(1, 1, query_params={"filter": attendee_filter, "expand": "person"})
     if not attendees.items:
         return OriginalRequestsListResponse(items=[], total=0)
@@ -591,7 +592,7 @@ async def search_persons(
     """
     # Query attendees directly — enrollment is the source of truth
     attendee_filter = (
-        f"year = {year} && {ACTIVE_ENROLLED_FILTER}"
+        f"year = {year} && {ACTIVE_ENROLLED_FILTER} && {LIVE_FILTER}"
         f' && (person.first_name ~ "{pb_escape(q)}" || person.last_name ~ "{pb_escape(q)}")'
     )
     # Cap at 200 rows — enough for 20 unique persons × multiple sessions,

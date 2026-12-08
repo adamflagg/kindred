@@ -1190,7 +1190,8 @@ func (s *LodgingAssignmentsSync) buildPartySizeIndexes(year int) error {
 	}
 
 	attendees, err := findAllRecords(s.App, "attendees",
-		fmt.Sprintf("year = %d && status_id = %d", year, statusIDActiveEnrolled))
+		// NG-02: a retired enrollment sizes no party, as a deleted one did not.
+		liveRowsFilter(fmt.Sprintf("year = %d && status_id = %d", year, statusIDActiveEnrolled)))
 	if err != nil {
 		return fmt.Errorf("indexing attendees for party size: %w", err)
 	}

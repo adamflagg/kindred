@@ -14,6 +14,7 @@ from api.constants.collections import (
     PERSONS,
 )
 from api.utils.pb_filters import pb_escape
+from api.utils.retired import LIVE_FILTER
 from api.utils.session_metrics import get_person_from_expand
 from bunking.logging_config import get_logger
 from pocketbase import PocketBase
@@ -145,7 +146,10 @@ class IDLookupCache:
         try:
             attendees = await asyncio.to_thread(
                 self.pb.collection(ATTENDEES).get_full_list,
-                query_params={"filter": f"session_cm_id = {session_cm_id} && year = {year}", "expand": "person"},
+                query_params={
+                    "filter": f"session.cm_id = {session_cm_id} && year = {year} && {LIVE_FILTER}",
+                    "expand": "person",
+                },
             )
             for attendee in attendees:
                 person = get_person_from_expand(attendee)

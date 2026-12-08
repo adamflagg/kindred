@@ -51,6 +51,16 @@ describe('useSessionCamperPersons', () => {
     ])
   })
 
+  it('skips retired attendee rows (NG-02): a retired camper is not offered as a request target', async () => {
+    mockGetFullList.mockResolvedValue([])
+    const { result } = renderHook(() => useSessionCamperPersons(201, 2025), {
+      wrapper: createWrapper(),
+    })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    const call = mockGetFullList.mock.calls[0]?.[0] as { filter?: string } | undefined
+    expect(call?.filter).toContain('retired_at = ""')
+  })
+
   it('drops an attendee with no person', async () => {
     mockGetFullList.mockResolvedValue([{ id: 'a1', expand: {} }])
     const { result } = renderHook(() => useSessionCamperPersons(201, 2025), {

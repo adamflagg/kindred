@@ -223,7 +223,9 @@ func findRosterSession(app core.App, year, sessionCMID int) (*core.Record, error
 // household, keyed on the household RECORD id -- what persons and
 // family_camp_adults both carry.
 func loadRosterHouseholds(app core.App, year int, sessionID string) (map[string]*rosterHousehold, error) {
-	filter := fmt.Sprintf("year = %d && status_id = %d && session = {:session}", year, statusIDActiveEnrolled)
+	// NG-02: a retired enrollment is off the roster, as a deleted one was.
+	filter := liveRowsFilter(
+		fmt.Sprintf("year = %d && status_id = %d && session = {:session}", year, statusIDActiveEnrolled))
 	attendees, err := findAllRecords(app, "attendees", filter, dbx.Params{"session": sessionID})
 	if err != nil {
 		return nil, err

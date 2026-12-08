@@ -272,7 +272,8 @@ func (n *NormalizeGeographicSync) loadAttendeeGeoData(ctx context.Context, year 
 	// Load all attendees for the year regardless of enrollment status.
 	// Normalization is cheap (local fuzzy matching) and benefits all attendees:
 	// waitlisted campers get clean data, and more data points improve clustering.
-	filter := filterYearParam
+	// NG-02: a retired enrollment is not loaded, as a deleted one was not.
+	filter := liveRowsFilter(filterYearParam)
 	filterParams := dbx.Params{"year": year}
 	page := 1
 	perPage := 500

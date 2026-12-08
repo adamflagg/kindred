@@ -43,7 +43,7 @@ export function useSessionList() {
           sort: 'start_date,cm_id',
         }),
         pb.collection('attendees').getFullList({
-          filter: `year = ${year} && status_id = 2`,
+          filter: `year = ${year} && status_id = 2 && retired_at = ""`,
           fields: 'session', // minimize payload
         }),
       ])

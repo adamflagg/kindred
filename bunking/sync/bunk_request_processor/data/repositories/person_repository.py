@@ -298,7 +298,7 @@ class PersonRepository(Repository):
         try:
             # Get attendee records with session expanded (session_id field was deleted)
             attendees = self.pb.collection("attendees").get_full_list(
-                query_params={"filter": f"year = {year}", "expand": "session"}
+                query_params={"filter": f"year = {year} && {LIVE_FILTER}", "expand": "session"}
             )
 
             if not attendees:

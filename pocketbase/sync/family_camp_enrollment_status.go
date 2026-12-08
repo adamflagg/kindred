@@ -227,7 +227,8 @@ func (s *FamilyCampDerivedSync) loadHouseholdEnrollmentStatus(
 	bestRank := make(map[string]int)
 	bestStatus := make(map[string]string)
 
-	filter := fmt.Sprintf("year = %d", year)
+	// NG-02: a retired enrollment gives its household no status, as a deleted one did not.
+	filter := liveRowsFilter(fmt.Sprintf("year = %d", year))
 	page := 1
 	const perPage = 500
 

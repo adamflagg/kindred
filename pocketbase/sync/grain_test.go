@@ -200,7 +200,7 @@ func guardedSweepCollections(t *testing.T) map[string]string {
 	}
 
 	found := map[string]string{}
-	callSites := 0
+	callSites, namedSites := 0, 0
 	for _, e := range entries {
 		name := e.Name()
 		if e.IsDir() || filepath.Ext(name) != ".go" || strings.HasSuffix(name, "_test.go") {
@@ -210,6 +210,7 @@ func guardedSweepCollections(t *testing.T) map[string]string {
 		for _, collection := range named {
 			found[collection] = name
 		}
+		namedSites += len(named)
 		callSites += sites
 	}
 
@@ -219,14 +220,16 @@ func guardedSweepCollections(t *testing.T) map[string]string {
 	// computed expression -- is counted here but never named, and the floor
 	// check below would still be satisfied by the callers that could be read.
 	// Counting call sites separately is what makes this parser admit it missed
-	// one instead of silently under-reporting.
-	if callSites != len(found) {
+	// one instead of silently under-reporting. Named SITES are compared, not distinct
+	// collections: one collection may be swept from two readable sites (attendees.go retires a
+	// closed season's orphans and deletes an open season's, NG-02 = D).
+	if callSites != namedSites {
 		t.Fatalf("guardedSweepCollections: found %d DeleteOrphansGuarded call site(s) but "+
 			"could only name the collection for %d of them (%v) -- a caller is passing "+
 			"something this parser cannot read. An inline literal and a same-file string "+
 			"constant both resolve; a constant from another file, a struct field or an "+
 			"expression does not. Give that caller one of the two readable shapes rather "+
-			"than letting its collection go undeclared", callSites, len(found), found)
+			"than letting its collection go undeclared", callSites, namedSites, found)
 	}
 
 	// Six callers exist as of kindred#2627: attendees, bunk_assignments,

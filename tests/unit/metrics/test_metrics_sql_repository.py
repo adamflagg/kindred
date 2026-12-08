@@ -791,7 +791,8 @@ class TestExpandedPersonKeepsRowsWithNoPersonsRecord:
     @staticmethod
     def _add_orphans(conn: sqlite3.Connection) -> None:
         conn.execute(
-            "INSERT INTO attendees VALUES (?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO attendees (id, person_id, year, status, status_id, enrollment_date, effective_date, session, person)"
+            " VALUES (?,?,?,?,?,?,?,?,?)",
             ("att_orphan", 1099, 2025, "enrolled", 2, "2025-01-22", "2025-01-22", "ses_s1", "per_missing"),
         )
         conn.execute(

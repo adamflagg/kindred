@@ -753,8 +753,9 @@ func loadAidFormRoster(app core.App, year int) (*aidFormRoster, error) {
 		params[key] = pbID
 		i++
 	}
-	attendees, err := findAllRecords(app, "attendees", "year = {:year} && ("+strings.Join(statusClauses, " || ")+
-		") && ("+strings.Join(sessionClauses, " || ")+")", params)
+	// NG-02: synced seasons only, which never retire, but a retired registration is not one.
+	attendees, err := findAllRecords(app, "attendees", liveRowsFilter("year = {:year} && ("+
+		strings.Join(statusClauses, " || ")+") && ("+strings.Join(sessionClauses, " || ")+")"), params)
 	if err != nil {
 		return nil, fmt.Errorf("loading the season's weekend registrations: %w", err)
 	}

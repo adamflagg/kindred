@@ -254,6 +254,7 @@ func TestUpdateAttendeeRelationsDryRunWritesNothing(t *testing.T) {
 	}
 
 	attendeesCol := core.NewBaseCollection("attendees")
+	attendeesCol.Fields.Add(&core.DateField{Name: retiredAtField}) // migration 1500000265 (NG-02)
 	attendeesCol.Fields.Add(&core.NumberField{Name: "person_id"})
 	attendeesCol.Fields.Add(&core.TextField{Name: "person"})
 	attendeesCol.Fields.Add(&core.NumberField{Name: "year"})

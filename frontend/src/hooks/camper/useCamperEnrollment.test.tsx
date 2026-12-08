@@ -353,6 +353,8 @@ describe('useCamperEnrollment', () => {
     const attendeeFilter = String(mockAttendeesGetFullList.mock.calls[0]?.[0]?.filter ?? '')
     expect(attendeeFilter).toContain('session.session_type = "scit"')
     expect(attendeeFilter).toContain('session.session_type = "tli"')
+    // NG-02: a retired attendee row reads as deleted, and the filter's || list stays parenthesised.
+    expect(attendeeFilter).toContain('&& retired_at = ""')
     // The assignment fetch stays summer-only (no teen types).
     const assignmentFilter = String(mockAssignmentsGetFullList.mock.calls[0]?.[0]?.filter ?? '')
     expect(assignmentFilter).not.toContain('"scit"')

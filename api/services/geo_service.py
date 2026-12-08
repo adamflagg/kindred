@@ -34,6 +34,7 @@ from api.schemas.geo import (
     SourcesResponse,
 )
 from api.utils.pb_filters import pb_escape
+from api.utils.retired import LIVE_FILTER
 from api.utils.session_metrics import resolve_scope_ids
 from bunking.logging_config import get_logger
 from pocketbase import PocketBase
@@ -277,7 +278,7 @@ class GeoService:
             if now - cached_at < _PERSON_ID_CACHE_TTL_SECONDS:
                 return result
 
-        att_filter = f"year = {year} && {ACTIVE_ENROLLED_FILTER}"
+        att_filter = f"year = {year} && {ACTIVE_ENROLLED_FILTER} && {LIVE_FILTER}"
         if session_types or session_cm_id is not None or duration:
             scope_ids = await self._resolve_scope_cm_ids(year, session_types, session_cm_id, duration)
             if not scope_ids:
@@ -331,7 +332,7 @@ class GeoService:
             return set()
 
         id_clauses = [f"session.cm_id = {int(sid)}" for sid in sorted(duration_ids)]
-        att_filter = f"year = {year} && ({' || '.join(id_clauses)})"
+        att_filter = f"year = {year} && ({' || '.join(id_clauses)}) && {LIVE_FILTER}"
 
         attendees: list[Any] = await asyncio.to_thread(
             self.pb.collection(ATTENDEES).get_full_list,

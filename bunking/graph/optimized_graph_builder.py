@@ -20,6 +20,7 @@ from api.constants.collections import (
     PERSONS,
 )
 from api.constants.paging import PB_PAGE_SIZE
+from api.utils.retired import LIVE_FILTER
 from bunking.logging_config import get_logger
 
 from .social_graph_builder import (
@@ -68,7 +69,9 @@ class OptimizedSocialGraphBuilder(SocialGraphBuilder):
         # Get all attendees for the session (attendees uses session relation)
         try:
             attendees = self.pb.collection(ATTENDEES).get_full_list(
-                query_params={"filter": f"session.cm_id = {session_cm_id} && year = {year} && status_id = 2"}
+                query_params={
+                    "filter": f"session.cm_id = {session_cm_id} && year = {year} && status_id = 2 && {LIVE_FILTER}"
+                }
             )
             logger.info(f"Found {len(attendees)} active attendees for session {session_cm_id}")
         except Exception as e:

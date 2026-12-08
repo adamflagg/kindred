@@ -51,6 +51,7 @@ from api.services.financial_aid_repository import FinancialAidRepository
 from api.services.lodging_cache import cached_by_year
 from api.services.pb_read import pb_read
 from api.utils.pb_filters import pb_escape
+from api.utils.retired import LIVE_FILTER
 from bunking.financial_aid.change_log import AidOperationResult, AidWrite, commit_aid_writes, race_conflict
 from bunking.financial_aid.payer import PayerIndex
 from bunking.financial_aid.reports.zips import HouseholdAddress
@@ -217,7 +218,7 @@ class _PastSeasons:
             self.pb.collection(ATTENDEES).get_full_list,
             batch=PAGE_SIZE,
             query_params={
-                "filter": f"year = {int(season)} && status_id = {ENROLLED}",
+                "filter": f"year = {int(season)} && status_id = {ENROLLED} && {LIVE_FILTER}",
                 "expand": "person,session",
                 "fields": _FIELDS,
                 "sort": "id",
@@ -242,7 +243,7 @@ class DevelopmentRepository:
         cancelled ones to tell who was still enrolled on its date."""
         rows = await self._page(
             {
-                "filter": f"year = {int(year)} && (status_id = 2 || status_id = 32 || status_id = 256)",
+                "filter": f"year = {int(year)} && (status_id = 2 || status_id = 32 || status_id = 256) && {LIVE_FILTER}",
                 "expand": "person,session",
                 "fields": _FIELDS,
                 "sort": "id",
@@ -253,7 +254,7 @@ class DevelopmentRepository:
     async def registrants(self, year: int) -> set[int]:
         """Everyone with a registration that season, of ANY status (a camper who left early, 16, or was waitlisted,
         8, too): a Campership sheet row loads only for one of them. One read, the person id only."""
-        rows = await self._page({"filter": f"year = {int(year)}", "fields": "person_id"})
+        rows = await self._page({"filter": f"year = {int(year)} && {LIVE_FILTER}", "fields": "person_id"})
         return {pid for row in rows if (pid := int(getattr(row, "person_id", 0) or 0)) > 0}
 
     async def earlier_attendance(

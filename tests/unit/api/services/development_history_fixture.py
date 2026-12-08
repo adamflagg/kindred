@@ -109,6 +109,10 @@ def _value(row: Row, path: str) -> Any:
     if "." not in path:
         if path == "id":
             return row.id
+        if path == "retired_at":
+            # A column PocketBase gives every attendee row, '' while live (migration 1500000265, NG-02 = D): a
+            # fixture row that never set it is a live one, as a stored row of the same shape would be.
+            return row.columns.get(path, "")
         if path not in row.columns:
             raise NotImplementedError(f"no column {path!r} on this row")
         return row.columns[path]

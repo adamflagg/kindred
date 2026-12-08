@@ -734,6 +734,7 @@ func newCustomValuesSyncTestApp(t *testing.T, target string, targetFields ...str
 	}
 
 	attendees := core.NewBaseCollection("attendees")
+	attendees.Fields.Add(&core.DateField{Name: retiredAtField}) // migration 1500000265 (NG-02)
 	attendees.Fields.Add(&core.NumberField{Name: "person_id"})
 	attendees.Fields.Add(&core.NumberField{Name: "session_id"})
 	attendees.Fields.Add(&core.RelationField{Name: "session", CollectionId: campSessions.Id, MaxSelect: 1})

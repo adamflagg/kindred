@@ -320,7 +320,8 @@ func (s *CamperTransportationSync) loadAttendeeMapping(
 ) (map[attendeeKey]string, error) {
 	result := make(map[attendeeKey]string)
 
-	filter := fmt.Sprintf("year = %d", year)
+	// NG-02: a retired enrollment takes no transport row, as a deleted one did not.
+	filter := liveRowsFilter(fmt.Sprintf("year = %d", year))
 	page := 1
 	perPage := 500
 

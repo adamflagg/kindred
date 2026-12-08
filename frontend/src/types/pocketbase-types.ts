@@ -1109,6 +1109,7 @@ export type AttendeesRecord = {
   last_updated_utc?: IsoDateString
   person?: RecordIdString
   person_id: number
+  retired_at?: IsoDateString
   session: RecordIdString
   status?: AttendeesStatusOptions
   status_id?: number

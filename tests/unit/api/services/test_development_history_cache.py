@@ -48,11 +48,17 @@ from tests.unit.api.services.test_development_history_parity import (
 )
 
 SEASONS = range(2017, REPORT_YEAR)  # the window: 2017 to the season before the report's
-_SEASON_FILTER = re.compile(r"^year = \d+ && status_id = 2$")
+_SEASON_FILTER = re.compile(r"^year = \d+ && status_id = 2 && retired_at = ''$")
 
 
 def _season_query(season: int) -> dict[str, Any]:
-    return {"filter": f"year = {season} && status_id = 2", "expand": "person,session", "fields": _FIELDS, "sort": "id"}
+    # The live-row clause: a retired enrollment is not history (owner ruling NG-02 = D).
+    return {
+        "filter": f"year = {season} && status_id = 2 && retired_at = ''",
+        "expand": "person,session",
+        "fields": _FIELDS,
+        "sort": "id",
+    }
 
 
 def _history_reads(pb: FilteringPb) -> list[str]:
@@ -374,4 +380,4 @@ async def test_a_development_open_and_its_zip_export_read_the_history_once() -> 
         await service.zip_codes(REPORT_YEAR)
     # Both go through earlier_attendance for the same report year, with the season's campers and family households.
     assert asked == [(CAMPERS, FAMILY_HOUSEHOLDS), (CAMPERS, FAMILY_HOUSEHOLDS)]
-    assert _history_reads(pb) == [f"year = {season} && status_id = 2" for season in SEASONS]
+    assert _history_reads(pb) == [f"year = {season} && status_id = 2 && retired_at = ''" for season in SEASONS]

@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends
 from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
 
 from api.utils.pb_filters import pb_escape
+from api.utils.retired import LIVE_FILTER
 from bunking.auth_middleware import AuthUser
 from bunking.bunking_validator import BunkingValidator, HistoricalBunkingRecord
 from bunking.config import ConfigLoader
@@ -178,7 +179,7 @@ async def validate_bunking(
         attendees_data = await asyncio.to_thread(
             pb.collection(ATTENDEES).get_full_list,
             query_params={
-                "filter": f"({session_relation_filter}) && year = {ctx.year} && {ACTIVE_ENROLLED_FILTER}",
+                "filter": f"({session_relation_filter}) && year = {ctx.year} && {ACTIVE_ENROLLED_FILTER} && {LIVE_FILTER}",
                 "expand": "session",
             },
         )

@@ -143,7 +143,8 @@ func (r *SessionResolver) personIDsForSession(session string, year int, enrolled
 	if enrolledOnly {
 		filter = fmt.Sprintf("year = %d && status = 'enrolled' && %s", year, sessionFilter)
 	}
-	attendees, err := r.app.FindRecordsByFilter("attendees", filter, "", 0, 0)
+	// NG-02: a retired enrollment names nobody, as a deleted one did not.
+	attendees, err := r.app.FindRecordsByFilter("attendees", liveRowsFilter(filter), "", 0, 0)
 	if err != nil {
 		return nil, fmt.Errorf("querying attendees: %w", err)
 	}
@@ -203,7 +204,8 @@ func (r *SessionResolver) householdIDsForSession(session string, year int, enrol
 	if enrolledOnly {
 		filter = fmt.Sprintf("year = %d && status = 'enrolled' && %s", year, sessionFilter)
 	}
-	attendees, err := r.app.FindRecordsByFilter("attendees", filter, "", 0, 0)
+	// NG-02: a retired enrollment names nobody, as a deleted one did not.
+	attendees, err := r.app.FindRecordsByFilter("attendees", liveRowsFilter(filter), "", 0, 0)
 	if err != nil {
 		return nil, fmt.Errorf("querying attendees: %w", err)
 	}

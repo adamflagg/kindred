@@ -97,7 +97,7 @@ export function useSiblings(
             viewer === 'adult'
               ? buildCamperJourneySessionTypeFilter()
               : buildKidProgramSessionTypeFilter()
-          const enrollmentFilter = `person_id = ${siblingPerson.cm_id} && year = ${currentYear} && status_id = 2 && (${sessionTypeFilter})`
+          const enrollmentFilter = `person_id = ${siblingPerson.cm_id} && year = ${currentYear} && status_id = 2 && retired_at = "" && (${sessionTypeFilter})`
 
           try {
             const attendees = await pb

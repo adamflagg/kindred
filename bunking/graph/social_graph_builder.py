@@ -19,6 +19,7 @@ from api.constants.collections import (
 )
 from api.services.camp_calendar import default_season_year
 from api.utils.pb_filters import pb_escape
+from api.utils.retired import LIVE_FILTER
 from api.utils.session_metrics import get_person_from_expand, get_session_from_expand
 from bunking.graph._types import cast_person
 from bunking.logging_config import get_logger
@@ -225,7 +226,9 @@ class SocialGraphBuilder:
                 f'session.session_type = "{pb_escape(t)}"' for t in sorted(VALID_BUNKING_SESSION_TYPES)
             )
             attendees = self.pb.collection(ATTENDEES).get_full_list(
-                query_params={"filter": f"({clauses}) && year = {year} && status_id = 2 && ({type_clause})"}
+                query_params={
+                    "filter": f"({clauses}) && year = {year} && status_id = 2 && ({type_clause}) && {LIVE_FILTER}"
+                }
             )
         except Exception as e:
             logger.error(f"Error fetching enrolled attendees for staff exclusion: {e}")
@@ -641,7 +644,7 @@ class SocialGraphBuilder:
         """Add all campers as nodes with attributes"""
         # Attendees uses session relation and person_id field
         attendees = self.pb.collection(ATTENDEES).get_full_list(
-            query_params={"filter": f"year = {year} && session.cm_id = {session_cm_id}"}
+            query_params={"filter": f"year = {year} && session.cm_id = {session_cm_id} && {LIVE_FILTER}"}
         )
 
         logger.info(f"Found {len(attendees)} attendees for session {session_cm_id}")

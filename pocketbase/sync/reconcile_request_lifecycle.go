@@ -146,7 +146,8 @@ func reconcileRequestLifecycle(app core.App, year int) (int, error) {
 func loadEnrolledRequesterSessions(app core.App, year int) (map[int]int, error) {
 	attendees, err := app.FindRecordsByFilter(
 		"attendees",
-		fmt.Sprintf("year = %d && status_id = 2", year),
+		// NG-02: synced seasons only, which never retire, but a retired enrollment is not one.
+		liveRowsFilter(fmt.Sprintf("year = %d && status_id = 2", year)),
 		"", 0, 0,
 	)
 	if err != nil {

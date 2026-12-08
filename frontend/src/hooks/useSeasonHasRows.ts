@@ -28,7 +28,7 @@ const SUMMER_CAMP_TYPES = ['main', 'embedded', 'ag', 'quest'] as const
 
 export function seasonRowsFilter(year: number): string {
   const types = SUMMER_CAMP_TYPES.map((t) => `session.session_type = "${t}"`).join(' || ')
-  return `year = ${year} && status_id != 1 && status_id != 512 && (${types})`
+  return `year = ${year} && status_id != 1 && status_id != 512 && retired_at = "" && (${types})`
 }
 
 export interface SeasonRows {

@@ -54,6 +54,10 @@ describe('seasonRowsFilter', () => {
     expect(f).not.toContain('"tli"')
   })
 
+  it('skips attendee rows the sync retired (NG-02): a retired row reads as deleted', () => {
+    expect(f).toContain('retired_at = ""')
+  })
+
   it('leaves out status 1 (none) and 512 (incomplete), but keeps cancelled rows', () => {
     expect(f).toContain('status_id != 1')
     expect(f).toContain('status_id != 512')

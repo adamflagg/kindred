@@ -58,7 +58,7 @@ export function useCamperEnrollment(
       // Query attendees — source of truth for enrollment. Teen programs
       // (scit/tli) are included so a teen-only camper's page loads.
       const attendeeTypeFilter = buildCamperDetailSessionTypeFilter()
-      const filter = `person_id = ${personCmId} && year = ${currentYear} && (${attendeeTypeFilter})`
+      const filter = `person_id = ${personCmId} && year = ${currentYear} && retired_at = "" && (${attendeeTypeFilter})`
 
       const attendees = await pb.collection<AttendeesResponse>('attendees').getFullList({
         filter,

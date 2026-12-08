@@ -24,6 +24,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
 
 from api.utils.pb_filters import pb_escape
+from api.utils.retired import LIVE_FILTER
 from bunking.auth_middleware import AuthUser
 from bunking.config import ConfigLoader
 from bunking.logging_config import get_logger
@@ -699,7 +700,10 @@ async def apply_solver_results(
             attendees = await asyncio.to_thread(
                 pb.collection(ATTENDEES).get_full_list,
                 query_params={
-                    "filter": f'person_id = {person_cm_id} && year = {run_year} && status = "enrolled" && ({session_filter})',
+                    "filter": (
+                        f'person_id = {person_cm_id} && year = {run_year} && status = "enrolled" && ({session_filter})'
+                        f" && {LIVE_FILTER}"
+                    ),
                     "expand": "session",
                 },
             )

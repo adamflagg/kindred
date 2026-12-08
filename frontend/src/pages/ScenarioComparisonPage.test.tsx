@@ -12,6 +12,7 @@ import {
   shouldWarnEnrollmentUnavailable,
   DEFAULT_VIEW_MODE,
   VIEW_MODE_TABS,
+  ENROLLED_ATTENDEES_FILTER,
   type CamperAssignment,
   type ValidationResult,
   type ValidationStatistics,
@@ -609,5 +610,12 @@ describe('shouldWarnEnrollmentUnavailable (#1791 F2)', () => {
 
   it('does not warn when the enrolled query has no error', () => {
     expect(shouldWarnEnrollmentUnavailable(false, 'production', 'scenA')).toBe(false)
+  })
+})
+
+describe('ENROLLED_ATTENDEES_FILTER (NG-02)', () => {
+  it('skips attendee rows the sync retired: a retired row reads as deleted', () => {
+    expect(ENROLLED_ATTENDEES_FILTER).toContain('&& retired_at = ""')
+    expect(ENROLLED_ATTENDEES_FILTER).toContain('status = "enrolled"')
   })
 })

@@ -290,7 +290,8 @@ func (s *CamperDietarySync) loadPersonsWithAttendee(
 ) (map[int]bool, error) {
 	hasAttendee := make(map[int]bool)
 
-	filter := fmt.Sprintf("year = %d", year)
+	// NG-02: a retired enrollment reads as a deleted one did, so it admits nobody.
+	filter := liveRowsFilter(fmt.Sprintf("year = %d", year))
 	page := 1
 	perPage := 500
 

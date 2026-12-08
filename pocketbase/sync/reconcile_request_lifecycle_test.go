@@ -138,6 +138,7 @@ func setupReconcileCollections(t *testing.T, app core.App) {
 	}
 
 	attendeesCol := core.NewBaseCollection("attendees")
+	attendeesCol.Fields.Add(&core.DateField{Name: retiredAtField}) // migration 1500000265 (NG-02)
 	attendeesCol.Fields.Add(&core.NumberField{Name: "person_id", Required: true})
 	attendeesCol.Fields.Add(&core.NumberField{Name: "status_id", Required: true})
 	attendeesCol.Fields.Add(&core.NumberField{Name: "year", Required: true})

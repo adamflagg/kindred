@@ -217,7 +217,8 @@ func (s *BunkRequestsSync) loadValidPersonIDs() error {
 	// Query enrolled attendees with person relations
 	records, err := s.App.FindRecordsByFilter(
 		"attendees",
-		fmt.Sprintf("year = %d && status = 'enrolled' && person != ''", currentYear),
+		// NG-02: synced seasons only, which never retire, but a retired enrollment is not one.
+		liveRowsFilter(fmt.Sprintf("year = %d && status = 'enrolled' && person != ''", currentYear)),
 		"",
 		0,
 		0,

@@ -219,7 +219,8 @@ func (s *BunkAssignmentsSync) loadMappings() error {
 
 	// Load person enrollments: personCMID -> list of sessionCMIDs they're enrolled in
 	// This is the source of truth for which session a person belongs to
-	attendeeFilter := fmt.Sprintf("year = %d && status_id = 2", year)
+	// NG-02: a retired enrollment places nobody, as a deleted one did not.
+	attendeeFilter := liveRowsFilter(fmt.Sprintf("year = %d && status_id = 2", year))
 	if err := s.PaginateRecords("attendees", attendeeFilter, func(record *core.Record) error {
 		personCMID := 0
 		sessionCMID := 0

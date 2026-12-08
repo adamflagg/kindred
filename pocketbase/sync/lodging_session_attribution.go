@@ -242,7 +242,8 @@ func buildSessionIndexes(
 		}
 	}
 
-	filter := fmt.Sprintf("year = %d && status_id = %d", year, statusIDActiveEnrolled)
+	// NG-02: a retired enrollment places nobody at a weekend, as a deleted one did not.
+	filter := liveRowsFilter(fmt.Sprintf("year = %d && status_id = %d", year, statusIDActiveEnrolled))
 	attendees, err := findAllRecords(app, "attendees", filter)
 	if err != nil {
 		return sessionIndexes{}, err
