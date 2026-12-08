@@ -655,10 +655,32 @@ def test_incentive_money_in_no_group_is_tallied_there() -> None:
         _inputs(
             grants=(
                 GrantMoney("ungrouped incentive", 1000001, EMMA, None, Decimal(250)),
+                GrantMoney("ungrouped incentive", 1000002, LIAM, None, Decimal(40)),
                 GrantMoney("ungrouped grant", 1000002, LIAM, None, Decimal(90)),
             ),
             incentive_sources=frozenset({"ungrouped incentive"}),
         )
     )
-    assert (column.not_in_group.outside, column.not_in_group.incentive) == (Decimal(340), Decimal(250))
+    assert (column.not_in_group.outside, column.not_in_group.incentive) == (Decimal(380), Decimal(290))
     assert _camp(column).incentive_awards == Decimal(0)
+
+
+def test_a_cancelled_request_in_no_group_is_counted_by_its_reason_there() -> None:
+    """D158: every cancelled aid request counts by reason, the ones no group holds too (in no group's own tally)."""
+    column = development_column(
+        _inputs(
+            requests=(
+                req(
+                    "reqolivia000001",
+                    rnd(1, ask="900"),
+                    person=OLIVIA,
+                    household=1000004,
+                    pool=NOT_REPORTED,
+                    standing="cancelled",
+                    reason="schedule",
+                ),
+            )
+        )
+    )
+    assert column.not_in_group.cancelled_by_reason == {"schedule": 1}
+    assert _camp(column).cancelled_by_reason == {}
