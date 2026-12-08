@@ -207,6 +207,32 @@ describe('listCabinConflicts', () => {
       },
     ])
   })
+
+  it('splits a long id list so no filter passes the server limits', async () => {
+    // PocketBase refuses a filter over 3,500 characters or 200 expressions.
+    const many = Array.from({ length: 250 }, (_, i) => ({
+      ...ROW,
+      id: `c${String(i)}`,
+      person_cm_id: 1000000 + i,
+    }))
+    getFullList.mockImplementation((options: { filter?: string; fields?: string }) => {
+      if (options.filter?.includes('kind = "cabin_conflict"')) return Promise.resolve(many)
+      if (!options.fields?.includes('first_name')) return Promise.resolve([])
+      const ids = [...(options.filter ?? '').matchAll(/cm_id = (\d+)/g)].map((m) => Number(m[1]))
+      return Promise.resolve(
+        ids.map((cmId) => ({ cm_id: cmId, first_name: 'Adult', last_name: String(cmId) }))
+      )
+    })
+
+    const rows = await listCabinConflicts(2026)
+
+    for (const [options] of getFullList.mock.calls as Array<[{ filter?: string }]>) {
+      expect(options.filter?.length ?? 0).toBeLessThanOrEqual(3500)
+      expect((options.filter?.match(/ = /g) ?? []).length).toBeLessThan(200)
+    }
+    expect(rows).toHaveLength(250)
+    expect(rows.every((row) => row.adultName === `Adult ${String(row.personCmId)}`)).toBe(true)
+  })
 })
 
 describe('dismissCabinConflict', () => {

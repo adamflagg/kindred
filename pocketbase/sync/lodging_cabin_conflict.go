@@ -28,16 +28,34 @@ import (
 // board's household join uses. Another Adult Reg member of the household is
 // not a family: two Adult Reg adults alone share an own card.
 
-// deferToFamilyCard reports whether this attributed person value belongs to an
-// Adult Reg adult on their family's card at that weekend. When it does, the
-// caller writes nothing for it: this function has already compared it with the
-// family's placement and queued a cabin_conflict when they disagree.
+// familyCardOutcome is what deferToFamilyCard found for one attributed person
+// value.
+type familyCardOutcome int
+
+const (
+	// ownCard: not an Adult Reg adult on their family's card at that weekend.
+	// The caller writes the value as before.
+	ownCard familyCardOutcome = iota
+	// familyCardCompared: on the family's card, and compared with the family's
+	// placement -- the same cabin, or a cabin_conflict queued. Nothing to write.
+	familyCardCompared
+	// familyCardUncompared: on the family's card, or possibly so, but not
+	// compared: the string does not resolve, or a read failed. Nothing to write,
+	// and the person's existing conflict rows are held as they are.
+	familyCardUncompared
+)
+
+// deferToFamilyCard decides whether this attributed person value belongs to an
+// Adult Reg adult on their family's card at that weekend. For anything but
+// ownCard the caller writes nothing: this function has already compared the
+// value with the family's placement and queued a cabin_conflict when they
+// disagree, or held the person's conflicts when it could not compare.
 //
 // An unresolved string is not compared. Its unresolved_alias row is already
 // queued; once staff map it, the alias replay runs this same comparison.
-func (s *LodgingAssignmentsSync) deferToFamilyCard(in *ingestContext, res AliasResolution, attr Attribution) bool {
+func (s *LodgingAssignmentsSync) deferToFamilyCard(in *ingestContext, res AliasResolution, attr Attribution) familyCardOutcome {
 	if in.PersonCMID == 0 {
-		return false
+		return ownCard
 	}
 	sessionCMID := attr.SessionCMID()
 	householdCMID, joins, err := s.familyAtWeekend(in.PersonCMID, sessionCMID, in.Year)
@@ -50,13 +68,15 @@ func (s *LodgingAssignmentsSync) deferToFamilyCard(in *ingestContext, res AliasR
 			"person_cm_id", in.PersonCMID, "session_cm_id", sessionCMID, "error", err)
 		s.Stats.Errors++
 		s.recordWriteFailure(in)
-		return true
+		s.issues.HoldConflictsFor(in.PersonCMID)
+		return familyCardUncompared
 	}
 	if !joins {
-		return false
+		return ownCard
 	}
 	if !res.Resolved {
-		return true
+		s.issues.HoldConflictsFor(in.PersonCMID)
+		return familyCardUncompared
 	}
 
 	familyUnits, found, err := s.householdPlacementUnits(householdCMID, sessionCMID, in.Year)
@@ -65,10 +85,11 @@ func (s *LodgingAssignmentsSync) deferToFamilyCard(in *ingestContext, res AliasR
 			"household_cm_id", householdCMID, "session_cm_id", sessionCMID, "error", err)
 		s.Stats.Errors++
 		s.recordWriteFailure(in)
-		return true
+		s.issues.HoldConflictsFor(in.PersonCMID)
+		return familyCardUncompared
 	}
 	if found && !unitsChanged(familyUnits, s.placementFor(res)) {
-		return true
+		return familyCardCompared
 	}
 	s.issues.Record(Issue{
 		Kind:           issueCabinConflict,
@@ -79,7 +100,7 @@ func (s *LodgingAssignmentsSync) deferToFamilyCard(in *ingestContext, res AliasR
 		PersonCMID:     in.PersonCMID,
 		CandidateCMIDs: []int{sessionCMID},
 	})
-	return true
+	return familyCardCompared
 }
 
 // familyAtWeekend returns the person's household, and whether that household

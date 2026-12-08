@@ -589,6 +589,9 @@ func (s *LodgingAssignmentsSync) ingestValue(in *ingestContext) {
 		attr = AttributeSession(in.Candidates, in.LastUpdated)
 	}
 	if attr.Reason != attrSingleSession {
+		// No weekend, so no comparison with a family's cabin either: the
+		// person's cabin_conflict rows are left as they are (OD-52).
+		s.issues.HoldConflictsFor(in.PersonCMID)
 		s.issues.Record(Issue{
 			Kind:             attr.Reason,
 			RawValue:         in.Raw,
@@ -602,7 +605,7 @@ func (s *LodgingAssignmentsSync) ingestValue(in *ingestContext) {
 		return // flag, do not guess (spec 3.6)
 	}
 
-	if s.deferToFamilyCard(in, res, attr) {
+	if s.deferToFamilyCard(in, res, attr) != ownCard {
 		return // on the family's card; see lodging_cabin_conflict.go
 	}
 	s.writeAttributed(in, res, attr)
@@ -687,10 +690,16 @@ func (s *LodgingAssignmentsSync) ingestFromHistory(in *ingestContext, weekends [
 			one.fromHistory = true
 			res := s.resolveObserved(&one)
 			attr := Attribution{SessionID: w.Window.ID, Candidates: in.Candidates, Reason: attrSingleSession}
-			if s.deferToFamilyCard(&one, res, attr) {
+			switch s.deferToFamilyCard(&one, res, attr) {
+			case familyCardCompared:
 				// On the family's card: the family's placement answers this
-				// weekend, so it is neither placed nor unplaced for this party.
+				// weekend as surely as a placement of their own would.
+				answer.OnFamilyCard = append(answer.OnFamilyCard, w.Window)
 				continue
+			case familyCardUncompared:
+				answer.Unplaced = append(answer.Unplaced, w.Window)
+				continue
+			case ownCard:
 			}
 			if s.writeAttributed(&one, res, attr) {
 				answer.Placed = append(answer.Placed, w.Window)
@@ -699,7 +708,7 @@ func (s *LodgingAssignmentsSync) ingestFromHistory(in *ingestContext, weekends [
 			}
 		}
 	}
-	if len(answer.Placed) > 0 {
+	if len(answer.Placed) > 0 || len(answer.OnFamilyCard) > 0 {
 		s.issues.Answer(answer)
 	}
 }

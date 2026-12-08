@@ -451,6 +451,33 @@ function anyOf(field: string, ids: readonly number[]): string {
 }
 
 /**
+ * PocketBase refuses a filter over 3,500 characters or 200 expressions, so an
+ * id lookup is split into requests of this many ids (about 2,000 characters
+ * with eight-digit CampMinder ids).
+ */
+const IDS_PER_LOOKUP = 100
+
+/** Reads `collection` for `ids` in one season, IDS_PER_LOOKUP ids at a time. */
+async function listByCmIds<T>(
+  collection: string,
+  year: number,
+  ids: readonly number[],
+  fields: string
+): Promise<T[]> {
+  const out: T[] = []
+  for (let start = 0; start < ids.length; start += IDS_PER_LOOKUP) {
+    const batch = ids.slice(start, start + IDS_PER_LOOKUP)
+    out.push(
+      ...(await pb.collection(collection).getFullList<T>({
+        filter: `year = ${String(year)} && (${anyOf('cm_id', batch)})`,
+        fields,
+      }))
+    )
+  }
+  return out
+}
+
+/**
  * The open cabin conflicts for one season (OD-52): an Adult Reg adult on their
  * family's card whose CampMinder cabin is not the family's at that weekend.
  *
@@ -468,21 +495,18 @@ export async function listCabinConflicts(year: number): Promise<CabinConflictIte
   const personIds = [...new Set(rows.map((row) => row.person_cm_id))]
   const sessionIds = [...new Set(rows.flatMap((row) => row.candidate_session_cm_ids))]
 
-  const people = await pb
-    .collection('persons')
-    .getFullList<{ cm_id: number; first_name: string; last_name: string }>({
-      filter: `year = ${String(year)} && (${anyOf('cm_id', personIds)})`,
-      fields: 'cm_id,first_name,last_name',
-    })
-  const sessions =
-    sessionIds.length === 0
-      ? []
-      : await pb
-          .collection('camp_sessions')
-          .getFullList<{ cm_id: number; name: string; session_type: string }>({
-            filter: `year = ${String(year)} && (${anyOf('cm_id', sessionIds)})`,
-            fields: 'cm_id,name,session_type',
-          })
+  const people = await listByCmIds<{ cm_id: number; first_name: string; last_name: string }>(
+    'persons',
+    year,
+    personIds,
+    'cm_id,first_name,last_name'
+  )
+  const sessions = await listByCmIds<{ cm_id: number; name: string; session_type: string }>(
+    'camp_sessions',
+    year,
+    sessionIds,
+    'cm_id,name,session_type'
+  )
 
   const nameOf = new Map(
     people.map((p) => [p.cm_id, `${p.first_name} ${p.last_name}`.trim()] as const)

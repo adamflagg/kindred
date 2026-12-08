@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/core"
 )
 
@@ -369,5 +370,159 @@ func TestCabinConflict_ReplayRefusesTheRow(t *testing.T) {
 	}
 	if !reloaded.GetBool("is_resolved") {
 		t.Error("the dismissed row was reopened")
+	}
+}
+
+// setRecordValue rewrites one custom value's string, as a CampMinder edit
+// reaching the next sync would.
+func setRecordValue(t *testing.T, app core.App, collection, id, value string) {
+	t.Helper()
+	rec, err := app.FindRecordById(collection, id)
+	if err != nil {
+		t.Fatalf("find %s %s: %v", collection, id, err)
+	}
+	rec.Set("value", value)
+	if err := app.Save(rec); err != nil {
+		t.Fatalf("save %s %s: %v", collection, id, err)
+	}
+}
+
+// dismissIssue ticks a queue row the way the Cabin conflicts list does.
+func dismissIssue(t *testing.T, app core.App, id string) {
+	t.Helper()
+	rec, err := app.FindRecordById("lodging_ingest_issues", id)
+	if err != nil {
+		t.Fatalf("find issue: %v", err)
+	}
+	rec.Set("is_resolved", true)
+	if err := app.Save(rec); err != nil {
+		t.Fatalf("dismiss: %v", err)
+	}
+}
+
+// A dismissal answers the conflict staff saw. Once that conflict goes away, a
+// later one between the same values is new, and staff must see it.
+func TestCabinConflict_ADismissedConflictThatWentAwayReopensWhenItReturns(t *testing.T) {
+	t.Parallel()
+	app := newSyncTestApp(t)
+	f := seedLikeForLike(t, app)
+	hh, _, _ := seedFamilyWithGrandparentAtFC3(t, app, &f, "", histCabinB)
+	householdValue := addHouseholdValue(t, app, hh, f.householdDef, histCabinA, lflBeforeFC1, 2026)
+
+	runLodgingSync(t, app, 2026, false)
+	first := assertOneCabinConflict(t, app, histCabinB)
+	dismissIssue(t, app, first.Id)
+
+	// The family moves to the grandparent's cabin: the conflict is gone.
+	setRecordValue(t, app, "household_custom_values", householdValue, histCabinB)
+	runLodgingSync(t, app, 2026, false)
+	assertNoCabinConflict(t, app)
+
+	// The family moves again; the grandparent's value is still Cabin B.
+	setRecordValue(t, app, "household_custom_values", householdValue, lflCabinC)
+	runLodgingSync(t, app, 2026, false)
+	reopened := assertOneCabinConflict(t, app, histCabinB)
+	if reopened.Id != first.Id {
+		t.Errorf("a second row was written, want the dismissed one reopened")
+	}
+}
+
+// A dismissal names the weekends it was about. The same string conflicting at
+// a weekend the row did not name is a new conflict.
+func TestCabinConflict_ADismissedConflictReopensAtANewWeekend(t *testing.T) {
+	t.Parallel()
+	app := newSyncTestApp(t)
+	f := seedLikeForLike(t, app)
+	_, gp, _ := seedFamilyWithGrandparentAtFC3(t, app, &f, histCabinA, histCabinB)
+	addValueHistoryRow(t, app, cmIDFamilyCampCabin, ccHousehold, 0,
+		"", histCabinA, lflBeforeFC1, "2026-05-11 10:00:00.000Z", true)
+	addValueHistoryRow(t, app, cmIDReportableFamilyCampCabin, 0, ccGrandparent,
+		"", histCabinB, lflBeforeFC1, "2026-05-11 10:00:00.000Z", true)
+
+	runLodgingSync(t, app, 2026, false)
+	first := assertOneCabinConflict(t, app, histCabinB)
+	dismissIssue(t, app, first.Id)
+
+	// The family and the grandparent add the first weekend too.
+	family, err := app.FindRecordsByFilter("persons", "cm_id >= 5401 && cm_id <= 5404", "", 0, 0)
+	if err != nil || len(family) != 4 {
+		t.Fatalf("find family: %d rows, %v", len(family), err)
+	}
+	for _, p := range family {
+		addAttendee(t, app, p.Id, f.fc1, p.GetInt("cm_id"), statusIDActiveEnrolled, 2026)
+	}
+	addAttendee(t, app, gp, f.ar1, ccGrandparent, statusIDActiveEnrolled, 2026)
+
+	runLodgingSync(t, app, 2026, false)
+	rows := issuesOfKind(t, app, issueCabinConflict)
+	if len(rows) != 1 {
+		t.Fatalf("cabin_conflict rows = %d, want 1", len(rows))
+	}
+	if rows[0].GetBool("is_resolved") {
+		t.Error("the row stayed dismissed although the conflict now also stands at Family Camp 1")
+	}
+}
+
+// "Not observed" closes a conflict only when the comparison could run. A value
+// whose alias no longer resolves was not compared, so its row stays open.
+func TestCabinConflict_AValueThatNoLongerResolvesLeavesTheRowOpen(t *testing.T) {
+	t.Parallel()
+	app := newSyncTestApp(t)
+	f := seedLikeForLike(t, app)
+	seedFamilyWithGrandparentAtFC3(t, app, &f, histCabinA, histCabinB)
+
+	runLodgingSync(t, app, 2026, false)
+	assertOneCabinConflict(t, app, histCabinB)
+
+	alias, err := app.FindFirstRecordByFilter("lodging_unit_aliases", "alias_string = {:s}",
+		dbx.Params{"s": histCabinB})
+	if err != nil {
+		t.Fatalf("find alias: %v", err)
+	}
+	if err := app.Delete(alias); err != nil {
+		t.Fatalf("delete alias: %v", err)
+	}
+	runLodgingSync(t, app, 2026, false)
+
+	assertOneCabinConflict(t, app, histCabinB)
+}
+
+// History splitting a joined grandparent's value across two weekends answers
+// the "which weekend?" question even though the family's card takes both: the
+// open ambiguous_session row for them closes.
+func TestCabinConflict_HistoryOnTheFamilyCardAnswersTheWeekendQuestion(t *testing.T) {
+	t.Parallel()
+	app := newSyncTestApp(t)
+	f := seedLikeForLike(t, app)
+	hh := addHousehold(t, app, ccHousehold, 2026)
+	addFamilyOfFour(t, app, hh, ccHousehold, 5401, f.fc1, f.fc3)
+	gp := addPerson(t, app, ccGrandparent, ccHousehold, 2026, hh)
+	addAttendee(t, app, gp, f.ar1, ccGrandparent, statusIDActiveEnrolled, 2026)
+	addAttendee(t, app, gp, f.ar3, ccGrandparent, statusIDActiveEnrolled, 2026)
+	addValueHistoryRow(t, app, cmIDFamilyCampCabin, ccHousehold, 0,
+		"", histCabinA, lflBeforeFC1, "2026-05-11 10:00:00.000Z", true)
+	addHouseholdValue(t, app, hh, f.householdDef, histCabinA, lflBeforeFC1, 2026)
+	addValueHistoryRow(t, app, cmIDReportableFamilyCampCabin, 0, ccGrandparent,
+		"", histCabinA, lflBeforeFC1, "2026-05-11 10:00:00.000Z", true)
+	addPersonValue(t, app, gp, f.personDef, histCabinA, lflBeforeFC1, 2026)
+	ambiguous := seedIssue(t, app, map[string]any{
+		"kind": issueAmbiguousSession, "raw_value": histCabinA,
+		"source_field": fieldNameReportableFamilyCampCabin, "year": 2026,
+		"is_resolved": false, "person_cm_id": ccGrandparent,
+	})
+
+	runLodgingSync(t, app, 2026, false)
+
+	assertLflPlacements(t, lflPlacements(t, app), map[lflParty]string{
+		{ccHousehold, 0, cmIDFamilyCamp1}: f.unitA,
+		{ccHousehold, 0, lflFC3CMID}:      f.unitA,
+	})
+	assertNoCabinConflict(t, app)
+	row, err := app.FindRecordById("lodging_ingest_issues", ambiguous)
+	if err != nil {
+		t.Fatalf("reload: %v", err)
+	}
+	if !row.GetBool("is_resolved") {
+		t.Error("the grandparent's ambiguous_session row is still open; history answered it")
 	}
 }
