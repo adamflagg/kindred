@@ -22,7 +22,7 @@ export function RetiredMark({
     <span
       data-testid="retired-mark"
       className={dark ? RETIRED_PILL_DARK : RETIRED_PILL}
-      title={`${words}. The dashboard keeps the record for history. If CampMinder sends it again, it comes back on its own the next night.`}
+      title={`${words}. The dashboard keeps the record for history. If CampMinder sends it again, it comes back on its own the next time the dashboard reads that season from CampMinder.`}
     >
       {words}
     </span>

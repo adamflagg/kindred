@@ -160,11 +160,10 @@ function enrollmentRows(a: DrilldownAttendee): DrilldownAttendee[] {
 }
 
 /**
- * OD-08: the marks for the row's sessions CampMinder no longer returns, under the Session cell. A row of one session
- * needs only the mark; a row of several names which, since the mark's words do not.
+ * OD-08: the marks for a cell's sessions CampMinder no longer returns, under the Session or Enrolled In cell. A cell
+ * of one session needs only the mark; a cell of several names which, since the mark's words do not.
  */
-function RetiredSessionMarks({ attendee }: { attendee: DrilldownAttendee }) {
-  const sessions = attendee.sessions ?? []
+function RetiredSessionMarks({ sessions }: { sessions: readonly DrilldownSession[] }) {
   const retired = sessions.filter((s) => isRetired(s.retired_at))
   if (retired.length === 0) return null
   return (
@@ -649,7 +648,7 @@ export function DrillDownModal({
       </td>
       <td className="text-foreground px-4 py-3 whitespace-nowrap">
         {getSessionDisplay(attendee)}
-        <RetiredSessionMarks attendee={attendee} />
+        <RetiredSessionMarks sessions={attendee.sessions ?? []} />
       </td>
       {isWaitlistDrilldown && (
         <td
@@ -657,6 +656,7 @@ export function DrillDownModal({
           title={getEnrolledDisplay(attendee)}
         >
           {getEnrolledDisplay(attendee)}
+          <RetiredSessionMarks sessions={attendee.enrolled_sessions ?? []} />
         </td>
       )}
       {isWaitlistDrilldown && (
@@ -672,6 +672,7 @@ export function DrillDownModal({
               DNR
             </span>
           )}
+          <RetiredSessionMarks sessions={attendee.enrolled_sessions ?? []} />
         </td>
       )}
       {isCancellationSpecial && (
@@ -681,6 +682,7 @@ export function DrillDownModal({
             title={getEnrolledDisplay(attendee)}
           >
             {getEnrolledDisplay(attendee)}
+            <RetiredSessionMarks sessions={attendee.enrolled_sessions ?? []} />
           </td>
           <td className="text-foreground px-4 py-3 whitespace-nowrap">
             {formatDay(attendee.effective_date)}

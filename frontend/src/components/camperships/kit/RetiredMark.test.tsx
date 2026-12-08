@@ -61,6 +61,9 @@ describe('RetiredMark (OD-08)', () => {
     const title = screen.getByTestId('retired-mark').getAttribute('title') ?? ''
     expect(title).toContain('No longer in CampMinder since Nov 3, 2026')
     expect(title).toMatch(/comes back on its own/i)
+    // An older season re-reads CampMinder weekly, not nightly, so the words promise no particular night.
+    expect(title).not.toMatch(/next night/i)
+    expect(title).toMatch(/next time the dashboard reads that season from CampMinder/i)
   })
 
   it('is not a link: there is nothing to open', () => {

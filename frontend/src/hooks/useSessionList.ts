@@ -9,6 +9,7 @@ interface RawSession {
   cm_id: number
   name: string
   year: number
+  retired_at?: string
 }
 
 interface RawAttendee {
@@ -21,14 +22,16 @@ export interface SessionListItem {
   name: string
   year: number
   attendee_count: number
+  /** '' while CampMinder still returns the session (PERSON-RETIRE, OD-08). */
+  retired_at: string
 }
 
 // The solver session list mirrors the bunking board's SessionList — only main +
 // embedded sessions, sorted by start_date then cm_id. AG sessions roll up into
 // their parent main session at solve time (the solver fetches the parent and
 // pulls its AG children via parent_id), so AG entries don't need their own row.
-// It only offers sessions to pick (solver debug, Pre-validate), so a session CampMinder no longer returns is
-// hidden at the read (PERSON-RETIRE, OD-08 "the mix"; utils/retired.ts).
+// It is also Pre-validate's cm_id -> name lookup, so a session CampMinder no longer returns is KEPT and carries
+// its stamp; the solver debug pickers hide it where they draw options (PERSON-RETIRE, OD-08 "the mix").
 export function useSessionList() {
   const year = useYear()
   return useQuery<SessionListItem[]>({
@@ -36,7 +39,7 @@ export function useSessionList() {
     queryFn: async () => {
       const [sessions, attendees] = await Promise.all([
         pb.collection('camp_sessions').getFullList({
-          filter: `year = ${year} && (session_type = "main" || session_type = "embedded") && retired_at = ""`,
+          filter: `year = ${year} && (session_type = "main" || session_type = "embedded")`,
           sort: 'start_date,cm_id',
         }),
         pb.collection('attendees').getFullList({
@@ -56,6 +59,7 @@ export function useSessionList() {
         name: r.name,
         year: r.year,
         attendee_count: countsBySession[r.id] ?? 0,
+        retired_at: r.retired_at ?? '',
       }))
     },
   })

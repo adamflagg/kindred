@@ -14,6 +14,7 @@ import { useSolverRuns } from '../../../hooks/useSolverRuns'
 import { solverService } from '../../../services/solver'
 import { downloadJson } from '../../../utils/jsonExport'
 import { queryKeys, type SolverRunsFilters } from '../../../utils/queryKeys'
+import { liveOnly } from '../../../utils/retired'
 
 import { DrillDownDrawer } from './DrillDownDrawer'
 import { PinnedComparisonPanel } from './PinnedComparisonPanel'
@@ -41,6 +42,8 @@ export default function SolverDebugPage() {
   const [activeSweepId, setActiveSweepId] = useState<string | null>(null)
 
   const sessions = useSessionList()
+  // The pickers below offer only live sessions (PERSON-RETIRE, OD-08 "the mix"); the run lookup keeps every one.
+  const pickableSessions = useMemo(() => liveOnly(sessions.data ?? []), [sessions.data])
   const scenarios = useScenarioList()
   const year = useYear()
   const { fetchWithAuth } = useApiWithAuth()
@@ -263,7 +266,7 @@ export default function SolverDebugPage() {
       ) : null}
 
       <SweepPanel
-        sessions={sessions.data ?? []}
+        sessions={pickableSessions}
         scenarios={scenarios.data ?? []}
         onRunSweep={handleRunSweep}
         onCancelSweep={(id) => cancelSweep.mutate(id)}
@@ -296,7 +299,7 @@ export default function SolverDebugPage() {
         onFiltersChange={setFilters}
         visibleColumns={visibleColumns}
         onColumnsChange={handleColumnsChange}
-        sessions={sessions.data ?? []}
+        sessions={pickableSessions}
         availableSweeps={availableSweeps}
         onExport={handleExport}
       />

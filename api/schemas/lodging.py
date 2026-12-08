@@ -198,6 +198,10 @@ class WeekendSessionSummary(BaseModel):
     # Only Male is published: GenderID 0 is Female AND the stored default for
     # an unset number, so a "female" flag could not tell the two apart.
     male_only: bool = False
+    # When the nightly sync found CampMinder no longer returns this weekend (OD-08), or ""
+    # when it is live. The list keeps a retired weekend so its link and every sibling's slug
+    # hold; the frontend hides it only in the weekend switcher.
+    retired_at: str = ""
 
     # When CampMinder was last read for THIS weekend, RFC3339, or "" when that
     # cannot be answered (kindred#2617).

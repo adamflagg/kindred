@@ -468,6 +468,16 @@ def test_an_unmapped_session_is_an_error_never_a_silent_zero() -> None:
     assert report.errors[0].session_cm_ids == [1000999]
 
 
+def test_a_retired_unmapped_session_does_not_block_the_rules() -> None:
+    """OD-08: CampMinder no longer returns the session, so Programs and costs hides its row. Validation must not
+    then demand a repair staff can no longer make (scan on #3431)."""
+    retired = SessionRef(cm_id=1000999, session_type="hebrew", retired_at="2026-11-30 00:00:00.000Z")
+    report = validate_rules(fictional_rules(), _context(retired))
+    assert "unmapped_session" not in {e.code for e in report.errors}
+    live = SessionRef(cm_id=1000998, session_type="hebrew")
+    assert [e.session_cm_ids for e in validate_rules(fictional_rules(), _context(retired, live)).errors] == [[1000998]]
+
+
 def test_a_session_type_maps_a_session_no_program_lists() -> None:
     report = validate_rules(fictional_rules(), _context(SessionRef(cm_id=1000777, session_type="main")))
     assert report.ok

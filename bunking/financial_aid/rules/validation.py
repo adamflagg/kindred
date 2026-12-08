@@ -96,6 +96,9 @@ class SessionRef(BaseModel):
     name: str | None = None
     # camp_sessions.parent_id: an AG session's main session (spec §8). None when it has none.
     parent_id: int | None = None
+    # camp_sessions.retired_at (OD-08): set when CampMinder no longer returns the session. Programs and costs hides a
+    # retired session's row, so validation does not ask staff to group it. None or "" when live.
+    retired_at: str | None = None
 
 
 def _ag_children(context: ValidationContext | None) -> frozenset[int]:
@@ -585,7 +588,8 @@ def _check_programs(rules: AidRules, context: ValidationContext | None, issues: 
         )
         return
     refs = {r.cm_id: r for r in context.sessions}
-    skip = _not_running(rules, context)
+    # A retired session (OD-08) has no row to repair it on, so it never blocks the rules.
+    skip = _not_running(rules, context) | {r.cm_id for r in context.sessions if r.retired_at}
     for ref in context.sessions:
         if ref.cm_id in skip:
             continue

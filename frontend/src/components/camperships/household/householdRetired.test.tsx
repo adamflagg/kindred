@@ -15,6 +15,7 @@ import { HouseholdCards } from './HouseholdCards'
 import { historyLines, lineText, whoWords } from './historyWords'
 import { GrantsPostingsPanel, HistoryPanel, IncomePanel, LinksPanel } from './HouseholdSections'
 import { RequestCard } from './RequestCard'
+import { RetiredNote } from './RetiredNote'
 import { GROSS_CONFLICT, income, plainAnswers, TWO_HOUSEHOLD_PAGE } from './sectionsFixtures'
 
 // Midday UTC, so the camp-time day is the same Nov 3 (the mark reads the day on camp time).
@@ -95,6 +96,23 @@ describe('household cards, adults and linked households (OD-08)', () => {
     expect(mark).toHaveTextContent(WORDS)
     expect(mark.parentElement).toHaveTextContent(/Samuel Johnson/)
     expect(screen.getAllByTestId('retired-mark')).toHaveLength(2)
+  })
+
+  it("writes a retired adult's name in cream ink on the dark band, not the page's dark text", () => {
+    const adults = [
+      {
+        cm_id: 9400001,
+        name: 'Samuel Johnson',
+        retired_at: STAMP,
+        role: 1,
+        role_label: 'Primary parent',
+        is_guardian: true,
+      },
+    ] as unknown as Parameters<typeof RetiredNote>[0]['adults']
+    const { rerender } = render(<RetiredNote retiredAt="" adults={adults} dark />)
+    expect(screen.getByText('Samuel Johnson')).toHaveClass('text-[#f3efe6]')
+    rerender(<RetiredNote retiredAt="" adults={adults} />)
+    expect(screen.getByText('Samuel Johnson')).not.toHaveClass('text-[#f3efe6]')
   })
 
   it('marks only the household when the household itself is retired, not each of its adults again', () => {

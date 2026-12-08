@@ -1,14 +1,16 @@
 /**
  * PERSON-RETIRE (owner ruling OD-08 = a, "the mix"): Analytics' session picker hides a session CampMinder no longer
- * returns, while the context's full list keeps it, so a ?session= link to it still names it and compare-year mapping
- * still finds it.
+ * returns. The context's lists keep it: Staff Analysis and Bunk Retention date their columns from `campSessions`,
+ * a ?session= link still names it, and compare-year mapping still finds it. Only the picker filters (scan on #3431).
  */
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
 import { MetricsSessionProvider } from './MetricsSessionContext'
+import { MetricsSessionSelector } from '../components/metrics/MetricsSessionSelector'
 import { useMetricsSession } from '../hooks/useMetricsSession'
 import { CurrentYearContext, type CurrentYearContextType } from '../hooks/useCurrentYear'
 
@@ -92,6 +94,7 @@ function renderAt(path: string) {
         <CurrentYearContext value={year}>
           <MetricsSessionProvider>
             <Probe />
+            <MetricsSessionSelector />
           </MetricsSessionProvider>
         </CurrentYearContext>
       </MemoryRouter>
@@ -100,13 +103,23 @@ function renderAt(path: string) {
 }
 
 describe('MetricsSessionContext retired sessions (OD-08)', () => {
-  it('offers no retired session in the picker groups, but keeps it in the full list', () => {
+  it('keeps a retired session in the shared lists, which also date and order report columns', () => {
     renderAt('/analytics/registration')
     expect(screen.getByTestId('all')).toHaveTextContent('1001,1002,2001,2002,3001')
-    expect(screen.getByTestId('camp')).toHaveTextContent(/^1001$/)
-    expect(screen.getByTestId('quest')).toHaveTextContent(/^2001$/)
-    expect(screen.getByTestId('teen')).toBeEmptyDOMElement()
-    expect(screen.getByTestId('duration')).toHaveTextContent(/^1001$/)
+    expect(screen.getByTestId('camp')).toHaveTextContent(/^1001,1002$/)
+    expect(screen.getByTestId('quest')).toHaveTextContent(/^2001,2002$/)
+    expect(screen.getByTestId('teen')).toHaveTextContent(/^3001$/)
+  })
+
+  it('offers no retired session in the picker', async () => {
+    renderAt('/analytics/registration')
+    await userEvent.click(screen.getByRole('button'))
+    const options = (await screen.findAllByRole('option')).map((o) => o.textContent)
+    expect(options.some((o) => o.includes('Session 2'))).toBe(true)
+    expect(options.some((o) => o.includes('Quest 1'))).toBe(true)
+    expect(options.some((o) => o.includes('Session 3b'))).toBe(false)
+    expect(options.some((o) => o.includes('Quest 2'))).toBe(false)
+    expect(options.some((o) => o.includes('SCIT'))).toBe(false)
   })
 
   it('still names a retired session reached by a ?session= link', () => {

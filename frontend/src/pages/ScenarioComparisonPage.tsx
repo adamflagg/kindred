@@ -312,6 +312,8 @@ export default function ScenarioComparisonPage() {
         end_date: s.end_date,
         year: s.year,
         parent_id: s.parent_id,
+        // Carried so a reader sharing this cache key (Process Requests' picker) can hide a retired session.
+        retired_at: s.retired_at,
       })) as Session[]
     },
     ...syncDataOptions,

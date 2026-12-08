@@ -509,8 +509,12 @@ nightly sync stops deleting what CampMinder stops returning.
 
 - **Hidden where staff choose something**, and search says nothing about a hidden match: session
   pickers and dropdowns (`liveOnly` in `frontend/src/utils/retired.ts`), the Camperships household
-  search and `/` jump index, bunk-request name matching (`PersonRepository`), the weekend session
-  list and the Jotform admin tabs. A read of one record by id is never filtered.
+  search and `/` jump index, bunk-request name matching (`PersonRepository`), the weekend switcher
+  and the Jotform admin tabs. A read of one record by id is never filtered. A list other screens
+  also look sessions up in stays whole and is filtered only where the options are drawn: the
+  weekend list (a retired weekend still opens from its link and is marked on the lander), the
+  sessions cache, Analytics' session groups, the solver session list and last year's sessions in
+  Populate from previous year. Aid rules validation does not ask staff to group a retired session.
 - **Marked where staff read what happened**, with the kit's `RetiredMark` ("No longer in CampMinder
   since <date>", camp-time day): the camper page and panel (whose CampMinder link becomes "Not in
   CampMinder"), the camper journey (current and prior years, `session_retired_at`), the Camperships

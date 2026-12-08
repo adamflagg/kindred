@@ -19,6 +19,7 @@ from api.services.financial_aid_household_search import HouseholdSearchRepositor
 from api.services.financial_aid_jump_index import JumpIndexService, Touch
 from api.services.jotform_admin_service import JotformAdminService, JotformNotFoundError
 from api.services.lodging_repository import LodgingRepository
+from api.services.lodging_roster_service import LodgingRosterService
 
 YEAR = 2026
 RETIRED_ON = "2026-11-03 02:00:00.000Z"
@@ -209,10 +210,31 @@ def _filter(pb: MagicMock) -> str:
 
 
 @pytest.mark.asyncio
-async def test_the_weekend_session_list_leaves_out_a_retired_weekend() -> None:
+async def test_the_weekend_session_list_keeps_a_retired_weekend_for_links_and_slugs() -> None:
+    """The list resolves a weekend's URL and disambiguates every weekend's slug. Leaving a
+    retired weekend out would 404 its direct link and could rename a live sibling's slug, so
+    the server returns it and only the switcher hides it (scan on #3431)."""
     pb = _pb()
     await LodgingRepository(pb).fetch_weekend_sessions(YEAR)
-    assert LIVE_CLAUSE in _filter(pb)
+    assert "retired_at" not in _filter(pb)
+
+
+def test_a_weekend_summary_carries_its_retired_stamp() -> None:
+    row = SimpleNamespace(
+        id="pb_mw",
+        cm_id=1000003,
+        name="Men's Weekend",
+        session_type="adult",
+        start_date="",
+        end_date="",
+        sort_order=0,
+        gender_id=1,
+        retired_at=RETIRED_ON,
+    )
+    summary = LodgingRosterService._session_summary(row, {})
+    assert summary.retired_at == RETIRED_ON
+    live = SimpleNamespace(**{**vars(row), "retired_at": ""})
+    assert LodgingRosterService._session_summary(live, {}).retired_at == ""
 
 
 @pytest.mark.asyncio

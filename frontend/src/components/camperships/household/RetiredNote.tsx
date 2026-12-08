@@ -1,5 +1,6 @@
 import type { ApiAidHouseholdCard } from '../../../types/api-types'
 import { isRetired } from '../../../utils/retired'
+import { ON_DARK_INK } from '../kit/kitStyles'
 import { RetiredMark } from '../kit/RetiredMark'
 
 type Adult = NonNullable<ApiAidHouseholdCard['adults_by_role']>[number]
@@ -34,7 +35,7 @@ export function RetiredNote({
     <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 ${className}`}>
       {retired.map((adult) => (
         <span key={adult.cm_id} className="inline-flex min-w-0 items-center gap-1.5">
-          <span>{adult.name}</span>
+          <span className={dark ? ON_DARK_INK : undefined}>{adult.name}</span>
           <RetiredMark retiredAt={adult.retired_at} dark={dark} />
         </span>
       ))}

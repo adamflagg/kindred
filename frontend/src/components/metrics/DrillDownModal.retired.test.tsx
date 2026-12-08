@@ -47,11 +47,11 @@ function camper(over: Partial<DrilldownAttendee>): DrilldownAttendee {
   }
 }
 
-function renderModal() {
+function renderModal(filter: DrilldownFilter = ENROLLED) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={queryClient}>
-      <DrillDownModal year={2026} filter={ENROLLED} onClose={vi.fn()} />
+      <DrillDownModal year={2026} filter={filter} onClose={vi.fn()} />
     </QueryClientProvider>
   )
 }
@@ -97,6 +97,27 @@ describe('DrillDownModal: records CampMinder no longer returns (OD-08)', () => {
     expect(mark).toHaveTextContent(WORDS)
     expect(mark.closest('td')).toHaveTextContent(/3/)
     expect(mark.closest('td')).not.toHaveTextContent(/Liam/)
+  })
+
+  it('marks a retired session in the Enrolled In cell, naming it among several', () => {
+    mockAttendees = [
+      camper({
+        person_id: 1000003,
+        first_name: 'Noah',
+        last_name: 'Kim',
+        status: 'waitlisted',
+        enrolled_sessions: [
+          { session_name: 'Session 2', session_cm_id: 1001, retired_at: '' },
+          { session_name: 'Session 4', session_cm_id: 1004, retired_at: STAMP },
+        ],
+      }),
+    ]
+    renderModal({ type: 'waitlist_has_enrollment', value: '1001', label: 'Waitlisted' })
+    const marks = within(rowOf('Noah Kim')).getAllByTestId('retired-mark')
+    expect(marks).toHaveLength(1)
+    const line = marks[0]!.parentElement as HTMLElement
+    expect(line).toHaveTextContent(/4/)
+    expect(line).toHaveTextContent(WORDS)
   })
 
   it('adds a "No longer in CampMinder since" column to the CSV, blank for a live camper', () => {

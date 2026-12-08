@@ -30,6 +30,8 @@ let mockSessions: Array<{
   cm_id: number
   name: string
   year: number
+  attendee_count?: number
+  retired_at?: string
 }> = []
 let mockSessionsError = false
 let mockScenariosError = false
@@ -242,5 +244,30 @@ describe('SolverDebugPage', () => {
     expect(mockMutateAsync).toHaveBeenCalledTimes(1)
     expect(vi.mocked(toast.error)).toHaveBeenCalledTimes(1)
     expect(vi.mocked(toast.error).mock.calls[0]?.[0]).toMatch(/sweep failed/i)
+  })
+
+  it('offers no retired session in its session pickers (OD-08)', () => {
+    mockSessions = [
+      {
+        id: 's1',
+        cm_id: 1000001,
+        name: 'Session 1',
+        year: 2026,
+        attendee_count: 10,
+        retired_at: '',
+      },
+      {
+        id: 's2',
+        cm_id: 1000002,
+        name: 'Session 2',
+        year: 2026,
+        attendee_count: 0,
+        retired_at: '2026-11-30 00:00:00.000Z',
+      },
+    ]
+    render(<SolverDebugPage />, { wrapper })
+    const optionNames = screen.getAllByRole('option').map((o) => o.textContent)
+    expect(optionNames.some((o) => o.includes('Session 1'))).toBe(true)
+    expect(optionNames.some((o) => o.includes('Session 2'))).toBe(false)
   })
 })

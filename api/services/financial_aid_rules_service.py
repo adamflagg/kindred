@@ -627,7 +627,7 @@ class AidRulesRepository:
             CAMP_SESSIONS,
             {
                 "filter": f"year = {int(year)}",
-                "fields": "id,cm_id,session_type,name,parent_id",
+                "fields": "id,cm_id,session_type,name,parent_id,retired_at",
                 "sort": f"cm_id,{STABLE_SORT}",
             },
         )
@@ -637,6 +637,7 @@ class AidRulesRepository:
                 session_type=getattr(row, "session_type", None) or None,
                 name=getattr(row, "name", None) or None,
                 parent_id=int(getattr(row, "parent_id", 0) or 0) or None,
+                retired_at=getattr(row, "retired_at", None) or None,
             )
             for row in rows
         ]

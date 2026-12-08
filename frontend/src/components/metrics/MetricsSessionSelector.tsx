@@ -18,6 +18,7 @@ import { useMetricsSession } from '../../hooks/useMetricsSession'
 import type { MetricsViewMode } from '../../utils/sessionTypePredicates'
 import type { DurationCategory } from '../../utils/sessionUtils'
 import { DURATION_LABELS, TEEN_TYPE_LABELS, scopeWords } from '../../pages/metrics/scopeLine'
+import { liveOnly } from '../../utils/retired'
 
 const ALL_SESSIONS_VALUE = 'all-sessions'
 const ALL_QUESTS_VALUE = 'all-quests'
@@ -52,6 +53,7 @@ export function MetricsSessionSelector({ notUsedHere = false }: { notUsedHere?: 
     setSelectedDuration,
     campSessions,
     questSessions,
+    teenSessions,
     durationGroups,
     hasScit,
     hasTli,
@@ -82,19 +84,24 @@ export function MetricsSessionSelector({ notUsedHere = false }: { notUsedHere?: 
     else setSelectedSessionCmId(Number(value))
   }
 
+  // The picker is where staff CHOOSE, so a session CampMinder no longer returns is not offered (PERSON-RETIRE,
+  // OD-08 "the mix"). The context's lists keep it for the reports that read them.
+  const liveCamp = liveOnly(campSessions)
+  const liveQuest = liveOnly(questSessions)
+  const liveTeen = liveOnly(teenSessions)
   const teenTypes = ([hasScit && 'scit', hasTli && 'tli'] as const).filter(
-    (t): t is 'scit' | 'tli' => t !== false
+    (t): t is 'scit' | 'tli' => t !== false && liveTeen.some((s) => s.session_type === t)
   )
   const options: Array<AidPickerOption<string>> = [
     { value: ALL_SUMMER_VALUE, label: 'All Summer' },
-    { value: ALL_SESSIONS_VALUE, label: 'At Camp', level: 'heading', count: campSessions.length },
-    ...campSessions.map((s) => ({
+    { value: ALL_SESSIONS_VALUE, label: 'At Camp', level: 'heading', count: liveCamp.length },
+    ...liveCamp.map((s) => ({
       value: s.cm_id.toString(),
       label: s.name,
       level: 'indent' as const,
     })),
-    { value: ALL_QUESTS_VALUE, label: 'Quests', level: 'heading', count: questSessions.length },
-    ...questSessions.map((s) => ({
+    { value: ALL_QUESTS_VALUE, label: 'Quests', level: 'heading', count: liveQuest.length },
+    ...liveQuest.map((s) => ({
       value: s.cm_id.toString(),
       label: s.name,
       level: 'indent' as const,

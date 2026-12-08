@@ -21775,6 +21775,10 @@ export type WeekendSessionSummary = {
    */
   male_only?: boolean
   /**
+   * Retired At
+   */
+  retired_at?: string
+  /**
    * Housing Synced At
    */
   housing_synced_at?: string
