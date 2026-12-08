@@ -24,6 +24,7 @@ def _base() -> dict[str, Any]:
     an old fund whose description has no family list (9003, 9004), and a camp line (9005)."""
     posting = {
         "household_cm_id": 0,
+        "person_cm_id": 0,
         "amount": 0.0,
         "source_key": "",
         "effective_source_key": "",
@@ -110,7 +111,8 @@ def _base() -> dict[str, Any]:
                         amount=150.0,
                         source_key="family_weekend_match",
                         effective_source_key="family_weekend_match",
-                        attribution_level="household",
+                        attribution_level="session",
+                        attribution_method="household_single_camper",
                         program_family="family_camp",
                         attributed_session_cm_id=1000201,
                         ref_funder_type="incentive",
@@ -120,7 +122,8 @@ def _base() -> dict[str, Any]:
                         amount=90.0,
                         source_key="old_family_grant",
                         effective_source_key="old_family_grant",
-                        attribution_level="household",
+                        attribution_level="ambiguous",
+                        attribution_method="ambiguous",
                         program_family="",
                         ref_funder_type="outside",
                     ),
@@ -129,7 +132,8 @@ def _base() -> dict[str, Any]:
                         amount=60.0,
                         source_key="old_family_grant",
                         effective_source_key="old_family_grant",
-                        attribution_level="household",
+                        attribution_level="ambiguous",
+                        attribution_method="ambiguous",
                         program_family="",
                         ref_funder_type="outside",
                     ),
@@ -1640,14 +1644,71 @@ def test_scan4d_a_later_seasons_families_do_not_make_a_line_an_orphan_this_seaso
     _allowed_only_by("one-household-line-joins-fund", this_season, joined(this_season))
 
 
-def test_scan4e_only_a_household_level_posting_may_join_its_funds_families() -> None:
-    before = _base()
-    _season(before)["postings"]["9003"].update(attribution_level="person", attributed_person_cm_id=1000003)
-    after = copy.deepcopy(before)
+def _joins_by_its_funds_families(snap: dict[str, Any]) -> dict[str, Any]:
+    """§8's genuine move on 9003: placed on one session before, it is placed by its fund's families after (rule 6's
+    program_family / source_implied, as pocketbase/sync/aid_attribution.go writes it)."""
+    after = copy.deepcopy(snap)
     _season(after)["postings"]["9003"].update(
-        attributed_session_cm_id=1000201, program_family="family_camp", attribution_method="fund_families"
+        attribution_level="program_family",
+        attribution_method="source_implied",
+        attributed_session_cm_id=0,
+        program_family="family_camp",
     )
-    _never_allowed(before, after)
+    return after
+
+
+def _placed_on_a_session(snap: dict[str, Any]) -> dict[str, Any]:
+    _season(snap)["postings"]["9003"].update(
+        attribution_level="session",
+        attribution_method="household_single_session",
+        attributed_session_cm_id=1000301,
+        program_family="summer",
+    )
+    return snap
+
+
+def test_c1_a_line_with_no_person_of_its_own_may_join_its_funds_families() -> None:
+    # A household-level line is one CampMinder posted with no person (person_cm_id 0); its attribution level is
+    # whatever the sync then decided (here "session"), never a "household" level, which the schema does not have.
+    before = _placed_on_a_session(_base())
+    _allowed_only_by("one-household-line-joins-fund", before, _joins_by_its_funds_families(before))
+
+
+def test_scan4e_a_line_posted_on_a_person_may_not_join_its_funds_families() -> None:
+    # The same move on a line CampMinder posted on a person is not §8's: that line was never household-level.
+    before = _placed_on_a_session(_base())
+    _season(before)["postings"]["9003"]["person_cm_id"] = 1000003
+    _never_allowed(before, _joins_by_its_funds_families(before))
+
+
+def _without_person_cm_id(snap: dict[str, Any]) -> dict[str, Any]:
+    """A snapshot taken before the script read person_cm_id: its postings do not carry the field."""
+    old = copy.deepcopy(snap)
+    for posting in _season(old)["postings"].values():
+        del posting["person_cm_id"]
+    return old
+
+
+def test_c1_person_cm_id_read_on_one_side_only_is_not_a_move() -> None:
+    report = diff_snapshots(_without_person_cm_id(_base()), _base(), allow=ALL_RULES)
+    assert report.differences, "the case must differ"
+    assert report.passed, [(d.path, d.before, d.after) for d in report.unexplained]
+    assert {d.path.rsplit("/", 1)[1] for d in report.differences} == {"person_cm_id"}
+    assert all(d.rule == "person-cm-id-read" for d in report.differences)
+    # A posting field other than person_cm_id is never excused for being on one side only.
+    dropped = _base()
+    del _season(dropped)["postings"]["9001"]["request_id"]
+    assert "seasons/2026/postings/9001/request_id" in _paths(diff_snapshots(_base(), dropped, ALL_RULES).unexplained)
+
+
+def test_c1_an_old_before_snapshot_takes_the_lines_person_from_the_after_side() -> None:
+    before = _placed_on_a_session(_base())
+    genuine = _joins_by_its_funds_families(before)
+    assert diff_snapshots(_without_person_cm_id(before), genuine, allow=ALL_RULES).passed
+    on_a_person = copy.deepcopy(genuine)
+    _season(on_a_person)["postings"]["9003"]["person_cm_id"] = 1000003
+    report = diff_snapshots(_without_person_cm_id(before), on_a_person, allow=ALL_RULES)
+    assert "seasons/2026/postings/9003/attribution_level" in _paths(report.unexplained)
 
 
 class _SyncStatus:

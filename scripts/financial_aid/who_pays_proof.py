@@ -31,7 +31,8 @@ its timing. `--base` must be this machine (localhost / 127.0.0.1) unless `--i-kn
 any unexplained difference or a timing past §5a (a warm read slower by more than max(10%, 50 ms) of its median; a cold
 build slower by more than 20% of its median), 2 on bad arguments, 0 otherwise. Each `--allow` rule (RULES below) names
 the snapshot paths it may touch and why; rows a rule scopes to (an old-incentive-type line, a not-aid description, ...)
-are found from the snapshots' own PocketBase data, never by a name.
+are found from the snapshots' own PocketBase data, never by a name. A posting's person_cm_id on one side only (a
+snapshot taken before the script read it) is shown as person-cm-id-read, not as a move.
 
 Login. FastAPI refuses a PocketBase superuser token, so the script needs a staff user's token. It logs in as the
 PocketBase superuser (POCKETBASE_ADMIN_EMAIL / POCKETBASE_ADMIN_PASSWORD from the environment or the working
@@ -674,15 +675,16 @@ def _scopes(before: Mapping[str, Any], after: Mapping[str, Any]) -> tuple[Scopes
         )
         for table, by_key in _caps(season, postings, lines).items():
             caps.setdefault(table, {})[year] = by_key
-        # Household-level lines only: §8's join is of a line placed at the household, never one on a person.
+        after_postings: Mapping[str, Mapping[str, Any]] = after_seasons.get(year, {}).get("postings", {})
+        # Household-level lines only: §8's join is of a line CampMinder posted with no person of its own
+        # (person_cm_id 0, as pocketbase/sync/aid_attribution.go reads it), never one posted on a person. The schema
+        # has no "household" attribution level, and rule 5 may give such a line an attributed person, so neither is
+        # the test.
         scopes["orphan_posting"][year] = frozenset(
             t
             for t, p in postings.items()
-            if _effective_key(p) in orphan_desc
-            and p.get("attribution_level") == "household"
-            and not p.get("attributed_person_cm_id")
+            if _effective_key(p) in orphan_desc and not _own_person(p, after_postings.get(t, {}))
         )
-        after_postings: Mapping[str, Mapping[str, Any]] = after_seasons.get(year, {}).get("postings", {})
         scopes["added_not_aid_posting"][year] = frozenset(
             t for t, p in after_postings.items() if t not in postings and _effective_key(p) in not_aid_desc
         )
@@ -694,6 +696,16 @@ def _scopes(before: Mapping[str, Any], after: Mapping[str, Any]) -> tuple[Scopes
             "*": float(_needs_group_flips(season, after_seasons.get(year, {}), not_aid_desc))
         }
     return scopes, caps
+
+
+def _own_person(before: Mapping[str, Any], after: Mapping[str, Any]) -> Any:
+    """The person CampMinder posted the line on. A snapshot taken before the script read person_cm_id lacks it; the
+    other side's value stands in (a CampMinder fact the code under test never writes). Absent on both: a person,
+    so the line stays out of scope."""
+    for side in (before, after):
+        if PERSON_FIELD in side:
+            return side[PERSON_FIELD]
+    return True
 
 
 def _terms_in(terms: Mapping[str, Sequence[Mapping[str, Any]]], fund: str, year: int) -> Mapping[str, Any] | None:
@@ -1000,7 +1012,20 @@ def diff_snapshots(before: Mapping[str, Any], after: Mapping[str, Any], allow: I
         _walk(top, _by_column(top, before.get(top, MISSING)), _by_column(top, after.get(top, MISSING)), raw)
     failures, lines = _timings(before, after)
     scopes, caps = _scopes(before, after)
-    return DiffReport(_explain(raw, allowed, scopes, caps), failures, lines)
+    read_on_one_side = [
+        Difference(d.path, d.before, d.after, PERSON_READ_RULE) for d in raw if _person_read_on_one_side(d)
+    ]
+    explained = _explain([d for d in raw if not _person_read_on_one_side(d)], allowed, scopes, caps)
+    return DiffReport(explained + read_on_one_side, failures, lines)
+
+
+def _person_read_on_one_side(diff: Difference) -> bool:
+    """A posting's person_cm_id present on one side only: one snapshot predates the script reading it. Its being
+    read is not a move, so it is explained by PERSON_READ_RULE without an --allow; a value present on both sides
+    is compared as any other."""
+    if not re.fullmatch(_S + r"/postings/\d+\+*/" + PERSON_FIELD, diff.path):
+        return False
+    return (diff.before is MISSING) != (diff.after is MISSING)
 
 
 def _fmt(value: Any) -> str:
@@ -1046,6 +1071,8 @@ HISTORY_KEYS: Final = ("total", "kind_counts")  # Season › History's chip coun
 LOCAL_HOSTS: Final = frozenset({"localhost", "127.0.0.1", "::1"})
 BUSY: Final = frozenset({"running", "pending"})  # pocketbase/sync/orchestrator.go's status words
 DONE: Final = frozenset({"success", "completed"})
+PERSON_FIELD: Final = "person_cm_id"  # the person CampMinder posted the line on; 0 on a household-level line
+PERSON_READ_RULE: Final = "person-cm-id-read"
 POSTING_FIELDS: Final = (
     "transaction_cm_id",
     "year",
@@ -1062,6 +1089,7 @@ POSTING_FIELDS: Final = (
     "request_id",
     "candidate_program_families",
     "funder_type",
+    PERSON_FIELD,
 )
 SOURCE_FIELDS: Final = (
     "description_key",
