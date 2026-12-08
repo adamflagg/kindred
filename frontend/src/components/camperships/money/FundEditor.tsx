@@ -1,0 +1,404 @@
+import { useState } from 'react'
+
+import { getCampNameShort } from '../../../config/branding'
+import {
+  useAidArchiveFund,
+  useAidCreateFund,
+  useAidRestoreFund,
+  useAidSaveFund,
+  useAidSaveFundTerms,
+} from '../../../hooks/camperships/useAidFundWrites'
+import type { ApiAidFund, ApiAidFundTerms } from '../../../types/api-types'
+import { AidPicker } from '../kit/AidPicker'
+import {
+  CS_AMBER_NOTE,
+  CS_BTN,
+  CS_BTN2,
+  CS_CUT,
+  CS_FIELD,
+  CS_PHEAD,
+  CS_PMETA,
+  CS_POPEN_TEXT,
+} from '../kit/csType'
+import {
+  EditorActions,
+  EditorCheck,
+  EditorField,
+  EditorForm,
+  EditorGrid,
+} from '../kit/EditorLayout'
+import { coversWords, termsPatch } from './fundersModel'
+import { refusalWords } from './refusal'
+import type { Pool } from './sourcesModel'
+
+const NAME_MAX = 200
+const NOTES_MAX = 2000
+
+const plural = (n: number, one: string, many = `${one}s`) => `${String(n)} ${n === 1 ? one : many}`
+
+type Side = 'camp' | 'outside'
+
+/** A fund read with no terms for the season: what an omitted term keeps (nothing set). */
+function noTerms(key: string, year: number): ApiAidFundTerms {
+  return {
+    fund_key: key,
+    year,
+    from_year: year,
+    side: 'outside',
+    by_request: false,
+    program_families: [],
+    reporting_group: null,
+    reporting_group_label: '',
+    needs_group: false,
+    incentive: false,
+    pays_last: false,
+    aid_form_question: '',
+    changed_at: '',
+  }
+}
+
+/**
+ * A fund's editor (who-pays spec §5, §9; mock `funderEditor`), or New funder when `fund` is null. Name and Notes
+ * hold for every season; the side, reporting group, label and pays-last are the season's ("Settings for 2027"), and
+ * a save sends only what changed (`termsPatch`), so a fund whose families span several groups keeps them unless a
+ * group is picked. One reporting group per fund; its read-only "Covers" names the programs it reaches. The side is
+ * picked once, on create; only finance (`canPickCampSide`) may make a fund the camp's own.
+ */
+export function FundEditor({
+  fund,
+  terms,
+  year,
+  pools,
+  names,
+  canPickCampSide,
+  lineNames,
+  liveLineNames,
+  onCancel,
+  onDone,
+  onArchive,
+}: {
+  fund: ApiAidFund | null
+  terms: ApiAidFundTerms | null
+  year: number
+  pools: readonly Pool[]
+  names: Readonly<Record<string, string>>
+  canPickCampSide: boolean
+  /** How many line names it pays, and how many of them have money this season (Archive… waits for none). */
+  lineNames: number
+  liveLineNames: number
+  onCancel: () => void
+  /** Saved: the status words and the fund's key. */
+  onDone: (words: string, key: string) => void
+  /** Archive… was asked for (an existing fund only). */
+  onArchive?: () => void
+}) {
+  const camp = getCampNameShort()
+  const isNew = fund === null
+  const before = terms ?? noTerms(fund?.key ?? '', year)
+  const [name, setName] = useState(fund?.name ?? '')
+  const [notes, setNotes] = useState(fund?.notes ?? '')
+  const [side, setSide] = useState<Side>(isNew ? 'outside' : before.side)
+  const [group, setGroup] = useState<string | null>(before.reporting_group)
+  const [incentive, setIncentive] = useState(before.incentive)
+  const [paysLast, setPaysLast] = useState(before.pays_last)
+  const [error, setError] = useState<string | null>(null)
+  const create = useAidCreateFund()
+  const saveFund = useAidSaveFund()
+  const saveTerms = useAidSaveFundTerms()
+  const busy = create.isPending || saveFund.isPending || saveTerms.isPending
+
+  const byRequest = !isNew && before.by_request
+  // "several groups": families that reach more than one pool, kept until a group is picked.
+  const severalGroups =
+    !isNew && before.reporting_group === null && before.program_families.length > 0
+  const pool = pools.find((p) => p.key === group)
+  const covers = byRequest
+    ? ''
+    : pool !== undefined
+      ? coversWords(pool.families, names)
+      : group === null && severalGroups
+        ? coversWords(before.program_families, names)
+        : ''
+  const draftPaysLast = side === 'camp' ? before.pays_last && !isNew : paysLast
+  const patch = isNew
+    ? {}
+    : termsPatch(before, { reportingGroup: group, incentive, paysLast: draftPaysLast, note: '' })
+  const fundChanged = !isNew && (name.trim() !== fund.name || notes !== fund.notes)
+  const changed = isNew || fundChanged || Object.keys(patch).length > 0
+  const groupOk = byRequest || side === 'camp' || group !== null || severalGroups
+  const reason = !groupOk
+    ? 'Pick a reporting group.'
+    : name.trim() === ''
+      ? 'A name is required.'
+      : changed
+        ? undefined
+        : 'Nothing to save yet.'
+  const ok = reason === undefined
+
+  const save = async () => {
+    if (!ok || busy) return
+    setError(null)
+    try {
+      if (fund === null) {
+        const made = await create.mutateAsync({
+          body: {
+            name: name.trim(),
+            side,
+            notes: notes.trim(),
+            year,
+            terms: {
+              reporting_group: group,
+              incentive,
+              pays_last: side === 'outside' && paysLast,
+            },
+          },
+        })
+        onDone(`${made.name}: new funder saved.`, made.key)
+        return
+      }
+      // The season's terms first: the write a camp-side refusal (403) stops, before the name moves.
+      if (Object.keys(patch).length > 0) {
+        await saveTerms.mutateAsync({ key: fund.key, year, body: patch })
+      }
+      if (fundChanged) {
+        await saveFund.mutateAsync({
+          key: fund.key,
+          body: { name: name.trim(), notes: notes.trim() },
+        })
+      }
+      onDone(`${name.trim()}: saved. Its ${plural(lineNames, 'line name')} follow it.`, fund.key)
+    } catch (caught) {
+      setError(refusalWords(caught))
+    }
+  }
+
+  const groupOptions = pools.map((p) => ({ value: p.key, label: p.label }))
+  const archiveBlocked =
+    liveLineNames > 0
+      ? `${plural(liveLineNames, 'line name')} still ${liveLineNames === 1 ? 'has' : 'have'} lines this season: archive it after the season`
+      : ''
+
+  return (
+    <form
+      data-testid="fund-editor"
+      data-aid-editor=""
+      onSubmit={(event) => {
+        event.preventDefault()
+        void save()
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          if (!busy) onCancel()
+        }
+      }}
+    >
+      <EditorForm
+        title={isNew ? 'New funder' : `Editing · ${fund.name}`}
+        heading="phead"
+        actions={
+          <>
+            <EditorActions reason={reason}>
+              <button type="submit" className={CS_BTN} disabled={!ok || busy}>
+                {busy ? 'Saving…' : isNew ? 'Save Funder' : 'Save'}
+              </button>
+              <button type="button" className={CS_BTN2} disabled={busy} onClick={onCancel}>
+                Back
+              </button>
+              {!isNew && !byRequest && onArchive !== undefined && (
+                <button
+                  type="button"
+                  className={CS_BTN2}
+                  disabled={busy || archiveBlocked !== ''}
+                  title={archiveBlocked || 'Hidden from the pickers; history keeps it'}
+                  onClick={onArchive}
+                >
+                  Archive…
+                </button>
+              )}
+              {error !== null && <span className={CS_AMBER_NOTE}>{error}</span>}
+            </EditorActions>
+            <p className={`${CS_PMETA} mt-1.5`}>
+              {isNew
+                ? 'Then say who pays on each of its CampMinder lines: they sit in Needs a decision when they arrive.'
+                : `Its ${plural(lineNames, 'line name')} follow the group, label and pays-last. Every save is logged with your name.`}
+            </p>
+          </>
+        }
+      >
+        {/* For every season: the fund's name and its notes. */}
+        <EditorGrid>
+          <EditorField label="Name" htmlFor="fund-name">
+            <input
+              id="fund-name"
+              type="text"
+              className={`${CS_FIELD} w-full`}
+              placeholder="the grant program"
+              maxLength={NAME_MAX}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </EditorField>
+          <EditorField label="Notes" htmlFor="fund-notes">
+            <input
+              id="fund-notes"
+              type="text"
+              className={`${CS_FIELD} w-full`}
+              placeholder="optional: who qualifies, anything staff should know"
+              maxLength={NOTES_MAX}
+              value={notes}
+              onChange={(event) => setNotes(event.target.value)}
+            />
+          </EditorField>
+        </EditorGrid>
+        {/* The season's: what the fund is in the season shown (§5: an edit changes only this season). */}
+        <p className={`${CS_PHEAD} mt-2.5 mb-1`}>{`Settings for ${String(year)}`}</p>
+        <EditorGrid>
+          <EditorField label="Who pays it">
+            {isNew ? (
+              <AidPicker
+                label="Who pays it"
+                size="field"
+                value={side}
+                options={[
+                  { value: 'outside', label: 'An outside funder' },
+                  {
+                    value: 'camp',
+                    label: `${camp}'s own aid`,
+                    disabled: !canPickCampSide,
+                    ...(canPickCampSide ? {} : { title: `Only finance adds to ${camp}'s own aid` }),
+                  },
+                ]}
+                onChange={(value) => setSide(value)}
+              />
+            ) : (
+              <span className={CS_POPEN_TEXT}>
+                {side === 'camp'
+                  ? `${camp}'s own aid · counts toward the budget`
+                  : 'An outside funder · never in the budget'}
+              </span>
+            )}
+          </EditorField>
+          <EditorField label="Reporting group">
+            {byRequest ? (
+              <span className="flex min-w-0 items-center gap-2">
+                <span className={CS_POPEN_TEXT}>Each request&apos;s program</span>
+                <span
+                  className={`${CS_PMETA} ${CS_CUT}`}
+                  title={`${fund.name} is reported under the program of the request it pays.`}
+                >
+                  {`${fund.name} is reported under the program of the request it pays.`}
+                </span>
+              </span>
+            ) : (
+              <span className="flex min-w-0 items-center gap-2">
+                <AidPicker
+                  label="Reporting group"
+                  size="field"
+                  value={group ?? ''}
+                  options={groupOptions}
+                  placeholder={severalGroups ? 'several groups' : '— pick —'}
+                  onChange={(value) => setGroup(value)}
+                />
+                <span
+                  className={`${CS_PMETA} ${CS_CUT}`}
+                  title={covers === '' ? 'One group per funder. Its lines follow it.' : covers}
+                >
+                  {covers === '' ? 'One group per funder. Its lines follow it.' : covers}
+                </span>
+              </span>
+            )}
+          </EditorField>
+          <EditorCheck
+            id="fund-incentive"
+            label="Label"
+            checked={incentive}
+            onChange={setIncentive}
+          >
+            Incentive · for Development&apos;s report only; changes no money. Unchecked is
+            need-based.
+          </EditorCheck>
+          <EditorCheck
+            id="fund-pays-last"
+            label="Pays last"
+            checked={draftPaysLast}
+            off={side === 'camp'}
+            onChange={setPaysLast}
+          >
+            {`${camp} awards first; this funder covers the rest`}
+          </EditorCheck>
+        </EditorGrid>
+      </EditorForm>
+    </form>
+  )
+}
+
+/**
+ * Archive or Restore a fund (mock `restore:`): archived, it leaves the pickers and stays for history. The server
+ * refuses an archive while its lines have money this season, and says how many.
+ */
+export function FundStateEditor({
+  fund,
+  action,
+  onCancel,
+  onDone,
+}: {
+  fund: ApiAidFund
+  action: 'archive' | 'restore'
+  onCancel: () => void
+  onDone: (words: string) => void
+}) {
+  const archive = useAidArchiveFund()
+  const restore = useAidRestoreFund()
+  const busy = archive.isPending || restore.isPending
+  const [error, setError] = useState<string | null>(null)
+  const go = async () => {
+    setError(null)
+    try {
+      if (action === 'archive') {
+        await archive.mutateAsync({ key: fund.key, body: {} })
+        onDone(`${fund.name}: archived. Hidden from the pickers; Show archived brings it back.`)
+      } else {
+        await restore.mutateAsync({ key: fund.key, body: {} })
+        onDone(`${fund.name}: restored.`)
+      }
+    } catch (caught) {
+      setError(refusalWords(caught))
+    }
+  }
+  const verb = action === 'archive' ? 'Archive' : 'Restore'
+  return (
+    <div
+      data-testid="fund-state"
+      data-aid-editor=""
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          if (!busy) onCancel()
+        }
+      }}
+    >
+      <EditorForm
+        title={`${verb} ${fund.name}`}
+        heading="phead"
+        actions={
+          <EditorActions>
+            <button type="button" className={CS_BTN} disabled={busy} onClick={() => void go()}>
+              {verb}
+            </button>
+            <button type="button" className={CS_BTN2} disabled={busy} onClick={onCancel}>
+              Back
+            </button>
+            {error !== null && <span className={CS_AMBER_NOTE}>{error}</span>}
+          </EditorActions>
+        }
+      >
+        <p className={CS_PMETA}>
+          {action === 'archive'
+            ? 'Hidden from the pickers; history keeps it. Show archived brings it back.'
+            : 'It comes back into the pickers.'}
+        </p>
+      </EditorForm>
+    </div>
+  )
+}

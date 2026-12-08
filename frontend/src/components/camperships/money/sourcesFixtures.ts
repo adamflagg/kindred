@@ -92,7 +92,7 @@ export const GRANTOR_C_FULL_RIDE = source({
   amount: 21_600,
 })
 
-/** An outside grant with no grantor yet and no reporting group: "needs a group" (D100; ruling H). */
+/** An outside grant with no grantor yet: undecided until someone says who pays, so it needs no group yet. */
 export const GRANTOR_E_NEW = source({
   id: 'srcgrantore0005',
   description: 'Grantor E grant 2027',
@@ -102,7 +102,6 @@ export const GRANTOR_E_NEW = source({
   counts_toward_budget: false,
   implied_program_families: [],
   classified_by: 'staff',
-  needs_group: true,
   who_paid: 'another funder',
   lines: 4,
   amount: 3_200,

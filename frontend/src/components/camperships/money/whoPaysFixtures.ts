@@ -1,8 +1,10 @@
 /**
  * The who-pays fields of a fixture source row, shared by `registryFixtures.ts` and `sourcesFixtures.ts`.
  * Who pays is derived as PR 1's backfill rule reads the old classification (who-pays spec §6), and a row may
- * say it outright (`payer` / `side`). `needs_group` and `who_paid` then follow the side exactly as the server
- * derives them (`bunking/financial_aid/payer.py` `_needs_group`, `financial_aid_ledger_service.who_paid`).
+ * say it outright (`payer` / `side`). `who_paid` then follows the side as the server derives it
+ * (`financial_aid_ledger_service.who_paid`). `needs_group` stands the line's own families in for its fund's: the
+ * server asks whether the fund has a group this season, and these fixtures have one row per grantor, so the line's
+ * families are its fund's. An outside line with none needs a group; an undecided line never does.
  */
 import type { ApiAidSourceRow } from '../../../types/api-types'
 

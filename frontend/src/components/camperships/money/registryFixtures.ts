@@ -1,8 +1,9 @@
 /**
  * Money › Funders' reads, invented, in the server's shapes (`AidSourcesResponse` with `?year=2027`,
  * `FundingSourcesResponse`). Part 2a's own set: it does not lean on part 1b's `sourcesFixtures.ts`.
- * "Grantor A–F", "Pool A/B"; ids made up. Needs a group: Grantor E (4 lines this season) and
- * Grantor C (none), so the chip reads "Needs a group 2 · 1 with lines this season".
+ * "Grantor A–F", "Pool A/B"; ids made up. Who pays follows PR 1's backfill (`whoPaysFixtures.ts`): Grantor C's
+ * program names no families, so it needs a group; Grantor E's grant has no grantor yet, so it is undecided (4 lines
+ * this season) and needs no group until someone says who pays.
  */
 import type {
   ApiAidFundingSource,
@@ -82,7 +83,6 @@ export const REG_GRANTOR_E_NEW = source({
   id: 'srcgrantore0005',
   description: 'Grantor E grant 2027',
   source_name: 'Grantor E',
-  needs_group: true,
   lines: 4,
   amount: 3200,
 })
