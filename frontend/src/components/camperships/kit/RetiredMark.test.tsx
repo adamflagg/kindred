@@ -6,7 +6,7 @@ import { RetiredMark } from './RetiredMark'
 import { NOT_IN_CAMPMINDER, retiredMarkWords } from './words'
 
 // PERSON-RETIRE (owner ruling OD-08 = a, "the mix", 2026-12-08; mock retire-looks "Mark = Chip"): a page staff READ
-// marks a record CampMinder no longer returns with one neutral warm-grey chip, "No longer in CampMinder since
+// marks a record CampMinder no longer returns with one neutral warm-grey chip, "Not in CM since
 // <date>". A kit chip (kit-first rule), used the same way outside /aid.
 describe('RetiredMark (OD-08)', () => {
   it('reads "Not in CM since <date>", with the date on camp time', () => {

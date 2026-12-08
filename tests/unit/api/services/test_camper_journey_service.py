@@ -1333,7 +1333,7 @@ class TestFamilyCabins:
 
 
 class TestRetiredSessionStamp:
-    """PERSON-RETIRE (owner ruling OD-08 = a): the journey wears no "No longer in CampMinder since" chip. The owner
+    """PERSON-RETIRE (owner ruling OD-08 = a): the journey wears no "Not in CM since" chip. The owner
     ruled on the before/after shots (2026-12-08) "i dont think we need the chip on the camper journey", so the row
     carries no stamp of its session's `retired_at`, and a retired session's row reads like any other."""
 

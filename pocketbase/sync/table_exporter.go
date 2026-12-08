@@ -421,7 +421,13 @@ func mountainWallClock(value any) string {
 
 // campDay renders a stored UTC instant as its date in camp's timezone, so a stamp made at
 // 05:00 UTC reads as the evening before in Pacific rather than the next day.
-func campDay(value any) string { return campDayIn(value, campLocation()) }
+// A live row (empty) returns before the zone is loaded: campLocation reads tzdata on every call.
+func campDay(value any) string {
+	if safeString(value) == "" {
+		return ""
+	}
+	return campDayIn(value, campLocation())
+}
 
 // campDayIn is campDay for an explicit zone.
 func campDayIn(value any, loc *time.Location) string {

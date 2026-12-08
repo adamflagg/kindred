@@ -2945,7 +2945,7 @@ describe('CamperDetailsPanel — the Note section comes first (board notes)', ()
   })
 })
 
-// PERSON-RETIRE (owner ruling OD-08 = a, "the mix"): the board's camper panel wears no "No longer in CampMinder since"
+// PERSON-RETIRE (owner ruling OD-08 = a, "the mix"): the board's camper panel wears no "Not in CM since"
 // chip; the owner ruled on the before/after shots (2026-12-08) "i dont think we need the chip on ... the board camper
 // panel". The camper page's header keeps its mark. The footer's CampMinder button, whose page no longer exists,
 // still becomes a plain "Not in CampMinder" label: that is not the chip.
@@ -2968,7 +2968,7 @@ describe('CamperDetailsPanel for a person CampMinder no longer returns (OD-08)',
     render(<CamperDetailsPanel camperId="100" onClose={vi.fn()} />)
     expect(await screen.findByText('Not in CampMinder')).toBeInTheDocument()
     expect(screen.queryByTestId('retired-mark')).toBeNull()
-    expect(screen.queryByText(/No longer in CampMinder since/)).toBeNull()
+    expect(screen.queryByText(/Not in CM since/)).toBeNull()
     expect(screen.queryByRole('link', { name: /CampMinder/ })).toBeNull()
   })
 

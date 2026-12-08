@@ -694,8 +694,9 @@ RETIRED_ACTOR: Final = "system:campminder"
 
 def with_retired_lines(history: Sequence[HistoryEntryOut], households: Iterable[Any]) -> list[HistoryEntryOut]:
     """`history` with a "Household no longer in CampMinder" system line for each retired household among `households`
-    (its households row), at its `retired_at`, placed in time order after any line at the same instant (owner ruling
-    OD-08 = (a): history is where staff read what happened). A live household, or one with no row, adds nothing."""
+    (its households row), at its `retired_at`, placed in time order after any line at the same instant, except that it
+    never splits one operation's rows: it waits until they end, even past a later one (owner ruling OD-08 = (a): history
+    is where staff read what happened). A live household, or one with no row, adds nothing."""
     out = list(history)
     for household in households:
         at = parse_pb_datetime(retired_at(household))

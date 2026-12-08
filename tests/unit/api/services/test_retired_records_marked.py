@@ -1,5 +1,5 @@
 """Owner ruling OD-08 = (a), "the mix": a record CampMinder stopped returning is kept and stamped `retired_at`, and it is
-MARKED where staff read what happened -- detail pages, history, past-season lists -- with "No longer in CampMinder since
+MARKED where staff read what happened -- detail pages, history, past-season lists -- with "Not in CM since
 <date>". The API passes `retired_at` through as stored ('' while live); the screens write the words. No count moves.
 
 Fictional only (tests/CLAUDE.md). The household page reuses that page's own fakes: the Johnson family (1000001) applied

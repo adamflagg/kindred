@@ -491,7 +491,7 @@ describe('useCamperHistory', () => {
   })
 })
 
-// PERSON-RETIRE (owner ruling OD-08 = a, "the mix"): the camper journey wears no "No longer in CampMinder since" chip;
+// PERSON-RETIRE (owner ruling OD-08 = a, "the mix"): the camper journey wears no "Not in CM since" chip;
 // the owner ruled on the before/after shots (2026-12-08) "i dont think we need the chip on the camper journey". So a
 // current-year row built from an attendee whose session is retired carries no stamp, and reads like any other row.
 describe('useCamperHistory retired sessions (OD-08)', () => {
