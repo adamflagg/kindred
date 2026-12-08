@@ -14,7 +14,8 @@ import (
 
 // Who pays, PR 1 (add and fill): aid_sources.payer and decided_at, aid_grantors.notes, the season-scoped
 // aid_fund_terms collection, and a backfill that decides every line's payer BY RULE from the old fields. Asserts on
-// the migration FILE (tests.NewTestApp() does not run JS migrations); pocketbase/rbac/financial_aid_rules_booted_test.go
+// the migration FILE (tests.NewTestApp() does not run JS migrations);
+// pocketbase/rbac/financial_aid_rules_booted_test.go
 // checks every aid_ collection's booted rules in CI. Located by suffix, so the number the stack gives it never breaks
 // the test.
 func aidWhoPaysMigration(t *testing.T) string {
@@ -30,9 +31,12 @@ func TestAidWhoPaysMigrationAddsThePayerFields(t *testing.T) {
 	t.Parallel()
 	up := readAidMigrationUp(t, aidWhoPaysMigration(t))
 	for _, want := range []string{
-		`sources.fields.add(new Field({ type: "text", name: "payer", required: false, presentable: false, min: 0, max: 60, pattern: "" }))`,
-		`sources.fields.add(new Field({ type: "date", name: "decided_at", required: false, presentable: false, min: "", max: "" }))`,
-		`grantors.fields.add(new Field({ type: "text", name: "notes", required: false, presentable: false, min: 0, max: 2000, pattern: "" }))`,
+		`sources.fields.add(new Field({ type: "text", name: "payer", required: false, presentable: false, ` +
+			`min: 0, max: 60, pattern: "" }))`,
+		`sources.fields.add(new Field({ type: "date", name: "decided_at", required: false, presentable: false, ` +
+			`min: "", max: "" }))`,
+		`grantors.fields.add(new Field({ type: "text", name: "notes", required: false, presentable: false, ` +
+			`min: 0, max: 2000, pattern: "" }))`,
 	} {
 		if !strings.Contains(up, want) {
 			t.Errorf("missing %s", want)
@@ -59,14 +63,16 @@ func TestAidWhoPaysMigrationCreatesFundTerms(t *testing.T) {
 		}
 	}
 	for _, want := range []string{
-		`{ type: "text", name: "fund_key", required: true, presentable: true, min: 1, max: 60, pattern: "^[a-z][a-z0-9_]*$" }`,
+		`{ type: "text", name: "fund_key", required: true, presentable: true, ` +
+			`min: 1, max: 60, pattern: "^[a-z][a-z0-9_]*$" }`,
 		`{ type: "number", name: "year", required: true, presentable: false, min: 2017, max: 2100, onlyInt: true }`,
 		`{ type: "select", name: "side", required: true, presentable: false, values: ["camp", "outside"], maxSelect: 1 }`,
 		`{ type: "bool", name: "by_request", required: false, presentable: false }`,
 		`{ type: "json", name: "program_families", required: false, presentable: false, maxSize: 2000 }`,
 		`{ type: "bool", name: "incentive", required: false, presentable: false }`,
 		`{ type: "bool", name: "pays_after_camp_aid", required: false, presentable: false }`,
-		`{ type: "select", name: "aid_form_question", required: false, presentable: false, values: ["one_happy_camper", "synagogue"], maxSelect: 1 }`,
+		`{ type: "select", name: "aid_form_question", required: false, presentable: false, ` +
+			`values: ["one_happy_camper", "synagogue"], maxSelect: 1 }`,
 		`{ type: "date", name: "changed_at", required: false, presentable: false, min: "", max: "" }`,
 		"CREATE UNIQUE INDEX `idx_aid_fund_terms_fund_key_year` ON `aid_fund_terms` (`fund_key`, `year`)",
 	} {
@@ -151,7 +157,7 @@ func aidWhoPaysFunderWords(t *testing.T) []string {
 		t.Skip("config/aid_sources.local.json is empty")
 	}
 	var doc any
-	if err := json.Unmarshal(raw, &doc); err != nil {
+	if err = json.Unmarshal(raw, &doc); err != nil {
 		t.Skipf("config/aid_sources.local.json is not JSON: %v", err)
 	}
 	var entries []any
@@ -220,7 +226,7 @@ func TestAidWhoPaysMigrationNamesNoCamp(t *testing.T) {
 		CampName      string `json:"camp_name"`
 		CampNameShort string `json:"camp_name_short"`
 	}
-	if err := json.Unmarshal(raw, &branding); err != nil {
+	if err = json.Unmarshal(raw, &branding); err != nil {
 		t.Skipf("config/branding.local.json is not JSON: %v", err)
 	}
 	content, err := os.ReadFile(aidWhoPaysMigration(t))
