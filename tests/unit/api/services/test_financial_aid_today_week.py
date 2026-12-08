@@ -4,6 +4,7 @@ the caller may see. Development's feed names funders, never families (§9.4). Fi
 from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from types import SimpleNamespace
 from typing import Any, ClassVar
 
 import pytest
@@ -11,6 +12,7 @@ import pytest
 from api.constants.collections import AID_GRANTORS
 from api.schemas.financial_aid_grants import GrantorOut, GrantorsResponse, GrantsResponse
 from api.services.financial_aid_cancellations import CancelEvent
+from api.services.financial_aid_decisions_service import FinancialAidDecisionsService
 from api.services.financial_aid_today_week import TodayWeekService
 from bunking.financial_aid.change_replay import LogRow
 from bunking.financial_aid.decisions.rounds import DecisionEvent, EventKind
@@ -676,3 +678,70 @@ async def test_an_undone_post_with_no_re_tick_leaves_nothing_in_the_feed() -> No
     assert [f for f in week.feed if f.kind == "posted"] == []
     assert next(f for f in week.registrar or [] if f.key == "posted").value == 0
     assert next(f for f in week.finance or [] if f.key == "helped").value == 0
+
+
+# --- Families helped so far counts households whose posting still stands (owner, 2026-12-07) -------------------------
+
+
+def _helped(week: Any) -> Any:
+    return next(f for f in week.finance or [] if f.key == "helped")
+
+
+@pytest.mark.asyncio
+async def test_families_helped_drops_a_household_whose_post_was_unposted_later() -> None:
+    """Posted last week, unposted this week: it was helped as of last Wednesday and is not now, so the figure
+    follows the label ("so far" is a count of families whose award stands), not every post that ever happened."""
+    store = _Store()
+    seed_request(store, "reqjohnson00001", household=1000001)
+    seed_request(store, "reqgarcia000001", household=1000002, person=1000012)
+    _event(store, "reqjohnson00001", "post", _at(4, 7))
+    _event(store, "reqgarcia000001", "post", _at(4, 8))
+    _event(store, "reqjohnson00001", "unpost", _at(4, 15))
+    week = await _service(store, _Grants([])).read(2031, casework=True, finance=True, development=False)
+    helped = _helped(week)
+    assert (helped.value, helped.previous) == (1, 2)
+
+
+@pytest.mark.asyncio
+async def test_families_helped_counts_a_household_posted_again_after_an_unpost() -> None:
+    store = _Store()
+    seed_request(store, "reqjohnson00001", household=1000001)
+    _event(store, "reqjohnson00001", "post", _at(4, 7))
+    _event(store, "reqjohnson00001", "unpost", _at(4, 8))
+    _event(store, "reqjohnson00001", "post", _at(4, 15))
+    week = await _service(store, _Grants([])).read(2031, casework=True, finance=True, development=False)
+    helped = _helped(week)
+    assert (helped.value, helped.previous) == (1, 0)
+
+
+@pytest.mark.asyncio
+async def test_families_helped_counts_a_household_once_while_any_of_its_rounds_stands() -> None:
+    store = _Store()
+    seed_request(store, "reqjohnson00001", household=1000001)
+    seed_request(store, "reqjohnson00002", household=1000001, person=1000012)
+    _event(store, "reqjohnson00001", "post", _at(4, 14))
+    _event(store, "reqjohnson00002", "post", _at(4, 15))
+    _event(store, "reqjohnson00001", "unpost", _at(4, 16, 10))
+    week = await _service(store, _Grants([])).read(2031, casework=True, finance=True, development=False)
+    assert _helped(week).value == 1
+
+
+@pytest.mark.asyncio
+async def test_families_helped_drops_a_household_whose_money_campminder_took_back(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A cancelled request whose posted money CampMinder reversed is no longer helped, from the day it came back
+    (the season's reversed_on, D54), so last week's figure still counts it."""
+    store = _Store()
+    seed_request(store, "reqjohnson00001", household=1000001)
+    seed_request(store, "reqgarcia000001", household=1000002, person=1000012)
+    _event(store, "reqjohnson00001", "post", _at(4, 7))
+    _event(store, "reqgarcia000001", "post", _at(4, 8))
+
+    async def season(self: FinancialAidDecisionsService, year: int) -> Any:
+        return SimpleNamespace(priced={}, reversed_on={"reqjohnson00001": date(2031, 4, 15)})
+
+    monkeypatch.setattr(FinancialAidDecisionsService, "season", season)
+    week = await _service(store, _Grants([])).read(2031, casework=True, finance=True, development=False)
+    helped = _helped(week)
+    assert (helped.value, helped.previous) == (1, 2)

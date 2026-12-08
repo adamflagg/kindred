@@ -47,6 +47,7 @@ RoundStatus = Literal["posted", "held", "pending_approval", "refused", "not_deci
 NO_APPROVED_RULES: Final = "no_approved_rules"
 # A result that cannot be priced stops the award like a hold does, and no release lifts it.
 _UNPRICEABLE: Final = frozenset({"needs_input", "error"})
+_INCOME_CONFLICT: Final = "household_income_conflict"
 
 
 @dataclass(frozen=True)
@@ -282,6 +283,16 @@ def price_request(item: RequestToPrice, rules: AidRules | None) -> PricedRequest
             inputs = request_inputs(item, rules)
             result = calculate(item.application, inputs, rules)
             issues.extend(result.issues)
+            if any(
+                i.code == _INCOME_CONFLICT and i.severity == "hold" and i.code not in item.released_holds
+                for i in issues
+            ):
+                # A household whose two applications differ has no income to price from, so the calculator also says
+                # income_missing: the same root cause shown as a second bar. Only the conflict shows, and it clears
+                # when staff enter the income to use. The conflict is UNRELEASABLE (holds.py), so released_holds never
+                # names it today; the check mirrors the hold test below, so income_missing is hidden only while the
+                # conflict is itself one of the holds.
+                issues = [i for i in issues if i.code != "income_missing"]
     holds = tuple(
         i for i in issues if i.severity in _UNPRICEABLE or (i.severity == "hold" and i.code not in item.released_holds)
     )

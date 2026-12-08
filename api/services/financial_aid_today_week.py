@@ -115,6 +115,16 @@ def _without_undone(events: Sequence[DecisionEvent]) -> list[DecisionEvent]:
     return [e for e in events if e.id not in undone]
 
 
+def _standing_posts(events: Sequence[DecisionEvent], until: date) -> dict[tuple[str, int], bool]:
+    """Each round's standing at the end of `until`: True when its latest post or unpost recorded by then is a post.
+    Families helped and development's awards both replay a round this way, so the two cannot drift apart."""
+    standing: dict[tuple[str, int], bool] = {}
+    for event in sorted(events, key=lambda e: (e.created, e.id)):
+        if event.kind in ("post", "unpost") and _day(event.created) <= until:
+            standing[(event.request_id, event.round)] = event.kind == "post"
+    return standing
+
+
 def _recorded_day(row: RegisterRow) -> date:
     # _live_grants keeps only dated rows
     return _day(row.recorded_at) if row.recorded_at is not None else date.min
@@ -146,10 +156,17 @@ def _registrar(
 
 
 def _finance(
-    windows: _Counted, events: Sequence[DecisionEvent], request_household: Mapping[str, int]
+    windows: _Counted,
+    events: Sequence[DecisionEvent],
+    request_household: Mapping[str, int],
+    *,
+    history: Sequence[DecisionEvent],
+    reversed_on: Mapping[str, date],
 ) -> list[WeekFigureOut]:
-    """You approved, Avg award and Families helped. "Posted in CM" is not here: it is the budget's Posted by week, so it
-    is counted from the budget's own rows in the Today read (TodayResponse.posted_this_week)."""
+    """You approved, Avg award and Families helped. `events` are the week's ticks with the undone ones dropped;
+    `history` is every event, which Families helped replays to the end of each window. "Posted in CM" is not here:
+    it is the budget's Posted by week, so it is counted from the budget's own rows in the Today read
+    (TodayResponse.posted_this_week)."""
 
     def of(kind: str) -> tuple[list[DecisionEvent], list[DecisionEvent]]:
         return windows.split((e for e in events if e.kind == kind), lambda e: _day(e.created))
@@ -161,11 +178,14 @@ def _finance(
         return float(sum((_amount(e) for e in items), Decimal(0)) / len(items)) if items else 0.0
 
     def helped(until: date) -> int:
+        """Households with a posting standing at the end of `until`: a round's latest post or unpost recorded by then
+        decides it (an undone tick is not help, a re-tick is), and a request whose posted money CampMinder had
+        reversed by then (D54) is not helped either."""
         return len(
             {
-                request_household.get(e.request_id, e.request_id)
-                for e in events
-                if e.kind == "post" and _day(e.created) <= until
+                request_household.get(request_id, request_id)
+                for (request_id, _), posted in _standing_posts(history, until).items()
+                if posted and not ((day := reversed_on.get(request_id)) is not None and day <= until)
             }
         )
 
@@ -190,12 +210,8 @@ def _awards_by(
     """The headline's Grants/Awards (reports.development.Awards: each attendee and session once, any aid) over what
     was known by the end of `until`: the posts standing then (a round's latest post or undo recorded by then), on
     their request's camper and session, and the outside grants recorded by then."""
-    standing: dict[tuple[str, int], bool] = {}
-    for event in sorted(events, key=lambda e: (e.created, e.id)):
-        if event.kind in ("post", "unpost") and _day(event.created) <= until:
-            standing[(event.request_id, event.round)] = event.kind == "post"
     awards = Awards()
-    for (request_id, _), posted in standing.items():
+    for (request_id, _), posted in _standing_posts(events, until).items():
         request = requests.get(request_id)
         if posted and request is not None:
             awards.add(None, request.person_cm_id, request.household_cm_id, request.session_cm_id)
@@ -335,7 +351,7 @@ class TodayWeekService:
         # Only family callers price the season (S2's waiting rows).
         # season() must start BEFORE shared.read(): the season cache's stamp depends on that order.
         # (The waiting rows' season() starts here, ahead of the gather's shared.read().)
-        waiting_read = asyncio.ensure_future(self._waiting_rows(year, shared) if families else _no_rows())
+        waiting_read = asyncio.ensure_future(self._priced_season(year, shared) if families else _no_season())
         (_, register), events, requests, funder_log, grantors, rules = await asyncio.gather(
             shared.read(),
             self._store.fetch_decision_events(year),
@@ -344,7 +360,7 @@ class TodayWeekService:
             self._grants.list_grantors(include_retired=True),
             self._latest_rules(year) if finance else _no_rules(),
         )
-        waiting = await waiting_read
+        waiting, reversed_on = await waiting_read
         request_household = {r.id: r.household_cm_id for r in requests}
         request_person = {r.id: r.person_cm_id for r in requests}
         grantor_names = {g.key: g.name for g in grantors.grantors}
@@ -372,7 +388,11 @@ class TodayWeekService:
             year=year,
             week_of=windows.this_start,
             registrar=_registrar(windows, standing, register, request_household) if casework else None,
-            finance=_finance(windows, standing, request_household) if finance else None,
+            finance=(
+                _finance(windows, standing, request_household, history=events, reversed_on=reversed_on)
+                if finance
+                else None
+            ),
             development=(
                 _development(windows, events, register, funder_log, {r.id: r for r in requests})
                 if development
@@ -381,14 +401,16 @@ class TodayWeekService:
             feed=feed,
         )
 
-    async def _waiting_rows(self, year: int, shared: OneGrantsLoad) -> list[GridRowOut]:
-        """The season priced as the Today read prices it, its rows as the grid builds them (no names: the kept items are
-        named later), so Waiting on the family's population and clock are the line's own (S2)."""
+    async def _priced_season(self, year: int, shared: OneGrantsLoad) -> tuple[list[GridRowOut], Mapping[str, date]]:
+        """The season priced as the Today read prices it: its rows as the grid builds them (no names: the kept items are
+        named later), so Waiting on the family's population and clock are the line's own (S2), and the day each
+        request's posted money came back from CampMinder (D54), which Families helped nets out."""
         decisions = FinancialAidDecisionsService(
             self._store, self._pricing, shared.register, clock=self._clock, season_cache=self._season_cache
         )
         season = await decisions.season(year)
-        return [decisions.row_of(season, ({}, {}), request_id) for request_id in season.priced]
+        rows = [decisions.row_of(season, ({}, {}), request_id) for request_id in season.priced]
+        return rows, season.reversed_on
 
     async def _latest_rules(self, year: int) -> RulesVersion | None:
         if self._rules is None:
@@ -550,8 +572,8 @@ async def _none() -> list[RequestRecord]:
     return []
 
 
-async def _no_rows() -> list[GridRowOut]:
-    return []
+async def _no_season() -> tuple[list[GridRowOut], Mapping[str, date]]:
+    return [], {}
 
 
 async def _no_rules() -> RulesVersion | None:
