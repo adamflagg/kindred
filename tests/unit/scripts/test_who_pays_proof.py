@@ -221,13 +221,40 @@ def _base() -> dict[str, Any]:
                 },
                 "households": {
                     "5002": {
-                        "totals": {"cost": 2000.0, "decided": 800.0, "grants": 0.0, "family_share": 1200.0},
-                        "requests": [{"row": {"request_id": "req00000000002b", "total_decided": 800.0}, "grants": 0.0}],
+                        # The page emits grants_applied / grants_beyond_owed on every included request (⚠38 b).
+                        "totals": {
+                            "cost": 2000.0,
+                            "decided": 800.0,
+                            "grants": 0.0,
+                            "family_share": 1200.0,
+                            "grants_applied": 0.0,
+                            "grants_beyond_owed": 0.0,
+                        },
+                        "requests": [
+                            {
+                                "row": {"request_id": "req00000000002b", "total_decided": 800.0},
+                                "grants": 0.0,
+                                "grants_applied": 0.0,
+                                "grants_beyond_owed": 0.0,
+                            }
+                        ],
                     },
                     "5001": {
-                        "totals": {"cost": 3000.0, "decided": 1200.0, "grants": 300.0, "family_share": 1500.0},
+                        "totals": {
+                            "cost": 3000.0,
+                            "decided": 1200.0,
+                            "grants": 300.0,
+                            "family_share": 1500.0,
+                            "grants_applied": 300.0,
+                            "grants_beyond_owed": 0.0,
+                        },
                         "requests": [
-                            {"row": {"request_id": "req00000000001a", "total_decided": 1200.0}, "grants": 300.0}
+                            {
+                                "row": {"request_id": "req00000000001a", "total_decided": 1200.0},
+                                "grants": 300.0,
+                                "grants_applied": 300.0,
+                                "grants_beyond_owed": 0.0,
+                            }
                         ],
                     },
                 },
@@ -486,9 +513,6 @@ def test_old_incentive_type_covers_its_lines_offsets_shares_and_aggregates() -> 
     _grant(after, 9002)["funder_type"] = "outside"
     _row(s["budget"]["pools"], pool="family_camp")["below"]["outside_grants"] = 150.0
     s["budget"]["total"]["below"]["outside_grants"] = 450.0
-    s["budget"]["outside_grants_off_requests"] = 150.0
-    _row(s["money_ledger"]["rows"], household_cm_id=5002)["outside_grants"] = 150.0
-    s["money_ledger"]["outside_grants"] = 450.0
     late = _row(s["today"]["casework"], key="late_full_coverage")
     late["items"] = 1
     late["request_ids"] = ["req00000000002b"]
@@ -1262,16 +1286,16 @@ def test_review4_a_net_totals_row_of_another_description_in_the_household_is_une
 
 
 def test_review4_an_old_incentive_line_in_outside_grants_lines_may_only_be_added_whole() -> None:
+    # Superseded by round 5's ruling: main's Ledger already counts incentive lines as Outside grants, so neither a line
+    # joining the column's lines nor a field of one may move (test_review5_the_ledgers_outside_grants_never_move).
     before, after = _base(), _base()
     _season(before)["money_ledger_lines"] = {"outside_grants": {"amount": 300.0, "lines": []}}
     _season(after)["money_ledger_lines"] = {
         "outside_grants": {"amount": 450.0, "lines": [{"transaction_cm_id": 9002, "amount": 150.0}]}
     }
-    _allowed_only_by("old-incentive-type", before, after)
-    moved = copy.deepcopy(after)
-    _season(moved)["money_ledger_lines"]["outside_grants"]["lines"][0]["amount"] = 999.0
-    assert _paths(diff_snapshots(after, moved, allow=ALL_RULES).unexplained) == {
-        "seasons/2026/money_ledger_lines/outside_grants/lines[9002]/amount"
+    assert _paths(diff_snapshots(before, after, allow=ALL_RULES).unexplained) == {
+        "seasons/2026/money_ledger_lines/outside_grants/amount",
+        "seasons/2026/money_ledger_lines/outside_grants/lines[9002]",
     }
 
 
@@ -1288,3 +1312,208 @@ def test_review4_the_genuine_section_8_move_still_passes() -> None:
     hh["totals"].update(grants=150.0, family_share=1050.0, grants_applied=150.0, grants_beyond_owed=0.0)
     hh["requests"][0].update(grants=150.0, grants_applied=150.0, grants_beyond_owed=0.0)
     _allowed_only_by("old-incentive-type", before, after)
+
+
+# --- Fix round 5 --------------------------------------------------------------------------------------------------
+
+
+def _only_unexplained(after: dict[str, Any], path: str, before: dict[str, Any] | None = None) -> None:
+    report = diff_snapshots(before if before is not None else _base(), after, allow=ALL_RULES)
+    assert _paths(report.unexplained) == {f"seasons/2026/{path}"}, path
+
+
+def _card(snap: dict[str, Any], hh: str, rid: str) -> dict[str, Any]:
+    card: dict[str, Any] = next(c for c in _season(snap)["households"][hh]["requests"] if c["row"]["request_id"] == rid)
+    return card
+
+
+def test_review5_d1_old_incentive_money_moves_one_way_only() -> None:
+    # The reviewer's wrong-direction probes: §8 adds a grant to the family's price, so grants only rise, the family
+    # share only falls, and the below-the-line outside grants and This week's Outside grants in only rise.
+    hh = "households/5002"
+    for field, value in (
+        ("family_share", 1500.0),
+        ("grants", -150.0),
+        ("grants_applied", -150.0),
+        ("grants_beyond_owed", -10.0),
+    ):
+        after = _base()
+        _season(after)["households"]["5002"]["totals"][field] = value
+        _only_unexplained(after, f"{hh}/totals/{field}")
+    for field in ("grants", "grants_applied", "grants_beyond_owed"):
+        after = _base()
+        _card(after, "5002", "req00000000002b")[field] = -150.0
+        _only_unexplained(after, f"{hh}/requests[req00000000002b]/{field}")
+    after = _base()
+    _row(_season(after)["budget"]["pools"], pool="family_camp")["below"]["outside_grants"] = -150.0
+    _only_unexplained(after, "budget/pools[family_camp]/below/outside_grants")
+    after = _base()
+    _season(after)["budget"]["total"]["below"]["outside_grants"] = 150.0
+    _only_unexplained(after, "budget/total/below/outside_grants")
+    for field in ("value", "previous"):
+        after = _base()
+        _row(_season(after)["week"]["development"], key="outside_in")[field] = -100.0
+        _only_unexplained(after, f"week/development[outside_in]/{field}")
+
+
+def test_review5_d1_no_old_incentive_figure_moves_by_more_than_its_lines() -> None:
+    # Line 9002 is $150 on req…2b (pool family_camp, household 5002): a move of $151 cannot be §8's.
+    hh = "households/5002"
+    for field, value in (("grants", 151.0), ("grants_applied", 151.0), ("grants_beyond_owed", 151.0)):
+        after = _base()
+        _season(after)["households"]["5002"]["totals"][field] = value
+        _only_unexplained(after, f"{hh}/totals/{field}")
+        after = _base()
+        _card(after, "5002", "req00000000002b")[field] = value
+        _only_unexplained(after, f"{hh}/requests[req00000000002b]/{field}")
+    after = _base()
+    _season(after)["households"]["5002"]["totals"]["family_share"] = 1049.0
+    _only_unexplained(after, f"{hh}/totals/family_share")
+    after = _base()
+    _row(_season(after)["budget"]["pools"], pool="family_camp")["below"]["outside_grants"] = 151.0
+    _only_unexplained(after, "budget/pools[family_camp]/below/outside_grants")
+    after = _base()
+    _season(after)["budget"]["total"]["below"]["outside_grants"] = 451.0
+    _only_unexplained(after, "budget/total/below/outside_grants")
+    after = _base()
+    _row(_season(after)["week"]["development"], key="outside_in")["value"] = 451.0
+    _only_unexplained(after, "week/development[outside_in]/value")
+    # The household page's cap is its own cards' old-incentive money: a card of another request adds nothing to it.
+    before, after = _base(), _base()
+    for snap in (before, after):
+        _season(snap)["households"]["5002"]["requests"].append(
+            {"row": {"request_id": "req00000000004d"}, "grants": 0.0, "grants_applied": 0.0, "grants_beyond_owed": 0.0}
+        )
+    _season(after)["households"]["5002"]["totals"]["grants"] = 151.0
+    _only_unexplained(after, f"{hh}/totals/grants", before)
+    # A line that sits on a request is not money off requests.
+    after = _base()
+    _season(after)["budget"]["outside_grants_off_requests"] = 150.0
+    _only_unexplained(after, "budget/outside_grants_off_requests")
+
+
+def test_review5_d1_counts_rise_by_no_more_than_the_old_incentive_requests() -> None:
+    def with_counts(families: int, requests: int) -> dict[str, Any]:
+        snap = _base()
+        below = _row(_season(snap)["budget"]["pools"], pool="family_camp")["below"]
+        below["outside_grants_requests"] = {"families": families, "requests": requests}
+        return snap
+
+    before = with_counts(0, 0)
+    after = with_counts(1, 1)
+    _row(_season(after)["budget"]["pools"], pool="family_camp")["below"]["outside_grants"] = 150.0
+    _allowed_only_by("old-incentive-type", before, after)
+    _only_unexplained(with_counts(0, 2), "budget/pools[family_camp]/below/outside_grants_requests/requests", before)
+    _only_unexplained(with_counts(2, 0), "budget/pools[family_camp]/below/outside_grants_requests/families", before)
+    fell = with_counts(1, 0)  # from the explained after side, only the request count falls
+    _row(_season(fell)["budget"]["pools"], pool="family_camp")["below"]["outside_grants"] = 150.0
+    _only_unexplained(fell, "budget/pools[family_camp]/below/outside_grants_requests/requests", after)
+    # Late full coverage: one old-incentive request, so at most one more item, and its request may only join.
+    after = _base()
+    _row(_season(after)["today"]["casework"], key="late_full_coverage")["items"] = 2
+    _only_unexplained(after, "today/casework[late_full_coverage]/items")
+    before = _base()
+    _row(_season(before)["today"]["casework"], key="late_full_coverage")["request_ids"] = ["req00000000002b"]
+    _only_unexplained(_base(), "today/casework[late_full_coverage]/request_ids[req00000000002b]", before)
+
+
+def test_review5_d1_money_off_requests_moves_by_a_request_less_old_incentive_line_only() -> None:
+    before = _base()
+    _season(before)["postings"]["9006"] = {
+        **_season(before)["postings"]["9002"],
+        "amount": 40.0,
+        "request_id": "",
+    }
+    after = copy.deepcopy(before)
+    _season(after)["budget"]["outside_grants_off_requests"] = 40.0
+    _allowed_only_by("old-incentive-type", before, after)
+    _season(after)["budget"]["outside_grants_off_requests"] = 41.0
+    _only_unexplained(after, "budget/outside_grants_off_requests", before)
+
+
+def test_review5_the_ledgers_outside_grants_never_move() -> None:
+    # Main's Ledger already counted incentive lines as Outside grants (financial_aid_money_ledger.py's header): a move
+    # there is not §8's and shows for the controller to judge.
+    after = _base()
+    _row(_season(after)["money_ledger"]["rows"], household_cm_id=5002)["outside_grants"] = 150.0
+    _only_unexplained(after, "money_ledger/rows[5002]/outside_grants")
+    after = _base()
+    _season(after)["money_ledger"]["outside_grants"] = 100.0
+    _only_unexplained(after, "money_ledger/outside_grants")
+
+
+def test_review5_an_offset_word_moves_only_off_incentive() -> None:
+    share = "register/grants[ledger|9002|]/requests[req00000000002b]"
+    # from another word
+    before, after = _base(), _base()
+    _grant(before, 9002)["requests"][0]["offsets"] = "pays_after_camp_aid"
+    _grant(after, 9002)["requests"][0]["offsets"] = "round"
+    _only_unexplained(after, f"{share}/offsets", before)
+    # to a word the schema does not have
+    after = _base()
+    _grant(after, 9002)["requests"][0]["offsets"] = "anything"
+    _only_unexplained(after, f"{share}/offsets")
+    # a round that does not exist
+    after = _base()
+    _grant(after, 9002)["requests"][0].update(offsets="round", round=3)
+    _only_unexplained(after, f"{share}/round")
+    # the round's amount must be what the grid shows for that request's rounds (req…2b's Round 1 is $800)
+    after = _base()
+    _grant(after, 9002)["requests"][0].update(offsets="round", round=1, round_amount=99999.0)
+    _only_unexplained(after, f"{share}/round_amount")
+    # Leaving "incentive" for any other schema word is §8's: an unpriced request reads not_priced, a pays-last fund
+    # pays_after_camp_aid (the old code answered "incentive" before either test).
+    for word in ("not_priced", "pays_after_camp_aid", "after_offer"):
+        after = _base()
+        _grant(after, 9002)["requests"][0]["offsets"] = word
+        _allowed_only_by("old-incentive-type", _base(), after)
+
+
+def _split_line(pool_3c: str, household_3c: int) -> dict[str, Any]:
+    """Line 9002 split $100 on req…2b (family_camp, household 5002) and $50 on req…3c."""
+    snap = _base()
+    _grant(snap, 9002)["requests"] = [
+        {"request_id": "req00000000002b", "amount": 100.0, "offsets": "incentive"},
+        {"request_id": "req00000000003c", "amount": 50.0, "offsets": "incentive"},
+    ]
+    _season(snap)["grid"]["rows"].append(
+        {"request_id": "req00000000003c", "household_cm_id": household_3c, "pool": pool_3c, "rounds": []}
+    )
+    return snap
+
+
+def test_review5_d1_each_cap_is_its_own_scopes_money() -> None:
+    # req…3c is another household's request in another pool: household 5002's page and pool family_camp may move by
+    # req…2b's $100 only, not by the line's whole $150.
+    before = _split_line("summer", 5009)
+    after = copy.deepcopy(before)
+    _season(after)["households"]["5002"]["totals"]["grants"] = 100.0
+    _row(_season(after)["budget"]["pools"], pool="family_camp")["below"]["outside_grants"] = 100.0
+    _allowed_only_by("old-incentive-type", before, after)
+    for figure in (
+        lambda s: _season(s)["households"]["5002"]["totals"].update(grants=150.0),
+        lambda s: _row(_season(s)["budget"]["pools"], pool="family_camp")["below"].update(outside_grants=150.0),
+    ):
+        probe = copy.deepcopy(before)
+        figure(probe)
+        assert not diff_snapshots(before, probe, allow=ALL_RULES).passed
+    # Both requests in family_camp, of one household: two requests may join the count, one family only.
+    before = _split_line("family_camp", 5002)
+    _row(_season(before)["budget"]["pools"], pool="family_camp")["below"]["outside_grants_requests"] = {
+        "families": 0,
+        "requests": 0,
+    }
+    after = copy.deepcopy(before)
+    _row(_season(after)["budget"]["pools"], pool="family_camp")["below"]["outside_grants_requests"] = {
+        "families": 1,
+        "requests": 2,
+    }
+    _allowed_only_by("old-incentive-type", before, after)
+    _row(_season(after)["budget"]["pools"], pool="family_camp")["below"]["outside_grants_requests"]["families"] = 2
+    _only_unexplained(after, "budget/pools[family_camp]/below/outside_grants_requests/families", before)
+
+
+def test_review5_d1_the_family_share_never_rises_even_within_the_cap() -> None:
+    after = _base()
+    _season(after)["households"]["5002"]["totals"]["family_share"] = 1300.0
+    _only_unexplained(after, "households/5002/totals/family_share")

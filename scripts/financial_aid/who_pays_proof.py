@@ -53,6 +53,7 @@ import re
 import statistics
 import sys
 import time
+from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -127,13 +128,22 @@ class PathRule:
     """One path a rule may touch: a regex matched against the whole path. Its named groups other than `season` must
     each hold a value in the rule's scope for that season. `after_in`: the new value must be one of these. `added_only`:
     the path must be absent before (a new field or row), never a changed value. `removed_only`: the reverse.
-    `decrease_only`: both sides numbers, the after one smaller."""
+    `decrease_only` / `increase_only`: both sides numbers, the after one smaller / larger. `before_in`: the old value
+    must be one of these. `cap`: both sides numbers, moved by no more than the cap table's figure for the season and the
+    value of regex group `cap_key` ("*" with none): the most the old-incentive lines in that scope could move it, read
+    from the BEFORE snapshot (see _caps). `after_tied` (group, scope): "<group value>|<new value>" must be in the
+    scope."""
 
     pattern: str
     after_in: tuple[Any, ...] | None = None
     added_only: bool = False
     removed_only: bool = False  # present before, absent after: a row or list entry may only go
     decrease_only: bool = False  # a number may only fall
+    increase_only: bool = False  # a number may only rise
+    before_in: tuple[Any, ...] | None = None
+    cap: str | None = None
+    cap_key: str | None = None
+    after_tied: tuple[str, str] | None = None
 
 
 @dataclass(frozen=True)
@@ -162,9 +172,21 @@ _ROW_KEY_LINE: Final = r"\[[^|\]]*\|(?P<{g}>\d+)\|[^\]]*\]"  # a register-row ke
 #   the line's BEFORE register row sat on (never positional `#n`), so a share joining, leaving or moving stays
 #   UNEXPLAINED;
 # - in_band on the household page, and only to True: the band now counts the grant (counts_as_outside reads side).
+# Round 5: `offsets` may only leave "incentive", for another word of the schema (ShareOffsetOut); `round` may only
+# appear (1 or 2); `round_amount` may only appear, as one of the decided amounts the BEFORE grid shows for that
+# request's rounds (RoundOut.decided is RoundView.decided, the value share_offset reads, and no award moves). It is tied
+# to the request, not to the share's own round number, which the diff of one path cannot see.
 _LINE_TYPE: Final = r"(/grant)?/funder_type"
-_SHARE_OFFSET: Final = r"(/grant)?/requests\[(?P<share>[^#\]][^\]]*)\]/(offsets|round|round_amount)"
-_OUTSIDE_GRANTS: Final = r"(outside_grants|outside_grants_requests(/(families|requests))?)"
+_SHARE: Final = r"(/grant)?/requests\[(?P<share>[^#\]][^\]]*)\]"
+_OFFSET_WORDS: Final = (
+    "round",
+    "after_offer",
+    "not_offset_program",
+    "not_received",
+    "pays_after_camp_aid",
+    "not_priced",
+)
+_HH: Final = r"/households/(?P<household>\d+)"
 _ATTRIBUTION: Final = (
     r"(attributed_session_cm_id|attributed_person_cm_id|attribution_level|attribution_method|program_family|request_id"
     r"|candidate_program_families(\[[^\]]*\])?)"
@@ -179,9 +201,11 @@ RULES: Final[dict[str, AllowRule]] = {
                 "§8: lines whose fund had the old 'incentive' funder type now read as outside grants, so their register "
                 "rows' type (to outside only) and their shares' offset words (never a share's amount: how a grant is "
                 "split across its requests does not move), the household page's in_band for them (on only), their "
-                "requests' cards and their households' Family Camp shares and grants, the Ledger's Outside grants column, "
+                "requests' cards and their households' Family Camp shares and grants (grants up, the share down, by no more "
+                "than those lines' money), "
                 "the below-the-line outside grants of the pools their requests sit in, This week's 'Outside grants in' "
-                "and the late full-coverage line (for their requests only) move. No award moves: not the grid, not the "
+                "and the late full-coverage line (for their requests only) move, each up only and by no more than those "
+                "lines' money or count. Not the Ledger's Outside grants: main already counted incentive lines there. No award moves: not the grid, not the "
                 "camp award's below-the-line part (outside_budget), not held money, not Remaining, not the season's "
                 "award count, not a Development total."
             ),
@@ -191,7 +215,31 @@ RULES: Final[dict[str, AllowRule]] = {
                     after_in=("outside",),
                 ),
                 PathRule(
-                    _S + r"/register/(grants|needs_camper|waiting)" + _ROW_KEY_LINE.format(g="line") + _SHARE_OFFSET
+                    _S
+                    + r"/register/(grants|needs_camper|waiting)"
+                    + _ROW_KEY_LINE.format(g="line")
+                    + _SHARE
+                    + "/offsets",
+                    before_in=("incentive",),
+                    after_in=_OFFSET_WORDS,
+                ),
+                PathRule(
+                    _S
+                    + r"/register/(grants|needs_camper|waiting)"
+                    + _ROW_KEY_LINE.format(g="line")
+                    + _SHARE
+                    + "/round",
+                    before_in=(None, MISSING),
+                    after_in=(1, 2),
+                ),
+                PathRule(
+                    _S
+                    + r"/register/(grants|needs_camper|waiting)"
+                    + _ROW_KEY_LINE.format(g="line")
+                    + _SHARE
+                    + "/round_amount",
+                    before_in=(None, MISSING),
+                    after_tied=("share", "incentive_round_amount"),
                 ),
                 PathRule(
                     _S + r"/households/(?P<household>\d+)/grants" + _ROW_KEY_LINE.format(g="line") + r"/funder_type",
@@ -206,23 +254,47 @@ RULES: Final[dict[str, AllowRule]] = {
                     + r"/households/(?P<household>\d+)/postings\[(?P<line>\d+)\]"
                     + r"/(funder_type|counts_toward_budget|source_family|source_family_label)"
                 ),
+                # Round 5: the grant is added to the family's price, so grants rise and the family share falls, each
+                # by no more than the old-incentive money on the page's own request cards (the band's requests).
                 PathRule(
-                    _S
-                    + r"/households/(?P<household>\d+)/totals/(grants|family_share|grants_applied|grants_beyond_owed)"
+                    _S + _HH + r"/totals/(grants|grants_applied|grants_beyond_owed)",
+                    increase_only=True,
+                    cap="page_money",
+                    cap_key="household",
+                ),
+                PathRule(_S + _HH + r"/totals/family_share", decrease_only=True, cap="page_money", cap_key="household"),
+                PathRule(
+                    _S + _HH + r"/requests\[(?P<request>[^\]]+)\]/(grants|grants_applied|grants_beyond_owed)",
+                    increase_only=True,
+                    cap="request_money",
+                    cap_key="request",
                 ),
                 PathRule(
-                    _S
-                    + r"/households/(?P<household>\d+)/requests\[(?P<request>[^\]]+)\]"
-                    + r"/(grants|grants_applied|grants_beyond_owed)"
+                    _S + r"/budget/pools\[(?P<pool>[^\]]+)\]/below/outside_grants",
+                    increase_only=True,
+                    cap="pool_money",
+                    cap_key="pool",
                 ),
-                PathRule(_S + r"/budget/pools\[(?P<pool>[^\]]+)\]/below/" + _OUTSIDE_GRANTS),
-                PathRule(_S + r"/budget/total/below/" + _OUTSIDE_GRANTS),
-                PathRule(_S + r"/budget/outside_grants_off_requests"),
-                PathRule(_S + r"/money_ledger/rows\[(?P<household>\d+)\]/outside_grants"),
-                PathRule(_S + r"/money_ledger/outside_grants"),
-                PathRule(_S + r"/money_ledger_lines/outside_grants/amount"),
-                # the line joins the Outside grants column's lines whole; a field of a line already there never moves
-                PathRule(_S + r"/money_ledger_lines/outside_grants/lines\[(?P<line>\d+)\]", added_only=True),
+                PathRule(
+                    _S + r"/budget/pools\[(?P<pool>[^\]]+)\]/below/outside_grants_requests/requests",
+                    increase_only=True,
+                    cap="pool_requests",
+                    cap_key="pool",
+                ),
+                PathRule(
+                    _S + r"/budget/pools\[(?P<pool>[^\]]+)\]/below/outside_grants_requests/families",
+                    increase_only=True,
+                    cap="pool_families",
+                    cap_key="pool",
+                ),
+                PathRule(_S + r"/budget/total/below/outside_grants", increase_only=True, cap="request_money_all"),
+                PathRule(
+                    _S + r"/budget/total/below/outside_grants_requests/requests", increase_only=True, cap="requests"
+                ),
+                PathRule(
+                    _S + r"/budget/total/below/outside_grants_requests/families", increase_only=True, cap="families"
+                ),
+                PathRule(_S + r"/budget/outside_grants_off_requests", increase_only=True, cap="off_request_money"),
                 # net totals rows are keyed household|description|…: only the old-incentive description's own row
                 PathRule(
                     _S + r"/net_totals/rows\[(?P<household>\d+)\|(?P<description>[^|\]]*)\|[^\]]*\]/funder_type",
@@ -233,10 +305,13 @@ RULES: Final[dict[str, AllowRule]] = {
                     + r"/net_totals/rows\[(?P<household>\d+)\|(?P<description>[^|\]]*)\|[^\]]*\]/counts_toward_budget",
                     after_in=(False,),
                 ),
-                PathRule(_S + r"/today/casework\[late_full_coverage\]/request_ids\[(?P<request>[^\]]+)\]"),
-                PathRule(_S + r"/today/casework\[late_full_coverage\]/(items|families)"),
+                PathRule(
+                    _S + r"/today/casework\[late_full_coverage\]/request_ids\[(?P<request>[^\]]+)\]", added_only=True
+                ),
+                PathRule(_S + r"/today/casework\[late_full_coverage\]/items", increase_only=True, cap="requests"),
+                PathRule(_S + r"/today/casework\[late_full_coverage\]/families", increase_only=True, cap="families"),
                 PathRule(_S + r"/today/casework\[late_full_coverage\]/next_up\[(?P<household>\d+)\](/.*)?"),
-                PathRule(_S + r"/week/development\[outside_in\]/(value|previous)"),
+                PathRule(_S + r"/week/development\[outside_in\]/(value|previous)", increase_only=True, cap="all_money"),
             ),
             groups={
                 "line": "incentive_line",
@@ -495,13 +570,15 @@ def _same_number(a: Any, b: Any) -> bool:
 # --------------------------------------------------------------------------------------------- scopes
 
 Scopes = dict[str, dict[str, frozenset[str]]]  # scope name -> season ("*" for every season) -> values
+Caps = dict[str, dict[str, dict[str, float]]]  # cap table -> season -> key ("*" season-wide) -> the most it may move
+_CENT: Final = 0.005
 
 
 def _effective_key(posting: Mapping[str, Any]) -> str:
     return str(posting.get("effective_source_key") or posting.get("source_key") or "")
 
 
-def _scopes(before: Mapping[str, Any], after: Mapping[str, Any]) -> Scopes:
+def _scopes(before: Mapping[str, Any], after: Mapping[str, Any]) -> tuple[Scopes, Caps]:
     """Every row set a rule scopes to, read from the BEFORE snapshot only (the code under test never chooses its own
     scope), except the one rule about postings the after sync added, which names them from after's postings and
     before's descriptions. No name is read anywhere."""
@@ -529,12 +606,14 @@ def _scopes(before: Mapping[str, Any], after: Mapping[str, Any]) -> Scopes:
         "not_aid_funder": {"*": frozenset(not_aid_funders)},
         "camp_description": {"*": frozenset(camp_desc)},
     }
+    caps: Caps = {}
     for name in (
         "incentive_line",
         "incentive_household",
         "incentive_request",
         "incentive_pool",
         "incentive_description",
+        "incentive_round_amount",
         "orphan_posting",
         "added_not_aid_posting",
         "not_aid_name",
@@ -568,6 +647,15 @@ def _scopes(before: Mapping[str, Any], after: Mapping[str, Any]) -> Scopes:
         scopes["incentive_request"][year] = frozenset(requests)
         scopes["incentive_pool"][year] = frozenset(pools)
         scopes["incentive_description"][year] = frozenset(_effective_key(postings[t]) for t in lines)
+        scopes["incentive_round_amount"][year] = frozenset(
+            f"{row.get('request_id')}|{_amount_key(r.get('decided'))}"
+            for row in grid_rows
+            if str(row.get("request_id")) in requests
+            for r in row.get("rounds", [])
+            if isinstance(r, Mapping) and _number(r.get("decided"))
+        )
+        for table, by_key in _caps(season, postings, lines).items():
+            caps.setdefault(table, {})[year] = by_key
         scopes["orphan_posting"][year] = frozenset(t for t, p in postings.items() if _effective_key(p) in orphan_desc)
         after_postings: Mapping[str, Mapping[str, Any]] = after_seasons.get(year, {}).get("postings", {})
         scopes["added_not_aid_posting"][year] = frozenset(
@@ -577,7 +665,76 @@ def _scopes(before: Mapping[str, Any], after: Mapping[str, Any]) -> Scopes:
         scopes["not_aid_name"][year] = names
         scopes["not_aid_link"][year] = links
         scopes["camp_row"][year] = _camp_rows(season, after_seasons.get(year, {}), camp_desc)
-    return scopes
+    return scopes, caps
+
+
+def _amount_key(value: Any) -> str:
+    return f"{float(value):.2f}"
+
+
+def _caps(
+    season: Mapping[str, Any], postings: Mapping[str, Mapping[str, Any]], lines: set[str]
+) -> dict[str, dict[str, float]]:
+    """The most §8 can move each old-incentive figure in a season, from the BEFORE snapshot alone: the live old-incentive
+    lines' money (and counts) in each scope. A request's: the shares those lines' before register rows hold on it (a
+    line the register does not list: its posting's amount on its posting's request). A household page's: its own before
+    request cards'. A pool's: its before grid requests'. Money off requests: the live lines on no request."""
+    request_money: dict[str, float] = defaultdict(float)
+    off_request = 0.0
+    registered: set[str] = set()
+    for grant in _rows(season, "register", "grants"):
+        line = str(grant.get("transaction_cm_id"))
+        if grant.get("kind", "ledger") != "ledger" or line not in lines:
+            continue
+        registered.add(line)
+        if grant.get("is_reversed"):
+            continue
+        shares = [r for r in grant.get("requests", []) if isinstance(r, Mapping)]
+        for share in shares:
+            request_money[str(share.get("request_id"))] += _money(share.get("amount"))
+        if not shares:
+            off_request += _money(grant.get("amount"))
+    for line in lines - registered:
+        posting = postings[line]
+        if posting.get("is_reversed"):
+            continue
+        if posting.get("request_id"):
+            request_money[str(posting["request_id"])] += _money(posting.get("amount"))
+        else:
+            off_request += _money(posting.get("amount"))
+    pool_of = {str(r.get("request_id")): str(r.get("pool")) for r in _rows(season, "grid", "rows")}
+    household_of = {str(r.get("request_id")): str(r.get("household_cm_id")) for r in _rows(season, "grid", "rows")}
+    pool_money: dict[str, float] = defaultdict(float)
+    pool_requests: dict[str, float] = defaultdict(float)
+    pool_households: dict[str, set[str]] = defaultdict(set)
+    for request, money in request_money.items():
+        if request in pool_of:
+            pool_money[pool_of[request]] += money
+            pool_requests[pool_of[request]] += 1
+            pool_households[pool_of[request]].add(household_of[request])
+    page_money: dict[str, float] = {}
+    pages = season.get("households", {})
+    for household, page in pages.items() if isinstance(pages, Mapping) else ():
+        cards = page.get("requests", []) if isinstance(page, Mapping) else []
+        ids = {str(_get(c, "row.request_id")) for c in cards if isinstance(c, Mapping)}
+        page_money[str(household)] = sum(request_money.get(i, 0.0) for i in ids)
+    request_total = sum(request_money.values())
+    return {
+        "request_money": dict(request_money),
+        "page_money": page_money,
+        "pool_money": dict(pool_money),
+        "pool_requests": dict(pool_requests),
+        "pool_families": {pool: float(len(h)) for pool, h in pool_households.items()},
+        "request_money_all": {"*": request_total},
+        "off_request_money": {"*": off_request},
+        "all_money": {"*": request_total + off_request},
+        "requests": {"*": float(len(request_money))},
+        "families": {"*": float(len({str(postings[t].get("household_cm_id")) for t in lines}))},
+    }
+
+
+def _money(value: Any) -> float:
+    return float(value) if _number(value) else 0.0
 
 
 def _rows(season: Mapping[str, Any], section: str, field_name: str) -> list[Mapping[str, Any]]:
@@ -631,7 +788,7 @@ def _in_scope(scopes: Scopes, scope: str, season: str | None, value: str) -> boo
     return value in by_season.get("*", frozenset()) or (season is not None and value in by_season.get(season, ()))
 
 
-def _match(rule: AllowRule, diff: Difference, scopes: Scopes) -> tuple[str, str] | None:
+def _match(rule: AllowRule, diff: Difference, scopes: Scopes, caps: Caps) -> tuple[str, str] | None:
     """(season, subject) when the rule covers the difference; None otherwise."""
     for path_rule in rule.paths:
         m = re.fullmatch(path_rule.pattern, diff.path)
@@ -645,8 +802,25 @@ def _match(rule: AllowRule, diff: Difference, scopes: Scopes) -> tuple[str, str]
             continue
         if path_rule.decrease_only and not (_number(diff.before) and _number(diff.after) and diff.after < diff.before):
             continue
+        if path_rule.increase_only and not (_number(diff.before) and _number(diff.after) and diff.after > diff.before):
+            continue
+        if path_rule.before_in is not None and diff.before not in path_rule.before_in:
+            continue
         found = m.groupdict()
         season = found.get("season")
+        if path_rule.cap is not None:
+            key = found.get(path_rule.cap_key) if path_rule.cap_key else "*"
+            limit = caps.get(path_rule.cap, {}).get(season or "", {}).get(str(key))
+            if limit is None or not (_number(diff.before) and _number(diff.after)):
+                continue
+            if abs(diff.after - diff.before) > limit + _CENT:
+                continue
+        if path_rule.after_tied is not None:
+            group, scope = path_rule.after_tied
+            if not _number(diff.after) or not _in_scope(
+                scopes, scope, season, f"{found.get(group)}|{_amount_key(diff.after)}"
+            ):
+                continue
         if rule.needs_scope and not (season and scopes.get(rule.needs_scope, {}).get(season)):
             continue
         if all(
@@ -659,13 +833,13 @@ def _match(rule: AllowRule, diff: Difference, scopes: Scopes) -> tuple[str, str]
     return None
 
 
-def _explain(diffs: list[Difference], allow: Sequence[str], scopes: Scopes) -> list[Difference]:
+def _explain(diffs: list[Difference], allow: Sequence[str], scopes: Scopes, caps: Caps) -> list[Difference]:
     claims: dict[int, tuple[str, str, str]] = {}  # diff index -> (rule, season, subject)
     for i, diff in enumerate(diffs):
         if diff.unexplainable:
             continue
         for name in allow:
-            hit = _match(RULES[name], diff, scopes)
+            hit = _match(RULES[name], diff, scopes, caps)
             if hit is not None:
                 claims[i] = (name, *hit)
                 break
@@ -748,7 +922,8 @@ def diff_snapshots(before: Mapping[str, Any], after: Mapping[str, Any], allow: I
     for top in COMPARED_TOP:
         _walk(top, before.get(top, MISSING), after.get(top, MISSING), raw)
     failures, lines = _timings(before, after)
-    return DiffReport(_explain(raw, allowed, _scopes(before, after)), failures, lines)
+    scopes, caps = _scopes(before, after)
+    return DiffReport(_explain(raw, allowed, scopes, caps), failures, lines)
 
 
 def _fmt(value: Any) -> str:
