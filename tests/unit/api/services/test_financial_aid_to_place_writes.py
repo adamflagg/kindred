@@ -22,6 +22,7 @@ from api.schemas.financial_aid_to_place import (
     PlacePreviewIn,
     ReclassifyLineIn,
 )
+from api.services.financial_aid_cancellations import CancelEvent
 from api.services.financial_aid_decisions_service import DecisionNotFoundError, DecisionRefusedError
 from api.services.financial_aid_to_place import LEFT_DISPOSITION, TO_PLACE_FLAG, LeftLine, LineDetail, OverrideRow
 from bunking.financial_aid.change_log import AidWrite, AidWriteConflictError
@@ -42,6 +43,7 @@ from tests.unit.api.services.to_place_fakes import (
 )
 
 MIA = "reqmia000000001"
+NOAH = "reqnoah00000001"
 MAY1 = datetime(2027, 5, 1, 18, 0, tzinfo=UTC)
 JUN1 = datetime(2027, 6, 1, 18, 0, tzinfo=UTC)
 
@@ -754,6 +756,33 @@ async def test_a_resplit_that_leaves_the_ticked_round_alone_still_works() -> Non
         (1000011, Decimal(1500)),
         (1000013, Decimal(1000)),
     ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("how", ["withdrawn", "cancelled", "live"])
+async def test_moving_money_off_a_gone_sibling_with_a_posted_round_is_not_refused(how: str) -> None:
+    """Owner ruling 2026-12-08: a cancelled request is treated exactly like a withdrawn one, so money moved
+    off it is not refused even where it holds a Posted round."""
+    store = _partly_placed_on_a_ticked_round()
+    seed_request(store, NOAH, person=1000014)
+    # Noah's request goes, so 500 of the line waits unplaced and the line is still in To place.
+    await to_place_service(store).place(YEAR, 9001, _place((EMMA, "1000"), (LIAM, "1000"), (NOAH, "500")), ACTOR)
+    store.requests[NOAH] = replace(store.requests[NOAH], status="withdrawn")
+    store.events.append(
+        DecisionEvent(id="ev9999999999995", request_id=LIAM, round=1, kind="post", amount=Decimal(0), created=MAY1)
+    )
+    if how == "withdrawn":
+        store.requests[LIAM] = replace(store.requests[LIAM], status="withdrawn")
+    elif how == "cancelled":
+        store.cancel_events.append(
+            CancelEvent("can000000000002", LIAM, "cancel", MAY1, reason="not_known", in_kindred=True, actor=ACTOR)
+        )
+    if how == "live":
+        with pytest.raises(DecisionRefusedError, match="already marked Posted"):
+            await to_place_service(store).place(YEAR, 9001, _place((EMMA, "1500"), (MIA, "1000")), ACTOR)
+        return
+    out = await to_place_service(store).place(YEAR, 9001, _place((EMMA, "1500"), (MIA, "1000")), ACTOR)
+    assert out.placed == [9001]
 
 
 @pytest.mark.asyncio

@@ -656,7 +656,8 @@ class ToPlaceService:
         that money: refuse, naming the round, and let a person untick it first. Only money taken OFF counts;
         keeping or adding money to a ticked round is fine. The "changed since" withhold is a separate rule. Every
         ticked round is named: any one of them refuses, so naming only one would refuse again once it is unchecked.
-        Line amounts are positive, so only a request that holds the line now can lose money: just those are read."""
+        Line amounts are positive, so only a request that holds the line now can lose money: just those are read.
+        A cancelled request is skipped, as a withdrawn one is (which the ledger never holds money on)."""
         holders: dict[int, list[str]] = {}
         for request_id, held in season.ledger.by_request.items():
             for txn in dict.fromkeys(ln.transaction_cm_id for ln in held):
@@ -665,6 +666,8 @@ class ToPlaceService:
         for row in rows:
             txn = row.transaction_cm_id
             for request_id in holders.get(txn, ()):
+                if request_id in season.cancellations:
+                    continue  # owner, 2026-12-08: a cancelled request is treated like a withdrawn one
                 before = sum((ln.amount for ln in season.ledger.lines(request_id) if ln.transaction_cm_id == txn), ZERO)
                 after = sum((ln.amount for ln in outcome.ledger.lines(request_id) if ln.transaction_cm_id == txn), ZERO)
                 ticked = sorted(n for n, state in season.rounds.get(request_id, {}).items() if state.posted)
