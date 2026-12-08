@@ -79,6 +79,16 @@ def test_a_grant_logged_before_who_pays_is_not_placed_again_when_nothing_moved()
     assert again.data["placement"]["incentive"] is True
 
 
+def test_a_logged_placement_that_does_not_read_back_is_placed_again() -> None:
+    """A logged row the register can no longer read (a field it never had the shape of) differs from every row: the
+    grant is placed again, as the JSON comparison did, and recording never fails on it."""
+    line = grant_row(EMMA, "500")
+    broken = replace(_logged(line, T0), placement={**placement_json(line), "amount": "not money"})
+    (again,) = placement_writes(YEAR, [line], [broken])
+    assert again.data is not None
+    assert again.data["placement"] == placement_json(line)
+
+
 def test_the_first_pricing_logs_every_grant_and_an_unchanged_one_writes_nothing() -> None:
     line = grant_row(EMMA, "500")
     (write,) = placement_writes(YEAR, [line], [])

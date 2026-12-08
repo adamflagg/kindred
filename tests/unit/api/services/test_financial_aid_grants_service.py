@@ -668,6 +668,17 @@ async def test_read_asks_for_the_wider_family_pool_only_where_a_grant_can_tie() 
 
 
 @pytest.mark.asyncio
+async def test_an_undecided_line_never_asks_for_the_wider_family_pool() -> None:
+    """Only a grant can tie to a sole camper (D142). A line nobody has decided, in a family that never applied, is
+    listed to decide and never placed, so the read never pays for the pool on its account."""
+    repo = _never_applied_repo(postings=[_posting(9001, 500, source_key="mystery", effective_source_key="mystery")])
+    repo.fetch_sources.return_value = [_source("mystery", "", payer="")]
+    out = await _service(repo)[0].read(2031)
+    assert (out.grants, [u.description_key for u in out.unmapped]) == ([], ["mystery"])
+    assert repo.fetch_household_persons_by_household.await_count == 0
+
+
+@pytest.mark.asyncio
 async def test_a_grant_whose_linked_household_applied_still_needs_a_camper() -> None:
     """D126 is about families: household 150's own request list is empty, but it is linked to
     household 100, which applied, so its grant waits for the registrar rather than tying itself."""
@@ -1333,7 +1344,10 @@ async def test_commitment_refused_for_a_camp_fund() -> None:
     own = _grantor(id="gra-own", key="own_aid", name="Camp's own aid")
     repo = _commit_repo(grantor=own, fund_terms=[_terms_row("own_aid", side="camp", by_request=True)])
     service, spy = _service(repo)
-    with pytest.raises(FinancialAidValidationError, match="the camp's own aid"):
+    with pytest.raises(
+        FinancialAidValidationError,
+        match=r"^Camp's own aid is paid by the camp, so it can't be an outside grant commitment$",
+    ):
         await service.create_commitment(2031, _commitment_in(grantor_key="own_aid"), ACTOR)
     assert not spy.called
 
@@ -1345,8 +1359,24 @@ async def test_a_commitment_reads_the_funds_side_in_its_own_season() -> None:
     service, spy = _service(repo)
     await service.create_commitment(2031, _commitment_in(), ACTOR)
     assert spy.called
-    with pytest.raises(FinancialAidValidationError, match="the camp's own aid"):
+    with pytest.raises(
+        FinancialAidValidationError,
+        match=r"^Regional Fund is paid by the camp, so it can't be an outside grant commitment$",
+    ):
         await service.create_commitment(2032, _commitment_in(), ACTOR)
+
+
+@pytest.mark.asyncio
+async def test_a_commitment_is_refused_for_a_fund_with_no_settings_in_its_season() -> None:
+    """A fund with no terms in or before the commitment's season reads as undecided, so the commitment would count
+    nowhere (before who pays it counted). It is refused, saying so, before anything is written."""
+    repo = _commit_repo(fund_terms=[_terms_row(year=2032)], commitment=_stored())
+    service, spy = _service(repo)
+    with pytest.raises(FinancialAidValidationError, match=r"^Regional Fund has no settings for 2031$"):
+        await service.create_commitment(2031, _commitment_in(), ACTOR)
+    with pytest.raises(FinancialAidValidationError, match=r"^Regional Fund has no settings for 2031$"):
+        await service.save_commitment(2031, "com000000000001", _commitment_in(), ACTOR)
+    assert not spy.called
 
 
 @pytest.mark.asyncio

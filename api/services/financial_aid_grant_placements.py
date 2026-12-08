@@ -36,7 +36,7 @@ from dataclasses import dataclass, replace
 from datetime import date, datetime
 from typing import Any, Final, Literal
 
-from pydantic import TypeAdapter
+from pydantic import TypeAdapter, ValidationError
 
 from api.constants.collections import AID_GRANT_PLACEMENTS
 from api.services.financial_aid_grants_register import RegisterRow, camp_day
@@ -83,8 +83,14 @@ def register_row(placement: Mapping[str, Any]) -> RegisterRow:
 
 
 def _same(placement: Mapping[str, Any], row: RegisterRow) -> bool:
-    """Whether a logged placement records `row`: equal as register rows, read back as the log reads them."""
-    return register_row(placement) == register_row(placement_json(row))
+    """Whether a logged placement records `row`: equal as register rows, read back as the log reads them. One the
+    register can no longer read differs, so the grant is placed again (as the JSON comparison did) and recording
+    never fails on it."""
+    try:
+        logged = register_row(placement)
+    except ValidationError:
+        return False
+    return logged == register_row(placement_json(row))
 
 
 @dataclass(frozen=True)

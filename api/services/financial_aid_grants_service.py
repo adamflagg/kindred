@@ -633,10 +633,13 @@ class GrantsService:
         # query per few households, so it is read only where a line could tie: unplaced, and in a
         # family that never applied (build_register decides the rest).
         applied = applied_households(requests, family_households)
+        # Only an outside line can become a row, so only one can tie (an undecided line is listed, never placed).
         may_tie = {
             ln.household_cm_id
             for ln in lines
-            if ln.transaction_cm_id not in placements and ln.household_cm_id not in applied
+            if ln.meaning.side == "outside"
+            and ln.transaction_cm_id not in placements
+            and ln.household_cm_id not in applied
         } - {0}
         members, household_people = await asyncio.gather(
             self.repo.fetch_household_members(year, {x for hs in family_sets.values() for x in hs}),
@@ -1010,12 +1013,15 @@ class GrantsService:
             raise FinancialAidNotFoundError(f"grantor {body.grantor_key!r} not found")
         refuse_retired_grantor(grantor)
         terms = (await self.repo.fetch_payer_index()).fund_terms(body.grantor_key, year)
-        if terms is not None and terms.side == "camp":
-            # Decision 4: a commitment is an outside grant not yet posted (D55). The camp's own aid posts in
-            # CampMinder and is priced by the rules; counted as a commitment it would offset like a grant. The side
-            # is the fund's in the commitment's season (who-pays spec §5).
+        # Decision 4: a commitment is an outside grant not yet posted (D55), and it counts only while its fund is on
+        # the outside side in the commitment's season (who-pays spec §5). A fund with no terms by then reads as
+        # undecided, so its commitment would count nowhere; a camp-side fund posts in CampMinder and is priced by the
+        # rules. Both are refused here rather than accepted and silently not counted.
+        if terms is None:
+            raise FinancialAidValidationError(f"{grantor.name} has no settings for {year}")
+        if terms.side != "outside":
             raise FinancialAidValidationError(
-                f"{grantor.name} is the camp's own aid, not an outside grant; it isn't entered as a commitment"
+                f"{grantor.name} is paid by the camp, so it can't be an outside grant commitment"
             )
         links = await self.repo.fetch_links(year)
         members = (await self._family_members(year, links, {body.household_cm_id}))[body.household_cm_id]
