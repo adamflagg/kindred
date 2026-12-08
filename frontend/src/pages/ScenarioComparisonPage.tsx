@@ -194,16 +194,16 @@ export interface ValidationResult {
 type ViewMode = 'split' | 'changes'
 type ChangeFilter = 'all' | 'moved' | 'newly-assigned' | 'newly-unassigned'
 
+/** Live enrolled attendees of one session. A row the sync retired (NG-02) reads as deleted. */
+export const ENROLLED_ATTENDEES_FILTER =
+  'session.cm_id = {:sessionCmId} && year = {:year} && status = "enrolled" && retired_at = ""'
+
 /**
  * #1703: staff land on the differences-only "Changes Table" view by default;
  * the all-bunks "Split View" is the secondary toggle. Both views are empty
  * until a comparison scenario is selected, so no empty-state handling differs
  * between them.
  */
-/** Live enrolled attendees of one session. A row the sync retired (NG-02) reads as deleted. */
-export const ENROLLED_ATTENDEES_FILTER =
-  'session.cm_id = {:sessionCmId} && year = {:year} && status = "enrolled" && retired_at = ""'
-
 export const DEFAULT_VIEW_MODE: ViewMode = 'changes'
 
 /** View-mode tabs, ordered Changes Table first (the default), Split View second. */

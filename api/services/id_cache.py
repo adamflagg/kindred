@@ -147,7 +147,7 @@ class IDLookupCache:
             attendees = await asyncio.to_thread(
                 self.pb.collection(ATTENDEES).get_full_list,
                 query_params={
-                    "filter": f"session_cm_id = {session_cm_id} && year = {year} && {LIVE_FILTER}",
+                    "filter": f"session.cm_id = {session_cm_id} && year = {year} && {LIVE_FILTER}",
                     "expand": "person",
                 },
             )

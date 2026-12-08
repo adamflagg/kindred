@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const SESSIONS = [
   {
@@ -49,6 +49,9 @@ import SessionList from './SessionList'
 // CampMinder no longer returns is not drawn. The READ stays unfiltered: its cache key ['sessions', year] is shared
 // with Post-check, Scenario Comparison and Process Requests, which resolve sessions from it (scan on #3431).
 describe('SessionList retired sessions', () => {
+  // Each case reads its own render's calls, not the previous case's.
+  beforeEach(() => mockGetFullList.mockClear())
+
   it('reads every session but draws only the live ones', async () => {
     render(
       <QueryClientProvider

@@ -295,3 +295,14 @@ async def test_a_retired_registration_still_reads_as_an_enrollment_change_since_
     )
     changed = {s.person_cm_id for s in since.synced if s.collection == "attendees"}
     assert RETIRED_PERSON in changed
+
+
+@pytest.mark.asyncio
+async def test_id_cache_batch_load_persons_filters_on_a_field_attendees_has() -> None:
+    """attendees has no `session_cm_id` column (1500000016_attendees.js): PocketBase rejects a filter on it, the
+    broad except logs it, and the cache never fills. The session's CampMinder id is reached through the relation."""
+    pb: Any = RetiredAttendeesPB()
+    await IDLookupCache(pb, YEAR).batch_load_persons(SESSION_CM_ID, YEAR)
+    filters = pb.attendee_filters
+    assert filters, "batch_load_persons read no attendees"
+    assert all("session_cm_id" not in f and f"session.cm_id = {SESSION_CM_ID}" in f for f in filters), filters

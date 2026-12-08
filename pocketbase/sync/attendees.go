@@ -416,9 +416,14 @@ func (s *AttendeesSync) processEnrollment(
 		"year":             s.Client.GetSeasonID(),
 	}
 	// NG-02 = D: a closed season's stale enrollment is retired, not deleted (deleteOrphans). One
-	// CampMinder returns again is live again. Only a closed season can hold a retired row, so a
-	// live season's fixtures and rows never carry the column's comparison.
-	if isClosedSeason(s.Client.GetSeasonID(), nowFn()) {
+	// CampMinder returns again is live again. Only a closed season retires, so a live season's
+	// fixtures and rows carry the column's comparison only when the existing row is retired: a
+	// season retired while closed is open again once an operator pins CAMPMINDER_SEASON_ID to it.
+	// Use year-scoped key to match PreloadCompositeRecords format: "{person}:{session}|{year}"
+	yearScopedKey := fmt.Sprintf("%s|%d", key, s.Client.GetSeasonID())
+	existing, hasExisting := existingAttendees[yearScopedKey]
+	if isClosedSeason(s.Client.GetSeasonID(), nowFn()) ||
+		(hasExisting && existing.GetString(retiredAtField) != "") {
 		recordData[retiredAtField] = ""
 	}
 
@@ -432,9 +437,7 @@ func (s *AttendeesSync) processEnrollment(
 	}
 
 	// Detect status changes for history tracking
-	// Use year-scoped key to match PreloadCompositeRecords format: "{person}:{session}|{year}"
-	yearScopedKey := fmt.Sprintf("%s|%d", key, s.Client.GetSeasonID())
-	if existing, ok := existingAttendees[yearScopedKey]; ok {
+	if hasExisting {
 		oldStatus := existing.GetString("status")
 		if oldStatus != "" && oldStatus != status {
 			if err := s.logStatusChange(personCMID, sessionCMID, oldStatus, status, recordData); err != nil {

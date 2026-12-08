@@ -157,6 +157,7 @@ var serialGroups = []struct {
 			"TestAttendeesLogStatusChangeDryRunWritesNothing",
 			"TestAttendeesOrphanSweep_SurvivesReplay",
 			"TestAttendeesSweepRetiresAClosedSeasonsStaleEnrollment",
+			"TestAttendeesUpsertUnretiresAReturnedEnrollmentInAnOpenSeason",
 			"TestProcessAssignment_MissingPersonID_IsRejected",
 			"TestProcessAssignment_SaveFailure_IsInfraError",
 			"TestProcessEnrollment_MissingSessionID_IsRejected",

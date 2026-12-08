@@ -130,8 +130,8 @@ func TestRetiredEnrollmentSkipped_EnrollmentSnapshots(t *testing.T) {
 
 	svc := NewEnrollmentSnapshotsSync(f.app)
 	svc.SetYear(retiredReadersYear)
-	if err := svc.Sync(context.Background()); err != nil {
-		t.Fatalf("Sync: %v", err)
+	if syncErr := svc.Sync(context.Background()); syncErr != nil {
+		t.Fatalf("Sync: %v", syncErr)
 	}
 	rows, err := f.app.FindRecordsByFilter("enrollment_snapshots", "session_cm_id = 3000001", "", 0, 0)
 	if err != nil || len(rows) != 1 {

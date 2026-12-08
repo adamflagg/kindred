@@ -538,8 +538,10 @@ nightly sync stops deleting what CampMinder stops returning.
   the drill-down CSV has a "No longer in CampMinder since" column. The Google Sheets export has the
   same column on its persons, households, sessions and attendees tabs; the attendees tab keeps a
   retired enrollment as history.
-- **Never filtered:** metrics, Staff Analysis counts and retention read retired rows as before, so
-  no past number moves. This summer's bunking board and the solver are unaffected.
+- **Never filtered:** metrics, Staff Analysis counts and retention read retired persons,
+  households and sessions as before, so no past number moves. A retired enrollment (an attendees
+  row) is the exception: every count skips it, metrics included, as it skipped the deleted row it
+  replaces (NG-02). This summer's bunking board and the solver are unaffected.
 
 ### Financial transactions: rolling seasons and the one-off backfill
 
