@@ -579,6 +579,54 @@ def test_a_new_group_rewrites_the_families_and_moves_changed_at(store: Store, se
     assert (row["program_families"], row["changed_at"]) == (["family_camp"], NOW_STAMP)
 
 
+def _own_current_row(**over: Any) -> SimpleNamespace:
+    """Fund A's own row for the current season, every flag on, so a save that leaves a field out shows it kept."""
+    values = {"incentive": True, "pays_after_camp_aid": True, "aid_form_question": "synagogue", **over}
+    return _terms(FUND_A, CURRENT, "outside", ["summer"], **values)
+
+
+def _put_terms(body: dict[str, Any]) -> Any:
+    return _client(PERSONA_DEVELOPMENT).put(f"/api/financial-aid/funds/{FUND_A}/terms/{CURRENT}", json=body)
+
+
+def test_an_incentive_only_save_keeps_pays_last_and_the_form_question(store: Store, sent: Sent) -> None:
+    store.terms.append(_own_current_row(incentive=False))
+    response = _put_terms({"incentive": True})
+    assert response.status_code == 200, response.text
+    (row,) = sent.to("aid_fund_terms")
+    assert row.body == {"incentive": True}  # pays_last and the form question kept; changed_at not moved
+    out = response.json()
+    assert (out["pays_last"], out["aid_form_question"], out["changed_at"]) == (True, "synagogue", OLD_STAMP)
+
+
+def test_a_pays_last_only_save_keeps_incentive(store: Store, sent: Sent) -> None:
+    store.terms.append(_own_current_row(pays_after_camp_aid=False))
+    response = _put_terms({"pays_last": True})
+    assert response.status_code == 200, response.text
+    (row,) = sent.to("aid_fund_terms")
+    assert row.body == {"pays_after_camp_aid": True, "changed_at": NOW_STAMP}
+    out = response.json()
+    assert (out["incentive"], out["aid_form_question"]) == (True, "synagogue")
+
+
+@pytest.mark.parametrize(
+    ("body", "written"),
+    [
+        ({"pays_last": False}, {"pays_after_camp_aid": False, "changed_at": NOW_STAMP}),  # pays-last dates a change
+        ({"incentive": False}, {"incentive": False}),  # incentive prices nothing: changed_at stays
+        ({"aid_form_question": ""}, {"aid_form_question": ""}),
+    ],
+)
+def test_an_explicit_off_still_turns_a_term_off(
+    store: Store, sent: Sent, body: dict[str, Any], written: dict[str, Any]
+) -> None:
+    store.terms.append(_own_current_row())
+    response = _put_terms(body)
+    assert response.status_code == 200, response.text
+    (row,) = sent.to("aid_fund_terms")
+    assert row.body == written
+
+
 @pytest.mark.parametrize("year", [2024, CURRENT])
 def test_grantors_may_echo_the_inherited_outside_side_for_a_season_with_no_row(
     store: Store, sent: Sent, year: int

@@ -272,13 +272,16 @@ class FundsService:
         (CSD-8). Refused under the lock, on the terms the season reads then: a camp-side fund without ``rules``, a side
         change without ``rules`` (403), and a by-request fund moved outside or given a group (422).
 
-        Only a real group change rewrites the families. A body that leaves ``reporting_group`` out, or echoes the group
+        A partial save changes only what it sends: a term absent from the body (side, incentive, pays-last, the aid
+        form question) keeps the season's stored value, so it never flips a flag or moves ``changed_at``. Only a real
+        group change rewrites the families. A body that leaves ``reporting_group`` out, or echoes the group
         the season's families read back as (``group_of``; None for families spanning several pools), keeps the stored
         families, however much narrower than the pool they are, and so moves no ``changed_at``. Judged under the lock,
         on the families the season holds then."""
         await self._fund(key)
         found = await self._grouping(year)
-        regroup = "reporting_group" in body.model_fields_set
+        sent = body.model_fields_set  # a term the body leaves out keeps what the season holds (None in TermsChange)
+        regroup = "reporting_group" in sent
         families = _families(year, body.reporting_group, found) if regroup else None
         season = await current_season_year(self.repo.pb)
 
@@ -304,9 +307,9 @@ class FundsService:
             return TermsChange(
                 side=body.side,
                 program_families=None if echoed else families,
-                incentive=body.incentive,
-                pays_last=body.pays_last,
-                aid_form_question=body.aid_form_question,
+                incentive=body.incentive if "incentive" in sent else None,
+                pays_last=body.pays_last if "pays_last" in sent else None,
+                aid_form_question=body.aid_form_question if "aid_form_question" in sent else None,
             )
 
         terms = await FundTermsService(self.repo, clock=self._clock).write(
