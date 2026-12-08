@@ -86,7 +86,7 @@ func TestBootedSweepDeletesDoNotCollideOnABlankedUniqueRelation(t *testing.T) {
 	app := newBootedSyncApp(t)
 
 	// The 10-29 failure itself: two orphaned persons, each with a city row in the same session.
-	t.Run("persons sweep retires, and a delete cascades, two people who share a session's geo mapping", func(t *testing.T) {
+	t.Run("persons sweep retires, and a delete cascades, two people sharing a geo mapping", func(t *testing.T) {
 		const year = 2026
 		session := saveRecord(t, app, "camp_sessions", map[string]any{
 			"cm_id": 9400001, "name": "Adult Weekend", "year": year, "session_type": "adult",
@@ -142,7 +142,7 @@ func TestBootedSweepDeletesDoNotCollideOnABlankedUniqueRelation(t *testing.T) {
 	})
 
 	// The household half of the same pass: two orphaned households answering the same field.
-	t.Run("household sweep retires, and a delete cascades, two households that answer the same custom field", func(t *testing.T) {
+	t.Run("household sweep retires, and a delete cascades, two households sharing a field", func(t *testing.T) {
 		const year = 2025
 		def := saveRecord(t, app, "custom_field_defs", map[string]any{
 			"cm_id": 9400201, "name": "HH-Test Field", "partition": "Family",

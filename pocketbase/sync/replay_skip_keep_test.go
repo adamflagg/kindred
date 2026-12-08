@@ -450,7 +450,8 @@ func seedCMIDRows(t *testing.T, collection string, year int, cmIDs ...int) core.
 
 // TestPersonsSweepsKeepEverythingOnAReplay: on a replay the real persons and households sweeps
 // retire nothing and log how many orphans they kept. The control is the same short feed on a
-// normal run, which retires the two orphans (OD-08 = (a): neither sweep deletes). Serial: captureSweepLogs swaps slog's default.
+// normal run, which retires the two orphans (OD-08 = (a): neither sweep deletes).
+// Serial: captureSweepLogs swaps slog's default.
 func TestPersonsSweepsKeepEverythingOnAReplay(t *testing.T) {
 	for _, replay := range []bool{true, false} {
 		t.Run(fmt.Sprintf("replay=%v", replay), func(t *testing.T) {

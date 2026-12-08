@@ -129,7 +129,8 @@ func findSessionReference(app core.App, session *core.Record) (string, error) {
 			}
 			return "", fmt.Errorf("finding %s: %w", r.collection, err)
 		}
-		query := "SELECT 1 AS one FROM {{" + r.collection + "}} WHERE [[" + r.field + "]] = {:cm} AND [[year]] = {:year} LIMIT 1"
+		query := "SELECT 1 AS one FROM {{" + r.collection + "}} WHERE [[" + r.field + "]] = {:cm} " +
+			"AND [[year]] = {:year} LIMIT 1"
 		found, qErr := anyRow(app, query, params)
 		if qErr != nil {
 			return "", fmt.Errorf("reading %s.%s: %w", r.collection, r.field, qErr)
@@ -146,7 +147,7 @@ func anyRow(app core.App, query string, params dbx.Params) (bool, error) {
 		One int `db:"one"`
 	}
 	if err := app.DB().NewQuery(query).Bind(params).All(&rows); err != nil {
-		return false, err
+		return false, fmt.Errorf("query: %w", err)
 	}
 	return len(rows) > 0, nil
 }
