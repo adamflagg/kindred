@@ -111,7 +111,7 @@ class TestLoadConfiguration:
         assert config["pb_url"] == "http://127.0.0.1:8090"
         assert config["ai_provider"] == "openai"
         assert config["ai_model"] == "gpt-4o-mini"
-        # year: no hard-coded default (owner ruling #131); the season tests below cover it
+        # year: no hard-coded default (owner ruling #131); the season tests above and TestCliYear cover it
 
     def test_load_configuration_missing_ai_key_logs_warning(self):
         """Should log warning when AI_API_KEY is not set"""
@@ -132,6 +132,47 @@ class TestLoadConfiguration:
         mock_logger.warning.assert_called_once()
         assert "AI_API_KEY not set" in mock_logger.warning.call_args[0][0]
         assert config["ai_api_key"] is None or config["ai_api_key"] == ""
+
+
+class TestCliYear:
+    """The year the command line actually processes (owner ruling #131: no hard-coded 2025)."""
+
+    def _run_main(self, argv: list[str], env: dict[str, str]) -> tuple[Mock, AsyncMock]:
+        from bunking.sync.bunk_request_processor import process_requests as module
+
+        base = {"POCKETBASE_ADMIN_EMAIL": "admin@test.com", "POCKETBASE_ADMIN_PASSWORD": "testpass"}
+        session_repo = Mock()
+        session_repo.resolve_session_cm_ids.return_value = [1234567]
+        process = AsyncMock(return_value={"success": True, "statistics": {}})
+        with (
+            patch.dict(os.environ, {**base, **env}, clear=True),
+            patch("sys.argv", ["process_requests", *argv]),
+            patch.object(module, "PocketBase"),
+            patch.object(module, "SessionRepository", return_value=session_repo),
+            patch.object(module, "process_bunk_requests", process),
+            patch.object(module, "install_sensitive_query_redaction"),
+        ):
+            module.main()
+        return session_repo, process
+
+    def test_no_year_flag_processes_the_configured_season_not_2025(self):
+        session_repo, process = self._run_main(["--session", "all"], {"CAMPMINDER_SEASON_ID": "2031"})
+
+        session_repo.resolve_session_cm_ids.assert_called_once_with("all", 2031)
+        assert process.await_args_list[0].kwargs["year"] == 2031
+
+    def test_no_year_flag_honours_current_year(self):
+        _, process = self._run_main(["--session", "all"], {"CURRENT_YEAR": "2026", "CAMPMINDER_SEASON_ID": "2031"})
+
+        assert process.await_args_list[0].kwargs["year"] == 2026
+
+    def test_an_explicit_year_flag_still_wins(self):
+        session_repo, process = self._run_main(
+            ["--session", "all", "--year", "2024"], {"CURRENT_YEAR": "2026", "CAMPMINDER_SEASON_ID": "2031"}
+        )
+
+        session_repo.resolve_session_cm_ids.assert_called_once_with("all", 2024)
+        assert process.await_args_list[0].kwargs["year"] == 2024
 
 
 class TestProcessBunkRequests:

@@ -321,7 +321,12 @@ async def load_from_file(file_path: str, limit: int | None) -> list[dict[str, An
 def main() -> None:
     """Main entry point"""
     parser = argparse.ArgumentParser(description="Process bunk requests using V2 three-phase pipeline")
-    parser.add_argument("--year", type=int, default=2025, help="Year to process")
+    parser.add_argument(
+        "--year",
+        type=int,
+        default=None,
+        help="Year to process (default: CURRENT_YEAR, else the configured season; never a hard-coded year)",
+    )
     parser.add_argument(
         "--session",
         type=str,
@@ -391,6 +396,7 @@ def main() -> None:
         async def process_with_related_sessions() -> dict[str, Any]:
             # Initialize PocketBase and authenticate first
             config = load_configuration()
+            year: int = args.year if args.year is not None else config["year"]
             pb = PocketBase(config["pb_url"])
 
             try:
@@ -403,7 +409,7 @@ def main() -> None:
             # Resolve session using dynamic lookup (supports 1, 2, 2a, 3a, toc, all, etc.)
             session_repo = SessionRepository(pb)
             try:
-                session_cm_ids = session_repo.resolve_session_cm_ids(args.session, args.year)
+                session_cm_ids = session_repo.resolve_session_cm_ids(args.session, year)
             except ValueError as e:
                 logger.error(str(e))
                 raise
@@ -411,7 +417,7 @@ def main() -> None:
 
             return await process_bunk_requests(
                 data_source=args.source,
-                year=args.year,
+                year=year,
                 session_cm_ids=session_cm_ids,
                 test_limit=args.test_limit,
                 clear_existing=args.clear_existing,

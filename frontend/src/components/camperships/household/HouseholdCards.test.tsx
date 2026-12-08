@@ -103,7 +103,7 @@ describe('HouseholdCards (§6.3 item 2; D32)', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
-  it('shows the county beside the city, and a stale comment no longer says it is not stored', () => {
+  it('shows the county beside the city', () => {
     const page = {
       ...SPLIT_PAGE,
       households: SPLIT_PAGE.households.map((h, i) =>

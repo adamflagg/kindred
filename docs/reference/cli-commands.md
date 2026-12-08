@@ -55,7 +55,7 @@ curl -s "http://127.0.0.1:8090/api/collections/bunk_assignments/records?filter=p
 uv run python -m bunking.sync.bunk_request_processor.process_requests --session all [OPTIONS]
 
 Options:
-  --year YEAR          Year to process (default: 2025 — pass it explicitly)
+  --year YEAR          Year to process (default: CURRENT_YEAR, else the configured season)
   --session S          Required: 'all' for every bunking session, or a session cm_id
   --source-field F     Field(s) to process, repeatable (default: all fields)
   --test-limit N       Process only N requests for testing
