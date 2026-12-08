@@ -331,7 +331,7 @@ describe("the rules' own keys read in the document's words, never as codes (#15)
     expect(labelOf(['checks', 'some_new_check'], names('quality_checks'))).toBe('Some new check')
     expect(
       formatSetting('warn', ['checks', 'income_above', 'severity'], names('quality_checks'))
-    ).toBe('Warning')
+    ).toBe('Note')
     expect(
       formatSetting('hold', ['checks', 'income_above', 'severity'], names('quality_checks'))
     ).toBe('Hold')

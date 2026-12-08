@@ -420,7 +420,7 @@ function inNumberOrder(changes: readonly ApiAidFieldChange[]): ApiAidFieldChange
 /**
  * The Rules read view's names with no document to take labels from: a log row holds a diff, not the
  * version's sections. A check, a severity or a session fallback still reads in words ("High
- * expenses", "Warning"); a pool, program or decision type reads as its key in words.
+ * expenses", "Note"); a pool, program or decision type reads as its key in words.
  */
 function staticNames(section: string): RulesNames | undefined {
   if (!isRulesSection(section)) return undefined

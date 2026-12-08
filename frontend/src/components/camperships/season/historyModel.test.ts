@@ -819,7 +819,7 @@ describe("a rules diff's lines in the Rules read view's static words", () => {
       ],
     })
     expect(lines).toEqual([
-      `${SECTION_TITLES.quality_checks} › Checks › High expenses › Severity: Warning → Hold`,
+      `${SECTION_TITLES.quality_checks} › Checks › High expenses › Severity: Note → Hold`,
     ])
   })
 })

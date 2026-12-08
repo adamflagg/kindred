@@ -50,6 +50,7 @@ export function bandSubtitle(page: ApiAidHouseholdPage): string {
     `household ${String(card.household_cm_id)}`,
     card.phone,
     card.city,
+    card.county ?? '',
   ]
     .filter(nonEmpty)
     .join(' · ')
@@ -123,9 +124,11 @@ export function cardConfirmation(card: ApiAidHouseholdCard): {
   }
 }
 
-/** The card's second line (D15): "household 1000001 · Riverside, CA". */
+/** The card's second line (D15): "household 1000001 · Riverside, CA · Riverside County" (the county is the billing ZIP's). */
 export function cardPlaceLine(card: ApiAidHouseholdCard): string {
-  return [`household ${String(card.household_cm_id)}`, card.city].filter(nonEmpty).join(' · ')
+  return [`household ${String(card.household_cm_id)}`, card.city, card.county ?? '']
+    .filter(nonEmpty)
+    .join(' · ')
 }
 
 /** The card's third line (D15): the first adult, phone and email; a missing field drops out. */

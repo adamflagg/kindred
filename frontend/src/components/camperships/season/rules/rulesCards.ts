@@ -149,7 +149,7 @@ export const CARD_SPECS: Readonly<Partial<Record<ApiAidRulesSection, CardSpec>>>
     ],
   },
   quality_checks: {
-    lead: 'Hold → the request waits until staff look · Warning → only informs · Award above cost and Household income conflict always hold. The list of checks is read-only.',
+    lead: 'Hold → the request waits until staff look · Note → only informs · Award above cost and Household income conflict always hold. The list of checks is read-only.',
     groups: [],
     readOnly: [],
   },
@@ -244,7 +244,7 @@ export const CHOICE_WORDS: Readonly<Record<string, Readonly<Record<string, strin
   },
   match: { equals_any: 'is', contains_any: 'contains', at_least: 'at least' },
   cost_source: { catalog: 'Session price', per_person: 'Per person', typed: 'Typed by staff' },
-  severity: { hold: 'Hold', warn: 'Warning' },
+  severity: { hold: 'Hold', warn: 'Note' },
 }
 
 /** A setting the editor shows but never boxes: a named award's kind in the card's staff words, the rest as formatted. */

@@ -293,7 +293,7 @@ describe('the checks table (spec §6.2 E.7)', () => {
     const table = screen.getByTestId('checks-table')
     expect(heads(table)).toEqual(['Check', 'On', 'Hold or warn', 'Above'])
     expect(rowOf(table, 'High income')).toHaveTextContent('High income✓Hold$250,000')
-    expect(rowOf(table, 'Placeholder income')).toHaveTextContent('Placeholder income—Warning—')
+    expect(rowOf(table, 'Placeholder income')).toHaveTextContent('Placeholder income—Note—')
   })
 })
 
