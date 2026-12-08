@@ -74,7 +74,7 @@ from api.services.financial_aid_fund_terms import FundLine, line_terms_writes
 from api.services.financial_aid_grants_register import PROGRAM_FAMILY_BY_SESSION_TYPE, RegisterRow, camp_day
 from api.services.financial_aid_intake_service import season_lock
 from api.services.financial_aid_intake_types import SessionRow
-from api.services.financial_aid_ledger_service import as_of_cutoff, money, parse_pb_datetime
+from api.services.financial_aid_ledger_service import GRANT_FUNDER_TYPES, as_of_cutoff, money, parse_pb_datetime
 from api.services.financial_aid_reported_recipients_repository import StoredRecipient
 from api.services.financial_aid_reports_facts import report_requests
 from api.services.financial_aid_reports_service import ReportsRefusedError, ReportsStore
@@ -573,7 +573,8 @@ def _keeps(body: FundingSourceIn, found: Grouping, members: Sequence[SourceRecor
 
 
 def _refuse_unless_outside(side: Side) -> None:
-    """Only a description an outside fund pays has a group here (who pays it, and that fund's side in the season)."""
+    """Only a description an outside fund pays has a group here (who pays it, and that fund's side in the season). A
+    description decided never aid is refused, or not, as before (`_listed_side`)."""
     if side == "camp":
         raise ReportsRefusedError("Only an outside source is a funding source: the camp's own aid has no group")
     if side != "outside":
@@ -711,7 +712,7 @@ class FinancialAidDevelopmentService:
         """Every source with its three facts and its reporting group under `year`'s pools, by who pays it in `year`
         (who-pays spec §5): the descriptions an outside fund pays (the per-description edit list) and the rows by fund
         (D159). Read-only rows follow: the undecided (N3: listed, so staff can decide them) and the camp's own. A
-        description decided never aid is no source of any kind, so it is not listed. One read scope (aid_build_reads),
+        description decided never aid stays listed as before (`_listed_side`). One read scope (aid_build_reads),
         so the names, the funds and the who-pays index share one read of each table."""
         with build_scoped_reads():
             found = await self._season_grouping(year)
@@ -726,7 +727,7 @@ class FinancialAidDevelopmentService:
         meanings = _meanings(payers, every, year)
         by_side: dict[Side, list[SourceRecord]] = defaultdict(list)
         for source in every:
-            by_side[meanings[source.description_key].side].append(source)
+            by_side[_listed_side(source, meanings[source.description_key])].append(source)
         outside, unclassified, own = by_side["outside"], by_side["undecided"], by_side["camp"]
         return FundingSourcesResponse(
             year=year,
@@ -817,7 +818,7 @@ class FinancialAidDevelopmentService:
         if source is None:
             raise FundingSourceNotFoundError(f"No aid source {source_id}")
         payers = await self._development.payer_index()
-        _refuse_unless_outside(payers.meaning(source.description_key, year).side)
+        _refuse_unless_outside(_listed_side(source, payers.meaning(source.description_key, year)))
         found = await self._season_grouping(year)
         before, changed, updated = self._planned(
             year,
@@ -1410,6 +1411,22 @@ def _zip_table(table: ZipTable) -> ZipTableOut:
     return ZipTableOut(rows=[row(r) for r in table.rows], total=row(table.total), zips=table.zips)
 
 
+def _stamped_side(source: SourceRecord) -> Side:
+    """The section a description's OLD stamped funder_type listed it in: outside (or the old incentive type), the
+    camp's own, else unclassified."""
+    if source.funder_type in GRANT_FUNDER_TYPES:
+        return "outside"
+    return "camp" if source.funder_type == "camp" else "undecided"
+
+
+def _listed_side(source: SourceRecord, meaning: LineMeaning) -> Side:
+    """Where Funding sources lists a description, and whether it saves: who pays it in the season. One decided never
+    aid has no fund to list it under, so it is listed, shown and saved exactly as before, by its stamped type
+    (coordinator ruling on who-pays PR 2: no list staff see changes, and staff re-decide a never-aid line on this
+    screen until PR 3's tab ships). Its lines count nowhere either way (`counted_source_lines`)."""
+    return _stamped_side(source) if meaning.side == "not_aid" else meaning.side
+
+
 # FundingSourceOut.funder_type, from the side who pays the description (who-pays spec §5's table): the old type's words.
 # "incentive" is gone (§8): a fund carrying the incentive label is an outside fund.
 _FUNDER_WORD: Final[Mapping[Side, Literal["outside", "camp", "unknown"]]] = {
@@ -1417,6 +1434,12 @@ _FUNDER_WORD: Final[Mapping[Side, Literal["outside", "camp", "unknown"]]] = {
     "camp": "camp",
     "undecided": "unknown",
     "not_aid": "unknown",
+}
+# A never-aid description's funder_type as before: its stamped type's word.
+_STAMPED_WORD: Final[Mapping[str, Literal["outside", "incentive", "camp"]]] = {
+    "outside": "outside",
+    "incentive": "incentive",
+    "camp": "camp",
 }
 
 
@@ -1443,22 +1466,26 @@ def _funding_source(
     last: SourceChangeOut | None = None,
 ) -> FundingSourceOut:
     """One description as Funding sources shows it in a season: what it is, by who pays it and that fund's terms for
-    the season (who-pays spec §5): the side, the incentive label, the program families and so the group."""
-    families = sorted(meaning.program_families)
+    the season (who-pays spec §5): the side, the incentive label, the program families and so the group. One decided
+    never aid shows its own old fields, as before (`_listed_side`)."""
+    before = meaning.side == "not_aid"
+    families = sorted(source.implied_program_families if before else meaning.program_families)
     pools = {found.by_family[f] for f in families if f in found.by_family}
     labels = {g.key: g.label for g in found.groups}
     group = next(iter(pools)) if len(pools) == 1 else None
+    editable = _listed_side(source, meaning) == "outside"
     return FundingSourceOut(
         source_id=source.id,
         description_key=source.description_key,
         name=source.source_name,
-        funder_type=_FUNDER_WORD[meaning.side],
-        editable=meaning.side == "outside",
+        funder_type=_STAMPED_WORD.get(source.funder_type, "unknown") if before else _FUNDER_WORD[meaning.side],
+        editable=editable,
         families_changed=families_changed,
-        incentive=meaning.incentive,
+        incentive=source.incentive if before else meaning.incentive,
         group=group,
         group_label=labels.get(group, group) if group is not None else ("several groups" if pools else ""),
-        needs_group=meaning.needs_group,  # the ledger's rule (D100): an outside fund with no group, never camp's
+        # the ledger's rule (D100): an outside fund with no group, never camp's; as before for a never-aid description
+        needs_group=(editable and not families) if before else meaning.needs_group,
         families=families,
         lines=counted[0] if counted is not None else None,
         amount=money(counted[1]) if counted is not None else None,
@@ -1532,7 +1559,9 @@ def funder_rows(
     by_funder: dict[str, list[SourceRecord]] = defaultdict(list)
     singles: list[SourceRecord] = []
     for source in sources:
-        fund = meanings[source.description_key].grantor_key  # the payer, when an outside fund pays it
+        meaning = meanings[source.description_key]
+        # the payer, when an outside fund pays it; a never-aid description's stamped grantor, as before (`_listed_side`)
+        fund = source.grantor_key if meaning.side == "not_aid" else meaning.grantor_key
         if fund and fund in grantors:
             by_funder[fund].append(source)
         else:

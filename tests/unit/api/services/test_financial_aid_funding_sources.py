@@ -970,15 +970,16 @@ def _who_pays() -> FakeDevelopmentStore:
 
 async def test_the_sections_follow_who_pays_not_the_stamped_type() -> None:
     """A description is a funding source when an outside fund pays it in the season, the camp's own when the camp's
-    fund does, unclassified while undecided; one decided never aid is no source of any kind, so it is not listed."""
+    fund does, unclassified while undecided. One decided never aid stays where it was listed before (here, stamped
+    outside and naming the fund, in the fund's row): see the never-aid test below."""
     out = await _service(_who_pays()).funding_sources(YEAR)
     assert [(r.kind, r.name, r.section, r.editable) for r in out.rows] == [
         ("funder", "Community Fund A", "outside", True),
         ("description", "Mystery Fund", "unclassified", False),
         ("description", "Staff Discount", "camp", False),
     ]
-    assert [d.name for d in out.rows[0].descriptions] == ["Town Grant"]
-    assert [(s.name, s.funder_type) for s in out.sources] == [("Town Grant", "outside")]
+    assert [d.name for d in out.rows[0].descriptions] == ["Gift Card", "Town Grant"]
+    assert [(s.name, s.funder_type) for s in out.sources] == [("Gift Card", "outside"), ("Town Grant", "outside")]
     assert out.rows[2].descriptions[0].funder_type == "camp"
 
 
@@ -1010,7 +1011,12 @@ async def test_a_line_decided_never_aid_is_counted_nowhere() -> None:
     ]
     out = await _service(store).funding_sources(YEAR)
     counted = {d.name: (d.lines, d.amount) for r in out.rows for d in r.descriptions}
-    assert counted == {"Town Grant": (1, 200.0), "Mystery Fund": (1, 30.0), "Staff Discount": (0, 0.0)}
+    assert counted == {
+        "Town Grant": (1, 200.0),
+        "Mystery Fund": (1, 30.0),
+        "Staff Discount": (0, 0.0),
+        "Gift Card": (0, 0.0),  # listed, as before, counting none of its lines
+    }
 
 
 async def test_a_camp_side_description_is_refused_by_who_pays_not_its_stamped_type() -> None:
@@ -1022,13 +1028,40 @@ async def test_a_camp_side_description_is_refused_by_who_pays_not_its_stamped_ty
         await _service(store).save_funding_source(
             YEAR, STAFF.id, FundingSourceIn(group="weekend_pool"), actor=DEVELOPMENT
         )
-    with pytest.raises(ReportsRefusedError, match="classif"):
-        await _service(store).save_funding_source(
-            YEAR, DECLINED.id, FundingSourceIn(group="camp_pool"), actor=DEVELOPMENT
-        )
     assert store.operations == []
     await _service(store).save_funding_source(YEAR, TOWN.id, FundingSourceIn(group="camp_pool"), actor=DEVELOPMENT)
     assert [w.record_id for w in _line_writes(store)] == [TOWN.id]
+
+
+VOUCHER = replace(
+    SourceRecord("src000000000024", "camp voucher", "Camp Voucher", "camp", False, ()), counts_as_aid=False
+)
+
+
+async def test_a_description_decided_never_aid_stays_listed_and_saved_as_before() -> None:
+    """Coordinator ruling (PR 2 changes no list staff see; staff re-decide a never-aid line on this screen until the
+    new tab ships): a description decided never aid is listed where it always was, by its stamped type and grantor,
+    with its own facts and its line count (none counted). The one stamped outside saves as before; the one stamped
+    camp is refused as before."""
+    store = _who_pays()
+    store.source_rows.append(VOUCHER)
+    out = await _service(store).funding_sources(YEAR)
+    shown = {d.name: (r.section, r.kind, d.editable, d.funder_type, d.lines) for r in out.rows for d in r.descriptions}
+    assert shown["Gift Card"] == ("outside", "funder", True, "outside", 0)
+    assert shown["Camp Voucher"] == ("camp", "description", False, "camp", 0)
+    assert "Gift Card" in [s.name for s in out.sources]
+
+    saved = await _service(store).save_funding_source(
+        YEAR, DECLINED.id, FundingSourceIn(group="camp_pool", incentive=True), actor=DEVELOPMENT
+    )
+    assert [w.data for w in _line_writes(store)] == [
+        {"implied_program_families": ["quest", "summer"], "incentive": True}
+    ]
+    assert (saved.group, saved.incentive, saved.editable, saved.funder_type) == ("camp_pool", True, True, "outside")
+    with pytest.raises(ReportsRefusedError, match="Only an outside source"):
+        await _service(store).save_funding_source(
+            YEAR, VOUCHER.id, FundingSourceIn(group="camp_pool"), actor=DEVELOPMENT
+        )
 
 
 async def test_a_fund_camp_side_in_the_season_is_refused_as_a_funder() -> None:
