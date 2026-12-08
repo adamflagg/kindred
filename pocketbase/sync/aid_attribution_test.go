@@ -502,14 +502,13 @@ func TestAidVocabularyMatchesMigration(t *testing.T) {
 }
 
 // Who-pays spec §5: a household-level line's candidate sessions follow its FUND's program families in the POSTING's
-// season (aid_fund_terms), not the line's own old implied_program_families. The fund pays for Family Camp in 2026 and
-// for summer and Quest from 2027; the line's own list says Family Camp, so the 2027 placement proves the terms are
-// read.
+// season (aid_fund_terms). The fund pays for Family Camp in 2026 and for summer and Quest from 2027, so the 2027
+// placement proves the posting's season's terms are read.
 func TestAttributionUsesTheFundsFamiliesForThatYear(t *testing.T) {
 	t.Parallel()
 	f := newAidFixture(t)
 	const grant = "Community Fund A Grant"
-	f.paidSource(grant, "community_fund_a", programFamilyFamilyCamp)
+	f.paidSource(grant, "community_fund_a")
 	f.fundTerms("community_fund_a", 2026, fundSideOutside, false, programFamilyFamilyCamp)
 	f.fundTerms("community_fund_a", 2027, fundSideOutside, false, programFamilyQuest, programFamilySummer)
 	for _, year := range []int{2026, 2027} {
@@ -518,8 +517,8 @@ func TestAttributionUsesTheFundsFamiliesForThatYear(t *testing.T) {
 	f.txn(9026, 2026, -300, aidCategoryFinancialAssistance, grant, 100, 0, 0, false)
 	f.txn(9027, 2027, -300, aidCategoryFinancialAssistance, grant, 100, 0, 0, false)
 
-	f.run("", 2026)
-	f.run("", 2027)
+	f.run(2026)
+	f.run(2027)
 
 	for txn, want := range map[int]struct {
 		person, session int
@@ -536,17 +535,17 @@ func TestAttributionUsesTheFundsFamiliesForThatYear(t *testing.T) {
 }
 
 // A not_aid or undecided line has no fund, so no families: its household-level line is placed exactly as a line
-// with an empty list is today (rules 7-9), whatever its own old implied_program_families say.
+// with an empty list is (rules 7-9).
 func TestAttributionGivesALineWithNoFundNoFamilies(t *testing.T) {
 	t.Parallel()
 	f := newAidFixture(t)
 	seedAidSiblings(f, 2026)
-	f.paidSource("Undecided Outside Grant", "", programFamilyFamilyCamp)
-	f.paidSource("Placeholder Credit", aidPayerNotAid, programFamilyFamilyCamp)
+	f.paidSource("Undecided Outside Grant", "")
+	f.paidSource("Placeholder Credit", aidPayerNotAid)
 	f.txn(9001, 2026, -300, aidCategoryFinancialAssistance, "Undecided Outside Grant", 100, 0, 0, false)
 	f.txn(9002, 2026, -300, aidCategoryFinancialAssistance, "Placeholder Credit", 100, 0, 0, false)
 
-	f.run("", 2026)
+	f.run(2026)
 
 	for _, txn := range []int{9001, 9002} {
 		p := f.posting(txn)

@@ -225,9 +225,10 @@ func ledgerTickRun(t *testing.T, runs func(f *aidFixture)) (s *AidPostingsSync, 
 	f := newAidFixture(t)
 	seedAidSiblings(f, 2026)
 	f.txn(9001, 2026, -750, aidCategoryFinancialAssistance, aidTestCampAid, 100, 1001, 0, false)
+	f.decideCampAid()
 	runs(f)
 	s = f.service()
-	s.Year, s.ConfigPath = 2026, f.writeConfig(aidTestConfig)
+	s.Year = 2026
 	s.LedgerTickTrigger = func(_ context.Context, year int) error {
 		ticked = append(ticked, year)
 		return nil

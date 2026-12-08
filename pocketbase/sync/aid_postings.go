@@ -9,7 +9,6 @@ import (
 	"maps"
 	"math"
 	"slices"
-	"sort"
 	"strconv"
 
 	"github.com/pocketbase/dbx"
@@ -43,27 +42,20 @@ const (
 )
 
 // AidPostingsSync materializes aid_postings: one row per aid posting (live, or
-// the credit leg of a reversed pair kept as history), classified through
-// aid_sources and any per-posting reclassification, and attributed by
-// aidAttributionContext.
+// the credit leg of a reversed pair kept as history), with its description, any
+// per-posting reclassification, and its attribution (aidAttributionContext). Who
+// pays a line is read from aid_sources.payer when needed, never copied onto it.
 //
 // Writes three collections (grain.go): aid_postings (upsert + guarded,
 // year-scoped sweep), aid_sources (create only, never updated or swept: a new
-// description arrives unclassified or seeded from the private file, D105) and the
-// source = "auto" rows of aid_household_links (upsert + sweep; staff rows are
-// never touched).
+// description arrives undecided) and the source = "auto" rows of
+// aid_household_links (upsert + sweep; staff rows are never touched).
 type AidPostingsSync struct {
 	App    core.App
 	Year   int
 	DryRun bool
 	Debug  bool
 	Stats  Stats
-	// ConfigPath pins the aid_sources config file; "" searches ConfigRoots, then
-	// ConfigBase's config/ and ../config/. nil roots mean the production defaults
-	// and "" base means the working directory.
-	ConfigPath  string
-	ConfigRoots []string
-	ConfigBase  string
 	// Season is the live season the daily window (Year 0) is built around; 0 reads
 	// CAMPMINDER_SEASON_ID. Tests set it rather than the environment.
 	Season int
@@ -96,23 +88,11 @@ func (s *AidPostingsSync) SetYear(year int) { s.Year = year }
 // without it, runSyncAndWait would pin the daily run to season N alone.
 func (s *AidPostingsSync) UsesSeasonWindow() bool { return true }
 
-// Sync seeds any description the private file names that has no aid_sources row
-// yet (D105), then materializes each target season's aid_postings (and the auto
-// household links).
+// Sync materializes each target season's aid_postings (and the auto household
+// links).
 func (s *AidPostingsSync) Sync(ctx context.Context) error {
 	s.Stats = Stats{}
 	years, err := s.targetYears()
-	if err != nil {
-		return err
-	}
-	roots, base := s.ConfigRoots, s.ConfigBase
-	if roots == nil {
-		roots = defaultAidSourcesConfigRoots
-	}
-	if base == "" {
-		base = "."
-	}
-	classes, path, candidates, err := loadAidSourcesConfig(s.ConfigPath, roots, base)
 	if err != nil {
 		return err
 	}
@@ -124,22 +104,6 @@ func (s *AidPostingsSync) Sync(ctx context.Context) error {
 	terms, err := loadFundTerms(s.App)
 	if err != nil {
 		return err
-	}
-	if classes != nil {
-		slog.Info("Seeding new aid source descriptions from the file", "path", path, "entries", len(classes))
-		if err := s.seedSourceClasses(sources, classes); err != nil {
-			return err
-		}
-	} else {
-		// F1: prod ran a whole season with the file simply absent from the config mount and
-		// nothing said so -- every source stayed unclassified and the budget/level-share view
-		// went empty with a clean "success". AidLedgerWarnings is non-fatal but reaches
-		// sync_runs (recordSyncRun), unlike Stats.Rejected, which rejection_sites_test.go pins
-		// to per-record transform rejections and which also suppresses the collection's orphan
-		// sweep -- neither fits a config problem.
-		slog.Warn("No aid_sources classification file found; every source stays unclassified",
-			"searched", candidates)
-		s.Stats.AidLedgerWarnings++
 	}
 	if stale, asOf := s.staleInputAsOf(); stale {
 		// F2: financial_transactions failed last night for both seasons and aid_postings ran
@@ -210,55 +174,33 @@ func (s *AidPostingsSync) targetYears() ([]int, error) {
 
 // ------------------------------------------------------------------ sources
 
-// aidSourceView is one aid_sources row as the sync reads it. Payer (who pays, spec §5) decides which lines sync,
-// the unclassified flag, and -- through the fund's season terms -- a household-level line's families; the row's
-// counts_as_aid and implied_program_families are no longer read. The old classification fields left here only feed
-// the copies stamped on each posting (source_family, funder_type, counts_toward_budget), which stay until PR 4
-// removes them, and ClassifiedBy only the seed's report and a reclassification target's check.
+// aidSourceView is one aid_sources row as the sync reads it: Payer (who pays, spec §5) decides which lines sync,
+// the unclassified flag, and -- through the fund's season terms -- a household-level line's families.
 type aidSourceView struct {
-	Record             *core.Record
-	ClassifiedBy       string
-	SourceFamily       string
-	FunderType         string
-	CountsTowardBudget bool
-	Payer              string
+	Record *core.Record
+	Payer  string
 }
 
 func aidSourceViewFromRecord(r *core.Record) *aidSourceView {
-	return &aidSourceView{
-		Record: r, ClassifiedBy: r.GetString("classified_by"), SourceFamily: r.GetString("source_family"),
-		FunderType: r.GetString("funder_type"), CountsTowardBudget: r.GetBool("counts_toward_budget"),
-		Payer: r.GetString("payer"),
-	}
+	return &aidSourceView{Record: r, Payer: r.GetString("payer")}
 }
 
-// aidEffectiveSource is a posting's classification after any per-posting
-// reclassification (aid_attribution_overrides.source_key_override, spec §5).
-type aidEffectiveSource struct {
-	Key                string
-	Family             string
-	FunderType         string
-	CountsTowardBudget bool
-}
-
-// effectiveAidSource applies an override's source_key_override when it names a
-// classified source; otherwise the posting keeps its own description's
-// classification. A missing or unclassified target is logged, never guessed:
-// FastAPI's loader refuses such a target, so this only fires if a source row
-// was changed by hand afterwards.
+// effectiveAidSource is the description a posting counts under: an override's source_key_override when it names a
+// decided description (aid_attribution_overrides, spec §5), otherwise the posting's own. Who pays is read from the
+// returned description, so a reclassified line takes its target's payer. A missing or undecided target is logged,
+// never guessed: FastAPI's loader refuses such a target, so this only fires if a source row was changed by hand
+// afterwards.
 func effectiveAidSource(
 	ownKey string, own *aidSourceView, overrideKey string, sources map[string]*aidSourceView,
-) aidEffectiveSource {
+) (string, *aidSourceView) {
 	if overrideKey != "" {
-		if target := sources[overrideKey]; target != nil && target.ClassifiedBy != aidClassifiedUnclassified {
-			return aidEffectiveSource{Key: overrideKey, Family: target.SourceFamily, FunderType: target.FunderType,
-				CountsTowardBudget: target.CountsTowardBudget}
+		if target := sources[overrideKey]; target != nil && target.Payer != "" {
+			return overrideKey, target
 		}
-		slog.Warn("Aid override names a missing or unclassified source; keeping the posting's own",
+		slog.Warn("Aid override names a missing or undecided source; keeping the posting's own",
 			"source_key_override", overrideKey, "source_key", ownKey)
 	}
-	return aidEffectiveSource{Key: ownKey, Family: own.SourceFamily, FunderType: own.FunderType,
-		CountsTowardBudget: own.CountsTowardBudget}
+	return ownKey, own
 }
 
 func (s *AidPostingsSync) loadSources() (map[string]*aidSourceView, error) {
@@ -273,81 +215,10 @@ func (s *AidPostingsSync) loadSources() (map[string]*aidSourceView, error) {
 	return out, nil
 }
 
-// seedSourceClasses inserts the config file's classification for each description
-// that has no aid_sources row yet. D105: the file is SEED-ONLY. A row that exists --
-// unclassified, config_file or staff -- is never written, so a file edit can never
-// fight an edit made in the app (FastAPI's PATCH /sources, logged with who and why).
-// The file still pre-loads a description before its first posting, and seeds a fresh
-// database: Sync calls this before any season, so a file-named description is seeded
-// before syncYear could create it unclassified.
-func (s *AidPostingsSync) seedSourceClasses(
-	sources map[string]*aidSourceView, classes map[string]aidSourceClass,
-) error {
-	col, err := s.App.FindCollectionByNameOrId(colAidSources)
-	if err != nil {
-		return fmt.Errorf("finding %s: %w", colAidSources, err)
-	}
-	keys := make([]string, 0, len(classes))
-	for k := range classes {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	var namedButUnclassified []string
-	for _, key := range keys {
-		if view := sources[key]; view != nil {
-			// An existing row is an unchanged row: Skipped, like every other one this
-			// sync leaves alone (the no-op rerun contract).
-			s.Stats.Skipped++
-			if view.ClassifiedBy == aidClassifiedUnclassified {
-				namedButUnclassified = append(namedButUnclassified, key)
-			}
-			continue
-		}
-		c := classes[key]
-		// Who pays, by the backfill's rule (the file names no grantor, so a counting outside line stays undecided).
-		payer, _ := payerFromLegacy(c.FunderType, c.CountsAsAid, "")
-		if s.DryRun {
-			sources[key] = &aidSourceView{ClassifiedBy: aidClassifiedConfigFile, SourceFamily: c.SourceFamily,
-				FunderType: c.FunderType, CountsTowardBudget: c.CountsTowardBudget, Payer: payer}
-			continue
-		}
-		rec := core.NewRecord(col)
-		// decided_at marks a decision: an undecided seed has none, like a sync-created unclassified row.
-		if payer != "" {
-			rec.Set("payer", payer)
-			rec.Set("decided_at", types.NowDateTime())
-		}
-		for k, v := range map[string]any{
-			"description_key": key, "description": c.Description, "source_name": c.SourceName,
-			"source_family": c.SourceFamily, "funder_type": c.FunderType, "counts_as_aid": c.CountsAsAid,
-			"counts_toward_budget": c.CountsTowardBudget, "implied_program_families": c.ImpliedFamilies,
-			"classified_by": aidClassifiedConfigFile,
-			// The incentive flag starts from the funder type (owner ruling 2026-10-02); staff change it afterwards.
-			"incentive": c.FunderType == aidFunderIncentive,
-		} {
-			rec.Set(k, v)
-		}
-		if err := s.App.Save(rec); err != nil {
-			return fmt.Errorf("seeding aid source %q: %w", key, err)
-		}
-		s.Stats.Created++
-		sources[key] = aidSourceViewFromRecord(rec)
-	}
-	if len(namedButUnclassified) > 0 {
-		// The file came too late for these: each posted before the file named it, so the
-		// sync already holds an unclassified row. Only the app classifies an existing row.
-		slog.Warn("aid_sources file names descriptions that already exist unclassified; "+
-			"the file only adds new descriptions (D105), so classify these in the app (PATCH /sources)",
-			"description_keys", namedButUnclassified)
-	}
-	return nil
-}
-
 func (s *AidPostingsSync) ensureUnclassifiedSource(
 	sources map[string]*aidSourceView, key, description string,
 ) (*aidSourceView, error) {
-	view := &aidSourceView{ClassifiedBy: aidClassifiedUnclassified,
-		SourceFamily: aidSourceFamilyUnclassified, FunderType: aidFunderUnknown}
+	view := &aidSourceView{}
 	if !s.DryRun {
 		col, err := s.App.FindCollectionByNameOrId(colAidSources)
 		if err != nil {
@@ -356,10 +227,6 @@ func (s *AidPostingsSync) ensureUnclassifiedSource(
 		rec := core.NewRecord(col)
 		rec.Set("description_key", key)
 		rec.Set("description", description)
-		rec.Set("source_family", aidSourceFamilyUnclassified)
-		rec.Set("funder_type", aidFunderUnknown)
-		rec.Set("classified_by", aidClassifiedUnclassified)
-		rec.Set("implied_program_families", []string{})
 		rec.Set("payer", "") // a new description arrives undecided (spec §5)
 		if err := s.App.Save(rec); err != nil {
 			return nil, fmt.Errorf("creating unclassified aid source %q: %w", key, err)
@@ -374,8 +241,9 @@ func (s *AidPostingsSync) ensureUnclassifiedSource(
 // includeAidRow decides whether a row exists in aid_postings (who-pays spec §5). Every non-zero line in the two
 // primary aid categories that has a source row is synced, whatever its payer -- a fund, not_aid or undecided --
 // and readers drop not_aid and undecided lines by the rule. An adjustments line is synced only when its
-// description's payer is a fund (isFund), as counts_as_aid gated it before: moving an adjustments description in or
-// out of aid waits for the next sync, the one delayed case.
+// description's payer is a fund (isFund): moving an adjustments description in or
+// out of aid waits for the next sync, the one delayed case. src is the line's effective description
+// (effectiveAidSource), so a reclassified line syncs by its target's payer.
 func includeAidRow(category int, amount float64, src *aidSourceView, isFund bool) bool {
 	if amount == 0 || src == nil {
 		return false
@@ -429,6 +297,12 @@ func (s *AidPostingsSync) syncYear(
 				return err
 			}
 		}
+		txnCMID := t.GetInt("cm_id")
+		effectiveKey := key
+		if src != nil {
+			// Who pays is the effective description's: a reclassified line takes its target's payer.
+			effectiveKey, src = effectiveAidSource(key, src, actx.Overrides[txnCMID].SourceKey, sources)
+		}
 		if src != nil && aidPayerIsFund(src.Payer) && !terms.isFund(src.Payer, year) {
 			fundsWithoutTerms[src.Payer] = true
 		}
@@ -437,15 +311,13 @@ func (s *AidPostingsSync) syncYear(
 		}
 		// The line's families are its fund's, in this posting's season (spec §5); not the line's own old list.
 		families := terms.familiesFor(src.Payer, year)
-		in := aidPostingInput{TransactionCMID: t.GetInt("cm_id"), HouseholdCMID: t.GetInt(txnHouseholdCMID),
+		in := aidPostingInput{TransactionCMID: txnCMID, HouseholdCMID: t.GetInt(txnHouseholdCMID),
 			PersonCMID: t.GetInt(txnPersonCMID), ImpliedFamilies: families}
-		class := effectiveAidSource(key, src, actx.Overrides[in.TransactionCMID].SourceKey, sources)
 		drafts = append(drafts, &aidPostingDraft{
 			Year: year, TransactionCMID: in.TransactionCMID, CategoryCMID: category, HouseholdCMID: in.HouseholdCMID,
 			PersonCMID: in.PersonCMID, Amount: amount, SourceKey: key,
 			SourceUnclassified: src.Payer == "", NotAid: src.Payer == aidPayerNotAid, ImpliedFamilies: families,
-			EffectiveSourceKey: class.Key, SourceFamily: class.Family, FunderType: class.FunderType,
-			CountsTowardBudget: class.CountsTowardBudget, IsReversed: t.GetBool("is_reversed"),
+			EffectiveSourceKey: effectiveKey, IsReversed: t.GetBool("is_reversed"),
 			PostDate: t.GetDateTime("post_date"), EffectiveDate: t.GetDateTime("effective_date"),
 			ReversalDate: t.GetDateTime("reversal_date"), TransactionNote: t.GetString("transaction_note"),
 			Attribution: actx.attribute(in),
@@ -479,8 +351,7 @@ func (s *AidPostingsSync) syncYear(
 // none is on record) -- F2's stale-input guard. Reads sync_runs directly rather than coupling
 // to the orchestrator's in-memory state, so this works the same for a manual run and the
 // nightly cron. A missing table or empty history is swallowed to "nothing to warn about",
-// matching loadAidSourcesConfig's own posture: this check must never fail a run over its own
-// telemetry query.
+// as this check must never fail a run over its own telemetry query.
 func (s *AidPostingsSync) staleInputAsOf() (stale bool, asOf string) {
 	latest, err := s.App.FindRecordsByFilter(syncRunsCollection, "service = {:svc} && dry_run = false", "-started", 1, 0,
 		dbx.Params{"svc": serviceNameFinancialTransactions})
@@ -834,7 +705,6 @@ func (d *aidPostingDraft) data() map[string]any {
 		"year": d.Year, "transaction_cm_id": d.TransactionCMID, "amount": d.Amount,
 		"financial_category_cm_id": d.CategoryCMID, "household_cm_id": d.HouseholdCMID,
 		"person_cm_id": d.PersonCMID, "source_key": d.SourceKey, "effective_source_key": d.EffectiveSourceKey,
-		"source_family": d.SourceFamily, "funder_type": d.FunderType, "counts_toward_budget": d.CountsTowardBudget,
 		"is_reversed": d.IsReversed, "reversal_date": d.ReversalDate, "transaction_note": d.TransactionNote,
 		"post_date": d.PostDate, "effective_date": d.EffectiveDate,
 		"attributed_person_cm_id": a.PersonCMID, "attributed_session_cm_id": a.SessionCMID,

@@ -27,8 +27,8 @@ type aidPersonSession struct {
 // aidPostingDraft is one aid_postings row before it is written. IsReversed
 // marks a reversed credit leg kept as history: it is attributed and classified
 // like a live row (as-of reads need both) but carries no flags.
-// SourceUnclassified is "who pays is undecided" (the description's payer is
-// empty), which raises the unclassified_source flag. ImpliedFamilies is what the
+// SourceUnclassified is "who pays is undecided" (the effective description's
+// payer is empty), which raises the unclassified_source flag. ImpliedFamilies is what the
 // line's fund pays for in the posting's season (aid_fund_terms); none for a
 // not_aid or undecided line or a by-request fund.
 type aidPostingDraft struct {
@@ -43,9 +43,6 @@ type aidPostingDraft struct {
 	NotAid             bool // the description's payer is not_aid: decided, just never aid
 	ImpliedFamilies    []string
 	EffectiveSourceKey string
-	SourceFamily       string
-	FunderType         string
-	CountsTowardBudget bool
 	IsReversed         bool
 	PostDate           types.DateTime
 	EffectiveDate      types.DateTime

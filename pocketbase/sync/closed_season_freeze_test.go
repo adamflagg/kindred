@@ -316,7 +316,7 @@ func TestClosedSeasonAutoLinksAreNotRederived(t *testing.T) {
 			}
 			f.txn(9001, tc.year, -500, aidCategoryFinancialAssistance, aidTestCampAid, 300, 0, 0, false)
 
-			f.run("", tc.year)
+			f.run(tc.year)
 
 			rows := f.rows(colAidHouseholdLinks, tc.year)
 			got := make([]link, 0, len(rows))
@@ -636,7 +636,7 @@ func TestClosedSeasonWithNoAutoLinksDerivesThemOnce(t *testing.T) {
 	f.attend(1001, 11, 2, year)
 	f.txn(9001, year, -500, aidCategoryFinancialAssistance, aidTestCampAid, 200, 0, 0, false)
 
-	f.run("", year)
+	f.run(year)
 	want := []link{{100, "hh-100"}, {200, "hh-100"}}
 	if got := links(f); !slices.Equal(got, want) {
 		t.Fatalf("first run: links = %v, want %v derived from the stored family", got, want)
@@ -650,7 +650,7 @@ func TestClosedSeasonWithNoAutoLinksDerivesThemOnce(t *testing.T) {
 	// now, so a second run keeps them as they are.
 	f.person(1002, year, 100, 300)
 	f.attend(1002, 11, 2, year)
-	f.run("", year)
+	f.run(year)
 	if got := links(f); !slices.Equal(got, want) {
 		t.Errorf("second run: links = %v, want %v kept, not re-derived", got, want)
 	}
@@ -717,7 +717,7 @@ func TestClosedSeasonDerivesLinksDespiteStaffLinksAndOtherSeasonsLinks(t *testin
 				saveRecord(t, f.app, colAidHouseholdLinks, row)
 			}
 
-			f.run("", year)
+			f.run(year)
 
 			rows := f.rows(colAidHouseholdLinks, year)
 			got := make([]link, 0, len(rows))

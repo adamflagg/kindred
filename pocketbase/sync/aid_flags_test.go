@@ -12,12 +12,8 @@ func TestComputeAidFlags(t *testing.T) {
 	}
 	ps := func(p, s int) aidPersonSession { return aidPersonSession{Person: p, Session: s} }
 	draft := func(txn int, amount float64, key string, a aidAttribution) *aidPostingDraft {
-		family := "other_outside"
-		if key == "camp aid" {
-			family = aidSourceFamilyCampFA
-		}
 		return &aidPostingDraft{Year: 2026, TransactionCMID: txn, HouseholdCMID: 100, Amount: amount,
-			SourceKey: key, EffectiveSourceKey: key, SourceFamily: family, Attribution: a}
+			SourceKey: key, EffectiveSourceKey: key, Attribution: a}
 	}
 	reversed := func(d *aidPostingDraft) *aidPostingDraft { d.IsReversed = true; return d }
 	implied := func(d *aidPostingDraft, families ...string) *aidPostingDraft { d.ImpliedFamilies = families; return d }
