@@ -114,4 +114,24 @@ describe('walking rows with the editor open', () => {
       .closest('[data-aid-editor]')?.firstElementChild
     expect(wrapper).toHaveClass('sticky', 'left-3', 'w-fit')
   })
+
+  // Sticky makes the wrapper its own stacking context, so a picker opened in the editor rises no higher
+  // than it: the wrapper must lie above the pinned cells of the rows below (and under the header).
+  it('layers the editor row over the pinned cells of the rows below it', async () => {
+    renderWalk()
+    await userEvent.click(screen.getByText('Emma Johnson'))
+    const wrapper = screen.getByLabelText('Round 2 ask').closest('[data-aid-editor]')
+      ?.firstElementChild as HTMLElement
+    const zOf = (el: Element) => {
+      for (const c of el.className.split(/\s+/)) {
+        const m = /^z-(?:\[(\d+)\]|(\d+))$/.exec(c)
+        if (m) return Number(m[1] ?? m[2])
+      }
+      return 0
+    }
+    const pinnedBelow = screen.getByText('Garcia').closest('td') as HTMLElement
+    const pinnedHeader = screen.getByRole('columnheader', { name: 'Family' })
+    expect(zOf(wrapper)).toBeGreaterThan(zOf(pinnedBelow))
+    expect(zOf(wrapper)).toBeLessThan(zOf(pinnedHeader))
+  })
 })
