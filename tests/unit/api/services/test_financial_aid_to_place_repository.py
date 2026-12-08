@@ -19,6 +19,7 @@ from api.services.financial_aid_to_place import (
     LineDetail,
     LinkRow,
     OverrideRow,
+    SeasonLine,
     SinceCorrection,
     SinceLog,
     SinceRecords,
@@ -241,15 +242,21 @@ async def test_what_changed_since_is_read_once_per_collection_year_scoped_and_af
         grant_lines=(GrantLineRow(7001, 1000001, 1000011, 0, "regional grant", before, at),),
         links=(LinkRow(1000001, "fam-a", False, before),),
         removals=(SyncRemoval("persons", at),),
+        lines=(SeasonLine(7001, 1000001, 1000011, 0, "regional grant", ""),),  # the source row names no payer
     )
     assert "persons" not in queries  # the rules read no person field: persons' daily churn is not read at all
     since = "'2027-03-09 07:59:59.999Z'"
     for name, reads in queries.items():
         for query in reads:
-            assert len(query["filter"]) < 3500, name
-            if name not in ("aid_sources", "aid_fund_terms", "sync_runs"):  # payers span seasons; terms inherit
+            assert len(query.get("filter", "")) < 3500, name
+            if name == "aid_sources":  # every payer, unfiltered: the shared read (payers span seasons)
+                assert "filter" not in query
+                continue
+            if name not in ("aid_fund_terms", "sync_runs"):  # payers span seasons; terms inherit
                 assert f"year = {YEAR}" in query["filter"], name
-            if name not in ("aid_household_links", "aid_fund_terms"):  # every link is read: the family is today's
+            # Every link is read (the family is today's), every payer (the build's shared read) and every line of
+            # the season (scan fix 1: a grant that left the register untouched still names its payer's moments).
+            if name not in ("aid_household_links", "aid_fund_terms", "aid_postings"):
                 assert since in query["filter"], name
     assert "field_definition.cm_id" in queries["person_custom_values"][0]["filter"]  # equity fields only
     # Every funder type: a grant line Go moved into camp aid after the posting day is a grant that moved (review fix 1)
@@ -287,6 +294,57 @@ async def test_a_correction_since_the_floor_is_read_with_its_field() -> None:
     assert "field" in query["fields"].split(",")
     at = datetime(2027, 3, 9, 17, 0, tzinfo=UTC)
     assert records.corrections == (SinceCorrection("app000001000001", "reqemma00000001", at, "include_override"),)
+
+
+@pytest.mark.asyncio
+async def test_every_line_of_the_season_is_read_once_with_its_payer() -> None:
+    """Scan fix 1 (#3436): D16b reads every aid_postings line of the season, touched or not, with who pays its
+    description now, from ONE season-wide postings read (the grant lines touched since the floor are taken from the
+    same rows) and the payers' shared aid_sources read. A line whose grant was ruled not aid after the posting day is
+    in no register and was never touched, and it must still be seen."""
+    repo, queries = _by_collection(
+        {
+            "aid_postings": [
+                _row(
+                    transaction_cm_id=7001,
+                    household_cm_id=1000001,
+                    person_cm_id=1000011,
+                    attributed_person_cm_id=0,
+                    effective_source_key="regional grant",
+                    created=EARLIER,
+                    updated=EARLIER,
+                ),
+                _row(
+                    transaction_cm_id=7002,
+                    household_cm_id=1000001,
+                    person_cm_id=0,
+                    attributed_person_cm_id=1000011,
+                    effective_source_key="",
+                    source_key="camp fa",
+                    created=EARLIER,
+                    updated=LATER,
+                ),
+            ],
+            "aid_sources": [
+                _row(description_key="regional grant", payer="not_aid", decided_at=LATER),
+                _row(description_key="camp fa", payer="own_aid", decided_at=EARLIER),
+            ],
+        }
+    )
+    records = await repo.fetch_changed_since(YEAR, FLOOR, persons=False)
+    assert records.lines == (
+        SeasonLine(7001, 1000001, 1000011, 0, "regional grant", "not_aid"),
+        SeasonLine(7002, 1000001, 0, 1000011, "camp fa", "own_aid"),
+    )
+    at = datetime(2027, 3, 9, 17, 0, tzinfo=UTC)
+    before = datetime(2027, 2, 1, 17, 0, tzinfo=UTC)
+    assert records.grant_lines == (GrantLineRow(7002, 1000001, 0, 1000011, "camp fa", before, at),)  # touched only
+    assert [s for s in records.synced if s.collection == "aid_sources"] == [
+        Synced("aid_sources", at, key="regional grant")
+    ]
+    (postings,) = queries["aid_postings"]  # one read of the season's postings, not one per household
+    assert postings["filter"] == f"year = {YEAR}"
+    assert len(queries["aid_sources"]) == 1
 
 
 @pytest.mark.asyncio

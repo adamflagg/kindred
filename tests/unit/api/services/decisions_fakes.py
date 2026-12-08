@@ -144,6 +144,7 @@ class FakeDecisionsStore:
             ),
             links=self.since.links,
             removals=tuple(r for r in self.since.removals if r.ended > floor),
+            lines=self.since.lines,  # every line of the season, touched or not (as the repository reads them)
         )
 
     async def fetch_applications(self, year: int) -> list[ApplicationRecord]:

@@ -60,7 +60,7 @@ from api.services.financial_aid_reconciliation import (
 )
 from bunking.financial_aid.decisions import PricedRequest
 from bunking.financial_aid.money import ZERO
-from bunking.financial_aid.payer import Side
+from bunking.financial_aid.payer import NOT_AID, UNDECIDED, Side
 
 if TYPE_CHECKING:  # annotations only: the repository imports this module, and must not import the service
     from api.services.financial_aid_decisions_service import Season
@@ -535,6 +535,21 @@ class GrantLineRow:
 
 
 @dataclass(frozen=True)
+class SeasonLine:
+    """An aid_postings row of the season, whatever its payer and whenever it was last touched, with who pays its
+    description now (aid_sources.payer: a fund's key, ``not_aid`` or ``""`` undecided). D16b reads a family's every
+    line through it: a grant that stops being outside money after the posting day drops out of today's register,
+    and a not-aid line stays synced (who-pays spec §5), so neither the register nor a removal names it."""
+
+    transaction_cm_id: int
+    household_cm_id: int
+    person_cm_id: int
+    attributed_person_cm_id: int
+    description_key: str
+    payer: str
+
+
+@dataclass(frozen=True)
 class LinkRow:
     """An aid_household_links row: every one of the season's, as family_household_set reads them."""
 
@@ -562,6 +577,7 @@ class SinceRecords:
     grant_lines: tuple[GrantLineRow, ...] = ()
     links: tuple[LinkRow, ...] = ()
     removals: tuple[SyncRemoval, ...] = ()
+    lines: tuple[SeasonLine, ...] = ()  # every aid_postings line of the season, touched or not
 
 
 # sync_runs keeps 90 days (pocketbase/sync/sync_runs.go SyncRunRetentionDays); a day's margin, so a posting near
@@ -743,6 +759,16 @@ def _grant_moments(
         or any(p.person_cm_id in people for p in season.splits.get(line.transaction_cm_id, ()))
     }
     keys = {link.family_key for link in since.records.links if link.household_cm_id in households}
+    # Every family line of the season, whatever its register membership or touched time (scan fix 1, #3436): a grant
+    # ruled not aid, undecided again or moved to the camp side after the posting day has left today's register and
+    # stays synced, so only its description's decided_at and its fund's season terms' changed_at can say it moved.
+    family_lines = [
+        line
+        for line in since.records.lines
+        if line.household_cm_id in households or ({line.person_cm_id, line.attributed_person_cm_id} & people)
+    ]
+    sources |= {line.description_key for line in family_lines if line.description_key}
+    funds = grantors | {line.payer for line in family_lines if line.payer not in (NOT_AID, UNDECIDED)}
     moments: list[datetime] = []
     synced_at = {g.transaction_cm_id: g.created for g in since.records.grant_lines if g.created is not None}
     for grant in rows:  # CampMinder's own dates (the campminder axis): posted or reversed after the posting day
@@ -776,7 +802,7 @@ def _grant_moments(
         if synced.at > cut
         and (
             (synced.collection == "aid_sources" and synced.key in sources)
-            or (synced.collection == "aid_fund_terms" and synced.key in grantors)
+            or (synced.collection == "aid_fund_terms" and synced.key in funds)
         )
     )
     return moments
