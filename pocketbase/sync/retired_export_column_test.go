@@ -21,8 +21,8 @@ func TestYearExportsCarryTheRetiredColumn(t *testing.T) {
 				if col.Header != "No longer in CampMinder since" {
 					t.Errorf("%s: retired_at header = %q", cfg.Collection, col.Header)
 				}
-				if col.Type != FieldTypeDate {
-					t.Errorf("%s: retired_at type = %v, want FieldTypeDate", cfg.Collection, col.Type)
+				if col.Type != FieldTypeCampDay {
+					t.Errorf("%s: retired_at type = %v, want FieldTypeCampDay", cfg.Collection, col.Type)
 				}
 				want[cfg.Collection] = true
 			}
@@ -35,13 +35,18 @@ func TestYearExportsCarryTheRetiredColumn(t *testing.T) {
 	}
 }
 
-func TestRetiredColumnRendersTheDateOrNothing(t *testing.T) {
-	t.Parallel()
-	col := ColumnConfig{Field: retiredAtField, Header: "No longer in CampMinder since", Type: FieldTypeDate}
+func TestRetiredColumnRendersTheCampLocalDayOrNothing(t *testing.T) {
+	t.Setenv("TZ", "America/Los_Angeles")
+	col := ColumnConfig{Field: retiredAtField, Header: "No longer in CampMinder since", Type: FieldTypeCampDay}
 	r := NewFieldResolver()
+	// 05:00 UTC on Nov 3 is still Nov 2 in camp's Pacific time.
 	stamp, _ := types.ParseDateTime("2026-11-03 05:00:00.000Z")
-	if got := r.ResolveValue(stamp, &col); got != "2026-11-03 05:00:00.000Z" {
-		t.Errorf("retired row renders %v, want the stamp", got)
+	if got := r.ResolveValue(stamp, &col); got != "2026-11-02" {
+		t.Errorf("retired row renders %v, want the camp-local day 2026-11-02", got)
+	}
+	noon, _ := types.ParseDateTime("2026-11-03 20:00:00.000Z")
+	if got := r.ResolveValue(noon, &col); got != "2026-11-03" {
+		t.Errorf("retired row renders %v, want 2026-11-03", got)
 	}
 	if got := r.ResolveValue(types.DateTime{}, &col); got != "" {
 		t.Errorf("live row renders %q, want empty", got)

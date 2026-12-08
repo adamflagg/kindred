@@ -191,3 +191,40 @@ def test_a_drilldown_session_has_no_retired_stamp() -> None:
     column is data, not a chip."""
     assert "retired_at" not in DrilldownSession.model_fields
     assert "retired_at" in DrilldownAttendee.model_fields
+
+
+def _log_line(at: datetime, entity: str, operation_id: str) -> Any:
+    from api.schemas.financial_aid_household_page import HistoryEntryOut
+
+    return HistoryEntryOut(
+        at=at,
+        action="correct",
+        entity=entity,
+        entity_id="x",
+        request_id="r1",
+        actor="staff",
+        reason="",
+        operation_id=operation_id,
+        before=None,
+        after=None,
+    )
+
+
+def test_the_retired_line_never_splits_one_operations_rows() -> None:
+    """The screen reads adjacent rows of one operation as ONE line. A retired line inserted between two of them would
+    print that operation twice, so it waits until the operation's rows end."""
+    from api.services.financial_aid_household_page import with_retired_lines
+
+    first = _log_line(datetime(2027, 11, 3, 1, tzinfo=UTC), "aid_payer_shares", "op-1")
+    second = _log_line(datetime(2027, 11, 3, 3, tzinfo=UTC), "aid_payer_shares", "op-1")
+    later = _log_line(datetime(2027, 11, 4, tzinfo=UTC), "aid_payer_shares", "op-2")
+    household = SimpleNamespace(cm_id=JOHNSON, retired_at="2027-11-03 02:00:00.000Z")
+
+    out = with_retired_lines([first, second, later], [household])
+
+    assert [e.entity if e.action != "retired" else "retired" for e in out] == [
+        "aid_payer_shares",
+        "aid_payer_shares",
+        "retired",
+        "aid_payer_shares",
+    ]

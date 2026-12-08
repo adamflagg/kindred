@@ -30,6 +30,7 @@ const (
 	FieldTypeDoubleFKResolve // Resolve through two relations (position → program_area → name)
 	FieldTypeCMIDLookup      // Lookup by CM ID rather than PB ID (for self-references like parent_id)
 	FieldTypeMountainInstant // A stored UTC instant shown as CampMinder's Mountain wall clock
+	FieldTypeCampDay         // A stored UTC instant shown as the camp-local DAY (YYYY-MM-DD)
 )
 
 // Boolean string constants
@@ -260,6 +261,9 @@ func (r *FieldResolver) ResolveValue(value any, col *ColumnConfig) any {
 	case FieldTypeMountainInstant:
 		return mountainWallClock(value)
 
+	case FieldTypeCampDay:
+		return campDay(value)
+
 	case FieldTypeJSON:
 		// For JSON fields, return as-is or stringify
 		return safeString(value)
@@ -412,6 +416,23 @@ func mountainWallClock(value any) string {
 		return ""
 	}
 	return dt.Time().In(campMinderLocation).Format(types.DefaultDateLayout)
+}
+
+// campDay renders a stored UTC instant as its date in camp's timezone, so a stamp made at
+// 05:00 UTC reads as the evening before in Pacific rather than the next day.
+func campDay(value any) string {
+	s := safeString(value)
+	if s == "" {
+		return ""
+	}
+	dt, err := types.ParseDateTime(s)
+	if err != nil {
+		return s
+	}
+	if dt.IsZero() {
+		return ""
+	}
+	return dt.Time().In(campLocation()).Format("2006-01-02")
 }
 
 // resolveMultiSelect handles multi-select fields (non-relation) by joining values
@@ -598,7 +619,7 @@ func GetReadableYearExports() []ExportConfig {
 				{Field: "tshirt_size", Header: "T-Shirt Size", Type: FieldTypeText},
 				{Field: "tags", Header: "Tags", Type: FieldTypeMultiRelation, RelatedCol: "person_tag_defs", RelatedField: "name"},
 				// OD-08 = (a): a row CampMinder stopped returning is kept and stamped; empty when live.
-				{Field: "retired_at", Header: "No longer in CampMinder since", Type: FieldTypeDate},
+				{Field: "retired_at", Header: "No longer in CampMinder since", Type: FieldTypeCampDay},
 			},
 		},
 		// Sessions - session definitions
@@ -631,7 +652,7 @@ func GetReadableYearExports() []ExportConfig {
 					RelatedCol: "session_groups", RelatedField: "name",
 				},
 				// OD-08 = (a): a row CampMinder stopped returning is kept and stamped; empty when live.
-				{Field: "retired_at", Header: "No longer in CampMinder since", Type: FieldTypeDate},
+				{Field: "retired_at", Header: "No longer in CampMinder since", Type: FieldTypeCampDay},
 			},
 		},
 		// Staff - staff records with positions, assignments, dates
@@ -811,7 +832,7 @@ func GetReadableYearExports() []ExportConfig {
 				{Field: "cm_id", Header: "Household ID", Type: FieldTypeNumber},
 				{Field: "mailing_title", Header: "Mailing Title", Type: FieldTypeText},
 				// OD-08 = (a): a row CampMinder stopped returning is kept and stamped; empty when live.
-				{Field: "retired_at", Header: "No longer in CampMinder since", Type: FieldTypeDate},
+				{Field: "retired_at", Header: "No longer in CampMinder since", Type: FieldTypeCampDay},
 			},
 		},
 		// Session Groups - session groupings

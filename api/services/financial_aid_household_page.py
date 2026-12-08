@@ -714,6 +714,14 @@ def with_retired_lines(history: Sequence[HistoryEntryOut], households: Iterable[
             after=None,
         )
         index = next((i for i, entry in enumerate(out) if entry.at > at), len(out))
+        # The screen reads adjacent rows of one operation as one line; a line landing between two of them would
+        # print that operation twice. Wait until the operation's rows end.
+        while (
+            0 < index < len(out)
+            and out[index - 1].operation_id == out[index].operation_id != ""
+            and (out[index - 1].entity == out[index].entity)
+        ):
+            index += 1
         out.insert(index, line)
     return out
 

@@ -119,12 +119,21 @@ export function sortSessionsByDate<T extends { name: string; start_date: string 
 /**
  * The sessions the board's session switcher offers: main and embedded, and not one CampMinder no longer returns
  * (PERSON-RETIRE, OD-08 "the mix": hidden where staff choose). URL resolution reads the unfiltered list, so a link
- * to a retired session still opens it.
+ * to a retired session still opens it. The session being viewed (`viewingCmId`) stays in the list even when retired,
+ * or the switcher would hold a value matching no option.
  */
 export function filterSelectableSessions<
-  T extends { session_type?: string | null; retired_at?: string | null | undefined },
->(sessions: T[]): T[] {
-  return sessions.filter((s) => isMainOrEmbedded(s) && !isRetired(s.retired_at))
+  T extends {
+    cm_id?: number
+    session_type?: string | null
+    retired_at?: string | null | undefined
+  },
+>(sessions: T[], viewingCmId?: number): T[] {
+  return sessions.filter(
+    (s) =>
+      isMainOrEmbedded(s) &&
+      (!isRetired(s.retired_at) || (viewingCmId !== undefined && s.cm_id === viewingCmId))
+  )
 }
 
 /**

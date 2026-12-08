@@ -88,7 +88,9 @@ export default function SessionHeader({
   onSelectScenario,
   canManage = true,
 }: SessionHeaderProps) {
-  const selectableSessions = sortSessionsByDate(filterSelectableSessions(allSessions))
+  const selectableSessions = sortSessionsByDate(
+    filterSelectableSessions(allSessions, session.cm_id)
+  )
   const showPulse = (isSolving || isApplyingResults) && capturedScenarioId !== null
 
   // Handle scenario dropdown change - includes "new" option
