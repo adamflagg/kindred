@@ -495,8 +495,8 @@ describe('reasonsLine (audit R13: one sentence, capitalised once)', () => {
 })
 
 describe('LINE_WORDS (controller ruling V8)', () => {
-  it('names the reporting-group upkeep line by what it counts, descriptions', () => {
-    expect(LINE_WORDS.needs_group).toBe('Funders with no program group')
+  it('names the program-group upkeep line by what it counts, descriptions', () => {
+    expect(LINE_WORDS.needs_group).toBe('Descriptions with no program group')
   })
 
   it('words the cancel-reason line as its Requests view does, and its clock as the cancellation (D164)', () => {

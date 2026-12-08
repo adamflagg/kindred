@@ -101,7 +101,7 @@ export const LINE_WORDS: Readonly<Record<TodayWordKey, string>> = {
   intake: 'Intake health',
   equity_field_never_true: 'Equity question never answered yes',
   needs_decision: 'Descriptions that need a decision',
-  needs_group: 'Funders with no program group',
+  needs_group: 'Descriptions with no program group',
 }
 
 const UNIT: Record<ApiAidTodayLine['item_kind'], readonly [string, string]> = {
