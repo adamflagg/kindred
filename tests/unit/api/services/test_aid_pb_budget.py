@@ -344,7 +344,10 @@ async def test_a_warm_requests_page_set_reads_the_fa_mirror_never(season_pb: Rec
     # To place's line details share one read of each who-pays table (sources 7 -> 3, grantors 7 -> 3, fund terms
     # 5 -> 2), and of the other shared reads (attribution overrides 3 -> 2). This week's own register load keeps its
     # reads.
-    assert len(season_pb.calls) <= 37, _summary(season_pb)
+    # 37 + 3 (#3436 scan fix 3): the jump index reads who pays each posting's description (the payer index: sources,
+    # grantors and fund terms, tens of rows each), so a household whose only lines are not aid is no aid activity. It
+    # runs outside any season build, so it shares none of them.
+    assert len(season_pb.calls) <= 40, _summary(season_pb)
 
 
 # --- Reports › Development (who-pays spec §5a: the rule read once per page, never per season, column or row) -------
