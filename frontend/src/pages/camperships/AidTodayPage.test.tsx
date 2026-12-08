@@ -119,7 +119,7 @@ const FINANCE_TODAY: ApiAidToday = {
     { week_of: '2027-03-29', posted: 843380 },
   ],
   development: [
-    line('no_contact', 2, { item_kind: 'funders', names: ['Riverbend', 'Lakeside'] }),
+    line('needs_decision', 2, { item_kind: 'descriptions', names: ['Riverbend', 'Lakeside'] }),
     line('needs_group', 1, { item_kind: 'funders', names: ['Pinewood'] }),
   ],
 }
@@ -229,7 +229,7 @@ describe('AidTodayPage', () => {
     granted = DEVELOPMENT
     todayData = {
       ...REGISTRAR_TODAY,
-      development: [line('no_contact', 1, { item_kind: 'funders', names: ['Riverbend'] })],
+      development: [line('needs_decision', 1, { item_kind: 'descriptions', names: ['Riverbend'] })],
     }
     const { container } = renderPage()
     await screen.findByText('Funder upkeep')
@@ -286,7 +286,7 @@ describe('AidTodayPage', () => {
   it('development counts its upkeep once: the heading, the band and Upkeep left agree (audit D18)', async () => {
     granted = DEVELOPMENT
     renderPage()
-    // FINANCE_TODAY's development lines: 2 funders missing a contact, 1 needing a group.
+    // FINANCE_TODAY's development lines: 2 descriptions needing a decision, 1 needing a group.
     expect(
       await screen.findByText('3 waiting · keep these complete so reports come out right')
     ).toBeInTheDocument()
@@ -299,8 +299,8 @@ describe('AidTodayPage', () => {
     todayData = {
       ...FINANCE_TODAY,
       development: [
-        line('no_contact', 2, { item_kind: 'funders', names: ['Riverbend', 'Lakeside'] }),
-        line('no_eligibility', 0, { item_kind: 'funders' }),
+        line('needs_decision', 2, { item_kind: 'descriptions', names: ['Riverbend', 'Lakeside'] }),
+        line('needs_group', 0, { item_kind: 'descriptions' }),
       ],
     }
     renderPage()

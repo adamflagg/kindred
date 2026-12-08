@@ -189,11 +189,8 @@ import type {
   FundsResponse,
   FundingSourceOut,
   FundingSourcesResponse,
-  GrantorCreate,
   GrantorDescription,
   GrantorOut,
-  GrantorRetireIn,
-  GrantorSave,
   GrantorSeasonOut,
   GrantorsResponse,
   SourceChangeOut,
@@ -596,9 +593,6 @@ export type ApiAidCommitment = CommitmentOut
 export type ApiAidWithdrawIn = WithdrawIn
 
 /** Money › Funders' writes (`grantors`; D160; owner 10-06, rulings:676). Each mirrors its Python model. */
-export type ApiAidGrantorCreate = GrantorCreate
-export type ApiAidGrantorSave = GrantorSave
-export type ApiAidGrantorRetireIn = GrantorRetireIn
 
 /**
  * The March file's rows (spec §8.3; D73; S3-7): one per payer share of each Round 1 offer, and how many

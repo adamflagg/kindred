@@ -604,12 +604,12 @@ describe('the other ways to place a line (§8.1; D12; part 1b)', () => {
 })
 
 describe('Reclassify targets (D104; P-7)', () => {
-  it('offers classified aid sources only, never the line’s own description, A to Z', () => {
+  it('offers lines someone decided a fund pays (never undecided, never Not aid), not its own, A to Z', () => {
+    // Who-pays spec §7: a target is decided and counts as aid; Grantor E's new line has no payer yet.
     expect(reclassifyTargets(SOURCES.sources, SAM_NO_REQUEST).map((t) => t.description)).toEqual([
       'Camp aid · Quest',
       'Grantor A grant',
       'Grantor C full-ride program',
-      'Grantor E grant 2027',
     ])
     // The mismatch line is "Camp aid · Quest": Summer is a target there, Quest is not.
     expect(reclassifyTargets(SOURCES.sources, SAMUEL_MISMATCH).map((t) => t.description)).toContain(

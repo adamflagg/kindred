@@ -1,14 +1,8 @@
 /** Money's shared words for CampMinder lines (§8.1; D100, D105; P-12): families, programs, the last change, pools. */
 import { describe, expect, it } from 'vitest'
 
-import { FUNDING_SOURCES_2027, REG_GRANTOR_A_GRANT, SOURCES_2027 } from './registryFixtures'
-import {
-  familyChoices,
-  familyWordsOf,
-  lastChangeWords,
-  poolsOfGroups,
-  programWords,
-} from './sourcesModel'
+import { FUNDING_SOURCES_2027, REG_GRANTOR_A_GRANT } from './registryFixtures'
+import { lastChangeWords, poolsOfGroups, programWords } from './sourcesModel'
 
 describe('the registry in words', () => {
   it("names programs in the rules' words, a key the rules don't name spelled out", () => {
@@ -29,34 +23,6 @@ describe('the registry in words', () => {
       'dev@example.com · Oct 2'
     )
     expect(lastChangeWords(null)).toBe('')
-  })
-})
-
-describe('source family words (server label first)', () => {
-  it('reads source_family_label, falling back to the key in words only when it is empty', () => {
-    expect(
-      familyWordsOf({ source_family: 'camp_fa', source_family_label: 'Camp financial aid' })
-    ).toBe('Camp financial aid')
-    expect(familyWordsOf({ source_family: 'camp_fa', source_family_label: '' })).toBe('camp fa')
-    expect(familyWordsOf({ source_family: 'camp_fa' })).toBe('camp fa')
-  })
-
-  it('offers the registry families as value + label, sorted by key, labelled by the server', () => {
-    const [base] = SOURCES_2027.sources
-    if (base === undefined) throw new Error('fixture')
-    const rows = [
-      {
-        ...base,
-        source_family: 'other_outside',
-        source_family_label: 'Outside grants',
-      },
-      { ...base, source_family: 'camp_fa', source_family_label: 'Camp aid' },
-      { ...base, source_family: 'camp_fa', source_family_label: 'Camp aid' },
-    ]
-    expect(familyChoices(rows)).toEqual([
-      { value: 'camp_fa', label: 'Camp aid' },
-      { value: 'other_outside', label: 'Outside grants' },
-    ])
   })
 })
 

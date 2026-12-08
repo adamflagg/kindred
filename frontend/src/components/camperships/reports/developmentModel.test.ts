@@ -430,7 +430,7 @@ describe('the grantor lines (D3)', () => {
     expect(none.some((r) => texts(r)[0]?.startsWith('Grantor'))).toBe(false)
   })
 
-  it('links each funder line to Money › Funders when given the link: its funder, or "No funder yet"', () => {
+  it('links each funder line to Money › Funders when given the link: its funder, or Needs a decision', () => {
     const href = (params: Readonly<Record<string, string>>) =>
       `/aid/money/funders?${new URLSearchParams(params).toString()}`
     const linked = developmentRows(
@@ -446,7 +446,8 @@ describe('the grantor lines (D3)', () => {
     const i = linked.findIndex((r) => texts(r)[0] === 'Outside grants')
     expect(linked[i + 1]?.links).toEqual({ 0: '/aid/money/funders?funder=grantor_a' })
     expect(linked[i + 2]?.links).toEqual({ 0: '/aid/money/funders?funder=grantor_b' })
-    expect(linked[i + 3]?.links).toEqual({ 0: '/aid/money/funders?show=no-funder' })
+    // Who-pays PR 3: Money › Funders has no "No funder yet" view; a line no fund claims is in Needs a decision.
+    expect(linked[i + 3]?.links).toEqual({ 0: '/aid/money/funders?show=decide' })
     // without a link (a user who can't open Funders) the lines are plain words
     expect(rows[at + 1]?.links).toBeUndefined()
   })

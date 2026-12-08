@@ -740,6 +740,31 @@ describe("an opened row's words: no raw ids or codes where words exist (#18)", (
     expect(capacity.head).toBe('Capacity set · session capacity · Session 2')
   })
 
+  it('labels who pays and the season settings, and keeps labelling the old fields (who-pays spec §5)', () => {
+    expect(view('aid_sources', { payer: 'not_aid' }).lines).toEqual(['Who pays: Not aid'])
+    expect(view('aid_sources', { payer: 'community_fund_a' }).lines).toEqual([
+      'Who pays: Community fund a',
+    ])
+    expect(view('aid_sources', { payer: '' }).lines).toEqual(['Who pays: —'])
+    expect(
+      view('aid_fund_terms', { side: 'outside', pays_after_camp_aid: true, incentive: false }).lines
+    ).toEqual(['Side: Outside', 'Pays last: yes', 'Incentive: no'])
+    expect(view('aid_fund_terms', { program_families: ['summer'] }).lines).toEqual([
+      'Programs: Summer',
+    ])
+    // An old entry, written before who pays, still reads: the old fields keep their labels.
+    expect(view('aid_sources', { funder_type: 'incentive', counts_as_aid: true }).lines).toEqual([
+      'Funder type: Incentive',
+      'Counts as aid: yes',
+    ])
+    expect(view('aid_grantors', { pays_after_camp_aid: true }).lines).toEqual(['Pays last: yes'])
+    expect(actionWords('aid_sources', 'set_payer')).toBe('Who pays set')
+    expect(actionWords('aid_grantors', 'archive')).toBe('Archived')
+    expect(actionWords('aid_grantors', 'restore')).toBe('Restored')
+    expect(recordWords('aid_fund_terms', 2)).toBe('season settings')
+    expect(recordWords('aid_fund_terms', 1)).toBe('season setting')
+  })
+
   it('reads a grantor, a household, a source and a status in words, and a date as staff write it', () => {
     expect(view('aid_grants', { grantor_key: 'partner_fund_b' }).lines).toEqual([
       'Grantor: Partner fund b',
@@ -1099,7 +1124,10 @@ describe('grant placements as a compact table (history-2)', () => {
         )
       ),
       placed(6, shares({ request_id: 'req000000000008', offsets: 'round', round: 2 })),
-      placed(7, shares({ request_id: 'req000000000009', offsets: 'incentive', round: null })),
+      placed(
+        7,
+        shares({ request_id: 'req000000000009', offsets: 'pays_after_camp_aid', round: null })
+      ),
       placed(8),
     ]
     const cells = first(compactGroups(rows, LIVE).groups).rows.map((r) => [
@@ -1125,7 +1153,7 @@ describe('grant placements as a compact table (history-2)', () => {
         false,
         'Counts in Round 2: known after Round 1 was posted, and these rules make an appeal subtract grants',
       ],
-      ['—', true, 'Counts in no round: an incentive: never subtracted'],
+      ['—', true, 'Counts in no round: pays after camp aid'],
       ['—', true, 'Counts in no round: on no aid request'],
     ])
     // A table with no round to name draws no column: every placement there sits on no request.

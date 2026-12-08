@@ -2,7 +2,6 @@ import { useCallback, useMemo, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 
 import { useAidMoneyLedger } from '../../../hooks/camperships/useAidMoneyLedger'
-import { useAidSources } from '../../../hooks/camperships/useAidSources'
 import type {
   ApiAidLedgerFamily,
   ApiAidLedgerTotal,
@@ -33,7 +32,8 @@ import {
   linesWords,
   parseLedgerFilters,
   parseLinesTotal,
-  sourcePickerOptions,
+  fundPickerOptions,
+  type LedgerFund,
   totalOpenTitle,
   TOTALS_TIP,
   withAllAndSent,
@@ -41,7 +41,7 @@ import {
 } from './ledgerFamiliesModel'
 import { summaryProgramWords } from './ledgerModel'
 import { LedgerLines } from './LedgerLines'
-import { familyChoices, familyWordsOf } from './sourcesModel'
+import { keyWords } from './sourcesModel'
 import { useLedgerNotes } from './useLedgerNotes'
 
 type LedgerParam = 'source' | 'program' | 'level' | 'lines'
@@ -75,6 +75,8 @@ const campersTitle = (r: ApiAidLedgerFamily) =>
       : r.campers.join(', ')
 const NO_CAMPER_TITLE = 'No camper on these lines: CampMinder posted them to the household'
 
+const NO_FUNDS: readonly LedgerFund[] = []
+
 /**
  * Money › Ledger's family rows (spec §8.1; D26, D59, D97, D151; P-22, R-D, ruling F;
  * money-v2.html Ledger): one row per family named by the household page's label, In CampMinder
@@ -86,6 +88,7 @@ const NO_CAMPER_TITLE = 'No camper on these lines: CampMinder posted them to the
 export function LedgerFamilies({
   view,
   unclassified,
+  funds = NO_FUNDS,
   programLabels = {},
   programChoices = [],
 }: {
@@ -96,12 +99,13 @@ export function LedgerFamilies({
   programChoices?: ReadonlyArray<{ value: string; label: string }>
   /** The season's unclassified money from `GET /summary` (same as-of); absent until it loads. */
   unclassified?: number | null | undefined
+  /** The season's funds with lines from `GET /summary` (who-pays spec §6): the Source picker's choices, and the lines' Who pays. */
+  funds?: readonly LedgerFund[] | undefined
 }) {
   const [params, setParams] = useSearchParams()
   const filters = parseLedgerFilters(params)
   const openTotal = parseLinesTotal(params.get('lines'))
   const ledger = useAidMoneyLedger(filters)
-  const sources = useAidSources()
   const setParam = useCallback(
     (name: LedgerParam, value: string | null) =>
       setParams(
@@ -115,15 +119,15 @@ export function LedgerFamilies({
       ),
     [setParams]
   )
-  const familyOptions = useMemo(() => familyChoices(sources.data?.sources ?? []), [sources.data])
+  const fundNames = useMemo(() => Object.fromEntries(funds.map((f) => [f.key, f.name])), [funds])
   const sourceOptions = useMemo(
     () =>
       withAllAndSent(
-        sourcePickerOptions(familyOptions, filters.source, (unclassified ?? 0) > 0),
+        fundPickerOptions(funds, filters.source, (unclassified ?? 0) > 0),
         filters.source,
-        (key) => familyWordsOf({ source_family: key })
+        (key) => fundNames[key] ?? keyWords(key)
       ),
-    [familyOptions, filters.source, unclassified]
+    [funds, fundNames, filters.source, unclassified]
   )
   const programOptions = useMemo(
     (): ReadonlyArray<AidPickerOption<string>> =>
@@ -205,6 +209,7 @@ export function LedgerFamilies({
                 filters={filters}
                 view={view}
                 familyOf={familyOf}
+                fundNames={fundNames}
                 onClose={() => setParam('lines', null)}
               />
             )}

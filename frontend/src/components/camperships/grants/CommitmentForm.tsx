@@ -123,7 +123,7 @@ export function CommitmentForm({
     }
     if (retired !== undefined) {
       setProblem(
-        `${retired.name} is retired: pick a grantor in use, or Unretire It in Money › Funders.`
+        `${retired.name} is archived: pick a funder in use, or Restore it in Money › Funders.`
       )
       return
     }
@@ -173,7 +173,7 @@ export function CommitmentForm({
     { value: '', label: '— pick —' },
     ...(retired === undefined
       ? []
-      : [{ value: retired.key, label: `${retired.name} (retired)`, disabled: true }]),
+      : [{ value: retired.key, label: `${retired.name} (archived)`, disabled: true }]),
     ...inUse.map((g) => ({ value: g.key, label: g.name })),
   ]
   const camperOptions: Array<AidPickerOption<string>> = [
@@ -237,7 +237,7 @@ export function CommitmentForm({
               )}
               {retired !== undefined && problem === null && (
                 <span className={CS_AMBER_NOTE}>
-                  {`${retired.name} is retired: pick a grantor in use, or Unretire It in Money › Funders.`}
+                  {`${retired.name} is archived: pick a funder in use, or Restore it in Money › Funders.`}
                 </span>
               )}
               {problem !== null && <span className={CS_AMBER_NOTE}>{problem}</span>}

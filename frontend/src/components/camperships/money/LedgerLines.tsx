@@ -27,9 +27,9 @@ import {
   ledgerLinesCsvName,
   linesHeading,
   type LedgerFilters,
+  whoPaysWords,
 } from './ledgerFamiliesModel'
 import { summaryProgramWords } from './ledgerModel'
-import { familyWordsOf } from './sourcesModel'
 
 const lineKey = (line: ApiAidLedgerLine) => String(line.transaction_cm_id)
 const NO_CAMPER_TITLE = 'Posted to the household: no camper on the line'
@@ -42,11 +42,14 @@ const LEVEL_HELP =
  * these lines make, then the line count; then search, Download CSV and Close. A reversed line shows
  * struck (D74) and is left out of the amount. "Download CSV" carries exactly these lines.
  */
+const NO_FUND_NAMES: Readonly<Record<string, string>> = {}
+
 export function LedgerLines({
   total,
   filters,
   view,
   familyOf,
+  fundNames = NO_FUND_NAMES,
   onClose,
 }: {
   total: ApiAidLedgerTotal
@@ -54,6 +57,8 @@ export function LedgerLines({
   view: AidView
   /** The family row a line belongs to, by `family_household_cm_id` (R3-3: the label's join). */
   familyOf: (familyHouseholdCmId: number) => ApiAidLedgerFamily | undefined
+  /** Each fund's name by key (`GET /summary`'s funds): the Who pays column (who-pays spec §6). */
+  fundNames?: Readonly<Record<string, string>>
   onClose: () => void
 }) {
   const lines = useAidLedgerLines(total, filters)
@@ -119,10 +124,10 @@ export function LedgerLines({
       },
       {
         key: 'source',
-        header: 'Source family',
+        header: 'Who pays',
         width: 150,
-        value: (l) => familyWordsOf(l),
-        title: (l) => familyWordsOf(l),
+        value: (l) => whoPaysWords(l.fund_key ?? '', fundNames),
+        title: (l) => whoPaysWords(l.fund_key ?? '', fundNames),
       },
       {
         key: 'program',
@@ -177,7 +182,7 @@ export function LedgerLines({
           ),
       },
     ]
-  }, [view, familyOf])
+  }, [view, familyOf, fundNames])
   const asOf = view.asOf.kind === 'past' ? view.asOf.date : null
   const close = (
     <button type="button" className={CS_BTN2} onClick={onClose}>

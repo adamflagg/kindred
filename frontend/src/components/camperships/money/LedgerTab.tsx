@@ -258,6 +258,7 @@ export function LedgerTab({ view }: { view: AidView }) {
       <LedgerFamilies
         view={view}
         unclassified={data?.unclassified}
+        funds={data?.funds}
         programLabels={programLabels}
         programChoices={programChoices}
       />

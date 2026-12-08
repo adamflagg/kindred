@@ -733,29 +733,13 @@ export type AidSourceRow = {
    */
   source_name: string
   /**
-   * Funder Type
-   */
-  funder_type: string
-  /**
-   * Counts As Aid
-   */
-  counts_as_aid: boolean
-  /**
    * Counts Toward Budget
    */
   counts_toward_budget: boolean
   /**
-   * Grantor Key
-   */
-  grantor_key: string
-  /**
    * Implied Program Families
    */
   implied_program_families: Array<string>
-  /**
-   * Classified By
-   */
-  classified_by: string
   /**
    * Note
    */
@@ -7215,41 +7199,11 @@ export type GrantRowOut = {
 }
 
 /**
- * GrantorCreate
- */
-export type GrantorCreate = {
-  /**
-   * Name
-   */
-  name: string
-  /**
-   * Pays After Camp Aid
-   */
-  pays_after_camp_aid?: boolean
-  /**
-   * Key
-   */
-  key: string
-  /**
-   * Note
-   */
-  note: string
-}
-
-/**
  * GrantorDescription
  *
- * One CampMinder description mapped to the grantor, read from aid_sources (D58).
+ * One CampMinder description the fund pays: a line whose payer is the fund (who-pays spec §5).
  */
 export type GrantorDescription = {
-  /**
-   * Source Family
-   */
-  source_family: string
-  /**
-   * Source Family Label
-   */
-  source_family_label?: string
   /**
    * Source Id
    */
@@ -7266,6 +7220,9 @@ export type GrantorDescription = {
 
 /**
  * GrantorOut
+ *
+ * An outside fund, as the commitment picker reads it (who-pays PR 3). `pays_after_camp_aid` is its "Pays last" in
+ * the season read (its terms); aliases, coverage, canteen, eligibility and contacts are not in the new model (§5).
  */
 export type GrantorOut = {
   /**
@@ -7277,29 +7234,9 @@ export type GrantorOut = {
    */
   name: string
   /**
-   * Aliases
-   */
-  aliases: Array<string>
-  /**
-   * Full Coverage
-   */
-  full_coverage: boolean
-  /**
-   * Covers Canteen
-   */
-  covers_canteen: 'unknown' | 'yes' | 'no'
-  /**
    * Pays After Camp Aid
    */
   pays_after_camp_aid: boolean
-  /**
-   * Eligibility
-   */
-  eligibility: string
-  /**
-   * Contacts
-   */
-  contacts: string
   /**
    * Retired At
    */
@@ -7309,38 +7246,6 @@ export type GrantorOut = {
    */
   descriptions: Array<GrantorDescription>
   season?: GrantorSeasonOut | null
-}
-
-/**
- * GrantorRetireIn
- *
- * Retire or unretire a grantor (owner ruling 2026-10-01): the reason is required and logged.
- */
-export type GrantorRetireIn = {
-  /**
-   * Reason
-   */
-  reason: string
-}
-
-/**
- * GrantorSave
- *
- * A whole-record save of an existing grantor; the key never changes.
- */
-export type GrantorSave = {
-  /**
-   * Name
-   */
-  name: string
-  /**
-   * Pays After Camp Aid
-   */
-  pays_after_camp_aid?: boolean
-  /**
-   * Note
-   */
-  note: string
 }
 
 /**
@@ -7780,7 +7685,6 @@ export type HistoryCountsInOut = {
     | 'not_offset_program'
     | 'not_received'
     | 'pays_after_camp_aid'
-    | 'incentive'
     | 'not_priced'
   /**
    * Round
@@ -15613,8 +15517,9 @@ export type RequestSetOut = {
  * that round's amount now (its decided amount while open, the amount it locked once posted, D43/D152; None while held
  * or undecided, or before Round 2 exists). Otherwise `offsets` says why no round counts it: after_offer (known after
  * Round 1 posted and no appeal subtracts grants, or known after the appeal: the offer stands, D43),
- * not_offset_program, not_received (the rules count received grants only), pays_after_camp_aid (D143), incentive
- * (D88), not_priced (the request can't be priced now). None on reads that don't price the season (Today, the
+ * not_offset_program, not_received (the rules count received grants only), pays_after_camp_aid (D143), not_priced
+ * (the request can't be priced now). There is no "incentive" reason: the incentive funder type is gone, and every
+ * outside grant that doesn't pay last offsets (who-pays spec §5). None on reads that don't price the season (Today, the
  * household page, and GET /grants/{year}?offsets=false).
  */
 export type RequestShareOut = {
@@ -15635,7 +15540,6 @@ export type RequestShareOut = {
     | 'not_offset_program'
     | 'not_received'
     | 'pays_after_camp_aid'
-    | 'incentive'
     | 'not_priced'
     | null
   /**
@@ -20093,7 +19997,7 @@ export type TodayFlagsOut = {
  *
  * One queue's dense line: "5 fam · 7 req", its reasons inline, and Open › to the view that lists
  * exactly these rows. `families` is None where a line has no family (rules sections, descriptions).
- * A line that is no Requests view (late_full_coverage, intake) names its `request_ids`.
+ * A line that is no Requests view (late_outside_grant, intake) names its `request_ids`.
  * Reasons need not sum to `items`: a request Not reconciled on two payer shares counts once in items and
  * under each share's state.
  */
@@ -20113,17 +20017,15 @@ export type TodayLineOut = {
     | 'cancel_reason'
     | 'to_place'
     | 'grants'
-    | 'late_full_coverage'
+    | 'late_outside_grant'
     | 'pending_approval'
     | 'rules_sections'
     | 'would_change'
     | 'sources'
     | 'intake'
     | 'equity_field_never_true'
-    | 'no_contact'
-    | 'no_eligibility'
+    | 'needs_decision'
     | 'needs_group'
-    | 'no_grantor'
   /**
    * Families
    */
@@ -28260,129 +28162,6 @@ export type ListGrantorsApiFinancialAidGrantorsGetResponses = {
 
 export type ListGrantorsApiFinancialAidGrantorsGetResponse =
   ListGrantorsApiFinancialAidGrantorsGetResponses[keyof ListGrantorsApiFinancialAidGrantorsGetResponses]
-
-export type CreateGrantorApiFinancialAidGrantorsPostData = {
-  body: GrantorCreate
-  path?: never
-  query?: never
-  url: '/api/financial-aid/grantors'
-}
-
-export type CreateGrantorApiFinancialAidGrantorsPostErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError
-}
-
-export type CreateGrantorApiFinancialAidGrantorsPostError =
-  CreateGrantorApiFinancialAidGrantorsPostErrors[keyof CreateGrantorApiFinancialAidGrantorsPostErrors]
-
-export type CreateGrantorApiFinancialAidGrantorsPostResponses = {
-  /**
-   * Successful Response
-   */
-  201: GrantorOut
-}
-
-export type CreateGrantorApiFinancialAidGrantorsPostResponse =
-  CreateGrantorApiFinancialAidGrantorsPostResponses[keyof CreateGrantorApiFinancialAidGrantorsPostResponses]
-
-export type SaveGrantorApiFinancialAidGrantorsKeyPutData = {
-  body: GrantorSave
-  path: {
-    /**
-     * Key
-     */
-    key: string
-  }
-  query?: never
-  url: '/api/financial-aid/grantors/{key}'
-}
-
-export type SaveGrantorApiFinancialAidGrantorsKeyPutErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError
-}
-
-export type SaveGrantorApiFinancialAidGrantorsKeyPutError =
-  SaveGrantorApiFinancialAidGrantorsKeyPutErrors[keyof SaveGrantorApiFinancialAidGrantorsKeyPutErrors]
-
-export type SaveGrantorApiFinancialAidGrantorsKeyPutResponses = {
-  /**
-   * Successful Response
-   */
-  200: GrantorOut
-}
-
-export type SaveGrantorApiFinancialAidGrantorsKeyPutResponse =
-  SaveGrantorApiFinancialAidGrantorsKeyPutResponses[keyof SaveGrantorApiFinancialAidGrantorsKeyPutResponses]
-
-export type RetireGrantorApiFinancialAidGrantorsKeyRetirePostData = {
-  body: GrantorRetireIn
-  path: {
-    /**
-     * Key
-     */
-    key: string
-  }
-  query?: never
-  url: '/api/financial-aid/grantors/{key}/retire'
-}
-
-export type RetireGrantorApiFinancialAidGrantorsKeyRetirePostErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError
-}
-
-export type RetireGrantorApiFinancialAidGrantorsKeyRetirePostError =
-  RetireGrantorApiFinancialAidGrantorsKeyRetirePostErrors[keyof RetireGrantorApiFinancialAidGrantorsKeyRetirePostErrors]
-
-export type RetireGrantorApiFinancialAidGrantorsKeyRetirePostResponses = {
-  /**
-   * Successful Response
-   */
-  200: GrantorOut
-}
-
-export type RetireGrantorApiFinancialAidGrantorsKeyRetirePostResponse =
-  RetireGrantorApiFinancialAidGrantorsKeyRetirePostResponses[keyof RetireGrantorApiFinancialAidGrantorsKeyRetirePostResponses]
-
-export type UnretireGrantorApiFinancialAidGrantorsKeyUnretirePostData = {
-  body: GrantorRetireIn
-  path: {
-    /**
-     * Key
-     */
-    key: string
-  }
-  query?: never
-  url: '/api/financial-aid/grantors/{key}/unretire'
-}
-
-export type UnretireGrantorApiFinancialAidGrantorsKeyUnretirePostErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError
-}
-
-export type UnretireGrantorApiFinancialAidGrantorsKeyUnretirePostError =
-  UnretireGrantorApiFinancialAidGrantorsKeyUnretirePostErrors[keyof UnretireGrantorApiFinancialAidGrantorsKeyUnretirePostErrors]
-
-export type UnretireGrantorApiFinancialAidGrantorsKeyUnretirePostResponses = {
-  /**
-   * Successful Response
-   */
-  200: GrantorOut
-}
-
-export type UnretireGrantorApiFinancialAidGrantorsKeyUnretirePostResponse =
-  UnretireGrantorApiFinancialAidGrantorsKeyUnretirePostResponses[keyof UnretireGrantorApiFinancialAidGrantorsKeyUnretirePostResponses]
 
 export type SetSourcePayerApiFinancialAidSourcesSourceIdPayerPutData = {
   body: PayerIn

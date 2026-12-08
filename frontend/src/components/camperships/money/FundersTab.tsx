@@ -303,7 +303,7 @@ export function FundersTab({ view }: { view: AidView }) {
         header: 'Who pays · its line names in CampMinder',
         width: 470,
         pinned: true,
-        mark: markOf('funder'),
+        mark: markOf('who_pays'),
         value: nameValue,
         title: nameTitle,
         render: (r, ctx) =>
@@ -313,7 +313,7 @@ export function FundersTab({ view }: { view: AidView }) {
         key: 'group',
         header: 'Reporting group',
         width: 170,
-        mark: markOf('reporting_group'),
+        mark: markOf('group_and_label'),
         value: groupValue,
         title: (r) => {
           if (r.kind !== 'fund') return undefined
@@ -336,7 +336,7 @@ export function FundersTab({ view }: { view: AidView }) {
         key: 'label',
         header: 'Label',
         width: 130,
-        mark: markOf('incentive'),
+        mark: markOf('group_and_label'),
         value: (r) => (r.kind === 'fund' ? r.labelWords : ''),
         title: (r) => (r.kind === 'fund' ? `${r.labelWords}: ${LABEL_WHY}` : undefined),
         render: (r) =>
@@ -353,7 +353,7 @@ export function FundersTab({ view }: { view: AidView }) {
         header: 'Lines this season',
         width: 120,
         align: 'right',
-        mark: markOf('source_lines'),
+        mark: markOf('lines_this_season'),
         value: linesOf,
         render: (r) => {
           const n = linesOf(r)

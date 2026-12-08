@@ -59,7 +59,10 @@ const BASE = '/api/financial-aid'
 
 let sourcesRead: ApiAidSources = { year: 2027, sources: [...LINES] }
 let fundsRead: ApiAidFunds = FUNDS_2027
-let answers: Response[] = []
+/** Each write's answer in turn; an Error is a dropped connection (fetch rejects). */
+let answers: Array<Response | Error> = []
+/** The registry's notes for Money › Funders; none unless a test sets them. */
+let definitionNotes: ReadonlyArray<Record<string, unknown>> = []
 /** A read made to fail (500) or never answer, by route. */
 let failing: 'sources' | 'funding' | null = null
 let hanging: 'sources' | 'funding' | null = null
@@ -79,6 +82,7 @@ beforeEach(() => {
   sourcesRead = { year: 2027, sources: [...LINES] }
   fundsRead = FUNDS_2027
   answers = []
+  definitionNotes = []
   failing = null
   hanging = null
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((url, init) => {
@@ -86,6 +90,7 @@ beforeEach(() => {
     const method = init?.method ?? 'GET'
     if (method !== 'GET') {
       const queued = answers.shift()
+      if (queued instanceof Error) return Promise.reject(queued)
       return Promise.resolve(queued ?? json({}))
     }
     if (path.startsWith(`${BASE}/funds`)) return Promise.resolve(json(fundsRead))
@@ -94,7 +99,9 @@ beforeEach(() => {
       if (failing === 'funding') return Promise.resolve(json({ detail: 'down' }, 500))
       return Promise.resolve(json(FUNDING_SOURCES_2027))
     }
-    if (path.includes('/definitions')) return Promise.resolve(json({ surface: 'x', notes: [] }))
+    if (path.includes('/definitions')) {
+      return Promise.resolve(json({ surface: 'money-sources', notes: definitionNotes }))
+    }
     if (path.includes('/rules/')) return Promise.resolve(json(RULES_2027))
     if (hanging === 'sources') return new Promise<Response>(() => undefined)
     if (failing === 'sources') return Promise.resolve(json({ detail: 'down' }, 500))
@@ -148,6 +155,38 @@ const openFund = async (key: string) => {
   await userEvent.click(within(rowByKey(`fund:${key}`)).getAllByRole('cell')[0] as HTMLElement)
   return screen.findByTestId('fund-panel')
 }
+
+describe('the footnotes (who-pays spec §6: the mock’s three)', () => {
+  it('marks Who pays 1, Reporting group and Label 2 both, and Lines this season 3', async () => {
+    const note = (key: string, n: number, text: string) => ({
+      key,
+      n,
+      term: text.split(':')[0],
+      text,
+      also_bold: [],
+    })
+    definitionNotes = [
+      note(
+        'who_pays',
+        1,
+        "Who pays: Camp Alder's own aid programs, an outside funder, or Not aid."
+      ),
+      note('group_and_label', 2, 'Reporting group and Label: set once on the funder.'),
+      note('lines_this_season', 3, 'Lines this season: live CampMinder lines and their net.'),
+    ]
+    renderTab()
+    await loaded()
+    const mark = async (header: RegExp, n: string) =>
+      within(await screen.findByRole('columnheader', { name: header })).findByText(n)
+    expect(await mark(/^Who pays/, '1')).toHaveAttribute(
+      'title',
+      expect.stringMatching(/^Who pays:/)
+    )
+    expect(await mark(/^Reporting group/, '2')).toBeInTheDocument()
+    expect(await mark(/^Label/, '2')).toBeInTheDocument()
+    expect(await mark(/^Lines this season/, '3')).toBeInTheDocument()
+  })
+})
 
 describe('the list, grouped by who pays (mock Proposed)', () => {
   it('runs Needs a decision, the camp’s own aid, outside funders A–Z, then Not aid', async () => {
@@ -668,6 +707,32 @@ describe('fix round 1 (review of the Funders tab)', () => {
     ])
     expect(screen.getByTestId('fund-editor')).toBeInTheDocument()
   })
+
+  it.each([
+    ['a server error', () => json({ detail: 'Something broke' }, 500)],
+    ['a dropped connection', () => new TypeError('Failed to fetch')],
+  ])(
+    'when the name save then fails with %s, says the name and notes may not have saved',
+    async (_what, answer) => {
+      answers = [json(FUND_C.terms), answer()]
+      renderTab('/aid/money/funders?funder=community_fund_c')
+      const panel = await screen.findByTestId('fund-panel')
+      await userEvent.click(within(panel).getByRole('button', { name: 'Edit…' }))
+      const editor = await fundEditor()
+      await pickOption(editor, 'Reporting group', 'Pool A')
+      const name = within(editor).getByRole('textbox', { name: 'Name' })
+      await userEvent.clear(name)
+      await userEvent.type(name, 'Community Fund E')
+      await userEvent.click(within(editor).getByRole('button', { name: 'Save' }))
+      // Not a refusal: the name may have reached the server, so the words never say it didn't.
+      expect(
+        await within(editor).findByText(
+          /^Settings for 2027 saved; the name and notes may not have saved: \S/
+        )
+      ).toBeInTheDocument()
+      expect(within(editor).queryByText(/weren't/)).toBeNull()
+    }
+  )
 
   it('sends only the fund’s own save when only Notes changed', async () => {
     answers = [json({ ...FUND_C, notes: 'Keep this' })]

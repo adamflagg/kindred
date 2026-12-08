@@ -78,7 +78,8 @@ describe('FundEditor', () => {
     expect(within(editor).getByText('An outside funder · never in the budget')).toBeInTheDocument()
   })
 
-  it('keeps Save off until something changes, then sends nothing it did not change', async () => {
+  it('keeps Save off until something changes', async () => {
+    // What a save sends (only what changed) is the tab's end-to-end test, "sends only the fund's own save…".
     const { editor } = renderEditor(FUND_C)
     const save = within(editor).getByRole('button', { name: 'Save' })
     expect(save).toBeDisabled()

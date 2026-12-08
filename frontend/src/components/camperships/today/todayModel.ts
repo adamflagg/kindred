@@ -49,16 +49,12 @@ export const REGISTRAR_ORDER: readonly TodayKey[] = [
   'form_intake',
   'duplicates',
   'cancel_reason',
-  'late_full_coverage',
+  'late_outside_grant',
   'to_place',
 ]
 export const FINANCE_ORDER: readonly TodayKey[] = ['pending_approval', 'rules_sections', 'sources']
-export const DEVELOPMENT_ORDER: readonly TodayKey[] = [
-  'no_contact',
-  'no_eligibility',
-  'needs_group',
-  'no_grantor',
-]
+/** Who-pays spec §6: funders' contacts and eligibility live in development's own database, so no line asks for them. */
+export const DEVELOPMENT_ORDER: readonly TodayKey[] = ['needs_decision', 'needs_group']
 export const TOP_N = 5
 
 export function rankLines(
@@ -97,17 +93,15 @@ export const LINE_WORDS: Readonly<Record<TodayWordKey, string>> = {
   cancel_reason: 'Cancelled: give a reason',
   to_place: 'To place',
   grants: 'Grants needing attention',
-  late_full_coverage: 'A late full-coverage grant',
+  late_outside_grant: 'A grant that arrived after the award posted',
   pending_approval: 'Pending approval',
   rules_sections: 'Rules sections awaiting approval',
   would_change: 'Would change',
   sources: 'New CampMinder descriptions',
   intake: 'Intake health',
   equity_field_never_true: 'Equity question never answered yes',
-  no_contact: 'Funders missing a contact',
-  no_eligibility: 'Funders missing eligibility',
+  needs_decision: 'Descriptions that need a decision',
   needs_group: 'Descriptions with no reporting group',
-  no_grantor: 'CampMinder descriptions no funder claims',
 }
 
 const UNIT: Record<ApiAidTodayLine['item_kind'], readonly [string, string]> = {
@@ -479,8 +473,7 @@ const REASON_WORDS: Readonly<Record<string, string>> = {
   posted_then_reversed: 'posted, then reversed',
   possible_match: 'possible match',
   camper_cancelled: 'camper cancelled',
-  no_grantor: 'no grantor',
-  unclassified: 'unclassified',
+  needs_decision: 'needs a decision',
   needs_group: 'needs a group',
   short: 'short',
   over: 'over',

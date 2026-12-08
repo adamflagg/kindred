@@ -109,12 +109,8 @@ function line(
     description_key: `key${over.id}`,
     source_name: '',
     source_family: 'other_outside',
-    funder_type: 'outside',
-    counts_as_aid: true,
     counts_toward_budget: false,
-    grantor_key: '',
     implied_program_families: [],
-    classified_by: 'staff',
     note: '',
     decided_at: '2026-11-02T17:00:00Z',
     lines: 0,
@@ -195,7 +191,6 @@ export const LINE_MARKER = line({
   description: 'Application marker',
   payer: 'not_aid',
   side: 'not_aid',
-  counts_as_aid: false,
   lines: 40,
 })
 export const LINE_PLACEHOLDER = line({
@@ -203,7 +198,6 @@ export const LINE_PLACEHOLDER = line({
   description: 'Placeholder',
   payer: 'not_aid',
   side: 'not_aid',
-  counts_as_aid: false,
 })
 
 export const LINES: readonly ApiAidSourceRow[] = [

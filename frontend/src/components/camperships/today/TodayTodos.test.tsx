@@ -99,10 +99,10 @@ describe('TodayTodos', () => {
     wrap(
       <TodayTodos
         lines={[
-          line('no_contact', 1, {
-            item_kind: 'funders',
+          line('needs_decision', 1, {
+            item_kind: 'descriptions',
             families: null,
-            names: ['Riverbend Community Foundation'],
+            names: ['Riverbend Community Grant'],
           }),
         ]}
         rest={[]}
@@ -111,7 +111,7 @@ describe('TodayTodos', () => {
         empty=""
       />
     )
-    expect(screen.getByRole('link', { name: 'Riverbend Community Foundation' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: '"Riverbend Community Grant"' })).toHaveAttribute(
       'href',
       expect.stringContaining('/aid/money/funders')
     )
@@ -132,9 +132,8 @@ describe('TodayTodos', () => {
       item_kind: 'descriptions',
       families: null,
       reasons: [
-        { code: 'no_grantor', families: null, items: 2 },
+        { code: 'needs_decision', families: null, items: 3 },
         { code: 'needs_group', families: null, items: 1 },
-        { code: 'unclassified', families: null, items: 1 },
       ],
     })
     wrap(<TodayTodos lines={[sources]} rest={[]} view={VIEW} empty="" />)
@@ -406,10 +405,10 @@ describe('TodayTodos', () => {
       <TodayTodos
         lines={dev}
         rest={[
-          line('no_eligibility', 1, {
-            item_kind: 'funders',
+          line('needs_group', 1, {
+            item_kind: 'descriptions',
             families: null,
-            names: ['Lakeside Partners'],
+            names: ['Lakeside Partners Grant'],
           }),
         ]}
         view={VIEW}
@@ -482,13 +481,13 @@ describe('TodayTodos', () => {
     wrap(
       <TodayTodos
         lines={[
-          line('no_contact', 1, {
-            item_kind: 'funders',
+          line('needs_group', 1, {
+            item_kind: 'descriptions',
             families: null,
-            names: ['Riverbend Community Foundation'],
-            links: ['funder:riverbend'],
+            names: ['Riverbend Community Grant'],
+            links: ['row:src2'],
           }),
-          line('no_grantor', 1, {
+          line('needs_decision', 1, {
             item_kind: 'descriptions',
             families: null,
             names: ['Outside Award – Spring'],
@@ -501,9 +500,9 @@ describe('TodayTodos', () => {
         empty=""
       />
     )
-    expect(screen.getByRole('link', { name: 'Riverbend Community Foundation' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: '"Riverbend Community Grant"' })).toHaveAttribute(
       'href',
-      '/aid/money/funders?funder=riverbend&year=2027'
+      '/aid/money/funders?row=src2&year=2027'
     )
     expect(screen.getByRole('link', { name: '"Outside Award – Spring"' })).toHaveAttribute(
       'href',

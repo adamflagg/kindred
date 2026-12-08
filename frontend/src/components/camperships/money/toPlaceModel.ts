@@ -743,8 +743,9 @@ export const suggestsSplit = (line: ApiAidToPlaceLine) => (line.suggestion?.part
 
 /**
  * Where Reclassify may send a line (D104; P-7; the to-place service refuses anything else): a
- * classified aid source, never the description the line already carries (the line names its
- * description, not its key, so the two are matched by description). By description, A to Z.
+ * description a fund pays, decided and not Not aid (who-pays spec §7), never the one the line
+ * already carries (the line names its description, not its key, so the two are matched by
+ * description). By description, A to Z.
  */
 export function reclassifyTargets(
   sources: readonly ApiAidSourceRow[],
@@ -752,8 +753,7 @@ export function reclassifyTargets(
 ): ApiAidSourceRow[] {
   return sources
     .filter(
-      (s) =>
-        s.classified_by !== 'unclassified' && s.counts_as_aid && s.description !== line.description
+      (s) => (s.side === 'camp' || s.side === 'outside') && s.description !== line.description
     )
     .sort((a, b) => a.description.localeCompare(b.description))
 }

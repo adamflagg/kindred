@@ -367,10 +367,12 @@ describe('words', () => {
     expect(noteWords('special_circumstances')).toBe('Special financial circumstances')
   })
 
-  it('names an Expected grant without a funder (Decision 21)', () => {
+  it('names an Expected grant by the aid form question it answers, without a funder (Decision 21)', () => {
     expect(expectedWords(PAGE.expected[0]!)).toBe('Expected: synagogue grant · Emma Johnson')
+    // Who-pays spec §5: Expected keys on the form's question, and the "incentive" funder type is gone, so the
+    // camper-grant question says what it asks, not a label.
     expect(expectedWords({ ...PAGE.expected[0]!, kind: 'one_happy_camper' })).toBe(
-      'Expected: incentive grant (family says it applied) · Emma Johnson'
+      'Expected: outside camper grant (family says it applied) · Emma Johnson'
     )
   })
 })

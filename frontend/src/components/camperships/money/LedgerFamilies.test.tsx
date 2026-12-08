@@ -58,6 +58,12 @@ const CHOICES = [
   { value: 'teen', label: 'Other program' },
 ]
 
+// The season's funds with lines, as `GET /summary` sends them (who-pays spec §6).
+const FUNDS = [
+  { key: 'community_fund_a', name: 'Community Fund A', side: 'outside' as const },
+  { key: 'own_aid', name: "Camp's own aid", side: 'camp' as const },
+]
+
 function renderAt(
   path: string,
   view: AidView = LIVE,
@@ -73,6 +79,7 @@ function renderAt(
         <LedgerFamilies
           view={view}
           unclassified={unclassified}
+          funds={FUNDS}
           programLabels={programLabels}
           programChoices={programChoices}
         />
@@ -322,52 +329,36 @@ describe('Money › Ledger family rows (P-22)', () => {
     expect(document.querySelector('table')).toBeNull()
   })
 
-  // Item 2 (mock srcOpts): the camp's own aid, then Outside grants: Every outside grant and each family.
-  it("groups the Source choices: the camp's own, Outside grants (Every outside grant first), Not classified only while the season has some", async () => {
+  // Item 2 (mock srcOpts), who-pays spec §6: by fund. The camp's own funds, then Outside grants: Every outside
+  // grant and each outside fund; Needs a decision only while the season has some.
+  it("groups the Source choices by fund: the camp's own, Outside grants (Every outside grant first), Needs a decision only while the season has some", async () => {
     renderAt('/aid/money/ledger', LIVE, 300)
     await screen.findByRole('link', { name: 'Liam & Olivia Garcia' })
     await userEvent.click(screen.getByRole('button', { name: /^Source:/ }))
     const list = await screen.findByRole('listbox')
     expect(list).toHaveTextContent(
-      /All.*The camp's own.*camp fa.*Outside grants.*Every outside grant.*named fund.*other outside.*Not classified.*unclassified/s
+      /All.*The camp's own.*Camp's own aid.*Outside grants.*Every outside grant.*Community Fund A.*Not decided.*Needs a decision/s
     )
     const words = (await screen.findAllByRole('option')).map((o) => o.textContent.replace(/^✓/, ''))
     expect(words[0]).toBe('All')
-    expect(words[1]).toBe('camp fa')
-    expect(words).toContain('Every outside grant')
+    expect(words[1]).toBe("Camp's own aid")
+    expect(words.join()).not.toMatch(/camp fa|named fund|other outside|unclassified/)
   })
 
-  it('leaves Not classified out of the Source choices while the season has none', async () => {
+  it('leaves Needs a decision out of the Source choices while the season has none', async () => {
     renderAt('/aid/money/ledger', LIVE, 0)
     await screen.findByRole('link', { name: 'Liam & Olivia Garcia' })
     const words = await optionWords('Source')
-    expect(words).not.toContain('unclassified')
-    expect(screen.queryByText('Not classified')).toBeNull()
+    expect(words).not.toContain('Needs a decision')
+    expect(screen.queryByText('Not decided')).toBeNull()
     expect(words).toContain('Every outside grant')
   })
 
-  it("labels the Source choices with the server's source_family_label, never the key", async () => {
-    const labelled = {
-      ...SOURCES_2027,
-      sources: SOURCES_2027.sources.map((r) => ({
-        ...r,
-        source_family_label: `Label of ${r.source_family}`,
-      })),
-    }
-    fetchSpy.mockImplementation((url) => {
-      const path = String(url)
-      const body = path.includes('/rules/')
-        ? RULES_2027
-        : path.includes('/sources')
-          ? labelled
-          : LEDGER
-      return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }))
-    })
+  it('sends a fund key as ?source= when a fund is picked', async () => {
     renderAt('/aid/money/ledger')
     await screen.findByRole('link', { name: 'Liam & Olivia Garcia' })
-    await userEvent.click(screen.getByRole('button', { name: /^Source:/ }))
-    expect(await screen.findByRole('option', { name: 'Label of camp_fa' })).toBeInTheDocument()
-    expect(screen.queryByRole('option', { name: 'camp fa' })).toBeNull()
+    await pick('Source', 'Community Fund A')
+    await waitFor(() => expect(ledgerCalls().at(-1)).toContain('source=community_fund_a'))
   })
 
   // Lead ruling 10-08: only programs with money this season. The choices are what LedgerTab
@@ -400,7 +391,7 @@ describe('Money › Ledger family rows (P-22)', () => {
     ).toBeInTheDocument()
     // A value the picker already offers is not listed twice.
     await userEvent.click(screen.getByRole('button', { name: /^Source:/ }))
-    expect(await screen.findAllByRole('option', { name: 'camp fa' })).toHaveLength(1)
+    expect(await screen.findAllByRole('option', { name: "Camp's own aid" })).toHaveLength(1)
   })
 })
 

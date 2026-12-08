@@ -335,7 +335,7 @@ describe('Grants › Register (§8.2)', () => {
     await screen.findByRole('option', { name: 'Grantor C' })
     // Grantors in use only (D160): a retired one is never offered for a new commitment. Checked
     // while the form is open, so the check can fail (R5-17).
-    expect(screen.queryByRole('option', { name: 'Grantor F (retired)' })).toBeNull()
+    expect(screen.queryByRole('option', { name: 'Grantor F (archived)' })).toBeNull()
     await userEvent.click(screen.getByRole('option', { name: 'Grantor C' }))
     await userEvent.click(within(form).getByRole('button', { name: 'Camper: — pick —' }))
     await userEvent.click(
@@ -481,9 +481,9 @@ describe('Grants › Register (§8.2)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Edit…' }))
     const form = screen.getByTestId('commitment-form')
     // The retired grantor stays as itself on the picker's face, and is never offered as a choice.
-    const face = await within(form).findByRole('button', { name: 'Grantor: Grantor F (retired)' })
+    const face = await within(form).findByRole('button', { name: 'Grantor: Grantor F (archived)' })
     await userEvent.click(face)
-    expect(await screen.findByRole('option', { name: 'Grantor F (retired)' })).toHaveAttribute(
+    expect(await screen.findByRole('option', { name: 'Grantor F (archived)' })).toHaveAttribute(
       'aria-disabled',
       'true'
     )
@@ -491,7 +491,7 @@ describe('Grants › Register (§8.2)', () => {
     await userEvent.click(within(form).getByRole('button', { name: 'Save' }))
     expect(
       within(form).getAllByText(
-        'Grantor F is retired: pick a grantor in use, or Unretire It in Money › Funders.'
+        'Grantor F is archived: pick a funder in use, or Restore it in Money › Funders.'
       ).length
     ).toBeGreaterThan(0)
     expect(writes()).toHaveLength(0)

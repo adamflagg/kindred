@@ -31,6 +31,21 @@ import { coversWords, termsPatch } from './fundersModel'
 import { refusalWords } from './refusal'
 import type { Pool } from './sourcesModel'
 
+/**
+ * The words when the season's settings saved and the name and notes save then failed. A 4xx is the
+ * server's refusal, so they weren't saved; a 5xx or a dropped connection may have reached the
+ * server, so the words say they may not have saved rather than claim either.
+ */
+function nameSaveWords(year: number, caught: unknown): string {
+  const detail = caught instanceof Error ? caught.message : "couldn't save"
+  const status =
+    typeof caught === 'object' && caught !== null && 'status' in caught ? caught.status : null
+  const refused = typeof status === 'number' && status >= 400 && status < 500
+  return refused
+    ? `Settings for ${String(year)} saved; the name and notes weren't: ${detail}`
+    : `Settings for ${String(year)} saved; the name and notes may not have saved: ${detail}`
+}
+
 const NAME_MAX = 200
 const NOTES_MAX = 2000
 
@@ -189,14 +204,7 @@ export function FundEditor({
       }
       onDone(`${name.trim()}: saved. Its ${plural(lineNames, 'line name')} follow it.`, fund.key)
     } catch (caught) {
-      // The season's settings went first: say they are saved when only the name and notes were refused.
-      setError(
-        termsSaved
-          ? `Settings for ${String(year)} saved; the name and notes weren't: ${
-              caught instanceof Error ? caught.message : "couldn't save"
-            }`
-          : refusalWords(caught)
-      )
+      setError(termsSaved ? nameSaveWords(year, caught) : refusalWords(caught))
     }
   }
 

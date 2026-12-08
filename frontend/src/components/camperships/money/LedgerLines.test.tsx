@@ -71,13 +71,19 @@ function Where() {
   return <div data-testid="where">{search}</div>
 }
 
+// The season's funds with lines, as `GET /summary` sends them (who-pays spec §6): the lines' Who pays.
+const FUNDS = [
+  { key: 'own_aid', name: "Camp's own aid", side: 'camp' as const },
+  { key: 'community_fund_a', name: 'Community Fund A', side: 'outside' as const },
+]
+
 function renderAt(path: string, view: AidView) {
   return render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
       <MemoryRouter initialEntries={[path]}>
-        <LedgerFamilies view={view} />
+        <LedgerFamilies view={view} funds={FUNDS} />
         <Where />
       </MemoryRouter>
     </QueryClientProvider>
@@ -126,20 +132,21 @@ describe("The Ledger's totals open their lines (ruling F)", () => {
     expect(within(panel).queryByText(/Summer Sessions|^Quest$/)).toBeNull()
   })
 
-  it("shows each line's source_family_label in the Source family column, never a key", async () => {
+  it("shows who pays each line by its fund's name, Needs a decision while undecided, never a family", async () => {
     const [first, second] = LEDGER_LINES.lines
     if (first === undefined || second === undefined) throw new Error('fixture')
     lines = {
       ...LEDGER_LINES,
       lines: [
-        { ...first, source_family_label: 'Camp financial aid' },
-        { ...second, source_family_label: '' },
+        { ...first, fund_key: 'own_aid', source_family_label: 'Camp financial aid' },
+        { ...second, fund_key: '', source_family_label: '' },
       ],
     }
     renderAt('/aid/money/ledger?lines=in_campminder_net', { year: 2027, asOf: { kind: 'live' } })
     const panel = await screen.findByTestId('ledger-lines')
-    expect(await within(panel).findByText('Camp financial aid')).toBeInTheDocument()
-    expect(within(panel).getByText('camp fa')).toBeInTheDocument()
+    expect(await within(panel).findByText("Camp's own aid")).toBeInTheDocument()
+    expect(within(panel).getByText('Needs a decision')).toBeInTheDocument()
+    expect(within(panel).queryByText('Camp financial aid')).toBeNull()
   })
 
   it('shows each line, a reversed one struck with its date, and closes', async () => {
@@ -232,7 +239,7 @@ describe('the lines card, as the final mock draws it (★13, §23)', () => {
       'Family',
       'Camper',
       'Description in CampMinder',
-      'Source family',
+      'Who pays',
       'Program (in CM)',
       'Amount',
       'Posted on',
@@ -255,7 +262,7 @@ describe('the lines card, as the final mock draws it (★13, §23)', () => {
     expect(cells[1]?.querySelector('svg')).toBeNull()
     expect(cells[1]).toHaveTextContent(/^—$/)
     expect(cells[2]).toHaveAttribute('title', 'Camp aid · Summer')
-    expect(cells[3]).toHaveAttribute('title', 'camp fa')
+    expect(cells[3]).toHaveAttribute('title', "Camp's own aid")
     expect(cells[4]).toHaveAttribute('title', 'Summer Sessions')
     expect(within(camper).getAllByRole('cell')[1]).toHaveAttribute('title', 'Emma Johnson')
     expect(within(camper).getAllByRole('cell')[7]).not.toHaveAttribute('title', '')
