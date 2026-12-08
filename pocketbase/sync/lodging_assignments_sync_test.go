@@ -1937,3 +1937,68 @@ func TestFindAssignmentStillSeparatesWeekends(t *testing.T) {
 		t.Fatalf("findAssignment returned %v, want the second weekend's row %q", got, wantB)
 	}
 }
+
+// OD-52: CampMinder's cabin for an Adult Reg party lands on the PAIRED Family
+// Camp weekend's board, keyed as its own card is: a household value on the
+// household, a person value on the person.
+func TestLodgingAssignmentsSyncPlacesAdultRegAtThePairedWeekend(t *testing.T) {
+	t.Parallel()
+	app := newSyncTestApp(t)
+	fc1 := addSession(t, app, cmIDFamilyCamp1, "Family Camp 1", "family",
+		"2025-05-23 07:00:00.000Z", "2025-05-26 07:00:00.000Z", 2025)
+	ar1 := addAdultRegSession(t, app, 1309601, cmIDFamilyCamp1,
+		"2025-05-23 07:00:00.000Z", "2025-05-26 07:00:00.000Z", 2025)
+	ridge := addUnit(t, app, "ridge-a", 2025)
+	river := addUnit(t, app, "river-c", 2025)
+	addAlias(t, app, "Ridge A", []string{ridge}, 0, 0)
+	addAlias(t, app, "River C", []string{river}, 0, 0)
+	householdDef := addFieldDef(t, app, cmIDFamilyCampCabin, fieldNameFamilyCampCabin)
+	personDef := addFieldDef(t, app, cmIDReportableFamilyCampCabin, fieldNameReportableFamilyCampCabin)
+
+	// An adults-only household, placed by its household value.
+	hh := addHousehold(t, app, 9101, 2025)
+	grace := addPerson(t, app, 5101, 9101, 2025, hh)
+	noah := addPerson(t, app, 5102, 9101, 2025, hh)
+	addAttendee(t, app, grace, ar1, 5101, 2, 2025)
+	addAttendee(t, app, noah, ar1, 5102, 2, 2025)
+	addHouseholdValue(t, app, hh, householdDef, "Ridge A", testLastUpdated, 2025)
+
+	// A lone adult, placed by their person value.
+	hh2 := addHousehold(t, app, 9102, 2025)
+	olivia := addPerson(t, app, 5103, 9102, 2025, hh2)
+	addAttendee(t, app, olivia, ar1, 5103, 2, 2025)
+	addPersonValue(t, app, olivia, personDef, "River C", testLastUpdated, 2025)
+
+	s := NewLodgingAssignmentsSync(app)
+	s.Year = 2025
+	if err := s.Sync(context.Background()); err != nil {
+		t.Fatalf("Sync: %v", err)
+	}
+
+	rows, err := app.FindRecordsByFilter("lodging_assignments", "", "", 0, 0)
+	if err != nil {
+		t.Fatalf("find assignments: %v", err)
+	}
+	type key struct{ household, person int }
+	got := map[key]*core.Record{}
+	for _, r := range rows {
+		got[key{r.GetInt("household_cm_id"), r.GetInt("person_cm_id")}] = r
+	}
+	if len(rows) != 2 {
+		t.Fatalf("assignments = %d, want 2 (one household row, one person row)", len(rows))
+	}
+	for k, unit := range map[key]string{{9101, 0}: ridge, {0, 5103}: river} {
+		r := got[k]
+		if r == nil {
+			t.Errorf("no row keyed %+v", k)
+			continue
+		}
+		if r.GetString("session") != fc1 || r.GetInt("session_cm_id") != cmIDFamilyCamp1 {
+			t.Errorf("%+v landed on session %q / %d, want Family Camp 1 (%s / %d)",
+				k, r.GetString("session"), r.GetInt("session_cm_id"), fc1, cmIDFamilyCamp1)
+		}
+		if units := r.GetStringSlice("units"); len(units) != 1 || units[0] != unit {
+			t.Errorf("%+v units = %v, want [%q]", k, units, unit)
+		}
+	}
+}

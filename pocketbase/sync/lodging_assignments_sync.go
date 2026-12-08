@@ -66,12 +66,12 @@ type LodgingAssignmentsSync struct {
 	enrolledByPersonSession map[string]int // "<personPBID>|<sessionPBID>" -> count
 	adultsByHouseholdPBID   map[string]int
 
-	// householdSessionIndex / personSessionIndex are the SAME indexes
-	// syncHouseholdGrain / syncPersonGrain build to attribute values, captured
-	// here so deleteLodgingOrphans can reuse them rather than re-deriving the
-	// enrolled set (#2028).
-	householdSessionIndex map[int][]SessionWindow
-	personSessionIndex    map[int][]SessionWindow
+	// householdIndexes / personIndexes are the SAME indexes syncHouseholdGrain /
+	// syncPersonGrain build to attribute values, captured here so
+	// deleteLodgingOrphans can reuse them rather than re-deriving the enrolled
+	// set (#2028).
+	householdIndexes sessionIndexes
+	personIndexes    sessionIndexes
 
 	// confirmed holds the weekends staff picked for the parties CampMinder
 	// cannot place itself. Loaded once per run, alongside the indexes above,
@@ -235,8 +235,8 @@ func (s *LodgingAssignmentsSync) Sync(ctx context.Context) error {
 	// too, and from Oct 15 the adult weekends run in it) -- never merely to
 	// whatever `year` this particular call carries. handleLodgingAssignmentsSync's ?year= query param and the
 	// orchestrator's historical replay (opts.Year) both drive this
-	// Sync() with an arbitrary year, and s.householdSessionIndex /
-	// s.personSessionIndex above are built from the LOCAL attendees table for
+	// Sync() with an arbitrary year, and s.householdIndexes /
+	// s.personIndexes above are built from the LOCAL attendees table for
 	// THAT year, not from CampMinder. Before this guard, a stale or partial
 	// local snapshot for a season that already happened read as "nobody is
 	// enrolled", and the sweep hard-deleted real historical placements with no
@@ -325,11 +325,13 @@ func (s *LodgingAssignmentsSync) Sync(ctx context.Context) error {
 func (s *LodgingAssignmentsSync) syncHouseholdGrain(
 	ctx context.Context, year int, fieldTargets map[string]string, counts map[int]int, now time.Time,
 ) error {
-	sessionIndex, err := BuildHouseholdSessionIndex(s.App, year, []string{sessionTypeFamily})
+	indexes, err := buildSessionIndexes(s.App, year, []string{sessionTypeFamily}, true, allParties)
 	if err != nil {
 		return fmt.Errorf("building household session index: %w", err)
 	}
-	s.householdSessionIndex = sessionIndex
+	// Values attribute like for like (OD-52); see sessionIndexes.
+	sessionIndex := indexes.Attribution
+	s.householdIndexes = indexes
 	householdCMIDs, err := s.cmIDsByPBID("households", year)
 	if err != nil {
 		return err
@@ -387,16 +389,20 @@ func (s *LodgingAssignmentsSync) syncHouseholdGrain(
 //
 // Measured against 2024/2025: every one of these values whose person has an
 // active enrollment is enrolled in an `adult` session and none in a `family` one,
-// so the candidate set is adult sessions. The handful with no enrollment at all
-// (5 in 2024, 4 in 2025) fall through to a no_session queue item.
+// so the candidate set is adult sessions -- plus, from OD-52, the Family Camp
+// weekend an Adult Reg (`family_adult`) enrolment is paired with, which
+// buildSessionIndexes adds whatever sessionTypes names. The
+// handful with no enrollment at all (5 in 2024, 4 in 2025) fall through to a
+// no_session queue item.
 func (s *LodgingAssignmentsSync) syncPersonGrain(
 	ctx context.Context, year int, fieldTargets map[string]string, counts map[int]int, now time.Time,
 ) error {
-	sessionIndex, err := BuildPersonSessionIndex(s.App, year, []string{sessionTypeAdult})
+	indexes, err := buildSessionIndexes(s.App, year, []string{sessionTypeAdult}, false, allParties)
 	if err != nil {
 		return fmt.Errorf("building person session index: %w", err)
 	}
-	s.personSessionIndex = sessionIndex
+	sessionIndex := indexes.Attribution
+	s.personIndexes = indexes
 	personCMIDs, err := s.cmIDsByPBID("persons", year)
 	if err != nil {
 		return err
@@ -1114,9 +1120,20 @@ func (s *LodgingAssignmentsSync) buildPartySizeIndexes(year int) error {
 	if err != nil {
 		return fmt.Errorf("indexing attendees for party size: %w", err)
 	}
+	// OD-52: an Adult Reg adult's attendee row names the Adult Reg session, but
+	// they take a bed at its paired Family Camp weekend, so they are counted
+	// there too -- an adults-only household's party is its Adult Reg adults.
+	paired, err := loadAdultRegPairedWindows(s.App, year)
+	if err != nil {
+		return fmt.Errorf("indexing Adult Reg pairings for party size: %w", err)
+	}
 	s.enrolledByPersonSession = make(map[string]int, len(attendees))
 	for _, a := range attendees {
-		s.enrolledByPersonSession[a.GetString("person")+"|"+a.GetString("session")]++
+		session := a.GetString("session")
+		s.enrolledByPersonSession[a.GetString("person")+"|"+session]++
+		if w, ok := paired[session]; ok {
+			s.enrolledByPersonSession[a.GetString("person")+"|"+w.ID]++
+		}
 	}
 
 	s.adultsByHouseholdPBID = make(map[string]int)
@@ -1222,9 +1239,10 @@ func (s *LodgingAssignmentsSync) sweepSeasons() []int {
 // cleanup.go) -- the SAME predicate stranded_assignment_cleanup's production
 // audit runs against lodging_assignments -- instead of a hand-rolled copy, so
 // the audit log and the actual deletion can never silently disagree about
-// which rows are orphaned. That function is driven by absence from
-// s.householdSessionIndex / s.personSessionIndex, the SAME indexes
-// syncHouseholdGrain / syncPersonGrain just built above, not re-derived --
+// which rows are orphaned. That function is driven by absence from the
+// attribution readings of s.householdIndexes / s.personIndexes
+// (mirrorPresence), the indexes syncHouseholdGrain / syncPersonGrain just
+// built above, not re-derived --
 // exactly as bunk_assignments.deleteOrphans() is driven by absence from its own
 // CampMinder pull. A household that cancels after being placed keeps its cabin
 // value in household_custom_values (CampMinder does not clear it), so
@@ -1272,7 +1290,8 @@ func (s *LodgingAssignmentsSync) deleteLodgingOrphans(year int, now time.Time) e
 		})
 	}
 
-	orphans := findLodgingEnrollmentOrphans(s.householdSessionIndex, s.personSessionIndex, candidates)
+	orphans := findLodgingEnrollmentOrphans(
+		mirrorPresence(&s.householdIndexes), mirrorPresence(&s.personIndexes), candidates)
 
 	for _, c := range orphans {
 		rec := byID[c.RecordID]

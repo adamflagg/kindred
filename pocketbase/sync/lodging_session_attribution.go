@@ -136,28 +136,82 @@ func LoadSessionWindows(app core.App, year int, sessionTypes []string) (map[stri
 	return out, nil
 }
 
-// allParties is buildSessionIndex's "no CM-id filter": index the whole year.
+// allParties is buildSessionIndexes' "no CM-id filter": index the whole year.
 // A real CampMinder id is never 0, so the sentinel cannot collide with one.
 const allParties = 0
 
 // BuildHouseholdSessionIndex maps household CampMinder id -> the distinct
-// sessions that household is actively enrolled in.
+// sessions that household is actively enrolled in: its ENROLMENT reading (see
+// sessionIndexes), which counts an Adult Reg member's paired weekend too.
 //
 // Path: attendees (status_id = 2) -> persons.household_id -> camp_sessions.
 // Two enrolled siblings at one weekend are ONE household-weekend, so the result
 // is deduplicated by session.
 func BuildHouseholdSessionIndex(app core.App, year int, sessionTypes []string) (map[int][]SessionWindow, error) {
-	return buildSessionIndex(app, year, sessionTypes, true, allParties)
+	idx, err := buildSessionIndexes(app, year, sessionTypes, true, allParties)
+	return idx.Enrolment, err
 }
 
 // BuildPersonSessionIndex maps person CampMinder id -> that person's actively
-// enrolled sessions. Used for adult weekends, which enroll real persons.
+// enrolled sessions (the ENROLMENT reading). Used for adult weekends, which
+// enroll real persons, and -- through buildSessionIndexes' Adult Reg pairing
+// (OD-52) -- for the Family Camp weekend an Adult Reg enrolment is paired
+// with, even though callers ask only for `adult` sessions.
 func BuildPersonSessionIndex(app core.App, year int, sessionTypes []string) (map[int][]SessionWindow, error) {
-	return buildSessionIndex(app, year, sessionTypes, false, allParties)
+	idx, err := buildSessionIndexes(app, year, sessionTypes, false, allParties)
+	return idx.Enrolment, err
 }
 
-// buildSessionIndex is the one place a party's candidate weekends are derived,
-// for the whole-year sync pass and for a single-party replay alike.
+// sessionIndexes is one grain's two readings of the same attendees.
+//
+// They differ only where an Adult Reg (`family_adult`) enrolment meets a
+// household that also has a regular Family Camp enrolment -- OD-52, owner
+// ruling 2026-12-08: compare like for like, "FC vs FC, AFC vs AFC".
+type sessionIndexes struct {
+	// Attribution answers "which weekends can this party's cabin VALUE
+	// describe" -- the ingest's and replay's candidates.
+	//
+	// The household "Family Camp Cabin" value describes the FAMILY, so its
+	// candidates are the household's regular Family Camp enrolments. An Adult
+	// Reg member's paired weekend is not a second weekend for that value: a
+	// family at FC1 with a grandparent alone at FC3 would otherwise have the
+	// family's unchanged FC1 cabin written as the household's FC3 placement,
+	// which the grandparent's card reads through the household fallback. Only
+	// an adults-only household -- no regular Family Camp enrolment that year --
+	// takes its Adult Reg members' paired weekends, since that is the only
+	// party the value can be describing.
+	//
+	// The person "Reportable Family Camp Cabin" value is that one person's
+	// cabin at every weekend THEY attend, so its candidates are all of their
+	// own enrolments: adult weekends and Adult Reg paired weekends alike. The
+	// history rule then splits a person at both by time, as it splits two
+	// adult weekends, so neither weekend's value lands on the other.
+	Attribution map[int][]SessionWindow
+
+	// Enrolment answers "is this party at this weekend" -- what the stranded
+	// cleanup and the mirror's orphan sweep read. It counts every window,
+	// Adult Reg paired weekends included, so an adults-only household's or a
+	// grandparent's placement at an Adult Reg weekend is never swept as
+	// not-enrolled.
+	Enrolment map[int][]SessionWindow
+
+	// Direct is enrolment in sessionTypes alone, without Adult Reg pairing.
+	// It decides which sessions the orphan sweeps trust (reliableEnrolledSessions):
+	// a Family Camp weekend whose family attendee rows went missing must stay
+	// untrusted even while its Adult Reg rows are present, or one short
+	// CampMinder feed would sweep every family's placement there.
+	Direct map[int][]SessionWindow
+}
+
+// buildSessionIndexes is the one place a party's weekends are derived, for the
+// whole-year sync pass and for a single-party replay alike.
+//
+// sessionTypes names the sessions a party is enrolled in DIRECTLY. It does not
+// bound the result: every Adult Reg enrolment also contributes its paired
+// Family Camp weekend (loadAdultRegPairedWindows), whatever types were asked
+// for, so a person index built for `adult` sessions holds `family` windows too.
+// Every caller wants that today; a new caller that must not see Family Camp
+// windows has to filter them out itself.
 //
 // onlyCMID prunes the result to one party (allParties keeps everything). It
 // deliberately prunes in Go, AFTER the same queries the full pass runs, rather
@@ -166,12 +220,16 @@ func BuildPersonSessionIndex(app core.App, year int, sessionTypes []string) (map
 // two drifting is exactly what makes a replayed placement disagree with the one
 // the next sync would have written. Replay pays a whole-year scan for that
 // guarantee, which is the smaller half of its ~1-2s cost.
-func buildSessionIndex(
+func buildSessionIndexes(
 	app core.App, year int, sessionTypes []string, byHousehold bool, onlyCMID int,
-) (map[int][]SessionWindow, error) {
-	windows, err := LoadSessionWindows(app, year, sessionTypes)
+) (sessionIndexes, error) {
+	direct, err := LoadSessionWindows(app, year, sessionTypes)
 	if err != nil {
-		return nil, err
+		return sessionIndexes{}, err
+	}
+	paired, err := loadAdultRegPairedWindows(app, year)
+	if err != nil {
+		return sessionIndexes{}, err
 	}
 
 	// Only the household index needs the person -> household mapping, and
@@ -180,22 +238,25 @@ func buildSessionIndex(
 	if byHousehold {
 		personToHousehold, err = loadPersonHouseholdCMIDs(app, year)
 		if err != nil {
-			return nil, err
+			return sessionIndexes{}, err
 		}
 	}
 
 	filter := fmt.Sprintf("year = %d && status_id = %d", year, statusIDActiveEnrolled)
 	attendees, err := findAllRecords(app, "attendees", filter)
 	if err != nil {
-		return nil, err
+		return sessionIndexes{}, err
 	}
 
-	seen := make(map[string]bool) // "<key>|<sessionID>"
-	result := make(map[int][]SessionWindow)
+	directByKey := newWindowSet()
+	pairedByKey := newWindowSet()
 	for _, a := range attendees {
-		window, ok := windows[a.GetString("session")]
-		if !ok {
-			continue // not a family/adult session
+		set := directByKey
+		window, ok := paired[a.GetString("session")]
+		if ok {
+			set = pairedByKey
+		} else if window, ok = direct[a.GetString("session")]; !ok {
+			continue // not a session of this grain
 		}
 
 		key := a.GetInt("person_id")
@@ -208,21 +269,109 @@ func buildSessionIndex(
 		if onlyCMID != allParties && key != onlyCMID {
 			continue
 		}
+		set.add(key, &window)
+	}
 
-		dedup := fmt.Sprintf("%d|%s", key, window.ID)
-		if seen[dedup] {
-			continue
+	out := sessionIndexes{
+		Attribution: make(map[int][]SessionWindow),
+		Enrolment:   make(map[int][]SessionWindow),
+		Direct:      make(map[int][]SessionWindow),
+	}
+	for _, key := range directByKey.keys {
+		out.Direct[key] = slices.Clone(directByKey.windows[key])
+		out.Enrolment[key] = append(out.Enrolment[key], directByKey.windows[key]...)
+		out.Attribution[key] = append(out.Attribution[key], directByKey.windows[key]...)
+	}
+	for _, key := range pairedByKey.keys {
+		for _, w := range pairedByKey.windows[key] {
+			// A child and an Adult Reg grandparent at one weekend are one
+			// household-weekend: never a second window for the same session.
+			if !sessionIndexHasWindow(out.Enrolment[key], w.CMID) {
+				out.Enrolment[key] = append(out.Enrolment[key], w)
+			}
+			// Like for like: a household with a regular Family Camp
+			// enrolment keeps its value to those weekends (see Attribution).
+			if byHousehold && len(directByKey.windows[key]) > 0 {
+				continue
+			}
+			if !sessionIndexHasWindow(out.Attribution[key], w.CMID) {
+				out.Attribution[key] = append(out.Attribution[key], w)
+			}
 		}
-		seen[dedup] = true
-		result[key] = append(result[key], window)
 	}
 
-	for key := range result {
-		slices.SortFunc(result[key], func(a, b SessionWindow) int {
-			return a.Start.Compare(b.Start)
-		})
+	for _, index := range []map[int][]SessionWindow{out.Attribution, out.Enrolment, out.Direct} {
+		for key := range index {
+			slices.SortFunc(index[key], func(a, b SessionWindow) int {
+				return a.Start.Compare(b.Start)
+			})
+		}
 	}
-	return result, nil
+	return out, nil
+}
+
+// windowSet collects each party's distinct windows, keeping the order parties
+// were first seen so building from it is deterministic.
+type windowSet struct {
+	keys    []int
+	windows map[int][]SessionWindow
+	seen    map[string]bool // "<key>|<sessionID>"
+}
+
+func newWindowSet() *windowSet {
+	return &windowSet{windows: make(map[int][]SessionWindow), seen: make(map[string]bool)}
+}
+
+func (s *windowSet) add(key int, w *SessionWindow) {
+	dedup := fmt.Sprintf("%d|%s", key, w.ID)
+	if s.seen[dedup] {
+		return
+	}
+	s.seen[dedup] = true
+	if _, ok := s.windows[key]; !ok {
+		s.keys = append(s.keys, key)
+	}
+	s.windows[key] = append(s.windows[key], *w)
+}
+
+// loadAdultRegPairedWindows maps each `family_adult` ("Adult Reg") session's
+// PB id -> the window of the Family Camp weekend it is paired with
+// (parent_id holds that weekend's cm_id).
+//
+// OD-52: an Adult Reg adult is housed on the paired weekend's board, as a
+// member of their family's card or as an own card, so their enrolment counts
+// as an enrolment AT that weekend for both grains -- in full for enrolment
+// (the stranded cleanup would otherwise delete an Adult Reg own card's
+// placement as not enrolled), and like for like for attribution (see
+// sessionIndexes). The window is the Family Camp weekend's OWN, so a
+// placement names that session and dedupes with a child of the same household
+// there. A pairing with no such weekend this year contributes nothing rather
+// than a window naming the Adult Reg session itself.
+func loadAdultRegPairedWindows(app core.App, year int) (map[string]SessionWindow, error) {
+	adultReg, err := app.FindRecordsByFilter("camp_sessions",
+		"year = {:year} && session_type = {:type}", "", 0, 0,
+		dbx.Params{"year": year, "type": sessionTypeFamilyAdult})
+	if err != nil {
+		return nil, fmt.Errorf("loading Adult Reg sessions for %d: %w", year, err)
+	}
+	if len(adultReg) == 0 {
+		return map[string]SessionWindow{}, nil
+	}
+	families, err := LoadSessionWindows(app, year, []string{sessionTypeFamily})
+	if err != nil {
+		return nil, err
+	}
+	byCMID := make(map[int]SessionWindow, len(families))
+	for _, w := range families {
+		byCMID[w.CMID] = w
+	}
+	out := make(map[string]SessionWindow, len(adultReg))
+	for _, r := range adultReg {
+		if w, ok := byCMID[r.GetInt("parent_id")]; ok {
+			out[r.Id] = w
+		}
+	}
+	return out, nil
 }
 
 // loadPersonHouseholdCMIDs maps person CampMinder id -> household CampMinder id.
@@ -295,6 +444,15 @@ func sessionIndexHasWindow(windows []SessionWindow, sessionCMID int) bool {
 //
 // Keyed on the CampMinder id for the same reason sessionIndexHasWindow is --
 // see that function.
+//
+// OD-52: callers pass sessionIndexes.Direct, never the Adult Reg-widened
+// readings. Adult Reg enrolments alone therefore never make a session trusted:
+// a household-grain Family Camp weekend is judged only while families are
+// enrolled there, and person-keyed rows at a Family Camp weekend -- reached by
+// the person grain only through Adult Reg -- are never judged, exactly as
+// before Adult Reg existed. A future person-grain writer on Family Camp (the
+// "grandparent override" placement_grain describes) that needs its rows swept
+// must add direct Family Camp enrolments to the person grain first.
 func reliableEnrolledSessions(index map[int][]SessionWindow) map[int]bool {
 	out := make(map[int]bool)
 	for _, windows := range index {
