@@ -14,9 +14,11 @@ import {
   CalendarPlus,
   ClipboardList,
   Link2,
+  Users,
 } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 
+import { CabinConflictQueue } from './CabinConflictQueue'
 import { CabinWeekendsQueue } from './CabinWeekendsQueue'
 import { JotformPanel } from './JotformPanel'
 import { LodgingAliasesPanel } from './LodgingAliasesPanel'
@@ -27,7 +29,7 @@ import { UnresolvedAliasQueue } from './UnresolvedAliasQueue'
 import { WeekendStatusPanel } from './WeekendStatusPanel'
 
 // The summer session view's tab grammar (`SessionTabs`), not a second one.
-// An icon per section for the same reason it has them: seven pills of similar
+// An icon per section for the same reason it has them: eight pills of similar
 // length are hard to reacquire after looking away at a 93-row table.
 //
 // `status` is here rather than on the weekend lander because every other
@@ -42,6 +44,9 @@ const SECTIONS = [
   // belongs to — distinct from `unresolved` above (which unit a raw string
   // means) and from `status` below (whether a weekend is running at all).
   { id: 'attribution', label: 'Cabin Weekends', icon: CalendarCheck },
+  // OD-52: an Adult Reg adult on their family's card whose CampMinder cabin is
+  // not the family's. Beside the other two CampMinder-cabin queues.
+  { id: 'conflicts', label: 'Cabin conflicts', icon: Users },
   { id: 'season', label: 'Season', icon: CalendarPlus },
   { id: 'status', label: 'Weekend status', icon: Ban },
   // kindred#2759: adult-weekend Jotform forms and the pull. The unmatched queue
@@ -87,6 +92,7 @@ export function LodgingSettingsTab() {
       {active === 'aliases' && <LodgingAliasesPanel />}
       {active === 'unresolved' && <UnresolvedAliasQueue />}
       {active === 'attribution' && <CabinWeekendsQueue />}
+      {active === 'conflicts' && <CabinConflictQueue />}
       {active === 'season' && <SeasonRollForwardPanel />}
       {active === 'status' && <WeekendStatusPanel />}
       {active === 'jotform' && <JotformPanel />}

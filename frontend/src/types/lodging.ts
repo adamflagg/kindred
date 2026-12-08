@@ -447,7 +447,11 @@ export interface LodgingAliasRecord extends PocketBaseRecordBase {
   expand?: { member_units?: LodgingUnitRecord[] }
 }
 
-/** The eight things the ingest can fail to do with a row. */
+/**
+ * The kinds of ingest work-queue row. `cabin_conflict` is not a failure to
+ * place: an Adult Reg adult on their family's card whose CampMinder cabin is
+ * not the family's (OD-52). Staff only dismiss it.
+ */
 export type IngestIssueKind =
   | 'unresolved_alias'
   | 'ambiguous_alias'
@@ -456,6 +460,7 @@ export type IngestIssueKind =
   | 'field_zero_values'
   | 'unknown_party'
   | 'write_failed'
+  | 'cabin_conflict'
 
 /**
  * One row of the ingest work queue.

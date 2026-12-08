@@ -36,8 +36,10 @@ import {
   createLodgingUnit,
   deactivateLodgingUnit,
   deleteLodgingAlias,
+  dismissCabinConflict,
   ignoreIngestIssue,
   listAmbiguousSessionIssues,
+  listCabinConflicts,
   listLodgingUnits,
   listUnresolvedAliasIssues,
   extendAliasForIssue,
@@ -130,6 +132,94 @@ describe('listUnresolvedAliasIssues', () => {
     expect(options.filter).toContain('year = 2026')
     expect(options.filter).toContain('kind = "unresolved_alias"')
     expect(options.filter).toContain('is_resolved = false')
+  })
+})
+
+describe('listCabinConflicts', () => {
+  // OD-52: an Adult Reg adult on their family's card whose CampMinder cabin is
+  // not the family's. The list names the adult and the weekend, so it reads
+  // persons and camp_sessions for just the ids the open rows carry.
+  const ROW = {
+    id: 'c1',
+    kind: 'cabin_conflict',
+    raw_value: 'Cabin B',
+    source_field: 'Reportable Family Camp Cabin',
+    year: 2026,
+    household_cm_id: 1000001,
+    person_cm_id: 1000002,
+    candidate_session_cm_ids: [1000101],
+    occurrences: 1,
+    last_seen: '2026-12-08 10:00:00.000Z',
+  }
+
+  it('reads open cabin_conflict rows for one season, then their people and weekends', async () => {
+    getFullList.mockImplementation((options: { filter?: string }) => {
+      if (options.filter?.includes('kind = "cabin_conflict"')) return Promise.resolve([ROW])
+      if (options.filter?.includes('cm_id = 1000002'))
+        return Promise.resolve([{ cm_id: 1000002, first_name: 'Samuel', last_name: 'Johnson' }])
+      if (options.filter?.includes('cm_id = 1000101'))
+        return Promise.resolve([{ cm_id: 1000101, name: 'Family Camp 3', session_type: 'family' }])
+      return Promise.resolve([])
+    })
+
+    const rows = await listCabinConflicts(2026)
+
+    const calls = collection.mock.calls.map(([name]) => name)
+    expect(calls).toEqual(['lodging_ingest_issues', 'persons', 'camp_sessions'])
+    const [issueOptions] = getFullList.mock.calls[0] as [{ filter?: string }]
+    expect(issueOptions.filter).toContain('year = 2026')
+    expect(issueOptions.filter).toContain('kind = "cabin_conflict"')
+    expect(issueOptions.filter).toContain('is_resolved = false')
+    const [personOptions] = getFullList.mock.calls[1] as [{ filter?: string }]
+    expect(personOptions.filter).toContain('year = 2026')
+    const [sessionOptions] = getFullList.mock.calls[2] as [{ filter?: string }]
+    expect(sessionOptions.filter).toContain('year = 2026')
+
+    expect(rows).toEqual([
+      {
+        id: 'c1',
+        rawValue: 'Cabin B',
+        personCmId: 1000002,
+        adultName: 'Samuel Johnson',
+        weekends: [{ sessionCmId: 1000101, name: 'Family Camp 3', sessionType: 'family' }],
+      },
+    ])
+  })
+
+  it('reads nothing else when no row is open', async () => {
+    const rows = await listCabinConflicts(2026)
+    expect(rows).toEqual([])
+    expect(collection).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps a row whose person or weekend is missing, with no name', async () => {
+    getFullList.mockImplementation((options: { filter?: string }) =>
+      Promise.resolve(options.filter?.includes('kind = "cabin_conflict"') ? [ROW] : [])
+    )
+    const rows = await listCabinConflicts(2026)
+    expect(rows).toEqual([
+      {
+        id: 'c1',
+        rawValue: 'Cabin B',
+        personCmId: 1000002,
+        adultName: '',
+        weekends: [{ sessionCmId: 1000101, name: '', sessionType: '' }],
+      },
+    ])
+  })
+})
+
+describe('dismissCabinConflict', () => {
+  it('only ticks the queue row; nothing writes a placement', async () => {
+    await dismissCabinConflict('c1')
+
+    expect(collection).toHaveBeenCalledTimes(1)
+    expect(collection).toHaveBeenCalledWith('lodging_ingest_issues')
+    expect(update).toHaveBeenCalledWith('c1', {
+      is_resolved: true,
+      resolution_note: 'Dismissed by staff.',
+    })
+    expect(create).not.toHaveBeenCalled()
   })
 })
 

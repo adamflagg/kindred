@@ -699,6 +699,15 @@ export const queryKeys = {
    */
   lodgingIngestIssues: (year: number) => ['lodging-ingest-issues', year] as const,
   /**
+   * OD-52: the cabin conflict list -- the same collection filtered to
+   * `kind = "cabin_conflict"`, enriched with names. Its own slot so the two
+   * subsets never share a cache entry, and under the `lodgingIngestIssues`
+   * prefix so `invalidateLodgingRegistryQueries` refreshes it with the rest of
+   * the queue.
+   */
+  lodgingCabinConflicts: (year: number) =>
+    ['lodging-ingest-issues', year, 'cabin_conflict'] as const,
+  /**
    * The cabin-weekend attribution queue (kindred#2648 UI half) — the same
    * `lodging_ingest_issues` collection as `lodgingIngestIssues` above,
    * filtered to `kind = "ambiguous_session"` instead of `"unresolved_alias"`.

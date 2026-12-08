@@ -427,6 +427,99 @@ export async function confirmSessionAttribution(
   })
 }
 
+/** One weekend a cabin conflict names. `name` is empty when it is not found. */
+export interface CabinConflictWeekend {
+  sessionCmId: number
+  name: string
+  sessionType: string
+}
+
+/** One open cabin conflict, named for the list. */
+export interface CabinConflictItem {
+  id: string
+  /** The adult's own cabin string in CampMinder. */
+  rawValue: string
+  personCmId: number
+  /** "First Last", or empty when the person is not found for the season. */
+  adultName: string
+  weekends: CabinConflictWeekend[]
+}
+
+/** `field = a || field = b`, for an id list built from numbers only. */
+function anyOf(field: string, ids: readonly number[]): string {
+  return ids.map((id) => `${field} = ${String(id)}`).join(' || ')
+}
+
+/**
+ * The open cabin conflicts for one season (OD-52): an Adult Reg adult on their
+ * family's card whose CampMinder cabin is not the family's at that weekend.
+ *
+ * Reads the adults' names and the weekends' names for just the ids the open
+ * rows carry, so the list can say plainly who and where. A row whose person
+ * or weekend is not found keeps an empty name rather than being dropped.
+ */
+export async function listCabinConflicts(year: number): Promise<CabinConflictItem[]> {
+  const rows = await pb.collection(INGEST_ISSUES).getFullList<LodgingIngestIssueRecord>({
+    filter: `year = ${String(year)} && kind = "cabin_conflict" && is_resolved = false`,
+    sort: '-last_seen,raw_value',
+  })
+  if (rows.length === 0) return []
+
+  const personIds = [...new Set(rows.map((row) => row.person_cm_id))]
+  const sessionIds = [...new Set(rows.flatMap((row) => row.candidate_session_cm_ids))]
+
+  const people = await pb
+    .collection('persons')
+    .getFullList<{ cm_id: number; first_name: string; last_name: string }>({
+      filter: `year = ${String(year)} && (${anyOf('cm_id', personIds)})`,
+      fields: 'cm_id,first_name,last_name',
+    })
+  const sessions =
+    sessionIds.length === 0
+      ? []
+      : await pb
+          .collection('camp_sessions')
+          .getFullList<{ cm_id: number; name: string; session_type: string }>({
+            filter: `year = ${String(year)} && (${anyOf('cm_id', sessionIds)})`,
+            fields: 'cm_id,name,session_type',
+          })
+
+  const nameOf = new Map(
+    people.map((p) => [p.cm_id, `${p.first_name} ${p.last_name}`.trim()] as const)
+  )
+  const sessionOf = new Map(sessions.map((s) => [s.cm_id, s] as const))
+
+  return rows.map((row) => ({
+    id: row.id,
+    rawValue: row.raw_value,
+    personCmId: row.person_cm_id,
+    adultName: nameOf.get(row.person_cm_id) ?? '',
+    weekends: row.candidate_session_cm_ids.map((cmId) => {
+      const session = sessionOf.get(cmId)
+      return {
+        sessionCmId: cmId,
+        name: session?.name ?? '',
+        sessionType: session?.session_type ?? '',
+      }
+    }),
+  }))
+}
+
+/**
+ * Dismiss a cabin conflict once staff have sorted it out.
+ *
+ * Only the queue row changes. The backend's resolve hook replays nothing for
+ * this kind, so a dismissal can never write a placement (OD-52). If the
+ * conflict is still in CampMinder the row stays dismissed; if the sync closed
+ * it and the conflict returns, the sync reopens its own close.
+ */
+export async function dismissCabinConflict(queueId: string): Promise<LodgingIngestIssueRecord> {
+  return pb.collection(INGEST_ISSUES).update<LodgingIngestIssueRecord>(queueId, {
+    is_resolved: true,
+    resolution_note: 'Dismissed by staff.',
+  })
+}
+
 /**
  * Resolve a queue row without mapping it — e.g. a note staff typed into the
  * cabin field, which is not a cabin name at all.
