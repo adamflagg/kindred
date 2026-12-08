@@ -1241,3 +1241,24 @@ def test_an_added_request_row_names_its_camper_household_session_and_request() -
     assert about("aid_request_additions", "addunknown00001") is None
     # The five-read season (no additions read) still resolves everything else.
     assert subjects_from(*SEASON).of("aid_request_additions", addition_id) is None
+
+
+@pytest.mark.asyncio
+async def test_a_classification_that_writes_its_funds_terms_stays_a_money_operation() -> None:
+    """Who-pays PR 1: classify, map and Set a Group write their funds' season terms in the line's own operation. Those
+    edits were money before the terms existed, so the terms rows are money too and no chip count moves."""
+    op = "w" * 15
+    rows = [
+        _row("w1", "aid_sources", "src000000000001", op, actor=FIN, after={"funder_type": "outside"}),
+        _row("w2", "aid_fund_terms", "community_fund_a:2027", op, actor=FIN, action="create", after={"year": 2027}),
+    ]
+    page = await SeasonHistoryService(_Reads(*rows, subjects=SEASON)).page(
+        2027, HistoryFilter(rules=True), page=1, per_page=50
+    )
+    assert [(c.kind, c.operations) for c in page.kind_counts] == [
+        ("rules", 0),
+        ("offers", 0),
+        ("money", 1),
+        ("holds", 0),
+        ("grants", 0),
+    ]

@@ -23,7 +23,7 @@ row carries its own ``year`` (aid_fund_terms is not season-spanning, aid_season_
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Collection, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, fields, replace
 from datetime import UTC, datetime
 from typing import Any, Final, Literal
@@ -250,11 +250,15 @@ def fund_line_from_record(record: Any) -> FundLine:
     )
 
 
+def _pays_through(line: FundLine | None, fund_key: str) -> bool:
+    return line is not None and payer_from_legacy(line.funder_type, line.counts_as_aid, line.grantor_key) == fund_key
+
+
 def line_terms_writes(
     records: Iterable[Any],
     fund_keys: Iterable[str],
     lines: Iterable[FundLine],
-    edited: Collection[str],
+    before: Mapping[str, FundLine],
     *,
     year: int,
     current_season: int,
@@ -264,28 +268,54 @@ def line_terms_writes(
     from its lines as the backfill derived them, to go in the line write's own operation. ONE terms write per fund
     (plus its pins), never per line; a fund whose terms already agree writes nothing.
 
-    ``lines`` are every aid_sources line as it is AFTER the edit; ``edited`` the ids the edit wrote. A line pays
-    through a fund when the legacy rule (``payer_from_legacy``) names that fund. The fund's program_families are the
-    union of its paying lines' families (a line with none adds nothing); its incentive is the flag the edited paying
-    lines carry when they agree, and is left as the season reads it otherwise; its aid_form_question is the one
-    question its paying lines answer ('' when none does; left as the season reads it when they answer both, where the
-    backfill STOPs). ``fund_keys`` with no fund behind them
-    ('' undecided, not_aid) and the camp's own fund (by request, no program list, no incentive) are skipped. A fund
-    with no terms yet gets its first row, side outside: every fund a line names by grantor_key is an outside fund."""
+    ``lines`` are every aid_sources line as it is AFTER the edit; ``before`` the lines the edit wrote, by id, as they
+    were before it. A line pays through a fund when the legacy rule (``payer_from_legacy``) names that fund.
+
+    **An edit moves only the terms it changed** (controller ruling on #3425). A term is re-derived only when an edited
+    line that pays through the fund (before or after) changed what that term is derived from, or moved into or out of
+    the fund: program_families when its families changed, incentive when its incentive flag changed, aid_form_question
+    when its source_family changed. Any other term stays as the season reads it, so an incentive-only save never
+    rewrites the families (nor moves changed_at), and an edit to one line never carries a past season's group into the
+    season it writes. A fund with no terms in or before ``year`` has every term derived, for its first row.
+
+    Re-derived, the fund's program_families are the union of its paying lines' families (a line with none adds
+    nothing; when they disagree, the union, as the migration's STOP would have caught at backfill); its incentive is
+    the flag those edited lines carry when they agree, and is left as the season reads it otherwise; its
+    aid_form_question is the one question its paying lines answer ('' when none does; left as the season reads it when
+    they answer both, where the backfill STOPs). ``fund_keys`` with no fund behind them ('' undecided, not_aid) and the
+    camp's own fund (by request, no program list, no incentive) are skipped. A fund with no terms yet gets its first
+    row, side outside: every fund a line names by grantor_key is an outside fund."""
+    records = list(records)
     lines = list(lines)
+    after = {line.id: line for line in lines if line.id in before}
     writes: list[AidWrite] = []
     for fund_key in sorted(set(fund_keys) - {UNDECIDED, NOT_AID, OWN_AID_KEY}):
-        paying = [
-            line
-            for line in lines
-            if payer_from_legacy(line.funder_type, line.counts_as_aid, line.grantor_key) == fund_key
-        ]
-        flags = {line.incentive for line in paying if line.id in edited}
+        own = {(fund_key, int(r.year)): fund_terms_from_record(r) for r in records if str(r.fund_key) == fund_key}
+        first = terms_for(own, fund_key, year) is None
+        families = incentive = question = first
+        flagged: list[FundLine] = []
+        for line_id, old in before.items():
+            new = after.get(line_id)
+            was, pays = _pays_through(old, fund_key), _pays_through(new, fund_key)
+            if not (was or pays):
+                continue
+            moved = was != pays
+            families = families or moved or new is None or old.program_families != new.program_families
+            question = question or moved or new is None or old.source_family != new.source_family
+            if pays and new is not None and (first or moved or old.incentive != new.incentive):
+                flagged.append(new)
+                incentive = True
+        if not (families or incentive or question):
+            continue
+        paying = [line for line in lines if _pays_through(line, fund_key)]
+        flags = {line.incentive for line in flagged}
         questions = {q for line in paying if (q := FORM_QUESTION_BY_FAMILY.get(line.source_family))}
         changes = TermsChange(
-            program_families=frozenset(f for line in paying for f in line.program_families),
-            incentive=flags.pop() if len(flags) == 1 else None,
-            aid_form_question=questions.pop() if len(questions) == 1 else ("" if not questions else None),
+            program_families=frozenset(f for line in paying for f in line.program_families) if families else None,
+            incentive=flags.pop() if incentive and len(flags) == 1 else None,
+            aid_form_question=(
+                (questions.pop() if len(questions) == 1 else ("" if not questions else None)) if question else None
+            ),
         )
         planned, _ = plan_terms_writes(
             records, fund_key, year, changes, current_season=current_season, now=now, new_side="outside"

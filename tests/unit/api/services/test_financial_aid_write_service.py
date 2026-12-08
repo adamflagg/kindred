@@ -1308,3 +1308,52 @@ async def test_classifying_a_line_onto_a_fund_with_no_terms_writes_its_first_row
     assert (terms.action, terms.year) == ("create", 2017)
     assert terms.data is not None
     assert terms.data["program_families"] == ["quest"]
+
+
+# --- a line edit moves only the fund settings it changes (controller ruling on #3425) --------------------------------
+
+
+@pytest.mark.asyncio
+async def test_an_unrelated_classify_leaves_a_past_seasons_group_out_of_the_current_season() -> None:
+    """The state a past-season Set a Group leaves: one line's families changed, the fund's 2025 row carries the new
+    union, and the current season (2026) is pinned to the old families. Classifying a DIFFERENT line of the fund on a
+    field that moves no families (its name) must not re-derive the families from every line, which would carry the
+    past season's group into the current season and move its changed_at."""
+    regrouped = _source(
+        source_family="other_outside",
+        funder_type="outside",
+        counts_as_aid=True,
+        grantor_key="community_fund_a",
+        implied_program_families=["quest"],
+        payer="community_fund_a",
+    )
+    renamed = _source(
+        id="src000000000002",
+        description_key="regional grant - south",
+        source_name="Regional grant",
+        source_family="other_outside",
+        funder_type="outside",
+        counts_as_aid=True,
+        grantor_key="community_fund_a",
+        implied_program_families=["summer"],
+        payer="community_fund_a",
+    )
+    repo = MagicMock()
+    repo.get_source = AsyncMock(return_value=renamed)
+    repo.fetch_sources = AsyncMock(return_value=[regrouped, renamed])
+    repo.fetch_fund_terms = AsyncMock(
+        return_value=[
+            _terms_record(2017, program_families=["summer"], id="aft000000002017"),
+            _terms_record(2025, program_families=["quest", "summer"], changed_at=NOW_STAMP, id="aft000000002025"),
+            _terms_record(2026, program_families=["summer"], id="aft000000002026"),  # the pin
+        ]
+    )
+    service, spy = _service(repo)
+
+    await service.classify_source(
+        "src000000000002",
+        _classification(source_name="Regional grant (south)", implied_program_families=["summer"]),
+        ACTOR,
+    )
+
+    assert [w.collection for w in spy.writes] == ["aid_sources"]

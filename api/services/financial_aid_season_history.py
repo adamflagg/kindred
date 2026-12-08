@@ -91,7 +91,10 @@ ENTITY_KINDS: Final[Mapping[str, HistoryKind]] = {
     AID_GRANTS: "grants",
     AID_GRANT_PLACEMENTS: "grants",
     AID_GRANTORS: "grants",
-    AID_FUND_TERMS: "grants",  # a fund's per-season terms (who-pays spec §5): facts about the fund, as its grantor row
+    # A fund's per-season terms (who-pays spec §5). PR 1 writes them only in the operation of a classify, a map or a
+    # Set a Group, which were money before the terms existed: money keeps those operations (and the chip counts) where
+    # they were. PR 3's fund editor is where a terms-only operation gets its own wording.
+    AID_FUND_TERMS: "money",
     AID_PAYER_SHARES: "money",
     AID_APPLICATIONS: "money",
     AID_APPLICATION_CORRECTIONS: "money",

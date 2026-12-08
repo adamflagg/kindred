@@ -1,11 +1,23 @@
-"""Read-only check that the who-pays migration's backfill matches the legacy rule.
+"""Read-only checks of the who-pays migration's backfill against the legacy rule, after it ran or before it runs.
 
     uv run python scripts/financial_aid/check_who_pays_backfill.py <path-to-db>
+    uv run python scripts/financial_aid/check_who_pays_backfill.py --preflight <path-to-db>
 
-Opens the SQLite file read-only, recomputes every aid line's payer and every fund's 2017 terms row from the old
-fields (the same rule as pocketbase/pb_migrations/1500000258_aid_who_pays.js), compares them to what the DB holds,
-and prints each mismatch. Prints ``0 mismatches`` and exits 0 when clean; exits 1 on any mismatch. It prints the
+Both open the SQLite file read-only and decide every aid line's payer and every fund's 2017 terms row from the old
+fields, by the same rule as pocketbase/pb_migrations/1500000258_aid_who_pays.js (``decideWhoPays``). Both print the
 DB's own keys and nothing else from the data.
+
+The check (a DB the migration ran on) compares what was decided to what the DB holds and prints each mismatch. It
+prints ``0 mismatches`` and exits 0 when clean, and exits 1 on any mismatch. Funds whose paying lines carry different
+non-empty family sets are listed in a section of their own, ``funds whose lines disagree on families``, and are not
+a mismatch: the migration STOPs on them, so any found afterwards came from live edits, which store the union.
+
+``--preflight`` (a DB the migration has NOT run on: no payer column, no aid_fund_terms) runs only the migration's
+STOP rules, so a production copy can be cleared before the boot that would run it: an outside or incentive line that
+counts as aid and names no grantor, a grantor that does not exist, or a reserved or camp-side key; a funder_type with
+no rule; families that are not a list; a fund whose lines carry different family sets (compared as sorted sets); mixed
+incentive flags; both aid form questions; a grantor holding the reserved key; and an own_aid grantor that already
+exists. It prints each STOP and exits 1, or prints ``preflight: 0 stops`` and exits 0.
 """
 
 from __future__ import annotations
@@ -14,6 +26,7 @@ import json
 import sqlite3
 import sys
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final
 
@@ -52,17 +65,40 @@ def _families(value: Any) -> list[str] | None:
     return parsed
 
 
+@dataclass(frozen=True)
+class Decision:
+    """What the migration decides from the old fields: payer by description_key, terms by fund_key, the STOP reasons,
+    and each outside fund's distinct non-empty family sets (one per line set, sorted and deduplicated)."""
+
+    payers: dict[str, str]
+    terms: dict[str, dict[str, Any]]
+    stops: list[str]
+    family_sets: dict[str, frozenset[str]]
+
+    def disagreeing_funds(self) -> list[str]:
+        """The funds whose lines carry different non-empty family sets: a STOP before the migration, a report after."""
+        return sorted(fund for fund, sets in self.family_sets.items() if len(sets) > 1)
+
+
+def _new_vote() -> dict[str, set[Any]]:
+    return {"families": set(), "sets": set(), "incentive": set(), "questions": set()}
+
+
 def expected_who_pays(
-    sources: list[dict[str, Any]], grantors: list[dict[str, Any]]
-) -> tuple[dict[str, str], dict[str, dict[str, Any]], list[str]]:
-    """(payer by description_key, terms by fund_key, stop reasons) decided from the old fields."""
+    sources: list[dict[str, Any]], grantors: list[dict[str, Any]], *, pre_migration: bool = False
+) -> Decision:
+    """The migration's decision from the old fields. ``stops`` holds every STOP but the family disagreement, which
+    ``family_sets`` carries (``Decision.disagreeing_funds``). ``pre_migration``: the DB has not run the migration, so
+    an own_aid grantor in it is one the backfill did not make, a STOP (after it ran, the backfill's own is there)."""
     stops: list[str] = []
     grantor_by_key = {g["key"]: g for g in grantors}
     if NOT_AID in grantor_by_key:
         stops.append(f"grantor {NOT_AID}: holds the reserved key")
+    if pre_migration and OWN_AID_KEY in grantor_by_key:
+        stops.append(f"grantor {OWN_AID_KEY}: already exists; the backfill makes that fund itself")
 
     payers: dict[str, str] = {}
-    votes: dict[str, dict[str, Any]] = {}
+    votes: dict[str, dict[str, set[Any]]] = {}
     own_changed = ""
     for row in sorted(sources, key=lambda r: r["description_key"]):
         key = row["description_key"]
@@ -83,9 +119,7 @@ def expected_who_pays(
             if families is None:
                 stops.append(f"source {key}: implied_program_families is not a list")
                 continue
-            vote = votes.setdefault(
-                grantor_key, {"families": set(), "sets": set(), "incentive": set(), "questions": set()}
-            )
+            vote = votes.setdefault(grantor_key, _new_vote())
             vote["families"].update(families)
             if families:
                 vote["sets"].add(",".join(sorted(set(families))))
@@ -107,9 +141,7 @@ def expected_who_pays(
         }
     }
     for fund_key in sorted(k for k in grantor_by_key if k not in (OWN_AID_KEY, NOT_AID)):
-        vote = votes.get(fund_key, {"families": set(), "sets": set(), "incentive": set(), "questions": set()})
-        if len(vote["sets"]) > 1:
-            stops.append(f"grantor {fund_key}: its lines carry different program families")
+        vote = votes.get(fund_key, _new_vote())
         if len(vote["incentive"]) > 1:
             stops.append(f"grantor {fund_key}: its lines disagree on incentive")
         if len(vote["questions"]) > 1:
@@ -124,7 +156,33 @@ def expected_who_pays(
             "aid_form_question": next(iter(vote["questions"])) if len(vote["questions"]) == 1 else "",
             "changed_at": _stamp(grantor["updated"]),
         }
-    return payers, terms, stops
+    family_sets = {fund: frozenset(vote["sets"]) for fund, vote in votes.items()}
+    return Decision(payers=payers, terms=terms, stops=stops, family_sets=family_sets)
+
+
+def _rows(con: sqlite3.Connection, table: str) -> list[dict[str, Any]]:
+    return [dict(r) for r in con.execute(f"SELECT * FROM {table}")]  # a fixed table name, never data
+
+
+def _open(path: Path) -> sqlite3.Connection:
+    # as_uri() percent-encodes the path, so a "?" or "#" in it is part of the file name, never URI syntax.
+    con = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
+    con.row_factory = sqlite3.Row
+    return con
+
+
+def preflight_db(path: Path) -> list[str]:
+    """Every STOP the migration would throw on this (pre-migration) DB; empty when it would run."""
+    con = _open(path)
+    try:
+        sources, grantors = _rows(con, "aid_sources"), _rows(con, "aid_grantors")
+    finally:
+        con.close()
+    decision = expected_who_pays(sources, grantors, pre_migration=True)
+    disagreeing = [
+        f"grantor {fund}: its lines carry different program families" for fund in decision.disagreeing_funds()
+    ]
+    return [f"STOP: {s}" for s in [*decision.stops, *disagreeing]]
 
 
 def _normalise_actual(row: sqlite3.Row) -> dict[str, Any]:
@@ -140,14 +198,12 @@ def _normalise_actual(row: sqlite3.Row) -> dict[str, Any]:
     }
 
 
-def check_db(path: Path) -> list[str]:
-    """Every mismatch between the backfill the DB holds and the legacy rule; empty when they agree."""
-    # as_uri() percent-encodes the path, so a "?" or "#" in it is part of the file name, never URI syntax.
-    con = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
-    con.row_factory = sqlite3.Row
+def _check(path: Path) -> tuple[list[str], list[str]]:
+    """(every mismatch between the backfill the DB holds and the legacy rule, the funds whose lines disagree on
+    families)."""
+    con = _open(path)
     try:
-        sources = [dict(r) for r in con.execute("SELECT * FROM aid_sources")]
-        grantors = [dict(r) for r in con.execute("SELECT * FROM aid_grantors")]
+        sources, grantors = _rows(con, "aid_sources"), _rows(con, "aid_grantors")
         actual_terms = {
             r["fund_key"]: _normalise_actual(r)
             for r in con.execute("SELECT * FROM aid_fund_terms WHERE year = ?", (TERMS_YEAR,))
@@ -155,8 +211,9 @@ def check_db(path: Path) -> list[str]:
     finally:
         con.close()
 
-    payers, terms, stops = expected_who_pays(sources, grantors)
-    problems = [f"STOP: {s}" for s in stops]
+    decision = expected_who_pays(sources, grantors)
+    payers, terms = decision.payers, decision.terms
+    problems = [f"STOP: {s}" for s in decision.stops]
     for row in sources:
         key = row["description_key"]
         if key not in payers:
@@ -177,17 +234,39 @@ def check_db(path: Path) -> list[str]:
                 problems.append(f"terms {fund_key}: {field} is {have[field]!r}, rule says {value!r}")
     for fund_key in sorted(set(actual_terms) - set(terms)):
         problems.append(f"terms {fund_key}: a {TERMS_YEAR} row with no fund behind it")
-    return problems
+    disagreeing = [
+        f"grantor {fund}: " + " | ".join(sorted(decision.family_sets[fund])) for fund in decision.disagreeing_funds()
+    ]
+    return problems, disagreeing
+
+
+def check_db(path: Path) -> list[str]:
+    """Every mismatch between the backfill the DB holds and the legacy rule; empty when they agree. A fund whose lines
+    disagree on families is not one (``_check``'s second list)."""
+    return _check(path)[0]
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
-    if len(args) != 1:
-        print("usage: check_who_pays_backfill.py <path-to-db>", file=sys.stderr)
+    preflight = args[:1] == ["--preflight"]
+    if preflight:
+        args = args[1:]
+    if len(args) != 1 or args[0].startswith("-"):
+        print("usage: check_who_pays_backfill.py [--preflight] <path-to-db>", file=sys.stderr)
         return 2
-    problems = check_db(Path(args[0]))
+    if preflight:
+        stops = preflight_db(Path(args[0]))
+        for line in stops:
+            print(line)
+        print(f"preflight: {len(stops)} stops")
+        return 1 if stops else 0
+    problems, disagreeing = _check(Path(args[0]))
     for line in problems:
         print(line)
+    if disagreeing:
+        print("funds whose lines disagree on families (stored as their union; reported, not a mismatch):")
+        for line in disagreeing:
+            print(f"  {line}")
     print(f"{len(problems)} mismatches")
     return 1 if problems else 0
 

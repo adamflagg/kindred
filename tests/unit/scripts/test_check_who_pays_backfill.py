@@ -107,3 +107,132 @@ def test_a_path_with_uri_characters_opens_that_file(tmp_path: Path) -> None:
     """The DB path goes into a SQLite file: URI, so a '?' or '#' in it must not be read as the URI's own syntax (which
     would open, or create, a different file)."""
     assert check_db(build_db(tmp_path / "copy?#1.db")) == []
+
+
+# --- funds whose lines disagree on families: reported, never a mismatch (controller ruling on #3425) ----------------
+
+
+def test_a_fund_whose_lines_disagree_on_families_is_reported_but_does_not_fail(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """After the migration, live edits store the union of a fund's lines' families when the lines disagree (who-pays
+    PR 1). The check lists those funds in a section of their own, so PR 2's proof can surface them, and they are no
+    mismatch: the exit code is still 0."""
+    path = build_db(tmp_path / "a.db")
+    con = sqlite3.connect(path)
+    con.execute(
+        "UPDATE aid_sources SET implied_program_families = '[\"gamma\"]' WHERE description_key = 'fund_a_other'"
+    )
+    con.execute(
+        'UPDATE aid_fund_terms SET program_families = \'["alpha","beta","gamma"]\' WHERE fund_key = \'community_fund_a\''
+    )
+    con.commit()
+    con.close()
+
+    assert check_db(path) == []
+    assert main([str(path)]) == 0
+    out = capsys.readouterr().out
+    assert "funds whose lines disagree on families" in out
+    assert "community_fund_a" in out
+    assert "community_fund_b" not in out.split("funds whose lines disagree on families", 1)[1]
+    assert "0 mismatches" in out
+
+
+def test_no_disagreement_section_when_every_fund_agrees(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main([str(build_db(tmp_path / "a.db"))]) == 0
+    assert "disagree on families" not in capsys.readouterr().out
+
+
+# --- --preflight: the migration's STOP rules against a PRE-migration DB (controller ruling on #3425) ----------------
+
+
+def build_pre_db(path: Path, *, break_it: str = "") -> Path:
+    """A database as it stands before 1500000258_aid_who_pays.js: no payer or decided_at column, no aid_fund_terms."""
+    con = sqlite3.connect(path)
+    con.executescript(
+        """
+        CREATE TABLE aid_sources (id TEXT, description_key TEXT, funder_type TEXT, counts_as_aid BOOLEAN,
+            grantor_key TEXT, implied_program_families JSON, incentive BOOLEAN, source_family TEXT, updated TEXT);
+        CREATE TABLE aid_grantors (id TEXT, key TEXT, pays_after_camp_aid BOOLEAN, updated TEXT);
+        """
+    )
+    src = [
+        ("a1", "camp_grant", "camp", 1, "", "[]", 0, "", T1),
+        ("a2", "camp_marker", "camp", 0, "", "[]", 0, "", T2),
+        ("a3", "fund_a_line", "outside", 1, "community_fund_a", '["alpha","beta"]', 0, "", T1),
+        ("a4", "fund_a_other", "outside", 1, "community_fund_a", "[]", 0, "", T3),
+        ("a5", "fund_b_line", "incentive", 1, "community_fund_b", '["gamma"]', 1, "one_happy_camper", T1),
+        ("a6", "unk", "unknown", 1, "", "null", 0, "", T2),
+        ("a7", "declined", "outside", 0, "", "[]", 0, "", T2),
+    ]
+    con.executemany("INSERT INTO aid_sources VALUES (?,?,?,?,?,?,?,?,?)", src)
+    con.executemany(
+        "INSERT INTO aid_grantors VALUES (?,?,?,?)",
+        [("g1", "community_fund_a", 0, T2), ("g2", "community_fund_b", 1, T3)],
+    )
+    breaks = {
+        "no_grantor": "UPDATE aid_sources SET grantor_key = '' WHERE description_key = 'fund_a_line'",
+        "missing_grantor": "UPDATE aid_sources SET grantor_key = 'community_fund_z' WHERE description_key = 'fund_a_line'",
+        "reserved_line": "UPDATE aid_sources SET grantor_key = 'not_aid' WHERE description_key = 'fund_a_line'",
+        "camp_side_line": "UPDATE aid_sources SET grantor_key = 'own_aid' WHERE description_key = 'fund_a_line'",
+        "reserved_grantor": "INSERT INTO aid_grantors VALUES ('g9', 'not_aid', 0, '')",
+        "unknown_type": "UPDATE aid_sources SET funder_type = 'mystery' WHERE description_key = 'fund_a_line'",
+        "not_a_list": "UPDATE aid_sources SET implied_program_families = '{\"a\": 1}' WHERE description_key = 'fund_a_line'",
+        "families": "UPDATE aid_sources SET implied_program_families = '[\"gamma\"]' WHERE description_key = 'fund_a_other'",
+        "incentive": "UPDATE aid_sources SET incentive = 1 WHERE description_key = 'fund_a_other'",
+        "questions": "UPDATE aid_sources SET source_family = 'one_happy_camper' WHERE description_key = 'fund_a_line';"
+        "UPDATE aid_sources SET source_family = 'synagogue_federation' WHERE description_key = 'fund_a_other'",
+        "own_aid_exists": "INSERT INTO aid_grantors VALUES ('g8', 'own_aid', 0, '')",
+        "repeated_family": 'UPDATE aid_sources SET implied_program_families = \'["beta","alpha","beta"]\' '
+        "WHERE description_key = 'fund_a_other'",
+    }
+    if break_it:
+        con.executescript(breaks[break_it])
+    con.commit()
+    con.close()
+    return path
+
+
+def test_preflight_on_a_clean_pre_migration_db_has_no_stops(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["--preflight", str(build_pre_db(tmp_path / "pre.db"))]) == 0
+    assert capsys.readouterr().out.strip().splitlines()[-1] == "preflight: 0 stops"
+
+
+@pytest.mark.parametrize(
+    ("kind", "names"),
+    [
+        ("no_grantor", "fund_a_line"),
+        ("missing_grantor", "fund_a_line"),
+        ("reserved_line", "fund_a_line"),
+        ("camp_side_line", "fund_a_line"),
+        ("reserved_grantor", "not_aid"),
+        ("unknown_type", "fund_a_line"),
+        ("not_a_list", "fund_a_line"),
+        ("families", "community_fund_a"),
+        ("incentive", "community_fund_a"),
+        ("questions", "community_fund_a"),
+        ("own_aid_exists", "own_aid"),
+    ],
+)
+def test_preflight_lists_each_stop_and_exits_1(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], kind: str, names: str
+) -> None:
+    assert main(["--preflight", str(build_pre_db(tmp_path / "pre.db", break_it=kind))]) == 1
+    out = capsys.readouterr().out.strip().splitlines()
+    stops = [line for line in out if line.startswith("STOP: ")]
+    assert len(stops) == 1, out
+    assert names in stops[0]
+    assert out[-1] == "preflight: 1 stops"
+
+
+def test_preflight_dedups_a_family_repeated_in_one_line(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """As the migration: a line's families are compared as a sorted set, so ["beta","alpha","beta"] agrees with
+    ["alpha","beta"]."""
+    assert main(["--preflight", str(build_pre_db(tmp_path / "pre.db", break_it="repeated_family"))]) == 0
+
+
+def test_preflight_opens_read_only(tmp_path: Path) -> None:
+    path = build_pre_db(tmp_path / "pre.db")
+    before = path.read_bytes()
+    main(["--preflight", str(path)])
+    assert path.read_bytes() == before

@@ -315,7 +315,8 @@ class FinancialAidWriteService:
     async def _line_terms(self, current: Any, line: FundLine, season: int) -> list[AidWrite]:
         """Who-pays PR 1's dual write (spec §6): the current season's terms of every fund the line paid through before
         the write or pays through after it (a remap affects both), re-derived from all lines as the backfill derived
-        them (``line_terms_writes``, the rule Set a Group shares), to go in the line write's own operation."""
+        them (``line_terms_writes``, the rule Set a Group shares), to go in the line write's own operation. Only the
+        terms the edit changed move: a rename re-derives nothing."""
         before = fund_line_from_record(current)
         affected = {
             payer_from_legacy(before.funder_type, before.counts_as_aid, before.grantor_key),
@@ -328,7 +329,7 @@ class FinancialAidWriteService:
         lines = {line_.id: line_ for line_ in map(fund_line_from_record, sources)}
         lines[line.id] = line
         return line_terms_writes(
-            records, funds, lines.values(), {line.id}, year=season, current_season=season, now=self._clock()
+            records, funds, lines.values(), {line.id: before}, year=season, current_season=season, now=self._clock()
         )
 
     async def create_link(self, body: HouseholdLinkCreate, actor: str) -> HouseholdLinkRow:

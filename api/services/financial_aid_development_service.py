@@ -825,7 +825,7 @@ class FinancialAidDevelopmentService:
                         data=changed,
                         log_action="funding_source",
                     ),
-                    *await self._fund_terms_writes(year, source.grantor_key, members, {source_id}),
+                    *await self._fund_terms_writes(year, source.grantor_key, members, [source]),
                 ],
                 actor=actor,
                 reason=body.note or None,
@@ -833,12 +833,13 @@ class FinancialAidDevelopmentService:
         return _funding_source(updated, found, families_changed="implied_program_families" in changed)
 
     async def _fund_terms_writes(
-        self, year: int, fund_key: str, members: Sequence[SourceRecord], saved: Collection[str]
+        self, year: int, fund_key: str, members: Sequence[SourceRecord], saved: Sequence[SourceRecord]
     ) -> list[AidWrite]:
         """Who-pays PR 1's dual write: a Set a Group edit also sets its fund's terms for `year` (the season whose pools
         the families came from), in the SAME operation as the lines: `line_terms_writes`, the rule classify and map
-        share. A save whose lines changed nothing writes no terms. `fund_key` "" (a line naming no grantor) has no
-        fund to write."""
+        share. `members` are the fund's lines after the edit, `saved` the lines it wrote as they were before it: only
+        the terms the edit changed move (an incentive-only save sets the fund's incentive, never its families). A save
+        whose lines changed nothing writes no terms. `fund_key` "" (a line naming no grantor) has no fund to write."""
         if not fund_key:
             return []
         records, current = await asyncio.gather(self._development.fund_terms(), self._development.current_season())
@@ -846,7 +847,7 @@ class FinancialAidDevelopmentService:
             records,
             [fund_key],
             [_fund_line(s) for s in members],
-            saved,
+            {s.id: _fund_line(s) for s in saved},
             year=year,
             current_season=current,
             now=self._clock(),
@@ -897,8 +898,7 @@ class FinancialAidDevelopmentService:
                     )
                 )
         if writes:
-            saved = {s.id for s in members}
-            writes.extend(await self._fund_terms_writes(year, grantor_key, updated, saved))
+            writes.extend(await self._fund_terms_writes(year, grantor_key, updated, members))
             await self._development.commit(writes, actor=actor, reason=body.note or None)
         return _row_of(grantors[grantor_key], updated, found, "outside", families_changed=families_changed)
 

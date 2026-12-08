@@ -514,6 +514,51 @@ async def test_a_fund_terms_write_at_the_base_year_clears_every_season() -> None
     assert await service.season(YEAR - 1) is not last
 
 
+@pytest.mark.asyncio
+async def test_a_fund_terms_edit_clears_its_season_and_every_later_one() -> None:
+    """A season with no terms row of its own reads the latest earlier season's, so an edit to season Y is read by every
+    later season still inheriting it (one past the current season, which nothing pins): it clears Y and every later
+    season, never an earlier one."""
+    store = _store()
+    service = _service(store, aid_season_cache)
+    earlier, edited, later = (
+        await service.season(YEAR - 2),
+        await service.season(YEAR - 1),
+        await service.season(YEAR),
+    )
+    write = AidWrite(
+        collection=AID_FUND_TERMS,
+        action="update",
+        year=YEAR - 1,
+        record_id="trm000000000001",
+        before={"incentive": False},
+        data={"incentive": True},
+    )
+    on_aid_commit([write], STAFF)
+    assert await service.season(YEAR - 1) is not edited
+    assert await service.season(YEAR) is not later
+    assert await service.season(YEAR - 2) is earlier
+
+
+@pytest.mark.asyncio
+async def test_a_pinned_season_clears_only_its_own_year() -> None:
+    """A pin gives a season its own copy of what it already read, so it changes nothing any other season reads."""
+    store = _store()
+    service = _service(store, aid_season_cache)
+    pinned, later = await service.season(YEAR - 1), await service.season(YEAR)
+    write = AidWrite(
+        collection=AID_FUND_TERMS,
+        action="create",
+        year=YEAR - 1,
+        data={"fund_key": "community_fund_a", "year": YEAR - 1, "side": "outside"},
+        log_action="pin",
+        entity_id=f"community_fund_a:{YEAR - 1}",
+    )
+    on_aid_commit([write], STAFF)
+    assert await service.season(YEAR - 1) is not pinned
+    assert await service.season(YEAR) is later
+
+
 def test_the_generated_types_hold_fund_terms_with_a_year() -> None:
     """The season-spanning scan below can only class aid_fund_terms if the generated types hold it."""
     types = (ROOT / "frontend" / "src" / "types" / "pocketbase-types.ts").read_text()

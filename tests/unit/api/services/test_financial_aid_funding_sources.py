@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -691,7 +692,7 @@ async def test_set_group_writes_the_current_season_terms() -> None:
     """The group (as the families that season's pool funds) and the incentive flag go onto the fund's terms for the
     season edited, in the same operation as the line, whose implied_program_families is still written as today."""
     store = FakeDevelopmentStore(
-        source_rows=[replace(YEARS_AT_CAMP, grantor_key="community_fund_a")],
+        source_rows=[replace(YEARS_AT_CAMP, grantor_key="community_fund_a", incentive=False)],
         grantor_rows=[FUND_A],
         terms_rows=[_terms_record(2017)],
     )
@@ -700,7 +701,7 @@ async def test_set_group_writes_the_current_season_terms() -> None:
     )
     [operation] = store.operations
     [line], [terms] = _split(operation)
-    assert line.data == {"implied_program_families": ["quest", "summer"]}
+    assert line.data == {"implied_program_families": ["quest", "summer"], "incentive": True}
     assert (terms.action, terms.year, terms.entity_id) == ("create", YEAR, f"community_fund_a:{YEAR}")
     assert terms.data is not None
     assert (terms.data["program_families"], terms.data["incentive"], terms.data["side"]) == (
@@ -778,20 +779,22 @@ async def test_a_save_whose_lines_change_while_the_funds_terms_already_agree_wri
     assert terms == []
 
 
-async def test_set_group_carries_the_funds_form_question_from_its_lines() -> None:
-    """The terms Set a Group writes are re-derived from the fund's lines as the backfill derived them, form question
-    included: a fund whose line answers the synagogue question keeps (or gains) it, never loses it to a group edit."""
+async def test_set_group_keeps_the_funds_form_question() -> None:
+    """A group edit changes the fund's families, never the aid form question its lines answer: the question is
+    re-derived only when a line's source_family or fund changes, so a fund whose line answers the synagogue question
+    never loses it to a group edit."""
     store = FakeDevelopmentStore(
         source_rows=[replace(REGIONAL, grantor_key="community_fund_a", source_family="synagogue_federation")],
         grantor_rows=[FUND_A],
-        terms_rows=[_terms_record(2017, program_families=["quest", "summer"])],
+        terms_rows=[_terms_record(2017, program_families=["quest", "summer"], aid_form_question="synagogue")],
     )
     await _service(store).save_funding_source(
-        YEAR, REGIONAL.id, FundingSourceIn(group="camp_pool", incentive=True), actor=DEVELOPMENT
+        YEAR, REGIONAL.id, FundingSourceIn(group="weekend_pool", incentive=True), actor=DEVELOPMENT
     )
     [operation] = store.operations
     _, [terms] = _split(operation)
     assert terms.data is not None
+    assert terms.data["program_families"] != ["quest", "summer"]
     assert terms.data["aid_form_question"] == "synagogue"
 
 
@@ -873,3 +876,68 @@ async def test_a_funder_row_save_waits_for_the_seasons_lock() -> None:
     lock.release()
     await task
     assert len(store.operations) == 1
+
+
+# --- a line edit moves only the fund settings it changes (controller ruling on #3425) --------------------------------
+
+OLD_TERMS_STAMP = "2024-03-01 12:00:00.000Z"
+
+
+def _current_row(store: FakeDevelopmentStore, year: int) -> Any:
+    [row] = [r for r in store.terms_rows if r.fund_key == "community_fund_a" and int(r.year) == year]
+    return row
+
+
+async def test_an_incentive_only_save_leaves_the_funds_families_and_changed_at_alone() -> None:
+    """A save that changes only the incentive flag sets only the fund's incentive: its program families stay as the
+    season reads them, even where its lines' families say otherwise, and changed_at (what "did anything pricing this
+    request change" reads) does not move."""
+    store = FakeDevelopmentStore(
+        source_rows=[
+            replace(REGIONAL, grantor_key="community_fund_a"),
+            replace(NARROW, grantor_key="community_fund_a"),
+        ],
+        grantor_rows=[FUND_A],
+        terms_rows=[_terms_record(2017, program_families=["summer"])],
+    )
+    await _service(store).save_funding_source(
+        YEAR, REGIONAL.id, FundingSourceIn.model_validate({"incentive": True}), actor=DEVELOPMENT
+    )
+    [operation] = store.operations
+    [line], [terms] = _split(operation)
+    assert line.data == {"incentive": True}
+    assert terms.data is not None
+    assert (terms.data["program_families"], terms.data["incentive"], terms.data["changed_at"]) == (
+        ["summer"],
+        True,
+        OLD_TERMS_STAMP,
+    )
+
+
+async def test_a_later_edit_to_another_line_keeps_a_past_seasons_group_out_of_the_current_season() -> None:
+    """Set a Group for a past season pins the current season to the fund's old families. A later edit to a different
+    line of the fund that changes no families (here its incentive flag) must not re-derive the families from every
+    line and so carry the past season's group into the current one."""
+    store = FakeDevelopmentStore(
+        source_rows=[
+            replace(NARROW, grantor_key="community_fund_a"),
+            replace(SPLIT, grantor_key="community_fund_a"),
+        ],
+        grantor_rows=[FUND_A],
+        terms_rows=[_terms_record(2017, program_families=["family_camp", "summer"])],
+        season=YEAR + 1,
+    )
+    service = _service(store)
+    await service.save_funding_source(YEAR, NARROW.id, FundingSourceIn(group="weekend_pool"), actor=DEVELOPMENT)
+    pinned = vars(_current_row(store, YEAR + 1)).copy()
+    assert (pinned["program_families"], pinned["changed_at"]) == (["family_camp", "summer"], OLD_TERMS_STAMP)
+
+    await service.save_funding_source(
+        YEAR + 1, SPLIT.id, FundingSourceIn.model_validate({"incentive": True}), actor=DEVELOPMENT
+    )
+    after = vars(_current_row(store, YEAR + 1))
+    assert (after["program_families"], after["changed_at"], after["incentive"]) == (
+        ["family_camp", "summer"],
+        OLD_TERMS_STAMP,
+        True,
+    )
