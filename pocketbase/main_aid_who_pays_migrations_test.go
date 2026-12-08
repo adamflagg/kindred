@@ -61,7 +61,7 @@ func TestAidWhoPaysMigrationCreatesFundTerms(t *testing.T) {
 	for _, want := range []string{
 		`{ type: "text", name: "fund_key", required: true, presentable: true, min: 1, max: 60, pattern: "^[a-z][a-z0-9_]*$" }`,
 		`{ type: "number", name: "year", required: true, presentable: false, min: 2017, max: 2100, onlyInt: true }`,
-		`{ type: "select", name: "side", required: true, presentable: false, values: ["tawonga", "outside"], maxSelect: 1 }`,
+		`{ type: "select", name: "side", required: true, presentable: false, values: ["camp", "outside"], maxSelect: 1 }`,
 		`{ type: "bool", name: "by_request", required: false, presentable: false }`,
 		`{ type: "json", name: "program_families", required: false, presentable: false, maxSize: 2000 }`,
 		`{ type: "bool", name: "incentive", required: false, presentable: false }`,
@@ -92,8 +92,41 @@ func TestAidWhoPaysMigrationBackfillStopsInsteadOfGuessing(t *testing.T) {
 	}
 }
 
-// Words that appear in funding-source names but name no funder on their own. "Camp" is the generic Tawonga-side
-// fund's name ("Camp's own aid"); the rest are ordinary words a comment may need.
+// Spec 6's "two pools" check without the season's rules: a fund whose lines carry different non-empty
+// implied_program_families sets (compared sorted; a line with none does not vote) stops instead of taking a union.
+func TestAidWhoPaysMigrationStopsWhenAFundsLinesDisagreeOnFamilies(t *testing.T) {
+	t.Parallel()
+	up := readAidMigrationUp(t, aidWhoPaysMigration(t))
+	for _, want := range []string{
+		`const familySet = families.slice().sort().join(",")`,
+		`if (families.length > 0) {`,
+		`vote.familySets[familySet] = true`,
+		`if (Object.keys(vote.familySets).length > 1) {`,
+		`stops.push({ grantor: fundKey, reason: "its lines carry different program families" })`,
+	} {
+		if !strings.Contains(up, want) {
+			t.Errorf("missing %s", want)
+		}
+	}
+}
+
+// The new own_aid grantor carries the same timestamp as its terms row's changed_at (the latest updated of the lines
+// it absorbs), written by SQL so the save's "now" does not read as a change to today's check on grantors' updated.
+func TestAidWhoPaysMigrationDatesOwnAidLikeItsLines(t *testing.T) {
+	t.Parallel()
+	up := readAidMigrationUp(t, aidWhoPaysMigration(t))
+	for _, want := range []string{
+		"UPDATE aid_grantors SET created = {:at}, updated = {:at} WHERE id = {:id}",
+		`if (decided.ownAidChangedAt !== "") {`,
+	} {
+		if !strings.Contains(up, want) {
+			t.Errorf("missing %s", want)
+		}
+	}
+}
+
+// Words that appear in funding-source names but name no funder on their own. "Camp" is the generic camp-side fund's
+// name ("Camp's own aid"); the rest are ordinary words a comment may need.
 var aidWhoPaysGenericWords = []string{
 	"Award", "Back", "Camp", "Camper", "Campership", "Children", "Community", "County", "East", "Family",
 	"Federation", "Foundation", "Fund", "Grant", "Greater", "Incentive", "New", "North", "Northern", "One",
@@ -168,5 +201,43 @@ func TestAidWhoPaysMigrationNamesNoFunder(t *testing.T) {
 			// The word itself is private, so the failure names only its length.
 			t.Errorf("the migration contains a word from a funding source's name (%d letters)", len(word))
 		}
+	}
+}
+
+// The camp's own funds are the "camp" side: the camp's name is never a stored value or a comment. The name comes from
+// the private branding config (kindred-local), so the check runs only where that file is present.
+func TestAidWhoPaysMigrationNamesNoCamp(t *testing.T) {
+	t.Parallel()
+	raw, err := os.ReadFile("../config/branding.local.json")
+	if errors.Is(err, fs.ErrNotExist) {
+		t.Skip("config/branding.local.json absent (CI has no private config)")
+	}
+	if err != nil {
+		t.Fatalf("read config/branding.local.json: %v", err)
+	}
+	var branding struct {
+		CampName      string `json:"camp_name"`
+		CampNameShort string `json:"camp_name_short"`
+	}
+	if err := json.Unmarshal(raw, &branding); err != nil {
+		t.Skipf("config/branding.local.json is not JSON: %v", err)
+	}
+	content, err := os.ReadFile(aidWhoPaysMigration(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := strings.ToLower(string(content))
+	checked := map[string]bool{}
+	for _, word := range aidWhoPaysCapitalisedWord.FindAllString(branding.CampName+" "+branding.CampNameShort, -1) {
+		if slices.Contains(aidWhoPaysGenericWords, word) || checked[word] {
+			continue
+		}
+		checked[word] = true
+		if regexp.MustCompile(`\b` + regexp.QuoteMeta(strings.ToLower(word)) + `\b`).MatchString(file) {
+			t.Errorf("the migration names the camp (a %d-letter word); its own funds are the \"camp\" side", len(word))
+		}
+	}
+	if len(checked) == 0 {
+		t.Skip("config/branding.local.json names no camp")
 	}
 }

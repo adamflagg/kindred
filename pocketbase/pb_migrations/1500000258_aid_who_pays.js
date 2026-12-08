@@ -9,7 +9,7 @@
  * aid_sources.decided_at -- when payer last changed. The check that asks "did anything pricing this request change
  *                           after it was decided" reads this, not the record's `updated`.
  * aid_grantors.notes     -- optional, staff-facing. (A "fund" is an aid_grantors row; the camp's own programs are
- *                           funds too, on the tawonga side.)
+ *                           funds too, on the camp side.)
  * aid_fund_terms         -- what a fund IS in a season, one row per fund per year (unique together): side, by_request,
  *                           program_families, incentive, pays_after_camp_aid (shown as "Pays last"), aid_form_question
  *                           and changed_at. A season reads its own row, else the latest earlier one; an edit to one
@@ -17,7 +17,7 @@
  *                           rules are null: only the superuser (FastAPI, the Go sync) reads or writes it.
  *
  * The backfill decides every line from the old fields, never by a name (the repository is public):
- *   camp, counts as aid                   -> own_aid, one new generic tawonga-side fund ("Camp's own aid"),
+ *   camp, counts as aid                   -> own_aid, one new generic camp-side fund ("Camp's own aid"),
  *                                            by request, need-based, no program list. Staff rename it later.
  *   camp, does not count                  -> not_aid (application markers, placeholders)
  *   outside or incentive, does not count  -> not_aid
@@ -25,10 +25,12 @@
  *   outside or incentive, no grantor      -> STOP
  *   unknown                               -> '' (undecided)
  * Each fund gets ONE terms row at 2017, which every later season inherits. An outside fund's program_families is the
- * sorted union of its lines' families (lines with none add nothing); incentive is its lines' flag; aid_form_question
+ * sorted union of its lines' families (lines with none add nothing). Lines that carry DIFFERENT non-empty family sets
+ * -> STOP: it stands in for the spec's "two pools" check without needing a season's rules (compared as sorted sets;
+ * a line with no families does not vote). Incentive is its lines' flag; aid_form_question
  * comes from its lines' source_family (one_happy_camper -> one_happy_camper, synagogue_federation -> synagogue);
  * pays_after_camp_aid is copied from the grantor. Mixed incentive flags or both form questions -> STOP. So is a line
- * naming a grantor that does not exist, the reserved key, or the tawonga-side fund.
+ * naming a grantor that does not exist, the reserved key, or the camp-side fund.
  *
  * Any STOP throws with the whole list BEFORE a record is written, and the migration's transaction rolls the schema
  * back with it: the backfill never defaults, and a stopped boot is fixed by hand, then re-run.
@@ -36,7 +38,9 @@
  * Timestamps keep what the old records said, so the change check sees no change from the migration: decided_at is the
  * line's `updated`; a grantor's terms changed_at is the grantor's `updated`; own_aid's is the latest `updated` among the
  * lines it absorbs ('' when none). The lines are written by SQL, not a record save, so their own `updated` (which that
- * check reads today) does not move either. The old fields are not touched, and nothing is deleted.
+ * check reads today) does not move either. For the same reason the new own_aid grantor's created and updated are set,
+ * by SQL, to its terms row's changed_at (left at the save's own time when it absorbs no line). The old fields are not
+ * touched, and nothing is deleted.
  */
 
 const OWN_AID = "own_aid"
@@ -99,7 +103,7 @@ function decideWhoPays(sourceRows, grantorRows) {
         stops.push({ source: key, reason: "an outside line that counts as aid names no grantor" })
         continue
       } else if (grantorKey === NOT_AID || grantorKey === OWN_AID) {
-        stops.push({ source: key, reason: "an outside line names a reserved or tawonga-side fund key" })
+        stops.push({ source: key, reason: "an outside line names a reserved or camp-side fund key" })
         continue
       } else if (!grantorByKey[grantorKey]) {
         stops.push({ source: key, reason: "the line's grantor does not exist" })
@@ -111,9 +115,13 @@ function decideWhoPays(sourceRows, grantorRows) {
           stops.push({ source: key, reason: "implied_program_families is not a list" })
           continue
         }
-        const vote = votes[grantorKey] || (votes[grantorKey] = { families: {}, incentive: {}, questions: {} })
+        const vote = votes[grantorKey] || (votes[grantorKey] = { families: {}, familySets: {}, incentive: {}, questions: {} })
         for (const family of families) {
           vote.families[family] = true
+        }
+        if (families.length > 0) {
+          const familySet = families.slice().sort().join(",")
+          vote.familySets[familySet] = true
         }
         vote.incentive[String(row.getBool("incentive"))] = true
         const question = FORM_QUESTION_BY_FAMILY[row.getString("source_family")]
@@ -131,7 +139,7 @@ function decideWhoPays(sourceRows, grantorRows) {
   const terms = [
     {
       fund_key: OWN_AID,
-      side: "tawonga",
+      side: "camp",
       by_request: true,
       program_families: [],
       incentive: false,
@@ -142,9 +150,12 @@ function decideWhoPays(sourceRows, grantorRows) {
   ]
   const outsideKeys = Object.keys(grantorByKey).filter((k) => k !== OWN_AID && k !== NOT_AID).sort()
   for (const fundKey of outsideKeys) {
-    const vote = votes[fundKey] || { families: {}, incentive: {}, questions: {} }
+    const vote = votes[fundKey] || { families: {}, familySets: {}, incentive: {}, questions: {} }
     const incentiveFlags = Object.keys(vote.incentive)
     const questions = Object.keys(vote.questions).sort()
+    if (Object.keys(vote.familySets).length > 1) {
+      stops.push({ grantor: fundKey, reason: "its lines carry different program families" })
+    }
     if (incentiveFlags.length > 1) {
       stops.push({ grantor: fundKey, reason: "its lines disagree on incentive" })
     }
@@ -163,7 +174,7 @@ function decideWhoPays(sourceRows, grantorRows) {
       changed_at: grantor.getString("updated"),
     })
   }
-  return { payers: payers, terms: terms, stops: stops, hasOwnAid: Boolean(grantorByKey[OWN_AID]) }
+  return { payers: payers, terms: terms, stops: stops, hasOwnAid: Boolean(grantorByKey[OWN_AID]), ownAidChangedAt: ownAidChangedAt }
 }
 
 migrate((app) => {
@@ -187,7 +198,7 @@ migrate((app) => {
     fields: [
       { type: "text", name: "fund_key", required: true, presentable: true, min: 1, max: 60, pattern: "^[a-z][a-z0-9_]*$" },
       { type: "number", name: "year", required: true, presentable: false, min: 2017, max: 2100, onlyInt: true },
-      { type: "select", name: "side", required: true, presentable: false, values: ["tawonga", "outside"], maxSelect: 1 },
+      { type: "select", name: "side", required: true, presentable: false, values: ["camp", "outside"], maxSelect: 1 },
       { type: "bool", name: "by_request", required: false, presentable: false },
       { type: "json", name: "program_families", required: false, presentable: false, maxSize: 2000 },
       { type: "bool", name: "incentive", required: false, presentable: false },
@@ -217,6 +228,15 @@ migrate((app) => {
     ownAid.set("covers_canteen", "unknown")
     ownAid.set("notes", "")
     app.save(ownAid)
+    // Dated like the lines it absorbs, by SQL (a save stamps "now"), so today's check on grantors' updated sees no
+    // change from the migration. With no line to date it by, the save's own time stands.
+    if (decided.ownAidChangedAt !== "") {
+      app
+        .db()
+        .newQuery("UPDATE aid_grantors SET created = {:at}, updated = {:at} WHERE id = {:id}")
+        .bind({ at: decided.ownAidChangedAt, id: ownAid.id })
+        .execute()
+    }
   }
 
   // By SQL, so the line's own `updated` keeps its value (a record save would move it to now).
