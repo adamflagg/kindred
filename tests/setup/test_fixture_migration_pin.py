@@ -68,7 +68,8 @@ def test_pending_is_sorted_by_filename(tmp_path):
 
 def test_failure_message_lists_missing_migrations_and_the_refresh_command():
     msg = migrate_fixture.refresh_message(["3_c.js", "4_d.js"])
-    assert "3_c.js" in msg and "4_d.js" in msg
+    assert "3_c.js" in msg
+    assert "4_d.js" in msg
     assert "uv run python -m scripts.setup.synthetic.migrate_fixture" in msg
 
 
@@ -95,7 +96,7 @@ def test_repo_registers_no_go_migrations_of_its_own():
 
 
 def test_main_builds_pocketbase_when_no_binary_is_given(monkeypatch, tmp_path):
-    seen = {}
+    seen: dict[str, Path] = {}
     monkeypatch.setattr(migrate_fixture, "build_pocketbase", lambda dest: dest / "pb-built")
     monkeypatch.setattr(migrate_fixture, "migrate", lambda artifact, pb, branding: seen.update(pb=pb) or 0)
     assert migrate_fixture.main(["--artifact", str(tmp_path / "x.gz")]) == 0
@@ -103,7 +104,7 @@ def test_main_builds_pocketbase_when_no_binary_is_given(monkeypatch, tmp_path):
 
 
 def test_main_uses_the_given_binary_without_building(monkeypatch, tmp_path):
-    seen = {}
+    seen: dict[str, Path] = {}
     monkeypatch.setattr(migrate_fixture, "build_pocketbase", lambda dest: (_ for _ in ()).throw(AssertionError))
     monkeypatch.setattr(migrate_fixture, "migrate", lambda artifact, pb, branding: seen.update(pb=pb) or 0)
     assert migrate_fixture.main(["--pocketbase", str(tmp_path / "mine"), "--artifact", str(tmp_path / "x.gz")]) == 0
