@@ -649,6 +649,26 @@ class ToPlaceService:
             raise DecisionRefusedError("it is already placed that way")
         return whole, split, write
 
+    @staticmethod
+    def _ticked_round_problems(season: Season, outcome: Outcome, rows: Sequence[PlaceLinesRow]) -> list[str]:
+        """OD-29: a placement replaces the line's whole old placement, so it can take money off a request that
+        already holds some of it. Where that request has a ticked (Posted) round, the round's lock was made on
+        that money: refuse, naming the round, and let a person untick it first. Only money taken OFF counts;
+        keeping or adding money to a ticked round is fine. The "changed since" withhold is a separate rule."""
+        problems: list[str] = []
+        for row in rows:
+            txn = row.transaction_cm_id
+            for request_id in season.requests:
+                before = sum((ln.amount for ln in season.ledger.lines(request_id) if ln.transaction_cm_id == txn), ZERO)
+                after = sum((ln.amount for ln in outcome.ledger.lines(request_id) if ln.transaction_cm_id == txn), ZERO)
+                ticked = [n for n, state in season.rounds.get(request_id, {}).items() if state.posted]
+                if after < before and ticked:
+                    problems.append(
+                        f"line {txn}: Round {max(ticked)} on this request is already ticked. "
+                        "Untick it first, then re-split."
+                    )
+        return problems
+
     async def _plan(self, year: int, rows: Sequence[PlaceLinesRow], note: str, actor: str) -> _Plan:
         """One plan for the write and its preview (§4.10: what you confirm is what's written). Each line's override,
         the end of any Leave at family level, where the money lands, and the Posted ticks it makes, less the ticks
@@ -706,6 +726,7 @@ class ToPlaceService:
                         else ""
                     )
                     problems.append(f"line {row.transaction_cm_id}: this part would not land on {part.request_id}{why}")
+        problems.extend(self._ticked_round_problems(season, outcome, rows))
         if problems:
             raise DecisionRefusedError("; ".join(problems))
         # D16, owner ruling 2026-10-01, refined (option a): each round locks at its decided amount as of its posting
