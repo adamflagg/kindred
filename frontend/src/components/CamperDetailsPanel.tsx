@@ -69,6 +69,8 @@ import { useOverlayEscape } from '../hooks/useOverlayEscape'
 import { useYear } from '../hooks/useCurrentYear'
 import { earliestSessionStart, getDisplayAgeForYear } from '../utils/displayAge'
 import { CampMinderIcon } from './icons'
+import { NOT_IN_CAMPMINDER } from './camperships/kit/words'
+import { isRetired } from '../utils/retired'
 import { getAvatarColor, getInitial } from '../utils/avatarUtils'
 import { personLocation } from '../utils/addressUtils'
 import { sortEnrolledFirst } from '../utils/enrollmentSort'
@@ -380,6 +382,7 @@ export default function CamperDetailsPanel({
         return {
           camper: toAppCamper(person, dummyAttendee),
           enrollments: [] as CurrentEnrollment[],
+          retiredAt: person.retired_at,
         }
       }
 
@@ -455,12 +458,14 @@ export default function CamperDetailsPanel({
           : e
       )
 
-      return { camper, enrollments: visibleEnrollments }
+      // PERSON-RETIRE (OD-08): the footer's CampMinder link becomes a label for a person CampMinder no longer returns.
+      return { camper, enrollments: visibleEnrollments, retiredAt: person.retired_at }
     },
     retry: false,
   })
 
   const camper = camperData?.camper
+  const retiredAt = camperData?.retiredAt
 
   // The one shared journey feed — the same rows and counts as the camper
   // record. Read here (ahead of its old position) so its registry-resolved
@@ -1420,16 +1425,23 @@ export default function CamperDetailsPanel({
           Full Details
           <ExternalLink className="h-3 w-3 opacity-60" />
         </Link>
-        <a
-          href={`https://system.campminder.com/ui/person/Record#${camper.person_cm_id}:${currentYear}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="btn-primary flex flex-1 items-center justify-center gap-1.5 py-2 text-sm"
-        >
-          <CampMinderIcon className="h-4 w-4" />
-          <span>CampMinder</span>
-          <ExternalLink className="h-3 w-3 opacity-60" />
-        </a>
+        {/* A person CampMinder no longer returns has no CampMinder page: a plain label instead (OD-08 mock). */}
+        {isRetired(retiredAt) ? (
+          <span className="border-border text-muted-foreground flex flex-1 items-center justify-center rounded-xl border border-dashed py-2 text-sm font-medium">
+            {NOT_IN_CAMPMINDER}
+          </span>
+        ) : (
+          <a
+            href={`https://system.campminder.com/ui/person/Record#${camper.person_cm_id}:${currentYear}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn-primary flex flex-1 items-center justify-center gap-1.5 py-2 text-sm"
+          >
+            <CampMinderIcon className="h-4 w-4" />
+            <span>CampMinder</span>
+            <ExternalLink className="h-3 w-3 opacity-60" />
+          </a>
+        )}
       </div>
       {!embedded && (
         <button onClick={handleClose} className="btn-ghost w-full py-2 text-sm">
@@ -1594,7 +1606,6 @@ export default function CamperDetailsPanel({
                   <div className="text-forest-100 mt-0.5 flex items-center gap-2 text-sm">
                     <span>{gradeAndSchool}</span>
                   </div>
-
                   <div className="mt-2">
                     <span
                       className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${getGenderBadgeClasses(

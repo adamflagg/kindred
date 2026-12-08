@@ -25,6 +25,7 @@ import {
   type PreviewSessionItem,
 } from './populateUtils'
 import { SUMMER_CAMP_TYPES } from '../../utils/sessionTypePredicates'
+import { liveOnly } from '../../utils/retired'
 
 function useSummerSessions(year: number) {
   return useQuery({
@@ -32,6 +33,8 @@ function useSummerSessions(year: number) {
     queryFn: async () => {
       const typeFilter = SUMMER_CAMP_TYPES.map((t) => `session_type = "${t}"`).join(' || ')
       return await pb.collection('camp_sessions').getFullList({
+        // Unfiltered: last year's sessions are a source to copy from, retired or not. This year's destinations
+        // hide a session CampMinder no longer returns where the preview is built (PERSON-RETIRE, OD-08 "the mix").
         filter: `year = ${year} && (${typeFilter})`,
         sort: 'start_date',
       })
@@ -93,7 +96,8 @@ export function PopulateFromPreviousYear() {
     if (!expanded) return null
     if (!curSessions || !prevSessions) return null
 
-    const curSessionData: SessionData[] = curSessions.map((s) => {
+    // This year's destinations: a session CampMinder no longer returns is not offered config.
+    const curSessionData: SessionData[] = liveOnly(curSessions).map((s) => {
       const rec = s as Record<string, unknown>
       return {
         cm_id: rec['cm_id'] as number,

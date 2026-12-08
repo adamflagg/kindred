@@ -61,6 +61,17 @@ export const PILL: Record<PillTone, string> = {
   line: `${PILL_SHAPE} border-border text-foreground border bg-transparent`,
 }
 
+/**
+ * A record CampMinder no longer returns (`RetiredMark`; owner ruling OD-08, mock retire-looks "Mark = Chip"): the
+ * chip's shape with a 1px border, so 16px + 2px padding + 2px border is the mock's 20px. A neutral warm grey, the
+ * mock's own hsl values: not stone (cancelled, reversed), because nothing was cancelled.
+ */
+export const RETIRED_PILL = `${PILL_SHAPE} border border-[hsl(30_10%_78%)] bg-[hsl(36_14%_93%)] text-[hsl(30_8%_32%)] dark:border-stone-600 dark:bg-stone-800 dark:text-stone-300`
+/** Cream ink for words beside the dark mark (a retired adult's name on the household band). */
+export const ON_DARK_INK = 'text-[#f3efe6]'
+/** The same mark on a dark hero (the camper page, the household band): white-tinted, in cream ink. */
+export const RETIRED_PILL_DARK = `${PILL_SHAPE} border border-white/28 bg-white/12 ${ON_DARK_INK}`
+
 /** What each state wears (§4.5): hold red, note amber, accepted ok (forest), R2 sky, R3 purple, cancelled stone. */
 export const STATUS_TONE = {
   hold: 'red',

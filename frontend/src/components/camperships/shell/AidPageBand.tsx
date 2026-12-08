@@ -17,6 +17,8 @@ interface AidPageBandProps {
   /** CLOSED-SEASONS-DONE (CSD-2): the season is closed (the read's `season_done`), so the subtitle says it is history
    *  in place of the live as-of: "Season 2025 · closed, shown as history". */
   closed?: boolean | undefined
+  /** A line under the subtitle, for a mark about the page's record (the household page's `RetiredNote`, OD-08). */
+  note?: ReactNode | undefined
 }
 
 const CLOSED_SEASON_WORDS = 'closed, shown as history'
@@ -48,6 +50,7 @@ export function AidPageBand({
   asOfTitle,
   stats,
   closed = false,
+  note,
 }: AidPageBandProps) {
   const live = closed
     ? CLOSED_SEASON_WORDS
@@ -73,6 +76,7 @@ export function AidPageBand({
                 {live}
               </p>
             )}
+            {note}
           </div>
         </div>
         {stats !== undefined && <div className="flex items-center gap-4 sm:gap-6">{stats}</div>}

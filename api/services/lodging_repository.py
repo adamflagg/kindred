@@ -334,7 +334,15 @@ class LodgingRepository:
         )
 
     async def fetch_weekend_sessions(self, year: int) -> list[Any]:
-        """All family + adult sessions for a year, in display order."""
+        """All family + adult sessions for a year, in display order, retired ones included.
+
+        A retired weekend (CampMinder stopped returning it and something still
+        references it: api.utils.retired) stays in this list on purpose. The page
+        resolves a weekend's URL against it and `weekendRef` disambiguates every
+        slug against it, so leaving one out would break its direct link and could
+        rename a live sibling's. Each row carries `retired_at`; the frontend hides
+        a retired weekend only in the weekend switcher (owner ruling OD-08 = a).
+        """
         return await self._page(
             CAMP_SESSIONS,
             query_params={

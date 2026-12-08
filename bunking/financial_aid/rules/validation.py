@@ -96,6 +96,9 @@ class SessionRef(BaseModel):
     name: str | None = None
     # camp_sessions.parent_id: an AG session's main session (spec §8). None when it has none.
     parent_id: int | None = None
+    # camp_sessions.retired_at (OD-08): set when CampMinder no longer returns the session. Programs and costs hides a
+    # retired session's row, so validation does not ask staff to group it. None or "" when live.
+    retired_at: str | None = None
 
 
 def _ag_children(context: ValidationContext | None) -> frozenset[int]:
@@ -112,6 +115,15 @@ def _not_running(rules: AidRules, context: ValidationContext | None) -> frozense
         r.cm_id for r in (context.sessions if context else []) if r.parent_id in listed and r.session_type == "ag"
     }
     return frozenset(listed | children)
+
+
+def _retired(context: ValidationContext | None) -> frozenset[int]:
+    """Sessions CampMinder no longer returns (OD-08), and the AG sessions under them. Programs and costs hides both
+    rows (cardView), so validation never asks finance to group or price them: there is no row to do it on."""
+    sessions = context.sessions if context else []
+    retired = {r.cm_id for r in sessions if r.retired_at}
+    children = {r.cm_id for r in sessions if r.parent_id in retired and r.session_type == "ag"}
+    return frozenset(retired | children)
 
 
 class ValidationContext(BaseModel):
@@ -585,7 +597,8 @@ def _check_programs(rules: AidRules, context: ValidationContext | None, issues: 
         )
         return
     refs = {r.cm_id: r for r in context.sessions}
-    skip = _not_running(rules, context)
+    # A retired session (OD-08) and its AG children have no row to repair them on, so they never block the rules.
+    skip = _not_running(rules, context) | _retired(context)
     for ref in context.sessions:
         if ref.cm_id in skip:
             continue
@@ -651,9 +664,11 @@ def _session_names(ids: Sequence[int], context: ValidationContext | None) -> str
 
 def _group_sessions(rules: AidRules, context: ValidationContext | None) -> dict[str, dict[int, str]]:
     """pool -> {session: cost_source} for every running session an open, pooled, priced program claims: its explicit
-    ids, then the context's sessions it claims by type. AG children with a parent and not-running sessions are left out
-    (spec §7.2, §8). A `typed` program has no price to miss."""
-    skip = _ag_children(context) | _not_running(rules, context)
+    ids, then the context's sessions it claims by type. AG children with a parent, not-running sessions and retired
+    sessions (OD-08: no row to price them on) are left out (spec §7.2, §8). A `typed` program has no price to miss."""
+    # _not_running's context only adds AG children, which _ag_children already holds here.
+    skip = _ag_children(context) | _not_running(rules, context)  # pragma: no mutate  # its context cannot change skip
+    skip |= _retired(context)
     out: dict[str, dict[int, str]] = {}
 
     def add(session: int, key: str) -> None:

@@ -1330,3 +1330,20 @@ class TestFamilyCabins:
         service, _, _ = _service(people_pb)
 
         assert (await service.build_camper_journey(PERSON, YEAR)).family_cabins == []
+
+
+class TestRetiredSessionStamp:
+    """PERSON-RETIRE (owner ruling OD-08 = a): the journey wears no "No longer in CampMinder since" chip. The owner
+    ruled on the before/after shots (2026-12-08) "i dont think we need the chip on the camper journey", so the row
+    carries no stamp of its session's `retired_at`, and a retired session's row reads like any other."""
+
+    def test_a_journey_row_has_no_session_stamp(self) -> None:
+        assert "session_retired_at" not in CamperJourneyRow.model_fields
+
+    @pytest.mark.asyncio
+    async def test_a_retired_sessions_row_keeps_its_place(self, pb: FakePB) -> None:
+        retired = attendee(2024, 100, "main", "Session 3")
+        retired.expand["session"].retired_at = "2026-11-03 07:00:00.000Z"
+        pb.lists["attendees"].return_value = [retired]
+        out = await _feed(pb)
+        assert_matches(by_name(out.rows, "Session 3"), year=2024)

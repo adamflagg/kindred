@@ -223,3 +223,19 @@ describe('query states', () => {
     expect(screen.getByText(/Failed to load weekend sessions data: boom/i)).toBeInTheDocument()
   })
 })
+
+describe('retired weekends (OD-08)', () => {
+  it('lists a retired weekend with the mark, and its link still opens it', () => {
+    const data = summaryQuery.data as { weekends: Array<{ session: { retired_at?: string } }> }
+    const womens = data.weekends[1]
+    if (!womens) throw new Error('fixture changed: expected a second weekend')
+    womens.session.retired_at = '2026-11-30 00:00:00.000Z'
+    render(<WeekendSessionList />, { wrapper })
+
+    expect(screen.getByRole('link', { name: /Women's Weekend/ })).toHaveAttribute(
+      'href',
+      '/weekend/ww'
+    )
+    expect(screen.getAllByTestId('retired-mark')).toHaveLength(1)
+  })
+})

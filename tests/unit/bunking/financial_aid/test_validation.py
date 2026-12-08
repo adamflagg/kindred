@@ -468,6 +468,36 @@ def test_an_unmapped_session_is_an_error_never_a_silent_zero() -> None:
     assert report.errors[0].session_cm_ids == [1000999]
 
 
+def test_a_retired_unmapped_session_does_not_block_the_rules() -> None:
+    """OD-08: CampMinder no longer returns the session, so Programs and costs hides its row. Validation must not
+    then demand a repair staff can no longer make (scan on #3431)."""
+    retired = SessionRef(cm_id=1000999, session_type="hebrew", retired_at="2026-11-30 00:00:00.000Z")
+    report = validate_rules(fictional_rules(), _context(retired))
+    assert "unmapped_session" not in {e.code for e in report.errors}
+    live = SessionRef(cm_id=1000998, session_type="hebrew")
+    assert [e.session_cm_ids for e in validate_rules(fictional_rules(), _context(retired, live)).errors] == [[1000998]]
+
+
+def test_the_ag_child_of_a_retired_unmapped_session_does_not_block_the_rules() -> None:
+    """OD-08: Programs and costs hides a retired session's row and the AG session under it. A live AG child resolves
+    to its retired parent's (missing) program, so without this it would raise an error no row can repair."""
+    parent = SessionRef(cm_id=1000999, session_type="hebrew", retired_at="2026-11-30 00:00:00.000Z")
+    child = SessionRef(cm_id=1000998, session_type="ag", parent_id=1000999)
+    assert "unmapped_session" not in validate_rules(fictional_rules(), _context(parent, child)).codes()
+
+
+def test_a_retired_session_needs_no_tuition() -> None:
+    """OD-08: Programs and costs offers no row to price a retired session on, so its missing tuition is not warned."""
+    rules = with_lever(
+        fictional_rules(),
+        "cost.tuition",
+        {"1000101": "2000", "1000103": "6000", "1000104": "5000", "1000301": "3000", "1000401": "900"},
+    )
+    assert "tuition_missing" in validate_rules(rules, _context(SessionRef(cm_id=1000102))).codes()
+    retired = SessionRef(cm_id=1000102, retired_at="2026-11-30 00:00:00.000Z")
+    assert "tuition_missing" not in validate_rules(rules, _context(retired)).codes()
+
+
 def test_a_session_type_maps_a_session_no_program_lists() -> None:
     report = validate_rules(fictional_rules(), _context(SessionRef(cm_id=1000777, session_type="main")))
     assert report.ok

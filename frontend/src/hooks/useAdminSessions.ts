@@ -3,6 +3,7 @@ import { pb } from '../lib/pocketbase'
 import { sortSessionsByDate } from '../utils/sessionUtils'
 import { queryKeys, userDataOptions } from '../utils/queryKeys'
 import { useAuth } from '../contexts/AuthContext'
+import { liveOnly } from '../utils/retired'
 import {
   SUMMER_CAMP_TYPES,
   TEEN_PROGRAM_TYPES,
@@ -26,8 +27,11 @@ export function useAdminSessions(year: number) {
         filter: `year = ${year} && (${typeFilter})`,
         sort: 'start_date',
       })
+      // The window is a fact about the season, so every main bounds it, retired or not. Only then is a session
+      // CampMinder no longer returns hidden: the table offers sessions to configure (PERSON-RETIRE, OD-08 "the
+      // mix"; utils/retired.ts).
       const summerWindow = getSummerWindow(sessions)
-      const gated = sessions.filter(
+      const gated = liveOnly(sessions).filter(
         (s) =>
           !isTeenProgram(s as { session_type?: string | null }) ||
           isSummerTeenSession(

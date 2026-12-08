@@ -15,6 +15,7 @@ import { needsCamperOnPage } from '../../components/camperships/grants/placeMode
 import { IncomeCorrection } from '../../components/camperships/household/CaseworkForms'
 import { HoldActions } from '../../components/camperships/household/HoldActions'
 import { HoldBanners } from '../../components/camperships/household/HoldBanners'
+import { RetiredNote } from '../../components/camperships/household/RetiredNote'
 import { WithdrawnRequestLink } from '../../components/camperships/household/OtherRequestLink'
 import { HouseholdCards } from '../../components/camperships/household/HouseholdCards'
 import { bandSubtitle, bandTitle } from '../../components/camperships/household/householdModel'
@@ -216,6 +217,18 @@ export default function AidHouseholdPage() {
         subtitle={data ? bandSubtitle(data) : undefined}
         asOf={LIVE}
         closed={closed}
+        // OD-08: the band carries the one household's mark. With two or more, each card carries its own (the band
+        // names them all, so a mark here would not say which).
+        note={
+          data && data.households.length < 2 ? (
+            <RetiredNote
+              retiredAt={data.households[0]?.retired_at}
+              adults={data.households[0]?.adults_by_role}
+              dark
+              className="mt-1"
+            />
+          ) : undefined
+        }
         stats={
           data ? (
             <HouseholdTotals totals={data.totals} numberOf={definitions.numberOf} />

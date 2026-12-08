@@ -43,7 +43,7 @@ describe('useAidSessionCatalog (spec §5.3)', () => {
     await waitFor(() => expect(result.current).toHaveLength(2))
     expect(getFullList).toHaveBeenCalledWith({
       filter: 'year = 2027',
-      fields: 'cm_id,name,start_date,end_date,sort_order,session_type,parent_id',
+      fields: 'cm_id,name,start_date,end_date,sort_order,session_type,parent_id,retired_at',
       sort: 'start_date,sort_order,cm_id',
     })
     expect(result.current?.[1]).toEqual({
@@ -98,5 +98,40 @@ describe('useAidSessionCatalog: a direct PocketBase read under a shared prefix, 
       expect(client.getQueryState(queryKeys.campSessionCatalog(2031))?.status).toBe('error')
     )
     expect(getFullList).toHaveBeenCalledTimes(2)
+  })
+})
+
+// PERSON-RETIRE (OD-08 "the mix"): the catalog marks a session CampMinder no longer returns, so Programs and costs
+// can leave it out and the Rules editor can stop offering it, while a program that already lists it keeps its name.
+describe('useAidSessionCatalog retired sessions', () => {
+  it('reads retired_at and flags a retired session; a live one carries no flag', async () => {
+    getFullList.mockImplementationOnce(() =>
+      Promise.resolve([
+        {
+          cm_id: 1000101,
+          name: 'Session 2',
+          start_date: '2027-06-20',
+          sort_order: 2,
+          session_type: 'main',
+          parent_id: 0,
+          retired_at: '',
+        },
+        {
+          cm_id: 1000108,
+          name: 'Session 3b',
+          start_date: '2027-07-10',
+          sort_order: 6,
+          session_type: 'embedded',
+          parent_id: 0,
+          retired_at: '2027-03-04 10:00:00.000Z',
+        },
+      ] as never)
+    )
+    const { result } = renderHook(() => useAidSessionCatalog(2032), { wrapper })
+    await waitFor(() => expect(result.current).toHaveLength(2))
+    const call = getFullList.mock.calls.at(-1) as unknown as [{ fields: string }]
+    expect(call[0].fields.split(',')).toContain('retired_at')
+    expect(result.current?.[0]?.retired).toBeUndefined()
+    expect(result.current?.[1]?.retired).toBe(true)
   })
 })

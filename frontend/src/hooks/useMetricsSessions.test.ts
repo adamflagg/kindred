@@ -265,3 +265,43 @@ describe('queryKeys updates', () => {
     expect(key).toContain(2025)
   })
 })
+
+// PERSON-RETIRE (OD-08 "the mix"): the list also maps a picked session onto another year and orders Session Flow,
+// so it keeps a retired session and carries its stamp; the picker (MetricsSessionContext) hides it.
+describe('useMetricsSessions retired sessions', () => {
+  it('keeps a retired session and carries retired_at; a session without the field reads live', async () => {
+    mockGetFullList.mockResolvedValue([
+      {
+        cm_id: 1,
+        name: 'Session 3',
+        session_type: 'main',
+        start_date: '2026-07-01',
+        end_date: '2026-07-20',
+        retired_at: '',
+      },
+      {
+        cm_id: 2,
+        name: 'Session 3b',
+        session_type: 'embedded',
+        start_date: '2026-07-10',
+        end_date: '2026-07-20',
+        retired_at: '2026-09-14 10:00:00.000Z',
+      },
+      {
+        cm_id: 3,
+        name: 'Session 4',
+        session_type: 'main',
+        start_date: '2026-07-21',
+        end_date: '2026-08-05',
+      },
+    ])
+    const { result } = renderHook(() => useMetricsSessions(2026), { wrapper: createWrapper() })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    const byId = new Map((result.current.data ?? []).map((s) => [s.cm_id, s] as const))
+    expect(byId.get(2)?.retired_at).toBe('2026-09-14 10:00:00.000Z')
+    expect(byId.get(1)?.retired_at).toBe('')
+    expect(byId.get(3)?.retired_at).toBe('')
+    const callArg = mockGetFullList.mock.calls[0]?.[0] as { filter?: string } | undefined
+    expect(callArg?.filter).not.toContain('retired_at')
+  })
+})

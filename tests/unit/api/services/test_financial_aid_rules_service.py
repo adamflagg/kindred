@@ -500,6 +500,7 @@ async def test_session_refs_come_from_the_seasons_camp_sessions() -> None:
             SimpleNamespace(cm_id=1000101, session_type="main", name="Session A"),
             SimpleNamespace(cm_id=1000201, session_type="", name=""),
             SimpleNamespace(cm_id=1000103, session_type="ag", name="AG", parent_id=1000101),
+            SimpleNamespace(cm_id=1000301, session_type="main", name="Gone", retired_at="2031-11-30 00:00:00.000Z"),
         ]
     )
     refs = await AidRulesRepository(pb).fetch_session_refs(2031)
@@ -508,10 +509,12 @@ async def test_session_refs_come_from_the_seasons_camp_sessions() -> None:
     assert params["filter"] == "year = 2031"
     assert params["sort"].split(",")[-1] == "id"
     assert "parent_id" in params["fields"]
+    assert "retired_at" in params["fields"]
     assert refs == [
         SessionRef(cm_id=1000101, session_type="main", name="Session A"),
         SessionRef(cm_id=1000201, session_type=None, name=None),
         SessionRef(cm_id=1000103, session_type="ag", name="AG", parent_id=1000101),
+        SessionRef(cm_id=1000301, session_type="main", name="Gone", retired_at="2031-11-30 00:00:00.000Z"),
     ]
 
 

@@ -485,6 +485,30 @@ describe('the switcher and cancelled weekends (kindred#2333)', () => {
   })
 })
 
+describe('the switcher and retired weekends (OD-08)', () => {
+  // CampMinder stopped returning the weekend; something still references it, so the
+  // sync kept it with a stamp. The list keeps it so its link and every slug hold.
+  const WOMENS_RETIRED = { ...WOMENS, retired_at: '2026-11-30 00:00:00.000Z' }
+
+  it('omits a retired weekend from the switcher options', async () => {
+    sessionsQuery.data = { year: 2026, sessions: [FAMILY_CAMP_1, WOMENS_RETIRED] }
+    renderPage()
+    await userEvent.click(screen.getByRole('button', { name: /Family Camp 1/ }))
+    const options = (await screen.findAllByRole('option')).map((o) => o.textContent)
+    expect(options).toEqual(['Family Camp 1'])
+  })
+
+  it('still opens a retired weekend from a direct link, and lists it in its own switcher', async () => {
+    sessionsQuery.data = { year: 2026, sessions: [FAMILY_CAMP_1, WOMENS_RETIRED] }
+    rosterQuery.data = { year: 2026, session_cm_id: 1000002, parties: [], units: [], counts: {} }
+    renderPage('1000002')
+    expect(screen.queryByRole('button', { name: /Weekend not found/ })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Women's Weekend/ }))
+    const options = (await screen.findAllByRole('option')).map((o) => o.textContent)
+    expect(options).toEqual(['Family Camp 1', "Women's Weekend"])
+  })
+})
+
 describe('query states', () => {
   it('shows the loading state while the roster loads', () => {
     rosterQuery.data = undefined

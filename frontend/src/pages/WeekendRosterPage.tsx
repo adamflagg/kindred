@@ -65,6 +65,7 @@ import { useWeekendFriendGroups } from '../hooks/useWeekendFriendGroups'
 import { useWeekendRoster, useWeekendSessions } from '../hooks/useWeekendRoster'
 import { sessionName } from '../utils/sessionName'
 import { isAdultSessionType } from '../utils/sessionTypePredicates'
+import { isRetired } from '../utils/retired'
 
 /**
  * Imported by DIRECT PATH, never through `../components/weekend` (#1964). A
@@ -272,8 +273,13 @@ export default function WeekendRosterPage() {
   // The weekend you are CURRENTLY viewing is the one exception: if it is
   // itself cancelled it stays in this list, or the control would carry a
   // `value` matching no `option` and read as "Weekend not found".
+  //
+  // A RETIRED weekend (CampMinder stopped returning it, OD-08) is hidden here the same
+  // way, and only here: the server returns it so its link and every slug still resolve.
   const switcherSessions = sessions.filter(
-    (session) => session.status !== 'cancelled' || session.session_cm_id === selectedCmId
+    (session) =>
+      (session.status !== 'cancelled' && !isRetired(session.retired_at)) ||
+      session.session_cm_id === selectedCmId
   )
 
   // Memoised on the payload, not left to run per render. The `?? []` fallbacks

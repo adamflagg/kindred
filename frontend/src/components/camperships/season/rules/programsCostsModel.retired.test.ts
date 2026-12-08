@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest'
+
+import type { CatalogSession } from '../../../../hooks/camperships/useAidSessionCatalog'
+import { CATALOG, GROUPS, pcDoc } from './programsCostsFixtures'
+import { cardView } from './programsCostsModel'
+import { offeredSessionIds } from './rulesModel'
+
+const ids = (view: ReturnType<typeof cardView>) => [
+  ...view.groups.flatMap((g) => [...g.running, ...g.notRunning].map((r) => r.session.cmId)),
+  ...view.notOpen.map((r) => r.session.cmId),
+]
+
+// PERSON-RETIRE (owner ruling OD-08 = a, "the mix"): Programs and costs is where finance chooses a session's group
+// and price, so a session CampMinder no longer returns is not laid out there. What the rules already say about it
+// stays in the document untouched.
+describe('cardView retired sessions (OD-08)', () => {
+  it('lays out no row for a retired session', () => {
+    const retired: CatalogSession[] = CATALOG.map((s) =>
+      s.cmId === 1000102 ? { ...s, retired: true } : s
+    )
+    expect(ids(cardView(pcDoc(), GROUPS, CATALOG, new Set()))).toContain(1000102)
+    expect(ids(cardView(pcDoc(), GROUPS, retired, new Set()))).not.toContain(1000102)
+  })
+
+  it("does not promote a retired parent's AG session to a row of its own", () => {
+    const retired: CatalogSession[] = CATALOG.map((s) =>
+      s.cmId === 1000101 ? { ...s, retired: true } : s
+    )
+    const seen = ids(cardView(pcDoc(), GROUPS, retired, new Set()))
+    expect(seen).not.toContain(1000101)
+    expect(seen).not.toContain(1000103)
+  })
+})
+
+describe('offeredSessionIds (the Rules editor’s session picks; OD-08)', () => {
+  it('offers the season’s sessions in order, minus retired ones', () => {
+    expect(offeredSessionIds([1, 2, 3], new Set([2]), new Set())).toEqual([1, 3])
+  })
+
+  it('keeps a retired session a program already lists, so it can still be unchecked', () => {
+    expect(offeredSessionIds([1, 2, 3], new Set([2]), new Set([2]))).toEqual([1, 2, 3])
+  })
+})

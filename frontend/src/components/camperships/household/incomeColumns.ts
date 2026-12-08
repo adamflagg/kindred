@@ -9,6 +9,7 @@
  * lowest. Both are read back here, never re-decided: a figure that matches no variant gets no note.
  */
 import type { ApiAidAnswer, ApiAidHouseholdPage, ApiAidIncome } from '../../../types/api-types'
+import { isRetired } from '../../../utils/retired'
 import { formOwner } from './formsModel'
 import { answerValue } from './householdModel'
 import { conflictsOf, type FieldConflict, type Variant } from './incomeModel'
@@ -20,6 +21,8 @@ const OVERRIDE_FIELD = 'income_override'
 export interface FormColumn {
   readonly personCmId: number
   readonly head: string
+  /** The owner's `retired_at` (OD-08), only when CampMinder no longer returns them: the head wears the mark. */
+  readonly retiredAt?: string
 }
 
 /**
@@ -34,7 +37,16 @@ export function formColumns(page: ApiAidHouseholdPage, income: ApiAidIncome): Fo
   return [...ids]
     .filter((id) => id > 0)
     .sort((a, b) => a - b)
-    .map((personCmId) => ({ personCmId, head: `${formOwner(page, personCmId)}'s form` }))
+    .map((personCmId) => {
+      const retiredAt = page.incomes
+        .flatMap((i) => i.form_people)
+        .find((person) => person.person_cm_id === personCmId)?.retired_at
+      return {
+        personCmId,
+        head: `${formOwner(page, personCmId)}'s form`,
+        ...(isRetired(retiredAt) ? { retiredAt: retiredAt ?? '' } : {}),
+      }
+    })
 }
 
 /**

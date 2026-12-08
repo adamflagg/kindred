@@ -23,6 +23,7 @@ interface CampSessionsResponse {
   end_date: string
   year: number
   parent_id: string
+  retired_at?: string
 }
 
 /**
@@ -70,6 +71,8 @@ export default function PostCheckPopout() {
         end_date: s.end_date,
         year: s.year,
         parent_id: s.parent_id,
+        // Carried so a reader sharing this cache key (Process Requests' picker) can hide a retired session.
+        retired_at: s.retired_at,
       })) as unknown as Session[]
     },
     staleTime: 5 * 60 * 1000,

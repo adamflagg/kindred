@@ -442,7 +442,8 @@ func TestHouseholdsExportColumnsUnchanged(t *testing.T) {
 	for _, c := range households.Columns {
 		got = append(got, c.Field)
 	}
-	if want := []string{"cm_id", "mailing_title"}; !slices.Equal(got, want) {
+	// retired_at: OD-08 = (a) adds the "No longer in CampMinder since" column.
+	if want := []string{"cm_id", "mailing_title", "retired_at"}; !slices.Equal(got, want) {
 		t.Errorf("Households sheet columns = %v, want %v", got, want)
 	}
 }

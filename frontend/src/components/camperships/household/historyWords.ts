@@ -16,6 +16,7 @@ import type { ApiAidHistoryEntry, ApiAidHouseholdPage } from '../../../types/api
 import { costReasonLower } from '../kit/costReasons'
 import { formatShortDate } from '../kit/dates'
 import { formatMoney } from '../kit/money'
+import { retiredSinceDate } from '../../../utils/retired'
 import { codeWords } from '../requests/attention'
 import { formOwner } from './formsModel'
 import {
@@ -36,6 +37,8 @@ export interface HistoryLine {
   readonly date: string
   readonly parts: readonly LinePart[]
   readonly reason: string | null
+  /** A line the system wrote about the family rather than an action anyone took (OD-08's retired line): muted. */
+  readonly system?: boolean
 }
 
 export const lineText = (line: HistoryLine): string => line.parts.map((p) => p.text).join('')
@@ -44,6 +47,23 @@ const SYSTEM_ACTORS: Readonly<Record<string, string>> = {
   'system:intake': 'Intake',
   'system:ledger': 'Matched in CampMinder',
   'system:grant-placement': 'Grant placement',
+  // PERSON-RETIRE (OD-08): the nightly's stamp when CampMinder stopped returning a household.
+  'system:campminder': 'CampMinder',
+}
+
+/**
+ * The one entry that is not a log row (OD-08 = a, "the mix"): the server adds it at a household card's `retired_at`.
+ * It reads as an event, "Household no longer in CampMinder", never "<who> <did what>": nobody did it. A page of
+ * several households names which one.
+ */
+const isRetiredHousehold = (entry: ApiAidHistoryEntry) =>
+  entry.action === 'retired' && entry.entity === 'households'
+
+function retiredWords(page: ApiAidHouseholdPage, entry: ApiAidHistoryEntry): string {
+  const household = numberOf(entry.entity_id)
+  return multiHousehold(page) && household !== null
+    ? `${householdName(page, household)} no longer in CampMinder`
+    : 'Household no longer in CampMinder'
 }
 
 const firstWord = (text: string) => text.trim().split(/\s+/)[0] ?? ''
@@ -389,6 +409,17 @@ export function historyLines(page: ApiAidHouseholdPage): HistoryLine[] {
     if (isShare(entry) && sameShareOp(entry, history[i - 1])) return
     const person = formUsed(entry)
     if (person !== null && sameFormOp(entry, history[i - 1])) return
+    if (isRetiredHousehold(entry)) {
+      lines.push({
+        key: `retired:${entry.entity_id}:${String(i)}`,
+        // The mark's own day (camp time, with its year): the stamp can land in a later year than the season.
+        date: retiredSinceDate(entry.at),
+        parts: [plain(retiredWords(page, entry))],
+        reason: null,
+        system: true,
+      })
+      return
+    }
     const who = whoWords(entry.actor, names)
     let parts: LinePart[]
     if (person !== null) {

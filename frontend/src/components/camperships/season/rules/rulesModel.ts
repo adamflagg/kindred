@@ -765,3 +765,16 @@ export function changeWords(
   if (!isCellValue(change.before) || !isCellValue(change.after)) return `${where}: changed`
   return `${where}: ${show(change.before)} → ${show(change.after)}`
 }
+
+/**
+ * The season's sessions the Rules editor offers a program, in the names map's order (PERSON-RETIRE, OD-08 "the
+ * mix"): a session CampMinder no longer returns is not offered, unless a program already lists it, so it can still be
+ * unchecked and keeps its name.
+ */
+export function offeredSessionIds(
+  seasonIds: Iterable<number>,
+  retired: ReadonlySet<number>,
+  claimed: ReadonlySet<number>
+): number[] {
+  return [...seasonIds].filter((id) => !retired.has(id) || claimed.has(id))
+}

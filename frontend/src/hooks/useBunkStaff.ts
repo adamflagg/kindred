@@ -24,12 +24,15 @@ import type {
   CampSessionsResponse,
   BunksResponse,
 } from '../types/pocketbase-types'
+import { isRetired } from '../utils/retired'
 import { isAgSession } from '../utils/sessionTypePredicates'
 
 export interface BunkStaffInfo {
   name: string
   personId: string
   status?: string
+  /** The person's `retired_at` (OD-08 = a), only when CampMinder no longer returns them: the name wears the mark. */
+  retiredAt?: string
 }
 
 export function useBunkStaff(year: number) {
@@ -47,7 +50,10 @@ export function useBunkStaff(year: number) {
         })
 
       // Build person PB ID → display name + CM ID + status
-      const personPBIDToInfo = new Map<string, { name: string; cmId: string; status?: string }>()
+      const personPBIDToInfo = new Map<
+        string,
+        { name: string; cmId: string; status?: string; retiredAt?: string }
+      >()
       const staffPersonPBIDs: string[] = []
 
       for (const record of staffRecords) {
@@ -65,6 +71,8 @@ export function useBunkStaff(year: number) {
           name: displayName,
           cmId: String(person.cm_id),
           status: record.status,
+          // OD-08: a past season's counselor CampMinder no longer returns keeps the row, marked; nothing filtered.
+          ...(isRetired(person.retired_at) ? { retiredAt: person.retired_at } : {}),
         })
       }
 
@@ -125,6 +133,7 @@ export function useBunkStaff(year: number) {
           name: info.name,
           personId: info.cmId,
           ...(info.status ? { status: info.status } : {}),
+          ...(info.retiredAt !== undefined ? { retiredAt: info.retiredAt } : {}),
         }
 
         const existing = bunkStaffMap.get(key)

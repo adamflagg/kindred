@@ -30,6 +30,8 @@ import {
 import type { EnhancedBunkRequest } from '../hooks/camper/useAllBunkRequests'
 import { emptyCamperSatisfaction, type SatisfactionEntry } from '../types/satisfaction'
 import { buildSatisfactionLookup } from '../utils/satisfactionLookup'
+import { isRetired } from '../utils/retired'
+import { RetiredMark } from './camperships/kit/RetiredMark'
 
 // Import extracted UI components
 import {
@@ -199,6 +201,7 @@ function CamperDetailBody({
         allSessionNames={allSessionNames}
         journeyCounts={journeyCounts}
         isAdultProgram={isAdultProgram}
+        retiredAt={person?.retired_at}
       />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -422,6 +425,12 @@ export default function CamperDetail() {
                 <p className="text-muted-foreground mt-2 text-lg">
                   Person ID: {displayPerson.cm_id}
                 </p>
+                {/* PERSON-RETIRE (OD-08): a person CampMinder no longer returns is marked here too. */}
+                {person && isRetired(person.retired_at) && (
+                  <div className="mt-2">
+                    <RetiredMark retiredAt={person.retired_at} />
+                  </div>
+                )}
               </div>
             </div>
           </div>

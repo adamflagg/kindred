@@ -4707,6 +4707,12 @@ export type DrilldownAttendee = {
    * Caregiver names as stored in parent_names: the household's mailing-title order (CSV only, decision 44)
    */
   caregivers?: Array<string>
+  /**
+   * Retired At
+   *
+   * When CampMinder stopped returning this person (owner ruling OD-08 = (a)): the PocketBase date as stored, for the CSV's "No longer in CampMinder since" column; "" while live. The row stays in the list, so the list still adds up to its bar, and wears no chip (owner, 2026-12-08)
+   */
+  retired_at?: string
 }
 
 /**
@@ -5803,6 +5809,10 @@ export type FormPersonOut = {
    * Last Name
    */
   last_name: string
+  /**
+   * Retired At
+   */
+  retired_at?: string
 }
 
 /**
@@ -7701,6 +7711,11 @@ export type HistoryEffectOut = {
  *
  * One aid_change_log row about the page's requests, applications, corrections, commitments or links
  * (main spec §14.4); intake's own rows carry the actor system:intake. The screen writes the line (D49).
+ *
+ * One entry is not a log row: a household card's household that CampMinder stopped returning (owner ruling OD-08 =
+ * (a)) adds a system line, "Household no longer in CampMinder", at its `retired_at`, in time order among the rest:
+ * action "retired", entity "households", entity_id the household's CampMinder id, actor "system:campminder",
+ * request_id None, reason and operation_id "", before and after None.
  */
 export type HistoryEntryOut = {
   /**
@@ -8030,6 +8045,10 @@ export type HouseholdAdultOut = {
    * Is Guardian
    */
   is_guardian: boolean
+  /**
+   * Retired At
+   */
+  retired_at?: string
 }
 
 /**
@@ -8100,6 +8119,10 @@ export type HouseholdCardOut = {
    * Label Tiebreak
    */
   label_tiebreak?: string
+  /**
+   * Retired At
+   */
+  retired_at?: string
 }
 
 /**
@@ -8306,6 +8329,10 @@ export type HouseholdGrantRowOut = {
    * True when the household band counts this grant (same rule as the band: it counts, its funder is outside, and it sits on at least one included request, i.e. live and not cancelled, so a grant on a withdrawn or duplicate request is left out). The band counts per request share: a grant split over an included and an excluded request reads true, and only its share on the included request is in the band
    */
   in_band: boolean
+  /**
+   * Camper Retired At
+   */
+  camper_retired_at?: string
 }
 
 /**
@@ -8703,6 +8730,10 @@ export type HouseholdPageLinkOut = {
    * Label Tiebreak
    */
   label_tiebreak?: string
+  /**
+   * Retired At
+   */
+  retired_at?: string
 }
 
 /**
@@ -8811,6 +8842,10 @@ export type HouseholdRequestOut = {
    * Form Submitted At
    */
   form_submitted_at?: string
+  /**
+   * Camper Retired At
+   */
+  camper_retired_at?: string
 }
 
 /**
@@ -21730,6 +21765,10 @@ export type WeekendSessionSummary = {
    */
   male_only?: boolean
   /**
+   * Retired At
+   */
+  retired_at?: string
+  /**
    * Housing Synced At
    */
   housing_synced_at?: string
@@ -22443,6 +22482,10 @@ export type HouseholdRequestOutWritable = {
    * Form Submitted At
    */
   form_submitted_at?: string
+  /**
+   * Camper Retired At
+   */
+  camper_retired_at?: string
 }
 
 /**

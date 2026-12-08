@@ -844,3 +844,56 @@ describe('Correct… opens in the answers column (owner bug B30)', () => {
     expect(form.closest('.w-0.min-w-full')).not.toBeNull()
   })
 })
+
+// PERSON-RETIRE (owner ruling OD-08 = a, "the mix"): the household page is read, not chosen from, so a household
+// CampMinder no longer returns opens as before and says so under the band's title (the mock's hero mark).
+describe('AidHouseholdPage: a household CampMinder no longer returns (OD-08)', () => {
+  const STAMP = '2026-11-03 18:00:00.000Z'
+  const band = () => screen.getByRole('heading', { level: 1 }).closest('.rounded-xl') as HTMLElement
+
+  it('marks the band of a one-household page, on its dark hero', () => {
+    const base = householdPage()
+    result = {
+      data: { ...base, households: base.households.map((h) => ({ ...h, retired_at: STAMP })) },
+      isLoading: false,
+      error: null,
+    }
+    renderAt('/aid/households/1000001')
+    const mark = within(band()).getByTestId('retired-mark')
+    expect(mark).toHaveTextContent('No longer in CampMinder since Nov 3, 2026')
+    expect(mark.className).toMatch(/bg-white/)
+  })
+
+  it('marks a retired adult by name in the band when the household itself is live', () => {
+    const base = householdPage()
+    result = {
+      data: {
+        ...base,
+        households: base.households.map((h) => ({
+          ...h,
+          adults_by_role: [
+            {
+              cm_id: 1000020,
+              name: 'Samuel Johnson',
+              role: 1,
+              role_label: 'Adult 1',
+              is_guardian: true,
+              retired_at: STAMP,
+            },
+          ],
+        })),
+      },
+      isLoading: false,
+      error: null,
+    }
+    renderAt('/aid/households/1000001')
+    expect(within(band()).getByTestId('retired-mark').parentElement).toHaveTextContent(
+      /Samuel Johnson/
+    )
+  })
+
+  it('leaves a live household’s band unmarked', () => {
+    renderAt('/aid/households/1000001')
+    expect(within(band()).queryByTestId('retired-mark')).not.toBeInTheDocument()
+  })
+})

@@ -191,7 +191,9 @@ export function MetricsSessionProvider({ children }: { children: ReactNode }) {
     return activeSessionTypes.join(',')
   }, [activeSessionTypes])
 
-  // Split sessions into camp (main/embedded only), quest, and teen groups
+  // Split sessions into camp (main/embedded only), quest, and teen groups. A session CampMinder no longer returns
+  // (PERSON-RETIRE, OD-08) stays in these: Staff Analysis and Bunk Retention date and order their columns from
+  // `campSessions`, and the data pages read them. MetricsSessionSelector hides a retired one where it draws options.
   const campSessions = useMemo(() => {
     return sortSessionsByDate(sessions.filter(isMainOrEmbedded))
   }, [sessions])

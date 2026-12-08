@@ -85,6 +85,7 @@ describe('useSessionList', () => {
         name: 'Session 2',
         year: 2026,
         attendee_count: 0,
+        retired_at: '',
       },
     ])
   })
@@ -106,8 +107,22 @@ describe('useSessionList', () => {
     const { result } = renderHook(() => useSessionList(), { wrapper: createWrapper() })
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
     expect(result.current.data).toEqual([
-      { id: 'sess1', cm_id: 1000001, name: 'Session 1', year: 2026, attendee_count: 2 },
-      { id: 'sess2', cm_id: 1000002, name: 'Session 2', year: 2026, attendee_count: 1 },
+      {
+        id: 'sess1',
+        cm_id: 1000001,
+        name: 'Session 1',
+        year: 2026,
+        attendee_count: 2,
+        retired_at: '',
+      },
+      {
+        id: 'sess2',
+        cm_id: 1000002,
+        name: 'Session 2',
+        year: 2026,
+        attendee_count: 1,
+        retired_at: '',
+      },
     ])
   })
 
@@ -138,5 +153,31 @@ describe('useSessionList', () => {
     const { result } = renderHook(() => useSessionList(), { wrapper: createWrapper() })
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
     expect(result.current.data?.[0]?.attendee_count).toBe(0)
+  })
+
+  // PERSON-RETIRE (OD-08 "the mix"): this list is also Pre-validate's cm_id -> name lookup, so it keeps a session
+  // CampMinder no longer returns and carries its stamp. The pickers that draw it hide a retired one (scan on #3431).
+  it('keeps a retired session and carries its retired_at', async () => {
+    const sessionsGetFullList = vi.fn().mockResolvedValue([
+      { id: 's1', cm_id: 1000001, name: 'Session 1', year: 2026, retired_at: '' },
+      {
+        id: 's2',
+        cm_id: 1000002,
+        name: 'Session 2',
+        year: 2026,
+        retired_at: '2026-11-30 00:00:00.000Z',
+      },
+    ])
+    mockCollection.mockImplementation((name: string) => ({
+      getFullList: name === 'camp_sessions' ? sessionsGetFullList : vi.fn().mockResolvedValue([]),
+    }))
+    const { result } = renderHook(() => useSessionList(), { wrapper: createWrapper() })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    const callArg = sessionsGetFullList.mock.calls[0]?.[0] as { filter?: string } | undefined
+    expect(callArg?.filter).not.toContain('retired_at')
+    expect(result.current.data?.map((s) => [s.cm_id, s.retired_at])).toEqual([
+      [1000001, ''],
+      [1000002, '2026-11-30 00:00:00.000Z'],
+    ])
   })
 })

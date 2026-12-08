@@ -53,6 +53,10 @@ class HouseholdAdultOut(BaseModel):
     role: int
     role_label: str
     is_guardian: bool
+    # Owner ruling OD-08 = (a): when CampMinder stopped returning this adult's persons record, the PocketBase date the
+    # nightly stamped, as stored ("No longer in CampMinder since <date>"); "" while live. A mark only: nothing on the
+    # page is filtered by it.
+    retired_at: str = ""
 
 
 class HouseholdCardOut(BaseModel):
@@ -87,6 +91,10 @@ class HouseholdCardOut(BaseModel):
     adults_by_role: list[HouseholdAdultOut] = Field(default_factory=list)
     label: str = ""
     label_tiebreak: str = ""
+    # Owner ruling OD-08 = (a): when CampMinder stopped returning the household (its households row for the season), the
+    # PocketBase date the nightly stamped, as stored ("No longer in CampMinder since <date>"); "" while live. A mark
+    # only: nothing on the page is filtered by it.
+    retired_at: str = ""
 
 
 class HouseholdTotalsOut(BaseModel):
@@ -185,6 +193,10 @@ class HouseholdRequestOut(BaseModel):
     answers_source: Literal["", "google_form"] = ""
     own_answers: list[AnswerOut] | None = None
     form_submitted_at: str = ""
+    # Owner ruling OD-08 = (a): when CampMinder stopped returning the request's camper (row.person_cm_id), the
+    # PocketBase date the nightly stamped, as stored ("No longer in CampMinder since <date>"); "" while live, and for a
+    # household-level request with no camper. A mark only: nothing on the page is filtered by it.
+    camper_retired_at: str = ""
 
 
 class FormPersonOut(BaseModel):
@@ -193,6 +205,10 @@ class FormPersonOut(BaseModel):
     person_cm_id: int
     first_name: str
     last_name: str
+    # Owner ruling OD-08 = (a): when CampMinder stopped returning this person, the PocketBase date the nightly stamped,
+    # as stored ("No longer in CampMinder since <date>"); "" while live. A mark only: nothing on the page is filtered by
+    # it.
+    retired_at: str = ""
 
 
 class IncomeOut(BaseModel):
@@ -211,7 +227,12 @@ class IncomeOut(BaseModel):
 
 class HistoryEntryOut(BaseModel):
     """One aid_change_log row about the page's requests, applications, corrections, commitments or links
-    (main spec §14.4); intake's own rows carry the actor system:intake. The screen writes the line (D49)."""
+    (main spec §14.4); intake's own rows carry the actor system:intake. The screen writes the line (D49).
+
+    One entry is not a log row: a household card's household that CampMinder stopped returning (owner ruling OD-08 =
+    (a)) adds a system line, "Household no longer in CampMinder", at its `retired_at`, in time order among the rest:
+    action "retired", entity "households", entity_id the household's CampMinder id, actor "system:campminder",
+    request_id None, reason and operation_id "", before and after None."""
 
     at: datetime
     action: str
@@ -235,6 +256,11 @@ class HouseholdGrantRowOut(GrantRowOut):
         "over an included and an excluded request reads true, and only its share on the included request is in "
         "the band"
     )
+    # Owner ruling OD-08 = (a): when CampMinder stopped returning the row's camper (person_cm_id), the PocketBase date
+    # the nightly stamped, as stored ("No longer in CampMinder since <date>"); "" while live, and for a row naming no
+    # camper. Named camper_ so it never reads as the grant's own state (a grantor has a retired_at too). A mark only:
+    # nothing on the page is filtered by it.
+    camper_retired_at: str = ""
 
 
 class HouseholdPageLinkOut(HouseholdLinkRow):
@@ -250,6 +276,10 @@ class HouseholdPageLinkOut(HouseholdLinkRow):
     adults_by_role: list[HouseholdAdultOut] = Field(default_factory=list)
     label: str = ""
     label_tiebreak: str = ""
+    # Owner ruling OD-08 = (a): when CampMinder stopped returning the linked household (its households row for the
+    # season), the PocketBase date the nightly stamped, as stored ("No longer in CampMinder since <date>"); "" while
+    # live. A mark only: nothing on the page is filtered by it.
+    retired_at: str = ""
 
 
 class HouseholdPageResponse(BaseModel):

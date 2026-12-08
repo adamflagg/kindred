@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { Link } from 'react-router'
 import { useQuery, useQueries } from '@tanstack/react-query'
 import { format, isBefore, isAfter, isWithinInterval, startOfDay } from 'date-fns'
@@ -22,6 +23,7 @@ import { filterToEnrolled } from '../utils/enrollment'
 import { getFormattedSessionName } from '../utils/sessionDisplay'
 import { getCampNameShort } from '../config/branding'
 import { isMainSession, isEmbeddedSession } from '../utils/sessionTypePredicates'
+import { liveOnly } from '../utils/retired'
 import type {
   AttendeesResponse,
   PersonsResponse,
@@ -448,7 +450,7 @@ export default function SessionList() {
 
   // Query sessions
   const {
-    data: sessions = [],
+    data: allSessions = [],
     isLoading,
     error,
   } = useQuery({
@@ -462,6 +464,11 @@ export default function SessionList() {
     },
     enabled: !!user,
   })
+  // A session CampMinder no longer returns is not drawn (PERSON-RETIRE, OD-08 "the mix": this page is where staff
+  // choose a session). Filtered here, not in the read: ['sessions', year] is shared with Post-check, Scenario
+  // Comparison and Process Requests, which resolve sessions from it. Each card's AG children stay unfiltered: they
+  // are counts, not choices.
+  const sessions = useMemo(() => liveOnly(allSessions), [allSessions])
 
   // Fetch statistics for each session
   const statisticsQueries = useQueries({
@@ -698,7 +705,7 @@ export default function SessionList() {
               <SessionGroupRows
                 key={group.main.id}
                 group={group}
-                allSessions={sessions}
+                allSessions={allSessions}
                 status="upcoming"
               />
             ))}
@@ -717,7 +724,7 @@ export default function SessionList() {
               <SessionGroupRows
                 key={group.main.id}
                 group={group}
-                allSessions={sessions}
+                allSessions={allSessions}
                 status="in-progress"
               />
             ))}
@@ -736,7 +743,7 @@ export default function SessionList() {
               <SessionGroupRows
                 key={group.main.id}
                 group={group}
-                allSessions={sessions}
+                allSessions={allSessions}
                 status="completed"
               />
             ))}

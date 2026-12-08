@@ -23,6 +23,12 @@ export interface MetricsSession {
   session_type: 'main' | 'embedded' | 'quest' | 'scit' | 'tli'
   start_date: string
   end_date: string
+  /**
+   * '' while CampMinder still returns the session (PERSON-RETIRE). Kept, not filtered: this list also maps a picked
+   * session onto another year and orders Session Flow, which are history. The picker groups in
+   * MetricsSessionContext hide a retired one. Optional so a hand-built session reads live.
+   */
+  retired_at?: string
 }
 
 /**
@@ -50,6 +56,8 @@ export function useMetricsSessions(year: number) {
         session_type: s.session_type as 'main' | 'embedded' | 'quest' | 'scit' | 'tli',
         start_date: s.start_date,
         end_date: s.end_date,
+        // A read can leave the field out (an older record, a trimmed fixture): that reads live.
+        retired_at: (s.retired_at as string | undefined) ?? '',
       }))
 
       // Gate teen sessions to only those overlapping the summer main-session window.

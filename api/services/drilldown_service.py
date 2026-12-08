@@ -23,6 +23,7 @@ from api.services.extractors import (
 )
 from api.services.waitlist_service import DECLINED_STATUSES
 from api.utils.location_label import person_city_state_for_display
+from api.utils.retired import retired_at
 from api.utils.session_metrics import (
     DEFAULT_SUMMER_SESSION_TYPES as SUMMER_SESSION_TYPES,
 )
@@ -246,6 +247,9 @@ class DrilldownService:
             row.zip = household.postal_code if household else None
             row.household_cm_id = household.cm_id if household else None
             row.caregivers = _caregiver_names(person)
+            # OD-08 = (a): a past season's list keeps a person CampMinder stopped returning, and its CSV says since
+            # when. It never drops them, and the row wears no chip (owner, 2026-12-08).
+            row.retired_at = retired_at(person)
         return rows
 
     async def _cohort_session_ids(self, year: int, session_types: list[str] | None) -> set[int] | None:

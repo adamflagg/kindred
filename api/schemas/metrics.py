@@ -925,3 +925,9 @@ class DrilldownAttendee(BaseModel):
         default_factory=list,
         description="Caregiver names as stored in parent_names: the household's mailing-title order (CSV only, decision 44)",
     )
+    retired_at: str = Field(
+        "",
+        description="When CampMinder stopped returning this person (owner ruling OD-08 = (a)): the PocketBase date as "
+        'stored, for the CSV\'s "No longer in CampMinder since" column; "" while live. The row stays in the list, so '
+        "the list still adds up to its bar, and wears no chip (owner, 2026-12-08)",
+    )

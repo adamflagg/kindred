@@ -25,6 +25,8 @@ export interface StaffRetentionRow {
   personId: string
   name: string
   status?: string
+  /** When CampMinder stopped returning the counselor (OD-08 = a): the row stays and wears the mark. */
+  retiredAt?: string
   sessionData: Map<string, StaffSessionData> // sessionName -> data
   overallRetention: number // weighted avg by base_count
   totalBaseCount: number
@@ -60,6 +62,7 @@ export function buildStaffRetentionData(
     {
       name: string
       status?: string
+      retiredAt?: string
       entries: Array<{ sessionName: string; retention: RetentionBySessionBunk }>
     }
   >()
@@ -75,7 +78,12 @@ export function buildStaffRetentionData(
     for (const staff of staffList) {
       let entry = staffEntries.get(staff.personId)
       if (!entry) {
-        entry = { name: staff.name, ...(staff.status ? { status: staff.status } : {}), entries: [] }
+        entry = {
+          name: staff.name,
+          ...(staff.status ? { status: staff.status } : {}),
+          ...(staff.retiredAt !== undefined ? { retiredAt: staff.retiredAt } : {}),
+          entries: [],
+        }
         staffEntries.set(staff.personId, entry)
       }
       entry.entries.push({ sessionName, retention: retentionItem })
@@ -86,7 +94,7 @@ export function buildStaffRetentionData(
   const sessionsSet = new Set<string>()
   const staffRows: StaffRetentionRow[] = []
 
-  for (const [personId, { name, status, entries }] of staffEntries) {
+  for (const [personId, { name, status, retiredAt, entries }] of staffEntries) {
     const sessionData = new Map<string, StaffSessionData>()
     let totalBase = 0
     let totalReturned = 0
@@ -107,6 +115,7 @@ export function buildStaffRetentionData(
       personId,
       name,
       ...(status ? { status } : {}),
+      ...(retiredAt !== undefined ? { retiredAt } : {}),
       sessionData,
       overallRetention: totalBase > 0 ? totalReturned / totalBase : 0,
       totalBaseCount: totalBase,

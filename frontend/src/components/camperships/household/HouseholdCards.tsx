@@ -11,6 +11,7 @@ import {
   labelOf,
 } from './householdModel'
 import { HouseholdLabelText } from './HouseholdLabel'
+import { RetiredNote } from './RetiredNote'
 import { HH_HOUSEHOLD_CARD, HH_NOTE, stripeOf } from './householdStyles'
 
 /**
@@ -48,6 +49,8 @@ function HouseholdCard({ card, page }: { card: ApiAidHouseholdCard; page: ApiAid
       ) : (
         card.adults.length > 0 && <div className="mt-1 font-bold">{card.adults.join(' · ')}</div>
       )}
+      {/* OD-08: a household or adult CampMinder no longer returns is marked under the names, read only. */}
+      <RetiredNote retiredAt={card.retired_at} adults={card.adults_by_role} className="mt-1" />
       <div className={HH_NOTE}>{cardPlaceLine(card)}</div>
       {contact !== '' && <div className={HH_NOTE}>{contact}</div>}
       <div className="border-border mt-1.5 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 border-t pt-1.5">

@@ -9,6 +9,7 @@ interface RawSession {
   cm_id: number
   name: string
   year: number
+  retired_at?: string
 }
 
 interface RawAttendee {
@@ -21,12 +22,16 @@ export interface SessionListItem {
   name: string
   year: number
   attendee_count: number
+  /** '' while CampMinder still returns the session (PERSON-RETIRE, OD-08). */
+  retired_at: string
 }
 
 // The solver session list mirrors the bunking board's SessionList — only main +
 // embedded sessions, sorted by start_date then cm_id. AG sessions roll up into
 // their parent main session at solve time (the solver fetches the parent and
 // pulls its AG children via parent_id), so AG entries don't need their own row.
+// It is also Pre-validate's cm_id -> name lookup, so a session CampMinder no longer returns is KEPT and carries
+// its stamp; the solver debug pickers hide it where they draw options (PERSON-RETIRE, OD-08 "the mix").
 export function useSessionList() {
   const year = useYear()
   return useQuery<SessionListItem[]>({
@@ -54,6 +59,7 @@ export function useSessionList() {
         name: r.name,
         year: r.year,
         attendee_count: countsBySession[r.id] ?? 0,
+        retired_at: r.retired_at ?? '',
       }))
     },
   })

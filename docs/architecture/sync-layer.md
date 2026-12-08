@@ -505,6 +505,30 @@ nightly sync stops deleting what CampMinder stops returning.
 - A retire is counted as an update, not a deletion, so it does not raise the run's
   `deleted_count`.
 
+**What staff see.** `retired_at` is `''` for a live row, so every read decides for itself:
+
+- **Hidden where staff choose something**, and search says nothing about a hidden match: session
+  pickers and dropdowns (`liveOnly` in `frontend/src/utils/retired.ts`), the Camperships household
+  search and `/` jump index, bunk-request name matching (`PersonRepository`), the weekend switcher
+  and the Jotform admin tabs. A read of one record by id is never filtered, with one exception:
+  `PersonRepository`'s by-id lookups (`find_by_cm_id`, `bulk_find_by_cm_ids`) resolve a requester
+  or a named target for a match, so they never return a retired person. A list other screens
+  also look sessions up in stays whole and is filtered only where the options are drawn: the
+  weekend list (a retired weekend still opens from its link and is marked on the lander), the
+  sessions cache, Analytics' session groups, the solver session list and last year's sessions in
+  Populate from previous year. Aid rules validation does not ask staff to group or price a
+  retired session or its AG sessions.
+- **Marked where staff read what happened**, with the kit's `RetiredMark` ("No longer in CampMinder
+  since <date>", camp-time day): the camper page header (whose CampMinder link becomes "Not in
+  CampMinder"), the Camperships household page (households, adults, form owners, request and grant
+  rows, and a "no longer in CampMinder" history line from `system:campminder`), the weekends list,
+  and Staff Analysis. The board's camper panel, the camper journey and the analytics drill-down rows
+  wear no mark (owner, 2026-12-08); the panel's CampMinder link still becomes "Not in CampMinder", and
+  the drill-down CSV has a "No longer in CampMinder since" column. The Google Sheets export has the
+  same column on its persons, households and sessions tabs.
+- **Never filtered:** metrics, Staff Analysis counts and retention read retired rows as before, so
+  no past number moves. This summer's bunking board and the solver are unaffected.
+
 ### Financial transactions: rolling seasons and the one-off backfill
 
 The daily cron's `financial_transactions` re-syncs seasons **N−1, N and N+1** around

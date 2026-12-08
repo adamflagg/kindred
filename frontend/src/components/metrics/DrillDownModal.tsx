@@ -35,6 +35,7 @@ import { GROUP_ROW_BAND } from '../camperships/kit/kitStyles'
 import { groupByHousehold, householdCountWords } from './householdGroups'
 import { GenderFallbackLine } from './genderIdentityNotes'
 import { genderDisplayName } from '../camperships/kit/genderIdentity'
+import { isRetired, retiredSinceDate } from '../../utils/retired'
 import type { DrilldownAttendee, DrilldownFilter, DrilldownSession } from '../../types/metrics'
 
 /** Get display session name: comma-joined if multi-session, fallback to single session_name. */
@@ -495,6 +496,11 @@ export function DrillDownModal({
       ['Years at Camp', (a) => a.years_at_camp ?? ''],
       ['Status', (a) => a.status],
       ['Returning', (a) => (a.is_returning ? 'Yes' : isRetentionDrilldown ? 'DNR' : 'No')],
+      // OD-08: the day CampMinder stopped returning the camper, on camp time; blank while live.
+      [
+        'No longer in CampMinder since',
+        (a) => (isRetired(a.retired_at) ? retiredSinceDate(a.retired_at ?? '') : ''),
+      ],
       // Grouped or not, every list's file has it (owner ruling #42).
       ['Household ID', (a) => a.household_cm_id ?? ''],
       ['Caregivers', (a) => (a.caregivers ?? []).join('; ')],

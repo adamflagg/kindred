@@ -7,6 +7,11 @@ camper it pays for, D26's both directions), an aid posting live or reversed that
 a line decided never aid is synced now, who-pays spec §5, but is no aid activity), or a grant commitment that
 isn't withdrawn (a withdrawn one is history, not a register row).
 Names follow the ledger and grants reads (household_display_name, person_display_name).
+
+A retired household (its households row for the season: api.utils.retired) is left out, and a retired camper is not
+listed (name, id, or the parents their record names), with nothing said about either: owner ruling OD-08 = (a) hides a
+retired record wherever staff choose one. A live household whose only camper is retired is still listed: its aid
+activity is real, and the household itself is what the jump box opens.
 """
 
 from __future__ import annotations
@@ -24,6 +29,7 @@ from api.services.financial_aid_ledger_service import aid_lines, household_displ
 from api.services.financial_aid_repository import FinancialAidRepository
 from api.services.financial_aid_requesters import FaContact, requester_resolver
 from api.services.lodging_repository import STABLE_SORT
+from api.utils.retired import is_retired
 
 
 @dataclass(frozen=True)
@@ -107,8 +113,12 @@ class JumpIndexService:
         resolve = requester_resolver(contacts)
         households = {_int(h.cm_id): h for h in households_raw}
         persons = {_int(p.cm_id): p for p in persons_raw}
+        retired = {p for p, person in persons.items() if is_retired(person)}
         rows = []
-        for household, people in campers_of.items():
+        for household, touched in campers_of.items():
+            if is_retired(households.get(household)):
+                continue
+            people = touched - retired
             campers = sorted(people - {0})
             camper_names = [person_display_name(persons[p]) if p in persons else "" for p in campers]
             parents = _parents(persons[p] for p in campers if p in persons)

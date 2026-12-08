@@ -45,6 +45,7 @@ import {
 import type { WeekendStatus } from '../components/weekend'
 import { getCampNameShort } from '../config/branding'
 import { useCurrentYear } from '../hooks/useCurrentYear'
+import { RetiredMark } from '../components/camperships/kit/RetiredMark'
 import { useWeekendSummary } from '../hooks/useWeekendRoster'
 import type { RosterCountSummary, WeekendSession } from '../types/lodging'
 import { sessionName } from '../utils/sessionName'
@@ -224,6 +225,13 @@ function WeekendRow({
                 CANCELLED
               </span>
             )}
+            {/* OD-08: CampMinder no longer returns this weekend. Listed and marked, not
+                hidden: only the weekend switcher hides it. A deliberate divergence from
+                summer's SessionList, which hides a retired session: this lander already
+                badges rather than hides a cancelled weekend (header comment, #2092), and a
+                retired weekend still holds lodging rows and a deep link that must resolve
+                (owner-approved in the first scan of #3431). */}
+            <RetiredMark retiredAt={session.retired_at} />
           </div>
           <div className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
             {dates.length > 0 && (

@@ -62,6 +62,7 @@ from api.services.jotform_queue import (
 )
 from api.services.jotform_repository import JotformRepository
 from api.services.lodging_cache_warm import reads_depending_on, schedule_lodging_warm
+from api.utils.retired import is_retired
 
 _MATCH_STATUSES: dict[str, MatchStatus] = {
     "auto": "auto",
@@ -231,8 +232,16 @@ class JotformAdminService:
     def __init__(self, repository: JotformRepository) -> None:
         self.repository = repository
 
-    async def build_forms(self, year: int) -> JotformFormsResponse:
-        sessions = await self.repository.fetch_jotform_sessions(year)
+    async def build_forms(self, year: int, *, keep_cm_id: int | None = None) -> JotformFormsResponse:
+        """The admin's one tab per weekend. A retired weekend (CampMinder stopped returning it: api.utils.retired) has
+        no tab: owner ruling OD-08 = (a) hides a retired record wherever staff choose one. The queue still names it
+        (build_queue reads every session, since a filing's weekend is history). `keep_cm_id` keeps that one weekend
+        even if retired: save_form answers with the row it just wrote, which a sync may have retired meanwhile."""
+        sessions = [
+            s
+            for s in await self.repository.fetch_jotform_sessions(year)
+            if not is_retired(s) or int(s.cm_id) == keep_cm_id
+        ]
         forms = await self.repository.fetch_forms(year)
         submissions = await self.repository.fetch_submissions(year)
         counts = Counter(str(s.form) for s in submissions)
@@ -278,7 +287,8 @@ class JotformAdminService:
         form, so the card cannot send it) keeps its staff pick, so the next
         pull flags it again instead of it quietly becoming "chose none"."""
         sessions = await self.repository.fetch_jotform_sessions(year)
-        if not any(int(s.cm_id) == session_cm_id for s in sessions):
+        # A retired weekend has no tab (build_forms), so a form is never saved for one: refused as not found.
+        if not any(int(s.cm_id) == session_cm_id and not is_retired(s) for s in sessions):
             raise JotformNotFoundError(
                 f"No adult weekend or Adult Reg session with CampMinder id {session_cm_id} in {year}"
             )
@@ -352,7 +362,7 @@ class JotformAdminService:
             clear_definition=repointed,
         )
         _roster_changed(year)
-        forms = await self.build_forms(year)
+        forms = await self.build_forms(year, keep_cm_id=session_cm_id)
         return next(row for row in forms.rows if row.session_cm_id == session_cm_id)
 
     async def build_queue(

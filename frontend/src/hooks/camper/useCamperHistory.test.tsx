@@ -490,3 +490,34 @@ describe('useCamperHistory', () => {
     ])
   })
 })
+
+// PERSON-RETIRE (owner ruling OD-08 = a, "the mix"): the camper journey wears no "No longer in CampMinder since" chip;
+// the owner ruled on the before/after shots (2026-12-08) "i dont think we need the chip on the camper journey". So a
+// current-year row built from an attendee whose session is retired carries no stamp, and reads like any other row.
+describe('useCamperHistory retired sessions (OD-08)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockUseCamperJourney.mockImplementation(() => ({
+      rows: [],
+      currentYearParentRows: [],
+      counts: { summers: 0, familyWeekends: 0, adultWeekends: 0 },
+      isLoading: false,
+      error: null,
+      teenCabinsByWeekend: new Map(),
+      adultCabinsByWeekend: new Map(),
+      familyCabinsByWeekend: new Map(),
+    }))
+    mockFetchParentMainSessions.mockResolvedValue(new Map())
+  })
+
+  it('builds a retired session’s current-year row like a live one, with no stamp', async () => {
+    const camper = currentCamper({ sessionCmId: 600, sessionType: 'embedded', name: 'Session 3b' })
+    ;(camper.expand as unknown as { session: Record<string, unknown> }).session['retired_at'] =
+      '2026-09-14 18:00:00.000Z'
+    const { result } = renderHook(() => useCamperHistory(8000101, YEAR, camper, [camper]), {
+      wrapper: createWrapper(),
+    })
+    await waitFor(() => expect(result.current.camperHistory).toHaveLength(1))
+    expect(Object.keys(result.current.camperHistory[0] ?? {})).not.toContain('sessionRetiredAt')
+  })
+})
