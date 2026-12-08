@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"os"
 	"strings"
 	"testing"
 
@@ -59,7 +60,11 @@ func TestMirrorTextCapsHoldTheLongestMeasuredAnswer(t *testing.T) {
 }
 
 func TestMirrorTextCapsMigrationNeverLowersACap(t *testing.T) {
-	up := readAidMigrationUp(t, textCapsMigration)
+	raw, err := os.ReadFile(textCapsMigration)
+	if err != nil {
+		t.Fatal(err)
+	}
+	up := string(raw)
 	if strings.Contains(up, "options:") {
 		t.Error("uses an options wrapper, which PocketBase v0.23 ignores silently")
 	}

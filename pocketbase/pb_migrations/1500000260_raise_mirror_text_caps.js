@@ -161,6 +161,6 @@ migrate((app) => {
     }
     app.save(collection);
   }
-}, (app) => {
+}, (_app) => {
   // Intentionally empty: see the header.
 });
