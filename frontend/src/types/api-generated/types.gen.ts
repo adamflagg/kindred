@@ -12013,6 +12013,10 @@ export type PartyAdult = {
    * Adult Reg
    */
   adult_reg?: boolean
+  /**
+   * Person Cm Id
+   */
+  person_cm_id?: number
 }
 
 /**

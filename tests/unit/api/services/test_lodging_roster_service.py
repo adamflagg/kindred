@@ -1321,6 +1321,7 @@ class TestAdultRegOnFamilyBoard:
         assert joined.adult_reg is True
         assert joined.adult_number == 3
         assert joined.age == 68.0
+        assert joined.person_cm_id == 1000050
         assert party.party_size == 4
         repo.fetch_adult_reg_attendees.assert_awaited_once_with(2026, 1000001)
 
@@ -1345,6 +1346,12 @@ class TestAdultRegOnFamilyBoard:
         assert [a.adult_reg for a in party.adults] == [False, True]
         # Olivia + Liam (slots) + Emma (child): the slot is flagged, not added.
         assert party.party_size == 3
+        # The slot came from the family form, which has no age: the matched
+        # adult's own CampMinder age is copied onto it, as an added adult has.
+        assert party.adults[1].age == 68.0
+        # Their own id rides along, so the panel reads THEIR needs text.
+        assert party.adults[1].person_cm_id == 1000050
+        assert party.adults[0].person_cm_id == 0
 
     @pytest.mark.asyncio
     async def test_adult_reg_adult_typed_by_legal_name_counts_once(self) -> None:
@@ -1409,6 +1416,7 @@ class TestAdultRegOnFamilyBoard:
         assert party.party_size == 1
         assert party.display_name == "Olivia Chen"
         assert party.is_returning is True
+        assert [a.person_cm_id for a in party.adults] == [1000060]
         assert party.unit_code == "ridge-a"
         assert roster.counts.parties_total == 1
 
@@ -1438,6 +1446,7 @@ class TestAdultRegOnFamilyBoard:
         assert party.children == []
         assert [a.display_name for a in party.adults] == ["Emma Garcia", "Samuel Garcia"]
         assert all(a.adult_reg for a in party.adults)
+        assert [a.person_cm_id for a in party.adults] == [1000070, 1000071]
         assert party.share.eligibility == "not_asked"
         assert party.unit_code == "ridge-a"
 

@@ -848,6 +848,10 @@ class PartyAdult(BaseModel):
     age: float | None = None
     # This adult registered on the paired Adult Reg form (OD-52).
     adult_reg: bool = False
+    # An Adult Reg adult's own CampMinder id (OD-52), so the panel reads THEIR
+    # needs text by person, never the household medical row. 0 for a
+    # family-form adult, whose slot is typed by hand and carries no id.
+    person_cm_id: int = 0
 
 
 class PartyChild(BaseModel):

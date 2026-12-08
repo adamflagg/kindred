@@ -4025,8 +4025,11 @@ class LodgingRosterService:
                     None,
                 )
                 if slot is not None:
-                    # Typed into a slot too: one adult, flagged, one bed.
+                    # Typed into a slot too: one adult, flagged, one bed. The
+                    # family form has no age, so the person's own is copied on.
                     slot.adult_reg = True
+                    slot.person_cm_id = person_cm_id
+                    slot.age = _f(person, "age") or slot.age
                 else:
                     family_party.adults.append(
                         PartyAdult(
@@ -4034,6 +4037,7 @@ class LodgingRosterService:
                             display_name=name,
                             age=_f(person, "age") or None,
                             adult_reg=True,
+                            person_cm_id=person_cm_id,
                         )
                     )
                     family_party.party_size += 1
@@ -4071,8 +4075,9 @@ class LodgingRosterService:
                             display_name=_person_display_name(person),
                             age=_f(person, "age") or None,
                             adult_reg=True,
+                            person_cm_id=cm_id,
                         )
-                        for index, (person, _) in enumerate(group, start=1)
+                        for index, (person, cm_id) in enumerate(group, start=1)
                     ],
                     children=[],
                     party_size=len(group),
@@ -4100,6 +4105,7 @@ class LodgingRosterService:
                             display_name=_person_display_name(person),
                             age=_f(person, "age") or None,
                             adult_reg=True,
+                            person_cm_id=person_cm_id,
                         )
                     ],
                     party_size=1,
