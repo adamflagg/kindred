@@ -433,9 +433,12 @@ describe('DrillDownModal — group by household (PR 6b)', () => {
       renderModal(ENROLLED)
       fireEvent.click(screen.getByRole('button', { name: /download csv/i }))
       const [header, emma, riley] = lastCsv()
-      expect(header?.endsWith(',Returning,Household ID,Caregivers')).toBe(true)
-      expect(emma?.endsWith(',No,5001,Sarah Johnson')).toBe(true)
-      expect(riley?.endsWith(',No,,')).toBe(true)
+      expect(
+        header?.endsWith(',Returning,No longer in CampMinder since,Household ID,Caregivers')
+      ).toBe(true)
+      // OD-08's column is blank for a live camper.
+      expect(emma?.endsWith(',No,,5001,Sarah Johnson')).toBe(true)
+      expect(riley?.endsWith(',No,,,')).toBe(true)
     })
 
     it('retention: the same column', () => {

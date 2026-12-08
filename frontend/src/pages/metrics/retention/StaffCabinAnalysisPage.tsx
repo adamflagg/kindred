@@ -26,6 +26,7 @@ import { getRetentionCellColor } from '../../../utils/retentionColors'
 import { buildSessionDateLookup, compareByDateThenName } from '../../../utils/sessionUtils'
 import { TableExportButtons } from '../../../components/metrics/TableExportButtons'
 import { csvFilename } from '../../../components/metrics/exportFilename'
+import { RetiredMark } from '../../../components/camperships/kit/RetiredMark'
 
 type SortField = 'name' | 'overall'
 type SortDir = 'asc' | 'desc'
@@ -243,6 +244,12 @@ export default function StaffCabinAnalysisPage() {
                           </>
                         ) : (
                           row.name
+                        )}
+                        {/* OD-08: a counselor CampMinder no longer returns keeps the row, marked. */}
+                        {row.retiredAt !== undefined && (
+                          <div className="mt-0.5 font-normal">
+                            <RetiredMark retiredAt={row.retiredAt} />
+                          </div>
                         )}
                       </th>
                       {sortedSessions.map((session) => {

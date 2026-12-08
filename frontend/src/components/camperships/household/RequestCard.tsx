@@ -11,6 +11,8 @@ import type { AidView } from '../kit/asOf'
 import { Money } from '../kit/MoneyText'
 import { AttentionChip } from '../kit/NeedsAttentionCell'
 import { ConfirmationState, HouseholdChip, OriginMark, StatusPill } from '../kit/Pills'
+import { RetiredMark } from '../kit/RetiredMark'
+import { isRetired } from '../../../utils/retired'
 import { addedByWords, originOf, originTitle, type OriginWords } from '../intake/intakeModel'
 import { toPlaceHref } from '../money/moneyTabs'
 import { TO_PLACE_STEP } from '../requests/attention'
@@ -230,9 +232,16 @@ export function RequestCard({
         <span className="text-muted-foreground">
           {`· ${row.session_name}${row.person_cm_id > 0 ? ' ·' : ''}`}
         </span>
-        {row.person_cm_id > 0 && (
-          <CampMinderLink href={campMinderPersonUrl(row.person_cm_id, page.year)} label="Person" />
-        )}
+        {/* OD-08 mock: a camper CampMinder no longer returns has no CampMinder page, so the mark takes the link's place. */}
+        {row.person_cm_id > 0 &&
+          (isRetired(request.camper_retired_at) ? (
+            <RetiredMark retiredAt={request.camper_retired_at} />
+          ) : (
+            <CampMinderLink
+              href={campMinderPersonUrl(row.person_cm_id, page.year)}
+              label="Person"
+            />
+          ))}
         {stage && !row.cancellation && <StatusPill tone={stage.tone}>{stage.text}</StatusPill>}
         {statusWords !== null && <StatusPill tone="stone">{statusWords}</StatusPill>}
         {addition !== null && origin !== null && (

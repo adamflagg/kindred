@@ -9,6 +9,7 @@ import { useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import type { BunkStaffInfo } from '../../hooks/useBunkStaff'
 import { formatCount, formatRate } from '../../utils/numberFormat'
+import { RetiredMark } from '../camperships/kit/RetiredMark'
 
 interface RetentionInfo {
   returnedCount: number
@@ -94,6 +95,13 @@ export function BunkCellTooltip({
                     </>
                   ) : (
                     s.name
+                  )}
+                  {/* OD-08: a counselor CampMinder no longer returns stays listed, marked. */}
+                  {s.retiredAt !== undefined && (
+                    <>
+                      {' '}
+                      <RetiredMark retiredAt={s.retiredAt} />
+                    </>
                   )}
                 </li>
               )

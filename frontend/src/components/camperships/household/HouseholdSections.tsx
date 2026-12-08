@@ -11,6 +11,8 @@ import { AMBER_NOTE } from '../../admin/lodging/lodgingStyles'
 import { formatShortDate } from '../kit/dates'
 import { Money, ReversedAmount } from '../kit/MoneyText'
 import { HouseholdChip, StatusPill } from '../kit/Pills'
+import { RetiredMark } from '../kit/RetiredMark'
+import { isRetired } from '../../../utils/retired'
 import { codeWords } from '../requests/attention'
 import { programLabel } from '../requests/programLabel'
 import { historyLines } from './historyWords'
@@ -28,6 +30,7 @@ import {
 import { answerSetsOf, type OwnAnswerSet } from './answerSets'
 import { HouseholdLabelText } from './HouseholdLabel'
 import { IncomeFormBand } from './IncomeFormBand'
+import { RetiredNote } from './RetiredNote'
 import {
   HH_DIFF_DEL,
   HH_EYEBROW,
@@ -357,6 +360,12 @@ function Exceptions({
                 columns.map((column) => (
                   <th key={column.personCmId} className={FORM_TH}>
                     {column.head}
+                    {/* OD-08: the form's owner CampMinder no longer returns; the form still counts. */}
+                    {isRetired(column.retiredAt) && (
+                      <div className="mt-0.5 font-normal">
+                        <RetiredMark retiredAt={column.retiredAt} />
+                      </div>
+                    )}
                   </th>
                 ))
               )}
@@ -698,7 +707,15 @@ export function GrantsPostingsPanel({
                       grant.description
                     )}
                   </td>
-                  <td className={HH_TD}>{grantCamper(grant)}</td>
+                  <td className={HH_TD}>
+                    {grantCamper(grant)}
+                    {/* OD-08: the row's camper CampMinder no longer returns; the grant itself is unchanged. */}
+                    {isRetired(grant.camper_retired_at) && (
+                      <div className="mt-0.5">
+                        <RetiredMark retiredAt={grant.camper_retired_at} />
+                      </div>
+                    )}
+                  </td>
                   <td className={HH_TD}>
                     {grant.recorded_on ? formatShortDate(grant.recorded_on) : '—'}
                   </td>
@@ -811,6 +828,11 @@ export function LinksPanel({ page }: { page: ApiAidHouseholdPage }) {
             <li key={link.id} className="border-border border-b py-1 last:border-b-0">
               <HouseholdLabelText label={label} className="font-bold" />
               <span className={MUTED}> · {rest.join(' · ')}</span>
+              <RetiredNote
+                retiredAt={link.retired_at}
+                adults={link.adults_by_role}
+                className="mt-0.5"
+              />
             </li>
           )
         }
@@ -825,6 +847,12 @@ export function LinksPanel({ page }: { page: ApiAidHouseholdPage }) {
                 <span className={MUTED}> · {linkDetail(link)}</span>
               </>
             )}
+            {/* OD-08: a linked household CampMinder no longer returns stays listed, marked. */}
+            <RetiredNote
+              retiredAt={link.retired_at}
+              adults={link.adults_by_role}
+              className="mt-0.5"
+            />
           </li>
         )
       })}
@@ -846,7 +874,7 @@ export function HistoryPanel({ page }: { page: ApiAidHouseholdPage }) {
           <div
             key={line.key}
             data-testid="history-line"
-            className="border-border/60 flex items-baseline gap-2 border-b py-[3px] text-[12.5px] last:border-b-0"
+            className={`border-border/60 flex items-baseline gap-2 border-b py-[3px] text-[12.5px] last:border-b-0${line.system === true ? 'text-muted-foreground italic' : ''}`}
           >
             <span>
               {line.parts.map((part, i) =>

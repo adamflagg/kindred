@@ -35,6 +35,8 @@ import { GROUP_ROW_BAND } from '../camperships/kit/kitStyles'
 import { groupByHousehold, householdCountWords } from './householdGroups'
 import { GenderFallbackLine } from './genderIdentityNotes'
 import { genderDisplayName } from '../camperships/kit/genderIdentity'
+import { RetiredMark } from '../camperships/kit/RetiredMark'
+import { isRetired, retiredSinceDate } from '../../utils/retired'
 import type { DrilldownAttendee, DrilldownFilter, DrilldownSession } from '../../types/metrics'
 
 /** Get display session name: comma-joined if multi-session, fallback to single session_name. */
@@ -155,6 +157,26 @@ function enrollmentRows(a: DrilldownAttendee): DrilldownAttendee[] {
     session_cm_id: s.session_cm_id,
     sessions: [s],
   }))
+}
+
+/**
+ * OD-08: the marks for the row's sessions CampMinder no longer returns, under the Session cell. A row of one session
+ * needs only the mark; a row of several names which, since the mark's words do not.
+ */
+function RetiredSessionMarks({ attendee }: { attendee: DrilldownAttendee }) {
+  const sessions = attendee.sessions ?? []
+  const retired = sessions.filter((s) => isRetired(s.retired_at))
+  if (retired.length === 0) return null
+  return (
+    <>
+      {retired.map((s) => (
+        <div key={s.session_cm_id} className="mt-1 flex items-center gap-1.5">
+          {sessions.length > 1 && <span>{sessionName(s.session_name, undefined, 'short')}</span>}
+          <RetiredMark retiredAt={s.retired_at} />
+        </div>
+      ))}
+    </>
+  )
 }
 
 /** The kit's footnote mark (CS_SUP), in the primary button's own ink. */
@@ -495,6 +517,11 @@ export function DrillDownModal({
       ['Years at Camp', (a) => a.years_at_camp ?? ''],
       ['Status', (a) => a.status],
       ['Returning', (a) => (a.is_returning ? 'Yes' : isRetentionDrilldown ? 'DNR' : 'No')],
+      // OD-08: the day CampMinder stopped returning the camper, on camp time; blank while live.
+      [
+        'No longer in CampMinder since',
+        (a) => (isRetired(a.retired_at) ? retiredSinceDate(a.retired_at ?? '') : ''),
+      ],
       // Grouped or not, every list's file has it (owner ruling #42).
       ['Household ID', (a) => a.household_cm_id ?? ''],
       ['Caregivers', (a) => (a.caregivers ?? []).join('; ')],
@@ -580,6 +607,12 @@ export function DrillDownModal({
         {attendee.is_returning && (
           <span className="bg-primary/10 text-primary ml-1.5 rounded px-1 py-0.5 text-xs">R</span>
         )}
+        {/* OD-08 mock: a past season's camper CampMinder no longer returns keeps the row, marked under the name. */}
+        {isRetired(attendee.retired_at) && (
+          <div className="mt-1 font-normal">
+            <RetiredMark retiredAt={attendee.retired_at} />
+          </div>
+        )}
       </td>
       <td className="text-foreground px-4 py-3 text-center whitespace-nowrap">
         {attendee.grade ?? '—'}
@@ -614,7 +647,10 @@ export function DrillDownModal({
             : attendee.city
           : '—'}
       </td>
-      <td className="text-foreground px-4 py-3 whitespace-nowrap">{getSessionDisplay(attendee)}</td>
+      <td className="text-foreground px-4 py-3 whitespace-nowrap">
+        {getSessionDisplay(attendee)}
+        <RetiredSessionMarks attendee={attendee} />
+      </td>
       {isWaitlistDrilldown && (
         <td
           className="text-foreground max-w-[180px] truncate px-4 py-3"

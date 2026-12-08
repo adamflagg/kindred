@@ -31,7 +31,6 @@ export const mockSession = (overrides?: Partial<Session>): Session => ({
   is_residential: true,
   parent_id: 0,
   session_group: '',
-  retired_at: '',
   sort_order: 0,
   start_grade_id: 0,
   retired_at: '',

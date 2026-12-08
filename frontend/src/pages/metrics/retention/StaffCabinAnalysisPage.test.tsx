@@ -709,3 +709,32 @@ describe('StaffCabinAnalysisPage', () => {
     })
   })
 })
+
+// PERSON-RETIRE (owner ruling OD-08 = a, "the mix"): a counselor CampMinder no longer returns keeps their row in this
+// past season's table (no count moves) and wears the kit's mark under the name.
+describe('StaffCabinAnalysisPage: a counselor CampMinder no longer returns (OD-08)', () => {
+  it('keeps the row and marks the name; a live counselor is unmarked', () => {
+    ;(useStaffRetentionData as Mock).mockReturnValue({
+      staffRows: [
+        makeRow({ personId: '1', name: 'Alex Rivera', overallRetention: 0.5 }),
+        makeRow({
+          personId: '2',
+          name: 'Jordan Lee',
+          overallRetention: 0.4,
+          retiredAt: '2026-11-03 18:00:00.000Z',
+        }),
+      ],
+      sessions: ['Session 2'],
+      bunkStaff: new Map(),
+      isLoading: false,
+      error: null,
+    })
+    renderPage()
+    const jordan = screen.getByRole('rowheader', { name: /Jordan Lee/ })
+    expect(within(jordan).getByTestId('retired-mark')).toHaveTextContent(
+      'No longer in CampMinder since Nov 3, 2026'
+    )
+    const alex = screen.getByRole('rowheader', { name: /Alex Rivera/ })
+    expect(within(alex).queryByTestId('retired-mark')).not.toBeInTheDocument()
+  })
+})
