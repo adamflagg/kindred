@@ -1094,3 +1094,197 @@ def test_review3_money_on_a_positional_share_is_unexplained() -> None:
     _grant(after, 9002)["requests"][0]["offsets"] = "round"
     report = diff_snapshots(before, after, allow=ALL_RULES)
     assert _paths(report.unexplained) == {"seasons/2026/register/grants[ledger|9002|]/requests[#0]/offsets"}
+
+
+# --- Fix round 4 --------------------------------------------------------------------------------------------------
+
+_HH_GRANT_9002: dict[str, Any] = {
+    "kind": "ledger",
+    "transaction_cm_id": 9002,
+    "commitment_id": "",
+    "household_cm_id": 5002,
+    "person_cm_id": 0,
+    "session_cm_id": 1000201,
+    "funder_type": "incentive",
+    "amount": 150.0,
+    "in_band": False,
+    "requests": [{"request_id": "req00000000002b", "amount": 150.0}],
+}
+
+
+def _with_household_grant(snap: dict[str, Any]) -> dict[str, Any]:
+    _season(snap)["households"]["5002"]["grants"] = [copy.deepcopy(_HH_GRANT_9002)]
+    return snap
+
+
+def test_review4_s1_an_old_incentive_line_resplit_between_its_requests_is_unexplained() -> None:
+    # The reviewer's probe: the line's money moves between two requests it sat on before. §8 changes what the grant
+    # does to the family's price, never how it is split, so a share's amount may not move.
+    before, after = _base(), _base()
+    _grant(before, 9002)["requests"] = [
+        {"request_id": "req00000000002b", "amount": 100.0, "offsets": "incentive"},
+        {"request_id": "req00000000003c", "amount": 50.0, "offsets": "incentive"},
+    ]
+    _grant(after, 9002)["requests"] = [
+        {"request_id": "req00000000002b", "amount": 50.0, "offsets": "round"},
+        {"request_id": "req00000000003c", "amount": 100.0, "offsets": "round"},
+    ]
+    report = diff_snapshots(before, after, allow=ALL_RULES)
+    assert _paths(report.unexplained) == {
+        "seasons/2026/register/grants[ledger|9002|]/requests[req00000000002b]/amount",
+        "seasons/2026/register/grants[ledger|9002|]/requests[req00000000003c]/amount",
+    }
+
+
+def test_review4_row_fields_of_an_old_incentive_line_other_than_its_type_are_unexplained() -> None:
+    # The register row's money and ids are not what §8 moves: only its type and its shares' offsets are.
+    cases: dict[str, Any] = {
+        "amount": 999.0,
+        "person_cm_id": 1000003,  # absent before: an added field
+        "household_cm_id": 5003,
+        "session_cm_id": 1000202,
+        "counts": False,
+        "grantor_key": "community_fund_a",
+        "description": "outside",  # even the one value the type field may take, on another field
+    }
+    for name, value in cases.items():
+        after = _base()
+        _grant(after, 9002)[name] = value
+        report = diff_snapshots(_base(), after, allow=ALL_RULES)
+        assert _paths(report.unexplained) == {f"seasons/2026/register/grants[ledger|9002|]/{name}"}, name
+
+
+def test_review4_an_old_incentive_line_type_may_only_become_outside() -> None:
+    after = _base()
+    _grant(after, 9002)["funder_type"] = "camp"
+    assert _paths(diff_snapshots(_base(), after, allow=ALL_RULES).unexplained) == {
+        "seasons/2026/register/grants[ledger|9002|]/funder_type"
+    }
+
+
+def test_review4_an_old_incentive_register_row_appearing_or_going_is_unexplained() -> None:
+    gone = _base()
+    _season(gone)["register"]["grants"] = [
+        g for g in _season(gone)["register"]["grants"] if g["transaction_cm_id"] != 9002
+    ]
+    report = diff_snapshots(_base(), gone, allow=ALL_RULES)
+    assert "seasons/2026/register/grants[ledger|9002|]" in _paths(report.unexplained)
+    camper = _base()
+    _season(camper)["register"]["needs_camper"] = [{"grant": copy.deepcopy(_grant(camper, 9002)), "candidates": []}]
+    report = diff_snapshots(_base(), camper, allow=ALL_RULES)
+    assert "seasons/2026/register/needs_camper[ledger|9002|]" in _paths(report.unexplained)
+
+
+def test_review4_needs_camper_grant_money_of_an_old_incentive_line_is_unexplained() -> None:
+    before = _base()
+    _season(before)["register"]["needs_camper"] = [{"grant": copy.deepcopy(_grant(before, 9002)), "candidates": []}]
+    after = copy.deepcopy(before)
+    _season(after)["register"]["needs_camper"][0]["grant"]["amount"] = 999.0
+    assert _paths(diff_snapshots(before, after, allow=ALL_RULES).unexplained) == {
+        "seasons/2026/register/needs_camper[ledger|9002|]/grant/amount"
+    }
+
+
+def test_review4_household_page_grant_row_fields_other_than_in_band_and_type_are_unexplained() -> None:
+    for name, value in (("amount", 999.0), ("person_cm_id", 1000003), ("session_cm_id", 1000202), ("counts", True)):
+        before, after = _with_household_grant(_base()), _with_household_grant(_base())
+        _season(after)["households"]["5002"]["grants"][0][name] = value
+        report = diff_snapshots(before, after, allow=ALL_RULES)
+        assert _paths(report.unexplained) == {f"seasons/2026/households/5002/grants[ledger|9002|]/{name}"}, name
+    # A household-page share's amount is the same split as the register's: it may not move either.
+    before, after = _with_household_grant(_base()), _with_household_grant(_base())
+    _season(after)["households"]["5002"]["grants"][0]["requests"][0]["amount"] = 999.0
+    assert _paths(diff_snapshots(before, after, allow=ALL_RULES).unexplained) == {
+        "seasons/2026/households/5002/grants[ledger|9002|]/requests[req00000000002b]/amount"
+    }
+    # in_band may only turn on: the band now counts the grant, never stops counting it.
+    before, after = _with_household_grant(_base()), _with_household_grant(_base())
+    _season(before)["households"]["5002"]["grants"][0]["in_band"] = True
+    _season(after)["households"]["5002"]["grants"][0]["in_band"] = False
+    assert _paths(diff_snapshots(before, after, allow=ALL_RULES).unexplained) == {
+        "seasons/2026/households/5002/grants[ledger|9002|]/in_band"
+    }
+
+
+def test_review4_a_request_card_without_an_old_incentive_share_is_unexplained() -> None:
+    # The reviewer's probe: on an old-incentive household, a request the line never sat on gains grants. The card is
+    # keyed by its request, and only the line's own before requests may move.
+    before, after = _base(), _base()
+    for snap in (before, after):
+        _season(snap)["households"]["5002"]["requests"].append(
+            {"row": {"request_id": "req00000000004d", "total_decided": 0.0}, "grants": 0.0}
+        )
+    _row_card = next(
+        c for c in _season(after)["households"]["5002"]["requests"] if c["row"]["request_id"] == "req00000000004d"
+    )
+    _row_card["grants"] = 80.0
+    assert _paths(diff_snapshots(before, after, allow=ALL_RULES).unexplained) == {
+        "seasons/2026/households/5002/requests[req00000000004d]/grants"
+    }
+
+
+def test_review4_a_net_totals_row_of_another_description_in_the_household_is_unexplained() -> None:
+    # Net totals rows are keyed household|description|…: only the old-incentive description's row may change type,
+    # and only to an outside grant that does not count toward the budget.
+    def rows(incentive: tuple[str, bool], other: str) -> list[dict[str, Any]]:
+        return [
+            {
+                "posting_household_cm_id": 5002,
+                "effective_source_key": key,
+                "program": "family_camp",
+                "attributed_person_cm_id": 0,
+                "attributed_session_cm_id": 1000201,
+                "funder_type": ft,
+                "counts_toward_budget": budget,
+            }
+            for key, ft, budget in (
+                ("family_weekend_match", *incentive),
+                ("community_fund_a", other, False),
+            )
+        ]
+
+    def unexplained(after_rows: list[dict[str, Any]]) -> set[str]:
+        before, after = _base(), _base()
+        _season(before)["net_totals"] = {"rows": rows(("incentive", False), "unknown")}
+        _season(after)["net_totals"] = {"rows": after_rows}
+        return _paths(diff_snapshots(before, after, allow=ALL_RULES).unexplained)
+
+    row = "seasons/2026/net_totals/rows[5002|{}|family_camp|0|1000201]/{}"
+    # Another description of the same household reading as outside: not the old-incentive description's row.
+    assert unexplained(rows(("incentive", False), "outside")) == {row.format("community_fund_a", "funder_type")}
+    # The old-incentive description's row may not become the camp's, nor count toward the budget.
+    assert unexplained(rows(("camp", False), "unknown")) == {row.format("family_weekend_match", "funder_type")}
+    assert unexplained(rows(("incentive", True), "unknown")) == {
+        row.format("family_weekend_match", "counts_toward_budget")
+    }
+    # Its row reading as an outside grant is §8.
+    assert unexplained(rows(("outside", False), "unknown")) == set()
+
+
+def test_review4_an_old_incentive_line_in_outside_grants_lines_may_only_be_added_whole() -> None:
+    before, after = _base(), _base()
+    _season(before)["money_ledger_lines"] = {"outside_grants": {"amount": 300.0, "lines": []}}
+    _season(after)["money_ledger_lines"] = {
+        "outside_grants": {"amount": 450.0, "lines": [{"transaction_cm_id": 9002, "amount": 150.0}]}
+    }
+    _allowed_only_by("old-incentive-type", before, after)
+    moved = copy.deepcopy(after)
+    _season(moved)["money_ledger_lines"]["outside_grants"]["lines"][0]["amount"] = 999.0
+    assert _paths(diff_snapshots(after, moved, allow=ALL_RULES).unexplained) == {
+        "seasons/2026/money_ledger_lines/outside_grants/lines[9002]/amount"
+    }
+
+
+def test_review4_the_genuine_section_8_move_still_passes() -> None:
+    # The old-incentive line now offsets its request: its type and its share's offset words move on the register,
+    # the household page counts it in the band, and the family share on the household and on its request card falls.
+    before, after = _with_household_grant(_base()), _with_household_grant(_base())
+    g = _grant(after, 9002)
+    g["funder_type"] = "outside"
+    g["requests"][0].update(offsets="round", round=1, round_amount=800.0)
+    hh = _season(after)["households"]["5002"]
+    hh["grants"][0]["in_band"] = True
+    hh["grants"][0]["funder_type"] = "outside"
+    hh["totals"].update(grants=150.0, family_share=1050.0, grants_applied=150.0, grants_beyond_owed=0.0)
+    hh["requests"][0].update(grants=150.0, grants_applied=150.0, grants_beyond_owed=0.0)
+    _allowed_only_by("old-incentive-type", before, after)

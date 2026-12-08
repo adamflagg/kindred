@@ -152,12 +152,18 @@ class AllowRule:
 
 _S: Final = r"seasons/(?P<season>\d{4})"
 _ROW_KEY_LINE: Final = r"\[[^|\]]*\|(?P<{g}>\d+)\|[^\]]*\]"  # a register-row key "kind|<transaction>|<commitment>"
-# Inside an old-incentive line's row, nothing under `requests` is explained but a share's money and offset fields, and
-# only on a share named by a request the line's BEFORE register row sat on. So a share joining, leaving or moving to
-# another request (a changed request_id or request field, or shares that fall back to positional `#n` keys) stays
-# UNEXPLAINED: that is the code under test choosing its own scope.
-_NOT_A_SHARE: Final = r"(?!.*/requests(?:[\[/]|$))(/.*)?"
-_SHARE_MONEY: Final = r"(/grant)?/requests\[(?P<share>[^#\]][^\]]*)\]/(amount|offsets|round|round_amount)"
+# An old-incentive line's row may change only in the fields §8's type switch itself moves, each named here; the row
+# itself, its amount, its person, household, session, grantor, counts and request ids never. The fields:
+# - funder_type, and only to "outside": the type switch itself (the register shows the sync's stamped copy, which PR 2
+#   is not expected to move; if a re-stamp moves it, the only allowed value is the one §8 names);
+# - a share's offsets / round / round_amount (the register's grants, Needs a camper and Waiting copies, `/grant`): the
+#   words saying which round the grant now lowers. A share's `amount` is how the grant is split across its requests
+#   (api/schemas/financial_aid_grants.py RequestShareOut), which §8 does not move. Only on a share named by a request
+#   the line's BEFORE register row sat on (never positional `#n`), so a share joining, leaving or moving stays
+#   UNEXPLAINED;
+# - in_band on the household page, and only to True: the band now counts the grant (counts_as_outside reads side).
+_LINE_TYPE: Final = r"(/grant)?/funder_type"
+_SHARE_OFFSET: Final = r"(/grant)?/requests\[(?P<share>[^#\]][^\]]*)\]/(offsets|round|round_amount)"
 _OUTSIDE_GRANTS: Final = r"(outside_grants|outside_grants_requests(/(families|requests))?)"
 _ATTRIBUTION: Final = (
     r"(attributed_session_cm_id|attributed_person_cm_id|attribution_level|attribution_method|program_family|request_id"
@@ -171,7 +177,9 @@ RULES: Final[dict[str, AllowRule]] = {
             name="old-incentive-type",
             why=(
                 "§8: lines whose fund had the old 'incentive' funder type now read as outside grants, so their register "
-                "rows and offsets, their households' Family Camp shares and grants, the Ledger's Outside grants column, "
+                "rows' type (to outside only) and their shares' offset words (never a share's amount: how a grant is "
+                "split across its requests does not move), the household page's in_band for them (on only), their "
+                "requests' cards and their households' Family Camp shares and grants, the Ledger's Outside grants column, "
                 "the below-the-line outside grants of the pools their requests sit in, This week's 'Outside grants in' "
                 "and the late full-coverage line (for their requests only) move. No award moves: not the grid, not the "
                 "camp award's below-the-line part (outside_budget), not held money, not Remaining, not the season's "
@@ -179,16 +187,19 @@ RULES: Final[dict[str, AllowRule]] = {
             ),
             paths=(
                 PathRule(
-                    _S + r"/register/(grants|needs_camper|waiting)" + _ROW_KEY_LINE.format(g="line") + _NOT_A_SHARE
+                    _S + r"/register/(grants|needs_camper|waiting)" + _ROW_KEY_LINE.format(g="line") + _LINE_TYPE,
+                    after_in=("outside",),
                 ),
                 PathRule(
-                    _S + r"/register/(grants|needs_camper|waiting)" + _ROW_KEY_LINE.format(g="line") + _SHARE_MONEY
+                    _S + r"/register/(grants|needs_camper|waiting)" + _ROW_KEY_LINE.format(g="line") + _SHARE_OFFSET
                 ),
                 PathRule(
-                    _S + r"/households/(?P<household>\d+)/grants" + _ROW_KEY_LINE.format(g="line") + _NOT_A_SHARE,
+                    _S + r"/households/(?P<household>\d+)/grants" + _ROW_KEY_LINE.format(g="line") + r"/funder_type",
+                    after_in=("outside",),
                 ),
                 PathRule(
-                    _S + r"/households/(?P<household>\d+)/grants" + _ROW_KEY_LINE.format(g="line") + _SHARE_MONEY,
+                    _S + r"/households/(?P<household>\d+)/grants" + _ROW_KEY_LINE.format(g="line") + r"/in_band",
+                    after_in=(True,),
                 ),
                 PathRule(
                     _S
@@ -200,16 +211,27 @@ RULES: Final[dict[str, AllowRule]] = {
                     + r"/households/(?P<household>\d+)/totals/(grants|family_share|grants_applied|grants_beyond_owed)"
                 ),
                 PathRule(
-                    _S + r"/households/(?P<household>\d+)/requests\[[^\]]+\]/(grants|grants_applied|grants_beyond_owed)"
+                    _S
+                    + r"/households/(?P<household>\d+)/requests\[(?P<request>[^\]]+)\]"
+                    + r"/(grants|grants_applied|grants_beyond_owed)"
                 ),
                 PathRule(_S + r"/budget/pools\[(?P<pool>[^\]]+)\]/below/" + _OUTSIDE_GRANTS),
                 PathRule(_S + r"/budget/total/below/" + _OUTSIDE_GRANTS),
                 PathRule(_S + r"/budget/outside_grants_off_requests"),
                 PathRule(_S + r"/money_ledger/rows\[(?P<household>\d+)\]/outside_grants"),
                 PathRule(_S + r"/money_ledger/outside_grants"),
-                PathRule(_S + r"/money_ledger_lines/outside_grants/(amount|lines\[(?P<line>\d+)\](/.*)?)"),
+                PathRule(_S + r"/money_ledger_lines/outside_grants/amount"),
+                # the line joins the Outside grants column's lines whole; a field of a line already there never moves
+                PathRule(_S + r"/money_ledger_lines/outside_grants/lines\[(?P<line>\d+)\]", added_only=True),
+                # net totals rows are keyed household|description|…: only the old-incentive description's own row
                 PathRule(
-                    _S + r"/net_totals/rows\[(?P<household>\d+)\|[^\]]*\]/(funder_type|counts_toward_budget)",
+                    _S + r"/net_totals/rows\[(?P<household>\d+)\|(?P<description>[^|\]]*)\|[^\]]*\]/funder_type",
+                    after_in=("outside",),
+                ),
+                PathRule(
+                    _S
+                    + r"/net_totals/rows\[(?P<household>\d+)\|(?P<description>[^|\]]*)\|[^\]]*\]/counts_toward_budget",
+                    after_in=(False,),
                 ),
                 PathRule(_S + r"/today/casework\[late_full_coverage\]/request_ids\[(?P<request>[^\]]+)\]"),
                 PathRule(_S + r"/today/casework\[late_full_coverage\]/(items|families)"),
@@ -222,6 +244,7 @@ RULES: Final[dict[str, AllowRule]] = {
                 "request": "incentive_request",
                 "pool": "incentive_pool",
                 "share": "incentive_request",
+                "description": "incentive_description",
             },
             needs_scope="incentive_line",
         ),
@@ -511,6 +534,7 @@ def _scopes(before: Mapping[str, Any], after: Mapping[str, Any]) -> Scopes:
         "incentive_household",
         "incentive_request",
         "incentive_pool",
+        "incentive_description",
         "orphan_posting",
         "added_not_aid_posting",
         "not_aid_name",
@@ -543,6 +567,7 @@ def _scopes(before: Mapping[str, Any], after: Mapping[str, Any]) -> Scopes:
         scopes["incentive_household"][year] = frozenset(households)
         scopes["incentive_request"][year] = frozenset(requests)
         scopes["incentive_pool"][year] = frozenset(pools)
+        scopes["incentive_description"][year] = frozenset(_effective_key(postings[t]) for t in lines)
         scopes["orphan_posting"][year] = frozenset(t for t, p in postings.items() if _effective_key(p) in orphan_desc)
         after_postings: Mapping[str, Mapping[str, Any]] = after_seasons.get(year, {}).get("postings", {})
         scopes["added_not_aid_posting"][year] = frozenset(
