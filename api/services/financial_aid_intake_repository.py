@@ -493,7 +493,8 @@ class FinancialAidIntakeRepository:
             CAMP_SESSIONS,
             {
                 "filter": f"year = {year}",
-                "fields": "id,cm_id,name,session_type,start_date,end_date,parent_id",
+                "fields": "id,cm_id,name,session_type,start_date,end_date,parent_id,expand.session_group.cm_id",
+                "expand": "session_group",
                 "sort": STABLE_SORT,
             },
         )
@@ -505,6 +506,7 @@ class FinancialAidIntakeRepository:
                 _str(getattr(r, "start_date", "")),
                 _str(getattr(r, "end_date", "")),
                 _int(getattr(r, "parent_id", 0)),
+                _int(getattr(_expanded(r, "session_group"), "cm_id", 0)),
             )
             for r in rows
         ]

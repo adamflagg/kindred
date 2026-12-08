@@ -183,6 +183,31 @@ async def test_fetch_sessions_carries_an_ag_sessions_parent() -> None:
     assert "parent_id" in handle.get_full_list.call_args.kwargs["query_params"]["fields"]
 
 
+@pytest.mark.asyncio
+async def test_fetch_sessions_carries_its_session_groups_campminder_id() -> None:
+    """OD-15: a season with no rules of its own links a session to the rules season's by CampMinder session group.
+    The relation holds a per-season record id, so the row carries the group's CampMinder id; none is 0."""
+    handle = MagicMock()
+    handle.get_full_list.return_value = [
+        SimpleNamespace(
+            cm_id=1000101,
+            name="Session 2",
+            session_type="main",
+            start_date="",
+            end_date="",
+            expand={"session_group": SimpleNamespace(cm_id=9001)},
+        ),
+        SimpleNamespace(cm_id=1000999, name="Odd One", session_type="other", start_date="", end_date="", expand={}),
+    ]
+    pb = MagicMock()
+    pb.collection.return_value = handle
+    grouped, alone = await FinancialAidIntakeRepository(pb).fetch_sessions(2028)
+    assert (grouped.group_cm_id, alone.group_cm_id) == (9001, 0)
+    params = handle.get_full_list.call_args.kwargs["query_params"]
+    assert params["expand"] == "session_group"
+    assert "expand.session_group.cm_id" in params["fields"]
+
+
 def _rules_row(version: int, approved: tuple[SectionName, ...]) -> SimpleNamespace:
     status = initial_status()
     for name in approved:

@@ -49,7 +49,7 @@ from tests.unit.api.services.decisions_fakes import (
 from tests.unit.api.services.development_fakes import FakeDevelopmentStore, FixtureSource, went
 from tests.unit.api.services.financial_aid_fakes import SESSIONS, YEAR, intake_rules
 from tests.unit.api.services.reports_fakes import FakeReportsStore, report_season
-from tests.unit.bunking.financial_aid.fixtures import with_lever
+from tests.unit.bunking.financial_aid.fixtures import with_lever, with_levers
 
 pytestmark = pytest.mark.asyncio
 
@@ -1424,3 +1424,171 @@ async def test_a_dated_column_reads_a_reversal_on_its_camp_day_not_its_utc_date(
     )
     assert grant_money([line], found, as_of=date(2026, 12, 31)) == ()
     assert len(grant_money([line], found, as_of=date(2026, 12, 30))) == 1
+
+
+# --- OD-15 (owner 2026-12-08, "C"): a season with no rules of its own groups ITS OWN sessions by its rules season's ---
+# The rules list programs by their own season's session ids only (no session types), so a session of the borrowing
+# season with another CampMinder id finds its program through the rules season's sessions: the same session group and
+# type, else the same type, else the same program family. Sessions there that disagree on the pool, or on being open
+# to aid, link nothing.
+
+SUMMER_GROUP, QUEST_GROUP, TEEN_GROUP, FAMILY_GROUP, BMITZVAH_GROUP = 9001, 9002, 9003, 9004, 9005
+ADULT_GROUP, RETREAT_GROUP = 9006, 9007
+
+
+def _rules_season_sessions() -> list[SessionRow]:
+    """The rules season's sessions, each in its CampMinder session group."""
+    groups = {
+        "main": SUMMER_GROUP,
+        "embedded": SUMMER_GROUP,
+        "ag": SUMMER_GROUP,
+        "quest": QUEST_GROUP,
+        "scit": TEEN_GROUP,
+        "family": FAMILY_GROUP,
+        "bmitzvah": BMITZVAH_GROUP,
+    }
+    sessions = [replace(s, group_cm_id=groups.get(s.session_type, 0)) for s in SESSIONS]
+    return [
+        *(
+            replace(s, group_cm_id=RETREAT_GROUP if s.cm_id == 1000402 else ADULT_GROUP)
+            if s.session_type == "adult"
+            else s
+            for s in sessions
+        ),
+        SessionRow(1000109, "Peak Quest", "quest", group_cm_id=QUEST_GROUP),
+        SessionRow(1000302, "Hebrew 1", "hebrew", group_cm_id=BMITZVAH_GROUP),
+    ]
+
+
+def _ids_only_rules() -> AidRules:
+    """The rules season's rules as approved rules are written: every program by session id, none by type. Both Quests
+    are camp_pool (one in Quest, one in Summer); the two adult weekends disagree (one open, one closed to aid)."""
+    return with_levers(
+        intake_rules(),
+        {
+            "programs.summer.session_types": [],
+            "programs.summer.session_cm_ids": [1000101, 1000102, 1000103, 1000104, 1000105, 1000109],
+            "programs.quest.session_types": [],
+            "programs.quest.session_cm_ids": [1000106],
+            "programs.teen.session_cm_ids": [1000107, 1000108],
+            "programs.adult_weekend.session_cm_ids": [1000401],
+            "programs.other.session_cm_ids": [1000402, 1000302],
+        },
+    )
+
+
+def _past_season() -> list[SessionRow]:
+    """A season before the rules season: some sessions kept their ids, others came back under new ones."""
+    return [
+        SessionRow(1000201, "Family Camp 3", "family", group_cm_id=FAMILY_GROUP),  # kept its id
+        SessionRow(2000101, "Session 2 (old name)", "main", group_cm_id=SUMMER_GROUP),  # group and type
+        SessionRow(2000106, "Canyon Quest", "quest"),  # no session group: by type
+        SessionRow(2000107, "Teen Leadership Institute", "tli", group_cm_id=TEEN_GROUP),  # no tli then: by family
+        SessionRow(2000201, "Winter Family Camp", "family", group_cm_id=FAMILY_GROUP),
+        SessionRow(2000401, "Adult Weekend C", "adult", group_cm_id=ADULT_GROUP),  # the open adult weekend's group
+        SessionRow(2000402, "Adult Weekend D", "adult"),  # by type alone the adult weekends disagree
+        SessionRow(2000302, "Hebrew 3", "hebrew", group_cm_id=BMITZVAH_GROUP),  # its counterpart is closed to aid
+        SessionRow(2000301, "B*Mitzvah Shabbaton", "bmitzvah", group_cm_id=BMITZVAH_GROUP),
+        SessionRow(2000999, "Odd One", "other"),  # nothing like it in the rules season
+    ]
+
+
+async def test_a_past_session_under_a_new_id_joins_the_pool_of_its_counterpart_in_the_rules_season() -> None:
+    found = grouping(_ids_only_rules(), _past_season(), counterparts=_rules_season_sessions())
+    assert found.by_session[1000201] == "weekend_pool"  # its own id, as before
+    assert found.by_session[2000101] == "camp_pool"  # renamed: same session group and type
+    assert found.by_session[2000106] == "camp_pool"  # same type (two programs, both camp_pool and open)
+    assert found.by_session[2000107] == "camp_pool"  # same program family (teen)
+    assert found.by_session[2000201] == "weekend_pool"
+    assert found.by_session[2000401] == "weekend_pool"  # its group settles what its type alone could not
+    assert found.by_session[2000301] == "bmitzvah_pool"
+    assert {g.key: g.kind for g in found.groups} == {
+        "camp_pool": "summer",
+        "weekend_pool": "families",
+        "bmitzvah_pool": "campers",
+    }
+
+
+async def test_a_past_session_whose_counterparts_disagree_or_do_not_exist_is_in_no_group() -> None:
+    found = grouping(_ids_only_rules(), _past_season(), counterparts=_rules_season_sessions())
+    assert 2000402 not in found.by_session  # one adult weekend open, one closed: no single answer
+    assert 2000999 not in found.by_session
+
+
+async def test_a_past_session_like_one_closed_to_aid_stays_out() -> None:
+    """Owner rule (item 28) holds through the link: the rules season's Hebrew session is in a program closed to aid,
+    so a past Hebrew session under a new id is too, and counts nowhere."""
+    found = grouping(_ids_only_rules(), _past_season(), counterparts=_rules_season_sessions())
+    assert 2000302 not in found.by_session
+    assert "bmitzvah" in found.by_family  # the open B*Mitzvah session still funds the family
+
+
+async def test_without_counterparts_a_session_is_resolved_by_the_rules_alone_exactly_as_before() -> None:
+    """A season with its own approved rules passes no counterparts: an unclaimed session stays out."""
+    found = grouping(_ids_only_rules(), _past_season())
+    assert set(found.by_session) == {1000201}
+
+
+class _SessionsByYear(FakeDecisionsStore):
+    """Sessions differ by season (FakeDecisionsStore answers every season alike)."""
+
+    def __init__(self, by_year: dict[int, list[SessionRow]]) -> None:
+        super().__init__()
+        self.by_year = by_year
+        self.sessions = by_year.get(YEAR, [])
+
+    async def fetch_sessions(self, year: int) -> list[SessionRow]:
+        return list(self.by_year.get(year, []))
+
+
+def _rules_only_for(years: set[int]) -> FakeRules:
+    rules = _RulesFrom(years)
+    rules.version = rules.first = approved(_ids_only_rules())
+    return rules
+
+
+def _renamed(session: SessionRow) -> SessionRow:
+    return replace(session, cm_id=session.cm_id + 2000000, name=f"{session.name} (new)")
+
+
+def _session_2_renamed() -> _SessionsByYear:
+    """2027's Session 2 came back under a new id (3000101); Emma's and Liam's requests are on it."""
+    season = [_renamed(s) if s.cm_id == 1000101 else s for s in _rules_season_sessions()]
+    store = _SessionsByYear({2026: _rules_season_sessions(), YEAR: season})
+    seeded = report_season()
+    store.requests = {k: replace(r, session_cm_id=3000101) for k, r in seeded.requests.items()}
+    store.events, store.change_log = seeded.events, seeded.change_log
+    return store
+
+
+async def test_a_report_year_on_borrowed_groups_places_its_new_sessions_by_their_counterparts() -> None:
+    """#53 + OD-15: 2027 follows 2026's groups until its own are approved. Session 2 came back under a new id; its
+    campers and their money join 2026's summer group instead of counting nowhere."""
+    store = _session_2_renamed()
+    development = _development(registrations=[went(EMMA, 1000001, 3000101), went(LIAM, 1000002, 3000101)])
+    out = await _service(development, store=store, fake_rules=_rules_only_for({2026})).development(YEAR)
+    assert _row(out, "total_awards", "camp_pool").values[-1] == 1500.0  # Emma's posted award
+    assert _row(out, "recipients", "camp_pool").values[-1] == 1.0  # Liam's award is decided, not given out
+    assert _row(out, "not_in_group_amount", None).values[-1] == 0.0
+
+
+async def test_a_report_year_with_its_own_rules_never_links_by_counterparts() -> None:
+    """2026 and later seasons with their own approved rules are unchanged: a session their rules don't claim stays
+    out, whatever an earlier season's sessions look like."""
+    store = _session_2_renamed()
+    development = _development(registrations=[went(EMMA, 1000001, 3000101), went(LIAM, 1000002, 3000101)])
+    out = await _service(development, store=store, fake_rules=_rules_only_for({2026, YEAR})).development(YEAR)
+    assert _row(out, "recipients", "camp_pool").values[-1] == 0.0
+    assert "groups_from" not in {n.figure for n in out.not_built}
+
+
+async def test_a_past_report_groups_its_own_renamed_sessions_into_the_next_approved_seasons_pools() -> None:
+    """A past season (2025) borrows 2026's groups (#3284). Every 2025 session came back under a new id, so 2026's
+    rules claim none of them; linked by their 2026 counterparts the pools keep their kinds (summer, families)."""
+    store = _SessionsByYear({2026: _rules_season_sessions(), 2025: [_renamed(s) for s in _rules_season_sessions()]})
+    out = await _service(_development(), store=store, fake_rules=_rules_only_for({2026})).development(2025)
+    assert [(g.key, g.kind) for g in out.groups] == [
+        ("camp_pool", "summer"),
+        ("weekend_pool", "families"),
+        ("bmitzvah_pool", "campers"),
+    ]

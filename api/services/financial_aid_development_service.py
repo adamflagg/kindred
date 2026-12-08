@@ -27,7 +27,7 @@ from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
 from decimal import ROUND_HALF_UP, Decimal
-from typing import Final, Literal, Protocol
+from typing import Final, Literal, NamedTuple, Protocol
 
 from api.constants.collections import AID_REPORT_DEFINITIONS
 from api.schemas.financial_aid import SourceChangeOut
@@ -204,6 +204,15 @@ class DevelopmentStore(Protocol):
     ) -> AidOperationResult: ...
 
 
+class Borrowed(NamedTuple):
+    """The season whose groups a season with no approved rules of its own follows (#53, #3284), and its sessions:
+    those rules name its sessions, which the following season's link to (OD-15)."""
+
+    year: int
+    document: AidRules
+    sessions: tuple[SessionRow, ...]
+
+
 @dataclass(frozen=True)
 class Grouping:
     """How a season's money and registrations find their development group (D100's reporting groups)."""
@@ -213,20 +222,60 @@ class Grouping:
     by_family: Mapping[str, str]  # program family -> pool (the first program claiming that family's sessions)
 
 
-def grouping(document: AidRules | None, sessions: Iterable[SessionRow]) -> Grouping:
+def _links(session: SessionRow) -> tuple[tuple[object, ...] | None, ...]:
+    """How a session finds its counterparts in the rules season, closest first: the same CampMinder session group and
+    type, the same type, the same program family (OD-15)."""
+    group = (session.group_cm_id, session.session_type) if session.group_cm_id > 0 else None
+    return group, (session.session_type,), (PROGRAM_FAMILY_BY_SESSION_TYPE.get(session.session_type, "other"),)
+
+
+def _counterpart_program(document: AidRules, counterparts: Iterable[SessionRow]) -> Callable[[SessionRow], str | None]:
+    """RULED (owner 2026-12-08, OD-15 "C": "the sessions, generally, don't change 'type', and should be able to be
+    easily linked by session group parents"). Approved rules list their programs by their own season's session ids, so
+    a season following another season's rules (#53, #3284) finds most of its sessions under ids those rules never
+    name. Such a session takes the program its counterparts in the rules season resolve to: at the closest link
+    (`_links`) where any counterpart has a program, and only when they all agree on the pool and on being open to aid
+    (so a session like one closed to aid stays out); disagreeing counterparts link nothing."""
+    by_id = {session.cm_id: session for session in counterparts}
+    claimed: dict[tuple[int, tuple[object, ...]], set[str]] = defaultdict(set)
+    for session in by_id.values():
+        key = resolve_program(document, session.cm_id, session.session_type, ag_parent=ag_parent_of(session, by_id))
+        if key is None:
+            continue
+        for level, link in enumerate(_links(session)):
+            if link is not None:
+                claimed[(level, link)].add(key)
+
+    def program(session: SessionRow) -> str | None:
+        for level, link in enumerate(_links(session)):
+            keys = claimed.get((level, link)) if link is not None else None
+            if keys:
+                answers = {(document.programs[k].open_to_aid, document.programs[k].budget_pool) for k in keys}
+                return min(keys) if len(answers) == 1 else None
+        return None
+
+    return program
+
+
+def grouping(
+    document: AidRules | None, sessions: Iterable[SessionRow], *, counterparts: Iterable[SessionRow] = ()
+) -> Grouping:
     """Owner rule (2026-10-02, item 28): development counts only attendees of AID-ELIGIBLE sessions, those a program
     open to aid claims in the season's rules. A session no program claims, or one a program closed to aid claims, is
-    in no group (and so in `by_session` not at all); an attendee of only those sessions counts nowhere."""
+    in no group (and so in `by_session` not at all); an attendee of only those sessions counts nowhere.
+    `counterparts`: the rules season's sessions, when the season follows another season's rules (OD-15,
+    `_counterpart_program`); a season with rules of its own passes none and resolves by its rules alone."""
     if document is None:
         return Grouping((), {}, {})
     by_session: dict[int, str] = {}
     types_by_pool: dict[str, set[str]] = defaultdict(set)
     by_family: dict[str, str] = {}
     by_id = {session.cm_id: session for session in sessions}
+    linked = _counterpart_program(document, counterparts)
     for cm_id, session in by_id.items():
         session_type = session.session_type
         family = PROGRAM_FAMILY_BY_SESSION_TYPE.get(session_type, "other")
-        key = resolve_program(document, cm_id, session_type, ag_parent=ag_parent_of(session, by_id))
+        key = resolve_program(document, cm_id, session_type, ag_parent=ag_parent_of(session, by_id)) or linked(session)
         program = document.programs[key] if key is not None else None
         if program is None or not program.open_to_aid:
             continue
@@ -375,15 +424,22 @@ def reported_requests(requests: Iterable[ReportRequest], grouping_: Grouping) ->
     """A request on a session that isn't a reported program (Family School, "other"), or in no pool, is development's
     money in no group. So is one on a session no group claims (closed to aid, or claimed by no program: item 28):
     its program can still name a pool, notably under borrowed groups (#53), where nothing is priced. An unmatched
-    request (no session) keeps its pool, as before."""
+    request (no session) keeps its pool, as before. A request whose program the rules can't name, on a session the
+    grouping linked to its rules season's counterparts (OD-15), takes that session's group: under rules of the season's
+    own, a grouped session always names a program with a pool, so this happens only under borrowed groups."""
     groups = {g.key for g in grouping_.groups}
 
-    def in_group(r: ReportRequest) -> bool:
+    def placed(r: ReportRequest) -> ReportRequest:
+        session_group = grouping_.by_session.get(r.session_cm_id) if r.session_cm_id > 0 else None
+        if r.pool is None and session_group in groups:
+            return replace(r, pool=session_group)
         if r.pool not in groups:
-            return False
-        return r.session_cm_id <= 0 or grouping_.by_session.get(r.session_cm_id) in groups
+            return replace(r, pool=NOT_REPORTED)
+        if r.session_cm_id <= 0 or session_group in groups:
+            return r
+        return replace(r, pool=NOT_REPORTED)
 
-    return tuple(r if in_group(r) else replace(r, pool=NOT_REPORTED) for r in requests)
+    return tuple(placed(r) for r in requests)
 
 
 @dataclass(frozen=True)
@@ -771,17 +827,22 @@ class FinancialAidDevelopmentService:
         as_of: date | None = None,
         register: Sequence[RegisterRow] | None = None,
         budget: Decimal | None = None,
-        borrowed: AidRules | None = None,
+        borrowed: Borrowed | None = None,
     ) -> _Native:
         """One P column: `season` priced now, or (a dated column) `season` as of the end of `as_of` (3c-1's past
         read) with the live season's `register` cut to that day. `budget`: the Budget row's total. `borrowed`: the
-        newest approved season's rules, whose groups a season with no approved rules of its own follows (#53). `payers`:
-        who pays each line, whose fund's label for the season is its incentive fact (who-pays spec §5)."""
+        newest approved season's rules and sessions, whose groups a season with no approved rules of its own follows
+        (#53), its own sessions linked to those (OD-15). `payers`: who pays each line, whose fund's label for the
+        season is its incentive fact (who-pays spec §5)."""
         # Development's money is all money (the camp's awards plus every live outside grant line) on campers who
         # attended (D29, ruled as built: R2b).
-        document = season.rules.document if season.rules is not None else borrowed
+        if season.rules is not None or borrowed is None:
+            document = season.rules.document if season.rules is not None else None
+            grouping_ = grouping(document, season.sessions.values())
+        else:
+            document = borrowed.document
+            grouping_ = grouping(document, season.sessions.values(), counterparts=borrowed.sessions)
         records = await self._development.attendances(season.year)
-        grouping_ = grouping(document, season.sessions.values())
         attended = attendance(records, grouping_, as_of=as_of)
         lines = season.register if register is None else register
         kinds = {g.key: g.kind for g in grouping_.groups}
@@ -873,7 +934,7 @@ class FinancialAidDevelopmentService:
             outside,
         )
 
-    async def _groups_from(self, year: int) -> tuple[int, AidRules] | None:
+    async def _groups_from(self, year: int) -> Borrowed | None:
         """RULED (owner 2026-10-16, #53, "go with a"): a report year whose rules aren't approved yet has no groups,
         so its report would lose the program breakdown. It follows the newest approved season's groups instead,
         until its own are approved. Extends #53 to past seasons: a season before any approved rules (2025) has no
@@ -882,12 +943,12 @@ class FinancialAidDevelopmentService:
         for earlier in range(year - 1, FIRST_REQUEST_SEASON - 1, -1):
             found = await self._rules.latest_approved(earlier, ["programs", "budget"])
             if found is not None:
-                return earlier, found.document
+                return Borrowed(earlier, found.document, tuple(await self._store.fetch_sessions(earlier)))
         # Only a season before requests existed looks forward; 2026+ is exactly as before.
         for later in range(year + 1, max(self._today().year, year) + 2) if year < FIRST_REQUEST_SEASON else ():
             found = await self._rules.latest_approved(later, ["programs", "budget"])
             if found is not None:
-                return later, found.document
+                return Borrowed(later, found.document, tuple(await self._store.fetch_sessions(later)))
         return None
 
     async def development(self, year: int, *, column: DatedColumn | None = None) -> DevelopmentResponse:
@@ -912,7 +973,7 @@ class FinancialAidDevelopmentService:
         natives: dict[int, DevelopmentColumn] = {}
         dated: dict[tuple[int, date], DevelopmentColumn] = {}
         latest: Grouping | None = None
-        borrowed: tuple[int, AidRules] | None = None  # #53: the season whose groups the report year follows
+        borrowed: Borrowed | None = None  # #53: the season whose groups the report year follows
         # Owner 10-09 Q5: the dashboard group is the live season and the last closed one; older ones show as reported.
         for season_year in range(max(FIRST_REQUEST_SEASON, year - 1), year + 1):
             season = await self._decisions.season(season_year)
@@ -927,7 +988,7 @@ class FinancialAidDevelopmentService:
             budget = first.document.budget.total if first is not None else None
             if season_year == year and season.rules is None:
                 borrowed = await self._groups_from(year)
-            document = borrowed[1] if borrowed is not None and season_year == year else None
+            document = borrowed if borrowed is not None and season_year == year else None
             native = await self._native(season, payers, budget=budget, borrowed=document)
             natives[season_year], latest = native.column, native.grouping
             if column is not None and column.season == season_year:
@@ -951,7 +1012,10 @@ class FinancialAidDevelopmentService:
             if season.rules is None:
                 borrowed = await self._groups_from(year)
             own = season.rules.document if season.rules is not None else None
-            latest = grouping(own or (borrowed[1] if borrowed is not None else None), season.sessions.values())
+            if own is not None or borrowed is None:
+                latest = grouping(own, season.sessions.values())
+            else:
+                latest = grouping(borrowed.document, season.sessions.values(), counterparts=borrowed.sessions)
         columns = _columns(typed, natives, today, dated, budgets, report_year=year)
         ages = {
             season: await self._sheet_ages(season, payers)

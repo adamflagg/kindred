@@ -457,6 +457,9 @@ def _persons() -> list[Any]:
     ]
 
 
+SUMMER_GROUP_ID: Final = "sg0000000000001"
+
+
 def _sessions() -> list[Any]:
     rows = [
         _rec(
@@ -468,6 +471,7 @@ def _sessions() -> list[Any]:
             start_date=s.start_date,
             end_date="",
             parent_id=0,
+            session_group=SUMMER_GROUP_ID,  # its CampMinder session group this season (OD-15)
         )
         for s in SESSIONS
     ]
@@ -481,6 +485,7 @@ def _sessions() -> list[Any]:
             start_date="2026-06-21",
             end_date="",
             parent_id=0,
+            session_group="",  # the prior season's group is another record; not read here
         )
     )
     return rows
@@ -987,6 +992,7 @@ def season_pb() -> SeasonPb:
         "households": _households(),
         "persons": _persons(),
         "camp_sessions": _sessions(),
+        "session_groups": [_rec(id=SUMMER_GROUP_ID, year=SEASON_YEAR, cm_id=9001, name="Summer Camp")],
         "attendees": _attendees(),
         "custom_field_defs": defs,
         "person_custom_values": values,

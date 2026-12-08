@@ -123,6 +123,7 @@ _RELATIONS: Final[dict[str, dict[str, str]]] = {
         "alternate_childhood_household": "households",
     },
     "attendees": {"person": "persons", "session": "camp_sessions"},
+    "camp_sessions": {"session_group": "session_groups"},  # a per-season session_groups record (OD-15)
     "person_custom_values": {"person": "persons", "field_definition": "custom_field_defs"},
     "financial_aid_applications": {"household": "households"},
 }
