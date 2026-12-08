@@ -1586,6 +1586,22 @@ describe("wholeBuildingHolders — #2008's placement marker, keyed by party", ()
     })
     expect(wholeBuildingHolders([guest], halvedHouse).size).toBe(0)
   })
+
+  it('marks a lone Adult Reg adult holding a whole half, as it marks a household there (OD-52)', () => {
+    // A person card on a FAMILY board is an Adult Reg adult, and staff read it
+    // as they read a household. Same registry fact as the guest above; only
+    // `adult_reg` differs.
+    const adult = party({
+      grain: 'person',
+      person_cm_id: 700002,
+      household_cm_id: 0,
+      adult_reg: true,
+      unit_code: '',
+      unit_codes: ['up-r1', 'up-r2'],
+      is_merged_slot: true,
+    })
+    expect(wholeBuildingHolders([adult], halvedHouse)).toEqual(new Set([partyKey(adult)]))
+  })
 })
 
 describe('overlappingPartyKeys — a two-unit alias is ambiguous, not a confirmed share (kindred#2339)', () => {

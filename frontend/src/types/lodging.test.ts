@@ -224,6 +224,10 @@ const _exhaustiveRosterParty: Required<RosterPartyRow> = {
   person_cm_id: 0,
   // OD-52: an Adult Reg OWN card. The queue filter and consent rule read it.
   adult_reg: false,
+  // OD-52: the other-grain row an own card's placement was read from, which
+  // `partyGrainBody` writes instead of the card's own key.
+  placement_household_cm_id: 0,
+  placement_person_cm_id: 0,
   display_name: 'Emma Johnson Household',
   sort_name: 'Johnson',
   adults: [],

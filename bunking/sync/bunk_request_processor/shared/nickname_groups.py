@@ -209,3 +209,31 @@ def names_match_via_nicknames(name1: str, name2: str) -> bool:
 
     # Check all variation sources: name2 in name1's variations
     return name2_lower in find_nickname_variations(name1)
+
+
+def is_nickname_of(name1: str, name2: str) -> bool:
+    """True when the names are equal, spelling variants, or ONE is a nickname of
+    the OTHER (Sam/Samuel), in either direction.
+
+    Stricter than `names_match_via_nicknames`, on purpose: its groups join two
+    FULL names that merely share a short form (Christopher and Christina both
+    shorten to Chris), which is fine for finding a candidate but wrong where a
+    match MERGES two records into one person. This reads only directed pairs:
+    the nicknames library's `nicknames_of`, the camp override file's
+    name -> nicknames lists, and `SPELLING_VARIATIONS`.
+    """
+    a = name1.lower().strip()
+    b = name2.lower().strip()
+    if not a or not b:
+        return False
+    if a == b:
+        return True
+
+    def directed(full: str, short: str) -> bool:
+        if short in SPELLING_VARIATIONS.get(full, ()):
+            return True
+        if short in (v.lower() for v in _load_overrides().get(full, ())):
+            return True
+        return _nicknamer is not None and short in (n.lower() for n in _nicknamer.nicknames_of(full))
+
+    return directed(a, b) or directed(b, a)

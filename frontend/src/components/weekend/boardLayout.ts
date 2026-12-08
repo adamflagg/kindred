@@ -607,6 +607,10 @@ export function overlappingPartyKeys(
  * `wholeBuildingHeld` requires (`group.length > 1`) is exactly how most
  * adult-weekend cabins are registered. Skipped before the leaf walk rather
  * than filtered after, so a guest never even pays for the registry lookup.
+ *
+ * An Adult Reg adult's own card on a FAMILY board (OD-52) is person-grain too,
+ * but it is not a guest: staff read it as they read a household, so it takes
+ * the mark a household in the same rooms would.
  */
 export function wholeBuildingHolders(
   parties: RosterPartyRow[],
@@ -615,7 +619,7 @@ export function wholeBuildingHolders(
   const unitsByCode = indexUnitsByCode(units)
   const holders = new Set<string>()
   for (const party of parties) {
-    if (party.grain === 'person') continue
+    if (party.grain === 'person' && !party.adult_reg) continue
     const leaves = occupiedLeafCodes(party, units, unitsByCode)
     if (wholeBuildingHeld(leaves, units)) holders.add(partyKey(party))
   }

@@ -95,6 +95,7 @@ from api.services.person_housing_rules import (
     pick_year_cabin,
 )
 from bunking.logging_config import get_logger
+from bunking.sync.bunk_request_processor.shared.nickname_groups import is_nickname_of
 
 if TYPE_CHECKING:
     from api.services.lodging_repository import LodgingRepository, RequestValueRow
@@ -589,6 +590,64 @@ def _person_first_name(person: Any) -> str:
 def _name_key(name: str) -> str:
     """Casefolded, whitespace-collapsed -- how a typed slot name matches a person."""
     return " ".join(name.split()).casefold()
+
+
+def _slot_is_nickname_of(slot: PartyAdult, person: Any) -> bool:
+    """The typed slot is this person under a nickname: the SAME last name, and
+    a first name that is the person's preferred or legal first name's
+    nickname, or the other way round ("Sam Chen" for Samuel Chen).
+
+    `is_nickname_of` reads only directed nickname pairs, so two full names
+    that merely share a short form (Christopher, Christina) never match.
+    """
+    last = _name_key(_s(person, "last_name"))
+    typed = _name_key(slot.display_name)
+    if not last or not typed.endswith(f" {last}"):
+        return False
+    typed_first = typed[: -len(last) - 1].strip()
+    return any(
+        is_nickname_of(typed_first, first)
+        for first in (_s(person, "preferred_name"), _s(person, "first_name"))
+        if first.strip()
+    )
+
+
+def _match_adult_reg_slots(slots: list[PartyAdult], people: list[tuple[Any, int]]) -> dict[int, PartyAdult]:
+    """Which family-form slot, if any, each joining Adult Reg adult was typed into.
+
+    A matched adult is ONE bed, flagged; an unmatched one is added. Two passes:
+
+    1. Exact name, preferred or legal. A slot is claimed once, so two adults
+       of one name (Sr/Jr) never share it -- the second is added.
+    2. Nickname (`_slot_is_nickname_of`), ONLY when it is unambiguous both
+       ways: the adult fits exactly one open slot, and no other joining adult
+       fits that slot ("Sam" with both a Samuel and a Samantha joining matches
+       neither). A wrong merge hides a real person's bed; a missed one counts
+       a bed twice, which staff can see and correct. So a doubt is a miss.
+    """
+    open_slots = [slot for slot in slots if not slot.adult_reg]
+    matched: dict[int, PartyAdult] = {}
+    for person, person_cm_id in people:
+        keys = {
+            _name_key(_person_display_name(person)),
+            _name_key(f"{_s(person, 'first_name')} {_s(person, 'last_name')}"),
+        }
+        slot = next((s for s in open_slots if _name_key(s.display_name) in keys), None)
+        if slot is not None:
+            matched[person_cm_id] = slot
+            open_slots.remove(slot)
+
+    remaining = [(person, cm_id) for person, cm_id in people if cm_id not in matched]
+    for person, person_cm_id in remaining:
+        fits = [slot for slot in open_slots if _slot_is_nickname_of(slot, person)]
+        if len(fits) != 1:
+            continue
+        slot = fits[0]
+        if sum(1 for other, _ in remaining if _slot_is_nickname_of(slot, other)) != 1:
+            continue
+        matched[person_cm_id] = slot
+        open_slots.remove(slot)
+    return matched
 
 
 def _party_adult(adult: Any) -> PartyAdult:
@@ -4008,22 +4067,22 @@ class LodgingRosterService:
 
         leftover_by_household: dict[str, list[tuple[Any, int]]] = {}
         singles: list[tuple[Any, int]] = []
+        joining: dict[str, list[tuple[Any, int]]] = {}
         for person, person_cm_id in adult_reg_people:
             household_pb_id = _s(person, "household")
-            family_party = party_by_household_pb_id.get(household_pb_id) if household_pb_id else None
-            if family_party is not None:
+            if household_pb_id and household_pb_id in party_by_household_pb_id:
+                joining.setdefault(household_pb_id, []).append((person, person_cm_id))
+            elif household_pb_id:
+                leftover_by_household.setdefault(household_pb_id, []).append((person, person_cm_id))
+            else:
+                singles.append((person, person_cm_id))
+
+        for household_pb_id, people in joining.items():
+            family_party = party_by_household_pb_id[household_pb_id]
+            slot_by_person = _match_adult_reg_slots(family_party.adults, people)
+            for person, person_cm_id in people:
                 name = _person_display_name(person)
-                # A slot is typed by hand, so it may hold the preferred or the
-                # legal first name; either one is this adult. A slot already
-                # claimed is someone else of the same name (Sr/Jr).
-                keys = {
-                    _name_key(name),
-                    _name_key(f"{_s(person, 'first_name')} {_s(person, 'last_name')}"),
-                }
-                slot = next(
-                    (a for a in family_party.adults if not a.adult_reg and _name_key(a.display_name) in keys),
-                    None,
-                )
+                slot = slot_by_person.get(person_cm_id)
                 if slot is not None:
                     # Typed into a slot too: one adult, flagged, one bed. The
                     # family form has no age, so the person's own is copied on.
@@ -4043,10 +4102,6 @@ class LodgingRosterService:
                     family_party.party_size += 1
                 if person_cm_id in flags_by_person:
                     family_party.flags = _or_flags(family_party.flags, flags_by_person[person_cm_id])
-            elif household_pb_id:
-                leftover_by_household.setdefault(household_pb_id, []).append((person, person_cm_id))
-            else:
-                singles.append((person, person_cm_id))
 
         own: list[RosterParty] = []
         for household_pb_id, group in leftover_by_household.items():
@@ -4056,7 +4111,12 @@ class LodgingRosterService:
                 singles.extend(group)
                 continue
             group.sort(key=lambda g: (_s(g[0], "last_name").casefold(), _person_first_name(g[0]).casefold()))
-            placement = placement_by_household.get(household_cm_id, _NO_PLACEMENT)
+            placement = placement_by_household.get(household_cm_id)
+            carried_from_person = 0
+            if placement is None:
+                # A member placed alone before the card became a household.
+                carried_from_person = next((cm_id for _, cm_id in group if cm_id in placement_by_person), 0)
+                placement = placement_by_person.get(carried_from_person, _NO_PLACEMENT)
             last_names = {_s(person, "last_name").strip() for person, _ in group}
             if len(last_names) == 1 and (shared_last := next(iter(last_names))):
                 display_name = " · ".join(_person_first_name(person) for person, _ in group) + f" {shared_last}"
@@ -4082,6 +4142,7 @@ class LodgingRosterService:
                     children=[],
                     party_size=len(group),
                     **self._placement_fields(placement, bathroom_index),
+                    placement_person_cm_id=carried_from_person,
                     is_returning=household_cm_id in prior_cm_ids,
                     last_year_cabin=last_year_cabins.get(household_cm_id, ""),
                     share=ShareRequestSummary(eligibility="not_asked"),
@@ -4090,8 +4151,17 @@ class LodgingRosterService:
             )
 
         for person, person_cm_id in singles:
-            placement = placement_by_person.get(person_cm_id, _NO_PLACEMENT)
             household_cm_id = _i(person, "household_id")
+            placement = placement_by_person.get(person_cm_id)
+            carried_from_household = 0
+            if placement is None and household_cm_id > 0 and household_cm_id in placement_by_household:
+                # Placed as a household card before a member cancelled. Never a
+                # family's row: a household with a family card here would have
+                # joined it, not become an own card.
+                carried_from_household = household_cm_id
+                placement = placement_by_household[household_cm_id]
+            if placement is None:
+                placement = _NO_PLACEMENT
             own.append(
                 RosterParty(
                     grain="person",
@@ -4110,6 +4180,7 @@ class LodgingRosterService:
                     ],
                     party_size=1,
                     **self._placement_fields(placement, bathroom_index),
+                    placement_household_cm_id=carried_from_household,
                     is_returning=household_cm_id in prior_cm_ids,
                     last_year_cabin=last_year_cabins.get(household_cm_id, ""),
                     share=ShareRequestSummary(eligibility="not_asked"),

@@ -1373,6 +1373,114 @@ class TestAdultRegOnFamilyBoard:
         assert party.party_size == 3
 
     @pytest.mark.asyncio
+    async def test_slot_typed_by_nickname_counts_the_adult_once(self) -> None:
+        # The form says "Sam", CampMinder says "Samuel": one adult, one bed.
+        repo = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_households={"hh_1": _household()},
+            fetch_attendees_for_session=[_child()],
+            fetch_family_camp_adults={"hh_1": [_adult(1, "Olivia Johnson"), _adult(2, "Sam Chen")]},
+            fetch_adult_reg_attendees=[_adult_reg(1000050, "Samuel", "Chen", "hh_1", 2000001)],
+        )
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+
+        party = roster.parties[0]
+        assert [a.display_name for a in party.adults] == ["Olivia Johnson", "Sam Chen"]
+        assert [a.adult_reg for a in party.adults] == [False, True]
+        assert party.adults[1].person_cm_id == 1000050
+        assert party.party_size == 3
+
+    @pytest.mark.asyncio
+    async def test_slot_typed_by_full_name_matches_a_nickname_record(self) -> None:
+        # The other direction: CampMinder holds the short form.
+        repo = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_households={"hh_1": _household()},
+            fetch_attendees_for_session=[_child()],
+            fetch_family_camp_adults={"hh_1": [_adult(1, "Olivia Johnson"), _adult(2, "Samuel Chen")]},
+            fetch_adult_reg_attendees=[_adult_reg(1000050, "Sam", "Chen", "hh_1", 2000001)],
+        )
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+
+        party = roster.parties[0]
+        assert [a.adult_reg for a in party.adults] == [False, True]
+        assert party.party_size == 3
+
+    @pytest.mark.asyncio
+    async def test_two_full_names_sharing_a_nickname_stay_two_adults(self) -> None:
+        # Christopher and Christina both shorten to "Chris"; they are two people.
+        repo = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_households={"hh_1": _household()},
+            fetch_attendees_for_session=[_child()],
+            fetch_family_camp_adults={"hh_1": [_adult(1, "Christina Chen")]},
+            fetch_adult_reg_attendees=[_adult_reg(1000050, "Christopher", "Chen", "hh_1", 2000001)],
+        )
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+
+        party = roster.parties[0]
+        assert [a.display_name for a in party.adults] == ["Christina Chen", "Christopher Chen"]
+        assert [a.adult_reg for a in party.adults] == [False, True]
+        assert party.party_size == 3
+
+    @pytest.mark.asyncio
+    async def test_nickname_with_a_different_last_name_is_another_person(self) -> None:
+        repo = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_households={"hh_1": _household()},
+            fetch_attendees_for_session=[_child()],
+            fetch_family_camp_adults={"hh_1": [_adult(1, "Sam Lee")]},
+            fetch_adult_reg_attendees=[_adult_reg(1000050, "Samuel", "Chen", "hh_1", 2000001)],
+        )
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+
+        party = roster.parties[0]
+        assert [a.adult_reg for a in party.adults] == [False, True]
+        assert party.party_size == 3
+
+    @pytest.mark.asyncio
+    async def test_a_nickname_two_adult_reg_adults_could_own_matches_neither(self) -> None:
+        # "Sam" could be Samuel or Samantha: guessing would merge the wrong one.
+        repo = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_households={"hh_1": _household()},
+            fetch_attendees_for_session=[_child()],
+            fetch_family_camp_adults={"hh_1": [_adult(1, "Sam Chen")]},
+            fetch_adult_reg_attendees=[
+                _adult_reg(1000050, "Samuel", "Chen", "hh_1", 2000001),
+                _adult_reg(1000051, "Samantha", "Chen", "hh_1", 2000001),
+            ],
+        )
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+
+        party = roster.parties[0]
+        assert [a.adult_reg for a in party.adults] == [False, True, True]
+        assert party.party_size == 4
+
+    @pytest.mark.asyncio
+    async def test_an_exact_slot_wins_over_a_nickname_slot(self) -> None:
+        # Both "Sam Chen" and "Samuel Chen" are typed: Samuel takes his own
+        # name, and "Sam" stays the family-form adult it was.
+        repo = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_households={"hh_1": _household()},
+            fetch_attendees_for_session=[_child()],
+            fetch_family_camp_adults={"hh_1": [_adult(1, "Sam Chen"), _adult(2, "Samuel Chen")]},
+            fetch_adult_reg_attendees=[_adult_reg(1000050, "Samuel", "Chen", "hh_1", 2000001)],
+        )
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+
+        party = roster.parties[0]
+        assert [a.adult_reg for a in party.adults] == [False, True]
+        assert party.party_size == 3
+
+    @pytest.mark.asyncio
     async def test_two_adult_reg_adults_with_one_name_never_share_a_slot(self) -> None:
         # Sr and Jr: one typed slot is one person, so the second adult is added.
         repo = _repo(
@@ -1449,6 +1557,77 @@ class TestAdultRegOnFamilyBoard:
         assert [a.person_cm_id for a in party.adults] == [1000070, 1000071]
         assert party.share.eligibility == "not_asked"
         assert party.unit_code == "ridge-a"
+
+    @pytest.mark.asyncio
+    async def test_own_card_keeps_its_placement_when_a_household_card_becomes_a_person_card(self) -> None:
+        # Placed as a two-adult household card (a household row); one cancels,
+        # so the other is now a person card. The placement carries over, and
+        # the card names the row it read so a move or unplace writes THAT row.
+        repo = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_units=[_unit("u1", "ridge-a", "Ridge A", sleeps=5)],
+            fetch_households={"hh_7": _household("hh_7", 2000007, "The Garcia Family")},
+            fetch_adult_reg_attendees=[_adult_reg(1000070, "Emma", "Garcia", "hh_7", 2000007)],
+            fetch_assignments=[_placement_row(household_cm_id=2000007)],
+        )
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+
+        party = roster.parties[0]
+        assert party.grain == "person"
+        assert party.unit_code == "ridge-a"
+        assert party.placement_household_cm_id == 2000007
+        assert party.placement_person_cm_id == 0
+
+    @pytest.mark.asyncio
+    async def test_own_card_keeps_its_placement_when_a_person_card_becomes_a_household_card(self) -> None:
+        # Placed alone (a person row); a second household member registers.
+        repo = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_units=[_unit("u1", "ridge-a", "Ridge A", sleeps=5)],
+            fetch_households={"hh_7": _household("hh_7", 2000007, "The Garcia Family")},
+            fetch_adult_reg_attendees=[
+                _adult_reg(1000071, "Samuel", "Garcia", "hh_7", 2000007),
+                _adult_reg(1000070, "Emma", "Garcia", "hh_7", 2000007),
+            ],
+            fetch_assignments=[_placement_row(person_cm_id=1000071)],
+        )
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+
+        party = roster.parties[0]
+        assert party.grain == "household"
+        assert party.unit_code == "ridge-a"
+        assert party.placement_person_cm_id == 1000071
+        assert party.placement_household_cm_id == 0
+
+    @pytest.mark.asyncio
+    async def test_own_key_wins_and_names_no_other_row(self) -> None:
+        repo = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_units=[
+                _unit("u1", "ridge-a", "Ridge A", sleeps=5),
+                _unit("u2", "ridge-b", "Ridge B", sleeps=5),
+            ],
+            fetch_households={"hh_7": _household("hh_7", 2000007, "The Garcia Family")},
+            fetch_adult_reg_attendees=[_adult_reg(1000070, "Emma", "Garcia", "hh_7", 2000007)],
+            fetch_assignments=[
+                _placement_row(household_cm_id=2000007, code="ridge-a"),
+                SimpleNamespace(
+                    household_cm_id=0,
+                    person_cm_id=1000070,
+                    units=["u2"],
+                    expand={"units": [_rec(id="u2", code="ridge-b", name="Ridge B")]},
+                ),
+            ],
+        )
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+
+        party = roster.parties[0]
+        assert party.unit_code == "ridge-b"
+        assert party.placement_household_cm_id == 0
+        assert party.placement_person_cm_id == 0
 
     @pytest.mark.asyncio
     async def test_household_with_no_cm_id_falls_back_to_person_cards(self) -> None:

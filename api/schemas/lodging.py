@@ -1238,6 +1238,14 @@ class RosterParty(BaseModel):
     # An Adult Reg OWN card (OD-52): every member registered on the paired
     # Adult Reg form and no family of theirs is at this weekend.
     adult_reg: bool = False
+    # OD-52: an Adult Reg own card changes shape as its household does (a
+    # member registers or cancels: person card <-> household card), so its
+    # placement may be read from the OTHER grain's row. When it is, that row's
+    # key is named here, and a move or unplace writes that row -- writing the
+    # card's own key would leave the cabin stuck. Both 0 when the card's own
+    # key placed it, or it is unplaced.
+    placement_household_cm_id: int = 0
+    placement_person_cm_id: int = 0
     display_name: str = ""
     # The surname to FILE this party under, which display_name cannot supply: a
     # household's display_name is CampMinder's mailing_title ("The Johnson

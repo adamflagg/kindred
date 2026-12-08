@@ -16547,6 +16547,14 @@ export type RosterParty = {
    */
   adult_reg?: boolean
   /**
+   * Placement Household Cm Id
+   */
+  placement_household_cm_id?: number
+  /**
+   * Placement Person Cm Id
+   */
+  placement_person_cm_id?: number
+  /**
    * Display Name
    */
   display_name?: string
