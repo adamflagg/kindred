@@ -91,6 +91,7 @@ from bunking.financial_aid.change_log import (
     new_record_id,
     race_conflict,
 )
+from bunking.financial_aid.payer import NOT_AID, OWN_AID_KEY
 from bunking.pocketbase_batch import BatchRequestFailedError
 from bunking.session_order import session_order
 
@@ -415,6 +416,10 @@ class GrantsService:
         return GrantorsResponse(grantors=sorted(rows, key=lambda g: (g.name.lower(), g.key)))
 
     async def create_grantor(self, body: GrantorCreate, actor: str) -> GrantorOut:
+        if body.key in (NOT_AID, OWN_AID_KEY):
+            # not_aid is the payer meaning "never counted", so no fund may take it; own_aid is the camp's own fund
+            # (who-pays spec §5), made by the migration, never by the directory.
+            raise FinancialAidValidationError(f"{body.key!r} is a reserved fund key; choose another")
         existing = await self.repo.get_grantor(body.key)
         if existing is not None:
             retired = " (retired; unretire it instead)" if grantor_retired_at(existing) else ""

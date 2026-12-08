@@ -145,7 +145,7 @@ async def test_create_grantor_writes_the_record_and_its_log_row_together() -> No
     assert out.key == "regional_fund"
     assert out.full_coverage is True
     assert out.covers_canteen == "unknown"
-    (write,) = [w for w in spy.writes if w.collection == "aid_grantors"]  # and its season terms (who-pays PR 1)
+    write, _terms = spy.writes  # the grantor, then its season terms in the same operation (who-pays PR 1)
     assert write.collection == "aid_grantors"
     assert write.action == "create"
     assert write.entity_id == "regional_fund"
@@ -1568,3 +1568,14 @@ async def test_a_grantor_save_that_leaves_pays_last_alone_writes_no_terms() -> N
     service, spy = _clocked(repo)
     await service.save_grantor("community_fund_a", _save(contacts="Grants office"), ACTOR)
     assert [w.collection for w in spy.writes] == ["aid_grantors"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("key", ["not_aid", "own_aid"])
+async def test_create_grantor_refuses_a_reserved_fund_key(key: str) -> None:
+    """not_aid is the payer that means "never counted", so no fund may take it; own_aid is the camp's own fund the
+    migration made. Neither can be created as a grantor."""
+    service, spy = _service(_repo())
+    with pytest.raises(FinancialAidValidationError, match="reserved"):
+        await service.create_grantor(_create(key=key), ACTOR)
+    assert not spy.called

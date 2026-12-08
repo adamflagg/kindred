@@ -757,3 +757,20 @@ async def test_a_line_that_does_not_count_adds_nothing_to_its_funds_families() -
     _, [terms] = _split(operation)
     assert terms.data is not None
     assert terms.data["program_families"] == ["quest", "summer"]
+
+
+async def test_a_save_whose_lines_change_while_the_funds_terms_already_agree_writes_no_terms() -> None:
+    """The fund already pays for what its lines say after the edit: only the line is written."""
+    store = FakeDevelopmentStore(
+        source_rows=[
+            replace(NARROW, grantor_key="community_fund_a", implied_program_families=()),
+            replace(REGIONAL, grantor_key="community_fund_a"),
+        ],
+        grantor_rows=[FUND_A],
+        terms_rows=[_terms_record(2017, program_families=["quest", "summer"])],
+    )
+    await _service(store).save_funding_source(YEAR, NARROW.id, FundingSourceIn(group="camp_pool"), actor=DEVELOPMENT)
+    [operation] = store.operations
+    lines, terms = _split(operation)
+    assert [w.data for w in lines] == [{"implied_program_families": ["quest", "summer"]}]
+    assert terms == []

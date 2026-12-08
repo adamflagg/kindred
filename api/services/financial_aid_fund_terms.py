@@ -23,7 +23,7 @@ row carries its own ``year`` (aid_fund_terms is not season-spanning, aid_season_
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass, fields, replace
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -32,7 +32,7 @@ from api.constants.collections import AID_FUND_TERMS
 from api.services.financial_aid_ledger_service import FinancialAidValidationError
 from api.services.financial_aid_repository import FinancialAidRepository
 from bunking.financial_aid.change_log import AidWrite, commit_aid_writes, race_conflict
-from bunking.financial_aid.payer import FundTerms, terms_for
+from bunking.financial_aid.payer import NOT_AID, OWN_AID_KEY, UNDECIDED, FundTerms, payer_from_legacy, terms_for
 from bunking.pocketbase_batch import BatchRequestFailedError
 
 Side = Literal["camp", "outside"]
@@ -197,6 +197,71 @@ def plan_terms_writes(
             )
         )
     return writes, edited
+
+
+@dataclass(frozen=True)
+class FundLine:
+    """One aid_sources line as the PR 1 dual write reads it: the old fields that say whether (and how) it pays
+    through a fund. ``program_families`` is its implied_program_families."""
+
+    id: str
+    funder_type: str
+    counts_as_aid: bool
+    grantor_key: str
+    incentive: bool
+    program_families: frozenset[str]
+
+
+def fund_line_from_record(record: Any) -> FundLine:
+    """An ``aid_sources`` record as a FundLine. An unset json field reads back as None: no families."""
+    return FundLine(
+        id=str(record.id),
+        funder_type=str(getattr(record, "funder_type", "") or ""),
+        counts_as_aid=bool(getattr(record, "counts_as_aid", False)),
+        grantor_key=str(getattr(record, "grantor_key", "") or ""),
+        incentive=bool(getattr(record, "incentive", False)),
+        program_families=frozenset(str(f) for f in (getattr(record, "implied_program_families", None) or [])),
+    )
+
+
+def line_terms_writes(
+    records: Iterable[Any],
+    fund_keys: Iterable[str],
+    lines: Iterable[FundLine],
+    edited: Collection[str],
+    *,
+    year: int,
+    current_season: int,
+    now: datetime,
+) -> list[AidWrite]:
+    """Who-pays PR 1's dual write for a write to aid_sources lines: each AFFECTED fund's terms for ``year`` re-derived
+    from its lines as the backfill derived them, to go in the line write's own operation. ONE terms write per fund
+    (plus its pins), never per line; a fund whose terms already agree writes nothing.
+
+    ``lines`` are every aid_sources line as it is AFTER the edit; ``edited`` the ids the edit wrote. A line pays
+    through a fund when the legacy rule (``payer_from_legacy``) names that fund. The fund's program_families are the
+    union of its paying lines' families (a line with none adds nothing); its incentive is the flag the edited paying
+    lines carry when they agree, and is left as the season reads it otherwise. ``fund_keys`` with no fund behind them
+    ('' undecided, not_aid) and the camp's own fund (by request, no program list, no incentive) are skipped. A fund
+    with no terms yet gets its first row, side outside: every fund a line names by grantor_key is an outside fund."""
+    lines = list(lines)
+    writes: list[AidWrite] = []
+    for fund_key in sorted(set(fund_keys) - {UNDECIDED, NOT_AID, OWN_AID_KEY}):
+        paying = [
+            line
+            for line in lines
+            if payer_from_legacy(line.funder_type, line.counts_as_aid, line.grantor_key) == fund_key
+        ]
+        flags = {line.incentive for line in paying if line.id in edited}
+        changes = TermsChange(
+            program_families=frozenset(f for line in paying for f in line.program_families),
+            incentive=flags.pop() if len(flags) == 1 else None,
+        )
+        planned, _ = plan_terms_writes(
+            records, fund_key, year, changes, current_season=current_season, now=now, new_side="outside"
+        )
+        writes.extend(planned)
+    return writes
 
 
 class FundTermsService:

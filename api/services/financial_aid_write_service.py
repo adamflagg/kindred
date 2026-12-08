@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
@@ -40,7 +41,7 @@ from api.schemas.financial_aid import (
     OverrideBulkLoad,
     SourceGrantorIn,
 )
-from api.services.financial_aid_fund_terms import pb_stamp
+from api.services.financial_aid_fund_terms import FundLine, fund_line_from_record, line_terms_writes, pb_stamp
 from api.services.financial_aid_grants_service import refuse_retired_grantor
 from api.services.financial_aid_ledger_service import (
     GRANT_FUNDER_TYPES,
@@ -179,12 +180,13 @@ class FinancialAidWriteService:
         self.repo = repo
         self._clock = clock or (lambda: datetime.now(UTC))
 
-    async def _commit_source(self, write: AidWrite, *, actor: str, reason: str) -> None:
-        """One aid_sources write and its log row. A batch that lost a race (the row someone removed first) is G6's
-        refusal, AidWriteConflictError (409): nothing was written. Any other refusal goes through as it is."""
+    async def _commit_source(self, writes: list[AidWrite], *, actor: str, reason: str) -> None:
+        """One aid_sources write (and its funds' season terms) with their log rows, as one operation. A batch that lost
+        a race (the row someone removed first, a terms row someone created first) is G6's refusal,
+        AidWriteConflictError (409): nothing was written. Any other refusal goes through as it is."""
         try:
             await asyncio.to_thread(
-                commit_aid_writes, self.repo.pb, [write], actor=actor, reason=reason, require_reason=True
+                commit_aid_writes, self.repo.pb, writes, actor=actor, reason=reason, require_reason=True
             )
         except BatchRequestFailedError as exc:
             if (conflict := race_conflict(exc)) is not None:
@@ -225,7 +227,16 @@ class FinancialAidWriteService:
         write = AidWrite(
             collection=AID_SOURCES, action="update", year=season, record_id=source_id, before=before, data=patch
         )
-        await self._commit_source(write, actor=actor, reason=body.note)
+        line = FundLine(
+            id=source_id,
+            funder_type=str(after["funder_type"]),
+            counts_as_aid=bool(after["counts_as_aid"]),
+            grantor_key=str(after["grantor_key"]),
+            incentive=bool(after["incentive"]),
+            program_families=frozenset(after["implied_program_families"]),
+        )
+        terms = await self._line_terms(current, line, season)
+        await self._commit_source([write, *terms], actor=actor, reason=body.note)
         return source_row(
             SimpleNamespace(
                 id=source_id, description_key=current.description_key, description=current.description, **after
@@ -276,8 +287,29 @@ class FinancialAidWriteService:
             data=data,
             log_action="map_grantor",
         )
-        await self._commit_source(write, actor=actor, reason=body.note)
+        line = replace(fund_line_from_record(current), grantor_key=key)
+        terms = await self._line_terms(current, line, season)
+        await self._commit_source([write, *terms], actor=actor, reason=body.note)
         return source_row(SimpleNamespace(**vars(row), grantor_key=key))
+
+    async def _line_terms(self, current: Any, line: FundLine, season: int) -> list[AidWrite]:
+        """Who-pays PR 1's dual write (spec §6): the current season's terms of every fund the line paid through before
+        the write or pays through after it (a remap affects both), re-derived from all lines as the backfill derived
+        them (``line_terms_writes``, the rule Set a Group shares), to go in the line write's own operation."""
+        before = fund_line_from_record(current)
+        affected = {
+            payer_from_legacy(before.funder_type, before.counts_as_aid, before.grantor_key),
+            payer_from_legacy(line.funder_type, line.counts_as_aid, line.grantor_key),
+        }
+        funds = {key for key in affected if key}
+        if not funds:
+            return []
+        sources, records = await asyncio.gather(self.repo.fetch_sources(), self.repo.fetch_fund_terms())
+        lines = {line_.id: line_ for line_ in map(fund_line_from_record, sources)}
+        lines[line.id] = line
+        return line_terms_writes(
+            records, funds, lines.values(), {line.id}, year=season, current_season=season, now=self._clock()
+        )
 
     async def create_link(self, body: HouseholdLinkCreate, actor: str) -> HouseholdLinkRow:
         rows = await self.repo.fetch_links(body.year)
