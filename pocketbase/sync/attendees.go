@@ -415,6 +415,12 @@ func (s *AttendeesSync) processEnrollment(
 		"last_updated_utc": lastUpdatedUTC,
 		"year":             s.Client.GetSeasonID(),
 	}
+	// NG-02 = D: a closed season's stale enrollment is retired, not deleted (deleteOrphans). One
+	// CampMinder returns again is live again. Only a closed season can hold a retired row, so a
+	// live season's fixtures and rows never carry the column's comparison.
+	if isClosedSeason(s.Client.GetSeasonID(), nowFn()) {
+		recordData[retiredAtField] = ""
+	}
 
 	// Populate session and person relations
 	relations := []RelationConfig{
@@ -488,7 +494,10 @@ func (s *AttendeesSync) logStatusChange(
 	return nil
 }
 
-// deleteOrphans deletes attendees that exist in PocketBase but weren't in CampMinder
+// deleteOrphans sweeps attendees that exist in PocketBase but weren't in CampMinder. A live
+// season's (N, N-1) are deleted. A CLOSED season's, which only the weekly all-seasons re-sync
+// reads, are retired instead (owner ruling NG-02 = D): the row keeps its links and its history,
+// retired_at says when CampMinder stopped returning it, and every enrollment count skips it.
 func (s *AttendeesSync) deleteOrphans() error {
 	year := s.Client.GetSeasonID()
 	filter := fmt.Sprintf("year = %d", year)
@@ -511,34 +520,34 @@ func (s *AttendeesSync) deleteOrphans() error {
 		return fmt.Errorf("loading session mappings for orphan detection: %w", err)
 	}
 
-	return s.DeleteOrphansGuarded(
-		attendeesCollection,
-		func(record *core.Record) (string, bool) {
-			personCMID, _ := record.Get("person_id").(float64)
-			sessionID := record.GetString("session")
-			sessionCMID := sessionMappings[sessionID]
-			yearValue := record.Get("year")
+	keyOf := func(record *core.Record) (string, bool) {
+		personCMID, _ := record.Get("person_id").(float64)
+		sessionID := record.GetString("session")
+		sessionCMID := sessionMappings[sessionID]
+		yearValue := record.Get("year")
 
-			if personCMID > 0 && sessionCMID > 0 {
-				// Build composite key with year
-				year, ok := yearValue.(float64)
-				if !ok {
-					return "", false
-				}
-				// For composite records, append year to the composite key
-				key := fmt.Sprintf("%d:%d|%d", int(personCMID), sessionCMID, int(year))
-				return key, true
+		if personCMID > 0 && sessionCMID > 0 {
+			// Build composite key with year
+			year, ok := yearValue.(float64)
+			if !ok {
+				return "", false
 			}
-			return "", false
-		},
-		entityNameAttendee,
-		filter,
-		OrphanSweepGuard{
-			Entity:   attendeesCollection,
-			Year:     year,
-			Computed: len(s.ProcessedKeys),
-			Hint: "check that the CampMinder attendee feed returned this season (a collapsed " +
-				"camp_sessions table shows up as the unkeyable-record warning above, not here)",
-		},
-	)
+			// For composite records, append year to the composite key
+			key := fmt.Sprintf("%d:%d|%d", int(personCMID), sessionCMID, int(year))
+			return key, true
+		}
+		return "", false
+	}
+	guard := OrphanSweepGuard{
+		Entity:   attendeesCollection,
+		Year:     year,
+		Computed: len(s.ProcessedKeys),
+		Hint: "check that the CampMinder attendee feed returned this season (a collapsed " +
+			"camp_sessions table shows up as the unkeyable-record warning above, not here)",
+	}
+	if isClosedSeason(year, nowFn()) {
+		return s.RetireOrphansGuarded(attendeesCollection, keyOf, entityNameAttendee, filter, guard,
+			func(*core.Record) bool { return true })
+	}
+	return s.DeleteOrphansGuarded(attendeesCollection, keyOf, entityNameAttendee, filter, guard)
 }

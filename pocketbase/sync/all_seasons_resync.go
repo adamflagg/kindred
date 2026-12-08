@@ -21,14 +21,17 @@ import (
 // own year-scoped instances, so the registry is never swapped. Nothing derived runs: the derived
 // tables of an older season are left as they are.
 //
-// What it deletes: only stale attendees rows. Every other job keeps its orphans
+// What it deletes: nothing. Its one sweep, attendees, RETIRES a stale row of these closed seasons
+// (owner ruling NG-02 = D: retired_at stamped, every link kept, every enrollment count skips it;
+// AttendeesSync.deleteOrphans). Every other job keeps its orphans
 // (setKeepOrphans), because their deletes cascade into history an older season never rebuilds:
 // a camp_sessions row takes that season's bunk_assignments, bunk_plans and lodging rows with it,
 // a persons row its bunk_assignments, original_bunk_requests and aid applications, and a
 // household its family_camp_registrations (the only pre-2026 placement history) and
-// household_demographics. An attendees row has to go, or a person CampMinder merged into
-// another would count twice; its cascade is that enrollment's own transportation and solver-lock
-// rows. The attendees sweep keeps every guard it has (sync failure, rejections, collapse).
+// household_demographics. A stale attendees row must stop counting, or a person CampMinder merged
+// into another would count twice; retiring it does that without cascading into that enrollment's
+// transportation and solver-lock rows. The sweep keeps every guard it has (sync failure,
+// rejections, collapse).
 //
 // When: Saturday 05:00 in the container's zone (scheduler.go). It first waits while any other
 // queue or job runs (the nightly, the weekly globals, a staff full run or replay, the hourly
