@@ -14,6 +14,11 @@
  * backup (keyed by description_key, grantor key and posting transaction_cm_id); the change log's snapshots also hold
  * them. down re-adds each field with the definition the migration that created it used (1500000196, 1500000198,
  * 1500000210, 1500000217, 1500000229); it cannot restore the values, which the export keeps.
+ *
+ * down restores the field DEFINITIONS only: every restored column is blank, and the required ones (source_family,
+ * funder_type and classified_by on aid_sources, source_family and funder_type on aid_postings) would refuse any
+ * write that does not set them, which is every write PR 3's code makes. So a rollback means restoring the
+ * pre-deploy backup, not running down. The export JSON is the record of the dropped values.
  */
 migrate((app) => {
   const sources = app.findCollectionByNameOrId("aid_sources");
