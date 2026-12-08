@@ -46,6 +46,7 @@ const REFRESHED = [
   'sources',
   'funds',
   'grantors',
+  'jump-index',
 ]
 
 describe("Money › Funders' who-pays write", () => {

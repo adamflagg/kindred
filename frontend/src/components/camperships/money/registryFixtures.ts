@@ -10,24 +10,7 @@ import type {
   ApiAidSourceRow,
   ApiAidSources,
 } from '../../../types/api-types'
-
-/** Who pays, as PR 1's backfill rule reads the old classification (who-pays spec §6): a row may say it outright. */
-function whoPays(row: ApiAidSourceRow): Pick<ApiAidSourceRow, 'payer' | 'side'> {
-  if (row.funder_type === 'unknown') return { payer: '', side: 'undecided' }
-  if (!row.counts_as_aid) return { payer: 'not_aid', side: 'not_aid' }
-  if (row.funder_type === 'camp') return { payer: 'own_aid', side: 'camp' }
-  return row.grantor_key === ''
-    ? { payer: '', side: 'undecided' }
-    : { payer: row.grantor_key, side: 'outside' }
-}
-
-/** The who-pays fields a row names itself. */
-function pickWhoPays(over: Partial<ApiAidSourceRow>): Partial<ApiAidSourceRow> {
-  return {
-    ...(over.payer === undefined ? {} : { payer: over.payer }),
-    ...(over.side === undefined ? {} : { side: over.side }),
-  }
-}
+import { withWhoPays } from './whoPaysFixtures'
 
 function source(over: Partial<ApiAidSourceRow> & Pick<ApiAidSourceRow, 'id' | 'description'>) {
   const row: ApiAidSourceRow = {
@@ -53,7 +36,7 @@ function source(over: Partial<ApiAidSourceRow> & Pick<ApiAidSourceRow, 'id' | 'd
     decided_at: '',
     ...over,
   }
-  return { ...row, ...whoPays(row), ...pickWhoPays(over) }
+  return withWhoPays(row, over)
 }
 
 export const REG_CAMP_SUMMER = source({

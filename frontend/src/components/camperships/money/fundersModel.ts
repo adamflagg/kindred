@@ -259,7 +259,8 @@ export function fundersRows(
   const rows: FundersRow[] = []
 
   const byPayer = new Map<string, ApiAidSourceRow[]>()
-  for (const s of sources) byPayer.set(s.payer, [...(byPayer.get(s.payer) ?? []), s])
+  for (const s of sources)
+    if (s.side !== 'undecided') byPayer.set(s.payer, [...(byPayer.get(s.payer) ?? []), s])
   const lineRow = (source: ApiAidSourceRow, fundKey: string | null): FundersLine => ({
     kind: 'line',
     id: `line:${source.id}`,
@@ -391,17 +392,17 @@ export interface WhoPaysOption extends AidPickerOption<string> {
 
 /**
  * The "Who pays" picker (mock `whoOpts`): the camp's own funds, the outside ones A–Z, then Not aid; never an
- * archived fund. `canPickTawonga` false (development, §9) leaves out the camp's own funds.
+ * archived fund. `canPickCampSide` false (development, §9) leaves out the camp's own funds.
  */
 export function whoPaysOptions(
   funds: readonly ApiAidFund[],
   terms: readonly ApiAidFundTerms[],
   year: number,
-  canPickTawonga: boolean
+  canPickCampSide: boolean
 ): WhoPaysOption[] {
   const t = termsFor(terms, year)
   const live = funds.filter((f) => !isArchived(f))
-  const own = canPickTawonga
+  const own = canPickCampSide
     ? live
         .filter((f) => sideOf(t.get(f.key)) === 'camp')
         .sort(campOrder(t))
@@ -433,9 +434,9 @@ export function whoPaysOptions(
 /** A line the camp pays: only finance may move it, so it reads as read-only for development (§9). */
 export const payerIsCampSide = (source: ApiAidSourceRow) => source.side === 'camp'
 
-/** Whether this person may change who pays this line (`canPickTawonga`: they hold `rules`). */
-export const canChangeWhoPays = (source: ApiAidSourceRow, canPickTawonga: boolean) =>
-  canPickTawonga || !payerIsCampSide(source)
+/** Whether this person may change who pays this line (`canPickCampSide`: they hold `rules`). */
+export const canChangeWhoPays = (source: ApiAidSourceRow, canPickCampSide: boolean) =>
+  canPickCampSide || !payerIsCampSide(source)
 
 /** What picking `option` does (the mock's `consequence()`), in plain words. */
 export function consequenceWords(option: WhoPaysOption | undefined): string {

@@ -181,6 +181,17 @@ describe('Needs a decision', () => {
     })
   })
 
+  it('lists an undecided line only here, never under the fund its payer still names', () => {
+    const stale = { ...LINES.find((l) => l.side === 'undecided')!, payer: 'community_fund_a' }
+    const lines = [...LINES.filter((l) => l.side !== 'undecided'), stale]
+    const rows = fundersRows(lines, FUNDS, TERMS, FUNDS_YEAR, 'all', '', {
+      expanded: new Set(FUNDS.map((f) => f.key)),
+    })
+    const where = rows.filter((r) => r.kind === 'line' && r.source.id === stale.id)
+    expect(where).toHaveLength(1)
+    expect(where[0]).toMatchObject({ fundKey: null })
+  })
+
   it('shows only what needs deciding under its filter: the undecided lines and the funds with no group', () => {
     expect(shape(rowsOf('decide'))).toEqual([
       'needs-decision-head:decide',
@@ -211,7 +222,7 @@ describe('Needs a decision', () => {
     expect(parseFundersFilter('decide')).toBe('decide')
     expect(parseFundersFilter('needs-group')).toBe('all')
     expect(parseFundersFilter(null)).toBe('all')
-    expect(fundersCsvName(2027, 'decide')).toContain('2027')
+    expect(fundersCsvName(2027, 'decide')).toBe('camperships-money-funders-decide-2027.csv')
   })
 })
 
