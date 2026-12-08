@@ -116,12 +116,14 @@ describe('the March file', () => {
     expect(noChildWords(FILE)).toBeNull() // an answer from before the count existed
   })
 
-  it('puts the warning on the result line, after the rows or after the $0 count', () => {
+  // The status slot truncates at one line (CS_TOOLBAR_STATUS, max 340px), the full words in its title: a warning
+  // after the rows or the $0 count would be cut off unseen, so it LEADS the line.
+  it('puts the warning at the head of the result line, before the rows or the $0 count', () => {
     expect(marchFileResultLine({ ...FILE, zero_left_out: 0, no_child_requests: 1 })).toBe(
-      '✓ March File downloaded: 4 rows · 3 requests. ⚠ 1 Family Camp request has no child attending to name, so its row has no name or Personal Id. Check it before you send the file.'
+      '⚠ 1 Family Camp request has no child attending to name, so its row has no name or Personal Id. Check it before you send the file. ✓ March File downloaded: 4 rows · 3 requests.'
     )
     expect(marchFileResultLine({ ...FILE, no_child_requests: 2 })).toBe(
-      "✓ March File downloaded. 3 Round 1 offers of $0 aren't in the file; they stay in Needs an offer, for a letter and Mark Posted by hand. ⚠ 2 Family Camp requests have no child attending to name, so their rows have no name or Personal Id. Check them before you send the file."
+      "⚠ 2 Family Camp requests have no child attending to name, so their rows have no name or Personal Id. Check them before you send the file. ✓ March File downloaded. 3 Round 1 offers of $0 aren't in the file; they stay in Needs an offer, for a letter and Mark Posted by hand."
     )
   })
 })

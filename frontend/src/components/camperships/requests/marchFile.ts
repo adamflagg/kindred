@@ -77,7 +77,8 @@ export const MARCH_FILE_HINT =
 /**
  * The result line after a download (owner, 10-08: the count shows when clicked): the $0 count and where
  * those offers stay when some were left out; otherwise what the file holds, for checking against the screen.
- * A blank-row warning (`noChildWords`) follows either.
+ * A blank-row warning (`noChildWords`) LEADS either: the status slot shows one truncated line (the full
+ * words in its title), and a warning after the rows or the $0 count would be cut off unseen.
  */
 export function marchFileResultLine(file: ApiAidMarchFile): string {
   const zero = zeroLeftOutWords(file)
@@ -86,5 +87,5 @@ export function marchFileResultLine(file: ApiAidMarchFile): string {
       ? `✓ March File downloaded: ${marchFileWords(file)}.`
       : `✓ March File downloaded. ${zero}`
   const blank = noChildWords(file)
-  return blank === null ? lead : `${lead} ${blank}`
+  return blank === null ? lead : `${blank} ${lead}`
 }

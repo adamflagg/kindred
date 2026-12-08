@@ -123,7 +123,7 @@ describe('the March File menu item', () => {
     await click()
     expect(
       await screen.findByText(
-        '✓ March File downloaded: 1 row · 1 request. ⚠ 2 Family Camp requests have no child attending to name, so their rows have no name or Personal Id. Check them before you send the file.'
+        '⚠ 2 Family Camp requests have no child attending to name, so their rows have no name or Personal Id. Check them before you send the file. ✓ March File downloaded: 1 row · 1 request.'
       )
     ).toBeInTheDocument()
   })

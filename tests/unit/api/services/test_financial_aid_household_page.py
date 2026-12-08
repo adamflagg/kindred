@@ -1320,6 +1320,34 @@ async def test_a_posted_round_on_the_page_names_what_undoing_it_returns_it_to() 
 
 
 @pytest.mark.asyncio
+async def test_a_done_seasons_page_names_no_undo_to() -> None:
+    """A done season's cards are history (CLOSED-SEASONS-DONE): Undo Posted is refused, so no round names what it
+    would return to, and the page prices nothing again for it."""
+    store = _family()
+
+    async def register(year: int) -> list[RegisterRow]:
+        return []
+
+    async def done(year: int) -> bool:
+        return True
+
+    decisions = FinancialAidDecisionsService(store, FakeRules(approved()), register, clock=lambda: T0)
+    await decisions.tick_posted(YEAR, PostedIn(rows=[PostedRow(request_id=LIAM, round=1, amount=Decimal(1500))]), ACTOR)
+    page = await HouseholdPageService(
+        store=store,
+        pricing=FakeRules(approved()),
+        grants=_Grants(),
+        casework=_Casework(store),
+        ledger=_Ledger(),
+        history=_History(),
+        clock=lambda: T0,
+        season_done=done,
+    ).read(YEAR, GARCIA)
+    liam = next(card for card in page.requests if card.row.request_id == LIAM)
+    assert [r.undo_to for r in liam.row.rounds] == [None]
+
+
+@pytest.mark.asyncio
 async def test_a_household_with_no_aid_activity_is_not_found() -> None:
     with pytest.raises(HouseholdNotFoundError):
         await _page_service(_family()).read(YEAR, 1000009)
