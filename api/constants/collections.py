@@ -42,7 +42,8 @@ HOUSEHOLDS = "households"
 # service reads PocketBase as a superuser, which sees hidden fields, so a whole-record read would carry it.
 HOUSEHOLD_COLUMNS = (
     "id,cm_id,year,greeting,mailing_title,alternate_mailing_title,billing_mailing_title,household_phone,"
-    "billing_address1,billing_address2,billing_city,billing_state,billing_postal_code,billing_country,created,updated"
+    "billing_address1,billing_address2,billing_city,billing_state,billing_postal_code,billing_country,created,updated,"
+    "retired_at"
 )
 FAMILY_CAMP_ADULTS = "family_camp_adults"
 FAMILY_CAMP_REGISTRATIONS = "family_camp_registrations"
