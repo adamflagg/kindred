@@ -186,6 +186,8 @@ export interface LodgingMapProps {
   sessionType?: string
   /** The session is male-only (Men's): the unplaced queue drops "Child under 2" (kindred#2859). */
   maleOnly?: boolean
+  /** The weekend's name as its title prints it, for the panel's Adult Reg labels (OD-52). */
+  weekendName?: string
 }
 
 export function LodgingMap({
@@ -195,6 +197,7 @@ export function LodgingMap({
   sessionCmId = 0,
   sessionType = '',
   maleOnly = false,
+  weekendName = '',
 }: LodgingMapProps) {
   // MEMOISED, and not as a micro-optimisation: panning updates `view` on every
   // pointermove, and an unmemoised call would re-run buildBoard — area bucketing,
@@ -1362,6 +1365,7 @@ export function LodgingMap({
           requestClose={requestClose}
           onClose={closePanel}
           sessionType={sessionType}
+          weekendName={weekendName}
         />
       )}
     </div>

@@ -1161,6 +1161,38 @@ describe('LodgingBoard — the Adult Reg queue filter (OD-52)', () => {
     expect(chip).toHaveTextContent('0')
     expect(chip).toBeDisabled()
   })
+
+  it('hands the weekend name to the panel, which subtitles an own card by its form', async () => {
+    const ownCard = party({
+      grain: 'person',
+      household_cm_id: 0,
+      person_cm_id: 1000013,
+      display_name: 'Riley Johnson',
+      adults: [{ adult_number: 1, display_name: 'Riley Johnson', age: 52, adult_reg: true }],
+      children: [],
+      party_size: 1,
+      adult_reg: true,
+      unit_code: 'cedar-1',
+      unit_name: 'Cedar 1',
+    })
+    render(
+      <LodgingBoard
+        parties={[ownCard]}
+        units={[unit()]}
+        year={2027}
+        sessionType="family"
+        weekendName="Family Camp 2"
+      />,
+      { wrapper }
+    )
+    await userEvent.click(screen.getByRole('button', { name: /Riley Johnson/ }))
+    expect(
+      screen.getByRole('heading', { name: 'How Riley Johnson is on this board' })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(/^Their CampMinder household has nobody at Family Camp 2/)
+    ).toBeInTheDocument()
+  })
 })
 
 describe('LodgingBoard — the weekend type reaches the panel (kindred#2759)', () => {

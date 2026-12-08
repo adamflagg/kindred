@@ -109,6 +109,8 @@ export interface LodgingBoardProps {
   sessionType?: string
   /** The session is male-only (Men's): the unplaced queue drops "Child under 2" (kindred#2859). */
   maleOnly?: boolean
+  /** The weekend's name as its title prints it, for the panel's Adult Reg labels (OD-52). */
+  weekendName?: string
 }
 
 /**
@@ -187,6 +189,7 @@ export function LodgingBoard({
   canManage = false,
   sessionType = '',
   maleOnly = false,
+  weekendName = '',
 }: LodgingBoardProps) {
   // ── The swap happens AT the gesture, not at the refetch (owner ruling,
   // kindred#2537: no perceptible delay between the click and the morph).
@@ -1003,6 +1006,7 @@ export function LodgingBoard({
             requestClose={requestClose}
             onClose={closePanel}
             sessionType={sessionType}
+            weekendName={weekendName}
             notesSlot={
               panelSubject === null ? undefined : (
                 <SubjectNotesSection

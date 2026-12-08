@@ -288,6 +288,19 @@ export default function WeekendRosterPage() {
   // list below it.
   const parties = useMemo(() => rosterQuery.data?.parties ?? [], [rosterQuery.data])
   const units = useMemo(() => rosterQuery.data?.units ?? [], [rosterQuery.data])
+  // The weekend as its title prints it; the Adult Reg labels reuse it (OD-52).
+  const weekendName = selectedSession
+    ? sessionName(selectedSession.name, selectedSession.session_type, 'identity')
+    : ''
+  // Any Adult Reg adult, joined onto a family or on an own card (OD-52).
+  const hasAdultReg = useMemo(
+    () =>
+      parties.some(
+        (party) =>
+          party.adult_reg === true || (party.adults ?? []).some((adult) => adult.adult_reg === true)
+      ),
+    [parties]
+  )
 
   // These two build a whole model to read a length — `countBoardSlots` indexes
   // the entire board, and `countMapUnits` builds the board AND the map model on
@@ -430,6 +443,12 @@ export default function WeekendRosterPage() {
                 }`}
               >
                 {selectedSession.session_type === 'adult' ? 'Adult' : 'Family'}
+              </span>
+            )}
+
+            {selectedSession && hasAdultReg && (
+              <span className="border-border text-muted-foreground rounded-full border px-2 py-0.5 text-xs">
+                {`with Adult Reg: ${weekendName}`}
               </span>
             )}
 
@@ -646,6 +665,7 @@ export default function WeekendRosterPage() {
                             canManage={canManageLodging}
                             sessionType={sessionType}
                             maleOnly={maleOnly}
+                            weekendName={weekendName}
                           />
                         </Suspense>
                       </SubjectNotesScope>
@@ -673,6 +693,7 @@ export default function WeekendRosterPage() {
                            below already takes. */
                         sessionType={sessionType}
                         canManage={canManageLodging}
+                        weekendName={weekendName}
                       />
                     </ErrorBoundary>
                   </Activity>
@@ -727,6 +748,7 @@ export default function WeekendRosterPage() {
                           sessionCmId={selectedCmId ?? 0}
                           sessionType={sessionType}
                           maleOnly={maleOnly}
+                          weekendName={weekendName}
                         />
                       </Suspense>
                     </ErrorBoundary>
@@ -815,6 +837,7 @@ export default function WeekendRosterPage() {
                     onClose={closeFamilyPanel}
                     backdropInteractive
                     sessionType={sessionType}
+                    weekendName={weekendName}
                   />
                 </div>,
                 document.body

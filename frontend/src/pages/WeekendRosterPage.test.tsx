@@ -368,6 +368,31 @@ describe('header', () => {
     expect(screen.queryByText('May 22–25, 2026')).not.toBeInTheDocument()
   })
 
+  it('says the board carries its Adult Reg adults beside the Family badge (OD-52)', () => {
+    rosterQuery.data = {
+      year: 2026,
+      session_cm_id: 1000001,
+      parties: [
+        {
+          grain: 'household',
+          household_cm_id: 2000001,
+          display_name: 'Chen',
+          adults: [{ adult_number: 3, display_name: 'Liam Chen', adult_reg: true, age: 68 }],
+          children: [{ person_cm_id: 9001, display_name: 'Olivia Chen', last_name: 'Chen' }],
+        },
+      ],
+      units: [],
+      counts: {},
+    }
+    renderPage()
+    expect(screen.getByText('with Adult Reg: Family Camp 1')).toBeInTheDocument()
+  })
+
+  it('names no Adult Reg session on a board without Adult Reg adults', () => {
+    renderPage()
+    expect(screen.queryByText(/Adult Reg/)).not.toBeInTheDocument()
+  })
+
   it('labels an adult weekend distinctly', () => {
     rosterQuery.data = { year: 2026, session_cm_id: 1000002, parties: [], units: [], counts: {} }
     renderPage('1000002')

@@ -62,6 +62,21 @@ export function PartyRequestSections({
     )
   }
 
+  // An Adult Reg own card (OD-52): its form asks no share question, so there
+  // is no Share request to show, only the needs.
+  if (party.adult_reg === true) {
+    const isPerson = party.grain === 'person'
+    return (
+      <HousingNeedDetails
+        party={party}
+        householdCmId={!isPerson && householdCmId > 0 ? householdCmId : null}
+        personCmId={isPerson && (party.person_cm_id ?? 0) > 0 ? (party.person_cm_id ?? null) : null}
+        year={year}
+        title="Housing needs"
+      />
+    )
+  }
+
   return (
     <>
       <Section title="Share request">

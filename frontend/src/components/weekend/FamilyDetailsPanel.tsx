@@ -29,6 +29,8 @@ import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import { displayCampMinderAge } from '../../utils/age'
 import { formatGradeName } from '../../utils/gradeUtils'
 import { Tooltip } from '../ui/Tooltip'
+import { adultRegLabel } from './adultReg'
+import { AdultRegSection } from './AdultRegSection'
 import { HouseholdJourneyCard } from './HouseholdJourneyCard'
 import { namedAdults, partyFamilyLabel, partyHeadcount } from './householdIdentity'
 import { Section } from './PanelSection'
@@ -82,6 +84,26 @@ export interface FamilyDetailsPanelProps {
    * body; staying absent until a note exists is the section's own job.
    */
   notesSlot?: ReactNode
+  /** The weekend's name as its page title prints it, for the Adult Reg labels (OD-52). */
+  weekendName?: string | undefined
+}
+
+const ROW_BASE = 'flex flex-wrap items-baseline gap-2 text-sm'
+// The mock's highlighted Adult Reg row.
+const AR_ROW = 'rounded-md bg-forest-50 px-1.5 ring-1 ring-forest-700/30 dark:bg-forest-900/30'
+
+/** The right-aligned session on a Party row, once any Adult Reg adult is on the card. */
+function SessionTag({ adultReg, children }: { adultReg: boolean; children: ReactNode }) {
+  return (
+    <span
+      data-testid="party-session-tag"
+      className={`ml-auto text-xs whitespace-nowrap ${
+        adultReg ? 'text-forest-800 dark:text-forest-300 font-semibold' : 'text-muted-foreground'
+      }`}
+    >
+      {children}
+    </span>
+  )
 }
 
 export function FamilyDetailsPanel({
@@ -93,6 +115,7 @@ export function FamilyDetailsPanel({
   backdropInteractive = false,
   sessionType,
   notesSlot,
+  weekendName = '',
 }: FamilyDetailsPanelProps) {
   // A blank `family_camp_adults` slot is not an attending adult -- rendering
   // it left an empty <li> in the Party list (kindred#2084 scan finding).
@@ -120,7 +143,14 @@ export function FamilyDetailsPanel({
   // `partyFamilyLabel` falls all the way back through the adult list to the
   // salutation, so a party whose children carry no surname still has a
   // heading.
-  const identityLabel = partyFamilyLabel(party)
+  // An adults-only Adult Reg household has no children to name it, so it
+  // keeps the server's "Emma · Samuel Garcia", as its card does (OD-52).
+  const isAdultRegCard = party.adult_reg === true
+  const identityLabel =
+    isAdultRegCard && isHousehold ? (party.display_name ?? '') : partyFamilyLabel(party)
+  // Any Adult Reg adult puts a session label on every Party row (OD-52).
+  const showsSessions = adults.some((adult) => adult.adult_reg === true)
+  const arLabel = adultRegLabel(weekendName)
   const attention = partyAttention(party, unit)
   const isPlaced = (party.unit_name ?? '').length > 0
   // NOT `party.party_size` — that became a BED count under kindred#1925/
@@ -219,16 +249,31 @@ export function FamilyDetailsPanel({
           )}
         </div>
 
-        {isHousehold && adults.length > 0 && (
+        {(isHousehold || showsSessions) && adults.length > 0 && (
           <ul data-testid="family-panel-adults" className="flex flex-col gap-0.5">
             {adults.map((adult, index) => (
               <li
                 key={`${String(adult.adult_number ?? index)}-${String(adult.display_name)}`}
-                className="flex flex-wrap items-baseline gap-2 text-sm"
+                className={
+                  adult.adult_reg === true
+                    ? `${ROW_BASE} ${AR_ROW}`
+                    : showsSessions
+                      ? `${ROW_BASE} px-1.5`
+                      : ROW_BASE
+                }
               >
-                <span className="text-foreground">{adult.display_name}</span>
+                <span className="text-foreground">
+                  {adult.adult_reg === true && adult.age != null && adult.age > 0
+                    ? `${String(adult.display_name)} · ${displayCampMinderAge(adult.age)}`
+                    : adult.display_name}
+                </span>
                 {(adult.relationship ?? '').length > 0 && (
                   <span className="text-muted-foreground text-xs">{adult.relationship}</span>
+                )}
+                {showsSessions && (
+                  <SessionTag adultReg={adult.adult_reg === true}>
+                    {adult.adult_reg === true ? arLabel : weekendName}
+                  </SessionTag>
                 )}
               </li>
             ))}
@@ -240,7 +285,7 @@ export function FamilyDetailsPanel({
             {children.map((child, index) => (
               <li
                 key={String(child.person_cm_id ?? index)}
-                className="flex flex-wrap items-baseline gap-2 text-sm"
+                className={showsSessions ? `${ROW_BASE} px-1.5` : ROW_BASE}
               >
                 <span className="text-foreground">{child.display_name}</span>
                 {/* The Baby mark's own pink, the same hue `FamilyCard` draws
@@ -282,11 +327,14 @@ export function FamilyDetailsPanel({
                     .filter((part) => part.length > 0)
                     .join(' · ')}
                 </span>
+                {showsSessions && <SessionTag adultReg={false}>{weekendName}</SessionTag>}
               </li>
             ))}
           </ul>
         )}
       </Section>
+
+      <AdultRegSection party={party} weekendName={weekendName} />
 
       <PartyRequestSections
         party={party}
@@ -337,7 +385,7 @@ export function FamilyDetailsPanel({
           identityLabel
         )
       }
-      subtitle={isHousehold ? 'Household' : 'Adult weekend guest'}
+      subtitle={isAdultRegCard ? arLabel : isHousehold ? 'Household' : 'Adult weekend guest'}
       ariaLabel={`${identityLabel} details`}
       requestClose={requestClose}
       onClose={onClose}

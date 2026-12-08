@@ -91,6 +91,8 @@ export interface HouseholdRosterTableProps {
    * sibling on this page that already takes the same pair.
    */
   canManage?: boolean
+  /** The weekend's name as its title prints it, for the panel's Adult Reg labels (OD-52). */
+  weekendName?: string
 }
 
 const HEAD_CELL = 'text-muted-foreground pb-2 text-xs font-bold tracking-wider uppercase'
@@ -118,6 +120,7 @@ export function HouseholdRosterTable({
   sessionCmId = 0,
   sessionType = '',
   canManage = false,
+  weekendName = '',
 }: HouseholdRosterTableProps) {
   // A third `FamilyDetailsPanel` callsite (kindred#1996), wired exactly as
   // `LodgingBoard` and `LodgingMap` wire the other two — same `usePanelParty`
@@ -368,6 +371,7 @@ export function HouseholdRosterTable({
           requestClose={requestClose}
           onClose={closePanel}
           sessionType={sessionType}
+          weekendName={weekendName}
         />
       )}
     </>
