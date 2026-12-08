@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import defaultdict
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -148,8 +148,7 @@ def refuse_retired_grantor(record: Any) -> None:
 
 
 def _descriptions_by_fund(sources: list[Any]) -> dict[str, list[GrantorDescription]]:
-    """Each fund's CampMinder descriptions: the lines whose payer is that fund (who-pays spec §5), never the old
-    grantor_key copy, which the payer route no longer keeps and PR 4 drops."""
+    """Each fund's CampMinder descriptions: the lines whose payer is that fund (who-pays spec §5)."""
     out: dict[str, list[GrantorDescription]] = defaultdict(list)
     for s in sources:
         key = str(getattr(s, "payer", "") or "")
@@ -183,10 +182,6 @@ def _expanded(record: Any, name: str) -> Any | None:
     return (getattr(record, "expand", None) or {}).get(name)
 
 
-# A register line's funder_type word: who pays it (who-pays spec §5's table), never the posting's stamped copy.
-_FUNDER_WORD: Final[Mapping[str, str]] = {"outside": "outside", "camp": "camp"}
-
-
 def _line(p: Any, payers: PayerIndex, year: int) -> GrantLine:
     key = effective_source_key(p)
     meaning = payers.meaning(key, year)
@@ -196,8 +191,6 @@ def _line(p: Any, payers: PayerIndex, year: int) -> GrantLine:
         person_cm_id=int(p.person_cm_id or 0),
         amount=aid_dollars(p.amount),
         source_key=key,
-        source_family=str(p.source_family or "unclassified"),
-        funder_type=_FUNDER_WORD.get(meaning.side, "unknown"),
         post_date=str(p.post_date or ""),
         is_reversed=bool(p.is_reversed),
         reversal_date=str(p.reversal_date or ""),
@@ -671,8 +664,6 @@ class GrantsService:
                 grantor_key=row.grantor_key,
                 grantor_name=grantor_names.get(row.grantor_key, ""),
                 description=str(source.description or "") if source is not None else "",
-                source_family=row.source_family,
-                funder_type=row.funder_type,
                 amount=money(row.amount),
                 recorded_on=row.recorded_on,
                 is_reversed=row.is_reversed,

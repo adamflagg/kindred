@@ -46,7 +46,7 @@ from tests.unit.api.services.decisions_fakes import (
     seed_line,
     seed_request,
 )
-from tests.unit.api.services.development_fakes import FakeDevelopmentStore, went
+from tests.unit.api.services.development_fakes import FakeDevelopmentStore, FixtureSource, went
 from tests.unit.api.services.financial_aid_fakes import SESSIONS, YEAR, intake_rules
 from tests.unit.api.services.reports_fakes import FakeReportsStore, report_season
 from tests.unit.bunking.financial_aid.fixtures import with_lever
@@ -55,7 +55,7 @@ pytestmark = pytest.mark.asyncio
 
 NOW = datetime(2027, 4, 1, 17, 0, tzinfo=UTC)
 EMMA, LIAM = 1000011, 1000021
-REGIONAL = SourceRecord("src000000000001", "regional grant", "Regional Camp Fund", "outside", False, ("summer",))
+REGIONAL = FixtureSource("src000000000001", "regional grant", "Regional Camp Fund", "outside", False, ("summer",))
 
 
 def _development(**change: Any) -> FakeDevelopmentStore:
@@ -296,7 +296,7 @@ async def test_the_waiting_seasons_are_named_in_one_reason_and_a_loaded_one_is_n
 
 SAMUEL, SAM_HOME = 1000022, 1000003  # Samuel and his brother Riley share household 1000003; Liam's is 1000002
 RILEY = 1000023
-SUMMER_GRANT = SourceRecord(
+SUMMER_GRANT = FixtureSource(
     "src000000000011", "valley youth summer", "Valley Youth Fund", "outside", False, ("summer",)
 )
 
@@ -689,10 +689,10 @@ async def test_a_grant_line_carries_its_session_into_the_awards_count() -> None:
     assert [g.session_cm_id for g in found] == [1000102]
 
 
-REGIONAL_SPRING = SourceRecord(
+REGIONAL_SPRING = FixtureSource(
     "src000000000011", "regional grant 2", "Regional Camp Fund (spring)", "outside", False, ("summer",), "regional_fund"
 )
-UNCLASSIFIED = SourceRecord("src000000000012", "mystery fund", "Mystery Fund", "unknown", False, ())
+UNCLASSIFIED = FixtureSource("src000000000012", "mystery fund", "Mystery Fund", "unknown", False, ())
 REGIONAL_FUND = GrantorRecord("regional_fund", "Regional Camp Fund", retired=False)
 
 

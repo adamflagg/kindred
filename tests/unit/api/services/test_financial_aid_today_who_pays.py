@@ -111,8 +111,6 @@ def _add_undecided(pb: SeasonPb) -> None:
             payer="",
             decided_at="",
             grantor_key="",
-            source_family="unclassified",
-            funder_type="unknown",
             implied_program_families=[],
         )
     )

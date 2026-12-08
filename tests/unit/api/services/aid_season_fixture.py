@@ -760,8 +760,6 @@ def _postings() -> list[Any]:
             amount=amount,  # CampMinder's sign: aid is a credit
             effective_source_key=source,
             source_key=source,
-            source_family=family,
-            funder_type=funder,
             post_date=_stamp(posted, 12),
             is_reversed=bool(reversed_on),
             reversal_date=_stamp(reversed_on, 12) if reversed_on else "",
@@ -891,8 +889,6 @@ def _grants_and_registry() -> tuple[list[Any], list[Any], list[Any], list[Any]]:
             description="Camp aid",
             payer="own_aid",
             grantor_key="",
-            source_family="camp",
-            funder_type="camp",
             implied_program_families=[],
         ),
         _rec(
@@ -901,8 +897,6 @@ def _grants_and_registry() -> tuple[list[Any], list[Any], list[Any], list[Any]]:
             description="Regional grant",
             payer="regional_fund",
             grantor_key="regional_fund",
-            source_family="other_outside",
-            funder_type="outside",
             implied_program_families=["summer"],
         ),
     ]

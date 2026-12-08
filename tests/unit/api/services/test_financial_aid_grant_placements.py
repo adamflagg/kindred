@@ -61,11 +61,21 @@ def _before_who_pays(row: RegisterRow) -> dict[str, Any]:
 
 def test_a_placement_logged_before_who_pays_reads_back_as_outside_money() -> None:
     """Every row the register could log before who pays (spec §5) was an outside or incentive line or a commitment,
-    each outside money by the rule now, so a logged row with no side reads as outside, with no incentive label."""
-    old = _before_who_pays(grant_row(EMMA, "500", funder_type="incentive"))
+    each outside money by the rule now, so a logged row with no side reads as outside, with no incentive label. Its
+    old funder type and family words (the register dropped them in who-pays PR 4) are ignored."""
+    old = {**_before_who_pays(grant_row(EMMA, "500")), "funder_type": "incentive", "source_family": "jfam_incentive"}
     assert "side" not in old
     row = register_row(old)
-    assert (row.side, row.incentive, row.funder_type) == ("outside", False, "incentive")
+    assert (row.side, row.incentive) == ("outside", False)
+
+
+def test_a_placement_logged_before_who_pays_pr4_is_not_placed_again() -> None:
+    """Placements logged before who-pays PR 4 carry the register's old funder_type and source_family words. The
+    register no longer has them; a logged row that records the same grant otherwise is the same row, so the next
+    pricing writes nothing (no re-placement of every grant on the deploy)."""
+    line = grant_row(EMMA, "500")
+    logged = {**placement_json(line), "funder_type": "outside", "source_family": "other_outside"}
+    assert placement_writes(YEAR, [line], [replace(_logged(line, T0), placement=logged)]) == []
 
 
 def test_a_grant_logged_before_who_pays_is_not_placed_again_when_nothing_moved() -> None:

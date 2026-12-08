@@ -8,7 +8,7 @@ the Ledger needs every line in exactly one row, so its footer is the rows' sum. 
 applying household with the lowest id (its lowest household when none applied).
 
 TWO COLUMNS (§5.5, D97; who-pays spec §7). In CampMinder (net): the family's camp-aid lines, the lines the camp side
-pays by the who-pays rule over their effective description (never the sync's stamped funder_type). Outside grants:
+pays by the who-pays rule over their effective description. Outside grants:
 every other line the Ledger holds: an outside fund's, and one nobody has decided ("nothing drops out of the Ledger",
 §8.1). A line decided never aid is not in the Ledger at all (the repository's read drops it, as no such line was in
 aid_postings before the sync synced them). Both count live lines only: a reversed line stays one line, in `lines` and `reversed_lines`,
@@ -55,7 +55,6 @@ class LedgerLine:
     line: CampLine
     side: Side  # camp, outside or undecided; a not-aid line is never a LedgerLine
     source_key: str  # aid_postings.effective_source_key
-    source_family: str  # the sync's stamped family ("unclassified" when blank): the old Source filter's, until PR 4
     flags: tuple[str, ...] = ()  # Go's posting flags (implied_program_mismatch, ...)
     fund_key: str = ""  # the fund that pays it; "" while nobody has decided
 
@@ -78,7 +77,6 @@ class Piece:
     amount: Decimal
     live: bool  # counts in the nets by the read's day; False: reversed by then
     source_key: str
-    source_family: str
     program: str  # its request's program when Kindred placed it, else CampMinder's attribution; "" for none
     # The unplaced camp-aid level (D151) the family row and the Level filter read. None: on a request, not camp aid, or
     # reversed. An outside grant never carries one; see `on_household` for what the lines card draws for it.
@@ -112,7 +110,7 @@ class LedgerFilters:
     def _source_keeps(self, piece: Piece) -> bool:
         """`source="outside"` is the Outside grants column itself (a piece that isn't camp aid), whatever its fund;
         `source="undecided"` the pieces nobody has decided who pays. Any other value is a fund's key (who-pays spec §6):
-        a piece passes when that fund pays it. The sync's stamped source family is no filter value."""
+        a piece passes when that fund pays it."""
         if self.source == OUTSIDE_SOURCE:
             return not piece.camp
         if self.source == UNDECIDED_SOURCE:
@@ -258,7 +256,6 @@ def _piece(
         amount=amount,
         live=live,
         source_key=ledger_line.source_key,
-        source_family=ledger_line.source_family,
         program=program,
         level=level,
         person_cm_id=person,

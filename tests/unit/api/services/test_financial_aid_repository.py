@@ -10,7 +10,6 @@ import pytest
 from pydantic import ValidationError
 
 from api.schemas.financial_aid import (
-    AidSourceUpdate,
     OverrideBulkLoad,
     OverrideRow,
 )
@@ -302,34 +301,6 @@ def test_the_repository_is_read_only() -> None:
     assert ".create(" not in source
     assert ".update(" not in source
     assert ".delete(" not in source
-
-
-def test_only_the_camps_own_aid_counts_toward_the_budget() -> None:
-    # Owner ruling 2026-09-25: every outside grant and fund is external to the budget.
-    base = {"source_name": "X", "counts_as_aid": True, "note": "n"}
-    assert AidSourceUpdate(**base, source_family="camp_fa", funder_type="camp", counts_toward_budget=True)
-    with pytest.raises(ValidationError):
-        AidSourceUpdate(**base, source_family="jfam_incentive", funder_type="incentive", counts_toward_budget=True)
-    with pytest.raises(ValidationError):
-        AidSourceUpdate(**base, source_family="named_fund", funder_type="outside", counts_toward_budget=True)
-
-
-def test_counts_toward_budget_requires_counts_as_aid() -> None:
-    # Item 5 (final review, ruling): counting toward the budget while not even
-    # counting as aid is incoherent, whatever the source family.
-    base = {"source_name": "X", "note": "n", "source_family": "camp_fa", "funder_type": "camp"}
-    assert AidSourceUpdate(**base, counts_as_aid=True, counts_toward_budget=True)
-    with pytest.raises(ValidationError):
-        AidSourceUpdate(**base, counts_as_aid=False, counts_toward_budget=True)
-
-
-def test_full_coverage_is_not_a_source_attribute() -> None:
-    """Owner ruling 2026-09-28: full_coverage is a grantor fact on aid_grantors now. A client
-    still sending it on a classification is refused, not silently ignored."""
-    base = {"source_name": "X", "counts_as_aid": True, "counts_toward_budget": False, "note": "n"}
-    assert not hasattr(AidSourceUpdate(**base, source_family="other_outside", funder_type="outside"), "full_coverage")
-    with pytest.raises(ValidationError):
-        AidSourceUpdate(**base, source_family="other_outside", funder_type="outside", full_coverage=True)  # type: ignore[call-arg]
 
 
 @pytest.mark.asyncio

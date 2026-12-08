@@ -138,8 +138,6 @@ def _posting(txn: int, key: str, *, funder_type: str = "camp", effective: str | 
         attribution_level="none",
         source_key=key,
         effective_source_key=key if effective is None else effective,
-        funder_type=funder_type,
-        source_family="camp_fa" if funder_type == "camp" else "other_outside",
         counts_toward_budget=funder_type == "camp",
         flags=["positive_amount"],
         transaction_note="",

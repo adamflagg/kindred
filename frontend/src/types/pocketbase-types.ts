@@ -590,26 +590,13 @@ export type AidGrantPlacementsRecord<Tplacement = unknown> = {
   year: number
 }
 
-export const AidGrantorsCoversCanteenOptions = {
-  unknown: 'unknown',
-  yes: 'yes',
-  no: 'no',
-} as const
-export type AidGrantorsCoversCanteenOptions =
-  (typeof AidGrantorsCoversCanteenOptions)[keyof typeof AidGrantorsCoversCanteenOptions]
-export type AidGrantorsRecord<Taliases = unknown> = {
-  aliases?: null | Taliases
-  contacts?: string
-  covers_canteen: AidGrantorsCoversCanteenOptions
+export type AidGrantorsRecord = {
   created: IsoAutoDateString
-  eligibility?: string
-  full_coverage?: boolean
   id: string
   key: string
   name: string
   note?: string
   notes?: string
-  pays_after_camp_aid?: boolean
   retired_at?: IsoDateString
   updated: IsoAutoDateString
 }
@@ -709,32 +696,6 @@ export type AidPayerSharesRecord = {
   year: number
 }
 
-export const AidPostingsSourceFamilyOptions = {
-  camp_fa: 'camp_fa',
-  one_happy_camper: 'one_happy_camper',
-  synagogue_federation: 'synagogue_federation',
-  new_israeli: 'new_israeli',
-  pj: 'pj',
-  jfcs: 'jfcs',
-  jfam_incentive: 'jfam_incentive',
-  named_fund: 'named_fund',
-  other_outside: 'other_outside',
-  application_marker: 'application_marker',
-  placeholder: 'placeholder',
-  unclassified: 'unclassified',
-} as const
-export type AidPostingsSourceFamilyOptions =
-  (typeof AidPostingsSourceFamilyOptions)[keyof typeof AidPostingsSourceFamilyOptions]
-
-export const AidPostingsFunderTypeOptions = {
-  camp: 'camp',
-  outside: 'outside',
-  incentive: 'incentive',
-  unknown: 'unknown',
-} as const
-export type AidPostingsFunderTypeOptions =
-  (typeof AidPostingsFunderTypeOptions)[keyof typeof AidPostingsFunderTypeOptions]
-
 export const AidPostingsProgramFamilyOptions = {
   summer: 'summer',
   quest: 'quest',
@@ -783,13 +744,11 @@ export type AidPostingsRecord<Tcandidate_program_families = unknown, Tflags = un
   attribution_level: AidPostingsAttributionLevelOptions
   attribution_method: AidPostingsAttributionMethodOptions
   candidate_program_families?: null | Tcandidate_program_families
-  counts_toward_budget?: boolean
   created: IsoAutoDateString
   effective_date?: IsoDateString
   effective_source_key: string
   financial_category_cm_id?: number
   flags?: null | Tflags
-  funder_type: AidPostingsFunderTypeOptions
   household_cm_id?: number
   id: string
   is_reversed?: boolean
@@ -798,7 +757,6 @@ export type AidPostingsRecord<Tcandidate_program_families = unknown, Tflags = un
   program_family?: AidPostingsProgramFamilyOptions
   request_id?: string
   reversal_date?: IsoDateString
-  source_family: AidPostingsSourceFamilyOptions
   source_key: string
   transaction_cm_id: number
   transaction_note?: string
@@ -1074,55 +1032,14 @@ export type AidSessionCapacityRecord = {
   year: number
 }
 
-export const AidSourcesSourceFamilyOptions = {
-  camp_fa: 'camp_fa',
-  one_happy_camper: 'one_happy_camper',
-  synagogue_federation: 'synagogue_federation',
-  new_israeli: 'new_israeli',
-  pj: 'pj',
-  jfcs: 'jfcs',
-  jfam_incentive: 'jfam_incentive',
-  named_fund: 'named_fund',
-  other_outside: 'other_outside',
-  application_marker: 'application_marker',
-  placeholder: 'placeholder',
-  unclassified: 'unclassified',
-} as const
-export type AidSourcesSourceFamilyOptions =
-  (typeof AidSourcesSourceFamilyOptions)[keyof typeof AidSourcesSourceFamilyOptions]
-
-export const AidSourcesFunderTypeOptions = {
-  camp: 'camp',
-  outside: 'outside',
-  incentive: 'incentive',
-  unknown: 'unknown',
-} as const
-export type AidSourcesFunderTypeOptions =
-  (typeof AidSourcesFunderTypeOptions)[keyof typeof AidSourcesFunderTypeOptions]
-
-export const AidSourcesClassifiedByOptions = {
-  unclassified: 'unclassified',
-  config_file: 'config_file',
-  staff: 'staff',
-} as const
-export type AidSourcesClassifiedByOptions =
-  (typeof AidSourcesClassifiedByOptions)[keyof typeof AidSourcesClassifiedByOptions]
-export type AidSourcesRecord<Timplied_program_families = unknown> = {
-  classified_by: AidSourcesClassifiedByOptions
-  counts_as_aid?: boolean
-  counts_toward_budget?: boolean
+export type AidSourcesRecord = {
   created: IsoAutoDateString
   decided_at?: IsoDateString
   description?: string
   description_key: string
-  funder_type: AidSourcesFunderTypeOptions
-  grantor_key?: string
   id: string
-  implied_program_families?: null | Timplied_program_families
-  incentive?: boolean
   note?: string
   payer?: string
-  source_family: AidSourcesSourceFamilyOptions
   source_name?: string
   updated: IsoAutoDateString
 }
@@ -2960,9 +2877,7 @@ export type AidGrantPlacementsResponse<Tplacement = unknown, Texpand = unknown> 
   AidGrantPlacementsRecord<Tplacement>
 > &
   BaseSystemFields<Texpand>
-export type AidGrantorsResponse<Taliases = unknown, Texpand = unknown> = Required<
-  AidGrantorsRecord<Taliases>
-> &
+export type AidGrantorsResponse<Texpand = unknown> = Required<AidGrantorsRecord> &
   BaseSystemFields<Texpand>
 export type AidGrantsResponse<Texpand = unknown> = Required<AidGrantsRecord> &
   BaseSystemFields<Texpand>
@@ -3020,9 +2935,7 @@ export type AidScenarioTrailResponse<
 > = Required<AidScenarioTrailRecord<Tdocument, Tresults>> & BaseSystemFields<Texpand>
 export type AidSessionCapacityResponse<Texpand = unknown> = Required<AidSessionCapacityRecord> &
   BaseSystemFields<Texpand>
-export type AidSourcesResponse<Timplied_program_families = unknown, Texpand = unknown> = Required<
-  AidSourcesRecord<Timplied_program_families>
-> &
+export type AidSourcesResponse<Texpand = unknown> = Required<AidSourcesRecord> &
   BaseSystemFields<Texpand>
 export type AttendeeStatusHistoryResponse<Texpand = unknown> =
   Required<AttendeeStatusHistoryRecord> & BaseSystemFields<Texpand>

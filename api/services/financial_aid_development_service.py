@@ -1202,16 +1202,6 @@ def _zip_table(table: ZipTable) -> ZipTableOut:
     return ZipTableOut(rows=[row(r) for r in table.rows], total=row(table.total), zips=table.zips)
 
 
-# FundingSourceOut.funder_type, from the side who pays the description (who-pays spec §5's table): the old type's words.
-# "incentive" is gone (§8): a fund carrying the incentive label is an outside fund.
-_FUNDER_WORD: Final[Mapping[Side, Literal["outside", "camp", "unknown"]]] = {
-    "outside": "outside",
-    "camp": "camp",
-    "undecided": "unknown",
-    "not_aid": "unknown",
-}
-
-
 def _funding_source(
     source: SourceRecord,
     found: Grouping,
@@ -1232,7 +1222,6 @@ def _funding_source(
         source_id=source.id,
         description_key=source.description_key,
         name=source.source_name,
-        funder_type=_FUNDER_WORD[meaning.side],
         editable=editable,
         families_changed=families_changed,
         incentive=meaning.incentive,

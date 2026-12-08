@@ -375,10 +375,10 @@ def test_late_grant_warning_covers_every_outside_grant_that_does_not_pay_last() 
 
 def test_the_late_grant_warning_reads_who_pays_not_the_stamped_funder_type() -> None:
     """Who-pays spec §7: the late-grant check reads the register row's side and pays-last (its fund's terms this
-    season), never the sync's stamped funder_type. A line stamped with the old incentive type whose fund is outside
-    is an outside grant (spec §8); one whose fund isn't an outside fund this season is none."""
+    season). A line whose fund is outside is an outside grant (spec §8, the old incentive type included); one whose
+    fund isn't an outside fund this season is none."""
     rows = [_row("reqemma00000001", 1000001, _round(1, "posted", posted=1500.0, posted_on=date(2031, 3, 9)))]
-    stamped_incentive = replace(_known("fund_a", date(2031, 4, 2)), funder_type="incentive", side="outside")
+    stamped_incentive = replace(_known("fund_a", date(2031, 4, 2)), side="outside")
     out = build_today(_inputs(rows, register=[stamped_incentive]), casework=True, finance=False)
     assert _line(out.casework, "late_outside_grant").request_ids == ["reqemma00000001"]
     # Stamped outside, but who pays it isn't an outside fund this season (a commitment whose fund has no terms).

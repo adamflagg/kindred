@@ -1,8 +1,6 @@
 package sync
 
 import (
-	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/pocketbase/dbx"
@@ -75,17 +73,10 @@ func newAidTestApp(t *testing.T) core.App {
 	saveCollection(t, app, txns)
 
 	sources := core.NewBaseCollection(colAidSources)
-	for _, f := range []string{"description_key", "description", "source_name", "source_family", "funder_type",
-		"classified_by", "note"} {
+	for _, f := range []string{"description_key", "description", "source_name", "note", "payer"} {
 		sources.Fields.Add(&core.TextField{Name: f})
 	}
-	sources.Fields.Add(&core.BoolField{Name: "counts_as_aid"})
-	sources.Fields.Add(&core.BoolField{Name: "counts_toward_budget"})
-	sources.Fields.Add(&core.BoolField{Name: "incentive"})
-	sources.Fields.Add(&core.TextField{Name: "grantor_key"})
-	sources.Fields.Add(&core.TextField{Name: "payer"})
 	sources.Fields.Add(&core.DateField{Name: "decided_at"})
-	sources.Fields.Add(&core.JSONField{Name: "implied_program_families", MaxSize: 2000})
 	sources.Indexes = []string{"CREATE UNIQUE INDEX `idx_aid_sources_description_key` " +
 		"ON `aid_sources` (`description_key`)"}
 	saveCollection(t, app, sources)
@@ -116,12 +107,11 @@ func newAidTestApp(t *testing.T) core.App {
 		postings.Fields.Add(&core.NumberField{Name: f})
 	}
 	postings.Fields.Add(&core.NumberField{Name: "amount"})
-	for _, f := range []string{"source_key", "effective_source_key", "source_family", "funder_type", "transaction_note",
+	for _, f := range []string{"source_key", "effective_source_key", "transaction_note",
 		"program_family", "attribution_level", "attribution_method", "request_id"} {
 		postings.Fields.Add(&core.TextField{Name: f})
 	}
 	postings.Fields.Add(&core.BoolField{Name: "is_reversed"})
-	postings.Fields.Add(&core.BoolField{Name: "counts_toward_budget"})
 	postings.Fields.Add(&core.DateField{Name: "post_date"})
 	postings.Fields.Add(&core.DateField{Name: "effective_date"})
 	postings.Fields.Add(&core.DateField{Name: "reversal_date"})
@@ -160,15 +150,11 @@ type aidFixture struct {
 	app         core.App
 	sessionPB   map[int]string
 	householdPB map[int]string
-	configRoots []string
-	configBase  string
 }
 
 func newAidFixture(t *testing.T) *aidFixture {
 	t.Helper()
-	// Hermetic: no candidate path can find a real config file.
-	return &aidFixture{t: t, app: newAidTestApp(t), sessionPB: map[int]string{}, householdPB: map[int]string{},
-		configRoots: []string{filepath.Join(t.TempDir(), "none")}, configBase: t.TempDir()}
+	return &aidFixture{t: t, app: newAidTestApp(t), sessionPB: map[int]string{}, householdPB: map[int]string{}}
 }
 
 func (f *aidFixture) session(cm int, name, sessionType string, year int) {
@@ -253,25 +239,31 @@ func (f *aidFixture) fundTerms(fundKey string, year int, side string, byRequest 
 		"by_request": byRequest, "program_families": families})
 }
 
-// paidSource saves a staff-classified outside aid_sources row with payer set, and the line's own (old) family list.
-// Its old counts_as_aid says it counts unless payer is not_aid, so an undecided row is the realistic one (a counting
-// outside line naming no fund) and proves the old flag is no longer read.
-func (f *aidFixture) paidSource(description, payer string, implied ...string) {
-	if implied == nil {
-		implied = []string{}
+// paidSource saves a decided aid_sources row: who pays description (a fund's key, not_aid, or "" for undecided).
+func (f *aidFixture) paidSource(description, payer string) {
+	values := map[string]any{"description_key": normalizeAidLabel(description), "description": description,
+		"payer": payer}
+	if payer != "" {
+		values["decided_at"] = "2026-01-05 00:00:00.000Z"
 	}
-	saveRecord(f.t, f.app, colAidSources, map[string]any{"description_key": normalizeAidLabel(description),
-		"description": description, "source_family": "other_outside", "funder_type": aidFunderOutside,
-		"counts_as_aid": payer != aidPayerNotAid, "classified_by": aidClassifiedStaff, "payer": payer,
-		"implied_program_families": implied})
+	saveRecord(f.t, f.app, colAidSources, values)
 }
 
-func (f *aidFixture) writeConfig(doc string) string {
-	path := filepath.Join(f.t.TempDir(), aidSourcesConfigFileName)
-	if err := os.WriteFile(path, []byte(doc), 0o600); err != nil {
-		f.t.Fatal(err)
+// source reads one aid_sources row by its description key.
+func (f *aidFixture) source(key string) *core.Record {
+	f.t.Helper()
+	rec, err := f.app.FindFirstRecordByFilter(colAidSources, "description_key = {:k}", dbx.Params{"k": key})
+	if err != nil {
+		f.t.Fatalf("aid source %q: %v", key, err)
 	}
-	return path
+	return rec
+}
+
+// decideCampAid decides the camp's own aid description (aidTestCampAid) as the migration's camp-side fund, with its
+// by-request terms: the realistic classified line most tests sit beside.
+func (f *aidFixture) decideCampAid() {
+	f.fundTerms(aidPayerOwnAid, 2017, fundSideCamp, true)
+	f.paidSource(aidTestCampAid, aidPayerOwnAid)
 }
 
 // recordSyncRun seeds a sync_runs row for the F2 stale-input check: aid_postings reads this
@@ -290,19 +282,18 @@ func (f *aidFixture) recordSeasonRun(service, status, trigger string, year int, 
 		"trigger": trigger, "year": year, "started": started, "ended": ended})
 }
 
-// service is a hermetic AidPostingsSync: it can never find a real config file
-// and never reads CAMPMINDER_SEASON_ID, so every test using it runs in parallel.
+// service is a hermetic AidPostingsSync: it never reads CAMPMINDER_SEASON_ID, so
+// every test using it runs in parallel.
 func (f *aidFixture) service() *AidPostingsSync {
 	s := NewAidPostingsSync(f.app)
-	s.ConfigRoots, s.ConfigBase, s.Season = f.configRoots, f.configBase, 2026
+	s.Season = 2026
 	return s
 }
 
-func (f *aidFixture) run(configPath string, year int) *AidPostingsSync {
+func (f *aidFixture) run(year int) *AidPostingsSync {
 	f.t.Helper()
 	s := f.service()
 	s.Year = year
-	s.ConfigPath = configPath
 	if err := s.Sync(f.t.Context()); err != nil {
 		f.t.Fatalf("Sync: %v", err)
 	}

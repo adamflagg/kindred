@@ -322,7 +322,8 @@ if [ -d "$LOCAL_REPO" ]; then
     # rather than copied so a worktree tracks kindred-local as the registry
     # grows. See docs/reference/lodging-registry.md.
     ln -sfr "$LOCAL_REPO/config/lodging_registry.json" "$WORKTREE_DIR/config/lodging_registry.json"
-    # Campership aid-source classifications, read by the aid_postings sync.
+    # Retired aid-source classification file: no sync reads it; only the funder-name
+    # guard test in pocketbase/main_aid_who_pays_migrations_test.go does.
     ln -sfr "$LOCAL_REPO/config/aid_sources.local.json" "$WORKTREE_DIR/config/aid_sources.local.json"
     ln -sfr "$LOCAL_REPO/frontend/vite.config.local.ts" "$WORKTREE_DIR/frontend/vite.config.local.ts"
     ln -sfr "$LOCAL_REPO/scripts/vault.config" "$WORKTREE_DIR/scripts/vault.config"

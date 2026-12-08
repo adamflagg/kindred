@@ -3,16 +3,16 @@ edit) runs 4a's real commit_aid_writes over a fake batch. Fictional only (tests/
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field, replace
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
-from typing import Any, cast
+from typing import Any, Final, cast
 
 import httpx
 
-from api.constants.collections import AID_FUND_TERMS, AID_REPORT_DEFINITIONS, AID_REPORTED_RECIPIENTS, AID_SOURCES
+from api.constants.collections import AID_FUND_TERMS, AID_REPORT_DEFINITIONS, AID_REPORTED_RECIPIENTS
 from api.schemas.financial_aid import SourceChangeOut
 from api.services.financial_aid_development_repository import (
     AttendanceRecord,
@@ -23,7 +23,7 @@ from api.services.financial_aid_development_repository import (
     StoredColumns,
     counted_source_lines,
 )
-from api.services.financial_aid_fund_terms import FORM_QUESTION_BY_FAMILY, fund_terms_from_record, fund_terms_record
+from api.services.financial_aid_fund_terms import fund_terms_from_record, fund_terms_record
 from api.services.financial_aid_ledger_service import last_changes
 from api.services.financial_aid_reported_recipients_repository import (
     StoredRecipient,
@@ -39,7 +39,6 @@ from bunking.financial_aid.payer import (
     Fund,
     FundTerms,
     PayerIndex,
-    payer_from_legacy,
 )
 from bunking.financial_aid.reports.zips import HouseholdAddress
 from pocketbase import PocketBase
@@ -59,6 +58,46 @@ def went(
     registered_on: date | None = None,
 ) -> AttendanceRecord:
     return AttendanceRecord(person, household, session, session_type, start, status, changed_on, year, registered_on)
+
+
+@dataclass(frozen=True)
+class FixtureSource(SourceRecord):
+    """A fixture's aid_sources row in the shorthand these tests were written in, before who pays (who-pays PR 4
+    dropped these columns): the fake derives each line's payer and its fund's 2017 terms from them, as the PR 1
+    backfill did, so a fixture need not spell out funds. Production's SourceRecord reads none of them."""
+
+    funder_type: str = ""
+    incentive: bool = False
+    implied_program_families: tuple[str, ...] = ()
+    grantor_key: str = ""
+    counts_as_aid: bool = True
+    source_family: str = ""
+
+
+# The aid form question a fixture line's family answers, as the PR 1 backfill read it.
+_FORM_QUESTION_BY_FAMILY: Final[Mapping[str, str]] = {
+    "one_happy_camper": "one_happy_camper",
+    "synagogue_federation": "synagogue",
+}
+
+
+def _fixture_payer(source: SourceRecord) -> str | None:
+    """The PR 1 backfill's per-line rule over a fixture's shorthand (1500000258_aid_who_pays.js decideWhoPays); None
+    where the backfill STOPs. A plain SourceRecord carries no shorthand: undecided."""
+    if not isinstance(source, FixtureSource):
+        return UNDECIDED
+    funder_type, counts = source.funder_type, source.counts_as_aid
+    if funder_type in ("", "unknown"):
+        return UNDECIDED
+    if funder_type == "camp":
+        return OWN_AID_KEY if counts else NOT_AID
+    if funder_type in ("outside", "incentive"):
+        if not counts:
+            return NOT_AID
+        if source.grantor_key in ("", NOT_AID, OWN_AID_KEY):
+            return None
+        return source.grantor_key
+    return None
 
 
 @dataclass
@@ -196,15 +235,6 @@ class FakeDevelopmentStore:
             collection, body = parts[2], dict(item.get("body") or {})
             if collection == COLLECTION:
                 self.log.append(body)
-            elif collection == AID_SOURCES and item["method"] == "PATCH":
-                at = next(i for i, s in enumerate(self.source_rows) if s.id == parts[4])
-                current = self.source_rows[at]
-                families = body.get("implied_program_families", current.implied_program_families)
-                self.source_rows[at] = replace(
-                    current,
-                    implied_program_families=tuple(families),
-                    incentive=bool(body.get("incentive", current.incentive)),
-                )
             elif collection == AID_FUND_TERMS:
                 self._write_terms(item["method"], parts, body)
             elif collection == AID_REPORTED_RECIPIENTS:
@@ -242,7 +272,7 @@ class FakeDevelopmentStore:
 def _backfilled_payer(source: SourceRecord) -> str:
     """The payer the PR 1 backfill gives a line from its old fields. An outside line naming no grantor, where the
     backfill STOPs, is paid by a fund keyed by its own description: the old fixtures' one-description funders."""
-    payer = payer_from_legacy(source.funder_type, source.counts_as_aid, source.grantor_key)
+    payer = _fixture_payer(source)
     return source.description_key if payer is None else payer
 
 
@@ -251,14 +281,17 @@ def _backfilled_terms(fund_key: str, lines: Sequence[SourceRecord]) -> FundTerms
     program list; an outside fund paying the union of its lines' families, with the incentive label they agree on
     (none when they disagree, as the first dual write leaves it) and the one aid form question they answer."""
     camp = fund_key == OWN_AID_KEY
-    flags = {line.incentive for line in lines}
-    questions = {q for line in lines if (q := FORM_QUESTION_BY_FAMILY.get(line.source_family))}
+    shorthand = [line for line in lines if isinstance(line, FixtureSource)]
+    flags = {line.incentive for line in shorthand}
+    questions = {q for line in shorthand if (q := _FORM_QUESTION_BY_FAMILY.get(line.source_family))}
     return FundTerms(
         fund_key=fund_key,
         year=BASE_TERMS_YEAR,
         side="camp" if camp else "outside",
         by_request=camp,
-        program_families=frozenset() if camp else frozenset(f for line in lines for f in line.implied_program_families),
+        program_families=frozenset()
+        if camp
+        else frozenset(f for line in shorthand for f in line.implied_program_families),
         incentive=not camp and flags == {True},
         pays_last=False,
         aid_form_question=questions.pop() if len(questions) == 1 else "",

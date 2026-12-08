@@ -258,8 +258,8 @@ var syncJobMeta = []JobMeta{
 	// Campership ledger (sub-project 4). Reads financial_transactions, camp_sessions,
 	// attendees, persons, households and financial_aid_applications, so its row sits
 	// after all of them. Besides aid_postings it writes aid_sources (auto-created
-	// unclassified rows, and rows seeded from the private config file for descriptions
-	// with no row yet -- never an update, D105) and the auto rows of aid_household_links.
+	// undecided rows for descriptions with no row yet -- never an update; staff decide
+	// who pays on Money > Funders) and the auto rows of aid_household_links.
 	// On the daily cron (Year 0) it covers seasons N-1..N+1, the same window the
 	// transaction sync re-fetches.
 	{ID: "aid_postings", Phase: PhaseTransform,
@@ -766,9 +766,9 @@ type Stats struct {
 	LodgingProdAuditWarnings int `json:"lodging_prod_audit_warnings,omitempty"`
 	// AidLedgerWarnings counts aid_postings data-quality conditions that must not fail the
 	// run but must not be silent either (2026-09 aid-ledger hardening, F1/F2 of the prod
-	// diagnosis that day): no aid_sources classification file found, more than half of a
-	// season's live postings still unclassified_source, or financial_transactions' last
-	// recorded run not succeeding (stale input); and, per season (campership SP10b), a ledger
+	// diagnosis that day): more than half of a season's live postings still undecided
+	// (unclassified_source), or financial_transactions' last recorded run not
+	// succeeding (stale input); and, per season (campership SP10b), a ledger
 	// tick skipped because that season's covering financial_transactions run did not succeed,
 	// or a ledger tick call to FastAPI that failed. One increment per condition raised, not
 	// per record -- deliberately its own counter rather than Stats.Rejected, which

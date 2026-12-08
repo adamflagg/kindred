@@ -353,7 +353,7 @@ def _late_outside_grant(inputs: TodayInputs) -> list[GridRowOut]:
     covers every outside grant that doesn't pay last (it once covered full-coverage funders only), on a request whose
     program the season's rules offset (grants.offset_programs): a late grant elsewhere lowers nothing. A fund that pays
     last (D143) pays after the award by design and is never late. The row's side and pays-last are its fund's terms
-    this season (the register reads them by the rule), never the sync's stamped funder_type."""
+    this season (the register reads them by the rule)."""
     by_id = {row.request_id: row for row in inputs.rows}
     late: dict[str, GridRowOut] = {}
     for grant in inputs.register:

@@ -80,8 +80,6 @@ def _line(txn: int = 9001, amount: str = "500", **kw: Any) -> GrantLine:
         "person_cm_id": 0,
         "amount": Decimal(amount),
         "source_key": GRANT,
-        "source_family": "other_outside",
-        "funder_type": "outside",
         "post_date": "2031-02-10 17:00:00.000Z",
         "is_reversed": False,
         "reversal_date": "",
@@ -1142,12 +1140,12 @@ def _happy_line(**kw: Any) -> GrantLine:
 def test_expected_grant_clears_when_a_fund_answering_that_question_posts() -> None:
     """Who-pays spec §5: Expected keys on the aid form question the fund answers, never on a line's family."""
     answers = [FormAnswer(EMMA, HOUSEHOLD, True, True)]
-    rows = build_register(_inputs(lines=(_happy_line(source_family="other_outside"),)))
+    rows = build_register(_inputs(lines=(_happy_line(),)))
     assert expected_grants(answers, rows, QUESTIONS) == [ExpectedGrant(HOUSEHOLD, "synagogue", (EMMA,))]
 
 
-def test_expected_stays_when_a_line_of_the_old_family_comes_from_a_fund_answering_no_question() -> None:
-    rows = build_register(_inputs(lines=(_line(source_family="one_happy_camper"),)))
+def test_expected_stays_when_a_line_comes_from_a_fund_answering_no_question() -> None:
+    rows = build_register(_inputs(lines=(_line(),)))
     assert expected_grants([FormAnswer(EMMA, HOUSEHOLD, True, False)], rows, QUESTIONS) == [
         ExpectedGrant(HOUSEHOLD, "one_happy_camper", (EMMA,))
     ]

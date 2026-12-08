@@ -16,8 +16,6 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from api.schemas.source_family_labels import SourceFamilyLabelled
-
 ProgramFamily = Literal["summer", "quest", "teen", "bmitzvah", "family_camp", "adult_weekend", "family_school", "other"]
 # A posting's reporting bucket: its program family, or "ambiguous" (placed on a
 # household or person spanning families), or "unattributed" (no enrollment).
@@ -34,34 +32,6 @@ ProgramBucket = Literal[
     "unattributed",
 ]
 AttributionLevel = Literal["override", "decision", "session", "person", "program_family", "ambiguous", "none"]
-ClassifiedSourceFamily = Literal[
-    "camp_fa",
-    "one_happy_camper",
-    "synagogue_federation",
-    "new_israeli",
-    "pj",
-    "jfcs",
-    "jfam_incentive",
-    "named_fund",
-    "other_outside",
-    "application_marker",
-    "placeholder",
-]
-SourceFamily = Literal[
-    "camp_fa",
-    "one_happy_camper",
-    "synagogue_federation",
-    "new_israeli",
-    "pj",
-    "jfcs",
-    "jfam_incentive",
-    "named_fund",
-    "other_outside",
-    "application_marker",
-    "placeholder",
-    "unclassified",
-]
-FunderType = Literal["camp", "outside", "incentive"]
 # D88's first fact, in the words Reports' Development sources use (DevelopmentSourceOut.who_paid).
 WhoPaid = Literal["the camp", "another funder"]
 # A line's side, from who pays it (bunking.financial_aid.payer.Side).
@@ -69,12 +39,11 @@ PayerSide = Literal["camp", "outside", "not_aid", "undecided"]
 OverrideSource = Literal["sheet_2026_match", "staff"]
 
 
-class AidPostingLine(SourceFamilyLabelled):
+class AidPostingLine(BaseModel):
     """One aid_postings row. source_key is the posting's own description;
-    effective_source_key and source_family are after any per-posting reclassification,
-    and funder_type and counts_toward_budget are who pays the line by the who-pays rule
-    over that effective description (camp, outside, or unknown while nobody has
-    decided; who-pays spec §5), never the sync's stamped copies. A reversed row is history: is_reversed
+    effective_source_key is after any per-posting reclassification, and
+    counts_toward_budget is who pays the line by the who-pays rule over that
+    effective description (the camp's side; who-pays spec §5). A reversed row is history: is_reversed
     with its reversal_date. open_flags are the flags no disposition has accepted;
     accepted_flags maps each accepted flag to its disposition."""
 
@@ -83,8 +52,6 @@ class AidPostingLine(SourceFamilyLabelled):
     amount: float
     source_key: str
     effective_source_key: str
-    source_family: str
-    funder_type: str
     counts_toward_budget: bool
     post_date: str
     is_reversed: bool
@@ -129,15 +96,6 @@ class HouseholdDetailResponse(BaseModel):
     fa_requested: FaRequested
 
 
-class SummaryCell(SourceFamilyLabelled):
-    program: str
-    program_label: str = ""  # the season's rules label for the program family; "" for a bucket the rules don't name
-    source_family: str
-    amount: float
-    postings: int
-    households: int
-
-
 class SummaryFund(BaseModel):
     """A fund a summary cell names (who-pays spec §7): its key, its name, and its side in the season read."""
 
@@ -151,7 +109,7 @@ class SummaryFundCell(BaseModel):
     pays (the `unclassified` figure's money); every other key is in SummaryResponse.funds."""
 
     program: str
-    program_label: str = ""  # as SummaryCell.program_label
+    program_label: str = ""  # as ProgramSplit.program_label: the season's rules label for the program
     fund_key: str
     amount: float
     postings: int
@@ -160,8 +118,8 @@ class SummaryFundCell(BaseModel):
 
 class ProgramSplit(BaseModel):
     """F10's pivot row (money-v2 "Posted in CampMinder by program and source"; owner 10-08, R3-2): one program's
-    posted aid by who paid, from the posting's funder type after any reclassification (D97). camp_aid: funder type
-    camp (net); outside_grants: outside and incentive (D55); unclassified: a source nobody classified yet.
+    posted aid by who paid, from who pays the posting's effective description (who-pays spec §5; D97). camp_aid: the
+    camp side (net); outside_grants: an outside fund's; unclassified: a description nobody has decided yet.
     total = the three. program is program_bucket's key (a program family, "ambiguous" or "unattributed")."""
 
     program: str
@@ -204,9 +162,7 @@ class SummaryResponse(BaseModel):
     # "placements": a live read from 2027, where a split camp-aid line's placed dollars count at "override" (D151).
     # "attribution": Go's levels alone (a past day, or a season before To place).
     by_level_basis: Literal["placements", "attribution"] = "attribution"
-    cells: list[SummaryCell]
-    # Who-pays spec §7: the same money by program × fund, and the funds those cells name (camp side first, then by
-    # name). The family `cells` stay beside them until the screen moves to funds (PR 3) and go in PR 4.
+    # Who-pays spec §7: the money by program × fund, and the funds those cells name (camp side first, then by name).
     funds: list[SummaryFund] = Field(default_factory=list)
     fund_cells: list[SummaryFundCell] = Field(default_factory=list)
     undated_postings: int = 0
@@ -220,7 +176,7 @@ class SummaryResponse(BaseModel):
     camp_aid_levels: list[CampAidLevel] = Field(default_factory=list)
 
 
-class NetAidTotal(SourceFamilyLabelled):
+class NetAidTotal(BaseModel):
     """Net aid dollars for one group of postings, for sub-project 11's
     reconciliation and for as-of reads. posting_household_cm_id is the household
     the postings were posted to (a payer share is checked against its own
@@ -231,8 +187,6 @@ class NetAidTotal(SourceFamilyLabelled):
     family_id: int
     family_households: list[int]
     effective_source_key: str
-    source_family: str
-    funder_type: str  # who pays the group (who-pays spec §5): camp, outside, or unknown while nobody has decided
     counts_toward_budget: bool  # the camp side, by the rule
     program: str
     attributed_person_cm_id: int
@@ -319,14 +273,12 @@ class SourceChangeOut(BaseModel):
     note: str  # the reason logged with it
 
 
-class AidSourceRow(SourceFamilyLabelled):
+class AidSourceRow(BaseModel):
     id: str
     description_key: str
     description: str
     source_name: str
-    source_family: str
     counts_toward_budget: bool  # who pays it in the season read: its fund is on the camp's side (who-pays spec §5)
-    implied_program_families: list[str]  # its fund's program families in the season read (none for a by-request fund)
     note: str
     # Slice 3 PR-B (ask 2). The record's own facts, on every read and write echo:
     needs_group: bool = False  # D100: an outside or incentive source with no reporting group
@@ -357,31 +309,6 @@ class PayerIn(BaseModel):
 class AidSourcesResponse(BaseModel):
     year: int | None = None  # the season lines and amount count; None when ?year= was not sent
     sources: list[AidSourceRow]
-
-
-class AidSourceUpdate(BaseModel):
-    """A staff classification. Only the camp's own aid (camp_fa) may count toward the budget:
-    every outside grant and fund is external to it. Who pays (side, pays last) is NOT here: it is
-    the fund's season terms (who-pays spec), and an unknown field is refused so a stale client
-    can't believe it set one."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    source_name: str = Field(min_length=1, max_length=200)
-    source_family: ClassifiedSourceFamily
-    funder_type: FunderType
-    counts_as_aid: bool
-    counts_toward_budget: bool
-    implied_program_families: list[ProgramFamily] = Field(default_factory=list)
-    note: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
-
-    @model_validator(mode="after")
-    def _budget(self) -> AidSourceUpdate:
-        if self.counts_toward_budget and self.source_family != "camp_fa":
-            raise ValueError("only the camp's own financial aid may count toward the budget")
-        if self.counts_toward_budget and not self.counts_as_aid:
-            raise ValueError("a source that counts toward the budget must also count as aid")
-        return self
 
 
 class HouseholdLinkCreate(BaseModel):

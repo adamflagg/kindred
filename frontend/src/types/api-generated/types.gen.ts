@@ -528,22 +528,13 @@ export type AidOnNoRequestResponse = {
  * AidPostingLine
  *
  * One aid_postings row. source_key is the posting's own description;
- * effective_source_key and source_family are after any per-posting reclassification,
- * and funder_type and counts_toward_budget are who pays the line by the who-pays rule
- * over that effective description (camp, outside, or unknown while nobody has
- * decided; who-pays spec §5), never the sync's stamped copies. A reversed row is history: is_reversed
+ * effective_source_key is after any per-posting reclassification, and
+ * counts_toward_budget is who pays the line by the who-pays rule over that
+ * effective description (the camp's side; who-pays spec §5). A reversed row is history: is_reversed
  * with its reversal_date. open_flags are the flags no disposition has accepted;
  * accepted_flags maps each accepted flag to its disposition.
  */
 export type AidPostingLine = {
-  /**
-   * Source Family
-   */
-  source_family: string
-  /**
-   * Source Family Label
-   */
-  source_family_label?: string
   /**
    * Transaction Cm Id
    */
@@ -564,10 +555,6 @@ export type AidPostingLine = {
    * Effective Source Key
    */
   effective_source_key: string
-  /**
-   * Funder Type
-   */
-  funder_type: string
   /**
    * Counts Toward Budget
    */
@@ -709,14 +696,6 @@ export type AidRulesOutput = {
  */
 export type AidSourceRow = {
   /**
-   * Source Family
-   */
-  source_family: string
-  /**
-   * Source Family Label
-   */
-  source_family_label?: string
-  /**
    * Id
    */
   id: string
@@ -736,10 +715,6 @@ export type AidSourceRow = {
    * Counts Toward Budget
    */
   counts_toward_budget: boolean
-  /**
-   * Implied Program Families
-   */
-  implied_program_families: Array<string>
   /**
    * Note
    */
@@ -6460,10 +6435,6 @@ export type FundingSourceOut = {
    */
   name: string
   /**
-   * Funder Type
-   */
-  funder_type: 'outside' | 'incentive' | 'camp' | 'unknown'
-  /**
    * Editable
    */
   editable?: boolean
@@ -7083,14 +7054,6 @@ export type GrantPlacementsRun = {
  */
 export type GrantRowOut = {
   /**
-   * Source Family
-   */
-  source_family: string
-  /**
-   * Source Family Label
-   */
-  source_family_label?: string
-  /**
    * Kind
    */
   kind: 'ledger' | 'commitment'
@@ -7154,10 +7117,6 @@ export type GrantRowOut = {
    * Description
    */
   description: string
-  /**
-   * Funder Type
-   */
-  funder_type: string
   /**
    * Amount
    */
@@ -8220,14 +8179,6 @@ export type HouseholdEnrollment = {
  */
 export type HouseholdGrantRowOut = {
   /**
-   * Source Family
-   */
-  source_family: string
-  /**
-   * Source Family Label
-   */
-  source_family_label?: string
-  /**
    * Kind
    */
   kind: 'ledger' | 'commitment'
@@ -8291,10 +8242,6 @@ export type HouseholdGrantRowOut = {
    * Description
    */
   description: string
-  /**
-   * Funder Type
-   */
-  funder_type: string
   /**
    * Amount
    */
@@ -9996,14 +9943,6 @@ export type LedgerFamilyOut = {
  */
 export type LedgerLineOut = {
   /**
-   * Source Family
-   */
-  source_family: string
-  /**
-   * Source Family Label
-   */
-  source_family_label?: string
-  /**
    * Transaction Cm Id
    */
   transaction_cm_id: number
@@ -10827,14 +10766,6 @@ export type NeedsCamperOut = {
  */
 export type NetAidTotal = {
   /**
-   * Source Family
-   */
-  source_family: string
-  /**
-   * Source Family Label
-   */
-  source_family_label?: string
-  /**
    * Posting Household Cm Id
    */
   posting_household_cm_id: number
@@ -10850,10 +10781,6 @@ export type NetAidTotal = {
    * Effective Source Key
    */
   effective_source_key: string
-  /**
-   * Funder Type
-   */
-  funder_type: string
   /**
    * Counts Toward Budget
    */
@@ -13857,8 +13784,8 @@ export type ProgramRowOut = {
  * ProgramSplit
  *
  * F10's pivot row (money-v2 "Posted in CampMinder by program and source"; owner 10-08, R3-2): one program's
- * posted aid by who paid, from the posting's funder type after any reclassification (D97). camp_aid: funder type
- * camp (net); outside_grants: outside and incentive (D55); unclassified: a source nobody classified yet.
+ * posted aid by who paid, from who pays the posting's effective description (who-pays spec §5; D97). camp_aid: the
+ * camp side (net); outside_grants: an outside fund's; unclassified: a description nobody has decided yet.
  * total = the three. program is program_bucket's key (a program family, "ambiguous" or "unattributed").
  */
 export type ProgramSplit = {
@@ -19187,40 +19114,6 @@ export type SuggestionOut = {
 }
 
 /**
- * SummaryCell
- */
-export type SummaryCell = {
-  /**
-   * Source Family
-   */
-  source_family: string
-  /**
-   * Source Family Label
-   */
-  source_family_label?: string
-  /**
-   * Program
-   */
-  program: string
-  /**
-   * Program Label
-   */
-  program_label?: string
-  /**
-   * Amount
-   */
-  amount: number
-  /**
-   * Postings
-   */
-  postings: number
-  /**
-   * Households
-   */
-  households: number
-}
-
-/**
  * SummaryFund
  *
  * A fund a summary cell names (who-pays spec §7): its key, its name, and its side in the season read.
@@ -19311,10 +19204,6 @@ export type SummaryResponse = {
    * By Level Basis
    */
   by_level_basis?: 'placements' | 'attribution'
-  /**
-   * Cells
-   */
-  cells: Array<SummaryCell>
   /**
    * Funds
    */

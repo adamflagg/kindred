@@ -704,17 +704,6 @@ describe('GrantsPostingsPanel (§6.3 item 6; D30, D31, D56, D74, D127)', () => {
     expect(within(grants).queryByText('cancelled')).toBeNull()
   })
 
-  it('trusts in_band true even where the old derived rule (outside funder only) would have marked it', () => {
-    const grant = PAGE.grants[0]!
-    render(
-      <GrantsPostingsPanel
-        programNames={{}}
-        page={householdPage({ grants: [{ ...grant, funder_type: 'other', in_band: true }] })}
-      />
-    )
-    expect(screen.queryByText('not counted')).toBeNull()
-  })
-
   it.each([
     ['household', 1000002, 'the household'],
     ['none', 0, 'needs a camper'],

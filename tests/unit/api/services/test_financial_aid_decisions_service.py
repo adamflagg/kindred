@@ -360,7 +360,7 @@ async def test_an_outside_incentive_grant_now_lowers_the_award() -> None:
     """Who-pays spec §8: the old "incentive" funder type is gone; an outside fund with the incentive label offsets."""
     store = FakeDecisionsStore()
     seed_request(store, EMMA)
-    register = [grant_row(EMMA, "500", funder_type="incentive", incentive=True)]
+    register = [grant_row(EMMA, "500", incentive=True)]
     (row,) = (await _service(store, register=register).grid(YEAR)).rows
     assert row.rounds[0].decided == 1000.0
 

@@ -8,11 +8,10 @@
  */
 import type { ApiAidSourceRow } from '../../../types/api-types'
 
-/** The row with `payer`, `side`, `needs_group` and `who_paid` settled from what it says. */
+/** The row with `payer`, `side` and `who_paid` settled from what it says (`needs_group` is the row's own). */
 export function withWhoPays(row: ApiAidSourceRow): ApiAidSourceRow {
   return {
     ...row,
-    needs_group: row.side === 'outside' && row.implied_program_families.length === 0,
     who_paid: row.side === 'camp' ? 'the camp' : row.side === 'outside' ? 'another funder' : null,
   }
 }

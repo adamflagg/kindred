@@ -108,9 +108,7 @@ function line(
   return {
     description_key: `key${over.id}`,
     source_name: '',
-    source_family: 'other_outside',
     counts_toward_budget: false,
-    implied_program_families: [],
     note: '',
     decided_at: '2026-11-02T17:00:00Z',
     lines: 0,

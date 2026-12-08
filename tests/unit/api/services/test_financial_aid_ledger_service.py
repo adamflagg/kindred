@@ -94,8 +94,6 @@ def _source(
         description_key=key,
         description=description or key.title(),
         source_name=family.replace("_", " "),
-        source_family=family,
-        funder_type="camp" if family == "camp_fa" else "outside",
         counts_as_aid=aid,
         counts_toward_budget=budget,
         grantor_key="",
@@ -337,8 +335,6 @@ def _five_postings() -> list[SimpleNamespace]:
             -25.0,
             source_key="unknown grant",
             effective_source_key="unknown grant",
-            source_family="unclassified",
-            funder_type="unknown",
             counts_toward_budget=False,
             attribution_level="none",
             program_family="",
@@ -348,8 +344,6 @@ def _five_postings() -> list[SimpleNamespace]:
             400,
             -600.0,
             effective_source_key=OUTSIDE,
-            source_family="other_outside",
-            funder_type="outside",
             counts_toward_budget=False,
         ),  # reclassified outside by an override
     ]
@@ -362,13 +356,7 @@ async def test_summary_cells_levels_and_the_budget_honour_the_posting_classifica
 
     assert (got.total_aid, got.counts_toward_budget, got.as_of, got.basis) == (1675.0, 1000.0, None, "posted")
     assert got.by_level == {"session": 1300.0, "ambiguous": 300.0, "none": 75.0}
-    assert [(c.program, c.source_family, c.amount, c.households) for c in got.cells] == [
-        ("ambiguous", "camp_fa", 300.0, 1),
-        ("summer", "camp_fa", 700.0, 1),
-        ("summer", "other_outside", 600.0, 1),
-        ("unattributed", "other_outside", 50.0, 1),
-        ("unattributed", "unclassified", 25.0, 1),
-    ]
+    assert "cells" not in got.model_dump()  # who-pays PR 4: the legacy family cells are gone; fund_cells remain
 
 
 @pytest.mark.asyncio
@@ -407,7 +395,7 @@ async def test_summary_names_each_program_with_the_rules_label_not_its_key() -> 
         ("summer", "Fictional Summer Program"),
         ("unattributed", ""),
     ]
-    assert {(c.program, c.program_label) for c in got.cells} == {
+    assert {(c.program, c.program_label) for c in got.fund_cells} == {
         ("ambiguous", ""),
         ("summer", "Fictional Summer Program"),
         ("unattributed", ""),
@@ -523,12 +511,10 @@ async def test_net_totals_keep_each_posting_household_and_name_the_family() -> N
     ]
     links = [_link(300, "hh-300"), _link(400, "hh-300")]
     got = await FinancialAidLedgerService(_repo(fetch_postings=postings, fetch_links=links)).net_totals(2026)
-    assert [
-        (r.posting_household_cm_id, r.family_id, r.family_households, r.source_family, r.amount) for r in got.rows
-    ] == [
-        (300, 300, [300, 400], "camp_fa", 400.0),
-        (400, 300, [300, 400], "camp_fa", 600.0),
-        (400, 300, [300, 400], "other_outside", 100.0),
+    assert [(r.posting_household_cm_id, r.family_id, r.family_households, r.fund_key, r.amount) for r in got.rows] == [
+        (300, 300, [300, 400], OWN_AID, 400.0),
+        (400, 300, [300, 400], OWN_AID, 600.0),
+        (400, 300, [300, 400], FUND_A, 100.0),
     ]
 
 
@@ -546,7 +532,6 @@ async def test_data_quality_lists_unclassified_orphans_and_open_versus_accepted_
                 -100.0,
                 source_key="mystery grant",
                 effective_source_key="mystery grant",
-                source_family="unclassified",
                 flags=["unclassified_source"],
             ),
             _posting(
@@ -751,14 +736,14 @@ async def test_not_aid_and_undecided_lines_are_in_no_total() -> None:
         plain.unclassified + 10.0,
     )
     assert got.by_level == {**plain.by_level, "session": plain.by_level["session"] + 10.0}
-    assert 999.0 not in {c.amount for c in got.cells}
+    assert 999.0 not in {c.amount for c in got.fund_cells}
     assert sum(c.amount for c in got.fund_cells if c.fund_key) == plain.camp_aid + plain.outside_grants
     assert sum(c.amount for c in got.fund_cells if not c.fund_key) == got.unclassified
     nets = await service.net_totals(2026)
     assert NOT_AID not in {r.effective_source_key for r in nets.rows}
     assert nets.total_aid == got.total_aid
     undecided = next(r for r in nets.rows if r.effective_source_key == UNDECIDED)
-    assert (undecided.funder_type, undecided.counts_toward_budget, undecided.fund_key) == ("unknown", False, "")
+    assert (undecided.counts_toward_budget, undecided.fund_key) == (False, "")
 
 
 @pytest.mark.asyncio
@@ -777,8 +762,8 @@ async def test_summary_counts_toward_budget_from_who_pays() -> None:
 
 @pytest.mark.asyncio
 async def test_summary_cells_by_fund() -> None:
-    """The Ledger summary gains per-fund cells and the funds they name (who-pays spec §7); the old family cells stay,
-    unchanged, until the screen moves to funds (PR 3). An undecided line's cell has no fund."""
+    """The Ledger summary's per-fund cells and the funds they name (who-pays spec §7); the old family cells are gone
+    (who-pays PR 4). An undecided line's cell has no fund."""
     postings = [
         *_five_postings(),
         _grant(9006, 500, -10.0, source_key="valley grant", effective_source_key="valley grant"),
@@ -796,13 +781,6 @@ async def test_summary_cells_by_fund() -> None:
         ("summer", OWN_AID, 700.0, 1, 1),
         ("unattributed", "", 25.0, 1, 1),
         ("unattributed", FUND_A, 50.0, 1, 1),
-    ]
-    assert [(c.program, c.source_family, c.amount) for c in got.cells] == [
-        ("ambiguous", "camp_fa", 300.0),
-        ("summer", "camp_fa", 700.0),
-        ("summer", "other_outside", 610.0),
-        ("unattributed", "other_outside", 50.0),
-        ("unattributed", "unclassified", 25.0),
     ]
 
 
@@ -828,9 +806,9 @@ async def test_net_totals_read_who_pays_each_group() -> None:
         _grant(9003, 400, -100.0, attributed_person_cm_id=1005, funder_type="incentive"),
     ]
     got = await FinancialAidLedgerService(_repo(fetch_postings=postings)).net_totals(2026)
-    assert [(r.effective_source_key, r.fund_key, r.funder_type, r.counts_toward_budget) for r in got.rows] == [
-        (CAMP, OWN_AID, "camp", True),
-        (GRANT, FUND_A, "outside", False),  # the old incentive type is gone: an outside fund's grant (§8)
+    assert [(r.effective_source_key, r.fund_key, r.counts_toward_budget) for r in got.rows] == [
+        (CAMP, OWN_AID, True),
+        (GRANT, FUND_A, False),  # the old incentive type is gone: an outside fund's grant (§8)
     ]
 
 
@@ -843,7 +821,7 @@ async def test_a_household_lists_no_line_decided_never_aid() -> None:
     got = await FinancialAidLedgerService(repo).household(2026, 100)
     assert [p.transaction_cm_id for p in got.postings] == [9001]
     assert got.total_aid == 500.0
-    assert (got.postings[0].funder_type, got.postings[0].counts_toward_budget) == ("camp", True)
+    assert got.postings[0].counts_toward_budget is True
 
 
 @pytest.mark.asyncio

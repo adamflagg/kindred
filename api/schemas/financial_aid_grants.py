@@ -13,8 +13,6 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from api.schemas.source_family_labels import SourceFamilyLabelled
-
 GrantorKey = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60, pattern=r"^[a-z][a-z0-9_]*$")
 ]
@@ -188,7 +186,7 @@ class RequestShareOut(BaseModel):
     round_amount: float | None = None
 
 
-class GrantRowOut(SourceFamilyLabelled):
+class GrantRowOut(BaseModel):
     """One register row: a CampMinder grant line (live or reversed), or an open commitment not yet
     posted. person_cm_id 0 = needs a camper, except camper_basis "household": a household
     program's grant (Family Camp), which needs none; and a line in a household that never applied,
@@ -217,8 +215,6 @@ class GrantRowOut(SourceFamilyLabelled):
     grantor_key: str
     grantor_name: str
     description: str
-    source_family: str
-    funder_type: str
     amount: float
     recorded_on: str
     is_reversed: bool

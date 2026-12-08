@@ -23,7 +23,6 @@ from api.constants.collections import (
     AID_DECISIONS,
     AID_FUND_TERMS,
     AID_GRANT_PLACEMENTS,
-    AID_GRANTORS,
     AID_GRANTS,
     AID_HOLD_EVENTS,
     AID_HOUSEHOLD_LINKS,
@@ -186,13 +185,11 @@ def camper_name(record: Any) -> tuple[str, str]:
 
 def ledger_line(record: Any, meaning: LineMeaning) -> LedgerLine:
     """Any aid_postings record the Ledger holds, as Money > Ledger reads it: its money and dates as a line (camp_line),
-    and who pays it (`meaning`, the who-pays rule over its effective description: its side and fund). The stamped
-    source family stays for the old Source filter until PR 4; nothing reads the stamped funder_type."""
+    and who pays it (`meaning`, the who-pays rule over its effective description: its side and fund)."""
     return LedgerLine(
         line=camp_line(record),
         side=meaning.side,
         source_key=effective_source_key(record),  # the description who pays is read from (its own when none moved it)
-        source_family=str(getattr(record, "source_family", "") or "unclassified"),
         flags=tuple(sorted({str(flag) for flag in _json_list(getattr(record, "flags", None))})),
         fund_key=meaning.payer if meaning.counts_as_aid else "",
     )
@@ -285,9 +282,9 @@ _LINE_FIELDS = (
     "attributed_person_cm_id,attributed_session_cm_id,program_family,attribution_level,effective_source_key,source_key"
 )
 
-# Money > Ledger reads every funder's line, with its stamped family (the old Source filter's) and Kindred's recorded
-# times (the recorded axis). Who pays it is read by the rule, never from a stamped copy.
-_LEDGER_FIELDS = f"{_LINE_FIELDS},source_family,flags,created,updated"
+# Money > Ledger reads every funder's line, with Kindred's recorded times (the recorded axis). Who pays it is read by
+# the rule.
+_LEDGER_FIELDS = f"{_LINE_FIELDS},flags,created,updated"
 # sync_runs.trigger values a current-season queue records (sync/orchestrator.go). Only `daily` runs
 # aid_postings and financial_transactions today; each such run spans seasons N-1..N+1, but Go records it
 # with year = the configured season N (UsesSeasonWindow; the rolling transactions sync).
@@ -301,7 +298,7 @@ _HOLD_SEASON_FIELDS = "id,request,event,code,note,actor,created"
 # apart (approved_as_of_each); auto household links are read from their own `updated`, and who pays (a description's
 # decided_at, the season's fund terms' changed_at) from those columns (who-pays spec §5), never from aid_fund_terms' log
 # rows: a pin logs under the pinned season, so another season's edit would read as this one's. A grantor's log row
-# stays, as it always counted (its season is the one configured when it was saved).
+# is not read: since who-pays PR 4 a grantor holds only its name, notes and archive state, none of which prices.
 _SINCE_PLAIN: Final = (
     AID_REQUESTS,
     AID_APPLICATIONS,
@@ -309,7 +306,6 @@ _SINCE_PLAIN: Final = (
     AID_DECISIONS,
     AID_HOLD_EVENTS,
     AID_CANCELLATIONS,
-    AID_GRANTORS,
 )
 # ...and those whose rows must be read with their before and after, which name a grant's household or person.
 _SINCE_NAMED: Final = (AID_ATTRIBUTION_OVERRIDES, AID_GRANTS, AID_HOUSEHOLD_LINKS)
@@ -484,7 +480,7 @@ class FinancialAidDecisionsRepository(FinancialAidIntakeRepository):
 
     async def fetch_camp_lines(self, year: int, *, recorded_times: bool = False) -> list[CampLine]:
         """The season's camp-aid lines, live and reversed (spec §5.5): the lines the camp's own side pays by the
-        who-pays rule over each line's effective description (who-pays spec §7), never the sync's stamped funder_type.
+        who-pays rule over each line's effective description (who-pays spec §7).
         A line decided never aid, one nobody has decided and one whose description has no source row are none.
         `recorded_times` also reads when Kindred recorded and last wrote each row, which only a past read needs
         (as_recorded)."""
@@ -639,7 +635,7 @@ class FinancialAidDecisionsRepository(FinancialAidIntakeRepository):
             # the cached season's own (Season.season_lines, fix round 1), never a season-wide read here.
             page(
                 AID_POSTINGS,
-                f"{season} && {touched}",  # every funder type: a line moved into camp aid is a grant that moved
+                f"{season} && {touched}",  # every payer: a line moved into camp aid is a grant that moved
                 "transaction_cm_id,household_cm_id,person_cm_id,attributed_person_cm_id,effective_source_key,"
                 "created,updated",
             ),

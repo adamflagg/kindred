@@ -376,12 +376,21 @@ async def test_a_commitment_withdrawn_after_the_posting_day_refuses() -> None:
 
 
 @pytest.mark.asyncio
-async def test_a_grantor_or_source_of_a_grant_in_scope_changing_refuses() -> None:
+async def test_a_source_of_a_grant_in_scope_changing_refuses() -> None:
     season = await _season(register=[_grant()])
-    grantor = SinceLog("aid_grantors", "regional_fund", "update", AFTER)
-    assert _codes(changed_since(season, TICK, _since(log=(grantor,)))) == ["grant"]
     source = Synced("aid_sources", AFTER, key="regional grant")
     assert _codes(changed_since(season, TICK, _since(synced=(source,)))) == ["grant"]
+
+
+@pytest.mark.asyncio
+async def test_a_grantor_edit_after_the_posting_day_never_refuses() -> None:
+    """Who-pays PR 4: a fund's grantor row holds only its name, notes and archive state; what prices a request (side,
+    pays-last, program families) lives on its season terms, read by changed_at. Renaming, noting or archiving the fund
+    of a grant in scope changes no award."""
+    season = await _season(register=[_grant()])
+    for action in ("update", "archive", "restore"):
+        grantor = SinceLog("aid_grantors", "regional_fund", action, AFTER)
+        assert _codes(changed_since(season, TICK, _since(log=(grantor,)))) == []
 
 
 @pytest.mark.asyncio

@@ -98,12 +98,7 @@ const GRANTORS = {
     {
       key: 'grantor_c',
       name: 'Grantor C',
-      aliases: [],
-      full_coverage: false,
-      covers_canteen: 'unknown',
       pays_after_camp_aid: false,
-      eligibility: '',
-      contacts: '',
       retired_at: '',
       descriptions: [],
     },

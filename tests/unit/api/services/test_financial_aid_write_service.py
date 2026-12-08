@@ -16,7 +16,6 @@ import pytest
 from pydantic import ValidationError
 
 from api.schemas.financial_aid import (
-    AidSourceUpdate,
     HouseholdLinkCreate,
     OverrideBulkLoad,
     OverrideRow,
@@ -116,20 +115,6 @@ def _stop_patches() -> Any:
 
 
 # --- sources ------------------------------------------------------------------
-
-
-def _classification(**kw: Any) -> AidSourceUpdate:
-    base: dict[str, Any] = {
-        "source_name": "Regional grant",
-        "source_family": "other_outside",
-        "funder_type": "outside",
-        "counts_as_aid": True,
-        "counts_toward_budget": False,
-        "implied_program_families": ["teen", "summer", "teen"],
-        "note": "Confirmed with finance",
-    }
-    base.update(kw)
-    return AidSourceUpdate(**base)
 
 
 # --- links --------------------------------------------------------------------
@@ -235,8 +220,6 @@ def _override_repo(existing: list[SimpleNamespace] | None = None) -> MagicMock:
             _source(
                 id="src000000000002",
                 description_key="example camp financial assistance",
-                source_family="camp_fa",
-                funder_type="camp",
                 counts_as_aid=True,
                 counts_toward_budget=True,
                 classified_by="config_file",
@@ -244,8 +227,6 @@ def _override_repo(existing: list[SimpleNamespace] | None = None) -> MagicMock:
             _source(
                 id="src000000000003",
                 description_key="outside program award (reclassified)",
-                source_family="other_outside",
-                funder_type="outside",
                 counts_as_aid=True,
                 classified_by="config_file",
             ),
@@ -482,11 +463,6 @@ async def test_a_whitespace_only_override_note_falls_back_to_the_loads_reason() 
     assert spy.kwargs["reason"] == "Reviewed 2026 attribution"
     [log] = spy.log_rows()
     assert log["reason"] == "Reviewed 2026 attribution"
-
-
-def test_a_blank_source_classification_note_is_refused_at_the_schema() -> None:
-    with pytest.raises(ValidationError):
-        _classification(note="   ")
 
 
 def test_a_blank_household_link_note_is_refused_at_the_schema() -> None:

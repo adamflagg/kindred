@@ -719,13 +719,13 @@ def _names_grant(
     camp: Collection[int],
     lines: Collection[int],
     commitments: Collection[str],
-    grantors: Collection[str],
     households: Collection[int],
     people: Collection[int],
     keys: Collection[str],
 ) -> bool:
     """Whether a logged staff write moved a grant in this family: a placement or split of an outside grant line
-    (never a camp-aid line's: camp aid doesn't price), a commitment, a grantor, a household link."""
+    (never a camp-aid line's: camp aid doesn't price), a commitment, a household link. A grantor's own row prices
+    nothing (who-pays PR 4: its terms do, read by changed_at), so its log rows are not read."""
     before, after = log.before, log.after
 
     def named(field: str) -> set[int]:
@@ -742,8 +742,6 @@ def _names_grant(
         return log.entity_id in commitments or bool(
             named("household_cm_id") & set(households) or named("person_cm_id") & set(people)
         )
-    if log.entity == "aid_grantors":
-        return log.entity_id in grantors
     if log.entity == "aid_household_links":
         linked = {str(r.get("family_key")) for r in (before, after) if r and r.get("family_key")}
         return bool(named("household_cm_id") & set(households) or linked & set(keys))
@@ -791,7 +789,7 @@ def _grant_moments(
         g.source_key for g in since.records.grant_lines if g.transaction_cm_id in lines
     }
     camp = {line.transaction_cm_id for line in season.camp_lines}
-    # The family's camp-aid lines too: today's funder type, which a Reclassify since the posting day may have set.
+    # The family's camp-aid lines too: today's payer, which a Reclassify since the posting day may have set.
     lines |= {
         line.transaction_cm_id
         for line in season.camp_lines
@@ -834,7 +832,7 @@ def _grant_moments(
     moments.extend(
         log.created
         for log in since.records.log
-        if log.created > cut and _names_grant(log, camp, lines, commitments, grantors, households, people, keys)
+        if log.created > cut and _names_grant(log, camp, lines, commitments, households, people, keys)
     )
     moments.extend(  # a link created, re-keyed or excluded since: the family itself moved
         link.at

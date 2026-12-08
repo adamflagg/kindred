@@ -53,8 +53,6 @@ def _source(record_id: str, key: str, payer: str) -> SimpleNamespace:
         description_key=key,
         description=key.title(),
         source_name=key.title(),
-        source_family="unclassified",
-        funder_type="unknown",
         counts_as_aid=False,
         counts_toward_budget=False,
         grantor_key="",
@@ -439,7 +437,7 @@ _MIGRATIONS = Path(__file__).resolve().parents[4] / "pocketbase" / "pb_migration
 def _required_grantor_fields() -> set[str]:
     """aid_grantors' required fields as the migrations leave them: the create's required fields, plus any added
     required later, less any an up-migration removes. The unit store never enforces ``required``; PocketBase does, and
-    one missing field fails the whole create (covers_canteen stays required until PR 4 drops it)."""
+    one missing field fails the whole create."""
     required: set[str] = set()
     for path in sorted(_MIGRATIONS.glob("*.js")):
         text = path.read_text()
@@ -464,6 +462,17 @@ def test_a_new_fund_sends_every_field_the_schema_requires(store: Store, sent: Se
     assert fund.body is not None
     missing = {field for field in required if fund.body.get(field) in (None, "")}
     assert missing == set()
+
+
+def test_a_new_fund_writes_no_field_who_pays_dropped_from_the_grantor(store: Store, sent: Sent) -> None:
+    """Pays-last lives on the fund's terms, and the old coverage, canteen, aliases, eligibility and contacts are gone
+    (who-pays PR 4's migration): the grantor create names none of them, or PocketBase refuses the record."""
+    response = _client().post("/api/financial-aid/funds", json=_new_fund("Valley Foundation", pays_last=True))
+    assert response.status_code == 201, response.text
+    (fund,) = sent.to("aid_grantors")
+    assert fund.body is not None
+    dropped = {"aliases", "full_coverage", "covers_canteen", "eligibility", "contacts", "pays_after_camp_aid"}
+    assert dropped & set(fund.body) == set()
 
 
 def test_only_rules_creates_a_camp_side_fund(store: Store, sent: Sent) -> None:

@@ -9,7 +9,6 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, StringConstraints
 
 from api.schemas.financial_aid_decisions import AsOfAxis
-from api.schemas.source_family_labels import SourceFamilyLabelled
 
 LedgerLevelOut = Literal["household", "left", "no_request", "program_mismatch"]
 LedgerTotalOut = Literal["in_campminder_net", "outside_grants"]
@@ -56,14 +55,13 @@ class MoneyLedgerOut(BaseModel):
     outside_grants: float  # the rows' sum
 
 
-class LedgerLineOut(SourceFamilyLabelled):
+class LedgerLineOut(BaseModel):
     transaction_cm_id: int
     household_cm_id: int  # the household CampMinder posted it to
     family_household_cm_id: int  # the family row it sits in (that row's household_cm_id)
     family_name: str
     camper: str  # the camper(s) it names, ", "-joined; "" when it names none
     description: str  # CampMinder's description, after any reclassification
-    source_family: str
     fund_key: str = ""  # the fund that pays it (who-pays spec §5); "" while nobody has decided
     program: str  # its request's program when Kindred placed it; else CampMinder's attribution; "" for none
     program_label: str = ""  # the season's rules label for that program; "" for none or one the rules don't name

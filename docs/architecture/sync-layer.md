@@ -356,14 +356,14 @@ the logs.
 `persons`, `households`, `financial_aid_applications` and `aid_attribution_overrides`, and also writes
 `aid_sources` and the auto rows of `aid_household_links`. It keeps every live aid row and, as dated
 history, the credit leg of every reversed pair, so as-of totals can be read; a reversal updates a row
-rather than deleting it. On the daily cron it covers seasons N−1, N and N+1. The private
-`config/aid_sources.local.json` (kindred-local) is **seed-only**: a run adds a description the file names
-that has no `aid_sources` row yet, and never writes to a row that exists. After that, a classification
-changes only through the app's logged source edit (FastAPI `PATCH /sources`). A description CampMinder sends
-before the file names it lands `unclassified` and its postings are flagged `unclassified_source`.
-Adding it to the file afterwards changes nothing: each run then logs a warning naming it until it is
-classified in the app. Classifications never
-come from a migration, because the camp's own descriptions name the camp.
+rather than deleting it. On the daily cron it covers seasons N−1, N and N+1. Who pays is **decided by staff
+on Money › Funders**, never by the sync: a description CampMinder sends for the first time arrives as an
+`aid_sources` row with no payer (undecided), its postings are flagged `unclassified_source`, and readers
+list undecided lines but count them in no camp or outside total until staff decide them. The sync only ever
+creates that undecided row and never writes to a row that exists, so a staff decision survives every run.
+There is no classification file and no `PATCH /sources` endpoint any more; a fund's families and side come
+from its `aid_fund_terms` row for the posting's season. Decisions never come from a migration, because the
+camp's own descriptions name the camp.
 
 **`grant_placements`** (campership 3c-2) runs right after `aid_postings`, for each synced season (the N−1
 pass too: it is not `PrimaryOnly`), and never in a historical replay or a dry run. It writes nothing itself:

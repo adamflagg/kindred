@@ -138,8 +138,8 @@ describe("The Ledger's totals open their lines (ruling F)", () => {
     lines = {
       ...LEDGER_LINES,
       lines: [
-        { ...first, fund_key: 'own_aid', source_family_label: 'Camp financial aid' },
-        { ...second, fund_key: '', source_family_label: '' },
+        { ...first, fund_key: 'own_aid' },
+        { ...second, fund_key: '' },
       ],
     }
     renderAt('/aid/money/ledger?lines=in_campminder_net', { year: 2027, asOf: { kind: 'live' } })

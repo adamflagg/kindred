@@ -500,7 +500,6 @@ def grant_row(
     request_id: str,
     amount: str,
     *,
-    funder_type: str = "outside",
     on_request: bool = True,
     pays_after_camp_aid: bool = False,
     side: Side = "outside",
@@ -508,7 +507,7 @@ def grant_row(
     transaction_cm_id: int = 9001,
 ) -> RegisterRow:
     """One counted grants-register row, placed on `request_id` unless `on_request` is False. `side` is who pays by
-    the who-pays rule; `funder_type` is the sync's old stamped copy, which no rule reads."""
+    the who-pays rule."""
     value = Decimal(amount)
     return RegisterRow(
         kind="ledger",
@@ -521,8 +520,6 @@ def grant_row(
         program_family="summer",
         grantor_key="regional_fund",
         source_key="regional grant",
-        source_family="other_outside",
-        funder_type=funder_type,
         side=side,
         amount=value,
         recorded_on="2027-02-10",

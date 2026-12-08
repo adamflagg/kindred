@@ -64,7 +64,6 @@ def test_a_source_record_reads_none_of_the_old_classification() -> None:
             description_key="regional grant",
             source_name="",
             description="Regional Grant",
-            funder_type="outside",
             incentive=True,
             grantor_key="regional_fund",
             implied_program_families=["summer"],
