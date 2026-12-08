@@ -64,6 +64,10 @@ from urllib.parse import urlparse
 import httpx
 from dotenv import load_dotenv
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # the repo root, so `api` imports when run as a script
+
+from api.utils.pb_filters import pb_escape
+
 # --------------------------------------------------------------------------------------------- the diff
 
 
@@ -1099,7 +1103,7 @@ def login(http: Http, *, token: str, as_user: str) -> str:
     if token:
         http.user_token = token
         return "token"
-    filter_ = f'email = "{as_user}"' if as_user else "is_admin = true"
+    filter_ = f'email = "{pb_escape(as_user)}"' if as_user else "is_admin = true"
     data = http.ok(
         "GET",
         "/api/collections/users/records",
