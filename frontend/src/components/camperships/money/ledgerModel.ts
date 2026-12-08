@@ -171,7 +171,7 @@ export function tieOutWords(t: TieOut, openCount: number | null): string {
 
 /** The Unclassified note (mock `NOTE.uncl`): the registry has no entry for it; only its column's season needs it. */
 export const UNCLASSIFIED_NOTE =
-  "Unclassified: lines whose description Money › Funders hasn't classified yet. The column shows only while the season has some."
+  "Needs a decision: lines whose description Money › Funders hasn't decided who pays yet. The column shows only while the season has some."
 
 /** The tie-out line's note (mock `NOTE.tie`), numbered after the registry's. */
 export const TIE_OUT_NOTE =

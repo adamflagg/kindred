@@ -213,7 +213,7 @@ describe('gapReachesNotReconciled', () => {
 describe('the notes the page adds to the registry (§12; mock NOTE and noteNo)', () => {
   it('words the Unclassified and tie-out notes as the mock does', () => {
     expect(UNCLASSIFIED_NOTE).toBe(
-      "Unclassified: lines whose description Money › Funders hasn't classified yet. The column shows only while the season has some."
+      "Needs a decision: lines whose description Money › Funders hasn't decided who pays yet. The column shows only while the season has some."
     )
     expect(TIE_OUT_NOTE).toBe(
       'The tie-out line: camp aid that counts toward the budget, against Season › Rounds & budget Posted, every pool. A gap is camp aid in To place, a round short or over (Requests › Not reconciled), or a round checked since the last sync.'

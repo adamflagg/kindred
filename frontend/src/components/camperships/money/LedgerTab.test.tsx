@@ -125,7 +125,7 @@ describe('Money › Ledger (§8.1; F10 as money-v2 draws it)', () => {
     for (const header of ['Program (in CM)', 'Camp aid (net)', 'Outside grants', 'Total']) {
       expect(screen.getByRole('columnheader', { name: header })).toBeInTheDocument()
     }
-    expect(screen.queryByRole('columnheader', { name: 'Unclassified' })).toBeNull()
+    expect(screen.queryByRole('columnheader', { name: 'Needs a decision' })).toBeNull()
     const summer = rowOf('Summer Sessions')
     for (const figure of ['$541,200', '$98,400', '$639,600']) {
       expect(within(summer).getByText(figure)).toBeInTheDocument()
@@ -155,7 +155,9 @@ describe('Money › Ledger (§8.1; F10 as money-v2 draws it)', () => {
   it('shows an Unclassified column only for a season with an unclassified line', async () => {
     summary = SUMMARY_UNCLASSIFIED
     renderTab('/aid/money/ledger', { year: 2027, asOf: { kind: 'live' } })
-    expect(await screen.findByRole('columnheader', { name: 'Unclassified' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('columnheader', { name: 'Needs a decision' })
+    ).toBeInTheDocument()
     expect(within(rowOf('All programs')).getByText('$734,900')).toBeInTheDocument()
   })
 
@@ -190,7 +192,7 @@ describe('Money › Ledger (§8.1; F10 as money-v2 draws it)', () => {
   it("hands the family rows the summary's unclassified figure, never a sum", async () => {
     summary = SUMMARY_UNCLASSIFIED
     renderTab('/aid/money/ledger', { year: 2027, asOf: { kind: 'live' } })
-    await screen.findByRole('columnheader', { name: 'Unclassified' })
+    await screen.findByRole('columnheader', { name: 'Needs a decision' })
     expect(screen.getByTestId('unclassified-prop')).toHaveTextContent('400')
   })
 
@@ -213,7 +215,7 @@ describe('Money › Ledger (§8.1; F10 as money-v2 draws it)', () => {
   it('adds the Unclassified note, then the tie-out, after the registry’s two while the season has unclassified money', async () => {
     summary = SUMMARY_UNCLASSIFIED
     renderTab('/aid/money/ledger', { year: 2027, asOf: { kind: 'live' } })
-    await screen.findByRole('columnheader', { name: /^Unclassified/ })
+    await screen.findByRole('columnheader', { name: /^Needs a decision/ })
     const notes = screen.getByText('Notes for money-ledger').parentElement as HTMLElement
     const texts = Array.from(notes.querySelectorAll('p')).map((p) => p.textContent)
     expect(texts).toEqual(['Notes for money-ledger', UNCLASSIFIED_NOTE, TIE_OUT_NOTE])
@@ -222,7 +224,7 @@ describe('Money › Ledger (§8.1; F10 as money-v2 draws it)', () => {
   it('numbers the header marks as the notes: 1, 2, and 3 on Unclassified, each titled with its note', async () => {
     summary = SUMMARY_UNCLASSIFIED
     renderTab('/aid/money/ledger', { year: 2027, asOf: { kind: 'live' } })
-    const unclassified = await screen.findByRole('columnheader', { name: /^Unclassified/ })
+    const unclassified = await screen.findByRole('columnheader', { name: /^Needs a decision/ })
     expect(within(unclassified).getByText('3')).toHaveAttribute('title', UNCLASSIFIED_NOTE)
     const camp = screen.getByRole('columnheader', { name: /^Camp aid \(net\)/ })
     expect(within(camp).getByText('1')).toHaveAttribute('title', LEDGER_NOTE_ENTRIES[0]?.text)

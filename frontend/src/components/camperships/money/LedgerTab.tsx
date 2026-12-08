@@ -97,7 +97,7 @@ function pivotColumns(
       ? [
           moneyColumn(
             'unclassified',
-            'Unclassified',
+            'Needs a decision',
             (r) => r.unclassified,
             data.unclassified ?? 0,
             marks.unclassified

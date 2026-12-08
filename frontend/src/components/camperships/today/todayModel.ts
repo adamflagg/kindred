@@ -53,7 +53,7 @@ export const REGISTRAR_ORDER: readonly TodayKey[] = [
   'to_place',
 ]
 export const FINANCE_ORDER: readonly TodayKey[] = ['pending_approval', 'rules_sections', 'sources']
-/** Who-pays spec §6: funders' contacts and eligibility live in development's own database, so no line asks for them. */
+/** Who-pays spec §6: funders' contacts and eligibility are not in the who-pays model (spec §5), so no line asks for them. */
 export const DEVELOPMENT_ORDER: readonly TodayKey[] = ['needs_decision', 'needs_group']
 export const TOP_N = 5
 

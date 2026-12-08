@@ -16,12 +16,12 @@ describe('unclassifiedNote', () => {
   // Final UX (mock money-ledger.html `unclWords`): the note now starts "Outside grants" because it
   // sits in the total row's last cell, not after a sentence.
   it('names the summary figure when no filter is on', () => {
-    expect(unclassifiedNote(300, false)).toBe('Outside grants incl. $300 not yet classified')
-    expect(unclassifiedNote(300.5, false)).toBe('Outside grants incl. $300.50 not yet classified')
+    expect(unclassifiedNote(300, false)).toBe('Outside grants incl. $300 needing a decision')
+    expect(unclassifiedNote(300.5, false)).toBe('Outside grants incl. $300.50 needing a decision')
   })
 
   it('gives no amount when any filter is on, as the summary is season-wide', () => {
-    expect(unclassifiedNote(300, true)).toBe('Outside grants may include money not yet classified')
+    expect(unclassifiedNote(300, true)).toBe('Outside grants may include money needing a decision')
   })
 
   it('says nothing when there is no unclassified money or no summary yet', () => {
@@ -50,8 +50,8 @@ describe('the total row (★11)', () => {
 
   it('puts the unclassified note in the last cell, else the muted hint', () => {
     expect(footNoteWords(300, false)).toEqual({
-      words: 'Outside grants incl. $300 not yet classified',
-      title: `Outside grants incl. $300 not yet classified. ${TOTALS_TIP}`,
+      words: 'Outside grants incl. $300 needing a decision',
+      title: `Outside grants incl. $300 needing a decision. ${TOTALS_TIP}`,
     })
     expect(footNoteWords(0, false)).toEqual({
       words: 'each total opens its lines',

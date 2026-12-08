@@ -361,6 +361,13 @@ describe('Money › Ledger family rows (P-22)', () => {
     await waitFor(() => expect(ledgerCalls().at(-1)).toContain('source=community_fund_a'))
   })
 
+  it('sends source=undecided when Needs a decision is picked', async () => {
+    renderAt('/aid/money/ledger', LIVE, 300)
+    await screen.findByRole('link', { name: 'Liam & Olivia Garcia' })
+    await pick('Source', 'Needs a decision')
+    await waitFor(() => expect(ledgerCalls().at(-1)).toContain('source=undecided'))
+  })
+
   // Lead ruling 10-08: only programs with money this season. The choices are what LedgerTab
   // passes in (programChoicesOf); an unlabelled program with money reads 'Other program' once.
   it("offers exactly the program choices it is given, 'Other program' once for an unlabelled one", async () => {
@@ -480,19 +487,19 @@ describe('the total row (★11)', () => {
 })
 
 describe('the total row notes unclassified money', () => {
-  it('says "Outside grants incl. $X not yet classified" in the last cell, and a filter drops the amount', async () => {
+  it('says "Outside grants incl. $X needing a decision" in the last cell, and a filter drops the amount', async () => {
     const { unmount } = renderAt('/aid/money/ledger', LIVE, 300)
     await screen.findByRole('link', { name: 'Liam & Olivia Garcia' })
-    const note = within(tfoot()).getByText('Outside grants incl. $300 not yet classified')
+    const note = within(tfoot()).getByText('Outside grants incl. $300 needing a decision')
     expect(note.closest('td')).toHaveAttribute(
       'title',
-      'Outside grants incl. $300 not yet classified. Each total opens its lines. The totals follow the filters, not the search.'
+      'Outside grants incl. $300 needing a decision. Each total opens its lines. The totals follow the filters, not the search.'
     )
     unmount()
     renderAt('/aid/money/ledger?source=other_outside', LIVE, 300)
     await screen.findByRole('link', { name: 'Liam & Olivia Garcia' })
     const foot = tfoot()
-    expect(foot).toHaveTextContent('Outside grants may include money not yet classified')
+    expect(foot).toHaveTextContent('Outside grants may include money needing a decision')
     expect(foot).not.toHaveTextContent('$300')
   })
 

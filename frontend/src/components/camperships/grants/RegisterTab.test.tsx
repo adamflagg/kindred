@@ -309,6 +309,21 @@ describe('Grants › Register (§8.2)', () => {
     expect(note).not.toHaveTextContent(/Requests|rules price/)
   })
 
+  it("reads the funders in the commitment's own season, so the picker judges side in that year", async () => {
+    renderTab()
+    await userEvent.click(await screen.findByRole('button', { name: 'Record a Commitment…' }))
+    await screen.findByTestId('commitment-form')
+    const asked = fetchSpy.mock.calls.map(([url]) => String(url))
+    expect(
+      asked.some(
+        (u) =>
+          u.startsWith('/api/financial-aid/grantors') &&
+          u.includes('include_retired=true') &&
+          u.includes('year=2027')
+      )
+    ).toBe(true)
+  })
+
   it('records a commitment for a camper on a request this season (D55; P-16)', async () => {
     renderTab()
     await userEvent.click(await screen.findByRole('button', { name: 'Record a Commitment…' }))

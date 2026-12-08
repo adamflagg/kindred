@@ -60,7 +60,7 @@ export function CommitmentForm({
   onWhite?: boolean | undefined
 }) {
   // Retired included: an edit may hold a grantor retired since, and must show it.
-  const grantors = useAidGrantors({ includeRetired: true })
+  const grantors = useAidGrantors({ includeRetired: true, year })
   const grid = useAidGrid({ live: true, enabled: household === undefined })
   const fresh = useFreshAidGrants()
   const create = useAidCreateCommitment()

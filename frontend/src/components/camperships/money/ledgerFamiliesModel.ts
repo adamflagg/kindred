@@ -165,7 +165,7 @@ export function ledgerLinesCsvName(
 }
 
 /**
- * The total row's note on money not yet classified (coordinator ruling 2026-10-08; mock `unclWords`).
+ * The total row's note on money needing a decision (coordinator ruling 2026-10-08; mock `unclWords`).
  * The family read counts an unclassified line as an outside grant until it is classified, while
  * `GET /summary` splits it out; the summary is season-wide, so under any filter the note names no
  * amount. The figure is the summary's, never summed here.
@@ -176,8 +176,8 @@ export function unclassifiedNote(
 ): string | null {
   if (!unclassified || unclassified <= 0) return null
   return filtered
-    ? 'Outside grants may include money not yet classified'
-    : `Outside grants incl. ${formatMoney(unclassified)} not yet classified`
+    ? 'Outside grants may include money needing a decision'
+    : `Outside grants incl. ${formatMoney(unclassified)} needing a decision`
 }
 
 /** What the total row's hint says about the totals (mock `TIP`), in the label's title. */
