@@ -275,9 +275,9 @@ func (s *SessionsSync) Sync(ctx context.Context) error {
 		slog.Info("Closed season: stored session names kept", "year", year, "names_kept", namesKept)
 	}
 
-	// Delete orphans using base class tracking
+	// Sweep orphans: a referenced session is retired, an unreferenced draft deleted
 	if err := s.sweepOrphans(filter); err != nil {
-		slog.Error("Error deleting orphans", "error", err)
+		slog.Error("Error sweeping orphaned sessions", "error", err)
 	}
 
 	// Force WAL checkpoint

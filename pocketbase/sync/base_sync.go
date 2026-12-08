@@ -500,17 +500,21 @@ func withoutRetiredCMIDs(app core.App, collection string, year int, ids []int) (
 	if len(ids) == 0 {
 		return ids, nil
 	}
-	rows, err := app.FindRecordsByFilter(collection,
-		fmt.Sprintf("year = %d && %s != ''", year, retiredAtField), "", 0, 0)
-	if err != nil {
+	// Only cm_id is read: retired rows are never deleted, so they pile up over a season, and a
+	// whole-record read of each would carry every wide column for nothing.
+	var retiredIDs []int
+	if err := app.DB().Select("cm_id").From(collection).
+		Where(dbx.HashExp{"year": year}).
+		AndWhere(dbx.Not(dbx.HashExp{retiredAtField: ""})).
+		Column(&retiredIDs); err != nil {
 		return nil, fmt.Errorf("reading retired %s: %w", collection, err)
 	}
-	if len(rows) == 0 {
+	if len(retiredIDs) == 0 {
 		return ids, nil
 	}
-	retired := make(map[int]bool, len(rows))
-	for _, r := range rows {
-		retired[r.GetInt("cm_id")] = true
+	retired := make(map[int]bool, len(retiredIDs))
+	for _, id := range retiredIDs {
+		retired[id] = true
 	}
 	out := make([]int, 0, len(ids))
 	for _, id := range ids {

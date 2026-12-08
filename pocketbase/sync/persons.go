@@ -499,14 +499,14 @@ func (s *PersonsSync) updateRelationsAndCleanup(
 	// Error log line below; only the run's summary string generalises to
 	// "N database operations failed".
 	if err := s.deleteOrphans(year); err != nil {
-		slog.Error("Failed to delete orphaned persons", "error", err)
+		slog.Error("Failed to sweep orphaned persons", "error", err)
 		s.Stats.Errors++
 	}
 
 	// deleteHouseholdOrphans has no guard, so its error is only ever a real query
 	// failure; the caveat above does not apply to this one.
 	if err := s.deleteHouseholdOrphans(year, processedHouseholdIDs); err != nil {
-		slog.Error("Failed to delete orphaned households", "error", err)
+		slog.Error("Failed to sweep orphaned households", "error", err)
 		s.Stats.Errors++
 	}
 
@@ -1335,8 +1335,8 @@ func (s *PersonsSync) skipSweepForStaffFetchFailure(entity, consequence string, 
 // generalizing ruling C, which retired only staff-linked persons, #3303). A dismissed staff member
 // stays in Staff Analysis, a merged-away camper stays readable from history, and no delete blanks
 // staff.person into staff's UNIQUE(year, person) (bug B1). processPerson un-retires a person
-// CampMinder sends again. What staff see for a retired person: pickers and search hide them, pages
-// staff read mark them.
+// CampMinder sends again. Nothing in this sync hides or marks a retired person for staff; the reads
+// that do (pickers and search hide them, pages staff read mark them) are PR 2 of the OD-08 stack.
 //
 // The guards are unchanged: a kept run, a failed sync, a rejection, a collapse and a failed staff
 // fetch all leave every row as it is.

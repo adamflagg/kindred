@@ -104,7 +104,7 @@ func sessionReferenced(app core.App, session *core.Record) bool {
 		return true
 	}
 	if where != "" {
-		slog.Info("Dropped session is still referenced, so it is retired",
+		slog.Info("Dropped session is still referenced: retire, not delete (a dry run writes nothing)",
 			"session_cm_id", cmID, "year", session.GetInt("year"), "referenced_by", where)
 		return true
 	}
