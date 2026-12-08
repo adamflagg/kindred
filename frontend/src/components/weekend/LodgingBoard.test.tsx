@@ -245,6 +245,11 @@ describe('LodgingBoard — layout', () => {
     expect(screen.getByText('3 rooms · 0 families · 2 buildings')).toBeInTheDocument()
   })
 
+  it('reads one room, one family and one building in the singular', () => {
+    render(<LodgingBoard parties={[]} units={[unit({ code: 'solo' })]} year={2026} />, { wrapper })
+    expect(screen.getByText(/^1 room · 0 families · 1 building$/)).toBeInTheDocument()
+  })
+
   it('spaces the card grid on summer’s gap-3', () => {
     /*
      * `BunkingBoardByArea` lays its bunks out at `gap-3` (12px); this board

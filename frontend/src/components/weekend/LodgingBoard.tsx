@@ -180,6 +180,11 @@ function pruneConfirmedOverrides(
   return next ?? overrides
 }
 
+/** "1 room", "2 rooms": the area header used to read "1 families". */
+function countNoun(n: number, one: string, many: string): string {
+  return `${String(n)} ${n === 1 ? one : many}`
+}
+
 export function LodgingBoard({
   parties,
   units: serverUnits,
@@ -832,7 +837,7 @@ export function LodgingBoard({
                               #2008 ruled — a two-half house counts as two,
                               not one. Reads `area.buildingCount`
                               (`buildBoard`), never re-derived here. */}
-                          {`${String(area.slots.length)} rooms · ${String(area.partyCount)} families · ${String(area.buildingCount)} buildings`}
+                          {`${countNoun(area.slots.length, 'room', 'rooms')} · ${countNoun(area.partyCount, 'family', 'families')} · ${countNoun(area.buildingCount, 'building', 'buildings')}`}
                         </span>
                         <span className="bg-border/70 ml-1 h-px flex-1" aria-hidden="true" />
                       </button>
