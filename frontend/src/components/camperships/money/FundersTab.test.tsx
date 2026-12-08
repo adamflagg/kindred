@@ -452,7 +452,9 @@ describe('Who pays for one line', () => {
     const panel = await screen.findByTestId('line-panel')
     expect(within(panel).getByText('This line in CampMinder')).toBeInTheDocument()
     expect(within(panel).getByText(/10 lines this season/)).toBeInTheDocument()
-    expect(within(panel).getByText('Community Fund A')).toBeInTheDocument()
+    // Owner 2026-12-08: the opened line sits right under its funder's row, so it doesn't repeat who pays.
+    expect(within(panel).queryByText(/Who pays:/)).toBeNull()
+    expect(within(panel).queryByText('Community Fund A')).toBeNull()
   })
 
   it('decides a line: PUT …/payer with the fund, the status names it, and the fund opens', async () => {
@@ -525,10 +527,11 @@ describe('Who pays for one line', () => {
     expect(refusal).toHaveTextContent("A fund on the camp's side is finance's to change")
   })
 
+  // Owner 2026-12-08: the opened line no longer repeats who pays (its archived funder's row says so); the editor
+  // still names the archived payer.
   it('names a current payer that is archived, marked so, and lets finance pick a live one', async () => {
     renderTab(`/aid/money/funders?row=${LINE_D.id}`)
     const panel = await screen.findByTestId('line-panel')
-    expect(within(panel).getByText(/Community Fund D \(archived\)/)).toBeInTheDocument()
     await userEvent.click(within(panel).getByRole('button', { name: 'Change who pays…' }))
     const editor = await lineEditor()
     expect(
