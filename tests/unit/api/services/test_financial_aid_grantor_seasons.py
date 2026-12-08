@@ -11,7 +11,7 @@ import pytest
 
 from api.schemas.financial_aid_grants import GrantorSeasonOut
 from tests.unit.api.services.decisions_fakes import grant_row
-from tests.unit.api.services.test_financial_aid_grants_service import _grantor, _repo, _service
+from tests.unit.api.services.test_financial_aid_grants_service import _directory_repo, _grantor, _service
 
 EMMA = "reqemma00000001"
 
@@ -35,8 +35,8 @@ def _season_rows() -> list[Any]:
 @pytest.mark.asyncio
 async def test_with_a_season_each_grantor_carries_its_live_grant_lines() -> None:
     """A reversed line is out (D74); a commitment isn't in CampMinder yet; a line waiting for its camper is in."""
-    grantors = [_grantor(), _grantor(id="gra000000000002", key="valley_fund", name="Valley Fund", aliases=[])]
-    service, _ = _service(_repo(grantors=grantors))
+    grantors = [_grantor(), _grantor(id="gra000000000002", key="valley_fund", name="Valley Fund")]
+    service, _ = _service(_directory_repo(grantors=grantors))
     register = patch.object(service, "register_rows", AsyncMock(return_value=_season_rows())).start()
     out = await service.list_grantors(year=2031)
     assert [(g.key, g.season) for g in out.grantors] == [
@@ -49,7 +49,7 @@ async def test_with_a_season_each_grantor_carries_its_live_grant_lines() -> None
 @pytest.mark.asyncio
 async def test_without_a_season_the_directory_reads_no_register() -> None:
     """Today and the pickers list grantors too, and must not load the register for it."""
-    service, _ = _service(_repo(grantors=[_grantor()]))
+    service, _ = _service(_directory_repo(grantors=[_grantor()]))
     register = patch.object(service, "register_rows", AsyncMock(return_value=_season_rows())).start()
     out = await service.list_grantors()
     assert [g.season for g in out.grantors] == [None]

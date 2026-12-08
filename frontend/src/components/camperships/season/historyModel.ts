@@ -205,8 +205,16 @@ const ACTION_WORDS: Readonly<Record<string, Readonly<Record<string, string>>>> =
     reclassified: 'Reclassified',
     leave_at_family_level: 'Left at family level',
   },
-  aid_grantors: { retire: 'Retired', unretire: 'Unretired' },
-  aid_sources: { map_grantor: 'Grantor mapped' },
+  // Who-pays PR 3: Money › Funders archives and restores a fund; retire and unretire are the older entries' words.
+  aid_grantors: {
+    retire: 'Retired',
+    unretire: 'Unretired',
+    archive: 'Archived',
+    restore: 'Restored',
+  },
+  aid_sources: { map_grantor: 'Grantor mapped', set_payer: 'Who pays set' },
+  // An edit to one season first keeps each later inheriting season's settings as they were (who-pays spec §5).
+  aid_fund_terms: { pin: 'Earlier settings kept' },
   aid_requests: {
     status: 'Status changed',
     resolve_session: 'Session resolved',
@@ -271,6 +279,7 @@ const RECORD_WORDS: Readonly<Record<string, readonly [string, string]>> = {
   aid_grants: ['grant', 'grants'],
   aid_grant_placements: ['grant placement', 'grant placements'],
   aid_grantors: ['grantor', 'grantors'],
+  aid_fund_terms: ['season setting', 'season settings'],
   aid_payer_shares: ['payer share', 'payer shares'],
   aid_applications: ['application', 'applications'],
   aid_application_corrections: ['correction', 'corrections'],
@@ -455,7 +464,15 @@ const PERCENT_FIELDS: ReadonlySet<string> = new Set(['share_pct'])
  * Codes worded as the Requests grid words them (a hold's `code`: "Placeholder income"; a payer
  * share's `source`, a request's `status`: "Intake default", "Duplicate pending").
  */
-const CODE_FIELDS: ReadonlySet<string> = new Set(['code', 'source', 'status'])
+const CODE_FIELDS: ReadonlySet<string> = new Set([
+  'code',
+  'source',
+  'status',
+  // who-pays spec §5: a line's payer, a fund's side; an old entry's funder type keeps reading in words
+  'payer',
+  'side',
+  'funder_type',
+])
 /**
  * ⚠ Decision 4: an application's income figures read as money (`total_gross_income`, a housing
  * expense, savings), and so do an income correction's previous value and value (#18).
@@ -468,6 +485,22 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
   household_cm_id: 'Household',
   grantor_key: 'Grantor',
   implied_program_families: 'Programs',
+  // Who pays (who-pays spec §5): a line's payer, and a fund's season settings.
+  payer: 'Who pays',
+  decided_at: 'Decided',
+  fund_key: 'Funder',
+  program_families: 'Programs',
+  pays_after_camp_aid: 'Pays last',
+  by_request: "Each request's program",
+  aid_form_question: 'Aid form question',
+  changed_at: 'Changed',
+  // The old fields, which Season › History keeps labelling so entries written before who pays still read.
+  funder_type: 'Funder type',
+  counts_as_aid: 'Counts as aid',
+  counts_toward_budget: 'Counts toward the budget',
+  source_family: 'Source family',
+  full_coverage: 'Full coverage',
+  covers_canteen: 'Covers the canteen',
   headcount_non_infant: 'Headcount, not infants',
 }
 /** A record id the row's own household or camper link already stands for (#18). */

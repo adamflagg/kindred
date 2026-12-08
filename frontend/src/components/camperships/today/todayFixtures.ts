@@ -109,7 +109,7 @@ export const REGISTRAR_TODAY: ApiAidToday = {
     line('duplicates', 0),
     line('to_place', 3, { item_kind: 'lines' }),
     line('grants', 4, { item_kind: 'grants' }),
-    line('late_full_coverage', 1),
+    line('late_outside_grant', 1),
   ],
 }
 

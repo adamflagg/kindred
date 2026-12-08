@@ -29,7 +29,7 @@ export function CommitmentRow({
 }) {
   const withdraw = useAidWithdrawCommitment()
   const [mode, setMode] = useState<'none' | 'edit' | 'withdraw'>('none')
-  // R5-3: a finished save or withdraw closes its form, as GrantorPanel's `done` does; left open, a
+  // R5-3: a finished save or withdraw closes its form (the funder editor's `done` does the same); left open, a
   // second Save would re-read the person's own save and blame "someone" for it.
   const finish = (words: string) => {
     setMode('none')

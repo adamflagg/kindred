@@ -67,6 +67,22 @@ describe('EditorCheck', () => {
     expect(box.closest('label')).toHaveClass('opacity-50', 'cursor-not-allowed')
   })
 
+  it('puts a muted aside beside the box, titled, and outside the box’s own label', () => {
+    render(
+      <EditorGrid columns={2}>
+        <EditorCheck id="x" label="Label" checked onChange={() => {}} aside="Changes no money.">
+          Incentive
+        </EditorCheck>
+      </EditorGrid>
+    )
+    const box = screen.getByRole('checkbox', { name: 'Label Incentive' })
+    const aside = screen.getByText('Changes no money.')
+    expect(aside).toHaveClass('text-muted-foreground', 'text-xs')
+    expect(aside).toHaveAttribute('title', 'Changes no money.')
+    expect(box.closest('label')?.contains(aside)).toBe(false)
+    expect(box.closest('label')?.parentElement?.contains(aside)).toBe(true)
+  })
+
   it('takes the rest of its row in a four-column grid (a sentence, like a typed reason)', () => {
     render(
       <EditorGrid>
@@ -75,7 +91,55 @@ describe('EditorCheck', () => {
         </EditorCheck>
       </EditorGrid>
     )
-    const field = screen.getByRole('checkbox').closest('label')?.parentElement as HTMLElement
+    const field = screen.getByRole('checkbox').closest('div') as HTMLElement
     expect(field).toHaveClass('col-[2/-1]')
+  })
+})
+
+describe('EditorCheck width and note', () => {
+  // Owner 2026-12-08 (Funders editor): a checkbox beside another field must stay in its own half of the row, or it
+  // jumps to a row of its own and drags the fields after it out of line.
+  it('takes the rest of the row by default, and one column when wide is off', () => {
+    const { rerender } = render(
+      <EditorGrid>
+        <EditorCheck id="c1" label="Pays last" checked={false} onChange={() => {}}>
+          Sentence
+        </EditorCheck>
+      </EditorGrid>
+    )
+    const cell = () => screen.getByRole('checkbox', { name: /Pays last/ }).closest('div')!
+    expect(cell()).toHaveClass('col-[2/-1]')
+    rerender(
+      <EditorGrid>
+        <EditorCheck id="c1" label="Pays last" checked={false} onChange={() => {}} wide={false}>
+          Sentence
+        </EditorCheck>
+      </EditorGrid>
+    )
+    expect(cell()).not.toHaveClass('col-[2/-1]')
+  })
+
+  it('keeps the box and its muted note on one row, the note cut with a title', () => {
+    render(
+      <EditorGrid>
+        <EditorCheck
+          id="c2"
+          label="Pays last"
+          checked={false}
+          onChange={() => {}}
+          aside="Why it matters."
+        >
+          Consequence
+        </EditorCheck>
+      </EditorGrid>
+    )
+    const note = screen.getByText('Why it matters.')
+    expect(note).toHaveClass('truncate')
+    expect(note).toHaveAttribute('title', 'Why it matters.')
+    expect(note.parentElement).toHaveClass('flex', 'min-w-0', 'items-center')
+    // The note gives way first (it only takes what is left); the box's own sentence can still shrink in a cell narrower
+    // than itself, so it never spills past the cell (scan of #3438, 2026-12-08).
+    expect(note).toHaveClass('flex-1')
+    expect(screen.getByRole('checkbox').closest('label')).not.toHaveClass('flex-none')
   })
 })

@@ -39,10 +39,13 @@ export function summaryProgramWords(program: string, label?: string | null): str
   return NO_PROGRAM_WORDS[program] ?? OTHER_PROGRAM_WORDS
 }
 
-/** The labels the summary sends, by program key (empty labels skipped). */
+/**
+ * The labels the summary sends, by program key (empty labels skipped): the pivot's rows, then the fund cells
+ * (who-pays spec §7). Never the legacy family `cells`, which go in PR 4.
+ */
 export function programLabelsOf(summary: ApiAidSummary | undefined): Record<string, string> {
   const labels: Record<string, string> = {}
-  const rows = [...(summary?.by_program ?? []), ...(summary?.cells ?? [])]
+  const rows = [...(summary?.by_program ?? []), ...(summary?.fund_cells ?? [])]
   for (const row of rows) {
     if (row.program_label !== undefined && row.program_label !== '') {
       labels[row.program] ??= row.program_label
@@ -171,7 +174,7 @@ export function tieOutWords(t: TieOut, openCount: number | null): string {
 
 /** The Unclassified note (mock `NOTE.uncl`): the registry has no entry for it; only its column's season needs it. */
 export const UNCLASSIFIED_NOTE =
-  "Unclassified: lines whose description Money › Funders hasn't classified yet. The column shows only while the season has some."
+  "Needs a decision: lines whose description Money › Funders hasn't decided who pays yet. The column shows only while the season has some."
 
 /** The tie-out line's note (mock `NOTE.tie`), numbered after the registry's. */
 export const TIE_OUT_NOTE =

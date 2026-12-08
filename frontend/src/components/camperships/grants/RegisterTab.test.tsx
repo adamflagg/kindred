@@ -286,6 +286,10 @@ describe('Grants › Register (§8.2)', () => {
     // money-grants.html: the late line's "extra for the family" rides in the title, not a second line.
     expect(screen.getByTitle(/after the offer: extra for the family/)).toBeInTheDocument()
     expect(screen.getByText('no grantor yet')).toBeInTheDocument()
+    // Who pays (spec §5): a line with no funder waits on a decision in Money › Funders.
+    expect(
+      screen.getByTitle(/^No grantor yet: ".*" needs a decision on Money › Funders$/)
+    ).toBeInTheDocument()
   })
 
   it('opens a row in three panels: the grant, the request it offsets, what can be done (ruling A)', async () => {
@@ -307,6 +311,21 @@ describe('Grants › Register (§8.2)', () => {
     const note = screen.getByTestId('program-words-note')
     expect(note).toHaveTextContent('the program CampMinder posted the money under')
     expect(note).not.toHaveTextContent(/Requests|rules price/)
+  })
+
+  it("reads the funders in the commitment's own season, so the picker judges side in that year", async () => {
+    renderTab()
+    await userEvent.click(await screen.findByRole('button', { name: 'Record a Commitment…' }))
+    await screen.findByTestId('commitment-form')
+    const asked = fetchSpy.mock.calls.map(([url]) => String(url))
+    expect(
+      asked.some(
+        (u) =>
+          u.startsWith('/api/financial-aid/grantors') &&
+          u.includes('include_retired=true') &&
+          u.includes('year=2027')
+      )
+    ).toBe(true)
   })
 
   it('records a commitment for a camper on a request this season (D55; P-16)', async () => {
@@ -335,7 +354,7 @@ describe('Grants › Register (§8.2)', () => {
     await screen.findByRole('option', { name: 'Grantor C' })
     // Grantors in use only (D160): a retired one is never offered for a new commitment. Checked
     // while the form is open, so the check can fail (R5-17).
-    expect(screen.queryByRole('option', { name: 'Grantor F (retired)' })).toBeNull()
+    expect(screen.queryByRole('option', { name: 'Grantor F (archived)' })).toBeNull()
     await userEvent.click(screen.getByRole('option', { name: 'Grantor C' }))
     await userEvent.click(within(form).getByRole('button', { name: 'Camper: — pick —' }))
     await userEvent.click(
@@ -481,9 +500,9 @@ describe('Grants › Register (§8.2)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Edit…' }))
     const form = screen.getByTestId('commitment-form')
     // The retired grantor stays as itself on the picker's face, and is never offered as a choice.
-    const face = await within(form).findByRole('button', { name: 'Grantor: Grantor F (retired)' })
+    const face = await within(form).findByRole('button', { name: 'Grantor: Grantor F (archived)' })
     await userEvent.click(face)
-    expect(await screen.findByRole('option', { name: 'Grantor F (retired)' })).toHaveAttribute(
+    expect(await screen.findByRole('option', { name: 'Grantor F (archived)' })).toHaveAttribute(
       'aria-disabled',
       'true'
     )
@@ -491,7 +510,7 @@ describe('Grants › Register (§8.2)', () => {
     await userEvent.click(within(form).getByRole('button', { name: 'Save' }))
     expect(
       within(form).getAllByText(
-        'Grantor F is retired: pick a grantor in use, or Unretire It in Money › Funders.'
+        'Grantor F is archived: pick a funder in use, or Restore it in Money › Funders.'
       ).length
     ).toBeGreaterThan(0)
     expect(writes()).toHaveLength(0)

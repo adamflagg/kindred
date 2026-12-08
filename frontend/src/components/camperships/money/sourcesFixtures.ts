@@ -5,20 +5,17 @@
  * Money › Funders (part 2a) both read these, so every `AidSourceRow` field is set on some row.
  */
 import type { ApiAidSourceRow, ApiAidSources } from '../../../types/api-types'
+import { withWhoPays } from './whoPaysFixtures'
 
 function source(
   over: Partial<ApiAidSourceRow> & Pick<ApiAidSourceRow, 'id' | 'description'>
 ): ApiAidSourceRow {
-  return {
+  const row: ApiAidSourceRow = {
     description_key: over.id.replace('src', 'key'),
     source_name: 'Camp aid',
     source_family: 'camp_fa',
-    funder_type: 'camp',
-    counts_as_aid: true,
     counts_toward_budget: true,
-    grantor_key: '',
     implied_program_families: ['summer'],
-    classified_by: 'config',
     note: '',
     needs_group: false,
     who_paid: 'the camp',
@@ -27,8 +24,12 @@ function source(
     lines: 0,
     amount: 0,
     last_change: null,
+    payer: 'own_aid',
+    side: 'camp',
+    decided_at: '',
     ...over,
   }
+  return withWhoPays(row)
 }
 
 /** The camp's own aid for summer sessions: the line most To place lines carry. */
@@ -54,11 +55,8 @@ export const GRANTOR_A_GRANT = source({
   description: 'Grantor A grant',
   source_name: 'Grantor A',
   source_family: 'other_outside',
-  funder_type: 'outside',
   counts_toward_budget: false,
-  grantor_key: 'grantor_a',
   grantor_name: 'Grantor A',
-  classified_by: 'staff',
   note: 'Funds summer families',
   who_paid: 'another funder',
   incentive: true,
@@ -69,6 +67,8 @@ export const GRANTOR_A_GRANT = source({
     at: '2027-03-14T18:30:00Z',
     note: 'Marked as an incentive',
   },
+  payer: 'grantor_a',
+  side: 'outside',
 })
 
 /** A named fund that pays in full (the grantor carries its terms, owner 10-06). */
@@ -77,30 +77,28 @@ export const GRANTOR_C_FULL_RIDE = source({
   description: 'Grantor C full-ride program',
   source_name: 'Grantor C',
   source_family: 'named_fund',
-  funder_type: 'outside',
   counts_toward_budget: false,
-  grantor_key: 'grantor_c',
   grantor_name: 'Grantor C',
-  classified_by: 'staff',
   who_paid: 'another funder',
   lines: 3,
   amount: 21_600,
+  payer: 'grantor_c',
+  side: 'outside',
 })
 
-/** An outside grant with no grantor yet and no reporting group: "needs a group" (D100; ruling H). */
+/** An outside grant with no grantor yet: undecided until someone says who pays, so it needs no group yet. */
 export const GRANTOR_E_NEW = source({
   id: 'srcgrantore0005',
   description: 'Grantor E grant 2027',
   source_name: 'Grantor E',
   source_family: 'other_outside',
-  funder_type: 'outside',
   counts_toward_budget: false,
   implied_program_families: [],
-  classified_by: 'staff',
-  needs_group: true,
   who_paid: 'another funder',
   lines: 4,
   amount: 3_200,
+  payer: '',
+  side: 'undecided',
 })
 
 /** New this season and unclassified: the sync added it from an aid category (D128). */
@@ -109,14 +107,13 @@ export const UNCLASSIFIED = source({
   description: 'Returning-family bonus 2027',
   source_name: '',
   source_family: 'unclassified',
-  funder_type: 'unknown',
-  counts_as_aid: false,
   counts_toward_budget: false,
   implied_program_families: [],
-  classified_by: 'unclassified',
   who_paid: null,
   lines: 2,
   amount: 400,
+  payer: '',
+  side: 'undecided',
 })
 
 /** Not aid: a discount CampMinder posts in an aid category. No lines this season. */
@@ -125,12 +122,12 @@ export const NOT_AID = source({
   description: 'Sibling discount',
   source_name: 'Sibling discount',
   source_family: 'placeholder',
-  funder_type: 'camp',
-  counts_as_aid: false,
   counts_toward_budget: false,
   implied_program_families: [],
   lines: null,
   amount: null,
+  payer: 'not_aid',
+  side: 'not_aid',
 })
 
 export const SOURCES: ApiAidSources = {

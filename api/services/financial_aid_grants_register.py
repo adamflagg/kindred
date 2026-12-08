@@ -101,8 +101,9 @@ def program_family_for_session_type(session_type: str) -> str:
 @dataclass(frozen=True)
 class GrantLine:
     """One aid_postings row the who-pays rule reads as a grant (an outside fund pays it) or as undecided.
-    ``meaning`` is the rule's reading of the EFFECTIVE description in the line's season; ``source_family`` and
-    ``funder_type`` are the sync's old stamped copies, carried for display only (removed in who-pays PR 4)."""
+    ``meaning`` is the rule's reading of the EFFECTIVE description in the line's season; ``funder_type`` is who pays it
+    in the old type's words (never the posting's stamped copy); ``source_family`` is the sync's stamped family, carried
+    for display only (removed in who-pays PR 4)."""
 
     transaction_cm_id: int
     household_cm_id: int
@@ -205,7 +206,7 @@ class RegisterRow:
     grantor_key: str  # the outside fund that pays it (who pays the line, or the fund the commitment names)
     source_key: str  # "" for a commitment
     source_family: str  # "" for a commitment; the sync's old stamped copy, read by nothing (removed in PR 4)
-    funder_type: str  # the sync's old stamped copy, shown as it was and read by no rule (removed in PR 4)
+    funder_type: str  # who pays it, in the old type's words (outside, or unknown while undecided); read by no rule
     amount: Decimal
     recorded_on: str  # YYYY-MM-DD: the post date, or the commitment's committed_on
     recorded_at: datetime | None  # when the grant became known (Decision 5)

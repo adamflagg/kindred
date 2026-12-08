@@ -5,7 +5,7 @@ import {
   familiesWords,
   footNoteWords,
   linesHeading,
-  sourcePickerOptions,
+  fundPickerOptions,
   totalOpenTitle,
   TOTALS_TIP,
   unclassifiedNote,
@@ -16,12 +16,12 @@ describe('unclassifiedNote', () => {
   // Final UX (mock money-ledger.html `unclWords`): the note now starts "Outside grants" because it
   // sits in the total row's last cell, not after a sentence.
   it('names the summary figure when no filter is on', () => {
-    expect(unclassifiedNote(300, false)).toBe('Outside grants incl. $300 not yet classified')
-    expect(unclassifiedNote(300.5, false)).toBe('Outside grants incl. $300.50 not yet classified')
+    expect(unclassifiedNote(300, false)).toBe('Outside grants incl. $300 needing a decision')
+    expect(unclassifiedNote(300.5, false)).toBe('Outside grants incl. $300.50 needing a decision')
   })
 
   it('gives no amount when any filter is on, as the summary is season-wide', () => {
-    expect(unclassifiedNote(300, true)).toBe('Outside grants may include money not yet classified')
+    expect(unclassifiedNote(300, true)).toBe('Outside grants may include money needing a decision')
   })
 
   it('says nothing when there is no unclassified money or no summary yet', () => {
@@ -50,8 +50,8 @@ describe('the total row (★11)', () => {
 
   it('puts the unclassified note in the last cell, else the muted hint', () => {
     expect(footNoteWords(300, false)).toEqual({
-      words: 'Outside grants incl. $300 not yet classified',
-      title: `Outside grants incl. $300 not yet classified. ${TOTALS_TIP}`,
+      words: 'Outside grants incl. $300 needing a decision',
+      title: `Outside grants incl. $300 needing a decision. ${TOTALS_TIP}`,
     })
     expect(footNoteWords(0, false)).toEqual({
       words: 'each total opens its lines',
@@ -73,38 +73,42 @@ describe('the lines card heading (★13)', () => {
   })
 })
 
-describe('the Source picker (§3, item 2)', () => {
-  const families = [
-    { value: 'camp_fa', label: 'Camp financial aid' },
-    { value: 'named_fund', label: 'Named funds' },
-    { value: 'other_outside', label: 'Other outside grants' },
-    { value: 'unclassified', label: 'Not yet classified' },
+describe('the Source picker (§3, item 2; who-pays spec §6: by fund)', () => {
+  const funds = [
+    { key: 'community_fund_b', name: 'Community Fund B', side: 'outside' as const },
+    { key: 'own_aid', name: "Camp's own aid", side: 'camp' as const },
+    { key: 'community_fund_a', name: 'Community Fund A', side: 'outside' as const },
+    { key: 'match_program', name: 'Match Program', side: 'camp' as const },
   ]
 
-  it("groups: All, the camp's own, Every outside grant then each outside family, Not classified last", () => {
-    expect(sourcePickerOptions(families, null, true)).toEqual([
+  it("groups: All, the camp's own funds, Every outside grant then each outside fund A to Z, Needs a decision last", () => {
+    expect(fundPickerOptions(funds, null, true)).toEqual([
       { value: '', label: 'All' },
-      { value: 'camp_fa', label: 'Camp financial aid', group: "The camp's own" },
+      { value: 'own_aid', label: "Camp's own aid", group: "The camp's own" },
+      { value: 'match_program', label: 'Match Program', group: "The camp's own" },
       { value: 'outside', label: 'Every outside grant', group: 'Outside grants' },
-      { value: 'named_fund', label: 'Named funds', group: 'Outside grants' },
-      { value: 'other_outside', label: 'Other outside grants', group: 'Outside grants' },
-      { value: 'unclassified', label: 'Not yet classified', group: 'Not classified' },
+      { value: 'community_fund_a', label: 'Community Fund A', group: 'Outside grants' },
+      { value: 'community_fund_b', label: 'Community Fund B', group: 'Outside grants' },
+      { value: 'undecided', label: 'Needs a decision', group: 'Not decided' },
     ])
   })
 
-  it('leaves Not classified out while the season has none', () => {
-    const values = sourcePickerOptions(families, null, false).map((o) => o.value)
-    expect(values).not.toContain('unclassified')
+  it('leaves Needs a decision out while the season has none, unless it is the value sent', () => {
+    const values = fundPickerOptions(funds, null, false).map((o) => o.value)
+    expect(values).not.toContain('undecided')
     expect(values).toContain('outside')
+    expect(fundPickerOptions(funds, 'undecided', false).map((o) => o.value)).toContain('undecided')
   })
 
-  it('offers Every outside grant even before the registry has loaded', () => {
-    expect(sourcePickerOptions([], null, false).map((o) => o.value)).toEqual(['', 'outside'])
+  it('offers Every outside grant even before the summary has loaded', () => {
+    expect(fundPickerOptions([], null, false).map((o) => o.value)).toEqual(['', 'outside'])
   })
 
-  it('keeps a sent unclassified choice, so the picker never says All over a filtered read', () => {
-    const values = sourcePickerOptions(families, 'unclassified', false).map((o) => o.value)
-    expect(values).toContain('unclassified')
+  it('never offers a source family', () => {
+    const values = fundPickerOptions(funds, null, true).map((o) => o.value)
+    for (const family of ['camp_fa', 'named_fund', 'other_outside', 'unclassified']) {
+      expect(values).not.toContain(family)
+    }
   })
 })
 

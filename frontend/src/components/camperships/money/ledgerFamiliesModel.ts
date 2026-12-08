@@ -90,39 +90,45 @@ export function withAllAndSent(
   return [...(all ? [all] : []), { value: sent, label: label(sent) }, ...rest]
 }
 
-const CAMP_FAMILY = 'camp_fa'
-const UNCLASSIFIED_FAMILY = 'unclassified'
+/** The Source filter's two reserved values (no fund may take either key): the whole Outside grants column, and the lines nobody has decided who pays. */
+export const OUTSIDE_SOURCE = 'outside'
+export const UNDECIDED_SOURCE = 'undecided'
+
+/** A fund as the Source picker lists it: `GET /summary`'s `funds` (the season's funds with lines). */
+export interface LedgerFund {
+  readonly key: string
+  readonly name: string
+  readonly side: 'camp' | 'outside'
+}
+
+const byName = (a: LedgerFund, b: LedgerFund) => a.name.localeCompare(b.name)
 
 /**
- * The Source picker's choices (design-language §3; mock `srcOpts`): All; the camp's own aid; under
- * "Outside grants", "Every outside grant" (`source=outside`, #3107) and then each outside source
- * family; "Not classified" only while the season has some. The registry's families are the words.
+ * The Source picker's choices (design-language §3; mock `srcOpts`; who-pays spec §6: by fund): All;
+ * the camp's own funds; under "Outside grants", "Every outside grant" (`source=outside`, #3107) and
+ * then each outside fund, A to Z; "Needs a decision" (`source=undecided`) only while the season
+ * has some, or when it is the value sent.
  */
-export function sourcePickerOptions(
-  families: ReadonlyArray<{ readonly value: string; readonly label: string }>,
+export function fundPickerOptions(
+  funds: readonly LedgerFund[],
   sent: string | null,
-  hasUnclassified: boolean
+  hasUndecided: boolean
 ): ReadonlyArray<AidPickerOption<string>> {
-  const camp = families.find((f) => f.value === CAMP_FAMILY)
-  const unclassified = families.find((f) => f.value === UNCLASSIFIED_FAMILY)
-  const showUnclassified = hasUnclassified || sent === UNCLASSIFIED_FAMILY
+  const side = (s: LedgerFund['side']) => funds.filter((f) => f.side === s).sort(byName)
   return [
     { value: '', label: 'All' },
-    ...(camp ? [{ ...camp, group: "The camp's own" }] : []),
-    { value: 'outside', label: 'Every outside grant', group: 'Outside grants' },
-    ...families
-      .filter((f) => f.value !== CAMP_FAMILY && f.value !== UNCLASSIFIED_FAMILY)
-      .map((f) => ({ ...f, group: 'Outside grants' })),
-    ...(showUnclassified
-      ? [
-          {
-            value: UNCLASSIFIED_FAMILY,
-            label: unclassified?.label ?? 'Not yet classified',
-            group: 'Not classified',
-          },
-        ]
+    ...side('camp').map((f) => ({ value: f.key, label: f.name, group: "The camp's own" })),
+    { value: OUTSIDE_SOURCE, label: 'Every outside grant', group: 'Outside grants' },
+    ...side('outside').map((f) => ({ value: f.key, label: f.name, group: 'Outside grants' })),
+    ...(hasUndecided || sent === UNDECIDED_SOURCE
+      ? [{ value: UNDECIDED_SOURCE, label: 'Needs a decision', group: 'Not decided' }]
       : []),
   ]
+}
+
+/** Who pays a line, in words: its fund's name, "Needs a decision" while nobody has decided. */
+export function whoPaysWords(fundKey: string, names: Readonly<Record<string, string>>): string {
+  return fundKey === '' ? 'Needs a decision' : (names[fundKey] ?? fundKey)
 }
 
 /** "6 · 2 reversed", or "3". */
@@ -159,7 +165,7 @@ export function ledgerLinesCsvName(
 }
 
 /**
- * The total row's note on money not yet classified (coordinator ruling 2026-10-08; mock `unclWords`).
+ * The total row's note on money needing a decision (coordinator ruling 2026-10-08; mock `unclWords`).
  * The family read counts an unclassified line as an outside grant until it is classified, while
  * `GET /summary` splits it out; the summary is season-wide, so under any filter the note names no
  * amount. The figure is the summary's, never summed here.
@@ -170,8 +176,8 @@ export function unclassifiedNote(
 ): string | null {
   if (!unclassified || unclassified <= 0) return null
   return filtered
-    ? 'Outside grants may include money not yet classified'
-    : `Outside grants incl. ${formatMoney(unclassified)} not yet classified`
+    ? 'Outside grants may include money needing a decision'
+    : `Outside grants incl. ${formatMoney(unclassified)} needing a decision`
 }
 
 /** What the total row's hint says about the totals (mock `TIP`), in the label's title. */

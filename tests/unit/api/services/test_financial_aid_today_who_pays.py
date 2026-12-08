@@ -166,23 +166,26 @@ async def test_today_counts_an_undecided_description_once_on_the_season_fixture(
     _add_undecided(today_pb)
     out = await _today(today_pb)
     sources = _line(out.finance, "sources")
-    assert (sources.items, [(r.code, r.items) for r in sources.reasons]) == (1, [("unclassified", 1)])
-    no_grantor = _line(out.development, "no_grantor")
-    assert (no_grantor.items, no_grantor.names) == (0, [])
+    assert (sources.items, [(r.code, r.items) for r in sources.reasons]) == (1, [("needs_decision", 1)])
+    decide = _line(out.development, "needs_decision")
+    assert (decide.items, decide.names) == (1, ["New aid line"])
 
 
 @pytest.mark.asyncio
 async def test_an_undecided_description_moves_no_other_today_count(today_pb: SeasonPb) -> None:
-    """The same season with and without the undecided line: every line but Finance's descriptions reads the same
-    (it is in no camp or outside total, no grant, no To place line)."""
+    """The same season with and without the undecided line: every line but the descriptions that need a decision
+    (Finance's sources, Development's needs_decision: who-pays spec §6) reads the same (it is in no camp or outside
+    total, no grant, no To place line)."""
     without = await _today(today_pb)
     other = _today_pb()
     _add_undecided(other)
     aid_inputs_cache.invalidate_all()
     with_line = await _today(other)
     assert _line(with_line.casework, "form_intake") == _line(without.casework, "form_intake")
-    for section in ("casework", "development"):
-        assert getattr(with_line, section) == getattr(without, section), section
+    assert with_line.casework == without.casework
+    assert [line for line in with_line.development or [] if line.key != "needs_decision"] == [
+        line for line in without.development or [] if line.key != "needs_decision"
+    ]
     assert [line for line in with_line.finance or [] if line.key != "sources"] == [
         line for line in without.finance or [] if line.key != "sources"
     ]

@@ -11,74 +11,124 @@ from datetime import date
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from api.schemas.source_family_labels import SourceFamilyLabelled
 
 GrantorKey = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60, pattern=r"^[a-z][a-z0-9_]*$")
 ]
-CoversCanteen = Literal["unknown", "yes", "no"]
 _Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 _Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)]
 _Note = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 
 
-class GrantorFields(BaseModel):
-    """The grantor facts, each in one home (owner ruling 2026-09-28). covers_canteen (D86) is
-    whether a FULL-COVERAGE grant includes the canteen deposit: "unknown" until staff answer,
-    and recorded only for a full-coverage grantor. The camp's own aid never pays canteen.
+# --- Money › Funders: funds and their season terms (who-pays spec §5, §9) ------------------------------------------
 
-    pays_after_camp_aid (D143): the grantor pays whatever the camp's award leaves (a last-dollar funder,
-    posted at the full price, then reversed and reposted for the remainder), so its grants never
-    lower the award: the calculator bridge leaves them out. Paying the remainder IS covering the
-    full cost, so it is recorded only for a full-coverage grantor."""
+FundSide = Literal["camp", "outside"]
+# Which of the aid form's two "applied or planning to apply" questions a fund answers ('' none): FormAnswer's keys.
+AidFormQuestion = Literal["", "one_happy_camper", "synagogue"]
+_PoolKey = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+_OptionalNote = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)]
+
+
+class FundTermsFields(BaseModel):
+    """What a fund is in a season, as staff set it. `reporting_group` is one of the season's budget pools (None: no
+    group); only the program families that pool funds under the season's rules are stored. There is no by_request
+    here: the camp's own fund is the only by-request fund, and nothing makes another."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    reporting_group: _PoolKey | None = None
+    incentive: bool = False
+    pays_last: bool = False
+    aid_form_question: AidFormQuestion = ""
+
+
+class FundTermsIn(FundTermsFields):
+    """A season's terms edit. `side` None keeps the side; a change needs financial_aid.rules. The note is optional."""
+
+    side: FundSide | None = None
+    note: _OptionalNote = ""
+
+
+class FundIn(BaseModel):
+    """A new fund. Its key is made from its name. Its first terms row is written at the base season, so every season
+    reads it; `year` is the season whose rules turn the reporting group into program families (the one on screen).
+    A camp-side fund needs financial_aid.rules; it is never by request."""
+
+    model_config = ConfigDict(extra="forbid")
 
     name: _Name
-    aliases: list[_Name] = Field(default_factory=list, max_length=50)
-    full_coverage: bool = False
-    covers_canteen: CoversCanteen = "unknown"
-    pays_after_camp_aid: bool = False
-    eligibility: _Text = ""
-    contacts: _Text = ""
-
-    @model_validator(mode="after")
-    def _canteen_needs_full_coverage(self) -> GrantorFields:
-        if self.covers_canteen != "unknown" and not self.full_coverage:
-            raise ValueError("whether it covers canteen is recorded only for a full-coverage grantor")
-        return self
-
-    @model_validator(mode="after")
-    def _pays_after_needs_full_coverage(self) -> GrantorFields:
-        if self.pays_after_camp_aid and not self.full_coverage:
-            raise ValueError("paying after camp aid is recorded only for a full-coverage grantor")
-        return self
+    side: FundSide
+    notes: _Text = ""
+    year: int = Field(ge=2017, le=2100)
+    terms: FundTermsFields
+    note: _OptionalNote = ""
 
 
-class GrantorCreate(GrantorFields):
-    key: GrantorKey
-    note: _Note
+class FundSave(BaseModel):
+    """A fund's name and staff notes: not season-scoped, so a save reaches every season."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: _Name
+    notes: _Text = ""
+    note: _OptionalNote = ""
 
 
-class GrantorSave(GrantorFields):
-    """A whole-record save of an existing grantor; the key never changes."""
+class FundStateIn(BaseModel):
+    """Archive or restore a fund; the note is optional."""
 
-    note: _Note
+    model_config = ConfigDict(extra="forbid")
 
-
-class GrantorRetireIn(BaseModel):
-    """Retire or unretire a grantor (owner ruling 2026-10-01): the reason is required and logged."""
-
-    reason: _Note
+    note: _OptionalNote = ""
 
 
-class GrantorDescription(SourceFamilyLabelled):
-    """One CampMinder description mapped to the grantor, read from aid_sources (D58)."""
+class FundTermsOut(BaseModel):
+    """A fund's terms as `year` reads them: its own row, else the latest earlier season's (`from_year`).
+    `reporting_group` is derived back from the families through the season's rules (None with "several groups" or
+    "" in `reporting_group_label`); `needs_group` is an outside fund with no families (who-pays spec §5)."""
+
+    fund_key: str
+    year: int
+    from_year: int
+    side: FundSide
+    by_request: bool
+    program_families: list[str]
+    reporting_group: str | None
+    reporting_group_label: str
+    needs_group: bool
+    incentive: bool
+    pays_last: bool
+    aid_form_question: AidFormQuestion
+    changed_at: str
+
+
+class FundOut(BaseModel):
+    """A fund. `retired_at` "" while in use, when it was archived otherwise. `terms` is the season's on a read or a
+    create that names one; None on a save, archive or restore (not season-scoped)."""
+
+    key: str
+    name: str
+    notes: str
+    retired_at: str
+    terms: FundTermsOut | None = None
+
+
+class FundsResponse(BaseModel):
+    """Every fund, the camp's own and archived ones included, with its terms for `year`."""
+
+    year: int
+    funds: list[FundOut]
+
+
+class GrantorDescription(BaseModel):
+    """One CampMinder description the fund pays: a line whose payer is the fund (who-pays spec §5)."""
 
     source_id: str
     description_key: str
     description: str
-    source_family: str
 
 
 class GrantorSeasonOut(BaseModel):
@@ -90,14 +140,12 @@ class GrantorSeasonOut(BaseModel):
 
 
 class GrantorOut(BaseModel):
+    """An outside fund, as the commitment picker reads it (who-pays PR 3). `pays_after_camp_aid` is its "Pays last" in
+    the season read (its terms); aliases, coverage, canteen, eligibility and contacts are not in the new model (§5)."""
+
     key: str
     name: str
-    aliases: list[str]
-    full_coverage: bool
-    covers_canteen: CoversCanteen
     pays_after_camp_aid: bool
-    eligibility: str
-    contacts: str
     # "" while in use; when it was retired otherwise. A retired grantor is hidden from pickers and the default
     # directory list (GET /grantors?include_retired=true shows it), and kept for history.
     retired_at: str
@@ -117,7 +165,7 @@ WaitingReason = Literal["not_posted", "posted_then_reversed", "possible_match", 
 
 # Slice 3 ask 10: why a share lowers a round of its request, or why it lowers none.
 ShareOffsetOut = Literal[
-    "round", "after_offer", "not_offset_program", "not_received", "pays_after_camp_aid", "incentive", "not_priced"
+    "round", "after_offer", "not_offset_program", "not_received", "pays_after_camp_aid", "not_priced"
 ]
 
 
@@ -128,8 +176,9 @@ class RequestShareOut(BaseModel):
     that round's amount now (its decided amount while open, the amount it locked once posted, D43/D152; None while held
     or undecided, or before Round 2 exists). Otherwise `offsets` says why no round counts it: after_offer (known after
     Round 1 posted and no appeal subtracts grants, or known after the appeal: the offer stands, D43),
-    not_offset_program, not_received (the rules count received grants only), pays_after_camp_aid (D143), incentive
-    (D88), not_priced (the request can't be priced now). None on reads that don't price the season (Today, the
+    not_offset_program, not_received (the rules count received grants only), pays_after_camp_aid (D143), not_priced
+    (the request can't be priced now). There is no "incentive" reason: the incentive funder type is gone, and every
+    outside grant that doesn't pay last offsets (who-pays spec §5). None on reads that don't price the season (Today, the
     household page, and GET /grants/{year}?offsets=false)."""
 
     request_id: str

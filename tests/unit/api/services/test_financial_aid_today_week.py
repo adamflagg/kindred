@@ -10,7 +10,7 @@ from typing import Any, ClassVar
 import pytest
 
 from api.constants.collections import AID_GRANTORS
-from api.schemas.financial_aid_grants import GrantorOut, GrantorsResponse, GrantsResponse
+from api.schemas.financial_aid_grants import GrantsResponse
 from api.services.financial_aid_cancellations import CancelEvent
 from api.services.financial_aid_decisions_service import FinancialAidDecisionsService
 from api.services.financial_aid_today_week import TodayWeekService
@@ -62,23 +62,9 @@ class _Grants:
         empty = GrantsResponse(year=year, grants=[], needs_camper=[], unmapped=[], waiting=[], expected=[])
         return empty, self.register
 
-    async def list_grantors(self, *, include_retired: bool = False) -> GrantorsResponse:
-        return GrantorsResponse(
-            grantors=[
-                GrantorOut(
-                    key="regional_fund",
-                    name="Regional Fund",
-                    aliases=[],
-                    full_coverage=False,
-                    covers_canteen="unknown",
-                    pays_after_camp_aid=False,
-                    eligibility="",
-                    contacts="",
-                    retired_at="",
-                    descriptions=[],
-                )
-            ]
-        )
+    async def fund_names(self) -> dict[str, str]:
+        """Every fund's name by key, archived and camp-side ones included: a feed item names the fund it was."""
+        return {"regional_fund": "Regional Fund"}
 
 
 def _event(

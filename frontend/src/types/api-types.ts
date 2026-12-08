@@ -179,20 +179,22 @@ import type {
   ValidationIssue,
   ViewIn,
   WorkspaceOut,
-  AidSourceUpdate,
   DevelopmentGroupOut,
-  FundingSourceIn,
+  FundIn,
+  FundOut,
+  FundSave,
+  FundStateIn,
+  FundTermsIn,
+  FundTermsOut,
+  FundsResponse,
   FundingSourceOut,
   FundingSourcesResponse,
-  GrantorCreate,
   GrantorDescription,
   GrantorOut,
-  GrantorRetireIn,
-  GrantorSave,
   GrantorSeasonOut,
   GrantorsResponse,
   SourceChangeOut,
-  SourceGrantorIn,
+  PayerIn,
   SummaryCell,
   SummaryResponse,
   LedgerFamilyOut,
@@ -513,16 +515,10 @@ export type ApiAidSources = AidSourcesResponse
 export type ApiAidSourceRow = AidSourceRow
 
 /**
- * Money › Funders' writes (spec §8.1; D58, D105, D160): a classification (`rules`) and a
- * description's grantor (`grantors`). Each mirrors its Python model (`AidSourceUpdate`,
- * `SourceGrantorIn`). `source_family` is a server Literal that names funders: it is typed here and
- * never spelled out in the app (Decision P-12).
+ * Money › Funders' who-pays write (who-pays spec §5, §9): a line's payer is a live fund's key, `not_aid` or `""`
+ * (undecided), with an optional note. Mirrors Python `PayerIn`.
  */
-export type ApiAidSourceUpdate = AidSourceUpdate
-export type ApiAidSourceFamily = AidSourceUpdate['source_family']
-export type ApiAidFunderType = AidSourceUpdate['funder_type']
-export type ApiAidProgramFamily = NonNullable<AidSourceUpdate['implied_program_families']>[number]
-export type ApiAidSourceGrantorIn = SourceGrantorIn
+export type ApiAidPayerIn = PayerIn
 export type ApiAidSourceChange = SourceChangeOut
 
 /** The grantor directory (spec §8.2; D86, D143, D160). Mirrors Python `GrantorsResponse`. */
@@ -532,13 +528,25 @@ export type ApiAidGrantorDescription = GrantorDescription
 export type ApiAidGrantorSeason = GrantorSeasonOut
 
 /**
- * Funding sources (D88, D100, D159): each outside source's reporting group under a season's pools,
- * and its write ("Set a Group…"). Mirrors Python `FundingSourcesResponse`, `FundingSourceOut`,
- * `FundingSourceIn`, `DevelopmentGroupOut`.
+ * Funding sources (D88, D100): each outside source's reporting group under a season's pools, and the pools.
+ * Mirrors Python `FundingSourcesResponse`, `FundingSourceOut`, `DevelopmentGroupOut`.
  */
 export type ApiAidFundingSources = FundingSourcesResponse
 export type ApiAidFundingSource = FundingSourceOut
-export type ApiAidFundingSourceIn = FundingSourceIn
+
+/**
+ * The funds (who-pays spec §5): every fund, the camp's own and archived ones included, with its terms for a
+ * season; and their writes (name and notes for every season, terms for one, archive and restore). A terms save
+ * is a patch: an omitted field keeps its stored value. Mirrors Python `FundsResponse`, `FundOut`, `FundTermsOut`,
+ * `FundIn`, `FundSave`, `FundTermsIn`, `FundStateIn`.
+ */
+export type ApiAidFunds = FundsResponse
+export type ApiAidFund = FundOut
+export type ApiAidFundTerms = FundTermsOut
+export type ApiAidFundIn = FundIn
+export type ApiAidFundSave = FundSave
+export type ApiAidFundTermsIn = FundTermsIn
+export type ApiAidFundStateIn = FundStateIn
 
 /** Posted totals by program and source family (inventory F10; `GET /summary`). Mirrors Python `SummaryResponse`. */
 export type ApiAidSummary = SummaryResponse
@@ -585,9 +593,6 @@ export type ApiAidCommitment = CommitmentOut
 export type ApiAidWithdrawIn = WithdrawIn
 
 /** Money › Funders' writes (`grantors`; D160; owner 10-06, rulings:676). Each mirrors its Python model. */
-export type ApiAidGrantorCreate = GrantorCreate
-export type ApiAidGrantorSave = GrantorSave
-export type ApiAidGrantorRetireIn = GrantorRetireIn
 
 /**
  * The March file's rows (spec §8.3; D73; S3-7): one per payer share of each Round 1 offer, and how many

@@ -1,382 +1,472 @@
-/**
- * Money › Funders' model (owner 10-08, mock q2): the sources and the grantors merged into one flat
- * list grouped by who pays: Camp first, each funder A→Z with its descriptions under it, "No funder
- * yet" last. Pure. Invented rows only (registryFixtures, grantorDirectoryFixtures).
- */
-import { describe, expect, it } from 'vitest'
+/** Money › Funders' model: who pays each CampMinder line, and each fund's terms for the season (who-pays spec §5, §9). */
+import { describe, expect, it, vi } from 'vitest'
 
-import type { ApiAidSourceRow } from '../../../types/api-types'
-import { GRANTOR_A, GRANTOR_C, GRANTOR_K, GRANTORS_ALL } from '../grants/grantorDirectoryFixtures'
 import {
-  buildFunders,
-  funderHeaderWords,
-  funderIdOfParam,
-  funderParamOfId,
-  funderSearchExtra,
-  funderTerms,
-  noFunderWords,
-  switcherOptions,
-  parseFundersShow,
-  campWords,
-  sourceFamilyWords,
-  yesNo,
-  yesNoWords,
-  type FunderRow,
+  FUND_A,
+  FUND_B,
+  FUND_MATCH,
+  FUND_OWN,
+  FUNDS,
+  FUNDS_YEAR,
+  LINE_A1,
+  LINE_A2,
+  LINE_A3,
+  LINE_A4,
+  LINE_A5,
+  LINE_B,
+  LINE_MARKER,
+  LINE_MATCH,
+  LINE_OWN_QUEST,
+  LINE_UNDECIDED_X,
+  LINES,
+} from './fundsFixtures'
+import {
+  canChangeWhoPays,
+  consequenceSegments,
+  consequenceWords,
+  coversWords,
+  fundersCounts,
+  fundersCsvName,
+  fundersRows,
+  fundersSwitcher,
+  fundTermsOf,
+  parseFundersFilter,
+  payerIsCampSide,
+  termsPatch,
+  whoPaysOptions,
+  type FundersRow,
 } from './fundersModel'
-import {
-  GRANTOR_C_PROGRAM,
-  REG_CAMP_SUMMER,
-  REG_GRANTOR_A_GRANT,
-  REG_GRANTOR_E_NEW,
-  REG_NOT_AID,
-  REG_UNCLASSIFIED,
-  SOURCES_2027,
-} from './registryFixtures'
 
-const ALL = { sources: SOURCES_2027.sources, grantors: GRANTORS_ALL.grantors }
-const ids = (rows: readonly FunderRow[]) => rows.map((r) => r.id)
-const head = (rows: readonly FunderRow[], id: string) => {
-  const row = rows.find((r) => r.id === id)
-  if (row?.kind !== 'funder') throw new Error(`no header ${id}`)
-  return row
-}
+// The camp's name comes from branding, never from code: a fictional one here.
+vi.mock('../../../config/branding', () => ({ getCampNameShort: () => 'Camp Alder' }))
+const CAMP = 'Camp Alder'
 
-describe('buildFunders: grouping and order', () => {
-  it('runs Camp first, each active funder A to Z with its descriptions, then No funder yet', () => {
-    const { rows } = buildFunders({ ...ALL, show: 'all', showRetired: false })
-    expect(ids(rows)).toEqual([
-      'group:camp',
-      REG_CAMP_SUMMER.id,
-      REG_NOT_AID.id,
-      'funder:grantor_a',
-      REG_GRANTOR_A_GRANT.id,
-      'funder:grantor_c',
-      GRANTOR_C_PROGRAM.id,
-      'funder:grantor_e',
-      'funder:grantor_e:empty',
-      'funder:grantor_k',
-      'funder:grantor_k:empty',
-      'group:none',
-      REG_GRANTOR_E_NEW.id,
-      REG_UNCLASSIFIED.id,
+const TERMS = fundTermsOf(FUNDS)
+
+/** Each row as `kind:id`, so an ordering reads at a glance. */
+const shape = (rows: readonly FundersRow[]) => rows.map((r) => `${r.kind}:${r.id}`)
+
+const rowsOf = (
+  filter: 'all' | 'decide' = 'all',
+  query = '',
+  view: Parameters<typeof fundersRows>[6] = {}
+) => fundersRows(LINES, FUNDS, TERMS, FUNDS_YEAR, filter, query, view)
+
+describe('the order: Needs a decision, own aid, outside A–Z, Not aid, Archived', () => {
+  it('lays out every section in the mock’s order, three live lines and a "more" under a long fund', () => {
+    expect(shape(rowsOf())).toEqual([
+      'needs-decision-head:decide',
+      'line:line:srcundecided001',
+      'line:line:srcundecided002',
+      'caption:caption:own',
+      // The by-request fund first, then the camp's other funds A–Z.
+      'fund:fund:own_aid',
+      'line:line:srcownsummer001',
+      'line:line:srcownquest0002',
+      'fund:fund:match_program',
+      'line:line:srcmatch0000001',
+      'caption:caption:outside',
+      'fund:fund:community_fund_a',
+      // Five lines, four with money this season: the first three live ones, then "more".
+      'line:line:srcfunda0000001',
+      'line:line:srcfunda0000003',
+      'line:line:srcfunda0000004',
+      'more:more:community_fund_a',
+      'fund:fund:community_fund_b',
+      'line:line:srcfundb0000001',
+      'fund:fund:community_fund_c',
+      'caption:caption:not-aid',
+      // Not aid is closed until opened.
+      'not-aid-head:not-aid',
     ])
   })
 
-  it('hides retired funders until asked, then lists them in their A to Z place, marked retired', () => {
-    const hidden = buildFunders({ ...ALL, show: 'all', showRetired: false }).rows
-    expect(ids(hidden)).not.toContain('funder:grantor_f')
-    const shown = buildFunders({ ...ALL, show: 'all', showRetired: true }).rows
-    const order = ids(shown).filter((id) => id.startsWith('funder:') && !id.endsWith(':empty'))
-    expect(order).toEqual([
-      'funder:grantor_a',
-      'funder:grantor_c',
-      'funder:grantor_e',
-      'funder:grantor_f',
-      'funder:grantor_k',
+  it('names the sections with the camp’s name from branding', () => {
+    const captions = rowsOf().filter((r) => r.kind === 'caption')
+    expect(captions.map((c) => [c.title, c.meta])).toEqual([
+      [`${CAMP}'s own aid`, 'counts toward the budget'],
+      [
+        'Outside funders',
+        `never in the budget · each lowers ${CAMP}'s award dollar for dollar unless it pays last`,
+      ],
+      ['Not aid', 'shown so nothing is hidden · never counted'],
     ])
-    expect(head(shown, 'funder:grantor_f').retired).toBe(true)
-    expect(head(shown, 'funder:grantor_a').retired).toBe(false)
   })
 
-  it('sends only a description with no funder, or an unknown one, to No funder yet', () => {
-    const toUnknown: ApiAidSourceRow = { ...GRANTOR_C_PROGRAM, grantor_key: 'grantor_zz' }
-    const noKey: ApiAidSourceRow = { ...REG_GRANTOR_E_NEW, grantor_key: '' }
-    const { rows, counts } = buildFunders({
-      sources: [REG_CAMP_SUMMER, toUnknown, noKey],
-      grantors: GRANTORS_ALL.grantors,
-      show: 'all',
-      showRetired: false,
+  it('says what a "more" row hides: how many, and how many have nothing this season', () => {
+    const more = rowsOf().find((r) => r.kind === 'more')
+    expect(more).toMatchObject({
+      fundKey: 'community_fund_a',
+      hidden: 2,
+      lines: 2,
+      amount: 1400,
+      words: '+ 2 more line names (1 with nothing this season)',
     })
-    expect(head(rows, 'group:none').descriptions.map((d) => d.id)).toEqual([toUnknown.id, noKey.id])
-    expect(counts.noFunder).toBe(2)
   })
 
-  it("keeps a retired funder's descriptions with it: hidden with it, never counted as No funder yet", () => {
-    const toRetired: ApiAidSourceRow = { ...REG_GRANTOR_A_GRANT, grantor_key: 'grantor_f' }
-    const sources = [REG_CAMP_SUMMER, toRetired]
-    const hidden = buildFunders({
-      sources,
-      grantors: GRANTORS_ALL.grantors,
-      show: 'all',
-      showRetired: false,
+  it('shows every line of an expanded fund, and the not-aid lines once opened', () => {
+    const rows = rowsOf('all', '', {
+      expanded: new Set(['community_fund_a']),
+      notAidOpen: true,
     })
-    expect(ids(hidden.rows)).not.toContain(toRetired.id)
-    expect(ids(hidden.rows)).not.toContain('group:none')
-    expect(hidden.counts.noFunder).toBe(0)
-    const shown = buildFunders({
-      sources,
-      grantors: GRANTORS_ALL.grantors,
-      show: 'all',
-      showRetired: true,
-    })
-    expect(head(shown.rows, 'funder:grantor_f').descriptions.map((d) => d.id)).toEqual([
-      toRetired.id,
+    const ids = shape(rows)
+    expect(ids).not.toContain('more:more:community_fund_a')
+    expect(ids.filter((id) => id.startsWith('line:line:srcfunda'))).toHaveLength(5)
+    expect(ids.slice(-3)).toEqual([
+      'not-aid-head:not-aid',
+      'line:line:srcmarker000001',
+      'line:line:srcplaceholder1',
     ])
-    expect(shown.counts.noFunder).toBe(0)
   })
 
-  it('still shows a retired funder under Needs a group when a description of it needs one', () => {
-    const needs: ApiAidSourceRow = {
-      ...REG_GRANTOR_A_GRANT,
-      grantor_key: 'grantor_f',
-      needs_group: true,
+  it('lists archived funds only when shown, last, A–Z, each with its lines', () => {
+    expect(shape(rowsOf()).some((id) => id.includes('community_fund_d'))).toBe(false)
+    const ids = shape(rowsOf('all', '', { showArchived: true }))
+    expect(ids.slice(-4)).toEqual([
+      'archived-caption:caption:archived',
+      'fund:fund:community_fund_d',
+      'line:line:srcfundd0000001',
+      'fund:fund:community_fund_e',
+    ])
+    const archived = rowsOf('all', '', { showArchived: true }).find(
+      (r) => r.kind === 'archived-caption'
+    )
+    expect(archived).toMatchObject({
+      title: 'Archived',
+      meta: 'hidden from the pickers · kept for history',
+    })
+  })
+
+  it("files each line under its fund's group, label and pays-last for the season", () => {
+    const funds = rowsOf().filter((r) => r.kind === 'fund')
+    expect(
+      funds.map((f) => [f.fund.key, f.side, f.groupWords, f.needsGroup, f.labelWords, f.meta])
+    ).toEqual([
+      ['own_aid', 'camp', "each request's program", false, 'Need-based', '2 line names'],
+      ['match_program', 'camp', 'Pool A', false, 'Incentive', '1 line name'],
+      ['community_fund_a', 'outside', 'Pool A', false, 'Need-based', '5 line names · pays last'],
+      ['community_fund_b', 'outside', '', true, 'Incentive', '1 line name'],
+      ['community_fund_c', 'outside', 'Pool B', false, 'Need-based', '0 line names'],
+    ])
+    expect(funds.find((f) => f.fund.key === 'own_aid')).toMatchObject({
+      lines: 660,
+      amount: 637700,
+    })
+  })
+
+  it('reads only the season’s terms: a terms row for another year is not this season’s', () => {
+    const other = TERMS.map((t) => (t.fund_key === 'community_fund_b' ? { ...t, year: 2026 } : t))
+    const rows = fundersRows(LINES, FUNDS, other, FUNDS_YEAR, 'all', '', {})
+    const b = rows.find((r) => r.kind === 'fund' && r.fund.key === 'community_fund_b')
+    expect(b).toMatchObject({ terms: null, needsGroup: false })
+  })
+})
+
+describe('Needs a decision', () => {
+  it('asks for a group of a live outside fund with no group and no group label, whatever needs_group says', () => {
+    const bare = {
+      ...FUND_A,
+      terms: {
+        ...FUND_A.terms!,
+        reporting_group: null,
+        reporting_group_label: '',
+        needs_group: false,
+      },
     }
-    const quiet: ApiAidSourceRow = {
-      ...GRANTOR_C_PROGRAM,
-      grantor_key: 'grantor_f',
+    const rows = fundersRows([], [bare], [bare.terms], FUNDS_YEAR, 'all', '', {})
+    expect(rows.find((r) => r.kind === 'fund')).toMatchObject({ needsGroup: true })
+    expect(fundersCounts([], [bare], [bare.terms], FUNDS_YEAR)).toMatchObject({ needsGroup: 1 })
+  })
+
+  it('counts undecided lines plus live outside funds with no group (an archived one never asks)', () => {
+    expect(fundersCounts(LINES, FUNDS, TERMS, FUNDS_YEAR)).toEqual({
+      funds: 5,
+      archived: 2,
+      undecided: 2,
+      needsGroup: 1,
+      needsDecision: 3,
+    })
+  })
+
+  it('heads the table with what is left to decide and the money waiting on it', () => {
+    const head = rowsOf().find((r) => r.kind === 'needs-decision-head')
+    expect(head).toMatchObject({
+      undecided: 2,
+      needsGroup: 1,
+      lines: 3,
+      amount: 2100,
+      words: 'say who pays for 2 line names · give 1 funder a program group',
+      meta: 'until then a line lowers no award and counts nowhere',
+    })
+  })
+
+  it('lists an undecided line only here, never under the fund its payer still names', () => {
+    const stale = { ...LINES.find((l) => l.side === 'undecided')!, payer: 'community_fund_a' }
+    const lines = [...LINES.filter((l) => l.side !== 'undecided'), stale]
+    const rows = fundersRows(lines, FUNDS, TERMS, FUNDS_YEAR, 'all', '', {
+      expanded: new Set(FUNDS.map((f) => f.key)),
+    })
+    const where = rows.filter((r) => r.kind === 'line' && r.source.id === stale.id)
+    expect(where).toHaveLength(1)
+    expect(where[0]).toMatchObject({ fundKey: null })
+  })
+
+  it('shows only what needs deciding under its filter: the undecided lines and the funds with no group', () => {
+    expect(shape(rowsOf('decide'))).toEqual([
+      'needs-decision-head:decide',
+      'line:line:srcundecided001',
+      'line:line:srcundecided002',
+      'fund:fund:community_fund_b',
+      'line:line:srcfundb0000001',
+    ])
+  })
+
+  it('has no head when nothing needs deciding', () => {
+    const decided = LINES.filter((l) => l.side !== 'undecided')
+    const grouped = TERMS.map((t) => ({
+      ...t,
       needs_group: false,
-    }
-    const { rows, counts } = buildFunders({
-      sources: [needs, quiet],
-      grantors: GRANTORS_ALL.grantors,
-      show: 'needs-group',
-      showRetired: false,
-    })
-    expect(ids(rows)).toEqual(['funder:grantor_f', needs.id])
-    expect(head(rows, 'funder:grantor_f').retired).toBe(true)
-    expect(ids(rows)).not.toContain('group:none')
-    // The retired funder is still not one of the visible funders.
-    expect(counts.funders).toBe(4)
-    expect(counts.noFunder).toBe(0)
+      reporting_group: t.reporting_group ?? 'pool_a',
+      reporting_group_label: t.reporting_group_label || 'Pool A',
+    }))
+    const rows = fundersRows(decided, FUNDS, grouped, FUNDS_YEAR, 'all', '', {})
+    expect(rows.some((r) => r.kind === 'needs-decision-head')).toBe(false)
   })
 
-  it('leaves out an empty Camp or No funder yet group', () => {
-    const { rows } = buildFunders({
-      sources: [REG_GRANTOR_A_GRANT],
-      grantors: GRANTORS_ALL.grantors,
-      show: 'all',
-      showRetired: false,
-    })
-    expect(ids(rows)).not.toContain('group:camp')
-    expect(ids(rows)).not.toContain('group:none')
-  })
-
-  it('puts a funder with no description under a muted "nothing yet" row', () => {
-    const { rows } = buildFunders({ ...ALL, show: 'all', showRetired: false })
-    const empty = rows.find((r) => r.id === 'funder:grantor_k:empty')
-    expect(empty).toMatchObject({ kind: 'empty', funderId: 'funder:grantor_k' })
+  it('switches between All and Needs a decision, the counts inside, the long words in the title', () => {
+    expect(fundersSwitcher(fundersCounts(LINES, FUNDS, TERMS, FUNDS_YEAR))).toEqual([
+      { value: 'all', label: 'All', count: 5, title: '5 funders' },
+      {
+        value: 'decide',
+        label: 'Needs a decision',
+        count: 3,
+        title: '2 lines to decide · 1 funder with no group',
+      },
+    ])
+    expect(parseFundersFilter('decide')).toBe('decide')
+    expect(parseFundersFilter('needs-group')).toBe('all')
+    expect(parseFundersFilter(null)).toBe('all')
+    expect(fundersCsvName(2027, 'decide')).toBe('camperships-money-funders-decide-2027.csv')
   })
 })
 
-describe('buildFunders: totals', () => {
-  it("a funder's header holds the grantor's season lines and $; none yields 0 and no dollars", () => {
-    const { rows } = buildFunders({ ...ALL, show: 'all', showRetired: false })
-    expect(head(rows, 'funder:grantor_a')).toMatchObject({ lines: 61, amount: 44100 })
-    expect(head(rows, 'funder:grantor_e')).toMatchObject({ lines: 0, amount: null })
+describe('the order of lines inside a fund', () => {
+  // The mock: live lines first, biggest $ this season first, then the lines with nothing this season A–Z. The
+  // three shown before "+ N more" are the three biggest, whatever order the server sent.
+  const shuffled = [
+    ...LINES.filter((l) => l.payer !== 'community_fund_a'),
+    LINE_A2,
+    LINE_A5,
+    LINE_A4,
+    LINE_A3,
+    LINE_A1,
+  ]
+  const fundALines = (view: Parameters<typeof fundersRows>[6] = {}, query = '') =>
+    fundersRows(shuffled, FUNDS, TERMS, FUNDS_YEAR, 'all', query, view)
+      .filter((r) => r.kind === 'line' && r.fundKey === 'community_fund_a')
+      .map((r) => (r.kind === 'line' ? r.source.id : ''))
+
+  it('shows the three biggest live lines before "more", whatever the server order', () => {
+    expect(fundALines()).toEqual([LINE_A1.id, LINE_A3.id, LINE_A4.id])
   })
 
-  it("Camp and No funder yet add up their descriptions' lines and $", () => {
-    const { rows } = buildFunders({ ...ALL, show: 'all', showRetired: false })
-    expect(head(rows, 'group:camp')).toMatchObject({ lines: 612 + 30, amount: 541200 + 9000 })
-    expect(head(rows, 'group:none')).toMatchObject({ lines: 4 + 2, amount: 3200 + 400 })
-  })
-
-  it('a grantor read without a season shows no totals', () => {
-    const { rows } = buildFunders({
-      sources: [REG_GRANTOR_A_GRANT],
-      grantors: [{ ...GRANTOR_A, season: null }],
-      show: 'all',
-      showRetired: false,
+  it('lists every line live-first by $ desc, then nothing-this-season A–Z, when opened or searched', () => {
+    const blank = { ...LINE_A2, id: 'srcfunda000000z', description: 'Community Fund A - Zeta' }
+    const order = [LINE_A1.id, LINE_A3.id, LINE_A4.id, LINE_A5.id, LINE_A2.id, blank.id]
+    const rows = fundersRows([blank, ...shuffled], FUNDS, TERMS, FUNDS_YEAR, 'all', '', {
+      expanded: new Set(['community_fund_a']),
     })
-    expect(head(rows, 'funder:grantor_a')).toMatchObject({ lines: null, amount: null })
+      .filter((r) => r.kind === 'line' && r.fundKey === 'community_fund_a')
+      .map((r) => (r.kind === 'line' ? r.source.id : ''))
+    expect(rows).toEqual(order)
+    expect(fundALines({}, 'region')).toEqual(order.slice(0, 5))
   })
 })
 
-describe('buildFunders: chips', () => {
-  it('counts funders (Camp included), descriptions, needs a group and no funder yet', () => {
-    const { counts } = buildFunders({ ...ALL, show: 'all', showRetired: false })
-    expect(counts).toEqual({ funders: 5, descriptions: 6, noFunder: 2 })
-    // Final UX (§18, owner "shorten the filter choices"): the switcher says "All 5 · Needs a group 2 ·
-    // No funder yet 2" and keeps the long words in each choice's title. It replaces the chip words, which put
-    // "· 6 descriptions" and "· 1 with lines this season" on the buttons.
-    expect(switcherOptions(counts, SOURCES_2027.sources)).toEqual([
-      { value: 'all', label: 'All', count: 5, title: 'All 5 funders · 6 descriptions' },
-      {
-        value: 'needs-group',
-        label: 'Needs a group',
-        count: 2,
-        title: '2 outside sources with no group · 1 with lines this season',
-      },
-      {
-        value: 'no-funder',
-        label: 'No funder yet',
-        count: 2,
-        title: '2 descriptions no funder claims yet',
-      },
+describe('search', () => {
+  it('shows nothing, so the table can say so, when nothing matches', () => {
+    expect(rowsOf('all', 'zzzqqq')).toEqual([])
+    expect(rowsOf('decide', 'zzzqqq')).toEqual([])
+    expect(rowsOf('all', 'zzzqqq', { showArchived: true })).toEqual([])
+  })
+
+  it('drops a caption with no match under it, and a head whose funder the search leaves out', () => {
+    const ids = shape(rowsOf('all', 'fund a'))
+    expect(ids).not.toContain('caption:caption:own')
+    expect(ids).not.toContain('needs-decision-head:decide')
+    expect(ids).toContain('caption:caption:outside')
+    // The funder with no group still asks when the search finds it.
+    const head = rowsOf('all', 'fund b').find((r) => r.kind === 'needs-decision-head')
+    expect(head).toMatchObject({
+      undecided: 0,
+      needsGroup: 1,
+      words: 'give 1 funder a program group',
+    })
+  })
+
+  it('keeps every caption while nothing is searched, empty or not', () => {
+    const lines = LINES.filter((l) => l.side !== 'camp')
+    const ids = shape(fundersRows(lines, [], [], FUNDS_YEAR, 'all', '', {}))
+    expect(ids).toContain('caption:caption:own')
+    expect(ids).toContain('caption:caption:outside')
+  })
+
+  it('matches a fund by name, showing all its lines', () => {
+    const ids = shape(rowsOf('all', 'fund a'))
+    expect(ids.filter((id) => id.startsWith('fund:'))).toEqual(['fund:fund:community_fund_a'])
+    expect(ids.filter((id) => id.startsWith('line:line:srcfunda'))).toHaveLength(5)
+    expect(ids).not.toContain('more:more:community_fund_a')
+  })
+
+  it('matches a line by name, keeping its fund and leaving out the rest', () => {
+    const ids = shape(rowsOf('all', 'quest'))
+    expect(ids.filter((id) => id.startsWith('fund:') || id.startsWith('line:'))).toEqual([
+      'fund:fund:own_aid',
+      `line:line:${LINE_OWN_QUEST.id}`,
     ])
   })
 
-  // Final audit: with no funder yet the count would read a bare 0 over a table of descriptions, so All counts the
-  // descriptions it shows; every choice carries a count, like the other options.
-  it('counts the descriptions in the All choice when there are no funder yet', () => {
-    const [all] = switcherOptions({ funders: 0, descriptions: 28, noFunder: 28 }, [])
-    expect(all).toEqual({
-      value: 'all',
-      label: 'All',
-      count: 28,
-      title: 'All 0 funders · 28 descriptions',
-    })
-    // Nothing at all keeps the plain chip and its 0.
-    const [empty] = switcherOptions({ funders: 0, descriptions: 0, noFunder: 0 }, [])
-    expect(empty).toMatchObject({ label: 'All', count: 0 })
-  })
-
-  it('counts a retired funder once it is shown', () => {
-    const { counts } = buildFunders({ ...ALL, show: 'all', showRetired: true })
-    expect(counts.funders).toBe(6)
-  })
-
-  it('says one funder and one description in the singular', () => {
-    const [all, , none] = switcherOptions({ funders: 1, descriptions: 1, noFunder: 1 }, [])
-    expect(all?.title).toBe('All 1 funder · 1 description')
-    expect(none?.title).toBe('1 description no funder claims yet')
-  })
-
-  it('the counts do not move with the chip chosen', () => {
-    const all = buildFunders({ ...ALL, show: 'all', showRetired: false }).counts
-    expect(buildFunders({ ...ALL, show: 'needs-group', showRetired: false }).counts).toEqual(all)
-    expect(buildFunders({ ...ALL, show: 'no-funder', showRetired: false }).counts).toEqual(all)
+  it('opens Not aid on a match and finds undecided lines too', () => {
+    expect(shape(rowsOf('all', 'marker'))).toContain(`line:line:${LINE_MARKER.id}`)
+    const undecided = shape(rowsOf('all', 'line x'))
+    expect(undecided).toContain(`line:line:${LINE_UNDECIDED_X.id}`)
+    expect(undecided).not.toContain('line:line:srcundecided002')
   })
 })
 
-describe('buildFunders: the chips filter', () => {
-  it('Needs a group keeps those descriptions under their headers, totals unchanged', () => {
-    const { rows } = buildFunders({ ...ALL, show: 'needs-group', showRetired: false })
-    expect(ids(rows)).toEqual([
-      'funder:grantor_c',
-      GRANTOR_C_PROGRAM.id,
-      'group:none',
-      REG_GRANTOR_E_NEW.id,
+describe('the "Who pays" picker', () => {
+  const groups = (o: ReturnType<typeof whoPaysOptions>) => o.map((x) => [x.value, x.label, x.group])
+
+  it("offers the camp's funds, the outside ones A–Z, then Not aid, never an archived fund", () => {
+    expect(groups(whoPaysOptions(FUNDS, TERMS, FUNDS_YEAR, true))).toEqual([
+      ['own_aid', 'Camp aid', `${CAMP}'s own aid · counts toward the budget`],
+      [
+        'match_program',
+        'Match Program · incentive',
+        `${CAMP}'s own aid · counts toward the budget`,
+      ],
+      [
+        'community_fund_a',
+        'Community Fund A · pays last',
+        `Outside funders · lower ${CAMP}'s award`,
+      ],
+      ['community_fund_b', 'Community Fund B', `Outside funders · lower ${CAMP}'s award`],
+      ['community_fund_c', 'Community Fund C', `Outside funders · lower ${CAMP}'s award`],
+      ['not_aid', 'Not aid (never counted)', 'Neither'],
     ])
-    expect(head(rows, 'funder:grantor_c').lines).toBe(4)
   })
 
-  it('No funder yet keeps that group alone', () => {
-    const { rows } = buildFunders({ ...ALL, show: 'no-funder', showRetired: false })
-    expect(ids(rows)).toEqual(['group:none', REG_GRANTOR_E_NEW.id, REG_UNCLASSIFIED.id])
+  it("hides the camp's own funds from someone who may not pick them (development, §9)", () => {
+    const values = whoPaysOptions(FUNDS, TERMS, FUNDS_YEAR, false).map((o) => o.value)
+    expect(values).toEqual(['community_fund_a', 'community_fund_b', 'community_fund_c', 'not_aid'])
   })
 
-  it('parses ?show=', () => {
-    expect(parseFundersShow(null)).toBe('all')
-    expect(parseFundersShow('needs-group')).toBe('needs-group')
-    expect(parseFundersShow('no-funder')).toBe('no-funder')
-    expect(parseFundersShow('unclassified')).toBe('all')
-    expect(parseFundersShow('nonsense')).toBe('all')
+  it('knows a line the camp pays, which only finance may move off it', () => {
+    expect(payerIsCampSide(LINE_MATCH)).toBe(true)
+    expect(payerIsCampSide(LINE_B)).toBe(false)
+    expect(payerIsCampSide(LINE_UNDECIDED_X)).toBe(false)
+    expect(canChangeWhoPays(LINE_MATCH, false)).toBe(false)
+    expect(canChangeWhoPays(LINE_MATCH, true)).toBe(true)
+    expect(canChangeWhoPays(LINE_B, false)).toBe(true)
+    expect(canChangeWhoPays(LINE_UNDECIDED_X, false)).toBe(true)
   })
 })
 
-describe('header words', () => {
-  it("says a plain funder's terms, a full-coverage one's, and a named fund's", () => {
-    expect(funderTerms(GRANTOR_A)).toBe('Not full coverage')
-    expect(funderTerms(GRANTOR_C)).toBe(
-      'Full coverage · covers canteen: not known · pays after camp aid: no'
-    )
-    expect(funderTerms({ ...GRANTOR_C, covers_canteen: 'yes' })).toBe(
-      'Full coverage · covers canteen: yes · pays after camp aid: no'
-    )
-    expect(funderTerms(GRANTOR_K)).toBe(
-      'Named fund · Full coverage · covers canteen: no · pays after camp aid: yes'
+describe('what a pick does (the mock’s consequence line)', () => {
+  const options = whoPaysOptions(FUNDS, TERMS, FUNDS_YEAR, true)
+  const pick = (value: string) => options.find((o) => o.value === value)
+
+  it('asks for a pick while there is none', () => {
+    expect(consequenceWords(undefined)).toBe(
+      'Pick who pays. Until then it lowers no award and counts nowhere.'
     )
   })
 
-  it('says eligibility and the contact count, muted', () => {
-    expect(funderHeaderWords(GRANTOR_A)).toEqual({
-      terms: 'Not full coverage',
-      detail: 'eligibility: First and second summers · 1 contact',
-    })
-    expect(funderHeaderWords(GRANTOR_K).detail).toBe(
-      'eligibility: Fills the gap last · no contacts'
+  it("joins the camp's own aid: counts toward the budget", () => {
+    expect(consequenceWords(pick(FUND_MATCH.key))).toBe(
+      `It joins Match Program: ${CAMP}'s own aid, so it counts toward the budget and comes out of what's left. Reported under Pool A, incentive.`
     )
-    const two = {
-      ...GRANTOR_A,
-      eligibility: '',
-      contacts: 'Test User, a@example.com\nOther User, 555-0101',
+    expect(consequenceWords(pick(FUND_OWN.key))).toBe(
+      `It joins Camp aid: ${CAMP}'s own aid, so it counts toward the budget and comes out of what's left. Reported under each request's program, need-based.`
+    )
+  })
+
+  it('joins an outside fund: lowers the award dollar for dollar', () => {
+    expect(consequenceWords(pick(FUND_B.key))).toBe(
+      `It joins Community Fund B: outside money, so it lowers ${CAMP}'s award dollar for dollar and never touches the budget. Reported under no program group yet, incentive.`
+    )
+  })
+
+  it('joins a fund that pays last: the camp awards first', () => {
+    expect(consequenceWords(pick(FUND_A.key))).toBe(
+      `It joins Community Fund A, which pays last: ${CAMP} awards first and this funder covers what's left. Reported under Pool A, need-based.`
+    )
+  })
+
+  it('Not aid: never counted', () => {
+    expect(consequenceWords(pick('not_aid'))).toBe(
+      'Not aid: never counted, never lowers an award. It stays listed under Not aid.'
+    )
+  })
+
+  // The mock's <b> spans: the same words, with what matters in bold.
+  const bold = (value: string | undefined) =>
+    consequenceSegments(value === undefined ? undefined : pick(value))
+      .filter((s) => s.bold === true)
+      .map((s) => s.text)
+  const joined = (value: string | undefined) =>
+    consequenceSegments(value === undefined ? undefined : pick(value))
+      .map((s) => s.text)
+      .join('')
+
+  it('bolds what the mock bolds, and the words stay the same', () => {
+    expect(bold(undefined)).toEqual([])
+    expect(bold('not_aid')).toEqual(['Not aid:'])
+    expect(bold(FUND_MATCH.key)).toEqual([
+      'Match Program',
+      `${CAMP}'s own aid`,
+      'counts toward the budget',
+    ])
+    expect(bold(FUND_A.key)).toEqual(['Community Fund A', 'pays last'])
+    expect(bold(FUND_B.key)).toEqual([
+      'Community Fund B',
+      `lowers ${CAMP}'s award dollar for dollar`,
+    ])
+    for (const value of [undefined, 'not_aid', FUND_MATCH.key, FUND_A.key, FUND_B.key]) {
+      expect(joined(value)).toBe(consequenceWords(value === undefined ? undefined : pick(value)))
     }
-    expect(funderHeaderWords(two).detail).toBe('2 contacts')
-  })
-
-  it("says Camp's and No funder yet's own words, with the description count muted beside them", () => {
-    // Final UX (money-funders.html): the header's terms and its muted details are two runs, so the cell can
-    // set the details in muted ink and cut at the totals.
-    expect(campWords(3)).toEqual({
-      terms: "The camp's own aid · counts toward the budget",
-      detail: 'no terms or contacts · 3 descriptions',
-    })
-    expect(campWords(1).detail).toMatch(/· 1 description$/)
-    expect(noFunderWords(2, true, true)).toEqual({
-      terms: "Pick each description's funder; classify an unclassified one first",
-      detail: '2 descriptions',
-    })
-    expect(noFunderWords(2, false, true).terms).toBe("Pick each description's funder")
-    // Final audit O10: someone who cannot pick a funder is not told to; the line only says what is here.
-    expect(noFunderWords(2, false, false)).toEqual({
-      terms: 'Descriptions no funder claims yet',
-      detail: '2 descriptions',
-    })
-    expect(noFunderWords(1, true, false).detail).toBe('1 description')
   })
 })
 
-describe('cells', () => {
-  it('says a dash for a false yes or no (final audit O9)', () => {
-    expect(yesNo(true)).toBe('yes')
-    expect(yesNo(false)).toBe('—')
-  })
-
-  it('keeps yes and no in words for the CSV and the search', () => {
-    expect(yesNoWords(true)).toBe('yes')
-    expect(yesNoWords(false)).toBe('no')
-  })
-
-  it('shows the server source-family label when the row has one, else the old words, never a raw key', () => {
-    expect(sourceFamilyWords(REG_GRANTOR_A_GRANT)).toBe('other outside')
-    // The back end adds the property; it is not in the generated types yet.
-    const labelled = (value: unknown) =>
-      ({ ...REG_GRANTOR_A_GRANT, source_family_label: value }) as ApiAidSourceRow
-    expect(sourceFamilyWords(labelled('Other outside grants'))).toBe('Other outside grants')
-    expect(sourceFamilyWords(labelled(''))).toBe('other outside')
-    expect(sourceFamilyWords(labelled(7))).toBe('other outside')
-    expect(sourceFamilyWords(REG_UNCLASSIFIED)).toBe('')
-  })
-})
-
-describe('search extras', () => {
-  const { rows } = buildFunders({ ...ALL, show: 'all', showRetired: false })
-  const extra = (id: string) => {
-    const row = rows.find((r) => r.id === id)
-    if (row === undefined) throw new Error(id)
-    return funderSearchExtra(row)
-  }
-
-  it("a description also matches on its funder's name", () => {
-    expect(extra(REG_GRANTOR_A_GRANT.id)).toContain('Grantor A')
-  })
-
-  it("a header matches on its descriptions and the funder's aliases", () => {
-    expect(extra('funder:grantor_a')).toEqual(
-      expect.arrayContaining(['Grantor A grant', 'Grantor A program'])
+describe('a fund’s season terms', () => {
+  it('says what a group covers in the shared program words, in the family order', () => {
+    const names = { summer: 'At Camp', quest: 'Quests', teen: 'Teen Programs' }
+    expect(coversWords(['teen', 'summer', 'quest'], names)).toBe(
+      'Covers: At Camp, Quests, Teen Programs'
     )
-    expect(extra('group:camp')).toEqual(
-      expect.arrayContaining(['Camp aid · Summer', 'Sibling discount'])
-    )
+    expect(coversWords(['family_camp'])).toBe('Covers: Family camp')
+    expect(coversWords([])).toBe('')
   })
 
-  it('an empty-funder row matches on its funder', () => {
-    expect(extra('funder:grantor_k:empty')).toContain('Grantor K gap-filler award')
+  it('sends only what changed, since an omitted term keeps its stored value', () => {
+    const a = FUND_A.terms
+    if (a == null) throw new Error('fixture')
+    const same = { reportingGroup: 'pool_a', incentive: false, paysLast: true, note: '' }
+    expect(termsPatch(a, same)).toEqual({})
+    expect(termsPatch(a, { ...same, incentive: true, note: '  new grant rules ' })).toEqual({
+      incentive: true,
+      note: 'new grant rules',
+    })
+    expect(termsPatch(a, { ...same, reportingGroup: null, paysLast: false })).toEqual({
+      reporting_group: null,
+      pays_last: false,
+    })
   })
-})
 
-describe('the ?funder= value', () => {
-  it('names a funder row by its key, and a group or an empty row by its own id', () => {
-    expect(funderParamOfId('funder:grantor_a')).toBe('grantor_a')
-    expect(funderParamOfId('funder:grantor_a:empty')).toBe('grantor_a:empty')
-    expect(funderParamOfId('group:camp')).toBe('group:camp')
-  })
-
-  it('reads one back, so a link made by hand or by the old Grantors page still opens its row', () => {
-    for (const id of ['funder:grantor_a', 'funder:grantor_a:empty', 'group:none']) {
-      expect(funderIdOfParam(funderParamOfId(id))).toBe(id)
-    }
-    expect(funderIdOfParam('grantor_k')).toBe('funder:grantor_k')
+  it('keeps every line under its fund, whatever the order the server sends them in', () => {
+    const rows = rowsOf('all', '', { expanded: new Set(['community_fund_a']) })
+    const at = (id: string) => rows.findIndex((r) => r.id === id)
+    expect(at(`line:${LINE_A5.id}`)).toBeGreaterThan(at(`line:${LINE_A1.id}`))
+    expect(at(`line:${LINE_A5.id}`)).toBeLessThan(at('fund:community_fund_b'))
   })
 })

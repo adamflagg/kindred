@@ -1,6 +1,7 @@
 /**
- * Grantor directory fixtures (slice 3), invented: "Grantor A–F". Grantor C is a full-coverage
- * grantor; Grantor F is retired. Ids and keys are made up; no real funder is named.
+ * Grantor directory fixtures (slice 3), invented: "Grantor A–F": the outside funds the commitment
+ * picker lists. Grantor C pays last; Grantor F is retired. Ids and keys are made up; no real
+ * funder is named.
  */
 import type { ApiAidGrantor, ApiAidGrantors } from '../../../types/api-types'
 
@@ -8,12 +9,7 @@ export function grantor(
   over: Partial<ApiAidGrantor> & Pick<ApiAidGrantor, 'key' | 'name'>
 ): ApiAidGrantor {
   return {
-    aliases: [],
-    full_coverage: false,
-    covers_canteen: 'unknown',
     pays_after_camp_aid: false,
-    eligibility: '',
-    contacts: '',
     retired_at: '',
     descriptions: [],
     season: null,
@@ -24,30 +20,23 @@ export function grantor(
 export const GRANTOR_A = grantor({
   key: 'grantor_a',
   name: 'Grantor A',
-  aliases: ['Grantor A program'],
-  eligibility: 'First and second summers',
-  contacts: 'Test User, test@example.com, 555-0100',
   descriptions: [
     {
       source_id: 'srcgrantora0003',
       description_key: 'keygrantora0003',
       description: 'Grantor A grant',
-      source_family: 'other_outside',
     },
   ],
 })
 export const GRANTOR_C = grantor({
   key: 'grantor_c',
   name: 'Grantor C',
-  full_coverage: true,
-  covers_canteen: 'no',
   pays_after_camp_aid: true,
   descriptions: [
     {
       source_id: 'srcgrantorc0004',
       description_key: 'keygrantorc0004',
       description: 'Grantor C full-ride program',
-      source_family: 'named_fund',
     },
   ],
 })

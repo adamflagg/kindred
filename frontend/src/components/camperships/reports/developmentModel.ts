@@ -266,13 +266,13 @@ function lineIndent(key: string): 0 | 1 | 2 {
 }
 
 /**
- * Where a funder line opens on Money › Funders: its funder's group (the server keys a mapped source
- * `funder:<grantor key>`), or "No funder yet" for a description no funder claims.
+ * Where a funder line opens on Money › Funders: its fund (the server keys a source a fund pays
+ * `funder:<fund key>`), or Needs a decision (`show=decide`) for a description no fund claims.
  */
 export function fundersParams(sourceKey: string): Record<string, string> {
   return sourceKey.startsWith('funder:')
     ? { funder: sourceKey.slice('funder:'.length) }
-    : { show: 'no-funder' }
+    : { show: 'decide' }
 }
 
 /** What `developmentTable` takes beside the read. */

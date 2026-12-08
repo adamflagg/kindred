@@ -43,9 +43,9 @@ PERMISSION_DESCRIPTIONS: dict[str, str] = {
         "It only adds editing to the screens that family-detail access opens."
     ),
     Permission.FINANCIAL_AID_GRANTORS: (
-        "Add, edit and retire grantors, match CampMinder's aid descriptions to them, and set each description's "
-        "reporting group and incentive flag. "
-        "Anyone with family-detail access can already see the grantor list."
+        "Decide who pays for outside lines (an outside funder or Not aid), and create, edit, archive and "
+        "restore outside funders and their season settings. "
+        "Anyone with family-detail access can already see the funder list."
     ),
     Permission.FINANCIAL_AID_RULES: (
         "Set the aid rules and budget, approve rounds and use the Season › Scenarios tab. "

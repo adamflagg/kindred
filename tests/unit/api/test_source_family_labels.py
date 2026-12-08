@@ -18,7 +18,7 @@ from api.schemas.financial_aid import (
     SourceFamily,
     SummaryCell,
 )
-from api.schemas.financial_aid_grants import GrantorDescription, GrantRowOut
+from api.schemas.financial_aid_grants import GrantRowOut
 from api.schemas.financial_aid_money_ledger import LedgerLineOut
 from api.schemas.source_family_labels import SOURCE_FAMILY_LABELS, source_family_label
 
@@ -60,7 +60,6 @@ def _cell() -> dict[str, Any]:
 def _models(family: str) -> list[Any]:
     return [
         SummaryCell(source_family=family, **_cell()),
-        GrantorDescription(source_id="a", description_key="k", description="d", source_family=family),
         LedgerLineOut(
             transaction_cm_id=1,
             household_cm_id=1000001,
@@ -79,7 +78,7 @@ def _models(family: str) -> list[Any]:
     ]
 
 
-@pytest.mark.parametrize("model", [SummaryCell, GrantorDescription, LedgerLineOut, GrantRowOut, AidSourceRow])
+@pytest.mark.parametrize("model", [SummaryCell, LedgerLineOut, GrantRowOut, AidSourceRow])
 def test_every_response_model_that_sends_a_family_sends_its_label_with_a_default(model: type) -> None:
     field = model.model_fields["source_family_label"]  # type: ignore[attr-defined]
     assert field.default == ""

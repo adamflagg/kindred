@@ -21,8 +21,8 @@ from api.utils.pb_filters import pb_escape
 # The columns the register reads off a posting (grants service _line, place). The read spans every line of the season
 # (who pays is read at read time), so it asks for these only.
 GRANT_POSTING_FIELDS: Final = (
-    "id,transaction_cm_id,household_cm_id,person_cm_id,amount,effective_source_key,source_key,source_family,"
-    "funder_type,post_date,is_reversed,reversal_date,attribution_method,attributed_person_cm_id,"
+    "id,transaction_cm_id,household_cm_id,person_cm_id,amount,effective_source_key,source_key,source_family,post_date,"
+    "is_reversed,reversal_date,attribution_method,attributed_person_cm_id,"
     "attributed_session_cm_id,program_family"
 )
 # The columns fetch_grant_answers' callers read off its rows (layer 1's projection includes them).

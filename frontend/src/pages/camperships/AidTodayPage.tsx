@@ -407,7 +407,7 @@ function FinanceBody({
   )
 }
 
-/** By reporting group's report rows: the model's groups (pool order, no group last), then the Every group total. */
+/** By program group's report rows: the model's groups (pool order, no group last), then the Every group total. */
 function groupRows(dev: ApiAidDevelopment): ReportRow[] {
   const total = reportingGroupTotal(dev)
   return [
@@ -442,11 +442,11 @@ const GROUP_COLUMNS: readonly ReportColumn[] = [
   { key: 'campers', header: 'Campers helped' },
 ]
 
-/** By reporting group (spec §7.3): the kit report table, its heading row carrying the description and Copy · CSV. */
+/** By program group (spec §7.3): the kit report table, its heading row carrying the description and Copy · CSV. */
 function ByGroup({ dev, view }: { dev: ApiAidDevelopment; view: AidView }) {
   const rows = useMemo(() => groupRows(dev), [dev])
   const heading: ReportHeading = {
-    title: 'By reporting group',
+    title: 'By program group',
     season: dev.year,
     figuresOn: dev.figures_on,
     live: true,
@@ -506,7 +506,7 @@ function DevelopmentBody({
               view={view}
               nextHead="Which"
               statusColumn={false}
-              empty="Every funder has a contact, eligibility and a reporting group."
+              empty="Every line has a decision and every outside funder has a program group."
             />
             {/* Under Funder upkeep, in the left column (audit D10), as the mock lays it out. */}
             {dev.data ? <ByGroup dev={dev.data} view={view} /> : null}

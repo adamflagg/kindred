@@ -71,17 +71,17 @@ import type {
   ApiAidUseFormIn,
   ApiAidUseFormOut,
   ApiAidWriteOut,
-  ApiAidFundingSource,
-  ApiAidFundingSourceIn,
+  ApiAidFund,
+  ApiAidFundIn,
+  ApiAidFundSave,
+  ApiAidFundStateIn,
+  ApiAidFundTerms,
+  ApiAidFundTermsIn,
+  ApiAidFunds,
   ApiAidFundingSources,
-  ApiAidGrantor,
-  ApiAidGrantorCreate,
-  ApiAidGrantorRetireIn,
-  ApiAidGrantorSave,
   ApiAidGrantors,
-  ApiAidSourceGrantorIn,
+  ApiAidPayerIn,
   ApiAidSourceRow,
-  ApiAidSourceUpdate,
   ApiAidLedgerLines,
   ApiAidLedgerTotal,
   ApiAidMoneyLedger,
@@ -1092,33 +1092,22 @@ export async function fetchAidSources(
   return (await response.json()) as ApiAidSources
 }
 
-/** Classify a description (`rules`; D58, D105): the whole classification and a note. A no-op writes nothing; a race is a 409. */
-export function classifyAidSource(
+/**
+ * Who pays a CampMinder line (who-pays spec §5, §9): a live fund's key, `not_aid` or `""`, with an optional note.
+ * Finance (`rules`) may pick any; development (`grantors`) an outside fund or Not aid, and never moves a line off a
+ * camp-side fund: the server refuses the rest (403). Any other refusal is a 422 with its words.
+ */
+export function setAidSourcePayer(
   fetchWithAuth: FetchWithAuth,
   sourceId: string,
-  body: ApiAidSourceUpdate
-): Promise<ApiAidSourceRow> {
-  return send<ApiAidSourceRow>(
-    fetchWithAuth,
-    'PATCH',
-    `${BASE}/sources/${sourceId}`,
-    body,
-    "Couldn't save the classification"
-  )
-}
-
-/** Map a description to a grantor, or unmap it with null (`grantors`; D160), with a note. A race is a 409. */
-export function mapAidSourceGrantor(
-  fetchWithAuth: FetchWithAuth,
-  sourceId: string,
-  body: ApiAidSourceGrantorIn
+  body: ApiAidPayerIn
 ): Promise<ApiAidSourceRow> {
   return send<ApiAidSourceRow>(
     fetchWithAuth,
     'PUT',
-    `${BASE}/sources/${sourceId}/grantor`,
+    `${BASE}/sources/${sourceId}/payer`,
     body,
-    "Couldn't save the grantor"
+    "Couldn't save who pays"
   )
 }
 
@@ -1146,27 +1135,85 @@ export async function fetchAidFundingSources(
 ): Promise<ApiAidFundingSources> {
   const response = await fetchWithAuth(`${BASE}/reports/${String(year)}/funding-sources`)
   if (!response.ok)
-    throw await toApiError(response, 'Failed to load the reporting groups', AidApiError)
+    throw await toApiError(response, 'Failed to load the program groups', AidApiError)
   return (await response.json()) as ApiAidFundingSources
 }
 
-/**
- * Set a source's reporting group (one of `year`'s pools, or none with an explicit null; a body
- * without `group` keeps it) and its incentive flag, with an optional note (D88, D100, D159).
- * `grantors` or `rules`; the same route development's view writes.
- */
-export function saveAidFundingSource(
+/** Every fund, the camp's own and archived ones included, with its terms for `year` (who-pays spec §5). `view` or `grantors`. */
+export async function fetchAidFunds(
   fetchWithAuth: FetchWithAuth,
+  year: number
+): Promise<ApiAidFunds> {
+  const response = await fetchWithAuth(withQuery(`${BASE}/funds`, { year: String(year) }))
+  if (!response.ok) throw await toApiError(response, 'Failed to load the funders', AidApiError)
+  return (await response.json()) as ApiAidFunds
+}
+
+const fundPath = (key: string) => `${BASE}/funds/${encodeURIComponent(key)}`
+
+/** A new fund, its side and its first terms (read by every season). A camp-side fund is `rules` only (§9). */
+export function createAidFund(
+  fetchWithAuth: FetchWithAuth,
+  body: ApiAidFundIn
+): Promise<ApiAidFund> {
+  return send<ApiAidFund>(fetchWithAuth, 'POST', `${BASE}/funds`, body, "Couldn't save the funder")
+}
+
+/** A fund's name and notes, for every season. */
+export function saveAidFund(
+  fetchWithAuth: FetchWithAuth,
+  key: string,
+  body: ApiAidFundSave
+): Promise<ApiAidFund> {
+  return send<ApiAidFund>(fetchWithAuth, 'PUT', fundPath(key), body, "Couldn't save the funder")
+}
+
+/**
+ * What a fund is in `year` only (later seasons that inherited keep what they read). A patch: send only the changed
+ * fields, since an omitted one keeps its stored value (`termsPatch`). A side change is `rules` only.
+ */
+export function saveAidFundTerms(
+  fetchWithAuth: FetchWithAuth,
+  key: string,
   year: number,
-  sourceId: string,
-  body: ApiAidFundingSourceIn
-): Promise<ApiAidFundingSource> {
-  return send<ApiAidFundingSource>(
+  body: ApiAidFundTermsIn
+): Promise<ApiAidFundTerms> {
+  return send<ApiAidFundTerms>(
     fetchWithAuth,
     'PUT',
-    `${BASE}/reports/${String(year)}/funding-sources/${sourceId}`,
+    `${fundPath(key)}/terms/${String(year)}`,
     body,
-    "Couldn't save the reporting group"
+    "Couldn't save the funder's settings"
+  )
+}
+
+/** Archive a fund: hidden from the pickers, kept for history. Refused while a line it pays has money this season. */
+export function archiveAidFund(
+  fetchWithAuth: FetchWithAuth,
+  key: string,
+  body: ApiAidFundStateIn
+): Promise<ApiAidFund> {
+  return send<ApiAidFund>(
+    fetchWithAuth,
+    'POST',
+    `${fundPath(key)}/archive`,
+    body,
+    "Couldn't archive the funder"
+  )
+}
+
+/** Bring an archived fund back into the pickers. */
+export function restoreAidFund(
+  fetchWithAuth: FetchWithAuth,
+  key: string,
+  body: ApiAidFundStateIn
+): Promise<ApiAidFund> {
+  return send<ApiAidFund>(
+    fetchWithAuth,
+    'POST',
+    `${fundPath(key)}/restore`,
+    body,
+    "Couldn't restore the funder"
   )
 }
 
@@ -1289,65 +1336,6 @@ export function withdrawAidCommitment(
     `${BASE}/grants/${String(year)}/commitments/${commitmentId}/withdraw`,
     body,
     "Couldn't withdraw the commitment"
-  )
-}
-
-/** Create a grantor (`grantors`; D160), with a note. 409 when the key is taken (or retired). */
-export function createAidGrantor(
-  fetchWithAuth: FetchWithAuth,
-  body: ApiAidGrantorCreate
-): Promise<ApiAidGrantor> {
-  return send<ApiAidGrantor>(
-    fetchWithAuth,
-    'POST',
-    `${BASE}/grantors`,
-    body,
-    "Couldn't create the grantor"
-  )
-}
-
-/** Save a grantor whole, with a note (the route replaces the record; the key never changes). */
-export function saveAidGrantor(
-  fetchWithAuth: FetchWithAuth,
-  key: string,
-  body: ApiAidGrantorSave
-): Promise<ApiAidGrantor> {
-  return send<ApiAidGrantor>(
-    fetchWithAuth,
-    'PUT',
-    `${BASE}/grantors/${key}`,
-    body,
-    "Couldn't save the grantor"
-  )
-}
-
-/** Retire a grantor, with a reason. 409 while an open grant names it; its descriptions stay mapped to it. */
-export function retireAidGrantor(
-  fetchWithAuth: FetchWithAuth,
-  key: string,
-  body: ApiAidGrantorRetireIn
-): Promise<ApiAidGrantor> {
-  return send<ApiAidGrantor>(
-    fetchWithAuth,
-    'POST',
-    `${BASE}/grantors/${key}/retire`,
-    body,
-    "Couldn't retire the grantor"
-  )
-}
-
-/** Unretire a grantor, with a reason. 409 when it isn't retired. */
-export function unretireAidGrantor(
-  fetchWithAuth: FetchWithAuth,
-  key: string,
-  body: ApiAidGrantorRetireIn
-): Promise<ApiAidGrantor> {
-  return send<ApiAidGrantor>(
-    fetchWithAuth,
-    'POST',
-    `${BASE}/grantors/${key}/unretire`,
-    body,
-    "Couldn't unretire the grantor"
   )
 }
 

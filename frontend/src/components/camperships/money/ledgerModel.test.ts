@@ -106,6 +106,36 @@ describe('ledgerModel', () => {
     expect(programLabelsOf(undefined)).toEqual({})
   })
 
+  // Who pays (spec §7, PR 3): the family cells go in PR 4, so no screen may read them; a label comes from the
+  // pivot's rows or the fund cells.
+  it('reads labels from the fund cells, never the legacy family cells', () => {
+    const summary = {
+      ...SUMMARY,
+      by_program: [],
+      cells: [
+        {
+          program: 'teen',
+          program_label: 'Legacy words',
+          source_family: 'camp_fa',
+          amount: 1,
+          postings: 1,
+          households: 1,
+        },
+      ],
+      fund_cells: [
+        {
+          program: 'quest',
+          program_label: 'Quests',
+          fund_key: '',
+          amount: 1,
+          postings: 1,
+          households: 1,
+        },
+      ],
+    }
+    expect(programLabelsOf(summary)).toEqual({ quest: 'Quests' })
+  })
+
   it('offers only the programs the summary has money under, labelled, buckets left out', () => {
     expect(programChoicesOf(SUMMARY, RANK)).toEqual([
       { value: 'summer', label: 'Summer Sessions' },
@@ -213,7 +243,7 @@ describe('gapReachesNotReconciled', () => {
 describe('the notes the page adds to the registry (§12; mock NOTE and noteNo)', () => {
   it('words the Unclassified and tie-out notes as the mock does', () => {
     expect(UNCLASSIFIED_NOTE).toBe(
-      "Unclassified: lines whose description Money › Funders hasn't classified yet. The column shows only while the season has some."
+      "Needs a decision: lines whose description Money › Funders hasn't decided who pays yet. The column shows only while the season has some."
     )
     expect(TIE_OUT_NOTE).toBe(
       'The tie-out line: camp aid that counts toward the budget, against Season › Rounds & budget Posted, every pool. A gap is camp aid in To place, a round short or over (Requests › Not reconciled), or a round checked since the last sync.'

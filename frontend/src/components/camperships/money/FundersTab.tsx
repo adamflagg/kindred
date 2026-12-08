@@ -1,164 +1,178 @@
-import { Info } from 'lucide-react'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 
+import { getCampNameShort } from '../../../config/branding'
 import { Permission } from '../../../constants/permissions'
 import { useAidDefinitions } from '../../../hooks/camperships/useAidDefinitions'
 import { useAidFundingSources } from '../../../hooks/camperships/useAidFundingSources'
-import { useAidGrantors } from '../../../hooks/camperships/useAidGrantors'
+import { useAidFunds } from '../../../hooks/camperships/useAidFunds'
 import { useAidProgramNames } from '../../../hooks/camperships/useAidProgramNames'
 import { useAidSources } from '../../../hooks/camperships/useAidSources'
+import { useYear } from '../../../hooks/useCurrentYear'
 import { usePermissions } from '../../../hooks/usePermissions'
-import type {
-  ApiAidFundingSource,
-  ApiAidGrantorDescription,
-  ApiAidSourceRow,
-} from '../../../types/api-types'
 import { QueryGuard } from '../../QueryGuard'
-import { GrantorForm } from '../grants/GrantorForm'
-import { isRetired } from '../grants/grantorModel'
-import { GrantorPanel } from '../grants/GrantorPanel'
-import { aidHref, type AidView } from '../kit/asOf'
+import type { AidView } from '../kit/asOf'
 import { AidTable, type AidColumn, type AidCsvExtra } from '../kit/AidTable'
-import { CS_BTN, CS_FLABEL, CS_PMETA, CS_TOOLBAR_STATUS } from '../kit/csType'
+import {
+  CS_BTN,
+  CS_FLABEL,
+  CS_LINK_CELL,
+  CS_CAPTION,
+  CS_PMETA,
+  CS_POPEN_TEXT,
+  CS_TOOLBAR_STATUS,
+} from '../kit/csType'
 import { Cut } from '../kit/Cut'
 import { moneyCsv } from '../kit/money'
 import { Money } from '../kit/MoneyText'
 import { StatusPill } from '../kit/Pills'
-import { multiPickerWords } from '../kit/pickerWords'
 import { AidSegmented } from '../kit/Segmented'
 import { AidDefinitionNotes } from '../shell/AidDefinitionNotes'
+import { FundEditor, type PoolsState } from './FundEditor'
+import { FundOpenRow } from './FundOpenRow'
 import {
-  buildFunders,
-  campWords,
-  funderHeaderWords,
-  funderIdOfParam,
-  funderParamOfId,
-  funderSearchExtra,
+  fundersCounts,
   fundersCsvName,
-  noFunderWords,
-  parseFundersShow,
-  sourceFamilyWords,
-  switcherOptions,
-  yesNo,
-  yesNoWords,
-  type FunderRow,
+  fundersRows,
+  fundersSwitcher,
+  fundTermsOf,
+  isArchived,
+  NOT_AID,
+  parseFundersFilter,
+  type FundersRow,
+  type FundersView,
 } from './fundersModel'
-import { SourceOpenRow, type SourceAccess } from './SourceOpenRow'
-import {
-  incentiveWords,
-  isUnclassified,
-  poolsOfFamilies,
-  poolsOfGroups,
-  type Pool,
-} from './sourcesModel'
+import { LineOpenRow } from './LineOpenRow'
+import { poolsOfGroups } from './sourcesModel'
 
-const NO_FUNDING: readonly ApiAidFundingSource[] = []
-const rowKey = (row: FunderRow) => row.id
-const rowTone = (row: FunderRow) =>
-  row.kind === 'funder' ? (row.tone === 'none' ? ('warn' as const) : ('group' as const)) : undefined
-const firstCellSpan = (row: FunderRow) =>
-  row.kind === 'funder' ? HEADER_SPAN : row.kind === 'empty' ? COLUMN_COUNT : undefined
-const CSV_EXTRA: ReadonlyArray<AidCsvExtra<FunderRow>> = [
-  {
-    header: 'Funder',
-    value: (row) => (row.kind === 'funder' ? row.name : row.funderName),
-  },
-]
-const NOTHING_UNDER = 'No CampMinder description sits under it yet.'
-/**
- * A header's first cell owns columns 1 to 6, up to the two totals (money-funders.html), so a long name and
- * its terms cut there, with every word in the cell's title, instead of overprinting the next cell.
- */
-const HEADER_SPAN = 6
-/** The "nothing under it yet" line owns the whole row, as the mock draws it. */
-const COLUMN_COUNT = 8
+const rowKey = (row: FundersRow) => row.id
+const rowTone = (row: FundersRow) =>
+  row.kind === 'fund' || row.kind === 'not-aid-head'
+    ? ('group' as const)
+    : row.kind === 'needs-decision-head'
+      ? ('warn' as const)
+      : undefined
+/** The mock's five columns. */
+const COLUMN_COUNT = 5
+/** A head, "+ more" or Not aid row owns the three word columns; a caption owns the row (mock `span`). */
+const firstCellSpan = (row: FundersRow) =>
+  row.kind === 'caption' || row.kind === 'archived-caption'
+    ? COLUMN_COUNT
+    : row.kind === 'needs-decision-head' || row.kind === 'more' || row.kind === 'not-aid-head'
+      ? 3
+      : undefined
 /** The opened-row caret before a name (mock `.cf-caret`): ▸ shut, ▾ open. */
 const CARET = 'text-muted-foreground inline-block w-3 flex-none text-[10px]'
-const NO_POOLS: readonly Pool[] = []
-const NEEDS_GROUP_WHY = 'An outside source with no programs set: open it and Set a Group…'
+const LABEL_WHY = "For Development's report only; changes no money"
+const NEEDS_GROUP_WHY = 'Pick the one program group its money is reported under'
+/** Rows a click opens; the rest (captions, heads, "+ more") are stepped over. */
+const opens = (key: string) => key.startsWith('line:') || key.startsWith('fund:')
 
-const headerWords = (
-  row: Extract<FunderRow, { kind: 'funder' }>,
-  canClassify: boolean,
-  canPickFunder: boolean
-) => {
-  const line = headerLine(row, canClassify, canPickFunder)
-  return line.detail === '' ? line.terms : `${line.terms} · ${line.detail}`
-}
-
-const headerLine = (
-  row: Extract<FunderRow, { kind: 'funder' }>,
-  canClassify: boolean,
-  canPickFunder: boolean
-) => {
-  if (row.grantor !== null) {
-    const { terms, detail } = funderHeaderWords(row.grantor)
-    return { terms: row.retired ? `Retired · ${terms}` : terms, detail }
+const linesOf = (row: FundersRow): number | null => {
+  switch (row.kind) {
+    case 'line':
+      return row.source.lines ?? 0
+    case 'fund':
+    case 'more':
+    case 'needs-decision-head':
+      return row.lines
+    default:
+      return null
   }
-  return row.tone === 'camp'
-    ? campWords(row.descriptions.length)
-    : noFunderWords(row.descriptions.length, canClassify, canPickFunder)
+}
+const amountOf = (row: FundersRow): number | null => {
+  switch (row.kind) {
+    case 'line':
+      return row.source.amount ?? 0
+    case 'fund':
+    case 'more':
+    case 'needs-decision-head':
+      return row.amount
+    default:
+      return null
+  }
+}
+const groupValue = (row: FundersRow) =>
+  row.kind !== 'fund' ? '' : row.needsGroup ? 'Needs a group' : row.groupWords
+const nameValue = (row: FundersRow): string => {
+  switch (row.kind) {
+    case 'needs-decision-head':
+      return `Needs a decision · ${row.words}`
+    case 'line':
+      return row.source.description
+    case 'caption':
+    case 'archived-caption':
+      return row.title
+    case 'fund':
+      return row.fund.name
+    case 'more':
+      return row.words
+    case 'not-aid-head':
+      return `Not aid · ${row.words}`
+  }
+}
+const nameTitle = (row: FundersRow): string => {
+  switch (row.kind) {
+    case 'needs-decision-head':
+      return `Needs a decision · ${row.words} · ${row.meta}`
+    case 'caption':
+    case 'archived-caption':
+      return `${row.title} · ${row.meta}`
+    case 'fund':
+      return `${row.fund.name} · ${row.meta}`
+    default:
+      return nameValue(row)
+  }
 }
 
 /**
- * Money › Funders (owner 10-08; mock q2; D58, D86, D88, D100, D105, D143, D159, D160, ruling H): the
- * descriptions registry (Sources) and the grantor directory (Grantors) as one table grouped by who
- * pays. Camp first, then each funder with its terms and season totals in a header row and its
- * CampMinder descriptions under it, then "No funder yet". The switcher is `?show=`; a description opens from
- * `?row=<source id>`, a funder from `?funder=<key>` (`?grantor=` is the same). What each person may
- * edit follows their permissions: Classify… / Edit… is `rules`; Set a Group… is `rules` or
- * `grantors`; the funder on a description and the funder's terms are `grantors`. Live only.
+ * Money › Funders (who-pays spec PR 3, §5, §9; the approved mock `money-funders-reorg.html`, Proposed): every
+ * CampMinder line grouped by who pays it. Needs a decision first, then the camp's own aid, the outside funders A–Z,
+ * Not aid, and the archived funds with Show archived. A line opens to its one decision, "Who pays"; a fund opens to
+ * its editor, whose group, label and pays-last are the season's. The URL holds `?row=` (a line), `?funder=` (a fund;
+ * `?grantor=` reads the same), `?show=decide` and `?archived=1`. Finance (`rules`) decides any line and edits any
+ * fund; development (`grantors`) never touches the camp's own side.
  */
 export function FundersTab({ view }: { view: AidView }) {
   const sources = useAidSources()
+  const funds = useAidFunds()
   const funding = useAidFundingSources()
-  const grantors = useAidGrantors({ includeRetired: true, year: view.year })
   const names = useAidProgramNames()
   const defs = useAidDefinitions('money-sources')
   const { hasPermission } = usePermissions()
+  const rules = hasPermission(Permission.FINANCIAL_AID_RULES)
+  const canDecide = rules || hasPermission(Permission.FINANCIAL_AID_GRANTORS)
+  const camp = getCampNameShort()
+  const currentSeason = useYear()
   const [params, setParams] = useSearchParams()
-  const show = parseFundersShow(params.get('show'))
+  const filter = parseFundersFilter(params.get('show'))
   const rowParam = params.get('row')
   const funderParam = params.get('funder') ?? params.get('grantor')
-  const [result, setResult] = useState<{ words: string; year: number } | null>(null)
+  const [query, setQuery] = useState('')
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
+  const [notAidOpen, setNotAidOpen] = useState(false)
   const [creating, setCreating] = useState(false)
-  const access = useMemo(
-    (): SourceAccess => ({
-      rules: hasPermission(Permission.FINANCIAL_AID_RULES),
-      group:
-        hasPermission(Permission.FINANCIAL_AID_RULES) ||
-        hasPermission(Permission.FINANCIAL_AID_GRANTORS),
-      grantors: hasPermission(Permission.FINANCIAL_AID_GRANTORS),
-    }),
-    [hasPermission]
-  )
-  const canSee = hasPermission(Permission.FINANCIAL_AID_VIEW)
+  const [result, setResult] = useState<{ words: string; year: number } | null>(null)
 
-  const setParam = useCallback(
-    (name: 'show' | 'retired', value: string | null) =>
-      setParams(
-        (current) => {
-          const next = new URLSearchParams(current)
-          if (value === null) next.delete(name)
-          else next.set(name, value)
-          return next
-        },
-        { replace: true }
-      ),
-    [setParams]
+  const sourceList = sources.data?.sources
+  const fundList = funds.data?.funds
+  const terms = useMemo(() => fundTermsOf(fundList ?? []), [fundList])
+  const pools = useMemo(() => poolsOfGroups(funding.data?.groups ?? []), [funding.data])
+  const poolsState: PoolsState =
+    funding.data !== undefined ? 'ready' : funding.isError ? 'error' : 'loading'
+  const fundNames = useMemo(
+    () => new Map((fundList ?? []).map((f) => [f.key, f.name] as const)),
+    [fundList]
   )
-  /** A description is `?row=`, a funder row `?funder=`; opening one closes the other. */
-  const onHighlight = useCallback(
-    (key: string | null) =>
+
+  const setUrl = useCallback(
+    (changes: Readonly<Record<string, string | null>>) =>
       setParams(
         (current) => {
           const next = new URLSearchParams(current)
-          for (const name of ['row', 'funder', 'grantor']) next.delete(name)
-          if (key !== null) {
-            if (key.startsWith('funder:') || key.startsWith('group:')) {
-              next.set('funder', funderParamOfId(key))
-            } else next.set('row', key)
+          for (const [name, value] of Object.entries(changes)) {
+            if (value === null) next.delete(name)
+            else next.set(name, value)
           }
           return next
         },
@@ -166,376 +180,339 @@ export function FundersTab({ view }: { view: AidView }) {
       ),
     [setParams]
   )
-  const onDone = useCallback((words: string) => setResult({ words, year: view.year }), [view.year])
-  const descriptionHref = useCallback(
-    (d: ApiAidGrantorDescription) => aidHref('/aid/money/funders', view, { row: d.source_id }),
-    [view]
-  )
 
-  const fundingRows = funding.data?.sources ?? NO_FUNDING
-  const bySource = useMemo(
-    () => new Map(fundingRows.map((f) => [f.source_id, f] as const)),
-    [fundingRows]
+  // A link to a line or an archived fund shows it: its fund opens, an archived one with Show archived.
+  const rowSource = rowParam === null ? undefined : sourceList?.find((s) => s.id === rowParam)
+  const archivedKeys = useMemo(
+    () => new Set((fundList ?? []).filter(isArchived).map((f) => f.key)),
+    [fundList]
   )
-  const poolGroups = funding.data?.groups
-  const pools = useMemo(
-    () => (poolGroups === undefined ? NO_POOLS : poolsOfGroups(poolGroups)),
-    [poolGroups]
-  )
-  const grantorList = grantors.data?.grantors
-  const sourceList = sources.data?.sources
-  // A link that names a retired funder, or one of its descriptions (a retired funder keeps them, owner ruling
-  // 2026-10-14: its panel's links and Today's Needs a group), shows it, whether or not retired ones are asked for.
-  const rowFunder =
-    rowParam === null ? null : (sourceList ?? []).find((s) => s.id === rowParam)?.grantor_key
-  const opensRetired = (grantorList ?? []).some(
-    (g) => (g.key === funderParam || g.key === rowFunder) && isRetired(g)
-  )
-  const showRetired = params.get('retired') === 'all' || opensRetired
-  const built = useMemo(
-    () =>
-      sourceList === undefined || grantorList === undefined
-        ? null
-        : buildFunders({ sources: sourceList, grantors: grantorList, show, showRetired }),
-    [sourceList, grantorList, show, showRetired]
-  )
-  const headers = useMemo(() => {
-    const out = new Map<string, Extract<FunderRow, { kind: 'funder' }>>()
-    for (const row of built?.rows ?? []) if (row.kind === 'funder') out.set(row.id, row)
-    return out
-  }, [built])
-
-  // The footnote marks (§12): the registry's notes are numbered Funder, Incentive, Reporting group, Lines; none until it loads.
-  const markOf = (key: string) => {
-    const n = defs.numberOf(key)
-    const title = defs.entries.find((e) => e.key === key)?.text
-    return n === null || title === undefined ? undefined : { n, title }
+  const showArchived =
+    params.get('archived') === '1' ||
+    (funderParam !== null && archivedKeys.has(funderParam)) ||
+    (rowSource !== undefined && archivedKeys.has(rowSource.payer))
+  const rowPayer = rowSource?.payer ?? null
+  const rowNotAid = rowSource?.side === 'not_aid'
+  // A fund whose line was opened stays expanded (adjusted during render, as React advises), so ↓ then ↑
+  // comes back to that line instead of stopping at its fund's "+ more".
+  if (rowPayer !== null && rowPayer !== '' && !expanded.has(rowPayer)) {
+    setExpanded(new Set([...expanded, rowPayer]))
   }
-  const funderMark = markOf('funder')
-  const incentiveMark = markOf('incentive')
-  const groupMark = markOf('reporting_group')
-  const linesMark = markOf('source_lines')
+  const tableView = useMemo((): FundersView => {
+    const open = new Set(expanded)
+    if (funderParam !== null) open.add(funderParam)
+    if (rowPayer !== null && rowPayer !== '') open.add(rowPayer)
+    return { showArchived, notAidOpen: notAidOpen || rowNotAid, expanded: open }
+  }, [expanded, funderParam, rowPayer, showArchived, notAidOpen, rowNotAid])
 
-  /** A description's reporting group in the pools' words, as the multi picker reads them; null: not known yet. */
-  const groupWords = useCallback(
-    (source: ApiAidSourceRow): { words: string; title: string } | null => {
-      if (pools.length === 0) return null
-      const keys = poolsOfFamilies(source.implied_program_families, pools)
-      const reached = pools.filter((p) => keys.includes(p.key))
-      if (reached.length === 0) return null
-      const options = pools.map((p) => ({ value: p.key, label: p.label }))
-      const words = multiPickerWords(keys, options, 'groups', '')
-      const title =
-        reached.length > 1
-          ? `${String(reached.length)} groups: ${reached.map((p) => p.label).join(' · ')}`
-          : (reached[0]?.label ?? words)
-      return { words, title }
+  const rows = useMemo(
+    () =>
+      sourceList === undefined || fundList === undefined
+        ? null
+        : fundersRows(sourceList, fundList, terms, view.year, filter, query, tableView),
+    [sourceList, fundList, terms, view.year, filter, query, tableView]
+  )
+  const counts = useMemo(
+    () => fundersCounts(sourceList ?? [], fundList ?? [], terms, view.year),
+    [sourceList, fundList, terms, view.year]
+  )
+
+  const expand = useCallback(
+    (key: string) => setExpanded((current) => new Set([...current, key])),
+    []
+  )
+  const highlighted =
+    rowParam !== null ? `line:${rowParam}` : funderParam !== null ? `fund:${funderParam}` : null
+  const open = useCallback(
+    (key: string | null) => {
+      if (key === null) setUrl({ row: null, funder: null, grantor: null })
+      else if (key.startsWith('line:')) setUrl({ row: key.slice(5), funder: null, grantor: null })
+      else setUrl({ funder: key.slice(5), row: null, grantor: null })
     },
-    [pools]
+    [setUrl]
+  )
+  /**
+   * A line is `?row=`, a fund `?funder=`. ↑/↓ onto a caption, a head or "+ more" steps on past it to the next line
+   * or fund (their own clicks are their buttons'); a click on one with nothing open does nothing.
+   */
+  const onHighlight = useCallback(
+    (key: string | null) => {
+      if (key === null || opens(key)) {
+        open(key)
+        return
+      }
+      const order = (rows ?? []).map(rowKey)
+      const at = order.indexOf(key)
+      const from = highlighted === null ? -1 : order.indexOf(highlighted)
+      if (at === -1) return
+      // A fresh tab (nothing open): ↓ lands on the first row and ↑ on the last, so walk on from there.
+      const step = from === -1 ? (at === 0 ? 1 : -1) : at > from ? 1 : -1
+      for (let i = at; i >= 0 && i < order.length; i += step) {
+        const next = order[i]
+        if (next !== undefined && opens(next)) {
+          open(next)
+          return
+        }
+      }
+    },
+    [rows, highlighted, open]
+  )
+  const onDone = useCallback((words: string) => setResult({ words, year: view.year }), [view.year])
+  // A decided line: its fund opens with every line showing; Not aid opens its list.
+  const onDecided = useCallback(
+    (words: string, payer: string) => {
+      onDone(words)
+      if (payer === NOT_AID) {
+        setNotAidOpen(true)
+        setUrl({ row: null, funder: null, grantor: null })
+      } else {
+        expand(payer)
+        setUrl({ funder: payer, row: null, grantor: null })
+      }
+    },
+    [onDone, expand, setUrl]
+  )
+
+  const notAidShown = tableView.notAidOpen === true
+
+  // The footnote marks (§12): the registry's notes, numbered; none until it loads.
+  const markOf = useCallback(
+    (key: string) => {
+      const n = defs.numberOf(key)
+      const title = defs.entries.find((e) => e.key === key)?.text
+      return n === null || title === undefined ? undefined : { n, title }
+    },
+    [defs]
+  )
+
+  // The model searched already (a fund's name finds its lines, Not aid opens): every row it returns matches.
+  const searchExtra = useCallback(() => [query], [query])
+  const csvExtra = useMemo(
+    (): ReadonlyArray<AidCsvExtra<FundersRow>> => [
+      {
+        header: 'Who pays',
+        value: (row) =>
+          row.kind === 'fund'
+            ? row.fund.name
+            : row.kind === 'line'
+              ? row.source.payer === NOT_AID
+                ? 'Not aid'
+                : (fundNames.get(row.source.payer) ?? '')
+              : '',
+      },
+    ],
+    [fundNames]
   )
 
   const columns = useMemo(
-    (): ReadonlyArray<AidColumn<FunderRow>> => [
+    (): ReadonlyArray<AidColumn<FundersRow>> => [
       {
         key: 'name',
-        header: 'Funder, then its descriptions in CampMinder',
-        width: 272,
+        header: 'Funder · appears in CampMinder as',
+        width: 470,
         pinned: true,
-        mark: funderMark,
-        value: (r) =>
-          r.kind === 'funder' ? r.name : r.kind === 'empty' ? '' : r.source.description,
-        // §13: every cut cell carries its full words. A header's are its name, terms and details.
-        title: (r) => {
-          if (r.kind === 'funder') {
-            return [r.name, headerWords(r, access.rules, access.grantors)].join(' · ')
-          }
-          return r.kind === 'empty' ? NOTHING_UNDER : r.source.description
-        },
-        render: (r, ctx) => {
-          if (r.kind === 'funder') {
-            const line = headerLine(r, access.rules, access.grantors)
-            return (
-              // One line: caret, the bold name, its terms, then the muted details; the cell cuts at the totals.
-              <span className="block truncate">
-                <span className={`${CARET} align-baseline`}>{ctx.highlighted ? '▾' : '▸'}</span>
-                <span className={r.retired ? 'font-bold line-through' : 'font-bold'}>{r.name}</span>
-                <span className="ml-2.5 text-[12.5px] font-normal">
-                  {r.retired
-                    ? `Retired · ${line.terms}`.replace(/^Retired · Retired · /, 'Retired · ')
-                    : line.terms}
-                </span>
-                {/* Mock .cf-t then .cf-m: the terms at 12.5px ink, the details at 12px muted. */}
-                {line.detail !== '' && (
-                  <span className="text-muted-foreground ml-1.5 text-xs font-normal">
-                    {'· '}
-                    <span>{line.detail}</span>
-                  </span>
-                )}
-              </span>
-            )
-          }
-          if (r.kind === 'empty') {
-            return <span className={`${CS_PMETA} block truncate pl-5`}>{NOTHING_UNDER}</span>
-          }
-          return (
-            <span className="flex min-w-0 items-baseline gap-1.5 pl-3">
-              <span className={CARET}>{ctx.highlighted ? '▾' : '▸'}</span>
-              <Cut text={r.source.description} className="min-w-0" />
-            </span>
-          )
-        },
-        searchable: true,
-      },
-      {
-        key: 'family',
-        header: 'Source family',
-        width: 150,
-        // A header's words are the name cell's now (it spans this column); the CSV keeps them here.
-        value: (r) => {
-          if (r.kind === 'funder') return headerWords(r, access.rules, access.grantors)
-          return r.kind === 'empty' ? '' : sourceFamilyWords(r.source)
-        },
-        title: (r) => {
-          if (r.kind !== 'description') return undefined
-          return isUnclassified(r.source)
-            ? 'New from the ledger sync. It counts as an outside grant until finance classifies it.'
-            : sourceFamilyWords(r.source)
-        },
-        render: (r) => {
-          if (r.kind === 'funder' || r.kind === 'empty') return ''
-          return isUnclassified(r.source) ? (
-            <StatusPill tone="red">Not yet classified</StatusPill>
-          ) : (
-            sourceFamilyWords(r.source)
-          )
-        },
-      },
-      {
-        key: 'incentive',
-        header: 'Incentive or need-based',
-        width: 168,
-        mark: incentiveMark,
-        value: (r) => (r.kind === 'description' ? incentiveWords(r.source) : ''),
-        title: (r) => (r.kind === 'description' ? incentiveWords(r.source) : undefined),
-        render: (r) => {
-          if (r.kind !== 'description') return ''
-          const words = incentiveWords(r.source)
-          return words === 'incentive' ? <StatusPill tone="purple">Incentive</StatusPill> : words
-        },
-      },
-      {
-        key: 'aid',
-        header: 'Counts as aid',
-        width: 97,
-        value: (r) => (r.kind === 'description' ? yesNoWords(r.source.counts_as_aid) : ''),
-        render: (r) => (r.kind === 'description' ? yesNo(r.source.counts_as_aid) : ''),
-      },
-      {
-        key: 'budget',
-        header: 'Counts toward the budget',
-        width: 160,
-        value: (r) => (r.kind === 'description' ? yesNoWords(r.source.counts_toward_budget) : ''),
-        render: (r) => (r.kind === 'description' ? yesNo(r.source.counts_toward_budget) : ''),
+        mark: markOf('who_pays'),
+        value: nameValue,
+        title: nameTitle,
+        render: (r, ctx) =>
+          renderName(r, ctx.highlighted, notAidShown, expand, () => setNotAidOpen((o) => !o)),
       },
       {
         key: 'group',
-        header: 'Reporting group',
-        width: 147,
-        mark: groupMark,
-        value: (r) => {
-          if (r.kind !== 'description') return ''
-          if (r.source.needs_group === true) return 'Needs a group'
-          return groupWords(r.source)?.words ?? bySource.get(r.source.id)?.group_label ?? ''
-        },
+        header: 'Program group',
+        width: 170,
+        mark: markOf('group_and_label'),
+        value: groupValue,
         title: (r) => {
-          if (r.kind !== 'description') return undefined
-          if (r.source.needs_group === true) return NEEDS_GROUP_WHY
-          const words = groupWords(r.source)
-          if (words === null) return bySource.get(r.source.id)?.group_label ?? undefined
-          return r.source.funder_type === 'camp'
-            ? `The camp's own aid here counts in the ${words.title} budget`
-            : words.title
+          if (r.kind !== 'fund') return undefined
+          if (r.needsGroup) return NEEDS_GROUP_WHY
+          if (r.terms?.by_request === true) {
+            return `${camp}'s own aid is reported under the program of the request it pays`
+          }
+          return r.groupWords || undefined
         },
         render: (r) => {
-          if (r.kind !== 'description') return ''
-          if (r.source.needs_group === true)
-            return <StatusPill tone="amber">Needs a group</StatusPill>
-          const words = groupWords(r.source)
-          const label = words?.words ?? bySource.get(r.source.id)?.group_label ?? ''
-          // The camp's own pool shows muted, as the approved structure drew it (live left it blank).
-          return r.source.funder_type === 'camp' && label !== '' ? (
-            <span className="text-muted-foreground">{label}</span>
-          ) : (
-            label
-          )
+          if (r.kind !== 'fund') return ''
+          if (r.needsGroup) return <StatusPill tone="amber">Needs a group</StatusPill>
+          if (r.terms?.by_request === true) {
+            return <span className="text-muted-foreground">{r.groupWords}</span>
+          }
+          if (r.groupWords === '' && r.terms?.side === 'camp') {
+            return <span className="text-muted-foreground">no group yet</span>
+          }
+          return r.groupWords
         },
+      },
+      {
+        key: 'label',
+        header: 'Label',
+        width: 130,
+        mark: markOf('group_and_label'),
+        value: (r) => (r.kind === 'fund' ? r.labelWords : ''),
+        title: (r) => (r.kind === 'fund' ? `${r.labelWords}: ${LABEL_WHY}` : undefined),
+        render: (r) =>
+          r.kind !== 'fund' ? (
+            ''
+          ) : (
+            <StatusPill tone={r.incentive ? 'purple' : 'sky'} title={LABEL_WHY}>
+              {r.labelWords}
+            </StatusPill>
+          ),
       },
       {
         key: 'lines',
         header: 'Lines this season',
-        width: 115,
+        width: 120,
         align: 'right',
-        mark: linesMark,
-        value: (r) =>
-          r.kind === 'funder' ? r.lines : r.kind === 'empty' ? null : (r.source.lines ?? null),
+        mark: markOf('lines_this_season'),
+        value: linesOf,
         render: (r) => {
-          if (r.kind === 'empty') return ''
-          const lines = r.kind === 'funder' ? r.lines : (r.source.lines ?? null)
-          return lines === null ? '—' : String(lines)
+          const n = linesOf(r)
+          if (n === null) return r.kind === 'not-aid-head' ? '—' : ''
+          return n > 0 ? String(n) : '—'
         },
       },
       {
         key: 'amount',
         header: '$ this season',
-        width: 105,
+        width: 120,
         align: 'right',
-        mark: linesMark,
-        value: (r) =>
-          r.kind === 'funder' ? r.amount : r.kind === 'empty' ? null : (r.source.amount ?? null),
-        render: (r) =>
-          r.kind === 'empty' ? (
-            ''
-          ) : (
-            <Money value={r.kind === 'funder' ? r.amount : r.source.amount} />
-          ),
-        csv: (r) =>
-          moneyCsv(r.kind === 'funder' ? r.amount : r.kind === 'empty' ? null : r.source.amount),
+        value: amountOf,
+        render: (r) => {
+          const amount = amountOf(r)
+          if (amount === null) return r.kind === 'not-aid-head' ? '—' : ''
+          return amount !== 0 ? <Money value={amount} /> : '—'
+        },
+        csv: (r) => moneyCsv(amountOf(r)),
       },
     ],
-    [
-      bySource,
-      access.rules,
-      access.grantors,
-      groupWords,
-      funderMark,
-      incentiveMark,
-      groupMark,
-      linesMark,
-    ]
+    [markOf, expand, camp, notAidShown]
   )
 
+  const renderDetail = (row: FundersRow): ReactNode => {
+    if (row.kind === 'line') {
+      return (
+        <LineOpenRow
+          key={row.id}
+          source={row.source}
+          funds={fundList ?? []}
+          terms={terms}
+          year={view.year}
+          canDecide={canDecide}
+          canPickCampSide={rules}
+          onDone={onDecided}
+        />
+      )
+    }
+    if (row.kind === 'fund') {
+      const campSide = row.side === 'camp'
+      return (
+        <FundOpenRow
+          key={row.id}
+          row={row}
+          liveLineNames={
+            // Another season's lines don't hold Archive…: the server refuses (409, shown inline) if it must.
+            view.year !== currentSeason
+              ? 0
+              : (sourceList ?? []).filter((s) => s.payer === row.fund.key && (s.lines ?? 0) > 0)
+                  .length
+          }
+          year={view.year}
+          pools={pools}
+          poolsState={poolsState}
+          names={names}
+          canEdit={rules || (canDecide && !campSide)}
+          canPickCampSide={rules}
+          readOnlyWhy={
+            canDecide && campSide
+              ? `Read only for you: ${camp}'s own aid is finance's to change.`
+              : 'Read only for you.'
+          }
+          onDone={onDone}
+        />
+      )
+    }
+    return null
+  }
+
   const shown = result !== null && result.year === view.year ? result.words : null
-  // A save's result, or the failed groups read, takes the status slot: never a line above the table.
   const status =
     shown !== null ? (
       <span className={CS_TOOLBAR_STATUS} title={shown}>
         ✓ {shown}
       </span>
-    ) : funding.error && !funding.data ? (
-      <span
-        className={CS_TOOLBAR_STATUS.replace(
-          'text-muted-foreground',
-          'text-amber-700 dark:text-amber-400'
-        )}
-        title="The reporting groups couldn't load; the rest of the list is as it was."
-      >
-        ⚠ The reporting groups couldn&apos;t load; the rest of the list is as it was.
-      </span>
     ) : undefined
-  // The old sentence row, in the (i)'s title (answers §1a), by what this person may do.
-  const how = access.rules
-    ? 'Click a funder for its terms and contacts, or a description to classify it or set its group. Every change is logged with who and why.'
-    : access.group || access.grantors
-      ? "Click a funder for its terms and contacts, or a description to set its reporting group, incentive flag and funder. Counts as aid and toward the budget stay finance's."
-      : 'Read only for you: finance classifies descriptions and sets their funders and groups.'
-  const canEditFunders = access.grantors
-  const highlighted = rowParam ?? (funderParam === null ? null : funderIdOfParam(funderParam))
-
-  const renderDetail = (row: FunderRow) => {
-    if (row.kind === 'description') {
-      return (
-        <SourceOpenRow
-          key={row.id}
-          row={row.source}
-          rows={sourceList ?? []}
-          funding={bySource.get(row.source.id)}
-          groups={funding.data?.groups ?? []}
-          groupWarning={funding.data?.group_change_warning ?? ''}
-          names={names}
-          year={view.year}
-          view={view}
-          access={access}
-          onDone={onDone}
-        />
-      )
-    }
-    const header = row.kind === 'funder' ? row : headers.get(row.funderId)
-    if (header?.grantor != null) {
-      return (
-        <GrantorPanel
-          key={header.id}
-          grantor={header.grantor}
-          canEdit={canEditFunders}
-          descriptionHref={descriptionHref}
-          onDone={onDone}
-        />
-      )
-    }
-    return (
-      <p className={CS_PMETA}>
-        {header?.tone === 'camp'
-          ? "The camp's own aid counts toward the budget. It has no terms or contacts."
-          : 'No funder claims these descriptions yet. Open one to pick its funder; an unclassified one is classified first.'}
-      </p>
-    )
-  }
 
   return (
     <QueryGuard
-      isLoading={sources.isLoading || grantors.isLoading}
+      isLoading={sources.isLoading || funds.isLoading}
       // Owner ruling Group 5: a failed background refetch keeps what loaded.
-      error={sources.data && grantors.data ? null : (sources.error ?? grantors.error)}
-      data={built ?? undefined}
+      error={sources.data && funds.data ? null : (sources.error ?? funds.error)}
+      data={rows ?? undefined}
       label="funders"
     >
-      {({ rows, counts }) => (
+      {(tableRows) => (
         <div className="space-y-3">
-          {/* §5, owner ("shorten the filter choices … fit search and download csv onto the same line"):
-              one toolbar row. The switcher with its counts, Show retired and an (i) holding the old
-              per-role sentence, then the status, search, New Funder… and Download CSV last. */}
           <AidTable
-            rows={rows}
+            rows={tableRows}
             columns={columns}
             rowKey={rowKey}
             rowTone={rowTone}
             firstCellSpan={firstCellSpan}
             nowrapHeaders
             sortable={false}
-            searchExtra={funderSearchExtra}
+            query={query}
+            onQueryChange={setQuery}
+            searchExtra={searchExtra}
             urlPrefix="funders_"
-            csvFilename={fundersCsvName(view.year, show)}
-            csvExtra={CSV_EXTRA}
-            searchPlaceholder="Funder or description"
+            csvFilename={fundersCsvName(view.year, filter)}
+            csvExtra={csvExtra}
+            searchPlaceholder="Funder or line name"
             toolbarLead={
               <>
                 <AidSegmented
                   label="Show"
-                  value={show}
-                  options={switcherOptions(counts, sourceList ?? [])}
-                  onChange={(value) => setParam('show', value === 'all' ? null : value)}
+                  value={filter}
+                  options={fundersSwitcher(counts)}
+                  onChange={(value) => {
+                    setUrl({
+                      show: value === 'all' ? null : value,
+                      row: null,
+                      funder: null,
+                      grantor: null,
+                    })
+                  }}
                 />
                 <label
                   className={`${CS_FLABEL} inline-flex flex-none cursor-pointer items-center gap-1.5`}
-                  title="Show retired funders, struck through"
+                  title="Archived funders: hidden from the pickers, kept for history"
                 >
                   <input
                     type="checkbox"
-                    checked={showRetired}
-                    onChange={(event) => setParam('retired', event.target.checked ? 'all' : null)}
+                    checked={showArchived}
+                    onChange={(event) => {
+                      if (event.target.checked) {
+                        setUrl({ archived: '1' })
+                        return
+                      }
+                      // An open archived fund goes with its row: it would otherwise hold Show archived on.
+                      const openArchived =
+                        (funderParam !== null && archivedKeys.has(funderParam)) ||
+                        (rowSource !== undefined && archivedKeys.has(rowSource.payer))
+                      setUrl(
+                        openArchived
+                          ? { archived: null, row: null, funder: null, grantor: null }
+                          : { archived: null }
+                      )
+                    }}
                   />
-                  Show retired
+                  {`Show archived (${String(counts.archived)})`}
                 </label>
-                <span
-                  className="text-muted-foreground inline-flex flex-none cursor-help"
-                  title={how}
-                >
-                  <Info className="h-[13px] w-[13px]" />
-                </span>
               </>
             }
             toolbarStatus={status}
             toolbarActions={
-              canEditFunders && !creating ? (
+              canDecide && !creating ? (
                 <button type="button" className={CS_BTN} onClick={() => setCreating(true)}>
                   New Funder…
                 </button>
@@ -543,11 +520,22 @@ export function FundersTab({ view }: { view: AidView }) {
             }
             belowToolbar={
               creating ? (
-                <GrantorForm
+                <FundEditor
+                  fund={null}
+                  terms={null}
+                  year={view.year}
+                  pools={pools}
+                  poolsState={poolsState}
+                  names={names}
+                  canPickCampSide={rules}
+                  lineNames={0}
+                  liveLineNames={0}
                   onCancel={() => setCreating(false)}
-                  onDone={(words) => {
+                  onDone={(words, key) => {
                     setCreating(false)
                     onDone(words)
+                    expand(key)
+                    setUrl({ funder: key, row: null, grantor: null })
                   }}
                 />
               ) : undefined
@@ -557,23 +545,105 @@ export function FundersTab({ view }: { view: AidView }) {
             renderDetail={renderDetail}
             arrowKeys
             emptyText={(searching) =>
-              show === 'no-funder'
-                ? 'Every description has a funder.'
-                : show === 'needs-group'
-                  ? 'Every outside source has a group.'
-                  : searching
-                    ? 'No funder or description matches.'
-                    : 'No funders yet.'
+              searching
+                ? 'No funder or line name matches.'
+                : filter === 'decide'
+                  ? 'Nothing needs a decision.'
+                  : 'No funders yet.'
             }
           />
-          <AidDefinitionNotes
-            surface="money-sources"
-            {...(canSee
-              ? {}
-              : { appendToLast: 'For you, totals only: no family is named on this tab.' })}
-          />
+          <AidDefinitionNotes surface="money-sources" />
         </div>
       )}
     </QueryGuard>
   )
+}
+
+/** The first cell, by kind (mock `pFunderHead`, `pLineRow`, the captions, "+ more" and the Not aid head). */
+function renderName(
+  r: FundersRow,
+  highlighted: boolean,
+  notAidShown: boolean,
+  expand: (key: string) => void,
+  toggleNotAid: () => void
+): ReactNode {
+  const caret = (on: boolean) => <span className={CARET}>{on ? '▾' : '▸'}</span>
+  switch (r.kind) {
+    case 'needs-decision-head':
+      return (
+        <span className="flex min-w-0 items-baseline">
+          <span className="flex-none font-bold">Needs a decision</span>
+          <Cut text={r.words} className={`${CS_POPEN_TEXT} ml-2.5 min-w-0 font-normal`} />
+          <Cut text={`· ${r.meta}`} className={`${CS_PMETA} ml-1.5 min-w-0 font-normal`} />
+        </span>
+      )
+    case 'caption':
+    case 'archived-caption':
+      return (
+        <span className={`${CS_CAPTION} flex min-w-0 items-baseline pt-3`}>
+          <Cut text={r.title} className="min-w-0" />
+          <Cut
+            text={`· ${r.meta}`}
+            className="ml-1.5 min-w-0 font-medium tracking-normal normal-case"
+          />
+        </span>
+      )
+    case 'fund':
+      return (
+        <span className="flex min-w-0 items-baseline gap-0">
+          {caret(highlighted)}
+          <Cut
+            text={r.fund.name}
+            className={r.archived ? 'text-muted-foreground min-w-0 font-bold' : 'min-w-0 font-bold'}
+          />
+          {r.paysLast && (
+            <span className="ml-1.5 flex-none">
+              <StatusPill
+                tone="ok"
+                title={`${getCampNameShort()} awards first; this funder covers what is left`}
+              >
+                Pays last
+              </StatusPill>
+            </span>
+          )}
+          <span className={`${CS_PMETA} ml-1.5 flex-none font-normal`}>{`· ${r.meta}`}</span>
+        </span>
+      )
+    case 'line':
+      return (
+        <span className="flex min-w-0 items-baseline gap-0 pl-4">
+          {caret(highlighted)}
+          {r.fundKey !== null && <span className={`${CS_PMETA} mr-1.5 flex-none`}>appears as</span>}
+          <Cut text={r.source.description} className="min-w-0" />
+        </span>
+      )
+    case 'more':
+      return (
+        <button
+          type="button"
+          className={`${CS_LINK_CELL} flex w-full min-w-0 pl-4 text-left`}
+          onClick={(event) => {
+            event.stopPropagation()
+            expand(r.fundKey)
+          }}
+        >
+          <Cut text={r.words} className="min-w-0" />
+        </button>
+      )
+    case 'not-aid-head':
+      return (
+        <button
+          type="button"
+          className="flex w-full min-w-0 items-baseline gap-0 text-left"
+          onClick={(event) => {
+            event.stopPropagation()
+            toggleNotAid()
+          }}
+        >
+          {caret(notAidShown)}
+          <span className="text-muted-foreground font-bold">Not aid</span>
+          <Cut text={`· ${r.words}`} className={`${CS_PMETA} ml-1.5 min-w-0 font-normal`} />
+        </button>
+      )
+  }
 }

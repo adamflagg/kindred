@@ -227,7 +227,7 @@ export function RegisterTab({ view }: { view: AidView }) {
         value: (r) => (r.grantor_key === '' ? 'no grantor yet' : r.grantor_name),
         title: (r) =>
           r.grantor_key === ''
-            ? `No grantor yet: "${r.description}" isn't mapped to a funder`
+            ? `No grantor yet: "${r.description}" needs a decision on Money › Funders`
             : `${r.grantor_name} · open in Money › Funders`,
         render: (r) =>
           r.grantor_key === '' ? (

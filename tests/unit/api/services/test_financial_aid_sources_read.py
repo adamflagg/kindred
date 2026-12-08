@@ -10,8 +10,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from api.schemas.financial_aid import SourceChangeOut
-from api.services.financial_aid_ledger_service import FinancialAidLedgerService, needs_group, source_row, who_paid
+from api.schemas.financial_aid import AidSourceRow, SourceChangeOut
+from api.services.financial_aid_ledger_service import FinancialAidLedgerService, source_row, who_paid
 from api.services.financial_aid_repository import FinancialAidRepository
 from bunking.financial_aid.payer import Side
 from tests.unit.api.services.decisions_fakes import FUND_A, FUND_B, OWN_AID, who_pays_index, who_pays_tables
@@ -81,21 +81,6 @@ def _current_season() -> Any:
 
 
 # --- the row's own facts (every read and write echo) ------------------------------------------------------
-
-
-@pytest.mark.parametrize(
-    ("funder", "families", "needs"),
-    [
-        ("outside", [], True),
-        ("incentive", [], True),  # a source still typed incentive is outside money (D97)
-        ("outside", ["summer"], False),
-        ("camp", [], False),  # the camp's own aid sits in the budget's pools already
-        ("unknown", [], False),  # unclassified: Today counts it as unclassified, not as needing a group
-    ],
-)
-def test_an_outside_source_with_no_program_family_needs_a_group(funder: str, families: list[str], needs: bool) -> None:
-    """D100, §8.1: "An outside source with no group is a 'needs a group' line here and on Today"."""
-    assert needs_group(_source("regional grant", "src000000000001", funder=funder, families=families)) is needs
 
 
 @pytest.mark.parametrize(
@@ -204,7 +189,7 @@ async def test_the_registry_with_its_season_lines_grantor_and_last_change() -> N
     assert out.year == 2027
     assert [(s.description_key, s.lines, s.amount, s.grantor_name, s.who_paid, s.needs_group) for s in out.sources] == [
         ("camp fa", 2, 2200.0, "", "the camp", False),
-        ("regional grant", 2, 500.0, "Regional Fund", "another funder", True),
+        ("regional grant", 2, 500.0, "Community Fund B", "another funder", True),  # its payer's name, not the copy
         ("new aid line", 0, 0.0, "", None, False),
     ]
     assert out.sources[1].last_change == SourceChangeOut(
@@ -226,7 +211,7 @@ async def test_without_a_season_the_list_counts_no_lines_and_reads_no_postings()
     out = await FinancialAidLedgerService(repo).sources()
     assert out.year is None
     assert [(s.lines, s.amount) for s in out.sources] == [(None, None)] * 3
-    assert out.sources[1].grantor_name == "Regional Fund"
+    assert out.sources[1].grantor_name == "Community Fund B"
     repo.fetch_postings.assert_not_awaited()
 
 
@@ -244,11 +229,18 @@ async def test_the_last_change_read_asks_the_log_for_source_writes_of_every_seas
 # --- the incentive flag (D88; aid_sources.incentive from #2967) -------------------------------------------
 
 
-def test_a_row_carries_its_incentive_flag_never_its_funder_type() -> None:
-    """D88: "incentive" is a per-source flag; an incentive-flagged source stays funder type outside."""
+def test_a_row_carries_its_funds_label_never_the_descriptions_own_flag() -> None:
+    """Who-pays spec §5: the incentive label lives on the fund's season terms; the description's old flag is not read
+    (the payer route doesn't keep it, and PR 4 drops it)."""
     meaning = who_pays_index(_PAYERS).meaning("regional grant", 2027)
-    assert source_row(_source("regional grant", "src000000000001", incentive=True), meaning).incentive is True
-    assert source_row(_source("regional grant", "src000000000001", incentive=False), meaning).incentive is False
+    assert meaning.incentive is False
+    assert source_row(_source("regional grant", "src000000000001", incentive=True), meaning).incentive is False
+
+
+def test_a_row_carries_none_of_the_old_classification() -> None:
+    """Who-pays PR 3: who pays a description is its payer and that fund's terms; the row no longer serves the old
+    copies the payer route stopped keeping (PR 4 drops the columns)."""
+    assert not {"funder_type", "counts_as_aid", "grantor_key", "classified_by"} & set(AidSourceRow.model_fields)
 
 
 @pytest.mark.asyncio
@@ -264,7 +256,7 @@ async def test_a_season_counts_no_line_decided_never_aid() -> None:
 
 
 @pytest.mark.asyncio
-async def test_the_list_read_carries_the_incentive_flag() -> None:
+async def test_the_list_read_carries_the_funds_label() -> None:
     repo = _repo(fetch_sources=[_source("regional grant", "src000000000001", incentive=True)])
     out = await FinancialAidLedgerService(repo).sources()
-    assert [s.incentive for s in out.sources] == [True]
+    assert [s.incentive for s in out.sources] == [False]  # Community Fund B is need-based; the old flag is not read

@@ -11,7 +11,7 @@ import pytest
 from pydantic import ValidationError
 
 from api.schemas.financial_aid import AidSourceUpdate, OverrideBulkLoad
-from api.schemas.financial_aid_grants import GrantorFields, PlaceGrantsIn
+from api.schemas.financial_aid_grants import PlaceGrantsIn
 from bunking.financial_aid.definitions import BY_KEY, DEFINITIONS
 
 INTERNAL = re.compile(r"\b(RPT-\d+|D\d{1,3}|O-\d+-\d+)\b|§|funder_type")
@@ -38,7 +38,7 @@ def test_no_definition_term_carries_an_internal_id() -> None:
 
 def test_three_facts_names_the_flag_in_plain_english() -> None:
     text = BY_KEY["source_facts"].text
-    assert "a flag set on each source" in text
+    assert "the label on its funder" in text  # who-pays spec §5: the label moved to the fund
     assert "funder_type" not in text
 
 
@@ -77,12 +77,10 @@ def _messages(exc: Any) -> list[str]:
     [
         lambda: AidSourceUpdate(**{**_SOURCE, "counts_toward_budget": True}),
         lambda: AidSourceUpdate(**{**_SOURCE, "source_family": "camp_fa", "counts_toward_budget": True}),
-        lambda: GrantorFields(name="Regional fund", covers_canteen="yes"),
-        lambda: GrantorFields(name="Regional fund", pays_after_camp_aid=True),
         lambda: PlaceGrantsIn(placements=[_PLACE, _PLACE]),
         lambda: OverrideBulkLoad(year=2027, source="staff", reason="r", rows=[_ROW, _ROW]),
     ],
-    ids=["outside_counts", "budget_not_aid", "canteen", "pays_after", "placed_twice", "loaded_twice"],
+    ids=["outside_counts", "budget_not_aid", "placed_twice", "loaded_twice"],
 )
 def test_sources_and_grantor_refusals_name_no_field_or_key(build: Callable[[], object]) -> None:
     """A 422 a staff save can hit reads in staff words: no family key, no field name."""

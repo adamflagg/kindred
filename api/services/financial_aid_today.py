@@ -20,11 +20,8 @@ from typing import Final, Protocol
 from api.schemas.financial_aid import UnclassifiedSource
 from api.schemas.financial_aid_decisions import GridRowOut, QueueOut, RoundOut
 from api.schemas.financial_aid_grants import (
-    GrantorOut,
-    GrantorsResponse,
     GrantRowOut,
     GrantsResponse,
-    UnmappedDescriptionOut,
 )
 from api.schemas.financial_aid_surfaces import (
     TodayFlagsOut,
@@ -62,7 +59,6 @@ from api.services.financial_aid_rules_service import RulesNotFoundError, RulesVe
 from api.services.financial_aid_to_place_service import NO_OPEN_LINES, OpenToPlace, ToPlaceCounts, open_to_place
 from bunking.financial_aid.decisions.pricing import NO_APPROVED_RULES
 from bunking.financial_aid.decisions.rounds import DecisionEvent
-from bunking.financial_aid.payer import OWN_AID_KEY
 from bunking.financial_aid.rules.schema import AidRules
 
 CASEWORK_LINES: Final[tuple[TodayKey, ...]] = (
@@ -77,7 +73,7 @@ CASEWORK_LINES: Final[tuple[TodayKey, ...]] = (
     "cancel_reason",
     "to_place",
     "grants",
-    "late_full_coverage",
+    "late_outside_grant",
 )
 FINANCE_LINES: Final[tuple[TodayKey, ...]] = (
     "pending_approval",
@@ -86,7 +82,7 @@ FINANCE_LINES: Final[tuple[TodayKey, ...]] = (
     "intake",
     "equity_field_never_true",
 )
-DEVELOPMENT_LINES: Final[tuple[TodayKey, ...]] = ("no_contact", "no_eligibility", "needs_group", "no_grantor")
+DEVELOPMENT_LINES: Final[tuple[TodayKey, ...]] = ("needs_decision", "needs_group")
 WAITING_TOO_LONG_DAYS: Final = 14  # §6.4: "how many over 14 days"
 # Spec 2026-10-10 §5.2 (owner ruling 11, "fixed val"): a line past its threshold jumps to the top of Today. Code, not
 # settings: a change is a small PR.
@@ -104,7 +100,6 @@ class TodayInputs:
     rows: Sequence[GridRowOut]
     grants: GrantsResponse
     register: Sequence[RegisterRow]  # the rows the season was priced with (OneGrantsLoad): each grant's recorded_at
-    grantors: Sequence[GrantorOut]
     draft_sections: Sequence[str] | None  # the rules draft's sections not yet approved; None: no rules yet
     unclassified: Sequence[UnclassifiedSource]
     today: date
@@ -123,6 +118,9 @@ class TodayInputs:
     source_ids: Mapping[str, str] = field(default_factory=dict)  # each description key -> its aid_sources record id
     # Casework (PR 3): Requests › Form intake's Needs a look rows; None: not read.
     form_intake: FormIntakeLook | None = None
+    # The season's rules `grants.offset_programs`; None: not read (every program counts). Only a late grant on one of
+    # these can have lowered an award (the calculator's not_offset_program case).
+    offset_programs: frozenset[str] | None = None
 
 
 def _families(rows: Iterable[GridRowOut]) -> int:
@@ -346,17 +344,16 @@ def _disagreements(row: GridRowOut) -> list[float]:
     ]
 
 
-def _late_full_coverage(inputs: TodayInputs) -> list[GridRowOut]:
-    """Main spec §10.3: a counted grant from a full-coverage grantor that became known (D116: the register row's
-    recorded_at, a commitment's entry or the line's post, whichever came first) after a round of its request was
-    posted, so the posted award was set without it (D43: never lowered; talk to the family). A last-dollar fund
-    (pays last, D143) pays after the award by design and is never late. A grant with no date is skipped.
+def _late_outside_grant(inputs: TodayInputs) -> list[GridRowOut]:
+    """Main spec §10.3: a counted outside grant that became known (D116: the register row's recorded_at, a
+    commitment's entry or the line's post, whichever came first) after a round of its request was posted, so the
+    posted award was set without it (D43: never lowered; talk to the family). A grant with no date is skipped.
 
-    Who pays (who-pays spec §7): the row's side and pays-last are its fund's terms this season (the register reads
-    them by the rule), never the sync's stamped funder_type or the funder's old pays-last column. The reach is
-    unchanged here (an outside grant of a full-coverage funder that doesn't pay last); a line stamped with the old
-    incentive type is an outside grant now (spec §8)."""
-    full = {g.key for g in inputs.grantors if g.full_coverage}
+    Who pays (who-pays spec §6, §7): every outside grant lowers the award unless its fund pays last, so the check
+    covers every outside grant that doesn't pay last (it once covered full-coverage funders only), on a request whose
+    program the season's rules offset (grants.offset_programs): a late grant elsewhere lowers nothing. A fund that pays
+    last (D143) pays after the award by design and is never late. The row's side and pays-last are its fund's terms
+    this season (the register reads them by the rule), never the sync's stamped funder_type."""
     by_id = {row.request_id: row for row in inputs.rows}
     late: dict[str, GridRowOut] = {}
     for grant in inputs.register:
@@ -365,13 +362,14 @@ def _late_full_coverage(inputs: TodayInputs) -> list[GridRowOut]:
             or grant.is_reversed
             or grant.side != "outside"
             or grant.pays_after_camp_aid
-            or grant.grantor_key not in full
             or grant.recorded_at is None
         ):
             continue
         known = grant.recorded_at.astimezone(CAMP_TZ).date()
         for share in grant.requests:
             row = by_id.get(share.request_id)
+            if row is not None and inputs.offset_programs is not None and row.program_key not in inputs.offset_programs:
+                continue  # the calculator's not_offset_program: this program's award is never lowered by a grant
             if row is not None and any(
                 r.status == "posted" and not r.clawed_back and r.posted_on is not None and r.posted_on < known
                 for r in row.rounds
@@ -499,7 +497,7 @@ def _casework(inputs: TodayInputs) -> list[TodayLineOut]:
             ),
             next_up=_grant_next_up(inputs),
         ),
-        "late_full_coverage": _line("late_full_coverage", _late_full_coverage(inputs), listed=True),
+        "late_outside_grant": _line("late_outside_grant", _late_outside_grant(inputs), listed=True),
         "to_place": _to_place_line(inputs.to_place),
     }
     return [lines[key] for key in CASEWORK_LINES]
@@ -544,31 +542,31 @@ def _iso_day(text: str) -> date | None:
         return None
 
 
-def _no_grantor(inputs: TodayInputs) -> list[UnmappedDescriptionOut]:
-    """Grants › Needs attention's "unmapped" descriptions that Today does not already count as unclassified. That group
-    now lists the descriptions nobody has decided who pays (who-pays spec §7), and Today counts those once, under
-    unclassified, as it always did: no Today count moves in who-pays PR 2. "No grantor" keeps the rest (PR 3 folds
-    the two into "needs a decision")."""
-    unclassified = {u.source_key for u in inputs.unclassified}
-    return [u for u in inputs.grants.unmapped if u.description_key not in unclassified]
+def _needs_decision(inputs: TodayInputs) -> dict[str, tuple[str, str]]:
+    """The descriptions nobody has decided who pays (who-pays spec §6: "unclassified" becomes "needs a decision"), by
+    key: (the description as CampMinder writes it, where it opens on Money › Funders). Grants › Needs attention's
+    "unmapped" group and the ledger's unclassified read both list them; a description in both is one item."""
+    out = {
+        # a description aid_sources has no record of yet (source_id "") has no row to open: the decide view instead
+        u.description_key: (u.description or u.description_key, f"row:{u.source_id}" if u.source_id else "show:decide")
+        for u in inputs.grants.unmapped
+    }
+    for u in inputs.unclassified:
+        out.setdefault(u.source_key, (u.description or u.source_key, "show:decide"))
+    return out
 
 
 def _sources_line(inputs: TodayInputs) -> TodayLineOut:
-    """§6.4, §8.1: the descriptions finance must act on: unmapped (no grantor), unclassified, and outside sources
+    """§6.4, §8.1: the descriptions finance must act on: those that need a decision on who pays, and outside sources
     that need a reporting group (D100). Items count each description once; a description with two reasons is under
-    each (TodayLineOut: reasons need not sum to items). An undecided description is unclassified alone (_no_grantor)."""
-    unmapped = [u.description_key for u in _no_grantor(inputs)]
-    unclassified = [u.source_key for u in inputs.unclassified]
+    each (TodayLineOut: reasons need not sum to items)."""
+    undecided = _needs_decision(inputs)
     return TodayLineOut(
         key="sources",
         families=None,
-        items=len({*unmapped, *unclassified, *inputs.needs_group}),
+        items=len({*undecided, *inputs.needs_group}),
         item_kind="descriptions",
-        reasons=_reasons(
-            [("no_grantor", 0) for _ in unmapped]
-            + [("unclassified", 0) for _ in unclassified]
-            + [("needs_group", 0) for _ in inputs.needs_group]
-        ),
+        reasons=_reasons([("needs_decision", 0) for _ in undecided] + [("needs_group", 0) for _ in inputs.needs_group]),
     )
 
 
@@ -634,28 +632,18 @@ def _named(key: TodayKey, named: Iterable[tuple[str, str]], kind: TodayItemKind)
 
 
 def _development(inputs: TodayInputs) -> list[TodayLineOut]:
-    """Spec 2026-10-10 §5.1/§7.3: funder upkeep. Funders by name (not families), descriptions as CampMinder writes
-    them (audit D8). A retired funder is history and needs no upkeep."""
-    # The camp's own fund is not an outside funder; these upkeep lines predate it, so it is never counted.
-    live = [g for g in inputs.grantors if not g.retired_at and g.key != OWN_AID_KEY]
+    """Spec 2026-10-10 §5.1/§7.3: funder upkeep, descriptions as CampMinder writes them (audit D8). Who-pays spec §6
+    (PR 3): the lines nobody has decided who pays, and the outside funds' lines with no reporting group. Funders
+    keep their contacts and eligibility outside the who-pays model (spec §5), so no line names a funder missing
+    either."""
     lines = {
-        "no_contact": _named(
-            "no_contact", ((g.name, f"funder:{g.key}") for g in live if not g.contacts.strip()), "funders"
-        ),
-        "no_eligibility": _named(
-            "no_eligibility", ((g.name, f"funder:{g.key}") for g in live if not g.eligibility.strip()), "funders"
-        ),
+        "needs_decision": _named("needs_decision", _needs_decision(inputs).values(), "descriptions"),
         "needs_group": _named(
             "needs_group",
             (
                 (inputs.descriptions.get(key, key), f"row:{inputs.source_ids[key]}" if key in inputs.source_ids else "")
                 for key in inputs.needs_group
             ),
-            "descriptions",
-        ),
-        "no_grantor": _named(
-            "no_grantor",
-            ((u.description or u.description_key, f"row:{u.source_id}") for u in _no_grantor(inputs)),
             "descriptions",
         ),
     }
@@ -833,7 +821,7 @@ def _posted_this_week(inputs: TodayInputs) -> WeekFigureOut:
 def _closed_inputs(inputs: TodayInputs) -> TodayInputs:
     """CLOSED-SEASONS-DONE (owner ruling NG-01): a done season's Today has nothing waiting. Its rows are already closed
     (close_row: no queue, no hold, Stage Closed); the lines that read something else are emptied too: Form intake, To
-    place, grants needing attention, late full coverage, finance's rules sections, sources and never-true fields, and
+    place, grants needing attention, late outside grants, finance's rules sections, sources and never-true fields, and
     development's funder upkeep. Display only: the money figures (Committed by week, Posted in CM) read the same rows,
     whose money is untouched."""
     grants = inputs.grants.model_copy(update={"needs_camper": [], "waiting": [], "unmapped": []})
@@ -841,7 +829,6 @@ def _closed_inputs(inputs: TodayInputs) -> TodayInputs:
         inputs,
         grants=grants,
         register=(),
-        grantors=(),
         draft_sections=None,
         unclassified=(),
         never_true=(),
@@ -867,10 +854,6 @@ def build_today(
         posted_this_week=_posted_this_week(inputs) if finance else None,
         posts_undated=posts_undated(inputs) if finance else None,
     )
-
-
-class GrantsReads(GrantsLoader, Protocol):
-    async def list_grantors(self, *, include_retired: bool = False) -> GrantorsResponse: ...
 
 
 class RulesDrafts(Protocol):
@@ -916,7 +899,7 @@ class TodayService:
         store: DecisionsStore,
         pricing: PricingRules,
         rules: RulesDrafts,
-        grants: GrantsReads,
+        grants: GrantsLoader,
         ledger: LedgerReads,
         intake: IntakeWarningReads | None = None,
         to_place: ToPlaceCounts | None = None,
@@ -975,15 +958,12 @@ class TodayService:
         (
             season,
             (grants, register),
-            grantors,
             draft,
             (unclassified, named_sources),
             never_labels,
         ) = await asyncio.gather(
             decisions.named_season(year) if named else _season_only(decisions, year) if priced else _none(),
             shared.read(),
-            # Retired grantors too: hidden from pickers, never from the grants that named them.
-            self._grants.list_grantors(include_retired=True) if casework or development else _no_grantors(),
             _draft_sections(self._rules, year) if finance else _none(),
             _descriptions(self._ledger, year) if finance or development else _no_descriptions(),
             _never_true(self._intake, year) if finance and self._intake is not None else _no_fields(),
@@ -1012,7 +992,6 @@ class TodayService:
             rows=rows,
             grants=grants,
             register=register,
-            grantors=grantors.grantors,
             draft_sections=draft,
             unclassified=unclassified,
             today=self._clock().astimezone(CAMP_TZ).date(),
@@ -1025,6 +1004,9 @@ class TodayService:
             descriptions={key: named.description for key, named in named_sources.items()},
             source_ids={key: named.source_id for key, named in named_sources.items()},
             form_intake=look,
+            offset_programs=frozenset(season[0].rules.document.grants.offset_programs)
+            if season is not None and season[0].rules is not None
+            else None,
         )
         if done:
             inputs = _closed_inputs(inputs)
@@ -1065,10 +1047,6 @@ class TodayService:
 
 async def _no_events() -> list[DecisionEvent]:
     return []
-
-
-async def _no_grantors() -> GrantorsResponse:
-    return GrantorsResponse(grantors=[])
 
 
 async def _none() -> None:

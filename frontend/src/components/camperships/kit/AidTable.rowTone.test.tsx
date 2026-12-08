@@ -9,7 +9,8 @@ import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 
 import { AidTable, type AidColumn } from './AidTable'
-import { CS_BAND, CS_BAND_WARN } from './csType'
+import { CS_BAND, CS_BAND_EDGE, CS_BAND_WARN, CS_RULE } from './csType'
+import { CS_BAND_WARN_EDGE } from './kitStyles'
 
 interface Row {
   id: string
@@ -57,9 +58,15 @@ describe('AidTable rowTone', () => {
     const head = rowOf('h1')
     expect(head).toHaveAttribute('data-row-tone', 'group')
     expect(head.className).toContain(CS_BAND)
-    for (const cell of Array.from(head.querySelectorAll('td'))) {
-      expect(cell.className).toContain('font-semibold')
-      expect(cell.className).toContain('border-t')
+    // §8: the band's own edge on top and bold 13.5 ink on every cell (GROUP_ROW_BAND's grammar), and the
+    // column rule kept on every cell after the first ("Grid style everywhere").
+    const cells = Array.from(head.querySelectorAll('td'))
+    for (const cell of cells) {
+      expect(cell.className).toContain('font-bold')
+      expect(cell.className).toContain('text-[13.5px]')
+      expect(cell.className).toContain(CS_BAND_EDGE)
+      expect(cell.className).toContain(CS_RULE)
+      expect(cell.className).toContain('first:border-l-0')
     }
     // A header's text may run across the empty cells beside it: no clipping, no opaque cell.
     const second = head.querySelectorAll('td')[1]
@@ -75,6 +82,12 @@ describe('AidTable rowTone', () => {
     renderTable({ rowTone: tone })
     expect(rowOf('h2').className).toContain(CS_BAND_WARN)
     expect(rowOf('h2')).toHaveAttribute('data-row-tone', 'warn')
+    // A warn band's top rule is its own amber edge, not the green one.
+    for (const cell of Array.from(rowOf('h2').querySelectorAll('td'))) {
+      expect(cell.className).toContain(CS_BAND_WARN_EDGE)
+      expect(cell.className).not.toContain(CS_BAND_EDGE)
+      expect(cell.className).toContain('font-bold')
+    }
   })
 
   it('keeps the pinned cell opaque in the same tint, so scrolled cells never show under it', () => {
@@ -142,6 +155,16 @@ describe('AidTable sortable', () => {
     renderTable({ sortable: false })
     expect(screen.queryByRole('button', { name: /Count/ })).toBeNull()
     expect(screen.getByRole('columnheader', { name: 'Count' })).toBeInTheDocument()
+  })
+
+  it('aligns a plain header right when its column is right-aligned, as a sortable one already does', () => {
+    const columns: Array<AidColumn<Row>> = [
+      COLUMNS[0] as AidColumn<Row>,
+      { key: 'count', header: 'Count', width: 80, align: 'right', value: (r) => r.count },
+    ]
+    renderTable({ sortable: false, columns })
+    expect(screen.getByRole('columnheader', { name: 'Count' }).className).toContain('text-right')
+    expect(screen.getByRole('columnheader', { name: 'Name' }).className).not.toContain('text-right')
   })
 
   it('keeps the given row order even when the URL holds a sort', () => {

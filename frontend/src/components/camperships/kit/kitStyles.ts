@@ -23,6 +23,9 @@ export const CS_BAND_BORDER =
 /** A section that needs staff ("No funder yet"). */
 export const CS_BAND_WARN =
   'bg-[color-mix(in_oklab,var(--color-amber-100)_55%,var(--color-card))] dark:bg-[color-mix(in_oklab,var(--color-amber-900)_35%,var(--color-card))]'
+/** The warn band's top rule: its own amber edge, as CS_BAND_EDGE is the green band's (Needs a decision). */
+export const CS_BAND_WARN_EDGE =
+  'border-t border-t-[color-mix(in_oklab,var(--color-amber-300)_60%,var(--color-border))] dark:border-t-[color-mix(in_oklab,var(--color-amber-700)_50%,var(--color-border))]'
 /** The positive pill and the done note (§9). */
 export const CS_OK_BG =
   'bg-[color-mix(in_oklab,var(--color-forest-200)_55%,var(--color-card))] dark:bg-[color-mix(in_oklab,var(--color-forest-700)_45%,var(--color-card))]'

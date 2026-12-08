@@ -97,7 +97,7 @@ function pivotColumns(
       ? [
           moneyColumn(
             'unclassified',
-            'Unclassified',
+            'Needs a decision',
             (r) => r.unclassified,
             data.unclassified ?? 0,
             marks.unclassified
@@ -258,6 +258,7 @@ export function LedgerTab({ view }: { view: AidView }) {
       <LedgerFamilies
         view={view}
         unclassified={data?.unclassified}
+        funds={data?.funds}
         programLabels={programLabels}
         programChoices={programChoices}
       />

@@ -11,6 +11,7 @@ import {
   budgetSegments,
   countParts,
   countWords,
+  DEVELOPMENT_ORDER,
   LINE_WORDS,
   reasonsLine,
   reasonsTitle,
@@ -64,7 +65,7 @@ describe('rankLines (spec §5)', () => {
       'to_reverse',
       'session_not_settled',
       'duplicates',
-      'late_full_coverage',
+      'late_outside_grant',
       'to_place',
     ])
   })
@@ -344,19 +345,19 @@ describe('bandSentence (spec §3)', () => {
     const t = {
       ...REGISTRAR_TODAY,
       development: [
-        line('no_contact', 2, { item_kind: 'funders' }),
-        line('no_eligibility', 2, { item_kind: 'funders' }),
+        line('needs_decision', 2, { item_kind: 'descriptions' }),
+        line('needs_group', 2, { item_kind: 'descriptions' }),
       ],
     }
     expect(bandSentence('development', t, undefined, 172400)).toBe(
       '$172,400 from outside funders so far · 4 upkeep items need a look'
     )
   })
-  it('development: counts every upkeep item, funders and descriptions alike (audit D18)', () => {
+  it('development: counts every upkeep item, on every line (audit D18)', () => {
     const t = {
       ...REGISTRAR_TODAY,
       development: [
-        line('no_contact', 2, { item_kind: 'funders' }),
+        line('needs_decision', 2, { item_kind: 'descriptions' }),
         line('needs_group', 1, { item_kind: 'descriptions' }),
       ],
     }
@@ -365,7 +366,10 @@ describe('bandSentence (spec §3)', () => {
     expect(upkeepItems(t.development)).toBe(3)
   })
   it('development: singular wording for one upkeep item', () => {
-    const t = { ...REGISTRAR_TODAY, development: [line('no_contact', 1, { item_kind: 'funders' })] }
+    const t = {
+      ...REGISTRAR_TODAY,
+      development: [line('needs_decision', 1, { item_kind: 'descriptions' })],
+    }
     expect(bandSentence('development', t, undefined, null)).toBe('1 upkeep item needs a look')
   })
 })
@@ -387,8 +391,7 @@ describe('reasonWords: staff text never shows a snake_case code', () => {
     ['posted_then_reversed', 'Posted, then reversed'],
     ['possible_match', 'Possible match'],
     ['camper_cancelled', 'Camper cancelled'],
-    ['no_grantor', 'No grantor'],
-    ['unclassified', 'Unclassified'],
+    ['needs_decision', 'Needs a decision'],
     ['needs_group', 'Needs a group'],
     ['short', 'Short'],
     ['over', 'Over'],
@@ -492,8 +495,8 @@ describe('reasonsLine (audit R13: one sentence, capitalised once)', () => {
 })
 
 describe('LINE_WORDS (controller ruling V8)', () => {
-  it('names the reporting-group upkeep line by what it counts, descriptions', () => {
-    expect(LINE_WORDS.needs_group).toBe('Descriptions with no reporting group')
+  it('names the program-group upkeep line by what it counts, descriptions', () => {
+    expect(LINE_WORDS.needs_group).toBe('Descriptions with no program group')
   })
 
   it('words the cancel-reason line as its Requests view does, and its clock as the cancellation (D164)', () => {
@@ -674,5 +677,20 @@ describe('Form intake: needs a look, with the adult aid form (adult aid form moc
     expect(reasonsLine(more)).toBe(
       'Second response after a decision 1 · read from Google refused 1 · program choice unclear 1'
     )
+  })
+})
+
+describe('who pays on Today (who-pays spec §6)', () => {
+  it('development keeps no funder-contact or eligibility line: decisions and groups only', () => {
+    expect(DEVELOPMENT_ORDER).toEqual(['needs_decision', 'needs_group'])
+    expect(Object.keys(LINE_WORDS)).not.toContain('no_contact')
+    expect(Object.keys(LINE_WORDS)).not.toContain('no_eligibility')
+    expect(Object.values(LINE_WORDS)).not.toContain('Funders missing a contact')
+    expect(Object.values(LINE_WORDS)).not.toContain('Funders missing eligibility')
+    expect(LINE_WORDS.needs_decision).toBe('Descriptions that need a decision')
+  })
+  it('the late-grant line is every outside grant that came after the award posted', () => {
+    expect(REGISTRAR_ORDER).toContain('late_outside_grant')
+    expect(LINE_WORDS.late_outside_grant).toBe('A grant that arrived after the award posted')
   })
 })

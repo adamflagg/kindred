@@ -610,10 +610,11 @@ export function noteWords(key: string): string {
   return NOTE_WORDS[key] ?? codeWords(key)
 }
 
-// One entry per kind, so a new kind on the server fails tsc here rather than borrowing a word (M3).
+// One entry per aid form question (who-pays spec §5: Expected keys on the question a fund answers), so a new kind on
+// the server fails tsc here rather than borrowing a word (M3).
 const EXPECTED_WORDS = {
   synagogue: 'Expected: synagogue grant',
-  one_happy_camper: 'Expected: incentive grant (family says it applied)',
+  one_happy_camper: 'Expected: outside camper grant (family says it applied)',
 } as const satisfies Record<ApiAidExpected['kind'], string>
 
 /** D56's Expected chip, naming no funder (Decision 21). */

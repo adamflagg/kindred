@@ -196,9 +196,9 @@ func TestAidPostingsSyncSeedsNewDescriptionsFromTheConfigFile(t *testing.T) {
 }
 
 // D105: once a description has a row, a later edit to the file never reaches it -- the
-// fight between a file edit and an app edit that D105 removes. The grantor mapped in
-// between (FastAPI's PUT /sources/{id}/grantor) survives, and the postings keep the
-// classification the row holds.
+// fight between a file edit and an app edit that D105 removes. An app edit made in
+// between (here the row's grantor_key; who pays is now FastAPI's PUT /sources/{id}/payer)
+// survives, and the postings keep the classification the row holds.
 func TestAidPostingsSyncNeverOverwritesASeededRowWhenTheFileChanges(t *testing.T) {
 	t.Parallel()
 	f := newAidFixture(t)

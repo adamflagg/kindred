@@ -64,6 +64,8 @@ SourceFamily = Literal[
 FunderType = Literal["camp", "outside", "incentive"]
 # D88's first fact, in the words Reports' Development sources use (DevelopmentSourceOut.who_paid).
 WhoPaid = Literal["the camp", "another funder"]
+# A line's side, from who pays it (bunking.financial_aid.payer.Side).
+PayerSide = Literal["camp", "outside", "not_aid", "undecided"]
 OverrideSource = Literal["sheet_2026_match", "staff"]
 
 
@@ -323,22 +325,33 @@ class AidSourceRow(SourceFamilyLabelled):
     description: str
     source_name: str
     source_family: str
-    funder_type: str
-    counts_as_aid: bool
-    counts_toward_budget: bool
-    grantor_key: str
-    implied_program_families: list[str]
-    classified_by: str
+    counts_toward_budget: bool  # who pays it in the season read: its fund is on the camp's side (who-pays spec §5)
+    implied_program_families: list[str]  # its fund's program families in the season read (none for a by-request fund)
     note: str
     # Slice 3 PR-B (ask 2). The record's own facts, on every read and write echo:
     needs_group: bool = False  # D100: an outside or incentive source with no reporting group
     who_paid: WhoPaid | None = None  # D88: the camp's own money or another funder's; None while unclassified
-    incentive: bool = False  # D88's per-source flag (aid_sources.incentive); never funder_type
+    incentive: bool = False  # D88's label: its fund's, in the season read (who-pays spec §5)
+    # Who pays it (who-pays spec §5): a fund's key, "not_aid" or "" (undecided); that fund's side in the season read;
+    # and when the payer last changed ("" never).
+    payer: str
+    side: PayerSide
+    decided_at: str
     # The list read only (a PATCH/PUT echo leaves these at their defaults):
-    grantor_name: str = ""  # the mapped grantor's name; "" when none is mapped
+    grantor_name: str = ""  # the name of the outside fund that pays it; "" for none
     lines: int | None = None  # with ?year=: the season's live lines this description classifies now
     amount: float | None = None  # with ?year=: their net, in aid dollars
     last_change: SourceChangeOut | None = None  # the last logged edit; None: never edited in the app
+
+
+class PayerIn(BaseModel):
+    """Who pays a CampMinder line (who-pays spec §5): a live fund's key, "not_aid" (never counted) or "" (undecided).
+    The note is the change's reason, optional; the line keeps it as its last change's note."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    payer: Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)]
+    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)] = ""
 
 
 class AidSourcesResponse(BaseModel):
@@ -348,9 +361,9 @@ class AidSourcesResponse(BaseModel):
 
 class AidSourceUpdate(BaseModel):
     """A staff classification. Only the camp's own aid (camp_fa) may count toward the budget:
-    every outside grant and fund is external to it. full_coverage is NOT here: it is a grantor
-    fact on aid_grantors (owner ruling 2026-09-28), and an unknown field is refused so a stale
-    client can't believe it set one."""
+    every outside grant and fund is external to it. Who pays (side, pays last) is NOT here: it is
+    the fund's season terms (who-pays spec), and an unknown field is refused so a stale client
+    can't believe it set one."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -369,20 +382,6 @@ class AidSourceUpdate(BaseModel):
         if self.counts_toward_budget and not self.counts_as_aid:
             raise ValueError("a source that counts toward the budget must also count as aid")
         return self
-
-
-class SourceGrantorIn(BaseModel):
-    """Names the description's grantor (D58: descriptions map to grantors through aid_sources, the
-    one registry); None unmaps it. Staff data: the config file only seeds new descriptions (D105) and
-    never writes or clears an existing row, so every later change goes through the app."""
-
-    grantor_key: (
-        Annotated[
-            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60, pattern=r"^[a-z][a-z0-9_]*$")
-        ]
-        | None
-    )
-    note: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 
 
 class HouseholdLinkCreate(BaseModel):

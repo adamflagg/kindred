@@ -132,7 +132,6 @@ export const OFFSET_WORDS = {
   not_offset_program: "the program doesn't subtract grants",
   not_received: 'counted once received',
   pays_after_camp_aid: 'pays after camp aid',
-  incentive: 'an incentive: never subtracted',
   not_priced: "can't be priced now",
 } as const satisfies Record<Exclude<NonNullable<ApiAidRequestShare['offsets']>, 'round'>, string>
 

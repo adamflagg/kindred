@@ -22,8 +22,6 @@ from api.schemas.financial_aid_decisions import (
     TodoOut,
 )
 from api.schemas.financial_aid_grants import (
-    GrantorOut,
-    GrantorsResponse,
     GrantRowOut,
     GrantsResponse,
     NeedsCamperOut,
@@ -157,21 +155,6 @@ def _grant(**over: Any) -> GrantRowOut:
     return GrantRowOut(**{**base, **over})
 
 
-def _grantor(key: str, *, full: bool, after: bool = False) -> GrantorOut:
-    return GrantorOut(
-        key=key,
-        name=key,
-        aliases=[],
-        full_coverage=full,
-        covers_canteen="unknown",
-        pays_after_camp_aid=after,
-        eligibility="",
-        contacts="",
-        retired_at="",
-        descriptions=[],
-    )
-
-
 def _grants(**over: Any) -> GrantsResponse:
     base: dict[str, Any] = {
         "year": 2031,
@@ -190,7 +173,6 @@ def _inputs(rows: list[GridRowOut], **over: Any) -> TodayInputs:
         "rows": rows,
         "grants": _grants(),
         "register": [],
-        "grantors": [],
         "draft_sections": None,
         "unclassified": [],
         "today": TODAY,
@@ -370,61 +352,64 @@ def _known(grantor: str, day: date | None, *, txn: int = 9001, request: str = "r
     )
 
 
-def test_a_full_coverage_grant_known_after_the_round_was_posted_asks_to_contact_the_family() -> None:
-    """Main spec §10.3: late full-coverage grants to discuss with the family. A last-dollar grantor (D143) pays
-    after the award by design, so it is never late. The line lists the requests it counts (plan review I4)."""
-    rows = [_row("reqemma00000001", 1000001, _round(1, "posted", posted=1500.0, posted_on=date(2031, 3, 9)))]
+def test_late_grant_warning_covers_every_outside_grant_that_does_not_pay_last() -> None:
+    """Main spec §10.3, widened by who-pays spec §6 (PR 3): every counted outside grant lowers the award unless its
+    fund pays last, so any such grant known (D116: recorded_at) after a round of its request was posted is a late
+    grant to discuss with the family, whatever the funder once said about full coverage. A fund that pays last
+    (D143) pays after the award by design and is never late. The line lists the requests it counts (plan review I4)."""
+    rows = [
+        _row("reqemma00000001", 1000001, _round(1, "posted", posted=1500.0, posted_on=date(2031, 3, 9))),
+        _row("reqliam00000001", 1000002, _round(1, "posted", posted=900.0, posted_on=date(2031, 3, 9))),
+        _row("reqnoah00000001", 1000003, _round(1, "posted", posted=700.0, posted_on=date(2031, 3, 9))),
+    ]
     register = [
-        _known("full_fund", date(2031, 4, 2)),
-        replace(_known("last_dollar_fund", date(2031, 4, 3), txn=9002), pays_after_camp_aid=True),
-        _known("partial_fund", date(2031, 4, 4), txn=9003),
-        _known("full_fund", date(2031, 3, 1), txn=9004),  # known before the lock
+        _known("fund_a", date(2031, 4, 2)),  # an outside fund that once said full coverage
+        _known("fund_b", date(2031, 4, 4), txn=9003, request="reqliam00000001"),  # one that never did
+        replace(_known("fund_c", date(2031, 4, 3), txn=9002, request="reqnoah00000001"), pays_after_camp_aid=True),
+        _known("fund_a", date(2031, 3, 1), txn=9004),  # known before the lock
     ]
-    grantors = [
-        _grantor("full_fund", full=True),
-        _grantor("last_dollar_fund", full=True, after=True),
-        _grantor("partial_fund", full=False),
-    ]
-    out = build_today(_inputs(rows, register=register, grantors=grantors), casework=True, finance=False)
-    line = _line(out.casework, "late_full_coverage")
-    assert (line.families, line.items, line.request_ids) == (1, 1, ["reqemma00000001"])
+    out = build_today(_inputs(rows, register=register), casework=True, finance=False)
+    line = _line(out.casework, "late_outside_grant")
+    assert (line.families, line.items, line.request_ids) == (2, 2, ["reqemma00000001", "reqliam00000001"])
 
 
-def test_late_full_coverage_reads_who_pays_not_the_stamped_funder_type() -> None:
+def test_the_late_grant_warning_reads_who_pays_not_the_stamped_funder_type() -> None:
     """Who-pays spec §7: the late-grant check reads the register row's side and pays-last (its fund's terms this
-    season), never the sync's stamped funder_type or the funder's old pays-last column. The reach is unchanged:
-    an outside grant from a full-coverage funder that doesn't pay last (it widens in a later step). A line stamped
-    with the old incentive type whose fund is outside is an outside grant (spec §8)."""
+    season), never the sync's stamped funder_type. A line stamped with the old incentive type whose fund is outside
+    is an outside grant (spec §8); one whose fund isn't an outside fund this season is none."""
     rows = [_row("reqemma00000001", 1000001, _round(1, "posted", posted=1500.0, posted_on=date(2031, 3, 9)))]
-    stamped_incentive = replace(_known("full_fund", date(2031, 4, 2)), funder_type="incentive", side="outside")
-    out = build_today(
-        _inputs(rows, register=[stamped_incentive], grantors=[_grantor("full_fund", full=True)]),
-        casework=True,
-        finance=False,
-    )
-    assert _line(out.casework, "late_full_coverage").request_ids == ["reqemma00000001"]
-    # The funder's old pays-last column says last-dollar, but its terms this season (the row's) say it doesn't.
-    old_column = build_today(
-        _inputs(
-            rows,
-            register=[_known("full_fund", date(2031, 4, 2))],
-            grantors=[_grantor("full_fund", full=True, after=True)],
-        ),
-        casework=True,
-        finance=False,
-    )
-    assert _line(old_column.casework, "late_full_coverage").items == 1
+    stamped_incentive = replace(_known("fund_a", date(2031, 4, 2)), funder_type="incentive", side="outside")
+    out = build_today(_inputs(rows, register=[stamped_incentive]), casework=True, finance=False)
+    assert _line(out.casework, "late_outside_grant").request_ids == ["reqemma00000001"]
     # Stamped outside, but who pays it isn't an outside fund this season (a commitment whose fund has no terms).
-    undecided = replace(_known("full_fund", date(2031, 4, 2)), side="undecided")
-    none = build_today(
-        _inputs(rows, register=[undecided], grantors=[_grantor("full_fund", full=True)]),
-        casework=True,
-        finance=False,
+    undecided = replace(_known("fund_a", date(2031, 4, 2)), side="undecided")
+    none = build_today(_inputs(rows, register=[undecided]), casework=True, finance=False)
+    assert _line(none.casework, "late_outside_grant").items == 0
+
+
+def test_a_late_grant_on_a_program_the_rules_do_not_offset_is_not_listed() -> None:
+    """The warning exists because a late grant lowers the award. On a request whose program is not in the season's
+    grants.offset_programs (the calculator's not_offset_program case) it can't, so the line leaves it out."""
+    rows = [
+        _row("reqemma00000001", 1000001, _round(1, "posted", posted=1500.0, posted_on=date(2031, 3, 9))),
+        _row(
+            "reqliam00000001",
+            1000002,
+            _round(1, "posted", posted=900.0, posted_on=date(2031, 3, 9)),
+            program_key="staff_kids",
+        ),
+    ]
+    register = [
+        _known("fund_a", date(2031, 4, 2)),
+        _known("fund_a", date(2031, 4, 2), txn=9003, request="reqliam00000001"),
+    ]
+    out = build_today(
+        _inputs(rows, register=register, offset_programs=frozenset({"summer"})), casework=True, finance=False
     )
-    assert _line(none.casework, "late_full_coverage").items == 0
+    assert _line(out.casework, "late_outside_grant").request_ids == ["reqemma00000001"]
 
 
-def test_a_clawed_back_posted_round_is_not_late_full_coverage() -> None:
+def test_a_clawed_back_posted_round_is_not_late_outside_grant() -> None:
     """A round CampMinder reversed counts nowhere (D54), as `_waiting_since` and `_waiting_on_family` already
     treat it: a late full-coverage grant on a request whose only posted round is clawed back is not counted."""
     rows = [
@@ -438,12 +423,11 @@ def test_a_clawed_back_posted_round_is_not_late_full_coverage() -> None:
         _inputs(
             rows,
             register=[_known("full_fund", date(2031, 4, 2))],
-            grantors=[_grantor("full_fund", full=True)],
         ),
         casework=True,
         finance=False,
     )
-    assert _line(out.casework, "late_full_coverage").items == 0
+    assert _line(out.casework, "late_outside_grant").items == 0
 
 
 def test_a_grant_committed_before_the_offer_and_posted_after_it_is_not_late() -> None:
@@ -452,22 +436,22 @@ def test_a_grant_committed_before_the_offer_and_posted_after_it_is_not_late() ->
     rows = [_row("reqemma00000001", 1000001, _round(1, "posted", posted=1500.0, posted_on=date(2031, 3, 9)))]
     committed_first = replace(_known("full_fund", date(2031, 3, 1)), recorded_on="2031-04-02")
     out = build_today(
-        _inputs(rows, register=[committed_first], grantors=[_grantor("full_fund", full=True)]),
+        _inputs(rows, register=[committed_first]),
         casework=True,
         finance=False,
     )
-    assert _line(out.casework, "late_full_coverage").items == 0
+    assert _line(out.casework, "late_outside_grant").items == 0
 
 
 def test_a_grant_with_no_date_never_breaks_today() -> None:
     """Plan review I3: aid_postings.post_date is optional; an undated grant is skipped, never a 500."""
     rows = [_row("reqemma00000001", 1000001, _round(1, "posted", posted=1500.0, posted_on=date(2031, 3, 9)))]
     out = build_today(
-        _inputs(rows, register=[_known("full_fund", None)], grantors=[_grantor("full_fund", full=True)]),
+        _inputs(rows, register=[_known("full_fund", None)]),
         casework=True,
         finance=False,
     )
-    assert _line(out.casework, "late_full_coverage").items == 0
+    assert _line(out.casework, "late_outside_grant").items == 0
 
 
 def test_finance_sees_pending_approval_with_its_amount_and_no_would_change_line() -> None:
@@ -517,13 +501,13 @@ def test_finance_sees_draft_sections_and_new_descriptions() -> None:
     assert [r.code for r in sections.reasons] == ["award_tables", "tiers"]
     sources = _line(out.finance, "sources")
     assert (sources.items, sources.item_kind) == (2, "descriptions")
-    assert [(r.code, r.items) for r in sources.reasons] == [("no_grantor", 1), ("unclassified", 1)]
+    assert [(r.code, r.items) for r in sources.reasons] == [("needs_decision", 2)]
 
 
-def test_today_counts_undecided_lines() -> None:
-    """Who-pays PR 2 moves no Today count. Grants › Needs attention's "unmapped" group now lists the descriptions
-    nobody has decided who pays (who-pays spec §7), which Today already counts as unclassified: such a description
-    counts once, under unclassified, as it did before, and is no "no grantor" item on Finance or Development."""
+def test_today_counts_undecided_lines_once_as_needing_a_decision() -> None:
+    """Who-pays spec §6 (PR 3): "unclassified" becomes "needs a decision". Grants › Needs attention's "unmapped" group
+    and the ledger's unclassified read both list the descriptions nobody has decided who pays, so one description is
+    one item under needs_decision, on Finance and on Development alike."""
     undecided = UnmappedDescriptionOut(
         source_id="src000000000002", description_key="new aid line", description="New Aid Line", lines=2, amount=400.0
     )
@@ -532,9 +516,14 @@ def test_today_counts_undecided_lines() -> None:
     inputs = _inputs([], grants=grants, unclassified=unclassified)
     out = build_today(inputs, casework=False, finance=True, development=True)
     sources = _line(out.finance, "sources")
-    assert (sources.items, [(r.code, r.items) for r in sources.reasons]) == (1, [("unclassified", 1)])
-    no_grantor = _line(out.development, "no_grantor")
-    assert (no_grantor.items, no_grantor.names) == (0, [])
+    assert (sources.items, [(r.code, r.items) for r in sources.reasons]) == (1, [("needs_decision", 1)])
+    decide = _line(out.development, "needs_decision")
+    assert (decide.items, decide.names, decide.links) == (1, ["New Aid Line"], ["row:src000000000002"])
+    # A description listed only by the ledger's unclassified read has no register row: it opens the decide view.
+    only_ledger = _inputs([], unclassified=unclassified)
+    assert _line(
+        build_today(only_ledger, casework=False, finance=False, development=True).development, "needs_decision"
+    ).links == ["show:decide"]
 
 
 def test_finance_sees_requests_waiting_for_approved_rules() -> None:
@@ -563,15 +552,10 @@ class _Grants:
     def __init__(self, grants: GrantsResponse) -> None:
         self.grants = grants
         self.loads = 0
-        self.include_retired: bool | None = None
 
     async def read_with_rows(self, year: int) -> tuple[GrantsResponse, list[Any]]:
         self.loads += 1
         return self.grants, []
-
-    async def list_grantors(self, *, include_retired: bool = False) -> GrantorsResponse:
-        self.include_retired = include_retired
-        return GrantorsResponse(grantors=[])
 
 
 class _Drafts:
@@ -648,15 +632,6 @@ async def test_a_user_with_neither_section_reads_nothing() -> None:
         YEAR, casework=False, finance=False
     )
     assert (out.casework, out.finance, grants.loads) == (None, None, 0)
-
-
-@pytest.mark.asyncio
-async def test_today_reads_retired_grantors_too() -> None:
-    """A retired grantor is hidden from pickers, not from history: Today resolves a grant's grantor through the
-    whole directory, so a grantor retired later still answers for grants that named it."""
-    grants = _Grants(_grants(year=YEAR))
-    await _service(FakeDecisionsStore(), grants, _Drafts(None), _Ledger()).read(YEAR, casework=True, finance=False)
-    assert grants.include_retired is True
 
 
 def test_a_weighted_question_no_applicant_answered_yes_is_a_finance_line() -> None:
@@ -934,7 +909,7 @@ def test_a_line_with_no_clock_names_households_without_days() -> None:
 
 def test_grants_and_count_only_lines_carry_no_next_up() -> None:
     lines = build_today(_inputs([]), casework=True, finance=True)
-    for key in ("grants", "to_place", "late_full_coverage", "duplicates", "to_reverse", "session_not_settled"):
+    for key in ("grants", "to_place", "late_outside_grant", "duplicates", "to_reverse", "session_not_settled"):
         assert _line(lines.casework, key).next_up == []
     for key in ("rules_sections", "sources", "intake", "equity_field_never_true"):
         assert _line(lines.finance, key).next_up == []
@@ -1205,37 +1180,12 @@ def test_stages_are_sent_to_finance_and_registrar_alike() -> None:
     assert build_today(_inputs([]), casework=True, finance=False).stages is not None
 
 
-def _named_grantor(key: str, name: str, *, contacts: str = "", eligibility: str = "", retired: str = "") -> GrantorOut:
-    return _grantor(key, full=False).model_copy(
-        update={"name": name, "contacts": contacts, "eligibility": eligibility, "retired_at": retired}
-    )
-
-
-def test_the_camps_own_fund_is_not_counted_as_a_funder_missing_contact_or_eligibility() -> None:
-    grantors = [_named_grantor("own_aid", "Own Aid"), _named_grantor("riverbend", "Riverbend Community Foundation")]
-    dev = build_today(_inputs([], grantors=grantors), casework=False, finance=False, development=True).development
-    assert _line(dev, "no_contact").names == ["Riverbend Community Foundation"]
-    assert _line(dev, "no_eligibility").names == ["Riverbend Community Foundation"]
-
-
 def test_development_lines_are_funder_upkeep_in_the_fixed_order() -> None:
+    """Who-pays spec §6 (PR 3): funders keep their contacts and eligibility in development's own database (owner,
+    12-07), so Today names no funder missing either; development's upkeep is the lines nobody has decided who pays
+    and the outside funds with no reporting group."""
     lines = build_today(_inputs([]), casework=False, finance=False, development=True).development
-    assert [line.key for line in lines or []] == list(DEVELOPMENT_LINES)
-
-
-def test_funders_missing_a_contact_or_eligibility_are_named_and_retired_ones_are_not() -> None:
-    grantors = [
-        _named_grantor("riverbend", "Riverbend Community Foundation", contacts="", eligibility="need-based"),
-        _named_grantor("northfield", "Northfield Family Foundation", contacts="grants@example.com", eligibility=""),
-        _named_grantor("oldfund", "Old Fund", retired="2030-01-01"),
-    ]
-    dev = build_today(_inputs([], grantors=grantors), casework=False, finance=False, development=True).development
-    assert (_line(dev, "no_contact").items, _line(dev, "no_contact").names) == (1, ["Riverbend Community Foundation"])
-    assert (_line(dev, "no_eligibility").items, _line(dev, "no_eligibility").names) == (
-        1,
-        ["Northfield Family Foundation"],
-    )
-    assert _line(dev, "no_contact").item_kind == "funders"
+    assert [line.key for line in lines or []] == list(DEVELOPMENT_LINES) == ["needs_decision", "needs_group"]
 
 
 def test_descriptions_needing_a_group_or_a_funder_are_named() -> None:
@@ -1254,7 +1204,7 @@ def test_descriptions_needing_a_group_or_a_funder_are_named() -> None:
         _inputs([], grants=grants, needs_group=["Scholarship other"]), casework=False, finance=False, development=True
     ).development
     assert _line(dev, "needs_group").names == ["Scholarship other"]
-    assert _line(dev, "no_grantor").names == ["Outside award spring"]
+    assert _line(dev, "needs_decision").names == ["Outside award spring"]
 
 
 def test_the_development_section_carries_no_family_data() -> None:
@@ -1268,9 +1218,7 @@ def test_the_development_section_carries_no_family_data() -> None:
             camper_name="Emma Johnson",
         )
     ]
-    today = build_today(
-        _inputs(rows, grantors=[_named_grantor("g", "Riverbend")]), casework=False, finance=False, development=True
-    )
+    today = build_today(_inputs(rows), casework=False, finance=False, development=True)
     body = today.model_dump_json()
     for leak in ("1000001", "Johnson", "Emma", "reqemma", "household_cm_id"):
         assert leak not in body, leak
@@ -1767,7 +1715,7 @@ def test_development_descriptions_are_named_as_campminder_writes_them() -> None:
     )
     dev = build_today(inputs, casework=False, finance=False, development=True).development
     assert _line(dev, "needs_group").names == ["Scholarship (other)"]
-    assert _line(dev, "no_grantor").names == ["Outside Award – Spring"]
+    assert _line(dev, "needs_decision").names == ["Outside Award – Spring"]
 
 
 @pytest.mark.asyncio
@@ -1786,12 +1734,8 @@ async def test_today_reads_the_descriptions_campminder_names_for_development() -
 
 
 def test_development_chips_open_their_own_funders_row() -> None:
-    """Audit X5 (spec §5.5: "Money › Funders filtered to that funder"): each name carries where it opens, a funder by
-    its key and a description by its record, in the names' order."""
-    grantors = [
-        _named_grantor("riverbend", "Riverbend Community Foundation"),
-        _named_grantor("alder", "Alder Trust"),
-    ]
+    """Audit X5 (spec §5.5: "Money › Funders filtered to that funder"): each description carries where it opens, its
+    record on Money › Funders, in the names' order."""
     grants = _grants(
         unmapped=[
             UnmappedDescriptionOut(
@@ -1801,20 +1745,26 @@ def test_development_chips_open_their_own_funders_row() -> None:
     )
     inputs = _inputs(
         [],
-        grantors=grantors,
         grants=grants,
         needs_group=["scholarship other"],
         descriptions={"scholarship other": "Scholarship (other)"},
         source_ids={"scholarship other": "src2"},
     )
     dev = build_today(inputs, casework=False, finance=False, development=True).development
-    contact = _line(dev, "no_contact")
-    assert list(zip(contact.names, contact.links, strict=True)) == [
-        ("Alder Trust", "funder:alder"),
-        ("Riverbend Community Foundation", "funder:riverbend"),
-    ]
-    assert _line(dev, "no_grantor").links == ["row:src1"]
+    assert _line(dev, "needs_decision").links == ["row:src1"]
     assert _line(dev, "needs_group").links == ["row:src2"]
+
+
+def test_an_undecided_description_with_no_sources_record_opens_the_decide_view() -> None:
+    """A register line whose description aid_sources has no record yet (source_id "") has no row to open on Money ›
+    Funders: it opens the decide view, as a ledger-only description does, never an empty `row:`."""
+    grants = _grants(
+        unmapped=[
+            UnmappedDescriptionOut(source_id="", description_key="outside award", description="", lines=1, amount=10.0)
+        ]
+    )
+    dev = build_today(_inputs([], grants=grants), casework=False, finance=False, development=True).development
+    assert _line(dev, "needs_decision").links == ["show:decide"]
 
 
 # --- Owner ruling 20 (2026-10-11): a season whose posts carry no post date at all ---------------------------------

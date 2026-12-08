@@ -366,12 +366,14 @@ describe('slice 3: what a Money or Grants write moves (spec §10; the invalidati
   const keysOf = (spy: ReturnType<typeof vi.fn>) =>
     spy.mock.calls.map(([args]) => (args as { queryKey: unknown[] }).queryKey)
 
-  it('refreshes the sources registry and the grantor directory for a registry write, last', () => {
+  it('refreshes the sources registry, the grantor directory and the funds for a registry write, last', () => {
+    // Who-pays spec §5: Money › Funders reads the funds and their season terms, which a registry write moves too.
     const invalidateQueries = vi.fn()
     void invalidateAidMoneyQueries({ invalidateQueries }, { registry: true })
-    expect(keysOf(invalidateQueries).slice(-2)).toEqual([
+    expect(keysOf(invalidateQueries).slice(-3)).toEqual([
       ['financial-aid', 'sources'],
       ['financial-aid', 'grantors'],
+      ['financial-aid', 'funds'],
     ])
   })
 

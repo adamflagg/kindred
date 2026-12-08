@@ -49,7 +49,6 @@ from api.services.financial_aid_ledger_service import (
 from api.services.financial_aid_reported_recipients_repository import ReportedRecipientsRepository, StoredRecipient
 from api.services.financial_aid_repository import FinancialAidRepository
 from api.services.lodging_cache import cached_by_year
-from api.services.lodging_cache_warm import current_season_year
 from api.services.pb_read import pb_read
 from api.utils.pb_filters import pb_escape
 from bunking.financial_aid.change_log import AidOperationResult, AidWrite, commit_aid_writes, race_conflict
@@ -119,20 +118,20 @@ class PersonRecord:
 
 @dataclass(frozen=True)
 class SourceRecord:
-    """One aid_sources row: the description and its name, and the line's OLD classification fields. Who pays it, and
-    what that fund is in a season (side, incentive label, program families), are the who-pays rule's
-    (`DevelopmentRepository.payer_index`); the old fields are read only by Set a Group's line write and its dual write
-    of the fund's terms (who-pays PR 1), until PR 4 drops them."""
+    """One aid_sources row: the description and its name. Who pays it, and what that fund is in a season (side,
+    incentive label, program families), are the who-pays rule's (`DevelopmentRepository.payer_index`). The other
+    fields are the OLD classification, which production never reads or sets (who-pays PR 3): the test fakes still
+    build a payer from them by the backfill's rule. PR 4 drops them with the columns."""
 
     id: str
     description_key: str
     source_name: str
-    funder_type: str
-    incentive: bool
-    implied_program_families: tuple[str, ...]
-    grantor_key: str = ""  # aid_sources.grantor_key: the description's funder in the grantor directory ("" = none)
-    counts_as_aid: bool = True  # aid_sources.counts_as_aid: with grantor_key, whether the line pays through its fund
-    source_family: str = ""  # aid_sources.source_family: which aid form question (if any) the line's fund answers
+    funder_type: str = ""
+    incentive: bool = False
+    implied_program_families: tuple[str, ...] = ()
+    grantor_key: str = ""
+    counts_as_aid: bool = True
+    source_family: str = ""
 
 
 def _day(value: Any) -> date | None:
@@ -173,17 +172,10 @@ def person_record(record: Any) -> PersonRecord:
 
 
 def source_record(record: Any) -> SourceRecord:
-    families = getattr(record, "implied_program_families", None) or []
     return SourceRecord(
         id=str(record.id),
         description_key=str(getattr(record, "description_key", "") or ""),
         source_name=str(getattr(record, "source_name", "") or "") or str(getattr(record, "description", "") or ""),
-        funder_type=str(getattr(record, "funder_type", "") or ""),
-        incentive=bool(getattr(record, "incentive", False)),
-        implied_program_families=tuple(sorted(str(f) for f in families)),
-        grantor_key=str(getattr(record, "grantor_key", "") or ""),
-        counts_as_aid=bool(getattr(record, "counts_as_aid", False)),
-        source_family=str(getattr(record, "source_family", "") or ""),
     )
 
 
@@ -323,14 +315,6 @@ class DevelopmentRepository:
     async def grantors(self) -> list[GrantorRecord]:
         return [grantor_record(row) for row in await self._aid.fetch_grantors()]
 
-    async def fund_terms(self) -> list[Any]:
-        """Every aid_fund_terms record (who-pays spec §5): a Set a Group edit keeps its fund's season terms in step."""
-        return await self._aid.fetch_fund_terms()
-
-    async def current_season(self) -> int:
-        """The current season: a terms edit to an earlier season pins the later ones up to here."""
-        return await current_season_year(self.pb)
-
     async def report_columns(self, report: str) -> StoredColumns:
         rows: list[Any] = await pb_read(
             self.pb.collection(AID_REPORT_DEFINITIONS).get_full_list,
@@ -346,10 +330,6 @@ class DevelopmentRepository:
             if isinstance(c, dict) and "season" in c and "as_of" in c
         )
         return StoredColumns(str(rows[0].id), pairs)
-
-    async def source(self, source_id: str) -> SourceRecord | None:
-        row = await self._aid.get_source(source_id)
-        return source_record(row) if row is not None else None
 
     async def reported_recipients(self, year: int) -> list[StoredRecipient]:
         """A past season's Campership sheet, as loaded (owner ruling 2026-10-16): its summer age lines' only source."""

@@ -52,6 +52,13 @@ describe('csType aliases slice 1 (spec §1.1)', () => {
     expect(cs.CS_PANEL_HEAD).not.toContain('uppercase')
   })
 
+  // Money › Funders' section captions (mock money-funders-reorg tr.cap): CS_PHEAD's head at 800, inside a grid.
+  it('CS_CAPTION is the mock tr.cap: 11/15, 800, .05em, uppercase', () => {
+    expect(cs.CS_CAPTION).toBe(
+      'text-muted-foreground text-[11px] leading-[15px] font-extrabold tracking-[.05em] uppercase'
+    )
+  })
+
   // ux3 to-place-4: the opened row's meta is the mock's .cf-pmeta, 12.5/18 (CS_PMETA stays 12px for the rest).
   it('CS_POPEN_META is 12.5/18 muted', () => {
     expect(cs.CS_POPEN_META).toBe('text-muted-foreground text-[12.5px] leading-[18px]')

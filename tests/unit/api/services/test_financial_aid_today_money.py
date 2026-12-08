@@ -101,9 +101,9 @@ def test_finance_sees_an_outside_source_that_needs_a_group() -> None:
     sources = _line(out.finance, "sources")
     assert [(r.code, r.families, r.items) for r in sources.reasons] == [
         ("needs_group", None, 2),
-        ("no_grantor", None, 1),
+        ("needs_decision", None, 1),
     ]
-    assert sources.items == 2  # the regional grant names no grantor AND needs a group: one description, counted once
+    assert sources.items == 2  # the regional grant needs a decision AND a group: one description, counted once
 
 
 @pytest.mark.asyncio
