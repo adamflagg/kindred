@@ -1510,6 +1510,130 @@ class TestAdultRegOnFamilyBoard:
         # weekend's entry adds none.
         assert [c.args for c in repo.fetch_adult_reg_attendees.await_args_list] == [(2026, 1000001)] * 2
 
+    # -- Housing needs: an Adult Reg adult's OWN person-level answers ------
+
+    @pytest.mark.asyncio
+    async def test_lone_adult_reg_card_carries_its_own_needs(self) -> None:
+        repo = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_households={"hh_9": _household("hh_9", 2000009, "The Chen Family")},
+            fetch_adult_reg_attendees=[_adult_reg(1000060, "Olivia", "Chen", "hh_9", 2000009)],
+            fetch_adult_need_values=[
+                _need_value(1000060, ADULT_BATHROOM, "Yes"),
+                _need_value(1000060, HOUSING_ACCOMODATION, "Yes"),
+                _need_value(1000060, ADULT_OPT_OUT, OPT_OUT_MANDATORY),
+                # Someone else's answer never lands on this card.
+                _need_value(1000099, ADULT_CPAP, "Yes"),
+            ],
+        )
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+
+        flags = roster.parties[0].flags
+        assert flags.needs_private_bathroom is True
+        assert flags.needs_accommodation is True
+        assert flags.accommodation_is_mandatory is True
+        assert flags.needs_power is False
+        repo.fetch_adult_need_values.assert_awaited_once_with(2026)
+
+    @pytest.mark.asyncio
+    async def test_adults_only_household_card_ors_its_members_needs(self) -> None:
+        repo = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_households={"hh_7": _household("hh_7", 2000007, "The Garcia Family")},
+            fetch_adult_reg_attendees=[
+                _adult_reg(1000071, "Samuel", "Garcia", "hh_7", 2000007),
+                _adult_reg(1000070, "Emma", "Garcia", "hh_7", 2000007),
+            ],
+            fetch_adult_need_values=[
+                _need_value(1000070, ADULT_BATHROOM, "Yes"),
+                _need_value(1000071, ADULT_CPAP, "Yes"),
+                _need_value(1000071, ADULT_BATHROOM, "No"),
+                _need_value(1000071, HOUSING_ACCOMODATION, "Yes"),
+                _need_value(1000071, ADULT_OPT_OUT, OPT_OUT_MANDATORY),
+            ],
+        )
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+
+        party = roster.parties[0]
+        assert party.grain == "household"
+        # Emma's Yes is not cleared by Samuel's No.
+        assert party.flags.needs_private_bathroom is True
+        assert party.flags.needs_power is True
+        assert party.flags.needs_accommodation is True
+        assert party.flags.accommodation_is_mandatory is True
+
+    @pytest.mark.asyncio
+    async def test_joined_adult_needs_or_into_the_family_card(self) -> None:
+        repo = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_households={"hh_1": _household()},
+            fetch_attendees_for_session=[_child()],
+            fetch_family_camp_adults={"hh_1": [_adult(1, "Olivia Johnson")]},
+            fetch_family_camp_registrations={
+                "hh_1": _rec(needs_power=True, needs_fridge=True, accommodation_is_mandatory=False),
+            },
+            fetch_adult_reg_attendees=[_adult_reg(1000050, "Samuel", "Johnson", "hh_1", 2000001)],
+            fetch_adult_need_values=[
+                _need_value(1000050, ADULT_BATHROOM, "Yes"),
+                # The adult says no power need; the family's Yes stays.
+                _need_value(1000050, ADULT_CPAP, "No"),
+                _need_value(1000050, HOUSING_ACCOMODATION, "Yes"),
+                _need_value(1000050, ADULT_OPT_OUT, OPT_OUT_MANDATORY),
+            ],
+        )
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+
+        flags = roster.parties[0].flags
+        assert flags.needs_power is True
+        assert flags.needs_fridge is True
+        assert flags.needs_private_bathroom is True
+        assert flags.needs_accommodation is True
+        assert flags.accommodation_is_mandatory is True
+
+    @pytest.mark.asyncio
+    async def test_joined_adult_with_no_answers_leaves_the_family_flags_alone(self) -> None:
+        repo = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_households={"hh_1": _household()},
+            fetch_attendees_for_session=[_child()],
+            fetch_family_camp_registrations={"hh_1": _rec(needs_power=True)},
+            fetch_adult_reg_attendees=[_adult_reg(1000050, "Samuel", "Johnson", "hh_1", 2000001)],
+        )
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+
+        flags = roster.parties[0].flags
+        assert flags.needs_power is True
+        assert flags.needs_private_bathroom is False
+
+    @pytest.mark.asyncio
+    async def test_family_weekend_without_adult_reg_never_reads_need_answers(self) -> None:
+        repo = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_households={"hh_1": _household()},
+            fetch_attendees_for_session=[_child()],
+        )
+
+        await LodgingRosterService(repo).build_roster(2026, 1000001)
+
+        repo.fetch_adult_need_values.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_summary_never_reads_need_answers(self) -> None:
+        repo = _repo(
+            fetch_weekend_sessions=[FAMILY_SESSION],
+            fetch_session=FAMILY_SESSION,
+            fetch_households={"hh_9": _household("hh_9", 2000009, "The Chen Family")},
+            fetch_adult_reg_attendees=[_adult_reg(1000060, "Olivia", "Chen", "hh_9", 2000009)],
+        )
+
+        await LodgingRosterService(repo).build_summary(2026)
+
+        repo.fetch_adult_need_values.assert_not_awaited()
+
 
 class TestAdultWeekendParties:
     @pytest.mark.asyncio

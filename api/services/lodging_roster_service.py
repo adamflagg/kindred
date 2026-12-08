@@ -354,6 +354,21 @@ def _consumes_a_bed(child: Any, session_start: date | None) -> bool:
 UNDER_TWO_MONTHS = 24
 
 
+def _or_flags(*summaries: AccessibilityFlagSummary) -> AccessibilityFlagSummary:
+    """Fold flag summaries into one, every field an OR (OD-52).
+
+    One party sleeping several people's answers: any of them raising a need
+    raises it for the card, and no answer can clear another's -- the same
+    blocker-wins rule `adult_need_flags` applies within one guest. Every field
+    on the summary is a boolean, so this needs no per-field list to drift.
+    """
+    merged: dict[str, bool] = {}
+    for summary in summaries:
+        for field, value in summary.model_dump().items():
+            merged[field] = merged.get(field, False) or bool(value)
+    return AccessibilityFlagSummary(**merged)
+
+
 def _has_child_under_two(children: list[Any], session_start: date | None) -> bool:
     """Whether ANY child is under 24 months at session start.
 
@@ -2589,6 +2604,18 @@ class LodgingRosterService:
             merges_task = tg.create_task(self.repository.fetch_slot_merges(year, session_cm_id, scenario))
 
         adult_reg_attendees = adult_reg_task.result() if adult_reg_task is not None else []
+        flags_by_person: dict[int, AccessibilityFlagSummary] = {}
+        if adult_needs_task is not None:
+            flags_by_person = adult_need_flags_by_person(adult_needs_task.result())
+        elif adult_reg_attendees:
+            # OD-52: an Adult Reg adult answers the same person-level need
+            # questions an adult-weekend guest does, so a family board that has
+            # any reads them too. AFTER the TaskGroup, because only the Adult
+            # Reg read says whether there is anyone to read them for, and a
+            # family weekend without one pays nothing. Cached per year, shared
+            # with the adult boards. Absent from `build_summary`: no count
+            # reads a flag.
+            flags_by_person = adult_need_flags_by_person(await self.repository.fetch_adult_need_values(year))
         households = await self._resolve_households(
             session_type, [*attendees_task.result(), *adult_reg_attendees], households_task.result()
         )
@@ -2736,9 +2763,7 @@ class LodgingRosterService:
                 if adult_values_task is not None and adult_weekends_task is not None
                 else {}
             ),
-            flags_by_person=(
-                adult_need_flags_by_person(adult_needs_task.result()) if adult_needs_task is not None else {}
-            ),
+            flags_by_person=flags_by_person,
             adults_by_household=adults_task.result(),
             registrations=registrations_task.result(),
             adult_reg_attendees=adult_reg_attendees,
@@ -2766,7 +2791,8 @@ class LodgingRosterService:
         `build_roster` makes SIXTEEN reads (fourteen concurrent tasks issuing
         fifteen reads -- `_housing_names` is one task making two -- plus
         `fetch_session` alone before them; a family weekend adds one more,
-        OD-52's Adult Reg attendees), of which TEN are constant across
+        OD-52's Adult Reg attendees, and a second -- their need answers, after
+        the group -- only when it has any), of which TEN are constant across
         every weekend of the year. EIGHT of the ten are year-scoped: the unit
         registry, households, the prior-household set, family-camp adults,
         registrations, the unresolved-alias count, last year's cabins
@@ -3687,6 +3713,7 @@ class LodgingRosterService:
             placement_by_household=placement_by_household,
             placement_by_person=placement_by_person,
             adult_reg_attendees=adult_reg_attendees,
+            adult_reg_flags=flags_by_person or {},
             bathroom_index=unit_index,
         )
 
@@ -3822,6 +3849,7 @@ class LodgingRosterService:
         placement_by_person: dict[int, _Placement],
         adult_reg_attendees: list[Any],
         bathroom_index: _BathroomIndex,
+        adult_reg_flags: Mapping[int, AccessibilityFlagSummary] | None = None,
     ) -> list[RosterParty]:
         if session_start is None:
             # SAY IT. The keyword above is required rather than defaulted so a
@@ -3933,6 +3961,7 @@ class LodgingRosterService:
                 placement_by_household=placement_by_household,
                 placement_by_person=placement_by_person,
                 bathroom_index=bathroom_index,
+                flags_by_person=adult_reg_flags or {},
             )
         )
         parties.sort(key=lambda p: (p.sort_name.casefold(), p.display_name.casefold()))
@@ -3950,6 +3979,7 @@ class LodgingRosterService:
         placement_by_household: dict[int, _Placement],
         placement_by_person: dict[int, _Placement],
         bathroom_index: _BathroomIndex,
+        flags_by_person: Mapping[int, AccessibilityFlagSummary],
     ) -> list[RosterParty]:
         """OD-52: put the paired Adult Reg adults on the board.
 
@@ -3957,6 +3987,11 @@ class LodgingRosterService:
         party (mutated in place, bed counted). Everyone else becomes an OWN
         card, which is returned. Adult Reg asks no share question, so own
         cards carry `not_asked`.
+
+        NEEDS are the adult's OWN person-level answers (`flags_by_person`, the
+        adult-weekend read), never a household registration row. A joined
+        adult's needs OR into the family card's -- an answer can add a need,
+        never clear one -- and an adults-only card is the OR of its members.
         """
         adult_reg_people: list[tuple[Any, int]] = []
         seen: set[int] = set()
@@ -4002,6 +4037,8 @@ class LodgingRosterService:
                         )
                     )
                     family_party.party_size += 1
+                if person_cm_id in flags_by_person:
+                    family_party.flags = _or_flags(family_party.flags, flags_by_person[person_cm_id])
             elif household_pb_id:
                 leftover_by_household.setdefault(household_pb_id, []).append((person, person_cm_id))
             else:
@@ -4043,6 +4080,7 @@ class LodgingRosterService:
                     is_returning=household_cm_id in prior_cm_ids,
                     last_year_cabin=last_year_cabins.get(household_cm_id, ""),
                     share=ShareRequestSummary(eligibility="not_asked"),
+                    flags=_or_flags(*(flags_by_person.get(cm_id, AccessibilityFlagSummary()) for _, cm_id in group)),
                 )
             )
 
@@ -4069,6 +4107,7 @@ class LodgingRosterService:
                     is_returning=household_cm_id in prior_cm_ids,
                     last_year_cabin=last_year_cabins.get(household_cm_id, ""),
                     share=ShareRequestSummary(eligibility="not_asked"),
+                    flags=flags_by_person.get(person_cm_id, AccessibilityFlagSummary()),
                 )
             )
         return own
