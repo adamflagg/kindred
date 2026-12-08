@@ -56,6 +56,27 @@ pytestmark = pytest.mark.asyncio
 NOW = datetime(2027, 4, 1, 17, 0, tzinfo=UTC)
 EMMA, LIAM = 1000011, 1000021
 REGIONAL = FixtureSource("src000000000001", "regional grant", "Regional Camp Fund", "outside", False, ("summer",))
+# A funder with no program families: it needs a group (D100), so a line nobody placed is in no group.
+VALLEY = FixtureSource("src000000000003", "valley grant", "Valley Grant", "outside", False, ())
+VALLEY_INCENTIVE = FixtureSource("src000000000004", "valley incentive", "Valley Incentive", "outside", True, ())
+# A funder paying for two reporting groups (summer is camp_pool, bmitzvah is bmitzvah_pool).
+OFF_POOL = FixtureSource("src000000000006", "off pool grant", "Off Pool Fund", "outside", False, ("family_school",))
+TWO_GROUPS = FixtureSource(
+    "src000000000005", "two groups grant", "Two Groups Fund", "outside", False, ("summer", "bmitzvah")
+)
+
+
+def _no_group_line(amount: str) -> RegisterRow:
+    """An unplaced household line of the Valley Grant, which needs a group: money in no group."""
+    return replace(
+        grant_row("reqemma00000001", amount, on_request=False),
+        source_key="valley grant",
+        person_cm_id=0,
+        session_cm_id=0,
+        program_family="",
+        camper_basis="none",
+        counts=False,
+    )
 
 
 def _development(**change: Any) -> FakeDevelopmentStore:
@@ -155,15 +176,8 @@ async def test_outside_money_leaves_out_reversed_lines_and_unposted_commitments(
 
 async def test_the_every_group_average_award_includes_money_in_no_group() -> None:
     """D158: every-group average = (all money, the money no group holds too) / all awards."""
-    line = replace(
-        grant_row("reqemma00000001", "300", on_request=False),
-        person_cm_id=0,
-        session_cm_id=0,
-        program_family="other",
-        camper_basis="none",
-        counts=False,
-    )
-    out = await _service(_development(), register=[line]).development(YEAR)
+    line = _no_group_line("300")
+    out = await _service(_development(source_rows=[REGIONAL, VALLEY]), register=[line]).development(YEAR)
     assert _row(out, "average_award", None).values == [900.0]  # (1,500 + 300) / 2 awards
     assert _row(out, "average_award", "camp_pool").values == [1500.0]  # the group's own, without the 300
 
@@ -527,19 +541,137 @@ async def test_family_school_is_not_a_camper_program_even_where_a_program_claims
 
 
 async def test_a_grant_no_group_holds_is_in_the_total_and_its_own_row() -> None:
-    """D100's "needs a group": all money (D87), never dropped; shown as money in no group."""
-    line = replace(
-        grant_row("reqemma00000001", "300", on_request=False),
-        person_cm_id=0,
-        session_cm_id=0,
-        program_family="other",
-        camper_basis="none",
-        counts=False,
+    """D100's "needs a group": a funder with no program families gives an unplaced line no group. All money (D87),
+    never dropped; shown as money in no group, and its source line says the funder needs a group."""
+    out = await _service(_development(source_rows=[REGIONAL, VALLEY]), register=[_no_group_line("300")]).development(
+        YEAR
     )
-    out = await _service(_development(), register=[line]).development(YEAR)
     assert _row(out, "not_in_group_amount", None).values == [300.0]
     assert _row(out, "total_awards", None).values == [1800.0]
     assert _row(out, "total_awards", "camp_pool").values == [1500.0]
+    valley = next(s for s in out.sources if s.name == "Valley Grant")
+    assert (valley.group, valley.needs_group, valley.several_groups) == (NOT_REPORTED, True, False)
+
+
+# --- an unplaced line takes its funder's group (owner ruling 2026-12-08) --------------------------------------------
+# "using the funders program vs the applied line item program SHOULD match in lieu of it being put on a specific
+# child/parent/family with a specific target program which lives in one of the groups anyway, this would just slot in
+# the ones that are currently inappropriately hidden."
+
+
+def _household_line(amount: str, *, source: str = "regional grant", household: int = 1000002) -> RegisterRow:
+    """A line CampMinder posted to the household that nobody has placed: no camper, no session, no family."""
+    return replace(
+        grant_row("", amount, on_request=False),
+        source_key=source,
+        household_cm_id=household,
+        person_cm_id=0,
+        session_cm_id=0,
+        program_family="",
+        camper_basis="none",
+        counts=False,
+    )
+
+
+async def test_an_unplaced_household_line_of_a_one_group_funder_lands_in_that_group_as_household_level() -> None:
+    """Liam's household got 300 from a summer funder, on no camper: it counts in Camp's money and families, and as
+    household-level, never as a recipient (Kindred invents no camper)."""
+    out = await _service(_development(), register=[_household_line("300")]).development(YEAR)
+    assert _row(out, "total_awards", "camp_pool").values == [1800.0]
+    assert _row(out, "outside_awards", "camp_pool").values == [300.0]
+    assert _row(out, "household_level_lines", "camp_pool").values == [1.0]
+    assert _row(out, "household_level_amount", "camp_pool").values == [300.0]
+    assert _row(out, "families", "camp_pool").values == [2.0]  # Emma's and Liam's households
+    assert _row(out, "recipients", "camp_pool").values == [1.0]  # Emma only: no camper is made up for the line
+    assert _row(out, "not_in_group_amount", None).values == [0.0]
+    regional = next(s for s in out.sources if s.name == "Regional Camp Fund")
+    assert (regional.group, regional.needs_group, regional.several_groups) == ("camp_pool", False, False)
+
+
+async def test_a_placed_line_keeps_its_placements_group_when_its_funders_group_differs() -> None:
+    """A placement wins: a summer funder's line placed on the B*Mitzvah program stays in B*Mitzvah's group."""
+    store = report_season()
+    development = _development(
+        registrations=[went(EMMA, 1000001), went(BMITZVAH_KID, BMITZVAH_HOME, 1000301, session_type="bmitzvah")]
+    )
+    placed = replace(_bmitzvah_grant(1000301), session_cm_id=0)  # family only: the register's placement
+    out = await _service(development, register=[placed], store=store).development(YEAR)
+    assert _row(out, "total_awards", "bmitzvah_pool").values == [400.0]
+    assert _row(out, "total_awards", "camp_pool").values == [1500.0]
+
+
+async def test_a_line_placed_on_a_program_in_no_pool_stays_in_no_group_not_its_funders() -> None:
+    """A placement wins even when its program is in no pool: a summer funder's line staff placed on Emma's Family
+    School program (no session named) stays in no group, as it would on a Family School session. Only a line that
+    names no program at all takes its funder's group; Emma attended Camp too, and is not made Camp's recipient for it."""
+    placed = replace(grant_row("", "300", on_request=False), session_cm_id=0, program_family="family_school")
+    out = await _service(_development(), register=[placed]).development(YEAR)
+    assert _row(out, "not_in_group_amount", None).values == [300.0]
+    assert _row(out, "outside_awards", "camp_pool").values == [0.0]
+    assert _row(out, "total_awards", None).values == [1800.0]
+
+
+async def test_a_funder_whose_programs_reach_no_group_this_season_still_needs_a_group() -> None:
+    """A funder whose only program is in no pool this season (Family School) has no group to give an unplaced line, so
+    the line stays in no group and its source line says the funder needs a group, not a muted "no group" (scan of
+    #3446)."""
+    development = _development(source_rows=[REGIONAL, OFF_POOL])
+    out = await _service(development, register=[_household_line("300", source="off pool grant")]).development(YEAR)
+    assert _row(out, "not_in_group_amount", None).values == [300.0]
+    line = next(s for s in out.sources if s.name == "Off Pool Fund")
+    assert (line.group, line.needs_group, line.several_groups) == (NOT_REPORTED, True, False)
+
+
+async def test_a_line_naming_a_camper_but_no_program_takes_its_funders_group_and_credits_that_camper() -> None:
+    """Owner 2026-12-08 (scan of #3446, point 1): a line on Liam with no session or program takes its funder's group;
+    Liam attended that group, so the money is his: he is a recipient, and the line is not household-level."""
+    on_liam = replace(_household_line("300"), person_cm_id=LIAM, camper_basis="ledger")
+    out = await _service(_development(), register=[on_liam]).development(YEAR)
+    assert _row(out, "outside_awards", "camp_pool").values == [300.0]
+    assert _row(out, "household_level_lines", "camp_pool").values == [0.0]
+    assert _row(out, "recipients", "camp_pool").values == [2.0]  # Emma, and Liam for this line
+    assert _row(out, "not_in_group_amount", None).values == [0.0]
+
+
+async def test_a_two_group_funders_unplaced_line_stays_in_no_group() -> None:
+    """D100: a funder paying for two groups can't say which one an unplaced line is; it stays in no group, and its
+    source line says why (several groups, not "needs a group")."""
+    development = _development(
+        source_rows=[REGIONAL, TWO_GROUPS],
+        registrations=[went(EMMA, 1000001), went(LIAM, 1000002)],
+    )
+    out = await _service(development, register=[_household_line("300", source="two groups grant")]).development(YEAR)
+    assert _row(out, "not_in_group_amount", None).values == [300.0]
+    assert _row(out, "total_awards", "camp_pool").values == [1500.0]
+    line = next(s for s in out.sources if s.name == "Two Groups Fund")
+    assert (line.group, line.needs_group, line.several_groups) == (NOT_REPORTED, False, True)
+
+
+async def test_incentive_money_in_no_group_reaches_the_every_group_incentive_line() -> None:
+    """ "Of which incentive grants" reconciles with the incentive money by source: an incentive funder with no group
+    still counts in the every-group line, and in no group's own row."""
+    development = _development(source_rows=[REGIONAL, VALLEY_INCENTIVE])
+    out = await _service(development, register=[_household_line("250", source="valley incentive")]).development(YEAR)
+    assert _row(out, "incentive_awards", None).values == [250.0]
+    assert _row(out, "incentive_awards", "camp_pool").values == [0.0]
+    assert _row(out, "not_in_group_amount", None).values == [250.0]
+    by_source = sum(s.amount for s in out.sources if s.incentive)
+    assert by_source == 250.0
+
+
+async def test_a_funder_grouped_line_whose_household_attended_another_group_only_stays_in_no_group() -> None:
+    """The guard: a summer funder's unplaced line on a household that attended only B*Mitzvah keeps its money in no
+    group (in the totals and the families) instead of dropping it."""
+    development = _development(
+        registrations=[went(EMMA, 1000001), went(BMITZVAH_KID, BMITZVAH_HOME, 1000301, session_type="bmitzvah")]
+    )
+    out = await _service(development, register=[_household_line("400", household=BMITZVAH_HOME)]).development(YEAR)
+    assert _row(out, "not_in_group_amount", None).values == [400.0]
+    assert _row(out, "total_awards", "camp_pool").values == [1500.0]
+    assert _row(out, "total_awards", "bmitzvah_pool").values == [0.0]
+    assert _row(out, "total_awards", None).values == [1900.0]
+    regional = next(s for s in out.sources if s.group == NOT_REPORTED)
+    assert (regional.needs_group, regional.several_groups) == (False, False)  # its funder has one group
 
 
 async def test_typed_summer_lines_reach_their_rows() -> None:
@@ -594,14 +726,7 @@ async def test_the_average_award_is_all_money_over_the_number_of_awards_and_says
 async def test_every_average_award_rounds_a_half_cent_up_as_the_group_rows_do() -> None:
     """§9.7's rule (facts.average, ROUND_HALF_UP) on every average row: the every-group total and a typed column's,
     not only a group's. 1,500.01 / 2 awards and 1,000.01 / 2 land on a half cent."""
-    line = replace(
-        grant_row("reqemma00000001", "0.01", on_request=False),
-        person_cm_id=0,
-        session_cm_id=0,
-        program_family="other",
-        camper_basis="none",
-        counts=False,
-    )
+    line = _no_group_line("0.01")
     history = FakeReportsStore()
     for metric, value in (("total_awards", "1000.01"), ("awards", "2")):
         history.seed(
@@ -609,7 +734,7 @@ async def test_every_average_award_rounds_a_half_cent_up_as_the_group_rows_do() 
                 2025, "development", metric, "camp_pool", 0, 0, "season_end", date(2025, 9, 29), Decimal(value)
             )
         )
-    out = await _service(_development(), history, register=[line]).development(YEAR)
+    out = await _service(_development(source_rows=[REGIONAL, VALLEY]), history, register=[line]).development(YEAR)
     assert _row(out, "average_award", None).values[-1] == 750.01  # (1,500 + 0.01) / 2, the P column
     assert _row(out, "average_award", "camp_pool").values[0] == 500.01  # the typed 2025 pair
 
@@ -1032,7 +1157,13 @@ async def test_the_money_lines_follow_the_approved_mock_in_order_and_words() -> 
         ("camp_awards", "this camp's awards (awarded = Posted)"),
         ("outside_awards", "outside grants, every funder"),
         ("incentive_awards", "of which incentive grants"),
-        ("not_in_group_amount", "Money in no group (a source that needs a group, a program in no pool, other)"),
+        # Owner ruling 2026-12-08: an unplaced line takes its funder's group, so what stays is the money no group can
+        # claim: a funder with no group or several, a family outside its funder's group, a session in no pool.
+        (
+            "not_in_group_amount",
+            "Money in no group (a funder with no group or several, a family outside its funder's group, "
+            "a session in no pool)",
+        ),
         ("not_in_group_awards", "Grants/Awards in no group"),
         ("awards", "Grants/Awards"),
         ("average_award", "Average award = Total Awards Granted ÷ Grants/Awards"),

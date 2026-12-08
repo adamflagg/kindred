@@ -16,7 +16,7 @@ from api.services.financial_aid_grants_register import RegisterRow
 from api.services.financial_aid_reports_service import ReportsRefusedError
 from bunking.financial_aid.reports.zips import NO_ZIP, HouseholdAddress
 from tests.unit.api.services.decisions_fakes import FakeRules, approved, grant_row
-from tests.unit.api.services.development_fakes import FakeDevelopmentStore, went
+from tests.unit.api.services.development_fakes import FakeDevelopmentStore, FixtureSource, went
 from tests.unit.api.services.financial_aid_fakes import SESSIONS, YEAR, intake_rules
 from tests.unit.api.services.reports_fakes import FakeReportsStore, report_season
 from tests.unit.bunking.financial_aid.fixtures import with_lever
@@ -191,3 +191,17 @@ async def test_a_group_does_not_carry_another_groups_dollars() -> None:
     out = await _service(_development()).zip_codes(YEAR, "bmitzvah_pool")
     assert out.with_aid is not None
     assert out.with_aid.total.dollars == 0.0
+
+
+async def test_an_unplaced_household_line_of_a_one_group_funder_is_in_that_groups_zip_dollars() -> None:
+    """Owner ruling 2026-12-08: a household line nobody placed takes its funder's one group, so the ZIP read's "with
+    aid" table picks its dollars up in that group (it sums grouped money only), on the household."""
+    summer_fund = FixtureSource(
+        "src000000000001", "regional grant", "Regional Camp Fund", "outside", False, ("summer",)
+    )
+    unplaced = replace(_summer_household_line(), session_cm_id=0, program_family="", camper_basis="none")
+    service = _service(_development(source_rows=[summer_fund]), extra=[unplaced])
+    summer = await service.zip_codes(YEAR)
+    assert summer.with_aid is not None
+    assert sorted((r.zip, r.dollars) for r in summer.with_aid.rows) == [(ZIP_A, 2000.0), (NO_ZIP, 100.0)]
+    assert summer.with_aid.total.families == 2

@@ -238,6 +238,44 @@ export const DEVELOPMENT_GRANTORS: ApiAidDevelopment = {
       group_label: '',
       amount: 250,
       awards: 1,
+      needs_group: true,
+      several_groups: false,
+    },
+  ],
+}
+
+/**
+ * Lines in no group whose funder HAS a group (owner ruling 2026-12-08): Grantor C pays for one group, but its line
+ * is in none (placed on a session in no pool, or its family attended none of that group), so it needs no group;
+ * Grantor D pays for two groups, so its unplaced line has none.
+ */
+export const DEVELOPMENT_NO_GROUP_REASONS: ApiAidDevelopment = {
+  ...DEVELOPMENT_GRANTORS,
+  sources: [
+    ...DEVELOPMENT_LIVE.sources,
+    {
+      source_key: 'funder:grantor_c',
+      name: 'Grantor C',
+      who_paid: 'another funder',
+      incentive: false,
+      group: '',
+      group_label: '',
+      amount: 120,
+      awards: 1,
+      needs_group: false,
+      several_groups: false,
+    },
+    {
+      source_key: 'funder:grantor_d',
+      name: 'Grantor D',
+      who_paid: 'another funder',
+      incentive: false,
+      group: '',
+      group_label: '',
+      amount: 80,
+      awards: 1,
+      needs_group: false,
+      several_groups: true,
     },
   ],
 }

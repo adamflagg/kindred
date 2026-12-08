@@ -596,3 +596,91 @@ def test_development_shares_the_one_need_function_statistics_caps_asked_with() -
 
     assert vars(development)["need"] is facts.need
     assert vars(development)["is_capped"] is facts.is_capped
+
+
+# --- a line grouped by its funder (owner ruling 2026-12-08): placement first, else the funder's one group ----------
+
+
+def test_a_line_grouped_by_its_funder_counts_in_that_group_as_household_level() -> None:
+    """Owner ruling 2026-12-08: a household line nobody placed takes its funder's group. It counts in the money and
+    the families there, never as a recipient (no camper is invented for it)."""
+    column = development_column(
+        _inputs(grants=(GrantMoney("regional grant", 1000002, 0, "camp_pool", Decimal(300), from_fund=True),))
+    )
+    camp = _camp(column)
+    assert (camp.outside_awards, camp.families, camp.recipients) == (Decimal(300), 1, 0)
+    assert (camp.household_level.lines, camp.household_level.amount) == (1, Decimal(300))
+    assert column.not_in_group.outside == Decimal(0)
+
+
+def test_a_funder_grouped_line_whose_household_attended_only_another_group_stays_in_no_group() -> None:
+    """The guard: the household attended, but not its funder's group. Its money stays in no group (still in the
+    totals and the families) rather than being dropped."""
+    column = development_column(
+        _inputs(
+            attendance=(_went(EMMA, 1000001), _went(SAMUEL, 1000003, "bmitzvah_pool")),
+            grants=(GrantMoney("regional grant", 1000003, 0, "camp_pool", Decimal(400), from_fund=True),),
+        )
+    )
+    assert (column.not_in_group.outside, column.not_in_group.households) == (Decimal(400), 1)
+    assert _camp(column).outside_awards == Decimal(0)
+    assert (column.total_awards, column.families) == (Decimal(400), 1)
+    assert SourceLine("regional grant", NOT_REPORTED, Decimal(400), 1) in column.by_source
+
+
+def test_a_placed_line_whose_household_did_not_attend_its_group_is_dropped_not_moved_to_no_group() -> None:
+    """A placement is the line's group: when its household didn't attend that group, the line is not development's
+    money (D92), even though the household attended another group. Only a funder's group falls back."""
+    column = development_column(
+        _inputs(
+            attendance=(_went(EMMA, 1000001), _went(SAMUEL, 1000003, "bmitzvah_pool")),
+            grants=(GrantMoney("regional grant", 1000003, 0, "camp_pool", Decimal(400)),),
+        )
+    )
+    assert column.not_in_group.outside == Decimal(0)
+    assert column.total_awards == Decimal(0)
+
+
+def test_a_funder_grouped_line_of_a_household_that_attended_nothing_counts_nowhere() -> None:
+    column = development_column(
+        _inputs(grants=(GrantMoney("regional grant", 1000099, 0, "camp_pool", Decimal(400), from_fund=True),))
+    )
+    assert (column.total_awards, column.families, column.not_in_group.outside) == (Decimal(0), 0, Decimal(0))
+
+
+def test_incentive_money_in_no_group_is_tallied_there() -> None:
+    """ "Of which incentive grants" must reconcile with the incentive money by source: an incentive line no group
+    claims is counted in the no-group bucket's own incentive, a need-based one is not."""
+    column = development_column(
+        _inputs(
+            grants=(
+                GrantMoney("ungrouped incentive", 1000001, EMMA, None, Decimal(250)),
+                GrantMoney("ungrouped incentive", 1000002, LIAM, None, Decimal(40)),
+                GrantMoney("ungrouped grant", 1000002, LIAM, None, Decimal(90)),
+            ),
+            incentive_sources=frozenset({"ungrouped incentive"}),
+        )
+    )
+    assert (column.not_in_group.outside, column.not_in_group.incentive) == (Decimal(380), Decimal(290))
+    assert _camp(column).incentive_awards == Decimal(0)
+
+
+def test_a_cancelled_request_in_no_group_is_counted_by_its_reason_there() -> None:
+    """D158: every cancelled aid request counts by reason, the ones no group holds too (in no group's own tally)."""
+    column = development_column(
+        _inputs(
+            requests=(
+                req(
+                    "reqolivia000001",
+                    rnd(1, ask="900"),
+                    person=OLIVIA,
+                    household=1000004,
+                    pool=NOT_REPORTED,
+                    standing="cancelled",
+                    reason="schedule",
+                ),
+            )
+        )
+    )
+    assert column.not_in_group.cancelled_by_reason == {"schedule": 1}
+    assert _camp(column).cancelled_by_reason == {}

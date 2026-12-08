@@ -456,6 +456,10 @@ class DevelopmentSourceOut(BaseModel):
     group_label: str
     amount: float
     awards: int
+    # The funder's group facts, for a line in no group (group ""): it has none (D100's "needs a group"), or it pays
+    # for several. Neither: the line's own placement, or its household, keeps it out of the funder's one group.
+    needs_group: bool = False
+    several_groups: bool = False
 
 
 class DevelopmentResponse(BaseModel):

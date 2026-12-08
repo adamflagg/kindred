@@ -4351,6 +4351,14 @@ export type DevelopmentSourceOut = {
    * Awards
    */
   awards: number
+  /**
+   * Needs Group
+   */
+  needs_group?: boolean
+  /**
+   * Several Groups
+   */
+  several_groups?: boolean
 }
 
 /**

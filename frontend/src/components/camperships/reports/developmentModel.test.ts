@@ -7,6 +7,7 @@ import {
   DEVELOPMENT,
   DEVELOPMENT_GRANTORS,
   DEVELOPMENT_LIVE,
+  DEVELOPMENT_NO_GROUP_REASONS,
 } from './developmentFixtures'
 import {
   asOfChipWords,
@@ -356,9 +357,15 @@ describe('the grantor lines (D3)', () => {
     expect(funderFacts(first!)).toEqual({
       kind: 'incentive',
       pool: { short: 'Pool A', full: 'Pool A' },
+      noGroup: null,
       noFunder: false,
     })
-    expect(funderFacts(second!)).toEqual({ kind: 'need-based', pool: null, noFunder: false })
+    expect(funderFacts(second!)).toEqual({
+      kind: 'need-based',
+      pool: null,
+      noGroup: 'needs a group',
+      noFunder: false,
+    })
     // the short name is the program's own: Camp & Quest reads C&Q, Weekend Programs reads Weekend
     expect(
       funderFacts({ ...first!, group: 'camp_quest', group_label: 'Camp & Quest' }).pool
@@ -366,6 +373,20 @@ describe('the grantor lines (D3)', () => {
     expect(
       funderFacts({ ...first!, group: 'weekend', group_label: 'Weekend Programs' }).pool?.short
     ).toBe('Weekend')
+  })
+
+  it('says “needs a group” only when the funder has none (owner ruling 2026-12-08)', () => {
+    const named = (name: string) =>
+      DEVELOPMENT_NO_GROUP_REASONS.sources.find((s) => s.name === name)!
+    const [grouped, several] = [named('Grantor C'), named('Grantor D')]
+    // a line in no group whose funder pays for one group: no pill, plain “no group”
+    expect(funderFacts(grouped)).toMatchObject({ pool: null, noGroup: 'no group' })
+    // a funder paying for two groups: its unplaced line has none, and says so
+    expect(funderFacts(several)).toMatchObject({ pool: null, noGroup: 'several groups' })
+    const lines = developmentRows(DEVELOPMENT_NO_GROUP_REASONS)
+    const title = (name: string) => lines.find((r) => texts(r)[0] === name)?.cells[0]?.title
+    expect(title('Grantor C')).toBe('Grantor C (another funder · need-based · no group)')
+    expect(title('Grantor D')).toBe('Grantor D (another funder · need-based · several groups)')
   })
 
   it('says “no funder yet” for a description no funder claims', () => {
