@@ -36,4 +36,24 @@ describe('camper journey rows for a retired session (OD-08)', () => {
       expect(within(cell).getByText(/Session 3b|3b/)).toBeInTheDocument()
     }
   )
+
+  // Prior years come from the server's journey (`session_retired_at`, mapped in `fetchCamperJourney`); they wear the
+  // same mark in the same place as the current year's.
+  it('marks a prior-year row the same way', () => {
+    const prior: HistoricalRecord[] = [
+      { year: 2026, sessionName: 'Session 2', sessionType: 'main', bunkName: 'B-3' },
+      {
+        year: 2023,
+        sessionName: 'Session 4',
+        sessionType: 'main',
+        bunkName: 'B-9',
+        sessionRetiredAt: '2026-11-03 07:00:00.000Z',
+      },
+    ]
+    render(<JourneyRows rows={journeyRowsFromHistory(prior, 2026)} variant="full" />)
+    const marks = screen.getAllByTestId('retired-mark')
+    expect(marks).toHaveLength(1)
+    const cell = marks[0]?.closest('[data-col="session"]') as HTMLElement
+    expect(within(cell).getByText(/Session 4|4/)).toBeInTheDocument()
+  })
 })

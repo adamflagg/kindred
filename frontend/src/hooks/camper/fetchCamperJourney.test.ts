@@ -35,6 +35,7 @@ const FULL_ROW: Required<ApiCamperJourneyRow> = {
   bunk_name_recorded: 'Old Meadow 1',
   start_date: '2024-05-24 00:00:00.000Z',
   end_date: '2024-05-26 00:00:00.000Z',
+  session_retired_at: '',
 }
 
 function ok(body: ApiCamperJourneyResponse) {
@@ -99,6 +100,23 @@ describe('fetchCamperJourney', () => {
       2026
     )
     expect(rows[0]).toMatchObject({ bunkName: '', startDate: '', endDate: '' })
+  })
+
+  // PERSON-RETIRE (OD-08, "the mix"): a prior-year row whose session CampMinder no longer returns carries the stamp,
+  // so the journey marks it as the current-year rows already are (`useCamperHistory`). A live row ("") carries none.
+  it('carries a retired session’s stamp onto the record, and leaves a live one without it', async () => {
+    const { rows } = await fetchCamperJourney(
+      fetchReturning({
+        rows: [
+          { ...FULL_ROW, session_retired_at: '2026-11-03 07:00:00.000Z' },
+          { ...FULL_ROW, year: 2023 },
+        ],
+      }),
+      3000001,
+      2026
+    )
+    expect(rows[0]?.sessionRetiredAt).toBe('2026-11-03 07:00:00.000Z')
+    expect(Object.keys(rows[1] ?? {})).not.toContain('sessionRetiredAt')
   })
 
   it('maps the counts onto JourneyCounts', async () => {

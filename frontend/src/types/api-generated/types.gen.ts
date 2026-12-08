@@ -2385,6 +2385,10 @@ export type CamperJourneyRow = {
    * End Date
    */
   end_date?: string | null
+  /**
+   * Session Retired At
+   */
+  session_retired_at?: string
 }
 
 /**

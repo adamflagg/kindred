@@ -1330,3 +1330,37 @@ class TestFamilyCabins:
         service, _, _ = _service(people_pb)
 
         assert (await service.build_camper_journey(PERSON, YEAR)).family_cabins == []
+
+
+class TestRetiredSessionStamp:
+    """PERSON-RETIRE (owner ruling OD-08 = a, "the mix"): the nightly sync keeps a session CampMinder stops returning
+    and stamps `retired_at`. The journey is history staff READ, so a prior-year row keeps its place and carries the
+    stamp of the session it is labelled with, for the client's mark. "" is live."""
+
+    @pytest.mark.asyncio
+    async def test_a_prior_year_row_carries_its_sessions_stamp_and_a_live_row_carries_nothing(self, pb: FakePB) -> None:
+        retired = attendee(2024, 100, "main", "Session 3")
+        retired.expand["session"].retired_at = "2026-11-03 07:00:00.000Z"
+        live = attendee(2023, 200, "main", "Session 2")
+        live.expand["session"].retired_at = ""
+        pb.lists["attendees"].return_value = [retired, live]
+        out = await _feed(pb)
+        assert_matches(by_name(out.rows, "Session 3"), session_retired_at="2026-11-03 07:00:00.000Z")
+        assert_matches(by_name(out.rows, "Session 2"), session_retired_at="")
+
+    @pytest.mark.asyncio
+    async def test_a_session_read_without_the_field_reads_as_live(self, pb: FakePB) -> None:
+        pb.lists["attendees"].return_value = [attendee(2023, 200, "main", "Session 2")]
+        out = await _feed(pb)
+        assert_matches(by_name(out.rows, "Session 2"), session_retired_at="")
+
+    @pytest.mark.asyncio
+    async def test_an_ag_row_wears_its_parent_mains_stamp(self, pb: FakePB) -> None:
+        """An AG-only row reads as its parent main (name, dates), so it carries the parent's stamp, as the
+        client's current-year build does (`useCamperHistory`)."""
+        pb.lists["attendees"].return_value = [attendee(2024, 301, "ag", "AG 3", parent_id=300)]
+        parent = camp_session(2024, 300, "Session 3", "main")
+        parent.retired_at = "2026-11-03 07:00:00.000Z"
+        pb.lists["camp_sessions"].return_value = [parent]
+        out = await _feed(pb)
+        assert_matches(by_name(out.rows, "Session 3"), session_retired_at="2026-11-03 07:00:00.000Z")

@@ -22,6 +22,7 @@ import type {
 } from '../../types/api-types'
 import type { CampSessionsResponse } from '../../types/pocketbase-types'
 import type { PersonHousingWeekendRow } from '../../types/lodging'
+import { isRetired } from '../../utils/retired'
 import type { HistoricalRecord, JourneyCounts } from './types'
 
 /**
@@ -81,6 +82,10 @@ function toHistoricalRecord(row: ApiCamperJourneyRow): HistoricalRecord {
     ...(row.bunk_name_recorded != null ? { bunkNameRecorded: row.bunk_name_recorded } : {}),
     ...(row.start_date != null ? { startDate: row.start_date } : {}),
     ...(row.end_date != null ? { endDate: row.end_date } : {}),
+    // OD-08: only a retired session's stamp travels, as the current-year build does (`useCamperHistory`).
+    ...(isRetired(row.session_retired_at)
+      ? { sessionRetiredAt: row.session_retired_at ?? '' }
+      : {}),
   }
 }
 
