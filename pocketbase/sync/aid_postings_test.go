@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -84,6 +85,32 @@ func TestAidPostingsSyncSkipsReversingLegsZeroAndNonAidRows(t *testing.T) {
 	slices.Sort(keys)
 	if !slices.Equal(keys, []string{"application marker", "example camp financial assistance"}) {
 		t.Errorf("source keys = %v", keys)
+	}
+}
+
+// Staff decide an aid_sources row on Money > Funders; the sync only ever creates the undecided row. A run over a
+// line whose description is already decided must leave that row exactly as staff wrote it.
+func TestAidPostingsSyncNeverRewritesAnExistingAidSourceRow(t *testing.T) {
+	t.Parallel()
+	f := newAidFixture(t)
+	seedAidSiblings(f, 2026)
+	f.fundTerms("staff_fund", 2017, fundSideOutside, false)
+	saveRecord(t, f.app, colAidSources, map[string]any{"description_key": normalizeAidLabel(aidTestCampAid),
+		"description": "Staff wording", "source_name": "Staff Source Name", "note": "Staff note",
+		"payer": "staff_fund", "decided_at": "2026-01-05 00:00:00.000Z"})
+	f.txn(9001, 2026, -750, aidCategoryFinancialAssistance, aidTestCampAid, 100, 1001, 0, false)
+
+	f.run(2026)
+
+	rows := f.rows(colAidSources, 0)
+	if len(rows) != 1 {
+		t.Fatalf("the sync must not add a second row for a decided description, got %d", len(rows))
+	}
+	rec := f.source(normalizeAidLabel(aidTestCampAid))
+	if rec.GetString("payer") != "staff_fund" || rec.GetString("source_name") != "Staff Source Name" ||
+		rec.GetString("note") != "Staff note" || rec.GetString("description") != "Staff wording" ||
+		rec.GetDateTime("decided_at").String() != "2026-01-05 00:00:00.000Z" {
+		t.Fatalf("the sync rewrote a staff-decided aid_sources row: %v", rec.FieldsData())
 	}
 }
 
@@ -215,8 +242,111 @@ func TestAidPostingsSyncReclassifiesAPostingThroughAnOverride(t *testing.T) {
 	}
 }
 
-// CI's fixture-vs-schema diff covers newSyncTestApp only. This keeps
-// newAidTestApp honest about the aid_* collections it hand-builds.
+// An override's target decides who pays (effectiveAidSource). The review asked for every edge of that rule pinned:
+// a target that is undecided or missing is refused, so the line keeps its own description and payer; a not_aid
+// target makes the line not aid (decided, so unflagged); a fund target, however old its terms, supplies the payer.
+func TestAidPostingsSyncEffectiveDescriptionFollowsTheOverrideTarget(t *testing.T) {
+	t.Parallel()
+	const own, ownKey = "Own Undecided Grant", "own undecided grant"
+	const target, targetKey = "Override Target Grant", "override target grant"
+	cases := []struct {
+		name         string
+		setup        func(f *aidFixture)
+		wantEffKey   string
+		wantUnclassd bool
+	}{
+		{"undecided target keeps the line's own", func(f *aidFixture) { f.paidSource(target, "") }, ownKey, true},
+		{"missing target keeps the line's own", func(f *aidFixture) {}, ownKey, true},
+		{"not_aid target makes the line not aid", func(f *aidFixture) { f.paidSource(target, aidPayerNotAid) },
+			targetKey, false},
+		{"archived-fund target follows its payer", func(f *aidFixture) {
+			f.fundTerms("retired_fund", 2017, fundSideOutside, false)
+			f.paidSource(target, "retired_fund")
+		}, targetKey, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			f := newAidFixture(t)
+			seedAidSiblings(f, 2026)
+			f.paidSource(own, "")
+			c.setup(f)
+			f.txn(9001, 2026, -750, aidCategoryFinancialAssistance, own, 100, 1001, 0, false)
+			saveRecord(t, f.app, colAidOverrides, map[string]any{"year": 2026, "transaction_cm_id": 9001,
+				"source_key_override": targetKey, "source": aidOverrideSourceStaff})
+
+			f.run(2026)
+
+			p := f.posting(9001)
+			if p.GetString("source_key") != ownKey || p.GetString("effective_source_key") != c.wantEffKey {
+				t.Errorf("source_key/effective = %q/%q, want %q/%q", p.GetString("source_key"),
+					p.GetString("effective_source_key"), ownKey, c.wantEffKey)
+			}
+			flagged := slices.Contains(aidJSON(t, p, "flags"), aidFlagUnclassifiedSource)
+			if flagged != c.wantUnclassd {
+				t.Errorf("unclassified flag = %v, want %v", flagged, c.wantUnclassd)
+			}
+		})
+	}
+}
+
+// An adjustments line (3839) is synced by its effective description's payer: an override onto a fund description
+// brings it in, while the same line with no override (undecided own description) stays out.
+func TestAidPostingsSyncAdjustmentLineIsIncludedByTheTargetsPayer(t *testing.T) {
+	t.Parallel()
+	f := newAidFixture(t)
+	seedAidSiblings(f, 2026)
+	f.decideCampAid()
+	f.paidSource("Undecided Discount", "")
+	f.txn(9001, 2026, -300, aidCategoryAdjustments, "Undecided Discount", 100, 1001, 0, false)
+	f.txn(9002, 2026, -300, aidCategoryAdjustments, "Undecided Discount", 100, 1002, 0, false)
+	saveRecord(t, f.app, colAidOverrides, map[string]any{"year": 2026, "transaction_cm_id": 9001,
+		"source_key_override": normalizeAidLabel(aidTestCampAid), "source": aidOverrideSourceStaff})
+
+	f.run(2026)
+
+	if p := f.posting(9001); p.GetString("effective_source_key") != normalizeAidLabel(aidTestCampAid) {
+		t.Errorf("an override onto a fund description must bring the 3839 line in: %v", p.FieldsData())
+	}
+	if _, err := f.app.FindFirstRecordByFilter(colAidPostings, "transaction_cm_id = 9002"); err == nil {
+		t.Error("a 3839 line with no fund payer must not be synced")
+	}
+}
+
+var (
+	aidMigrationCollectionVar = regexp.MustCompile(`const (\w+) = app\.findCollectionByNameOrId\("(\w+)"\)`)
+	aidMigrationRemoveField   = regexp.MustCompile(`(\w+)\.fields\.removeByName\("(\w+)"\)`)
+)
+
+// aidFieldsDroppedBy reads a migration's up half (everything before its down callback) and returns the fields it
+// removes, by collection. Reading only the up half keeps down's re-added definitions out of the answer.
+func aidFieldsDroppedBy(t *testing.T, file string) map[string][]string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join("..", "pb_migrations", file))
+	if err != nil {
+		t.Fatalf("read %s: %v", file, err)
+	}
+	up, _, found := strings.Cut(string(b), "}, (app) =>")
+	if !found {
+		t.Fatalf("%s has no down callback to split on", file)
+	}
+	collectionOf := map[string]string{}
+	for _, m := range aidMigrationCollectionVar.FindAllStringSubmatch(up, -1) {
+		collectionOf[m[1]] = m[2]
+	}
+	dropped := map[string][]string{}
+	for _, m := range aidMigrationRemoveField.FindAllStringSubmatch(up, -1) {
+		name, ok := collectionOf[m[1]]
+		if !ok {
+			t.Fatalf("%s removes a field from unknown variable %s", file, m[1])
+		}
+		dropped[name] = append(dropped[name], m[2])
+	}
+	return dropped
+}
+
+// CI's fixture-vs-schema diff covers newSyncTestApp only. This keeps newAidTestApp honest about the aid_*
+// collections it hand-builds: every field must be declared by a migration and not dropped by a later one.
 func TestAidTestFixtureFieldsAreDeclaredInMigrations(t *testing.T) {
 	t.Parallel()
 	app := newAidTestApp(t)
@@ -227,6 +357,10 @@ func TestAidTestFixtureFieldsAreDeclaredInMigrations(t *testing.T) {
 		colAidPostings:       {"1500000198_aid_postings.js"},
 		colAidOverrides:      {"1500000199_aid_overrides_and_dispositions.js"},
 		colAidFundTerms:      {"1500000258_aid_who_pays.js"},
+	}
+	dropped := aidFieldsDroppedBy(t, "1500000263_aid_who_pays_drop_legacy.js")
+	if len(dropped[colAidSources]) == 0 || len(dropped[colAidPostings]) == 0 {
+		t.Fatalf("the drop migration must be read as removing fields, got %v", dropped)
 	}
 	for name, list := range files {
 		var raw strings.Builder
@@ -247,6 +381,9 @@ func TestAidTestFixtureFieldsAreDeclaredInMigrations(t *testing.T) {
 			}
 			if !strings.Contains(raw.String(), `name: "`+field.GetName()+`"`) {
 				t.Errorf("fixture field %s.%s is not declared in %v", name, field.GetName(), list)
+			}
+			if slices.Contains(dropped[name], field.GetName()) {
+				t.Errorf("fixture field %s.%s was dropped by a later migration", name, field.GetName())
 			}
 		}
 	}
