@@ -14,7 +14,7 @@ from api.schemas.financial_aid import SourceChangeOut
 from api.services.financial_aid_ledger_service import FinancialAidLedgerService, needs_group, source_row, who_paid
 from api.services.financial_aid_repository import FinancialAidRepository
 from bunking.financial_aid.payer import Side
-from tests.unit.api.services.decisions_fakes import FUND_A, FUND_B, OWN_AID, who_pays_index
+from tests.unit.api.services.decisions_fakes import FUND_A, FUND_B, OWN_AID, who_pays_index, who_pays_tables
 
 
 def _source(
@@ -55,10 +55,21 @@ _PAYERS: dict[str, str] = {
 
 
 def _repo(*, payers: dict[str, str] | None = None, **values: Any) -> MagicMock:
+    """Each source row carries its payer (_PAYERS, or `payers`); the funds are the test's grantors and
+    who_pays_tables' funds, with their terms."""
+    named = {**_PAYERS, **(payers or {})}
+    tables = who_pays_tables({})
     repo = MagicMock()
-    for name in ("fetch_sources", "fetch_grantors", "fetch_source_changes", "fetch_postings"):
+    for name in ("fetch_source_changes", "fetch_postings"):
         setattr(repo, name, AsyncMock(return_value=values.get(name, [])))
-    repo.fetch_payer_index = AsyncMock(return_value=who_pays_index({**_PAYERS, **(payers or {})}))
+    repo.fetch_sources = AsyncMock(
+        return_value=[
+            SimpleNamespace(**{**vars(s), "payer": named.get(str(s.description_key), "")})
+            for s in values.get("fetch_sources", [])
+        ]
+    )
+    repo.fetch_grantors = AsyncMock(return_value=[*values.get("fetch_grantors", []), *tables["aid_grantors"]])
+    repo.fetch_fund_terms = AsyncMock(return_value=tables["aid_fund_terms"])
     return repo
 
 
@@ -201,6 +212,12 @@ async def test_the_registry_with_its_season_lines_grantor_and_last_change() -> N
     )
     assert (out.sources[0].last_change, out.sources[2].last_change) == (None, None)  # never edited in the app
     repo.fetch_postings.assert_awaited_once_with(2027)
+    # The rows, the grantors' names and who pays are folded from one read of each table.
+    assert (repo.fetch_sources.await_count, repo.fetch_grantors.await_count, repo.fetch_fund_terms.await_count) == (
+        1,
+        1,
+        1,
+    )
 
 
 @pytest.mark.asyncio

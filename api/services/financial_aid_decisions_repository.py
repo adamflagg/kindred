@@ -189,7 +189,7 @@ def ledger_line(record: Any, meaning: LineMeaning) -> LedgerLine:
     return LedgerLine(
         line=camp_line(record),
         side=meaning.side,
-        source_key=str(getattr(record, "effective_source_key", "") or ""),
+        source_key=effective_source_key(record),  # the description who pays is read from (its own when none moved it)
         source_family=str(getattr(record, "source_family", "") or "unclassified"),
         flags=tuple(sorted({str(flag) for flag in _json_list(getattr(record, "flags", None))})),
         fund_key=meaning.payer if meaning.counts_as_aid else "",

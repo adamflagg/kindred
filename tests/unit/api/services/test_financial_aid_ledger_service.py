@@ -20,8 +20,7 @@ from api.services.financial_aid_ledger_service import (
     normalize_aid_label,
     program_bucket,
 )
-from bunking.financial_aid.payer import PayerIndex
-from tests.unit.api.services.decisions_fakes import FUND_A, FUND_B, OWN_AID, who_pays_index
+from tests.unit.api.services.decisions_fakes import FUND_A, FUND_B, OWN_AID, who_pays_tables
 
 CAMP = "example camp financial assistance"
 GRANT = "regional grant - north"
@@ -137,16 +136,30 @@ _PAYERS: dict[str, str] = {
 
 
 def _repo(*, payers: dict[str, str] | None = None, **values: Any) -> MagicMock:
-    """The repository double. `payers` (description -> payer) is read at each fetch_payer_index call, so a test that
-    changes it sees the next read move with no sync; the sources' own payers join it."""
+    """The repository double. aid_sources holds the test's own source rows and, for every other description `payers`
+    or _PAYERS names, a bare row with its payer; the funds and their terms are who_pays_tables'. `payers` is read at
+    each aid_sources read, so a test that changes it sees the next read move with no sync."""
     repo = MagicMock()
     chosen = payers if payers is not None else {}
+    given = list(values.get("fetch_sources", []))
 
-    async def index() -> PayerIndex:
-        sources = {str(s.description_key): str(s.payer) for s in values.get("fetch_sources", [])}
-        return who_pays_index({**_PAYERS, **sources, **chosen})
+    async def sources() -> list[Any]:
+        own = {str(s.description_key) for s in given}
+        named = {**_PAYERS, **chosen}
+        # Bare payer rows, with no description: only who pays them, never a description data quality could match.
+        rows = [
+            SimpleNamespace(**{**vars(r), "description": ""})
+            for r in who_pays_tables(named)["aid_sources"]
+            if r.description_key not in own
+        ]
+        return [
+            *(SimpleNamespace(**{**vars(s), "payer": chosen.get(str(s.description_key), s.payer)}) for s in given),
+            *rows,
+        ]
 
-    repo.fetch_payer_index = AsyncMock(side_effect=index)
+    tables = who_pays_tables({})
+    repo.fetch_grantors = AsyncMock(return_value=tables["aid_grantors"])
+    repo.fetch_fund_terms = AsyncMock(return_value=tables["aid_fund_terms"])
     for name in (
         "fetch_postings",
         "fetch_sources",
@@ -163,8 +176,10 @@ def _repo(*, payers: dict[str, str] | None = None, **values: Any) -> MagicMock:
         "fetch_session_seasons",
         "fetch_off_season_session_rows",
         "fetch_aid_like_outside",
+        "fetch_source_changes",
     ):
         setattr(repo, name, AsyncMock(return_value=values.get(name, _DEFAULTS.get(name, []))))
+    repo.fetch_sources = AsyncMock(side_effect=sources)
     return repo
 
 
@@ -849,3 +864,27 @@ async def test_data_quality_raises_nothing_about_a_line_decided_never_aid() -> N
     assert [p.transaction_cm_id for p in got.flagged_postings] == [9002]
     assert [u.source_key for u in got.unclassified_sources] == [UNDECIDED]
     assert got.no_enrollment_postings == 1
+
+
+@pytest.mark.asyncio
+async def test_each_read_reads_the_who_pays_tables_once() -> None:
+    """The registry rows a read needs (descriptions, data quality's checks) and the who-pays index are folded from one
+    read of each table: aid_sources is read once per call, never once for the rule and again for the rows."""
+    repo = _repo(fetch_postings=_five_postings(), fetch_sources=[_source(CAMP, "camp_fa", budget=True)])
+    service = FinancialAidLedgerService(repo)
+    for read in (
+        service.unclassified_sources(2026),
+        service.needs_group_descriptions(2026),
+        service.data_quality(2026),
+        service.summary(2026),
+        service.net_totals(2026),
+    ):  # sources() too: test_financial_aid_sources_read
+        repo.fetch_sources.reset_mock()
+        repo.fetch_grantors.reset_mock()
+        repo.fetch_fund_terms.reset_mock()
+        await read
+        assert (
+            repo.fetch_sources.await_count,
+            repo.fetch_grantors.await_count,
+            repo.fetch_fund_terms.await_count,
+        ) == (1, 1, 1)

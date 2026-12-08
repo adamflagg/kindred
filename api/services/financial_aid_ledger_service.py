@@ -405,20 +405,31 @@ class FinancialAidLedgerService:
     async def _labels(self, year: int) -> Mapping[str, str]:
         return await self._program_labels(year) if self._program_labels is not None else {}
 
-    async def _sources_by_key(self) -> dict[str, Any]:
-        return {str(s.description_key): s for s in await self.repo.fetch_sources()}
+    async def _who_pays(self) -> tuple[PayerIndex, list[Any], list[Any]]:
+        """The who-pays index, folded from ONE read each of aid_sources, aid_grantors and aid_fund_terms, with the
+        source and grantor rows it was folded from, so a read that also needs those rows reads them no second time."""
+        from api.services.financial_aid_fund_terms import payer_index_from_records  # noqa: PLC0415 - it imports this module
 
-    async def _aid_lines(self, year: int, **postings: Any) -> tuple[list[tuple[Any, LineMeaning]], PayerIndex]:
-        """The season's postings in the Ledger, each with who pays it (aid_lines), and the index that said so: one
-        postings read and one who-pays index per read, never per line."""
-        rows, payers = await asyncio.gather(self.repo.fetch_postings(year, **postings), self.repo.fetch_payer_index())
-        return aid_lines(rows, payers, year), payers
+        sources, grantors, terms = await asyncio.gather(
+            self.repo.fetch_sources(), self.repo.fetch_grantors(), self.repo.fetch_fund_terms()
+        )
+        return payer_index_from_records(sources, grantors, terms), sources, grantors
+
+    async def _aid_lines(
+        self, year: int, *households: Any, **postings: Any
+    ) -> tuple[list[tuple[Any, LineMeaning]], PayerIndex, dict[str, Any]]:
+        """The season's postings in the Ledger, each with who pays it (aid_lines), the index that said so, and the
+        source rows by description key: one postings read and one read of each who-pays table, never per line."""
+        rows, (payers, sources, _) = await asyncio.gather(
+            self.repo.fetch_postings(year, *households, **postings), self._who_pays()
+        )
+        return aid_lines(rows, payers, year), payers, {str(s.description_key): s for s in sources}
 
     async def _counted(self, year: int, as_of: date | None) -> tuple[list[tuple[Any, LineMeaning]], int]:
         """The Ledger's postings that count now (as_of None) or as of the date, each with who pays it, and how many were
         left out of an as-of figure for want of a date."""
         cutoff = as_of_cutoff(as_of) if as_of is not None else None
-        lines, _ = await (self._aid_lines(year) if cutoff is None else self._aid_lines(year, include_reversed=True))
+        lines, _, _ = await (self._aid_lines(year) if cutoff is None else self._aid_lines(year, include_reversed=True))
         counted: list[tuple[Any, LineMeaning]] = []
         undated = 0
         for p, meaning in lines:
@@ -435,12 +446,7 @@ class FinancialAidLedgerService:
         season's live lines each description classifies and their net. Without it no postings are read. Who paid and
         needs-a-group are who pays the description in `year`, or in the current season when none is named; a line
         decided never aid is no line here."""
-        sources, grantors, changes, payers = await asyncio.gather(
-            self.repo.fetch_sources(),
-            self.repo.fetch_grantors(),
-            self.repo.fetch_source_changes(),
-            self.repo.fetch_payer_index(),
-        )
+        (payers, sources, grantors), changes = await asyncio.gather(self._who_pays(), self.repo.fetch_source_changes())
         season = year if year is not None else await current_season_year(self.repo.pb)
         names = {str(g.key): str(g.name) for g in grantors}
         last = last_changes(changes)
@@ -462,10 +468,7 @@ class FinancialAidLedgerService:
     async def household(self, year: int, household_cm_id: int) -> HouseholdDetailResponse:
         links = await self.repo.fetch_links(year)
         family = family_household_set(links, household_cm_id)
-        rows, payers = await asyncio.gather(
-            self.repo.fetch_postings(year, family, include_reversed=True), self.repo.fetch_payer_index()
-        )
-        lines = aid_lines(rows, payers, year)
+        lines, _, _ = await self._aid_lines(year, family, include_reversed=True)
         if not lines:
             raise FinancialAidNotFoundError(f"household {household_cm_id} has no aid ledger rows in {year}")
         accepted = _accepted_index(await self.repo.fetch_dispositions(year))
@@ -691,7 +694,7 @@ class FinancialAidLedgerService:
         """`needs_group_sources`, each key with its description as CampMinder writes it and its record id (Today's
         development chips name the description and open its Funders row, audit D8/X5), in key order. A description
         needs a group when who pays its lines is an outside fund with no group this season (who-pays spec §5)."""
-        (lines, _), sources = await asyncio.gather(self._aid_lines(year), self._sources_by_key())
+        lines, _, sources = await self._aid_lines(year)
         needing = {effective_source_key(p) for p, meaning in lines if meaning.needs_group}
         return {
             key: NamedSource(str(getattr(sources[key], "description", "") or key), str(sources[key].id))
@@ -701,17 +704,16 @@ class FinancialAidLedgerService:
 
     async def unclassified_sources(self, year: int) -> list[UnclassifiedSource]:
         """Data quality's undecided descriptions alone (slice 1's Today), from the postings and who pays them."""
-        (lines, _), sources = await asyncio.gather(self._aid_lines(year), self._sources_by_key())
+        lines, _, sources = await self._aid_lines(year)
         return _unclassified(lines, sources)
 
     async def data_quality(self, year: int) -> DataQualityResponse:
         """The ledger's data checks, over the lines in the Ledger (aid_lines): a line decided never aid is synced now
         and flagged by the sync like any other, but nothing here raises it, counts it, or treats it as known."""
-        lines, payers = await self._aid_lines(year, include_reversed=True)
+        lines, payers, sources = await self._aid_lines(year, include_reversed=True)
         every = [p for p, _ in lines]
         live = [(p, meaning) for p, meaning in lines if not p.is_reversed]
         postings = [p for p, _ in live]
-        sources = await self._sources_by_key()
         overrides = await self.repo.fetch_overrides(year)
         dispositions = await self.repo.fetch_dispositions(year)
         links = await self.repo.fetch_links(year)

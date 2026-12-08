@@ -332,8 +332,9 @@ async def test_a_warm_requests_page_set_reads_the_fa_mirror_never(season_pb: Rec
     # attendees (owner #48); the 2027 fixture season now pays them, as 2026 always did.
     # 40 + 2: each register load (two in this page set) also reads aid_fund_terms, beside the sources and grantors it
     # already reads, so the who-pays rule (bunking.financial_aid.payer.PayerIndex) is folded once per load.
-    # 42 + 9: three reads outside any season build now read who pays (who-pays spec §7) -- Today's two finance
-    # description reads (the undecided descriptions, those needing a group) and To place's line details -- and each
-    # loads the rule's three small tables (aid_sources, aid_grantors, aid_fund_terms: tens of rows each). A season build
-    # adds none: the register and the camp lines share them (aid_build_reads).
-    assert len(season_pb.calls) <= 51, _summary(season_pb)
+    # 42 + 7: three reads outside any season build now read who pays (who-pays spec §7). Today's two finance
+    # description reads (the undecided descriptions, those needing a group) each read aid_sources once, as before, and
+    # now aid_grantors and aid_fund_terms beside it (+4); To place's line details reads the rule's three small tables
+    # (+3). Each table is tens of rows. A season build adds none: the register and the camp lines share them
+    # (aid_build_reads).
+    assert len(season_pb.calls) <= 49, _summary(season_pb)

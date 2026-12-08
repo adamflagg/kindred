@@ -53,6 +53,12 @@ def test_any_aid_postings_record_becomes_a_ledger_line_with_who_pays_it() -> Non
         index.meaning("new description", YEAR),
     )
     assert (blank.side, blank.fund_key, blank.source_family, blank.flags) == ("undecided", "", "unclassified", ())
+    # A blank effective description reads as the line's own, for its key as for who pays it.
+    own = ledger_line(
+        SimpleNamespace(**{**vars(RECORD), "effective_source_key": "", "source_key": "camp fa"}),
+        index.meaning("camp fa", YEAR),
+    )
+    assert own.source_key == "camp fa"
     # Stamped outside, but the camp's own fund pays its description: a camp-aid line.
     camp = ledger_line(RECORD, index.meaning("camp fa", YEAR))
     assert (camp.side, camp.fund_key) == ("camp", OWN_AID)
