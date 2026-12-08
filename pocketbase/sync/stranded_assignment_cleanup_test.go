@@ -230,6 +230,13 @@ func setupStrandedCollections(t *testing.T, app core.App) {
 	if err := app.Save(lodgingDraft); err != nil {
 		t.Fatalf("create lodging_assignments_draft: %v", err)
 	}
+
+	// The enrollment-orphan deletes read the season's newest attendee sync from sync_runs
+	// (UB-3327-3) and hold when it was not complete. Every fixture in this file models a
+	// night whose attendee sync was clean, so one clean run is seeded here; the gate tests in
+	// stranded_assignment_cleanup_attendee_gate_test.go add newer runs to change that.
+	addStrandedSyncRunsCollection(t, app)
+	addAttendeeSyncRun(t, app, attendeeSyncRunSeed{Year: 2026, Started: "2026-12-01 03:00:00.000Z"})
 }
 
 // addLodgingSession seeds a camp_sessions row with the fields

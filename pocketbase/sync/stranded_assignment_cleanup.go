@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/core"
 )
 
@@ -160,6 +161,71 @@ func loadEnrolledAttendeeSets(app core.App, year int, stats *Stats) (enrolledSes
 	return enrolledSessions, enrolledPairs
 }
 
+// attendeeSyncRun is the part of a recorded attendees run (sync_runs) the enrollment-delete gate
+// reads.
+type attendeeSyncRun struct {
+	Status                    string
+	Errors, Rejected, Deleted int
+}
+
+// enrollmentDeleteHoldReason says why the enrollment-orphan deletes must wait, or "" when the
+// season's newest attendee sync (nil: none on record) was complete enough to trust (UB-3327-3,
+// CodeRabbit's Major on #3327).
+//
+// Both deletes read "no longer enrolled" off the attendees table, and an incomplete attendee
+// sync can drop an enrolled camper's row from it. Each condition below is one way that happens:
+//
+//   - a failed run, or one that counted an infrastructure error: a person that errors before it
+//     is tracked -- no PersonID -- is swept from attendees as an orphan by that same run;
+//   - a rejected record: the run's own orphan sweep already stands down for it, and so do we;
+//   - a run that removed attendee rows: CampMinder stopped returning those people. That is how a
+//     silently short feed looks, so the deletes wait one sync. A short feed is put right by the
+//     next full one, which re-creates the rows and leaves the drafts alone; a person who really
+//     left is still gone next time, and that run removes nothing, so the deletes go ahead then.
+//
+// Holding costs a day. Deleting on a bad night costs staff their hand-placed drafts.
+func enrollmentDeleteHoldReason(run *attendeeSyncRun) string {
+	switch {
+	case run == nil:
+		return "no attendee sync is on record for this season"
+	case run.Status != statusSuccess:
+		return "the season's latest attendee sync failed"
+	case run.Errors > 0:
+		return fmt.Sprintf("the season's latest attendee sync counted %d errors", run.Errors)
+	case run.Rejected > 0:
+		return fmt.Sprintf("the season's latest attendee sync rejected %d records", run.Rejected)
+	case run.Deleted > 0:
+		return fmt.Sprintf("the season's latest attendee sync removed %d attendee rows CampMinder "+
+			"stopped returning; deletes wait for the next sync to confirm them", run.Deleted)
+	}
+	return ""
+}
+
+// enrollmentDeleteHold reads the season's newest real (non-dry) attendees run from sync_runs and
+// returns enrollmentDeleteHoldReason for it. It reads the table rather than the orchestrator's
+// memory so a manual run, the nightly and the prior-season pass all judge the same record. A
+// query that fails holds too: never delete on an attendee sync we could not read.
+func enrollmentDeleteHold(app core.App, year int) string {
+	runs, err := app.FindRecordsByFilter(syncRunsCollection,
+		"service = {:svc} && year = {:year} && dry_run = false", "-started", 1, 0,
+		dbx.Params{"svc": serviceNameAttendees, "year": year})
+	if err != nil {
+		return "the attendee sync history could not be read: " + err.Error()
+	}
+	if len(runs) == 0 {
+		return enrollmentDeleteHoldReason(nil)
+	}
+	r := runs[0]
+	return enrollmentDeleteHoldReason(&attendeeSyncRun{
+		Status: r.GetString("status"), Errors: r.GetInt("errors_count"),
+		Rejected: r.GetInt("rejected_count"), Deleted: r.GetInt("deleted_count"),
+	})
+}
+
+// msgEnrollmentDeletesHeld is the Warn logged when the gate above holds a pass's deletes.
+const msgEnrollmentDeletesHeld = "stranded_assignment_cleanup: deletes of drafts for campers no longer " +
+	"enrolled held until a complete attendee sync"
+
 // lodgingOrphanCandidate is the minimal projection of a lodging placement row
 // (draft or mirror) needed for enrollment-orphan detection. Dual grain: at
 // most one of HouseholdCMID / PersonCMID is set, matching lodging_assignments'
@@ -251,7 +317,9 @@ func lodgingCandidatesFromRecords(
 //     nulled) and the camper falls back into the scenario's Unassigned pool;
 //   - the camper is no longer actively enrolled (status_id=2) in that session
 //     (they cancelled/withdrew after the scenario was built): the draft row is
-//     DELETED (owner ruling 2026-10-29), whether or not it still had a bunk.
+//     DELETED (owner ruling 2026-10-29), whether or not it still had a bunk --
+//     but only after a complete attendee sync for the season; on any other
+//     night the deletes wait and the reason is logged (enrollmentDeleteHold).
 //
 // It audits production for the same (observe-only). It also runs #2028's
 // lodging twin: deleting lodging_assignments_draft rows for a household/person
@@ -312,10 +380,12 @@ func (s *StrandedAssignmentCleanupSync) Sync(_ context.Context) error {
 			return fmt.Errorf("stranded_assignment_cleanup: year resolution failed: %w", err)
 		}
 	}
-	if err := reconcileStrandedAssignments(s.App, year, &s.Stats, s.DryRun); err != nil {
+	// One read for both passes, so they agree on the night.
+	hold := enrollmentDeleteHold(s.App, year)
+	if err := reconcileStrandedAssignments(s.App, year, &s.Stats, s.DryRun, hold); err != nil {
 		return err
 	}
-	return reconcileLodgingOrphans(s.App, year, &s.Stats, s.DryRun)
+	return reconcileLodgingOrphans(s.App, year, &s.Stats, s.DryRun, hold)
 }
 
 // reconcileStrandedAssignments is the integration logic:
@@ -333,7 +403,12 @@ func (s *StrandedAssignmentCleanupSync) Sync(_ context.Context) error {
 //     the Unassigned pool. See splitDraftsToDeleteAndUnassign.
 //  4. Audit bunk_assignments (production): log flagged rows — but do NOT
 //     delete. The bunk_assignments sync's own deleteOrphans() owns prod.
-func reconcileStrandedAssignments(app core.App, year int, stats *Stats, dryRun bool) error {
+//
+// holdDeletes, when non-empty, is why this season's attendee sync cannot be trusted
+// (enrollmentDeleteHold): no draft is deleted, and the reason is logged. The unassign still
+// runs, including for a draft flagged by both reasons -- its camper's enrollment is unknown,
+// but its bunk has certainly lost its plan.
+func reconcileStrandedAssignments(app core.App, year int, stats *Stats, dryRun bool, holdDeletes string) error {
 	yearFilter := fmt.Sprintf("year = %d", year)
 
 	plans, err := app.FindRecordsByFilter("bunk_plans", yearFilter, "", 0, 0)
@@ -383,7 +458,15 @@ func reconcileStrandedAssignments(app core.App, year int, stats *Stats, dryRun b
 	}
 	strandedDrafts := findStrandedAssignments(validPairs, plannedSessions, draftCandidates)
 	orphanDrafts := findEnrollmentOrphans(enrolledSessions, enrolledPairs, draftCandidates)
-	draftsToDelete, draftsToUnassign := splitDraftsToDeleteAndUnassign(strandedDrafts, orphanDrafts)
+	deletable := orphanDrafts
+	if holdDeletes != "" {
+		if len(orphanDrafts) > 0 {
+			slog.Warn(msgEnrollmentDeletesHeld, "pass", "bunk", "year", year,
+				"held", len(orphanDrafts), "reason", holdDeletes)
+		}
+		deletable = nil
+	}
+	draftsToDelete, draftsToUnassign := splitDraftsToDeleteAndUnassign(strandedDrafts, deletable)
 
 	// writes gates the WAL checkpoint; deleted/unassigned are what this pass did
 	// or, on a dry run, would have done -- local, like the lodging pass's, so the
@@ -537,7 +620,9 @@ func dropBunkStaff(app core.App, year int, candidates []strandedCandidate) []str
 //     deletes. Deletion belongs to LodgingAssignmentsSync.deleteLodgingOrphans,
 //     driven by absence from the CampMinder cabin value -- the same split of
 //     responsibility bunk_assignments already has with the pass above.
-func reconcileLodgingOrphans(app core.App, year int, stats *Stats, dryRun bool) error {
+//
+// holdDeletes holds step 1 exactly as it holds the summer delete above (enrollmentDeleteHold).
+func reconcileLodgingOrphans(app core.App, year int, stats *Stats, dryRun bool, holdDeletes string) error {
 	householdIndex, err := BuildHouseholdSessionIndex(app, year, []string{sessionTypeFamily})
 	if err != nil {
 		stats.Errors++
@@ -560,6 +645,14 @@ func reconcileLodgingOrphans(app core.App, year int, stats *Stats, dryRun bool) 
 	// Family Camp models summer: placed or not, like the summer pass's drafts.
 	draftByID, draftCandidates := lodgingCandidatesFromRecords(drafts, false)
 	orphanDrafts := findLodgingEnrollmentOrphans(householdIndex, personIndex, draftCandidates)
+	deletable := orphanDrafts
+	if holdDeletes != "" {
+		if len(orphanDrafts) > 0 {
+			slog.Warn(msgEnrollmentDeletesHeld, "pass", "lodging", "year", year,
+				"held", len(orphanDrafts), "reason", holdDeletes)
+		}
+		deletable = nil
+	}
 
 	// writes counts only persisted App.Delete calls (gates the WAL checkpoint below,
 	// which has nothing to flush on a dry run). deleted counts what this pass DID or
@@ -572,7 +665,7 @@ func reconcileLodgingOrphans(app core.App, year int, stats *Stats, dryRun bool) 
 	// pass's number.
 	writes := 0
 	deleted := 0
-	for _, c := range orphanDrafts {
+	for _, c := range deletable {
 		if !dryRun {
 			if delErr := app.Delete(draftByID[c.RecordID]); delErr != nil {
 				stats.Errors++
