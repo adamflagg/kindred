@@ -343,9 +343,7 @@ export function fundersRows(
         ...(undecided.length > 0
           ? [`say who pays for ${plural(undecided.length, 'line name')}`]
           : []),
-        ...(noGroup.length > 0
-          ? [`give ${plural(noGroup.length, 'funder')} a reporting group`]
-          : []),
+        ...(noGroup.length > 0 ? [`give ${plural(noGroup.length, 'funder')} a program group`] : []),
       ].join(' · '),
       meta: 'until then a line lowers no award and counts nowhere',
     })
@@ -501,7 +499,7 @@ export function consequenceSegments(option: WhoPaysOption | undefined): Conseque
       ? "each request's program"
       : t !== null && t.reporting_group_label !== ''
         ? t.reporting_group_label
-        : 'no reporting group yet'
+        : 'no program group yet'
   const reported = ` Reported under ${group}, ${t?.incentive === true ? 'incentive' : 'need-based'}.`
   if (t?.side === 'camp') {
     return [

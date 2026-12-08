@@ -1135,7 +1135,7 @@ export async function fetchAidFundingSources(
 ): Promise<ApiAidFundingSources> {
   const response = await fetchWithAuth(`${BASE}/reports/${String(year)}/funding-sources`)
   if (!response.ok)
-    throw await toApiError(response, 'Failed to load the reporting groups', AidApiError)
+    throw await toApiError(response, 'Failed to load the program groups', AidApiError)
   return (await response.json()) as ApiAidFundingSources
 }
 

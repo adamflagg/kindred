@@ -88,7 +88,7 @@ def test_funders_notes_are_the_approved_mocks_three() -> None:
         "CampMinder line; whether it counts as aid, toward the budget, and lowers awards all follow from it."
     )
     assert _text("group_and_label") == (
-        "Reporting group and Label: set once on the funder; its line names follow. The label is for Development's "
+        "Program group and Label: set once on the funder; its line names follow. The label is for Development's "
         "report only."
     )
     assert _text("lines_this_season") == (

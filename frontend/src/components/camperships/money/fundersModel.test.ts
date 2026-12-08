@@ -195,7 +195,7 @@ describe('Needs a decision', () => {
       needsGroup: 1,
       lines: 3,
       amount: 2100,
-      words: 'say who pays for 2 line names · give 1 funder a reporting group',
+      words: 'say who pays for 2 line names · give 1 funder a program group',
       meta: 'until then a line lowers no award and counts nowhere',
     })
   })
@@ -300,7 +300,7 @@ describe('search', () => {
     expect(head).toMatchObject({
       undecided: 0,
       needsGroup: 1,
-      words: 'give 1 funder a reporting group',
+      words: 'give 1 funder a program group',
     })
   })
 
@@ -393,7 +393,7 @@ describe('what a pick does (the mock’s consequence line)', () => {
 
   it('joins an outside fund: lowers the award dollar for dollar', () => {
     expect(consequenceWords(pick(FUND_B.key))).toBe(
-      `It joins Community Fund B: outside money, so it lowers ${CAMP}'s award dollar for dollar and never touches the budget. Reported under no reporting group yet, incentive.`
+      `It joins Community Fund B: outside money, so it lowers ${CAMP}'s award dollar for dollar and never touches the budget. Reported under no program group yet, incentive.`
     )
   })
 

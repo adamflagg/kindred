@@ -10,6 +10,7 @@ import {
 } from '../../../hooks/camperships/useAidFundWrites'
 import type { ApiAidFund, ApiAidFundTerms } from '../../../types/api-types'
 import { AidPicker } from '../kit/AidPicker'
+import { AidSegmented } from '../kit/Segmented'
 import {
   CS_AMBER_NOTE,
   CS_BTN,
@@ -48,12 +49,13 @@ function nameSaveWords(year: number, caught: unknown): string {
 
 const NAME_MAX = 200
 const NOTES_MAX = 2000
+const LABEL_ASIDE = "For Development's report only; changes no money."
 
 const plural = (n: number, one: string, many = `${one}s`) => `${String(n)} ${n === 1 ? one : many}`
 
 type Side = 'camp' | 'outside'
 
-/** Where the reporting groups' read stands: the picker and the Save reason say so until they are ready. */
+/** Where the program groups' read stands: the picker and the Save reason say so until they are ready. */
 export type PoolsState = 'loading' | 'error' | 'ready'
 const POOLS_FACE: Readonly<Record<'loading' | 'error', string>> = {
   loading: 'groups loading…',
@@ -85,10 +87,12 @@ function noTerms(key: string, year: number): ApiAidFundTerms {
 
 /**
  * A fund's editor (who-pays spec §5, §9; mock `funderEditor`), or New funder when `fund` is null. Name and Notes
- * hold for every season; the side, reporting group, label and pays-last are the season's ("Settings for 2027"), and
+ * hold for every season; the program group, label and pays-last are the season's ("Settings for 2027"), and
  * a save sends only what changed (`termsPatch`), so a fund whose families span several groups keeps them unless a
- * group is picked. One reporting group per fund; its read-only "Covers" names the programs it reaches. The side is
- * picked once, on create; only finance (`canPickCampSide`) may make a fund the camp's own.
+ * group is picked. One program group per fund; its read-only "Covers" names the programs it reaches. The side
+ * ("Who pays it") is picked once, on create, and only by finance (`canPickCampSide`, default an outside funder); it is
+ * not shown on an edit or to anyone else, since the table's bands already say it (owner ruling 2026-12-08). The Label is
+ * an either/or Need-based | Incentive; Pays last is for outside funders only, so it is hidden on the camp's side.
  */
 export function FundEditor({
   fund,
@@ -165,7 +169,7 @@ export function FundEditor({
   const groupOk = byRequest || side === 'camp' || group !== null || severalGroups || !termsSave
   const reason = !groupOk
     ? poolsState === 'ready'
-      ? 'Pick a reporting group.'
+      ? 'Pick a program group.'
       : POOLS_REASON[poolsState]
     : name.trim() === ''
       ? 'A name is required.'
@@ -295,8 +299,8 @@ export function FundEditor({
         {/* The season's: what the fund is in the season shown (§5: an edit changes only this season). */}
         <p className={`${CS_PHEAD} mt-2.5 mb-1`}>{`Settings for ${String(year)}`}</p>
         <EditorGrid>
-          <EditorField label="Who pays it">
-            {isNew && canPickCampSide ? (
+          {isNew && canPickCampSide && (
+            <EditorField label="Who pays it">
               <AidPicker
                 label="Who pays it"
                 size="field"
@@ -307,15 +311,9 @@ export function FundEditor({
                 ]}
                 onChange={(value) => setSide(value)}
               />
-            ) : (
-              <span className={CS_POPEN_TEXT}>
-                {side === 'camp'
-                  ? `${camp}'s own aid · counts toward the budget`
-                  : 'An outside funder · never in the budget'}
-              </span>
-            )}
-          </EditorField>
-          <EditorField label="Reporting group">
+            </EditorField>
+          )}
+          <EditorField label="Program group">
             {byRequest ? (
               <span className="flex min-w-0 items-center gap-2">
                 <span className={CS_POPEN_TEXT}>Each request&apos;s program</span>
@@ -331,7 +329,7 @@ export function FundEditor({
                 {/* The mock's 210px box: the face never jumps as a group is picked. */}
                 <span className="w-[210px] flex-none">
                   <AidPicker
-                    label="Reporting group"
+                    label="Program group"
                     size="field"
                     fill
                     value={group ?? ''}
@@ -351,24 +349,32 @@ export function FundEditor({
               </span>
             )}
           </EditorField>
-          <EditorCheck
-            id="fund-incentive"
-            label="Label"
-            checked={incentive}
-            onChange={setIncentive}
-            aside="For Development's report only; changes no money. Unchecked is need-based."
-          >
-            <span className={CS_POPEN_TEXT}>Incentive</span>
-          </EditorCheck>
-          <EditorCheck
-            id="fund-pays-last"
-            label="Pays last"
-            checked={draftPaysLast}
-            off={side === 'camp'}
-            onChange={setPaysLast}
-          >
-            {`${camp} awards first; this funder covers the rest`}
-          </EditorCheck>
+          <EditorField label="Label">
+            <span className="flex min-w-0 items-center gap-2">
+              <AidSegmented
+                label="Label"
+                value={incentive ? 'incentive' : 'need'}
+                options={[
+                  { value: 'need', label: 'Need-based' },
+                  { value: 'incentive', label: 'Incentive' },
+                ]}
+                onChange={(value) => setIncentive(value === 'incentive')}
+              />
+              <span className={`${CS_PMETA} ${CS_CUT}`} title={LABEL_ASIDE}>
+                {LABEL_ASIDE}
+              </span>
+            </span>
+          </EditorField>
+          {side === 'outside' && (
+            <EditorCheck
+              id="fund-pays-last"
+              label="Pays last"
+              checked={draftPaysLast}
+              onChange={setPaysLast}
+            >
+              {`${camp} awards first; this funder covers the rest, so it doesn't lower our award.`}
+            </EditorCheck>
+          )}
         </EditorGrid>
       </EditorForm>
     </form>

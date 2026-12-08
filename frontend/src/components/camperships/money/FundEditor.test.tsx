@@ -71,11 +71,12 @@ function renderEditor(
   return { editor: screen.getByTestId('fund-editor'), onArchive }
 }
 
+const labelGroup = (editor: HTMLElement) => within(editor).getByRole('group', { name: 'Label' })
+
 describe('FundEditor', () => {
   it('heads the season’s settings with the season shown', () => {
     const { editor } = renderEditor(FUND_C, { year: 2026 })
     expect(within(editor).getByText('Settings for 2026')).toBeInTheDocument()
-    expect(within(editor).getByText('An outside funder · never in the budget')).toBeInTheDocument()
   })
 
   it('keeps Save off until something changes', async () => {
@@ -91,7 +92,7 @@ describe('FundEditor', () => {
   it('names what the picked group covers, in the program words', async () => {
     const { editor } = renderEditor(FUND_C)
     expect(within(editor).getByText('Covers: Family Camp')).toBeInTheDocument()
-    await userEvent.click(within(editor).getByRole('button', { name: /^Reporting group:/ }))
+    await userEvent.click(within(editor).getByRole('button', { name: /^Program group:/ }))
     await userEvent.click(await screen.findByRole('option', { name: 'Pool A' }))
     expect(within(editor).getByText('Covers: At Camp, Quest, Teen')).toBeInTheDocument()
   })
@@ -100,10 +101,10 @@ describe('FundEditor', () => {
     const narrowed = { ...FUND_A, terms: { ...FUND_A.terms!, program_families: ['summer'] } }
     const { editor } = renderEditor(narrowed)
     expect(within(editor).getByText('Covers: At Camp')).toBeInTheDocument()
-    await userEvent.click(within(editor).getByRole('button', { name: /^Reporting group:/ }))
+    await userEvent.click(within(editor).getByRole('button', { name: /^Program group:/ }))
     await userEvent.click(await screen.findByRole('option', { name: 'Pool B' }))
     expect(within(editor).getByText('Covers: Family Camp')).toBeInTheDocument()
-    await userEvent.click(within(editor).getByRole('button', { name: /^Reporting group:/ }))
+    await userEvent.click(within(editor).getByRole('button', { name: /^Program group:/ }))
     await userEvent.click(await screen.findByRole('option', { name: 'Pool A' }))
     expect(within(editor).getByText('Covers: At Camp')).toBeInTheDocument()
   })
@@ -122,45 +123,70 @@ describe('FundEditor', () => {
     const save = within(editor).getByRole('button', { name: 'Save' })
     await userEvent.type(within(editor).getByRole('textbox', { name: 'Notes' }), 'x')
     expect(save).toBeEnabled()
-    await userEvent.click(within(editor).getByRole('checkbox', { name: 'Label Incentive' }))
+    await userEvent.click(within(labelGroup(editor)).getByRole('button', { name: 'Incentive' }))
     expect(save).toBeDisabled()
-    expect(within(editor).getByText('Pick a reporting group.')).toBeInTheDocument()
+    expect(within(editor).getByText('Pick a program group.')).toBeInTheDocument()
   })
 
-  it('holds the Reporting group picker at 210px', () => {
+  it('holds the Program group picker at 210px', () => {
     const { editor } = renderEditor(FUND_C)
     const box = within(editor)
-      .getByRole('button', { name: /^Reporting group:/ })
+      .getByRole('button', { name: /^Program group:/ })
       .closest('.w-\\[210px\\]')
     expect(box).not.toBeNull()
     expect(box?.className).toContain('flex-none')
   })
 
-  it('labels the box "Incentive" at 12.5px, the explanation a muted aside beside it', () => {
+  // Owner ruling 2026-12-08: the Label is an either/or Need-based | Incentive control, Need-based by default.
+  it('draws the Label as a Need-based | Incentive control, Need-based unless the fund is an incentive', async () => {
     const { editor } = renderEditor(FUND_C)
-    const box = within(editor).getByRole('checkbox', { name: 'Label Incentive' })
-    expect(within(box.closest('label') as HTMLElement).getByText('Incentive')).toHaveClass(
-      'text-[12.5px]'
+    const group = labelGroup(editor)
+    expect(within(group).getByRole('button', { name: 'Need-based' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
     )
-    const aside = within(editor).getByText(
-      "For Development's report only; changes no money. Unchecked is need-based."
+    expect(within(group).getByRole('button', { name: 'Incentive' })).toHaveAttribute(
+      'aria-pressed',
+      'false'
     )
-    expect(aside).toHaveClass('text-muted-foreground', 'text-xs')
+    expect(within(editor).queryByRole('checkbox', { name: /Incentive/ })).toBeNull()
+    await userEvent.click(within(group).getByRole('button', { name: 'Incentive' }))
+    expect(within(group).getByRole('button', { name: 'Incentive' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+    expect(within(editor).getByRole('button', { name: 'Save' })).toBeEnabled()
+    expect(
+      within(editor).getByText("For Development's report only; changes no money.")
+    ).toHaveClass('text-muted-foreground', 'text-xs')
   })
 
   it('reads the by-request fund’s group as each request’s program, with no Archive…', () => {
     const { editor } = renderEditor(FUND_OWN)
     expect(within(editor).getByText("Each request's program")).toBeInTheDocument()
-    expect(within(editor).queryByRole('button', { name: /^Reporting group:/ })).toBeNull()
+    expect(within(editor).queryByRole('button', { name: /^Program group:/ })).toBeNull()
     expect(within(editor).queryByRole('button', { name: 'Archive…' })).toBeNull()
   })
 
-  it('switches Pays last off, never hiding it, on the camp’s side', () => {
+  // Owner ruling 2026-12-08: Pays last is for outside funders only; on the camp's side it is hidden, not disabled.
+  it('hides Pays last on the camp’s side, and shows no side on an edit', () => {
     const { editor } = renderEditor(FUND_MATCH)
-    expect(within(editor).getByRole('checkbox', { name: /Pays last/ })).toBeDisabled()
+    expect(within(editor).queryByRole('checkbox', { name: /Pays last/ })).toBeNull()
+    expect(within(editor).queryByText('Pays last')).toBeNull()
+    expect(within(editor).queryByText(/Who pays it/)).toBeNull()
+    expect(within(editor).queryByText(/counts toward the budget/)).toBeNull()
+  })
+
+  it('shows Pays last with the camp-first explanation for an outside funder, and no side on an edit', () => {
+    const { editor } = renderEditor(FUND_A)
+    expect(within(editor).getByRole('checkbox', { name: /Pays last/ })).toBeEnabled()
     expect(
-      within(editor).getByText("Camp Alder's own aid · counts toward the budget")
+      within(editor).getByText(
+        "Camp Alder awards first; this funder covers the rest, so it doesn't lower our award."
+      )
     ).toBeInTheDocument()
+    expect(within(editor).queryByText(/Who pays it/)).toBeNull()
+    expect(within(editor).queryByText(/never in the budget/)).toBeNull()
   })
 
   it('holds Archive… while its lines have money this season, and says so', () => {
@@ -173,36 +199,39 @@ describe('FundEditor', () => {
     )
   })
 
-  it('offers development only the outside side, as read-only words', () => {
+  it('shows a non-finance creator no side at all: they only ever create outside funders', () => {
     const { editor } = renderEditor(null, { canPickCampSide: false })
     expect(within(editor).getByText('New funder')).toBeInTheDocument()
-    expect(within(editor).getByText('Pick a reporting group.')).toBeInTheDocument()
-    expect(within(editor).getByText('An outside funder · never in the budget')).toBeInTheDocument()
+    expect(within(editor).getByText('Pick a program group.')).toBeInTheDocument()
+    expect(within(editor).queryByText(/Who pays it/)).toBeNull()
+    expect(within(editor).queryByText(/never in the budget/)).toBeNull()
     expect(within(editor).queryByRole('button', { name: /^Who pays it:/ })).toBeNull()
-    expect(screen.queryByText("Camp Alder's own aid")).toBeNull()
+    expect(within(editor).getByRole('checkbox', { name: /Pays last/ })).toBeEnabled()
   })
 
-  it('lets finance pick the camp’s own side on create', async () => {
+  it('lets finance pick the side on create, outside by default, and the camp’s side hides Pays last', async () => {
     const { editor } = renderEditor(null)
+    expect(within(editor).getByRole('checkbox', { name: /Pays last/ })).toBeInTheDocument()
     await userEvent.click(
       within(editor).getByRole('button', { name: /^Who pays it: An outside funder/ })
     )
-    expect(screen.getByRole('option', { name: "Camp Alder's own aid" })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('option', { name: "Camp Alder's own aid" }))
+    expect(within(editor).queryByRole('checkbox', { name: /Pays last/ })).toBeNull()
   })
 
   it('says the groups are loading, on the picker and on the Save reason', () => {
     const { editor } = renderEditor(null, { poolsState: 'loading', pools: [] })
     expect(
-      within(editor).getByRole('button', { name: /^Reporting group: groups loading…/ })
+      within(editor).getByRole('button', { name: /^Program group: groups loading…/ })
     ).toBeInTheDocument()
     expect(within(editor).getByText('Groups loading…')).toBeInTheDocument()
-    expect(within(editor).queryByText('Pick a reporting group.')).toBeNull()
+    expect(within(editor).queryByText('Pick a program group.')).toBeNull()
   })
 
   it('says the groups could not load, on the picker and on the Save reason', () => {
     const { editor } = renderEditor(null, { poolsState: 'error', pools: [] })
     expect(
-      within(editor).getByRole('button', { name: /^Reporting group: ⚠ groups couldn't load/ })
+      within(editor).getByRole('button', { name: /^Program group: ⚠ groups couldn't load/ })
     ).toBeInTheDocument()
     expect(within(editor).getByText("⚠ Groups couldn't load.")).toBeInTheDocument()
   })
@@ -227,12 +256,12 @@ describe('FundEditor', () => {
     }
     const { editor } = renderEditor(noPool)
     expect(
-      within(editor).getByRole('button', { name: /^Reporting group: — pick —/ })
+      within(editor).getByRole('button', { name: /^Program group: — pick —/ })
     ).toBeInTheDocument()
     // Name and notes may save without a group; it is a terms save that needs one.
     expect(within(editor).getByText('Nothing to save yet.')).toBeInTheDocument()
-    await userEvent.click(within(editor).getByRole('checkbox', { name: 'Label Incentive' }))
-    expect(within(editor).getByText('Pick a reporting group.')).toBeInTheDocument()
+    await userEvent.click(within(labelGroup(editor)).getByRole('button', { name: 'Incentive' }))
+    expect(within(editor).getByText('Pick a program group.')).toBeInTheDocument()
     expect(within(editor).getByRole('button', { name: 'Save' })).toBeDisabled()
   })
 
@@ -248,7 +277,7 @@ describe('FundEditor', () => {
     }
     const { editor } = renderEditor(several)
     expect(
-      within(editor).getByRole('button', { name: /^Reporting group: several groups/ })
+      within(editor).getByRole('button', { name: /^Program group: several groups/ })
     ).toBeInTheDocument()
   })
 

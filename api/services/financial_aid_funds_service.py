@@ -301,7 +301,7 @@ class FundsService:
                     )
                 if body.reporting_group is not None:
                     raise FinancialAidValidationError(
-                        "This fund pays for each request's own program: it has no reporting group"
+                        "This fund pays for each request's own program: it has no program group"
                     )
 
         def change(terms: FundTerms | None) -> TermsChange:

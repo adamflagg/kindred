@@ -572,7 +572,7 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
         text=(
             "Three facts: every source is listed by name with who paid ({camp} or another funder), whether it is an "
             "incentive or need-based (the label on its funder), and the source itself. Each outside "
-            "source names its reporting group, one of the season's budget pools."
+            "source names its program group, one of the season's budget pools."
         ),
         spec="§5.7",
         rulings=("D88", "D100"),
@@ -655,9 +655,9 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
     ),
     Definition(
         key="group_and_label",
-        term="Reporting group and Label",
+        term="Program group and Label",
         text=(
-            "Reporting group and Label: set once on the funder; its line names follow. The label is for Development's "
+            "Program group and Label: set once on the funder; its line names follow. The label is for Development's "
             "report only."
         ),
         spec="§5.7",

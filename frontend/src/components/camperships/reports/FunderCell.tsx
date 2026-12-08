@@ -37,7 +37,7 @@ export function FunderCell({
           <span>need-based</span>
         )}
         {facts.pool === null ? (
-          <StatusPill tone="amber" title="No reporting group yet: set one in Money › Funders">
+          <StatusPill tone="amber" title="No program group yet: set one in Money › Funders">
             needs a group
           </StatusPill>
         ) : (

@@ -197,7 +197,7 @@ describe('the grantor lines (D3)', () => {
     expect(within(b).getByText('need-based')).toBeInTheDocument()
     expect(within(b).getByText('needs a group')).toHaveAttribute(
       'title',
-      'No reporting group yet: set one in Money › Funders'
+      'No program group yet: set one in Money › Funders'
     )
     // the words that used to be a second line are gone from the screen
     expect(within(table).queryByText(/another funder ·/)).toBeNull()

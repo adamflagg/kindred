@@ -64,7 +64,7 @@ const firstCellSpan = (row: FundersRow) =>
 /** The opened-row caret before a name (mock `.cf-caret`): ▸ shut, ▾ open. */
 const CARET = 'text-muted-foreground inline-block w-3 flex-none text-[10px]'
 const LABEL_WHY = "For Development's report only; changes no money"
-const NEEDS_GROUP_WHY = 'Pick the one reporting group its money is reported under'
+const NEEDS_GROUP_WHY = 'Pick the one program group its money is reported under'
 /** Rows a click opens; the rest (captions, heads, "+ more") are stepped over. */
 const opens = (key: string) => key.startsWith('line:') || key.startsWith('fund:')
 
@@ -308,7 +308,7 @@ export function FundersTab({ view }: { view: AidView }) {
     (): ReadonlyArray<AidColumn<FundersRow>> => [
       {
         key: 'name',
-        header: 'Who pays · its line names in CampMinder',
+        header: 'Funder · appears in CampMinder as',
         width: 470,
         pinned: true,
         mark: markOf('who_pays'),
@@ -319,7 +319,7 @@ export function FundersTab({ view }: { view: AidView }) {
       },
       {
         key: 'group',
-        header: 'Reporting group',
+        header: 'Program group',
         width: 170,
         mark: markOf('group_and_label'),
         value: groupValue,
@@ -613,6 +613,7 @@ function renderName(
       return (
         <span className="flex min-w-0 items-baseline gap-0 pl-4">
           {caret(highlighted)}
+          {r.fundKey !== null && <span className={`${CS_PMETA} mr-1.5 flex-none`}>appears as</span>}
           <Cut text={r.source.description} className="min-w-0" />
         </span>
       )

@@ -160,7 +160,7 @@ const openFund = async (key: string) => {
 }
 
 describe('the footnotes (who-pays spec §6: the mock’s three)', () => {
-  it('marks Who pays 1, Reporting group and Label 2 both, and Lines this season 3', async () => {
+  it('marks Who pays 1, Program group and Label 2 both, and Lines this season 3', async () => {
     const note = (key: string, n: number, text: string) => ({
       key,
       n,
@@ -174,18 +174,15 @@ describe('the footnotes (who-pays spec §6: the mock’s three)', () => {
         1,
         "Who pays: Camp Alder's own aid programs, an outside funder, or Not aid."
       ),
-      note('group_and_label', 2, 'Reporting group and Label: set once on the funder.'),
+      note('group_and_label', 2, 'Program group and Label: set once on the funder.'),
       note('lines_this_season', 3, 'Lines this season: live CampMinder lines and their net.'),
     ]
     renderTab()
     await loaded()
     const mark = async (header: RegExp, n: string) =>
       within(await screen.findByRole('columnheader', { name: header })).findByText(n)
-    expect(await mark(/^Who pays/, '1')).toHaveAttribute(
-      'title',
-      expect.stringMatching(/^Who pays:/)
-    )
-    expect(await mark(/^Reporting group/, '2')).toBeInTheDocument()
+    expect(await mark(/^Funder/, '1')).toHaveAttribute('title', expect.stringMatching(/^Who pays:/))
+    expect(await mark(/^Program group/, '2')).toBeInTheDocument()
     expect(await mark(/^Label/, '2')).toBeInTheDocument()
     expect(await mark(/^Lines this season/, '3')).toBeInTheDocument()
   })
@@ -219,15 +216,28 @@ describe('the list, grouped by who pays (mock Proposed)', () => {
     ])
     expect(screen.getByText("Camp Alder's own aid")).toBeInTheDocument()
     expect(
-      screen.getByRole('columnheader', { name: /Who pays · its line names in CampMinder/ })
+      screen.getByRole('columnheader', { name: /Funder · appears in CampMinder as/ })
     ).toBeInTheDocument()
-    for (const header of ['Reporting group', 'Label', 'Lines this season', '$ this season']) {
+    for (const header of ['Program group', 'Label', 'Lines this season', '$ this season']) {
       expect(
         screen.getByRole('columnheader', {
           name: new RegExp(header.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
         })
       ).toBeInTheDocument()
     }
+  })
+
+  // Owner ruling 2026-12-08: a line under a funder reads "appears as {description}"; the undecided and Not aid
+  // lines are not under a funder and keep the bare description.
+  it('prefixes the lines under a funder with "appears as", and no other line', async () => {
+    renderTab()
+    await loaded()
+    const row = (key: string) => document.querySelector(`tr[data-row-key="${key}"]`) as HTMLElement
+    expect(within(row('line:srcfundb0000001')).getByText('appears as')).toBeInTheDocument()
+    expect(within(row('line:srcundecided001')).queryByText('appears as')).toBeNull()
+    expect(
+      rowKeys().filter((k) => k?.startsWith('line:') && row(k).textContent.includes('appears as'))
+    ).not.toContain('line:srcundecided001')
   })
 
   it('reads a fund’s group, label and pays-last off its terms for the season', async () => {
@@ -284,7 +294,7 @@ describe('the list, grouped by who pays (mock Proposed)', () => {
     expect(where()).not.toContain('show=')
   })
 
-  it('shows a camp-side fund with no reporting group as a muted "no group yet"', async () => {
+  it('shows a camp-side fund with no program group as a muted "no group yet"', async () => {
     fundsRead = {
       year: 2027,
       funds: FUNDS.map((f) => (f.key === 'match_program' ? noGroup(f) : f)),
@@ -582,7 +592,7 @@ describe('the fund editor', () => {
     await userEvent.click(within(panel).getByRole('button', { name: 'Edit…' }))
     const editor = await fundEditor()
     expect(within(editor).getByText(/Covers: Family camp|Covers: Family Camp/)).toBeInTheDocument()
-    await pickOption(editor, 'Reporting group', 'Pool A')
+    await pickOption(editor, 'Program group', 'Pool A')
     expect(within(editor).getByText(/^Covers: .*Quest/)).toBeInTheDocument()
     await userEvent.click(within(editor).getByRole('button', { name: 'Save' }))
     await waitFor(() =>
@@ -610,9 +620,13 @@ describe('the fund editor', () => {
     await userEvent.click(within(panel).getByRole('button', { name: 'Edit…' }))
     const editor = await fundEditor()
     expect(
-      within(editor).getByRole('button', { name: /^Reporting group: several groups/ })
+      within(editor).getByRole('button', { name: /^Program group: several groups/ })
     ).toBeInTheDocument()
-    await userEvent.click(within(editor).getByRole('checkbox', { name: /Incentive/ }))
+    await userEvent.click(
+      within(within(editor).getByRole('group', { name: 'Label' })).getByRole('button', {
+        name: 'Incentive',
+      })
+    )
     await userEvent.click(within(editor).getByRole('button', { name: 'Save' }))
     await waitFor(() =>
       expect(writes()).toEqual([
@@ -692,8 +706,8 @@ describe('the fund editor', () => {
     const save = within(editor).getByRole('button', { name: 'Save Funder' })
     expect(save).toBeDisabled()
     await userEvent.type(within(editor).getByRole('textbox', { name: 'Name' }), 'Community Fund F')
-    expect(within(editor).getByText('Pick a reporting group.')).toBeInTheDocument()
-    await pickOption(editor, 'Reporting group', 'Pool B')
+    expect(within(editor).getByText('Pick a program group.')).toBeInTheDocument()
+    await pickOption(editor, 'Program group', 'Pool B')
     await userEvent.click(save)
     await waitFor(() =>
       expect(writes()).toEqual([
@@ -712,6 +726,57 @@ describe('the fund editor', () => {
     )
     expect(await screen.findByText('✓ Community Fund F: new funder saved.')).toBeInTheDocument()
     expect(where()).toContain('funder=community_fund_f')
+  })
+
+  it('creates an incentive funder from the Need-based | Incentive control, sending incentive true', async () => {
+    answers = [json({ ...FUND_C, key: 'community_fund_g', name: 'Community Fund G' })]
+    renderTab()
+    await loaded()
+    await userEvent.click(screen.getByRole('button', { name: 'New Funder…' }))
+    const editor = await fundEditor()
+    await userEvent.type(within(editor).getByRole('textbox', { name: 'Name' }), 'Community Fund G')
+    await pickOption(editor, 'Program group', 'Pool B')
+    await userEvent.click(
+      within(within(editor).getByRole('group', { name: 'Label' })).getByRole('button', {
+        name: 'Incentive',
+      })
+    )
+    await userEvent.click(within(editor).getByRole('button', { name: 'Save Funder' }))
+    await waitFor(() =>
+      expect(writes()[0]?.body).toMatchObject({
+        side: 'outside',
+        terms: { reporting_group: 'pool_b', incentive: true, pays_last: false },
+      })
+    )
+  })
+
+  it('sends pays_last false when the camp side is picked, even after Pays last was ticked', async () => {
+    answers = [json({ ...FUND_C, key: 'community_fund_h', name: 'Community Fund H' })]
+    renderTab()
+    await loaded()
+    await userEvent.click(screen.getByRole('button', { name: 'New Funder…' }))
+    const editor = await fundEditor()
+    await userEvent.type(within(editor).getByRole('textbox', { name: 'Name' }), 'Community Fund H')
+    await pickOption(editor, 'Program group', 'Pool B')
+    await userEvent.click(within(editor).getByRole('checkbox', { name: /Pays last/ }))
+    await pickOption(editor, 'Who pays it', /own aid/)
+    expect(within(editor).queryByRole('checkbox', { name: /Pays last/ })).toBeNull()
+    await userEvent.click(within(editor).getByRole('button', { name: 'Save Funder' }))
+    await waitFor(() =>
+      expect(writes()[0]?.body).toMatchObject({
+        side: 'camp',
+        terms: { incentive: false, pays_last: false },
+      })
+    )
+  })
+
+  it('offers no side on an existing fund’s edit', async () => {
+    answers = [json(FUND_C.terms)]
+    renderTab('/aid/money/funders?funder=community_fund_c')
+    const panel = await screen.findByTestId('fund-panel')
+    await userEvent.click(within(panel).getByRole('button', { name: 'Edit…' }))
+    const editor = await fundEditor()
+    expect(within(editor).queryByText('Who pays it')).toBeNull()
   })
 
   it('offers no New Funder… and no decisions to a person who may only look', async () => {
@@ -823,7 +888,7 @@ describe('fix round 1 (review of the Funders tab)', () => {
     const panel = await screen.findByTestId('fund-panel')
     await userEvent.click(within(panel).getByRole('button', { name: 'Edit…' }))
     const editor = await fundEditor()
-    await pickOption(editor, 'Reporting group', 'Pool A')
+    await pickOption(editor, 'Program group', 'Pool A')
     const name = within(editor).getByRole('textbox', { name: 'Name' })
     await userEvent.clear(name)
     await userEvent.type(name, 'Community Fund A')
@@ -851,7 +916,7 @@ describe('fix round 1 (review of the Funders tab)', () => {
       const panel = await screen.findByTestId('fund-panel')
       await userEvent.click(within(panel).getByRole('button', { name: 'Edit…' }))
       const editor = await fundEditor()
-      await pickOption(editor, 'Reporting group', 'Pool A')
+      await pickOption(editor, 'Program group', 'Pool A')
       const name = within(editor).getByRole('textbox', { name: 'Name' })
       await userEvent.clear(name)
       await userEvent.type(name, 'Community Fund E')

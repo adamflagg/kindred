@@ -242,15 +242,15 @@ describe('AidTodayPage', () => {
     const { container } = renderPage()
     await screen.findByText('Funder upkeep')
     expect(
-      screen.getByText('Every line has a decision and every outside funder has a reporting group.')
+      screen.getByText('Every line has a decision and every outside funder has a program group.')
     ).toBeInTheDocument()
     expect(container.textContent).not.toMatch(/contact|eligibility/i)
   })
 
-  it('development groups the sources by reporting group, with an Every group total', async () => {
+  it('development groups the sources by program group, with an Every group total', async () => {
     granted = DEVELOPMENT
     renderPage()
-    expect(await screen.findByText('By reporting group')).toBeInTheDocument()
+    expect(await screen.findByText('By program group')).toBeInTheDocument()
     expect(screen.getByText('Every group')).toBeInTheDocument()
     expect(screen.getByText('TBM')).toBeInTheDocument()
   })
@@ -319,22 +319,22 @@ describe('AidTodayPage', () => {
     expect(screen.queryByText('Everything else')).toBeNull()
   })
 
-  it('By reporting group sits under Funder upkeep with its description and a Campers helped column (audit D10-D12)', async () => {
+  it('By program group sits under Funder upkeep with its description and a Campers helped column (audit D10-D12)', async () => {
     granted = DEVELOPMENT
     renderPage()
-    await screen.findByRole('heading', { name: 'By reporting group' })
+    await screen.findByRole('heading', { name: 'By program group' })
     expect(screen.getByText('live · the figures grant reports ask for')).toBeInTheDocument()
     expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toContain(
       'Campers helped'
     )
     const left = screen.getByTestId('today-left')
-    expect(within(left).getByRole('table', { name: 'By reporting group' })).toBeInTheDocument()
+    expect(within(left).getByRole('table', { name: 'By program group' })).toBeInTheDocument()
   })
 
-  it('the By reporting group table has no Awards column (it would double-count; the hero has the figure)', async () => {
+  it('the By program group table has no Awards column (it would double-count; the hero has the figure)', async () => {
     granted = DEVELOPMENT
     renderPage()
-    await screen.findByText('By reporting group')
+    await screen.findByText('By program group')
     const heads = screen.getAllByRole('columnheader').map((h) => h.textContent)
     expect(heads.join('|')).toMatch(/Group/)
     expect(heads.join('|')).toMatch(/Total aid/)
