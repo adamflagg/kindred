@@ -231,7 +231,7 @@ class FinancialAidWriteService:
             patch.update(payer)
         after = {**before, **patch}
         if _unchanged(before, after):
-            return source_row(current)  # nothing to write, nothing to log
+            return await self._source_row(current, season)  # nothing to write, nothing to log
         write = AidWrite(
             collection=AID_SOURCES, action="update", year=season, record_id=source_id, before=before, data=patch
         )
@@ -246,10 +246,11 @@ class FinancialAidWriteService:
         )
         terms = await self._line_terms(current, line, season)
         await self._commit_source([write, *terms], actor=actor, reason=body.note)
-        return source_row(
+        return await self._source_row(
             SimpleNamespace(
                 id=source_id, description_key=current.description_key, description=current.description, **after
-            )
+            ),
+            season,
         )
 
     async def map_source_grantor(self, source_id: str, body: SourceGrantorIn, actor: str) -> AidSourceRow:
@@ -291,7 +292,8 @@ class FinancialAidWriteService:
             **fields,
         )
         if before["grantor_key"] == key:
-            return source_row(SimpleNamespace(**vars(row), grantor_key=key))  # nothing to write, nothing to log
+            # nothing to write, nothing to log
+            return await self._source_row(SimpleNamespace(**vars(row), grantor_key=key), season)
         data: dict[str, Any] = {"grantor_key": key}
         if payer := _payer_change(
             current, str(current.funder_type), bool(current.counts_as_aid), key, pb_stamp(self._clock())
@@ -310,7 +312,12 @@ class FinancialAidWriteService:
         line = replace(fund_line_from_record(current), grantor_key=key)
         terms = await self._line_terms(current, line, season)
         await self._commit_source([write, *terms], actor=actor, reason=body.note)
-        return source_row(SimpleNamespace(**vars(row), grantor_key=key))
+        return await self._source_row(SimpleNamespace(**vars(row), grantor_key=key), season)
+
+    async def _source_row(self, row: Any, season: int) -> AidSourceRow:
+        """The echoed row, its who paid and needs-a-group read from who pays it now (after the write) in `season`."""
+        payers = await self.repo.fetch_payer_index()
+        return source_row(row, payers.meaning(str(row.description_key), season))
 
     async def _line_terms(self, current: Any, line: FundLine, season: int) -> list[AidWrite]:
         """Who-pays PR 1's dual write (spec §6): the current season's terms of every fund the line paid through before

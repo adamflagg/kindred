@@ -153,23 +153,36 @@ class FinancialAidRepository:
         return {int(r.transaction_cm_id) for r in rows}
 
     async def fetch_sources(self) -> list[Any]:
-        return await self._page(AID_SOURCES, {"sort": f"description_key,{STABLE_SORT}"})
+        """Every description and its payer. Inside a season build, one read shared by every reader of the who-pays
+        rule in it (the grants register, the camp lines; aid_build_reads); anywhere else, a read of its own."""
+        return await shared_read(
+            (AID_SOURCES, id(self.pb)),
+            lambda: self._page(AID_SOURCES, {"sort": f"description_key,{STABLE_SORT}"}),
+        )
 
     async def get_source(self, source_id: str) -> Any | None:
         return await self._one(AID_SOURCES, source_id)
 
     async def fetch_grantors(self) -> list[Any]:
-        return await self._page(AID_GRANTORS, {"sort": f"name,{STABLE_SORT}"})
+        """Every fund. Shared within a season build, as fetch_sources is."""
+        return await shared_read(
+            (AID_GRANTORS, id(self.pb)), lambda: self._page(AID_GRANTORS, {"sort": f"name,{STABLE_SORT}"})
+        )
 
     async def fetch_fund_terms(self) -> list[Any]:
         """Every fund's terms rows, every season: a season reads its own row or the latest earlier one
-        (payer.terms_for), so a read for one season still needs the earlier ones. Small (a few dozen per season)."""
-        return await self._page(AID_FUND_TERMS, {"sort": f"fund_key,year,{STABLE_SORT}"})
+        (payer.terms_for), so a read for one season still needs the earlier ones. Small (a few dozen per season).
+        Shared within a season build, as fetch_sources is."""
+        return await shared_read(
+            (AID_FUND_TERMS, id(self.pb)),
+            lambda: self._page(AID_FUND_TERMS, {"sort": f"fund_key,year,{STABLE_SORT}"}),
+        )
 
     async def fetch_payer_index(self) -> PayerIndex:
         """The who-pays rule's index (bunking.financial_aid.payer): three loads, sources (each description's payer),
         grantors (the funds) and every season's fund terms, folded once. A season build carries it from its own
-        loads instead (GrantsService._load), so a reader never calls this per row."""
+        loads instead (GrantsService._load), so a reader never calls this per row. Inside a season build the three
+        reads are the build's shared ones (aid_build_reads), so the register and the camp lines read them once."""
         from api.services.financial_aid_fund_terms import payer_index_from_records  # noqa: PLC0415 - it imports this module
 
         sources, grantors, terms = await asyncio.gather(

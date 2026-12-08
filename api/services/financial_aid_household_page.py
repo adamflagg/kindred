@@ -68,6 +68,7 @@ from api.services.financial_aid_intake_types import (
 )
 from api.services.financial_aid_ledger_service import (
     accepted_index,
+    aid_lines,
     household_display_name,
     money,
     parse_pb_datetime,
@@ -86,6 +87,7 @@ from bunking.financial_aid.calculator.result import TraceStep
 from bunking.financial_aid.decisions import PricedRequest, RoundState
 from bunking.financial_aid.decisions.rounds import REPRODUCED
 from bunking.financial_aid.errors import FinancialAidError
+from bunking.financial_aid.payer import PayerIndex
 from bunking.geo_normalizer.zip_counties import county_for_postal_code
 
 _ZERO = Decimal(0)
@@ -312,6 +314,7 @@ class HouseholdLedgerReads(Protocol):
         self, year: int, household_ids: Collection[int] | None = None, *, include_reversed: bool = False
     ) -> list[Any]: ...
     async def fetch_dispositions(self, year: int) -> list[Any]: ...
+    async def fetch_payer_index(self) -> PayerIndex: ...
     async def fetch_households(self, year: int, cm_ids: Collection[int], *, adults: bool = False) -> list[Any]: ...
     async def fetch_persons(self, year: int, cm_ids: Collection[int]) -> list[Any]: ...
     async def fetch_household_members(self, year: int, household_ids: Collection[int]) -> list[Any]: ...
@@ -751,10 +754,11 @@ class HouseholdPageService:
         twins = [r for found in waiting.values() for r in found]
         twin_households = {r.household_cm_id for r in twins} - households
         (
-            (names, user_names, postings, dispositions, household_rows, persons),
+            (names, user_names, all_postings, dispositions, household_rows, persons),
             links,
             details,
             contacts,
+            payers,
         ) = await asyncio.gather(
             asyncio.gather(
                 self._store.fetch_names(
@@ -771,7 +775,11 @@ class HouseholdPageService:
             self._ledger.fetch_links(year),
             asyncio.gather(*(_income(self._casework, year, h) for h in scope.households)),
             self._store.fetch_fa_contacts(year),
+            self._ledger.fetch_payer_index(),
         )
+        # The household's lines in the Ledger, each with who pays it (who-pays spec §5): a line decided never aid is
+        # synced now, but is no aid on this page, as it was never in the ledger before.
+        postings = aid_lines(all_postings, payers, year)
         additions = additions_by_request_key(await self._additions(year) if self._additions is not None else [])
         requesters = requester_names(contacts, season.requests.values())
         # A done season's Undo Posted is refused (_OPEN_YEAR), so its cards name no undo_to and price nothing again.
@@ -965,8 +973,10 @@ class HouseholdPageService:
             grants=grant_rows_with_band_flag(grant_rows, rows, register),
             expected=[e for e in grants.expected if e.household_cm_id in households],
             postings=[
-                posting_line(p, accepted)
-                for p in sorted(postings, key=lambda p: (str(p.post_date or ""), int(p.transaction_cm_id)))
+                posting_line(p, accepted, meaning)
+                for p, meaning in sorted(
+                    postings, key=lambda pm: (str(pm[0].post_date or ""), int(pm[0].transaction_cm_id))
+                )
             ],
             links=[link_out(ln) for ln in family_links],
             history=[entry for record in log if (entry := _history_entry(record, request_ids)) is not None],

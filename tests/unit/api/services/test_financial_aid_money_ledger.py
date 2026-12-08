@@ -22,7 +22,16 @@ from api.services.financial_aid_money_ledger import (
 )
 from api.services.financial_aid_reconciliation import CampLine, SeasonLedger
 from api.services.financial_aid_to_place import MISMATCH_FLAG
-from tests.unit.api.services.decisions_fakes import FakeDecisionsStore, seed_line, seed_request, share_row
+from bunking.financial_aid.payer import Side
+from tests.unit.api.services.decisions_fakes import (
+    FUND_A,
+    FUND_B,
+    OWN_AID,
+    FakeDecisionsStore,
+    seed_line,
+    seed_request,
+    share_row,
+)
 from tests.unit.api.services.financial_aid_fakes import SESSIONS
 
 EMMA = "reqemma00000001"  # Emma Johnson (1000011), household 1000001
@@ -47,15 +56,21 @@ def _season(store: FakeDecisionsStore) -> tuple[dict[str, RequestRecord], dict[s
     return store.requests, shares
 
 
-def _camp(line: CampLine, *, flags: tuple[str, ...] = ()) -> LedgerLine:
-    return LedgerLine(line, "camp", "camp fa", "camp_fa", flags)
+def _camp(line: CampLine, *, flags: tuple[str, ...] = (), family: str = "camp_fa") -> LedgerLine:
+    return LedgerLine(line, "camp", "camp fa", family, flags, fund_key=OWN_AID)
 
 
 def _other(
-    txn: int, amount: str, *, funder: str = "outside", family: str = "other_outside", household: int = 1000001
+    txn: int,
+    amount: str,
+    *,
+    side: Side = "outside",
+    family: str = "other_outside",
+    household: int = 1000001,
+    fund: str = FUND_A,
 ) -> LedgerLine:
     line = CampLine(txn, household, 0, Decimal(amount), MAR8, False, None)
-    return LedgerLine(line, funder, "summer program grant", family)
+    return LedgerLine(line, side, "summer program grant", family, fund_key=fund if side != "undecided" else "")
 
 
 def _pieces(
@@ -178,10 +193,11 @@ def test_a_reversed_line_counts_as_a_line_and_never_in_a_net() -> None:
 
 
 def test_outside_and_incentive_lines_are_outside_grants_with_no_level() -> None:
-    """D97: the family incentive lines go to Outside grants with the outside ones, and carry no level (note 4)."""
+    """D97: the family incentive lines go to Outside grants with the outside ones, and carry no level (note 4). Who
+    pays an incentive-labelled fund's line is an outside fund (who-pays spec §8: the incentive type is gone)."""
     store = _johnsons()
     camp = seed_line(store, 9001, "1500")
-    lines = [_camp(camp), _other(9101, "250"), _other(9102, "100", funder="incentive", family="jfam_incentive")]
+    lines = [_camp(camp), _other(9101, "250"), _other(9102, "100", family="jfam_incentive", fund=FUND_B)]
     pieces = _pieces(store, lines, SeasonLedger(by_request={EMMA: (camp,)}, read=True))
     (row,) = family_totals(pieces)
     assert (row.in_campminder_net, row.outside_grants, row.lines) == (Decimal(1500), Decimal(350), 3)
@@ -249,7 +265,7 @@ def test_an_unclassified_line_counts_in_outside_grants() -> None:
     nothing drops out of the Ledger (§8.1)."""
     store = _johnsons()
     camp = seed_line(store, 9001, "1500")
-    lines = [_camp(camp), _other(9103, "40", funder="unknown", family="unclassified")]
+    lines = [_camp(camp), _other(9103, "40", side="undecided", family="unclassified")]
     pieces = _pieces(store, lines, SeasonLedger(by_request={EMMA: (camp,)}, read=True))
     (row,) = family_totals(pieces)
     assert (row.in_campminder_net, row.outside_grants, row.lines) == (Decimal(1500), Decimal(40), 2)
@@ -290,6 +306,44 @@ def test_the_filters_keep_lines_by_source_program_and_level() -> None:
     assert kept(LedgerFilters(level="household")) == {9002}
     assert kept(LedgerFilters(source="other_outside")) == {9101}
     assert kept(LedgerFilters(program="summer")) == {9001}  # placed on Emma's summer request; the others name none
+
+
+def test_the_columns_are_who_pays_sides_never_the_stamped_family() -> None:
+    """Who-pays spec §7: In CampMinder (net) is the camp side's lines, Outside grants every other line the Ledger keeps
+    (an outside fund's, or one nobody decided). A line stamped with the camp's family that an outside fund pays now
+    sits in Outside grants; one stamped outside that the camp's own fund pays sits in In CampMinder."""
+    store = _johnsons()
+    camp = seed_line(store, 9001, "1500")
+    restamped = seed_line(store, 9002, "200")
+    placed = SeasonLedger(by_request={EMMA: (camp, restamped)}, read=True)
+    lines = [_camp(camp, family="other_outside"), _other(9101, "250", family="camp_fa")]
+    (row,) = family_totals(_pieces(store, lines, placed))
+    assert (row.in_campminder_net, row.outside_grants) == (Decimal(1500), Decimal(250))
+
+
+def test_the_source_filter_keeps_a_fund_and_still_the_old_families() -> None:
+    """The Source filter by fund key (who-pays spec §7); the old family values and "outside" keep working while the
+    screen still sends them (PR 3 moves it to funds)."""
+    store = _johnsons()
+    on_emma = seed_line(store, 9001, "1500")
+    placed = SeasonLedger(by_request={EMMA: (on_emma,)}, read=True)
+    lines = [
+        _camp(on_emma),
+        _other(9101, "250"),
+        _other(9102, "100", fund=FUND_B, family="named_fund"),
+        _other(9103, "40", side="undecided", family="unclassified"),
+    ]
+    pieces = _pieces(store, lines, placed)
+
+    def kept(filters: LedgerFilters) -> set[int]:
+        return {p.transaction_cm_id for p in pieces if filters.keeps(p)}
+
+    assert kept(LedgerFilters(source=OWN_AID)) == {9001}
+    assert kept(LedgerFilters(source=FUND_A)) == {9101}
+    assert kept(LedgerFilters(source=FUND_B)) == {9102}
+    assert kept(LedgerFilters(source="named_fund")) == {9102}
+    assert kept(LedgerFilters(source="camp_fa")) == {9001}
+    assert kept(LedgerFilters(source="outside")) == {9101, 9102, 9103}
 
 
 def test_the_lines_behind_a_total_sum_a_split_lines_parts_and_keep_a_reversed_line() -> None:

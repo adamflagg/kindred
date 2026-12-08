@@ -48,8 +48,10 @@ from api.services.financial_aid_household_page import (
 from api.services.financial_aid_intake_types import PayerShareRecord
 from api.services.financial_aid_requesters import FaContact
 from bunking.financial_aid.decisions import RoundState
+from bunking.financial_aid.payer import PayerIndex
 from tests.unit.api.services.decisions_fakes import (
     ACTOR,
+    OWN_AID,
     T0,
     FakeDecisionsStore,
     FakeRules,
@@ -57,6 +59,7 @@ from tests.unit.api.services.decisions_fakes import (
     grant_row,
     seed_request,
     share_row,
+    who_pays_index,
 )
 from tests.unit.api.services.financial_aid_fakes import YEAR
 
@@ -559,6 +562,10 @@ class _Ledger:
     async def fetch_dispositions(self, year: int) -> list[Any]:
         return []
 
+    async def fetch_payer_index(self) -> PayerIndex:
+        """Who pays: the camp's own fund pays this file's camp aid; "refer a friend" is decided never aid."""
+        return who_pays_index({"camp financial assistance": OWN_AID, "refer a friend": "not_aid"})
+
     async def fetch_households(self, year: int, cm_ids: Collection[int], *, adults: bool = False) -> list[Any]:
         self.household_reads.append(frozenset(cm_ids))
         self.adults_reads.append(adults)
@@ -858,6 +865,19 @@ async def test_a_short_name_takes_its_campers_oldest_first_as_the_weekend_roster
 
 def replace_ns(ns: SimpleNamespace, **kw: Any) -> SimpleNamespace:
     return SimpleNamespace(**{**vars(ns), **kw})
+
+
+@pytest.mark.asyncio
+async def test_the_page_lists_no_posting_decided_never_aid() -> None:
+    """The sync syncs a line decided never aid now, stamped as camp aid; it was never in the ledger, so the page lists
+    it nowhere (who-pays spec §5). Every posting it lists reads who pays it, never the stamp."""
+    ledger = _Ledger()
+    ledger.postings.append(
+        _posting(9103, JOHNSON, 40.0, source_key="refer a friend", effective_source_key="refer a friend")
+    )
+    page = await _page_service(_family(), ledger=ledger).read(YEAR, JOHNSON)
+    assert [p.transaction_cm_id for p in page.postings] == [9100, 9101]
+    assert {(p.funder_type, p.counts_toward_budget) for p in page.postings} == {("camp", True)}
 
 
 @pytest.mark.asyncio

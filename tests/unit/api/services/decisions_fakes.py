@@ -31,6 +31,7 @@ from api.constants.collections import (
 from api.schemas.financial_aid_decisions import PostedIn, PostedRow
 from api.services.financial_aid_cancellations import CancelEvent, EnrollmentState
 from api.services.financial_aid_decisions_repository import cancel_event, decision_event, hold_event
+from api.services.financial_aid_fund_terms import payer_index_from_records
 from api.services.financial_aid_grant_placements import PlacementRecord, placement_record
 from api.services.financial_aid_grants_register import Placement, RegisterRow, RequestShare
 from api.services.financial_aid_intake_plan import application_fields, request_fields
@@ -52,7 +53,7 @@ from api.services.financial_aid_to_place import SinceCorrection, SinceLog, Since
 from bunking.financial_aid.change_log import COLLECTION, AidOperationResult, AidWrite, commit_aid_writes
 from bunking.financial_aid.change_replay import LogRow
 from bunking.financial_aid.decisions import DecisionEvent, HoldEvent
-from bunking.financial_aid.payer import Side
+from bunking.financial_aid.payer import PayerIndex, Side
 from bunking.financial_aid.rules.lifecycle import SectionStatus
 from bunking.financial_aid.rules.schema import SECTION_NAMES, AidRules, SectionName
 from bunking.pocketbase_batch import IF_MATCH, if_match
@@ -672,3 +673,62 @@ def tick(*rows: tuple[str, int, str]) -> PostedIn:
         rows=[PostedRow(request_id=r, round=n, amount=Decimal(a)) for r, n, a in rows],
         posted_on=date(2027, 3, 9),
     )
+
+
+# --- who pays (who-pays spec §5): the three small tables the rule reads ---------------------------------------------
+
+OWN_AID = "own_aid"  # the camp's own fund, as the who-pays migration made it
+FUND_A = "community_fund_a"  # an outside fund that pays for summer
+FUND_B = "community_fund_b"  # an outside fund with no program group (it needs one)
+# Each description's payer, as the shared fakes name them: the camp's own aid, an outside grant, a description decided
+# as never aid, and one nobody has decided yet.
+WHO_PAYS: dict[str, str] = {
+    "camp fa": OWN_AID,
+    "camp fa quest": OWN_AID,
+    "summer program grant": FUND_A,
+    "refer a friend": "not_aid",
+    "new description": "",
+}
+
+
+def who_pays_tables(payers: dict[str, str] | None = None) -> dict[str, list[Any]]:
+    """aid_sources, aid_grantors and aid_fund_terms rows for `payers` (description key -> payer; WHO_PAYS when None):
+    the camp's own fund on the camp side by request, Community Fund A outside paying for summer, Community Fund B
+    outside with no group. Each fund has one terms row from 2017, as the who-pays migration wrote it."""
+
+    def terms(key: str, side: str, families: list[str], *, by_request: bool = False) -> SimpleNamespace:
+        return SimpleNamespace(
+            id=f"ft{key[:13]:0>13}",
+            fund_key=key,
+            year=2017,
+            side=side,
+            by_request=by_request,
+            program_families=families,
+            incentive=False,
+            pays_after_camp_aid=False,
+            aid_form_question="",
+            changed_at="2026-12-07 00:00:00.000Z",
+        )
+
+    return {
+        "aid_sources": [
+            SimpleNamespace(id=f"so{n:013d}", description_key=key, description=key.title(), payer=payer)
+            for n, (key, payer) in enumerate(sorted((WHO_PAYS if payers is None else payers).items()), start=1)
+        ],
+        "aid_grantors": [
+            SimpleNamespace(key=OWN_AID, name="Camp's own aid", retired_at="", notes=""),
+            SimpleNamespace(key=FUND_A, name="Community Fund A", retired_at="", notes=""),
+            SimpleNamespace(key=FUND_B, name="Community Fund B", retired_at="", notes=""),
+        ],
+        "aid_fund_terms": [
+            terms(OWN_AID, "camp", [], by_request=True),
+            terms(FUND_A, "outside", ["summer"]),
+            terms(FUND_B, "outside", []),
+        ],
+    }
+
+
+def who_pays_index(payers: dict[str, str] | None = None) -> PayerIndex:
+    """The PayerIndex who_pays_tables' rows fold into, for a test double with no PocketBase."""
+    tables = who_pays_tables(payers)
+    return payer_index_from_records(tables["aid_sources"], tables["aid_grantors"], tables["aid_fund_terms"])

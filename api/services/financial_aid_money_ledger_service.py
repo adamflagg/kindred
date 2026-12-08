@@ -216,6 +216,7 @@ class MoneyLedgerService:
                 camper=", ".join(_people(read.persons, lt.person_cm_ids)),
                 description=described(lt.first.source_key),
                 source_family=lt.first.source_family,
+                fund_key=lt.first.fund_key,
                 program=lt.first.program,
                 program_label=read.program_labels.get(lt.first.program, ""),
                 amount=money(lt.amount),

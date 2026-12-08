@@ -1,12 +1,13 @@
-"""Two light reads one Camperships season build would otherwise make two or three times, made once per build.
+"""The light reads one Camperships season build would otherwise make two or three times, made once per build.
 
 Inside one season build the decisions store and the grants register both read the season's aid_requests, and the
-ledger's placements, its splits and the register all read aid_attribution_overrides. The register sits behind the
-RegisterSource seam, so the duplicates cannot simply be passed along. Instead `_build_season` opens a scope
-(`build_scoped_reads`) and these two reads go through `shared_read`: the first caller's read is the one every other
-caller in the build awaits.
+ledger's placements, its splits and the register all read aid_attribution_overrides. The register and the camp lines
+both read who pays each line (who-pays spec §5a), so both read aid_sources, aid_grantors and aid_fund_terms. The
+register sits behind the RegisterSource seam, so the duplicates cannot simply be passed along. Instead `_build_season`
+opens a scope (`build_scoped_reads`) and these reads go through `shared_read`: the first caller's read is the one every
+other caller in the build awaits.
 
-BUILD-SCOPED, AND ONLY THESE TWO. The scope is a ContextVar holding a fresh memo per build. asyncio.gather and
+BUILD-SCOPED, AND ONLY THESE. The scope is a ContextVar holding a fresh memo per build. asyncio.gather and
 create_task copy the context, so the build's own child tasks share it, while another build (another year, a rebuild
 after a write, a concurrent build of the same year) opens its own, and nothing outside a build sees one. It is not a
 general read memo: a build writes nothing (owner ruling 2026-10-16: the grant placement log is recorded by the sync

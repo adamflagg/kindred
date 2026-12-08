@@ -8,6 +8,7 @@ from decimal import Decimal
 from typing import get_args
 
 import pytest
+from pydantic import TypeAdapter, ValidationError
 
 from api.schemas.financial_aid import SourceFamily
 from api.schemas.financial_aid_money_ledger import (
@@ -20,7 +21,15 @@ from api.schemas.financial_aid_money_ledger import (
 from api.services.financial_aid_intake_types import SessionRow
 from api.services.financial_aid_money_ledger import LedgerFilters, LedgerLevel, LedgerTotal
 from api.services.financial_aid_reconciliation import SplitPart
-from tests.unit.api.services.decisions_fakes import log_seeded, seed_line, seed_override, seed_request, share_row
+from tests.unit.api.services.decisions_fakes import (
+    FUND_A,
+    OWN_AID,
+    log_seeded,
+    seed_line,
+    seed_override,
+    seed_request,
+    share_row,
+)
 from tests.unit.api.services.financial_aid_fakes import YEAR
 from tests.unit.api.services.to_place_fakes import (
     FakeLabels,
@@ -141,8 +150,24 @@ async def test_the_filters_narrow_each_familys_lines_before_they_are_summed() ->
     assert (grants.in_campminder_net, grants.outside_grants) == (0.0, 250.0)
 
 
-def test_the_ledgers_source_filter_is_every_source_family_and_outside() -> None:
-    assert get_args(LedgerSourceFilter) == (*get_args(SourceFamily), "outside")
+def test_the_ledgers_source_filter_takes_a_fund_key_an_old_family_or_outside() -> None:
+    """Who-pays spec §7: the Source filter is by fund key; the old family values and "outside" still pass while the
+    screen sends them (PR 3 moves the screen to funds). A value no key could be is refused at the door."""
+    adapter: TypeAdapter[str] = TypeAdapter(LedgerSourceFilter)
+    for value in (FUND_A, "own_aid", *get_args(SourceFamily), "outside"):
+        assert adapter.validate_python(value) == value
+    with pytest.raises(ValidationError):
+        adapter.validate_python("Not A Key!")
+
+
+@pytest.mark.asyncio
+async def test_the_source_filter_keeps_one_funds_lines() -> None:
+    service = money_ledger_service(_families())
+    grants = await service.ledger(YEAR, filters=LedgerFilters(source=FUND_A))
+    assert (grants.in_campminder_net, grants.outside_grants) == (0.0, 250.0)
+    camp = await service.ledger(YEAR, filters=LedgerFilters(source=OWN_AID))
+    assert camp.outside_grants == 0.0
+    assert camp.in_campminder_net > 0
 
 
 @pytest.mark.asyncio

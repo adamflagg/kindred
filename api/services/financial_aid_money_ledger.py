@@ -7,9 +7,11 @@ household holding a share of it, followed through. D26 scopes a household page f
 the Ledger needs every line in exactly one row, so its footer is the rows' sum. The row opens the page of its
 applying household with the lowest id (its lowest household when none applied).
 
-TWO COLUMNS (§5.5, D97). In CampMinder (net): the family's camp-aid lines (funder type camp, after any
-reclassification). Outside grants: every other line: outside, incentive, and an unclassified one ("nothing drops out
-of the Ledger", §8.1). Both count live lines only: a reversed line stays one line, in `lines` and `reversed_lines`,
+TWO COLUMNS (§5.5, D97; who-pays spec §7). In CampMinder (net): the family's camp-aid lines, the lines the camp side
+pays by the who-pays rule over their effective description (never the sync's stamped funder_type). Outside grants:
+every other line the Ledger holds: an outside fund's, and one nobody has decided ("nothing drops out of the Ledger",
+§8.1). A line decided never aid is not in the Ledger at all (the repository's read drops it, as no such line was in
+aid_postings before the sync synced them). Both count live lines only: a reversed line stays one line, in `lines` and `reversed_lines`,
 never in a net (D54, D74).
 
 THE LEVEL, READ FROM KINDRED'S PLACEMENTS (D151). A camp-aid line, or a part of a split one, that SeasonLedger placed on
@@ -41,19 +43,21 @@ from api.services.financial_aid_intake_types import PayerShareRecord, RequestRec
 from api.services.financial_aid_reconciliation import CampLine, SeasonLedger, as_recorded, request_scope
 from api.services.financial_aid_to_place import MISMATCH_FLAG
 from bunking.financial_aid.money import ZERO
+from bunking.financial_aid.payer import Side
 
 
 @dataclass(frozen=True)
 class LedgerLine:
     """One aid_postings row of any funder, as Money > Ledger reads it. `line` carries its money (aid dollars, positive)
-    and its dates, so CampLine's live, reversed_by and as_recorded apply whatever the funder; the rest is its
-    classification after any reclassification (aid_postings materializes it)."""
+    and its dates, so CampLine's live, reversed_by and as_recorded apply whatever the funder; `side` and `fund_key` are
+    who pays it by the who-pays rule over its effective description (read when the Ledger is read, never stamped)."""
 
     line: CampLine
-    funder_type: str  # camp, outside or incentive; "unknown" while its description is unclassified
+    side: Side  # camp, outside or undecided; a not-aid line is never a LedgerLine
     source_key: str  # aid_postings.effective_source_key
-    source_family: str  # "unclassified" when blank
+    source_family: str  # the sync's stamped family ("unclassified" when blank): the old Source filter's, until PR 4
     flags: tuple[str, ...] = ()  # Go's posting flags (implied_program_mismatch, ...)
+    fund_key: str = ""  # the fund that pays it; "" while nobody has decided
 
 
 LedgerLevel = Literal["household", "left", "no_request", "program_mismatch"]
@@ -88,6 +92,7 @@ class Piece:
     # Display only (owner ruling, final audit): an outside grant that sits on the household. The lines card draws it at
     # household level, but it is not camp aid waiting off a request, so `level` stays None.
     on_household: bool = False
+    fund_key: str = ""  # the fund that pays it (who-pays spec §5); "" while nobody has decided
 
 
 # LedgerSourceFilter's "outside" (api/schemas/financial_aid_money_ledger.py): every line of the Outside grants column.
@@ -103,8 +108,12 @@ class LedgerFilters:
     level: str | None = None
 
     def _source_keeps(self, piece: Piece) -> bool:
-        """`source="outside"` is the Outside grants column itself (a piece that isn't camp aid), whatever its family."""
-        return not piece.camp if self.source == OUTSIDE_SOURCE else piece.source_family == self.source
+        """`source="outside"` is the Outside grants column itself (a piece that isn't camp aid), whatever its fund. Any
+        other value is a fund's key (who-pays spec §7), or an old source family the screen still sends (PR 3 moves it
+        to funds): a piece passes when either is its own."""
+        if self.source == OUTSIDE_SOURCE:
+            return not piece.camp
+        return self.source in (piece.fund_key, piece.source_family)
 
     def keeps(self, piece: Piece) -> bool:
         return (
@@ -253,6 +262,7 @@ def _piece(
         reversal_date=line.reversal_date,
         household_session_cm_id=household_session,
         on_household=on_household,
+        fund_key=ledger_line.fund_key,
     )
 
 
@@ -281,7 +291,7 @@ def ledger_pieces(
             continue  # not posted by the day (a line with no post date can't be placed in time)
         live = line.live(at)
         family = family_of.get(line.household_cm_id, (line.household_cm_id,))
-        if ledger_line.funder_type != CAMP:
+        if ledger_line.side != CAMP:
             grant = grants.get(line.transaction_cm_id)
             program = (grant.program_family if grant is not None else "") or line.program_family
             person = grant.person_cm_id if grant is not None and grant.person_cm_id > 0 else line.person_cm_id

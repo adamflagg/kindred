@@ -528,8 +528,10 @@ export type AidOnNoRequestResponse = {
  * AidPostingLine
  *
  * One aid_postings row. source_key is the posting's own description;
- * effective_source_key, source_family, funder_type and counts_toward_budget are
- * after any per-posting reclassification. A reversed row is history: is_reversed
+ * effective_source_key and source_family are after any per-posting reclassification,
+ * and funder_type and counts_toward_budget are who pays the line by the who-pays rule
+ * over that effective description (camp, outside, or unknown while nobody has
+ * decided; who-pays spec §5), never the sync's stamped copies. A reversed row is history: is_reversed
  * with its reversal_date. open_flags are the flags no disposition has accepted;
  * accepted_flags maps each accepted flag to its disposition.
  */
@@ -9971,6 +9973,10 @@ export type LedgerLineOut = {
    */
   description: string
   /**
+   * Fund Key
+   */
+  fund_key?: string
+  /**
    * Program
    */
   program: string
@@ -10823,6 +10829,10 @@ export type NetAidTotal = {
   levels: {
     [key: string]: number
   }
+  /**
+   * Fund Key
+   */
+  fund_key?: string
   /**
    * Last Post Date
    */
@@ -19153,6 +19163,59 @@ export type SummaryCell = {
 }
 
 /**
+ * SummaryFund
+ *
+ * A fund a summary cell names (who-pays spec §7): its key, its name, and its side in the season read.
+ */
+export type SummaryFund = {
+  /**
+   * Key
+   */
+  key: string
+  /**
+   * Name
+   */
+  name: string
+  /**
+   * Side
+   */
+  side: 'camp' | 'outside'
+}
+
+/**
+ * SummaryFundCell
+ *
+ * One program's posted aid paid by one fund (who-pays spec §7). fund_key "" is the lines nobody has decided who
+ * pays (the `unclassified` figure's money); every other key is in SummaryResponse.funds.
+ */
+export type SummaryFundCell = {
+  /**
+   * Program
+   */
+  program: string
+  /**
+   * Program Label
+   */
+  program_label?: string
+  /**
+   * Fund Key
+   */
+  fund_key: string
+  /**
+   * Amount
+   */
+  amount: number
+  /**
+   * Postings
+   */
+  postings: number
+  /**
+   * Households
+   */
+  households: number
+}
+
+/**
  * SummaryResponse
  *
  * Unsuppressed, finance-facing. as_of None means live now; otherwise money
@@ -19194,6 +19257,14 @@ export type SummaryResponse = {
    * Cells
    */
   cells: Array<SummaryCell>
+  /**
+   * Funds
+   */
+  funds?: Array<SummaryFund>
+  /**
+   * Fund Cells
+   */
+  fund_cells?: Array<SummaryFundCell>
   /**
    * Undated Postings
    */
@@ -29958,21 +30029,7 @@ export type GetMoneyLedgerApiFinancialAidMoneyYearLedgerGetData = {
     /**
      * Source
      */
-    source?:
-      | 'camp_fa'
-      | 'one_happy_camper'
-      | 'synagogue_federation'
-      | 'new_israeli'
-      | 'pj'
-      | 'jfcs'
-      | 'jfam_incentive'
-      | 'named_fund'
-      | 'other_outside'
-      | 'application_marker'
-      | 'placeholder'
-      | 'unclassified'
-      | 'outside'
-      | null
+    source?: string | null
     /**
      * Program
      */
@@ -30038,21 +30095,7 @@ export type GetMoneyLedgerLinesApiFinancialAidMoneyYearLedgerLinesGetData = {
     /**
      * Source
      */
-    source?:
-      | 'camp_fa'
-      | 'one_happy_camper'
-      | 'synagogue_federation'
-      | 'new_israeli'
-      | 'pj'
-      | 'jfcs'
-      | 'jfam_incentive'
-      | 'named_fund'
-      | 'other_outside'
-      | 'application_marker'
-      | 'placeholder'
-      | 'unclassified'
-      | 'outside'
-      | null
+    source?: string | null
     /**
      * Program
      */

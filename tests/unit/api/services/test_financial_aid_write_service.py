@@ -27,6 +27,7 @@ from api.services.financial_aid_ledger_service import FinancialAidNotFoundError,
 from api.services.financial_aid_write_service import FinancialAidWriteService
 from bunking.financial_aid.change_log import CONFLICT_MESSAGE, AidWrite, AidWriteConflictError, commit_aid_writes
 from bunking.pocketbase_batch import BatchRequest, BatchRequestFailedError, BatchResult
+from tests.unit.api.services.decisions_fakes import FUND_B, who_pays_index
 
 ACTOR = "finance@example.com"
 SOURCE_ID = "src000000000001"
@@ -108,6 +109,10 @@ def _service(repo: MagicMock) -> tuple[FinancialAidWriteService, _Spy]:
         repo.fetch_sources = AsyncMock(return_value=[])
     if not isinstance(repo.fetch_fund_terms, AsyncMock):
         repo.fetch_fund_terms = AsyncMock(return_value=[])
+    # The echoed row reads who paid from who pays the description after the write (who-pays spec §5): no payer here
+    # unless a test names one.
+    if not isinstance(repo.fetch_payer_index, AsyncMock):
+        repo.fetch_payer_index = AsyncMock(return_value=who_pays_index({}))
     return FinancialAidWriteService(repo, clock=lambda: NOW), spy
 
 
@@ -165,6 +170,20 @@ async def test_classify_source_marks_it_staff_in_one_logged_write() -> None:
         "other_outside",
         False,
     )
+
+
+@pytest.mark.asyncio
+async def test_the_classify_echo_reads_who_pays_the_description_after_the_write() -> None:
+    """Who paid and needs-a-group on the echoed row are who pays the description, read after the write in the
+    current season (who-pays spec §5), never the classification's old funder type."""
+    repo = MagicMock()
+    source = _source()
+    repo.get_source = AsyncMock(return_value=source)
+    repo.fetch_payer_index = AsyncMock(return_value=who_pays_index({str(source.description_key): FUND_B}))
+    service, _ = _service(repo)
+    row = await service.classify_source(SOURCE_ID, _classification(), ACTOR)
+    assert (row.who_paid, row.needs_group) == ("another funder", True)
+    repo.fetch_payer_index.assert_awaited_once()
 
 
 @pytest.mark.asyncio
@@ -1260,6 +1279,7 @@ async def test_two_concurrent_edits_to_one_funds_lines_both_reach_its_terms() ->
     repo.fetch_sources = store.fetch_sources
     repo.fetch_fund_terms = store.fetch_fund_terms
     repo.get_grantor = AsyncMock(return_value=_FUND_A)
+    repo.fetch_payer_index = AsyncMock(return_value=who_pays_index({}))  # the echoed row's who-pays read
     patch("api.services.financial_aid_write_service.commit_aid_writes", store.commit).start()
     patch("api.services.financial_aid_write_service.current_season_year", AsyncMock(return_value=2026)).start()
     service = FinancialAidWriteService(repo, clock=lambda: NOW)

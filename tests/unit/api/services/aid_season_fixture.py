@@ -110,7 +110,8 @@ AID_FILTER_FIELDS: Final[dict[str, frozenset[str]]] = {
     "aid_attribution_overrides": frozenset({"year"}),
     "aid_household_links": frozenset({"year"}),
     "aid_grants": frozenset({"year"}),
-    "aid_postings": frozenset({"year", "funder_type"}),
+    # No reader filters postings by a stamped classification copy: who pays a line is read by the rule (who-pays §5).
+    "aid_postings": frozenset({"year"}),
     "aid_sources": frozenset(),
     "aid_grantors": frozenset(),
     "aid_fund_terms": frozenset(),

@@ -76,6 +76,7 @@ from api.services.financial_aid_ledger_service import (
     FinancialAidNotFoundError,
     FinancialAidValidationError,
     aid_dollars,
+    effective_source_key,
     family_household_set,
     household_display_name,
     money,
@@ -205,13 +206,8 @@ def _expanded(record: Any, name: str) -> Any | None:
     return (getattr(record, "expand", None) or {}).get(name)
 
 
-def _effective_source_key(p: Any) -> str:
-    """The description a posting reads as: its reclassification's when one names it, else its own."""
-    return str(p.effective_source_key or p.source_key)
-
-
 def _line(p: Any, payers: PayerIndex, year: int) -> GrantLine:
-    key = _effective_source_key(p)
+    key = effective_source_key(p)
     return GrantLine(
         transaction_cm_id=int(p.transaction_cm_id),
         household_cm_id=int(p.household_cm_id or 0),
@@ -915,7 +911,7 @@ class GrantsService:
         lines = {
             int(p.transaction_cm_id): p
             for p in postings
-            if not p.is_reversed and payers.meaning(_effective_source_key(p), year).side == "outside"
+            if not p.is_reversed and payers.meaning(effective_source_key(p), year).side == "outside"
         }
         for p in body.placements:
             if p.transaction_cm_id not in lines:
