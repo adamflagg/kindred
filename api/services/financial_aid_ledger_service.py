@@ -348,6 +348,9 @@ def source_row(s: Any, meaning: LineMeaning) -> AidSourceRow:
         needs_group=meaning.needs_group,
         who_paid=who_paid(meaning.side),
         incentive=bool(getattr(s, "incentive", False)),
+        payer=str(getattr(s, "payer", "") or ""),
+        side=meaning.side,
+        decided_at=str(getattr(s, "decided_at", "") or ""),
     )
 
 

@@ -13,26 +13,20 @@ from fastapi.testclient import TestClient
 
 from api.schemas.financial_aid_reports import (
     DatedColumn,
-    FundingSourceIn,
     FundingSourcesResponse,
     ReportColumnsResponse,
     ZipResponse,
 )
-from api.services.financial_aid_development_service import FunderNotFoundError, FundingSourceNotFoundError
 from api.services.financial_aid_reports_service import ReportsRefusedError
 from bunking.rbac.permissions import Permission
 from tests.unit.api.routers.test_financial_aid_development_endpoints import FAMILY_LEVEL, walk_models
 from tests.unit.rbac.permission_personas import (
     PERSONA_DEVELOPMENT,
-    PERSONA_FINANCE,
-    PERSONA_REGISTRAR,
     PERSONAS,
     persona_client,
-    persona_user,
 )
 
 VIEW, SUMMARY = Permission.FINANCIAL_AID_VIEW, Permission.FINANCIAL_AID_SUMMARY
-SOURCE_URL = "/api/financial-aid/reports/2027/funding-sources/src000000000001"
 
 
 def _client(persona: str = PERSONA_DEVELOPMENT) -> TestClient:
@@ -48,8 +42,6 @@ def _stub() -> Any:
         "report_columns",
         "save_report_columns",
         "funding_sources",
-        "save_funding_source",
-        "save_funder",
     ):
         setattr(service, name, AsyncMock(side_effect=ReportsRefusedError("stub")))
     return service
@@ -83,78 +75,6 @@ def test_developments_other_screens_are_for_view_or_summary(persona: str, method
     expected = {VIEW, SUMMARY} & set(PERSONAS[persona])
     status = _client(persona).request(method, url, json=body).status_code
     assert (status != 403) == bool(expected), (persona, status)
-
-
-@pytest.mark.parametrize("persona", sorted(PERSONAS))
-def test_development_and_finance_edit_a_funding_source_and_the_registrar_cannot(persona: str) -> None:
-    """D100: "Development and finance may edit the group and the incentive flag; the registrar may not"."""
-    _stub()
-    held = set(PERSONAS[persona])
-    allowed = {Permission.FINANCIAL_AID_GRANTORS, Permission.FINANCIAL_AID_RULES} & held
-    status = _client(persona).put(SOURCE_URL, json={"group": "camp_pool", "incentive": True}).status_code
-    assert (status != 403) == bool(allowed), (persona, status)
-    if persona == PERSONA_REGISTRAR:
-        assert status == 403
-
-
-FUNDER_URL = "/api/financial-aid/reports/2027/funding-sources/funders/regional_fund"
-
-
-def test_a_grantors_only_user_can_set_a_group_and_a_summary_only_user_cannot() -> None:
-    """Owner 2026-10-09: Set a Group takes `rules` or `grantors`; the retired `funding_sources` opens nothing."""
-    from fastapi import FastAPI
-
-    from api.routers.financial_aid import router
-    from bunking.auth_middleware import get_current_user
-
-    _stub()
-
-    def put(perms: set[str]) -> int:
-        user = persona_user(PERSONA_DEVELOPMENT)
-        user.permissions = perms
-        app = FastAPI()
-        app.include_router(router)
-        app.dependency_overrides[get_current_user] = lambda: user
-        client = TestClient(app, raise_server_exceptions=False)
-        return client.put(SOURCE_URL, json={"group": "camp_pool", "incentive": True}).status_code
-
-    assert put({Permission.FINANCIAL_AID_GRANTORS}) != 403
-    assert put({Permission.FINANCIAL_AID_SUMMARY, "financial_aid.funding_sources"}) == 403
-
-
-@pytest.mark.parametrize("persona", sorted(PERSONAS))
-def test_a_funder_row_is_edited_by_whoever_edits_a_funding_source(persona: str) -> None:
-    _stub()
-    allowed = {Permission.FINANCIAL_AID_GRANTORS, Permission.FINANCIAL_AID_RULES} & set(PERSONAS[persona])
-    status = _client(persona).put(FUNDER_URL, json={"group": "camp_pool", "incentive": True}).status_code
-    assert (status != 403) == bool(allowed), (persona, status)
-
-
-def test_a_funder_edit_reaches_the_service_and_maps_not_found_to_404() -> None:
-    service = _stub()
-    _client(PERSONA_DEVELOPMENT).put(FUNDER_URL, json={"group": None, "incentive": True, "note": "why"})
-    assert service.save_funder.call_args.args == (
-        2027,
-        "regional_fund",
-        FundingSourceIn(group=None, incentive=True, note="why"),
-    )
-    assert service.save_funder.call_args.kwargs == {"actor": persona_user(PERSONA_DEVELOPMENT).email}
-    service.save_funder = AsyncMock(side_effect=FunderNotFoundError("none"))
-    assert _client(PERSONA_FINANCE).put(FUNDER_URL, json={"group": None, "incentive": False}).status_code == 404
-
-
-def test_an_edit_reaches_the_service_with_the_caller_and_maps_its_refusals() -> None:
-    service = _stub()
-    _client(PERSONA_DEVELOPMENT).put(SOURCE_URL, json={"group": "camp_pool", "incentive": True, "note": "why"})
-    assert service.save_funding_source.call_args.args == (
-        2027,
-        "src000000000001",
-        FundingSourceIn(group="camp_pool", incentive=True, note="why"),
-    )
-    assert service.save_funding_source.call_args.kwargs == {"actor": persona_user(PERSONA_DEVELOPMENT).email}
-    service.save_funding_source = AsyncMock(side_effect=FundingSourceNotFoundError("none"))
-    assert _client(PERSONA_FINANCE).put(SOURCE_URL, json={"group": None, "incentive": False}).status_code == 404
-    assert _client(PERSONA_FINANCE).put(SOURCE_URL, json={"incentive": False, "extra": 1}).status_code == 422
 
 
 def test_saved_columns_reach_the_service() -> None:

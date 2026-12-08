@@ -11,7 +11,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from api.schemas.source_family_labels import SourceFamilyLabelled
 
@@ -25,34 +25,13 @@ _Note = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, ma
 
 
 class GrantorFields(BaseModel):
-    """The grantor facts, each in one home (owner ruling 2026-09-28). covers_canteen (D86) is
-    whether a FULL-COVERAGE grant includes the canteen deposit: "unknown" until staff answer,
-    and recorded only for a full-coverage grantor. The camp's own aid never pays canteen.
-
-    pays_after_camp_aid (D143): the grantor pays whatever the camp's award leaves (a last-dollar funder,
-    posted at the full price, then reversed and reposted for the remainder), so its grants never
-    lower the award: the calculator bridge leaves them out. Paying the remainder IS covering the
-    full cost, so it is recorded only for a full-coverage grantor."""
+    """What the grantor directory's writes set. pays_after_camp_aid (D143): the grantor pays whatever the camp's award
+    leaves, so its grants never lower the award; it lives on the fund's season terms too (who-pays spec §5), and a
+    write sets the current season's. Coverage, canteen, eligibility, contacts and aliases are no longer written
+    (who-pays spec §5: not in the new model); the directory still reads them until they are dropped."""
 
     name: _Name
-    aliases: list[_Name] = Field(default_factory=list, max_length=50)
-    full_coverage: bool = False
-    covers_canteen: CoversCanteen = "unknown"
     pays_after_camp_aid: bool = False
-    eligibility: _Text = ""
-    contacts: _Text = ""
-
-    @model_validator(mode="after")
-    def _canteen_needs_full_coverage(self) -> GrantorFields:
-        if self.covers_canteen != "unknown" and not self.full_coverage:
-            raise ValueError("whether it covers canteen is recorded only for a full-coverage grantor")
-        return self
-
-    @model_validator(mode="after")
-    def _pays_after_needs_full_coverage(self) -> GrantorFields:
-        if self.pays_after_camp_aid and not self.full_coverage:
-            raise ValueError("paying after camp aid is recorded only for a full-coverage grantor")
-        return self
 
 
 class GrantorCreate(GrantorFields):
@@ -70,6 +49,106 @@ class GrantorRetireIn(BaseModel):
     """Retire or unretire a grantor (owner ruling 2026-10-01): the reason is required and logged."""
 
     reason: _Note
+
+
+# --- Money › Funders: funds and their season terms (who-pays spec §5, §9) ------------------------------------------
+
+FundSide = Literal["camp", "outside"]
+# Which of the aid form's two "applied or planning to apply" questions a fund answers ('' none): FormAnswer's keys.
+AidFormQuestion = Literal["", "one_happy_camper", "synagogue"]
+_PoolKey = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+_OptionalNote = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)]
+
+
+class FundTermsFields(BaseModel):
+    """What a fund is in a season, as staff set it. `reporting_group` is one of the season's budget pools (None: no
+    group); only the program families that pool funds under the season's rules are stored. There is no by_request
+    here: the camp's own fund is the only by-request fund, and nothing makes another."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    reporting_group: _PoolKey | None = None
+    incentive: bool = False
+    pays_last: bool = False
+    aid_form_question: AidFormQuestion = ""
+
+
+class FundTermsIn(FundTermsFields):
+    """A season's terms edit. `side` None keeps the side; a change needs financial_aid.rules. The note is optional."""
+
+    side: FundSide | None = None
+    note: _OptionalNote = ""
+
+
+class FundIn(BaseModel):
+    """A new fund. Its key is made from its name. Its first terms row is written at the base season, so every season
+    reads it; `year` is the season whose rules turn the reporting group into program families (the one on screen).
+    A camp-side fund needs financial_aid.rules; it is never by request."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: _Name
+    side: FundSide
+    notes: _Text = ""
+    year: int = Field(ge=2017, le=2100)
+    terms: FundTermsFields
+    note: _OptionalNote = ""
+
+
+class FundSave(BaseModel):
+    """A fund's name and staff notes: not season-scoped, so a save reaches every season."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: _Name
+    notes: _Text = ""
+    note: _OptionalNote = ""
+
+
+class FundStateIn(BaseModel):
+    """Archive or restore a fund; the note is optional."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    note: _OptionalNote = ""
+
+
+class FundTermsOut(BaseModel):
+    """A fund's terms as `year` reads them: its own row, else the latest earlier season's (`from_year`).
+    `reporting_group` is derived back from the families through the season's rules (None with "several groups" or
+    "" in `reporting_group_label`); `needs_group` is an outside fund with no families (who-pays spec §5)."""
+
+    fund_key: str
+    year: int
+    from_year: int
+    side: FundSide
+    by_request: bool
+    program_families: list[str]
+    reporting_group: str | None
+    reporting_group_label: str
+    needs_group: bool
+    incentive: bool
+    pays_last: bool
+    aid_form_question: AidFormQuestion
+    changed_at: str
+
+
+class FundOut(BaseModel):
+    """A fund. `retired_at` "" while in use, when it was archived otherwise. `terms` is the season's on a read or a
+    create that names one; None on a save, archive or restore (not season-scoped)."""
+
+    key: str
+    name: str
+    notes: str
+    retired_at: str
+    terms: FundTermsOut | None = None
+
+
+class FundsResponse(BaseModel):
+    """Every fund, the camp's own and archived ones included, with its terms for `year`."""
+
+    year: int
+    funds: list[FundOut]
 
 
 class GrantorDescription(SourceFamilyLabelled):

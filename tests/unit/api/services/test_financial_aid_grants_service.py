@@ -137,7 +137,7 @@ def _create(**kw: Any) -> GrantorCreate:
 
 
 def _save(**kw: Any) -> GrantorSave:
-    base: dict[str, Any] = {"name": "Regional Fund", "aliases": ["The Regional"], "note": "Finance review"}
+    base: dict[str, Any] = {"name": "Regional Fund", "note": "Finance review"}
     base.update(kw)
     return GrantorSave(**base)
 
@@ -170,17 +170,16 @@ async def test_list_grantors_shows_each_grantors_descriptions_from_aid_sources()
 async def test_create_grantor_writes_the_record_and_its_log_row_together() -> None:
     repo = _repo()
     service, spy = _service(repo)
-    out = await service.create_grantor(_create(full_coverage=True), ACTOR)
+    out = await service.create_grantor(_create(), ACTOR)
     assert out.key == "regional_fund"
-    assert out.full_coverage is True
-    assert out.covers_canteen == "unknown"
+    assert out.covers_canteen == "unknown"  # a fact the directory no longer writes reads as never answered
     write, _terms = spy.writes  # the grantor, then its season terms in the same operation (who-pays PR 1)
     assert write.collection == "aid_grantors"
     assert write.action == "create"
     assert write.entity_id == "regional_fund"
     assert write.year == 2031
     assert write.data is not None
-    assert write.data["covers_canteen"] == "unknown"
+    assert "covers_canteen" not in write.data
     assert spy.kwargs["actor"] == ACTOR
     assert spy.kwargs["reason"] == "Added from the 2031 grant list"
 
@@ -196,15 +195,14 @@ async def test_create_grantor_refuses_a_key_already_taken() -> None:
 @pytest.mark.asyncio
 async def test_save_grantor_logs_only_the_changed_fields() -> None:
     service, spy = _service(_repo(grantor=_grantor()))
-    out = await service.save_grantor("regional_fund", _save(full_coverage=True, covers_canteen="yes"), ACTOR)
-    assert out.full_coverage is True
-    assert out.covers_canteen == "yes"
+    out = await service.save_grantor("regional_fund", _save(name="Regional Fund North"), ACTOR)
+    assert out.name == "Regional Fund North"
     (write,) = spy.writes
     assert write.action == "update"
     assert write.record_id == "gra000000000001"
     assert write.entity_id == "regional_fund"
     (log,) = spy.log_rows()
-    assert set(log["after"]) == {"full_coverage", "covers_canteen"}
+    assert set(log["after"]) == {"name"}
 
 
 @pytest.mark.asyncio
@@ -398,17 +396,10 @@ async def test_a_retired_grantors_key_is_still_taken() -> None:
 @pytest.mark.asyncio
 async def test_a_retired_grantor_can_still_be_saved_and_reads_back_retired() -> None:
     service, spy = _service(_repo(grantor=_grantor(retired_at=RETIRED_AT)))
-    out = await service.save_grantor("regional_fund", _save(contacts="Archive copy"), ACTOR)
+    out = await service.save_grantor("regional_fund", _save(name="Regional Fund (old)"), ACTOR)
     assert out.retired_at == RETIRED_AT
     (log,) = spy.log_rows()
-    assert set(log["after"]) == {"contacts"}
-
-
-def test_covers_canteen_is_recorded_only_for_a_full_coverage_grantor() -> None:
-    with pytest.raises(ValidationError, match="full-coverage"):
-        _save(covers_canteen="no")
-    assert _save(full_coverage=True, covers_canteen="no").covers_canteen == "no"
-    assert _save(covers_canteen="unknown").covers_canteen == "unknown"
+    assert set(log["after"]) == {"name"}
 
 
 @pytest.mark.asyncio
@@ -430,14 +421,6 @@ async def test_a_grantor_records_that_it_pays_after_camp_aid() -> None:
     service, _ = _service(_repo(grantors=[_grantor(full_coverage=True, pays_after_camp_aid=True)]))
     listed = await service.list_grantors()
     assert [g.pays_after_camp_aid for g in listed.grantors] == [True]
-
-
-def test_a_grantor_that_pays_after_camp_aid_is_full_coverage() -> None:
-    """Paying whatever the camp's award leaves IS covering the full cost (D143 marks a last-dollar funder full-coverage)."""
-    with pytest.raises(ValidationError, match="full-coverage"):
-        _save(pays_after_camp_aid=True)
-    assert _save(full_coverage=True, pays_after_camp_aid=True).pays_after_camp_aid is True
-    assert _save().pays_after_camp_aid is False
 
 
 def test_a_grantor_key_is_a_lower_snake_slug() -> None:
@@ -1741,7 +1724,7 @@ async def test_save_grantor_writes_pays_last_into_the_current_season_terms() -> 
 async def test_a_grantor_save_that_leaves_pays_last_alone_writes_no_terms() -> None:
     repo = _repo(grantor=_grantor(key="community_fund_a"), fund_terms=[_terms_record(2017)])
     service, spy = _clocked(repo)
-    await service.save_grantor("community_fund_a", _save(contacts="Grants office"), ACTOR)
+    await service.save_grantor("community_fund_a", _save(name="Community Fund A North"), ACTOR)
     assert [w.collection for w in spy.writes] == ["aid_grantors"]
 
 
@@ -1765,7 +1748,7 @@ async def test_a_grantor_write_waits_for_the_seasons_lock(write: str) -> None:
     call = (
         service.create_grantor(_create(), ACTOR)
         if write == "create"
-        else service.save_grantor("regional_fund", _save(contacts="Archive copy"), ACTOR)
+        else service.save_grantor("regional_fund", _save(name="Regional Fund (old)"), ACTOR)
     )
     lock = season_lock(2031)
     await lock.acquire()

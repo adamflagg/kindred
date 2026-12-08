@@ -213,7 +213,11 @@ class PayerIndex:
         return self._terms[(fund_key, years[at - 1])] if at else None
 
     def meaning(self, description_key: str, year: int) -> LineMeaning:
-        payer = self._payers.get(description_key, UNDECIDED)
+        return self.payer_meaning(self._payers.get(description_key, UNDECIDED), year)
+
+    def payer_meaning(self, payer: str, year: int) -> LineMeaning:
+        """What a line ``payer`` pays means in ``year``, whatever line holds it (a decision's echo reads it before the
+        index is rebuilt)."""
         if payer == UNDECIDED:
             return line_meaning(UNDECIDED, "undecided", None, None)
         if payer == NOT_AID:

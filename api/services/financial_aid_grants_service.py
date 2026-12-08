@@ -17,14 +17,15 @@ from __future__ import annotations
 
 import asyncio
 from collections import defaultdict
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import TYPE_CHECKING, Any, Final, Protocol, get_args
 
 from api.constants.collections import AID_ATTRIBUTION_OVERRIDES, AID_GRANTORS, AID_GRANTS
 from api.constants.filters import ACTIVE_ENROLLED_STATUS_ID
+from api.schemas.financial_aid import ProgramFamily
 from api.schemas.financial_aid_grants import (
     CamperCandidateOut,
     CamperSuggestionOut,
@@ -100,15 +101,21 @@ from bunking.session_order import session_order
 if TYPE_CHECKING:
     from api.services.financial_aid_household_page import HouseholdLabeler
 
-GRANTOR_FIELDS = (
-    "name",
-    "aliases",
-    "full_coverage",
-    "covers_canteen",
-    "pays_after_camp_aid",
-    "eligibility",
-    "contacts",
-)
+# What the directory's writes set (who-pays spec §5): coverage, canteen, eligibility, contacts and aliases are no longer
+# written; reads still show what is stored until those columns are dropped.
+GRANTOR_FIELDS = ("name", "pays_after_camp_aid")
+# The stored facts a new grantor starts with, for the ones its writes no longer set.
+_UNSET_FACTS: Final[Mapping[str, Any]] = {
+    "aliases": [],
+    "full_coverage": False,
+    "covers_canteen": "unknown",
+    "eligibility": "",
+    "contacts": "",
+}
+# Keys no fund may take: the reserved payers (not_aid is "never counted"; own_aid is the camp's own fund, made by the
+# who-pays migration), "outside" (the Ledger's Source filter names the whole outside column by it) and every program
+# family (the ledger's vocabulary, which group and Source filters share).
+RESERVED_FUND_KEYS: Final = frozenset({NOT_AID, OWN_AID_KEY, "outside", *get_args(ProgramFamily)})
 
 
 class GrantorKeyTakenError(FinancialAidValidationError):
@@ -431,9 +438,7 @@ class GrantsService:
         return GrantorsResponse(grantors=sorted(rows, key=lambda g: (g.name.lower(), g.key)))
 
     async def create_grantor(self, body: GrantorCreate, actor: str) -> GrantorOut:
-        if body.key in (NOT_AID, OWN_AID_KEY):
-            # not_aid is the payer meaning "never counted", so no fund may take it; own_aid is the camp's own fund
-            # (who-pays spec §5), made by the migration, never by the directory.
+        if body.key in RESERVED_FUND_KEYS:
             raise FinancialAidValidationError(f"{body.key!r} is a reserved fund key; choose another")
         season = await current_season_year(self.repo.pb)  # the directory spans seasons; log the current one
         # Its fund terms are read, planned and committed under the season's lock, with every other writer of them.
@@ -456,7 +461,7 @@ class GrantsService:
         )
         terms = await self._terms_writes(body.key, season, TermsChange(pays_last=body.pays_after_camp_aid))
         await self._commit([write, *terms], actor=actor, reason=body.note)
-        return _grantor_out(body.key, fields, [])
+        return _grantor_out(body.key, {**_UNSET_FACTS, **fields}, [])
 
     async def _terms_writes(self, fund_key: str, season: int, changes: TermsChange) -> list[AidWrite]:
         """Who-pays PR 1's dual write: the current season's fund terms kept in step with a grantor write, to go in the
@@ -484,12 +489,13 @@ class GrantsService:
         current = await self.repo.get_grantor(key)
         if current is None:
             raise FinancialAidNotFoundError(f"grantor {key!r} not found")
-        before = _grantor_snapshot(current)
+        stored = _grantor_snapshot(current)
+        before = {f: stored[f] for f in GRANTOR_FIELDS}
         after = body.model_dump(include=set(GRANTOR_FIELDS))
         descriptions = _descriptions_by_grantor(await self.repo.fetch_sources()).get(key, [])
         retired_at = grantor_retired_at(current)  # a retired grantor's facts can still be corrected
         if changed_fields(before, after) == ({}, {}):
-            return _grantor_out(key, before, descriptions, retired_at)  # nothing to write, nothing to log
+            return _grantor_out(key, stored, descriptions, retired_at)  # nothing to write, nothing to log
         write = AidWrite(
             collection=AID_GRANTORS,
             action="update",
@@ -504,7 +510,7 @@ class GrantsService:
         if after["pays_after_camp_aid"] != before["pays_after_camp_aid"]:  # pays-last lives on the season's terms
             terms = await self._terms_writes(key, season, TermsChange(pays_last=bool(after["pays_after_camp_aid"])))
         await self._commit([write, *terms], actor=actor, reason=body.note)
-        return _grantor_out(key, after, descriptions, retired_at)
+        return _grantor_out(key, {**stored, **after}, descriptions, retired_at)
 
     async def retire_grantor(self, key: str, body: GrantorRetireIn, actor: str) -> GrantorOut:
         """Only once no open grant names the grantor (GrantorInUseError says how many). Owner ruling 2026-10-01

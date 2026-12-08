@@ -85,9 +85,9 @@ def test_every_allow_listed_write_is_a_real_route_with_a_reason() -> None:
         ("POST", "/api/financial-aid/reports/reported-recipients/bulk"),
         ("DELETE", "/api/financial-aid/reports/reported-recipients/{record_id}"),
         ("PUT", "/api/financial-aid/reports/development/columns"),
-        ("PUT", "/api/financial-aid/reports/{year}/funding-sources/{source_id}"),
-        ("PUT", "/api/financial-aid/reports/{year}/funding-sources/funders/{grantor_key}"),
-        ("PATCH", "/api/financial-aid/sources/{source_id}"),
+        # Who-pays PR 3: the funding sources' and sources' writes became who pays a line and a fund's season terms.
+        ("PUT", "/api/financial-aid/funds/{key}/terms/{year}"),
+        ("PUT", "/api/financial-aid/sources/{source_id}/payer"),
         ("PUT", "/api/financial-aid/rules/{year}/sections/{section}"),
     ],
 )

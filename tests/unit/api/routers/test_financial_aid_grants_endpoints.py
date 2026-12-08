@@ -339,17 +339,16 @@ def test_a_withdrawal_needs_a_reason() -> None:
 
 
 def test_a_grantor_that_pays_after_camp_aid_reaches_the_service() -> None:
-    """D143: the pays-after fact is accepted on create and save, and only for a full-coverage grantor."""
+    """D143: the pays-after fact is accepted on create and save, on any grantor (who-pays spec §5: full coverage is no
+    longer a fact the directory writes, and pays-last lives on the fund's season terms)."""
     service = _stub()
     client = _client()
-    body = {**GRANTOR_BODY, "full_coverage": True, "pays_after_camp_aid": True}
+    body = {**GRANTOR_BODY, "pays_after_camp_aid": True}
     assert client.post("/api/financial-aid/grantors", json=body).status_code == 201
     assert service.create_grantor.call_args.args[0].pays_after_camp_aid is True
-    save = {**SAVE_BODY, "full_coverage": True, "pays_after_camp_aid": True}
+    save = {**SAVE_BODY, "pays_after_camp_aid": True}
     assert client.put("/api/financial-aid/grantors/regional_fund", json=save).status_code == 200
     assert service.save_grantor.call_args.args[1].pays_after_camp_aid is True
-    partial = {**GRANTOR_BODY, "pays_after_camp_aid": True}
-    assert client.post("/api/financial-aid/grantors", json=partial).status_code == 422
 
 
 @pytest.mark.parametrize(

@@ -53,7 +53,6 @@ from api.constants.collections import AID_HOUSEHOLD_LINKS, AID_REQUESTS
 from api.schemas.financial_aid import (
     AidSourceRow,
     AidSourcesResponse,
-    AidSourceUpdate,
     BulkLoadResult,
     DataQualityResponse,
     HouseholdDetailResponse,
@@ -61,8 +60,8 @@ from api.schemas.financial_aid import (
     HouseholdLinkRow,
     NetTotalsResponse,
     OverrideBulkLoad,
+    PayerIn,
     ProgramFamily,
-    SourceGrantorIn,
     SummaryResponse,
 )
 from api.schemas.financial_aid_decisions import (
@@ -98,6 +97,13 @@ from api.schemas.financial_aid_form_intake import (
 from api.schemas.financial_aid_grants import (
     CommitmentIn,
     CommitmentOut,
+    FundIn,
+    FundOut,
+    FundSave,
+    FundsResponse,
+    FundStateIn,
+    FundTermsIn,
+    FundTermsOut,
     GrantorCreate,
     GrantorOut,
     GrantorRetireIn,
@@ -144,9 +150,6 @@ from api.schemas.financial_aid_reports import (
     CommitteeResponse,
     DatedColumn,
     DevelopmentResponse,
-    FundingSourceIn,
-    FundingSourceOut,
-    FundingSourceRowOut,
     FundingSourcesResponse,
     ProgramsResponse,
     ReportColumnsIn,
@@ -256,11 +259,10 @@ from api.services.financial_aid_decisions_service import (
 from api.services.financial_aid_development_repository import DevelopmentRepository
 from api.services.financial_aid_development_service import (
     FinancialAidDevelopmentService,
-    FunderNotFoundError,
-    FundingSourceNotFoundError,
 )
 from api.services.financial_aid_form_intake import FormIntakeService
 from api.services.financial_aid_form_intake_cache import CachedFormIntakeService
+from api.services.financial_aid_funds_service import FundInUseError, FundsService
 from api.services.financial_aid_google_form_writes import FormResponseCaseworkService
 from api.services.financial_aid_grant_offsets import GrantsRegisterService
 from api.services.financial_aid_grants_repository import GrantsRepository
@@ -354,7 +356,7 @@ from api.services.financial_aid_season_history import HistoryFilter, HistoryNotF
 from api.services.financial_aid_to_place_service import ToPlaceService
 from api.services.financial_aid_today import TodayService
 from api.services.financial_aid_today_week import TodayWeekService
-from api.services.financial_aid_write_service import FinancialAidWriteService
+from api.services.financial_aid_write_service import AidWriteForbiddenError, FinancialAidWriteService
 from bunking.auth_middleware import AuthUser
 from bunking.branding import get_branding, get_camp_name
 from bunking.financial_aid.arrival import Projection, TooEarly
@@ -570,6 +572,26 @@ def _grants_register() -> GrantsRegisterService:
     )
 
 
+def _funds() -> FundsService:
+    """Money › Funders' funds: a reporting group becomes program families through the season's rules, as Development
+    groups them (`FinancialAidDevelopmentService.season_grouping`)."""
+    return FundsService(GrantsRepository(pb), season_grouping=_development().season_grouping)
+
+
+def _funds_http(exc: FinancialAidError) -> HTTPException:
+    """Who pays and the funds (who-pays spec §5, §9): a choice the permission doesn't reach is 403, a fund or line
+    that doesn't exist 404, a fund in use, a taken key or a lost race 409, any other refusal 400. Nothing written."""
+    if isinstance(exc, AidWriteForbiddenError):
+        return HTTPException(status_code=403, detail=str(exc))
+    if isinstance(exc, FinancialAidNotFoundError):
+        return HTTPException(status_code=404, detail=str(exc))
+    if isinstance(exc, FundInUseError):
+        return HTTPException(status_code=409, detail={"message": str(exc), "lines": exc.lines})
+    if isinstance(exc, (GrantorInUseError, GrantorKeyTakenError, GrantorStateError, AidWriteConflictError)):
+        return _grants_http(exc)
+    return HTTPException(status_code=400, detail=str(exc))
+
+
 def _grants_http(exc: FinancialAidError) -> HTTPException:
     if isinstance(exc, FinancialAidNotFoundError):
         return HTTPException(status_code=404, detail=str(exc))
@@ -662,11 +684,21 @@ _RULES_LOCK = "rules keep their own done-season lock (Unlock with a reason), and
 _SCENARIO = "the rules' scenario sandbox writes only its own drafts; promoting into a done season is refused by rules"
 _TIE_OUT = "how a closed season's totals tie to the development lead's work (owner ruling CSD-8)"
 _PREVIEW = "a read-only preview: it writes nothing"
+_FUNDS_OPEN = "funds and who-pays decisions stay open in a done season (CSD-8)"
 # Writes a done season still takes, each with why (owner ruling CSD-8: reported history and recipients, development
 # columns, funding sources, rules and sources stay open). Keyed (method, full path) as the route table names them.
 CLOSED_SEASON_OPEN_WRITES: Final[Mapping[tuple[str, str], str]] = {
-    ("PATCH", "/api/financial-aid/sources/{source_id}"): "aid_sources are not year-scoped",
-    ("PUT", "/api/financial-aid/sources/{source_id}/grantor"): "aid_sources are not year-scoped",
+    **{
+        (method, f"/api/financial-aid/{path}"): _FUNDS_OPEN
+        for method, path in (
+            ("PUT", "sources/{source_id}/payer"),
+            ("POST", "funds"),
+            ("PUT", "funds/{key}"),
+            ("PUT", "funds/{key}/terms/{year}"),
+            ("POST", "funds/{key}/archive"),
+            ("POST", "funds/{key}/restore"),
+        )
+    },
     ("POST", "/api/financial-aid/grantors"): "funders are not year-scoped",
     ("PUT", "/api/financial-aid/grantors/{key}"): "funders are not year-scoped",
     ("POST", "/api/financial-aid/grantors/{key}/retire"): "funders are not year-scoped",
@@ -708,8 +740,6 @@ CLOSED_SEASON_OPEN_WRITES: Final[Mapping[tuple[str, str], str]] = {
     ("POST", "/api/financial-aid/reports/reported-recipients/bulk"): _TIE_OUT,
     ("DELETE", "/api/financial-aid/reports/reported-recipients/{record_id}"): _TIE_OUT,
     ("PUT", "/api/financial-aid/reports/development/columns"): _TIE_OUT,
-    ("PUT", "/api/financial-aid/reports/{year}/funding-sources/{source_id}"): _TIE_OUT,
-    ("PUT", "/api/financial-aid/reports/{year}/funding-sources/funders/{grantor_key}"): _TIE_OUT,
 }
 
 
@@ -1229,26 +1259,6 @@ async def list_sources(
     return await _ledger().sources(year)
 
 
-@router.patch("/sources/{source_id}", response_model=AidSourceRow)
-async def classify_source(source_id: PBRecordId, body: AidSourceUpdate, user: AuthUser = _RULES) -> AidSourceRow:
-    try:
-        return await _writes().classify_source(source_id, body, user.email)
-    except AidWriteConflictError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
-    except (FinancialAidNotFoundError, FinancialAidValidationError) as exc:
-        raise _http(exc) from exc
-
-
-@router.put("/sources/{source_id}/grantor", response_model=AidSourceRow)
-async def map_source_grantor(source_id: PBRecordId, body: SourceGrantorIn, user: AuthUser = _GRANTORS) -> AidSourceRow:
-    try:
-        return await _writes().map_source_grantor(source_id, body, user.email)
-    except AidWriteConflictError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
-    except (FinancialAidNotFoundError, FinancialAidValidationError) as exc:
-        raise _http(exc) from exc
-
-
 @router.post("/household-links", response_model=HouseholdLinkRow, status_code=201, dependencies=[_OPEN_BODY])
 async def create_household_link(body: HouseholdLinkCreate, user: AuthUser = _CASEWORK) -> HouseholdLinkRow:
     try:
@@ -1506,6 +1516,80 @@ async def unretire_grantor(key: _GrantorKeyPath, body: GrantorRetireIn, user: Au
         return await _grants().unretire_grantor(key, body, user.email)
     except FinancialAidError as exc:
         raise _grants_http(exc) from exc
+
+
+# --- Money › Funders: who pays each line, the funds, and their terms for a season (who-pays spec §5, §9) ------------
+# Every write is grantors or rules at the route; what each permission may choose is judged on the data (a fund's side),
+# so the service refuses the rest (403, nothing written). Open in a done season (CSD-8, CLOSED_SEASON_OPEN_WRITES).
+_GRANTORS_OR_RULES = Depends(require_any_permission(Permission.FINANCIAL_AID_GRANTORS, Permission.FINANCIAL_AID_RULES))
+
+
+@router.put("/sources/{source_id}/payer", response_model=AidSourceRow)
+async def set_source_payer(source_id: PBRecordId, body: PayerIn, user: AuthUser = _GRANTORS_OR_RULES) -> AidSourceRow:
+    """Who pays a CampMinder line: a live fund, `not_aid` or `""` (undecided). Rules may pick any; grantors an outside
+    fund (by its current season's terms) or `not_aid` only. `decided_at` moves only when the payer does."""
+    try:
+        return await _writes().set_payer(
+            source_id, body, user.email, rules=_holds(user, Permission.FINANCIAL_AID_RULES)
+        )
+    except FinancialAidError as exc:
+        raise _funds_http(exc) from exc
+
+
+@router.get("/funds", response_model=FundsResponse)
+async def list_funds(year: int = Query(ge=2017, le=2100), user: AuthUser = _VIEW_OR_GRANTORS) -> FundsResponse:
+    """Every fund (the camp's own and archived ones included) with its terms for `year`."""
+    return await _funds().list_funds(year)
+
+
+@router.post("/funds", response_model=FundOut, status_code=201)
+async def create_fund(body: FundIn, user: AuthUser = _GRANTORS_OR_RULES) -> FundOut:
+    """A new fund, its key made from its name; its first terms row is read by every season. Camp side: rules only."""
+    try:
+        return await _funds().create_fund(body, user.email, rules=_holds(user, Permission.FINANCIAL_AID_RULES))
+    except FinancialAidError as exc:
+        raise _funds_http(exc) from exc
+
+
+@router.put("/funds/{key}", response_model=FundOut)
+async def save_fund(key: _GrantorKeyPath, body: FundSave, user: AuthUser = _GRANTORS_OR_RULES) -> FundOut:
+    """A fund's name and notes, for every season."""
+    try:
+        return await _funds().save_fund(key, body, user.email, rules=_holds(user, Permission.FINANCIAL_AID_RULES))
+    except FinancialAidError as exc:
+        raise _funds_http(exc) from exc
+
+
+@router.put("/funds/{key}/terms/{year}", response_model=FundTermsOut)
+async def save_fund_terms(
+    key: _GrantorKeyPath, year: _Year, body: FundTermsIn, user: AuthUser = _GRANTORS_OR_RULES
+) -> FundTermsOut:
+    """What the fund is in `year` only (later seasons that inherited keep what they read). The reporting group is
+    stored as the program families its pool funds under `year`'s rules. A side change needs rules."""
+    try:
+        return await _funds().save_terms(
+            key, year, body, user.email, rules=_holds(user, Permission.FINANCIAL_AID_RULES)
+        )
+    except FinancialAidError as exc:
+        raise _funds_http(exc) from exc
+
+
+@router.post("/funds/{key}/archive", response_model=FundOut)
+async def archive_fund(key: _GrantorKeyPath, body: FundStateIn, user: AuthUser = _GRANTORS_OR_RULES) -> FundOut:
+    """409 while any line it pays has money in the current season (`lines` counts them), or an open grant names it."""
+    try:
+        return await _funds().archive_fund(key, body, user.email, rules=_holds(user, Permission.FINANCIAL_AID_RULES))
+    except FinancialAidError as exc:
+        raise _funds_http(exc) from exc
+
+
+@router.post("/funds/{key}/restore", response_model=FundOut)
+async def restore_fund(key: _GrantorKeyPath, body: FundStateIn, user: AuthUser = _GRANTORS_OR_RULES) -> FundOut:
+    """409 when it isn't archived."""
+    try:
+        return await _funds().restore_fund(key, body, user.email, rules=_holds(user, Permission.FINANCIAL_AID_RULES))
+    except FinancialAidError as exc:
+        raise _funds_http(exc) from exc
 
 
 @router.get("/grants/{year}", response_model=GrantsResponse)
@@ -2597,7 +2681,7 @@ def _reports() -> FinancialAidReportsService:
 def _reports_http(exc: FinancialAidError) -> HTTPException:
     if isinstance(
         exc,
-        (ReportedFigureNotFoundError, ReportedRecipientNotFoundError, FundingSourceNotFoundError, FunderNotFoundError),
+        (ReportedFigureNotFoundError, ReportedRecipientNotFoundError),
     ):
         return HTTPException(status_code=404, detail=str(exc))
     if isinstance(exc, (ReportedFigureTakenError, AidWriteConflictError)):
@@ -2897,12 +2981,6 @@ async def get_report_development(
 
 # --- Reports › Development: ZIP codes, dated columns, Funding sources (Part C) ----------------------------------
 
-# D100, owner 2026-10-09: `rules` or `grantors` (finance, development) set a source's group and incentive flag;
-# the registrar may not. (`funding_sources` was folded into `grantors`.)
-_FUNDING_SOURCES_EDIT = Depends(
-    require_any_permission(Permission.FINANCIAL_AID_GRANTORS, Permission.FINANCIAL_AID_RULES)
-)
-
 
 @router.get("/reports/{year}/development/zip", response_model=ZipResponse)
 async def get_report_development_zip(
@@ -2939,26 +3017,3 @@ async def save_report_development_columns(
 async def get_funding_sources(year: _Year, user: AuthUser = _VIEW_OR_SUMMARY) -> FundingSourcesResponse:
     """Funding sources (D100): every outside source with its three facts (D88) and reporting group. No family data."""
     return await _development().funding_sources(year)
-
-
-@router.put("/reports/{year}/funding-sources/{source_id}", response_model=FundingSourceOut)
-async def save_funding_source(
-    year: _Year, source_id: _RecordIdPath, body: FundingSourceIn, user: AuthUser = _FUNDING_SOURCES_EDIT
-) -> FundingSourceOut:
-    """Set a source's reporting group (one of `year`'s pools) and incentive flag (D88, D100), logged."""
-    try:
-        return await _development().save_funding_source(year, source_id, body, actor=user.email)
-    except FinancialAidError as exc:
-        raise _reports_http(exc) from exc
-
-
-@router.put("/reports/{year}/funding-sources/funders/{grantor_key}", response_model=FundingSourceRowOut)
-async def save_funding_source_funder(
-    year: _Year, grantor_key: _GrantorKeyPath, body: FundingSourceIn, user: AuthUser = _FUNDING_SOURCES_EDIT
-) -> FundingSourceRowOut:
-    """Set a funder row's reporting group and incentive flag on each of its descriptions, in one logged operation
-    (D159; Decision 48)."""
-    try:
-        return await _development().save_funder(year, grantor_key, body, actor=user.email)
-    except FinancialAidError as exc:
-        raise _reports_http(exc) from exc

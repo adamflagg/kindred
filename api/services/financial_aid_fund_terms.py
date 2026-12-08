@@ -35,13 +35,10 @@ from api.services.financial_aid_repository import FinancialAidRepository
 from bunking.financial_aid.change_log import AidWrite, commit_aid_writes, race_conflict
 from bunking.financial_aid.payer import (
     BASE_TERMS_YEAR,
-    NOT_AID,
-    OWN_AID_KEY,
     UNDECIDED,
     Fund,
     FundTerms,
     PayerIndex,
-    payer_from_legacy,
     terms_for,
 )
 from bunking.pocketbase_batch import BatchRequestFailedError
@@ -243,131 +240,55 @@ def plan_terms_writes(
     return writes, edited
 
 
-@dataclass(frozen=True)
-class FundLine:
-    """One aid_sources line as the PR 1 dual write reads it: the old fields that say whether (and how) it pays
-    through a fund. ``program_families`` is its implied_program_families; ``source_family`` says which aid form
-    question (if any) its fund answers."""
-
-    id: str
-    funder_type: str
-    counts_as_aid: bool
-    grantor_key: str
-    incentive: bool
-    program_families: frozenset[str]
-    source_family: str
-
-
-def fund_line_from_record(record: Any) -> FundLine:
-    """An ``aid_sources`` record as a FundLine. An unset json field reads back as None: no families."""
-    return FundLine(
-        id=str(record.id),
-        funder_type=str(getattr(record, "funder_type", "") or ""),
-        counts_as_aid=bool(getattr(record, "counts_as_aid", False)),
-        grantor_key=str(getattr(record, "grantor_key", "") or ""),
-        incentive=bool(getattr(record, "incentive", False)),
-        program_families=frozenset(str(f) for f in (getattr(record, "implied_program_families", None) or [])),
-        source_family=str(getattr(record, "source_family", "") or ""),
-    )
-
-
-def _pays_through(line: FundLine | None, fund_key: str) -> bool:
-    return line is not None and payer_from_legacy(line.funder_type, line.counts_as_aid, line.grantor_key) == fund_key
-
-
-def line_terms_writes(
-    records: Iterable[Any],
-    fund_keys: Iterable[str],
-    lines: Iterable[FundLine],
-    before: Mapping[str, FundLine],
-    *,
-    year: int,
-    current_season: int,
-    now: datetime,
-) -> list[AidWrite]:
-    """Who-pays PR 1's dual write for a write to aid_sources lines: each AFFECTED fund's terms for ``year`` re-derived
-    from its lines as the backfill derived them, to go in the line write's own operation. ONE terms write per fund
-    (plus its pins), never per line; a fund whose terms already agree writes nothing.
-
-    ``lines`` are every aid_sources line as it is AFTER the edit; ``before`` the lines the edit wrote, by id, as they
-    were before it. A line pays through a fund when the legacy rule (``payer_from_legacy``) names that fund.
-
-    **An edit moves only the terms it changed** (controller ruling on #3425). A term is re-derived only when an edited
-    line that pays through the fund (before or after) changed what that term is derived from, or moved into or out of
-    the fund: program_families when its families changed, incentive when its incentive flag changed, aid_form_question
-    when its source_family changed. Any other term stays as the season reads it, so an incentive-only save never
-    rewrites the families (nor moves changed_at), and an edit to one line never carries a past season's group into the
-    season it writes. A fund with no terms in or before ``year`` has every term derived, for its first row.
-
-    Re-derived, the fund's program_families are the union of its paying lines' families (a line with none adds
-    nothing; when they disagree, the union, as the migration's STOP would have caught at backfill); its incentive is
-    the flag those edited lines carry when they agree, and is left as the season reads it otherwise; its
-    aid_form_question is the one question its paying lines answer ('' when none does; left as the season reads it when
-    they answer both, where the backfill STOPs). ``fund_keys`` with no fund behind them ('' undecided, not_aid) and the
-    camp's own fund (by request, no program list, no incentive) are skipped. A fund with no terms yet gets its first
-    row, side outside: every fund a line names by grantor_key is an outside fund."""
-    records = list(records)
-    lines = list(lines)
-    after = {line.id: line for line in lines if line.id in before}
-    writes: list[AidWrite] = []
-    for fund_key in sorted(set(fund_keys) - {UNDECIDED, NOT_AID, OWN_AID_KEY}):
-        own = {(fund_key, int(r.year)): fund_terms_from_record(r) for r in records if str(r.fund_key) == fund_key}
-        first = terms_for(own, fund_key, year) is None
-        families = incentive = question = first
-        flagged: list[FundLine] = []
-        for line_id, old in before.items():
-            new = after.get(line_id)
-            was, pays = _pays_through(old, fund_key), _pays_through(new, fund_key)
-            if not (was or pays):
-                continue
-            moved = was != pays
-            families = families or moved or new is None or old.program_families != new.program_families
-            question = question or moved or new is None or old.source_family != new.source_family
-            if pays and new is not None and (first or moved or old.incentive != new.incentive):
-                flagged.append(new)
-                incentive = True
-        if not (families or incentive or question):
-            continue
-        paying = [line for line in lines if _pays_through(line, fund_key)]
-        flags = {line.incentive for line in flagged}
-        questions = {q for line in paying if (q := FORM_QUESTION_BY_FAMILY.get(line.source_family))}
-        changes = TermsChange(
-            program_families=frozenset(f for line in paying for f in line.program_families) if families else None,
-            incentive=flags.pop() if incentive and len(flags) == 1 else None,
-            aid_form_question=(
-                (questions.pop() if len(questions) == 1 else ("" if not questions else None)) if question else None
-            ),
-        )
-        planned, _ = plan_terms_writes(
-            records, fund_key, year, changes, current_season=current_season, now=now, new_side="outside"
-        )
-        writes.extend(planned)
-    return writes
-
-
 class FundTermsService:
     def __init__(self, repo: FinancialAidRepository, *, clock: Callable[[], datetime] | None = None) -> None:
         self.repo = repo
         self._clock = clock or (lambda: datetime.now(UTC))
 
     async def write(
-        self, fund_key: str, year: int, changes: TermsChange, *, reason: str, actor: str, current_season: int
+        self,
+        fund_key: str,
+        year: int,
+        changes: TermsChange,
+        *,
+        reason: str | None,
+        actor: str,
+        current_season: int,
+        refuse: Callable[[FundTerms | None], None] | None = None,
     ) -> FundTerms:
         """Set ``changes`` on ``fund_key``'s terms for season ``year``, pinning the later seasons that were inheriting
         (module docstring), in one commit_aid_writes operation of its own. Returns the terms ``year`` reads afterwards.
         An edit that changes nothing writes nothing and returns the row the season already reads. A fund with no terms
         in or before ``year`` needs ``changes.side`` (``plan_terms_writes``). Read, planned and committed under
-        the CURRENT season's lock, the one every other writer of a fund's terms shares (classify, map, Set a Group,
+        the CURRENT season's lock, the one every other writer of a fund's terms shares (the Funders tab, who pays,
         the grantor directory) whichever season it edits: without it an edit that read the terms before another
-        committed could write over it."""
+        committed could write over it.
+
+        ``refuse``, when given, is called under that lock with the terms ``year`` reads before the edit (None: none
+        yet) and raises to refuse the edit before anything is planned (who-pays spec §9's checks on the fund's side, so
+        a side another edit just changed is the side judged). ``reason`` is optional (None: no reason logged)."""
         async with season_lock(current_season):
-            return await self._write(fund_key, year, changes, reason=reason, actor=actor, current_season=current_season)
+            return await self._write(
+                fund_key, year, changes, reason=reason, actor=actor, current_season=current_season, refuse=refuse
+            )
 
     async def _write(
-        self, fund_key: str, year: int, changes: TermsChange, *, reason: str, actor: str, current_season: int
+        self,
+        fund_key: str,
+        year: int,
+        changes: TermsChange,
+        *,
+        reason: str | None,
+        actor: str,
+        current_season: int,
+        refuse: Callable[[FundTerms | None], None] | None,
     ) -> FundTerms:
+        records = await self.repo.fetch_fund_terms()
+        if refuse is not None:
+            own = [fund_terms_from_record(r) for r in records if str(r.fund_key) == fund_key]
+            refuse(terms_for({(t.fund_key, t.year): t for t in own}, fund_key, year))
         writes, edited = plan_terms_writes(
-            await self.repo.fetch_fund_terms(),
+            records,
             fund_key,
             year,
             changes,
@@ -378,7 +299,12 @@ class FundTermsService:
             return edited
         try:
             await asyncio.to_thread(
-                commit_aid_writes, self.repo.pb, writes, actor=actor, reason=reason, require_reason=True
+                commit_aid_writes,
+                self.repo.pb,
+                writes,
+                actor=actor,
+                reason=reason,
+                require_reason=reason is not None,
             )
         except BatchRequestFailedError as exc:
             # Someone created one of these seasons' rows first (the unique fund_key + year index): the batch rolled
