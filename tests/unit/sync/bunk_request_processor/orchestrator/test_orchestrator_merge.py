@@ -26,6 +26,7 @@ from bunking.sync.bunk_request_processor.core.models import (
     RequestStatus,
     RequestType,
 )
+from bunking.sync.bunk_request_processor.data.repositories.request_repository import CreateOutcome
 
 
 class TestOrchestratorSaveCreatePath:
@@ -70,7 +71,7 @@ class TestOrchestratorSaveCreatePath:
         )
 
         mock_request_repo = Mock()
-        mock_request_repo.create.return_value = True
+        mock_request_repo.create.return_value = CreateOutcome.CREATED
         mock_source_link_repo = Mock()
 
         from bunking.sync.bunk_request_processor.orchestrator.orchestrator import (
@@ -99,7 +100,7 @@ class TestOrchestratorSaveCreatePath:
         )
 
         mock_request_repo = Mock()
-        mock_request_repo.create.return_value = True
+        mock_request_repo.create.return_value = CreateOutcome.CREATED
         mock_source_link_repo = Mock()
 
         from bunking.sync.bunk_request_processor.orchestrator.orchestrator import (
@@ -115,7 +116,7 @@ class TestOrchestratorSaveCreatePath:
             # Set a PB ID on the request (simulating what create does)
             def set_id_on_create(req):
                 req.id = "new_pb_id_999"
-                return True
+                return CreateOutcome.CREATED
 
             mock_request_repo.create.side_effect = set_id_on_create
 

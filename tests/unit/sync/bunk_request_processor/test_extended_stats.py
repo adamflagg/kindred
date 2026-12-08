@@ -13,6 +13,7 @@ from bunking.sync.bunk_request_processor.core.models import (
     RequestStatus,
     RequestType,
 )
+from bunking.sync.bunk_request_processor.data.repositories.request_repository import CreateOutcome
 from bunking.sync.bunk_request_processor.orchestrator.orchestrator import (
     RequestOrchestrator,
 )
@@ -124,9 +125,9 @@ class TestStatusBreakdownTracking:
     def orchestrator(self, mock_pb, mock_factory, mock_social_graph):
         """Create orchestrator with mocked dependencies."""
         orch = RequestOrchestrator(mock_pb, year=2025)
-        # Mock request_repository.create to return True
+        # Mock request_repository.create to report a successful create
         orch.request_repository = Mock()
-        orch.request_repository.create = Mock(return_value=True)
+        orch.request_repository.create = Mock(return_value=CreateOutcome.CREATED)
         return orch
 
     def test_tracks_resolved_status_count(self, orchestrator):
@@ -239,7 +240,7 @@ class TestTypeBreakdownTracking:
     def orchestrator(self, mock_pb, mock_factory, mock_social_graph):
         orch = RequestOrchestrator(mock_pb, year=2025)
         orch.request_repository = Mock()
-        orch.request_repository.create = Mock(return_value=True)
+        orch.request_repository.create = Mock(return_value=CreateOutcome.CREATED)
         return orch
 
     def test_tracks_bunk_with_type_count(self, orchestrator):
@@ -401,7 +402,7 @@ class TestDeclinedReasonTracking:
     def orchestrator(self, mock_pb, mock_factory, mock_social_graph):
         orch = RequestOrchestrator(mock_pb, year=2025)
         orch.request_repository = Mock()
-        orch.request_repository.create = Mock(return_value=True)
+        orch.request_repository.create = Mock(return_value=CreateOutcome.CREATED)
         return orch
 
     def test_tracks_cross_session_declined(self, orchestrator):
@@ -526,7 +527,7 @@ class TestAIQualityTracking:
     def orchestrator(self, mock_pb, mock_factory, mock_social_graph):
         orch = RequestOrchestrator(mock_pb, year=2025)
         orch.request_repository = Mock()
-        orch.request_repository.create = Mock(return_value=True)
+        orch.request_repository.create = Mock(return_value=CreateOutcome.CREATED)
         return orch
 
     def test_tracks_high_confidence_requests(self, orchestrator):

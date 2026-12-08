@@ -180,11 +180,15 @@ async def process_bunk_requests(
             # Get loader from first row metadata
             loader = raw_requests[0].get("_loader")
             if loader:
-                # Collect all original request IDs that were processed
-                processed_ids = []
+                # Collect all original request IDs that were processed. An answer whose request
+                # could not be saved stays unprocessed, so the next run retries it.
+                failed_ids = set(result.get("failed_source_request_ids", []))
+                processed_ids: list[str] = []
                 for row in raw_requests:
                     ids = row.get("_original_request_ids", {})
-                    processed_ids.extend(ids.values())
+                    processed_ids.extend(i for i in ids.values() if i not in failed_ids)
+                if failed_ids:
+                    logger.warning(f"Leaving {len(failed_ids)} original_bunk_requests unprocessed to retry next run")
 
                 if processed_ids:
                     marked = loader.mark_as_processed(processed_ids)
@@ -220,6 +224,21 @@ async def process_bunk_requests(
         await orchestrator.close()
         # DataAccessContext cleanup
         data_context.close()
+
+
+def run_totals(result: dict[str, Any]) -> dict[str, int]:
+    """The created / updated / skipped / errors counts a processing run reports.
+
+    - skipped: answers the resolver left ambiguous, plus requests that already existed.
+    - errors: requests that could not be saved, and one more when the run itself did not succeed.
+    """
+    stats = result.get("statistics", {})
+    return {
+        "created": stats.get("requests_created", 0),
+        "updated": 0,  # Python creates, doesn't update
+        "skipped": stats.get("phase2_ambiguous", 0) + stats.get("requests_skipped_existing", 0),
+        "errors": stats.get("requests_save_failed", 0) + (0 if result.get("success") else 1),
+    }
 
 
 async def load_from_database(
@@ -405,26 +424,16 @@ def main() -> None:
 
         # Write stats to file if requested (for Go integration)
         if args.stats_output:
-            stats = result.get("statistics", {})
             stats_output = {
                 "success": result.get("success", False),
-                "created": stats.get("requests_created", 0),
-                "updated": 0,  # Python creates, doesn't update
-                "skipped": stats.get("phase2_ambiguous", 0),
-                "errors": 0 if result.get("success") else 1,
+                **run_totals(result),
                 "already_processed": result.get("already_processed", 0),
             }
             with open(args.stats_output, "w") as f:
                 json.dump(stats_output, f)
             logger.info(f"Wrote stats to {args.stats_output}")
 
-        # Human-readable output
-        if result["success"]:
-            stats = result["statistics"]
-            already_processed = result.get("already_processed", 0)
-            if already_processed > 0:
-                pass
-        else:
+        if not result["success"]:
             sys.exit(1)
 
     except Exception as e:

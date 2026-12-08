@@ -343,9 +343,13 @@ process_requests(raw_requests, clear_existing, progress_callback)
     │   │   ├─ Deduplication: Remove duplicates, keep highest priority
     │   │   └─ Reciprocal Detection: A→B + B→A gets confidence boost (+0.10)
     │   └─ _save_bunk_requests() → PocketBase bunk_requests table
+    │       ├─ created → counted in `created`
+    │       ├─ already there (unique index 400) → skipped, counted in `skipped`
+    │       └─ any other refusal → counted in `errors`; its source answer is left unprocessed
     │
     └── 12. MARK ORIGINALS AS PROCESSED
         └─ Set processed=UTC_timestamp on all source original_bunk_requests
+        └─ Except answers whose request failed to save: they stay unprocessed and retry next run
         └─ Prevents reprocessing on next run
 ```
 

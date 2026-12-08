@@ -274,6 +274,103 @@ class TestProcessBunkRequests:
         mock_orchestrator.close.assert_called_once()
 
 
+class TestMarkProcessedHoldsBackFailedSources:
+    """A source answer whose request could not be saved stays unprocessed (PROC-REQ-SILENT-400)."""
+
+    @staticmethod
+    async def _run(orchestrator_result):
+        from bunking.sync.bunk_request_processor.process_requests import process_bunk_requests
+
+        loader = Mock()
+        loader.mark_as_processed.return_value = 2
+        rows = [
+            {
+                "requester_cm_id": 1000001,
+                "_loader": loader,
+                "_original_request_ids": {"bunk_request_form": "orig_a", "bunking_notes": "orig_b"},
+            },
+            {"requester_cm_id": 1000002, "_original_request_ids": {"bunk_request_form": "orig_c"}},
+        ]
+        mock_context = Mock()
+        mock_context.pb_client = Mock()
+        mock_orchestrator = Mock()
+        mock_orchestrator.process_requests = AsyncMock(return_value=orchestrator_result)
+        mock_orchestrator.close = AsyncMock()
+        mock_orchestrator.ai_config = {"api_key": "test-key-12345678", "provider": "openai", "model": "gpt-4"}
+
+        with (
+            patch("bunking.sync.bunk_request_processor.process_requests.DataAccessContext", return_value=mock_context),
+            patch(
+                "bunking.sync.bunk_request_processor.process_requests.RequestOrchestrator",
+                return_value=mock_orchestrator,
+            ),
+            patch(
+                "bunking.sync.bunk_request_processor.process_requests.load_from_database",
+                new_callable=AsyncMock,
+                return_value=rows,
+            ),
+        ):
+            await process_bunk_requests(data_source="database", year=2026, session_cm_ids=[1000003])
+        return loader
+
+    @pytest.mark.asyncio
+    async def test_failed_source_is_not_marked_processed(self):
+        loader = await self._run(
+            {"success": True, "statistics": {}, "failed_source_request_ids": ["orig_b"]},
+        )
+
+        marked = loader.mark_as_processed.call_args[0][0]
+        assert sorted(marked) == ["orig_a", "orig_c"]
+
+    @pytest.mark.asyncio
+    async def test_clean_run_marks_every_source(self):
+        loader = await self._run({"success": True, "statistics": {}, "failed_source_request_ids": []})
+
+        marked = loader.mark_as_processed.call_args[0][0]
+        assert sorted(marked) == ["orig_a", "orig_b", "orig_c"]
+
+    @pytest.mark.asyncio
+    async def test_result_without_the_key_still_marks_every_source(self):
+        loader = await self._run({"success": True, "statistics": {}})
+
+        marked = loader.mark_as_processed.call_args[0][0]
+        assert sorted(marked) == ["orig_a", "orig_b", "orig_c"]
+
+
+class TestRunTotals:
+    """run_totals() turns an orchestrator result into the created/skipped/errors counts a run reports."""
+
+    def test_existing_requests_count_as_skipped_alongside_ambiguous(self):
+        from bunking.sync.bunk_request_processor.process_requests import run_totals
+
+        totals = run_totals(
+            {
+                "success": True,
+                "statistics": {"requests_created": 4, "phase2_ambiguous": 2, "requests_skipped_existing": 21},
+            }
+        )
+
+        assert totals == {"created": 4, "updated": 0, "skipped": 23, "errors": 0}
+
+    def test_failed_saves_count_as_errors_on_a_successful_run(self):
+        from bunking.sync.bunk_request_processor.process_requests import run_totals
+
+        totals = run_totals({"success": True, "statistics": {"requests_save_failed": 3}})
+
+        assert totals["errors"] == 3
+
+    def test_an_unsuccessful_run_still_reports_at_least_one_error(self):
+        from bunking.sync.bunk_request_processor.process_requests import run_totals
+
+        assert run_totals({"success": False, "statistics": {}})["errors"] == 1
+        assert run_totals({"success": False, "statistics": {"requests_save_failed": 3}})["errors"] == 4
+
+    def test_a_clean_run_reports_zero_errors(self):
+        from bunking.sync.bunk_request_processor.process_requests import run_totals
+
+        assert run_totals({"success": True, "statistics": {}})["errors"] == 0
+
+
 class TestLoadFromDatabase:
     """Tests for load_from_database() async function"""
 
