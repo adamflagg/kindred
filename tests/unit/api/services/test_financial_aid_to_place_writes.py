@@ -730,6 +730,21 @@ async def test_a_resplit_that_takes_money_off_a_ticked_round_is_refused_and_writ
 
 
 @pytest.mark.asyncio
+async def test_the_refusal_names_every_ticked_round_on_the_request() -> None:
+    """Any ticked round refuses, so naming only the highest would refuse again once it is unchecked."""
+    store = _partly_placed_on_a_ticked_round()
+    await _split_then_lose_liam(store)
+    store.events.append(
+        DecisionEvent(id="ev9999999999996", request_id=EMMA, round=2, kind="post", amount=Decimal(0), created=MAY1)
+    )
+    with pytest.raises(
+        DecisionRefusedError,
+        match=r"Rounds 1 and 2 on this request are already marked Posted\. Uncheck Posted on them first, then re-split",
+    ):
+        await to_place_service(store).place(YEAR, 9001, _place((EMMA, "1000"), (MIA, "1500")), ACTOR)
+
+
+@pytest.mark.asyncio
 async def test_a_resplit_that_leaves_the_ticked_round_alone_still_works() -> None:
     store = _partly_placed_on_a_ticked_round()
     await _split_then_lose_liam(store)

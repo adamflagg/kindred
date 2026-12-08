@@ -654,18 +654,29 @@ class ToPlaceService:
         """OD-29: a placement replaces the line's whole old placement, so it can take money off a request that
         already holds some of it. Where that request has a ticked (Posted) round, the round's lock was made on
         that money: refuse, naming the round, and let a person untick it first. Only money taken OFF counts;
-        keeping or adding money to a ticked round is fine. The "changed since" withhold is a separate rule."""
+        keeping or adding money to a ticked round is fine. The "changed since" withhold is a separate rule. Every
+        ticked round is named: any one of them refuses, so naming only one would refuse again once it is unchecked.
+        Line amounts are positive, so only a request that holds the line now can lose money: just those are read."""
+        holders: dict[int, list[str]] = {}
+        for request_id, held in season.ledger.by_request.items():
+            for txn in dict.fromkeys(ln.transaction_cm_id for ln in held):
+                holders.setdefault(txn, []).append(request_id)
         problems: list[str] = []
         for row in rows:
             txn = row.transaction_cm_id
-            for request_id in season.requests:
+            for request_id in holders.get(txn, ()):
                 before = sum((ln.amount for ln in season.ledger.lines(request_id) if ln.transaction_cm_id == txn), ZERO)
                 after = sum((ln.amount for ln in outcome.ledger.lines(request_id) if ln.transaction_cm_id == txn), ZERO)
-                ticked = [n for n, state in season.rounds.get(request_id, {}).items() if state.posted]
+                ticked = sorted(n for n, state in season.rounds.get(request_id, {}).items() if state.posted)
                 if after < before and ticked:
+                    named = (
+                        f"Round {ticked[0]} on this request is"
+                        if len(ticked) == 1
+                        else f"Rounds {', '.join(map(str, ticked[:-1]))} and {ticked[-1]} on this request are"
+                    )
+                    them = "it" if len(ticked) == 1 else "them"
                     problems.append(
-                        f"line {txn}: Round {max(ticked)} on this request is already marked Posted. "
-                        "Uncheck Posted on it first, then re-split."
+                        f"line {txn}: {named} already marked Posted. Uncheck Posted on {them} first, then re-split."
                     )
         return problems
 
