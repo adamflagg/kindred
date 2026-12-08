@@ -25,6 +25,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from api.constants.collections import AID_FUND_TERMS
 from api.dependencies import aid_inputs_cache, aid_season_cache
 from api.schemas.financial_aid_decisions import ManualHoldIn
 from api.services import aid_season_cache as layer2
@@ -47,6 +48,7 @@ from api.services.financial_aid_rules_service import PRICING_SECTIONS, AidRulesR
 from bunking.financial_aid import change_log
 from bunking.financial_aid.change_log import AidWrite, add_commit_listener
 from bunking.financial_aid.decisions import DecisionEvent
+from bunking.financial_aid.payer import BASE_TERMS_YEAR
 from tests.unit.api.services.aid_commit_spy import spy_on_commits
 from tests.unit.api.services.decisions_fakes import (
     EMMA,
@@ -470,6 +472,99 @@ async def test_a_write_to_a_season_spanning_table_clears_every_year(collection: 
     on_aid_commit([write], STAFF)
     assert await service.season(YEAR - 1) is not last
     assert await service.season(YEAR) is not this
+
+
+@pytest.mark.asyncio
+async def test_a_fund_terms_write_clears_only_its_own_season() -> None:
+    """aid_fund_terms has a `year` (who-pays spec §5a): a season's terms are that season's read, so an edit clears
+    only the seasons it wrote -- each pinned season's row carries its own year -- never every season."""
+    assert AID_FUND_TERMS not in SEASON_SPANNING_COLLECTIONS
+    store = _store()
+    service = _service(store, aid_season_cache)
+    this, last = await service.season(YEAR), await service.season(YEAR - 1)
+    write = AidWrite(
+        collection=AID_FUND_TERMS,
+        action="update",
+        year=YEAR,
+        record_id="trm000000000001",
+        before={"incentive": False},
+        data={"incentive": True},
+    )
+    on_aid_commit([write], STAFF)
+    assert await service.season(YEAR) is not this
+    assert await service.season(YEAR - 1) is last
+
+
+@pytest.mark.asyncio
+async def test_a_fund_terms_write_at_the_base_year_clears_every_season() -> None:
+    """A fund's FIRST row is written at the base year (2017) with nothing pinned, and every later season inherits it:
+    a write there clears every cached season, not only 2017."""
+    store = _store()
+    service = _service(store, aid_season_cache)
+    this, last = await service.season(YEAR), await service.season(YEAR - 1)
+    write = AidWrite(
+        collection=AID_FUND_TERMS,
+        action="create",
+        year=BASE_TERMS_YEAR,
+        data={"fund_key": "community_fund_a", "year": BASE_TERMS_YEAR, "side": "outside"},
+        entity_id=f"community_fund_a:{BASE_TERMS_YEAR}",
+    )
+    on_aid_commit([write], STAFF)
+    assert await service.season(YEAR) is not this
+    assert await service.season(YEAR - 1) is not last
+
+
+@pytest.mark.asyncio
+async def test_a_fund_terms_edit_clears_its_season_and_every_later_one() -> None:
+    """A season with no terms row of its own reads the latest earlier season's, so an edit to season Y is read by every
+    later season still inheriting it (one past the current season, which nothing pins): it clears Y and every later
+    season, never an earlier one."""
+    store = _store()
+    service = _service(store, aid_season_cache)
+    earlier, edited, later = (
+        await service.season(YEAR - 2),
+        await service.season(YEAR - 1),
+        await service.season(YEAR),
+    )
+    write = AidWrite(
+        collection=AID_FUND_TERMS,
+        action="update",
+        year=YEAR - 1,
+        record_id="trm000000000001",
+        before={"incentive": False},
+        data={"incentive": True},
+    )
+    on_aid_commit([write], STAFF)
+    assert await service.season(YEAR - 1) is not edited
+    assert await service.season(YEAR) is not later
+    assert await service.season(YEAR - 2) is earlier
+
+
+@pytest.mark.asyncio
+async def test_a_pinned_season_clears_only_its_own_year() -> None:
+    """A pin gives a season its own copy of what it already read, so it changes nothing any other season reads."""
+    store = _store()
+    service = _service(store, aid_season_cache)
+    pinned, later = await service.season(YEAR - 1), await service.season(YEAR)
+    write = AidWrite(
+        collection=AID_FUND_TERMS,
+        action="create",
+        year=YEAR - 1,
+        data={"fund_key": "community_fund_a", "year": YEAR - 1, "side": "outside"},
+        log_action="pin",
+        entity_id=f"community_fund_a:{YEAR - 1}",
+    )
+    on_aid_commit([write], STAFF)
+    assert await service.season(YEAR - 1) is not pinned
+    assert await service.season(YEAR) is later
+
+
+def test_the_generated_types_hold_fund_terms_with_a_year() -> None:
+    """The season-spanning scan below can only class aid_fund_terms if the generated types hold it."""
+    types = (ROOT / "frontend" / "src" / "types" / "pocketbase-types.ts").read_text()
+    match = re.search(r"export type AidFundTermsRecord(?:<[^>]*>)? = \{(.*?)\n\}", types, re.DOTALL)
+    assert match is not None, "regenerate frontend/src/types/pocketbase-types.ts"
+    assert re.search(r"\n\s*year:", match.group(1))
 
 
 def test_the_season_spanning_tables_are_every_aid_table_with_no_year() -> None:

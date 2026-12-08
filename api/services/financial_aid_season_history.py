@@ -27,6 +27,7 @@ from api.constants.collections import (
     AID_DECISIONS,
     AID_FLAG_DISPOSITIONS,
     AID_FORM_RESPONSES,
+    AID_FUND_TERMS,
     AID_GOOGLE_FORMS,
     AID_GRANT_PLACEMENTS,
     AID_GRANTORS,
@@ -90,6 +91,10 @@ ENTITY_KINDS: Final[Mapping[str, HistoryKind]] = {
     AID_GRANTS: "grants",
     AID_GRANT_PLACEMENTS: "grants",
     AID_GRANTORS: "grants",
+    # A fund's per-season terms (who-pays spec §5). PR 1 writes them only in the operation of a classify, a map or a
+    # Set a Group, which were money before the terms existed: money keeps those operations (and the chip counts) where
+    # they were. PR 3's fund editor is where a terms-only operation gets its own wording.
+    AID_FUND_TERMS: "money",
     AID_PAYER_SHARES: "money",
     AID_APPLICATIONS: "money",
     AID_APPLICATION_CORRECTIONS: "money",

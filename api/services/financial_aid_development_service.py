@@ -69,7 +69,9 @@ from api.services.financial_aid_development_repository import (
     SourceRecord,
     StoredColumns,
 )
+from api.services.financial_aid_fund_terms import FundLine, line_terms_writes
 from api.services.financial_aid_grants_register import PROGRAM_FAMILY_BY_SESSION_TYPE, RegisterRow, camp_day
+from api.services.financial_aid_intake_service import season_lock
 from api.services.financial_aid_intake_types import SessionRow
 from api.services.financial_aid_ledger_service import (
     GRANT_FUNDER_TYPES,
@@ -203,6 +205,8 @@ class DevelopmentStore(Protocol):
     async def source_lines(self, year: int) -> dict[str, tuple[int, Decimal]]: ...
     async def source_changes(self) -> dict[str, SourceChangeOut]: ...
     async def source(self, source_id: str) -> SourceRecord | None: ...
+    async def fund_terms(self) -> list[Any]: ...
+    async def current_season(self) -> int: ...
     async def report_columns(self, report: str) -> StoredColumns: ...
     async def commit(
         self, writes: Sequence[AidWrite], *, actor: str, reason: str | None = None
@@ -538,6 +542,18 @@ def _number(value: Decimal | int | None, unit: Unit) -> float | None:
     return float(value)
 
 
+def _fund_line(source: SourceRecord) -> FundLine:
+    return FundLine(
+        id=source.id,
+        funder_type=source.funder_type,
+        counts_as_aid=source.counts_as_aid,
+        grantor_key=source.grantor_key,
+        incentive=source.incentive,
+        program_families=frozenset(source.implied_program_families),
+        source_family=source.source_family,
+    )
+
+
 def _keeps_group(body: FundingSourceIn, shown: str | None) -> bool:
     """The families stay as they are when the body leaves the group out (absent), or sends it as shown. An explicit
     null is a clear: it is told apart from absent by `model_fields_set`."""
@@ -768,7 +784,15 @@ class FinancialAidDevelopmentService:
         implied_program_families) and its incentive flag (D88), with its aid_change_log row. Only what changed is
         written: the families are rewritten only when the group itself changes, so finance's narrower program setting
         (D100: "specific programs within them") or a source over several groups survives an incentive-only save.
-        Nothing changed: nothing written."""
+        Nothing changed: nothing written. Read, derived and committed under the CURRENT season's lock, the one every
+        writer of a line or a fund's terms shares (classify, map, the grantor directory): a line spans seasons, so an
+        edit that read the lines before another committed would derive its fund's terms from stale lines."""
+        async with season_lock(await self._development.current_season()):
+            return await self._save_funding_source(year, source_id, body, actor=actor)
+
+    async def _save_funding_source(
+        self, year: int, source_id: str, body: FundingSourceIn, *, actor: str
+    ) -> FundingSourceOut:
         source = await self._development.source(source_id)
         if source is None:
             raise FundingSourceNotFoundError(f"No aid source {source_id}")
@@ -785,6 +809,11 @@ class FinancialAidDevelopmentService:
             keep_group=_keeps(body, found, [source], _funding_source(source, found).group),
         )
         if changed:
+            members = [
+                updated if s.id == source_id else s
+                for s in await self._development.sources()
+                if source.grantor_key and s.grantor_key == source.grantor_key
+            ]
             await self._development.commit(
                 [
                     AidWrite(
@@ -795,12 +824,34 @@ class FinancialAidDevelopmentService:
                         before=before,
                         data=changed,
                         log_action="funding_source",
-                    )
+                    ),
+                    *await self._fund_terms_writes(year, source.grantor_key, members, [source]),
                 ],
                 actor=actor,
                 reason=body.note or None,
             )
         return _funding_source(updated, found, families_changed="implied_program_families" in changed)
+
+    async def _fund_terms_writes(
+        self, year: int, fund_key: str, members: Sequence[SourceRecord], saved: Sequence[SourceRecord]
+    ) -> list[AidWrite]:
+        """Who-pays PR 1's dual write: a Set a Group edit also sets its fund's terms for `year` (the season whose pools
+        the families came from), in the SAME operation as the lines: `line_terms_writes`, the rule classify and map
+        share. `members` are the fund's lines after the edit, `saved` the lines it wrote as they were before it: only
+        the terms the edit changed move (an incentive-only save sets the fund's incentive, never its families). A save
+        whose lines changed nothing writes no terms. `fund_key` "" (a line naming no grantor) has no fund to write."""
+        if not fund_key:
+            return []
+        records, current = await asyncio.gather(self._development.fund_terms(), self._development.current_season())
+        return line_terms_writes(
+            records,
+            [fund_key],
+            [_fund_line(s) for s in members],
+            {s.id: _fund_line(s) for s in saved},
+            year=year,
+            current_season=current,
+            now=self._clock(),
+        )
 
     async def save_funder(
         self, year: int, grantor_key: str, body: FundingSourceIn, *, actor: str
@@ -809,7 +860,14 @@ class FinancialAidDevelopmentService:
         ONE logged operation, each writing only what changed (Decision 43). "The group as shown" is the row's: a row
         shown as several groups, saved with the group absent (or shown unchanged), keeps every description's families;
         an explicit null group clears them. Unclassified sources are
-        never members (N3): they are listed read-only, and classifying them is the Sources route's."""
+        never members (N3): they are listed read-only, and classifying them is the Sources route's. Under the current
+        season's lock, as save_funding_source is."""
+        async with season_lock(await self._development.current_season()):
+            return await self._save_funder(year, grantor_key, body, actor=actor)
+
+    async def _save_funder(
+        self, year: int, grantor_key: str, body: FundingSourceIn, *, actor: str
+    ) -> FundingSourceRowOut:
         grantors = {g.key: g for g in await self._development.grantors()}
         members = [
             s
@@ -840,6 +898,7 @@ class FinancialAidDevelopmentService:
                     )
                 )
         if writes:
+            writes.extend(await self._fund_terms_writes(year, grantor_key, updated, members))
             await self._development.commit(writes, actor=actor, reason=body.note or None)
         return _row_of(grantors[grantor_key], updated, found, "outside", families_changed=families_changed)
 

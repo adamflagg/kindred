@@ -32,6 +32,9 @@ const (
 	aidClassifiedStaff          = "staff"
 	aidSourceFamilyUnclassified = "unclassified"
 	aidFunderUnknown            = "unknown"
+	aidFunderCamp               = "camp"
+	aidFunderOutside            = "outside"
+	aidFunderIncentive          = "incentive"
 )
 
 // The classified vocabularies. "unclassified" / "unknown" are not listed: only
@@ -39,7 +42,7 @@ const (
 var (
 	aidSourceFamilies = []string{"camp_fa", "one_happy_camper", "synagogue_federation", "new_israeli", "pj",
 		"jfcs", "jfam_incentive", "named_fund", "other_outside", "application_marker", "placeholder"}
-	aidFunderTypes = []string{"camp", "outside", "incentive"}
+	aidFunderTypes = []string{aidFunderCamp, aidFunderOutside, aidFunderIncentive}
 )
 
 type aidSourceEntry struct {

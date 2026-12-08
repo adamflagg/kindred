@@ -7,6 +7,8 @@ batch call is faked."""
 
 from __future__ import annotations
 
+import asyncio
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -31,6 +33,9 @@ SOURCE_ID = "src000000000001"
 LINK_ID = "lnk000000000001"
 OVERRIDE_ID = "ovr000000000001"
 OVERRIDE_ID_3 = "ovr000000000003"
+NOW = datetime(2026, 12, 7, 18, 30, 5, tzinfo=UTC)
+NOW_STAMP = "2026-12-07 18:30:05.000Z"
+OLD_STAMP = "2024-03-01 12:00:00.000Z"
 
 
 def _source(**kw: Any) -> SimpleNamespace:
@@ -97,7 +102,17 @@ def _service(repo: MagicMock) -> tuple[FinancialAidWriteService, _Spy]:
     patch("bunking.financial_aid.change_log.send_batch", side_effect=spy.send_batch).start()
     patch("api.services.financial_aid_write_service.commit_aid_writes", spy.commit).start()
     patch("api.services.financial_aid_write_service.current_season_year", AsyncMock(return_value=2026)).start()
-    return FinancialAidWriteService(repo), spy
+    # Who-pays PR 1: classify and map re-derive their funds' season terms from every line. A test that does not set
+    # these reads no other line and no terms.
+    if not isinstance(repo.fetch_sources, AsyncMock):
+        repo.fetch_sources = AsyncMock(return_value=[])
+    if not isinstance(repo.fetch_fund_terms, AsyncMock):
+        repo.fetch_fund_terms = AsyncMock(return_value=[])
+    return FinancialAidWriteService(repo, clock=lambda: NOW), spy
+
+
+def _source_writes(spy: _Spy) -> list[AidWrite]:
+    return [w for w in spy.writes if w.collection == "aid_sources"]
 
 
 @pytest.fixture(autouse=True)
@@ -571,7 +586,8 @@ _GRANTOR = SimpleNamespace(id="gra000000000001", key="regional_fund", name="Regi
 
 
 @pytest.mark.asyncio
-async def test_mapping_a_description_to_a_grantor_writes_only_grantor_key() -> None:
+async def test_mapping_a_description_to_a_grantor_writes_its_grantor_and_who_pays_only() -> None:
+    """A mapping is not a classification: it writes grantor_key, and (who-pays PR 1) the payer that follows from it."""
     source = _source(
         source_family="other_outside", funder_type="outside", counts_as_aid=True, classified_by="config_file"
     )
@@ -579,9 +595,9 @@ async def test_mapping_a_description_to_a_grantor_writes_only_grantor_key() -> N
     out = await service.map_source_grantor(SOURCE_ID, _mapping(), ACTOR)
     assert out.grantor_key == "regional_fund"
     assert out.classified_by == "config_file"  # a mapping is not a classification
-    (write,) = spy.writes
+    (write,) = _source_writes(spy)  # the fund's season terms ride along (asserted below this section)
     assert write.collection == "aid_sources"
-    assert write.data == {"grantor_key": "regional_fund"}
+    assert write.data == {"grantor_key": "regional_fund", "payer": "regional_fund", "decided_at": NOW_STAMP}
     assert write.log_action == "map_grantor"
     assert spy.kwargs["reason"] == "Grantor list, finance"
     assert spy.kwargs["require_reason"] is True
@@ -833,3 +849,511 @@ async def test_a_classification_echoes_the_sources_incentive_flag() -> None:
     service, _ = _service(_mapping_repo(_source(incentive=True)))
     out = await service.classify_source(SOURCE_ID, _classification(), ACTOR)
     assert out.incentive is True
+
+
+# --- who pays, kept in step with the old fields (who-pays PR 1, dual write) -----------------------------------------
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("funder_type", "counts", "payer"),
+    [
+        ("camp", True, "own_aid"),
+        ("camp", False, "not_aid"),
+        ("outside", False, "not_aid"),
+        ("incentive", False, "not_aid"),
+    ],
+    ids=["camp-aid", "marker", "outside-not-counted", "incentive-not-counted"],
+)
+async def test_classify_sets_payer_from_the_legacy_rule(funder_type: str, counts: bool, payer: str) -> None:
+    """The classification's payer is the backfill's rule over the fields it writes, in the same logged write; decided_at
+    moves with it. (Staff cannot classify a line as unknown: AidSourceUpdate refuses it.)"""
+    repo = MagicMock()
+    repo.get_source = AsyncMock(return_value=_source(payer="", decided_at=""))
+    service, spy = _service(repo)
+
+    await service.classify_source(
+        SOURCE_ID,
+        _classification(
+            source_family="camp_fa" if funder_type == "camp" else "other_outside",
+            funder_type=funder_type,
+            counts_as_aid=counts,
+            counts_toward_budget=funder_type == "camp" and counts,
+        ),
+        ACTOR,
+    )
+
+    [write] = spy.writes
+    assert write.data is not None
+    assert (write.data["payer"], write.data["decided_at"]) == (payer, NOW_STAMP)
+    [log] = spy.log_rows()
+    assert (log["before"]["payer"], log["after"]["payer"]) == ("", payer)
+
+
+@pytest.mark.asyncio
+async def test_classify_leaves_decided_at_alone_when_the_payer_does_not_change() -> None:
+    """Renaming a camp-aid line keeps it the camp's own aid: decided_at (what the 'did anything change' check reads)
+    must not move."""
+    repo = MagicMock()
+    repo.get_source = AsyncMock(
+        return_value=_source(
+            source_name="Camp aid",
+            source_family="camp_fa",
+            funder_type="camp",
+            counts_as_aid=True,
+            counts_toward_budget=True,
+            classified_by="staff",
+            payer="own_aid",
+            decided_at=OLD_STAMP,
+        )
+    )
+    service, spy = _service(repo)
+
+    await service.classify_source(
+        SOURCE_ID,
+        _classification(
+            source_name="Camp aid (renamed)",
+            source_family="camp_fa",
+            funder_type="camp",
+            counts_as_aid=True,
+            counts_toward_budget=True,
+            implied_program_families=[],
+        ),
+        ACTOR,
+    )
+
+    [write] = spy.writes
+    assert write.data is not None
+    assert "payer" not in write.data
+    assert "decided_at" not in write.data
+
+
+@pytest.mark.asyncio
+async def test_classify_leaves_a_line_it_cannot_decide_undecided_rather_than_failing() -> None:
+    """An outside line that counts but names no grantor is where the backfill STOPs. A live write must not fail on it:
+    the classification is written and the line's payer becomes undecided ('')."""
+    repo = MagicMock()
+    repo.get_source = AsyncMock(return_value=_source(funder_type="camp", counts_as_aid=True, payer="own_aid"))
+    service, spy = _service(repo)
+
+    await service.classify_source(SOURCE_ID, _classification(funder_type="outside", counts_as_aid=True), ACTOR)
+
+    [write] = spy.writes
+    assert write.data is not None
+    assert (write.data["payer"], write.data["decided_at"]) == ("", NOW_STAMP)
+
+
+_FUND_A = SimpleNamespace(id="gra000000000002", key="community_fund_a", name="Community Fund A")
+
+
+@pytest.mark.asyncio
+async def test_map_grantor_sets_payer_to_the_grantor() -> None:
+    source = _source(source_family="other_outside", funder_type="outside", counts_as_aid=True, payer="", decided_at="")
+    service, spy = _service(_mapping_repo(source, _FUND_A))
+
+    await service.map_source_grantor(SOURCE_ID, _mapping("community_fund_a"), ACTOR)
+
+    [write] = _source_writes(spy)  # the fund's season terms ride along (asserted below this section)
+    assert write.data == {"grantor_key": "community_fund_a", "payer": "community_fund_a", "decided_at": NOW_STAMP}
+    [log] = [row for row in spy.log_rows() if row["entity"] == "aid_sources"]
+    assert (log["before"]["payer"], log["after"]["payer"]) == ("", "community_fund_a")
+
+
+@pytest.mark.asyncio
+async def test_unmapping_a_counted_outside_line_leaves_its_payer_undecided() -> None:
+    source = _source(
+        funder_type="outside",
+        counts_as_aid=True,
+        grantor_key="community_fund_a",
+        payer="community_fund_a",
+        decided_at=OLD_STAMP,
+    )
+    service, spy = _service(_mapping_repo(source))
+
+    await service.map_source_grantor(SOURCE_ID, _mapping(None), ACTOR)
+
+    [write] = _source_writes(spy)  # the fund's season terms ride along (asserted below this section)
+    assert write.data == {"grantor_key": "", "payer": "", "decided_at": NOW_STAMP}
+
+
+@pytest.mark.asyncio
+async def test_mapping_a_line_that_does_not_count_keeps_it_not_aid() -> None:
+    """A declined outside line is never aid whoever it names: the mapping changes no payer, so decided_at stays."""
+    source = _source(funder_type="outside", counts_as_aid=False, payer="not_aid", decided_at=OLD_STAMP)
+    service, spy = _service(_mapping_repo(source, _FUND_A))
+
+    await service.map_source_grantor(SOURCE_ID, _mapping("community_fund_a"), ACTOR)
+
+    [write] = spy.writes
+    assert write.data == {"grantor_key": "community_fund_a"}
+
+
+# --- classify and map keep their funds' season terms in step (who-pays PR 1, spec §6) -------------------------------
+
+
+def _terms_record(year: int, fund: str = "community_fund_a", **kw: Any) -> SimpleNamespace:
+    base: dict[str, Any] = {
+        "id": f"aft-{fund}-{year}",
+        "fund_key": fund,
+        "year": year,
+        "side": "outside",
+        "by_request": False,
+        "program_families": [],
+        "incentive": False,
+        "pays_after_camp_aid": False,
+        "aid_form_question": "",
+        "changed_at": OLD_STAMP,
+    }
+    base.update(kw)
+    return SimpleNamespace(**base)
+
+
+def _terms_writes(spy: _Spy) -> dict[str, AidWrite]:
+    """The operation's aid_fund_terms writes by fund; the commit was ONE call."""
+    assert spy.commit.call_count == 1
+    return {
+        str((w.data or {}).get("fund_key") or w.entity_id): w for w in spy.writes if w.collection == "aid_fund_terms"
+    }
+
+
+@pytest.mark.asyncio
+async def test_mapping_a_line_with_families_to_a_fund_writes_the_funds_terms() -> None:
+    """A fund made by Create a grantor has no families yet; mapping a counted line that carries families to it gives
+    the fund those families for the current season, in the mapping's own operation (as Set a Group would)."""
+    source = _source(
+        funder_type="outside", counts_as_aid=True, implied_program_families=["summer"], payer="", decided_at=""
+    )
+    repo = _mapping_repo(source, _FUND_A)
+    repo.fetch_sources = AsyncMock(return_value=[source])
+    repo.fetch_fund_terms = AsyncMock(return_value=[_terms_record(2017)])
+    service, spy = _service(repo)
+
+    await service.map_source_grantor(SOURCE_ID, _mapping("community_fund_a"), ACTOR)
+
+    assert [w.collection for w in spy.writes] == ["aid_sources", "aid_fund_terms"]
+    terms = _terms_writes(spy)["community_fund_a"]
+    assert (terms.action, terms.year) == ("create", 2026)
+    assert terms.data is not None
+    assert terms.data["program_families"] == ["summer"]
+
+
+@pytest.mark.asyncio
+async def test_a_remap_updates_both_funds_terms() -> None:
+    """Moving a line from one fund to another changes what both pay for: the old fund keeps only its other lines'
+    families, the new one gains the line's."""
+    moving = _source(
+        funder_type="outside",
+        counts_as_aid=True,
+        grantor_key="community_fund_a",
+        implied_program_families=["summer"],
+        payer="community_fund_a",
+    )
+    staying = _source(
+        id="src000000000002",
+        description_key="regional grant - south",
+        funder_type="outside",
+        counts_as_aid=True,
+        grantor_key="community_fund_a",
+        implied_program_families=["quest"],
+        payer="community_fund_a",
+    )
+    fund_b = SimpleNamespace(id="gra000000000003", key="community_fund_b", name="Community Fund B")
+    repo = _mapping_repo(moving, fund_b)
+    repo.fetch_sources = AsyncMock(return_value=[moving, staying])
+    repo.fetch_fund_terms = AsyncMock(
+        return_value=[
+            _terms_record(2017, program_families=["quest", "summer"]),
+            _terms_record(2017, fund="community_fund_b"),
+        ]
+    )
+    service, spy = _service(repo)
+
+    await service.map_source_grantor(SOURCE_ID, _mapping("community_fund_b"), ACTOR)
+
+    by_fund = _terms_writes(spy)
+    assert set(by_fund) == {"community_fund_a", "community_fund_b"}
+    assert (by_fund["community_fund_a"].data or {})["program_families"] == ["quest"]
+    assert (by_fund["community_fund_b"].data or {})["program_families"] == ["summer"]
+
+
+@pytest.mark.asyncio
+async def test_a_classification_that_moves_nothing_about_its_funds_terms_writes_no_terms() -> None:
+    source = _source(
+        source_name="Regional grant",
+        source_family="other_outside",
+        funder_type="outside",
+        counts_as_aid=True,
+        grantor_key="community_fund_a",
+        implied_program_families=["summer", "teen"],
+        payer="community_fund_a",
+    )
+    repo = MagicMock()
+    repo.get_source = AsyncMock(return_value=source)
+    repo.fetch_sources = AsyncMock(return_value=[source])
+    repo.fetch_fund_terms = AsyncMock(return_value=[_terms_record(2017, program_families=["summer", "teen"])])
+    service, spy = _service(repo)
+
+    await service.classify_source(SOURCE_ID, _classification(source_name="Regional grant (renamed)"), ACTOR)
+
+    assert [w.collection for w in spy.writes] == ["aid_sources"]
+
+
+@pytest.mark.asyncio
+async def test_classifying_a_line_as_not_counted_takes_its_families_off_the_fund() -> None:
+    """counts_as_aid decides whether the line pays through its fund, so whether its families vote."""
+    source = _source(
+        source_family="other_outside",
+        funder_type="outside",
+        counts_as_aid=True,
+        grantor_key="community_fund_a",
+        implied_program_families=["summer", "teen"],
+        payer="community_fund_a",
+    )
+    repo = MagicMock()
+    repo.get_source = AsyncMock(return_value=source)
+    repo.fetch_sources = AsyncMock(return_value=[source])
+    repo.fetch_fund_terms = AsyncMock(return_value=[_terms_record(2017, program_families=["summer", "teen"])])
+    service, spy = _service(repo)
+
+    await service.classify_source(SOURCE_ID, _classification(counts_as_aid=False), ACTOR)
+
+    terms = _terms_writes(spy)["community_fund_a"]
+    assert (terms.year, (terms.data or {})["program_families"]) == (2026, [])
+
+
+@pytest.mark.asyncio
+async def test_classifying_a_funds_line_as_incentive_makes_the_fund_incentive() -> None:
+    source = _source(
+        source_family="other_outside",
+        funder_type="outside",
+        counts_as_aid=True,
+        grantor_key="community_fund_a",
+        implied_program_families=["summer", "teen"],
+        incentive=False,
+        payer="community_fund_a",
+    )
+    repo = MagicMock()
+    repo.get_source = AsyncMock(return_value=source)
+    repo.fetch_sources = AsyncMock(return_value=[source])
+    repo.fetch_fund_terms = AsyncMock(return_value=[_terms_record(2017, program_families=["summer", "teen"])])
+    service, spy = _service(repo)
+
+    await service.classify_source(
+        SOURCE_ID, _classification(source_family="jfam_incentive", funder_type="incentive"), ACTOR
+    )
+
+    terms = _terms_writes(spy)["community_fund_a"]
+    assert (terms.data or {})["incentive"] is True
+
+
+@pytest.mark.asyncio
+async def test_mapping_a_form_question_line_to_a_fund_gives_the_fund_its_question() -> None:
+    """The backfill takes a fund's aid_form_question from its lines' source_family; the dual write must too, or a
+    fund made by Create a grantor never answers the question its mapped line does."""
+    source = _source(
+        source_family="synagogue_federation", funder_type="outside", counts_as_aid=True, payer="", decided_at=""
+    )
+    repo = _mapping_repo(source, _FUND_A)
+    repo.fetch_sources = AsyncMock(return_value=[source])
+    repo.fetch_fund_terms = AsyncMock(return_value=[_terms_record(2017)])
+    service, spy = _service(repo)
+
+    await service.map_source_grantor(SOURCE_ID, _mapping("community_fund_a"), ACTOR)
+
+    terms = _terms_writes(spy)["community_fund_a"]
+    assert (terms.data or {})["aid_form_question"] == "synagogue"
+
+
+@pytest.mark.asyncio
+async def test_classifying_a_funds_only_question_line_away_clears_the_funds_question() -> None:
+    """As the backfill: a fund none of whose paying lines answers a form question has none."""
+    source = _source(
+        source_family="one_happy_camper",
+        funder_type="outside",
+        counts_as_aid=True,
+        grantor_key="community_fund_a",
+        payer="community_fund_a",
+    )
+    repo = MagicMock()
+    repo.get_source = AsyncMock(return_value=source)
+    repo.fetch_sources = AsyncMock(return_value=[source])
+    repo.fetch_fund_terms = AsyncMock(
+        return_value=[_terms_record(2017, program_families=["summer", "teen"], aid_form_question="one_happy_camper")]
+    )
+    service, spy = _service(repo)
+
+    await service.classify_source(SOURCE_ID, _classification(source_family="other_outside"), ACTOR)
+
+    terms = _terms_writes(spy)["community_fund_a"]
+    assert (terms.data or {})["aid_form_question"] == ""
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("key", ["own_aid", "not_aid"])
+async def test_mapping_a_line_to_a_reserved_fund_key_is_refused(key: str) -> None:
+    """An outside line never pays through the camp's own fund, and not_aid is no fund: the backfill STOPs on either,
+    so a live mapping must not create one. Nothing is written."""
+    source = _source(funder_type="outside", counts_as_aid=True, payer="", decided_at="")
+    reserved = SimpleNamespace(id="gra000000000009", key=key, name="Reserved")
+    service, spy = _service(_mapping_repo(source, reserved))
+
+    with pytest.raises(FinancialAidValidationError, match="reserved"):
+        await service.map_source_grantor(SOURCE_ID, _mapping(key), ACTOR)
+    spy.commit.assert_not_called()
+
+
+# --- concurrent edits to one fund's lines (CodeRabbit on #3425) ------------------------------------------------------
+
+
+class _LiveStore:
+    """aid_sources and aid_fund_terms as a PocketBase that hands control back on every read and every commit, so two
+    staff edits interleave the way two requests do: each read sees only what has COMMITTED so far."""
+
+    def __init__(self, sources: list[SimpleNamespace], terms: list[SimpleNamespace]) -> None:
+        self.sources = {str(s.id): s for s in sources}
+        self.terms = terms
+
+    async def get_source(self, source_id: str) -> SimpleNamespace | None:
+        await asyncio.sleep(0)
+        found = self.sources.get(source_id)
+        return None if found is None else SimpleNamespace(**vars(found))
+
+    async def fetch_sources(self) -> list[SimpleNamespace]:
+        await asyncio.sleep(0)
+        return [SimpleNamespace(**vars(s)) for s in self.sources.values()]
+
+    async def fetch_fund_terms(self) -> list[SimpleNamespace]:
+        await asyncio.sleep(0)
+        return [SimpleNamespace(**vars(t)) for t in self.terms]
+
+    def commit(self, pb: Any, writes: list[AidWrite], **_: Any) -> None:
+        for write in writes:
+            if write.collection == "aid_sources":
+                vars(self.sources[str(write.record_id)]).update(write.data or {})
+            elif write.action == "create":
+                self.terms.append(SimpleNamespace(id=f"new-{len(self.terms)}", **(write.data or {})))
+            else:
+                [row] = [t for t in self.terms if t.id == write.record_id]
+                vars(row).update(write.data or {})
+
+
+@pytest.mark.asyncio
+async def test_two_concurrent_edits_to_one_funds_lines_both_reach_its_terms() -> None:
+    """Two staff map two lines to one fund at once. Each edit re-derives the fund's season terms from every line, so
+    an edit that read the lines before the other committed would write the fund's families without the other line's,
+    and the later commit would drop them. Serialised per season, the fund ends up paying for both lines' families."""
+    summer = _source(
+        funder_type="outside", counts_as_aid=True, implied_program_families=["summer"], payer="", decided_at=""
+    )
+    quest = _source(
+        id="src000000000002",
+        description_key="regional grant - south",
+        funder_type="outside",
+        counts_as_aid=True,
+        implied_program_families=["quest"],
+        payer="",
+        decided_at="",
+    )
+    store = _LiveStore([summer, quest], [_terms_record(2026)])
+    repo = MagicMock()
+    repo.get_source = store.get_source
+    repo.fetch_sources = store.fetch_sources
+    repo.fetch_fund_terms = store.fetch_fund_terms
+    repo.get_grantor = AsyncMock(return_value=_FUND_A)
+    patch("api.services.financial_aid_write_service.commit_aid_writes", store.commit).start()
+    patch("api.services.financial_aid_write_service.current_season_year", AsyncMock(return_value=2026)).start()
+    service = FinancialAidWriteService(repo, clock=lambda: NOW)
+
+    await asyncio.gather(
+        service.map_source_grantor(SOURCE_ID, _mapping("community_fund_a"), ACTOR),
+        service.map_source_grantor("src000000000002", _mapping("community_fund_a"), ACTOR),
+    )
+
+    [terms] = [t for t in store.terms if t.fund_key == "community_fund_a" and t.year == 2026]
+    assert sorted(terms.program_families) == ["quest", "summer"]
+
+
+@pytest.mark.asyncio
+async def test_mapping_a_line_to_a_fund_with_no_terms_writes_its_first_row_at_the_base_year() -> None:
+    """A fund with no terms row yet gets its first at the base year (2017), not the current season: the line's payer
+    is not per season, so its earlier seasons must read the fund too."""
+    source = _source(
+        funder_type="outside", counts_as_aid=True, implied_program_families=["summer"], payer="", decided_at=""
+    )
+    repo = _mapping_repo(source, _FUND_A)
+    repo.fetch_sources = AsyncMock(return_value=[source])
+    service, spy = _service(repo)
+
+    await service.map_source_grantor(SOURCE_ID, _mapping("community_fund_a"), ACTOR)
+
+    terms = _terms_writes(spy)["community_fund_a"]
+    assert (terms.action, terms.year, terms.entity_id) == ("create", 2017, "community_fund_a:2017")
+    assert terms.data is not None
+    assert (terms.data["year"], terms.data["program_families"]) == (2017, ["summer"])
+
+
+@pytest.mark.asyncio
+async def test_classifying_a_line_onto_a_fund_with_no_terms_writes_its_first_row_at_the_base_year() -> None:
+    source = _source(grantor_key="community_fund_a", payer="", decided_at="")
+    repo = MagicMock()
+    repo.get_source = AsyncMock(return_value=source)
+    repo.fetch_sources = AsyncMock(return_value=[source])
+    service, spy = _service(repo)
+
+    await service.classify_source(
+        SOURCE_ID, _classification(funder_type="outside", counts_as_aid=True, implied_program_families=["quest"]), ACTOR
+    )
+
+    terms = _terms_writes(spy)["community_fund_a"]
+    assert (terms.action, terms.year) == ("create", 2017)
+    assert terms.data is not None
+    assert terms.data["program_families"] == ["quest"]
+
+
+# --- a line edit moves only the fund settings it changes (controller ruling on #3425) --------------------------------
+
+
+@pytest.mark.asyncio
+async def test_an_unrelated_classify_leaves_a_past_seasons_group_out_of_the_current_season() -> None:
+    """The state a past-season Set a Group leaves: one line's families changed, the fund's 2025 row carries the new
+    union, and the current season (2026) is pinned to the old families. Classifying a DIFFERENT line of the fund on a
+    field that moves no families (its name) must not re-derive the families from every line, which would carry the
+    past season's group into the current season and move its changed_at."""
+    regrouped = _source(
+        source_family="other_outside",
+        funder_type="outside",
+        counts_as_aid=True,
+        grantor_key="community_fund_a",
+        implied_program_families=["quest"],
+        payer="community_fund_a",
+    )
+    renamed = _source(
+        id="src000000000002",
+        description_key="regional grant - south",
+        source_name="Regional grant",
+        source_family="other_outside",
+        funder_type="outside",
+        counts_as_aid=True,
+        grantor_key="community_fund_a",
+        implied_program_families=["summer"],
+        payer="community_fund_a",
+    )
+    repo = MagicMock()
+    repo.get_source = AsyncMock(return_value=renamed)
+    repo.fetch_sources = AsyncMock(return_value=[regrouped, renamed])
+    repo.fetch_fund_terms = AsyncMock(
+        return_value=[
+            _terms_record(2017, program_families=["summer"], id="aft000000002017"),
+            _terms_record(2025, program_families=["quest", "summer"], changed_at=NOW_STAMP, id="aft000000002025"),
+            _terms_record(2026, program_families=["summer"], id="aft000000002026"),  # the pin
+        ]
+    )
+    service, spy = _service(repo)
+
+    await service.classify_source(
+        "src000000000002",
+        _classification(source_name="Regional grant (south)", implied_program_families=["summer"]),
+        ACTOR,
+    )
+
+    assert [w.collection for w in spy.writes] == ["aid_sources"]

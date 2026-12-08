@@ -50,6 +50,7 @@ from api.schemas.financial_aid_grants import (
     WithdrawIn,
 )
 from api.services.camp_calendar import CAMP_TZ
+from api.services.financial_aid_fund_terms import TermsChange, plan_terms_writes
 from api.services.financial_aid_grants_register import (
     CAMPER_PROGRAM_FAMILIES,
     CamperSuggestion,
@@ -69,6 +70,7 @@ from api.services.financial_aid_grants_register import (
     program_family_for_session_type,
 )
 from api.services.financial_aid_grants_repository import GrantsRepository
+from api.services.financial_aid_intake_service import season_lock
 from api.services.financial_aid_intake_types import SessionRow
 from api.services.financial_aid_ledger_service import (
     FinancialAidNotFoundError,
@@ -90,6 +92,7 @@ from bunking.financial_aid.change_log import (
     new_record_id,
     race_conflict,
 )
+from bunking.financial_aid.payer import NOT_AID, OWN_AID_KEY
 from bunking.pocketbase_batch import BatchRequestFailedError
 from bunking.session_order import session_order
 
@@ -396,7 +399,12 @@ class GrantsService:
     async def list_grantors(self, *, include_retired: bool = False, year: int | None = None) -> GrantorsResponse:
         """The directory. Retired grantors are left out (pickers never offer one) unless include_retired. With `year`,
         each grantor carries its season's grant lines (grantor_seasons); without it the register is never read."""
-        grantors = [g for g in await self.repo.fetch_grantors() if include_retired or not grantor_retired_at(g)]
+        # The camp's own fund is not an outside funder, and this directory and its pickers predate it: keep it off.
+        grantors = [
+            g
+            for g in await self.repo.fetch_grantors()
+            if g.key != OWN_AID_KEY and (include_retired or not grantor_retired_at(g))
+        ]
         descriptions = _descriptions_by_grantor(await self.repo.fetch_sources())
         seasons = grantor_seasons(year, await self.register_rows(year)) if year is not None else {}
 
@@ -414,12 +422,21 @@ class GrantsService:
         return GrantorsResponse(grantors=sorted(rows, key=lambda g: (g.name.lower(), g.key)))
 
     async def create_grantor(self, body: GrantorCreate, actor: str) -> GrantorOut:
+        if body.key in (NOT_AID, OWN_AID_KEY):
+            # not_aid is the payer meaning "never counted", so no fund may take it; own_aid is the camp's own fund
+            # (who-pays spec §5), made by the migration, never by the directory.
+            raise FinancialAidValidationError(f"{body.key!r} is a reserved fund key; choose another")
+        season = await current_season_year(self.repo.pb)  # the directory spans seasons; log the current one
+        # Its fund terms are read, planned and committed under the season's lock, with every other writer of them.
+        async with season_lock(season):
+            return await self._create_grantor(body, actor, season)
+
+    async def _create_grantor(self, body: GrantorCreate, actor: str, season: int) -> GrantorOut:
         existing = await self.repo.get_grantor(body.key)
         if existing is not None:
             retired = " (retired; unretire it instead)" if grantor_retired_at(existing) else ""
             raise GrantorKeyTakenError(f"a grantor with key {body.key!r} already exists{retired}")
         fields = body.model_dump(include=set(GRANTOR_FIELDS))
-        season = await current_season_year(self.repo.pb)  # the directory spans seasons; log the current one
         write = AidWrite(
             collection=AID_GRANTORS,
             action="create",
@@ -428,10 +445,33 @@ class GrantsService:
             after={"key": body.key, **fields},
             entity_id=body.key,
         )
-        await self._commit([write], actor=actor, reason=body.note)
+        terms = await self._terms_writes(body.key, season, TermsChange(pays_last=body.pays_after_camp_aid))
+        await self._commit([write, *terms], actor=actor, reason=body.note)
         return _grantor_out(body.key, fields, [])
 
+    async def _terms_writes(self, fund_key: str, season: int, changes: TermsChange) -> list[AidWrite]:
+        """Who-pays PR 1's dual write: the current season's fund terms kept in step with a grantor write, to go in the
+        SAME operation. A grantor with no terms yet is a new outside fund (the directory holds outside funders; the
+        camp's own fund has its terms from the migration), so its first row is side outside, at the base year
+        (``plan_terms_writes``), so every season reads it."""
+        writes, _ = plan_terms_writes(
+            await self.repo.fetch_fund_terms(),
+            fund_key,
+            season,
+            changes,
+            current_season=season,
+            now=self._clock(),
+            new_side="outside",
+        )
+        return writes
+
     async def save_grantor(self, key: str, body: GrantorSave, actor: str) -> GrantorOut:
+        season = await current_season_year(self.repo.pb)
+        # Under the season's lock, with every other writer of its fund terms (create_grantor).
+        async with season_lock(season):
+            return await self._save_grantor(key, body, actor, season)
+
+    async def _save_grantor(self, key: str, body: GrantorSave, actor: str, season: int) -> GrantorOut:
         current = await self.repo.get_grantor(key)
         if current is None:
             raise FinancialAidNotFoundError(f"grantor {key!r} not found")
@@ -441,7 +481,6 @@ class GrantsService:
         retired_at = grantor_retired_at(current)  # a retired grantor's facts can still be corrected
         if changed_fields(before, after) == ({}, {}):
             return _grantor_out(key, before, descriptions, retired_at)  # nothing to write, nothing to log
-        season = await current_season_year(self.repo.pb)
         write = AidWrite(
             collection=AID_GRANTORS,
             action="update",
@@ -452,7 +491,10 @@ class GrantsService:
             after=after,
             entity_id=key,
         )
-        await self._commit([write], actor=actor, reason=body.note)
+        terms: list[AidWrite] = []
+        if after["pays_after_camp_aid"] != before["pays_after_camp_aid"]:  # pays-last lives on the season's terms
+            terms = await self._terms_writes(key, season, TermsChange(pays_last=bool(after["pays_after_camp_aid"])))
+        await self._commit([write, *terms], actor=actor, reason=body.note)
         return _grantor_out(key, after, descriptions, retired_at)
 
     async def retire_grantor(self, key: str, body: GrantorRetireIn, actor: str) -> GrantorOut:

@@ -12,7 +12,7 @@ from typing import Any, cast
 
 import httpx
 
-from api.constants.collections import AID_REPORT_DEFINITIONS, AID_REPORTED_RECIPIENTS, AID_SOURCES
+from api.constants.collections import AID_FUND_TERMS, AID_REPORT_DEFINITIONS, AID_REPORTED_RECIPIENTS, AID_SOURCES
 from api.schemas.financial_aid import SourceChangeOut
 from api.services.financial_aid_development_repository import (
     AttendanceRecord,
@@ -72,6 +72,14 @@ class FakeDevelopmentStore:
     columns: StoredColumns = field(default_factory=lambda: StoredColumns("", ()))
     log: list[dict[str, Any]] = field(default_factory=list)  # every aid_change_log row that committed
     operations: list[list[AidWrite]] = field(default_factory=list)  # every commit attempted
+    terms_rows: list[Any] = field(default_factory=list)  # aid_fund_terms records (who-pays spec §5)
+    season: int = 2027  # the current season: an edit to an earlier one pins the later seasons up to here
+
+    async def fund_terms(self) -> list[Any]:
+        return list(self.terms_rows)
+
+    async def current_season(self) -> int:
+        return self.season
 
     async def attendances(self, year: int) -> list[AttendanceRecord]:
         """As DevelopmentRepository.attendances: the season's enrolled, cancelled and withdrawn registrations."""
@@ -149,6 +157,8 @@ class FakeDevelopmentStore:
                     implied_program_families=tuple(families),
                     incentive=bool(body.get("incentive", current.incentive)),
                 )
+            elif collection == AID_FUND_TERMS:
+                self._write_terms(item["method"], parts, body)
             elif collection == AID_REPORTED_RECIPIENTS:
                 self._write_recipient(item["method"], parts, body)
             elif collection == AID_REPORT_DEFINITIONS:
@@ -158,6 +168,14 @@ class FakeDevelopmentStore:
                 raise AssertionError(f"development must not write {collection} ({item['method']})")
             results.append({"status": 200, "body": {**body, "id": parts[-1]}})
         return httpx.Response(200, json=results)
+
+    def _write_terms(self, method: str, parts: list[str], body: dict[str, Any]) -> None:
+        if method == "POST":
+            record_id = str(body.pop("id", "") or f"aft{len(self.terms_rows) + 1:012d}")
+            self.terms_rows.append(SimpleNamespace(id=record_id, **body))
+            return
+        at = next(i for i, r in enumerate(self.terms_rows) if r.id == parts[4])
+        self.terms_rows[at] = SimpleNamespace(**{**vars(self.terms_rows[at]), **body})
 
     def _write_recipient(self, method: str, parts: list[str], body: dict[str, Any]) -> None:
         if method == "POST":

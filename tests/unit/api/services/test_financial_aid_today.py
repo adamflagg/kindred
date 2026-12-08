@@ -1160,6 +1160,13 @@ def _named_grantor(key: str, name: str, *, contacts: str = "", eligibility: str 
     )
 
 
+def test_the_camps_own_fund_is_not_counted_as_a_funder_missing_contact_or_eligibility() -> None:
+    grantors = [_named_grantor("own_aid", "Own Aid"), _named_grantor("riverbend", "Riverbend Community Foundation")]
+    dev = build_today(_inputs([], grantors=grantors), casework=False, finance=False, development=True).development
+    assert _line(dev, "no_contact").names == ["Riverbend Community Foundation"]
+    assert _line(dev, "no_eligibility").names == ["Riverbend Community Foundation"]
+
+
 def test_development_lines_are_funder_upkeep_in_the_fixed_order() -> None:
     lines = build_today(_inputs([]), casework=False, finance=False, development=True).development
     assert [line.key for line in lines or []] == list(DEVELOPMENT_LINES)

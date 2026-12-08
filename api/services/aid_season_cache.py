@@ -42,6 +42,7 @@ from datetime import date
 from typing import TYPE_CHECKING, Any, TypeVar
 
 from api.constants.collections import (
+    AID_FUND_TERMS,
     AID_HOUSEHOLD_LINKS,
     AID_POSTINGS,
     AID_SOURCES,
@@ -54,6 +55,7 @@ from api.constants.collections import (
     PERSONS,
 )
 from api.constants.sync_job_writes import sync_writes_any
+from bunking.financial_aid.payer import BASE_TERMS_YEAR
 from bunking.logging_config import get_logger
 
 if TYPE_CHECKING:
@@ -66,6 +68,10 @@ logger = get_logger(__name__)
 # priced on it -- funding sources and grantors feed the grants register, and Reports reads last season beside this
 # one -- so it clears every year. aid_report_definitions feeds no season; it is here because the rule is the schema's,
 # not a guess about readers. Pinned to the generated PocketBase types by test_aid_season_cache.py.
+# aid_fund_terms is NOT here: a fund's terms are per season (who-pays spec §5a), so an edit clears the season it wrote
+# and every later one (which may inherit it), never an earlier one; a pin clears only its own season
+# (financial_aid_fund_terms.py gives each pinned season's row its own year). A write at the base year, which every
+# later season inherits unpinned (a fund's first row), clears every season: on_aid_commit.
 SEASON_SPANNING_COLLECTIONS: frozenset[str] = frozenset({"aid_grantors", "aid_report_definitions", "aid_sources"})
 
 # What a sync's completion must clear this cache for: the sync-written collections a season build reads -- layer 1's
@@ -178,6 +184,16 @@ class AidSeasonCache:
             for key in [k for k in self._inflight if k[0] == year]:
                 del self._inflight[key]
 
+    def invalidate_from(self, year: int) -> None:
+        """Drop `year`'s entries and every LATER season's, as invalidate_year does for each: a fund's terms edit to
+        `year` is read by every later season still inheriting it. Every season this cache has built or is building
+        has a generation, so none can escape the clear."""
+        year = int(year)
+        with self._lock:
+            seen = set(self._generation) | {k[0] for k in self._entries} | {k[0] for k in self._inflight}
+            for later in sorted({year} | {y for y in seen if y > year}):
+                self.invalidate_year(later)
+
     def invalidate_all(self) -> int:
         """Drop every entry and stop every build in flight from being stored. Returns the entries dropped (the
         cache-clear call reports it)."""
@@ -222,7 +238,18 @@ def on_aid_commit(writes: Sequence[AidWrite], actor: str) -> None:
         return
     # Form intake's explained season (financial_aid_form_intake_cache.py) reads the same aid tables, so it clears with
     # the priced season, scoped the same way.
-    spanning = any(w.collection in SEASON_SPANNING_COLLECTIONS for w in writes)
+    # A fund's terms row at the base year is the one every later season inherits with nothing pinned (a fund's first
+    # row lands there, financial_aid_fund_terms.plan_terms_writes), so a write to it reaches every season too.
+    spanning = any(
+        w.collection in SEASON_SPANNING_COLLECTIONS or (w.collection == AID_FUND_TERMS and w.year == BASE_TERMS_YEAR)
+        for w in writes
+    )
+    # Any other terms edit to season Y is read by every season after Y still inheriting it: the pins stop that only up
+    # to the current season, and a cached season past it reads Y's row. A pin is a season's own copy of what it already
+    # read, so it reaches no other season.
+    forward = min(
+        (int(w.year) for w in writes if w.collection == AID_FUND_TERMS and w.log_action != "pin"), default=None
+    )
     years = frozenset(int(w.year) for w in writes)
     for cache in (aid_season_cache, form_intake_cache):
         if spanning:
@@ -230,6 +257,10 @@ def on_aid_commit(writes: Sequence[AidWrite], actor: str) -> None:
         else:
             for year in years:
                 cache.invalidate_year(year)
+            if forward is not None:
+                cache.invalidate_from(forward)
     loop = _warm_loop
     if loop is not None and not loop.is_closed():
-        loop.call_soon_threadsafe(schedule_aid_warm, EVERY_REGISTER_SEASON if spanning else years)
+        loop.call_soon_threadsafe(
+            schedule_aid_warm, EVERY_REGISTER_SEASON if spanning or forward is not None else years
+        )

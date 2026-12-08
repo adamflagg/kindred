@@ -31,6 +31,7 @@ from api.services.financial_aid_grants_service import (
     GrantsService,
     OneGrantsLoad,
 )
+from api.services.financial_aid_intake_service import season_lock
 from api.services.financial_aid_ledger_service import FinancialAidNotFoundError, FinancialAidValidationError
 from bunking.financial_aid.change_log import CONFLICT_MESSAGE, AidWriteConflictError
 from bunking.pocketbase_batch import BatchRequest, BatchRequestFailedError, BatchResult
@@ -85,6 +86,7 @@ def _repo(**values: Any) -> MagicMock:
     repo.get_grantor = AsyncMock(return_value=values.get("grantor"))
     repo.fetch_sources = AsyncMock(return_value=values.get("sources", []))
     repo.fetch_open_commitments_naming = AsyncMock(return_value=values.get("open_commitments", []))
+    repo.fetch_fund_terms = AsyncMock(return_value=values.get("fund_terms", []))
     return repo
 
 
@@ -144,7 +146,7 @@ async def test_create_grantor_writes_the_record_and_its_log_row_together() -> No
     assert out.key == "regional_fund"
     assert out.full_coverage is True
     assert out.covers_canteen == "unknown"
-    (write,) = spy.writes
+    write, _terms = spy.writes  # the grantor, then its season terms in the same operation (who-pays PR 1)
     assert write.collection == "aid_grantors"
     assert write.action == "create"
     assert write.entity_id == "regional_fund"
@@ -339,6 +341,14 @@ def test_a_retire_reason_is_required() -> None:
 
 
 @pytest.mark.asyncio
+async def test_the_directory_never_lists_the_camps_own_fund() -> None:
+    repo = _repo(grantors=[_grantor(), _grantor(id="gra3", key="own_aid", name="Own Aid")])
+    service, _ = _service(repo)
+    assert [g.key for g in (await service.list_grantors()).grantors] == ["regional_fund"]
+    assert [g.key for g in (await service.list_grantors(include_retired=True)).grantors] == ["regional_fund"]
+
+
+@pytest.mark.asyncio
 async def test_the_directory_hides_retired_grantors_unless_asked() -> None:
     repo = _repo(
         grantors=[_grantor(), _grantor(id="gra2", key="old_fund", name="Old Fund", retired_at=RETIRED_AT)],
@@ -380,13 +390,13 @@ async def test_a_grantor_records_that_it_pays_after_camp_aid() -> None:
     service, spy = _service(_repo())
     out = await service.create_grantor(_create(full_coverage=True, pays_after_camp_aid=True), ACTOR)
     assert out.pays_after_camp_aid is True
-    (write,) = spy.writes
+    (write,) = [w for w in spy.writes if w.collection == "aid_grantors"]  # and its season terms (who-pays PR 1)
     assert write.data is not None
     assert write.data["pays_after_camp_aid"] is True
 
     service, spy = _service(_repo(grantor=_grantor(full_coverage=True)))
     await service.save_grantor("regional_fund", _save(full_coverage=True, pays_after_camp_aid=True), ACTOR)
-    (log,) = spy.log_rows()
+    (log,) = [row for row in spy.log_rows() if row["entity"] == "aid_grantors"]
     assert set(log["after"]) == {"pays_after_camp_aid"}
 
     service, _ = _service(_repo(grantors=[_grantor(full_coverage=True, pays_after_camp_aid=True)]))
@@ -1490,3 +1500,115 @@ async def test_a_grant_row_with_no_session_has_an_empty_session_type() -> None:
     out = await service.read(2031)
     (row,) = out.grants
     assert row.session_type == ""
+
+
+# --- who pays, kept in step with the grantor directory (who-pays PR 1, dual write) ----------------------------------
+
+NOW_STAMP = "2031-02-01 18:30:00.000Z"
+
+
+def _terms_record(year: int, **kw: Any) -> SimpleNamespace:
+    base: dict[str, Any] = {
+        "id": f"aft{year}",
+        "fund_key": "community_fund_a",
+        "year": year,
+        "side": "outside",
+        "by_request": False,
+        "program_families": ["summer"],
+        "incentive": False,
+        "pays_after_camp_aid": False,
+        "aid_form_question": "",
+        "changed_at": "2024-03-01 12:00:00.000Z",
+    }
+    base.update(kw)
+    return SimpleNamespace(**base)
+
+
+@pytest.mark.asyncio
+async def test_create_grantor_writes_an_outside_terms_row_at_the_base_year() -> None:
+    """A new grantor is a new outside fund: its first terms row is at the base year (2017, as the backfill's), side
+    outside, with pays-last copied from the grantor, in the same operation as the grantor itself. A line's payer is not
+    per season, so a first row at the current season would leave the fund's lines in EARLIER seasons undecided and
+    out of every total; at the base year every season inherits it."""
+    service, spy = _clocked(_repo())
+    await service.create_grantor(
+        _create(key="community_fund_a", name="Community Fund A", full_coverage=True, pays_after_camp_aid=True), ACTOR
+    )
+    assert spy.commit.call_count == 1
+    grantor, terms = spy.writes
+    assert (grantor.collection, terms.collection) == ("aid_grantors", "aid_fund_terms")
+    assert (terms.action, terms.year, terms.entity_id) == ("create", 2017, "community_fund_a:2017")
+    assert terms.data is not None
+    assert {k: terms.data[k] for k in ("fund_key", "year", "side", "pays_after_camp_aid", "program_families")} == {
+        "fund_key": "community_fund_a",
+        "year": 2017,
+        "side": "outside",
+        "pays_after_camp_aid": True,
+        "program_families": [],
+    }
+    assert terms.data["changed_at"] == NOW_STAMP
+
+
+@pytest.mark.asyncio
+async def test_save_grantor_writes_pays_last_into_the_current_season_terms() -> None:
+    """Pays-last now lives on the season's terms: a grantor save that changes it writes the current season's row
+    (pinning nothing before it) in the same operation; the 2017 row every earlier season reads is untouched."""
+    repo = _repo(
+        grantor=_grantor(key="community_fund_a", name="Community Fund A", full_coverage=True),
+        fund_terms=[_terms_record(2017)],
+    )
+    service, spy = _clocked(repo)
+    await service.save_grantor(
+        "community_fund_a", _save(name="Community Fund A", full_coverage=True, pays_after_camp_aid=True), ACTOR
+    )
+    assert spy.commit.call_count == 1
+    grantor, terms = spy.writes
+    assert (grantor.collection, terms.collection) == ("aid_grantors", "aid_fund_terms")
+    assert (terms.action, terms.year) == ("create", 2031)
+    assert terms.data is not None
+    assert (terms.data["pays_after_camp_aid"], terms.data["program_families"], terms.data["changed_at"]) == (
+        True,
+        ["summer"],
+        NOW_STAMP,
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_grantor_save_that_leaves_pays_last_alone_writes_no_terms() -> None:
+    repo = _repo(grantor=_grantor(key="community_fund_a"), fund_terms=[_terms_record(2017)])
+    service, spy = _clocked(repo)
+    await service.save_grantor("community_fund_a", _save(contacts="Grants office"), ACTOR)
+    assert [w.collection for w in spy.writes] == ["aid_grantors"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("key", ["not_aid", "own_aid"])
+async def test_create_grantor_refuses_a_reserved_fund_key(key: str) -> None:
+    """not_aid is the payer that means "never counted", so no fund may take it; own_aid is the camp's own fund the
+    migration made. Neither can be created as a grantor."""
+    service, spy = _service(_repo())
+    with pytest.raises(FinancialAidValidationError, match="reserved"):
+        await service.create_grantor(_create(key=key), ACTOR)
+    assert not spy.called
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("write", ["create", "save"])
+async def test_a_grantor_write_waits_for_the_seasons_lock(write: str) -> None:
+    """A grantor write sets its fund's current-season terms, so it reads, plans and commits them under that season's
+    lock, with every other writer of them (classify, map, Set a Group): nothing commits while another holds it."""
+    service, spy = _service(_repo(grantor=None if write == "create" else _grantor()))
+    call = (
+        service.create_grantor(_create(), ACTOR)
+        if write == "create"
+        else service.save_grantor("regional_fund", _save(contacts="Archive copy"), ACTOR)
+    )
+    lock = season_lock(2031)
+    await lock.acquire()
+    task = asyncio.create_task(call)
+    for _ in range(10):
+        await asyncio.sleep(0)
+    assert not spy.called
+    lock.release()
+    await task
+    assert spy.called

@@ -48,6 +48,7 @@ from api.services.financial_aid_ledger_service import (
 from api.services.financial_aid_reported_recipients_repository import ReportedRecipientsRepository, StoredRecipient
 from api.services.financial_aid_repository import FinancialAidRepository
 from api.services.lodging_cache import cached_by_year
+from api.services.lodging_cache_warm import current_season_year
 from api.services.pb_read import pb_read
 from api.utils.pb_filters import pb_escape
 from bunking.financial_aid.change_log import AidOperationResult, AidWrite, commit_aid_writes, race_conflict
@@ -123,6 +124,8 @@ class SourceRecord:
     incentive: bool
     implied_program_families: tuple[str, ...]
     grantor_key: str = ""  # aid_sources.grantor_key: the description's funder in the grantor directory ("" = none)
+    counts_as_aid: bool = True  # aid_sources.counts_as_aid: with grantor_key, whether the line pays through its fund
+    source_family: str = ""  # aid_sources.source_family: which aid form question (if any) the line's fund answers
 
 
 def _day(value: Any) -> date | None:
@@ -172,6 +175,8 @@ def source_record(record: Any) -> SourceRecord:
         incentive=bool(getattr(record, "incentive", False)),
         implied_program_families=tuple(sorted(str(f) for f in families)),
         grantor_key=str(getattr(record, "grantor_key", "") or ""),
+        counts_as_aid=bool(getattr(record, "counts_as_aid", False)),
+        source_family=str(getattr(record, "source_family", "") or ""),
     )
 
 
@@ -296,6 +301,14 @@ class DevelopmentRepository:
 
     async def grantors(self) -> list[GrantorRecord]:
         return [grantor_record(row) for row in await self._aid.fetch_grantors()]
+
+    async def fund_terms(self) -> list[Any]:
+        """Every aid_fund_terms record (who-pays spec §5): a Set a Group edit keeps its fund's season terms in step."""
+        return await self._aid.fetch_fund_terms()
+
+    async def current_season(self) -> int:
+        """The current season: a terms edit to an earlier season pins the later ones up to here."""
+        return await current_season_year(self.pb)
 
     async def report_columns(self, report: str) -> StoredColumns:
         rows: list[Any] = await pb_read(

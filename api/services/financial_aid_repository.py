@@ -20,6 +20,7 @@ from typing import Any, Final
 from api.constants.collections import (
     AID_ATTRIBUTION_OVERRIDES,
     AID_FLAG_DISPOSITIONS,
+    AID_FUND_TERMS,
     AID_GRANTORS,
     AID_HOUSEHOLD_LINKS,
     AID_POSTINGS,
@@ -157,6 +158,11 @@ class FinancialAidRepository:
 
     async def fetch_grantors(self) -> list[Any]:
         return await self._page(AID_GRANTORS, {"sort": f"name,{STABLE_SORT}"})
+
+    async def fetch_fund_terms(self) -> list[Any]:
+        """Every fund's terms rows, every season: a season reads its own row or the latest earlier one
+        (payer.terms_for), so a read for one season still needs the earlier ones. Small (a few dozen per season)."""
+        return await self._page(AID_FUND_TERMS, {"sort": f"fund_key,year,{STABLE_SORT}"})
 
     async def fetch_source_changes(self) -> list[Any]:
         """Every logged write to aid_sources, any season, oldest first: Money › Sources' last change (D105). A source
