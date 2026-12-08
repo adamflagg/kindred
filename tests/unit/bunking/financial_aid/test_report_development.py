@@ -759,19 +759,32 @@ def test_the_round_credit_skips_when_that_funds_own_line_is_on_the_request() -> 
     column = development_column(
         _inputs(
             requests=(_osc_request(),),
-            grants=(GrantMoney("fictional_fund", 1000001, EMMA, "camp_pool", Decimal(6770), session_cm_id=1000101),),
+            grants=(
+                GrantMoney(
+                    "fictional grant",
+                    1000001,
+                    EMMA,
+                    "camp_pool",
+                    Decimal(6770),
+                    session_cm_id=1000101,
+                    fund_key="fictional_fund",
+                ),
+            ),
             round_funders={"fictional_fund": FundCredit("fictional_fund", False)},
         )
     )
     camp = _camp(column)
     assert (camp.outside_awards, camp.outside_award_count) == (Decimal(6770), 1)
-    assert SourceLine("fictional_fund", "camp_pool", Decimal(6770), 1) in column.by_source
+    assert SourceLine("fictional grant", "camp_pool", Decimal(6770), 1) in column.by_source
+    assert not any(line.source_key == "fictional_fund" for line in column.by_source)
 
 
 def test_a_fund_line_its_own_gate_skipped_does_not_suppress_the_rounds_credit() -> None:
     """The same-fund guard is for money that was counted: a line placed in a group nobody of that household attended
     is skipped, so the round's outside money is the only record of it and must still count."""
-    skipped = GrantMoney("fictional_fund", 1000001, EMMA, "weekend_pool", Decimal(100), session_cm_id=1000101)
+    skipped = GrantMoney(
+        "fictional grant", 1000001, EMMA, "weekend_pool", Decimal(100), session_cm_id=1000101, fund_key="fictional_fund"
+    )
     column = development_column(
         _inputs(
             requests=(_osc_request(),),

@@ -395,6 +395,7 @@ def grant_money(
                 row.amount,
                 row.session_cm_id,
                 from_fund=from_fund,
+                fund_key=row.grantor_key,
             )
         )
     return tuple(out)
@@ -1477,8 +1478,26 @@ def _sources(
         )
         key = (source_key, line.group, incentive)
         totals[key] = totals.get(key, ZERO) + line.amount  # summed exactly, rounded once
+        # Why a line in no group has none: its funder has no group, or pays for several. Neither, and the line
+        # is in no group by its own placement or its household (the screen's "needs a group" is only the first).
+        # An outside funder whose families reach no pool this season needs a group too (scan of #3446).
+        # A round below the line is in its request's own group, so its fund's group facts matter only when it has none.
+        # Its fund's own ledger lines are not exempt, so a line folded into the same row keeps its flags (scan of #3450).
+        group_facts = not round_fund or line.group == NOT_REPORTED
+        needs_group = group_facts and (
+            meaning.needs_group
+            or (meaning.side == "outside" and group_of(meaning.program_families, grouping_) == (None, ""))
+        )
+        several_groups = group_facts and group_of(meaning.program_families, grouping_)[1] == SEVERAL_GROUPS
         if key in merged:
-            merged[key] = merged[key].model_copy(update={"awards": merged[key].awards + line.awards})
+            was = merged[key]
+            merged[key] = was.model_copy(
+                update={
+                    "awards": was.awards + line.awards,
+                    "needs_group": was.needs_group or needs_group,
+                    "several_groups": was.several_groups or several_groups,
+                }
+            )
             continue
         if camp:
             name = "The camp's awards"
@@ -1497,17 +1516,8 @@ def _sources(
             group_label=labels.get(line.group, line.group),
             amount=money(line.amount),
             awards=line.awards,
-            # Why a line in no group has none: its funder has no group, or pays for several. Neither, and the line
-            # is in no group by its own placement or its household (the screen's "needs a group" is only the first).
-            # An outside funder whose families reach no pool this season needs a group too (scan of #3446).
-            # A round below the line is in its request's own group, so its fund's group facts matter only when it has none.
-            needs_group=(not round_fund or line.group == NOT_REPORTED)
-            and (
-                meaning.needs_group
-                or (meaning.side == "outside" and group_of(meaning.program_families, grouping_) == (None, ""))
-            ),
-            several_groups=(not round_fund or line.group == NOT_REPORTED)
-            and group_of(meaning.program_families, grouping_)[1] == SEVERAL_GROUPS,
+            needs_group=needs_group,
+            several_groups=several_groups,
         )
     return [out.model_copy(update={"amount": money(totals[key])}) for key, out in merged.items()]
 

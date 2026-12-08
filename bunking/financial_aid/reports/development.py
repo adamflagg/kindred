@@ -106,6 +106,9 @@ class GrantMoney:
     # The group is its funder's, not its placement's (owner ruling 2026-12-08): nobody placed the line, so it took the
     # one group its funder pays for. When its household didn't attend that group, the money stays in no group.
     from_fund: bool = False
+    # The outside fund that pays the line (the register's grantor key). `source_key` is the line's DESCRIPTION, so a
+    # round credited to a fund (`FundCredit.source_key`) is matched against this, never against `source_key`.
+    fund_key: str = ""
 
 
 @dataclass(frozen=True)
@@ -363,7 +366,7 @@ def development_column(inputs: DevelopmentInputs) -> DevelopmentColumn:
                 credited.append((line, None))
         elif attended(placed, line.person_cm_id, line.household_cm_id):
             credited.append((line, placed))
-    line_keys = {(line.source_key, line.person_cm_id, line.session_cm_id) for line, _ in credited}
+    line_keys = {(line.fund_key, line.person_cm_id, line.session_cm_id) for line, _ in credited if line.fund_key}
 
     def round_credits(request: ReportRequest) -> list[tuple[FundCredit, Decimal]]:
         credits: list[tuple[FundCredit, Decimal]] = []

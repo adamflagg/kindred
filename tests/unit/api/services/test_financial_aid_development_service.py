@@ -1680,3 +1680,29 @@ async def test_a_decision_type_naming_a_camp_side_fund_credits_nothing_and_warns
         out = await _service(development, store=_below_the_line("camp_fund")).development(YEAR)
     assert out.sources == []
     assert sum("camp_fund" in r.getMessage() for r in caplog.records) == 1
+
+
+async def test_the_funds_own_ledger_line_on_the_rounds_camper_and_session_is_counted_once() -> None:
+    """Review focus 5 end to end: a ledger line is keyed by its DESCRIPTION, the round by its FUND. When that fund's
+    own line sits on the round's camper and session, the money is the line's alone, never the line's plus the round's."""
+    line = replace(grant_row("reqemma00000001", "1500"), grantor_key="fictional_fund", source_key="fictional grant")
+    out = await _service(_fictional_fund(), store=_below_the_line(), register=[line]).development(YEAR)
+    assert _row(out, "total_awards", "camp_pool").values == [1500.0]
+    assert [(s.name, s.amount, s.awards) for s in out.sources] == [("Fictional Fund Foundation", 1500.0, 1)]
+
+
+async def test_a_rounds_credit_never_hides_its_funds_needs_a_group_on_the_funds_own_lines() -> None:
+    """The round is exempt from 'needs a group' because it sits in its request's group; the fund's own ledger line in
+    that group is not, and folding both into one sources line must keep the line's flag, whichever comes first."""
+    no_families = FixtureSource("src000000000023", "later grant", "Later Grant", "outside", False, (), "fictional_fund")
+    line = replace(
+        grant_row("reqemma00000001", "200"),
+        grantor_key="fictional_fund",
+        source_key="later grant",
+        session_cm_id=0,
+    )
+    development = _development(source_rows=[no_families], grantor_rows=[FICTIONAL_FUND])
+    out = await _service(development, store=_below_the_line(), register=[line]).development(YEAR)
+    assert [(s.name, s.group, s.amount, s.needs_group) for s in out.sources] == [
+        ("Fictional Fund Foundation", "camp_pool", 1700.0, True)
+    ]
