@@ -1227,7 +1227,8 @@ def run_aid_sync(http: Http, year: int, *, timeout_s: float = 1800) -> None:
     """POST the aid_postings job's own route for one season and wait for that run to finish."""
 
     def slot() -> Mapping[str, Any]:
-        status = http.ok("GET", "/api/custom/sync/status")
+        # The season's own slot: without `year` the route shows the configured season's (statusYearParam).
+        status = http.ok("GET", "/api/custom/sync/status", params={"year": year})
         entry = status.get("aid_postings", {})
         return entry if isinstance(entry, Mapping) else {}
 

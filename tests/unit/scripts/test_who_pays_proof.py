@@ -1747,6 +1747,31 @@ def test_scan4f_the_sync_wait_accepts_the_run_it_started(monkeypatch: pytest.Mon
     )
 
 
+class _SeasonStatus(_SyncStatus):
+    """_SyncStatus that answers a status read only when it names the season (`year`), as the route's own selector
+    (pocketbase/sync/api.go statusYearParam) shows that season's slot."""
+
+    def __init__(self, slots: list[dict[str, Any]]) -> None:
+        super().__init__(slots)
+        self.status_params: list[Any] = []
+
+    def ok(self, method: str, path: str, **kw: Any) -> Any:
+        self.status_params.append(kw.get("params"))
+        return super().ok(method, path, **kw)
+
+
+def test_m6_the_sync_wait_reads_the_status_of_the_season_it_runs(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("scripts.financial_aid.who_pays_proof.time.sleep", lambda _s: None)
+    http = _SeasonStatus(
+        [
+            {"run_token": "old", "status": "success", "year": 2025},
+            {"run_token": "ours", "status": "success", "year": 2025},
+        ]
+    )
+    who_pays_proof.run_aid_sync(http, 2025, timeout_s=0.2)  # type: ignore[arg-type]
+    assert http.status_params == [{"year": 2025}] * 2  # the slot before the POST, and the run it started
+
+
 def test_scan4f_the_sync_wait_never_accepts_another_runs_result(monkeypatch: pytest.MonkeyPatch) -> None:
     # Another season's run in the slot after the POST is not this one.
     with pytest.raises(SystemExit):
