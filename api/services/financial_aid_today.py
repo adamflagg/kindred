@@ -118,6 +118,9 @@ class TodayInputs:
     source_ids: Mapping[str, str] = field(default_factory=dict)  # each description key -> its aid_sources record id
     # Casework (PR 3): Requests › Form intake's Needs a look rows; None: not read.
     form_intake: FormIntakeLook | None = None
+    # The season's rules `grants.offset_programs`; None: not read (every program counts). Only a late grant on one of
+    # these can have lowered an award (the calculator's not_offset_program case).
+    offset_programs: frozenset[str] | None = None
 
 
 def _families(rows: Iterable[GridRowOut]) -> int:
@@ -347,7 +350,8 @@ def _late_outside_grant(inputs: TodayInputs) -> list[GridRowOut]:
     posted award was set without it (D43: never lowered; talk to the family). A grant with no date is skipped.
 
     Who pays (who-pays spec §6, §7): every outside grant lowers the award unless its fund pays last, so the check
-    covers every outside grant that doesn't pay last (it once covered full-coverage funders only). A fund that pays
+    covers every outside grant that doesn't pay last (it once covered full-coverage funders only), on a request whose
+    program the season's rules offset (grants.offset_programs): a late grant elsewhere lowers nothing. A fund that pays
     last (D143) pays after the award by design and is never late. The row's side and pays-last are its fund's terms
     this season (the register reads them by the rule), never the sync's stamped funder_type."""
     by_id = {row.request_id: row for row in inputs.rows}
@@ -364,6 +368,8 @@ def _late_outside_grant(inputs: TodayInputs) -> list[GridRowOut]:
         known = grant.recorded_at.astimezone(CAMP_TZ).date()
         for share in grant.requests:
             row = by_id.get(share.request_id)
+            if row is not None and inputs.offset_programs is not None and row.program_key not in inputs.offset_programs:
+                continue  # the calculator's not_offset_program: this program's award is never lowered by a grant
             if row is not None and any(
                 r.status == "posted" and not r.clawed_back and r.posted_on is not None and r.posted_on < known
                 for r in row.rounds
@@ -544,7 +550,7 @@ def _needs_decision(inputs: TodayInputs) -> dict[str, tuple[str, str]]:
         u.description_key: (u.description or u.description_key, f"row:{u.source_id}") for u in inputs.grants.unmapped
     }
     for u in inputs.unclassified:
-        out.setdefault(u.source_key, (u.description or u.source_key, ""))
+        out.setdefault(u.source_key, (u.description or u.source_key, "show:decide"))
     return out
 
 
@@ -626,8 +632,8 @@ def _named(key: TodayKey, named: Iterable[tuple[str, str]], kind: TodayItemKind)
 def _development(inputs: TodayInputs) -> list[TodayLineOut]:
     """Spec 2026-10-10 §5.1/§7.3: funder upkeep, descriptions as CampMinder writes them (audit D8). Who-pays spec §6
     (PR 3): the lines nobody has decided who pays, and the outside funds' lines with no reporting group. Funders
-    keep their contacts and eligibility in development's own database (owner, 12-07), so no line names a funder
-    missing either."""
+    keep their contacts and eligibility outside the who-pays model (spec §5), so no line names a funder missing
+    either."""
     lines = {
         "needs_decision": _named("needs_decision", _needs_decision(inputs).values(), "descriptions"),
         "needs_group": _named(
@@ -996,6 +1002,9 @@ class TodayService:
             descriptions={key: named.description for key, named in named_sources.items()},
             source_ids={key: named.source_id for key, named in named_sources.items()},
             form_intake=look,
+            offset_programs=frozenset(season[0].rules.document.grants.offset_programs)
+            if season is not None and season[0].rules is not None
+            else None,
         )
         if done:
             inputs = _closed_inputs(inputs)

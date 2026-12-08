@@ -47,7 +47,8 @@ def test_a_name_with_no_letters_or_digits_makes_no_key() -> None:
 
 
 def test_no_fund_may_take_a_reserved_payer_the_ledgers_outside_or_a_program_family() -> None:
-    assert {"not_aid", "own_aid", "outside"} <= RESERVED_FUND_KEYS
+    assert {"not_aid", "own_aid", "outside", "undecided"} <= RESERVED_FUND_KEYS
+    assert fund_key_from_name("Undecided") in RESERVED_FUND_KEYS  # the Ledger's "Needs a decision" filter value
     assert set(get_args(ProgramFamily)) <= RESERVED_FUND_KEYS
 
 

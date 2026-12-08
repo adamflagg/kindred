@@ -65,10 +65,6 @@ _WHITESPACE = re.compile(r"\s+")
 _HYPHEN = re.compile(r"\s*-\s*")
 _DASHES = str.maketrans({"–": "-", "—": "-", "−": "-"})  # en, em, minus
 
-# The OLD funder types whose aid_postings lines are grants (D55): outside grants and funds, and family incentives. No
-# Ledger reader reads them any more (who pays a line is the rule's, bunking.financial_aid.payer); Development and the old
-# classify / map writes still do, until their own switch and PR 4.
-GRANT_FUNDER_TYPES: Final = frozenset({"outside", "incentive"})
 # Go's attribution level for money a staff placement put on a request: what a split line's placed dollars read as on
 # /summary (D151). Go never emits "decision" and a split's override places nothing, so Go infers a split line's level.
 PLACED_BY_STAFF: Final = "override"

@@ -361,9 +361,9 @@ class AidSourcesResponse(BaseModel):
 
 class AidSourceUpdate(BaseModel):
     """A staff classification. Only the camp's own aid (camp_fa) may count toward the budget:
-    every outside grant and fund is external to it. full_coverage is NOT here: it is a grantor
-    fact on aid_grantors (owner ruling 2026-09-28), and an unknown field is refused so a stale
-    client can't believe it set one."""
+    every outside grant and fund is external to it. Who pays (side, pays last) is NOT here: it is
+    the fund's season terms (who-pays spec), and an unknown field is refused so a stale client
+    can't believe it set one."""
 
     model_config = ConfigDict(extra="forbid")
 

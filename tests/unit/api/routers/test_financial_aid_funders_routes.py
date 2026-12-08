@@ -20,14 +20,14 @@ from fastapi.testclient import TestClient
 
 from api.routers import financial_aid
 from api.schemas.financial_aid import PayerIn
-from api.schemas.financial_aid_grants import FundSave, FundStateIn
+from api.schemas.financial_aid_grants import FundIn, FundSave, FundStateIn
 from api.services.financial_aid_development_service import Grouping
 from api.services.financial_aid_fund_terms import FundTermsService, TermsChange, payer_index_from_records
 from api.services.financial_aid_funds_service import FundsService
 from api.services.financial_aid_intake_service import season_lock
 from api.services.financial_aid_write_service import FinancialAidWriteService
 from bunking.financial_aid.reports.development import DevGroup
-from bunking.pocketbase_batch import BatchRequest, BatchResult
+from bunking.pocketbase_batch import BatchRequest, BatchRequestFailedError, BatchResult
 from tests.unit.rbac.permission_personas import PERSONA_DEVELOPMENT, PERSONA_FINANCE, PERSONA_REGISTRAR, persona_client
 
 CURRENT = 2026
@@ -361,12 +361,35 @@ def _new_fund(name: str, side: str = "outside", **terms: Any) -> dict[str, Any]:
 
 
 @pytest.mark.parametrize(
-    "name", ["Not aid", "Own Aid", "Outside", "Summer", "Family Camp", "Bmitzvah", "Adult Weekend", "Other"]
+    "name",
+    ["Not aid", "Own Aid", "Outside", "Summer", "Family Camp", "Bmitzvah", "Adult Weekend", "Other", "Undecided"],
 )
 def test_fund_key_not_aid_is_refused(store: Store, sent: Sent, name: str) -> None:
     response = _client().post("/api/financial-aid/funds", json=_new_fund(name))
     assert response.status_code == 422, response.text
     assert sent.batches == []
+
+
+def test_a_fund_write_that_failed_for_another_reason_than_a_race_is_not_a_conflict(store: Store, sent: Sent) -> None:
+    """_commit turns only a lost race into G6's 409; a validation refusal from PocketBase passes through as the fault
+    it is (a 500 here), never reworded as "someone else saved first"."""
+
+    def refuse(pb: Any, requests: list[BatchRequest], *, max_requests: int) -> list[BatchResult]:
+        raise BatchRequestFailedError(
+            index=0,
+            total=len(requests),
+            request=requests[0],
+            status=400,
+            message="Failed to create record.",
+            field_errors={"name": "Must be at most 200 characters."},
+            response=None,
+        )
+
+    patch("bunking.financial_aid.change_log.send_batch", side_effect=refuse).start()
+    service = FundsService(store, season_grouping=AsyncMock(return_value=GROUPING), clock=lambda: NOW)  # type: ignore[arg-type]
+    body = FundIn(**_new_fund("Valley Foundation"))
+    with pytest.raises(BatchRequestFailedError):
+        asyncio.run(service.create_fund(body, "fin@example.com", rules=True))
 
 
 def test_a_fund_key_already_taken_is_refused(store: Store, sent: Sent) -> None:

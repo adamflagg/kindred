@@ -387,9 +387,6 @@ logger = get_logger(__name__)
 _VIEW = Depends(require_permission(Permission.FINANCIAL_AID_VIEW))
 _CASEWORK = Depends(require_permission(Permission.FINANCIAL_AID_CASEWORK))
 _RULES = Depends(require_permission(Permission.FINANCIAL_AID_RULES))
-# Owner ruling 2026-10-01: the grantor directory's writes (create, save, retire, unretire, mapping a description to
-# a grantor) are their own permission, held by development and finance; not rules.
-_GRANTORS = Depends(require_permission(Permission.FINANCIAL_AID_GRANTORS))
 # Owner ruling 2026-10-01: the grantor list and the source list are readable with view OR grantors, so the
 # development role (grantors, no view) sees what it edits. No other read widens.
 _VIEW_OR_GRANTORS = Depends(require_any_permission(Permission.FINANCIAL_AID_VIEW, Permission.FINANCIAL_AID_GRANTORS))

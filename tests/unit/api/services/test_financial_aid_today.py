@@ -387,6 +387,28 @@ def test_the_late_grant_warning_reads_who_pays_not_the_stamped_funder_type() -> 
     assert _line(none.casework, "late_outside_grant").items == 0
 
 
+def test_a_late_grant_on_a_program_the_rules_do_not_offset_is_not_listed() -> None:
+    """The warning exists because a late grant lowers the award. On a request whose program is not in the season's
+    grants.offset_programs (the calculator's not_offset_program case) it can't, so the line leaves it out."""
+    rows = [
+        _row("reqemma00000001", 1000001, _round(1, "posted", posted=1500.0, posted_on=date(2031, 3, 9))),
+        _row(
+            "reqliam00000001",
+            1000002,
+            _round(1, "posted", posted=900.0, posted_on=date(2031, 3, 9)),
+            program_key="staff_kids",
+        ),
+    ]
+    register = [
+        _known("fund_a", date(2031, 4, 2)),
+        _known("fund_a", date(2031, 4, 2), txn=9003, request="reqliam00000001"),
+    ]
+    out = build_today(
+        _inputs(rows, register=register, offset_programs=frozenset({"summer"})), casework=True, finance=False
+    )
+    assert _line(out.casework, "late_outside_grant").request_ids == ["reqemma00000001"]
+
+
 def test_a_clawed_back_posted_round_is_not_late_outside_grant() -> None:
     """A round CampMinder reversed counts nowhere (D54), as `_waiting_since` and `_waiting_on_family` already
     treat it: a late full-coverage grant on a request whose only posted round is clawed back is not counted."""
@@ -497,6 +519,11 @@ def test_today_counts_undecided_lines_once_as_needing_a_decision() -> None:
     assert (sources.items, [(r.code, r.items) for r in sources.reasons]) == (1, [("needs_decision", 1)])
     decide = _line(out.development, "needs_decision")
     assert (decide.items, decide.names, decide.links) == (1, ["New Aid Line"], ["row:src000000000002"])
+    # A description listed only by the ledger's unclassified read has no register row: it opens the decide view.
+    only_ledger = _inputs([], unclassified=unclassified)
+    assert _line(
+        build_today(only_ledger, casework=False, finance=False, development=True).development, "needs_decision"
+    ).links == ["show:decide"]
 
 
 def test_finance_sees_requests_waiting_for_approved_rules() -> None:
