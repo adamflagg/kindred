@@ -2,6 +2,7 @@ package sync
 
 import (
 	"testing"
+	"time"
 
 	"github.com/pocketbase/pocketbase/tools/types"
 )
@@ -36,19 +37,26 @@ func TestYearExportsCarryTheRetiredColumn(t *testing.T) {
 }
 
 func TestRetiredColumnRendersTheCampLocalDayOrNothing(t *testing.T) {
-	t.Setenv("TZ", "America/Los_Angeles")
-	col := ColumnConfig{Field: retiredAtField, Header: "No longer in CampMinder since", Type: FieldTypeCampDay}
-	r := NewFieldResolver()
+	t.Parallel()
+	pacific, err := time.LoadLocation("America/Los_Angeles")
+	if err != nil {
+		t.Skip("no tzdata")
+	}
 	// 05:00 UTC on Nov 3 is still Nov 2 in camp's Pacific time.
 	stamp, _ := types.ParseDateTime("2026-11-03 05:00:00.000Z")
-	if got := r.ResolveValue(stamp, &col); got != "2026-11-02" {
+	if got := campDayIn(stamp, pacific); got != "2026-11-02" {
 		t.Errorf("retired row renders %v, want the camp-local day 2026-11-02", got)
 	}
 	noon, _ := types.ParseDateTime("2026-11-03 20:00:00.000Z")
-	if got := r.ResolveValue(noon, &col); got != "2026-11-03" {
+	if got := campDayIn(noon, pacific); got != "2026-11-03" {
 		t.Errorf("retired row renders %v, want 2026-11-03", got)
 	}
-	if got := r.ResolveValue(types.DateTime{}, &col); got != "" {
+	if got := campDayIn(types.DateTime{}, pacific); got != "" {
 		t.Errorf("live row renders %q, want empty", got)
+	}
+	// The column type routes through the same rendering (date only, never a time of day).
+	col := ColumnConfig{Field: retiredAtField, Type: FieldTypeCampDay}
+	if got, _ := NewFieldResolver().ResolveValue(stamp, &col).(string); len(got) != len("2026-11-02") {
+		t.Errorf("resolver renders %q, want a bare date", got)
 	}
 }

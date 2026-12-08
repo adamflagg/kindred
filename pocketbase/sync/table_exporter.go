@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/pocketbase/pocketbase/tools/types"
 )
@@ -420,7 +421,10 @@ func mountainWallClock(value any) string {
 
 // campDay renders a stored UTC instant as its date in camp's timezone, so a stamp made at
 // 05:00 UTC reads as the evening before in Pacific rather than the next day.
-func campDay(value any) string {
+func campDay(value any) string { return campDayIn(value, campLocation()) }
+
+// campDayIn is campDay for an explicit zone.
+func campDayIn(value any, loc *time.Location) string {
 	s := safeString(value)
 	if s == "" {
 		return ""
@@ -432,7 +436,7 @@ func campDay(value any) string {
 	if dt.IsZero() {
 		return ""
 	}
-	return dt.Time().In(campLocation()).Format("2006-01-02")
+	return dt.Time().In(loc).Format("2006-01-02")
 }
 
 // resolveMultiSelect handles multi-select fields (non-relation) by joining values
