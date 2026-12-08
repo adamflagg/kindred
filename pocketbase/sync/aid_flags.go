@@ -17,9 +17,6 @@ const (
 	aidFlagPositiveAmount         = "positive_amount"
 	aidFlagCancelledEnrollment    = "live_aid_on_cancelled_enrollment"
 	aidFlagImpliedProgramMismatch = "implied_program_mismatch"
-
-	// aidSourceFamilyCampFA is the camp's own aid (aid_sources.source_family).
-	aidSourceFamilyCampFA = "camp_fa"
 )
 
 type aidPersonSession struct {
@@ -30,6 +27,10 @@ type aidPersonSession struct {
 // aidPostingDraft is one aid_postings row before it is written. IsReversed
 // marks a reversed credit leg kept as history: it is attributed and classified
 // like a live row (as-of reads need both) but carries no flags.
+// SourceUnclassified is "who pays is undecided" (the description's payer is
+// empty), which raises the unclassified_source flag. ImpliedFamilies is what the
+// line's fund pays for in the posting's season (aid_fund_terms); none for a
+// not_aid or undecided line or a by-request fund.
 type aidPostingDraft struct {
 	Year               int
 	TransactionCMID    int

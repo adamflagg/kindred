@@ -90,6 +90,16 @@ func newAidTestApp(t *testing.T) core.App {
 		"ON `aid_sources` (`description_key`)"}
 	saveCollection(t, app, sources)
 
+	terms := core.NewBaseCollection(colAidFundTerms)
+	terms.Fields.Add(&core.TextField{Name: "fund_key"})
+	terms.Fields.Add(&core.NumberField{Name: "year"})
+	terms.Fields.Add(&core.TextField{Name: "side"})
+	terms.Fields.Add(&core.BoolField{Name: "by_request"})
+	terms.Fields.Add(&core.JSONField{Name: "program_families", MaxSize: 2000})
+	terms.Indexes = []string{"CREATE UNIQUE INDEX `idx_aid_fund_terms_fund_key_year` " +
+		"ON `aid_fund_terms` (`fund_key`, `year`)"}
+	saveCollection(t, app, terms)
+
 	links := core.NewBaseCollection(colAidHouseholdLinks)
 	links.Fields.Add(&core.NumberField{Name: "year"})
 	links.Fields.Add(&core.NumberField{Name: "household_cm_id"})
@@ -232,6 +242,28 @@ func (f *aidFixture) reverseLive(recordID, reversalDate string) {
 		"household_cm_id": rec.GetInt("household_cm_id"), "person_cm_id": rec.GetInt("person_cm_id"), "is_reversed": true,
 		"post_date": reversalDate, "effective_date": reversalDate, "reversal_date": reversalDate,
 	})
+}
+
+// fundTerms saves one aid_fund_terms row: what fundKey is in year (side, families).
+func (f *aidFixture) fundTerms(fundKey string, year int, side string, byRequest bool, families ...string) {
+	if families == nil {
+		families = []string{}
+	}
+	saveRecord(f.t, f.app, colAidFundTerms, map[string]any{"fund_key": fundKey, "year": year, "side": side,
+		"by_request": byRequest, "program_families": families})
+}
+
+// paidSource saves a staff-classified outside aid_sources row with payer set, and the line's own (old) family list.
+// Its old counts_as_aid says it counts unless payer is not_aid, so an undecided row is the realistic one (a counting
+// outside line naming no fund) and proves the old flag is no longer read.
+func (f *aidFixture) paidSource(description, payer string, implied ...string) {
+	if implied == nil {
+		implied = []string{}
+	}
+	saveRecord(f.t, f.app, colAidSources, map[string]any{"description_key": normalizeAidLabel(description),
+		"description": description, "source_family": "other_outside", "funder_type": aidFunderOutside,
+		"counts_as_aid": payer != aidPayerNotAid, "classified_by": aidClassifiedStaff, "payer": payer,
+		"implied_program_families": implied})
 }
 
 func (f *aidFixture) writeConfig(doc string) string {

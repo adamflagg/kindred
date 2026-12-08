@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"math"
 	"slices"
 	"sort"
@@ -19,8 +20,8 @@ import (
 // CampMinder financial categories that carry aid (analysis §4.2). 3840 and
 // 19616 are SP1's aidCategoryFinancialAssistance and aidCategoryFamilyIncentive
 // (aid_cohort.go). 3839 (Adjustments) is mostly staff discounts and work
-// exchange; a 3839 row counts only when aid_sources classifies its description
-// as aid (2017's grants).
+// exchange; a 3839 row is synced only when its description's payer is a fund
+// (2017's grants; includeAidRow).
 const (
 	aidCategoryAdjustments = 3839
 
@@ -119,6 +120,11 @@ func (s *AidPostingsSync) Sync(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	// Loaded once per run, never per posting or per season: every season reads its own row or inherits one.
+	terms, err := loadFundTerms(s.App)
+	if err != nil {
+		return err
+	}
 	if classes != nil {
 		slog.Info("Seeding new aid source descriptions from the file", "path", path, "entries", len(classes))
 		if err := s.seedSourceClasses(sources, classes); err != nil {
@@ -154,7 +160,7 @@ func (s *AidPostingsSync) Sync(ctx context.Context) error {
 			errs = append(errs, err)
 			break
 		}
-		if err := s.syncYear(ctx, year, sources); err != nil {
+		if err := s.syncYear(ctx, year, sources, terms); err != nil {
 			slog.Error("Aid postings season failed; continuing with the next",
 				"year", year, "error", err)
 			errs = append(errs, fmt.Errorf("aid_postings %d: %w", year, err))
@@ -204,25 +210,26 @@ func (s *AidPostingsSync) targetYears() ([]int, error) {
 
 // ------------------------------------------------------------------ sources
 
+// aidSourceView is one aid_sources row as the sync reads it. Payer (who pays, spec §5) decides which lines sync,
+// the unclassified flag, and -- through the fund's season terms -- a household-level line's families; the row's
+// counts_as_aid and implied_program_families are no longer read. The old classification fields left here only feed
+// the copies stamped on each posting (source_family, funder_type, counts_toward_budget), which stay until PR 4
+// removes them, and ClassifiedBy only the seed's report and a reclassification target's check.
 type aidSourceView struct {
 	Record             *core.Record
 	ClassifiedBy       string
-	CountsAsAid        bool
-	Implied            []string
 	SourceFamily       string
 	FunderType         string
 	CountsTowardBudget bool
+	Payer              string
 }
 
 func aidSourceViewFromRecord(r *core.Record) *aidSourceView {
-	var implied []string
-	if err := r.UnmarshalJSONField("implied_program_families", &implied); err != nil {
-		slog.Warn("aid source implied_program_families unreadable",
-			"description_key", r.GetString("description_key"), "error", err)
+	return &aidSourceView{
+		Record: r, ClassifiedBy: r.GetString("classified_by"), SourceFamily: r.GetString("source_family"),
+		FunderType: r.GetString("funder_type"), CountsTowardBudget: r.GetBool("counts_toward_budget"),
+		Payer: r.GetString("payer"),
 	}
-	return &aidSourceView{Record: r, ClassifiedBy: r.GetString("classified_by"),
-		CountsAsAid: r.GetBool("counts_as_aid"), Implied: implied, SourceFamily: r.GetString("source_family"),
-		FunderType: r.GetString("funder_type"), CountsTowardBudget: r.GetBool("counts_toward_budget")}
 }
 
 // aidEffectiveSource is a posting's classification after any per-posting
@@ -297,16 +304,16 @@ func (s *AidPostingsSync) seedSourceClasses(
 			continue
 		}
 		c := classes[key]
+		// Who pays, by the backfill's rule (the file names no grantor, so a counting outside line stays undecided).
+		payer, _ := payerFromLegacy(c.FunderType, c.CountsAsAid, "")
 		if s.DryRun {
-			sources[key] = &aidSourceView{ClassifiedBy: aidClassifiedConfigFile, CountsAsAid: c.CountsAsAid,
-				Implied: c.ImpliedFamilies, SourceFamily: c.SourceFamily, FunderType: c.FunderType,
-				CountsTowardBudget: c.CountsTowardBudget}
+			sources[key] = &aidSourceView{ClassifiedBy: aidClassifiedConfigFile, SourceFamily: c.SourceFamily,
+				FunderType: c.FunderType, CountsTowardBudget: c.CountsTowardBudget, Payer: payer}
 			continue
 		}
 		rec := core.NewRecord(col)
-		// Who pays, by the backfill's rule (the file names no grantor, so a counting outside line stays undecided).
 		// decided_at marks a decision: an undecided seed has none, like a sync-created unclassified row.
-		if payer, _ := payerFromLegacy(c.FunderType, c.CountsAsAid, ""); payer != "" {
+		if payer != "" {
 			rec.Set("payer", payer)
 			rec.Set("decided_at", types.NowDateTime())
 		}
@@ -339,7 +346,7 @@ func (s *AidPostingsSync) seedSourceClasses(
 func (s *AidPostingsSync) ensureUnclassifiedSource(
 	sources map[string]*aidSourceView, key, description string,
 ) (*aidSourceView, error) {
-	view := &aidSourceView{ClassifiedBy: aidClassifiedUnclassified, Implied: []string{},
+	view := &aidSourceView{ClassifiedBy: aidClassifiedUnclassified,
 		SourceFamily: aidSourceFamilyUnclassified, FunderType: aidFunderUnknown}
 	if !s.DryRun {
 		col, err := s.App.FindCollectionByNameOrId(colAidSources)
@@ -353,6 +360,7 @@ func (s *AidPostingsSync) ensureUnclassifiedSource(
 		rec.Set("funder_type", aidFunderUnknown)
 		rec.Set("classified_by", aidClassifiedUnclassified)
 		rec.Set("implied_program_families", []string{})
+		rec.Set("payer", "") // a new description arrives undecided (spec §5)
 		if err := s.App.Save(rec); err != nil {
 			return nil, fmt.Errorf("creating unclassified aid source %q: %w", key, err)
 		}
@@ -363,21 +371,29 @@ func (s *AidPostingsSync) ensureUnclassifiedSource(
 	return view, nil
 }
 
-// includeAidRow decides whether a live row is aid.
-func includeAidRow(category int, amount float64, src *aidSourceView) bool {
+// includeAidRow decides whether a row exists in aid_postings (who-pays spec §5). Every non-zero line in the two
+// primary aid categories that has a source row is synced, whatever its payer -- a fund, not_aid or undecided --
+// and readers drop not_aid and undecided lines by the rule. An adjustments line is synced only when its
+// description's payer is a fund (isFund), as counts_as_aid gated it before: moving an adjustments description in or
+// out of aid waits for the next sync, the one delayed case.
+func includeAidRow(category int, amount float64, src *aidSourceView, isFund bool) bool {
 	if amount == 0 || src == nil {
 		return false
 	}
-	primary := category == aidCategoryFinancialAssistance || category == aidCategoryFamilyIncentive
-	if src.ClassifiedBy == aidClassifiedUnclassified {
-		return primary
+	switch category {
+	case aidCategoryFinancialAssistance, aidCategoryFamilyIncentive:
+		return true
+	case aidCategoryAdjustments:
+		return isFund
 	}
-	return src.CountsAsAid && (primary || category == aidCategoryAdjustments)
+	return false
 }
 
 // --------------------------------------------------------------------- year
 
-func (s *AidPostingsSync) syncYear(ctx context.Context, year int, sources map[string]*aidSourceView) error {
+func (s *AidPostingsSync) syncYear(
+	ctx context.Context, year int, sources map[string]*aidSourceView, terms fundTermsIndex,
+) error {
 	// Live rows, plus the credit leg of every reversed pair (spec §5: reversed
 	// rows are kept with their reversal date, so as-of totals work). Both legs of
 	// a pair carry is_reversed = true and share the transaction id; the positive
@@ -398,6 +414,7 @@ func (s *AidPostingsSync) syncYear(ctx context.Context, year int, sources map[st
 	}
 
 	drafts := make([]*aidPostingDraft, 0, len(txns))
+	fundsWithoutTerms := map[string]bool{}
 	for _, t := range txns {
 		category := t.GetInt(txnCategoryCMID)
 		amount := t.GetFloat("amount")
@@ -412,22 +429,32 @@ func (s *AidPostingsSync) syncYear(ctx context.Context, year int, sources map[st
 				return err
 			}
 		}
-		if !includeAidRow(category, amount, src) {
+		if !includeAidRow(category, amount, src, src != nil && aidPayerIsFund(src.Payer)) {
 			continue
 		}
+		// The line's families are its fund's, in this posting's season (spec §5); not the line's own old list.
+		if _, ok := terms.For(src.Payer, year); aidPayerIsFund(src.Payer) && !ok {
+			fundsWithoutTerms[src.Payer] = true
+		}
+		families := terms.familiesFor(src.Payer, year)
 		in := aidPostingInput{TransactionCMID: t.GetInt("cm_id"), HouseholdCMID: t.GetInt(txnHouseholdCMID),
-			PersonCMID: t.GetInt(txnPersonCMID), ImpliedFamilies: src.Implied}
+			PersonCMID: t.GetInt(txnPersonCMID), ImpliedFamilies: families}
 		class := effectiveAidSource(key, src, actx.Overrides[in.TransactionCMID].SourceKey, sources)
 		drafts = append(drafts, &aidPostingDraft{
 			Year: year, TransactionCMID: in.TransactionCMID, CategoryCMID: category, HouseholdCMID: in.HouseholdCMID,
 			PersonCMID: in.PersonCMID, Amount: amount, SourceKey: key,
-			SourceUnclassified: src.ClassifiedBy == aidClassifiedUnclassified, ImpliedFamilies: src.Implied,
+			SourceUnclassified: src.Payer == "", ImpliedFamilies: families,
 			EffectiveSourceKey: class.Key, SourceFamily: class.Family, FunderType: class.FunderType,
 			CountsTowardBudget: class.CountsTowardBudget, IsReversed: t.GetBool("is_reversed"),
 			PostDate: t.GetDateTime("post_date"), EffectiveDate: t.GetDateTime("effective_date"),
 			ReversalDate: t.GetDateTime("reversal_date"), TransactionNote: t.GetString("transaction_note"),
 			Attribution: actx.attribute(in),
 		})
+	}
+	if len(fundsWithoutTerms) > 0 {
+		// payer.py reads such a line as undecided; here it is placed with no families. One line per season.
+		slog.Warn("Aid lines name a fund with no aid_fund_terms row in or before this season; placed with no families",
+			"year", year, "fund_keys", slices.Sorted(maps.Keys(fundsWithoutTerms)))
 	}
 	computeAidFlags(drafts, statuses)
 	s.warnIfMostlyUnclassified(year, drafts)
