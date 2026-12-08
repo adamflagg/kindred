@@ -194,6 +194,13 @@ type sessionIndexes struct {
 	// grandparent's placement at an Adult Reg weekend is never swept as
 	// not-enrolled.
 	Enrolment map[int][]SessionWindow
+
+	// Direct is enrolment in sessionTypes alone, without Adult Reg pairing.
+	// It decides which sessions the orphan sweeps trust (reliableEnrolledSessions):
+	// a Family Camp weekend whose family attendee rows went missing must stay
+	// untrusted even while its Adult Reg rows are present, or one short
+	// CampMinder feed would sweep every family's placement there.
+	Direct map[int][]SessionWindow
 }
 
 // buildSessionIndexes is the one place a party's weekends are derived, for the
@@ -262,14 +269,16 @@ func buildSessionIndexes(
 		if onlyCMID != allParties && key != onlyCMID {
 			continue
 		}
-		set.add(key, window)
+		set.add(key, &window)
 	}
 
 	out := sessionIndexes{
 		Attribution: make(map[int][]SessionWindow),
 		Enrolment:   make(map[int][]SessionWindow),
+		Direct:      make(map[int][]SessionWindow),
 	}
 	for _, key := range directByKey.keys {
+		out.Direct[key] = slices.Clone(directByKey.windows[key])
 		out.Enrolment[key] = append(out.Enrolment[key], directByKey.windows[key]...)
 		out.Attribution[key] = append(out.Attribution[key], directByKey.windows[key]...)
 	}
@@ -291,7 +300,7 @@ func buildSessionIndexes(
 		}
 	}
 
-	for _, index := range []map[int][]SessionWindow{out.Attribution, out.Enrolment} {
+	for _, index := range []map[int][]SessionWindow{out.Attribution, out.Enrolment, out.Direct} {
 		for key := range index {
 			slices.SortFunc(index[key], func(a, b SessionWindow) int {
 				return a.Start.Compare(b.Start)
@@ -313,7 +322,7 @@ func newWindowSet() *windowSet {
 	return &windowSet{windows: make(map[int][]SessionWindow), seen: make(map[string]bool)}
 }
 
-func (s *windowSet) add(key int, w SessionWindow) {
+func (s *windowSet) add(key int, w *SessionWindow) {
 	dedup := fmt.Sprintf("%d|%s", key, w.ID)
 	if s.seen[dedup] {
 		return
@@ -322,7 +331,7 @@ func (s *windowSet) add(key int, w SessionWindow) {
 	if _, ok := s.windows[key]; !ok {
 		s.keys = append(s.keys, key)
 	}
-	s.windows[key] = append(s.windows[key], w)
+	s.windows[key] = append(s.windows[key], *w)
 }
 
 // loadAdultRegPairedWindows maps each `family_adult` ("Adult Reg") session's
@@ -436,13 +445,14 @@ func sessionIndexHasWindow(windows []SessionWindow, sessionCMID int) bool {
 // Keyed on the CampMinder id for the same reason sessionIndexHasWindow is --
 // see that function.
 //
-// OD-52: the person index carries Family Camp weekends through Adult Reg
-// enrolments only, so once one Adult Reg adult attends a Family Camp weekend,
-// EVERY person-keyed row at that weekend is judged -- and a row for anyone not
-// enrolled there through Adult Reg is swept. Nothing writes such a row today:
-// the Family Camp board places households, and its only person cards are lone
-// Adult Reg adults (#3434). A future person-grain writer on Family Camp (the
-// "grandparent override" placement_grain describes) must widen this index first.
+// OD-52: callers pass sessionIndexes.Direct, never the Adult Reg-widened
+// readings. Adult Reg enrolments alone therefore never make a session trusted:
+// a household-grain Family Camp weekend is judged only while families are
+// enrolled there, and person-keyed rows at a Family Camp weekend -- reached by
+// the person grain only through Adult Reg -- are never judged, exactly as
+// before Adult Reg existed. A future person-grain writer on Family Camp (the
+// "grandparent override" placement_grain describes) that needs its rows swept
+// must add direct Family Camp enrolments to the person grain first.
 func reliableEnrolledSessions(index map[int][]SessionWindow) map[int]bool {
 	out := make(map[int]bool)
 	for _, windows := range index {

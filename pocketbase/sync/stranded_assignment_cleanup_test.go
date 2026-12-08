@@ -80,7 +80,10 @@ func TestFindLodgingEnrollmentOrphans(t *testing.T) {
 		{RecordID: "r5", SessionCMID: 101, HouseholdCMID: 0, PersonCMID: 0}, // grain-less - skipped
 	}
 
-	orphans := findLodgingEnrollmentOrphans(householdIndex, personIndex, candidates)
+	orphans := findLodgingEnrollmentOrphans(
+		lodgingPresence{windows: householdIndex, reliable: reliableEnrolledSessions(householdIndex)},
+		lodgingPresence{windows: personIndex, reliable: reliableEnrolledSessions(personIndex)},
+		candidates)
 
 	got := make(map[string]bool, len(orphans))
 	for _, o := range orphans {

@@ -243,37 +243,59 @@ type lodgingOrphanCandidate struct {
 	PersonCMID    int
 }
 
+// lodgingPresence is one grain's side of the orphan predicate: the windows that
+// count a party present, and the sessions trusted enough to judge at all.
+type lodgingPresence struct {
+	windows  map[int][]SessionWindow
+	reliable map[int]bool
+}
+
+// draftPresence judges scenario drafts by ENROLMENT: a draft is staff's
+// placement of a party that is at the weekend, however it got there, so an
+// adults-only Adult Reg household's card is never swept as not enrolled.
+func draftPresence(idx *sessionIndexes) lodgingPresence {
+	return lodgingPresence{windows: idx.Enrolment, reliable: reliableEnrolledSessions(idx.Direct)}
+}
+
+// mirrorPresence judges CampMinder mirror rows (lodging_assignments) by
+// ATTRIBUTION: a mirror row is CampMinder's value placed at a weekend, and one
+// at a weekend the value can no longer reach is stale. OD-52: a household
+// placed at its Adult Reg weekend while adults-only stops reaching it once its
+// family enrols elsewhere (like for like), and its row there must go, or the
+// grandparent's card keeps reading the family's cabin through the household
+// fallback. LodgingAssignmentsSync.deleteLodgingOrphans deletes by this and
+// reconcileLodgingOrphans' production audit reports by it, so the two agree.
+func mirrorPresence(idx *sessionIndexes) lodgingPresence {
+	return lodgingPresence{windows: idx.Attribution, reliable: reliableEnrolledSessions(idx.Direct)}
+}
+
 // findLodgingEnrollmentOrphans returns the candidates whose party (household or
-// person, by CampMinder id) is absent from its named session in
-// householdIndex / personIndex -- the household/person-grain analog of
-// findEnrollmentOrphans above, built from BuildHouseholdSessionIndex /
-// BuildPersonSessionIndex rather than a second attendees query, per #2028's
-// insistence on reuse over re-derivation. A candidate naming neither id is
-// skipped (grain-less); a session with zero reliably-enrolled parties of that
-// grain is skipped entirely, mirroring findEnrollmentOrphans' own per-session
-// guard.
+// person, by CampMinder id) is absent from its named session in household /
+// person -- the household/person-grain analog of findEnrollmentOrphans above,
+// built from buildSessionIndexes rather than a second attendees query, per
+// #2028's insistence on reuse over re-derivation. A candidate naming neither id
+// is skipped (grain-less); a session with zero reliably-enrolled parties of
+// that grain is skipped entirely, mirroring findEnrollmentOrphans' own
+// per-session guard.
 func findLodgingEnrollmentOrphans(
-	householdIndex, personIndex map[int][]SessionWindow,
+	household, person lodgingPresence,
 	candidates []lodgingOrphanCandidate,
 ) []lodgingOrphanCandidate {
-	householdReliable := reliableEnrolledSessions(householdIndex)
-	personReliable := reliableEnrolledSessions(personIndex)
-
 	orphans := []lodgingOrphanCandidate{}
 	for _, c := range candidates {
 		switch {
 		case c.HouseholdCMID > 0:
-			if !householdReliable[c.SessionCMID] {
+			if !household.reliable[c.SessionCMID] {
 				continue
 			}
-			if !sessionIndexHasWindow(householdIndex[c.HouseholdCMID], c.SessionCMID) {
+			if !sessionIndexHasWindow(household.windows[c.HouseholdCMID], c.SessionCMID) {
 				orphans = append(orphans, c)
 			}
 		case c.PersonCMID > 0:
-			if !personReliable[c.SessionCMID] {
+			if !person.reliable[c.SessionCMID] {
 				continue
 			}
-			if !sessionIndexHasWindow(personIndex[c.PersonCMID], c.SessionCMID) {
+			if !sessionIndexHasWindow(person.windows[c.PersonCMID], c.SessionCMID) {
 				orphans = append(orphans, c)
 			}
 		}
@@ -623,12 +645,12 @@ func dropBunkStaff(app core.App, year int, candidates []strandedCandidate) []str
 //
 // holdDeletes holds step 1 exactly as it holds the summer delete above (enrollmentDeleteHold).
 func reconcileLodgingOrphans(app core.App, year int, stats *Stats, dryRun bool, holdDeletes string) error {
-	householdIndex, err := BuildHouseholdSessionIndex(app, year, []string{sessionTypeFamily})
+	householdIndex, err := buildSessionIndexes(app, year, []string{sessionTypeFamily}, true, allParties)
 	if err != nil {
 		stats.Errors++
 		return fmt.Errorf("stranded_assignment_cleanup: building household session index: %w", err)
 	}
-	personIndex, err := BuildPersonSessionIndex(app, year, []string{sessionTypeAdult})
+	personIndex, err := buildSessionIndexes(app, year, []string{sessionTypeAdult}, false, allParties)
 	if err != nil {
 		stats.Errors++
 		return fmt.Errorf("stranded_assignment_cleanup: building person session index: %w", err)
@@ -644,7 +666,8 @@ func reconcileLodgingOrphans(app core.App, year int, stats *Stats, dryRun bool, 
 	}
 	// Family Camp models summer: placed or not, like the summer pass's drafts.
 	draftByID, draftCandidates := lodgingCandidatesFromRecords(drafts, false)
-	orphanDrafts := findLodgingEnrollmentOrphans(householdIndex, personIndex, draftCandidates)
+	orphanDrafts := findLodgingEnrollmentOrphans(
+		draftPresence(&householdIndex), draftPresence(&personIndex), draftCandidates)
 	deletable := orphanDrafts
 	if holdDeletes != "" {
 		if len(orphanDrafts) > 0 {
@@ -688,7 +711,8 @@ func reconcileLodgingOrphans(app core.App, year int, stats *Stats, dryRun bool, 
 		slog.Error("stranded_assignment_cleanup: query lodging_assignments", "error", err)
 	} else {
 		_, prodCandidates := lodgingCandidatesFromRecords(prod, true)
-		orphanProd := findLodgingEnrollmentOrphans(householdIndex, personIndex, prodCandidates)
+		orphanProd := findLodgingEnrollmentOrphans(
+			mirrorPresence(&householdIndex), mirrorPresence(&personIndex), prodCandidates)
 		stats.LodgingProdAuditWarnings = len(orphanProd)
 		if len(orphanProd) > 0 {
 			sample := orphanProd[:min(len(orphanProd), orphanLogSampleSize)]

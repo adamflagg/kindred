@@ -20,10 +20,11 @@ import (
 // each with an Adult Reg session paired to it.
 
 const (
-	lflFC3CMID = 1309516 // the later Family Camp weekend
-	lflAR1CMID = 1309601 // Adult Reg, paired with Family Camp 1
-	lflAR3CMID = 1309603 // Adult Reg, paired with the later weekend
-	lflWWCMID  = 1335115 // an adult weekend
+	// Generic ids, not CampMinder's.
+	lflFC3CMID = 1000101 // the later Family Camp weekend
+	lflAR1CMID = 1000201 // Adult Reg, paired with Family Camp 1
+	lflAR3CMID = 1000203 // Adult Reg, paired with the later weekend
+	lflWWCMID  = 1000301 // an adult weekend
 
 	lflCabinC = "Cabin C"
 
@@ -64,7 +65,9 @@ func seedLikeForLike(t *testing.T, app core.App) lflFixture {
 
 // addFamilyOfFour seeds four household members enrolled at every one of
 // sessions, with person CampMinder ids firstPerson..firstPerson+3.
-func addFamilyOfFour(t *testing.T, app core.App, householdPBID string, householdCMID, firstPerson int, sessions ...string) {
+func addFamilyOfFour(
+	t *testing.T, app core.App, householdPBID string, householdCMID, firstPerson int, sessions ...string,
+) {
 	t.Helper()
 	for i := range 4 {
 		person := addPerson(t, app, firstPerson+i, householdCMID, 2026, householdPBID)
@@ -149,7 +152,7 @@ func TestLikeForLike_FamilyWithAdultRegGrandparentThenFamilyAgain(t *testing.T) 
 // at Family Camp 1; the family of four and the grandparent at the later
 // weekend. The household value, written before either weekend, describes the
 // family -- the later weekend only.
-func seedSoloGrandparentThenAllFive(t *testing.T, app core.App, f lflFixture) (hhCMID, grandparent int) {
+func seedSoloGrandparentThenAllFive(t *testing.T, app core.App, f *lflFixture) (hhCMID, grandparent int) {
 	t.Helper()
 	hhCMID, grandparent = 9302, 5315
 	hh := addHousehold(t, app, hhCMID, 2026)
@@ -170,7 +173,7 @@ func TestLikeForLike_SoloAdultRegGrandparentThenAllFive(t *testing.T) {
 	t.Parallel()
 	app := newSyncTestApp(t)
 	f := seedLikeForLike(t, app)
-	hhCMID, grandparent := seedSoloGrandparentThenAllFive(t, app, f)
+	hhCMID, grandparent := seedSoloGrandparentThenAllFive(t, app, &f)
 
 	runLodgingSync(t, app, 2026, false)
 
@@ -185,7 +188,7 @@ func TestLikeForLike_SoloAdultRegGrandparentThenAllFive(t *testing.T) {
 
 // seedFamilyThenGrandparentAlone is case 3: the family of four at Family Camp
 // 1, and the grandparent alone on Adult Reg at the later weekend.
-func seedFamilyThenGrandparentAlone(t *testing.T, app core.App, f lflFixture) (hhCMID, grandparent int) {
+func seedFamilyThenGrandparentAlone(t *testing.T, app core.App, f *lflFixture) (hhCMID, grandparent int) {
 	t.Helper()
 	hhCMID, grandparent = 9303, 5325
 	hh := addHousehold(t, app, hhCMID, 2026)
@@ -207,7 +210,7 @@ func TestLikeForLike_FamilyThenAdultRegGrandparentAlone(t *testing.T) {
 	t.Parallel()
 	app := newSyncTestApp(t)
 	f := seedLikeForLike(t, app)
-	hhCMID, grandparent := seedFamilyThenGrandparentAlone(t, app, f)
+	hhCMID, grandparent := seedFamilyThenGrandparentAlone(t, app, &f)
 
 	runLodgingSync(t, app, 2026, false)
 
@@ -260,7 +263,7 @@ func TestBuildSessionIndexesSplitAttributionFromEnrolment(t *testing.T) {
 	t.Parallel()
 	app := newSyncTestApp(t)
 	f := seedLikeForLike(t, app)
-	hhCMID, _ := seedFamilyThenGrandparentAlone(t, app, f)
+	hhCMID, _ := seedFamilyThenGrandparentAlone(t, app, &f)
 
 	// An adults-only household on Adult Reg: no Family Camp enrolment, so its
 	// household value takes the Adult Reg weekend.
@@ -315,7 +318,7 @@ func TestLikeForLike_ReplayAgreesWithTheSync(t *testing.T) {
 		t.Parallel()
 		app := newSyncTestApp(t)
 		f := seedLikeForLike(t, app)
-		hhCMID, _ := seedSoloGrandparentThenAllFive(t, app, f)
+		hhCMID, _ := seedSoloGrandparentThenAllFive(t, app, &f)
 		id := seedIssue(t, app, map[string]any{
 			"kind": issueWriteFailed, "raw_value": histCabinB,
 			"source_field": fieldNameFamilyCampCabin, "year": 2026,
@@ -337,7 +340,7 @@ func TestLikeForLike_ReplayAgreesWithTheSync(t *testing.T) {
 		t.Parallel()
 		app := newSyncTestApp(t)
 		f := seedLikeForLike(t, app)
-		hhCMID, _ := seedFamilyThenGrandparentAlone(t, app, f)
+		hhCMID, _ := seedFamilyThenGrandparentAlone(t, app, &f)
 		id := seedIssue(t, app, map[string]any{
 			"kind": issueWriteFailed, "raw_value": histCabinA,
 			"source_field": fieldNameFamilyCampCabin, "year": 2026,
@@ -355,7 +358,7 @@ func TestLikeForLike_ReplayAgreesWithTheSync(t *testing.T) {
 		t.Parallel()
 		app := newSyncTestApp(t)
 		f := seedLikeForLike(t, app)
-		hhCMID, _ := seedFamilyThenGrandparentAlone(t, app, f)
+		hhCMID, _ := seedFamilyThenGrandparentAlone(t, app, &f)
 		id := seedIssue(t, app, map[string]any{
 			"kind": issueUnresolvedAlias, "raw_value": histCabinA,
 			"source_field": fieldNameFamilyCampCabin, "year": 2026,
@@ -372,4 +375,101 @@ func TestLikeForLike_ReplayAgreesWithTheSync(t *testing.T) {
 			{hhCMID, 0, cmIDFamilyCamp1}: f.unitA,
 		})
 	})
+}
+
+// A household value placed at an Adult Reg weekend while the household was
+// adults-only stops reaching that weekend once its family enrols at another.
+// The mirror sweep removes the row: otherwise it would sit there for good, and
+// the grandparent's own card would read the family's cabin through the
+// household fallback, which is case 3 reached in the other registration order.
+func TestLikeForLike_MirrorSweepsAHouseholdRowTheValueNoLongerReaches(t *testing.T) {
+	t.Parallel()
+	app := newSyncTestApp(t)
+	f := seedLikeForLike(t, app)
+
+	const hhCMID, grandparent = 9306, 5355
+	hh := addHousehold(t, app, hhCMID, 2026)
+	gp := addPerson(t, app, grandparent, hhCMID, 2026, hh)
+	addAttendee(t, app, gp, f.ar3, grandparent, statusIDActiveEnrolled, 2026)
+	addHouseholdValue(t, app, hh, f.householdDef, histCabinA, lflBeforeFC1, 2026)
+	// Another family at the later weekend, so the sweep trusts that session.
+	other := addHousehold(t, app, 9307, 2026)
+	addFamilyOfFour(t, app, other, 9307, 5361, f.fc3)
+
+	runLodgingSync(t, app, 2026, false)
+	assertLflPlacements(t, lflPlacements(t, app), map[lflParty]string{
+		{hhCMID, 0, lflFC3CMID}: f.unitA,
+	})
+
+	addFamilyOfFour(t, app, hh, hhCMID, 5351, f.fc1)
+	runLodgingSync(t, app, 2026, false)
+	assertLflPlacements(t, lflPlacements(t, app), map[lflParty]string{
+		{hhCMID, 0, cmIDFamilyCamp1}: f.unitA,
+	})
+}
+
+// The #2028 guard: a weekend with no enrolled party of the grain may be a
+// failed attendee sync, so nothing there is swept. Adult Reg enrolments alone
+// must not satisfy it for the household grain. If they did, a feed that lost
+// a weekend's family rows but kept its Adult Reg rows would delete every
+// family's placement there.
+func TestLikeForLike_AdultRegAloneDoesNotMakeAWeekendTrusted(t *testing.T) {
+	t.Parallel()
+	app := newSyncTestApp(t)
+	f := seedLikeForLike(t, app)
+
+	adultsOnly := addHousehold(t, app, 9308, 2026)
+	grace := addPerson(t, app, 5371, 9308, 2026, adultsOnly)
+	addAttendee(t, app, grace, f.ar1, 5371, statusIDActiveEnrolled, 2026)
+
+	// A family whose Family Camp 1 attendee rows the feed dropped.
+	family := addHousehold(t, app, 9309, 2026)
+	addPerson(t, app, 5372, 9309, 2026, family)
+	row := staleHouseholdAssignment(t, app, f.fc1, cmIDFamilyCamp1, 9309, 2026, f.unitA, false)
+
+	runLodgingSync(t, app, 2026, false)
+
+	if _, err := app.FindRecordById("lodging_assignments", row); err != nil {
+		t.Errorf("the family's Family Camp 1 row was swept on Adult Reg enrolment alone: %v", err)
+	}
+}
+
+// party_size counts an Adult Reg adult at their paired weekend: their attendee
+// row names the Adult Reg session, not the Family Camp one.
+func TestLikeForLike_PartySizeCountsAdultRegAdults(t *testing.T) {
+	t.Parallel()
+	app := newSyncTestApp(t)
+	f := seedLikeForLike(t, app)
+
+	// Adults-only: two Adult Reg adults.
+	adultsOnly := addHousehold(t, app, 9310, 2026)
+	for _, cmID := range []int{5381, 5382} {
+		p := addPerson(t, app, cmID, 9310, 2026, adultsOnly)
+		addAttendee(t, app, p, f.ar1, cmID, statusIDActiveEnrolled, 2026)
+	}
+	addHouseholdValue(t, app, adultsOnly, f.householdDef, histCabinA, lflBeforeFC1, 2026)
+
+	// A family of four with its Adult Reg grandparent at the same weekend.
+	family := addHousehold(t, app, 9311, 2026)
+	addFamilyOfFour(t, app, family, 9311, 5391, f.fc1)
+	gp := addPerson(t, app, 5395, 9311, 2026, family)
+	addAttendee(t, app, gp, f.ar1, 5395, statusIDActiveEnrolled, 2026)
+	addHouseholdValue(t, app, family, f.householdDef, histCabinB, lflBeforeFC1, 2026)
+
+	runLodgingSync(t, app, 2026, false)
+
+	rows, err := app.FindRecordsByFilter("lodging_assignments", "", "", 0, 0)
+	if err != nil {
+		t.Fatalf("find assignments: %v", err)
+	}
+	want := map[int]int{9310: 2, 9311: 5}
+	if len(rows) != len(want) {
+		t.Fatalf("assignments = %d, want %d", len(rows), len(want))
+	}
+	for _, r := range rows {
+		hh := r.GetInt("household_cm_id")
+		if got := r.GetInt("party_size"); got != want[hh] {
+			t.Errorf("household %d party_size = %d, want %d", hh, got, want[hh])
+		}
+	}
 }
