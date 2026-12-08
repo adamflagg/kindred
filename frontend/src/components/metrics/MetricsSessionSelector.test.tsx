@@ -239,4 +239,18 @@ describe('MetricsSessionSelector — duration entries skip retired sessions', ()
     expect(screen.queryByRole('option', { name: '1 Week' })).not.toBeInTheDocument()
     expect(screen.getByRole('option', { name: '2 Week' })).toBeInTheDocument()
   })
+
+  it('keeps the selected duration listed even when all its sessions are retired', async () => {
+    mockUseMetricsSession.mockReturnValue({
+      ...baseMockContext,
+      selectedDuration: '1-week',
+      durationGroups: new Map([
+        ['1-week', [session(1, '2026-11-03 00:00:00.000Z')]],
+      ]) as unknown as MetricsSessionContextType['durationGroups'],
+    })
+    const user = userEvent.setup()
+    render(<MetricsSessionSelector />)
+    await user.click(screen.getByRole('button'))
+    expect(screen.getByRole('option', { name: /1 Week/ })).toBeInTheDocument()
+  })
 })

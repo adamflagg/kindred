@@ -86,9 +86,14 @@ export function MetricsSessionSelector({ notUsedHere = false }: { notUsedHere?: 
 
   // The picker is where staff CHOOSE, so a session CampMinder no longer returns is not offered (PERSON-RETIRE,
   // OD-08 "the mix"). The context's lists keep it for the reports that read them.
-  const liveCamp = liveOnly(campSessions)
-  const liveQuest = liveOnly(questSessions)
-  const liveTeen = liveOnly(teenSessions)
+  // The selection you are on stays listed even when retired, or the picker would hold a value matching no option
+  // (the same rule as the board's session switcher).
+  const offered = <T extends { cm_id: number; retired_at?: string | null | undefined }>(
+    rows: T[]
+  ) => rows.filter((s) => liveOnly([s]).length > 0 || s.cm_id === selectedSessionCmId)
+  const liveCamp = offered(campSessions)
+  const liveQuest = offered(questSessions)
+  const liveTeen = offered(teenSessions)
   const teenTypes = ([hasScit && 'scit', hasTli && 'tli'] as const).filter(
     (t): t is 'scit' | 'tli' => t !== false && liveTeen.some((s) => s.session_type === t)
   )
@@ -123,7 +128,7 @@ export function MetricsSessionSelector({ notUsedHere = false }: { notUsedHere?: 
       : []),
     // A duration is listed only while a session the picker offers is in it (a retired one is hidden above).
     ...[...durationGroups.entries()]
-      .filter(([, group]) => liveOnly(group).length > 0)
+      .filter(([category, group]) => category === selectedDuration || offered(group).length > 0)
       .map(([category]) => ({
         value: `${DURATION_PREFIX}${category}`,
         label: DURATION_LABELS[category],
