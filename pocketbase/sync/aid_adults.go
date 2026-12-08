@@ -2,6 +2,7 @@ package sync
 
 import (
 	"cmp"
+	"context"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -84,12 +85,13 @@ func aidAdultsSeason(year int, season func() (int, error)) bool {
 
 // runAidAdults is the persons sync's aid step: the configured season only, its relatives
 // fetched through the run's CampMinder client. A failure is logged and counted.
-func (s *PersonsSync) runAidAdults(year int, batch *personBatchResult) {
+func (s *PersonsSync) runAidAdults(ctx context.Context, year int, batch *personBatchResult) {
 	if !aidAdultsSeason(year, ParseSeasonYear) {
 		slog.Info("Aid adults skipped: not the configured season", "year", year)
 		return
 	}
-	if _, err := s.syncAidAdults(year, batch.relatives, batch.personHouseholdMap, s.Client.GetPersons); err != nil {
+	if _, err := s.syncAidAdults(year, batch.relatives, batch.personHouseholdMap,
+		func(ids []int) ([]map[string]any, error) { return s.Client.GetPersons(ctx, ids) }); err != nil {
 		slog.Error("Failed to sync aid adults", "year", year, "error", err)
 		s.Stats.Errors++
 	}

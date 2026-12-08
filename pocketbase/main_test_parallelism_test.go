@@ -380,6 +380,7 @@ var serialGroups = []struct {
 		tests: []string{
 			"TestIsClosedSeason",
 			"TestClosedSeasonFreezeReachesEveryPathThatReReadsAClosedSeason",
+			"TestClosedSeasonSessionNameFreezeReachesEveryPath",
 		},
 	},
 	{

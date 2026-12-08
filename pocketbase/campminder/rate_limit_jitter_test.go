@@ -1,6 +1,7 @@
 package campminder
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -114,7 +115,7 @@ func TestMakeRequestWithURL_JitterAndRetryAfter(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	if _, err := newTestAPIClient(srv).makeRequestWithURL("GET", srv.URL+"/x"); err != nil {
+	if _, err := newTestAPIClient(srv).makeRequestWithURL(context.Background(), "GET", srv.URL+"/x"); err != nil {
 		t.Fatalf("makeRequestWithURL: %v", err)
 	}
 	if len(*waits) != 1 || (*waits)[0] != 12*time.Second {

@@ -217,6 +217,10 @@ func (s *SessionsSync) Sync(ctx context.Context) error {
 		}
 	}
 
+	// A closed season keeps the names it stored (keepClosedSeasonSessionName).
+	closed := s.seasonClosed(year)
+	namesKept := 0
+
 	// Process each session with corrected types and parent relationships
 	for _, sessionData := range sessions {
 		select {
@@ -244,13 +248,17 @@ func (s *SessionsSync) Sync(ctx context.Context) error {
 
 		// Track as processed using base class tracking
 		yearValue := pbData["year"]
-		year, ok := yearValue.(int)
+		rowYear, ok := yearValue.(int)
 		if !ok {
 			slog.Error("Invalid year type in pbData")
 			s.Stats.Rejected++
 			continue
 		}
-		s.TrackProcessedKey(key, year)
+		s.TrackProcessedKey(key, rowYear)
+
+		if keepClosedSeasonSessionName(closed, existingRecords[CompositeKey(key, rowYear)], pbData) {
+			namesKept++
+		}
 
 		// Process the record - specify fields to compare (including parent_id and all new fields)
 		compareFields := []string{
@@ -268,6 +276,10 @@ func (s *SessionsSync) Sync(ctx context.Context) error {
 				s.Stats.Errors++
 			}
 		}
+	}
+
+	if closed {
+		slog.Info("Closed season: stored session names kept", "year", year, "names_kept", namesKept)
 	}
 
 	// Delete orphans using base class tracking
@@ -898,4 +910,30 @@ func (s *SessionsSync) sweepOrphans(filter string) error {
 		"session",
 		filter,
 	)
+}
+
+// seasonClosed reports whether year is a closed season (closed_season_freeze.go), whose stored
+// session names a re-read keeps.
+func (s *SessionsSync) seasonClosed(year int) bool {
+	return isClosedSeason(year, nowFn())
+}
+
+// keepClosedSeasonSessionName extends the closed-season freeze (closed_season_freeze.go) to
+// camp_sessions.name (owner ruling D10c). CampMinder answers an old season with the session's
+// CURRENT name, and Family Camp weekends reuse their id across years with a new subtitle each
+// year, so a re-read would write this year's title onto every old row. For a closed season, an
+// existing row that already holds a name keeps it: name is dropped from pbData, so it is neither
+// compared nor written. A blank stored name is filled, and a session new to the season takes
+// CampMinder's name. Reports whether a differing name was kept.
+func keepClosedSeasonSessionName(closed bool, existing *core.Record, pbData map[string]any) bool {
+	if !closed || existing == nil {
+		return false
+	}
+	stored := existing.GetString("name")
+	if strings.TrimSpace(stored) == "" {
+		return false
+	}
+	incoming, _ := pbData["name"].(string)
+	delete(pbData, "name")
+	return incoming != stored
 }

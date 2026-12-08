@@ -6,10 +6,12 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"math/rand/v2"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -23,9 +25,10 @@ const (
 	baseURL = "https://api.campminder.com"
 
 	// maxRequestRetries caps retries on HTTP 429 responses for regular requests
-	// (makeRequestWithURLRetry), auth requests (authenticateAtURL), and every
+	// (makeRequestWithURL), auth requests (authenticateAtURL), and every
 	// makeRequest/makeRequestWithTimeout call (doRequest). makeRequestNoRetry does not
-	// retry at all -- its callers own the retry.
+	// retry a 429 -- its callers own that retry -- though a GET's transport failure is still
+	// retried (sendWithRetry).
 	maxRequestRetries = 10
 
 	// rateLimitBaseBackoff is makeRequest's first wait after a 429 whose body carries no
@@ -33,7 +36,7 @@ const (
 	rateLimitBaseBackoff = 5 * time.Second
 	// rateLimitMaxBackoff caps an unhinted wait in makeRequest. A hinted wait is honored as
 	// given, up to rateLimitMaxHintedWait, in every retry loop (rateLimitWaitFor for makeRequest,
-	// parseRateLimitSecondsFor for authenticateAtURL and makeRequestWithURLRetry); jitterWait
+	// parseRateLimitSecondsFor for authenticateAtURL and makeRequestWithURL); jitterWait
 	// then stretches it by up to rateLimitJitterFraction, so a clamped wait sleeps up to 6m.
 	rateLimitMaxBackoff = 60 * time.Second
 	// rateLimitMaxHintedWait caps a hinted wait so a malformed or absurd CampMinder hint
@@ -53,13 +56,28 @@ const (
 	// paramValueTrue is the CampMinder wire convention for a boolean-true
 	// query value (e.g. "includecamperdetails=true", "orderascending=true").
 	paramValueTrue = "true"
+
+	// requestTimeout is the client's deadline for one request, headers and body. It was 30 s
+	// until 2026-12: the persons sync then failed on most mornings when one GetPersons batch
+	// (500 people with relatives and households) took longer ("Client.Timeout exceeded while
+	// awaiting headers"). A call that needs longer sets its own (transactionDetailsTimeout).
+	requestTimeout = 60 * time.Second
+
+	// transportAttempts is how many times a GET is sent when it fails before any answer: a
+	// client timeout, a reset or refused connection, a body cut off mid-read (sendWithRetry).
+	transportAttempts = 3
 )
 
-// sleepFn is the sleep function used by the doRequest and makeRequestWithURLRetry retry
+// transportRetryWaits are the waits before the second and third transport attempts. Worst
+// case for one read that fails every time: 3 x requestTimeout + 8 s = 188 s, against 30 s
+// before the retry.
+var transportRetryWaits = [transportAttempts - 1]time.Duration{2 * time.Second, 6 * time.Second}
+
+// sleepFn is the sleep function used by the doRequest and makeRequestWithURL 429 retry
 // loops. Override in tests to skip real delays. The auth loop waits via sleepCtxFn instead.
 var sleepFn = time.Sleep
 
-// sleepCtxFn is the context-aware wait used by the auth retry loop: it returns early with
+// sleepCtxFn is the context-aware wait used by the auth retry loop and the transport retry: it returns early with
 // ctx.Err() when the caller's context ends. Override in tests to skip real delays or record
 // waits.
 var sleepCtxFn = func(ctx context.Context, d time.Duration) error {
@@ -125,8 +143,8 @@ type Client struct {
 	// authURL overrides the production auth endpoint. Non-empty only in tests.
 	authURL string
 
-	// apiBaseURL overrides baseURL for regular (non-auth) API requests made via
-	// makeRequest. Non-empty only in tests.
+	// apiBaseURL overrides baseURL for regular (non-auth) API requests (apiBase). Non-empty
+	// only in tests.
 	apiBaseURL string
 }
 
@@ -154,7 +172,7 @@ func NewClient(cfg *Config) (*Client, error) {
 		subscriptionKey: subscriptionKey,
 		clientID:        cfg.ClientID,
 		seasonID:        cfg.SeasonID,
-		httpClient:      &http.Client{Timeout: 30 * time.Second},
+		httpClient:      &http.Client{Timeout: requestTimeout},
 	}
 
 	return client, nil
@@ -173,7 +191,7 @@ func (c *Client) authenticate(ctx context.Context) error {
 
 // authenticateAtURL gets a new JWT token from the given auth URL.
 // Retries on HTTP 429 up to maxRequestRetries times (matching the cap used by
-// makeRequestWithURLRetry). Unbounded recursion on 429 is fixed here (#1078).
+// makeRequestWithURL). Unbounded recursion on 429 is fixed here (#1078).
 func (c *Client) authenticateAtURL(ctx context.Context, authURL string) error {
 	slog.Debug("CampMinder authenticating", "clientID", c.clientID)
 
@@ -333,98 +351,156 @@ func (c *Client) ensureAuthenticated(ctx context.Context) error {
 	return err
 }
 
-// makeRequestWithURL makes an authenticated API request with a pre-built URL
-func (c *Client) makeRequestWithURL(method, fullURL string) ([]byte, error) {
-	return c.makeRequestWithURLRetry(method, fullURL, 0)
+// makeRequestWithURL makes an authenticated API request with a pre-built URL, bound to ctx.
+// It retries HTTP 429 up to maxRequestRetries times, and a GET's transport failure as
+// sendWithRetry does. ctx ends the call at its next request or transport-retry wait; a 429 wait
+// (sleepFn) is not cut short, so a cancelled caller returns once that wait is over.
+func (c *Client) makeRequestWithURL(ctx context.Context, method, fullURL string) ([]byte, error) {
+	for retryCount := 0; ; retryCount++ {
+		if err := c.ensureAuthenticated(ctx); err != nil {
+			return nil, fmt.Errorf("authentication failed: %w", err)
+		}
+
+		ans, err := c.sendWithRetry(ctx, c.httpClient, method, func() (*http.Request, error) {
+			req, reqErr := http.NewRequestWithContext(ctx, method, fullURL, http.NoBody)
+			if reqErr != nil {
+				return nil, fmt.Errorf("create request: %w", reqErr)
+			}
+			req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", c.accessToken))
+			req.Header.Set("Accept", "application/json")
+			// Use the subscription key captured at client construction time (#1136).
+			req.Header.Set("Ocp-Apim-Subscription-Key", c.subscriptionKey)
+			return req, nil
+		})
+		if err != nil {
+			return nil, err
+		}
+
+		// Handle rate limiting
+		if ans.status == http.StatusTooManyRequests && retryCount < maxRequestRetries {
+			// hint+5 (clamped at rateLimitMaxHintedWait), else Retry-After+5, else 60; then jittered.
+			waitTime := jitterWait(time.Duration(c.parseRateLimitSecondsFor(string(ans.body), ans.header)) * time.Second)
+			slog.Warn("CampMinder rate limited",
+				"wait_seconds", waitTime.Seconds(),
+				"retry", retryCount+1,
+				"max_retries", maxRequestRetries,
+			)
+			sleepFn(waitTime)
+			continue
+		}
+
+		if ans.status != http.StatusOK {
+			return nil, fmt.Errorf("API error %d: %s", ans.status, string(ans.body))
+		}
+
+		return ans.body, nil
+	}
 }
 
-// makeRequestWithURLRetry makes an authenticated API request with retry logic
-func (c *Client) makeRequestWithURLRetry(method, fullURL string, retryCount int) ([]byte, error) {
-	if err := c.ensureAuthenticated(context.Background()); err != nil {
-		return nil, fmt.Errorf("authentication failed: %w", err)
+// answer is one HTTP response, read in full and closed.
+type answer struct {
+	status int
+	header http.Header
+	body   []byte
+}
+
+// sendWithRetry sends the request newReq builds and reads its body. A GET that fails before
+// any answer -- a client timeout, a reset connection, a body cut off mid-read -- is sent
+// again, up to transportAttempts in all, after transportRetryWaits; a GET is idempotent, so a
+// second send is safe. A write is sent once. A caller whose ctx has ended is not retried, and
+// a wait cut short by ctx returns the request's error with ctx's. An HTTP status, 429 or 500
+// included, is an answer and is returned to the caller as is.
+func (c *Client) sendWithRetry(
+	ctx context.Context, hc *http.Client, method string, newReq func() (*http.Request, error),
+) (answer, error) {
+	for attempt := 1; ; attempt++ {
+		req, err := newReq()
+		if err != nil {
+			return answer{}, err
+		}
+		ans, err := send(hc, req)
+		if err == nil {
+			return ans, nil
+		}
+		if method != http.MethodGet || attempt >= transportAttempts || ctx.Err() != nil {
+			return answer{}, err
+		}
+		wait := transportRetryWaits[attempt-1]
+		slog.Warn("CampMinder request failed, retrying",
+			"path", req.URL.Path, "attempt", attempt, "max_attempts", transportAttempts,
+			"wait", wait, "timeout", isTimeout(err))
+		if waitErr := sleepCtxFn(ctx, wait); waitErr != nil {
+			return answer{}, fmt.Errorf("%w (retry wait interrupted: %w)", err, waitErr)
+		}
 	}
+}
 
-	req, err := http.NewRequestWithContext(context.Background(), method, fullURL, http.NoBody)
+// send makes one request and reads its whole body; a failure of either is a transport error.
+func send(hc *http.Client, req *http.Request) (answer, error) {
+	resp, err := hc.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("create request: %w", err)
-	}
-
-	// Use the subscription key captured at client construction time (#1136).
-	primaryKey := c.subscriptionKey
-
-	// Set headers
-	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", c.accessToken))
-	req.Header.Set("Accept", "application/json")
-	req.Header.Set("Ocp-Apim-Subscription-Key", primaryKey)
-
-	resp, err := c.httpClient.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("request failed: %w", err)
+		return answer{}, fmt.Errorf("request failed: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
-
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, fmt.Errorf("read response: %w", err)
+		return answer{}, fmt.Errorf("read response: %w", err)
 	}
+	return answer{status: resp.StatusCode, header: resp.Header, body: body}, nil
+}
 
-	// Handle rate limiting
-	if resp.StatusCode == http.StatusTooManyRequests && retryCount < maxRequestRetries {
-		// hint+5 (clamped at rateLimitMaxHintedWait), else Retry-After+5, else 60; then jittered.
-		waitTime := jitterWait(time.Duration(c.parseRateLimitSecondsFor(string(body), resp.Header)) * time.Second)
-		slog.Warn("CampMinder rate limited",
-			"wait_seconds", waitTime.Seconds(),
-			"retry", retryCount+1,
-			"max_retries", maxRequestRetries,
-		)
-		sleepFn(waitTime)
-		// Retry the request
-		return c.makeRequestWithURLRetry(method, fullURL, retryCount+1)
-	}
-
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("API error %d: %s", resp.StatusCode, string(body))
-	}
-
-	return body, nil
+// isTimeout reports whether err is a timeout, for the retry log line.
+func isTimeout(err error) bool {
+	var ne net.Error
+	return errors.As(err, &ne) && ne.Timeout()
 }
 
 // makeRequest makes an authenticated API request with the client's default timeout.
 func (c *Client) makeRequest(method, endpoint string, params map[string]string) ([]byte, error) {
-	return c.doRequest(context.Background(), c.httpClient, method, endpoint, params, true)
+	return c.doRequest(context.Background(), c.httpClient, method, endpoint, params,
+		requestPolicy{retry429: true, retryTransport: true})
 }
 
-// makeRequestNoRetry is makeRequest for a caller that owns the 429 retry itself: one attempt,
-// bound to ctx, and a 429 comes back at once as a *RateLimitError carrying the wait instead
-// of being retried here. Only the custom-field-values fetches use it -- their syncs wrap each
-// fetch in ratelimit.ExecuteWithRetry, and a retry here too would nest the two loops.
+// makeRequestNoRetry is makeRequest for a caller that owns the 429 retry itself: bound to ctx,
+// and a 429 comes back at once as a *RateLimitError carrying the wait instead of being retried
+// here. Only the custom-field-values fetches use it -- their syncs wrap each fetch in
+// ratelimit.ExecuteWithRetry, and a 429 retry here too would nest the two loops. A GET's
+// transport failure is still retried (sendWithRetry): ExecuteWithRetry retries only a
+// *RateLimitError, so the two do not nest.
 func (c *Client) makeRequestNoRetry(
 	ctx context.Context, method, endpoint string, params map[string]string,
 ) ([]byte, error) {
-	return c.doRequest(ctx, c.httpClient, method, endpoint, params, false)
+	return c.doRequest(ctx, c.httpClient, method, endpoint, params, requestPolicy{retryTransport: true})
 }
 
 // makeRequestWithTimeout is makeRequest with its own deadline for this one call. The shallow
 // copy shares the parent's Transport (and so its connection pool) and changes only Timeout,
-// so one slow endpoint does not lengthen every other request's deadline.
+// so one slow endpoint does not lengthen every other request's deadline. Its transport failure
+// is not retried: a call that needs a long deadline is one whose timeout means the endpoint is
+// truly slow, and each retry would cost that whole deadline again.
 func (c *Client) makeRequestWithTimeout(
 	method, endpoint string, params map[string]string, timeout time.Duration,
 ) ([]byte, error) {
 	hc := *c.httpClient
 	hc.Timeout = timeout
-	return c.doRequest(context.Background(), &hc, method, endpoint, params, true)
+	return c.doRequest(context.Background(), &hc, method, endpoint, params, requestPolicy{retry429: true})
 }
 
-// doRequest sends one API request. With retry429 it retries HTTP 429 up to maxRequestRetries
-// times (rateLimitWait sets each wait); without it, the first 429 returns a *RateLimitError.
+// requestPolicy is what doRequest retries.
+type requestPolicy struct {
+	// retry429 retries HTTP 429 here; without it the first 429 returns a *RateLimitError.
+	retry429 bool
+	// retryTransport retries a GET's transport failure (sendWithRetry).
+	retryTransport bool
+}
+
+// doRequest sends one API request. With policy.retry429 it retries HTTP 429 up to
+// maxRequestRetries times (rateLimitWait sets each wait); without it, the first 429 returns a
+// *RateLimitError. With policy.retryTransport a GET's transport failure is retried too.
 func (c *Client) doRequest(
-	ctx context.Context, hc *http.Client, method, endpoint string, params map[string]string, retry429 bool,
+	ctx context.Context, hc *http.Client, method, endpoint string, params map[string]string, policy requestPolicy,
 ) ([]byte, error) {
-	base := baseURL
-	if c.apiBaseURL != "" {
-		base = c.apiBaseURL
-	}
-	fullURL := fmt.Sprintf("%s/%s", base, strings.TrimPrefix(endpoint, "/"))
+	fullURL := fmt.Sprintf("%s/%s", c.apiBase(), strings.TrimPrefix(endpoint, "/"))
 	if len(params) > 0 && method == "GET" {
 		values := url.Values{}
 		for k, v := range params {
@@ -437,22 +513,24 @@ func (c *Client) doRequest(
 		if err := c.ensureAuthenticated(ctx); err != nil {
 			return nil, fmt.Errorf("authentication failed: %w", err)
 		}
-		req, err := c.newAPIRequest(ctx, method, fullURL, params)
+		newReq := func() (*http.Request, error) { return c.newAPIRequest(ctx, method, fullURL, params) }
+		var ans answer
+		var err error
+		if policy.retryTransport {
+			ans, err = c.sendWithRetry(ctx, hc, method, newReq)
+		} else {
+			var req *http.Request
+			if req, err = newReq(); err == nil {
+				ans, err = send(hc, req)
+			}
+		}
 		if err != nil {
 			return nil, err
 		}
-		resp, err := hc.Do(req)
-		if err != nil {
-			return nil, fmt.Errorf("request failed: %w", err)
-		}
-		body, err := io.ReadAll(resp.Body)
-		_ = resp.Body.Close()
-		if err != nil {
-			return nil, fmt.Errorf("read response: %w", err)
-		}
+		body := ans.body
 
-		if resp.StatusCode == http.StatusTooManyRequests {
-			if !retry429 {
+		if ans.status == http.StatusTooManyRequests {
+			if !policy.retry429 {
 				rle := &RateLimitError{Endpoint: endpoint, Wait: rateLimitWait(string(body), 0)}
 				slog.Warn("CampMinder rate limited", "endpoint", endpoint, "wait", rle.Wait, "retry", "caller")
 				return nil, rle
@@ -460,17 +538,25 @@ func (c *Client) doRequest(
 			if attempt >= maxRequestRetries {
 				return nil, fmt.Errorf("rate limit exceeded (429) after %d retries", maxRequestRetries)
 			}
-			wait := rateLimitWaitFor(string(body), resp.Header, attempt)
+			wait := rateLimitWaitFor(string(body), ans.header, attempt)
 			slog.Warn("CampMinder rate limited",
 				"endpoint", endpoint, "wait", wait, "retry", attempt+1, "max_retries", maxRequestRetries)
 			sleepFn(wait)
 			continue
 		}
-		if resp.StatusCode >= 400 {
-			return nil, fmt.Errorf("API error %d: %s", resp.StatusCode, string(body))
+		if ans.status >= 400 {
+			return nil, fmt.Errorf("API error %d: %s", ans.status, string(body))
 		}
 		return body, nil
 	}
+}
+
+// apiBase is the API root: production's, or the test-injected apiBaseURL.
+func (c *Client) apiBase() string {
+	if c.apiBaseURL != "" {
+		return c.apiBaseURL
+	}
+	return baseURL
 }
 
 // newAPIRequest builds one attempt's request. A POST/PUT body is rebuilt on every attempt
@@ -571,13 +657,13 @@ func (c *Client) GetAttendeesPage(page, pageSize int) (results []map[string]any,
 }
 
 // GetPersons retrieves person records by IDs
-func (c *Client) GetPersons(personIDs []int) ([]map[string]any, error) {
+func (c *Client) GetPersons(ctx context.Context, personIDs []int) ([]map[string]any, error) {
 	if len(personIDs) == 0 {
 		return nil, nil
 	}
 
 	// Build URL with multiple ID parameters matching Python implementation
-	personsURL := fmt.Sprintf("%s/persons", baseURL)
+	personsURL := fmt.Sprintf("%s/persons", c.apiBase())
 
 	// Start with standard parameters
 	values := url.Values{}
@@ -612,7 +698,7 @@ func (c *Client) GetPersons(personIDs []int) ([]map[string]any, error) {
 	fullURL := fmt.Sprintf("%s?%s", personsURL, values.Encode())
 
 	// Use makeRequestWithURL since we built a custom URL
-	body, err := c.makeRequestWithURL("GET", fullURL)
+	body, err := c.makeRequestWithURL(ctx, "GET", fullURL)
 	if err != nil {
 		return nil, err
 	}
@@ -731,9 +817,11 @@ func (c *Client) GetBunkPlansPage(page, pageSize int) (results []map[string]any,
 }
 
 // GetBunkAssignments retrieves bunk assignments for specified bunk plans and bunks
-func (c *Client) GetBunkAssignments(bunkPlanIDs, bunkIDs []int, page, pageSize int) ([]map[string]any, error) {
+func (c *Client) GetBunkAssignments(
+	ctx context.Context, bunkPlanIDs, bunkIDs []int, page, pageSize int,
+) ([]map[string]any, error) {
 	// Build URL with multiple ID parameters
-	assignURL := fmt.Sprintf("%s/bunks/assignments", baseURL)
+	assignURL := fmt.Sprintf("%s/bunks/assignments", c.apiBase())
 
 	// Start with standard parameters
 	values := url.Values{}
@@ -755,7 +843,7 @@ func (c *Client) GetBunkAssignments(bunkPlanIDs, bunkIDs []int, page, pageSize i
 	fullURL := fmt.Sprintf("%s?%s", assignURL, values.Encode())
 
 	// Use makeRequestWithURL which now has rate limit handling
-	body, err := c.makeRequestWithURL("GET", fullURL)
+	body, err := c.makeRequestWithURL(ctx, "GET", fullURL)
 	if err != nil {
 		return nil, err
 	}
@@ -790,7 +878,7 @@ func (c *Client) CloneWithYear(year int) *Client {
 	if c.httpClient != nil {
 		cloneHTTPClient = &http.Client{Timeout: c.httpClient.Timeout}
 	} else {
-		cloneHTTPClient = &http.Client{Timeout: 30 * time.Second}
+		cloneHTTPClient = &http.Client{Timeout: requestTimeout}
 	}
 
 	newClient := &Client{

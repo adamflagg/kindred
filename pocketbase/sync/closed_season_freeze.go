@@ -35,7 +35,10 @@ import (
 //     or households row already holds, filling one only when it is blank; a stored 0 or false is
 //     a value, not a blank (owner ruling, option A). Those fields -- address, school, years at
 //     camp, division, tags, parent names, the household's billing address and mailing titles --
-//     describe the family as of that season, and today's answer is not that.
+//     describe the family as of that season, and today's answer is not that;
+//   - keeps each existing camp_sessions row's stored name (keepClosedSeasonSessionName, owner
+//     ruling D10c): CampMinder gives an old season the session's current name, and Family Camp
+//     weekends reuse their id with a new subtitle every year.
 //
 // The open seasons behave exactly as before: everything overwrites.
 //

@@ -181,7 +181,7 @@ func (s *PersonsSync) Sync(ctx context.Context) error {
 	// Camperships: name the aid cohort's households' adults (aid_adults.go). After the orphan
 	// sweep, so no household it writes is about to go. Counted, not propagated, like the sweep:
 	// the persons and households above are already saved and stay correct.
-	s.runAidAdults(year, processResult)
+	s.runAidAdults(ctx, year, processResult)
 
 	// Final reporting
 	s.householdStats = &householdStats
@@ -341,7 +341,7 @@ func (s *PersonsSync) processPersonBatches(
 
 		slog.Info("Processing persons batch", "start", processed+1, "end", processed+len(batch), "total", len(personIDs))
 
-		persons, err := s.Client.GetPersons(batch)
+		persons, err := s.Client.GetPersons(ctx, batch)
 		if err != nil {
 			return nil, fmt.Errorf("fetching persons batch: %w", err)
 		}
