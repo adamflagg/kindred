@@ -109,7 +109,7 @@ describe('Retention › gender identity (#2898)', () => {
       .getByRole('heading', { name: /Returning Campers by Gender/ })
       .closest('.card-lodge') as HTMLElement
     // Short under the pie; the table above it already says these are the campers who returned
-    expect(pie.textContent).toContain('224 campers counted by the Gender field.')
+    expect(pie.textContent).toContain('224 returning campers counted by the Gender field.')
     expect(pie.textContent).not.toContain('with no gender identity answer')
   })
 

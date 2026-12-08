@@ -35,6 +35,7 @@ export function GenderFallbackLine({
   season,
   className = LINE,
   short = false,
+  returning = false,
 }: {
   n: number
   count: number
@@ -47,12 +48,15 @@ export function GenderFallbackLine({
    * note it points to holds the long text. `season` is left to that note.
    */
   short?: boolean
+  /** With `short`: "returning campers", where the chart counts only those (Retention's pie, its foot note the rest). */
+  returning?: boolean
 }) {
   if (count <= 0) return null
   if (short) {
     return (
       <p className={className}>
-        <b className={STRONG}>{formatCount(count)}</b> {campers(count)} counted by the Gender field.
+        <b className={STRONG}>{formatCount(count)}</b> {returning ? 'returning ' : ''}
+        {campers(count)} counted by the Gender field.
         <Sup n={n} />
       </p>
     )

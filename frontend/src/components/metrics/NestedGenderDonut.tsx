@@ -29,8 +29,6 @@ interface NestedGenderDonutProps {
   /** What the outer ring splits by, for the line under the chart ("status before cancelling"). */
   outerRing: string
   title?: string
-  /** Unused since PM-5 = A fixed the donut's size; kept so callers need not change. */
-  height?: number
   /** The drill-down a slice opens (statuses, waitlist context); gender value and label are filled in. */
   drilldown?: Omit<DrilldownFilter, 'type' | 'value' | 'label'>
   onSegmentClick?: (filter: DrilldownFilter) => void

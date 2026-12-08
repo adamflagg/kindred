@@ -46,76 +46,80 @@ const TD_NAME = `${CELL} text-left`
 export function ChartSideTable({ labelHeader, valueHeader, rows, parts }: ChartSideTableProps) {
   const total = rows.reduce((sum, r) => sum + r.value, 0)
   return (
-    <table className="text-foreground border-collapse text-[12.5px]">
-      <thead>
-        <tr>
-          <th className={TH_NAME}>{labelHeader}</th>
-          <th className={TH}>{valueHeader}</th>
-          {parts ? (
-            parts.map((p) => (
-              <th key={p.label} className={TH}>
-                {p.label}
-              </th>
-            ))
-          ) : (
-            <th className={TH}>%</th>
-          )}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((r) => (
-          <tr key={r.label}>
-            <td className={TD_NAME}>
-              <span className="flex items-center gap-1.5">
-                <span
-                  className="h-3 w-3 flex-none rounded-[3px]"
-                  style={{ backgroundColor: r.color }}
-                />
-                {r.onOpen ? (
-                  <button type="button" onClick={r.onOpen} className="text-left hover:underline">
-                    {r.label}
-                  </button>
-                ) : (
-                  <span>{r.label}</span>
-                )}
-              </span>
-            </td>
-            <td className={`${TD} ${parts ? 'font-semibold' : ''}`}>{formatCount(r.value)}</td>
+    // Seven columns (Cancellations) don't fit a half-width card: the table scrolls inside the card, never past it
+    <div className="max-w-full overflow-x-auto">
+      <table className="text-foreground border-collapse text-[12.5px]">
+        <thead>
+          <tr>
+            <th className={TH_NAME}>{labelHeader}</th>
+            <th className={TH}>{valueHeader}</th>
             {parts ? (
-              parts.map((p, i) => {
-                const n = r.parts?.[i] ?? 0
-                return (
-                  <td key={p.label} className={TD}>
-                    {n > 0 ? (
-                      <span className="inline-flex items-center gap-1">
-                        <span
-                          className="h-2 w-2 flex-none rounded-[2px]"
-                          style={{ backgroundColor: p.color ?? r.color, opacity: p.opacity }}
-                        />
-                        {formatCount(n)}
-                      </span>
-                    ) : (
-                      <span className="text-muted-foreground">–</span>
-                    )}
-                  </td>
-                )
-              })
+              parts.map((p) => (
+                <th key={p.label} className={TH}>
+                  {p.label}
+                </th>
+              ))
             ) : (
-              <td className={`${TD} text-muted-foreground`}>
-                {formatPercent(r.percentage ?? (total > 0 ? (r.value / total) * 100 : 0))}
-              </td>
+              <th className={TH}>%</th>
             )}
           </tr>
-        ))}
-        {!parts && (
-          <tr className="font-semibold">
-            <td className={`${TD_NAME} border-border border-t`}>Total</td>
-            <td className={`${TD} border-border border-t`}>{formatCount(total)}</td>
-            <td className={`${TD} border-border border-t`} />
-          </tr>
-        )}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.label}>
+              <td className={TD_NAME}>
+                <span className="flex items-center gap-1.5">
+                  <span
+                    className="h-3 w-3 flex-none rounded-[3px]"
+                    style={{ backgroundColor: r.color }}
+                  />
+                  {/* A group with nobody in it would open an empty list */}
+                  {r.onOpen && r.value > 0 ? (
+                    <button type="button" onClick={r.onOpen} className="text-left hover:underline">
+                      {r.label}
+                    </button>
+                  ) : (
+                    <span>{r.label}</span>
+                  )}
+                </span>
+              </td>
+              <td className={`${TD} ${parts ? 'font-semibold' : ''}`}>{formatCount(r.value)}</td>
+              {parts ? (
+                parts.map((p, i) => {
+                  const n = r.parts?.[i] ?? 0
+                  return (
+                    <td key={p.label} className={TD}>
+                      {n > 0 ? (
+                        <span className="inline-flex items-center gap-1">
+                          <span
+                            className="h-2 w-2 flex-none rounded-[2px]"
+                            style={{ backgroundColor: p.color ?? r.color, opacity: p.opacity }}
+                          />
+                          {formatCount(n)}
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground">–</span>
+                      )}
+                    </td>
+                  )
+                })
+              ) : (
+                <td className={`${TD} text-muted-foreground`}>
+                  {formatPercent(r.percentage ?? (total > 0 ? (r.value / total) * 100 : 0))}
+                </td>
+              )}
+            </tr>
+          ))}
+          {!parts && (
+            <tr className="font-semibold">
+              <td className={`${TD_NAME} border-border border-t`}>Total</td>
+              <td className={`${TD} border-border border-t`}>{formatCount(total)}</td>
+              <td className={`${TD} border-border border-t`} />
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </div>
   )
 }
 

@@ -104,6 +104,37 @@ describe('BreakdownChart side table (PM-5 = A)', () => {
     )
   })
 
+  it('gives a group with nobody in it a row but no button, since its list would be empty', () => {
+    render(
+      <BreakdownChart
+        data={[
+          { name: 'Girl/woman', value: 3, percentage: 100 },
+          { name: 'Not given', value: 0, percentage: 0 },
+        ]}
+        title="Returning Campers by Gender"
+        breakdownType="gender"
+        onSegmentClick={vi.fn()}
+        sideTable="Gender"
+      />
+    )
+    expect(screen.getByText('Not given')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Not given' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Girl/woman' })).toBeInTheDocument()
+  })
+
+  it('names what it counts when the values are not campers', () => {
+    render(
+      <BreakdownChart
+        data={[{ name: 'Cabin', value: 12 }]}
+        title="Beds"
+        sideTable="Lodging"
+        sideTableValue="Beds"
+      />
+    )
+    expect(screen.getByRole('columnheader', { name: 'Beds' })).toBeInTheDocument()
+    expect(screen.getByText('beds')).toBeInTheDocument()
+  })
+
   it('gives a row no button when the chart opens no drill-down', () => {
     render(<BreakdownChart data={data} title="2025 Gender" sideTable="Gender" />)
     expect(screen.queryByRole('button')).not.toBeInTheDocument()

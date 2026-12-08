@@ -386,6 +386,7 @@ export default function RetentionOverview() {
                     n={genderNoteN}
                     count={data.gender_fallback_returned_count ?? 0}
                     short
+                    returning
                   />
                 )
               }

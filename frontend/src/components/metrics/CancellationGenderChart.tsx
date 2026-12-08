@@ -28,7 +28,6 @@ const UNKNOWN: DonutPart = {
 interface CancellationGenderChartProps {
   data: GenderBreakdown[]
   title?: string
-  height?: number
   onSegmentClick?: (filter: DrilldownFilter) => void
   footer?: ReactNode
 }

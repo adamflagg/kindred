@@ -15,7 +15,6 @@ const PARTS: readonly DonutPart[] = [
 interface WaitlistGenderChartProps {
   data: GenderBreakdown[]
   title?: string
-  height?: number
   onSegmentClick?: (filter: DrilldownFilter) => void
   footer?: ReactNode
 }

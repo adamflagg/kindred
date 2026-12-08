@@ -73,6 +73,17 @@ describe('the ruling-58 note line under a chart (#72 a, #73 a)', () => {
     )
   })
 
+  // Retention's pie counts only the campers who returned while its foot note counts the whole base season,
+  // so its short line says which campers it means (code review on #3451)
+  it('names the campers as returning when asked, so the card and the foot note do not read as one number', () => {
+    expect(
+      render(<GenderFallbackLine n={2} count={224} short returning />).container.textContent
+    ).toBe('224 returning campers counted by the Gender field.2')
+    expect(
+      render(<GenderFallbackLine n={2} count={1} short returning />).container.textContent
+    ).toBe('1 returning camper counted by the Gender field.2')
+  })
+
   it('pairs two seasons on a comparison table, leaving out a season at 0', () => {
     const both = render(
       <GenderFallbackPairLine

@@ -55,6 +55,8 @@ interface BreakdownChartProps {
    * this (e.g. "Gender"). Each group keeps its own row with its count and percentage.
    */
   sideTable?: string
+  /** The side table's count column, and the word under the donut's total (lower-cased). */
+  sideTableValue?: string
 }
 
 /** The side-table donut's size: the PM-5 mock's 190px donut, 56 to 88 radius. */
@@ -71,6 +73,7 @@ export function BreakdownChart({
   colorMap,
   footer,
   sideTable,
+  sideTableValue = 'Campers',
 }: BreakdownChartProps) {
   const getColor = (index: number, name?: string) =>
     (name && colorMap?.[name]) ?? COLORS[index % COLORS.length] ?? '#00b36b'
@@ -149,11 +152,11 @@ export function BreakdownChart({
                 ))}
               </Pie>
             </PieChart>
-            <DonutCenter total={total} unit="campers" />
+            <DonutCenter total={total} unit={sideTableValue.toLowerCase()} />
           </div>
           <ChartSideTable
             labelHeader={sideTable}
-            valueHeader="Campers"
+            valueHeader={sideTableValue}
             rows={data.map((d, i) => ({
               label: d.name,
               color: getColor(i, d.name),
