@@ -46,7 +46,7 @@ var sessionCMIDReferences = []sessionCMIDReference{
 	{"aid_session_capacity", "session_cm_id"},
 	{"bunk_requests", "session_id"},
 	{"camper_transportation", "session_id"},
-	{"enrollment_snapshots", "session_cm_id"},
+	{"enrollment_snapshots", "session_cm_id"}, // only a row that counted someone: sessionCMIDReferenceRows
 	{"financial_transactions", "session_cm_id"},
 	{"jotform_forms", "session_cm_id"},
 	{"jotform_submissions", "session_cm_id"},
@@ -68,9 +68,28 @@ var sessionCMIDReferences = []sessionCMIDReference{
 // sessionCMIDReferencesIgnored hold a session's CampMinder id but do not keep a dropped session:
 // they are diagnostics and export bookkeeping, not anything staff did or anyone attended.
 var sessionCMIDReferencesIgnored = []sessionCMIDReference{
-	{"debug_pipeline_summary", "session_cm_id"}, // request-pipeline debug trace
-	{"debug_pipeline_traces", "session_cm_id"},  // request-pipeline debug trace
-	{"sheets_workbooks", "session_cm_id"},       // which Google workbook an export wrote to
+	{"debug_pipeline_summary", "session_cm_id"},           // request-pipeline debug trace
+	{"debug_pipeline_traces", "session_cm_id"},            // request-pipeline debug trace
+	{"lodging_ingest_issues", "candidate_session_cm_ids"}, // sessions an ingest row might mean
+	{"sheets_workbooks", "session_cm_id"},                 // which Google workbook an export wrote to
+}
+
+// sessionCMIDReferenceRows narrows which rows of a listed reference count, by "collection.field".
+// The nightly enrollment snapshot writes a row for every session of the season, enrolled or not,
+// so only a snapshot that counted someone is enrollment history; a zero-count row is the sync's
+// own bookkeeping, and counting it would retire every draft that lived through one nightly run.
+var sessionCMIDReferenceRows = map[string]string{
+	"enrollment_snapshots.session_cm_id": "([[enrolled_count]] > 0 OR [[waitlisted_count]] > 0 " +
+		"OR [[cancelled_count]] > 0)",
+}
+
+// sessionRelationReferencesIgnored are relation fields to camp_sessions ("collection.field") the
+// relation scan skips. enrollment_snapshots.session is checked through its CampMinder id above,
+// where only a snapshot that counted someone keeps the session; debug_parse_results is a
+// request-pipeline debug trace, ignored for the same reason as debug_pipeline_*.
+var sessionRelationReferencesIgnored = map[string]bool{
+	"debug_parse_results.session":  true,
+	"enrollment_snapshots.session": true,
 }
 
 // sessionReferenced is the sessions sweep's retireIf: true when anything still references the
@@ -103,7 +122,7 @@ func findSessionReference(app core.App, session *core.Record) (string, error) {
 	for _, c := range collections {
 		for _, f := range c.Fields {
 			rel, ok := f.(*core.RelationField)
-			if !ok || rel.CollectionId != sessionsID {
+			if !ok || rel.CollectionId != sessionsID || sessionRelationReferencesIgnored[c.Name+"."+rel.Name] {
 				continue
 			}
 			query := "SELECT 1 AS one FROM {{" + c.Name + "}} WHERE [[" + rel.Name + "]] = {:id} LIMIT 1"
@@ -129,8 +148,12 @@ func findSessionReference(app core.App, session *core.Record) (string, error) {
 			}
 			return "", fmt.Errorf("finding %s: %w", r.collection, err)
 		}
+		where := ""
+		if rows := sessionCMIDReferenceRows[r.collection+"."+r.field]; rows != "" {
+			where = " AND " + rows
+		}
 		query := "SELECT 1 AS one FROM {{" + r.collection + "}} WHERE [[" + r.field + "]] = {:cm} " +
-			"AND [[year]] = {:year} LIMIT 1"
+			"AND [[year]] = {:year}" + where + " LIMIT 1"
 		found, qErr := anyRow(app, query, params)
 		if qErr != nil {
 			return "", fmt.Errorf("reading %s.%s: %w", r.collection, r.field, qErr)

@@ -134,7 +134,7 @@ func existsByCMID(t *testing.T, app core.App, collection string, cmID, year int)
 func processThreeCampers(t *testing.T, s *PersonsSync, year int) {
 	t.Helper()
 	existing := s.preloadExistingPersons(fmt.Sprintf("year = %d", year), year)
-	for i, name := range []string{"Emma", "Liam", "Noah"} {
+	for i, name := range []string{"Emma", "Liam", "Olivia"} {
 		if err := s.processPerson(camperData(9300001+i, name), true, existing,
 			map[string]string{}, map[int]string{}, year); err != nil {
 			t.Fatalf("processPerson: %v", err)
@@ -434,6 +434,87 @@ func TestSessionsSweepRetiresAReferencedSession(t *testing.T) {
 	}
 }
 
+// addMachineWrittenSessionReferences adds the two collections the sync writes about a session
+// without anyone having done anything with it, as production declares the fields the check reads:
+// enrollment_snapshots (the nightly per-session count row, relation AND CampMinder id) and
+// debug_parse_results (a request-pipeline debug trace, relation).
+func addMachineWrittenSessionReferences(t *testing.T, app core.App) {
+	t.Helper()
+	sessions, err := app.FindCollectionByNameOrId("camp_sessions")
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshots := core.NewBaseCollection("enrollment_snapshots")
+	snapshots.Fields.Add(&core.RelationField{Name: "session", CollectionId: sessions.Id, MaxSelect: 1})
+	snapshots.Fields.Add(&core.NumberField{Name: "session_cm_id"})
+	snapshots.Fields.Add(&core.NumberField{Name: "year"})
+	for _, f := range []string{"enrolled_count", "waitlisted_count", "cancelled_count"} {
+		snapshots.Fields.Add(&core.NumberField{Name: f})
+	}
+	if err := app.Save(snapshots); err != nil {
+		t.Fatalf("save enrollment_snapshots: %v", err)
+	}
+	debug := core.NewBaseCollection("debug_parse_results")
+	debug.Fields.Add(&core.RelationField{Name: "session", CollectionId: sessions.Id, MaxSelect: 1})
+	if err := app.Save(debug); err != nil {
+		t.Fatalf("save debug_parse_results: %v", err)
+	}
+}
+
+// TestSessionsSweepIgnoresMachineWrittenReferences: a row the sync itself writes about every
+// session is not a reference. The nightly enrollment snapshot writes a zero-count row for every
+// session of the season, enrolled or not, so counting it would retire every draft that lived
+// through one nightly run -- the very case the delete path is kept for. A snapshot that counted
+// someone is enrollment history, and does keep the session. A debug trace is diagnostics, as the
+// CampMinder-id list already treats debug_pipeline_*.
+func TestSessionsSweepIgnoresMachineWrittenReferences(t *testing.T) {
+	t.Parallel()
+	const year = 2027
+	for _, tc := range []struct {
+		name       string
+		reference  func(t *testing.T, app core.App, sessionID string)
+		wantRetire bool
+	}{
+		{"a zero-count enrollment snapshot", func(t *testing.T, app core.App, sessionID string) {
+			saveRecord(t, app, "enrollment_snapshots", map[string]any{
+				"session": sessionID, "session_cm_id": 1002, "year": year,
+			})
+		}, false},
+		{"an enrollment snapshot that counted a waitlisted camper", func(t *testing.T, app core.App, sessionID string) {
+			saveRecord(t, app, "enrollment_snapshots", map[string]any{
+				"session": sessionID, "session_cm_id": 1002, "year": year, "waitlisted_count": 1,
+			})
+		}, true},
+		{"a debug parse result", func(t *testing.T, app core.App, sessionID string) {
+			saveRecord(t, app, "debug_parse_results", map[string]any{"session": sessionID})
+		}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			app := newRetireTestApp(t)
+			addMachineWrittenSessionReferences(t, app)
+			saveRecord(t, app, "camp_sessions", map[string]any{"cm_id": 1001, "year": year})
+			orphan := saveRecord(t, app, "camp_sessions", map[string]any{"cm_id": 1002, "year": year})
+			tc.reference(t, app, orphan)
+
+			s := sweepSessions(t, app, year, 1001)
+			if s.Stats.Errors != 0 {
+				t.Errorf("Stats.Errors = %d, want 0", s.Stats.Errors)
+			}
+			if tc.wantRetire {
+				if got := findByCMID(t, app, "camp_sessions", 1002, year); got.GetDateTime(retiredAtField).IsZero() {
+					t.Error("session 1002: retired_at empty, want the sweep's stamp")
+				}
+				return
+			}
+			if existsByCMID(t, app, "camp_sessions", 1002, year) {
+				t.Errorf("session 1002 is referenced only by %s, which the sync writes on its own: "+
+					"it is a draft and must be deleted", tc.name)
+			}
+		})
+	}
+}
+
 // TestSessionsSweepDoesNotRestampARetiredSession: the first date stands, and a retired session
 // that has since lost its references is left retired rather than deleted (the sweep reads only
 // live rows).
@@ -537,15 +618,17 @@ func TestKeptRunsNeitherDeleteNorRetire(t *testing.T) {
 // -------------------------------------------------------------------------- session reference list
 
 // sessionIDFieldName matches every field name that holds a session's CampMinder id: session_cm_id,
-// session_id, attributed_session_cm_id, confirmed_session_cm_id.
-var sessionIDFieldName = regexp.MustCompile(`session(_cm)?_id$`)
+// session_id, attributed_session_cm_id, confirmed_session_cm_id, and a json list such as
+// candidate_session_cm_ids.
+var sessionIDFieldName = regexp.MustCompile(`session(_cm)?_ids?$`)
 
-// TestSessionReferenceListCoversTheBootedSchema: every number field in the real migrated schema
-// that holds a session's CampMinder id is either a reference the sessions sweep checks
+// TestSessionReferenceListCoversTheBootedSchema: every number or json field in the real migrated
+// schema that holds a session's CampMinder id is either a reference the sessions sweep checks
 // (sessionCMIDReferences) or deliberately ignored (sessionCMIDReferencesIgnored), and every listed
 // pair exists with a year beside it. A new table that keys a session by CampMinder id must pick a
 // side, or a session it references would be deleted as a draft. Relations to camp_sessions need
-// no list: the sweep finds them in the schema at run time.
+// no list -- the sweep finds them in the schema at run time -- except the few it skips
+// (sessionRelationReferencesIgnored), each of which must still exist.
 //
 // Needs KINDRED_PROD_SCHEMA_JSON (CI's Migrations & Schema Agreement job); skips elsewhere.
 func TestSessionReferenceListCoversTheBootedSchema(t *testing.T) {
@@ -587,7 +670,7 @@ func TestSessionReferenceListCoversTheBootedSchema(t *testing.T) {
 		for _, f := range c.Fields {
 			key := c.Name + "." + f.Name
 			fieldTypes[key] = f.Type
-			if f.Type == "number" && sessionIDFieldName.MatchString(f.Name) && !listed[key] {
+			if (f.Type == "number" || f.Type == "json") && sessionIDFieldName.MatchString(f.Name) && !listed[key] {
 				t.Errorf("%s holds a session's CampMinder id but is in neither sessionCMIDReferences "+
 					"nor sessionCMIDReferencesIgnored (session_references.go)", key)
 			}
@@ -600,6 +683,18 @@ func TestSessionReferenceListCoversTheBootedSchema(t *testing.T) {
 		}
 		if fieldTypes[r.collection+".year"] == "" {
 			t.Errorf("sessionCMIDReferences lists %s, which has no year field to scope the id by", r.collection)
+		}
+	}
+	for key := range sessionCMIDReferenceRows {
+		if !slices.ContainsFunc(sessionCMIDReferences, func(r sessionCMIDReference) bool {
+			return r.collection+"."+r.field == key
+		}) {
+			t.Errorf("sessionCMIDReferenceRows narrows %s, which sessionCMIDReferences does not list", key)
+		}
+	}
+	for key := range sessionRelationReferencesIgnored {
+		if fieldTypes[key] != "relation" {
+			t.Errorf("sessionRelationReferencesIgnored lists %s, which the booted schema has no relation field for", key)
 		}
 	}
 }

@@ -1526,7 +1526,7 @@ jobs:
 
     # OD-08 = (a): the sessions sweep deletes a dropped session only when nothing references it. A
     # reference by relation is found in the schema at run time; a reference by CampMinder id is a
-    # list (sync/session_references.go). This fails a new number field holding a session's
+    # list (sync/session_references.go). This fails a new number or json field holding a session's
     # CampMinder id that the list does not classify -- unclassified, a session it references would
     # be deleted as a draft.
     - name: Session reference list agreement (OD-08)

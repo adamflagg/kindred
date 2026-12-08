@@ -282,7 +282,7 @@ func TestBootedSweepDeletesDoNotCollideOnABlankedUniqueRelation(t *testing.T) {
 			"start_date": "2022-07-12 00:00:00.000Z", "end_date": "2022-08-01 00:00:00.000Z",
 		})
 		pid := saveRecord(t, app, "persons", map[string]any{
-			"cm_id": 9400901, "first_name": "Noah", "last_name": "Garcia", "year": year,
+			"cm_id": 9400901, "first_name": "Liam", "last_name": "Garcia", "year": year,
 		})
 		saveRecord(t, app, "attendees", map[string]any{
 			"person": pid, "person_id": 9400901, "session": kept, "year": year, "status_id": 2,

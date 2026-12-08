@@ -490,8 +490,10 @@ nightly sync stops deleting what CampMinder stops returning.
   (`sweepOrphans` in `sessions.go`, `sync/session_references.go`). A reference is any relation
   field pointing at `camp_sessions` (found in the schema at run time: attendees, bunk assignments
   and plans, scenarios, the lodging tables...) or a listed CampMinder-id field of the same season
-  (aid requests and postings, bunk requests, financial transactions, lodging, Jotform...). A session
-  nothing references is a season-setup draft and is still deleted. If the reference check itself
+  (aid requests and postings, bunk requests, financial transactions, lodging, Jotform...). Rows the
+  sync writes on its own do not count: a debug trace, and an enrollment snapshot that counted
+  nobody (the nightly snapshot writes one for every session, enrolled or not). A session nothing
+  references is a season-setup draft and is still deleted. If the reference check itself
   fails, the session is retired. `TestSessionReferenceListCoversTheBootedSchema` (CI's "Session
   reference list agreement" step) fails a new session-id field the list does not classify.
 - **Un-retire is automatic.** A run that sees the row again clears `retired_at`, in an open season
