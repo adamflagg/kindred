@@ -8,21 +8,26 @@ be a "no grantor" item, a second count of the same description. Fictional throug
 from __future__ import annotations
 
 import copy
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Final
 
 import pytest
 
 import tests.unit.api.services.aid_season_fixture as fixture
 from api.dependencies import aid_inputs_cache
 from api.schemas.financial_aid_surfaces import TodayLineOut, TodayResponse
+from api.services.aid_season_cache import AidSeasonCache
 from api.services.financial_aid_decisions_repository import FinancialAidDecisionsRepository
+from api.services.financial_aid_form_intake import FormIntakeLook
+from api.services.financial_aid_form_intake_cache import CachedFormIntakeService
 from api.services.financial_aid_grants_repository import GrantsRepository
 from api.services.financial_aid_grants_service import GrantsService
 from api.services.financial_aid_ledger_service import FinancialAidLedgerService
 from api.services.financial_aid_repository import FinancialAidRepository
 from api.services.financial_aid_rules_service import RulesNotFoundError, RulesVersion
 from api.services.financial_aid_today import TodayService
+from bunking.financial_aid.payer import NOT_AID, OWN_AID_KEY
 from tests.unit.api.services.aid_season_fixture import SEASON_YEAR, SeasonPb, committing, season_pb
 from tests.unit.api.services.decisions_fakes import FakeRules, approved
 
@@ -36,24 +41,52 @@ class _NoDrafts:
         raise RulesNotFoundError(f"No aid rules for {year}")
 
 
+# Form intake's reads beyond a season build (Today's form_intake line): empty here, so its line reads nothing waiting.
+_FORM_INTAKE_TABLES: Final = (
+    "aid_request_additions",
+    "aid_rules",
+    "aid_form_responses",
+    "aid_google_forms",
+    "aid_registration_ask_history",
+)
+
+
 @pytest.fixture
-def today_pb(monkeypatch: pytest.MonkeyPatch) -> SeasonPb:
-    """The season fixture, widened only as far as Today's reads beyond a season build go: the ledger's live-lines
-    filter (is_reversed), To place's dispositions, and the funder directory's upkeep columns."""
+def widened(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The season fixture's evaluator, widened only as far as Today's reads beyond a season build go: the ledger's
+    live-lines filter (is_reversed), To place's dispositions, and Form intake's own tables."""
     monkeypatch.setitem(
         fixture.AID_FILTER_FIELDS, "aid_postings", fixture.AID_FILTER_FIELDS["aid_postings"] | {"is_reversed"}
     )
     monkeypatch.setitem(fixture.AID_FILTER_FIELDS, "aid_flag_dispositions", frozenset({"year"}))
+    for name in _FORM_INTAKE_TABLES:
+        monkeypatch.setitem(fixture.AID_FILTER_FIELDS, name, frozenset({"year", "discarded", "field_cm_id"}))
+    monkeypatch.setitem(fixture._AID_SORTS, "aid_rules", frozenset({"version"}))
     aid_inputs_cache.invalidate_all()
+
+
+def _today_pb() -> SeasonPb:
+    """A fresh season (season_pb), with the tables and columns Today's reads beyond a season build name: empty
+    dispositions and Form intake tables, the funder directory's upkeep columns, and the attendees' date columns."""
     pb = season_pb()
-    pb.tables["aid_flag_dispositions"] = []
+    for name in ("aid_flag_dispositions", *_FORM_INTAKE_TABLES):
+        pb.tables[name] = []
     for grantor in pb.tables["aid_grantors"]:
         for column, empty in (("full_coverage", False), ("covers_canteen", "unknown"), ("eligibility", "")):
             setattr(grantor, column, empty)
         grantor.contacts = ""
         grantor.notes = ""
         grantor.note = ""
+    for attendee in pb.tables["attendees"]:
+        for column in ("effective_date", "enrollment_date", "status_date", "cancellation_date"):
+            if not hasattr(attendee, column):
+                setattr(attendee, column, "")
     return pb
+
+
+@pytest.fixture
+def today_pb(widened: None) -> SeasonPb:
+    return _today_pb()
 
 
 def _add_undecided(pb: SeasonPb) -> None:
@@ -98,7 +131,14 @@ def _counting(pb: SeasonPb) -> dict[str, int]:
     return calls
 
 
-async def _today(pb: SeasonPb) -> TodayResponse:
+def _form_intake(pb: SeasonPb, cache: AidSeasonCache | None = None) -> CachedFormIntakeService:
+    """Form intake as Today reads it in production: its reads served from a shared cache (form_intake_cache)."""
+    return CachedFormIntakeService(
+        FinancialAidDecisionsRepository(pb), cache=cache or AidSeasonCache(), clock=lambda: NOW
+    )
+
+
+async def _today(pb: SeasonPb, form_intake: Callable[[int], Awaitable[FormIntakeLook]] | None = None) -> TodayResponse:
     store = FinancialAidDecisionsRepository(pb)
     store.commit = committing(pb)  # type: ignore[method-assign, assignment]
     service = TodayService(
@@ -108,6 +148,7 @@ async def _today(pb: SeasonPb) -> TodayResponse:
         grants=GrantsService(GrantsRepository(pb)),
         ledger=FinancialAidLedgerService(FinancialAidRepository(pb)),
         to_place=store,
+        form_intake=form_intake or _form_intake(pb).needs_a_look,
         clock=lambda: NOW,
     )
     out = await service.read(SEASON_YEAR, casework=True, finance=True, development=True, view=True)
@@ -135,12 +176,11 @@ async def test_an_undecided_description_moves_no_other_today_count(today_pb: Sea
     """The same season with and without the undecided line: every line but Finance's descriptions reads the same
     (it is in no camp or outside total, no grant, no To place line)."""
     without = await _today(today_pb)
-    other = season_pb()
-    other.tables["aid_flag_dispositions"] = []
-    other.tables["aid_grantors"] = today_pb.tables["aid_grantors"]
+    other = _today_pb()
     _add_undecided(other)
     aid_inputs_cache.invalidate_all()
     with_line = await _today(other)
+    assert _line(with_line.casework, "form_intake") == _line(without.casework, "form_intake")
     for section in ("casework", "development"):
         assert getattr(with_line, section) == getattr(without, section), section
     assert [line for line in with_line.finance or [] if line.key != "sources"] == [
@@ -152,7 +192,32 @@ async def test_an_undecided_description_moves_no_other_today_count(today_pb: Sea
 @pytest.mark.asyncio
 async def test_today_reads_each_who_pays_table_once_beside_the_season_build(today_pb: SeasonPb) -> None:
     """Who-pays spec §5a: Today's own reads (the grants register, the two description reads, To place's line
-    details) share one read of each who-pays table, beside the one the season build makes for itself."""
+    details) share one read of each who-pays table, beside the one the season build makes for itself and the one
+    Form intake's cached build makes for its own (a cached build never reads its caller's scope)."""
     calls = _counting(today_pb)
     await _today(today_pb)
-    assert {name: calls.get(name, 0) for name in WHO_PAYS} == dict.fromkeys(WHO_PAYS, 2)
+    assert {name: calls.get(name, 0) for name in WHO_PAYS} == dict.fromkeys(WHO_PAYS, 3)
+
+
+@pytest.mark.asyncio
+async def test_a_form_intake_build_today_starts_never_stores_rows_read_before_a_write(today_pb: SeasonPb) -> None:
+    """Today's read opens a read scope (aid_build_reads) for its own reads. Form intake's shared cache builds its
+    season in a task Today's call creates; that build must not read Today's memo. A write landing between Today's
+    first reads and its Form intake call clears the cache, and the rebuild must store what the write left, not the
+    rows Today read before it (the cache stores only what was read after the last clear)."""
+    cache = AidSeasonCache()
+    form_intake = _form_intake(today_pb, cache)
+
+    async def after_a_write(year: int) -> FormIntakeLook:
+        # A staff write lands after Today's own reads: the camp's aid line is decided never aid, and the commit clears
+        # Form intake's year, as on_aid_commit does.
+        camp = next(s for s in today_pb.tables["aid_sources"] if s.payer == OWN_AID_KEY)
+        camp.payer = NOT_AID
+        cache.invalidate_year(year)
+        return await form_intake.needs_a_look(year)
+
+    await _today(today_pb, after_a_write)
+    calls = _counting(today_pb)
+    season, _ = await form_intake._rows(SEASON_YEAR)  # what the cache stored for the Requests band and the page
+    assert calls == {}, "the rows were not stored"
+    assert season.lines == [], "the stored rows hold camp lines read before the write"

@@ -55,6 +55,7 @@ from api.constants.collections import (
     PERSONS,
 )
 from api.constants.sync_job_writes import sync_writes_any
+from api.services.aid_build_reads import build_scoped_reads
 from bunking.financial_aid.payer import BASE_TERMS_YEAR
 from bunking.logging_config import get_logger
 
@@ -161,7 +162,11 @@ class AidSeasonCache:
 
     async def _run(self, key: _Key, stamp: tuple[int, int], build: Callable[[], Awaitable[Any]]) -> Any:
         try:
-            value = await build()
+            # A fresh read scope (aid_build_reads) for every build: the task is created in its first caller's context,
+            # and a page read's own scope (Today, To place) holds reads taken before any write that cleared this year
+            # since. The stamp guards what was read after the build started; the build must read nothing older.
+            with build_scoped_reads():
+                value = await build()
         finally:
             with self._lock:
                 if self._inflight.get(key) is asyncio.current_task():

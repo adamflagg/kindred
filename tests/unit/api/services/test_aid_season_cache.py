@@ -30,6 +30,7 @@ from api.dependencies import aid_inputs_cache, aid_season_cache
 from api.schemas.financial_aid_decisions import ManualHoldIn
 from api.services import aid_season_cache as layer2
 from api.services import aid_sync_inputs as layer1
+from api.services.aid_build_reads import build_scoped_reads, shared_read
 from api.services.aid_season_cache import (
     AID_SEASON_SYNC_RUN_SERVICES,
     AID_SEASON_SYNC_TABLES,
@@ -1159,3 +1160,25 @@ async def test_the_overnight_ledger_tick_never_uses_the_cache() -> None:
     with patch.object(internal, "FinancialAidDecisionsService", built):
         await internal.run_financial_aid_ledger_ticks(internal.FinancialAidLedgerTicksRun(year=YEAR))
     assert built.call_args.kwargs.get("season_cache") is None
+
+
+@pytest.mark.asyncio
+async def test_a_cached_build_never_reads_from_its_callers_read_scope() -> None:
+    """A page read may open an aid_build_reads scope for its own reads (Today, To place). A shared cache's build is a
+    task the first caller creates, so it would inherit that caller's memo and could store rows read before a write
+    that cleared the year: the build must start from a fresh scope of its own, whoever asks for it first."""
+    cache = AidSeasonCache()
+    rows = ["before the write"]
+
+    async def read() -> list[str]:
+        return list(rows)
+
+    async def build() -> list[str]:
+        return await shared_read(("aid_sources", "scope check"), read)
+
+    with build_scoped_reads():
+        assert await shared_read(("aid_sources", "scope check"), read) == ["before the write"]
+        rows[:] = ["after the write"]  # a staff write lands, and clears the year
+        cache.invalidate_year(YEAR)
+        assert await cache.get_or_build_part(YEAR, date(2027, 5, 1), "rows", build) == ["after the write"]
+    assert await cache.get_or_build_part(YEAR, date(2027, 5, 1), "rows", build) == ["after the write"]  # as stored

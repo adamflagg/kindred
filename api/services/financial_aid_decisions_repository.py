@@ -298,14 +298,14 @@ _RUN_PAGE = 100
 _HOLD_SEASON_FIELDS = "id,request,event,code,note,actor,created"
 # D16b: the aid_change_log entities whose rows say something that prices a request changed. aid_rules is read
 # apart (approved_as_of_each); auto household links are read from their own `updated`, and who pays (a description's
-# decided_at, the season's fund terms' changed_at) from those columns (who-pays spec §5). A grantor's log row stays,
-# as it always counted (its season is the one configured when it was saved).
+# decided_at, the season's fund terms' changed_at) from those columns (who-pays spec §5), never from aid_fund_terms' log
+# rows: a pin logs under the pinned season, so another season's edit would read as this one's. A grantor's log row
+# stays, as it always counted (its season is the one configured when it was saved).
 _SINCE_PLAIN: Final = (
     AID_REQUESTS,
     AID_APPLICATIONS,
     AID_PAYER_SHARES,
     AID_DECISIONS,
-    AID_FUND_TERMS,
     AID_HOLD_EVENTS,
     AID_CANCELLATIONS,
     AID_GRANTORS,
