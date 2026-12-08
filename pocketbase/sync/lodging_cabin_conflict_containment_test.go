@@ -160,3 +160,39 @@ func TestCabinConflict_ReplayAgreesWithTheSyncOnContainment(t *testing.T) {
 		{ccHousehold, 0, lflFC3CMID}: tr.building,
 	})
 }
+
+// An adult who also holds a cabin unrelated to the family's still disagrees.
+func TestCabinConflict_APartlyUnrelatedMergeStillConflicts(t *testing.T) {
+	t.Parallel()
+	app := newSyncTestApp(t)
+	f := seedLikeForLike(t, app)
+	tr := seedContainmentTree(t, app)
+	const mixed = "Containment Lodge Room 1 and Cabin B"
+	addAlias(t, app, mixed, []string{tr.room1, f.unitB}, 0, 0)
+	seedFamilyWithGrandparentAtFC3(t, app, &f, ccRoom1, mixed)
+
+	runLodgingSync(t, app, 2026, false)
+
+	assertOneCabinConflict(t, app, mixed)
+}
+
+// Containment is any depth, and a parent loop already in the data ends the walk.
+func TestUnitContains_DeepAncestorAndLoopGuard(t *testing.T) {
+	t.Parallel()
+	tree := map[string]UnitNode{
+		"camp": {ID: "camp"},
+		"bldg": {ID: "bldg", ParentID: "camp"},
+		"room": {ID: "room", ParentID: "bldg"},
+		"x":    {ID: "x", ParentID: "y"},
+		"y":    {ID: "y", ParentID: "x"},
+	}
+	if !unitContains(tree, "camp", "room") {
+		t.Error("camp should contain room two levels down")
+	}
+	if unitContains(tree, "room", "bldg") {
+		t.Error("a room does not contain its building")
+	}
+	if unitContains(tree, "bldg", "x") {
+		t.Error("looping parents must end the walk without a match")
+	}
+}

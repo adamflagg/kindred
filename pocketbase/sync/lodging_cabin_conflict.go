@@ -15,7 +15,8 @@ import (
 // would only disagree with the card. What the value can still say is that
 // CampMinder holds something different for them than for their family:
 //
-//   - the same cabin as the household's placement at that weekend: nothing to
+//   - the same cabin as the household's placement at that weekend (equal, or one
+//     contains the other in the unit tree -- see sameCabinByContainment): nothing to
 //     write and nothing to raise;
 //   - a different cabin, or no household cabin there at all: a cabin_conflict
 //     queue item, so staff can sort it out in CampMinder.
@@ -37,7 +38,7 @@ const (
 	// The caller writes the value as before.
 	ownCard familyCardOutcome = iota
 	// familyCardCompared: on the family's card, and compared with the family's
-	// placement -- the same cabin, or a cabin_conflict queued. Nothing to write.
+	// placement -- the same cabin (by containment), or a cabin_conflict queued. Nothing to write.
 	familyCardCompared
 	// familyCardUncompared: on the family's card, or possibly so, but not
 	// compared: the string does not resolve, or a read failed. Nothing to write,
@@ -181,9 +182,11 @@ type householdSessionKey struct {
 // rooms are not: containment is the ancestor/descendant relation, never "same
 // parent".
 //
-// A placement is a SET of units (a merge). One set matches the other when every
-// unit of one is the same as, inside, or a container of some unit of the other,
-// in either direction; so a room inside a merged pair of rooms matches the pair.
+// A placement is a SET of units (a merge). They match when EVERY unit the adult
+// holds is the same as, inside, or a container of some unit the family holds, so
+// a room inside the family's merged pair matches the pair. It is deliberately
+// one-directional: an adult who also holds a cabin unrelated to the family's has
+// a disagreement staff should see.
 func (s *LodgingAssignmentsSync) sameCabinByContainment(familyUnits, personUnits []string) (bool, error) {
 	if !unitsChanged(familyUnits, personUnits) {
 		return true, nil
@@ -191,12 +194,14 @@ func (s *LodgingAssignmentsSync) sameCabinByContainment(familyUnits, personUnits
 	if len(familyUnits) == 0 || len(personUnits) == 0 {
 		return false, nil
 	}
-	tree, err := BuildUnitTree(s.App)
-	if err != nil {
-		return false, err
+	if s.unitTree == nil {
+		tree, err := BuildUnitTree(s.App)
+		if err != nil {
+			return false, err
+		}
+		s.unitTree = tree
 	}
-	return unitsAllRelated(tree, personUnits, familyUnits) ||
-		unitsAllRelated(tree, familyUnits, personUnits), nil
+	return unitsAllRelated(s.unitTree, personUnits, familyUnits), nil
 }
 
 // unitsAllRelated reports whether every unit in from is the same as, inside,
