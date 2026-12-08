@@ -228,3 +228,25 @@ def test_the_retired_line_never_splits_one_operations_rows() -> None:
         "retired",
         "aid_payer_shares",
     ]
+
+
+@pytest.mark.parametrize("scope_order", ["earlier_first", "later_first"])
+def test_two_retired_lines_behind_one_operation_keep_their_time_order(scope_order: str) -> None:
+    """Two households retiring inside one operation's span both wait for its rows to end, and still read in the order
+    they retired, whatever order the page's scope lists the households in."""
+    from api.services.financial_aid_household_page import with_retired_lines
+
+    first = _log_line(datetime(2027, 11, 3, 1, tzinfo=UTC), "aid_payer_shares", "op-1")
+    second = _log_line(datetime(2027, 11, 3, 4, tzinfo=UTC), "aid_payer_shares", "op-1")
+    earlier = SimpleNamespace(cm_id=JOHNSON, retired_at="2027-11-03 02:00:00.000Z")
+    later = SimpleNamespace(cm_id=GARCIA, retired_at="2027-11-03 03:00:00.000Z")
+    households = [earlier, later] if scope_order == "earlier_first" else [later, earlier]
+
+    out = with_retired_lines([first, second], households)
+
+    assert [(e.action, e.entity_id) for e in out] == [
+        ("correct", "x"),
+        ("correct", "x"),
+        ("retired", str(JOHNSON)),
+        ("retired", str(GARCIA)),
+    ]
