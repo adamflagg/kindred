@@ -102,7 +102,7 @@ export function useCamperCohorts(
       if (!personCmId || sessionCmId <= 0) return null
 
       const attendees = await pb.collection('attendees').getFullList<AttendeeWithExpands>({
-        filter: `session.cm_id = ${sessionCmId} && year = ${year} && status = "enrolled"`,
+        filter: `session.cm_id = ${sessionCmId} && year = ${year} && status = "enrolled" && retired_at = ""`,
         expand: 'person,session',
       })
 

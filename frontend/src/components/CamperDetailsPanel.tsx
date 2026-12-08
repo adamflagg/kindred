@@ -359,7 +359,7 @@ export default function CamperDetailsPanel({
 
       const sessionTypeFilter = buildSummerSessionTypeFilter()
       const attendees = await pb.collection('attendees').getFullList<AttendeesResponse>({
-        filter: `person_id = ${personId} && year = ${currentYear} && (${sessionTypeFilter})`,
+        filter: `person_id = ${personId} && year = ${currentYear} && retired_at = "" && (${sessionTypeFilter})`,
         expand: 'session',
       })
 

@@ -33,7 +33,7 @@ export async function fetchAttendeesWithPersons(
 > {
   if (sessionIds.length === 0) return []
 
-  const filter = `(${sessionIds.map((id) => `session = "${id}"`).join(' || ')}) && status = "enrolled" && year = ${year}`
+  const filter = `(${sessionIds.map((id) => `session = "${id}"`).join(' || ')}) && status = "enrolled" && year = ${year} && retired_at = ""`
 
   return pb
     .collection<

@@ -65,4 +65,22 @@ describe('SessionList retired sessions', () => {
     expect(options?.filter).not.toContain('retired_at')
     expect(screen.queryByText(/Session 3/)).not.toBeInTheDocument()
   })
+
+  // NG-02: an attendee row the sync retired reads as deleted, so the card's enrolled count skips it.
+  it('counts only live attendee rows on a session card', async () => {
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <MemoryRouter>
+          <SessionList />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+    await waitFor(() =>
+      expect(mockGetFullList.mock.calls.some(([c]) => c === 'attendees')).toBe(true)
+    )
+    const [, options] = mockGetFullList.mock.calls.find(([c]) => c === 'attendees') ?? []
+    expect(options?.filter).toContain('retired_at = ""')
+  })
 })

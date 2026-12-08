@@ -134,6 +134,7 @@ export const mockAttendee = (overrides?: Partial<AttendeesResponse>): AttendeesR
   effective_date: '',
   enrollment_date: '2024-01-01T00:00:00Z',
   last_updated_utc: '',
+  retired_at: '',
   status: AttendeesStatusOptions.enrolled,
   status_id: 1,
   year: 2024,

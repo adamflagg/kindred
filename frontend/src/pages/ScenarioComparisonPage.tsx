@@ -200,6 +200,10 @@ type ChangeFilter = 'all' | 'moved' | 'newly-assigned' | 'newly-unassigned'
  * until a comparison scenario is selected, so no empty-state handling differs
  * between them.
  */
+/** Live enrolled attendees of one session. A row the sync retired (NG-02) reads as deleted. */
+export const ENROLLED_ATTENDEES_FILTER =
+  'session.cm_id = {:sessionCmId} && year = {:year} && status = "enrolled" && retired_at = ""'
+
 export const DEFAULT_VIEW_MODE: ViewMode = 'changes'
 
 /** View-mode tabs, ordered Changes Table first (the default), Split View second. */
@@ -380,10 +384,7 @@ export default function ScenarioComparisonPage() {
     queryKey: queryKeys.enrolledAttendeeCmIds(sessionCmId, currentYear),
     queryFn: async () => {
       const attendees = await pb.collection<AttendeesResponse>('attendees').getFullList({
-        filter: pb.filter(
-          'session.cm_id = {:sessionCmId} && year = {:year} && status = "enrolled"',
-          { sessionCmId, year: currentYear }
-        ),
+        filter: pb.filter(ENROLLED_ATTENDEES_FILTER, { sessionCmId, year: currentYear }),
       })
       return new Set(attendees.map((a) => a.person_id))
     },

@@ -296,6 +296,14 @@ describe('CamperDetailsPanel', () => {
   })
 
   describe('Loading and Error States', () => {
+    it('skips retired attendee rows (NG-02): a retired row reads as deleted', async () => {
+      mockGetFullListPersons.mockResolvedValue([EMMA])
+      render(<CamperDetailsPanel camperId="12345" onClose={mockOnClose} />)
+      await waitFor(() => expect(mockGetFullListAttendees).toHaveBeenCalled())
+      const arg = mockGetFullListAttendees.mock.calls[0]?.[0] as { filter?: string }
+      expect(arg.filter).toContain('&& retired_at = ""')
+    })
+
     it('shows loading spinner while fetching camper data', async () => {
       render(<CamperDetailsPanel camperId="12345" onClose={mockOnClose} />)
 

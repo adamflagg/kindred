@@ -88,6 +88,14 @@ describe('useCamperCohorts', () => {
     expect(result.current.isLoading).toBe(false)
   })
 
+  it('skips retired attendee rows (NG-02): a retired camper is not a cohort peer', async () => {
+    mockGetFullList.mockResolvedValue([])
+    renderHook(() => useCamperCohorts(1000001, 201, 2025), { wrapper: createWrapper() })
+    await waitFor(() => expect(mockGetFullList).toHaveBeenCalled())
+    const arg = mockGetFullList.mock.calls[0]?.[0] as { filter?: string } | undefined
+    expect(arg?.filter).toContain('retired_at = ""')
+  })
+
   it('counts same-session enrolled campers sharing the same normalized_school', async () => {
     // Simulate: current camper (1000001) + 4 others at "Riverside Elementary" + 1 different school
     mockGetFullList.mockResolvedValue([

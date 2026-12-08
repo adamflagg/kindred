@@ -60,7 +60,7 @@ export function useCamperEnrollment(
         ' || '
       )
       const attendees = await pb.collection('attendees').getFullList<AttendeesResponse>({
-        filter: `person_id = ${numericId} && year = ${currentYear} && (${sessionTypeFilter})`,
+        filter: `person_id = ${numericId} && year = ${currentYear} && retired_at = "" && (${sessionTypeFilter})`,
         expand: 'session',
       })
 
