@@ -1,8 +1,10 @@
 /**
  * Analytics › Today › Pace (#3207 PR 8): this season's enrolled camper-sessions by registration day against
  * last year's, from Velocity's own read (its numbers and their meaning are Velocity's). The kit's burn-up
- * grammar (AidBurnUp) for counts: forest line over a light forest area, last year dashed in stone, with
- * the dark-mode ink the shared chart now carries.
+ * grammar (AidBurnUp) for counts: forest line over a light forest area, with the dark-mode ink the shared
+ * chart now carries. PM-9 = A (owner, 2026-12-08): numbers only, no second mark, so last year is not drawn;
+ * it reads as "{year}: N" beside today's count and "{year} final N" under the chart. PM-10 = B: only the
+ * live "still moving" bit is dashed; the today marker is a thin solid rule.
  *
  * PR 8b: last year's line compares what Session fill's total compares (matched sessions plus the embedded
  * sessions folded into them, #15), not Velocity's whole scope, so "{year}: N" reads the total's own figure
@@ -35,7 +37,6 @@ const PAD = { left: 38, right: 8, top: 12, bottom: 20 }
 const FONT = 10.5
 const INK = 'var(--color-muted-foreground)'
 const STRONG = 'var(--color-foreground)'
-const PRIOR = 'var(--color-stone-400)'
 const RULE = 'var(--color-border)'
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const DAY_MS = 86_400_000
@@ -89,18 +90,14 @@ function PaceChart({
   const priorNow = fold ? fold.now : (atDay(prior, priorDay)?.enrolled ?? null)
   const priorFinal = prior.at(-1)?.enrolled ?? null
 
+  // The axis still runs to last year's last day, so today sits where it falls in the season.
   const x0 = Math.min(0, current[0]?.day_offset ?? 0)
   const x1 = Math.max(prior.at(-1)?.day_offset ?? 0, nowDay + 28)
-  // Every drawn value: last year's curve, this year's line to today (the stored count with it) and the
-  // live point. Sized from the live count and last year's final alone, a count that fell after 3 a.m.
-  // clipped the stored point and the line at the top (MR-PAR-09 finding 1).
+  // Every drawn value: this year's line to today (the stored count with it) and the live point. Sized from
+  // the live count alone, a count that fell after 3 a.m. clipped the stored point and the line at the top
+  // (MR-PAR-09 finding 1).
   const top = niceTop(
-    Math.max(
-      ...prior.map((p) => p.enrolled),
-      ...current.filter((p) => p.day_offset <= nowDay).map((p) => p.enrolled),
-      stored,
-      now
-    )
+    Math.max(...current.filter((p) => p.day_offset <= nowDay).map((p) => p.enrolled), stored, now)
   )
   const plotW = W - PAD.left - PAD.right
   const plotH = H - PAD.top - PAD.bottom
@@ -142,7 +139,6 @@ function PaceChart({
   const lineH = FONT + 3
   const ly = Math.min(labelY + 16, y(0) - 18 - liveLines.length * lineH)
   const priorY = ly + 12 + liveLines.length * lineH
-  const finalX = dx > W - PAD.right - 130 ? dx - 6 : W - PAD.right
 
   return (
     <>
@@ -168,21 +164,6 @@ function PaceChart({
             {m.label}
           </text>
         ))}
-        {prior.length > 0 && (
-          <path
-            d={path(prior)}
-            data-line="prior"
-            fill="none"
-            stroke={PRIOR}
-            strokeWidth={1.75}
-            strokeDasharray="4 3"
-          />
-        )}
-        {priorFinal != null && (
-          <text x={finalX} y={y(priorFinal) - 4} textAnchor="end" fontSize={FONT} fill={INK}>
-            {String(priorYear)} final {formatCount(priorFinal)}
-          </text>
-        )}
         <path d={area} className="fill-forest-300 dark:fill-forest-500" fillOpacity={0.3} />
         <path
           d={line}
@@ -191,16 +172,6 @@ function PaceChart({
           className="stroke-forest-700 dark:stroke-forest-400"
           strokeWidth={2.5}
         />
-        {priorNow != null && (
-          <circle
-            cx={dx}
-            cy={y(priorNow)}
-            r={2.5}
-            fill="var(--color-card)"
-            stroke={PRIOR}
-            strokeWidth={1.5}
-          />
-        )}
         <line
           x1={dx}
           x2={dx}
@@ -209,7 +180,6 @@ function PaceChart({
           stroke={STRONG}
           strokeOpacity={0.35}
           strokeWidth={1}
-          strokeDasharray="2 2"
         />
         {live ? (
           <>
@@ -276,10 +246,11 @@ function PaceChart({
           <i className="bg-forest-700 dark:bg-forest-400 mr-1 inline-block h-[3px] w-3.5 rounded-sm align-middle" />
           {String(year)}
         </span>
-        <span className="whitespace-nowrap">
-          <i className="mr-1 inline-block w-3.5 border-t-2 border-dashed border-stone-400 align-middle" />
-          {String(priorYear)}, same registration day
-        </span>
+        {priorFinal != null && (
+          <span className="whitespace-nowrap">
+            {String(priorYear)} final {formatCount(priorFinal)}
+          </span>
+        )}
       </div>
     </>
   )

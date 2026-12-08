@@ -69,33 +69,3 @@ export function RetentionCompareHeader({ compare }: { compare: RetentionCompareV
     </span>
   )
 }
-
-/** Names this year's bars (or line) and last year's mark (or dashed line). */
-export function RetentionCompareLegend({
-  compare,
-  kind = 'bar',
-}: {
-  compare: RetentionCompareView
-  kind?: 'bar' | 'line'
-}) {
-  return (
-    <div className="text-muted-foreground mt-2 flex flex-wrap justify-center gap-4 text-xs">
-      <span className="flex items-center gap-1.5">
-        {kind === 'bar' ? (
-          <span className="bg-muted-foreground/50 inline-block h-3 w-2.5 rounded-t-sm" />
-        ) : (
-          <span className="inline-block h-0.5 w-4 bg-[hsl(160,100%,35%)]" />
-        )}
-        <span>{compare.nowLegend}</span>
-      </span>
-      <span className="flex items-center gap-1.5">
-        {kind === 'bar' ? (
-          <span className="bg-foreground inline-block h-0.5 w-3.5" />
-        ) : (
-          <span className="border-muted-foreground inline-block w-4 border-t-2 border-dashed" />
-        )}
-        <span>{compare.priorLegend}</span>
-      </span>
-    </div>
-  )
-}

@@ -32,7 +32,8 @@ import {
 } from '../../utils/retentionCompare'
 import { DELTA_INK } from '../../utils/deltaTokens'
 import { PRIORITY_DAY_PENDING } from '../../utils/priorityDay'
-import { RetentionCompareHeader, RetentionCompareLegend } from './RetentionChange'
+import { RetentionCompareHeader } from './RetentionChange'
+import { FIFTY_PERCENT_LINE } from './retentionLineData'
 import { describeRowChange } from '../../utils/retentionCompare'
 
 interface RetentionRateLineChartProps {
@@ -42,8 +43,8 @@ interface RetentionRateLineChartProps {
   tooltipLabelPrefix?: string
   onDotClick?: (item: RetentionRateBarItem) => void
   /**
-   * Compare with last year (#3207 PR 11): each item carries `priorRate`; last year draws as a grey
-   * dashed line and each point's change sits under its rate.
+   * Compare with last year (#3207 PR 11): each item carries `priorRate`, and each point's change sits
+   * under its rate. PM-9 = A (owner, 2026-12-08): numbers only, so last year is not drawn as a line.
    */
   compare?: RetentionCompareView | undefined
 }
@@ -57,8 +58,6 @@ interface ChartItem {
   /** Last year's rate, in percent; null where last year had no such row. */
   prior: number | null
 }
-
-const PRIOR_STROKE = 'hsl(var(--muted-foreground))'
 
 /** The change under a point's rate, as on the bar charts' faces: "▲ +2.2", a small row muted "+6.1 · 18". */
 function changeLabel(
@@ -172,7 +171,6 @@ export function RetentionRateLineChart({
                 <RetentionCompareHeader compare={compare} />
               </span>
             ),
-            footer: <RetentionCompareLegend compare={compare} kind="line" />,
           }
         : {})}
     >
@@ -186,20 +184,7 @@ export function RetentionRateLineChart({
           <XAxis hide height={0} dataKey="name" />
           <YAxis hide width={0} domain={[0, 100]} ticks={ticks} />
           <Tooltip content={<CustomTooltip />} />
-          <ReferenceLine y={50} stroke="hsl(var(--muted-foreground))" strokeDasharray="3 3" />
-          {compare && (
-            <Line<ChartItem>
-              type="monotone"
-              dataKey="prior"
-              stroke={PRIOR_STROKE}
-              strokeWidth={1.5}
-              strokeDasharray="5 4"
-              dot={{ r: 3, fill: 'hsl(var(--card))', stroke: PRIOR_STROKE, strokeWidth: 1.5 }}
-              activeDot={false}
-              isAnimationActive={false}
-              connectNulls
-            />
-          )}
+          <ReferenceLine y={50} {...FIFTY_PERCENT_LINE} />
           <Line<ChartItem>
             type="monotone"
             dataKey="rate"

@@ -97,7 +97,6 @@ describe('CssVerticalRetentionBarChart compare (#3207 PR 11)', () => {
     noteN: 1,
     label: 'vs same point last year',
     pending: false,
-    nowLegend: '2026 so far',
     priorLegend: '2025 at this registration day',
     priorYear: 2025,
   } as const
@@ -119,7 +118,9 @@ describe('CssVerticalRetentionBarChart compare (#3207 PR 11)', () => {
     { name: 'New', retentionRate: 0.5, baseCount: 40, returnedCount: 20, priorRate: null },
   ]
 
-  it('heads the chart with the basis, marks last year on each bar and shows each change', () => {
+  // PM-9 = A (owner, 2026-12-08): numbers only, no second mark on charts. The change figures stay; the
+  // last-year tick and its legend go.
+  it('heads the chart with the basis and shows each change, with no last-year mark or legend', () => {
     const { container } = render(
       <CssVerticalRetentionBarChart
         data={rows}
@@ -132,9 +133,9 @@ describe('CssVerticalRetentionBarChart compare (#3207 PR 11)', () => {
     expect(screen.getByText('▲ +2.2')).toBeInTheDocument()
     // the small row keeps its change, muted, with its count (the chart face shows no base)
     expect(screen.getByText('+6.1 · 18')).toBeInTheDocument()
-    expect(container.querySelectorAll('[data-prior-tick]')).toHaveLength(2)
-    expect(screen.getByText('2026 so far')).toBeInTheDocument()
-    expect(screen.getByText('2025 at this registration day')).toBeInTheDocument()
+    expect(container.querySelectorAll('[data-prior-tick]')).toHaveLength(0)
+    expect(screen.queryByText('2026 so far')).not.toBeInTheDocument()
+    expect(screen.queryByText('2025 at this registration day')).not.toBeInTheDocument()
   })
 
   it('is as before without a compare', () => {

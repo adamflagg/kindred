@@ -10,7 +10,6 @@ import {
   GENDER_FIELD_LABEL,
   GENDER_IDENTITY_GROUPS,
   genderDisplayName,
-  genderHatched,
   genderIdentityColor,
 } from '../camperships/kit/genderIdentity'
 
@@ -27,9 +26,8 @@ export interface VelocityGenderSeries {
   /** The curve's `gender`: M / F, or an identity group. */
   readonly gender: string
   readonly label: string
+  /** Every line is solid and told apart by this colour: a dash means an earlier year (PM-10 B). */
   readonly color: string
-  /** Another identity folds several identities: a dashed line, as on Trends. */
-  readonly dashed: boolean
 }
 
 const FIELD_SERIES: readonly VelocityGenderSeries[] = (['M', 'F'] as const).map((gender) => ({
@@ -37,7 +35,6 @@ const FIELD_SERIES: readonly VelocityGenderSeries[] = (['M', 'F'] as const).map(
   gender,
   label: GENDER_FIELD_LABEL[gender] ?? gender,
   color: genderIdentityColor(gender),
-  dashed: false,
 }))
 
 function groupKey(group: string): string {
@@ -57,7 +54,6 @@ export function velocityGenderSeries(
     gender: group,
     label: genderDisplayName(group),
     color: genderIdentityColor(group),
-    dashed: genderHatched(group),
   }))
 }
 

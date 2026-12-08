@@ -1,10 +1,11 @@
 /**
- * Trends' retention line (#3207 PR 11, ruling #89): labelled by the year campers returned into;
- * while registration is live a dashed line holds each year at the same day of its own
- * registration, ending at the live year, which is not drawn on the solid finals line.
+ * Trends' retention line (#3207 PR 11): labelled by the year campers returned into. While registration
+ * is live the live year is not drawn on the solid finals line; PM-9 = A replaced ruling #89's dashed
+ * same-day line with one live point and its change figure.
  */
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import type { ReactNode } from 'react'
 import { RetentionRateLine } from './RetentionRateLine'
 import { retentionLineData } from './retentionLineData'
 import type { RetentionTrendYear } from '../../types/metrics'
@@ -20,6 +21,34 @@ const t = (from: number, rate: number, samePoint: number | null = null): Retenti
   same_point_rate: samePoint,
 })
 
+vi.mock('recharts', () => {
+  const Pass = ({ children }: { children?: ReactNode }) => <div>{children}</div>
+  return {
+    LineChart: Pass,
+    ResponsiveContainer: Pass,
+    Line: ({ dataKey, strokeDasharray }: { dataKey: string; strokeDasharray?: string }) => (
+      <div data-line={dataKey} data-dash={strokeDasharray ?? ''} />
+    ),
+    ReferenceLine: ({
+      y,
+      strokeDasharray,
+      label,
+    }: {
+      y?: number
+      strokeDasharray?: string
+      label?: { value?: string }
+    }) => <div data-ref={y} data-dash={strokeDasharray ?? ''} data-label={label?.value ?? ''} />,
+    LabelList: () => null,
+    XAxis: () => null,
+    YAxis: () => null,
+    CartesianGrid: () => null,
+    Tooltip: () => null,
+  }
+})
+
+const lines = (c: HTMLElement) =>
+  [...c.querySelectorAll('[data-line]')].map((el) => el.getAttribute('data-line'))
+
 const LIVE = [t(2023, 0.697, 0.619), t(2024, 0.706, 0.627), t(2025, 0.655, 0.655)]
 
 describe('retentionLineData', () => {
@@ -29,34 +58,50 @@ describe('retentionLineData', () => {
     expect(rows.map((r) => r.samePoint)).toEqual([null, null])
   })
 
-  it('while live, keeps the live year off the finals line and puts every year on the dashed one', () => {
+  it('while live, keeps the live year off the finals line and keeps each same-day rate for the tooltip', () => {
     const rows = retentionLineData(LIVE, true)
     expect(rows.map((r) => r.name)).toEqual(['2024', '2025', '2026 so far'])
     expect(rows.at(-1)!.retentionRate).toBeNull()
+    // the live year alone is drawn, as its own point (PM-9 A)
+    expect(rows.map((r) => r.live)).toEqual([null, null, expect.closeTo(65.5, 5)])
     expect(rows.map((r) => r.samePoint)).toEqual(
       [61.9, 62.7, 65.5].map((v) => expect.closeTo(v, 5))
     )
   })
 })
 
+// PM-9 = A (owner, 2026-12-08): numbers only, no second mark. While live, the dashed same-day line goes; the
+// live year is one hollow point with its rate and its change against last year at the same registration day.
+// PM-10 = B: the 50% line is solid, faint and labelled.
 describe('RetentionRateLine legend and note', () => {
-  it('names both lines and numbers the dashed one while live', () => {
+  it('while live, draws the finals and the live point only, with its change named in the legend', () => {
     const { container } = render(
       <RetentionRateLine
         data={LIVE}
         samePoint={{ asOf: '2025-10-16', noteN: 6, throughNextDay: false }}
       />
     )
+    expect(lines(container)).toEqual(['retentionRate', 'live'])
     expect(screen.getByText('Final, end of each season')).toBeInTheDocument()
-    expect(container).toHaveTextContent('dashed: each year at Oct 16 of its own registration6')
-    expect(
-      screen.getByText(/Each year as it stood at Oct 16 of its own registration/)
-    ).toBeInTheDocument()
+    expect(container).not.toHaveTextContent(/dashed/)
+    // 2026 so far 65.5% against 2025 at Oct 16 62.7%
+    expect(container).toHaveTextContent(
+      '2026 so far: ▲ +2.8 vs 2025 at Oct 16 of its registration6'
+    )
+    expect(screen.getByText(/2026 so far is today's count/)).toBeInTheDocument()
   })
 
-  it('has no dashed line once registration is over', () => {
-    render(<RetentionRateLine data={[t(2024, 0.706), t(2025, 0.712)]} />)
-    expect(screen.queryByText(/dashed/)).not.toBeInTheDocument()
+  it('has no live point once registration is over', () => {
+    const { container } = render(<RetentionRateLine data={[t(2024, 0.706), t(2025, 0.712)]} />)
+    expect(lines(container)).toEqual(['retentionRate'])
+    expect(screen.queryByText(/so far/)).not.toBeInTheDocument()
+  })
+
+  it('draws the 50% line solid and labelled', () => {
+    const { container } = render(<RetentionRateLine data={[t(2024, 0.706), t(2025, 0.712)]} />)
+    const fifty = container.querySelector('[data-ref="50"]')!
+    expect(fifty.getAttribute('data-dash')).toBe('')
+    expect(fifty.getAttribute('data-label')).toBe('50%')
   })
 })
 

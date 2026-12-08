@@ -5,7 +5,7 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { RetentionChange, RetentionCompareHeader, RetentionCompareLegend } from './RetentionChange'
+import { RetentionChange, RetentionCompareHeader } from './RetentionChange'
 import { describeRowChange, retentionCompareView } from '../../utils/retentionCompare'
 import type { RetentionBasis } from '../../utils/retentionCompare'
 
@@ -27,14 +27,16 @@ const live = retentionCompareView(liveBasis, 2026)
 const final = retentionCompareView(finalBasis, 2026)
 
 describe('retentionCompareView', () => {
-  it('names both series while live and after', () => {
+  // PM-9 = A: no chart names last year as a series any more, so the view carries only last year's words
+  // (the tooltip's "+6.1 pts vs 2025 at this registration day").
+  it("names last year's basis while live and after", () => {
     expect(live).toMatchObject({
       live: true,
       noteN: 1,
-      nowLegend: '2026 so far',
       priorLegend: '2025 at this registration day',
     })
-    expect(final).toMatchObject({ live: false, nowLegend: '2026 final', priorLegend: '2025 final' })
+    expect(final).toMatchObject({ live: false, priorLegend: '2025 final' })
+    expect(live).not.toHaveProperty('nowLegend')
   })
 })
 
@@ -124,11 +126,5 @@ describe('header and legend', () => {
   it("after registration heads it vs last year's final", () => {
     const { container } = render(<RetentionCompareHeader compare={final} />)
     expect(container).toHaveTextContent("Change vs last year's final1")
-  })
-
-  it('names both series', () => {
-    render(<RetentionCompareLegend compare={live} />)
-    expect(screen.getByText('2026 so far')).toBeInTheDocument()
-    expect(screen.getByText('2025 at this registration day')).toBeInTheDocument()
   })
 })

@@ -5,9 +5,9 @@
  * per group, a visible line saying how the lines are built, what Another identity holds, and ruling 58's
  * Gender field count (numbered, with its page-foot note; nothing at 0). By Session follows the same columns.
  */
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
 
 import VelocityPage from './VelocityPage'
@@ -90,6 +90,7 @@ const state = {
   data: response('field'),
   splitByGender: true,
   genderBasis: 'field' as 'field' | 'identity',
+  priors: [] as number[],
 }
 
 vi.mock('../../../hooks/useCurrentYear', () => ({
@@ -108,7 +109,7 @@ vi.mock('../../../hooks/useVelocityControls', () => ({
     splitByGender: state.splitByGender,
     genderBasis: state.genderBasis,
     setGenderBasis: vi.fn(),
-    selectedPriorYears: [],
+    selectedPriorYears: state.priors,
     priorYearOptions: [],
     togglePriorYear: vi.fn(),
     handleGenderToggle: vi.fn(),
@@ -135,15 +136,39 @@ vi.mock('recharts', () => {
   return {
     LineChart: Pass,
     ResponsiveContainer: Pass,
-    Line: ({ dataKey, name }: { dataKey: string; name: string }) => (
-      <div data-line={dataKey}>{name}</div>
+    Line: ({
+      dataKey,
+      name,
+      strokeDasharray,
+    }: {
+      dataKey: string
+      name: string
+      strokeDasharray?: string
+    }) => (
+      <div data-line={dataKey} data-dash={strokeDasharray ?? ''}>
+        {name}
+      </div>
     ),
     XAxis: () => null,
     YAxis: () => null,
     CartesianGrid: () => null,
     Tooltip: () => null,
     Legend: () => null,
-    ReferenceLine: () => null,
+    // The TODAY line carries its label; the live segment its two ends; a phase line neither
+    ReferenceLine: ({
+      label,
+      segment,
+      strokeDasharray,
+    }: {
+      label?: { value?: string }
+      segment?: unknown
+      strokeDasharray?: string
+    }) => (
+      <div
+        data-ref={label?.value ?? (segment ? 'live' : 'phase')}
+        data-dash={strokeDasharray ?? ''}
+      />
+    ),
     ReferenceArea: () => null,
     ReferenceDot: () => null,
     Brush: () => null,
@@ -242,5 +267,71 @@ describe.each([
     show()
     expect(screen.queryByRole('group', { name: 'Gender' })).toBeNull()
     expect(screen.queryByText(/Boys and Girls here are the Gender field/)).toBeNull()
+  })
+})
+
+// PM-10 = B (owner, 2026-12-08): a dash means "not this season's final number": an earlier year, or the live
+// "still moving" bit. Every other line is solid: TODAY, the phase lines, this year's Cancelled, Another identity.
+describe.each([
+  ['Velocity', () => <VelocityPage />, true],
+  ['Cancellation Velocity', () => <CancellationVelocityPage />, false],
+] as const)('%s › what a dash means (PM-10 B)', (_page, Page, hasDelta) => {
+  const dash = (selector: string) =>
+    [...document.querySelectorAll(selector)].map((el) => [
+      el.getAttribute('data-line') ?? el.getAttribute('data-ref'),
+      el.getAttribute('data-dash'),
+    ])
+
+  beforeEach(() => {
+    state.splitByGender = true
+    state.genderBasis = 'identity'
+    state.priors = [2025]
+    state.data = {
+      ...response('identity'),
+      today_day_offset: 20,
+      phase_markers: [
+        { phase: 'priority', date: '2026-01-05', label: 'Priority Registration', week_number: 1 },
+      ],
+    }
+  })
+  afterEach(() => {
+    state.priors = []
+  })
+
+  function expectOnlyEarlierYearsDashed(delta: boolean) {
+    const all = dash('[data-line], [data-ref]')
+    const thisSeason = all.filter(
+      ([key]) => key != null && !key.endsWith('_2025') && key !== 'live'
+    )
+    const earlier = all.filter(([key]) => key?.endsWith('_2025') === true)
+    expect(earlier.length).toBeGreaterThan(0)
+    expect(earlier.every(([, d]) => d !== '')).toBe(true)
+    expect(thisSeason.map(([key]) => key)).toContain('TODAY')
+    expect(thisSeason.some(([key]) => key?.includes('another_identity'))).toBe(true)
+    if (delta) expect(thisSeason.map(([key]) => key)).toContain('weekly_cancelled_girl_woman')
+    expect(thisSeason.filter(([, d]) => d !== '')).toEqual([])
+  }
+
+  function expectPhaseLinesSolid() {
+    const phases = dash('[data-ref="phase"]')
+    expect(phases.length).toBeGreaterThan(0)
+    expect(phases.filter(([, d]) => d !== '')).toEqual([])
+  }
+
+  it('draws this season and TODAY solid, every earlier year dashed', () => {
+    render(
+      <MemoryRouter>
+        <Page />
+      </MemoryRouter>
+    )
+    expectOnlyEarlierYearsDashed(false)
+    if (!hasDelta) {
+      // Cancellations falls back to the weekly chart (no daily points here), which draws the phase lines
+      expectPhaseLinesSolid()
+      return
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Weekly Delta' }))
+    expectOnlyEarlierYearsDashed(true)
+    expectPhaseLinesSolid()
   })
 })

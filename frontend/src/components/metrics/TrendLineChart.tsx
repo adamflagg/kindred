@@ -23,7 +23,6 @@ import { formatLabelListValue, formatLabelListPercent } from '../../utils/chartF
 import {
   GENDER_IDENTITY_GROUPS,
   genderDisplayName,
-  genderHatched,
   genderIdentityColor,
 } from '../camperships/kit/genderIdentity'
 import { groupCounts } from './genderNotes'
@@ -149,7 +148,6 @@ export function TrendLineChart({
             ? genderLines.map((group) => ({
                 label: genderDisplayName(group),
                 color: genderIdentityColor(group),
-                ...(genderHatched(group) ? { hatch: true } : {}),
               }))
             : [{ label: 'Cancellation Rate', color: COLORS.cancellation_rate }],
     [metric, genderLines]
@@ -302,7 +300,6 @@ export function TrendLineChart({
                 stroke={color}
                 strokeWidth={2}
                 strokeLinecap="round"
-                {...(genderHatched(group) ? { strokeDasharray: '5 3' } : {})}
                 dot={{ fill: color, strokeWidth: 2 }}
                 activeDot={{ r: 6 }}
               >

@@ -45,9 +45,9 @@ describe('velocityGenderSeries', () => {
     const series = velocityGenderSeries(
       response({ gender_basis: 'field', by_gender: [curve('M'), curve('F')] })
     )
-    expect(series.map((s) => [s.key, s.gender, s.label, s.color, s.dashed])).toEqual([
-      ['boys', 'M', 'Boys', GENDER_BOY_MAN, false],
-      ['girls', 'F', 'Girls', GENDER_GIRL_WOMAN, false],
+    expect(series.map((s) => [s.key, s.gender, s.label, s.color])).toEqual([
+      ['boys', 'M', 'Boys', GENDER_BOY_MAN],
+      ['girls', 'F', 'Girls', GENDER_GIRL_WOMAN],
     ])
   })
 
@@ -72,7 +72,10 @@ describe('velocityGenderSeries', () => {
       ['another_identity', 'Another identity'],
       ['no_answer', 'No answer'],
     ])
-    expect(series[2]).toMatchObject({ color: GENDER_ANOTHER_IDENTITY, dashed: true })
+    // PM-10 = B (owner, 2026-12-08): a dash means "not this season's final number"; Another identity is a
+    // solid line told apart by its colour, so a series carries no dash at all
+    expect(series[2]).toEqual(expect.objectContaining({ color: GENDER_ANOTHER_IDENTITY }))
+    expect(series.every((s) => !('dashed' in s))).toBe(true)
   })
 })
 
