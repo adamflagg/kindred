@@ -1,277 +1,512 @@
 /**
- * Money › Funders' model (owner 10-08; mock q2): the registry of CampMinder descriptions and the
- * grantor directory merged into one flat list grouped by who pays. Camp first, then each active
- * funder A to Z with its descriptions under it, then "No funder yet" (an outside or unclassified
- * description with no funder, or one the directory doesn't know). A retired funder's descriptions stay
- * with it, hidden while it is. Pure: the screen draws what this builds.
+ * Money › Funders' model (who-pays spec §5, §9; the approved mock `money-funders-reorg.html`): every CampMinder line
+ * grouped by who pays it. Needs a decision first (undecided lines, and outside funds with no reporting group), then
+ * the camp's own aid, the outside funders A–Z, Not aid, and the archived funds when shown. A fund's reporting group,
+ * label and pays-last are its terms for the season shown; its lines follow them. Pure: the screen draws what this
+ * builds. The camp's name comes from branding, never from code.
  */
-import type { ApiAidGrantor, ApiAidSourceRow } from '../../../types/api-types'
+import { getCampNameShort } from '../../../config/branding'
+import type {
+  ApiAidFund,
+  ApiAidFundTerms,
+  ApiAidFundTermsIn,
+  ApiAidSourceRow,
+} from '../../../types/api-types'
 import { aidCsvFilename } from '../kit/csv'
-import { CANTEEN_WORDS, isRetired, seasonAmount, seasonCount } from '../grants/grantorModel'
-import { familyWordsOf, isUnclassified } from './sourcesModel'
+import type { AidPickerOption } from '../kit/pickerWords'
+import { familyRank, programLabel } from '../requests/programLabel'
 
-export type FundersShow = 'all' | 'needs-group' | 'no-funder'
+/** The payer that is never counted (the server reserves the key). */
+export const NOT_AID = 'not_aid'
 
-/** `?show=`. */
-export function parseFundersShow(raw: string | null): FundersShow {
-  if (raw === 'needs-group') return 'needs-group'
-  return raw === 'no-funder' ? 'no-funder' : 'all'
+export type FundersFilter = 'all' | 'decide'
+
+/** `?show=`: anything but `decide` is All. */
+export function parseFundersFilter(raw: string | null): FundersFilter {
+  return raw === 'decide' ? 'decide' : 'all'
 }
 
-export const CAMP_ID = 'group:camp'
-export const NONE_ID = 'group:none'
-export const funderId = (key: string) => `funder:${key}`
-
-/** `?funder=<key>` opens a funder's header; a group header or an empty row keeps its own id. */
-export const funderParamOfId = (id: string) => (id.startsWith('funder:') ? id.slice(7) : id)
-export const funderIdOfParam = (param: string) =>
-  param.startsWith('group:') ? param : funderId(param)
-
-export interface FunderHeader {
-  readonly kind: 'funder'
-  readonly id: string
-  /** Camp, an outside funder, or the "No funder yet" group. */
-  readonly tone: 'camp' | 'funder' | 'none'
-  readonly name: string
-  /** The grantor behind an outside funder's header. */
-  readonly grantor: ApiAidGrantor | null
-  readonly descriptions: readonly ApiAidSourceRow[]
-  readonly lines: number | null
-  readonly amount: number | null
-  readonly retired: boolean
+/** What the screen holds open: archived funds shown, funds whose every line is shown, Not aid opened. */
+export interface FundersView {
+  readonly showArchived?: boolean
+  /** Fund keys showing every line (the screen adds the fund it has open). */
+  readonly expanded?: ReadonlySet<string>
+  readonly notAidOpen?: boolean
 }
-export interface FunderDescription {
-  readonly kind: 'description'
+
+export interface NeedsDecisionHead {
+  readonly kind: 'needs-decision-head'
+  readonly id: 'decide'
+  /** Undecided line names (search applied). */
+  readonly undecided: number
+  /** Live outside funds with no reporting group. */
+  readonly needsGroup: number
+  readonly lines: number
+  readonly amount: number
+  readonly words: string
+  readonly meta: string
+}
+
+export interface FundersLine {
+  readonly kind: 'line'
   readonly id: string
   readonly source: ApiAidSourceRow
-  readonly funderId: string
-  readonly funderName: string
+  /** The fund it sits under; null under Needs a decision or Not aid. */
+  readonly fundKey: string | null
 }
-/** The muted line under a funder no CampMinder description sits under yet. */
-export interface FunderEmpty {
-  readonly kind: 'empty'
-  readonly id: string
-  readonly funderId: string
-  readonly funderName: string
-}
-export type FunderRow = FunderHeader | FunderDescription | FunderEmpty
 
-export interface FunderCounts {
-  readonly funders: number
-  readonly descriptions: number
-  readonly noFunder: number
+export interface FundersCaption {
+  readonly kind: 'caption'
+  readonly id: string
+  readonly section: 'own' | 'outside' | 'not-aid'
+  readonly title: string
+  readonly meta: string
 }
+
+export interface FundersFund {
+  readonly kind: 'fund'
+  readonly id: string
+  readonly fund: ApiAidFund
+  /** The season's terms; null when the read sent none for this season. */
+  readonly terms: ApiAidFundTerms | null
+  readonly side: 'camp' | 'outside'
+  readonly archived: boolean
+  /** How many line names it pays (search not applied). */
+  readonly lineNames: number
+  readonly lines: number
+  readonly amount: number
+  readonly paysLast: boolean
+  readonly incentive: boolean
+  /** An outside fund with no reporting group: the screen draws "Needs a group". */
+  readonly needsGroup: boolean
+  /** "each request's program" (by request), the group's label, or "" with none. */
+  readonly groupWords: string
+  readonly labelWords: 'Incentive' | 'Need-based'
+  /** "5 line names · pays last · archived". */
+  readonly meta: string
+}
+
+export interface FundersMore {
+  readonly kind: 'more'
+  readonly id: string
+  readonly fundKey: string
+  readonly hidden: number
+  readonly lines: number
+  readonly amount: number
+  readonly words: string
+}
+
+export interface NotAidHead {
+  readonly kind: 'not-aid-head'
+  readonly id: 'not-aid'
+  readonly count: number
+  readonly words: string
+}
+
+export interface ArchivedCaption {
+  readonly kind: 'archived-caption'
+  readonly id: 'caption:archived'
+  readonly title: string
+  readonly meta: string
+}
+
+export type FundersRow =
+  | NeedsDecisionHead
+  | FundersLine
+  | FundersCaption
+  | FundersFund
+  | FundersMore
+  | NotAidHead
+  | ArchivedCaption
 
 const plural = (n: number, one: string, many = `${one}s`) => `${String(n)} ${n === 1 ? one : many}`
 
-/**
- * The switcher's choices (design-language §18; money-funders.html): short words with the counts inside,
- * the long words in each title. Ruling H's "1 with lines this season" sits in Needs a group's title.
- */
-export function switcherOptions(
-  c: FunderCounts,
-  sources: readonly ApiAidSourceRow[]
-): Array<{ value: FundersShow; label: string; count: number; title: string }> {
-  const needs = sources.filter((r) => r.needs_group === true)
-  const live = needs.filter((r) => (r.lines ?? 0) > 0)
-  const allWords = `All ${plural(c.funders, 'funder')} · ${plural(c.descriptions, 'description')}`
+const camp = () => getCampNameShort()
+
+const linesOf = (s: ApiAidSourceRow) => s.lines ?? 0
+const amountOf = (s: ApiAidSourceRow) => s.amount ?? 0
+const sumLines = (rows: readonly ApiAidSourceRow[]) => rows.reduce((a, s) => a + linesOf(s), 0)
+const sumAmount = (rows: readonly ApiAidSourceRow[]) => rows.reduce((a, s) => a + amountOf(s), 0)
+
+/** The terms a funds read carries (`FundsResponse`), for `fundersRows` and `whoPaysOptions`. */
+export function fundTermsOf(funds: readonly ApiAidFund[]): ApiAidFundTerms[] {
+  return funds.flatMap((f) => (f.terms == null ? [] : [f.terms]))
+}
+
+/** Each fund's terms for `year`: a row read for another season is not this season's. */
+function termsFor(terms: readonly ApiAidFundTerms[], year: number): Map<string, ApiAidFundTerms> {
+  return new Map(terms.filter((t) => t.year === year).map((t) => [t.fund_key, t] as const))
+}
+
+export const isArchived = (fund: ApiAidFund) => fund.retired_at !== ''
+
+/** A fund with no terms this season sits with the outside funds, asking for nothing. */
+const sideOf = (terms: ApiAidFundTerms | undefined) => terms?.side ?? 'outside'
+
+const byName = (a: ApiAidFund, b: ApiAidFund) => a.name.localeCompare(b.name)
+
+/** The camp's funds: the by-request one (its own aid) first, then A–Z. */
+function campOrder(t: Map<string, ApiAidFundTerms>) {
+  return (a: ApiAidFund, b: ApiAidFund) =>
+    Number(t.get(b.key)?.by_request === true) - Number(t.get(a.key)?.by_request === true) ||
+    byName(a, b)
+}
+
+/** A live outside fund with no reporting group (the server's `needs_group`). */
+const fundNeedsGroup = (fund: ApiAidFund, t: ApiAidFundTerms | undefined) =>
+  !isArchived(fund) && t?.side === 'outside' && t.needs_group
+
+export interface FundersCounts {
+  /** Live funds (the All count). */
+  readonly funds: number
+  readonly archived: number
+  readonly undecided: number
+  readonly needsGroup: number
+  /** Undecided lines plus live outside funds with no group. */
+  readonly needsDecision: number
+}
+
+export function fundersCounts(
+  sources: readonly ApiAidSourceRow[],
+  funds: readonly ApiAidFund[],
+  terms: readonly ApiAidFundTerms[],
+  year: number
+): FundersCounts {
+  const t = termsFor(terms, year)
+  const undecided = sources.filter((s) => s.side === 'undecided').length
+  const needsGroup = funds.filter((f) => fundNeedsGroup(f, t.get(f.key))).length
+  const archived = funds.filter(isArchived).length
+  return {
+    funds: funds.length - archived,
+    archived,
+    undecided,
+    needsGroup,
+    needsDecision: undecided + needsGroup,
+  }
+}
+
+/** The switcher (design-language §18): short words with the counts inside, the long words in each title. */
+export function fundersSwitcher(
+  c: FundersCounts
+): Array<{ value: FundersFilter; label: string; count: number; title: string }> {
   return [
-    // No funder yet but descriptions to show: a bare 0 would sit over a table of rows, so the count is the
-    // descriptions it shows (the title says which).
-    c.funders === 0 && c.descriptions > 0
-      ? { value: 'all', label: 'All', count: c.descriptions, title: allWords }
-      : { value: 'all', label: 'All', count: c.funders, title: allWords },
+    { value: 'all', label: 'All', count: c.funds, title: plural(c.funds, 'funder') },
     {
-      value: 'needs-group',
-      label: 'Needs a group',
-      count: needs.length,
-      title: `${plural(needs.length, 'outside source')} with no group · ${String(live.length)} with lines this season`,
-    },
-    {
-      value: 'no-funder',
-      label: 'No funder yet',
-      count: c.noFunder,
-      title: `${plural(c.noFunder, 'description')} no funder claims yet`,
+      value: 'decide',
+      label: 'Needs a decision',
+      count: c.needsDecision,
+      title: `${plural(c.undecided, 'line')} to decide · ${plural(c.needsGroup, 'funder')} with no group`,
     },
   ]
 }
 
-function sum(
-  rows: readonly ApiAidSourceRow[],
-  pick: (r: ApiAidSourceRow) => number | null | undefined
-) {
-  const values = rows.map(pick).filter((v): v is number => typeof v === 'number')
-  return values.length === 0 ? null : values.reduce((a, b) => a + b, 0)
+function groupWordsOf(t: ApiAidFundTerms | undefined): string {
+  if (t === undefined) return ''
+  if (t.by_request) return "each request's program"
+  return t.reporting_group_label
 }
 
-export function buildFunders({
-  sources,
-  grantors,
-  show,
-  showRetired,
-}: {
-  readonly sources: readonly ApiAidSourceRow[]
-  readonly grantors: readonly ApiAidGrantor[]
-  readonly show: FundersShow
-  readonly showRetired: boolean
-}): { rows: FunderRow[]; counts: FunderCounts } {
-  const sorted = [...grantors].sort((a, b) => a.name.localeCompare(b.name))
-  const visible = sorted.filter((g) => showRetired || !isRetired(g))
-  // A description belongs to its funder retired or not: only an empty or unknown key is "No funder yet".
-  const byKey = new Map(sorted.map((g) => [g.key, g] as const))
-  const camp = sources.filter((s) => s.funder_type === 'camp')
-  const under = new Map<string, ApiAidSourceRow[]>()
-  const none: ApiAidSourceRow[] = []
-  // A retired funder's descriptions hide with it, so they stay out of every funder-count below.
-  const hiddenWithFunder = (g: ApiAidGrantor) => !showRetired && isRetired(g)
-  for (const s of sources) {
-    if (s.funder_type === 'camp') continue
-    const grantor = byKey.get(s.grantor_key)
-    if (s.grantor_key === '' || grantor === undefined) none.push(s)
-    else under.set(grantor.key, [...(under.get(grantor.key) ?? []), s])
+function fundRow(
+  fund: ApiAidFund,
+  t: ApiAidFundTerms | undefined,
+  lines: readonly ApiAidSourceRow[]
+): FundersFund {
+  const archived = isArchived(fund)
+  const paysLast = t?.side === 'outside' && t.pays_last
+  return {
+    kind: 'fund',
+    id: `fund:${fund.key}`,
+    fund,
+    terms: t ?? null,
+    side: sideOf(t),
+    archived,
+    lineNames: lines.length,
+    lines: sumLines(lines),
+    amount: sumAmount(lines),
+    paysLast,
+    incentive: t?.incentive === true,
+    needsGroup: fundNeedsGroup(fund, t),
+    groupWords: groupWordsOf(t),
+    labelWords: t?.incentive === true ? 'Incentive' : 'Need-based',
+    meta: [
+      plural(lines.length, 'line name'),
+      ...(paysLast ? ['pays last'] : []),
+      ...(archived ? ['archived'] : []),
+    ].join(' · '),
   }
-
-  const counts: FunderCounts = {
-    funders: visible.length + (camp.length > 0 ? 1 : 0),
-    descriptions:
-      sources.length -
-      sources.filter((s) => {
-        const g = byKey.get(s.grantor_key)
-        return s.funder_type !== 'camp' && g !== undefined && hiddenWithFunder(g)
-      }).length,
-    noFunder: none.length,
-  }
-
-  const keep = (list: readonly ApiAidSourceRow[]) =>
-    show === 'needs-group' ? list.filter((s) => s.needs_group === true) : list
-  const rows: FunderRow[] = []
-  const add = (header: FunderHeader, list: readonly ApiAidSourceRow[]) => {
-    for (const source of list) {
-      rows.push({
-        kind: 'description',
-        id: source.id,
-        source,
-        funderId: header.id,
-        funderName: header.name,
-      })
-    }
-  }
-  const group = (tone: 'camp' | 'none', list: readonly ApiAidSourceRow[]) => {
-    const shown = keep(list)
-    if (list.length === 0 || shown.length === 0) return
-    const header: FunderHeader = {
-      kind: 'funder',
-      id: tone === 'camp' ? CAMP_ID : NONE_ID,
-      tone,
-      name: tone === 'camp' ? 'Camp' : 'No funder yet',
-      grantor: null,
-      descriptions: list,
-      lines: sum(list, (s) => s.lines),
-      amount: sum(list, (s) => s.amount),
-      retired: false,
-    }
-    rows.push(header)
-    add(header, shown)
-  }
-
-  if (show !== 'no-funder') {
-    group('camp', camp)
-    // Needs a group keeps a hidden retired funder whose description still needs one, so it stays findable.
-    const listed = sorted.filter(
-      (g) =>
-        !hiddenWithFunder(g) ||
-        (show === 'needs-group' && (under.get(g.key) ?? []).some((s) => s.needs_group === true))
-    )
-    for (const g of listed) {
-      const list = under.get(g.key) ?? []
-      const shown = keep(list)
-      // A chip that filters descriptions leaves out a funder with none of them.
-      if (show !== 'all' && shown.length === 0) continue
-      const header: FunderHeader = {
-        kind: 'funder',
-        id: funderId(g.key),
-        tone: 'funder',
-        name: g.name,
-        grantor: g,
-        descriptions: list,
-        lines: seasonCount(g),
-        amount: seasonAmount(g),
-        retired: isRetired(g),
-      }
-      rows.push(header)
-      if (list.length === 0) {
-        rows.push({
-          kind: 'empty',
-          id: `${header.id}:empty`,
-          funderId: header.id,
-          funderName: g.name,
-        })
-      } else add(header, shown)
-    }
-  }
-  group('none', none)
-  return { rows, counts }
 }
 
-/** A funder's terms in words (mock q2): plain, full coverage with its two facts, or a named fund. */
-export function funderTerms(g: ApiAidGrantor): string {
-  if (!g.full_coverage) return 'Not full coverage'
-  const facts = `Full coverage · covers canteen: ${CANTEEN_WORDS[g.covers_canteen]} · pays after camp aid: ${g.pays_after_camp_aid ? 'yes' : 'no'}`
-  return g.pays_after_camp_aid ? `Named fund · ${facts}` : facts
+/** How many lines a fund shows before "more" (the mock: three with money this season). */
+const FIRST_LINES = 3
+
+/**
+ * The table's rows, in the mock's order. Lines keep the server's order within a section. Search matches a line's
+ * name or its fund's name (a fund hit shows all its lines) and opens every collapsed list.
+ */
+export function fundersRows(
+  sources: readonly ApiAidSourceRow[],
+  funds: readonly ApiAidFund[],
+  terms: readonly ApiAidFundTerms[],
+  year: number,
+  filter: FundersFilter,
+  query: string,
+  view: FundersView = {}
+): FundersRow[] {
+  const t = termsFor(terms, year)
+  const q = query.trim().toLowerCase()
+  const hit = (text: string) => q === '' || text.toLowerCase().includes(q)
+  const expanded = view.expanded ?? new Set<string>()
+  const rows: FundersRow[] = []
+
+  const byPayer = new Map<string, ApiAidSourceRow[]>()
+  for (const s of sources) byPayer.set(s.payer, [...(byPayer.get(s.payer) ?? []), s])
+  const lineRow = (source: ApiAidSourceRow, fundKey: string | null): FundersLine => ({
+    kind: 'line',
+    id: `line:${source.id}`,
+    source,
+    fundKey,
+  })
+
+  const fundBlock = (fund: ApiAidFund) => {
+    const all = byPayer.get(fund.key) ?? []
+    const shown = all.filter((s) => hit(s.description) || hit(fund.name))
+    if (q !== '' && shown.length === 0 && !hit(fund.name)) return
+    rows.push(fundRow(fund, t.get(fund.key), all))
+    const live = shown.filter((s) => linesOf(s) > 0)
+    const first =
+      expanded.has(fund.key) || q !== ''
+        ? shown
+        : live.length > FIRST_LINES
+          ? live.slice(0, FIRST_LINES)
+          : shown.length <= FIRST_LINES
+            ? shown
+            : live
+    for (const s of first) rows.push(lineRow(s, fund.key))
+    const rest = shown.filter((s) => !first.includes(s))
+    if (rest.length === 0) return
+    const nothing = rest.filter((s) => linesOf(s) === 0).length
+    rows.push({
+      kind: 'more',
+      id: `more:${fund.key}`,
+      fundKey: fund.key,
+      hidden: rest.length,
+      lines: sumLines(rest),
+      amount: sumAmount(rest),
+      words: `+ ${plural(rest.length, 'more line name')}${
+        nothing === rest.length
+          ? ', nothing this season'
+          : nothing > 0
+            ? ` (${String(nothing)} with nothing this season)`
+            : ''
+      }`,
+    })
+  }
+
+  const live = funds.filter((f) => !isArchived(f))
+  const noGroup = live.filter((f) => fundNeedsGroup(f, t.get(f.key))).sort(byName)
+
+  // 1. Needs a decision.
+  const undecided = sources.filter((s) => s.side === 'undecided' && hit(s.description))
+  if (undecided.length > 0 || noGroup.length > 0) {
+    rows.push({
+      kind: 'needs-decision-head',
+      id: 'decide',
+      undecided: undecided.length,
+      needsGroup: noGroup.length,
+      lines: sumLines(undecided),
+      amount: sumAmount(undecided),
+      words: [
+        ...(undecided.length > 0
+          ? [`say who pays for ${plural(undecided.length, 'line name')}`]
+          : []),
+        ...(noGroup.length > 0
+          ? [`give ${plural(noGroup.length, 'funder')} a reporting group`]
+          : []),
+      ].join(' · '),
+      meta: 'until then a line lowers no award and counts nowhere',
+    })
+    for (const s of undecided) rows.push(lineRow(s, null))
+    if (filter === 'decide') for (const f of noGroup) fundBlock(f)
+  }
+  if (filter === 'decide') return rows
+
+  // 2. The camp's own aid.
+  rows.push({
+    kind: 'caption',
+    id: 'caption:own',
+    section: 'own',
+    title: `${camp()}'s own aid`,
+    meta: 'counts toward the budget',
+  })
+  for (const f of live.filter((f) => sideOf(t.get(f.key)) === 'camp').sort(campOrder(t)))
+    fundBlock(f)
+
+  // 3. The outside funders, A–Z.
+  rows.push({
+    kind: 'caption',
+    id: 'caption:outside',
+    section: 'outside',
+    title: 'Outside funders',
+    meta: `never in the budget · each lowers ${camp()}'s award dollar for dollar unless it pays last`,
+  })
+  for (const f of live.filter((f) => sideOf(t.get(f.key)) === 'outside').sort(byName)) fundBlock(f)
+
+  // 4. Not aid.
+  const notAid = sources.filter((s) => s.side === 'not_aid' && hit(s.description))
+  if (notAid.length > 0) {
+    rows.push({
+      kind: 'caption',
+      id: 'caption:not-aid',
+      section: 'not-aid',
+      title: 'Not aid',
+      meta: 'shown so nothing is hidden · never counted',
+    })
+    rows.push({
+      kind: 'not-aid-head',
+      id: 'not-aid',
+      count: notAid.length,
+      words: plural(notAid.length, 'line name'),
+    })
+    if (view.notAidOpen === true || q !== '') for (const s of notAid) rows.push(lineRow(s, null))
+  }
+
+  // 5. Archived, when shown.
+  if (view.showArchived === true) {
+    rows.push({
+      kind: 'archived-caption',
+      id: 'caption:archived',
+      title: 'Archived',
+      meta: 'hidden from the pickers · kept for history',
+    })
+    for (const f of funds.filter(isArchived).sort(byName)) fundBlock(f)
+  }
+  return rows
 }
 
-/** How many contacts a free-text contacts field names: one per line (or `;`). */
-const contactCount = (contacts: string) =>
-  contacts.split(/\r?\n|;/).filter((c) => c.trim() !== '').length
-
-export function funderHeaderWords(g: ApiAidGrantor): { terms: string; detail: string } {
-  const n = contactCount(g.contacts)
-  const parts = [
-    ...(g.eligibility === '' ? [] : [`eligibility: ${g.eligibility}`]),
-    n === 0 ? 'no contacts' : plural(n, 'contact'),
-  ]
-  return { terms: funderTerms(g), detail: parts.join(' · ') }
-}
-
-export const campWords = (n: number) => ({
-  terms: "The camp's own aid · counts toward the budget",
-  detail: `no terms or contacts · ${plural(n, 'description')}`,
-})
-
-export const noFunderWords = (n: number, canClassify: boolean, canPickFunder: boolean) => ({
-  terms: canPickFunder
-    ? `Pick each description's funder${canClassify ? '; classify an unclassified one first' : ''}`
-    : 'Descriptions no funder claims yet',
-  detail: plural(n, 'description'),
-})
-
-/** The mock's "—" for a no, not the word. */
-export const yesNo = (value: boolean) => (value ? 'yes' : '—')
-
-/** The CSV's and the search's words: a no stays "no" (the dash is only what the screen draws). */
-export const yesNoWords = (value: boolean) => (value ? 'yes' : 'no')
-
-/** The source family in words: the server's label, never the key. An unclassified row has none. */
-export function sourceFamilyWords(row: ApiAidSourceRow): string {
-  return isUnclassified(row) ? '' : familyWordsOf(row)
+/** One "Who pays" choice, with the fund and its season's terms behind it (none for Not aid). */
+export interface WhoPaysOption extends AidPickerOption<string> {
+  readonly fund: ApiAidFund | null
+  readonly terms: ApiAidFundTerms | null
 }
 
 /**
- * What the table's search matches beside each row's own text: a description on its funder's name; a
- * header on its descriptions and its funder's aliases, so a hit on a description keeps its header.
+ * The "Who pays" picker (mock `whoOpts`): the camp's own funds, the outside ones A–Z, then Not aid; never an
+ * archived fund. `canPickTawonga` false (development, §9) leaves out the camp's own funds.
  */
-export function funderSearchExtra(row: FunderRow): string[] {
-  if (row.kind === 'funder') {
-    return [...row.descriptions.map((d) => d.description), ...(row.grantor?.aliases ?? [])]
-  }
-  return [row.funderName]
+export function whoPaysOptions(
+  funds: readonly ApiAidFund[],
+  terms: readonly ApiAidFundTerms[],
+  year: number,
+  canPickTawonga: boolean
+): WhoPaysOption[] {
+  const t = termsFor(terms, year)
+  const live = funds.filter((f) => !isArchived(f))
+  const own = canPickTawonga
+    ? live
+        .filter((f) => sideOf(t.get(f.key)) === 'camp')
+        .sort(campOrder(t))
+        .map((f) => ({
+          value: f.key,
+          label: f.name + (t.get(f.key)?.incentive === true ? ' · incentive' : ''),
+          group: `${camp()}'s own aid · counts toward the budget`,
+          fund: f,
+          terms: t.get(f.key) ?? null,
+        }))
+    : []
+  const outside = live
+    .filter((f) => sideOf(t.get(f.key)) === 'outside')
+    .sort(byName)
+    .map((f) => ({
+      value: f.key,
+      label: f.name + (t.get(f.key)?.pays_last === true ? ' · pays last' : ''),
+      group: `Outside funders · lower ${camp()}'s award`,
+      fund: f,
+      terms: t.get(f.key) ?? null,
+    }))
+  return [
+    ...own,
+    ...outside,
+    { value: NOT_AID, label: 'Not aid (never counted)', group: 'Neither', fund: null, terms: null },
+  ]
 }
 
-export function fundersCsvName(year: number, show: FundersShow): string {
+/** A line the camp pays: only finance may move it, so it reads as read-only for development (§9). */
+export const payerIsCampSide = (source: ApiAidSourceRow) => source.side === 'camp'
+
+/** Whether this person may change who pays this line (`canPickTawonga`: they hold `rules`). */
+export const canChangeWhoPays = (source: ApiAidSourceRow, canPickTawonga: boolean) =>
+  canPickTawonga || !payerIsCampSide(source)
+
+/** What picking `option` does (the mock's `consequence()`), in plain words. */
+export function consequenceWords(option: WhoPaysOption | undefined): string {
+  if (option === undefined || option.value === '') {
+    return 'Pick who pays. Until then it lowers no award and counts nowhere.'
+  }
+  if (option.value === NOT_AID) {
+    return 'Not aid: never counted, never lowers an award. It stays listed under Not aid.'
+  }
+  const name = option.fund?.name ?? option.label
+  const t = option.terms
+  const group =
+    t?.by_request === true
+      ? "each request's program"
+      : t !== null && t.reporting_group_label !== ''
+        ? t.reporting_group_label
+        : 'no reporting group yet'
+  const reported = `Reported under ${group}, ${t?.incentive === true ? 'incentive' : 'need-based'}.`
+  if (t?.side === 'camp') {
+    return `It joins ${name}: ${camp()}'s own aid, so it counts toward the budget and comes out of what's left. ${reported}`
+  }
+  if (t?.pays_last === true) {
+    return `It joins ${name}, which pays last: ${camp()} awards first and this funder covers what's left. ${reported}`
+  }
+  return `It joins ${name}: outside money, so it lowers ${camp()}'s award dollar for dollar and never touches the budget. ${reported}`
+}
+
+/**
+ * The read-only "Covers" under a fund's reporting group: its program families in the shared program words
+ * (`names`, normally `programWords`), in the family order. "" when it covers none.
+ */
+export function coversWords(
+  families: readonly string[],
+  names: Readonly<Record<string, string>> = {}
+): string {
+  if (families.length === 0) return ''
+  const sorted = [...families].sort((a, b) => familyRank(a) - familyRank(b) || a.localeCompare(b))
+  return `Covers: ${sorted.map((f) => programLabel(names, f)).join(', ')}`
+}
+
+/** What a fund's season settings hold while typed. */
+export interface FundTermsDraft {
+  /** A pool key, or null for no group. */
+  readonly reportingGroup: string | null
+  readonly incentive: boolean
+  readonly paysLast: boolean
+  readonly note: string
+}
+
+/**
+ * The terms save's body: only what changed, since an omitted term keeps its stored value (the route is a patch),
+ * and the note when one is typed. A fund read with "several groups" (no single group) keeps them unless a group
+ * is picked.
+ */
+export function termsPatch(before: ApiAidFundTerms, draft: FundTermsDraft): ApiAidFundTermsIn {
+  const note = draft.note.trim()
+  return {
+    ...(draft.reportingGroup !== before.reporting_group
+      ? { reporting_group: draft.reportingGroup }
+      : {}),
+    ...(draft.incentive !== before.incentive ? { incentive: draft.incentive } : {}),
+    ...(draft.paysLast !== before.pays_last ? { pays_last: draft.paysLast } : {}),
+    ...(note === '' ? {} : { note }),
+  }
+}
+
+export function fundersCsvName(year: number, filter: FundersFilter): string {
   return aidCsvFilename({
     surface: 'money',
     view: 'funders',
-    filters: show === 'all' ? [] : [show],
+    filters: filter === 'all' ? [] : [filter],
     season: year,
   })
 }

@@ -831,6 +831,9 @@ export const queryKeys = {
   aidLedgerPrefix: () => ['financial-aid', 'ledger'] as const,
   aidSourcesPrefix: () => ['financial-aid', 'sources'] as const,
   aidGrantorsPrefix: () => ['financial-aid', 'grantors'] as const,
+  // Money › Funders (who-pays spec §5): every fund with a season's terms. A `registry` refresh reaches it.
+  aidFundsPrefix: () => ['financial-aid', 'funds'] as const,
+  aidFunds: (year: number) => ['financial-aid', 'funds', year] as const,
   aidPlacePreview: (year: number, transactionCmId: number, parts: string) =>
     ['financial-aid', 'to-place', year, 'preview', transactionCmId, parts] as const,
   aidSources: (year: number) => ['financial-aid', 'sources', 'registry', year] as const,
@@ -1095,7 +1098,11 @@ export function invalidateAidMoneyQueries(
     { queryKey: queryKeys.aidIntakePrefix() },
     ...(options.jumpIndex === true ? [{ queryKey: queryKeys.aidJumpIndexPrefix() }] : []),
     ...(options.registry === true
-      ? [{ queryKey: queryKeys.aidSourcesPrefix() }, { queryKey: queryKeys.aidGrantorsPrefix() }]
+      ? [
+          { queryKey: queryKeys.aidSourcesPrefix() },
+          { queryKey: queryKeys.aidGrantorsPrefix() },
+          { queryKey: queryKeys.aidFundsPrefix() },
+        ]
       : []),
   ]
   // A Posted tick's lock changes the promotion preview's confirm token (it hashes the section's

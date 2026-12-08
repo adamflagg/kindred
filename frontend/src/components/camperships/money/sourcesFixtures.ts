@@ -6,10 +6,28 @@
  */
 import type { ApiAidSourceRow, ApiAidSources } from '../../../types/api-types'
 
+/** Who pays, as PR 1's backfill rule reads the old classification (who-pays spec §6): a row may say it outright. */
+function whoPays(row: ApiAidSourceRow): Pick<ApiAidSourceRow, 'payer' | 'side'> {
+  if (row.funder_type === 'unknown') return { payer: '', side: 'undecided' }
+  if (!row.counts_as_aid) return { payer: 'not_aid', side: 'not_aid' }
+  if (row.funder_type === 'camp') return { payer: 'own_aid', side: 'camp' }
+  return row.grantor_key === ''
+    ? { payer: '', side: 'undecided' }
+    : { payer: row.grantor_key, side: 'outside' }
+}
+
+/** The who-pays fields a row names itself. */
+function pickWhoPays(over: Partial<ApiAidSourceRow>): Partial<ApiAidSourceRow> {
+  return {
+    ...(over.payer === undefined ? {} : { payer: over.payer }),
+    ...(over.side === undefined ? {} : { side: over.side }),
+  }
+}
+
 function source(
   over: Partial<ApiAidSourceRow> & Pick<ApiAidSourceRow, 'id' | 'description'>
 ): ApiAidSourceRow {
-  return {
+  const row: ApiAidSourceRow = {
     description_key: over.id.replace('src', 'key'),
     source_name: 'Camp aid',
     source_family: 'camp_fa',
@@ -27,8 +45,12 @@ function source(
     lines: 0,
     amount: 0,
     last_change: null,
+    payer: '',
+    side: 'undecided',
+    decided_at: '',
     ...over,
   }
+  return { ...row, ...whoPays(row), ...pickWhoPays(over) }
 }
 
 /** The camp's own aid for summer sessions: the line most To place lines carry. */
