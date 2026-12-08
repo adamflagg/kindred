@@ -178,6 +178,9 @@ class SessionRow:
     # camp_sessions.parent_id: the main session an AG (or embedded) session sits under, a CampMinder id; 0 when none.
     # The sync sets it for an AG session only on an exact start-and-end match (pocketbase/sync/sessions.go:346-366).
     parent_cm_id: int = 0
+    # camp_sessions.session_group's CampMinder id (session_groups.cm_id, the same every season); 0 when none. A season
+    # with no rules of its own links its sessions to the rules season's by it (OD-15, development's grouping).
+    group_cm_id: int = 0
 
 
 @dataclass(frozen=True)
