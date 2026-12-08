@@ -8,6 +8,8 @@ export interface DonutPart {
   /** The GenderBreakdown count this part reads. */
   readonly key: string
   readonly label: string
+  /** The side table's column name, when the label is too long for one (PM-5 = A). */
+  readonly short?: string
   readonly opacity: number
   /** A fixed colour instead of the gender's (the remainder's grey). */
   readonly color?: string

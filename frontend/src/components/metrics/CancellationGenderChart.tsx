@@ -10,16 +10,17 @@ import { NestedGenderDonut, type DonutPart } from './NestedGenderDonut'
 import { GENDER_NOT_GIVEN } from '../camperships/kit/genderIdentity'
 
 const PARTS: readonly DonutPart[] = [
-  { key: 'was_enrolled', label: 'Was Enrolled', opacity: 1 },
-  { key: 'was_waitlisted', label: 'Was Waitlisted', opacity: 0.7 },
-  { key: 'was_applied', label: 'Was Applied', opacity: 0.5 },
-  { key: 'other_prior_status', label: 'Other Prior Status', opacity: 0.35 },
+  { key: 'was_enrolled', label: 'Was Enrolled', short: 'Enrolled', opacity: 1 },
+  { key: 'was_waitlisted', label: 'Was Waitlisted', short: 'Waitlisted', opacity: 0.7 },
+  { key: 'was_applied', label: 'Was Applied', short: 'Applied', opacity: 0.5 },
+  { key: 'other_prior_status', label: 'Other Prior Status', short: 'Other', opacity: 0.35 },
 ]
 
 /** The status before cancelling is recorded from 2026; earlier campers have none. */
 const UNKNOWN: DonutPart = {
   key: 'unknown',
   label: 'Unknown Status',
+  short: 'Unknown',
   opacity: 1,
   color: GENDER_NOT_GIVEN,
 }
@@ -38,6 +39,7 @@ export function CancellationGenderChart(props: CancellationGenderChartProps) {
       {...props}
       parts={PARTS}
       remainder={UNKNOWN}
+      outerRing="status before cancelling"
       drilldown={{
         titleFormat: 'adjective',
         statusOverride: ['cancelled', 'withdrawn', 'dismissed'],

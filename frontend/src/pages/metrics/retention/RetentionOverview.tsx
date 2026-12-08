@@ -375,17 +375,17 @@ export default function RetentionOverview() {
             <BreakdownChart
               data={genderPieData}
               title="Returning Campers by Gender"
-              showPercentage
-              height={200}
               breakdownType="gender"
               colorMap={GENDER_DISPLAY_COLORS}
+              sideTable="Gender"
               footer={
                 genderNoteN !== undefined && (
-                  // The pie holds the campers who returned, so its line counts them (#72 a)
+                  // The pie holds the campers who returned, so its line counts them (#72 a); short, the page
+                  // foot holds the rest (PM-6 = A)
                   <GenderFallbackLine
                     n={genderNoteN}
                     count={data.gender_fallback_returned_count ?? 0}
-                    season={`${priorYear} campers who returned`}
+                    short
                   />
                 )
               }

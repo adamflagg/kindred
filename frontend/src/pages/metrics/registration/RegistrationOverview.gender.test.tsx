@@ -101,10 +101,9 @@ function card(title: string): HTMLElement {
 describe('Registration › gender identity (#2898)', () => {
   it('states the Gender field count under the gender chart, numbered, and defines Gender at the page foot', () => {
     setup(null)
-    const line = within(card('Enrollment by Gender')).getByText(/with no gender identity answer/)
-    expect(line.textContent).toBe(
-      '2 12 campers with no gender identity answer are counted by the Gender field.'
-    )
+    // PM-6 = A: short under the pie, the note number last; the page foot holds the rest
+    const line = within(card('Enrollment by Gender')).getByText(/counted by the Gender field/)
+    expect(line.textContent).toBe('12 campers counted by the Gender field.2')
     expect(
       screen.getByText(/gender identity from CampMinder; a write-in counts as Self-described/)
         .textContent

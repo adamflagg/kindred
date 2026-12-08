@@ -41,15 +41,15 @@ const gender = [
   { gender: 'F', count: 707, percentage: 35.35 },
 ]
 
-describe('gender donut tooltips', () => {
+// PM-5 = A: the two-ring donuts lost their hover tooltip; the side table carries every count instead.
+describe('gender donut side tables', () => {
   it.each([
     ['WaitlistGenderChart', WaitlistGenderChart],
     ['CancellationGenderChart', CancellationGenderChart],
-  ])('%s writes the count with a separator and the share to one decimal', (_n, Chart) => {
-    tooltipPayload = [{ value: 1000, payload: { name: 'M - Some', value: 1000, gender: 'M' } }]
+  ])('%s writes each count with a separator', (_n, Chart) => {
     render(<Chart data={gender} />)
-    expect(screen.getByText('1,000')).toBeInTheDocument()
-    expect(screen.getByText('50.0%')).toBeInTheDocument()
+    expect(screen.getAllByText('1,293').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('707').length).toBeGreaterThan(0)
   })
 })
 

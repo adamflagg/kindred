@@ -300,6 +300,9 @@ export default function RegistrationOverview() {
       : undefined
   const fallbackLine = (count: number | undefined) =>
     genderNoteN !== undefined && <GenderFallbackLine n={genderNoteN} count={count ?? 0} />
+  // Under a gender pie the line is short and the page foot holds the rest (PM-6 = A)
+  const pieFallbackLine = (count: number | undefined) =>
+    genderNoteN !== undefined && <GenderFallbackLine n={genderNoteN} count={count ?? 0} short />
   const groupLine = (rows: ReadonlyArray<{ by_gender: Record<string, number> }> | undefined) => (
     <AnotherIdentityLine counts={(rows ?? []).map((r) => r.by_gender)} />
   )
@@ -430,20 +433,18 @@ export default function RegistrationOverview() {
                 <BreakdownChart
                   title={`${currentYear} Gender`}
                   data={genderChartData}
-                  showPercentage
-                  height={250}
                   breakdownType="gender"
                   onSegmentClick={setFilter}
                   colorMap={GENDER_DISPLAY_COLORS}
-                  footer={fallbackLine(data.gender_fallback_count)}
+                  sideTable="Gender"
+                  footer={pieFallbackLine(data.gender_fallback_count)}
                 />
                 <BreakdownChart
                   title={`${compareYear} Gender`}
                   data={transformGenderData(compData.by_gender)}
-                  showPercentage
-                  height={250}
                   colorMap={GENDER_DISPLAY_COLORS}
-                  footer={fallbackLine(compData.gender_fallback_count)}
+                  sideTable="Gender"
+                  footer={pieFallbackLine(compData.gender_fallback_count)}
                 />
               </div>
               <ComparisonSummaryTable
@@ -499,12 +500,11 @@ export default function RegistrationOverview() {
               <BreakdownChart
                 title="Enrollment by Gender"
                 data={genderChartData}
-                showPercentage
-                height={250}
                 breakdownType="gender"
                 onSegmentClick={setFilter}
                 colorMap={GENDER_DISPLAY_COLORS}
-                footer={fallbackLine(data.gender_fallback_count)}
+                sideTable="Gender"
+                footer={pieFallbackLine(data.gender_fallback_count)}
               />
               <CssVerticalStackedBarChart
                 key={`gender-grade-${selectedSessionCmId ?? 'all'}`}

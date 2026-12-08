@@ -25,6 +25,7 @@ export function WaitlistGenderChart(props: WaitlistGenderChartProps) {
     <NestedGenderDonut
       {...props}
       parts={PARTS}
+      outerRing="whether they hold another session"
       drilldown={{
         titleFormat: 'adjective',
         statusOverride: ['waitlisted'],
