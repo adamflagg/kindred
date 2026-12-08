@@ -169,7 +169,7 @@ export function EditorCheck({
     <EditorField label={label} htmlFor={id} off={off} wide={wide}>
       <span className="flex min-w-0 items-center gap-2">
         <label
-          className={`${CS_FIELD_CHECK} ${off ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'} ${aside !== undefined ? 'flex-none' : ''}`}
+          className={`${CS_FIELD_CHECK} ${off ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
         >
           <input
             id={id}
@@ -187,7 +187,7 @@ export function EditorCheck({
           </span>
         </label>
         {aside !== undefined && (
-          <span className={`${CS_PMETA} ${CS_CUT} min-w-0`} title={aside}>
+          <span className={`${CS_PMETA} ${CS_CUT} min-w-0 flex-1`} title={aside}>
             {aside}
           </span>
         )}

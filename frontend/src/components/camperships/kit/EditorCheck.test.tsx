@@ -137,5 +137,9 @@ describe('EditorCheck width and note', () => {
     expect(note).toHaveClass('truncate')
     expect(note).toHaveAttribute('title', 'Why it matters.')
     expect(note.parentElement).toHaveClass('flex', 'min-w-0', 'items-center')
+    // The note gives way first (it only takes what is left); the box's own sentence can still shrink in a cell narrower
+    // than itself, so it never spills past the cell (scan of #3438, 2026-12-08).
+    expect(note).toHaveClass('flex-1')
+    expect(screen.getByRole('checkbox').closest('label')).not.toHaveClass('flex-none')
   })
 })

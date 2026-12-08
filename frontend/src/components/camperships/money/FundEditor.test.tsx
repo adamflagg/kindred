@@ -214,6 +214,16 @@ describe('FundEditor', () => {
     expect(value.closest('div')).toHaveClass('col-[2/-1]')
   })
 
+  it('gives a by-request Program group the whole row whatever the side, so it never runs into Pays last', () => {
+    const { editor } = renderEditor({
+      ...FUND_A,
+      terms: { ...FUND_A.terms!, by_request: true },
+    })
+    expect(within(editor).getByText("Each request's program").closest('div')).toHaveClass(
+      'col-[2/-1]'
+    )
+  })
+
   it('gives the side picker a row of its own on create, ahead of Program group | Pays last and Label', () => {
     const { editor } = renderEditor(null)
     expect(captions(editor)).toEqual(['Who pays it', 'Program group', 'Pays last', 'Label'])

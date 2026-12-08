@@ -315,8 +315,9 @@ export function FundEditor({
             </EditorField>
           )}
           {/* Outside: Program group | Pays last on one row, Label under Program group. The camp's side has no Pays
-              last, so Program group takes the row and Label still sits under it (owner 2026-12-08). */}
-          <EditorField label="Program group" wide={side === 'camp'}>
+              last, so Program group takes the row and Label still sits under it (owner 2026-12-08). A by-request group
+              takes the row too: its one-line value must never run into Pays last. */}
+          <EditorField label="Program group" wide={byRequest || side === 'camp'}>
             {byRequest ? (
               <span className="flex min-w-0 items-center gap-2">
                 <span className={`${CS_POPEN_TEXT} flex-none whitespace-nowrap`}>
