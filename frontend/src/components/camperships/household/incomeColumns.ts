@@ -164,12 +164,19 @@ export function whyWords(
         ? 'The forms disagree. Until one is picked, a tie uses the form with the lower CampMinder id.'
         : 'The forms disagree. Until one is picked, the figure most forms give is used.'
   // OD-30: while the season's Forms disagree check holds, the request also waits for one to be picked.
-  return used + waitClause(heldRounds(page, income, ANSWER_HOLD_CODE))
+  // "Until then" points back at "until one is picked"; with no such sentence it says so in full.
+  return (
+    used +
+    waitClause(
+      heldRounds(page, income, ANSWER_HOLD_CODE),
+      chosen === null ? 'until one is picked' : 'until then'
+    )
+  )
 }
 
-function waitClause(rounds: readonly number[]): string {
+function waitClause(rounds: readonly number[], until: string): string {
   if (rounds.length === 0) return ''
-  if (rounds.length === 1) return ` Round ${String(rounds[0])} waits on hold until then.`
+  if (rounds.length === 1) return ` Round ${String(rounds[0])} waits on hold ${until}.`
   const last = rounds.at(-1) ?? 0
-  return ` Rounds ${rounds.slice(0, -1).join(', ')} and ${String(last)} wait on hold until then.`
+  return ` Rounds ${rounds.slice(0, -1).join(', ')} and ${String(last)} wait on hold ${until}.`
 }

@@ -255,6 +255,12 @@ describe('whyWords: the amber line keeps only the why', () => {
     expect(whyWords(householdPage({ requests: [answerHeld(1)] }), most, a.ans, a.conflict)).toBe(
       'The forms disagree. Until one is picked, the figure most forms give is used. Round 1 waits on hold until then.'
     )
+    // A figure no form gives says what it waits for in words, not "then".
+    const odd = income({ answers: withAnswer('num_children', {}, '5'), flags: [CHILDREN_TIE] })
+    const c = setup(odd, 'num_children')
+    expect(whyWords(householdPage({ requests: [answerHeld(1)] }), odd, c.ans, c.conflict)).toBe(
+      'The forms disagree. Round 1 waits on hold until one is picked.'
+    )
     // The income conflict's own hold is not this one: no clause.
     expect(whyWords(householdPage({ requests: [held(2)] }), most, a.ans, a.conflict)).toBe(
       'The forms disagree. Until one is picked, the figure most forms give is used.'

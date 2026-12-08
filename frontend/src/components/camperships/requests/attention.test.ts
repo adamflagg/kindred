@@ -426,6 +426,10 @@ describe('the next step (batch 4; labels owner-approved in title case, 10-03)', 
       link('Enter the Income', 'income')
     )
     expect(nextOf(hold('placeholder_income'), 'holds')).toEqual(link('Enter the Income', 'income'))
+    // OD-30: the forms disagreeing on another answer is settled on the same Income tab.
+    expect(nextOf(hold('household_answer_conflict'), 'holds')).toEqual(
+      link('Choose Which Form', 'income')
+    )
   })
 
   it("sends the other holds to the request's card", () => {

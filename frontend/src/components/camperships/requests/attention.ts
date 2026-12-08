@@ -148,6 +148,8 @@ const TODO_CANCEL_REASON = 'cancel_reason_missing'
 const STEP_BY_CODE: Readonly<Record<string, NextStep | null>> = {
   household_income_conflict: ENTER_INCOME,
   placeholder_income: ENTER_INCOME,
+  // OD-30: settled on the Income tab, as the household banner's "Choose Which Form ↓" says.
+  household_answer_conflict: { kind: 'link', label: 'Choose Which Form', at: 'income' },
   payer_shares_incomplete: PAYER_SHARES,
   // Owner ruling (10-04 late): a manual hold is lifted, the household page's "Lift…" button.
   manual_hold: toRequest('Lift the Hold…'),
