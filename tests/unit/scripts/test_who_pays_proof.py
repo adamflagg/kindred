@@ -348,6 +348,10 @@ def _base() -> dict[str, Any]:
             Y: {
                 "requests": {"cold_ms": [1000.0, 1000.0, 1000.0], "warm_ms": [100.0] * 5, "bad_status": []},
                 "development": {"cold_ms": [2000.0, 2000.0, 2000.0], "warm_ms": [1000.0] * 5, "bad_status": []},
+                **{
+                    read: {"cold_ms": [500.0] * 3, "warm_ms": [200.0] * 5, "bad_status": []}
+                    for read in ("ledger", "sources", "funding_sources", "register")
+                },
             }
         },
     }
@@ -708,7 +712,8 @@ def test_review_c1_a_failed_timed_read_fails_the_timing() -> None:
 
 
 class FakeHttp:
-    """The snapshot's client, answering from a table: path -> (status, body). Every unlisted read answers 200 {}."""
+    """The snapshot's client, answering from a table: path -> (status, body). Every unlisted read answers 200 with an
+    empty season's body."""
 
     def __init__(self, routes: dict[str, tuple[int, Any]], pb: dict[str, list[dict[str, Any]]]) -> None:
         self.routes = routes
@@ -719,7 +724,9 @@ class FakeHttp:
     ) -> tuple[int, Any, float]:
         if method != "GET":
             return 200, {}, 1.0
-        status, data = self.routes.get(path, (200, {}))
+        # Unlisted reads answer as the real API's empty season does (History always carries its chip counts).
+        empty: Any = {"total": 0, "kind_counts": []} if "/history/" in path else {}
+        status, data = self.routes.get(path, (200, empty))
         return status, data, 1.0
 
     def ok(self, method: str, path: str, **kw: Any) -> Any:
@@ -982,3 +989,108 @@ def test_review2_a_not_aid_description_with_a_funder_is_named_by_its_own_text() 
     line["items"] = 0
     line["names"] = []
     _allowed_only_by("not-aid-description-words", before, after)
+
+
+# --- Fix round 3 --------------------------------------------------------------------------------------------------
+
+
+def test_review3_a_share_renaming_its_request_field_is_unexplained() -> None:
+    # Probe (a): the after share drops request_id for another field, so the shares fall back to position.
+    before, after = _base(), _base()
+    _grant(after, 9002)["requests"] = [{"request": "req00000000001a", "amount": 150.0, "offsets": "round"}]
+    report = diff_snapshots(before, after, allow=ALL_RULES)
+    assert not report.passed
+    assert any("/requests" in d.path for d in report.unexplained)
+
+
+def test_review3_shares_with_a_repeated_request_are_unexplained() -> None:
+    # Probe (b): duplicate request ids force positional keys; a share moving to another request must not pass.
+    before, after = _base(), _base()
+    _grant(before, 9002)["requests"] = [
+        {"request_id": "req00000000002b", "amount": 75.0, "offsets": "incentive"},
+        {"request_id": "req00000000002b", "amount": 75.0, "offsets": "incentive"},
+    ]
+    _grant(after, 9002)["requests"] = [
+        {"request_id": "req00000000001a", "amount": 75.0, "offsets": "round"},
+        {"request_id": "req00000000001a", "amount": 75.0, "offsets": "round"},
+    ]
+    report = diff_snapshots(before, after, allow=ALL_RULES)
+    assert not report.passed
+    assert any("/requests" in d.path for d in report.unexplained)
+
+
+def test_review3_a_share_keyed_by_something_else_than_its_request_is_unexplained() -> None:
+    # Shares keyed by round (request_id absent on both sides) may not move a request field either.
+    before, after = _base(), _base()
+    _grant(before, 9002)["requests"] = [{"round": 1, "request": "req00000000002b", "amount": 150.0}]
+    _grant(after, 9002)["requests"] = [{"round": 1, "request": "req00000000001a", "amount": 150.0}]
+    assert not diff_snapshots(before, after, allow=ALL_RULES).passed
+
+
+def test_review3_a_household_page_share_moving_request_is_unexplained() -> None:
+    before, after = _base(), _base()
+    for snap, rid in ((before, "req00000000002b"), (after, "req00000000001a")):
+        _season(snap)["households"]["5002"]["grants"] = [
+            {
+                "kind": "ledger",
+                "transaction_cm_id": 9002,
+                "commitment_id": "",
+                "requests": [{"position": 0, "request_id": rid, "amount": 150.0}],
+            }
+        ]
+    report = diff_snapshots(before, after, allow=ALL_RULES)
+    assert not report.passed
+
+
+def test_review3_an_offset_change_on_a_share_keyed_by_its_request_is_still_explained() -> None:
+    before, after = _base(), _base()
+    share = _grant(after, 9002)["requests"][0]
+    share.update(offsets="round", round=1, round_amount=800.0)
+    _allowed_only_by("old-incentive-type", before, after)
+
+
+def test_review3_no_timings_on_either_side_fails() -> None:
+    before, after = _base(), _base()
+    before["timings"] = {}
+    after["timings"] = {}
+    report = diff_snapshots(before, after, allow=ALL_RULES)
+    assert not report.passed
+    assert report.timing_failures
+
+
+def test_review3_every_required_read_must_be_timed_on_both_sides() -> None:
+    for read in ("requests", "ledger", "sources", "funding_sources", "register", "development"):
+        before, after = _base(), _base()
+        del before["timings"][Y][read]
+        del after["timings"][Y][read]
+        report = diff_snapshots(before, after, allow=ALL_RULES)
+        assert any(read in f for f in report.timing_failures), read
+
+
+def test_review3_a_history_read_missing_its_counts_is_a_failed_read() -> None:
+    http = FakeHttp({"/api/financial-aid/history/2026": (200, {"total": 3})}, _PB)
+    with pytest.raises(SystemExit, match="history"):
+        snapshot(http, [2026], [], warm_runs=1, cold_runs=1)
+    snap = snapshot(http, [2026], [], warm_runs=1, cold_runs=1, allow_missing=frozenset({"history"}))
+    assert not diff_snapshots(snap, copy.deepcopy(snap), allow=ALL_RULES).passed
+
+
+def test_review3_money_on_a_share_not_named_by_a_before_request_is_unexplained() -> None:
+    # Shares keyed by round (no request_id on either side): even an offsets change alone is not the rule's, as the
+    # share's key is not a request the line's before register row sat on.
+    before, after = _base(), _base()
+    _grant(before, 9002)["requests"] = [{"round": 1, "amount": 150.0, "offsets": "incentive"}]
+    _grant(after, 9002)["requests"] = [{"round": 1, "amount": 150.0, "offsets": "round"}]
+    report = diff_snapshots(before, after, allow=ALL_RULES)
+    assert _paths(report.unexplained) == {"seasons/2026/register/grants[ledger|9002|]/requests[1]/offsets"}
+
+
+def test_review3_money_on_a_positional_share_is_unexplained() -> None:
+    before, after = _base(), _base()
+    for snap in (before, after):  # two distinct share dicts, the same request twice: positional keys
+        _grant(snap, 9002)["requests"] = [
+            {"request_id": "req00000000002b", "amount": 75.0, "offsets": "incentive"} for _ in range(2)
+        ]
+    _grant(after, 9002)["requests"][0]["offsets"] = "round"
+    report = diff_snapshots(before, after, allow=ALL_RULES)
+    assert _paths(report.unexplained) == {"seasons/2026/register/grants[ledger|9002|]/requests[#0]/offsets"}

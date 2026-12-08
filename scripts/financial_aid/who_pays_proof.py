@@ -152,9 +152,12 @@ class AllowRule:
 
 _S: Final = r"seasons/(?P<season>\d{4})"
 _ROW_KEY_LINE: Final = r"\[[^|\]]*\|(?P<{g}>\d+)\|[^\]]*\]"  # a register-row key "kind|<transaction>|<commitment>"
-# Anything inside the row except which requests it sits on: a share joining or leaving (or the whole list appearing)
-# is the code under test choosing its own scope, so it stays UNEXPLAINED. A share's offsets and round may change.
-_NOT_A_SHARE: Final = r"(?!.*/requests(\[[^\]]*\])?$)(/.*)?"
+# Inside an old-incentive line's row, nothing under `requests` is explained but a share's money and offset fields, and
+# only on a share named by a request the line's BEFORE register row sat on. So a share joining, leaving or moving to
+# another request (a changed request_id or request field, or shares that fall back to positional `#n` keys) stays
+# UNEXPLAINED: that is the code under test choosing its own scope.
+_NOT_A_SHARE: Final = r"(?!.*/requests(?:[\[/]|$))(/.*)?"
+_SHARE_MONEY: Final = r"(/grant)?/requests\[(?P<share>[^#\]][^\]]*)\]/(amount|offsets|round|round_amount)"
 _OUTSIDE_GRANTS: Final = r"(outside_grants|outside_grants_requests(/(families|requests))?)"
 _ATTRIBUTION: Final = (
     r"(attributed_session_cm_id|attributed_person_cm_id|attribution_level|attribution_method|program_family|request_id"
@@ -179,7 +182,13 @@ RULES: Final[dict[str, AllowRule]] = {
                     _S + r"/register/(grants|needs_camper|waiting)" + _ROW_KEY_LINE.format(g="line") + _NOT_A_SHARE
                 ),
                 PathRule(
+                    _S + r"/register/(grants|needs_camper|waiting)" + _ROW_KEY_LINE.format(g="line") + _SHARE_MONEY
+                ),
+                PathRule(
                     _S + r"/households/(?P<household>\d+)/grants" + _ROW_KEY_LINE.format(g="line") + _NOT_A_SHARE,
+                ),
+                PathRule(
+                    _S + r"/households/(?P<household>\d+)/grants" + _ROW_KEY_LINE.format(g="line") + _SHARE_MONEY,
                 ),
                 PathRule(
                     _S
@@ -212,6 +221,7 @@ RULES: Final[dict[str, AllowRule]] = {
                 "household": "incentive_household",
                 "request": "incentive_request",
                 "pool": "incentive_pool",
+                "share": "incentive_request",
             },
             needs_scope="incentive_line",
         ),
@@ -658,6 +668,7 @@ def _explain(diffs: list[Difference], allow: Sequence[str], scopes: Scopes) -> l
 # --------------------------------------------------------------------------------------------- timings
 
 WARM_MIN_MS: Final = 50.0
+REQUIRED_READS: Final = ("requests", "ledger", "sources", "funding_sources", "register", "development")
 WARM_FRACTION: Final = 0.10
 COLD_FRACTION: Final = 0.20
 
@@ -667,6 +678,15 @@ def _timings(before: Mapping[str, Any], after: Mapping[str, Any]) -> tuple[list[
     lines: list[str] = []
     b_all: Mapping[str, Any] = before.get("timings", {})
     a_all: Mapping[str, Any] = after.get("timings", {})
+    for side, timed in (("before", b_all), ("after", a_all)):
+        if not timed:
+            failures.append(f"no timings on the {side} side: §5a needs every required read measured")
+    for year in sorted(set(b_all) | set(a_all)):
+        for read in REQUIRED_READS:
+            for side, timed in (("before", b_all), ("after", a_all)):
+                entry = timed.get(year, {}).get(read, {})
+                if not (entry.get("warm_ms") and entry.get("cold_ms")):
+                    failures.append(f"{year} {read}: not measured warm and cold on the {side} side")
     for year in sorted(set(b_all) | set(a_all)):
         b_year, a_year = b_all.get(year, {}), a_all.get(year, {})
         for read in sorted(set(b_year) | set(a_year)):
@@ -745,6 +765,7 @@ API: Final = "/api/financial-aid"
 DEFAULT_ADMIN_EMAIL: Final = "admin@camp.local"  # the dev superuser, as scripts/utils/auth.py
 DEFAULT_ADMIN_PASSWORD: Final = "campbunking123"  # the dev default, public in scripts/utils/auth.py
 CACHE_CLEAR: Final = "/api/metrics/cache/invalidate"
+HISTORY_KEYS: Final = ("total", "kind_counts")  # Season › History's chip counts: a read without them failed
 LOCAL_HOSTS: Final = frozenset({"localhost", "127.0.0.1", "::1"})
 BUSY: Final = frozenset({"running", "pending"})  # pocketbase/sync/orchestrator.go's status words
 DONE: Final = frozenset({"success", "completed"})
@@ -815,7 +836,7 @@ def timed_reads(year: int) -> dict[str, tuple[str, dict[str, Any]]]:
     return {
         "requests": reads["grid"],
         "ledger": reads["money_ledger"],
-        "funders_sources": reads["sources"],
+        "sources": reads["sources"],
         "funding_sources": reads["funding_sources"],
         "register": reads["register"],
         "development": reads["development"],
@@ -928,7 +949,7 @@ def _strip_history(data: Any) -> Any:
     """Season › History: its chip counts and total. The operations list is paged and dated, so it is left out. A failed
     read is kept whole, so `diff` still sees it failed."""
     if isinstance(data, Mapping) and not _failed(data):
-        return {k: data[k] for k in ("total", "kind_counts") if k in data}
+        return {k: data[k] for k in HISTORY_KEYS}
     return data
 
 
@@ -944,12 +965,23 @@ class Client(Protocol):
     def pb_records(self, collection: str, fields: Sequence[str], filter_: str = "") -> list[dict[str, Any]]: ...
 
 
-def _read(http: Client, section: str, path: str, params: Mapping[str, Any], allow_missing: frozenset[str]) -> Any:
-    """One compared read. A failed read stops the snapshot unless its section is named in --allow-missing; then it is
-    kept as {"_status": ...}, which `diff` reports UNEXPLAINED whatever the other side holds."""
+def _read(
+    http: Client,
+    section: str,
+    path: str,
+    params: Mapping[str, Any],
+    allow_missing: frozenset[str],
+    required: tuple[str, ...] = (),
+) -> Any:
+    """One compared read. A failed read (an error status, a body that is not JSON, or a body without the `required`
+    keys) stops the snapshot unless its section is named in --allow-missing; then it is kept as {"_status": ...}, which
+    `diff` reports UNEXPLAINED whatever the other side holds."""
     status, data, _ = http.request("GET", path, params=params)
     if status < 300 and _json_body(data):
-        return data
+        missing = [k for k in required if not isinstance(data, Mapping) or k not in data]
+        if not missing:
+            return data
+        data = {"missing": missing, "body": data}
     if section not in allow_missing:
         raise SystemExit(f"{section}: GET {path} answered {status}: {_fmt(data)} (--allow-missing {section} to go on)")
     print(f"{section}: GET {path} answered {status}; kept as a failed read", file=sys.stderr)
@@ -1008,7 +1040,8 @@ def snapshot(
             row = {k: v for k, v in p.items() if k not in ("transaction_cm_id", "year", "funder_type")}
             season["postings"][key] = {**row, "ref_funder_type": p.get("funder_type", "")}
         for section, (path, params) in season_reads(year).items():
-            data = _read(http, section, path, params, allow_missing)
+            required = HISTORY_KEYS if section == "history" else ()
+            data = _read(http, section, path, params, allow_missing, required)
             season[section] = _strip_history(data) if section == "history" else data
         for total in ("in_campminder_net", "outside_grants"):
             season.setdefault("money_ledger_lines", {})[total] = _read(
