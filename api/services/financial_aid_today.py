@@ -19,7 +19,13 @@ from typing import Final, Protocol
 
 from api.schemas.financial_aid import UnclassifiedSource
 from api.schemas.financial_aid_decisions import GridRowOut, QueueOut, RoundOut
-from api.schemas.financial_aid_grants import GrantorOut, GrantorsResponse, GrantRowOut, GrantsResponse
+from api.schemas.financial_aid_grants import (
+    GrantorOut,
+    GrantorsResponse,
+    GrantRowOut,
+    GrantsResponse,
+    UnmappedDescriptionOut,
+)
 from api.schemas.financial_aid_surfaces import (
     TodayFlagsOut,
     TodayItemKind,
@@ -32,6 +38,7 @@ from api.schemas.financial_aid_surfaces import (
     WeekFigureOut,
     WeekPointOut,
 )
+from api.services.aid_build_reads import build_scoped_reads
 from api.services.aid_season_cache import AidSeasonCache
 from api.services.aid_season_state import SeasonDoneRead
 from api.services.camp_calendar import CAMP_TZ
@@ -342,16 +349,21 @@ def _disagreements(row: GridRowOut) -> list[float]:
 def _late_full_coverage(inputs: TodayInputs) -> list[GridRowOut]:
     """Main spec §10.3: a counted grant from a full-coverage grantor that became known (D116: the register row's
     recorded_at, a commitment's entry or the line's post, whichever came first) after a round of its request was
-    posted, so the posted award was set without it (D43: never lowered; talk to the family). A last-dollar grantor
-    (pays_after_camp_aid, D143) pays after the award by design and is never late. A grant with no date is skipped."""
-    full = {g.key for g in inputs.grantors if g.full_coverage and not g.pays_after_camp_aid}
+    posted, so the posted award was set without it (D43: never lowered; talk to the family). A last-dollar fund
+    (pays last, D143) pays after the award by design and is never late. A grant with no date is skipped.
+
+    Who pays (who-pays spec §7): the row's side and pays-last are its fund's terms this season (the register reads
+    them by the rule), never the sync's stamped funder_type or the funder's old pays-last column. The reach is
+    unchanged here (an outside grant of a full-coverage funder that doesn't pay last); a line stamped with the old
+    incentive type is an outside grant now (spec §8)."""
+    full = {g.key for g in inputs.grantors if g.full_coverage}
     by_id = {row.request_id: row for row in inputs.rows}
     late: dict[str, GridRowOut] = {}
     for grant in inputs.register:
         if (
             not grant.counts
             or grant.is_reversed
-            or grant.funder_type != "outside"
+            or grant.side != "outside"
             or grant.pays_after_camp_aid
             or grant.grantor_key not in full
             or grant.recorded_at is None
@@ -532,11 +544,20 @@ def _iso_day(text: str) -> date | None:
         return None
 
 
+def _no_grantor(inputs: TodayInputs) -> list[UnmappedDescriptionOut]:
+    """Grants › Needs attention's "unmapped" descriptions that Today does not already count as unclassified. That group
+    now lists the descriptions nobody has decided who pays (who-pays spec §7), and Today counts those once, under
+    unclassified, as it always did: no Today count moves in who-pays PR 2. "No grantor" keeps the rest (PR 3 folds
+    the two into "needs a decision")."""
+    unclassified = {u.source_key for u in inputs.unclassified}
+    return [u for u in inputs.grants.unmapped if u.description_key not in unclassified]
+
+
 def _sources_line(inputs: TodayInputs) -> TodayLineOut:
     """§6.4, §8.1: the descriptions finance must act on: unmapped (no grantor), unclassified, and outside sources
     that need a reporting group (D100). Items count each description once; a description with two reasons is under
-    each (TodayLineOut: reasons need not sum to items)."""
-    unmapped = [u.description_key for u in inputs.grants.unmapped]
+    each (TodayLineOut: reasons need not sum to items). An undecided description is unclassified alone (_no_grantor)."""
+    unmapped = [u.description_key for u in _no_grantor(inputs)]
     unclassified = [u.source_key for u in inputs.unclassified]
     return TodayLineOut(
         key="sources",
@@ -634,7 +655,7 @@ def _development(inputs: TodayInputs) -> list[TodayLineOut]:
         ),
         "no_grantor": _named(
             "no_grantor",
-            ((u.description or u.description_key, f"row:{u.source_id}") for u in inputs.grants.unmapped),
+            ((u.description or u.description_key, f"row:{u.source_id}") for u in _no_grantor(inputs)),
             "descriptions",
         ),
     }
@@ -926,6 +947,13 @@ class TodayService:
     ) -> TodayResponse:
         if not (casework or finance or development or view):
             return TodayResponse(year=year, casework=None, finance=None)
+        # One scope for the whole read (aid_build_reads; Today writes nothing): the grants register, the two
+        # description reads and To place's line details all read who pays (who-pays spec §5a), so each who-pays table
+        # (and each other shared read) is read once per Today, not once per reader. A season build opens its own.
+        with build_scoped_reads():
+            return await self._read(year, casework=casework, finance=finance, development=development, view=view)
+
+    async def _read(self, year: int, *, casework: bool, finance: bool, development: bool, view: bool) -> TodayResponse:
         # A development-only caller gets funder upkeep alone: no family line and no hero stages, so the season is
         # never priced for it. View needs the season for the registrar hero (spec §2, §9.3).
         priced = casework or finance or view

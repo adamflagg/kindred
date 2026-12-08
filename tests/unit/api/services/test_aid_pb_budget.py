@@ -337,4 +337,8 @@ async def test_a_warm_requests_page_set_reads_the_fa_mirror_never(season_pb: Rec
     # now aid_grantors and aid_fund_terms beside it (+4); To place's line details reads the rule's three small tables
     # (+3). Each table is tens of rows. A season build adds none: the register and the camp lines share them
     # (aid_build_reads).
-    assert len(season_pb.calls) <= 49, _summary(season_pb)
+    # 49 - 12: Today's read runs in one aid_build_reads scope, so its grants register, its two description reads and
+    # To place's line details share one read of each who-pays table (sources 7 -> 3, grantors 7 -> 3, fund terms
+    # 5 -> 2), and of the other shared reads (attribution overrides 3 -> 2). This week's own register load keeps its
+    # reads.
+    assert len(season_pb.calls) <= 37, _summary(season_pb)

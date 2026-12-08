@@ -23,6 +23,7 @@ from api.schemas.financial_aid_money_ledger import (
     MoneyLedgerLinesOut,
     MoneyLedgerOut,
 )
+from api.services.aid_build_reads import build_scoped_reads
 from api.services.camp_calendar import CAMP_TZ
 from api.services.financial_aid_decisions_service import (
     FIRST_TICKED_SEASON,
@@ -54,7 +55,7 @@ if TYPE_CHECKING:
 class MoneyLedgerStore(Protocol):
     async def fetch_ledger_lines(self, year: int) -> list[LedgerLine]: ...
     async def fetch_left_lines(self, year: int) -> dict[int, LeftLine]: ...
-    async def fetch_source_rows(self) -> dict[str, SourceRow]: ...
+    async def fetch_source_rows(self, year: int) -> dict[str, SourceRow]: ...
     async def fetch_names(
         self, year: int, household_cm_ids: Collection[int], person_cm_ids: Collection[int]
     ) -> tuple[dict[int, str], dict[int, str]]: ...
@@ -113,12 +114,15 @@ class MoneyLedgerService:
     async def _read(self, year: int, as_of: date | None, axis: AsOfAxis, filters: LedgerFilters) -> _Read:
         """The season's pieces that pass the filters, and the names they show. A day today or later is the live read."""
         day = as_of if as_of is not None and as_of < self._today() else None
-        season, lines, left, sources = await asyncio.gather(
-            self._decisions.season(year) if day is None else self._decisions.past_season(year, day, axis),
-            self._store.fetch_ledger_lines(year),
-            self._store.fetch_left_lines(year),
-            self._store.fetch_source_rows(),
-        )
+        # One scope for these reads (aid_build_reads): the lines and the description rows both read who pays (who-pays
+        # spec §5a), so each who-pays table is read once. Reads only.
+        with build_scoped_reads():
+            season, lines, left, sources = await asyncio.gather(
+                self._decisions.season(year) if day is None else self._decisions.past_season(year, day, axis),
+                self._store.fetch_ledger_lines(year),
+                self._store.fetch_left_lines(year),
+                self._store.fetch_source_rows(year),
+            )
         at = as_of_instant(day) if day is not None else None
         if at is not None and axis == "recorded":
             lines = as_recorded_lines(lines, at)

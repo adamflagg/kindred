@@ -8,10 +8,12 @@ The tick's posting day is Mar 8 2027; its cut is the end of Mar 8 in camp time; 
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from dataclasses import replace
+from dataclasses import fields, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 from typing import Any
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -22,6 +24,7 @@ from api.schemas.financial_aid_to_place import (
     PlacePartIn,
     PlacePreviewIn,
 )
+from api.services.financial_aid_decisions_repository import FinancialAidDecisionsRepository
 from api.services.financial_aid_decisions_service import (
     DecisionRefusedError,
     FinancialAidDecisionsService,
@@ -381,15 +384,15 @@ async def test_a_grantor_or_source_of_a_grant_in_scope_changing_refuses() -> Non
 
 
 @pytest.mark.asyncio
-async def test_a_grantor_record_changed_after_the_posting_day_refuses_whatever_season_its_log_names() -> None:
-    """The grantor directory spans seasons, so its log row carries the season configured when it was saved,
-    which a late placement's season may not be: the grantor record's own `updated` is the exact date."""
+async def test_a_grant_funds_terms_changed_after_the_posting_day_refuse() -> None:
+    """Who-pays spec §5: the fund paying a grant in scope had its side, pays-last or program families changed after
+    the posting day, in the terms its season reads (the repository picks that row). Another fund's never does."""
     season = await _season(register=[_grant()])
-    grantor = Synced("aid_grantors", AFTER, key="regional_fund")
-    assert _codes(changed_since(season, TICK, _since(synced=(grantor,)))) == ["grant"]
-    other = Synced("aid_grantors", AFTER, key="another_fund")
+    terms = Synced("aid_fund_terms", AFTER, key="regional_fund")
+    assert _codes(changed_since(season, TICK, _since(synced=(terms,)))) == ["grant"]
+    other = Synced("aid_fund_terms", AFTER, key="another_fund")
     assert _codes(changed_since(season, TICK, _since(synced=(other,)))) == []
-    before = Synced("aid_grantors", CUT, key="regional_fund")
+    before = Synced("aid_fund_terms", CUT, key="regional_fund")
     assert _codes(changed_since(season, TICK, _since(synced=(before,)))) == []
 
 
@@ -821,3 +824,82 @@ async def test_withheld_rounds_on_different_lines_each_keep_their_own_explanatio
     same = (ChangedReason("correction", "a correction was entered (Mar 9)"),)
     out = not_ticked_outs([(9001, TICK, same), (9002, other, same)])
     assert out[0].why == out[1].why == NOT_TICKED_WHY
+
+
+# --- who pays (who-pays spec §5, §7): D16b reads when a payer or a season's fund terms last changed ----------------
+
+LATE = "2027-03-09 17:00:00.000Z"  # after the posting day's end (the cut, Mar 8 camp time)
+EARLY = "2027-02-01 17:00:00.000Z"  # before it
+
+
+def _changed_since_reading(tables: dict[str, list[Any]]) -> FinancialAidDecisionsRepository:
+    """The decisions repository over a PocketBase whose every collection answers its own rows, whatever the filter
+    (so the repository's own reading of the rows is what is tested, not PocketBase's filtering)."""
+    pb = MagicMock()
+
+    def collection(name: str) -> MagicMock:
+        handle = MagicMock()
+        handle.get_full_list.side_effect = lambda *args, **kwargs: list(tables.get(name, []))
+        return handle
+
+    pb.collection.side_effect = collection
+    return FinancialAidDecisionsRepository(pb)
+
+
+def _source(decided_at: str, updated: str) -> SimpleNamespace:
+    return SimpleNamespace(
+        description_key="regional grant", payer="regional_fund", decided_at=decided_at, created=EARLY, updated=updated
+    )
+
+
+def _terms(year: int, changed_at: str, *, fund: str = "regional_fund") -> SimpleNamespace:
+    return SimpleNamespace(fund_key=fund, year=year, changed_at=changed_at, created=EARLY, updated=changed_at)
+
+
+async def _reasons_from(tables: dict[str, list[Any]]) -> list[str]:
+    """What D16b says about Emma's Round 1 (posted Mar 8, an outside grant of the regional fund in scope) when the
+    repository reads `tables` (and nothing else changed)."""
+    records = await _changed_since_reading(tables).fetch_changed_since(YEAR, CUT, persons=False)
+    season = await _season(register=[_grant()])
+    return _codes(changed_since(season, TICK, _since(**{f.name: getattr(records, f.name) for f in fields(records)})))
+
+
+@pytest.mark.asyncio
+async def test_migration_backfill_does_not_make_posted_amounts_unsure() -> None:
+    """The who-pays migration (PR 1) wrote every source's payer and every fund's terms, so their records' `updated`
+    is the migration's day, after many posting days. It copied the old `updated` into decided_at and changed_at, which
+    is what D16b reads now: the migration itself changed nothing that prices a request."""
+    tables = {
+        "aid_sources": [_source(decided_at=EARLY, updated=LATE)],
+        "aid_grantors": [SimpleNamespace(key="regional_fund", created=EARLY, updated=LATE)],
+        "aid_fund_terms": [_terms(2017, EARLY)],
+    }
+    assert await _reasons_from(tables) == []
+
+
+@pytest.mark.asyncio
+async def test_a_real_decision_after_posting_makes_it_unsure() -> None:
+    """Who pays the grant's description was decided again after the posting day: Kindred can't be sure the posted
+    amount is what the round was decided at. The reason is dated by the decision, not by the record's last write
+    (a sync touching the row on Mar 20 is no decision)."""
+    tables = {"aid_sources": [_source(decided_at=LATE, updated="2027-03-20 17:00:00.000Z")]}
+    assert await _reasons_from(tables) == ["grant"]
+    records = await _changed_since_reading(tables).fetch_changed_since(YEAR, CUT, persons=False)
+    decided = datetime(2027, 3, 9, 17, 0, tzinfo=UTC)
+    assert [s for s in records.synced if s.collection == "aid_sources"] == [
+        Synced("aid_sources", decided, key="regional grant")
+    ]
+
+
+@pytest.mark.asyncio
+async def test_a_fund_terms_change_after_posting_makes_it_unsure_only_in_that_season() -> None:
+    """A fund's side, pays-last or program families changed after the posting day IN THE SEASON THE ROUND IS IN (the
+    terms row that season reads) refuses. An edit to another season never changes this one (owner, 12-07): a later
+    season's row, or an earlier one this season no longer reads (an edit pins this season first, keeping the old
+    changed_at), says nothing."""
+    assert await _reasons_from({"aid_fund_terms": [_terms(2017, EARLY), _terms(YEAR, LATE)]}) == ["grant"]
+    assert await _reasons_from({"aid_fund_terms": [_terms(2017, LATE)]}) == ["grant"]  # inherited, edited since
+    assert await _reasons_from({"aid_fund_terms": [_terms(2017, EARLY), _terms(YEAR + 1, LATE)]}) == []
+    assert await _reasons_from({"aid_fund_terms": [_terms(2017, LATE), _terms(YEAR, EARLY)]}) == []
+    other_fund = _terms(YEAR, LATE, fund="another_fund")
+    assert await _reasons_from({"aid_fund_terms": [_terms(2017, EARLY), other_fund]}) == []

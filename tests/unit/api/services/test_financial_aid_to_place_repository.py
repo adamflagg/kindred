@@ -22,11 +22,10 @@ from api.services.financial_aid_to_place import (
     SinceCorrection,
     SinceLog,
     SinceRecords,
-    SourceRow,
     Synced,
     SyncRemoval,
 )
-from tests.unit.api.services.decisions_fakes import who_pays_tables
+from tests.unit.api.services.decisions_fakes import FUND_A, OWN_AID, who_pays_tables
 
 YEAR = 2027
 
@@ -135,32 +134,26 @@ async def test_only_to_place_dispositions_are_lines_left_at_family_level() -> No
 
 
 @pytest.mark.asyncio
-async def test_source_rows_say_whether_each_description_is_classified_aid() -> None:
-    repo, pb = _repo(
-        [
-            SimpleNamespace(
-                description_key="camp fa",
-                description="Camp FA",
-                classified_by="config_file",
-                counts_as_aid=True,
-                funder_type="camp",
-            ),
-            SimpleNamespace(
-                description_key="new description",
-                description="New Description",
-                classified_by="unclassified",
-                counts_as_aid=False,
-                funder_type="unknown",
-            ),
-        ]
+async def test_source_rows_say_who_pays_each_description_by_the_rule() -> None:
+    """Who-pays spec §7: To place names a description and Reclassify checks its target by who pays it this season
+    (the who-pays rule over aid_sources' payer, the funds and the season's fund terms), never the old copies. A payer
+    naming a fund with no terms by the season reads as undecided, as everywhere else."""
+    tables = who_pays_tables(
+        {"camp fa": OWN_AID, "regional grant": FUND_A, "refer a friend": "not_aid", "new description": ""}
     )
-    assert await repo.fetch_source_rows() == {
-        "camp fa": SourceRow("camp fa", "Camp FA", classified=True, counts_as_aid=True, funder_type="camp"),
-        "new description": SourceRow(
-            "new description", "New Description", classified=False, counts_as_aid=False, funder_type="unknown"
-        ),
+    tables["aid_sources"].append(
+        SimpleNamespace(id="so0000000000009", description_key="lost fund line", description="", payer="lost_fund")
+    )
+    repo, _ = _by_collection(tables)
+    rows = await repo.fetch_source_rows(YEAR)
+    assert {key: (row.description, row.side) for key, row in rows.items()} == {
+        "camp fa": ("Camp Fa", "camp"),
+        "regional grant": ("Regional Grant", "outside"),
+        "refer a friend": ("Refer A Friend", "not_aid"),
+        "new description": ("New Description", "undecided"),
+        "lost fund line": ("lost fund line", "undecided"),
     }
-    pb.collection.assert_called_with("aid_sources")
+    assert [key for key, row in rows.items() if row.counts_as_aid] == ["camp fa", "regional grant"]
 
 
 # --- D16b: what changed since a posting day -------------------------------------------------------------------
@@ -224,7 +217,8 @@ async def test_what_changed_since_is_read_once_per_collection_year_scoped_and_af
                     updated=LATER,
                 )
             ],
-            "aid_sources": [_row(description_key="regional grant", created=EARLIER, updated=LATER)],
+            # Who pays the description was decided after the floor (decided_at, not the record's `updated`).
+            "aid_sources": [_row(description_key="regional grant", decided_at=LATER, created=EARLIER, updated=LATER)],
             "aid_household_links": [
                 _row(household_cm_id=1000001, family_key="fam-a", excluded=False, created=EARLIER, updated=EARLIER)
             ],
@@ -253,9 +247,9 @@ async def test_what_changed_since_is_read_once_per_collection_year_scoped_and_af
     for name, reads in queries.items():
         for query in reads:
             assert len(query["filter"]) < 3500, name
-            if name not in ("aid_sources", "aid_grantors", "sync_runs"):  # directories span seasons
+            if name not in ("aid_sources", "aid_fund_terms", "sync_runs"):  # payers span seasons; terms inherit
                 assert f"year = {YEAR}" in query["filter"], name
-            if name != "aid_household_links":  # every link is read: the family is today's
+            if name not in ("aid_household_links", "aid_fund_terms"):  # every link is read: the family is today's
                 assert since in query["filter"], name
     assert "field_definition.cm_id" in queries["person_custom_values"][0]["filter"]  # equity fields only
     # Every funder type: a grant line Go moved into camp aid after the posting day is a grant that moved (review fix 1)
@@ -296,16 +290,29 @@ async def test_a_correction_since_the_floor_is_read_with_its_field() -> None:
 
 
 @pytest.mark.asyncio
-async def test_grantors_are_read_from_their_own_records_not_by_season() -> None:
-    """A grantor's log row carries the season configured when it was saved (the directory spans seasons), so
-    a season-scoped log read can miss a grantor change behind a late placement: read the record's `updated`."""
-    repo, queries = _by_collection({"aid_grantors": [_row(key="regional_fund", created=EARLIER, updated=LATER)]})
+async def test_fund_terms_are_read_as_the_season_reads_them() -> None:
+    """Who-pays spec §5: D16b reads when a fund's terms last changed (changed_at) in the season the posting is in: the
+    row the season reads, its own else the latest earlier one, never a later season's. Every terms row up to the
+    season is read (a few dozen), so an earlier row this season no longer reads is told apart. The grantor record's
+    own `updated` is no longer read: a fund's name or notes price nothing."""
+    repo, queries = _by_collection(
+        {
+            "aid_fund_terms": [
+                _row(fund_key="regional_fund", year=2017, changed_at=LATER),  # this season has its own row now
+                _row(fund_key="regional_fund", year=YEAR, changed_at=LATER),
+                _row(fund_key="regional_fund", year=YEAR + 1, changed_at=LATER),  # a later season: not this one's
+                _row(fund_key="quiet_fund", year=2017, changed_at=EARLIER),
+            ]
+        }
+    )
     records = await repo.fetch_changed_since(YEAR, FLOOR, persons=False)
     at = datetime(2027, 3, 9, 17, 0, tzinfo=UTC)
-    assert Synced("aid_grantors", at, key="regional_fund") in records.synced
-    (query,) = queries["aid_grantors"]
-    assert "year" not in query["filter"]
-    assert "'2027-03-09 07:59:59.999Z'" in query["filter"]
+    assert [s for s in records.synced if s.collection == "aid_fund_terms"] == [
+        Synced("aid_fund_terms", at, key="regional_fund")
+    ]
+    (query,) = queries["aid_fund_terms"]
+    assert query["filter"] == f"year <= {YEAR}"
+    assert "aid_grantors" not in queries
 
 
 @pytest.mark.asyncio
@@ -321,6 +328,6 @@ async def test_persons_are_read_only_when_the_rules_read_a_person_field() -> Non
 
 @pytest.mark.asyncio
 async def test_a_record_with_no_created_or_updated_time_is_a_named_error_not_a_bare_max_failure() -> None:
-    repo, _ = _by_collection({"aid_grantors": [_row(key="regional_fund", created=None, updated="")]})
+    repo, _ = _by_collection({"camp_sessions": [_row(cm_id=1000101, created=None, updated="")]})
     with pytest.raises(ValueError, match="no created or updated time"):
         await repo.fetch_changed_since(YEAR, FLOOR, persons=False)

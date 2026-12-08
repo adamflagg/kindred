@@ -60,6 +60,7 @@ from api.services.financial_aid_reconciliation import (
 )
 from bunking.financial_aid.decisions import PricedRequest
 from bunking.financial_aid.money import ZERO
+from bunking.financial_aid.payer import Side
 
 if TYPE_CHECKING:  # annotations only: the repository imports this module, and must not import the service
     from api.services.financial_aid_decisions_service import Season
@@ -129,13 +130,17 @@ class LeftLine:
 
 @dataclass(frozen=True)
 class SourceRow:
-    """An aid_sources row as Reclassify checks it (D104) and To place names it."""
+    """An aid_sources row as Reclassify checks it (D104) and To place names it: its description, and who pays its
+    lines this season by the who-pays rule (spec §5: a fund's side, ``not_aid`` or ``undecided``)."""
 
     description_key: str
     description: str
-    classified: bool
-    counts_as_aid: bool
-    funder_type: str
+    side: Side
+
+    @property
+    def counts_as_aid(self) -> bool:
+        """Decided, and not Not aid: a camp-side or an outside fund pays it (Reclassify's target, spec §7)."""
+        return self.side in ("camp", "outside")
 
 
 @dataclass(frozen=True)
@@ -503,16 +508,17 @@ class SinceCorrection:
 
 @dataclass(frozen=True)
 class Synced:
-    """A CampMinder-synced record created or changed after the floor, at the later of its created and
-    updated: attendees, persons, person_custom_values (equity fields only), camp_sessions, aid_sources,
-    aid_grantors."""
+    """A record created or changed after the floor. A CampMinder-synced one at the later of its created and updated:
+    attendees, persons, person_custom_values (equity fields only), camp_sessions. Who pays (who-pays spec §5): an
+    aid_sources row at its decided_at (when its payer last changed), and a fund's aid_fund_terms row the season reads
+    at its changed_at (when its side, pays-last or program families last changed)."""
 
     collection: str
     at: datetime
     person_cm_id: int = 0
     household_cm_id: int = 0
     session_cm_id: int = 0
-    key: str = ""  # aid_sources: the description key; aid_grantors: the grantor key
+    key: str = ""  # aid_sources: the description key; aid_fund_terms: the fund key
 
 
 @dataclass(frozen=True)
@@ -764,13 +770,13 @@ def _grant_moments(
         for link in since.records.links
         if link.at is not None and link.at > cut and (link.household_cm_id in households or link.family_key in keys)
     )
-    moments.extend(  # a description or a grantor (read from its own record: the directory spans seasons)
+    moments.extend(  # who pays a description was decided, or its fund's terms this season changed (who-pays §5)
         synced.at
         for synced in since.records.synced
         if synced.at > cut
         and (
             (synced.collection == "aid_sources" and synced.key in sources)
-            or (synced.collection == "aid_grantors" and synced.key in grantors)
+            or (synced.collection == "aid_fund_terms" and synced.key in grantors)
         )
     )
     return moments

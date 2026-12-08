@@ -13,6 +13,10 @@ after a write, a concurrent build of the same year) opens its own, and nothing o
 general read memo: a build writes nothing (owner ruling 2026-10-16: the grant placement log is recorded by the sync
 step and the warm, record_placements), so nothing it reads can go stale under it.
 
+A page read that writes nothing may open one too, for its own reads, when several of its readers read who pays (who-pays
+spec §5a): Today's read, To place's read (and its Reclassify's reads, before the write), and Money › Ledger's read. A
+season build inside one still opens its own. Never around a write: a scope's reads are the reads before it.
+
 SAME ROWS, SAME COLUMNS. A shared read is one canonical query: the requests read is the whole record with the filter
 and sort both readers use, a superset of the register's own projection, so no reader loses a column. Each caller gets
 its own list (the rows themselves are shared, and read-only, as layer 1's are)."""

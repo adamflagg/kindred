@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 import re
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any, Final
@@ -21,6 +21,7 @@ from api.constants.collections import (
     AID_ATTRIBUTION_OVERRIDES,
     AID_CANCELLATIONS,
     AID_DECISIONS,
+    AID_FUND_TERMS,
     AID_GRANT_PLACEMENTS,
     AID_GRANTORS,
     AID_GRANTS,
@@ -296,19 +297,39 @@ _TRANSACTIONS_SERVICE: Final = "financial_transactions"
 _RUN_PAGE = 100
 _HOLD_SEASON_FIELDS = "id,request,event,code,note,actor,created"
 # D16b: the aid_change_log entities whose rows say something that prices a request changed. aid_rules is read
-# apart (approved_as_of_each); aid_sources and auto household links are read from their own `updated`, and so are
-# grantors as well (their log rows carry the season configured when saved, not necessarily the placement's).
+# apart (approved_as_of_each); auto household links are read from their own `updated`, and who pays (a description's
+# decided_at, the season's fund terms' changed_at) from those columns (who-pays spec §5). A grantor's log row stays,
+# as it always counted (its season is the one configured when it was saved).
 _SINCE_PLAIN: Final = (
     AID_REQUESTS,
     AID_APPLICATIONS,
     AID_PAYER_SHARES,
     AID_DECISIONS,
+    AID_FUND_TERMS,
     AID_HOLD_EVENTS,
     AID_CANCELLATIONS,
     AID_GRANTORS,
 )
 # ...and those whose rows must be read with their before and after, which name a grant's household or person.
 _SINCE_NAMED: Final = (AID_ATTRIBUTION_OVERRIDES, AID_GRANTS, AID_HOUSEHOLD_LINKS)
+
+
+def _terms_changed_since(rows: Iterable[Any], year: int, floor: datetime) -> list[Synced]:
+    """D16b's fund terms (who-pays spec §5): for each fund, the aid_fund_terms row `year` reads (its own, else the
+    latest earlier season's, payer.terms_for), when that row's changed_at is after the floor. A later season's row,
+    or an earlier one `year` no longer reads, is another season's: an edit to another season never changes this one
+    (an edit pins the later seasons first, each keeping the changed_at it read). An undated row never changed."""
+    read: dict[str, Any] = {}
+    for row in rows:
+        row_year = int(row.year)
+        if row_year <= year and (str(row.fund_key) not in read or row_year > int(read[str(row.fund_key)].year)):
+            read[str(row.fund_key)] = row
+    out: list[Synced] = []
+    for key, row in sorted(read.items()):
+        changed = parse_pb_datetime(getattr(row, "changed_at", None))
+        if changed is not None and changed > floor:
+            out.append(Synced("aid_fund_terms", changed, key=key))
+    return out
 
 
 class FinancialAidDecisionsRepository(FinancialAidIntakeRepository):
@@ -529,17 +550,25 @@ class FinancialAidDecisionsRepository(FinancialAidIntakeRepository):
             if str(row.flag) == TO_PLACE_FLAG and str(row.disposition) == LEFT_DISPOSITION
         }
 
-    async def fetch_source_rows(self) -> dict[str, SourceRow]:
-        """The description registry, as Reclassify checks it and To place names a line's description."""
+    async def fetch_source_rows(self, year: int) -> dict[str, SourceRow]:
+        """The description registry, as Reclassify checks it and To place names a line's description: each
+        description with who pays its lines in `year` by the who-pays rule (spec §5), never the old copies. The index
+        is folded from the same aid_sources read the rows come from, beside one read each of the funds and their
+        terms (shared with the rest of a read that opened a scope, aid_build_reads)."""
+        from api.services.financial_aid_fund_terms import payer_index_from_records  # noqa: PLC0415 - it imports this module
+
+        repo = FinancialAidRepository(self.pb)
+        sources, grantors, terms = await asyncio.gather(
+            repo.fetch_sources(), repo.fetch_grantors(), repo.fetch_fund_terms()
+        )
+        payers = payer_index_from_records(sources, grantors, terms)
         return {
             str(row.description_key): SourceRow(
                 description_key=str(row.description_key),
                 description=str(row.description or row.description_key),
-                classified=str(row.classified_by) != "unclassified",
-                counts_as_aid=bool(row.counts_as_aid),
-                funder_type=str(row.funder_type or ""),
+                side=payers.meaning(str(row.description_key), int(year)).side,
             )
-            for row in await FinancialAidRepository(self.pb).fetch_sources()
+            for row in sources
         }
 
     async def fetch_changed_since(self, year: int, floor: datetime, *, persons: bool) -> SinceRecords:
@@ -590,10 +619,12 @@ class FinancialAidDecisionsRepository(FinancialAidIntakeRepository):
                 "transaction_cm_id,household_cm_id,person_cm_id,attributed_person_cm_id,effective_source_key,"
                 "created,updated",
             ),
-            page(AID_SOURCES, touched, "description_key,created,updated"),
-            # The grantor directory spans seasons, and its log rows carry the season configured when each was
-            # saved, which a late placement's may not be: the record's own `updated` dates it whatever the season.
-            page(AID_GRANTORS, touched, "key,created,updated"),
+            # Who pays (who-pays spec §5): a description's payer decided after the floor (decided_at, never the
+            # record's `updated`, which the who-pays migration and the sync move without deciding anything; payers
+            # span seasons), and every fund's terms rows up to the season, so the row the season reads is told apart
+            # from an earlier one it no longer reads (changed_at: when side, pays-last or program families changed).
+            page(AID_SOURCES, f"decided_at > '{pb_escape(at)}'", "description_key,decided_at"),
+            page(AID_FUND_TERMS, f"year <= {int(year)}", "fund_key,year,changed_at"),
             page(AID_HOUSEHOLD_LINKS, season, "household_cm_id,family_key,excluded,created,updated"),
             page(
                 SYNC_RUNS,
@@ -613,7 +644,7 @@ class FinancialAidDecisionsRepository(FinancialAidIntakeRepository):
             sessions,
             postings,
             sources,
-            grantors,
+            terms,
             links,
             runs,
             *people,
@@ -663,8 +694,12 @@ class FinancialAidDecisionsRepository(FinancialAidIntakeRepository):
                 for r in equity
             ),
             *(Synced("camp_sessions", when(r), session_cm_id=int(r.cm_id or 0)) for r in sessions),
-            *(Synced("aid_sources", when(r), key=str(r.description_key)) for r in sources),
-            *(Synced("aid_grantors", when(r), key=str(r.key)) for r in grantors),
+            *(
+                Synced("aid_sources", decided, key=str(r.description_key))
+                for r in sources
+                if (decided := parse_pb_datetime(getattr(r, "decided_at", None))) is not None and decided > floor
+            ),
+            *_terms_changed_since(terms, int(year), floor),
             *(
                 Synced("persons", when(r), person_cm_id=int(r.cm_id or 0), household_cm_id=int(r.household_id or 0))
                 for rows in people

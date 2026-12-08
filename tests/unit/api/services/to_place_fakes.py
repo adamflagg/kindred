@@ -48,18 +48,13 @@ QUEST_KEY = "camp fa quest"
 
 
 def _sources() -> dict[str, SourceRow]:
+    """Each description with who pays it this season, by the who-pays rule's side."""
     return {
-        CAMP_KEY: SourceRow(CAMP_KEY, "Camp FA", classified=True, counts_as_aid=True, funder_type="camp"),
-        QUEST_KEY: SourceRow(QUEST_KEY, "Camp FA Quest", classified=True, counts_as_aid=True, funder_type="camp"),
-        GRANT_KEY: SourceRow(
-            GRANT_KEY, "Summer Program Grant", classified=True, counts_as_aid=True, funder_type="outside"
-        ),
-        "refer a friend": SourceRow(
-            "refer a friend", "Refer a Friend", classified=True, counts_as_aid=False, funder_type="unknown"
-        ),
-        "new description": SourceRow(
-            "new description", "New Description", classified=False, counts_as_aid=False, funder_type="unknown"
-        ),
+        CAMP_KEY: SourceRow(CAMP_KEY, "Camp FA", side="camp"),
+        QUEST_KEY: SourceRow(QUEST_KEY, "Camp FA Quest", side="camp"),
+        GRANT_KEY: SourceRow(GRANT_KEY, "Summer Program Grant", side="outside"),
+        "refer a friend": SourceRow("refer a friend", "Refer a Friend", side="not_aid"),
+        "new description": SourceRow("new description", "New Description", side="undecided"),
     }
 
 
@@ -120,7 +115,7 @@ class FakeToPlaceStore(FakeDecisionsStore):
     async def fetch_left_lines(self, year: int) -> dict[int, LeftLine]:
         return dict(self.left)
 
-    async def fetch_source_rows(self) -> dict[str, SourceRow]:
+    async def fetch_source_rows(self, year: int) -> dict[str, SourceRow]:
         return dict(self.sources)
 
     def apply_batch(self, requests: list[dict[str, Any]]) -> httpx.Response:

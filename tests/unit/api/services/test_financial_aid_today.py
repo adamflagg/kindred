@@ -390,6 +390,40 @@ def test_a_full_coverage_grant_known_after_the_round_was_posted_asks_to_contact_
     assert (line.families, line.items, line.request_ids) == (1, 1, ["reqemma00000001"])
 
 
+def test_late_full_coverage_reads_who_pays_not_the_stamped_funder_type() -> None:
+    """Who-pays spec §7: the late-grant check reads the register row's side and pays-last (its fund's terms this
+    season), never the sync's stamped funder_type or the funder's old pays-last column. The reach is unchanged:
+    an outside grant from a full-coverage funder that doesn't pay last (it widens in a later step). A line stamped
+    with the old incentive type whose fund is outside is an outside grant (spec §8)."""
+    rows = [_row("reqemma00000001", 1000001, _round(1, "posted", posted=1500.0, posted_on=date(2031, 3, 9)))]
+    stamped_incentive = replace(_known("full_fund", date(2031, 4, 2)), funder_type="incentive", side="outside")
+    out = build_today(
+        _inputs(rows, register=[stamped_incentive], grantors=[_grantor("full_fund", full=True)]),
+        casework=True,
+        finance=False,
+    )
+    assert _line(out.casework, "late_full_coverage").request_ids == ["reqemma00000001"]
+    # The funder's old pays-last column says last-dollar, but its terms this season (the row's) say it doesn't.
+    old_column = build_today(
+        _inputs(
+            rows,
+            register=[_known("full_fund", date(2031, 4, 2))],
+            grantors=[_grantor("full_fund", full=True, after=True)],
+        ),
+        casework=True,
+        finance=False,
+    )
+    assert _line(old_column.casework, "late_full_coverage").items == 1
+    # Stamped outside, but who pays it isn't an outside fund this season (a commitment whose fund has no terms).
+    undecided = replace(_known("full_fund", date(2031, 4, 2)), side="undecided")
+    none = build_today(
+        _inputs(rows, register=[undecided], grantors=[_grantor("full_fund", full=True)]),
+        casework=True,
+        finance=False,
+    )
+    assert _line(none.casework, "late_full_coverage").items == 0
+
+
 def test_a_clawed_back_posted_round_is_not_late_full_coverage() -> None:
     """A round CampMinder reversed counts nowhere (D54), as `_waiting_since` and `_waiting_on_family` already
     treat it: a late full-coverage grant on a request whose only posted round is clawed back is not counted."""
@@ -484,6 +518,23 @@ def test_finance_sees_draft_sections_and_new_descriptions() -> None:
     sources = _line(out.finance, "sources")
     assert (sources.items, sources.item_kind) == (2, "descriptions")
     assert [(r.code, r.items) for r in sources.reasons] == [("no_grantor", 1), ("unclassified", 1)]
+
+
+def test_today_counts_undecided_lines() -> None:
+    """Who-pays PR 2 moves no Today count. Grants › Needs attention's "unmapped" group now lists the descriptions
+    nobody has decided who pays (who-pays spec §7), which Today already counts as unclassified: such a description
+    counts once, under unclassified, as it did before, and is no "no grantor" item on Finance or Development."""
+    undecided = UnmappedDescriptionOut(
+        source_id="src000000000002", description_key="new aid line", description="New Aid Line", lines=2, amount=400.0
+    )
+    grants = _grants(unmapped=[undecided])
+    unclassified = [UnclassifiedSource(source_key="new aid line", description="New Aid Line", postings=2, amount=400.0)]
+    inputs = _inputs([], grants=grants, unclassified=unclassified)
+    out = build_today(inputs, casework=False, finance=True, development=True)
+    sources = _line(out.finance, "sources")
+    assert (sources.items, [(r.code, r.items) for r in sources.reasons]) == (1, [("unclassified", 1)])
+    no_grantor = _line(out.development, "no_grantor")
+    assert (no_grantor.items, no_grantor.names) == (0, [])
 
 
 def test_finance_sees_requests_waiting_for_approved_rules() -> None:
