@@ -146,14 +146,19 @@ Requires `RELEASE_TOKEN` repo secret (fine-grained PAT with `contents: write`).
 **Roll back one step only: to the build the release replaced, never further.** The build prod runs before a
 release is the floor for that release's rollback. Two reasons a deeper rollback is unsafe:
 
-- **Older images undo data protections.** Several releases exist to stop data loss: closed seasons frozen
-  (#3289), staff rows kept (#3303), writes to closed seasons refused (#3319), people and sessions retired instead of
-  deleted (#3427, #3431). An image from before one of them quietly starts deleting or rewriting again.
+- **Older images undo data protections.** Several releases exist to stop data loss: closed-season re-reads keep
+  households and aid links (#3289), staff rows are kept (#3303), writes to closed seasons are refused (#3319), and
+  people and sessions are retired instead of deleted (#3427). An image from before one of them quietly starts deleting
+  or rewriting again.
 - **Older code can't read newer data.** PocketBase migrations are one-way, and data written by newer code (a new
   rules key, a new issue kind) can be refused or misread by older code.
 
-Record the floor (the replaced build's SHA) in the release's prod notes before deploying, and in the rollback
-section of any prod-agent prompt that writes data.
+The second reason applies to the one-step rollback too. **Before deploying, record the floor (the replaced build's
+SHA) and take a PocketBase backup.** If the release added a migration or started writing a new stored shape, a
+rollback is the image *and* that backup restored together, or a roll-forward fix. The image alone is not enough. Note
+both in the release's prod notes, and in the rollback section of any prod-agent prompt that writes data.
+
+Roll the staff guide back with the app, to the floor's version, so prod keeps the two pinned to one number.
 
 ### Creating a Release
 1. Create feature branch: `git checkout -b fix/something`
