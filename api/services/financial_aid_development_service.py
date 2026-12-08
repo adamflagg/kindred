@@ -1234,7 +1234,7 @@ _STAMPED_WORD: Final[Mapping[str, Literal["outside", "incentive", "camp"]]] = {
 
 def _row_fund(source: SourceRecord, meaning: LineMeaning) -> str:
     """The fund whose row lists a description: the payer, when an outside fund pays it; a never-aid description's
-    stamped grantor, as before (`_listed_side`); "" for none. A funder save's members are its row's (`save_funder`)."""
+    stamped grantor, as before (`_listed_side`); "" for none."""
     return source.grantor_key if meaning.side == "not_aid" else meaning.grantor_key
 
 
