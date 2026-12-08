@@ -5,6 +5,7 @@ import type { LodgingUnitRow, PartyChildRow, RosterPartyRow } from '../../types/
 import { displayTruncatedAge } from '../../utils/age'
 import { isAdultSessionType } from '../../utils/sessionTypePredicates'
 import { occupancyClaim } from './adultCapacity'
+import { adultRegLabel } from './adultReg'
 import { buildBoard, slotOccupancy } from './boardLayout'
 import { attendingAdults } from './householdIdentity'
 import { partyKey } from './partyKey'
@@ -118,7 +119,7 @@ export function PrintableLodgingBoard({
 }: PrintableLodgingBoardProps) {
   const isAdult = isAdultSessionType(sessionType)
   const subLineRef = useRef<HTMLDivElement>(null)
-  const adultRegName = `Adult Reg: ${weekendName}`
+  const adultRegName = adultRegLabel(weekendName)
   const board = useMemo(() => buildBoard(parties, units), [parties, units])
   // What PRINTS, not what is on the roster: an unplaced card is not on the
   // paper, so the header and the footnote both read the drawn slots.

@@ -55,6 +55,7 @@ import {
   PushWriteInsEntry,
   ScenarioCompareEntry,
 } from '../components/weekend'
+import { adultRegLabel } from '../components/weekend/adultReg'
 import { useCurrentYear } from '../hooks/useCurrentYear'
 import { useDismissOnDeadSpace } from '../hooks/useDismissOnDeadSpace'
 import { useJotformWeekendQueue } from '../hooks/useJotformAdmin'
@@ -455,7 +456,7 @@ export default function WeekendRosterPage() {
 
             {selectedSession && hasAdultReg && (
               <span className="border-border text-muted-foreground rounded-full border px-2 py-0.5 text-xs">
-                {`with Adult Reg: ${weekendName}`}
+                {`with ${adultRegLabel(weekendName)}`}
               </span>
             )}
 
