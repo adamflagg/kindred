@@ -43,7 +43,8 @@ PERMISSION_DESCRIPTIONS: dict[str, str] = {
         "It only adds editing to the screens that family-detail access opens."
     ),
     Permission.FINANCIAL_AID_GRANTORS: (
-        "Add, edit and retire grantors, match CampMinder's aid descriptions to them, and set each description's "
+        "Decide who pays for outside lines, and create, edit, archive and restore outside funders and their "
+        "season settings. Also match CampMinder's aid descriptions to grantors and set each description's "
         "reporting group and incentive flag. "
         "Anyone with family-detail access can already see the grantor list."
     ),

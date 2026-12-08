@@ -94,10 +94,11 @@ def _payer_side(payer: str, payers: PayerIndex, season: int) -> Side:
 
 
 def _on_camp_side(payer: str, payers: PayerIndex, season: int) -> bool:
-    """Whether the payer a line holds puts it on the camp's side in ``season``: a live fund whose terms for the
-    season are camp-side. A reserved value, a missing or archived fund, or one with no terms by then is not."""
+    """Whether the payer a line holds puts it on the camp's side in ``season``: a fund whose terms for the
+    season are camp-side. An archived camp-side fund still counts (its lines still count as camp aid); a reserved
+    value, a missing fund, or one with no terms by then does not."""
     fund = payers.funds().get(payer)
-    if fund is None or fund.archived:
+    if fund is None:
         return False
     terms = payers.fund_terms(payer, season)
     return terms is not None and terms.side == "camp"

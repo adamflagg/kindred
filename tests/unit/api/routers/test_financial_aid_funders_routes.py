@@ -299,14 +299,20 @@ def test_grantors_permission_cannot_move_a_line_off_a_camp_fund(store: Store, se
     assert write.body == {"payer": payer, "decided_at": NOW_STAMP}
 
 
-def test_a_line_on_an_archived_or_missing_fund_is_not_held_on_the_camps_side(store: Store, sent: Sent) -> None:
-    # Fund C is camp-side but archived; "community_fund_z" names no fund. Neither holds a line for finance.
+def test_a_line_on_an_archived_camp_fund_is_still_held_on_the_camps_side(store: Store, sent: Sent) -> None:
+    # Fund C is camp-side but archived: its lines still count as camp aid, so moving one is finance's call (spec §9).
     store.terms.append(_terms(ARCHIVED, CURRENT, "camp", []))
     store.sources[1].payer = ARCHIVED
+    assert _put_payer(PERSONA_DEVELOPMENT, GRANT_LINE, "not_aid").status_code == 403
+    assert sent.batches == []
+    assert _put_payer(PERSONA_FINANCE, GRANT_LINE, "not_aid").status_code == 200
+
+
+def test_a_line_on_a_missing_fund_is_not_held_on_the_camps_side(store: Store, sent: Sent) -> None:
+    # "community_fund_z" names no fund, so the line is not held for finance.
     store.sources[2].payer = "community_fund_z"
-    assert _put_payer(PERSONA_DEVELOPMENT, GRANT_LINE, "not_aid").status_code == 200
     assert _put_payer(PERSONA_DEVELOPMENT, NEW_LINE, FUND_B).status_code == 200
-    assert len(sent.to("aid_sources")) == 2
+    assert len(sent.to("aid_sources")) == 1
 
 
 def test_the_current_payers_side_is_the_current_seasons(store: Store, sent: Sent) -> None:
