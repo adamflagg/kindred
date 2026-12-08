@@ -50,6 +50,7 @@ from api.schemas.financial_aid_grants import (
     WithdrawIn,
 )
 from api.services.camp_calendar import CAMP_TZ
+from api.services.financial_aid_fund_terms import TermsChange, plan_terms_writes
 from api.services.financial_aid_grants_register import (
     CAMPER_PROGRAM_FAMILIES,
     CamperSuggestion,
@@ -428,8 +429,24 @@ class GrantsService:
             after={"key": body.key, **fields},
             entity_id=body.key,
         )
-        await self._commit([write], actor=actor, reason=body.note)
+        terms = await self._terms_writes(body.key, season, TermsChange(pays_last=body.pays_after_camp_aid))
+        await self._commit([write, *terms], actor=actor, reason=body.note)
         return _grantor_out(body.key, fields, [])
+
+    async def _terms_writes(self, fund_key: str, season: int, changes: TermsChange) -> list[AidWrite]:
+        """Who-pays PR 1's dual write: the current season's fund terms kept in step with a grantor write, to go in the
+        SAME operation. A grantor with no terms yet is a new outside fund (the directory holds outside funders; the
+        camp's own fund has its terms from the migration), so its first row is the current season's, side outside."""
+        writes, _ = plan_terms_writes(
+            await self.repo.fetch_fund_terms(),
+            fund_key,
+            season,
+            changes,
+            current_season=season,
+            now=self._clock(),
+            new_side="outside",
+        )
+        return writes
 
     async def save_grantor(self, key: str, body: GrantorSave, actor: str) -> GrantorOut:
         current = await self.repo.get_grantor(key)
@@ -452,7 +469,10 @@ class GrantsService:
             after=after,
             entity_id=key,
         )
-        await self._commit([write], actor=actor, reason=body.note)
+        terms: list[AidWrite] = []
+        if after["pays_after_camp_aid"] != before["pays_after_camp_aid"]:  # pays-last lives on the season's terms
+            terms = await self._terms_writes(key, season, TermsChange(pays_last=bool(after["pays_after_camp_aid"])))
+        await self._commit([write, *terms], actor=actor, reason=body.note)
         return _grantor_out(key, after, descriptions, retired_at)
 
     async def retire_grantor(self, key: str, body: GrantorRetireIn, actor: str) -> GrantorOut:

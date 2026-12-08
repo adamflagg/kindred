@@ -23,7 +23,7 @@ row carries its own ``year`` (aid_fund_terms is not season-spanning, aid_season_
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, fields, replace
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -102,6 +102,103 @@ def _entity_id(fund_key: str, year: int) -> str:
     return f"{fund_key}:{year}"
 
 
+def pb_stamp(moment: datetime) -> str:
+    """``moment`` in PocketBase's date format (UTC), as changed_at and decided_at store it."""
+    return moment.astimezone(UTC).strftime(_PB_DATETIME)
+
+
+def plan_terms_writes(
+    records: Iterable[Any],
+    fund_key: str,
+    year: int,
+    changes: TermsChange,
+    *,
+    current_season: int,
+    now: datetime,
+    new_side: Side | None = None,
+) -> tuple[list[AidWrite], FundTerms]:
+    """The writes that set ``changes`` on ``fund_key``'s terms for season ``year`` (the pins first, then the edit),
+    without committing them, and the terms ``year`` reads afterwards. ``records`` are aid_fund_terms records (any
+    fund's; only ``fund_key``'s are read). An edit that changes nothing plans no write and returns the row the season
+    already reads. A caller with its own commit_aid_writes batch appends these writes to it, so the terms and its own
+    writes commit together (who-pays PR 1's dual write); ``FundTermsService.write`` commits them alone.
+
+    A fund with no terms in or before ``year`` gets its first row, whose side is ``changes.side``, else ``new_side``
+    (a caller that knows what a NEW fund is, without forcing the side of one that has terms);
+    FinancialAidValidationError when neither names it. Every other term starts off. Nothing is pinned then: the later
+    seasons had no terms to keep."""
+    own = [r for r in records if str(r.fund_key) == fund_key]
+    own_ids = {int(r.year): str(r.id) for r in own}
+    rows = {(fund_key, terms.year): terms for terms in map(fund_terms_from_record, own)}
+
+    inherited = terms_for(rows, fund_key, year)
+    if inherited is None:
+        side = changes.side or new_side
+        if side is None:
+            raise FinancialAidValidationError(
+                f"fund {fund_key!r} has no terms in or before {year}; name its side to give it its first"
+            )
+        base = FundTerms(
+            fund_key=fund_key,
+            year=year,
+            side=side,
+            by_request=False,
+            program_families=frozenset(),
+            incentive=False,
+            pays_last=False,
+            aid_form_question="",
+            changed_at="",
+        )
+    else:
+        base = inherited
+    edited = _applied(base, changes, year)
+    if inherited is not None and replace(edited, year=inherited.year) == inherited:
+        return [], inherited  # nothing to write, nothing to log
+    if inherited is None or any(getattr(edited, f) != getattr(base, f) for f in _DATED_FIELDS):
+        edited = replace(edited, changed_at=pb_stamp(now))
+
+    writes: list[AidWrite] = []
+    if inherited is not None:
+        writes.extend(
+            AidWrite(
+                collection=AID_FUND_TERMS,
+                action="create",
+                year=season,
+                data=fund_terms_record(replace(inherited, year=season)),
+                log_action="pin",
+                entity_id=_entity_id(fund_key, season),
+            )
+            for season in range(year + 1, current_season + 1)
+            if season not in own_ids and terms_for(rows, fund_key, season) is inherited
+        )
+    own_id = own_ids.get(year)
+    after = fund_terms_record(edited)
+    if own_id is None:
+        writes.append(
+            AidWrite(
+                collection=AID_FUND_TERMS,
+                action="create",
+                year=year,
+                data=after,
+                entity_id=_entity_id(fund_key, year),
+            )
+        )
+    else:
+        before = fund_terms_record(base)
+        writes.append(
+            AidWrite(
+                collection=AID_FUND_TERMS,
+                action="update",
+                year=year,
+                record_id=own_id,
+                before=before,
+                data={k: v for k, v in after.items() if before[k] != v},
+                entity_id=_entity_id(fund_key, year),
+            )
+        )
+    return writes, edited
+
+
 class FundTermsService:
     def __init__(self, repo: FinancialAidRepository, *, clock: Callable[[], datetime] | None = None) -> None:
         self.repo = repo
@@ -111,80 +208,19 @@ class FundTermsService:
         self, fund_key: str, year: int, changes: TermsChange, *, reason: str, actor: str, current_season: int
     ) -> FundTerms:
         """Set ``changes`` on ``fund_key``'s terms for season ``year``, pinning the later seasons that were inheriting
-        (module docstring). Returns the terms ``year`` reads afterwards. An edit that changes nothing writes nothing
-        and returns the row the season already reads.
-
-        A fund with no terms in or before ``year`` gets its first row from ``changes``, which must name its side
-        (FinancialAidValidationError otherwise); every other term starts off. Nothing is pinned then: the later
-        seasons had no terms to keep."""
-        records = [r for r in await self.repo.fetch_fund_terms() if str(r.fund_key) == fund_key]
-        own_ids = {int(r.year): str(r.id) for r in records}
-        rows = {(fund_key, terms.year): terms for terms in map(fund_terms_from_record, records)}
-
-        inherited = terms_for(rows, fund_key, year)
-        if inherited is None:
-            if changes.side is None:
-                raise FinancialAidValidationError(
-                    f"fund {fund_key!r} has no terms in or before {year}; name its side to give it its first"
-                )
-            base = FundTerms(
-                fund_key=fund_key,
-                year=year,
-                side=changes.side,
-                by_request=False,
-                program_families=frozenset(),
-                incentive=False,
-                pays_last=False,
-                aid_form_question="",
-                changed_at="",
-            )
-        else:
-            base = inherited
-        edited = _applied(base, changes, year)
-        if inherited is not None and replace(edited, year=inherited.year) == inherited:
-            return inherited  # nothing to write, nothing to log
-        if inherited is None or any(getattr(edited, f) != getattr(base, f) for f in _DATED_FIELDS):
-            edited = replace(edited, changed_at=self._clock().astimezone(UTC).strftime(_PB_DATETIME))
-
-        writes: list[AidWrite] = []
-        if inherited is not None:
-            writes.extend(
-                AidWrite(
-                    collection=AID_FUND_TERMS,
-                    action="create",
-                    year=season,
-                    data=fund_terms_record(replace(inherited, year=season)),
-                    log_action="pin",
-                    entity_id=_entity_id(fund_key, season),
-                )
-                for season in range(year + 1, current_season + 1)
-                if season not in own_ids and terms_for(rows, fund_key, season) is inherited
-            )
-        own_id = own_ids.get(year)
-        after = fund_terms_record(edited)
-        if own_id is None:
-            writes.append(
-                AidWrite(
-                    collection=AID_FUND_TERMS,
-                    action="create",
-                    year=year,
-                    data=after,
-                    entity_id=_entity_id(fund_key, year),
-                )
-            )
-        else:
-            before = fund_terms_record(base)
-            writes.append(
-                AidWrite(
-                    collection=AID_FUND_TERMS,
-                    action="update",
-                    year=year,
-                    record_id=own_id,
-                    before=before,
-                    data={k: v for k, v in after.items() if before[k] != v},
-                    entity_id=_entity_id(fund_key, year),
-                )
-            )
+        (module docstring), in one commit_aid_writes operation of its own. Returns the terms ``year`` reads afterwards.
+        An edit that changes nothing writes nothing and returns the row the season already reads. A fund with no terms
+        in or before ``year`` needs ``changes.side`` (``plan_terms_writes``)."""
+        writes, edited = plan_terms_writes(
+            await self.repo.fetch_fund_terms(),
+            fund_key,
+            year,
+            changes,
+            current_season=current_season,
+            now=self._clock(),
+        )
+        if not writes:
+            return edited
         try:
             await asyncio.to_thread(
                 commit_aid_writes, self.repo.pb, writes, actor=actor, reason=reason, require_reason=True

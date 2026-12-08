@@ -20,6 +20,8 @@ log the CampMinder sync.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
 
@@ -38,6 +40,7 @@ from api.schemas.financial_aid import (
     OverrideBulkLoad,
     SourceGrantorIn,
 )
+from api.services.financial_aid_fund_terms import pb_stamp
 from api.services.financial_aid_grants_service import refuse_retired_grantor
 from api.services.financial_aid_ledger_service import (
     GRANT_FUNDER_TYPES,
@@ -50,6 +53,7 @@ from api.services.financial_aid_repository import FinancialAidRepository
 from api.services.lodging_cache_warm import current_season_year
 from bunking.financial_aid.change_diff import changed_fields
 from bunking.financial_aid.change_log import AidWrite, AidWriteConflictError, commit_aid_writes, race_conflict
+from bunking.financial_aid.payer import UNDECIDED, payer_from_legacy
 from bunking.pocketbase_batch import MAX_BATCH_REQUESTS, BatchRequestFailedError
 
 # A bulk load is ONE atomic operation: each changed row is two batch requests
@@ -72,6 +76,26 @@ SOURCE_FIELDS = (
 LINK_FIELDS = ("year", "household_cm_id", "family_key", "source", "excluded", "note", "actor")
 OVERRIDE_NUMBERS = ("transaction_cm_id", "year", "attributed_person_cm_id", "attributed_session_cm_id")
 OVERRIDE_TEXT = ("program_family", "source_key_override", "source", "note")
+
+
+def _payer_change(record: Any, funder_type: str, counts_as_aid: bool, grantor_key: str, now: str) -> dict[str, Any]:
+    """Who-pays PR 1's dual write: the ``payer`` the backfill's rule gives a line with these old fields, and
+    ``decided_at`` = ``now``, when that payer differs from the one the line holds; ``{}`` when it does not (decided_at
+    moves only with the payer). A line the rule cannot decide (a counted outside line that names no grantor: where the
+    backfill STOPs) is left undecided rather than failing the staff write, as a line the sync just created is."""
+    payer = payer_from_legacy(funder_type, counts_as_aid, grantor_key)
+    if payer is None:
+        payer = UNDECIDED
+    if payer == str(getattr(record, "payer", "") or ""):
+        return {}
+    return {"payer": payer, "decided_at": now}
+
+
+def _payer_before(record: Any) -> dict[str, Any]:
+    return {
+        "payer": str(getattr(record, "payer", "") or ""),
+        "decided_at": str(getattr(record, "decided_at", "") or ""),
+    }
 
 
 def _snapshot(record: Any, fields: tuple[str, ...]) -> dict[str, Any]:
@@ -151,8 +175,9 @@ def _stage_upsert(
 
 
 class FinancialAidWriteService:
-    def __init__(self, repo: FinancialAidRepository) -> None:
+    def __init__(self, repo: FinancialAidRepository, *, clock: Callable[[], datetime] | None = None) -> None:
         self.repo = repo
+        self._clock = clock or (lambda: datetime.now(UTC))
 
     async def _commit_source(self, write: AidWrite, *, actor: str, reason: str) -> None:
         """One aid_sources write and its log row. A batch that lost a race (the row someone removed first) is G6's
@@ -187,6 +212,12 @@ class FinancialAidWriteService:
         # An unset json field reads back as None; [] is the same classification, not a change to log.
         before["implied_program_families"] = list(before["implied_program_families"] or [])
         before["grantor_key"] = current_grantor_key
+        grantor_after = str(patch.get("grantor_key", current_grantor_key))
+        if payer := _payer_change(
+            current, body.funder_type, body.counts_as_aid, grantor_after, pb_stamp(self._clock())
+        ):
+            before.update(_payer_before(current))
+            patch.update(payer)
         after = {**before, **patch}
         if _unchanged(before, after):
             return source_row(current)  # nothing to write, nothing to log
@@ -229,6 +260,12 @@ class FinancialAidWriteService:
         )
         if before["grantor_key"] == key:
             return source_row(SimpleNamespace(**vars(row), grantor_key=key))  # nothing to write, nothing to log
+        data: dict[str, Any] = {"grantor_key": key}
+        if payer := _payer_change(
+            current, str(current.funder_type), bool(current.counts_as_aid), key, pb_stamp(self._clock())
+        ):
+            before.update(_payer_before(current))
+            data.update(payer)
         season = await current_season_year(self.repo.pb)
         write = AidWrite(
             collection=AID_SOURCES,
@@ -236,7 +273,7 @@ class FinancialAidWriteService:
             year=season,
             record_id=source_id,
             before=before,
-            data={"grantor_key": key},
+            data=data,
             log_action="map_grantor",
         )
         await self._commit_source(write, actor=actor, reason=body.note)

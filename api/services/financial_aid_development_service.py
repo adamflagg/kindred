@@ -69,6 +69,7 @@ from api.services.financial_aid_development_repository import (
     SourceRecord,
     StoredColumns,
 )
+from api.services.financial_aid_fund_terms import TermsChange, plan_terms_writes
 from api.services.financial_aid_grants_register import PROGRAM_FAMILY_BY_SESSION_TYPE, RegisterRow, camp_day
 from api.services.financial_aid_intake_types import SessionRow
 from api.services.financial_aid_ledger_service import (
@@ -85,6 +86,7 @@ from api.services.financial_aid_rules_service import RulesVersion
 from bunking.financial_aid.change_log import AidOperationResult, AidWrite
 from bunking.financial_aid.errors import FinancialAidError
 from bunking.financial_aid.money import ZERO
+from bunking.financial_aid.payer import payer_from_legacy
 from bunking.financial_aid.reports.development import (
     ADULT,
     AGE_UNKNOWN,
@@ -203,6 +205,8 @@ class DevelopmentStore(Protocol):
     async def source_lines(self, year: int) -> dict[str, tuple[int, Decimal]]: ...
     async def source_changes(self) -> dict[str, SourceChangeOut]: ...
     async def source(self, source_id: str) -> SourceRecord | None: ...
+    async def fund_terms(self) -> list[Any]: ...
+    async def current_season(self) -> int: ...
     async def report_columns(self, report: str) -> StoredColumns: ...
     async def commit(
         self, writes: Sequence[AidWrite], *, actor: str, reason: str | None = None
@@ -785,6 +789,11 @@ class FinancialAidDevelopmentService:
             keep_group=_keeps(body, found, [source], _funding_source(source, found).group),
         )
         if changed:
+            members = [
+                updated if s.id == source_id else s
+                for s in await self._development.sources()
+                if source.grantor_key and s.grantor_key == source.grantor_key
+            ]
             await self._development.commit(
                 [
                     AidWrite(
@@ -795,12 +804,41 @@ class FinancialAidDevelopmentService:
                         before=before,
                         data=changed,
                         log_action="funding_source",
-                    )
+                    ),
+                    *await self._fund_terms_writes(year, source.grantor_key, members, {source_id}, body),
                 ],
                 actor=actor,
                 reason=body.note or None,
             )
         return _funding_source(updated, found, families_changed="implied_program_families" in changed)
+
+    async def _fund_terms_writes(
+        self,
+        year: int,
+        fund_key: str,
+        members: Sequence[SourceRecord],
+        saved: Collection[str],
+        body: FundingSourceIn,
+    ) -> list[AidWrite]:
+        """Who-pays PR 1's dual write: a Set a Group edit also sets its fund's terms for `year` (the season whose pools
+        the families came from), to go in the SAME operation as the lines. ONE terms write per fund, never per line.
+
+        As the backfill decides them: the fund's program_families are the union of the families of the lines that pay
+        through it (`members` after the edit whose payer, by the legacy rule, is the fund; a line with none adds
+        nothing), and incentive is the flag the edit set, when it set one on a paying line. A save whose lines changed
+        nothing writes no terms. `fund_key` "" (a line naming no grantor) has no fund to write."""
+        if not fund_key:
+            return []
+        paying = [s for s in members if payer_from_legacy(s.funder_type, s.counts_as_aid, s.grantor_key) == fund_key]
+        incentive = body.incentive if body.incentive is not None and any(s.id in saved for s in paying) else None
+        changes = TermsChange(
+            program_families=frozenset(f for s in paying for f in s.implied_program_families), incentive=incentive
+        )
+        records, current = await asyncio.gather(self._development.fund_terms(), self._development.current_season())
+        writes, _ = plan_terms_writes(
+            records, fund_key, year, changes, current_season=current, now=self._clock(), new_side="outside"
+        )
+        return writes
 
     async def save_funder(
         self, year: int, grantor_key: str, body: FundingSourceIn, *, actor: str
@@ -840,6 +878,8 @@ class FinancialAidDevelopmentService:
                     )
                 )
         if writes:
+            saved = {s.id for s in members}
+            writes.extend(await self._fund_terms_writes(year, grantor_key, updated, saved, body))
             await self._development.commit(writes, actor=actor, reason=body.note or None)
         return _row_of(grantors[grantor_key], updated, found, "outside", families_changed=families_changed)
 

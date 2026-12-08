@@ -7,6 +7,7 @@ batch call is faked."""
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -31,6 +32,9 @@ SOURCE_ID = "src000000000001"
 LINK_ID = "lnk000000000001"
 OVERRIDE_ID = "ovr000000000001"
 OVERRIDE_ID_3 = "ovr000000000003"
+NOW = datetime(2026, 12, 7, 18, 30, 5, tzinfo=UTC)
+NOW_STAMP = "2026-12-07 18:30:05.000Z"
+OLD_STAMP = "2024-03-01 12:00:00.000Z"
 
 
 def _source(**kw: Any) -> SimpleNamespace:
@@ -97,7 +101,7 @@ def _service(repo: MagicMock) -> tuple[FinancialAidWriteService, _Spy]:
     patch("bunking.financial_aid.change_log.send_batch", side_effect=spy.send_batch).start()
     patch("api.services.financial_aid_write_service.commit_aid_writes", spy.commit).start()
     patch("api.services.financial_aid_write_service.current_season_year", AsyncMock(return_value=2026)).start()
-    return FinancialAidWriteService(repo), spy
+    return FinancialAidWriteService(repo, clock=lambda: NOW), spy
 
 
 @pytest.fixture(autouse=True)
@@ -571,7 +575,8 @@ _GRANTOR = SimpleNamespace(id="gra000000000001", key="regional_fund", name="Regi
 
 
 @pytest.mark.asyncio
-async def test_mapping_a_description_to_a_grantor_writes_only_grantor_key() -> None:
+async def test_mapping_a_description_to_a_grantor_writes_its_grantor_and_who_pays_only() -> None:
+    """A mapping is not a classification: it writes grantor_key, and (who-pays PR 1) the payer that follows from it."""
     source = _source(
         source_family="other_outside", funder_type="outside", counts_as_aid=True, classified_by="config_file"
     )
@@ -581,7 +586,7 @@ async def test_mapping_a_description_to_a_grantor_writes_only_grantor_key() -> N
     assert out.classified_by == "config_file"  # a mapping is not a classification
     (write,) = spy.writes
     assert write.collection == "aid_sources"
-    assert write.data == {"grantor_key": "regional_fund"}
+    assert write.data == {"grantor_key": "regional_fund", "payer": "regional_fund", "decided_at": NOW_STAMP}
     assert write.log_action == "map_grantor"
     assert spy.kwargs["reason"] == "Grantor list, finance"
     assert spy.kwargs["require_reason"] is True
@@ -833,3 +838,140 @@ async def test_a_classification_echoes_the_sources_incentive_flag() -> None:
     service, _ = _service(_mapping_repo(_source(incentive=True)))
     out = await service.classify_source(SOURCE_ID, _classification(), ACTOR)
     assert out.incentive is True
+
+
+# --- who pays, kept in step with the old fields (who-pays PR 1, dual write) -----------------------------------------
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("funder_type", "counts", "payer"),
+    [
+        ("camp", True, "own_aid"),
+        ("camp", False, "not_aid"),
+        ("outside", False, "not_aid"),
+        ("incentive", False, "not_aid"),
+    ],
+    ids=["camp-aid", "marker", "outside-not-counted", "incentive-not-counted"],
+)
+async def test_classify_sets_payer_from_the_legacy_rule(funder_type: str, counts: bool, payer: str) -> None:
+    """The classification's payer is the backfill's rule over the fields it writes, in the same logged write; decided_at
+    moves with it. (Staff cannot classify a line as unknown: AidSourceUpdate refuses it.)"""
+    repo = MagicMock()
+    repo.get_source = AsyncMock(return_value=_source(payer="", decided_at=""))
+    service, spy = _service(repo)
+
+    await service.classify_source(
+        SOURCE_ID,
+        _classification(
+            source_family="camp_fa" if funder_type == "camp" else "other_outside",
+            funder_type=funder_type,
+            counts_as_aid=counts,
+            counts_toward_budget=funder_type == "camp" and counts,
+        ),
+        ACTOR,
+    )
+
+    [write] = spy.writes
+    assert write.data is not None
+    assert (write.data["payer"], write.data["decided_at"]) == (payer, NOW_STAMP)
+    [log] = spy.log_rows()
+    assert (log["before"]["payer"], log["after"]["payer"]) == ("", payer)
+
+
+@pytest.mark.asyncio
+async def test_classify_leaves_decided_at_alone_when_the_payer_does_not_change() -> None:
+    """Renaming a camp-aid line keeps it the camp's own aid: decided_at (what the 'did anything change' check reads)
+    must not move."""
+    repo = MagicMock()
+    repo.get_source = AsyncMock(
+        return_value=_source(
+            source_name="Camp aid",
+            source_family="camp_fa",
+            funder_type="camp",
+            counts_as_aid=True,
+            counts_toward_budget=True,
+            classified_by="staff",
+            payer="own_aid",
+            decided_at=OLD_STAMP,
+        )
+    )
+    service, spy = _service(repo)
+
+    await service.classify_source(
+        SOURCE_ID,
+        _classification(
+            source_name="Camp aid (renamed)",
+            source_family="camp_fa",
+            funder_type="camp",
+            counts_as_aid=True,
+            counts_toward_budget=True,
+            implied_program_families=[],
+        ),
+        ACTOR,
+    )
+
+    [write] = spy.writes
+    assert write.data is not None
+    assert "payer" not in write.data
+    assert "decided_at" not in write.data
+
+
+@pytest.mark.asyncio
+async def test_classify_leaves_a_line_it_cannot_decide_undecided_rather_than_failing() -> None:
+    """An outside line that counts but names no grantor is where the backfill STOPs. A live write must not fail on it:
+    the classification is written and the line's payer becomes undecided ('')."""
+    repo = MagicMock()
+    repo.get_source = AsyncMock(return_value=_source(funder_type="camp", counts_as_aid=True, payer="own_aid"))
+    service, spy = _service(repo)
+
+    await service.classify_source(SOURCE_ID, _classification(funder_type="outside", counts_as_aid=True), ACTOR)
+
+    [write] = spy.writes
+    assert write.data is not None
+    assert (write.data["payer"], write.data["decided_at"]) == ("", NOW_STAMP)
+
+
+_FUND_A = SimpleNamespace(id="gra000000000002", key="community_fund_a", name="Community Fund A")
+
+
+@pytest.mark.asyncio
+async def test_map_grantor_sets_payer_to_the_grantor() -> None:
+    source = _source(source_family="other_outside", funder_type="outside", counts_as_aid=True, payer="", decided_at="")
+    service, spy = _service(_mapping_repo(source, _FUND_A))
+
+    await service.map_source_grantor(SOURCE_ID, _mapping("community_fund_a"), ACTOR)
+
+    [write] = spy.writes
+    assert write.data == {"grantor_key": "community_fund_a", "payer": "community_fund_a", "decided_at": NOW_STAMP}
+    [log] = spy.log_rows()
+    assert (log["before"]["payer"], log["after"]["payer"]) == ("", "community_fund_a")
+
+
+@pytest.mark.asyncio
+async def test_unmapping_a_counted_outside_line_leaves_its_payer_undecided() -> None:
+    source = _source(
+        funder_type="outside",
+        counts_as_aid=True,
+        grantor_key="community_fund_a",
+        payer="community_fund_a",
+        decided_at=OLD_STAMP,
+    )
+    service, spy = _service(_mapping_repo(source))
+
+    await service.map_source_grantor(SOURCE_ID, _mapping(None), ACTOR)
+
+    [write] = spy.writes
+    assert write.data == {"grantor_key": "", "payer": "", "decided_at": NOW_STAMP}
+
+
+@pytest.mark.asyncio
+async def test_mapping_a_line_that_does_not_count_keeps_it_not_aid() -> None:
+    """A declined outside line is never aid whoever it names: the mapping changes no payer, so decided_at stays."""
+    source = _source(funder_type="outside", counts_as_aid=False, payer="not_aid", decided_at=OLD_STAMP)
+    service, spy = _service(_mapping_repo(source, _FUND_A))
+
+    await service.map_source_grantor(SOURCE_ID, _mapping("community_fund_a"), ACTOR)
+
+    [write] = spy.writes
+    assert write.data == {"grantor_key": "community_fund_a"}

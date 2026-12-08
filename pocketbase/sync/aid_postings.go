@@ -304,13 +304,19 @@ func (s *AidPostingsSync) seedSourceClasses(
 			continue
 		}
 		rec := core.NewRecord(col)
+		// Who pays, by the backfill's rule (the file names no grantor, so a counting outside line stays undecided).
+		// decided_at marks a decision: an undecided seed has none, like a sync-created unclassified row.
+		if payer, _ := payerFromLegacy(c.FunderType, c.CountsAsAid, ""); payer != "" {
+			rec.Set("payer", payer)
+			rec.Set("decided_at", types.NowDateTime())
+		}
 		for k, v := range map[string]any{
 			"description_key": key, "description": c.Description, "source_name": c.SourceName,
 			"source_family": c.SourceFamily, "funder_type": c.FunderType, "counts_as_aid": c.CountsAsAid,
 			"counts_toward_budget": c.CountsTowardBudget, "implied_program_families": c.ImpliedFamilies,
 			"classified_by": aidClassifiedConfigFile,
 			// The incentive flag starts from the funder type (owner ruling 2026-10-02); staff change it afterwards.
-			"incentive": c.FunderType == "incentive",
+			"incentive": c.FunderType == aidFunderIncentive,
 		} {
 			rec.Set(k, v)
 		}

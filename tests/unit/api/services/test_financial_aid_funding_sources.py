@@ -165,6 +165,13 @@ SPRING = SourceRecord(
 MYSTERY = SourceRecord("src000000000007", "mystery fund", "Mystery Fund", "unknown", False, ())
 
 
+def _line_writes(store: FakeDevelopmentStore) -> list[AidWrite]:
+    """The one operation's description writes. Since who-pays PR 1 its fund's season terms ride in the same
+    operation (asserted by the who-pays tests at the end of this file)."""
+    [operation] = store.operations
+    return [w for w in operation if w.collection == AID_SOURCES]
+
+
 def _by_funder() -> FakeDevelopmentStore:
     return FakeDevelopmentStore(
         source_rows=[
@@ -252,7 +259,7 @@ async def test_a_funder_row_saves_its_descriptions_in_one_logged_operation() -> 
         FundingSourceIn(group="camp_pool", incentive=True, note="flagged by development"),
         actor=DEVELOPMENT,
     )
-    [operation] = store.operations
+    operation = _line_writes(store)
     assert sorted(str(w.record_id) for w in operation) == [REGIONAL.id, SPRING.id]
     assert all(w.data == {"incentive": True} for w in operation)  # the group as shown: families kept
     assert (out.kind, out.incentive, out.families_changed) == ("funder", True, False)
@@ -268,7 +275,7 @@ async def test_a_several_groups_row_keeps_its_families_when_only_the_flag_change
     await _service(store).save_funder(
         YEAR, "regional_fund", FundingSourceIn(group=None, incentive=True), actor=DEVELOPMENT
     )
-    [operation] = store.operations
+    operation = _line_writes(store)
     assert all(w.data == {"incentive": True} for w in operation)
 
 
@@ -307,7 +314,7 @@ async def test_a_group_only_funder_save_leaves_each_descriptions_incentive_flag(
     out = await _service(store).save_funder(
         YEAR, "regional_fund", FundingSourceIn(group="weekend_pool"), actor=DEVELOPMENT
     )
-    [operation] = store.operations
+    operation = _line_writes(store)
     assert all("incentive" not in (w.data or {}) for w in operation)
     assert all("implied_program_families" in (w.data or {}) for w in operation)
     assert out.incentive is None  # still mixed
@@ -318,7 +325,7 @@ async def test_an_incentive_flag_on_the_funder_sets_every_description() -> None:
     out = await _service(store).save_funder(
         YEAR, "regional_fund", FundingSourceIn(group="camp_pool", incentive=True), actor=DEVELOPMENT
     )
-    [operation] = store.operations
+    operation = _line_writes(store)
     assert [str(w.record_id) for w in operation] == [SPRING.id]  # the flagged one is already True: no write
     assert all((w.data or {}).get("incentive") is True for w in operation)
     assert out.incentive is True
@@ -398,7 +405,7 @@ async def test_a_funder_save_without_a_group_keeps_every_descriptions_families()
     await _service(store).save_funder(
         YEAR, "regional_fund", FundingSourceIn.model_validate({"incentive": True}), actor=DEVELOPMENT
     )
-    [operation] = store.operations
+    operation = _line_writes(store)
     assert operation
     assert all(set(w.data or {}) == {"incentive"} for w in operation)
 
@@ -408,7 +415,7 @@ async def test_a_funder_save_with_an_explicit_null_group_clears_every_descriptio
     await _service(store).save_funder(
         YEAR, "regional_fund", FundingSourceIn.model_validate({"group": None}), actor=DEVELOPMENT
     )
-    [operation] = store.operations
+    operation = _line_writes(store)
     assert all((w.data or {}).get("implied_program_families") == [] for w in operation)
 
 
@@ -417,7 +424,7 @@ async def test_a_funder_save_with_a_group_value_sets_it() -> None:
     await _service(store).save_funder(
         YEAR, "regional_fund", FundingSourceIn.model_validate({"group": "weekend_pool"}), actor=DEVELOPMENT
     )
-    [operation] = store.operations
+    operation = _line_writes(store)
     assert all("implied_program_families" in (w.data or {}) for w in operation)
 
 
@@ -620,7 +627,7 @@ async def test_a_funder_row_keeps_families_when_groups_equal_the_one_set_every_m
     await _service(store).save_funder(
         YEAR, "regional_fund", FundingSourceIn(groups=["camp_pool"], incentive=True), actor=DEVELOPMENT
     )
-    [operation] = store.operations
+    operation = _line_writes(store)
     assert all(w.data == {"incentive": True} for w in operation)
 
 
@@ -632,7 +639,7 @@ async def test_a_funder_row_writes_the_union_of_the_picked_pools_to_every_member
     await _service(store).save_funder(
         YEAR, "regional_fund", FundingSourceIn(groups=["camp_pool", "weekend_pool"]), actor=DEVELOPMENT
     )
-    [operation] = store.operations
+    operation = _line_writes(store)
     assert {tuple((w.data or {})["implied_program_families"]) for w in operation} == {tuple(sorted({*camp, *weekend}))}
 
 
@@ -647,3 +654,106 @@ async def test_sending_both_group_and_groups_is_a_422() -> None:
         FundingSourceIn(groups=["x" * 61])
     with pytest.raises(ValidationError):
         FundingSourceIn(groups=["a"] * 25)
+
+
+# --- who pays: Set a Group also writes the fund's season terms (who-pays PR 1, dual write) --------------------------
+
+FUND_A = GrantorRecord("community_fund_a", "Community Fund A", retired=False)
+
+
+def _terms_record(year: int, fund: str = "community_fund_a", **kw: object) -> SimpleNamespace:
+    base: dict[str, object] = {
+        "id": f"aft-{fund}-{year}",
+        "fund_key": fund,
+        "year": year,
+        "side": "outside",
+        "by_request": False,
+        "program_families": [],
+        "incentive": False,
+        "pays_after_camp_aid": False,
+        "aid_form_question": "",
+        "changed_at": "2024-03-01 12:00:00.000Z",
+    }
+    base.update(kw)
+    return SimpleNamespace(**base)
+
+
+def _split(operation: Sequence[AidWrite]) -> tuple[list[AidWrite], list[AidWrite]]:
+    return (
+        [w for w in operation if w.collection == AID_SOURCES],
+        [w for w in operation if w.collection == "aid_fund_terms"],
+    )
+
+
+async def test_set_group_writes_the_current_season_terms() -> None:
+    """The group (as the families that season's pool funds) and the incentive flag go onto the fund's terms for the
+    season edited, in the same operation as the line, whose implied_program_families is still written as today."""
+    store = FakeDevelopmentStore(
+        source_rows=[replace(YEARS_AT_CAMP, grantor_key="community_fund_a")],
+        grantor_rows=[FUND_A],
+        terms_rows=[_terms_record(2017)],
+    )
+    await _service(store).save_funding_source(
+        YEAR, YEARS_AT_CAMP.id, FundingSourceIn(group="camp_pool", incentive=True), actor=DEVELOPMENT
+    )
+    [operation] = store.operations
+    [line], [terms] = _split(operation)
+    assert line.data == {"implied_program_families": ["quest", "summer"]}
+    assert (terms.action, terms.year, terms.entity_id) == ("create", YEAR, f"community_fund_a:{YEAR}")
+    assert terms.data is not None
+    assert (terms.data["program_families"], terms.data["incentive"], terms.data["side"]) == (
+        ["quest", "summer"],
+        True,
+        "outside",
+    )
+
+
+async def test_a_group_set_in_an_earlier_season_pins_the_current_one() -> None:
+    """An edit to one season never changes another: the current season, which was inheriting the 2017 row, is pinned
+    to the old values first, in the same operation."""
+    store = FakeDevelopmentStore(
+        source_rows=[replace(YEARS_AT_CAMP, grantor_key="community_fund_a")],
+        grantor_rows=[FUND_A],
+        terms_rows=[_terms_record(2017)],
+        season=YEAR + 1,
+    )
+    await _service(store).save_funding_source(
+        YEAR, YEARS_AT_CAMP.id, FundingSourceIn(group="camp_pool"), actor=DEVELOPMENT
+    )
+    [operation] = store.operations
+    _, terms = _split(operation)
+    assert [(t.year, t.log_action) for t in terms] == [(YEAR + 1, "pin"), (YEAR, None)]
+    assert terms[0].data is not None
+    assert terms[0].data["program_families"] == []
+
+
+async def test_save_funder_writes_terms_once_not_per_line() -> None:
+    store = _by_funder()
+    store.terms_rows = [_terms_record(2017, fund="regional_fund", program_families=["quest", "summer"])]
+    await _service(store).save_funder(
+        YEAR, "regional_fund", FundingSourceIn(group="weekend_pool", incentive=True), actor=DEVELOPMENT
+    )
+    [operation] = store.operations
+    lines, terms = _split(operation)
+    assert sorted(str(w.record_id) for w in lines) == [REGIONAL.id, SPRING.id]
+    [written] = terms
+    assert written.year == YEAR
+    assert written.data is not None
+    families = {tuple(w.data["implied_program_families"]) for w in lines if w.data is not None}
+    assert [written.data["program_families"]] == [list(f) for f in families]
+    assert written.data["incentive"] is True
+
+
+async def test_a_line_that_does_not_count_adds_nothing_to_its_funds_families() -> None:
+    """As the backfill: only the lines that pay through the fund (counted as aid) vote on its program families."""
+    declined = replace(NARROW, grantor_key="community_fund_a", counts_as_aid=False)
+    store = FakeDevelopmentStore(
+        source_rows=[replace(YEARS_AT_CAMP, grantor_key="community_fund_a"), declined],
+        grantor_rows=[FUND_A],
+        terms_rows=[_terms_record(2017)],
+    )
+    await _service(store).save_funder(YEAR, "community_fund_a", FundingSourceIn(group="camp_pool"), actor=DEVELOPMENT)
+    [operation] = store.operations
+    _, [terms] = _split(operation)
+    assert terms.data is not None
+    assert terms.data["program_families"] == ["quest", "summer"]
