@@ -23,7 +23,7 @@ from api.services.financial_aid_development_repository import (
     StoredColumns,
     counted_source_lines,
 )
-from api.services.financial_aid_fund_terms import FORM_QUESTION_BY_FAMILY, fund_terms_from_record
+from api.services.financial_aid_fund_terms import FORM_QUESTION_BY_FAMILY, fund_terms_from_record, fund_terms_record
 from api.services.financial_aid_ledger_service import last_changes
 from api.services.financial_aid_reported_recipients_repository import (
     StoredRecipient,
@@ -92,24 +92,35 @@ class FakeDevelopmentStore:
     payer_reads: int = 0  # how many times a who-pays index was read
 
     async def fund_terms(self) -> list[Any]:
+        self._backfill()
         return list(self.terms_rows)
 
     async def payer_index(self) -> PayerIndex:
         """The who-pays rule's index over this store's rows, as the database holds them after the PR 1 backfill: each
         source's payer (`payers`, else the backfill's), the funds (`grantor_rows`, and any fund a payer names that the
-        fixture gives no directory row), and every fund's terms (`terms_rows`; a fund with none reads the one row the
-        backfill writes from its lines, `_backfilled_terms`). Most fixtures predate funds, hence the defaults."""
+        fixture gives no directory row), and every fund's terms (`terms_rows`, backfilled). Most fixtures predate
+        funds, hence the defaults."""
         self.payer_reads += 1
-        payers = {s.description_key: self._payer(s) for s in self.source_rows}
+        self._backfill()
+        payers = self._payers()
         funds = {g.key: Fund(g.key, g.name, g.retired, "") for g in self.grantor_rows}
         for key in set(payers.values()) - {UNDECIDED, NOT_AID} - set(funds):
             funds[key] = Fund(key, key, False, "")
         terms = {(t.fund_key, t.year): t for t in map(fund_terms_from_record, self.terms_rows)}
-        stored = {key for key, _ in terms}
-        for key in set(funds) - stored:
-            lines = [s for s in self.source_rows if payers[s.description_key] == key]
-            terms[(key, BASE_TERMS_YEAR)] = _backfilled_terms(key, lines)
         return PayerIndex(payers, funds, terms)
+
+    def _payers(self) -> dict[str, str]:
+        return {s.description_key: self._payer(s) for s in self.source_rows}
+
+    def _backfill(self) -> None:
+        """A fund a payer names with no aid_fund_terms row gets the one 2017 row the PR 1 backfill writes from its
+        lines (`_backfilled_terms`), stored as the backfill stores it, so a reader and a writer read the same terms."""
+        payers = self._payers()
+        stored = {str(r.fund_key) for r in self.terms_rows}
+        for key in sorted(set(payers.values()) - {UNDECIDED, NOT_AID} - stored):
+            lines = [s for s in self.source_rows if payers[s.description_key] == key]
+            record = fund_terms_record(_backfilled_terms(key, lines))
+            self.terms_rows.append(SimpleNamespace(id=f"aftbf{len(self.terms_rows):010d}", **record))
 
     def _payer(self, source: SourceRecord) -> str:
         return self.payers.get(source.description_key, _backfilled_payer(source))
