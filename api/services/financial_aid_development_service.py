@@ -309,10 +309,10 @@ def grant_money(
     A line's group is its placement's: its session's pool, else its program family's. RULED (owner 2026-12-08):
     "using the funders program vs the applied line item program SHOULD match in lieu of it being put on a specific
     child/parent/family with a specific target program which lives in one of the groups anyway, this would just slot
-    in the ones that are currently inappropriately hidden." So when the placement gives no group, the line takes the
-    one group its funder pays for that season (`fund_families`: a line's source key -> its fund's program families).
-    It stays household-level: no camper is made up for it. No group is left for a funder with none (D100's "needs a
-    group") or one paying for several."""
+    in the ones that are currently inappropriately hidden." So when the line names no program (no session, no
+    family), it takes the one group its funder pays for that season (`fund_families`: a line's source key -> its
+    fund's program families); a line placed on a program in no pool keeps no group. No camper is made up for it. No
+    group is left for a funder with none (D100's "needs a group") or one paying for several."""
     out: list[GrantMoney] = []
     for row in rows:
         if row.kind != "ledger" or not _live_on(row, as_of):
@@ -322,7 +322,9 @@ def grant_money(
             group: str | None = grouping_.by_session[row.session_cm_id]
         else:
             group = grouping_.by_family.get(row.program_family)
-            if group is None and fund_families is not None:
+            # Only a line that names no program takes its funder's group: one placed on a program in no pool keeps
+            # its placement's (none), as it would on a session in no pool.
+            if group is None and fund_families is not None and row.session_cm_id <= 0 and not row.program_family:
                 group, _ = group_of(fund_families(row.source_key), grouping_)  # None: no group, or several
                 from_fund = group is not None
         out.append(

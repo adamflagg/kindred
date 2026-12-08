@@ -599,6 +599,17 @@ async def test_a_placed_line_keeps_its_placements_group_when_its_funders_group_d
     assert _row(out, "total_awards", "camp_pool").values == [1500.0]
 
 
+async def test_a_line_placed_on_a_program_in_no_pool_stays_in_no_group_not_its_funders() -> None:
+    """A placement wins even when its program is in no pool: a summer funder's line staff placed on Emma's Family
+    School program (no session named) stays in no group, as it would on a Family School session. Only a line that
+    names no program at all takes its funder's group; Emma attended Camp too, and is not made Camp's recipient for it."""
+    placed = replace(grant_row("", "300", on_request=False), session_cm_id=0, program_family="family_school")
+    out = await _service(_development(), register=[placed]).development(YEAR)
+    assert _row(out, "not_in_group_amount", None).values == [300.0]
+    assert _row(out, "outside_awards", "camp_pool").values == [0.0]
+    assert _row(out, "total_awards", None).values == [1800.0]
+
+
 async def test_a_two_group_funders_unplaced_line_stays_in_no_group() -> None:
     """D100: a funder paying for two groups can't say which one an unplaced line is; it stays in no group, and its
     source line says why (several groups, not "needs a group")."""
