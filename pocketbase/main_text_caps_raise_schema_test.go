@@ -33,4 +33,3 @@ func TestMirrorTextCapsHoldTheLongestMeasuredAnswer(t *testing.T) {
 		}
 	}
 }
-
