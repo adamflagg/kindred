@@ -85,6 +85,7 @@ func newRetireTestApp(t *testing.T) core.App {
 	}
 
 	attendees := core.NewBaseCollection("attendees")
+	attendees.Fields.Add(&core.DateField{Name: retiredAtField}) // migration 1500000262 (NG-02)
 	attendees.Fields.Add(&core.RelationField{Name: "session", CollectionId: sessions.Id, MaxSelect: 1})
 	attendees.Fields.Add(&core.NumberField{Name: "year"})
 	if err := app.Save(attendees); err != nil {

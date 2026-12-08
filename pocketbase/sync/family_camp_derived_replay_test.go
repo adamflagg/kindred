@@ -75,6 +75,7 @@ func newFamilyCampReplayTestApp(t *testing.T) core.App {
 	save(sessions)
 
 	attendees := core.NewBaseCollection("attendees")
+	attendees.Fields.Add(&core.DateField{Name: retiredAtField}) // migration 1500000262 (NG-02)
 	attendees.Fields.Add(&core.NumberField{Name: "year"})
 	attendees.Fields.Add(&core.NumberField{Name: "status_id"})
 	text(attendees, "person", "session", "status")

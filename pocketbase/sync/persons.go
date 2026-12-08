@@ -101,8 +101,9 @@ func (s *PersonsSync) GetStats() Stats {
 
 // getPersonIDsFromAttendees gets unique person IDs from attendees for a specific year
 func (s *PersonsSync) getPersonIDsFromAttendees(year int) ([]int, error) {
-	// Query attendees for this year
-	filter := fmt.Sprintf("year = %d", year)
+	// Query attendees for this year. NG-02: a retired enrollment asks CampMinder for nobody, as a
+	// deleted one did not; the person is then swept like any other CampMinder stopped returning.
+	filter := liveRowsFilter(fmt.Sprintf("year = %d", year))
 	attendees, err := s.App.FindRecordsByFilter("attendees", filter, "", 0, 0)
 	if err != nil {
 		return nil, fmt.Errorf("querying attendees: %w", err)

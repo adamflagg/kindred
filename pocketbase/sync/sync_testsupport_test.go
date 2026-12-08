@@ -86,6 +86,7 @@ func newSyncTestApp(t *testing.T) core.App {
 	saveCollection(t, app, persons)
 
 	attendees := core.NewBaseCollection("attendees")
+	attendees.Fields.Add(&core.DateField{Name: retiredAtField}) // migration 1500000262 (NG-02)
 	attendees.Fields.Add(&core.RelationField{Name: "person", CollectionId: persons.Id, MaxSelect: 1})
 	attendees.Fields.Add(&core.NumberField{Name: "person_id"})
 	attendees.Fields.Add(&core.RelationField{Name: "session", CollectionId: sessions.Id, MaxSelect: 1})

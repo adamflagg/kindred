@@ -8,6 +8,7 @@ import (
 
 	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/pocketbase/tools/types"
 )
 
 // msgOrphanProd is the Warn message for the observe-only production audit.
@@ -147,7 +148,9 @@ func splitDraftsToDeleteAndUnassign(
 func loadEnrolledAttendeeSets(app core.App, year int, stats *Stats) (enrolledSessions, enrolledPairs map[string]bool) {
 	enrolledSessions = make(map[string]bool)
 	enrolledPairs = make(map[string]bool)
-	attendees, err := app.FindRecordsByFilter("attendees", fmt.Sprintf("year = %d && status_id = 2", year), "", 0, 0)
+	// NG-02: a retired enrollment is not enrolled, as a deleted one was not.
+	attendees, err := app.FindRecordsByFilter("attendees",
+		liveRowsFilter(fmt.Sprintf("year = %d && status_id = 2", year)), "", 0, 0)
 	if err != nil {
 		stats.Errors++
 		slog.Error("stranded_assignment_cleanup: query attendees (enrollment pass skipped)", "error", err)
@@ -166,6 +169,9 @@ func loadEnrolledAttendeeSets(app core.App, year int, stats *Stats) (enrolledSes
 type attendeeSyncRun struct {
 	Status                    string
 	Errors, Rejected, Deleted int
+	// Retired counts the attendee rows the run retired rather than deleted (NG-02 = D: a closed
+	// season keeps its stale enrollment, stamped). The same short feed, so it holds the same way.
+	Retired int
 }
 
 // enrollmentDeleteHoldReason says why the enrollment-orphan deletes must wait, or "" when the
@@ -197,6 +203,9 @@ func enrollmentDeleteHoldReason(run *attendeeSyncRun) string {
 	case run.Deleted > 0:
 		return fmt.Sprintf("the season's latest attendee sync removed %d attendee rows CampMinder "+
 			"stopped returning; deletes wait for the next sync to confirm them", run.Deleted)
+	case run.Retired > 0:
+		return fmt.Sprintf("the season's latest attendee sync retired %d attendee rows CampMinder "+
+			"stopped returning; deletes wait for the next sync to confirm them", run.Retired)
 	}
 	return ""
 }
@@ -216,10 +225,30 @@ func enrollmentDeleteHold(app core.App, year int) string {
 		return enrollmentDeleteHoldReason(nil)
 	}
 	r := runs[0]
+	retired, err := attendeesRetiredSince(app, year, r.GetDateTime("started"))
+	if err != nil {
+		return "the season's retired attendee rows could not be read: " + err.Error()
+	}
 	return enrollmentDeleteHoldReason(&attendeeSyncRun{
 		Status: r.GetString("status"), Errors: r.GetInt("errors_count"),
-		Rejected: r.GetInt("rejected_count"), Deleted: r.GetInt("deleted_count"),
+		Rejected: r.GetInt("rejected_count"), Deleted: r.GetInt("deleted_count"), Retired: retired,
 	})
+}
+
+// attendeesRetiredSince counts the season's attendee rows retired at or after started: the ones
+// that run retired. A retire is a save, so it lands in the run's updated_count, not deleted_count;
+// retired_at is stamped once, when the row first goes, so an earlier run's retire is not counted.
+func attendeesRetiredSince(app core.App, year int, started types.DateTime) (int, error) {
+	if started.IsZero() {
+		return 0, nil
+	}
+	rows, err := app.FindRecordsByFilter(attendeesCollection,
+		"year = {:year} && "+retiredAtField+" >= {:started}", "", 0, 0,
+		dbx.Params{"year": year, "started": started.String()})
+	if err != nil {
+		return 0, fmt.Errorf("reading retired attendees: %w", err)
+	}
+	return len(rows), nil
 }
 
 // msgEnrollmentDeletesHeld is the Warn logged when the gate above holds a pass's deletes.

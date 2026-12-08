@@ -747,7 +747,8 @@ func (s *JotformSubmissionsSync) saveMatch(d *matchDecision) error {
 
 func (s *JotformSubmissionsSync) enrolledGuests(year, sessionCMID int) ([]jotform.Guest, error) {
 	attendees, err := findAllRecords(s.App, "attendees",
-		"year = {:year} && status_id = {:status} && session.cm_id = {:session}",
+		// NG-02: synced seasons only, which never retire, but a retired enrollment is not one.
+		liveRowsFilter("year = {:year} && status_id = {:status} && session.cm_id = {:session}"),
 		dbx.Params{"year": year, "status": jotformEnrolledStatus, "session": sessionCMID})
 	if err != nil {
 		return nil, fmt.Errorf("loading enrolled guests: %w", err)
@@ -763,7 +764,7 @@ func (s *JotformSubmissionsSync) otherRegistrations(
 	year, sessionCMID int, enrolled []jotform.Guest,
 ) ([]jotform.Guest, map[int]string, error) {
 	attendees, err := findAllRecords(s.App, "attendees",
-		"year = {:year} && status_id != {:status} && session.cm_id = {:session}",
+		liveRowsFilter("year = {:year} && status_id != {:status} && session.cm_id = {:session}"),
 		dbx.Params{"year": year, "status": jotformEnrolledStatus, "session": sessionCMID})
 	if err != nil {
 		return nil, nil, fmt.Errorf("loading the weekend's other registrations: %w", err)

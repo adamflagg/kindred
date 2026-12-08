@@ -399,7 +399,8 @@ func (s *QuestRegistrationsSync) loadPersonsWithAttendee(
 	// person CM ID -> the distinct quest sessions they are ACTIVELY enrolled in
 	questSessions := make(map[int][]string)
 
-	filter := fmt.Sprintf("year = %d", year)
+	// NG-02: a retired enrollment reads as a deleted one did, so it admits nobody.
+	filter := liveRowsFilter(fmt.Sprintf("year = %d", year))
 	page := 1
 	perPage := 500
 

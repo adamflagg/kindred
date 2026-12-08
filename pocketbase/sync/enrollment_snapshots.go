@@ -164,7 +164,8 @@ func (s *EnrollmentSnapshotsSync) Sync(ctx context.Context) error {
 
 		// Count enrolled: status_id = 2
 		sessionParam := dbx.Params{"session": sessionPBID}
-		enrolledFilter := fmt.Sprintf("year = %d && session = {:session} && status_id = 2", year)
+		// NG-02: a retired enrollment (retired_at set) counts nowhere, exactly as a deleted one did.
+		enrolledFilter := liveRowsFilter(fmt.Sprintf("year = %d && session = {:session} && status_id = 2", year))
 		enrolledRecords, err := s.App.FindRecordsByFilter("attendees", enrolledFilter, "", 0, 0, sessionParam)
 		if err != nil {
 			slog.Error("Error counting enrolled attendees", "session", sessionCMID, "error", err)
@@ -174,7 +175,7 @@ func (s *EnrollmentSnapshotsSync) Sync(ctx context.Context) error {
 		enrolledCount := len(enrolledRecords)
 
 		// Count waitlisted
-		waitlistedFilter := fmt.Sprintf("year = %d && session = {:session} && status = 'waitlisted'", year)
+		waitlistedFilter := liveRowsFilter(fmt.Sprintf("year = %d && session = {:session} && status = 'waitlisted'", year))
 		waitlistedRecords, err := s.App.FindRecordsByFilter("attendees", waitlistedFilter, "", 0, 0, sessionParam)
 		if err != nil {
 			slog.Error("Error counting waitlisted attendees", "session", sessionCMID, "error", err)
@@ -184,7 +185,7 @@ func (s *EnrollmentSnapshotsSync) Sync(ctx context.Context) error {
 		waitlistedCount := len(waitlistedRecords)
 
 		// Count cancelled
-		cancelledFilter := fmt.Sprintf("year = %d && session = {:session} && status = 'cancelled'", year)
+		cancelledFilter := liveRowsFilter(fmt.Sprintf("year = %d && session = {:session} && status = 'cancelled'", year))
 		cancelledRecords, err := s.App.FindRecordsByFilter("attendees", cancelledFilter, "", 0, 0, sessionParam)
 		if err != nil {
 			slog.Error("Error counting cancelled attendees", "session", sessionCMID, "error", err)

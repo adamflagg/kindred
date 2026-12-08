@@ -14,7 +14,7 @@ import (
 // kindred#2803, item B. The family weekend landing (`/api/lodging/summary`)
 // reads each weekend's attendees with
 //
-//	session = "<pb id>" && year = <year> && status_id = 2, sort=id
+//	session = "<pb id>" && year = <year> && status_id = 2 && retired_at = '', sort=id
 //
 // (api/services/lodging_repository.py `fetch_attendees_for_session`), twelve
 // times per load. `attendees` carried only `(person)` and the unique
@@ -39,7 +39,9 @@ const (
 	attendeesIndexSQL        = "CREATE INDEX `idx_attendees_session_year` ON `attendees` (`session`, `year`)"
 
 	// The repository's per-weekend read, with a fictional session id.
-	attendeesSessionFilter = `session = "sess00000000001" && year = 2026 && status_id = 2`
+	// NG-02 = D: the read also narrows to live rows (api/utils/retired.py LIVE_FILTER). Re-measured
+	// 2026-12-08: the planner still seeks idx_attendees_session_year on (session, year).
+	attendeesSessionFilter = `session = "sess00000000001" && year = 2026 && status_id = 2 && retired_at = ''`
 	repositoryPath         = "../api/services/lodging_repository.py"
 )
 
@@ -99,7 +101,8 @@ func TestRepositoryStillIssuesTheIndexedFilter(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read %s: %v", repositoryPath, err)
 	}
-	const want = `"filter": f'session = "{pb_escape(session_pb_id)}" && year = {year} && {ACTIVE_ENROLLED_FILTER}'`
+	const want = `"filter": f'session = "{pb_escape(session_pb_id)}" && year = {year} && ` +
+		`{ACTIVE_ENROLLED_FILTER} && {LIVE_FILTER}'`
 	if !strings.Contains(string(src), want) {
 		t.Errorf("%s no longer issues the per-weekend attendees filter this index serves:\n  want %s\n"+
 			"Re-measure the plan against the new filter before changing this test.", repositoryPath, want)
@@ -161,6 +164,7 @@ func attendeesQueryPlan(t *testing.T, indexes []string) string {
 		&core.RelationField{Name: "session", CollectionId: sessions.Id, MaxSelect: 1},
 		&core.NumberField{Name: "status_id"},
 		&core.NumberField{Name: "year"},
+		&core.DateField{Name: "retired_at"},
 	)
 	attendees.Indexes = indexes
 	if err = app.Save(attendees); err != nil {

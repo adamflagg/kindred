@@ -431,9 +431,10 @@ cost to about one warm; without it each clear restarts the warm, about 3.6× the
 **Seasons older than N−1** get one more cron: **Saturday 05:00 (`0 5 * * 6`), the all-seasons re-sync**
 (`sync/all_seasons_resync.go`). For each season from N−2 back to 2017, newest first, it re-runs
 `session_groups → sessions → attendees → persons` (persons writes households) through `runSeasonPass`,
-with that season's own instances. It runs nothing derived. It deletes only stale `attendees` rows, for
-example the enrollment of a person CampMinder merged into another, which would otherwise count twice.
-Every other job in the pass keeps its orphans (`setKeepOrphans`), because those deletes cascade into
+with that season's own instances. It runs nothing derived. It deletes nothing: its one sweep, `attendees`,
+retires a stale enrollment (owner ruling NG-02 = D), for example that of a person CampMinder merged into
+another, which would otherwise count twice. Every other job in the pass keeps its orphans
+(`setKeepOrphans`), because those deletes cascade into
 history an older season never rebuilds. A `camp_sessions` row takes that season's `bunk_assignments`,
 `bunk_plans` and lodging rows with it, a `persons` row its `bunk_assignments` and aid applications, and a
 household its `family_camp_registrations` and `household_demographics`. It waits while any other queue
@@ -499,9 +500,17 @@ nightly sync stops deleting what CampMinder stops returning.
 - **Un-retire is automatic.** A run that sees the row again clears `retired_at`, in an open season
   and a closed one alike (the closed-season freeze passes `retired_at` through).
 - The runs that keep their orphans (hourly, a replay, the all-seasons re-sync) neither delete nor
-  retire.
-- **`attendees` is unchanged:** a stale enrollment is still deleted, so a person CampMinder merged
-  into another does not count twice.
+  retire persons, households or sessions.
+- **`attendees` (NG-02 = D):** a stale enrollment of a CLOSED season (older than N−1: the all-seasons
+  re-sync and a replay) is retired; one of N or N−1 is still deleted. Every Go reader that counts or
+  lists enrollments reads only live rows, so a retired enrollment counts nowhere, exactly as a
+  deleted one did: the enrollment snapshot, the bunk-assignment and bunk-request rosters, the
+  weekend session indexes, party sizes, enrollment status and roster, aid attribution, the persons
+  job's list of people to ask CampMinder for, the transportation, dietary, Quest and geographic
+  transforms, the stranded-assignment check, and the session resolver. The upsert and the sweep
+  still find a retired row (that is how it is un-retired), and the person-link backfill still links
+  it. A run that retired rows holds the stranded-assignment draft deletes for a sync, as a run that
+  deleted them does (`attendeesRetiredSince`).
 - A retire is counted as an update, not a deletion, so it does not raise the run's
   `deleted_count`.
 
@@ -527,7 +536,8 @@ nightly sync stops deleting what CampMinder stops returning.
   and Staff Analysis. The board's camper panel, the camper journey and the analytics drill-down rows
   wear no mark (owner, 2026-12-08); the panel's CampMinder link still becomes "Not in CampMinder", and
   the drill-down CSV has a "No longer in CampMinder since" column. The Google Sheets export has the
-  same column on its persons, households and sessions tabs.
+  same column on its persons, households, sessions and attendees tabs; the attendees tab keeps a
+  retired enrollment as history.
 - **Never filtered:** metrics, Staff Analysis counts and retention read retired rows as before, so
   no past number moves. This summer's bunking board and the solver are unaffected.
 

@@ -189,6 +189,7 @@ func setupStrandedCollections(t *testing.T, app core.App) {
 	addBunkAssignmentsCollection(t, app, persons, sessions, bunks, plans)
 
 	attendees := core.NewBaseCollection("attendees")
+	attendees.Fields.Add(&core.DateField{Name: retiredAtField}) // migration 1500000262 (NG-02)
 	attendees.Fields.Add(&core.RelationField{Name: "person", CollectionId: persons.Id, MaxSelect: 1})
 	// BuildHouseholdSessionIndex/BuildPersonSessionIndex key off person_id (the
 	// CampMinder id), not the `person` relation -- see buildSessionIndexes.

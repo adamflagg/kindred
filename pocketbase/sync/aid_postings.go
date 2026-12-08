@@ -422,7 +422,8 @@ func (s *AidPostingsSync) buildAttributionContext(year int) (*aidAttributionCont
 		return nil, nil, err
 	}
 
-	attendees, err := findAllRecords(s.App, "attendees", "year = {:year}", params)
+	// NG-02: a retired enrollment attributes nothing and links no household, as a deleted one did not.
+	attendees, err := findAllRecords(s.App, "attendees", liveRowsFilter("year = {:year}"), params)
 	if err != nil {
 		return nil, nil, err
 	}

@@ -591,6 +591,9 @@ func GetReadableYearExports() []ExportConfig {
 				},
 				{Field: "enrollment_date", Header: "Enrollment Date", Type: FieldTypeDate},
 				{Field: "status", Header: "Status", Type: FieldTypeText},
+				// NG-02 = D: a closed season's enrollment CampMinder stopped returning is kept and
+				// stamped; empty when live. The tab keeps it, as history, and says so.
+				{Field: "retired_at", Header: "No longer in CampMinder since", Type: FieldTypeDate},
 			},
 		},
 		// Persons - demographic info, contact details, tags
