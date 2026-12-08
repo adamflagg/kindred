@@ -51,6 +51,24 @@ def test_load_writes_openable_wal_db(loader, tmp_path):
     assert n_persons > 0
 
 
+def test_fixture_has_every_person_column_the_metrics_sql_reads(loader, tmp_path):
+    """The CD metrics suites read the fixture with ``SELECT <PERSON_FIELDS> FROM persons``. A field
+    added there without the fixture taking its migration fails only in CD, after merge (#3431's
+    ``retired_at``, 2026-12-08); this check runs in PR CI instead."""
+    from api.services.metrics_repository import PERSON_FIELDS
+
+    dest = tmp_path / "pb" / "data.db"
+    loader.load_synthetic(ARTIFACT, dest)
+    conn = sqlite3.connect(f"file:{dest}?mode=ro", uri=True)
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(persons)")}
+    conn.close()
+    missing = [f for f in PERSON_FIELDS if f not in columns]
+    assert missing == [], (
+        f"the synthetic fixture's persons table lacks {missing}: run the pending migrations on it "
+        "with scripts/setup/synthetic/migrate_fixture.py"
+    )
+
+
 def test_load_missing_artifact_raises(loader, tmp_path):
     with pytest.raises(FileNotFoundError):
         loader.load_synthetic(tmp_path / "nope.db.gz", tmp_path / "out.db")
