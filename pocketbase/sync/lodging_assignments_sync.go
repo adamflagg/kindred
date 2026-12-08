@@ -76,6 +76,9 @@ type LodgingAssignmentsSync struct {
 	// household indexes: by syncHouseholdGrain, or on first use by
 	// familyAtWeekend in a replay scope, which builds no grain pass.
 	householdIndexesLoaded bool
+	// unitTree is the lodging unit tree, read once per run for the cabin-conflict
+	// containment check; nil until first needed.
+	unitTree map[string]UnitNode
 
 	// householdOfPerson maps person CampMinder id -> household CampMinder id,
 	// built with the party-size indexes from the same persons scan. The cabin
@@ -158,6 +161,7 @@ func (s *LodgingAssignmentsSync) Sync(ctx context.Context) error {
 	s.plannedHouseholdUnits = nil
 	s.personGrainRan = false
 	s.householdIndexesLoaded = false
+	s.unitTree = nil
 
 	year := s.Year
 	if year == 0 {

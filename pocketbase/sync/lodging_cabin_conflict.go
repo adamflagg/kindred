@@ -15,7 +15,8 @@ import (
 // would only disagree with the card. What the value can still say is that
 // CampMinder holds something different for them than for their family:
 //
-//   - the same cabin as the household's placement at that weekend: nothing to
+//   - the same cabin as the household's placement at that weekend (equal, or one
+//     contains the other in the unit tree -- see sameCabinByContainment): nothing to
 //     write and nothing to raise;
 //   - a different cabin, or no household cabin there at all: a cabin_conflict
 //     queue item, so staff can sort it out in CampMinder.
@@ -37,7 +38,7 @@ const (
 	// The caller writes the value as before.
 	ownCard familyCardOutcome = iota
 	// familyCardCompared: on the family's card, and compared with the family's
-	// placement -- the same cabin, or a cabin_conflict queued. Nothing to write.
+	// placement -- the same cabin (by containment), or a cabin_conflict queued. Nothing to write.
 	familyCardCompared
 	// familyCardUncompared: on the family's card, or possibly so, but not
 	// compared: the string does not resolve, or a read failed. Nothing to write,
@@ -90,8 +91,19 @@ func (s *LodgingAssignmentsSync) deferToFamilyCard(
 		s.issues.HoldConflictsFor(in.PersonCMID)
 		return familyCardUncompared
 	}
-	if found && !unitsChanged(familyUnits, s.placementFor(res)) {
-		return familyCardCompared
+	if found {
+		same, treeErr := s.sameCabinByContainment(familyUnits, s.placementFor(res))
+		if treeErr != nil {
+			slog.Error("lodging_assignments_sync: reading the lodging unit tree",
+				"household_cm_id", householdCMID, "session_cm_id", sessionCMID, "error", treeErr)
+			s.Stats.Errors++
+			s.recordWriteFailure(in)
+			s.issues.HoldConflictsFor(in.PersonCMID)
+			return familyCardUncompared
+		}
+		if same {
+			return familyCardCompared
+		}
 	}
 	s.issues.Record(Issue{
 		Kind:           issueCabinConflict,
@@ -160,4 +172,65 @@ func (s *LodgingAssignmentsSync) householdPlacementUnits(
 type householdSessionKey struct {
 	HouseholdCMID int
 	SessionCMID   int
+}
+
+// sameCabinByContainment reports whether the family's units and the adult's
+// units name the same cabin. Owner ruling 2026-12-08 (after OD-52): a room
+// inside the family's building, or the family's room inside the adult's
+// building -- one unit containing the other in the lodging unit tree -- is the
+// SAME cabin, as the board treats a placement made at container level. Sibling
+// rooms are not: containment is the ancestor/descendant relation, never "same
+// parent".
+//
+// A placement is a SET of units (a merge). They match when EVERY unit the adult
+// holds is the same as, inside, or a container of some unit the family holds, so
+// a room inside the family's merged pair matches the pair. It is deliberately
+// one-directional: an adult who also holds a cabin unrelated to the family's has
+// a disagreement staff should see.
+func (s *LodgingAssignmentsSync) sameCabinByContainment(familyUnits, personUnits []string) (bool, error) {
+	if !unitsChanged(familyUnits, personUnits) {
+		return true, nil
+	}
+	if len(familyUnits) == 0 || len(personUnits) == 0 {
+		return false, nil
+	}
+	if s.unitTree == nil {
+		tree, err := BuildUnitTree(s.App)
+		if err != nil {
+			return false, err
+		}
+		s.unitTree = tree
+	}
+	return unitsAllRelated(s.unitTree, personUnits, familyUnits), nil
+}
+
+// unitsAllRelated reports whether every unit in from is the same as, inside,
+// or a container of at least one unit in to.
+func unitsAllRelated(tree map[string]UnitNode, from, to []string) bool {
+	for _, a := range from {
+		related := false
+		for _, b := range to {
+			if unitContains(tree, a, b) || unitContains(tree, b, a) {
+				related = true
+				break
+			}
+		}
+		if !related {
+			return false
+		}
+	}
+	return true
+}
+
+// unitContains reports whether outer is inner or an ancestor of it. The visited
+// guard bounds the walk against a parent loop already in the data.
+func unitContains(tree map[string]UnitNode, outer, inner string) bool {
+	visited := make(map[string]bool, 4)
+	for cur := inner; cur != "" && !visited[cur]; cur = tree[cur].ParentID {
+		if cur == outer {
+			return true
+		}
+		visited[cur] = true
+	}
+	return false
 }
