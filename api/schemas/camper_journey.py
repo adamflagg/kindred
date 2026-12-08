@@ -41,10 +41,6 @@ class CamperJourneyRow(BaseModel):
     # The raw PocketBase strings of the session the row is labelled with.
     start_date: str | None = None
     end_date: str | None = None
-    # PERSON-RETIRE (owner ruling OD-08 = a, "the mix"): the `retired_at` of the
-    # session the row is labelled with (an AG row: its parent main's), stamped
-    # when CampMinder stopped returning it. "" is live. The client marks the row.
-    session_retired_at: str = ""
 
 
 class CamperJourneyCounts(BaseModel):

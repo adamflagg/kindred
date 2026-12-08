@@ -144,21 +144,11 @@ def _caregiver_names(person: Any) -> list[str]:
 
 def _session_entry(record: Any, session: Any) -> DrilldownSession:
     """One enrollment's session, with that enrollment's own Registered and current-status dates."""
-    return _drill_session(session).model_copy(
-        update={
-            "effective_date": _get_str_attr(record, "effective_date"),
-            "enrollment_date": _get_str_attr(record, "enrollment_date"),
-        }
-    )
-
-
-def _drill_session(session: Any) -> DrilldownSession:
-    """A session as a drill-down names it, with its `retired_at` as stored ('' while live): owner ruling OD-08 = (a)
-    marks a session CampMinder stopped returning on a past-season list, and filters nothing, so no count moves."""
     return DrilldownSession(
         session_name=str(getattr(session, "name", "Unknown")),
         session_cm_id=int(getattr(session, "cm_id", 0)),
-        retired_at=retired_at(session),
+        effective_date=_get_str_attr(record, "effective_date"),
+        enrollment_date=_get_str_attr(record, "enrollment_date"),
     )
 
 
@@ -257,7 +247,8 @@ class DrilldownService:
             row.zip = household.postal_code if household else None
             row.household_cm_id = household.cm_id if household else None
             row.caregivers = _caregiver_names(person)
-            # OD-08 = (a): a past season's list marks a person CampMinder stopped returning; it never drops them.
+            # OD-08 = (a): a past season's list keeps a person CampMinder stopped returning, and its CSV says since
+            # when. It never drops them, and the row wears no chip (owner, 2026-12-08).
             row.retired_at = retired_at(person)
         return rows
 
@@ -974,7 +965,12 @@ class DrilldownService:
                 for enrolled_a in enrolled_attendee_groups[person_id]:
                     e_session = get_session_from_expand(enrolled_a)
                     if e_session:
-                        enrolled_sessions_list.append(_drill_session(e_session))
+                        enrolled_sessions_list.append(
+                            DrilldownSession(
+                                session_name=str(getattr(e_session, "name", "Unknown")),
+                                session_cm_id=int(getattr(e_session, "cm_id", 0)),
+                            )
+                        )
 
             result.append(
                 DrilldownAttendee(
@@ -1118,7 +1114,12 @@ class DrilldownService:
             for enrolled_a in enrolled_attendee_groups.get(pid, []):
                 e_session = get_session_from_expand(enrolled_a)
                 if e_session:
-                    enrolled_sessions_list.append(_drill_session(e_session))
+                    enrolled_sessions_list.append(
+                        DrilldownSession(
+                            session_name=str(getattr(e_session, "name", "Unknown")),
+                            session_cm_id=int(getattr(e_session, "cm_id", 0)),
+                        )
+                    )
 
             result.append(
                 DrilldownAttendee(
@@ -1138,11 +1139,7 @@ class DrilldownService:
                     session_cm_id=session_cmid,
                     status=getattr(record, "new_status", "unknown"),
                     is_returning=is_returning,
-                    sessions=[
-                        DrilldownSession(
-                            session_name=session_name, session_cm_id=session_cmid, retired_at=retired_at(session_info)
-                        )
-                    ],
+                    sessions=[DrilldownSession(session_name=session_name, session_cm_id=session_cmid)],
                     enrolled_sessions=enrolled_sessions_list,
                 )
             )
@@ -1356,7 +1353,12 @@ class DrilldownService:
             pid = int(getattr(person, "cm_id", 0))
             if pid not in enrolled_by_person:
                 enrolled_by_person[pid] = []
-            enrolled_by_person[pid].append(_drill_session(session))
+            enrolled_by_person[pid].append(
+                DrilldownSession(
+                    session_name=str(getattr(session, "name", "Unknown")),
+                    session_cm_id=scmid,
+                )
+            )
 
         # Build waitlisted sessions lookup: person_id -> summer sessions they're waitlisted for
         waitlisted_by_person: dict[int, list[DrilldownSession]] = {}

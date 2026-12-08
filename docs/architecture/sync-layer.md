@@ -519,12 +519,13 @@ nightly sync stops deleting what CampMinder stops returning.
   Populate from previous year. Aid rules validation does not ask staff to group or price a
   retired session or its AG sessions.
 - **Marked where staff read what happened**, with the kit's `RetiredMark` ("No longer in CampMinder
-  since <date>", camp-time day): the camper page and panel (whose CampMinder link becomes "Not in
-  CampMinder"), the camper journey (current and prior years, `session_retired_at`), the Camperships
-  household page (households, adults, form owners, request and grant rows, and a "no longer in
-  CampMinder" history line from `system:campminder`), analytics drill-downs and their CSV, and Staff
-  Analysis. The Google Sheets export has a "No longer in CampMinder since" column on its persons,
-  households and sessions tabs.
+  since <date>", camp-time day): the camper page header (whose CampMinder link becomes "Not in
+  CampMinder"), the Camperships household page (households, adults, form owners, request and grant
+  rows, and a "no longer in CampMinder" history line from `system:campminder`), the weekends list,
+  and Staff Analysis. The board's camper panel, the camper journey and the analytics drill-down rows
+  wear no mark (owner, 2026-12-08); the panel's CampMinder link still becomes "Not in CampMinder", and
+  the drill-down CSV has a "No longer in CampMinder since" column. The Google Sheets export has the
+  same column on its persons, households and sessions tabs.
 - **Never filtered:** metrics, Staff Analysis counts and retention read retired rows as before, so
   no past number moves. This summer's bunking board and the solver are unaffected.
 

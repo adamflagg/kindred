@@ -8,7 +8,6 @@ into the Johnsons' family."""
 
 from __future__ import annotations
 
-import dataclasses
 from collections.abc import Collection
 from datetime import UTC, datetime
 from types import SimpleNamespace
@@ -17,6 +16,7 @@ from typing import Any
 import pytest
 
 from api.schemas.financial_aid_household_page import HouseholdPageResponse
+from api.schemas.metrics import DrilldownAttendee, DrilldownSession
 from api.services.drilldown_service import DrilldownService
 from api.services.financial_aid_household_page import HouseholdPageService
 from tests.unit.api.services.decisions_fakes import T0, FakeRules, approved
@@ -185,10 +185,9 @@ async def test_a_drilldown_row_carries_its_persons_retired_at_and_the_count_does
     assert sorted((r.person_id, r.retired_at) for r in rows) == [(1, PERSON_GONE), (2, "")]
 
 
-@pytest.mark.asyncio
-async def test_a_drilldown_session_entry_carries_its_sessions_retired_at() -> None:
-    retired_main = dataclasses.replace(MAIN)
-    retired_main.retired_at = HOUSEHOLD_GONE  # type: ignore[attr-defined]
-    service = DrilldownService(_repo({"enrolled": [_att(1, retired_main)]}, {1: Person(1)}))
-    (row,) = await service.get_attendees_for_breakdown(YEAR, "status", "enrolled", status_filter=["enrolled"])
-    assert [(s.session_cm_id, s.retired_at) for s in row.sessions] == [(MAIN.cm_id, HOUSEHOLD_GONE)]
+def test_a_drilldown_session_has_no_retired_stamp() -> None:
+    """The drill-down rows wear no chip (owner, 2026-12-08: "i dont think we need the chip on ... the drilldown
+    modal"), so a session entry carries no `retired_at`. The person's stays: the CSV's "No longer in CampMinder since"
+    column is data, not a chip."""
+    assert "retired_at" not in DrilldownSession.model_fields
+    assert "retired_at" in DrilldownAttendee.model_fields

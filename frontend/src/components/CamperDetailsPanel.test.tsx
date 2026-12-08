@@ -2945,9 +2945,10 @@ describe('CamperDetailsPanel — the Note section comes first (board notes)', ()
   })
 })
 
-// PERSON-RETIRE (owner ruling OD-08 = a, "the mix"; mock retire-looks, camper detail B): the panel's header is where
-// staff READ who this is, so a person CampMinder no longer returns is marked under the name, and the footer's
-// CampMinder button, whose page no longer exists, becomes a plain "Not in CampMinder" label.
+// PERSON-RETIRE (owner ruling OD-08 = a, "the mix"): the board's camper panel wears no "No longer in CampMinder since"
+// chip; the owner ruled on the before/after shots (2026-12-08) "i dont think we need the chip on ... the board camper
+// panel". The camper page's header keeps its mark. The footer's CampMinder button, whose page no longer exists,
+// still becomes a plain "Not in CampMinder" label: that is not the chip.
 describe('CamperDetailsPanel for a person CampMinder no longer returns (OD-08)', () => {
   const RETIRED_EMMA = { ...EMMA, retired_at: '2026-11-03 18:00:00.000Z' }
 
@@ -2963,19 +2964,18 @@ describe('CamperDetailsPanel for a person CampMinder no longer returns (OD-08)',
     mockUseCamperJourney.mockReturnValue(journeyWith([]))
   })
 
-  it('marks the slide-in header and swaps the CampMinder button for a label', async () => {
+  it('wears no chip in the slide-in header, and swaps the CampMinder button for a label', async () => {
     render(<CamperDetailsPanel camperId="100" onClose={vi.fn()} />)
-    const mark = await screen.findByTestId('retired-mark')
-    expect(mark).toHaveTextContent('No longer in CampMinder since Nov 3, 2026')
-    expect(screen.getByText('Not in CampMinder')).toBeInTheDocument()
+    expect(await screen.findByText('Not in CampMinder')).toBeInTheDocument()
+    expect(screen.queryByTestId('retired-mark')).toBeNull()
+    expect(screen.queryByText(/No longer in CampMinder since/)).toBeNull()
     expect(screen.queryByRole('link', { name: /CampMinder/ })).toBeNull()
   })
 
-  it('marks the embedded header too', async () => {
+  it('wears no chip in the embedded header either', async () => {
     render(<CamperDetailsPanel camperId="100" onClose={vi.fn()} embedded />)
-    expect(await screen.findByTestId('retired-mark')).toHaveTextContent(
-      'No longer in CampMinder since Nov 3, 2026'
-    )
+    expect(await screen.findByText('Not in CampMinder')).toBeInTheDocument()
+    expect(screen.queryByTestId('retired-mark')).toBeNull()
   })
 
   it('shows no mark, and the CampMinder button, for a live person', async () => {

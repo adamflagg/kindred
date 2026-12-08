@@ -98,8 +98,6 @@ class TestGetCamperJourney:
                 "bunk_name_recorded": None,
                 "start_date": "",
                 "end_date": "",
-                # OD-08: the row's session is live.
-                "session_retired_at": "",
             }
         ]
 

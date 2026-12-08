@@ -2385,10 +2385,6 @@ export type CamperJourneyRow = {
    * End Date
    */
   end_date?: string | null
-  /**
-   * Session Retired At
-   */
-  session_retired_at?: string
 }
 
 /**
@@ -4714,7 +4710,7 @@ export type DrilldownAttendee = {
   /**
    * Retired At
    *
-   * When CampMinder stopped returning this person (owner ruling OD-08 = (a)): the PocketBase date as stored, for "No longer in CampMinder since <date>" in the list and the CSV; "" while live. A mark only: the row stays in the list, so the list still adds up to its bar
+   * When CampMinder stopped returning this person (owner ruling OD-08 = (a)): the PocketBase date as stored, for the CSV's "No longer in CampMinder since" column; "" while live. The row stays in the list, so the list still adds up to its bar, and wears no chip (owner, 2026-12-08)
    */
   retired_at?: string
 }
@@ -4749,12 +4745,6 @@ export type DrilldownSession = {
    * This enrollment's current-status instant (PostDate): Enrolled on, Cancelled or Applied
    */
   enrollment_date?: string | null
-  /**
-   * Retired At
-   *
-   * When CampMinder stopped returning this session (owner ruling OD-08 = (a)): the PocketBase date as stored, for "No longer in CampMinder since <date>"; "" while live. A mark only: no count moves
-   */
-  retired_at?: string
 }
 
 /**

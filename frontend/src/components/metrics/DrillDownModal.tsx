@@ -35,7 +35,6 @@ import { GROUP_ROW_BAND } from '../camperships/kit/kitStyles'
 import { groupByHousehold, householdCountWords } from './householdGroups'
 import { GenderFallbackLine } from './genderIdentityNotes'
 import { genderDisplayName } from '../camperships/kit/genderIdentity'
-import { RetiredMark } from '../camperships/kit/RetiredMark'
 import { isRetired, retiredSinceDate } from '../../utils/retired'
 import type { DrilldownAttendee, DrilldownFilter, DrilldownSession } from '../../types/metrics'
 
@@ -157,25 +156,6 @@ function enrollmentRows(a: DrilldownAttendee): DrilldownAttendee[] {
     session_cm_id: s.session_cm_id,
     sessions: [s],
   }))
-}
-
-/**
- * OD-08: the marks for a cell's sessions CampMinder no longer returns, under the Session or Enrolled In cell. A cell
- * of one session needs only the mark; a cell of several names which, since the mark's words do not.
- */
-function RetiredSessionMarks({ sessions }: { sessions: readonly DrilldownSession[] }) {
-  const retired = sessions.filter((s) => isRetired(s.retired_at))
-  if (retired.length === 0) return null
-  return (
-    <>
-      {retired.map((s) => (
-        <div key={s.session_cm_id} className="mt-1 flex items-center gap-1.5">
-          {sessions.length > 1 && <span>{sessionName(s.session_name, undefined, 'short')}</span>}
-          <RetiredMark retiredAt={s.retired_at} />
-        </div>
-      ))}
-    </>
-  )
 }
 
 /** The kit's footnote mark (CS_SUP), in the primary button's own ink. */
@@ -606,12 +586,6 @@ export function DrillDownModal({
         {attendee.is_returning && (
           <span className="bg-primary/10 text-primary ml-1.5 rounded px-1 py-0.5 text-xs">R</span>
         )}
-        {/* OD-08 mock: a past season's camper CampMinder no longer returns keeps the row, marked under the name. */}
-        {isRetired(attendee.retired_at) && (
-          <div className="mt-1 font-normal">
-            <RetiredMark retiredAt={attendee.retired_at} />
-          </div>
-        )}
       </td>
       <td className="text-foreground px-4 py-3 text-center whitespace-nowrap">
         {attendee.grade ?? '—'}
@@ -646,17 +620,13 @@ export function DrillDownModal({
             : attendee.city
           : '—'}
       </td>
-      <td className="text-foreground px-4 py-3 whitespace-nowrap">
-        {getSessionDisplay(attendee)}
-        <RetiredSessionMarks sessions={attendee.sessions ?? []} />
-      </td>
+      <td className="text-foreground px-4 py-3 whitespace-nowrap">{getSessionDisplay(attendee)}</td>
       {isWaitlistDrilldown && (
         <td
           className="text-foreground max-w-[180px] truncate px-4 py-3"
           title={getEnrolledDisplay(attendee)}
         >
           {getEnrolledDisplay(attendee)}
-          <RetiredSessionMarks sessions={attendee.enrolled_sessions ?? []} />
         </td>
       )}
       {isWaitlistDrilldown && (
@@ -672,7 +642,6 @@ export function DrillDownModal({
               DNR
             </span>
           )}
-          <RetiredSessionMarks sessions={attendee.enrolled_sessions ?? []} />
         </td>
       )}
       {isCancellationSpecial && (
@@ -682,7 +651,6 @@ export function DrillDownModal({
             title={getEnrolledDisplay(attendee)}
           >
             {getEnrolledDisplay(attendee)}
-            <RetiredSessionMarks sessions={attendee.enrolled_sessions ?? []} />
           </td>
           <td className="text-foreground px-4 py-3 whitespace-nowrap">
             {formatDay(attendee.effective_date)}

@@ -32,11 +32,6 @@ export interface HistoricalRecord {
   endDate?: string
   /** Non-enrolled status (e.g. 'waitlisted', 'cancelled'). Absent for enrolled records. */
   attendeeStatus?: string
-  /**
-   * The session's `retired_at` when CampMinder no longer returns it (PERSON-RETIRE, OD-08 "the mix"): the journey
-   * keeps the row and marks it. Absent for a live session.
-   */
-  sessionRetiredAt?: string
 }
 
 // Original CSV bunk data structure

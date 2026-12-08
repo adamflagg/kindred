@@ -21,7 +21,6 @@ import { useCamperJourney } from './useCamperJourney'
 import type { Camper } from '../../types/app-types'
 import type { CampSessionsResponse } from '../../types/pocketbase-types'
 import type { HistoricalRecord, JourneyCounts } from './types'
-import { isRetired } from '../../utils/retired'
 
 /**
  * Drop a current-year AG camper when its parent main is also enrolled this year
@@ -79,9 +78,6 @@ function buildCurrentYearRecords(
     const parent = isAg ? parentByKey.get(`${currentYear}:${session.parent_id}`) : undefined
     const sessionName = parent?.name || session.name || 'Unknown'
     const sessionType = isAg ? 'main' : session.session_type
-    // An AG row reads as its parent main, so it wears the parent's retired mark (OD-08); with no parent loaded it
-    // keeps its own name, and so its own mark, as the server does (`display = parent or session`).
-    const retiredAt = (isAg && parent ? parent : session).retired_at
     records.push({
       year: currentYear,
       sessionName,
@@ -91,7 +87,6 @@ function buildCurrentYearRecords(
       startDate: session.start_date,
       endDate: session.end_date,
       ...(isEnrolled ? {} : { attendeeStatus: c.attendee_status }),
-      ...(isRetired(retiredAt) ? { sessionRetiredAt: retiredAt } : {}),
     })
   }
   return records

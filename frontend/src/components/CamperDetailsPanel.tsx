@@ -69,7 +69,6 @@ import { useOverlayEscape } from '../hooks/useOverlayEscape'
 import { useYear } from '../hooks/useCurrentYear'
 import { earliestSessionStart, getDisplayAgeForYear } from '../utils/displayAge'
 import { CampMinderIcon } from './icons'
-import { RetiredMark } from './camperships/kit/RetiredMark'
 import { NOT_IN_CAMPMINDER } from './camperships/kit/words'
 import { isRetired } from '../utils/retired'
 import { getAvatarColor, getInitial } from '../utils/avatarUtils'
@@ -459,7 +458,7 @@ export default function CamperDetailsPanel({
           : e
       )
 
-      // PERSON-RETIRE (OD-08): the header marks a person CampMinder no longer returns.
+      // PERSON-RETIRE (OD-08): the footer's CampMinder link becomes a label for a person CampMinder no longer returns.
       return { camper, enrollments: visibleEnrollments, retiredAt: person.retired_at }
     },
     retry: false,
@@ -1520,11 +1519,6 @@ export default function CamperDetailsPanel({
               <div className="text-forest-100 mt-0.5 flex items-center gap-2 text-xs">
                 <span>{gradeAndSchool}</span>
               </div>
-              {isRetired(retiredAt) && (
-                <div className="mt-1.5">
-                  <RetiredMark retiredAt={retiredAt} dark />
-                </div>
-              )}
             </div>
           </div>
         </div>
@@ -1612,12 +1606,6 @@ export default function CamperDetailsPanel({
                   <div className="text-forest-100 mt-0.5 flex items-center gap-2 text-sm">
                     <span>{gradeAndSchool}</span>
                   </div>
-                  {isRetired(retiredAt) && (
-                    <div className="mt-2">
-                      <RetiredMark retiredAt={retiredAt} dark />
-                    </div>
-                  )}
-
                   <div className="mt-2">
                     <span
                       className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${getGenderBadgeClasses(

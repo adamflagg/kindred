@@ -1,10 +1,12 @@
 /**
- * PERSON-RETIRE in the Analytics drill-down (owner ruling OD-08 = a, "the mix"; mock "A past-season drill-down
- * list", B). A past season's list is history, and its count has to match the bar: a camper or session CampMinder no
- * longer returns keeps its row, wears the kit's mark, and the CSV gains a "No longer in CampMinder since" column
- * (blank while live). Nothing is filtered and no count moves. Fictional names only (tests/CLAUDE.md).
+ * PERSON-RETIRE in the Analytics drill-down (owner ruling OD-08 = a, "the mix"). A past season's list is history, and
+ * its count has to match the bar: a camper or session CampMinder no longer returns keeps its row, and the CSV has a
+ * "No longer in CampMinder since" column (blank while live). The rows wear no chip: the owner ruled on the
+ * before/after shots (2026-12-08) "i dont think we need the chip on the camper journey or the drilldown modal". The
+ * CSV column is data, not a chip, and stays. Nothing is filtered and no count moves. Fictional names only
+ * (tests/CLAUDE.md).
  */
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -56,8 +58,6 @@ function renderModal(filter: DrilldownFilter = ENROLLED) {
   )
 }
 
-const rowOf = (name: string) => screen.getByText(name).closest('tr') as HTMLElement
-
 beforeEach(() => {
   vi.clearAllMocks()
   mockAttendees = [
@@ -67,7 +67,7 @@ beforeEach(() => {
       person_id: 1000002,
       first_name: 'Liam',
       last_name: 'Garcia',
-      sessions: [{ session_name: 'Session 3', session_cm_id: 1002, retired_at: STAMP }],
+      sessions: [{ session_name: 'Session 3', session_cm_id: 1002 }],
       session_name: 'Session 3',
       session_cm_id: 1002,
     }),
@@ -82,42 +82,10 @@ describe('DrillDownModal: records CampMinder no longer returns (OD-08)', () => {
     expect(screen.getByText('Emma Johnson')).toBeInTheDocument()
   })
 
-  it('marks a retired camper under their name, and leaves a live camper unmarked', () => {
+  it("wears no chip on a retired camper's row", () => {
     renderModal()
-    const olivia = rowOf('Olivia Chen')
-    const mark = within(olivia).getByTestId('retired-mark')
-    expect(mark).toHaveTextContent(WORDS)
-    expect(mark.closest('td')).toHaveTextContent(/Olivia Chen/)
-    expect(within(rowOf('Emma Johnson')).queryByTestId('retired-mark')).not.toBeInTheDocument()
-  })
-
-  it('marks a retired session in the Session cell', () => {
-    renderModal()
-    const mark = within(rowOf('Liam Garcia')).getByTestId('retired-mark')
-    expect(mark).toHaveTextContent(WORDS)
-    expect(mark.closest('td')).toHaveTextContent(/3/)
-    expect(mark.closest('td')).not.toHaveTextContent(/Liam/)
-  })
-
-  it('marks a retired session in the Enrolled In cell, naming it among several', () => {
-    mockAttendees = [
-      camper({
-        person_id: 1000003,
-        first_name: 'Riley',
-        last_name: 'Sam',
-        status: 'waitlisted',
-        enrolled_sessions: [
-          { session_name: 'Session 2', session_cm_id: 1001, retired_at: '' },
-          { session_name: 'Session 4', session_cm_id: 1004, retired_at: STAMP },
-        ],
-      }),
-    ]
-    renderModal({ type: 'waitlist_has_enrollment', value: '1001', label: 'Waitlisted' })
-    const marks = within(rowOf('Riley Sam')).getAllByTestId('retired-mark')
-    expect(marks).toHaveLength(1)
-    const line = marks[0]!.parentElement as HTMLElement
-    expect(line).toHaveTextContent(/4/)
-    expect(line).toHaveTextContent(WORDS)
+    expect(screen.queryAllByTestId('retired-mark')).toHaveLength(0)
+    expect(screen.queryByText(WORDS)).not.toBeInTheDocument()
   })
 
   it('adds a "No longer in CampMinder since" column to the CSV, blank for a live camper', () => {

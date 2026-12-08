@@ -412,8 +412,6 @@ export interface DrilldownSession {
   effective_date?: string | null
   /** This enrollment's current-status instant: Enrolled on, Cancelled or Applied. */
   enrollment_date?: string | null
-  /** When CampMinder stopped returning the session (OD-08 = a): the row wears the mark. "" or absent while live. */
-  retired_at?: string
 }
 
 export interface DrilldownFilter {
@@ -490,8 +488,8 @@ export interface DrilldownAttendee {
   sessions?: DrilldownSession[]
   enrolled_sessions?: DrilldownSession[]
   /**
-   * When CampMinder stopped returning this person (OD-08 = a): the row stays, so the list adds up to its bar, and
-   * wears the mark; the CSV says the day. "" or absent while live.
+   * When CampMinder stopped returning this person (OD-08 = a): the row stays, so the list adds up to its bar, and the
+   * CSV says the day. The row wears no chip (owner, 2026-12-08). "" or absent while live.
    */
   retired_at?: string
   /** CSV only (decision 13): the primary childhood household's billing postal code. */

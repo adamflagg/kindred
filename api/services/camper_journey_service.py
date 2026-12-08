@@ -53,7 +53,6 @@ from api.schemas.lodging import (
 from api.services.lodging_roster_service import LodgingRosterService
 from api.services.person_housing_service import PersonHousingService
 from api.utils.age import ADULT_AGE as ADULT_AGE  # the age a viewer sees the family weekends at (api/utils/age.py)
-from api.utils.retired import retired_at
 from api.utils.session_metrics import SUMMER_TEEN_TYPES
 from bunking.logging_config import get_logger
 
@@ -505,7 +504,6 @@ def _journey_row(
         bunk_name_recorded=recorded,
         start_date=_optional_str(display, "start_date"),
         end_date=_optional_str(display, "end_date"),
-        session_retired_at=retired_at(display),
     )
 
 
