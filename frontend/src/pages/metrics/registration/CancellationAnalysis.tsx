@@ -9,6 +9,7 @@
  * 5. Re-enrolled - cancelled then later re-enrolled (recovery)
  */
 
+import { CompareBasisLine } from './CompareBasisLine'
 import { useMemo } from 'react'
 import {
   XCircle,
@@ -52,6 +53,7 @@ import { DefinitionNotes, DefRef } from '../../../components/camperships/kit/Def
 import { formatCount, formatPercent, formatSignedCount } from '../../../utils/numberFormat'
 import { CANCELLATIONS_NOTES } from '../cancelledNotes'
 import { describeCancellationsCompareBasis } from './cancellationsCompareBasis'
+import { samePointUnavailable } from './overviewCompareBasis'
 import { PRIORITY_DAY_PENDING } from '../../../utils/priorityDay'
 import { deltaInk } from '../../../utils/deltaTokens'
 
@@ -147,10 +149,16 @@ export default function CancellationAnalysis() {
     filterOptions
   )
   const { data, isLoading, error, refetch, isPlaceholderData } = primary
-  const compData = comparison?.data
+  // MG-8: a season whose registration dates can't be used has no comparison, never a quiet final
+  const { line: unavailableLine, comparison: compData } = samePointUnavailable(
+    currentYear,
+    comparison?.data
+  )
   // The compare query keeps its previous result too, so a new compare year gets the busy cue
   // as well: its label must not sit over the last compare year's numbers (D-UNCOVERED, #3207).
   const busy = isPlaceholderData || comparison?.isPlaceholderData === true
+  // With no comparison to show (MG-8) the charts read as one year, full width
+  const comparing = isComparing && unavailableLine === null
   const busyYear = isPlaceholderData || compareYear === null ? currentYear : compareYear
 
   // #2898 ruling 58: campers with no identity answer count by the Gender field; a visible line under each
@@ -224,16 +232,7 @@ export default function CancellationAnalysis() {
       {(data) => {
         return (
           <div className="space-y-6">
-            {compareBasis && (
-              <p className="text-muted-foreground -mb-3 text-sm">
-                <span className="text-foreground font-medium">{compareBasis.label}</span>
-                {': '}
-                <span>{compareBasis.text}</span>
-                {compareBasis.notes.map((note) => (
-                  <DefRef key={note.n} n={note.n} />
-                ))}
-              </p>
-            )}
+            <CompareBasisLine basis={compareBasis} unavailableLine={unavailableLine} />
 
             {/* Summary Cards */}
             <div
@@ -495,12 +494,12 @@ export default function CancellationAnalysis() {
             {/* Session Chart */}
             {data.by_session.length > 0 && primarySession && (
               <>
-                <div className={isComparing ? 'grid grid-cols-1 gap-6 lg:grid-cols-2' : ''}>
+                <div className={comparing ? 'grid grid-cols-1 gap-6 lg:grid-cols-2' : ''}>
                   <CssStackedHorizontalBarChart
                     data={primarySession.data}
                     segments={CANCEL_SEGMENTS}
                     title={
-                      isComparing
+                      comparing
                         ? `${currentYear} Cancellations by Session`
                         : 'Cancellations by Session'
                     }
@@ -518,7 +517,7 @@ export default function CancellationAnalysis() {
                       }
                     }}
                   />
-                  {isComparing && compSessionData && (
+                  {comparing && compSessionData && (
                     <CssStackedHorizontalBarChart
                       data={compSessionData.data}
                       segments={CANCEL_SEGMENTS}

@@ -534,7 +534,7 @@ def _repo_for_fill(prior_dated: list[Any], reg_dates: dict[int, dict[str, str]])
             return dict(source)
         return {k: v for k, v in source.items() if v.session_type in session_types}
 
-    async def fetch_registration_dates(year: int) -> dict[str, str]:
+    async def fetch_registration_dates(year: int, *, strict: bool = False) -> dict[str, str]:
         return reg_dates.get(year, {})
 
     repo.fetch_sessions = AsyncMock(side_effect=fetch_sessions)

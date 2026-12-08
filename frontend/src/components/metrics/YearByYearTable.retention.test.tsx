@@ -185,3 +185,29 @@ describe('Retention around a year with nobody enrolled', () => {
     expect(tail('2022')).toEqual(['70.0%', '—'])
   })
 })
+
+describe('buildYearRows with a withheld year (MG-8)', () => {
+  it("blanks the withheld row's change and retention change, never reading them against a final", () => {
+    const rows = buildYearRows(YEARS, null, RETENTION_FINAL, 2026)
+    const newest = rows.find((r) => r.year === 2026)!
+    expect(newest.change).toBeNull()
+    expect(newest.changePct).toBeNull()
+    expect(newest.basis).toBeNull()
+    expect(newest.retentionChange).toBeNull()
+    expect(newest.retentionBasis).toBeNull()
+    // The row's own figures stay
+    expect(newest.total).toBe(1927)
+  })
+
+  it('leaves every other row final to final', () => {
+    const rows = buildYearRows(YEARS, null, RETENTION_FINAL, 2026)
+    const earlier = rows.find((r) => r.year === 2025)!
+    expect(earlier.change).toBe(40)
+    expect(earlier.basis).toBe('final')
+  })
+
+  it('withholds nothing by default', () => {
+    const rows = buildYearRows(YEARS, null, RETENTION_FINAL)
+    expect(rows.find((r) => r.year === 2026)!.change).toBe(-153)
+  })
+})

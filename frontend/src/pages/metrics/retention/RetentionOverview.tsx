@@ -168,9 +168,13 @@ export default function RetentionOverview() {
   })
   const unavailableText = retentionUnavailableText(prior, currentYear)
   const compare = basis ? retentionCompareView(basis, currentYear) : undefined
-  // 'unavailable' is only sent while the season is open, so this year's cards still read live
-  // even with nothing to compare with; the "by this day" line needs a real comparison.
-  const live = basis?.live ?? prior?.prior_basis === 'unavailable'
+  // The compare year's dates ('registration_dates_unreadable') are only read while the season is open, so
+  // this year's cards still read live with nothing to compare with; the "by this day" line needs a real
+  // comparison. This season's own dates (MG-8) can't say whether it is open: those cards read as final.
+  const live =
+    basis?.live ??
+    (prior?.prior_basis === 'unavailable' &&
+      prior.prior_unavailable_reason === 'registration_dates_unreadable')
   // With nothing to compare with yet, every chart reads as before (no half-switched page, #87)
   const pair = <T extends RetentionRateBarItem>(
     bars: T[],

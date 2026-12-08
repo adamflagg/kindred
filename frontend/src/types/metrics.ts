@@ -235,7 +235,8 @@ export interface RetentionMetrics {
    */
   prior_basis?: 'same_point' | 'final' | 'unavailable' | null
   /** Set with prior_basis 'unavailable': why. */
-  prior_unavailable_reason?: 'registration_dates_unreadable' | null
+  prior_unavailable_reason?:
+    'registration_dates_unreadable' | 'season_dates_unreadable' | 'no_registration_anchor' | null
   day_offset?: number | null
   prior_day_offset?: number | null
   as_of_date?: string | null
@@ -272,7 +273,7 @@ export interface RegistrationMetrics {
    * all-year read (PM-8 A) is never 'final': 'unavailable' when there is no anchor to read a day from.
    */
   prior_basis?: 'same_point' | 'final' | 'unavailable' | null
-  prior_unavailable_reason?: 'no_registration_anchor' | null
+  prior_unavailable_reason?: 'season_dates_unreadable' | 'no_registration_anchor' | null
   /** The primary season's registration day (days from its anchor). */
   day_offset?: number | null
   /** The day this year was read at: day_offset + 1 on an opening day (decision 45). */
@@ -383,7 +384,9 @@ export interface RetentionTrendYear {
 
 export interface RetentionTrendsResponse {
   years: RetentionTrendYear[]
-  prior_basis?: 'same_point' | 'final' | null
+  prior_basis?: 'same_point' | 'final' | 'unavailable' | null
+  /** Set with prior_basis 'unavailable' (MG-8): the season's dates could not be read, or none are set. */
+  prior_unavailable_reason?: 'season_dates_unreadable' | 'no_registration_anchor' | null
   day_offset?: number | null
   prior_day_offset?: number | null
   as_of_date?: string | null
@@ -531,7 +534,8 @@ export interface WaitlistMetrics {
    * waitlist can't be rebuilt for a day: no comparison), 'final' after it.
    */
   prior_basis?: 'final' | 'unavailable' | null
-  prior_unavailable_reason?: 'waitlist_not_rebuildable' | null
+  prior_unavailable_reason?:
+    'waitlist_not_rebuildable' | 'season_dates_unreadable' | 'no_registration_anchor' | null
 }
 
 // Cancellation analysis types
@@ -583,7 +587,9 @@ export interface CancellationMetrics {
   by_grade: GradeBreakdown[]
   by_gender: GenderBreakdown[]
   /** Set when asked with same_point_of (PM-8 A): the same day while that season is live, final after. */
-  prior_basis?: 'same_point' | 'final' | null
+  prior_basis?: 'same_point' | 'final' | 'unavailable' | null
+  /** Set with prior_basis 'unavailable' (MG-8): the season's dates could not be read, or none are set. */
+  prior_unavailable_reason?: 'season_dates_unreadable' | 'no_registration_anchor' | null
   day_offset?: number | null
   prior_day_offset?: number | null
   as_of_date?: string | null

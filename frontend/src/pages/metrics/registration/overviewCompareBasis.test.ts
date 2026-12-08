@@ -3,7 +3,11 @@
  * season is live, "vs final" after. Numbered notes, never hover text (decision 11).
  */
 import { describe, it, expect } from 'vitest'
-import { describeCompareBasis, describeGeoCompareBasis } from './overviewCompareBasis'
+import {
+  describeCompareBasis,
+  describeGeoCompareBasis,
+  samePointUnavailable,
+} from './overviewCompareBasis'
 
 const samePoint = {
   prior_basis: 'same_point' as const,
@@ -110,5 +114,29 @@ describe('describeGeoCompareBasis (PM-8 A: Geo moves to the same day)', () => {
     })
     expect(basis?.label).toBe('vs final')
     expect(basis?.notes).toEqual([])
+  })
+})
+
+describe('samePointUnavailable (MG-8)', () => {
+  const unreadable = {
+    prior_basis: 'unavailable' as const,
+    prior_unavailable_reason: 'season_dates_unreadable' as const,
+  }
+
+  it('gives the page its one line and withholds the comparison year', () => {
+    const comp = { ...samePoint, ...unreadable, total_enrolled: 99 }
+    const read = samePointUnavailable(2026, comp)
+    expect(read.line).toBe("No comparison: 2026's registration dates couldn't be read.")
+    expect(read.comparison).toBeUndefined()
+  })
+
+  it('hands a real comparison through untouched', () => {
+    const read = samePointUnavailable(2026, samePoint)
+    expect(read.line).toBeNull()
+    expect(read.comparison).toBe(samePoint)
+  })
+
+  it('hands a missing response through as missing', () => {
+    expect(samePointUnavailable(2026, undefined)).toEqual({ line: null, comparison: undefined })
   })
 })

@@ -1065,7 +1065,7 @@ class TestForecastWithDayOffset:
 
         mock_repository.fetch_sessions.side_effect = fetch_sessions_side_effect
 
-        async def fetch_reg_dates_side_effect(year):
+        async def fetch_reg_dates_side_effect(year, *, strict=False):
             if year == 2026:
                 return {"priority_reg_date": "2025-10-15"}
             if year == 2025:
@@ -1782,7 +1782,7 @@ class TestForecastAGPriorByParent:
         async def fetch_sessions(year, session_types=None):
             return {2026: s2026, 2025: s2025}.get(year, {})
 
-        async def reg_dates(year):
+        async def reg_dates(year, *, strict=False):
             return {2026: {"priority_reg_date": "2025-10-15"}, 2025: {"priority_reg_date": "2024-10-10"}}.get(year, {})
 
         def att(i, year, sid, name, day):
@@ -1879,7 +1879,7 @@ def _reg(pid, sid, reg, year, status_id=2, cancelled=None):
 def _wire_dated(mock_repository, sessions_by_year, attendees_by_year, anchors):
     _wire_years(mock_repository, sessions_by_year, attendees_by_year)
 
-    async def fetch_dates(year):
+    async def fetch_dates(year, *, strict=False):
         return {"priority_reg_date": anchors[year]} if year in anchors else {}
 
     async def with_dates(year, expand_person=False):
@@ -1951,32 +1951,45 @@ class TestForecastSamePointPrior:
         assert result.sessions[0].prior_year_count == 6  # every record the live fetch returns
 
     @pytest.mark.asyncio
-    async def test_no_anchor_is_final(self, service, mock_repository):
+    async def test_no_anchor_is_unavailable_never_final(self, service, mock_repository):
+        """MG-8: no registration dates for the season means no comparison, not last year's final."""
         self._setup(mock_repository, anchors={})
 
         result = await service.calculate_forecast(year=2026, today=date(2025, 11, 14))
 
-        assert result.prior_basis == "final"
+        assert result.prior_basis == "unavailable"
+        assert result.prior_unavailable_reason == "no_registration_anchor"
+        assert result.prior_day_offset is None
 
     @pytest.mark.asyncio
-    async def test_anchor_read_failure_falls_back_to_final(self, service, mock_repository):
-        # Live mode only reads the anchor to choose the basis; a failed read must not sink the page.
+    async def test_anchor_read_failure_is_unavailable_and_does_not_sink_the_page(self, service, mock_repository):
         self._setup(mock_repository)
         mock_repository.fetch_registration_dates.side_effect = RuntimeError("config read failed")
 
         result = await service.calculate_forecast(year=2026, today=date(2025, 11, 14))
 
-        assert result.prior_basis == "final"
+        assert result.prior_basis == "unavailable"
+        assert result.prior_unavailable_reason == "season_dates_unreadable"
         assert result.sessions[0].enrolled == 1
 
     @pytest.mark.asyncio
-    async def test_malformed_anchor_falls_back_to_final(self, service, mock_repository):
+    async def test_malformed_anchor_is_unavailable(self, service, mock_repository):
         self._setup(mock_repository, anchors={2026: "not-a-date", 2025: "2024-10-10"})
 
         result = await service.calculate_forecast(year=2026, today=date(2025, 11, 14))
 
-        assert result.prior_basis == "final"
+        assert result.prior_basis == "unavailable"
+        assert result.prior_unavailable_reason == "no_registration_anchor"
         assert result.sessions[0].enrolled == 1
+
+    @pytest.mark.asyncio
+    async def test_a_season_that_is_over_is_still_final(self, service, mock_repository):
+        self._setup(mock_repository)
+
+        result = await service.calculate_forecast(year=2026, today=date(2026, 12, 1))
+
+        assert result.prior_basis == "final"
+        assert result.prior_unavailable_reason is None
 
     @pytest.mark.asyncio
     async def test_week_mode_basis_is_same_point(self, service, mock_repository):
@@ -2191,7 +2204,7 @@ class TestForecastEarlyRegDatePrior:
             {2026: "2025-10-15", 2025: "2024-10-10"},
         )
 
-        async def fetch_dates(year):
+        async def fetch_dates(year, *, strict=False):
             if year == 2026:
                 return {"priority_reg_date": "2025-10-15", "early_reg_date": "2025-10-22"}  # offset 7
             return {"priority_reg_date": "2024-10-10"}

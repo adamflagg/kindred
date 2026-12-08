@@ -47,23 +47,29 @@ export function retentionByYear(retention: RetentionTrendsResponse | undefined) 
 export function buildYearRows(
   years: readonly YearMetrics[],
   live: LiveCompare | null,
-  retention?: RetentionTrendsResponse
+  retention?: RetentionTrendsResponse,
+  /**
+   * MG-8: a season whose registration dates can't be used has no comparison. Its row keeps its own figures
+   * but shows no change and no retention change, rather than reading against last year's final.
+   */
+  withheldYear: number | null = null
 ): YearRow[] {
   const ordered = [...years].sort((a, b) => a.year - b.year)
   const transitions = retentionByYear(retention)
   const newestTo = Math.max(0, ...transitions.keys())
   const retentionLive = retention?.prior_basis === 'same_point'
   return ordered.map((year, i) => {
+    const withheld = year.year === withheldYear
     const into = transitions.get(year.year)
     const before = transitions.get(year.year - 1)
     const liveRetention = retentionLive && year.year === newestTo
     const priorRate = liveRetention ? before?.same_point_rate : before?.retention_rate
     const intoRate = into?.retention_rate ?? null
     const retentionChange =
-      intoRate !== null && priorRate != null ? (intoRate - priorRate) * 100 : null
+      !withheld && intoRate !== null && priorRate != null ? (intoRate - priorRate) * 100 : null
     const prev = ordered[i - 1]
     const isLive = live !== null && year.year === live.year
-    const base = isLive ? live.priorTotal : (prev?.total_enrolled ?? null)
+    const base = withheld ? null : isLive ? live.priorTotal : (prev?.total_enrolled ?? null)
     const change = base === null ? null : year.total_enrolled - base
     const hasCancel = year.has_cancellation_data !== false
     // The server withholds the rate of a year with nobody enrolled (PM-4: 'No camp', never 100.0%). Its

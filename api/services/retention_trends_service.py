@@ -48,7 +48,7 @@ from .extractors import (
     summers_at_camp_by_person,
 )
 from .reconstruction import attendees_at_cutoff
-from .same_point import live_same_point, registration_anchor
+from .same_point import read_live_same_point, registration_anchor
 
 if TYPE_CHECKING:
     from .metrics_repository import MetricsRepository
@@ -186,7 +186,11 @@ class RetentionTrendsService:
         if not same_point:
             return {}
         live_year = years[-1]
-        point = await live_same_point(self.repo, live_year, today)
+        live = await read_live_same_point(self.repo, live_year, today)
+        if live.unavailable is not None:
+            # MG-8: the newest season's dates can't be used: no comparison, never final-vs-final
+            return {"prior_basis": "unavailable", "prior_unavailable_reason": live.unavailable}
+        point = live.point
         if point is None:
             return {"prior_basis": "final"}
 

@@ -188,13 +188,35 @@ class TestRetentionSamePoint:
         assert result.returned_count == 3
 
     @pytest.mark.asyncio
-    async def test_no_anchor_for_the_live_season_compares_finals(self) -> None:
+    async def test_no_anchor_for_the_live_season_is_unavailable(self) -> None:
+        """MG-8: the season's own dates unset: no comparison, where it used to read final-vs-final."""
         service = RetentionService(_repo(BASE_ROWS + PRIOR_ROWS, {PRIOR: "2024-11-12"}))
 
         result = await service.calculate_retention(BASE, PRIOR, same_point_of=CURRENT, today=date(2026, 3, 2))
 
-        assert result.prior_basis == "final"
+        assert result.prior_basis == "unavailable"
+        assert result.prior_unavailable_reason == "no_registration_anchor"
         assert result.as_of_date is None
+
+    @pytest.mark.asyncio
+    async def test_unreadable_live_season_dates_are_unavailable(self) -> None:
+        repo = _repo(BASE_ROWS + PRIOR_ROWS)
+        working = repo.fetch_registration_dates.side_effect
+
+        async def fetch_dates(year: int, strict: bool = False) -> dict[str, str]:
+            if year == CURRENT:
+                raise RuntimeError("PocketBase is down")
+            dates: dict[str, str] = await working(year)
+            return dates
+
+        repo.fetch_registration_dates.side_effect = fetch_dates
+
+        result = await RetentionService(repo).calculate_retention(
+            BASE, PRIOR, same_point_of=CURRENT, today=date(2026, 3, 2)
+        )
+
+        assert result.prior_basis == "unavailable"
+        assert result.prior_unavailable_reason == "season_dates_unreadable"
 
     @pytest.mark.asyncio
     async def test_unreadable_compare_year_dates_say_the_comparison_is_unavailable(self) -> None:
@@ -315,6 +337,29 @@ class TestRetentionTrendsSamePoint:
         assert result.as_of_date is None
         assert all(y.same_point_rate is None for y in result.years)
         repo.fetch_attendees_with_dates.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_unreadable_dates_say_unavailable_not_final(self) -> None:
+        """MG-8: the Trends table and retention line must not read final-vs-final on a failed read."""
+        repo = _trend_repo(self.TREND_ROWS)
+        repo.fetch_registration_dates.side_effect = RuntimeError("config unavailable")
+
+        result = await RetentionTrendsService(repo).calculate_retention_trends(
+            CURRENT, num_years=2, same_point=True, today=date(2026, 3, 2)
+        )
+
+        assert result.prior_basis == "unavailable"
+        assert result.prior_unavailable_reason == "season_dates_unreadable"
+        assert all(y.same_point_rate is None for y in result.years)
+
+    @pytest.mark.asyncio
+    async def test_unset_dates_say_unavailable_not_final(self) -> None:
+        service = RetentionTrendsService(_trend_repo(self.TREND_ROWS, {}))
+
+        result = await service.calculate_retention_trends(CURRENT, num_years=2, same_point=True, today=date(2026, 3, 2))
+
+        assert result.prior_basis == "unavailable"
+        assert result.prior_unavailable_reason == "no_registration_anchor"
 
     @pytest.mark.asyncio
     async def test_without_same_point_nothing_is_read_by_date(self) -> None:

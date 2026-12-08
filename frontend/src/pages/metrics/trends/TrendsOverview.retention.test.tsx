@@ -132,6 +132,26 @@ const t = (from: number, rate: number, samePoint: number | null = null) => ({
   same_point_rate: samePoint,
 })
 
+function unavailableTrends(reason: 'season_dates_unreadable' | 'no_registration_anchor') {
+  vi.mocked(useRetentionTrends).mockReturnValue({
+    data: {
+      years: [t(2023, 0.697), t(2024, 0.706), t(2025, 0.712)],
+      prior_basis: 'unavailable',
+      prior_unavailable_reason: reason,
+      enrollment_by_year: [],
+    },
+    isLoading: false,
+    error: null,
+  } as unknown as ReturnType<typeof useRetentionTrends>)
+  vi.mocked(useRegistrationMetrics).mockReturnValue({
+    data: {
+      prior_basis: 'unavailable',
+      prior_unavailable_reason: reason,
+      total_enrolled: 2079,
+    },
+  } as unknown as ReturnType<typeof useRegistrationMetrics>)
+}
+
 function trends(live: boolean) {
   vi.mocked(useRetentionTrends).mockReturnValue({
     data: live
@@ -225,5 +245,41 @@ describe('after registration', () => {
       .closest('tr')!
     expect(within(row).queryByText('to date')).not.toBeInTheDocument()
     expect(within(row).getByText('71.2%')).toBeInTheDocument()
+  })
+})
+
+// MG-8: a season whose registration dates can't be used has no comparison, never final-vs-final.
+describe("when the season's registration dates can't be used", () => {
+  it('says so in one line instead of "vs last year\'s final"', () => {
+    unavailableTrends('season_dates_unreadable')
+    renderWithClient()
+    expect(
+      screen.getByText("No comparison: 2026's registration dates couldn't be read.")
+    ).toBeInTheDocument()
+    expect(screen.queryByText("vs last year's final.")).not.toBeInTheDocument()
+    expect(screen.queryByText('vs same point last year.')).not.toBeInTheDocument()
+  })
+
+  it('says when the season has no registration dates set', () => {
+    unavailableTrends('no_registration_anchor')
+    renderWithClient()
+    expect(
+      screen.getByText('No comparison: 2026 has no registration dates set.')
+    ).toBeInTheDocument()
+  })
+
+  it("leaves the newest row's change and retention change blank, not read against last year's final", () => {
+    unavailableTrends('season_dates_unreadable')
+    renderWithClient()
+    const row = within(screen.getByRole('table'))
+      .getByText('2026', { selector: 'td' })
+      .closest('tr')!
+    expect(within(row).queryByText(/152/)).not.toBeInTheDocument()
+    expect(within(row).queryByText(/pts/)).not.toBeInTheDocument()
+    // Earlier rows still compare final to final
+    const earlier = within(screen.getByRole('table'))
+      .getByText('2025', { selector: 'td' })
+      .closest('tr')!
+    expect(within(earlier).getByText(/27/)).toBeInTheDocument()
   })
 })

@@ -5,7 +5,8 @@ import type { PaceModel } from './velocityPace'
 
 /**
  * The pace card's model for the page (#3207 PR 12), from the same rows and prior lookup the By Session
- * table reads. Null when there is nothing to pace: no comparison year, or no session with a match.
+ * table reads. Null when there is nothing to pace: no comparison year, a season whose registration dates
+ * can't be used (MG-8), or no session with a match.
  */
 export function useVelocityPace(
   data: VelocityResponse | undefined,
@@ -16,7 +17,8 @@ export function useVelocityPace(
   fold: boolean
 ): PaceModel | null {
   return useMemo(() => {
-    if (!data || comparisonYear == null) return null
+    // MG-8: a season whose registration dates can't be used has no pace to compare (the page says so)
+    if (!data || comparisonYear == null || data.prior_basis === 'unavailable') return null
     const model = buildPaceModel({
       sessions: sortedBySession,
       priorSessionMap,

@@ -15,6 +15,7 @@
  * data using ComparisonSummaryTable for delta details.
  */
 
+import { CompareBasisLine } from './CompareBasisLine'
 import { formatPercent } from '../../../utils/numberFormat'
 import { useCallback, useMemo } from 'react'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
@@ -56,9 +57,9 @@ import {
 } from '../../../components/metrics/genderIdentityNotes'
 import { genderNote } from '../../../components/metrics/genderNotes'
 import { Loader2 } from 'lucide-react'
-import { DefinitionNotes, DefRef } from '../../../components/camperships/kit/DefinitionNotes'
+import { DefinitionNotes } from '../../../components/camperships/kit/DefinitionNotes'
 import { PRIORITY_DAY_PENDING } from '../../../utils/priorityDay'
-import { describeCompareBasis } from './overviewCompareBasis'
+import { describeCompareBasis, samePointUnavailable } from './overviewCompareBasis'
 import { AverageSummersLine } from '../../../components/metrics/AverageSummersLine'
 import { tenureNote } from '../../../components/metrics/tenureNotes'
 import { OVERVIEW_NOTES } from '../cancelledNotes'
@@ -216,7 +217,11 @@ export default function RegistrationOverview() {
     { samePoint: true }
   )
   const { data, isLoading, error, refetch, isPlaceholderData } = primary
-  const compData = comparison?.data
+  // MG-8: a season whose registration dates can't be used has no comparison, never a quiet final
+  const { line: unavailableLine, comparison: compData } = samePointUnavailable(
+    currentYear,
+    comparison?.data
+  )
   // The compare query keeps its previous result too, so a new compare year gets the busy cue
   // as well: its label must not sit over the last compare year's numbers (D-UNCOVERED, #3207).
   const busy = isPlaceholderData || comparison?.isPlaceholderData === true
@@ -323,16 +328,7 @@ export default function RegistrationOverview() {
   return (
     <MetricsBusy busy={busy} what={String(busyYear)}>
       <div className="space-y-6">
-        {compareBasis && (
-          <p className="text-muted-foreground -mb-3 text-sm">
-            <span className="text-foreground font-medium">{compareBasis.label}</span>
-            {': '}
-            <span>{compareBasis.text}</span>
-            {compareBasis.notes.map((note) => (
-              <DefRef key={note.n} n={note.n} />
-            ))}
-          </p>
-        )}
+        <CompareBasisLine basis={compareBasis} unavailableLine={unavailableLine} />
 
         {/* Summary Cards */}
         <div

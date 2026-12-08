@@ -30,6 +30,7 @@ import { firstSummerYearLabel } from '../../../utils/metricsTransforms'
 import type { YearEnrollment } from '../../../types/metrics'
 import { formatSignedCount, formatSignedPercent } from '../../../utils/numberFormat'
 import { YearByYearTable } from '../../../components/metrics/YearByYearTable'
+import { samePointUnavailableLine } from '../../../utils/samePointUnavailable'
 import { yearNoteCount, type LiveCompare } from '../../../components/metrics/yearByYearRows'
 import { readsThroughNextDay } from '../../../utils/priorityDay'
 import { AT_CAMP_TYPES } from '../../../utils/sessionTypePredicates'
@@ -270,6 +271,11 @@ export default function TrendsOverview() {
   // The Year-by-Year table owns the notes, so the Gender note follows its column notes (and the live row's).
   // #3207 PR 11 (#90): the table gains Retention when the transitions have loaded; its note follows Cancel %'s.
   const retention = trendsData && trendsData.years.length > 0 ? trendsData : undefined
+  // MG-8: a season whose registration dates can't be used has no comparison, and the server says so on
+  // both reads (the newest row's change and the retention line): one line, no final-vs-final
+  const unavailableLine =
+    samePointUnavailableLine(currentYear, retention) ??
+    samePointUnavailableLine(currentYear, samePointData)
   const tableNotes = yearNoteCount(live, retention !== undefined)
   const genderNoteN = fallbackSeasons.some((s) => s.count > 0) ? tableNotes + 1 : undefined
   // #89: while the newest season is live, the retention line's dashed same-day series takes the next note
@@ -390,7 +396,8 @@ export default function TrendsOverview() {
           )}
         </div>
 
-        {retention?.prior_basis && (
+        {unavailableLine && <p className="text-muted-foreground text-sm">{unavailableLine}</p>}
+        {retention?.prior_basis && !unavailableLine && (
           <p className="text-muted-foreground text-sm">
             {samePoint ? (
               <>
@@ -412,6 +419,7 @@ export default function TrendsOverview() {
           years={data.years}
           live={live}
           retention={retention}
+          withheldYear={unavailableLine ? currentYear : null}
           // Only the default At Camp view can say a year had no camp; any other view
           // (quests, teens, one session, a duration) may just lack that program that year.
           scoped={

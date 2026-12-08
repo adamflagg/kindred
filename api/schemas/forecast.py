@@ -49,9 +49,16 @@ class ForecastResponse(BaseModel):
     grand_total: SessionForecast = Field(description="Summed totals across sessions")
     week_number: int | None = Field(None, description="Week number relative to registration anchor")
     day_offset: int | None = Field(None, description="Days since registration anchor")
-    prior_basis: Literal["same_point", "final"] = Field(
+    prior_basis: Literal["same_point", "final", "unavailable"] = Field(
         "final",
-        description="same_point: prior years counted at the same registration day; final: their final enrollment",
+        description=(
+            "same_point: prior years counted at the same registration day; final: their final enrollment; "
+            "unavailable: the season's registration dates could not be read or are not set, so the prior "
+            "columns are no comparison (they carry the final read and must not be shown)"
+        ),
+    )
+    prior_unavailable_reason: Literal["season_dates_unreadable", "no_registration_anchor"] | None = Field(
+        None, description="Set with prior_basis 'unavailable': why the comparison cannot be worked out"
     )
     prior_day_offset: int | None = Field(
         None,

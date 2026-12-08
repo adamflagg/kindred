@@ -9,6 +9,7 @@
  * GeoComparisonDetailList tables when compareYear is active.
  */
 
+import { CompareBasisLine } from './CompareBasisLine'
 import { useState, useMemo, useCallback } from 'react'
 import { Globe } from 'lucide-react'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
@@ -27,8 +28,8 @@ import {
 } from '../../../components/metrics/geo'
 import { useGeoOverrideCoords } from '../../../hooks/useGeoOverrideCoords'
 import { MetricsQueryGuard } from '../../../components/metrics/MetricsQueryGuard'
-import { DefinitionNotes, DefRef } from '../../../components/camperships/kit/DefinitionNotes'
-import { describeGeoCompareBasis } from './overviewCompareBasis'
+import { DefinitionNotes } from '../../../components/camperships/kit/DefinitionNotes'
+import { describeGeoCompareBasis, samePointUnavailable } from './overviewCompareBasis'
 import { aggregateCityCountsByRegion, REGION_DISPLAY_NAMES } from '../../../utils/regionUtils'
 
 /** Default status filter for enrolled campers */
@@ -73,8 +74,14 @@ export default function GeoAnalysis() {
     { samePoint: true }
   )
   const { data, isLoading, error, refetch, isPlaceholderData } = primary
-  const compData = comparison?.data
+  // MG-8: a season whose registration dates can't be used has no comparison, never a quiet final
+  const { line: unavailableLine, comparison: compData } = samePointUnavailable(
+    currentYear,
+    comparison?.data
+  )
   const compareBasis = describeGeoCompareBasis(compareYear, compData)
+  // With no comparison to show (MG-8) the page reads as one year: the map stays
+  const comparing = isComparing && unavailableLine === null
   // On the priority date itself the changes wait a day (ruling 9), as on Overview and Cancellations.
   const pending = compareBasis?.pending ?? false
   // The compare query keeps its previous result too, so a new compare year gets the busy cue
@@ -264,16 +271,7 @@ export default function GeoAnalysis() {
 
           return (
             <>
-              {compareBasis && (
-                <p className="text-muted-foreground -mb-3 text-sm">
-                  <span className="text-foreground font-medium">{compareBasis.label}</span>
-                  {': '}
-                  <span>{compareBasis.text}</span>
-                  {compareBasis.notes.map((note) => (
-                    <DefRef key={note.n} n={note.n} />
-                  ))}
-                </p>
-              )}
+              <CompareBasisLine basis={compareBasis} unavailableLine={unavailableLine} />
 
               {/* Summary Cards */}
               <GeoSummaryCards
@@ -301,7 +299,7 @@ export default function GeoAnalysis() {
 
               {/* Map - hidden in comparison mode */}
               <div data-tour="reg-geo-map">
-                {isComparing ? (
+                {comparing ? (
                   <div className="card-lodge p-6 text-center">
                     <p className="text-muted-foreground text-sm">
                       Map view is available in single-year mode. Showing comparison tables below.

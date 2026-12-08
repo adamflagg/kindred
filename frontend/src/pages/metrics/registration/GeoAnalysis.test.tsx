@@ -110,6 +110,38 @@ describe('GeoAnalysis — same point last year (PM-8 A)', () => {
   })
 })
 
+describe('GeoAnalysis — no comparison when the season dates cannot be used (MG-8)', () => {
+  it('says so in one line and shows no compare basis', () => {
+    const geo = { ...emptyGeo, by_city: [{ city: 'Riverside, CA', count: 12, percentage: 10 }] }
+    vi.mocked(useComparisonRegistrationData).mockReturnValue({
+      primary: {
+        data: geo,
+        isLoading: false,
+        error: null,
+        isPlaceholderData: false,
+        refetch: vi.fn(),
+      },
+      comparison: {
+        data: {
+          ...geo,
+          year: 2024,
+          prior_basis: 'unavailable',
+          prior_unavailable_reason: 'season_dates_unreadable',
+        },
+        isPlaceholderData: false,
+      },
+    } as unknown as ReturnType<typeof useComparisonRegistrationData>)
+    render(<GeoAnalysis />)
+    expect(
+      screen.getByText(/No comparison: \d{4}'s registration dates couldn't be read\./)
+    ).toBeInTheDocument()
+    expect(screen.queryByText('vs final')).toBeNull()
+    expect(screen.queryByText('vs same point')).toBeNull()
+    // With no comparison tables to show, the map stays: no "showing comparison tables below"
+    expect(screen.queryByText(/Map view is available in single-year mode/)).toBeNull()
+  })
+})
+
 // Owner call 2026-10-26 (item 7): on the priority date itself Geo's changes wait a day, exactly as
 // Overview's and Cancellations' do (ruling 9, compareBasis.pending).
 describe('GeoAnalysis — priority date (ruling 9)', () => {

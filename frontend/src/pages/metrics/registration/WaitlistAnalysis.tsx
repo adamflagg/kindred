@@ -149,7 +149,7 @@ export default function WaitlistAnalysis() {
   // PM-8 A: a past waitlist can't be rebuilt for a day, so while registration is live the tab has no
   // comparison at all (one plain line says why); after the season it compares with the final. The
   // compare picker stays as it is: it is shared by every Registration tab, which do compare.
-  const compareView = waitlistCompareView(pickedCompareYear, comparison?.data)
+  const compareView = waitlistCompareView(pickedCompareYear, comparison?.data, currentYear)
   const compareYear = compareView.comparable ? pickedCompareYear : null
   const isComparing = compareYear !== null
   const compData = compareView.comparable ? comparison?.data : undefined
@@ -215,7 +215,7 @@ export default function WaitlistAnalysis() {
         return (
           <div className="space-y-6">
             {compareView.line && (
-              <p className="text-muted-foreground -mb-3 text-sm">{compareView.line}</p>
+              <p className="text-muted-foreground text-sm">{compareView.line}</p>
             )}
 
             {/* Summary Cards */}

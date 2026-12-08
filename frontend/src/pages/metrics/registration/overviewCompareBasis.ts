@@ -1,6 +1,7 @@
 import type { DefinitionNote } from '../../../components/camperships/kit/DefinitionNotes'
 import type { RegistrationMetrics } from '../../../types/metrics'
 import { PRIORITY_DAY_NOTE } from '../../../utils/priorityDay'
+import { samePointUnavailableLine } from '../../../utils/samePointUnavailable'
 
 /** What Overview says about the year it compares with (decision 7, PR 7). */
 export interface CompareBasis {
@@ -24,6 +25,24 @@ type BasisFields = Pick<
 export type SamePointFields = Pick<
   RegistrationMetrics,
   'prior_basis' | 'day_offset' | 'prior_day_offset' | 'as_of_date'
+>
+
+/**
+ * MG-8: when the viewed season's registration dates can't be used the server sends no comparison. A page
+ * shows `line` in place of one and reads its compare year as absent, so no card, chart or delta falls back
+ * to the compare year's final. A real comparison passes through untouched.
+ */
+export function samePointUnavailable<T extends SamePointUnavailableFields>(
+  season: number,
+  comparison: T | undefined
+): { line: string | null; comparison: T | undefined } {
+  const line = samePointUnavailableLine(season, comparison)
+  return { line, comparison: line === null ? comparison : undefined }
+}
+
+type SamePointUnavailableFields = Pick<
+  RegistrationMetrics,
+  'prior_basis' | 'prior_unavailable_reason'
 >
 
 /** The first note: how the compare year was rebuilt for the day (`day` is "Mar 2, 2025"). */

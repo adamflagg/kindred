@@ -53,6 +53,9 @@ type ForecastField =
   | 'revDelta'
   | 'revPct'
 
+/** The columns that compare with prior years: gone when the season has no comparison (MG-8). */
+const PRIOR_FIELDS: ReadonlySet<ForecastField> = new Set(['prior', 'vsPrior', 'twoYear'])
+
 interface ForecastSort {
   direction: (field: ForecastField) => 'ascending' | 'descending' | null
   toggle: (field: ForecastField) => void
@@ -136,7 +139,7 @@ function ForecastTableHeader({
   priorityDay,
   sort,
 }: {
-  priorBasis: 'same_point' | 'final'
+  priorBasis: 'same_point' | 'final' | 'unavailable'
   /** The prior columns are read through the next day: a priority, early or open date (decision 45). */
   priorityDay: boolean
   sort: ForecastSort
@@ -169,9 +172,13 @@ function ForecastTableHeader({
         {h('WL', 'waitlisted')}
         {h('% Goal', 'pctGoal')}
         {h('vs Budget', 'vsBudget')}
-        {h('Prior Yr', 'prior', 'right', false, mark)}
-        {h(priorBasis === 'same_point' ? 'vs same point' : 'vs final', 'vsPrior')}
-        {h('2yr Prior', 'twoYear', 'right', false, mark)}
+        {priorBasis !== 'unavailable' && (
+          <>
+            {h('Prior Yr', 'prior', 'right', false, mark)}
+            {h(priorBasis === 'same_point' ? 'vs same point' : 'vs final', 'vsPrior')}
+            {h('2yr Prior', 'twoYear', 'right', false, mark)}
+          </>
+        )}
         {h('Budget Rev', 'budgetRev', 'right', true)}
         {h('Actual Rev', 'actualRev', 'right', true)}
         {h('Delta $', 'revDelta', 'right', true)}
@@ -185,9 +192,12 @@ function SessionRow({
   session,
   isTotal,
   deltaPending = false,
+  showPrior = true,
 }: {
   session: SessionForecast
   isTotal?: boolean
+  /** MG-8: false when the season's dates can't be used: the prior columns have no comparison to show. */
+  showPrior?: boolean
   /** On the priority date itself the same-point delta reads "updates tomorrow" (ruling 9). */
   deltaPending?: boolean
 }) {
@@ -222,17 +232,21 @@ function SessionRow({
       <td className={`px-3 py-2 text-right text-sm ${deltaColor(session.participants_vs_budget)}`}>
         {fmtSigned(session.participants_vs_budget)}
       </td>
-      <td className="px-3 py-2 text-right text-sm">{fmt(session.prior_year_count)}</td>
-      <td
-        className={`px-3 py-2 text-right text-sm ${deltaColor(session.participants_vs_prior_year)}`}
-      >
-        {deltaPending && session.participants_vs_prior_year !== null ? (
-          <span className={PRIORITY_DAY_PENDING_CLASS}>{PRIORITY_DAY_PENDING}</span>
-        ) : (
-          fmtSigned(session.participants_vs_prior_year)
-        )}
-      </td>
-      <td className="px-3 py-2 text-right text-sm">{fmt(session.two_year_prior_count)}</td>
+      {showPrior && (
+        <>
+          <td className="px-3 py-2 text-right text-sm">{fmt(session.prior_year_count)}</td>
+          <td
+            className={`px-3 py-2 text-right text-sm ${deltaColor(session.participants_vs_prior_year)}`}
+          >
+            {deltaPending && session.participants_vs_prior_year !== null ? (
+              <span className={PRIORITY_DAY_PENDING_CLASS}>{PRIORITY_DAY_PENDING}</span>
+            ) : (
+              fmtSigned(session.participants_vs_prior_year)
+            )}
+          </td>
+          <td className="px-3 py-2 text-right text-sm">{fmt(session.two_year_prior_count)}</td>
+        </>
+      )}
       <td className="hidden px-3 py-2 text-right text-sm lg:table-cell">
         {fmtCurrency(session.budget_revenue)}
       </td>
@@ -253,7 +267,10 @@ function SessionRow({
   )
 }
 
-function forecastCsvHeaders(priorBasis: 'same_point' | 'final', withSection: boolean): string[] {
+function forecastCsvHeaders(
+  priorBasis: 'same_point' | 'final' | 'unavailable',
+  withSection: boolean
+): string[] {
   return [
     ...(withSection ? ['Section'] : []),
     'Session',
@@ -264,9 +281,9 @@ function forecastCsvHeaders(priorBasis: 'same_point' | 'final', withSection: boo
     'Waitlisted',
     '% Goal',
     'vs Budget',
-    'Prior Yr',
-    priorBasis === 'same_point' ? 'vs same point' : 'vs final',
-    '2yr Prior',
+    ...(priorBasis === 'unavailable'
+      ? []
+      : ['Prior Yr', priorBasis === 'same_point' ? 'vs same point' : 'vs final', '2yr Prior']),
     'Budget Rev',
     'Actual Rev',
     'Delta $',
@@ -280,7 +297,8 @@ function forecastCsvRows(
   withSection: boolean,
   withGrandTotal: boolean,
   grandTotal: SessionForecast,
-  deltaPending: boolean
+  deltaPending: boolean,
+  showPrior: boolean
 ): Array<Array<string | number | null>> {
   const line = (section: string, name: string, s: SessionForecast) => [
     ...(withSection ? [section] : []),
@@ -292,9 +310,13 @@ function forecastCsvRows(
     s.waitlisted,
     s.pct_of_goal,
     s.participants_vs_budget,
-    s.prior_year_count,
-    deltaPending ? null : s.participants_vs_prior_year,
-    s.two_year_prior_count,
+    ...(showPrior
+      ? [
+          s.prior_year_count,
+          deltaPending ? null : s.participants_vs_prior_year,
+          s.two_year_prior_count,
+        ]
+      : []),
     s.budget_revenue,
     s.actual_revenue,
     s.revenue_delta,
@@ -394,6 +416,9 @@ export default function ForecastPage() {
   }
 
   const { grand_total } = data
+  // MG-8: a season whose registration dates can't be used has no comparison: the prior columns go.
+  // Forecast has no compare control, so it says nothing about it (no "No comparison" line).
+  const showPrior = data.prior_basis !== 'unavailable'
   const thisYearOffset = data.day_offset ?? todayOffset
   // Ruling 9: only the priority date itself waits a day for this year's data.
   const deltaPending = data.prior_basis === 'same_point' && isPriorityDayOffset(thisYearOffset)
@@ -406,8 +431,11 @@ export default function ForecastPage() {
   ).map((section) => ({
     ...section,
     // A pending vs-prior cell reads "updates tomorrow" and is blank in the CSV, so it sorts as a blank.
+    // MG-8: a sort left on a prior column that is no longer shown leaves the rows in order.
     sessions: sort.apply(section.sessions, (row, field) =>
-      deltaPending && field === 'vsPrior' ? null : forecastSortValue(row, field)
+      (deltaPending && field === 'vsPrior') || (!showPrior && PRIOR_FIELDS.has(field))
+        ? null
+        : forecastSortValue(row, field)
     ),
   }))
   const showSectionHeadings = sections.length >= 2
@@ -443,7 +471,8 @@ export default function ForecastPage() {
                   showSectionHeadings,
                   showGrandTotal,
                   grand_total,
-                  deltaPending
+                  deltaPending,
+                  showPrior
                 )}
               />
               <div data-app-chrome>
@@ -486,12 +515,18 @@ export default function ForecastPage() {
                           key={`${s.session_type}-${s.session_cm_id}`}
                           session={s}
                           deltaPending={deltaPending}
+                          showPrior={showPrior}
                         />
                       ))}
                     </tbody>
                     {showSectionTotal && (
                       <tfoot>
-                        <SessionRow session={section.total} isTotal deltaPending={deltaPending} />
+                        <SessionRow
+                          session={section.total}
+                          isTotal
+                          deltaPending={deltaPending}
+                          showPrior={showPrior}
+                        />
                       </tfoot>
                     )}
                   </table>
@@ -505,7 +540,12 @@ export default function ForecastPage() {
             <div className="border-border overflow-x-auto rounded-xl border">
               <table className="w-full border-collapse">
                 <tbody>
-                  <SessionRow session={grand_total} isTotal deltaPending={deltaPending} />
+                  <SessionRow
+                    session={grand_total}
+                    isTotal
+                    deltaPending={deltaPending}
+                    showPrior={showPrior}
+                  />
                 </tbody>
               </table>
             </div>

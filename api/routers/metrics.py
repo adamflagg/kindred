@@ -178,7 +178,8 @@ async def get_registration_metrics(
         description=(
             "Read this year as a comparison for that season (decision 7): while it is live, at the same "
             "registration day (registered by then, not cancelled by then); after it, as this year stands now. "
-            "The response's prior_basis says which. Enrolled status only"
+            "The response's prior_basis says which; 'unavailable' when that season's registration dates can't be read "
+            "or are not set (MG-8). Enrolled status only"
         ),
     ),
     same_point_all_year: bool = Query(
@@ -389,7 +390,7 @@ async def get_waitlist_metrics(
         None,
         ge=2000,
         le=2100,
-        description="Read this year as a comparison for that season (PM-8 A). A past waitlist can't be rebuilt for a day: while that season is live the response's prior_basis is 'unavailable'; after it, 'final'",
+        description="Read this year as a comparison for that season (PM-8 A). A past waitlist can't be rebuilt for a day: while that season is live, or its registration dates can't be read or are not set (MG-8), the response's prior_basis is 'unavailable'; after it, 'final'",
     ),
     user: AuthUser = Depends(get_current_user),
 ) -> WaitlistMetricsResponse:

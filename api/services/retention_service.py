@@ -54,7 +54,7 @@ from .extractors import (
     summers_at_camp_by_person,
 )
 from .reconstruction import attendees_at_cutoff
-from .same_point import live_same_point, registration_anchor
+from .same_point import read_live_same_point, registration_anchor
 
 if TYPE_CHECKING:
     from .metrics_repository import MetricsRepository
@@ -105,13 +105,20 @@ class RetentionService:
             RetentionMetricsResponse with all breakdown metrics.
         """
         prior_basis: Literal["same_point", "final", "unavailable"] | None = None
-        prior_unavailable_reason: Literal["registration_dates_unreadable"] | None = None
+        prior_unavailable_reason: (
+            Literal["registration_dates_unreadable", "season_dates_unreadable", "no_registration_anchor"] | None
+        ) = None
         day_offset: int | None = None
         prior_day_offset: int | None = None
         cutoff: date | None = None
         if same_point_of is not None:
             prior_basis = "final"
-            point = await live_same_point(self.repo, same_point_of, today)
+            live = await read_live_same_point(self.repo, same_point_of, today)
+            point = live.point
+            if live.unavailable is not None:
+                # MG-8: the viewed season's own dates can't be used: no comparison, never final-vs-final
+                prior_basis = "unavailable"
+                prior_unavailable_reason = live.unavailable
             anchor: date | None = None
             if point is not None:
                 try:

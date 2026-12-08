@@ -502,6 +502,27 @@ describe('WaitlistAnalysis — no comparison while registration is live (PM-8 A)
     expect(screen.queryByText(/2025/)).toBeNull()
   })
 
+  it("says the season's dates could not be read, not that a waitlist can't be rebuilt (MG-8)", () => {
+    mockUseWaitlistMetrics.mockImplementation((year: number) => ({
+      data: {
+        ...mockWaitlistData,
+        year,
+        ...(year === 2025
+          ? { prior_basis: 'unavailable', prior_unavailable_reason: 'season_dates_unreadable' }
+          : {}),
+      },
+      isLoading: false,
+      error: null,
+    }))
+    comparing()
+    renderWithClient()
+    expect(
+      screen.getAllByText("No comparison: 2026's registration dates couldn't be read.")
+    ).toHaveLength(1)
+    expect(screen.queryByText(/past waitlist/)).toBeNull()
+    expect(screen.queryByText(/vs 2025/)).toBeNull()
+  })
+
   it("compares with the compare year's final once the season is over", () => {
     mockUseWaitlistMetrics.mockImplementation((year: number) => ({
       data: { ...mockWaitlistData, year, ...(year === 2025 ? { prior_basis: 'final' } : {}) },

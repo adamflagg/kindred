@@ -26,7 +26,7 @@ from api.services.reconstruction import (
     reconstruct_enrollment_at_offset,
     reconstruct_enrollment_with_gender,
 )
-from api.services.same_point import live_same_point
+from api.services.same_point import SamePointUnavailableReason, read_live_same_point
 from api.utils.session_aliases import resolve_session_alias
 from api.utils.session_metrics import (
     SUMMER_TEEN_TYPES,
@@ -260,17 +260,23 @@ class ForecastService:
         # at their final. Week mode is always same-point; live mode is same-point
         # while this year's season is live (including before the anchor).
         # The live rule is shared with Overview (api/services/same_point.py); it reads the anchor
-        # only to pick the basis, and fails soft to "final".
+        # only to pick the basis; dates that cannot be used make it "unavailable" (MG-8), never a quiet "final".
         prior_offset: int | None = day_offset
         week0_window = True
-        prior_basis: Literal["same_point", "final"] = "same_point" if day_offset is not None else "final"
+        prior_basis: Literal["same_point", "final", "unavailable"] = "same_point" if day_offset is not None else "final"
+        prior_unavailable_reason: SamePointUnavailableReason | None = None
         if day_offset is not None:
             # Decision 45: prior registrations are dated the NEXT day, so the priority day (offset 0)
             # reads the prior years through their second day too. Current-year side and buckets stay.
             # Ruling 11: so do this season's early and open dates.
             prior_offset = same_point_offset(day_offset, await self._fetch_phase_offsets(year))
         else:
-            live_point = await live_same_point(self.repository, year, today)
+            live = await read_live_same_point(self.repository, year, today)
+            live_point = live.point
+            if live.unavailable is not None:
+                # MG-8: the season's dates can't be used: the prior columns are no comparison (the page
+                # hides them); they keep the final read so the response stays whole
+                prior_basis, prior_unavailable_reason = "unavailable", live.unavailable
             if live_point is not None:
                 # Already clamped for the phase dates (decision 45, ruling 11)
                 prior_offset = live_point.prior_offset
@@ -441,6 +447,7 @@ class ForecastService:
             week_number=(day_offset // 7) + 1 if day_offset is not None else None,
             day_offset=day_offset,
             prior_basis=prior_basis,
+            prior_unavailable_reason=prior_unavailable_reason,
             prior_day_offset=prior_offset if prior_basis == "same_point" else None,
             section_priors=section_priors,
         )
