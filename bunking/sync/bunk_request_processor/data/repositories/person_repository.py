@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 from api.utils.location_label import person_city_only
 from api.utils.pb_filters import pb_escape
+from api.utils.retired import is_retired
 from api.utils.session_metrics import get_session_from_expand
 from bunking.logging_config import get_logger
 from pocketbase import PocketBase
@@ -24,6 +25,16 @@ if TYPE_CHECKING:
     from ..cache.temporal_name_cache import TemporalNameCache
 
 logger = get_logger(__name__)
+
+
+# A retired person (CampMinder stopped returning them; the nightly keeps the row and stamps `retired_at`) is never a
+# name-match candidate: owner ruling OD-08 = (a), "the mix", hides retired records wherever staff choose one, and
+# bunk-request matching chooses a person for them. TemporalNameCache._load_person_cache loads live persons only (#3303),
+# so every cache-backed lookup here already hides them; `_map_to_person` applies the same rule (api.utils.retired) to
+# every PocketBase fallback, so a lookup without the cache never offers a person the cache would not. That includes the
+# exact-id reads (find_by_cm_id, bulk_find_by_cm_ids): with the cache they already answer None for a retired person,
+# and the request processor uses them to resolve a requester or a named target, never a historical reference.
+# Checked after the read rather than in each query's filter, so one rule covers all ten reads.
 
 
 def _describe_search_error(e: Exception) -> str:
@@ -465,7 +476,9 @@ class PersonRepository(Repository):
         return all_persons
 
     def _map_to_person(self, db_record: Any) -> Person | None:
-        """Map database record to Person model"""
+        """Map database record to Person model; None for a retired person (is_retired), who is never offered."""
+        if is_retired(db_record):
+            return None
         try:
             # Parse birth date
             birth_date = None

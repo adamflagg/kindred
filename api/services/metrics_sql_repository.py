@@ -86,6 +86,7 @@ class MetricsSQLRepository:
             f"{prefix}start_date": "start_date",
             f"{prefix}end_date": "end_date",
             f"{prefix}id": "id",
+            f"{prefix}retired_at": "retired_at",  # OD-08 = (a): a drill-down marks a retired session
         }
         for col, attr in field_map.items():
             if col in keys:
@@ -139,7 +140,7 @@ class MetricsSQLRepository:
         """Fetch attendees with session expansion."""
         columns = """a.person_id, a.year, a.status, a.status_id,
                        a.enrollment_date, a.effective_date,
-                       cs.cm_id AS _session_cm_id, cs.name AS _session_name,
+                       cs.cm_id AS _session_cm_id, cs.retired_at AS _session_retired_at, cs.name AS _session_name,
                        cs.session_type AS _session_type, cs.parent_id AS _session_parent_id,
                        cs.start_date AS _session_start_date, cs.end_date AS _session_end_date"""
         joins = "JOIN camp_sessions cs ON a.session = cs.id"
@@ -228,7 +229,7 @@ class MetricsSQLRepository:
     ) -> dict[int, Any]:
         """Fetch sessions as dict keyed by cm_id (int). Includes PB 'id'."""
         sql = """SELECT id, cm_id, name, session_type, parent_id,
-                        start_date, end_date
+                        start_date, end_date, retired_at
                  FROM camp_sessions WHERE year = ?"""
         params: list[Any] = [year]
 
@@ -247,6 +248,7 @@ class MetricsSQLRepository:
                 parent_id=r["parent_id"],
                 start_date=r["start_date"],
                 end_date=r["end_date"],
+                retired_at=r["retired_at"] or "",
             )
             for r in rows
         }
@@ -262,7 +264,7 @@ class MetricsSQLRepository:
                       p.cm_id  AS _person_cm_id,
                       p.first_name AS _person_first_name,
                       p.last_name  AS _person_last_name,
-                      cs.cm_id AS _session_cm_id,
+                      cs.cm_id AS _session_cm_id, cs.retired_at AS _session_retired_at,
                       cs.name  AS _session_name,
                       cs.session_type AS _session_type,
                       cs.parent_id    AS _session_parent_id,
@@ -319,7 +321,7 @@ class MetricsSQLRepository:
             placeholders = ",".join("?" for _ in batch)
             rows = self._query(
                 f"""SELECT a.person_id, a.year,
-                           cs.cm_id       AS _session_cm_id,
+                           cs.cm_id       AS _session_cm_id, cs.retired_at AS _session_retired_at,
                            cs.session_type AS _session_type,
                            cs.start_date   AS _session_start_date,
                            cs.name         AS _session_name,
@@ -405,7 +407,7 @@ class MetricsSQLRepository:
         if expand_person:
             sql = """SELECT ash.person_id, ash.old_status, ash.new_status,
                             ash.detected_at, ash.year,
-                            cs.cm_id AS _session_cm_id, cs.name AS _session_name,
+                            cs.cm_id AS _session_cm_id, cs.retired_at AS _session_retired_at, cs.name AS _session_name,
                             cs.session_type AS _session_type,
                             cs.parent_id AS _session_parent_id,
                             cs.start_date AS _session_start_date,
@@ -424,7 +426,7 @@ class MetricsSQLRepository:
         else:
             sql = """SELECT ash.person_id, ash.old_status, ash.new_status,
                             ash.detected_at, ash.year,
-                            cs.cm_id AS _session_cm_id, cs.name AS _session_name,
+                            cs.cm_id AS _session_cm_id, cs.retired_at AS _session_retired_at, cs.name AS _session_name,
                             cs.session_type AS _session_type,
                             cs.parent_id AS _session_parent_id,
                             cs.start_date AS _session_start_date,
@@ -468,7 +470,7 @@ class MetricsSQLRepository:
         """Fetch attendees with both person and session expansion."""
         sql = """SELECT a.person_id, a.year, a.status, a.status_id,
                         a.enrollment_date, a.effective_date,
-                        cs.cm_id AS _session_cm_id, cs.name AS _session_name,
+                        cs.cm_id AS _session_cm_id, cs.retired_at AS _session_retired_at, cs.name AS _session_name,
                         cs.session_type AS _session_type,
                         cs.parent_id AS _session_parent_id,
                         cs.start_date AS _session_start_date,
@@ -564,7 +566,7 @@ class MetricsSQLRepository:
         """Fetch status history with session/person expansion."""
         sql = """SELECT ash.person_id, ash.old_status, ash.new_status,
                         ash.detected_at, ash.year,
-                        cs.cm_id AS _session_cm_id, cs.name AS _session_name,
+                        cs.cm_id AS _session_cm_id, cs.retired_at AS _session_retired_at, cs.name AS _session_name,
                         cs.session_type AS _session_type,
                         cs.parent_id AS _session_parent_id,
                         cs.start_date AS _session_start_date,
@@ -672,7 +674,7 @@ class MetricsSQLRepository:
 
         sql = f"""SELECT a.person_id, a.year, a.status, a.status_id,
                             a.enrollment_date, a.effective_date,
-                            cs.cm_id AS _session_cm_id, cs.name AS _session_name,
+                            cs.cm_id AS _session_cm_id, cs.retired_at AS _session_retired_at, cs.name AS _session_name,
                             cs.session_type AS _session_type,
                             cs.parent_id AS _session_parent_id,
                             cs.start_date AS _session_start_date,

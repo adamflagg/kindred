@@ -80,6 +80,8 @@ PERSON_FIELDS: tuple[str, ...] = (
     "birthdate",
     "primary_childhood_household",
     "parent_names",
+    # OD-08 = (a): a drill-down marks a person CampMinder stopped returning (DrilldownAttendee.retired_at). A mark only.
+    "retired_at",
 )
 
 

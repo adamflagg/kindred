@@ -871,6 +871,11 @@ class DrilldownSession(BaseModel):
     enrollment_date: str | None = Field(
         None, description="This enrollment's current-status instant (PostDate): Enrolled on, Cancelled or Applied"
     )
+    retired_at: str = Field(
+        "",
+        description="When CampMinder stopped returning this session (owner ruling OD-08 = (a)): the PocketBase date as "
+        'stored, for "No longer in CampMinder since <date>"; "" while live. A mark only: no count moves',
+    )
 
 
 class DrilldownAttendee(BaseModel):
@@ -924,4 +929,10 @@ class DrilldownAttendee(BaseModel):
     caregivers: list[str] = Field(
         default_factory=list,
         description="Caregiver names as stored in parent_names: the household's mailing-title order (CSV only, decision 44)",
+    )
+    retired_at: str = Field(
+        "",
+        description="When CampMinder stopped returning this person (owner ruling OD-08 = (a)): the PocketBase date as "
+        'stored, for "No longer in CampMinder since <date>" in the list and the CSV; "" while live. A mark only: the '
+        "row stays in the list, so the list still adds up to its bar",
     )

@@ -13,11 +13,17 @@ page (a second payer) has its members read for its card's adults and emails (own
 its adults, its short name (owner P3, 2026-10-05).
 
 Included requests (D77's band) are live ones: not withdrawn, duplicate or cancelled (the budget's `live`).
+
+Retired records (owner ruling OD-08 = (a), "the mix": MARKED where staff read what happened). A household or person
+CampMinder stopped returning stays on the page with its `retired_at` as stored: each card and linked household carries
+its household's, and each named person carries theirs (an adult CampMinder names, a form owner, a request's or a grant
+row's camper). A retired card household also ends its history with a system line at that date. Nothing is filtered.
 """
 
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 from collections import Counter, defaultdict
 from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -83,6 +89,7 @@ from api.services.financial_aid_request_overrides import DEFAULT_REASON_CODES
 from api.services.financial_aid_requesters import requester_names
 from api.services.financial_aid_share_split import dollars, payers, split
 from api.utils.age import ADULT_AGE
+from api.utils.retired import retired_at
 from bunking.financial_aid.calculator.result import TraceStep
 from bunking.financial_aid.decisions import PricedRequest, RoundState
 from bunking.financial_aid.decisions.rounds import REPRODUCED
@@ -642,6 +649,7 @@ def _link_row(link: Any, household: Any | None, naming: _Naming) -> HouseholdPag
         label=naming.label,
         label_tiebreak=naming.tiebreak,
         city=_city(household),
+        retired_at=retired_at(household),
         id=str(link.id),
         year=int(link.year),
         household_cm_id=int(link.household_cm_id),
@@ -678,6 +686,36 @@ def _history_entry(record: Any, request_ids: Collection[str]) -> HistoryEntryOut
         before=log_detail(getattr(record, "before", None)),
         after=log_detail(getattr(record, "after", None)),
     )
+
+
+# The actor of the system line a retired household's history ends with (HistoryEntryOut).
+RETIRED_ACTOR: Final = "system:campminder"
+
+
+def with_retired_lines(history: Sequence[HistoryEntryOut], households: Iterable[Any]) -> list[HistoryEntryOut]:
+    """`history` with a "Household no longer in CampMinder" system line for each retired household among `households`
+    (its households row), at its `retired_at`, placed in time order after any line at the same instant (owner ruling
+    OD-08 = (a): history is where staff read what happened). A live household, or one with no row, adds nothing."""
+    out = list(history)
+    for household in households:
+        at = parse_pb_datetime(retired_at(household))
+        if at is None:
+            continue
+        line = HistoryEntryOut(
+            at=at,
+            action="retired",
+            entity="households",
+            entity_id=str(int(household.cm_id)),
+            request_id=None,
+            actor=RETIRED_ACTOR,
+            reason="",
+            operation_id="",
+            before=None,
+            after=None,
+        )
+        index = next((i for i, entry in enumerate(out) if entry.at > at), len(out))
+        out.insert(index, line)
+    return out
 
 
 def _correction_ids(details: Iterable[ApplicationDetailResponse]) -> set[str]:
@@ -870,6 +908,26 @@ class HouseholdPageService:
             {h: household_adult_pairs(row_of(h), household_people(h), members=not campers_in(h)) for h in named},
             row_of,
         )
+        # OD-08 = (a): each named person carries their retired_at. The campers and form owners are already read; the
+        # adults CampMinder names and the grant rows' campers are read here (layer 1, no PocketBase round trip).
+        known = {**people, **form_named}
+        unread = {a.cm_id for n in naming.values() for a in n.adults_by_role} | {g.person_cm_id for g in grant_rows}
+        unread -= {0, *known}
+        for person in await self._ledger.fetch_persons(year, sorted(unread)) if unread else []:
+            known.setdefault(int(person.cm_id), person)
+
+        def person_retired_at(cm_id: int) -> str:
+            return retired_at(known.get(cm_id)) if cm_id else ""
+
+        naming = {
+            h: dataclasses.replace(
+                n,
+                adults_by_role=[
+                    a.model_copy(update={"retired_at": person_retired_at(a.cm_id)}) for a in n.adults_by_role
+                ],
+            )
+            for h, n in naming.items()
+        }
 
         accepted = accepted_index(dispositions)
         rules_version = season.rules.version if season.rules is not None else None
@@ -881,6 +939,7 @@ class HouseholdPageService:
             priced_by_own = own is not None and own.answers_source == "google_form"
             return HouseholdRequestOut(
                 row=row,
+                camper_retired_at=person_retired_at(row.person_cm_id),
                 answers_source="google_form" if priced_by_own else "",
                 own_answers=own.answers if own is not None and priced_by_own else None,
                 form_submitted_at=own.form_submitted_at if own is not None and priced_by_own else "",
@@ -935,6 +994,7 @@ class HouseholdPageService:
                     adults_by_role=naming[h].adults_by_role,
                     label=naming[h].label,
                     label_tiebreak=naming[h].tiebreak,
+                    retired_at=retired_at(by_household.get(h)),
                     phone=str(getattr(by_household.get(h), "household_phone", "") or ""),
                     emails=_emails(household_people(h)),
                     city=_city(by_household.get(h)),
@@ -963,6 +1023,7 @@ class HouseholdPageService:
                             person_cm_id=i,
                             first_name=str(getattr(form_named[i], "first_name", "") or ""),
                             last_name=str(getattr(form_named[i], "last_name", "") or ""),
+                            retired_at=retired_at(form_named[i]),
                         )
                         for i in sorted(_form_person_ids(d))
                         if i in form_named
@@ -970,7 +1031,10 @@ class HouseholdPageService:
                 )
                 for d in incomes
             ],
-            grants=grant_rows_with_band_flag(grant_rows, rows, register),
+            grants=[
+                g.model_copy(update={"camper_retired_at": person_retired_at(g.person_cm_id)})
+                for g in grant_rows_with_band_flag(grant_rows, rows, register)
+            ],
             expected=[e for e in grants.expected if e.household_cm_id in households],
             postings=[
                 posting_line(p, accepted, meaning)
@@ -979,7 +1043,10 @@ class HouseholdPageService:
                 )
             ],
             links=[link_out(ln) for ln in family_links],
-            history=[entry for record in log if (entry := _history_entry(record, request_ids)) is not None],
+            history=with_retired_lines(
+                [entry for record in log if (entry := _history_entry(record, request_ids)) is not None],
+                (by_household[h] for h in scope.households if h in by_household),
+            ),
             override_reasons=(
                 list(season.rules.document.cost.override_reasons)
                 if season.rules is not None

@@ -5,6 +5,11 @@ financial_aid.view, as the household page that shows links. Read-only: Add and R
 Digits are an id: a household's, or a person's, which finds their household. Anything else is a name: each word
 (the first four, each cut to forty characters) must appear in the household's mailing title or greeting, or in one
 person's first, preferred or last name. Every filter stays far below PocketBase's 3,500-character limit.
+
+A retired household or person (CampMinder stopped returning it: api.utils.retired) is never offered, by name or by id,
+and the search says nothing about it (owner ruling OD-08 = (a): hidden where staff choose something). A live household
+lists only its live people. The name searches ask PocketBase for live rows; every row the search reads, from those and
+from layer 1 alike, is checked again here, so no path can offer one.
 """
 
 from __future__ import annotations
@@ -19,6 +24,7 @@ from api.services.financial_aid_ledger_service import family_household_set, hous
 from api.services.financial_aid_repository import FinancialAidRepository
 from api.services.lodging_repository import STABLE_SORT
 from api.utils.pb_filters import pb_escape
+from api.utils.retired import is_retired, live_filter
 
 MAX_MATCHES: Final = 25
 MAX_WORDS: Final = 4
@@ -63,15 +69,19 @@ class HouseholdSearchRepository(FinancialAidRepository):
     async def search_households(self, year: int, words: Sequence[str]) -> list[Any]:
         return await self._page(
             HOUSEHOLDS,
-            {"filter": household_name_filter(year, words), "fields": HOUSEHOLD_FIELDS, "sort": STABLE_SORT},
+            {
+                "filter": live_filter(household_name_filter(year, words)),
+                "fields": f"{HOUSEHOLD_FIELDS},retired_at",
+                "sort": STABLE_SORT,
+            },
         )
 
     async def search_people(self, year: int, words: Sequence[str]) -> list[Any]:
         return await self._page(
             PERSONS,
             {
-                "filter": person_name_filter(year, words),
-                "fields": "cm_id,first_name,preferred_name,last_name,household_id",
+                "filter": live_filter(person_name_filter(year, words)),
+                "fields": "cm_id,first_name,preferred_name,last_name,household_id,retired_at",
                 "sort": STABLE_SORT,
             },
         )
@@ -83,6 +93,10 @@ async def _none() -> list[Any]:
 
 def _household_id(person: Any) -> int:
     return int(getattr(person, "household_id", 0) or 0)
+
+
+def _live(rows: list[Any]) -> list[Any]:
+    return [r for r in rows if not is_retired(r)]
 
 
 class HouseholdSearchService:
@@ -105,7 +119,9 @@ class HouseholdSearchService:
                 self._store.search_households(year, words), self._store.search_people(year, words)
             )
         rows = {int(h.cm_id): h for h in households}
-        return (rows.keys() | {_household_id(p) for p in people}) - {0}, rows
+        # A retired household found here is dropped from the ids, as one found only through a person is in `search`.
+        retired = {h for h, row in rows.items() if is_retired(row)}
+        return (rows.keys() | {_household_id(p) for p in _live(people)}) - {0} - retired, rows
 
     async def search(self, year: int, query: str) -> HouseholdSearchResponse:
         ids, by_id = await self._ids(year, query.strip())
@@ -116,11 +132,14 @@ class HouseholdSearchService:
             self._store.fetch_households(year, unread) if unread else _none(), self._store.fetch_links(year)
         )
         by_id = {**by_id, **{int(h.cm_id): h for h in more}}
+        ids = {h for h in ids if not is_retired(by_id.get(h))}
+        if not ids:
+            return HouseholdSearchResponse(year=year, matches=[], truncated=False)
         named = sorted(ids, key=lambda h: (household_display_name(by_id.get(h), h).lower(), h))
         kept = named[:MAX_MATCHES]
         members = await self._store.fetch_household_members(year, kept)
         people: dict[int, set[str]] = {h: set() for h in kept}
-        for person in members:
+        for person in _live(members):
             if _household_id(person) in people:
                 people[_household_id(person)].add(person_display_name(person))
         return HouseholdSearchResponse(

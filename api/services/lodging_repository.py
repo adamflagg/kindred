@@ -104,6 +104,7 @@ from api.services.lodging_rules import (
 )
 from api.services.person_housing_rules import ADULT_WEEKEND_CABIN_FIELD_CM_IDS, LIVE_HOUSING_FROM_YEAR
 from api.utils.pb_filters import pb_escape
+from api.utils.retired import LIVE_FILTER
 from api.utils.session_metrics import CAMPER_JOURNEY_SESSION_TYPES, SUMMER_TEEN_TYPES
 from bunking.logging_config import get_logger
 
@@ -334,11 +335,19 @@ class LodgingRepository:
         )
 
     async def fetch_weekend_sessions(self, year: int) -> list[Any]:
-        """All family + adult sessions for a year, in display order."""
+        """All live family + adult sessions for a year, in display order.
+
+        A retired weekend (CampMinder stopped returning it and something still
+        references it: api.utils.retired) is left out. This list is what staff
+        choose a weekend from -- the session list, the lander, the attribution
+        report's candidate weekends -- and owner ruling OD-08 = (a) hides a
+        retired record wherever staff choose one. `fetch_session`, the read of
+        ONE weekend by id, stays unfiltered so a link from history still opens it.
+        """
         return await self._page(
             CAMP_SESSIONS,
             query_params={
-                "filter": f"year = {year} && ({_weekend_type_filter()})",
+                "filter": f"year = {year} && ({_weekend_type_filter()}) && {LIVE_FILTER}",
                 "sort": "sort_order,start_date",
             },
         )

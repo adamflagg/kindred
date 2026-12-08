@@ -414,6 +414,14 @@ def _seed_data(conn: sqlite3.Connection) -> None:
     conn.commit()
 
 
+def _add_retired_columns(conn: sqlite3.Connection) -> None:
+    """persons.retired_at and camp_sessions.retired_at, which PocketBase migrations 1500000252 and 1500000259 added to
+    tables that already existed: '' while live. Added after the seed, whose camp_sessions rows insert by position."""
+    conn.execute("ALTER TABLE persons ADD COLUMN retired_at TEXT NOT NULL DEFAULT ''")
+    conn.execute("ALTER TABLE camp_sessions ADD COLUMN retired_at TEXT NOT NULL DEFAULT ''")
+    conn.commit()
+
+
 @pytest.fixture
 def sql_db() -> sqlite3.Connection:
     """Create an in-memory SQLite DB with PocketBase schema and test data."""
@@ -421,4 +429,5 @@ def sql_db() -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     _create_schema(conn)
     _seed_data(conn)
+    _add_retired_columns(conn)
     return conn
