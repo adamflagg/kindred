@@ -84,11 +84,13 @@ const (
 //   - familyCampSessionTypes answers WHAT IS FAMILY CAMP. An adult weekend is
 //     a different program, so it does not belong here.
 //
-// The Python lodging read layer still filters `session_type = "family"` alone
-// (lodging_repository.py's household attendee read and lodging_roster_service.py's
-// journey build). Bringing Adult Reg attendees onto the weekend board -- cards,
-// household linking, cabin attribution -- is later work with the 2027 Family Camp
-// lodging build (kindred#3213 records the ruling).
+// The Python lodging read layer's household attendee read and
+// lodging_roster_service.py's journey build still filter `session_type =
+// "family"` alone. Adult Reg adults reach the paired weekend's board through a
+// separate read (lodging_repository.py's fetch_adult_reg_attendees, OD-52),
+// which joins them to their household's card or gives them their own. Cabin
+// attribution is still not built: the lodging_assignments sync offers no
+// family_adult session as a candidate (kindred#3213 records the ruling).
 var familyCampSessionTypes = []string{sessionTypeFamily, sessionTypeFamilyAdult}
 
 // familyCampStatusPriority ranks the non-enrolled statuses, lower being more
