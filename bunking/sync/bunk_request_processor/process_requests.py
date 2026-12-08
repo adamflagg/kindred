@@ -433,12 +433,7 @@ def main() -> None:
                 json.dump(stats_output, f)
             logger.info(f"Wrote stats to {args.stats_output}")
 
-        # Human-readable output
-        if result["success"]:
-            already_processed = result.get("already_processed", 0)
-            if already_processed > 0:
-                pass
-        else:
+        if not result["success"]:
             sys.exit(1)
 
     except Exception as e:
