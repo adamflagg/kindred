@@ -142,6 +142,24 @@ Requires `RELEASE_TOKEN` repo secret (fine-grained PAT with `contents: write`).
 
 **The staff guide gets the same version.** Before any Kindred image is tagged, the workflow waits for guide lockstep to finish on the release commit, then has the guide repo tag its current `main` image `X.Y.Z` and `X.Y`. That's what a `latest` deploy would have pulled, so prod pins the app and its guide with one number. Any failure stops the release before anything is tagged: a guide lockstep that failed, Kindred `main` moving past the release commit mid-run (re-run it), or the guide's image or tag run failing. A failure in a *later* step leaves the guide's `X.Y.Z` tag in place with no Kindred tag; a re-run is a no-op on the guide side unless guide `main` has moved since, in which case the guide refuses to move `X.Y.Z` and you re-run with the next version filled in by hand. It needs the `GUIDE_WRITE_TOKEN` environment secret (`guide-lockstep`) with **Actions: Read and write** on the guide repo, and `GUIDE_REPO`. Logic: `scripts/guide/release_tag.py`.
 
+### Rolling Back a Release
+**Roll back one step only: to the build the release replaced, never further.** The build prod runs before a
+release is the floor for that release's rollback. Two reasons a deeper rollback is unsafe:
+
+- **Older images undo data protections.** Several releases exist to stop data loss: closed-season re-reads keep
+  households and aid links (#3289), staff rows are kept (#3303), writes to closed seasons are refused (#3319), and
+  people and sessions are retired instead of deleted (#3427). An image from before one of them quietly starts deleting
+  or rewriting again.
+- **Older code can't read newer data.** PocketBase migrations are one-way, and data written by newer code (a new
+  rules key, a new issue kind) can be refused or misread by older code.
+
+The second reason applies to the one-step rollback too. **Before deploying, record the floor (the replaced build's
+SHA) and take a PocketBase backup.** If the release added a migration or started writing a new stored shape, a
+rollback is the image *and* that backup restored together, or a roll-forward fix. The image alone is not enough. Note
+both in the release's prod notes, and in the rollback section of any prod-agent prompt that writes data.
+
+Roll the staff guide back with the app, to the floor's version, so prod keeps the two pinned to one number.
+
 ### Creating a Release
 1. Create feature branch: `git checkout -b fix/something`
 2. Push and create PR: `gh pr create`
