@@ -533,7 +533,7 @@ async def test_s1_two_sessions_are_two_awards_and_a_camp_only_grant_is_not_an_ou
     _event(store, "reqjohnson00001", "post", _at(4, 14))
     _event(store, "reqjohnson00002", "post", _at(4, 15))
     camp = replace(
-        grant_row("reqjohnson00001", "800", funder_type="outside", side="camp"),
+        grant_row("reqjohnson00001", "800", side="camp"),
         person_cm_id=1000099,
         recorded_at=_at(4, 15),
     )

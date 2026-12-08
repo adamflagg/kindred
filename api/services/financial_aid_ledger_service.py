@@ -45,7 +45,6 @@ from api.schemas.financial_aid import (
     SessionMismatch,
     SourceChangeOut,
     StaleStaffLink,
-    SummaryCell,
     SummaryFund,
     SummaryFundCell,
     SummaryResponse,
@@ -91,16 +90,6 @@ def _who_paid_bucket(side: Side) -> str:
     if side == "camp":
         return "camp"
     return "outside" if side == "outside" else "unclassified"
-
-
-# NetAidTotal.funder_type and AidPostingLine.funder_type, from who pays (who-pays spec §5's table): the old type's
-# words, so a reader of those fields reads what it always did. "incentive" is gone (§8): an outside fund's line.
-_FUNDER_WORD: Final[Mapping[Side, str]] = {
-    "camp": "camp",
-    "outside": "outside",
-    "undecided": "unknown",
-    "not_aid": "unknown",
-}
 
 
 def effective_source_key(posting: Any) -> str:
@@ -263,8 +252,8 @@ def _flags_of(posting: Any, accepted: Mapping[tuple[int, str], str]) -> tuple[li
 
 
 def posting_line(posting: Any, accepted: Mapping[tuple[int, str], str], meaning: LineMeaning) -> AidPostingLine:
-    """One posting as the household views list it. Its funder type and whether it counts toward the budget are who
-    pays it (`meaning`, the rule's), never the sync's stamped copies; its source family is still the stamped one."""
+    """One posting as the household views list it. Whether it counts toward the budget is who pays it (`meaning`, the
+    rule's)."""
     open_flags, accepted_flags = _flags_of(posting, accepted)
     return AidPostingLine(
         transaction_cm_id=int(posting.transaction_cm_id),
@@ -272,8 +261,6 @@ def posting_line(posting: Any, accepted: Mapping[tuple[int, str], str], meaning:
         amount=money(aid_dollars(posting.amount)),
         source_key=str(posting.source_key),
         effective_source_key=effective_source_key(posting),
-        source_family=str(posting.source_family or "unclassified"),
-        funder_type=_FUNDER_WORD[meaning.side],
         counts_toward_budget=meaning.counts_toward_budget,
         post_date=str(posting.post_date or ""),
         is_reversed=bool(posting.is_reversed),
@@ -326,9 +313,7 @@ def source_row(s: Any, meaning: LineMeaning) -> AidSourceRow:
         description_key=str(s.description_key),
         description=str(s.description or ""),
         source_name=str(s.source_name or ""),
-        source_family=str(s.source_family),
         counts_toward_budget=meaning.counts_toward_budget,
-        implied_program_families=sorted(meaning.program_families),
         note=str(s.note or ""),
         needs_group=meaning.needs_group,
         who_paid=who_paid(meaning.side),
@@ -499,8 +484,7 @@ class FinancialAidLedgerService:
     async def summary(
         self, year: int, as_of: date | None = None, *, split_placed: Mapping[int, Decimal] | None = None
     ) -> SummaryResponse:
-        """F10: posted totals by program × source family (§8.1), and by program × fund (who-pays spec §7: `fund_cells`
-        and the `funds` they name; the family cells stay until the screen moves to funds). `split_placed` (a live read
+        """F10: posted totals by program × fund (who-pays spec §7: `fund_cells` and the `funds` they name). `split_placed` (a live read
         from the first ticked season) is Kindred's placement of each split camp-aid line (D151): its placed dollars
         count at "override", as a whole-line staff placement does, never at the level Go's attribution leaves a split
         line at. Without it the levels are Go's. No total and no cell moves either way. Also F10's split by who paid
@@ -512,9 +496,6 @@ class FinancialAidLedgerService:
         "unclassified" (fund "") and counted in neither. A line decided never aid is in nothing."""
         postings, undated = await self._counted(year, as_of)
         names = await self._labels(year)
-        amounts: dict[tuple[str, str], Decimal] = defaultdict(Decimal)
-        counts: Counter[tuple[str, str]] = Counter()
-        households: dict[tuple[str, str], set[int]] = defaultdict(set)
         fund_amounts: dict[tuple[str, str], Decimal] = defaultdict(Decimal)
         fund_counts: Counter[tuple[str, str]] = Counter()
         fund_households: dict[tuple[str, str], set[int]] = defaultdict(set)
@@ -528,18 +509,15 @@ class FinancialAidLedgerService:
         total = budget = _ZERO
         for p, meaning in postings:
             dollars = aid_dollars(p.amount)
-            key = (program_bucket(p), str(p.source_family or "unclassified"))
-            amounts[key] += dollars
-            counts[key] += 1
-            households[key].add(int(p.household_cm_id or 0))
+            program = program_bucket(p)
             fund_key = _fund_cell(meaning, funds)
-            fund_amounts[(key[0], fund_key)] += dollars
-            fund_counts[(key[0], fund_key)] += 1
-            fund_households[(key[0], fund_key)].add(int(p.household_cm_id or 0))
+            fund_amounts[(program, fund_key)] += dollars
+            fund_counts[(program, fund_key)] += 1
+            fund_households[(program, fund_key)].add(int(p.household_cm_id or 0))
             who = _who_paid_bucket(meaning.side)
-            split[key[0]][who] += dollars
-            split_postings[key[0]] += 1
-            split_households[key[0]].add(int(p.household_cm_id or 0))
+            split[program][who] += dollars
+            split_postings[program] += 1
+            split_households[program].add(int(p.household_cm_id or 0))
             season[who] += dollars
             placed = _ZERO
             if split_placed is not None and meaning.side == "camp":
@@ -556,17 +534,6 @@ class FinancialAidLedgerService:
             total += dollars
             if meaning.counts_toward_budget:
                 budget += dollars
-        cells = [
-            SummaryCell(
-                program=k[0],
-                program_label=names.get(k[0], ""),
-                source_family=k[1],
-                amount=money(amounts[k]),
-                postings=counts[k],
-                households=len(households[k]),
-            )
-            for k in sorted(amounts)
-        ]
         fund_cells = [
             SummaryFundCell(
                 program=k[0],
@@ -607,7 +574,6 @@ class FinancialAidLedgerService:
             counts_toward_budget=money(budget),
             by_level={k: money(v) for k, v in by_level.items()},
             by_level_basis="placements" if split_placed is not None else "attribution",
-            cells=cells,
             funds=sorted(funds.values(), key=lambda f: (f.side != "camp", f.name.casefold(), f.key)),
             fund_cells=fund_cells,
             undated_postings=undated,
@@ -639,7 +605,6 @@ class FinancialAidLedgerService:
         rows = []
         for (household, source_key, program, person, session), items in groups.items():
             family = family_household_set(links, household) if household > 0 else []
-            first = items[0]
             meaning = meanings[source_key]
             rows.append(
                 NetAidTotal(
@@ -647,8 +612,6 @@ class FinancialAidLedgerService:
                     family_id=min(family) if family else 0,
                     family_households=family,
                     effective_source_key=source_key,
-                    source_family=str(first.source_family or "unclassified"),
-                    funder_type=_FUNDER_WORD[meaning.side],
                     counts_toward_budget=meaning.counts_toward_budget,
                     fund_key=meaning.payer if meaning.counts_as_aid else "",
                     program=program,

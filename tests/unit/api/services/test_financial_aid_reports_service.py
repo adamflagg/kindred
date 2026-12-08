@@ -433,7 +433,7 @@ async def test_a_grant_reports_count_by_who_pays_never_by_its_stamped_copy() -> 
     """Who-pays spec §8: an outside fund's grant stamped "incentive" is a grant here; a counted row the rule reads as
     the camp's own aid is not, whatever its stamped funder_type says."""
     register = [
-        grant_row(EMMA, "500", funder_type="incentive", incentive=True),
+        grant_row(EMMA, "500", incentive=True),
         grant_row(EMMA, "300", side="camp", transaction_cm_id=9002),
     ]
     out = await _service(report_season(), register=register).statistics(YEAR, table="camp", round_=1)

@@ -209,14 +209,12 @@ class FundsService:
             if existing is not None:
                 archived = " (archived; restore it instead)" if grantor_retired_at(existing) else ""
                 raise GrantorKeyTakenError(f"A fund with key {key!r} already exists{archived}")
-            fund = {"key": key, "name": body.name, "notes": body.notes, "pays_after_camp_aid": body.terms.pays_last}
+            fund = {"key": key, "name": body.name, "notes": body.notes}
             write = AidWrite(
                 collection=AID_GRANTORS,
                 action="create",
                 year=season,
-                # covers_canteen is still a required select until PR 4's migration drops it; "unknown" is its old
-                # neutral value, so a new fund can be saved on today's schema. Not a fund fact, so not in `after`.
-                data={**fund, "covers_canteen": "unknown", **({"note": body.note} if body.note else {})},
+                data={**fund, **({"note": body.note} if body.note else {})},
                 after=fund,
                 entity_id=key,
             )

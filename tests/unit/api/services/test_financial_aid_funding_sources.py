@@ -13,7 +13,7 @@ import pytest
 
 from api.constants.collections import AID_SOURCES
 from api.schemas.financial_aid import SourceChangeOut
-from api.services.financial_aid_development_repository import DevelopmentRepository, GrantorRecord, SourceRecord
+from api.services.financial_aid_development_repository import DevelopmentRepository, GrantorRecord
 from api.services.financial_aid_development_service import (
     FinancialAidDevelopmentService,
 )
@@ -21,19 +21,19 @@ from api.services.financial_aid_grants_register import RegisterRow
 from bunking.financial_aid.change_log import CONFLICT_MESSAGE, AidWrite, AidWriteConflictError
 from bunking.pocketbase_batch import BatchRequest, BatchRequestFailedError, BatchResult
 from tests.unit.api.services.decisions_fakes import FakeDecisionsStore, FakeRules, approved
-from tests.unit.api.services.development_fakes import FakeDevelopmentStore
+from tests.unit.api.services.development_fakes import FakeDevelopmentStore, FixtureSource
 from tests.unit.api.services.financial_aid_fakes import YEAR, intake_rules
 from tests.unit.api.services.reports_fakes import FakeReportsStore
 
 pytestmark = pytest.mark.asyncio
 
 DEVELOPMENT = "development@example.com"
-REGIONAL = SourceRecord(
+REGIONAL = FixtureSource(
     "src000000000001", "regional grant", "Regional Camp Fund", "outside", False, ("quest", "summer")
 )
-YEARS_AT_CAMP = SourceRecord("src000000000002", "years at camp", "Years-at-Camp Grant", "incentive", True, ())
-CAMP = SourceRecord("src000000000003", "camp fa", "Camp aid", "camp", False, ())
-SPLIT = SourceRecord("src000000000004", "two groups", "Two-Group Fund", "outside", False, ("family_camp", "summer"))
+YEARS_AT_CAMP = FixtureSource("src000000000002", "years at camp", "Years-at-Camp Grant", "incentive", True, ())
+CAMP = FixtureSource("src000000000003", "camp fa", "Camp aid", "camp", False, ())
+SPLIT = FixtureSource("src000000000004", "two groups", "Two-Group Fund", "outside", False, ("family_camp", "summer"))
 
 
 def _service(development: FakeDevelopmentStore) -> FinancialAidDevelopmentService:
@@ -80,7 +80,7 @@ async def test_each_group_names_the_program_families_its_pool_funds() -> None:
 
 FUND = GrantorRecord("regional_fund", "Regional Camp Fund", retired=False)
 OLD_FUND = GrantorRecord("old_fund", "Old Valley Fund", retired=True)
-SPRING = SourceRecord(
+SPRING = FixtureSource(
     "src000000000006",
     "regional grant 2",
     "Regional Camp Fund (spring)",
@@ -89,7 +89,7 @@ SPRING = SourceRecord(
     ("quest", "summer"),
     "regional_fund",
 )
-MYSTERY = SourceRecord("src000000000007", "mystery fund", "Mystery Fund", "unknown", False, ())
+MYSTERY = FixtureSource("src000000000007", "mystery fund", "Mystery Fund", "unknown", False, ())
 
 
 def _by_funder() -> FakeDevelopmentStore:
@@ -122,7 +122,6 @@ async def test_rows_group_a_funders_descriptions_and_list_the_camps_own_read_onl
         "Camp",
         False,
     )
-    assert out.rows[3].descriptions[0].funder_type == "camp"
     # the per-description edit list is unchanged: outside sources only
     assert [s.name for s in out.sources] == [
         "Regional Camp Fund",
@@ -146,7 +145,6 @@ async def test_an_unclassified_source_is_listed_read_only_under_its_own_section_
         ("Mystery Fund", "unclassified", False),
         ("Camp aid", "camp", False),
     ]
-    assert out.rows[3].descriptions[0].funder_type == "unknown"
     assert "Mystery Fund" not in [s.name for s in out.sources]
 
 
@@ -276,12 +274,12 @@ def _terms_record(year: int, fund: str = "community_fund_a", **kw: object) -> Si
 
 # --- who pays: the sections, facts and counts read the rule for the season (who-pays PR 2, spec §5, §7) ------------
 
-TOWN = SourceRecord("src000000000021", "town grant", "Town Grant", "camp", False, ())  # stamped camp, paid outside
-STAFF = SourceRecord(
+TOWN = FixtureSource("src000000000021", "town grant", "Town Grant", "camp", False, ())  # stamped camp, paid outside
+STAFF = FixtureSource(
     "src000000000022", "staff discount", "Staff Discount", "outside", False, ("summer",), "regional_fund"
 )
 DECLINED = replace(
-    SourceRecord("src000000000023", "gift card", "Gift Card", "outside", False, (), "community_fund_a"),
+    FixtureSource("src000000000023", "gift card", "Gift Card", "outside", False, (), "community_fund_a"),
     counts_as_aid=False,
 )
 
@@ -308,8 +306,7 @@ async def test_the_sections_follow_who_pays_not_the_stamped_type() -> None:
         ("description", "Staff Discount", "camp", False),
     ]
     assert [d.name for d in out.rows[0].descriptions] == ["Town Grant"]
-    assert [(s.name, s.funder_type) for s in out.sources] == [("Town Grant", "outside")]
-    assert out.rows[2].descriptions[0].funder_type == "camp"
+    assert [s.name for s in out.sources] == ["Town Grant"]
 
 
 async def test_a_description_shows_its_funds_label_and_group_for_the_season() -> None:

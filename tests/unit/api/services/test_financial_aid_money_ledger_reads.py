@@ -27,8 +27,6 @@ RECORD = SimpleNamespace(
     attributed_session_cm_id=0,
     program_family="summer",
     effective_source_key="summer program grant",
-    funder_type="outside",
-    source_family="other_outside",
     flags=[MISMATCH_FLAG],
     created="2027-03-09 06:00:00.000Z",
     updated="2027-03-09 06:00:00.000Z",
@@ -37,22 +35,21 @@ RECORD = SimpleNamespace(
 
 def test_any_aid_postings_record_becomes_a_ledger_line_with_who_pays_it() -> None:
     """Who pays a line is the rule's (who-pays spec §5): its side and fund come from the meaning, never the sync's
-    stamped funder_type. The stamped source family stays, for the old Source filter, until PR 4."""
+    stamped copies, which who-pays PR 4 dropped."""
     index = who_pays_index()
     line = ledger_line(RECORD, index.meaning("summer program grant", YEAR))
-    assert (line.side, line.fund_key, line.source_key, line.source_family, line.flags) == (
+    assert (line.side, line.fund_key, line.source_key, line.flags) == (
         "outside",
         FUND_A,
         "summer program grant",
-        "other_outside",
         (MISMATCH_FLAG,),
     )
     assert (line.line.amount, line.line.recorded_at) == (Decimal(250), datetime(2027, 3, 9, 6, 0, tzinfo=UTC))
     blank = ledger_line(
-        SimpleNamespace(**{**vars(RECORD), "funder_type": "", "source_family": "", "flags": None}),
+        SimpleNamespace(**{**vars(RECORD), "flags": None}),
         index.meaning("new description", YEAR),
     )
-    assert (blank.side, blank.fund_key, blank.source_family, blank.flags) == ("undecided", "", "unclassified", ())
+    assert (blank.side, blank.fund_key, blank.flags) == ("undecided", "", ())
     # A blank effective description reads as the line's own, for its key as for who pays it.
     own = ledger_line(
         SimpleNamespace(**{**vars(RECORD), "effective_source_key": "", "source_key": "camp fa"}),
@@ -102,9 +99,9 @@ async def test_the_read_asks_for_every_line_live_and_reversed_and_drops_what_is_
     query = recorder.call_args.kwargs["query_params"]
     assert query["filter"] == f"year = {YEAR}"  # every line, live and reversed
     assert query["sort"] == "transaction_cm_id,id"
-    assert {"source_family", "flags", "created", "updated", "effective_source_key", "source_key"} <= set(
-        query["fields"].split(",")
-    )
+    fields = set(query["fields"].split(","))
+    assert {"flags", "created", "updated", "effective_source_key", "source_key"} <= fields
+    assert {"source_family", "funder_type", "counts_toward_budget"} & fields == set()  # dropped in who-pays PR 4
 
 
 @pytest.mark.asyncio

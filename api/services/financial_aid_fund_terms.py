@@ -23,10 +23,10 @@ row carries its own ``year`` (aid_fund_terms is not season-spanning, aid_season_
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, fields, replace
 from datetime import UTC, datetime
-from typing import Any, Final, Literal
+from typing import Any, Literal
 
 from api.constants.collections import AID_FUND_TERMS
 from api.services.financial_aid_intake_service import season_lock
@@ -47,12 +47,6 @@ Side = Literal["camp", "outside"]
 
 # The terms whose change moves changed_at: the ones that price a request (spec §5).
 _DATED_FIELDS = ("side", "pays_last", "program_families")
-# The aid form question a line's source_family answers, as the backfill reads it (1500000258_aid_who_pays.js
-# FORM_QUESTION_BY_FAMILY, check_who_pays_backfill.py).
-FORM_QUESTION_BY_FAMILY: Final[Mapping[str, str]] = {
-    "one_happy_camper": "one_happy_camper",
-    "synagogue_federation": "synagogue",
-}
 
 
 @dataclass(frozen=True)

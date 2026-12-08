@@ -549,18 +549,17 @@ async def test_the_register_is_what_the_who_pays_rule_reads_as_an_outside_grant(
 
 
 @pytest.mark.asyncio
-async def test_a_register_rows_funder_type_is_who_pays_never_the_postings_stamped_copy() -> None:
-    """Who-pays PR 3: the register no longer reads the posting's stamped funder_type (PR 4 drops the column). A row's
-    funder_type word is who pays it: "outside" for an outside fund's line, whatever the copy said ("incentive",
-    "camp"), and the posting read no longer asks for the column."""
+async def test_a_register_rows_side_is_who_pays_and_the_read_asks_for_no_dropped_column() -> None:
+    """Who-pays PR 4 drops the posting's stamped funder_type and source_family: a row's side is who pays it ("outside"
+    for an outside fund's line, whatever the old copy said), and the posting read asks for neither column."""
     repo = _who_pays_repo()
     service, _ = _service(repo)
     out, rows = await service.read_with_rows(2031)
-    assert sorted((r.transaction_cm_id, r.funder_type) for r in rows) == [(9001, "outside"), (9005, "outside")]
-    assert {g.transaction_cm_id: g.funder_type for g in out.grants} == {9001: "outside", 9005: "outside"}
+    assert sorted((r.transaction_cm_id, r.side) for r in rows) == [(9001, "outside"), (9005, "outside")]
+    assert sorted(g.transaction_cm_id for g in out.grants) == [9001, 9005]
     from api.services.financial_aid_grants_repository import GRANT_POSTING_FIELDS
 
-    assert "funder_type" not in GRANT_POSTING_FIELDS.split(",")
+    assert {"funder_type", "source_family"} & set(GRANT_POSTING_FIELDS.split(",")) == set()
 
 
 @pytest.mark.asyncio

@@ -101,17 +101,13 @@ def program_family_for_session_type(session_type: str) -> str:
 @dataclass(frozen=True)
 class GrantLine:
     """One aid_postings row the who-pays rule reads as a grant (an outside fund pays it) or as undecided.
-    ``meaning`` is the rule's reading of the EFFECTIVE description in the line's season; ``funder_type`` is who pays it
-    in the old type's words (never the posting's stamped copy); ``source_family`` is the sync's stamped family, carried
-    for display only (removed in who-pays PR 4)."""
+    ``meaning`` is the rule's reading of the EFFECTIVE description in the line's season."""
 
     transaction_cm_id: int
     household_cm_id: int
     person_cm_id: int  # CampMinder's posted person; 0 when posted to the household
     amount: Decimal  # aid dollars, positive
     source_key: str  # the EFFECTIVE description key, after any reclassification
-    source_family: str
-    funder_type: str
     post_date: str
     is_reversed: bool
     reversal_date: str
@@ -205,8 +201,6 @@ class RegisterRow:
     program_family: str
     grantor_key: str  # the outside fund that pays it (who pays the line, or the fund the commitment names)
     source_key: str  # "" for a commitment
-    source_family: str  # "" for a commitment; the sync's old stamped copy, read by nothing (removed in PR 4)
-    funder_type: str  # who pays it, in the old type's words (outside, or unknown while undecided); read by no rule
     amount: Decimal
     recorded_on: str  # YYYY-MM-DD: the post date, or the commitment's committed_on
     recorded_at: datetime | None  # when the grant became known (Decision 5)
@@ -517,8 +511,6 @@ def build_register(inputs: RegisterInputs) -> list[RegisterRow]:
                 program_family=family,
                 grantor_key=line.meaning.grantor_key,
                 source_key=line.source_key,
-                source_family=line.source_family,
-                funder_type=line.funder_type,
                 side=line.meaning.side,
                 amount=line.amount,
                 recorded_on=camp_day(line.post_date),
@@ -574,8 +566,6 @@ def build_register(inputs: RegisterInputs) -> list[RegisterRow]:
                 program_family=family,
                 grantor_key=c.grantor_key,
                 source_key="",
-                source_family="",
-                funder_type="outside",
                 side=side,
                 amount=c.amount,
                 recorded_on=c.committed_on.isoformat(),

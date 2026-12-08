@@ -101,7 +101,6 @@ class FakeToPlaceStore(FakeDecisionsStore):
                 line,
                 "camp",
                 details[line.transaction_cm_id].description_key,
-                "camp_fa",
                 details[line.transaction_cm_id].flags,
                 fund_key=OWN_AID,
             )
@@ -238,7 +237,6 @@ def seed_grant_line(
     posted: datetime | None = MAR8,
     reversed_at: datetime | None = None,
     side: Side = "outside",
-    source_family: str = "other_outside",
     source_key: str = GRANT_KEY,
     fund_key: str = FUND_A,
 ) -> LedgerLine:
@@ -260,7 +258,6 @@ def seed_grant_line(
         ),
         side,
         source_key,
-        source_family,
         fund_key=fund_key if side != "undecided" else "",
     )
     store.other_lines.append(line)

@@ -83,8 +83,6 @@ def _out(row: RegisterRow) -> GrantRowOut:
         grantor_key=row.grantor_key,
         grantor_name="Regional Fund",
         description="Regional Grant",
-        source_family=row.source_family,
-        funder_type=row.funder_type,
         amount=float(row.amount),
         recorded_on=row.recorded_on,
         is_reversed=row.is_reversed,
@@ -202,7 +200,7 @@ async def test_a_pays_after_camp_aid_grant_offsets_no_round() -> None:
 async def test_an_outside_incentive_grant_now_offsets() -> None:
     """Who-pays spec §8: the old "incentive" funder type is gone. A grant from an outside fund carrying the incentive
     label (Development's) offsets Round 1 like every outside grant that does not pay last."""
-    row = grant_row(EMMA, "500", funder_type="incentive", incentive=True)
+    row = grant_row(EMMA, "500", incentive=True)
     assert await _offset(row) == await _offset(grant_row(EMMA, "500")) == ShareOffset("round", 1, Decimal(1000))
 
 
@@ -233,7 +231,6 @@ async def test_every_copy_of_a_row_gets_its_shares_rounds_and_a_share_on_an_unkn
         commitment_id="com000000000001",
         camper_basis="commitment",
         source_key="",
-        source_family="",
     )
     season = await _season(_emma(), [split, pledge])
     response = GrantsResponse(
@@ -338,7 +335,7 @@ def test_as_of_reads_the_decisions_recorded_by_the_placement_only() -> None:
 
 def test_as_of_says_why_no_round_counts_a_share() -> None:
     assert _as_of(grant_row(EMMA, "500"), MAR21, program="family_camp") == ShareOffset("not_offset_program")
-    incentive = grant_row(EMMA, "500", funder_type="incentive", incentive=True)
+    incentive = grant_row(EMMA, "500", incentive=True)
     assert _as_of(incentive, MAR21) == _as_of(grant_row(EMMA, "500"), MAR21) == ShareOffset("round", 1)
     assert _as_of(grant_row(EMMA, "500", pays_after_camp_aid=True), MAR21) == ShareOffset("pays_after_camp_aid")
     assert _as_of(grant_row(EMMA, "500"), MAR21, program=None) == ShareOffset("not_priced")  # no program then

@@ -438,8 +438,6 @@ def _grant_out(household: int, request_id: str | None, amount: float, txn: int) 
         grantor_key="regional_fund",
         grantor_name="Regional Fund",
         description="Regional Grant",
-        source_family="other_outside",
-        funder_type="outside",
         amount=amount,
         recorded_on="2027-02-10",
         is_reversed=False,
@@ -877,7 +875,7 @@ async def test_the_page_lists_no_posting_decided_never_aid() -> None:
     )
     page = await _page_service(_family(), ledger=ledger).read(YEAR, JOHNSON)
     assert [p.transaction_cm_id for p in page.postings] == [9100, 9101]
-    assert {(p.funder_type, p.counts_toward_budget) for p in page.postings} == {("camp", True)}
+    assert {p.counts_toward_budget for p in page.postings} == {True}
 
 
 @pytest.mark.asyncio
@@ -1703,10 +1701,10 @@ def test_a_grant_that_does_not_count_or_is_not_outside_is_not_in_the_band() -> N
 
 
 def test_an_old_incentive_type_grant_is_in_the_band() -> None:
-    """Spec §8: a grant whose stamped copy still says "incentive" is outside money when an outside fund pays it."""
+    """Spec §8: a grant of the old incentive type is outside money when an outside fund pays it."""
     rows = [_row(EMMA, JOHNSON)]
-    grant = _grant_out(JOHNSON, EMMA, 200.0, 9001).model_copy(update={"funder_type": "incentive"})
-    register = [grant_row(EMMA, "200", funder_type="incentive", incentive=True)]
+    grant = _grant_out(JOHNSON, EMMA, 200.0, 9001)
+    register = [grant_row(EMMA, "200", incentive=True)]
     assert _flags([grant], rows, register) == [True]
     assert band_grants_by_request(register) == {EMMA: Decimal(200)}
 

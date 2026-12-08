@@ -10,19 +10,12 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from api.schemas.financial_aid import AidSourceUpdate, OverrideBulkLoad
+from api.schemas.financial_aid import OverrideBulkLoad
 from api.schemas.financial_aid_grants import PlaceGrantsIn
 from bunking.financial_aid.definitions import BY_KEY, DEFINITIONS
 
 INTERNAL = re.compile(r"\b(RPT-\d+|D\d{1,3}|O-\d+-\d+)\b|§|funder_type")
 
-_SOURCE: dict[str, Any] = {
-    "source_name": "Regional grant",
-    "source_family": "other_outside",
-    "funder_type": "outside",
-    "counts_as_aid": False,
-    "note": "n",
-}
 _PLACE: dict[str, Any] = {"transaction_cm_id": 1, "person_cm_id": 1000001}
 _ROW: dict[str, Any] = {"transaction_cm_id": 1, "attributed_person_cm_id": 1000001}
 
@@ -75,12 +68,10 @@ def _messages(exc: Any) -> list[str]:
 @pytest.mark.parametrize(
     "build",
     [
-        lambda: AidSourceUpdate(**{**_SOURCE, "counts_toward_budget": True}),
-        lambda: AidSourceUpdate(**{**_SOURCE, "source_family": "camp_fa", "counts_toward_budget": True}),
         lambda: PlaceGrantsIn(placements=[_PLACE, _PLACE]),
         lambda: OverrideBulkLoad(year=2027, source="staff", reason="r", rows=[_ROW, _ROW]),
     ],
-    ids=["outside_counts", "budget_not_aid", "placed_twice", "loaded_twice"],
+    ids=["placed_twice", "loaded_twice"],
 )
 def test_sources_and_grantor_refusals_name_no_field_or_key(build: Callable[[], object]) -> None:
     """A 422 a staff save can hit reads in staff words: no family key, no field name."""

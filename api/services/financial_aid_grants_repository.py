@@ -21,8 +21,8 @@ from api.utils.pb_filters import pb_escape
 # The columns the register reads off a posting (grants service _line, place). The read spans every line of the season
 # (who pays is read at read time), so it asks for these only.
 GRANT_POSTING_FIELDS: Final = (
-    "id,transaction_cm_id,household_cm_id,person_cm_id,amount,effective_source_key,source_key,source_family,post_date,"
-    "is_reversed,reversal_date,attribution_method,attributed_person_cm_id,"
+    "id,transaction_cm_id,household_cm_id,person_cm_id,amount,effective_source_key,source_key,post_date,is_reversed,"
+    "reversal_date,attribution_method,attributed_person_cm_id,"
     "attributed_session_cm_id,program_family"
 )
 # The columns fetch_grant_answers' callers read off its rows (layer 1's projection includes them).
@@ -39,8 +39,7 @@ def _may_say_yes(answer: Any) -> bool:
 class GrantsRepository(FinancialAidRepository):
     async def fetch_grant_postings(self, year: int) -> list[Any]:
         """Every aid line this season, live AND reversed (a reversed line stays one row, D74). Who pays a line is
-        read when the register is built (the who-pays rule over its effective description), never from the sync's
-        stamped funder_type, so a decision made since the last sync moves the register on the next page load: the
+        read when the register is built (the who-pays rule over its effective description), so a decision made since the last sync moves the register on the next page load: the
         caller keeps the lines an outside fund pays (and the undecided ones, to list)."""
         return await self._page(
             AID_POSTINGS, {"filter": f"year = {int(year)}", "sort": STABLE_SORT, "fields": GRANT_POSTING_FIELDS}

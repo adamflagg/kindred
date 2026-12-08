@@ -133,8 +133,6 @@ def _build_tables() -> dict[str, list[Any]]:
                     amount=250.0,
                     effective_source_key="outside_trust",
                     source_key="outside_trust",
-                    source_family="outside",
-                    funder_type="outside",
                     post_date="2027-03-01",
                     is_reversed=False,
                     reversal_date="",

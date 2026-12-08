@@ -119,19 +119,11 @@ class PersonRecord:
 @dataclass(frozen=True)
 class SourceRecord:
     """One aid_sources row: the description and its name. Who pays it, and what that fund is in a season (side,
-    incentive label, program families), are the who-pays rule's (`DevelopmentRepository.payer_index`). The other
-    fields are the OLD classification, which production never reads or sets (who-pays PR 3): the test fakes still
-    build a payer from them by the backfill's rule. PR 4 drops them with the columns."""
+    incentive label, program families), are the who-pays rule's (`DevelopmentRepository.payer_index`)."""
 
     id: str
     description_key: str
     source_name: str
-    funder_type: str = ""
-    incentive: bool = False
-    implied_program_families: tuple[str, ...] = ()
-    grantor_key: str = ""
-    counts_as_aid: bool = True
-    source_family: str = ""
 
 
 def _day(value: Any) -> date | None:
@@ -337,8 +329,7 @@ class DevelopmentRepository:
 
     async def outside_credits(self, year: int, payers: PayerIndex) -> list[OutsideCreditRecord]:
         """The season's live outside credits (#55: an outside-only family's camper, when certain): the lines an outside
-        fund pays in `year`, by who pays their effective description (who-pays spec §5), never the sync's stamped
-        funder_type. `aid_dollars > 0`: the column keeps CampMinder's sign, so a credit is negative there."""
+        fund pays in `year`, by who pays their effective description (who-pays spec §5). `aid_dollars > 0`: the column keeps CampMinder's sign, so a credit is negative there."""
         return [
             OutsideCreditRecord(
                 household_cm_id=int(p.household_cm_id or 0),

@@ -480,14 +480,13 @@ class FundingSourceOut(BaseModel):
     source_id: str
     description_key: str
     name: str
-    funder_type: Literal["outside", "incentive", "camp", "unknown"]
     editable: bool = True  # False: the camp's own aid or an unclassified source (D159, N3: listed read-only)
     families_changed: bool = False  # a save's answer: the families changed, so the next ledger sync re-places (D43)
     incentive: bool
     group: str | None  # the season's pool its program families fund; None: none set, or several
     group_label: str
     needs_group: bool  # D100's "needs a group" line: an outside or incentive source with no program family set
-    families: list[str]  # the stored program families (implied_program_families)
+    families: list[str]  # its fund's program families in the season read
     lines: int | None = None  # the season's live lines this classifies now; None: not counted (a save's answer)
     amount: float | None = None  # their net, in aid dollars
     last_change: SourceChangeOut | None = None  # the last logged edit; None: never edited in the app, or not read

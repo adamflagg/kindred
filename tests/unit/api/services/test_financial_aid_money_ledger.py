@@ -56,8 +56,8 @@ def _season(store: FakeDecisionsStore) -> tuple[dict[str, RequestRecord], dict[s
     return store.requests, shares
 
 
-def _camp(line: CampLine, *, flags: tuple[str, ...] = (), family: str = "camp_fa") -> LedgerLine:
-    return LedgerLine(line, "camp", "camp fa", family, flags, fund_key=OWN_AID)
+def _camp(line: CampLine, *, flags: tuple[str, ...] = ()) -> LedgerLine:
+    return LedgerLine(line, "camp", "camp fa", flags, fund_key=OWN_AID)
 
 
 def _other(
@@ -65,12 +65,11 @@ def _other(
     amount: str,
     *,
     side: Side = "outside",
-    family: str = "other_outside",
     household: int = 1000001,
     fund: str = FUND_A,
 ) -> LedgerLine:
     line = CampLine(txn, household, 0, Decimal(amount), MAR8, False, None)
-    return LedgerLine(line, side, "summer program grant", family, fund_key=fund if side != "undecided" else "")
+    return LedgerLine(line, side, "summer program grant", fund_key=fund if side != "undecided" else "")
 
 
 def _pieces(
@@ -197,7 +196,7 @@ def test_outside_and_incentive_lines_are_outside_grants_with_no_level() -> None:
     pays an incentive-labelled fund's line is an outside fund (who-pays spec §8: the incentive type is gone)."""
     store = _johnsons()
     camp = seed_line(store, 9001, "1500")
-    lines = [_camp(camp), _other(9101, "250"), _other(9102, "100", family="jfam_incentive", fund=FUND_B)]
+    lines = [_camp(camp), _other(9101, "250"), _other(9102, "100", fund=FUND_B)]
     pieces = _pieces(store, lines, SeasonLedger(by_request={EMMA: (camp,)}, read=True))
     (row,) = family_totals(pieces)
     assert (row.in_campminder_net, row.outside_grants, row.lines) == (Decimal(1500), Decimal(350), 3)
@@ -216,8 +215,6 @@ def _household_grant(txn: int, *, session: int, basis: str = "household", person
         program_family="family_camp",
         grantor_key="",
         source_key="",
-        source_family="other_outside",
-        funder_type="outside",
         side="outside",
         amount=Decimal(250),
         recorded_on="2027-03-08",
@@ -265,7 +262,7 @@ def test_an_unclassified_line_counts_in_outside_grants() -> None:
     nothing drops out of the Ledger (§8.1)."""
     store = _johnsons()
     camp = seed_line(store, 9001, "1500")
-    lines = [_camp(camp), _other(9103, "40", side="undecided", family="unclassified")]
+    lines = [_camp(camp), _other(9103, "40", side="undecided")]
     pieces = _pieces(store, lines, SeasonLedger(by_request={EMMA: (camp,)}, read=True))
     (row,) = family_totals(pieces)
     assert (row.in_campminder_net, row.outside_grants, row.lines) == (Decimal(1500), Decimal(40), 2)
@@ -316,7 +313,7 @@ def test_the_columns_are_who_pays_sides_never_the_stamped_family() -> None:
     camp = seed_line(store, 9001, "1500")
     restamped = seed_line(store, 9002, "200")
     placed = SeasonLedger(by_request={EMMA: (camp, restamped)}, read=True)
-    lines = [_camp(camp, family="other_outside"), _other(9101, "250", family="camp_fa")]
+    lines = [_camp(camp), _other(9101, "250")]
     (row,) = family_totals(_pieces(store, lines, placed))
     assert (row.in_campminder_net, row.outside_grants) == (Decimal(1500), Decimal(250))
 
@@ -331,8 +328,8 @@ def test_the_source_filter_keeps_a_fund_the_outside_column_or_the_undecided_line
     lines = [
         _camp(on_emma),
         _other(9101, "250"),
-        _other(9102, "100", fund=FUND_B, family="named_fund"),
-        _other(9103, "40", side="undecided", family="unclassified"),
+        _other(9102, "100", fund=FUND_B),
+        _other(9103, "40", side="undecided"),
     ]
     pieces = _pieces(store, lines, placed)
 
