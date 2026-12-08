@@ -48,6 +48,7 @@ NO_APPROVED_RULES: Final = "no_approved_rules"
 # A result that cannot be priced stops the award like a hold does, and no release lifts it.
 _UNPRICEABLE: Final = frozenset({"needs_input", "error"})
 _INCOME_CONFLICT: Final = "household_income_conflict"
+_ANSWER_CONFLICT: Final = "household_answer_conflict"
 
 
 @dataclass(frozen=True)
@@ -293,6 +294,10 @@ def price_request(item: RequestToPrice, rules: AidRules | None) -> PricedRequest
                 # names it today; the check mirrors the hold test below, so income_missing is hidden only while the
                 # conflict is itself one of the holds.
                 issues = [i for i in issues if i.code != "income_missing"]
+    if all(states[n].posted for n in ROUNDS if round_exists(states[n])):
+        # OD-30 A (owner 2026-12-08): the forms-disagree check has nothing left to decide on a request with no open
+        # round. Per request, not per season: an unposted round (a new appeal) is still checked. The flag stays.
+        issues = [i for i in issues if i.code != _ANSWER_CONFLICT]
     holds = tuple(
         i for i in issues if i.severity in _UNPRICEABLE or (i.severity == "hold" and i.code not in item.released_holds)
     )

@@ -476,3 +476,29 @@ def test_a_live_request_decided_on_the_fund_prices_its_round_as_extra_outside() 
     assert r1 is not None
     assert (r1.extra_outside, r1.extra, r1.decided) == (True, Decimal(1600), Decimal(3600))
     assert lock_snapshot(priced, 1, 1)["extra_outside"] is True
+
+
+# --- OD-30 A (owner 2026-12-08): the forms-disagree check skips a request with no open round -------------------
+
+ANSWER_CONFLICT = CalcIssue(code="household_answer_conflict", severity="hold", message="Forms disagree", step="quality")
+
+
+def _hold_codes(**overrides: Any) -> set[str]:
+    return {h.code for h in price_request(item(issues=(ANSWER_CONFLICT,), **overrides), RULES).holds}
+
+
+def test_forms_disagree_does_not_hold_a_request_whose_every_round_is_posted() -> None:
+    assert "household_answer_conflict" not in _hold_codes(rounds={1: POSTED_R1})
+    posted_r2 = replace(APPEAL, posted=True, locked_amount=Decimal(600), locked_at=T0, snapshot={"pool": "camp_pool"})
+    assert "household_answer_conflict" not in _hold_codes(rounds={1: POSTED_R1, 2: posted_r2})
+
+
+def test_forms_disagree_still_holds_a_request_with_an_unposted_round() -> None:
+    assert "household_answer_conflict" in _hold_codes(rounds={1: POSTED_R1, 2: APPEAL})  # an appeal added now
+    assert "household_answer_conflict" in _hold_codes()  # nothing posted yet (a 2027 request)
+
+
+def test_other_holds_still_hold_a_fully_posted_request() -> None:
+    other = CalcIssue(code="placeholder_income", severity="hold", message="x", step="quality")
+    held = price_request(item(issues=(ANSWER_CONFLICT, other), rounds={1: POSTED_R1}), RULES).holds
+    assert {h.code for h in held} == {"placeholder_income"}
