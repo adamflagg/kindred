@@ -484,7 +484,8 @@ class FinancialAidLedgerService:
     async def summary(
         self, year: int, as_of: date | None = None, *, split_placed: Mapping[int, Decimal] | None = None
     ) -> SummaryResponse:
-        """F10: posted totals by program × fund (who-pays spec §7: `fund_cells` and the `funds` they name). `split_placed` (a live read
+        """F10: posted totals by program × fund (who-pays spec §7: `fund_cells` and the `funds` they name).
+        `split_placed` (a live read
         from the first ticked season) is Kindred's placement of each split camp-aid line (D151): its placed dollars
         count at "override", as a whole-line staff placement does, never at the level Go's attribution leaves a split
         line at. Without it the levels are Go's. No total and no cell moves either way. Also F10's split by who paid

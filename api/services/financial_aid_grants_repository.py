@@ -39,7 +39,8 @@ def _may_say_yes(answer: Any) -> bool:
 class GrantsRepository(FinancialAidRepository):
     async def fetch_grant_postings(self, year: int) -> list[Any]:
         """Every aid line this season, live AND reversed (a reversed line stays one row, D74). Who pays a line is
-        read when the register is built (the who-pays rule over its effective description), so a decision made since the last sync moves the register on the next page load: the
+        read when the register is built (the who-pays rule over its effective description), so a decision made
+        since the last sync moves the register on the next page load: the
         caller keeps the lines an outside fund pays (and the undecided ones, to list)."""
         return await self._page(
             AID_POSTINGS, {"filter": f"year = {int(year)}", "sort": STABLE_SORT, "fields": GRANT_POSTING_FIELDS}

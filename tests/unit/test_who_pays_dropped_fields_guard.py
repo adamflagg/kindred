@@ -20,12 +20,13 @@ How a name is matched depends on whether it is unique to the dropped fields:
 - **Generic names** live on on other things: ``aid_fund_terms.incentive`` and ``.pays_after_camp_aid``,
   ``aid_grants.grantor_key`` (and every register row's), the aid rules' ``decision_types.*.counts_toward_budget`` and
   the Ledger summary's ``counts_toward_budget`` total, the Go applications sync's ``countsAsAidAnswer``, lodging and
-  session ``aliases``, request ``contacts``, grant ``eligibility``. A bare word match would fail on all of them, so these fail only in a collection-scoped
-  context:
+  session ``aliases``, request ``contacts``, grant ``eligibility``. A bare word match would fail on all of them,
+  so these fail only in a collection-scoped context:
   1. qualified by the collection: ``aid_sources.incentive``, ``aid_grantors.aliases``, ...;
   2. as a quoted key or a ``fields`` list entry (``"aliases"``, ``'pays_after_camp_aid'``, ``"id,aliases"``: the
-     forms a record payload, a ``record.get``, a Go ``GetString`` or a PocketBase read's field list take) within ``WINDOW`` lines of a reference to the collection itself (``aid_grantors``,
-     ``AID_GRANTORS``, Go's ``colAidGrantors``), which is where a payload for that collection is built;
+     forms a record payload, a ``record.get``, a Go ``GetString`` or a PocketBase read's field list take) within
+     ``WINDOW`` lines of a reference to the collection itself (``aid_grantors``, ``AID_GRANTORS``, Go's
+     ``colAidGrantors``), which is where a payload for that collection is built;
   3. in the collection's generated PocketBase record type (``AidGrantorsRecord`` in pocketbase-types.ts), which
      must hold none of the dropped fields at all.
 

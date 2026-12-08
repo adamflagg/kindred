@@ -4,8 +4,8 @@
 
 Run it against the PocketBase backup taken before the deploy (owner or prod agent). The backup is a .zip: extract
 its ``data.db`` first and pass that file. Write the JSON beside the backup, never inside a repo tree: it holds funder
-contacts and line descriptions. It opens the SQLite file read-only and writes the values of the columns ``1500000263_aid_who_pays_drop_legacy.js`` removes, keyed by each
-record's natural key:
+contacts and line descriptions. It opens the SQLite file read-only and writes the values of the columns
+``1500000263_aid_who_pays_drop_legacy.js`` removes, keyed by each record's natural key:
 
 - ``aid_sources``, by ``description_key``: source_family, funder_type, counts_as_aid, counts_toward_budget,
   implied_program_families, incentive, grantor_key, classified_by

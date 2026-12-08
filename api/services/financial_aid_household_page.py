@@ -183,7 +183,8 @@ def grant_rows_with_band_flag(
     grants: Iterable[GrantRowOut], rows: Sequence[GridRowOut], register: Iterable[RegisterRow]
 ) -> list[HouseholdGrantRowOut]:
     """Each grant row with in_band: whether the band counted it. Same rule as band_grants_by_request
-    (counts_as_outside over the register row the grant row shows, read by the who-pays rule) and totals (included requests only), so a counted grant on a withdrawn or duplicate request
+    (counts_as_outside over the register row the grant row shows, read by the who-pays rule) and totals (included
+    requests only), so a counted grant on a withdrawn or duplicate request
     reads False. The band takes a grant per request share: a grant split over a live and a withdrawn
     request reads True, and only its live share is in the band. `register` is the rows `grants` was built from."""
     live = {row.request_id for row in rows if included(row)}

@@ -329,7 +329,8 @@ class DevelopmentRepository:
 
     async def outside_credits(self, year: int, payers: PayerIndex) -> list[OutsideCreditRecord]:
         """The season's live outside credits (#55: an outside-only family's camper, when certain): the lines an outside
-        fund pays in `year`, by who pays their effective description (who-pays spec §5). `aid_dollars > 0`: the column keeps CampMinder's sign, so a credit is negative there."""
+        fund pays in `year`, by who pays their effective description (who-pays spec §5). `aid_dollars > 0`: the
+        column keeps CampMinder's sign, so a credit is negative there."""
         return [
             OutsideCreditRecord(
                 household_cm_id=int(p.household_cm_id or 0),
