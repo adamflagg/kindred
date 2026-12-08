@@ -66,6 +66,18 @@ func newBootedSyncApp(t *testing.T) core.App {
 	return app
 }
 
+// deleteByCMIDs deletes each row directly, as an admin delete would. Since OD-08 = (a) the persons
+// and household sweeps retire rather than delete, so the delete-time collision class these cases
+// pin is reached through any other delete; the schema's cascades must still hold for it.
+func deleteByCMIDs(t *testing.T, app core.App, collection string, year int, cmIDs []int) {
+	t.Helper()
+	for _, cmID := range cmIDs {
+		if err := app.Delete(findByCMID(t, app, collection, cmID, year)); err != nil {
+			t.Errorf("delete %s %d: %v", collection, cmID, err)
+		}
+	}
+}
+
 // TestBootedSweepDeletesDoNotCollideOnABlankedUniqueRelation runs every case against one clone of
 // the booted schema, its subtests in sequence. Each case keeps to its own season, so none sees
 // another's rows.
@@ -74,7 +86,7 @@ func TestBootedSweepDeletesDoNotCollideOnABlankedUniqueRelation(t *testing.T) {
 	app := newBootedSyncApp(t)
 
 	// The 10-29 failure itself: two orphaned persons, each with a city row in the same session.
-	t.Run("persons sweep deletes two people who share a session's geo mapping", func(t *testing.T) {
+	t.Run("persons sweep retires, and a delete cascades, two people who share a session's geo mapping", func(t *testing.T) {
 		const year = 2026
 		session := saveRecord(t, app, "camp_sessions", map[string]any{
 			"cm_id": 9400001, "name": "Adult Weekend", "year": year, "session_type": "adult",
@@ -98,19 +110,19 @@ func TestBootedSweepDeletesDoNotCollideOnABlankedUniqueRelation(t *testing.T) {
 		}
 
 		if s.Stats.Errors != 0 {
-			t.Errorf("Stats.Errors = %d, want 0: deleting the second person collided on "+
-				"normalized_mappings' UNIQUE(person, session, category)", s.Stats.Errors)
+			t.Errorf("Stats.Errors = %d, want 0", s.Stats.Errors)
 		}
-		if s.Stats.Deleted != len(gone) {
-			t.Errorf("Stats.Deleted = %d, want %d", s.Stats.Deleted, len(gone))
+		if s.Stats.Deleted != 0 {
+			t.Errorf("Stats.Deleted = %d, want 0: the sweep retires a person (OD-08 = (a))", s.Stats.Deleted)
 		}
 		for _, cmID := range gone {
-			if existsByCMID(t, app, "persons", cmID, year) {
-				t.Errorf("person %d survived the sweep", cmID)
+			if findByCMID(t, app, "persons", cmID, year).GetDateTime(retiredAtField).IsZero() {
+				t.Errorf("person %d was not retired", cmID)
 			}
 		}
-		if n := countRows(t, app, "normalized_mappings", fmt.Sprintf("year = %d", year)); n != 0 {
-			t.Errorf("%d normalized_mappings rows left for %d, want 0: a mapping goes with its person", n, year)
+		// A retire is a save: no delete cascade fires, so the mappings stay with the kept person.
+		if n := countRows(t, app, "normalized_mappings", fmt.Sprintf("year = %d", year)); n != len(gone) {
+			t.Errorf("%d normalized_mappings rows left for %d after the retire, want %d", n, year, len(gone))
 		}
 
 		// The run's verdict, from the one place that weighs it. Before the fix this read
@@ -120,10 +132,17 @@ func TestBootedSweepDeletesDoNotCollideOnABlankedUniqueRelation(t *testing.T) {
 		if completed.Status != statusSuccess {
 			t.Errorf("run status = %q (%q), want %q", completed.Status, completed.Error, statusSuccess)
 		}
+
+		// Deleting both people still cascades, rather than blanking two rows into
+		// UNIQUE(person, session, category).
+		deleteByCMIDs(t, app, "persons", year, gone)
+		if n := countRows(t, app, "normalized_mappings", fmt.Sprintf("year = %d", year)); n != 0 {
+			t.Errorf("%d normalized_mappings rows left for %d, want 0: a mapping goes with its person", n, year)
+		}
 	})
 
 	// The household half of the same pass: two orphaned households answering the same field.
-	t.Run("household sweep deletes two households that answer the same custom field", func(t *testing.T) {
+	t.Run("household sweep retires, and a delete cascades, two households that answer the same custom field", func(t *testing.T) {
 		const year = 2025
 		def := saveRecord(t, app, "custom_field_defs", map[string]any{
 			"cm_id": 9400201, "name": "HH-Test Field", "partition": "Family",
@@ -142,14 +161,21 @@ func TestBootedSweepDeletesDoNotCollideOnABlankedUniqueRelation(t *testing.T) {
 		}
 
 		if s.Stats.Errors != 0 {
-			t.Errorf("Stats.Errors = %d, want 0: deleting the second household collided on "+
-				"household_custom_values' UNIQUE(year, household, field_definition)", s.Stats.Errors)
+			t.Errorf("Stats.Errors = %d, want 0", s.Stats.Errors)
 		}
 		for _, cmID := range gone {
-			if existsByCMID(t, app, "households", cmID, year) {
-				t.Errorf("household %d survived the sweep", cmID)
+			if findByCMID(t, app, "households", cmID, year).GetDateTime(retiredAtField).IsZero() {
+				t.Errorf("household %d was not retired", cmID)
 			}
 		}
+		// A retire is a save: the custom values stay with the kept household.
+		if n := countRows(t, app, "household_custom_values", fmt.Sprintf("year = %d", year)); n != len(gone) {
+			t.Errorf("%d household_custom_values rows left for %d after the retire, want %d", n, year, len(gone))
+		}
+
+		// Deleting both households still cascades, rather than blanking two rows into
+		// UNIQUE(year, household, field_definition).
+		deleteByCMIDs(t, app, "households", year, gone)
 		if n := countRows(t, app, "household_custom_values", fmt.Sprintf("year = %d", year)); n != 0 {
 			t.Errorf("%d household_custom_values rows left for %d, want 0: a value goes with its household", n, year)
 		}
@@ -193,7 +219,7 @@ func TestBootedSweepDeletesDoNotCollideOnABlankedUniqueRelation(t *testing.T) {
 	// CampMinder. bunk_assignments_draft is UNIQUE(year, session, person, scenario), so blanking
 	// the first draft's person and then the second's lands both on (year, session, '', scenario)
 	// and fails the second person's delete. Cascading takes the drafts with the people instead.
-	t.Run("persons sweep deletes two campers placed in the same scenario", func(t *testing.T) {
+	t.Run("persons sweep retires, and a delete cascades, two campers placed in the same scenario", func(t *testing.T) {
 		const year = 2023
 		session := saveRecord(t, app, "camp_sessions", map[string]any{
 			"cm_id": 9400601, "name": "Session 2", "year": year, "session_type": "main",
@@ -219,19 +245,62 @@ func TestBootedSweepDeletesDoNotCollideOnABlankedUniqueRelation(t *testing.T) {
 		}
 
 		if s.Stats.Errors != 0 {
-			t.Errorf("Stats.Errors = %d, want 0: deleting the second camper collided on "+
-				"bunk_assignments_draft's UNIQUE(year, session, person, scenario)", s.Stats.Errors)
+			t.Errorf("Stats.Errors = %d, want 0", s.Stats.Errors)
 		}
 		for _, cmID := range gone {
-			if existsByCMID(t, app, "persons", cmID, year) {
-				t.Errorf("person %d survived the sweep", cmID)
+			if findByCMID(t, app, "persons", cmID, year).GetDateTime(retiredAtField).IsZero() {
+				t.Errorf("person %d was not retired", cmID)
 			}
 		}
+		// A retire is a save: the draft placements stay with the kept campers.
+		if n := countRows(t, app, "bunk_assignments_draft", fmt.Sprintf("year = %d", year)); n != len(gone) {
+			t.Errorf("%d bunk_assignments_draft rows left for %d after the retire, want %d", n, year, len(gone))
+		}
+
+		// Deleting both campers still cascades, rather than blanking two drafts into
+		// UNIQUE(year, session, person, scenario).
+		deleteByCMIDs(t, app, "persons", year, gone)
 		if n := countRows(t, app, "bunk_assignments_draft", fmt.Sprintf("year = %d", year)); n != 0 {
 			t.Errorf("%d bunk_assignments_draft rows left for %d, want 0: a draft placement goes with its camper", n, year)
 		}
 		if n := countRows(t, app, "saved_scenarios", fmt.Sprintf("year = %d", year)); n != 1 {
 			t.Errorf("%d saved_scenarios left for %d, want 1: the scenario itself stays", n, year)
+		}
+	})
+
+	// OD-08 = (a) on the real schema: of two dropped sessions, the one an attendee and a saved
+	// scenario point at is retired (the reference check walks every real relation and listed
+	// CampMinder-id field without error), and the draft nothing points at is deleted.
+	t.Run("sessions sweep retires a referenced session and deletes a draft", func(t *testing.T) {
+		const year = 2022
+		kept := saveRecord(t, app, "camp_sessions", map[string]any{
+			"cm_id": 9400801, "name": "Session 3", "year": year, "session_type": "main",
+			"start_date": "2022-06-20 00:00:00.000Z", "end_date": "2022-07-10 00:00:00.000Z",
+		})
+		saveRecord(t, app, "camp_sessions", map[string]any{
+			"cm_id": 9400802, "name": "Session 4", "year": year, "session_type": "main",
+			"start_date": "2022-07-12 00:00:00.000Z", "end_date": "2022-08-01 00:00:00.000Z",
+		})
+		pid := saveRecord(t, app, "persons", map[string]any{
+			"cm_id": 9400901, "first_name": "Noah", "last_name": "Garcia", "year": year,
+		})
+		saveRecord(t, app, "attendees", map[string]any{
+			"person": pid, "person_id": 9400901, "session": kept, "year": year, "status_id": 2,
+		})
+		saveRecord(t, app, "saved_scenarios", map[string]any{"name": "Draft", "session": kept, "year": year})
+
+		s := sweepSessions(t, app, year)
+		if s.Stats.Errors != 0 {
+			t.Errorf("Stats.Errors = %d, want 0", s.Stats.Errors)
+		}
+		if findByCMID(t, app, "camp_sessions", 9400801, year).GetDateTime(retiredAtField).IsZero() {
+			t.Error("the referenced session was not retired")
+		}
+		if existsByCMID(t, app, "camp_sessions", 9400802, year) {
+			t.Error("the unreferenced draft session survived the sweep")
+		}
+		if n := countRows(t, app, "attendees", fmt.Sprintf("year = %d", year)); n != 1 {
+			t.Errorf("%d attendees left for %d, want 1: a retire keeps the enrollment", n, year)
 		}
 	})
 
