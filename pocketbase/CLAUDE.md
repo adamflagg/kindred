@@ -59,6 +59,8 @@ uv run python -m scripts.setup.synthetic.migrate_fixture   # builds PocketBase f
 
 and commit `tests/fixtures/synthetic_pb/data.db.gz` and `MANIFEST.json` with it. **Two migration PRs in flight both rewrite the binary `.gz`**: the second to merge must rebase and re-run the script, never hand-merge the binary.
 
+**Consolidating a table's migrations needs no fixture refresh, provided the merged CREATE keeps its exact filename** (the consolidate-migrations invariant). The fixture already lists that name, so the pin passes and `migrate up` skips it, as prod does. Rows for the deleted absorbed files linger in the fixture until the next refresh, where `migrate_fixture.py` runs `migrate history-sync`, the same step prod runs on boot. If the pin flags a CREATE filename after a consolidation, the file was renamed: restore the name. Do not refresh, since `migrate up` would fail with a table-already-exists error, exactly as prod's boot would.
+
 ### History-sync (why consolidation is safe)
 
 `main.go` registers an `OnServe` hook that runs `migrate history-sync` on every server boot. It reconciles prod's `_migrations` table against the on-disk file list automatically — no per-round helper migrations needed when consolidating. Skill: `consolidate-migrations`.

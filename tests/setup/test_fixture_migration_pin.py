@@ -60,6 +60,12 @@ def test_pending_ignores_non_js_files_on_disk(tmp_path):
     assert migrate_fixture.pending_migrations(db, disk) == ["1_a.js"]
 
 
+def test_pending_ignores_gitignored_local_only_migrations(tmp_path):
+    db = _db_with_applied(tmp_path, [])
+    disk = _migration_dir(tmp_path, ["1_a.js", "1796756854_updated_users.js"])
+    assert migrate_fixture.pending_migrations(db, disk) == ["1_a.js"]
+
+
 def test_pending_is_sorted_by_filename(tmp_path):
     db = _db_with_applied(tmp_path, [])
     disk = _migration_dir(tmp_path, ["20_b.js", "3_a.js"])
@@ -71,6 +77,12 @@ def test_failure_message_lists_missing_migrations_and_the_refresh_command():
     assert "3_c.js" in msg
     assert "4_d.js" in msg
     assert "uv run python -m scripts.setup.synthetic.migrate_fixture" in msg
+
+
+def test_failure_message_tells_a_consolidation_author_to_keep_the_create_filename():
+    msg = migrate_fixture.refresh_message(["3_c.js"])
+    assert "consolidat" in msg
+    assert "exact filename" in msg
 
 
 def test_fixture_has_applied_every_migration_on_disk(tmp_path):

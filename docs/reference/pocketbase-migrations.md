@@ -293,6 +293,8 @@ uv run python -m scripts.setup.synthetic.migrate_fixture   # needs Go; builds Po
 
 Commit the rewritten `data.db.gz` and `MANIFEST.json`. **Two parallel migration PRs both rewrite the binary**: the second must rebase, then re-run the script. Never hand-merge the `.gz`. Pass `--pocketbase <binary>` to skip the build.
 
+**After a consolidation:** the merged CREATE keeps its original filename, so the fixture already lists it and the pin passes with no refresh. The script also runs `migrate history-sync` after `migrate up`, which drops `_migrations` rows for deleted files just as prod's boot hook does. A pin failure naming a CREATE file after a consolidation means it was renamed; restore the name rather than refreshing. Likewise, if you renumber a migration after refreshing the fixture, restore the fixture from `main` (`git checkout origin/main -- tests/fixtures/synthetic_pb`) before re-running the script, or `migrate up` sees the renamed file as new (`migrate up` would fail on the existing table, as prod's boot would).
+
 ## Migration Consolidation
 
 When `pb_migrations/` accumulates many modify-migrations for the same table, run the `consolidate-migrations` skill (tracked in this repo at `.claude/skills/consolidate-migrations/`) to fold them into the table's original CREATE migration. Each round is empirically verified by spinning up two scratch DBs (one with the proposed merged set, one with the current set) and diffing their `_collections` schemas — the merge is rejected if it would change the table's shape.
