@@ -1588,6 +1588,25 @@ jobs:
           fi
         done
 
+    # Other pocketbase tests that apply the whole migration chain through
+    # newMigratedTestApp carry `//go:build !race` for the same reason as the rule
+    # probes above, so the -race shards never build them either. This step is
+    # the only place CI runs them; tests/unit/scripts/test_ci_path_filters.py
+    # fails if a `!race` test is named by no non-race step.
+    - name: Migrated-schema tests (no race detector)
+      working-directory: ./pocketbase
+      run: |
+        set -o pipefail
+        TESTS="TestMirrorTextCapsHoldTheLongestMeasuredAnswer TestMirrorTextCapsCoverEverySiblingColumn TestMirrorTextCapsMigrationNeverLowersACapAndReRunsClean"
+        go test -count=1 . -run "^($(echo "$TESTS" | tr ' ' '|'))\$" -v 2>&1 \
+          | tee "$RUNNER_TEMP/migrated-schema.log"
+        for t in $TESTS; do
+          if ! grep -q "^--- PASS: $t (" "$RUNNER_TEMP/migrated-schema.log"; then
+            echo "::error::$t did not run to PASS (renamed, filtered out, or skipped) -- this step asserted nothing"
+            exit 1
+          fi
+        done
+
     - name: Grain declaration index agreement (kindred#2627)
       working-directory: ./pocketbase
       env:

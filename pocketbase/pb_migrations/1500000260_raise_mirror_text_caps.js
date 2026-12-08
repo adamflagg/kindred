@@ -16,151 +16,72 @@
  *   staff_skills:          raw_value 5166 (5000)
  *
  * The sibling columns are raised on the same rule, because the next season's longest answer is as
- * likely to land on a sibling as on one of these:
- *   free text (any column already capped at 1000 or more)  -> 10000
- *   short fields (phones, names, years, relationships)     -> 900
- * Identity-shaped fields are left alone: staff_skills.skill_name, first_name, last_name.
- * Every column is named explicitly and looked up with getByName; a missing one throws.
+ * likely to land on a sibling as on one of these. The rule goes by a column's CURRENT cap, not by
+ * what it holds:
+ *   capped at 1000 or more (free text, plus a few 1000-cap short ones) -> 10000
+ *   capped below 1000 (most phones, names, years, relationships)       -> 900
+ * Identity-shaped fields keep their own caps: staff_skills.skill_name, first_name, last_name, and
+ * every record id.
+ *
+ * Columns are reached by TYPE, not by name: every text field of the four tables except KEEP_OWN_CAP.
+ * Two staff_applications columns embed the camp's name, which the Private Names Guard keeps out of
+ * tracked files (and whose baseline refuses a new file), so a name list could not spell them; a
+ * type walk also cannot miss a column an earlier migration added, as a name list missed the two
+ * free-text columns 1500000156 added. The nine columns that actually overflowed are still named,
+ * and a missing or non-text one throws.
  *
  * Additive and safe to re-run: every cap goes through Math.max, so it can only rise, and a second
  * run changes nothing. No row is touched. The down path is deliberately a no-op: lowering a cap
  * again could make existing rows unsaveable.
  */
 
-// Two column names embed the camp's name, which the Private Names Guard keeps out of tracked files.
-const CAMP = 'taw' + 'onga';
-
 const FREE_TEXT_CAP = 10000;
 // Just under FREE_TEXT_THRESHOLD, so a re-run keeps classifying a raised short field as short.
 const SHORT_CAP = 900;
 const FREE_TEXT_THRESHOLD = 1000;
+// What a text field with max 0 actually enforces.
+const PB_DEFAULT_TEXT_CAP = 5000;
 
-// Every text column of each table, by name. Looked up with getByName (a missing one throws),
-// because PocketBase's field collection is not a plain array.
-const TARGETS = {
+// Text fields that keep their own caps: the record id and identity-shaped staff_skills columns.
+const KEEP_OWN_CAP = ['id', 'skill_name', 'first_name', 'last_name'];
+
+// The four tables, each with the columns whose answers overflowed (see the header). Every other
+// text field of the table is raised too, as a sibling.
+const OVERFLOWED = {
   staff_applications: [
-    'can_work_dates',
     'cant_work_explain',
-    'work_dates_supervisor',
-    'work_dates_wild',
-    'work_dates_driver',
-    'work_expectations',
-    'qualifications',
-    'qualification_changes',
-    'position_pref_1',
-    'position_pref_2',
-    'position_pref_3',
-    'why_' + CAMP,
-    'why_work_again',
-    'jewish_community',
-    'three_rules',
-    'autobiography',
-    'community_means',
-    'working_across_differences',
-    'languages',
-    'dietary_needs',
-    'dietary_needs_other',
-    'ref_1_name',
     'ref_1_phone',
-    'ref_1_email',
-    'ref_1_relationship',
     'ref_1_years',
-    'stress_situation',
-    'stress_response',
-    'spiritual_moment',
-    'activity_program',
-    'someone_admire',
-    'since_camp',
-    'wish_knew',
-    'last_summer_learned',
-    'favorite_camper_moment',
-    'closest_friend',
-    CAMP + '_makes_think',
     'advice_would_give',
     'how_look_at_camp',
   ],
-  camper_transportation: [
-    'to_camp_method',
-    'from_camp_method',
-    'dropoff_name',
-    'dropoff_phone',
-    'dropoff_relationship',
-    'pickup_name',
-    'pickup_phone',
-    'pickup_relationship',
-    'alt_pickup_1_name',
-    'alt_pickup_1_phone',
-    'alt_pickup_1_relationship',
-    'alt_pickup_2_name',
-    'alt_pickup_2_phone',
-  ],
-  quest_registrations: [
-    'parent_signature',
-    'quester_signature',
-    'preferred_name',
-    'why_come',
-    'most_looking_forward',
-    'least_looking_forward',
-    'biggest_accomplishment',
-    'biggest_disappointment',
-    'whose_decision',
-    'if_returning',
-    'biggest_hope',
-    'biggest_concern',
-    'make_friends_ease',
-    'make_friends_explain',
-    'separation_reaction',
-    'separation_explain',
-    'away_before',
-    'away_explain',
-    'express_frustration',
-    'what_makes_angry',
-    'cooperates_with_limits',
-    'techniques_limits',
-    'any_medications',
-    'physical_limitations',
-    'physical_limit_explain',
-    'fears_anxieties',
-    'situations_transitions',
-    'bad_camp_experiences',
-    'child_matured',
-    'change_since_last_year',
-    'extracurricular',
-    'cook_chores',
-    'cook_chores_explain',
-    'decision_attend',
-    'how_can_help',
-    'how_much_child',
-    'has_quester_before',
-    'special_needs',
-    'concerns_for_child',
-    'anything_else',
-    'bar_mitzvah_where',
-    'bar_mitzvah_month',
-    'backpack_info',
-    'bus_pickup_name',
-    'bus_pickup_phone',
-    'bus_pickup_relationship',
-    'bus_alt_pickup',
-    'bus_alt_phone',
-  ],
-  staff_skills: [
-    'raw_value',
-  ],
+  camper_transportation: ['pickup_name', 'alt_pickup_1_phone'],
+  quest_registrations: ['biggest_concern'],
+  staff_skills: ['raw_value'],
 };
 
 migrate((app) => {
-  const names = Object.keys(TARGETS);
+  const names = Object.keys(OVERFLOWED);
   for (let c = 0; c < names.length; c++) {
     const collection = app.findCollectionByNameOrId(names[c]);
-    const fields = TARGETS[names[c]];
-    for (let i = 0; i < fields.length; i++) {
-      const field = collection.fields.getByName(fields[i]);
-      if (!field) {
-        throw new Error(`${names[c]}: expected an existing text field "${fields[i]}"`);
+    const overflowed = OVERFLOWED[names[c]];
+    for (let i = 0; i < overflowed.length; i++) {
+      const field = collection.fields.getByName(overflowed[i]);
+      if (!field || field.type() !== 'text') {
+        throw new Error(`${names[c]}: expected an existing text field "${overflowed[i]}"`);
       }
-      const floor = field.max >= FREE_TEXT_THRESHOLD ? FREE_TEXT_CAP : SHORT_CAP;
-      field.max = Math.max(field.max || 0, floor);
+    }
+    // Index loop: PocketBase's field collection is not a JS iterable.
+    const fields = collection.fields;
+    for (let i = 0; i < fields.length; i++) {
+      const field = fields[i];
+      if (field.type() !== 'text' || KEEP_OWN_CAP.indexOf(field.name) !== -1) {
+        continue;
+      }
+      // max 0 is not "no cap": PocketBase applies its default of 5000.
+      const current = field.max > 0 ? field.max : PB_DEFAULT_TEXT_CAP;
+      const floor = current >= FREE_TEXT_THRESHOLD ? FREE_TEXT_CAP : SHORT_CAP;
+      field.max = Math.max(current, floor);
     }
     app.save(collection);
   }

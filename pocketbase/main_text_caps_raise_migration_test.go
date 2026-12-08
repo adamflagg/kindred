@@ -1,7 +1,11 @@
 package main
 
 import (
+	"encoding/json"
+	"errors"
+	"io/fs"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -9,11 +13,9 @@ import (
 // Past-season answers longer than their mirror column's cap made PocketBase refuse the whole
 // record, so 22 records across 2018-2025 failed on every re-read and marked that season's sync job
 // failed. 1500000260 raises those caps and their sibling columns. Each value below is the longest
-// answer measured in the 2026-10-16 production snapshot (read-only, 2018-2027); the test writes a
-// value of exactly that length through the migrated field's own validator.
-//
-// Applied through newMigratedTestApp, the real migration chain, because the point is what the
-// production schema holds after every migration has run.
+// answer measured in the 2026-10-16 production snapshot (read-only, 2018-2027).
+// main_text_caps_raise_schema_test.go writes a value of exactly that length through each migrated
+// field's own validator, on the real migration chain (newMigratedTestApp).
 const textCapsMigration = "pb_migrations/1500000260_raise_mirror_text_caps.js"
 
 var measuredAnswerLengths = map[string]map[string]int{
@@ -34,16 +36,48 @@ var measuredAnswerLengths = map[string]map[string]int{
 	"staff_skills": {"raw_value": 5166},
 }
 
-func TestMirrorTextCapsMigrationNeverLowersACap(t *testing.T) {
+// That the migration never lowers a cap and re-runs clean is asserted against the engine by
+// TestMirrorTextCapsMigrationNeverLowersACapAndReRunsClean; this only guards the syntax trap.
+func TestMirrorTextCapsMigrationUsesNoOptionsWrapper(t *testing.T) {
 	raw, err := os.ReadFile(textCapsMigration)
 	if err != nil {
 		t.Fatal(err)
 	}
-	up := string(raw)
-	if strings.Contains(up, "options:") {
+	if strings.Contains(string(raw), "options:") {
 		t.Error("uses an options wrapper, which PocketBase v0.23 ignores silently")
 	}
-	if !strings.Contains(up, "Math.max(") {
-		t.Error("must raise through Math.max so it can never lower a cap or fail on re-run")
+}
+
+// Two staff_applications columns embed the camp's short name, which the Private Names Guard keeps
+// out of tracked files and whose baseline refuses a new file. The migration reaches every column by
+// type instead of by name, so it never spells them, not even split across string literals (the
+// guard cannot see 'ab' + 'cd'; this test can). The name comes from the private branding config,
+// so the check runs only where that file is present.
+func TestMirrorTextCapsMigrationNeverSpellsTheCampName(t *testing.T) {
+	raw, err := os.ReadFile("../config/branding.local.json")
+	if errors.Is(err, fs.ErrNotExist) {
+		t.Skip("config/branding.local.json absent (CI has no private config)")
+	}
+	if err != nil {
+		t.Fatalf("read config/branding.local.json: %v", err)
+	}
+	var branding struct {
+		CampNameShort string `json:"camp_name_short"`
+	}
+	if err = json.Unmarshal(raw, &branding); err != nil {
+		t.Skipf("config/branding.local.json is not JSON: %v", err)
+	}
+	name := strings.ToLower(strings.TrimSpace(branding.CampNameShort))
+	if name == "" {
+		t.Skip("config/branding.local.json names no camp")
+	}
+	src, err := os.ReadFile(textCapsMigration)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Join adjacent string literals: drop quotes, plus signs and whitespace.
+	joined := regexp.MustCompile(`['"\x60+\s]`).ReplaceAllString(strings.ToLower(string(src)), "")
+	if strings.Contains(joined, name) {
+		t.Errorf("the migration spells the camp's short name (%d letters), even if split across literals", len(name))
 	}
 }
