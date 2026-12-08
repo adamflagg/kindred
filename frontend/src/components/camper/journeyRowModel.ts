@@ -38,6 +38,8 @@ export interface JourneyRow {
   status: JourneyRowStatus | undefined
   /** The "Now" badge — the first current-year row, when it is enrolled. */
   showNow: boolean
+  /** The session's stamp when CampMinder no longer returns it (OD-08): the row wears `RetiredMark`. */
+  sessionRetiredAt?: string | undefined
 }
 
 /** The status letter for an attendee status, or `undefined` when enrolled. */
@@ -80,6 +82,9 @@ export function journeyRowsFromHistory(
       cabinRecorded: status ? undefined : record.bunkNameRecorded,
       status,
       showNow: isCurrentYear && showYear && !status,
+      ...(record.sessionRetiredAt !== undefined
+        ? { sessionRetiredAt: record.sessionRetiredAt }
+        : {}),
     }
   })
 }

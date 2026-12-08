@@ -2944,3 +2944,46 @@ describe('CamperDetailsPanel — the Note section comes first (board notes)', ()
     )
   })
 })
+
+// PERSON-RETIRE (owner ruling OD-08 = a, "the mix"; mock retire-looks, camper detail B): the panel's header is where
+// staff READ who this is, so a person CampMinder no longer returns is marked under the name, and the footer's
+// CampMinder button, whose page no longer exists, becomes a plain "Not in CampMinder" label.
+describe('CamperDetailsPanel for a person CampMinder no longer returns (OD-08)', () => {
+  const RETIRED_EMMA = { ...EMMA, retired_at: '2026-11-03 18:00:00.000Z' }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockLockGroupContext.isActionBarVisible = false
+    mockGetFullListPersons.mockResolvedValue([RETIRED_EMMA])
+    mockGetFullListAttendees.mockResolvedValue([EMMA_ATTENDEE])
+    mockGetFullListBunkAssignments.mockResolvedValue([])
+    mockGetFullListBunkRequests.mockResolvedValue([])
+    mockGetListPersons.mockResolvedValue({ items: [RETIRED_EMMA], totalItems: 1 })
+    mockGetListOriginalBunkRequests.mockResolvedValue({ items: [], totalItems: 0 })
+    mockUseCamperJourney.mockReturnValue(journeyWith([]))
+  })
+
+  it('marks the slide-in header and swaps the CampMinder button for a label', async () => {
+    render(<CamperDetailsPanel camperId="100" onClose={vi.fn()} />)
+    const mark = await screen.findByTestId('retired-mark')
+    expect(mark).toHaveTextContent('No longer in CampMinder since Nov 3, 2026')
+    expect(screen.getByText('Not in CampMinder')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /CampMinder/ })).toBeNull()
+  })
+
+  it('marks the embedded header too', async () => {
+    render(<CamperDetailsPanel camperId="100" onClose={vi.fn()} embedded />)
+    expect(await screen.findByTestId('retired-mark')).toHaveTextContent(
+      'No longer in CampMinder since Nov 3, 2026'
+    )
+  })
+
+  it('shows no mark, and the CampMinder button, for a live person', async () => {
+    mockGetFullListPersons.mockResolvedValue([EMMA])
+    mockGetListPersons.mockResolvedValue({ items: [EMMA], totalItems: 1 })
+    render(<CamperDetailsPanel camperId="100" onClose={vi.fn()} />)
+    await screen.findByRole('heading', { name: /Emma/i })
+    expect(screen.queryByTestId('retired-mark')).toBeNull()
+    expect(screen.getByRole('link', { name: /CampMinder/ })).toBeInTheDocument()
+  })
+})

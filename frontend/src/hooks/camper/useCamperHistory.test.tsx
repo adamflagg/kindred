@@ -490,3 +490,58 @@ describe('useCamperHistory', () => {
     ])
   })
 })
+
+// PERSON-RETIRE (owner ruling OD-08 = a, "the mix"): a current-year row the client builds from a live attendee carries
+// its session's retired_at, so the journey can mark it. An AG row reads as its parent main and takes the parent's.
+describe('useCamperHistory retired sessions (OD-08)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockUseCamperJourney.mockImplementation(() => ({
+      rows: [],
+      currentYearParentRows: [],
+      counts: { summers: 0, familyWeekends: 0, adultWeekends: 0 },
+      isLoading: false,
+      error: null,
+      teenCabinsByWeekend: new Map(),
+      adultCabinsByWeekend: new Map(),
+      familyCabinsByWeekend: new Map(),
+    }))
+    mockFetchParentMainSessions.mockResolvedValue(new Map())
+  })
+
+  it("carries the session's retired_at onto the current-year row", async () => {
+    const camper = currentCamper({ sessionCmId: 600, sessionType: 'embedded', name: 'Session 3b' })
+    ;(camper.expand as unknown as { session: Record<string, unknown> }).session['retired_at'] =
+      '2026-09-14 18:00:00.000Z'
+    const live = currentCamper({ sessionCmId: 500, sessionType: 'main', name: 'Session 2' })
+    const { result } = renderHook(() => useCamperHistory(8000101, YEAR, camper, [camper, live]), {
+      wrapper: createWrapper(),
+    })
+    await waitFor(() => expect(result.current.camperHistory).toHaveLength(2))
+    const byName = new Map(result.current.camperHistory.map((r) => [r.sessionName, r] as const))
+    expect(byName.get('Session 3b')?.sessionRetiredAt).toBe('2026-09-14 18:00:00.000Z')
+    expect(byName.get('Session 2')?.sessionRetiredAt).toBeUndefined()
+  })
+
+  it("an AG row relabelled to its parent takes the parent's stamp", async () => {
+    mockFetchParentMainSessions.mockResolvedValue(
+      new Map([
+        [
+          `${String(YEAR)}:700`,
+          { cm_id: 700, name: 'Session 4', retired_at: '2026-09-14 18:00:00.000Z' },
+        ],
+      ])
+    )
+    const ag = currentCamper({
+      sessionCmId: 701,
+      sessionType: 'ag',
+      parentId: 700,
+      name: 'AG Session 4',
+    })
+    const { result } = renderHook(() => useCamperHistory(8000101, YEAR, ag, [ag]), {
+      wrapper: createWrapper(),
+    })
+    await waitFor(() => expect(result.current.camperHistory[0]?.sessionName).toBe('Session 4'))
+    expect(result.current.camperHistory[0]?.sessionRetiredAt).toBe('2026-09-14 18:00:00.000Z')
+  })
+})

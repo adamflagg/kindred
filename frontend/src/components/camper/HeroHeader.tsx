@@ -5,6 +5,9 @@
 import { Link } from 'react-router'
 import { ArrowLeft, ExternalLink, MapPin, Calendar, Home, TreePine } from 'lucide-react'
 import { CampMinderIcon } from '../icons'
+import { RetiredMark } from '../camperships/kit/RetiredMark'
+import { NOT_IN_CAMPMINDER } from '../camperships/kit/words'
+import { isRetired } from '../../utils/retired'
 import { StatusBadge } from '../StatusBadge'
 import { getAvatarColor, getInitial } from '../../utils/avatarUtils'
 import { formatAge } from '../../utils/age'
@@ -30,6 +33,11 @@ interface HeroHeaderProps {
   journeyCounts: JourneyCounts
   /** True when every current-year enrollment is an adult program — adults have no grade */
   isAdultProgram?: boolean
+  /**
+   * The person's `retired_at` (PERSON-RETIRE, OD-08 "the mix"): set when CampMinder no longer returns them. The hero
+   * then marks them under the name and drops the CampMinder link, whose page no longer exists.
+   */
+  retiredAt?: string | null | undefined
 }
 
 export function HeroHeader({
@@ -42,6 +50,7 @@ export function HeroHeader({
   allSessionNames,
   journeyCounts,
   isAdultProgram,
+  retiredAt,
 }: HeroHeaderProps) {
   const countLabel = journeyCountLabel(journeyCounts)
   // Quest option A (owner ruling 2026-09-23): only used by the
@@ -102,21 +111,32 @@ export function HeroHeader({
               {/* Adults have no grade. */}
               {isAdultProgram || !gradeLabel ? null : ` • ${gradeLabel}`}
             </p>
+            {isRetired(retiredAt) && (
+              <div className="mt-2">
+                <RetiredMark retiredAt={retiredAt} dark />
+              </div>
+            )}
           </div>
 
-          {/* CampMinder button */}
+          {/* CampMinder button; a plain label once CampMinder no longer has the record (OD-08 mock) */}
           <div className="flex-shrink-0">
-            <a
-              href={`https://system.campminder.com/ui/person/Record#${camper.person_cm_id}:${currentYear}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-forest-800 dark:text-forest-900 hover:bg-forest-50 inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold shadow-lg ring-1 ring-white/20 transition-all hover:shadow-xl dark:bg-amber-100 dark:ring-amber-200/50 dark:hover:bg-amber-50"
-            >
-              <CampMinderIcon className="h-5 w-5" />
-              <span className="hidden sm:inline">View in CampMinder</span>
-              <span className="sm:hidden">CampMinder</span>
-              <ExternalLink className="h-4 w-4 opacity-60" />
-            </a>
+            {isRetired(retiredAt) ? (
+              <span className="text-forest-200 inline-flex items-center gap-2 rounded-xl border border-dashed border-white/35 bg-white/12 px-5 py-3 text-sm font-medium">
+                {NOT_IN_CAMPMINDER}
+              </span>
+            ) : (
+              <a
+                href={`https://system.campminder.com/ui/person/Record#${camper.person_cm_id}:${currentYear}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-forest-800 dark:text-forest-900 hover:bg-forest-50 inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold shadow-lg ring-1 ring-white/20 transition-all hover:shadow-xl dark:bg-amber-100 dark:ring-amber-200/50 dark:hover:bg-amber-50"
+              >
+                <CampMinderIcon className="h-5 w-5" />
+                <span className="hidden sm:inline">View in CampMinder</span>
+                <span className="sm:hidden">CampMinder</span>
+                <ExternalLink className="h-4 w-4 opacity-60" />
+              </a>
+            )}
           </div>
         </div>
       </div>

@@ -25,6 +25,7 @@ import { Fragment } from 'react'
 import { Home } from 'lucide-react'
 import { Tooltip } from '../ui/Tooltip'
 import type { JourneyRow } from './journeyRowModel'
+import { RetiredMark } from '../camperships/kit/RetiredMark'
 
 /**
  * The ONE prop that tells the surfaces apart (owner ruling 2026-09-22, late:
@@ -118,6 +119,14 @@ export function JourneyRows({ rows, variant = 'full' }: JourneyRowsProps) {
                 <span className={`text-muted-foreground min-w-0 truncate ${sz.session}`}>
                   {row.session}
                 </span>
+                {/* A session CampMinder no longer returns (OD-08): the row stays, marked. Under the name, not
+                    beside it: this column is as wide as its widest name, so a chip beside one would widen it for
+                    every row. */}
+                {row.sessionRetiredAt !== undefined && (
+                  <span className="min-w-0">
+                    <RetiredMark retiredAt={row.sessionRetiredAt} />
+                  </span>
+                )}
                 {/* Which family weekend it was — the half that tells two
                     numbered weekends apart, and the half CampMinder buries in
                     a 54-character name. Muted and one size down: it qualifies
