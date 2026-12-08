@@ -475,6 +475,22 @@ describe('a household card, trued to the mock (D14, D15)', () => {
     expect(cardContactLine(card)).toBe('Samuel Johnson · 555-0100 · test@example.com')
   })
 
+  it('adds the county after the city, from the billing ZIP, and drops it when there is none', () => {
+    const card = householdCard({ county: 'Riverside County' })
+    expect(cardPlaceLine(card)).toBe('household 1000001 · Riverside, CA · Riverside County')
+    expect(cardPlaceLine(householdCard({ county: null }))).toBe('household 1000001 · Riverside, CA')
+    expect(cardPlaceLine(householdCard({ county: 'Riverside County', city: '' }))).toBe(
+      'household 1000001 · Riverside County'
+    )
+  })
+
+  it('shows the county in the band when one household has no card of its own', () => {
+    const page = { ...PAGE, households: [householdCard({ county: 'Riverside County' })] }
+    expect(bandSubtitle(page)).toBe(
+      'Samuel Johnson · household 1000001 · 555-0100 · Riverside, CA · Riverside County'
+    )
+  })
+
   it('drops a missing field with its separator', () => {
     const bare = householdCard({ adults: [], phone: '', emails: [], city: '' })
     expect(cardPlaceLine(bare)).toBe('household 1000001')

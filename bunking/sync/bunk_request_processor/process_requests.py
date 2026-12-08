@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 from typing import Any, Literal
 
+from api.services.camp_calendar import default_season_year
 from bunking.logging_config import TRACE, get_logger, install_sensitive_query_redaction
 
 # Add parent directories to path
@@ -53,7 +54,7 @@ def load_configuration() -> dict[str, Any]:
         "ai_provider": os.getenv("AI_PROVIDER", "openai"),
         "ai_api_key": os.getenv("AI_API_KEY"),
         "ai_model": os.getenv("AI_MODEL", "gpt-4o-mini"),
-        "year": int(os.getenv("CURRENT_YEAR", "2025")),
+        "year": int(os.environ["CURRENT_YEAR"]) if os.getenv("CURRENT_YEAR") else default_season_year(),
     }
 
     # Validate required configuration

@@ -43,6 +43,38 @@ class TestLoadConfiguration:
         assert config["ai_model"] == "claude-3"
         assert config["year"] == 2026
 
+    def test_year_comes_from_the_configured_season_not_a_hard_coded_one(self):
+        """Owner ruling #131: no hard-coded year fallback. Without CURRENT_YEAR the season is the configured one."""
+        from bunking.sync.bunk_request_processor.process_requests import load_configuration
+
+        base = {"POCKETBASE_ADMIN_EMAIL": "admin@test.com", "POCKETBASE_ADMIN_PASSWORD": "testpass"}
+        with patch.dict(os.environ, {**base, "CAMPMINDER_SEASON_ID": "2031"}, clear=True):
+            assert load_configuration()["year"] == 2031
+
+    def test_year_falls_back_to_the_season_rule_never_2025(self):
+        from datetime import UTC, datetime
+
+        from bunking.sync.bunk_request_processor.process_requests import load_configuration
+
+        base = {"POCKETBASE_ADMIN_EMAIL": "admin@test.com", "POCKETBASE_ADMIN_PASSWORD": "testpass"}
+        with (
+            patch.dict(os.environ, base, clear=True),
+            patch("api.services.camp_calendar._utcnow", return_value=datetime(2026, 12, 8, tzinfo=UTC)),
+        ):
+            assert load_configuration()["year"] == 2027  # after the Oct 15 rollover
+
+    def test_an_explicit_current_year_still_wins(self):
+        from bunking.sync.bunk_request_processor.process_requests import load_configuration
+
+        env = {
+            "POCKETBASE_ADMIN_EMAIL": "admin@test.com",
+            "POCKETBASE_ADMIN_PASSWORD": "testpass",
+            "CURRENT_YEAR": "2026",
+            "CAMPMINDER_SEASON_ID": "2031",
+        }
+        with patch.dict(os.environ, env, clear=True):
+            assert load_configuration()["year"] == 2026
+
     def test_load_configuration_missing_required_vars_raises(self):
         """Should raise ValueError when required env vars are missing"""
         from bunking.sync.bunk_request_processor.process_requests import (
@@ -79,7 +111,7 @@ class TestLoadConfiguration:
         assert config["pb_url"] == "http://127.0.0.1:8090"
         assert config["ai_provider"] == "openai"
         assert config["ai_model"] == "gpt-4o-mini"
-        assert config["year"] == 2025
+        # year: no hard-coded default (owner ruling #131); the season tests below cover it
 
     def test_load_configuration_missing_ai_key_logs_warning(self):
         """Should log warning when AI_API_KEY is not set"""

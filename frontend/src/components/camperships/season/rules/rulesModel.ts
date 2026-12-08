@@ -493,7 +493,7 @@ function valueKind(section: ApiAidRulesSection, path: readonly string[]): KeyKin
   return null
 }
 
-const SEVERITY_WORDS: Readonly<Record<string, string>> = { warn: 'Warning', hold: 'Hold' }
+const SEVERITY_WORDS: Readonly<Record<string, string>> = { warn: 'Note', hold: 'Hold' }
 
 /** A key (or a value that is one) in its name: a label from the rules, else words. */
 function nameOf(kind: KeyKind, key: string, names: RulesVocabulary): string {

@@ -103,6 +103,19 @@ describe('HouseholdCards (§6.3 item 2; D32)', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
+  it('shows the county beside the city, and a stale comment no longer says it is not stored', () => {
+    const page = {
+      ...SPLIT_PAGE,
+      households: SPLIT_PAGE.households.map((h, i) =>
+        i === 0 ? { ...h, county: 'Riverside County' } : h
+      ),
+    }
+    render(<HouseholdCards page={page} />)
+    expect(
+      screen.getByText('household 1000001 · Riverside, CA · Riverside County')
+    ).toBeInTheDocument()
+  })
+
   it('draws a card per household, chip first, with its money and its shares', () => {
     render(<HouseholdCards page={SPLIT_PAGE} />)
     const johnson = screen

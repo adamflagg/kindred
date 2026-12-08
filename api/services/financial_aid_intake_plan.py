@@ -441,7 +441,7 @@ def _rekeyed_applications(
     """The season's applications by household after this run's re-keys (the module docstring's first rider: every
     live request on an application the old household no longer needs moves to one household that has none).
 
-    Only live requests decide it (owner ruling 2026-10-16). A withdrawn one rides with its application, its own
+    Only live requests decide it (coordinator call, 2026-10-16). A withdrawn one rides with its application, its own
     move recorded in `riders` (request id -> new household), and stays withdrawn. It can't ride when it names no
     camper, or when its key on the new household is already a request's (the intake key is unique): then the
     application stays where it is, and the move lands on a new application as a partial move does."""
