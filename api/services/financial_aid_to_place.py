@@ -28,7 +28,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Collection, Iterable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from decimal import ROUND_FLOOR, Decimal
 from typing import TYPE_CHECKING, Any, Final, Literal, get_args
@@ -537,9 +537,11 @@ class GrantLineRow:
 @dataclass(frozen=True)
 class SeasonLine:
     """An aid_postings row of the season, whatever its payer and whenever it was last touched, with who pays its
-    description now (aid_sources.payer: a fund's key, ``not_aid`` or ``""`` undecided). D16b reads a family's every
-    line through it: a grant that stops being outside money after the posting day drops out of today's register,
-    and a not-aid line stays synced (who-pays spec §5), so neither the register nor a removal names it."""
+    description now (aid_sources.payer: a fund's key, ``not_aid`` or ``""`` undecided), on which side, and whether
+    that fund gives by request. D16b reads a family's every line through it: a grant that stops being outside money
+    after the posting day drops out of today's register, and a not-aid line stays synced (who-pays spec §5), so
+    neither the register nor a removal names it. Built by the season from the rows its camp lines are picked from
+    (fetch_season_lines), so it costs no read of its own and is as fresh as the cached season."""
 
     transaction_cm_id: int
     household_cm_id: int
@@ -547,6 +549,45 @@ class SeasonLine:
     attributed_person_cm_id: int
     description_key: str
     payer: str
+    side: Side
+    by_request: bool
+
+
+@dataclass(frozen=True)
+class SeasonLines:
+    """The season's lines indexed once per season build: by household, and by every person a line is on (posted,
+    attributed, or a part of a split), each in the season's line order. A tick looks its family up; it never scans
+    the season's every line."""
+
+    by_household: Mapping[int, tuple[SeasonLine, ...]] = field(default_factory=dict)
+    by_person: Mapping[int, tuple[SeasonLine, ...]] = field(default_factory=dict)
+
+    def of(self, households: Iterable[int], people: Iterable[int]) -> list[SeasonLine]:
+        """The lines on any of `households` or `people`, each once, in the season's order."""
+        found = {
+            id(line): line
+            for line in (
+                *(line for h in households for line in self.by_household.get(h, ())),
+                *(line for p in people for line in self.by_person.get(p, ())),
+            )
+        }
+        return list(found.values())
+
+
+def season_line_index(lines: Iterable[SeasonLine], splits: Mapping[int, tuple[SplitPart, ...]]) -> SeasonLines:
+    """Index the season's lines by household and by person, once (the season build calls it)."""
+    by_household: dict[int, list[SeasonLine]] = defaultdict(list)
+    by_person: dict[int, list[SeasonLine]] = defaultdict(list)
+    for line in lines:
+        by_household[line.household_cm_id].append(line)
+        persons = {line.person_cm_id, line.attributed_person_cm_id}
+        persons |= {part.person_cm_id for part in splits.get(line.transaction_cm_id, ())}
+        for person in sorted(persons - {0}):
+            by_person[person].append(line)
+    return SeasonLines(
+        {h: tuple(found) for h, found in by_household.items()},
+        {p: tuple(found) for p, found in by_person.items()},
+    )
 
 
 @dataclass(frozen=True)
@@ -577,7 +618,6 @@ class SinceRecords:
     grant_lines: tuple[GrantLineRow, ...] = ()
     links: tuple[LinkRow, ...] = ()
     removals: tuple[SyncRemoval, ...] = ()
-    lines: tuple[SeasonLine, ...] = ()  # every aid_postings line of the season, touched or not
 
 
 # sync_runs keeps 90 days (pocketbase/sync/sync_runs.go SyncRunRetentionDays); a day's margin, so a posting near
@@ -762,11 +802,8 @@ def _grant_moments(
     # Every family line of the season, whatever its register membership or touched time (scan fix 1, #3436): a grant
     # ruled not aid, undecided again or moved to the camp side after the posting day has left today's register and
     # stays synced, so only its description's decided_at and its fund's season terms' changed_at can say it moved.
-    family_lines = [
-        line
-        for line in since.records.lines
-        if line.household_cm_id in households or ({line.person_cm_id, line.attributed_person_cm_id} & people)
-    ]
+    # Looked up in the cached season's index (fix round 1, I2/I3): no postings read, no scan of the season's lines.
+    family_lines = season.season_lines.of(households, people)
     sources |= {line.description_key for line in family_lines if line.description_key}
     funds = grantors | {line.payer for line in family_lines if line.payer not in (NOT_AID, UNDECIDED)}
     moments: list[datetime] = []

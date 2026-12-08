@@ -27,7 +27,8 @@ from api.services.financial_aid_decisions_repository import (
 from api.services.financial_aid_decisions_service import FinancialAidDecisionsService
 from api.services.financial_aid_grants_register import Placement, RegisterRow
 from api.services.financial_aid_intake_types import UNKNOWN_EQUITY
-from api.services.financial_aid_reconciliation import confirmation
+from api.services.financial_aid_reconciliation import SplitPart, confirmation
+from api.services.financial_aid_to_place import SeasonLine
 from tests.unit.api.services.decisions_fakes import (
     ACTOR,
     OWN_AID,
@@ -174,6 +175,44 @@ async def test_camp_lines_are_the_camp_side() -> None:
     assert [ln.transaction_cm_id for ln in lines] == [9001, 9004, 9007]
     postings_filters = [f for c, f in pb.calls if c == "aid_postings"]
     assert postings_filters == [f"year = {YEAR}"]  # one season load, every line, never filtered by a stamped copy
+
+
+@pytest.mark.asyncio
+async def test_the_season_keeps_every_line_slim_from_the_camp_lines_own_read() -> None:
+    """Scan fix r1 (I2, #3436): the season build already loads every line of the season to pick its camp lines; the
+    same rows give each line's slim record (who it is on, its description, who pays it and on which side), so To
+    place's changed-since check reads no postings of its own. One season load, every line, camp or not."""
+    pb = _who_pays_pb()
+    camp, lines = await FinancialAidDecisionsRepository(pb).fetch_season_lines(YEAR)
+    assert [ln.transaction_cm_id for ln in camp] == [9001, 9004, 9007]
+    assert lines == [
+        SeasonLine(9001, 1000001, 0, 0, "camp fa", OWN_AID, "camp", True),
+        SeasonLine(9002, 1000001, 0, 0, "refer a friend", "not_aid", "not_aid", False),
+        SeasonLine(9003, 1000001, 0, 0, "new description", "", "undecided", False),
+        SeasonLine(9004, 1000001, 0, 0, "camp fa", OWN_AID, "camp", True),
+        SeasonLine(9005, 1000001, 0, 0, "summer program grant", "community_fund_a", "outside", False),
+        SeasonLine(9006, 1000001, 0, 0, "a description with no source row", "", "undecided", False),
+        SeasonLine(9007, 1000001, 0, 0, "camp fa quest", OWN_AID, "camp", True),
+    ]
+    assert [f for c, f in pb.calls if c == "aid_postings"] == [f"year = {YEAR}"]
+
+
+@pytest.mark.asyncio
+async def test_the_season_indexes_its_lines_by_household_and_by_person_once() -> None:
+    """The cached season holds its lines indexed by household and by every person a line is on (posted, attributed,
+    or a split part), so a tick looks its family's lines up instead of scanning the season's."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    posted = SeasonLine(7001, 1000005, 1000011, 0, "regional grant", "not_aid", "not_aid", False)
+    attributed = SeasonLine(7002, 1000006, 0, 1000011, "regional grant", "not_aid", "not_aid", False)
+    split = SeasonLine(7003, 1000007, 0, 0, "regional grant", "not_aid", "not_aid", False)
+    store.season_lines = [posted, attributed, split]
+    store.splits[7003] = (SplitPart(1000012, 0, "summer", Decimal(100)),)
+    season = await _service(store).season(YEAR)
+    index = season.season_lines
+    assert index.by_household == {1000005: (posted,), 1000006: (attributed,), 1000007: (split,)}
+    assert index.by_person == {1000011: (posted, attributed), 1000012: (split,)}
+    assert store.camp_line_reads == [False]  # the camp lines still come from the one season read
 
 
 @pytest.mark.asyncio

@@ -400,49 +400,55 @@ async def test_a_grant_funds_terms_changed_after_the_posting_day_refuse() -> Non
 # Scan fix 1 (#3436): a grant that stops being outside money after the posting day drops out of today's register,
 # and not-aid lines now stay synced, so no removal moment covers it. Every family line of the season, whatever its
 # register membership or touched time, brings its description's decided_at and its fund's season terms' changed_at.
-_UNTOUCHED = SeasonLine(7001, 1000001, 1000011, 0, "regional grant", "not_aid")
+# Fix round 1 (I2): those lines are the cached season's own (its build already reads every line), looked up by
+# household and person, never a postings read of the changed-since load's.
+_UNTOUCHED = SeasonLine(7001, 1000001, 1000011, 0, "regional grant", "not_aid", "not_aid", False)
+
+
+async def _season_with(*lines: SeasonLine) -> Season:
+    store = _store()
+    store.season_lines = list(lines)
+    return await _season(store=store)
 
 
 @pytest.mark.asyncio
 async def test_a_grant_ruled_not_aid_after_the_posting_day_refuses_though_it_left_the_register() -> None:
-    season = await _season()  # the line is not aid now: today's register no longer holds it
+    season = await _season_with(_UNTOUCHED)  # the line is not aid now: today's register no longer holds it
     decided = Synced("aid_sources", AFTER, key="regional grant")
-    assert _codes(changed_since(season, TICK, _since(synced=(decided,), lines=(_UNTOUCHED,)))) == ["grant"]
+    assert _codes(changed_since(season, TICK, _since(synced=(decided,)))) == ["grant"]
 
 
 @pytest.mark.asyncio
 async def test_a_grant_made_undecided_again_after_the_posting_day_refuses_though_it_left_the_register() -> None:
-    season = await _season()
-    line = replace(_UNTOUCHED, payer="")
+    season = await _season_with(replace(_UNTOUCHED, payer="", side="undecided"))
     decided = Synced("aid_sources", AFTER, key="regional grant")
-    assert _codes(changed_since(season, TICK, _since(synced=(decided,), lines=(line,)))) == ["grant"]
+    assert _codes(changed_since(season, TICK, _since(synced=(decided,)))) == ["grant"]
 
 
 @pytest.mark.asyncio
 async def test_a_grants_fund_moved_to_the_camp_side_after_the_posting_day_refuses() -> None:
     """The fund's season terms flipped to the camp side: the line is camp aid now, out of the register, and its
     description's payer never changed (no decided_at after the cut). Its fund's changed_at is the moment."""
-    season = await _season()
-    line = replace(_UNTOUCHED, payer="regional_fund")
+    line = replace(_UNTOUCHED, payer="regional_fund", side="camp")
     terms = Synced("aid_fund_terms", AFTER, key="regional_fund")
-    assert _codes(changed_since(season, TICK, _since(synced=(terms,), lines=(line,)))) == ["grant"]
+    assert _codes(changed_since(await _season_with(line), TICK, _since(synced=(terms,)))) == ["grant"]
     person_level = replace(line, household_cm_id=1000009, person_cm_id=0, attributed_person_cm_id=1000011)
-    assert _codes(changed_since(season, TICK, _since(synced=(terms,), lines=(person_level,)))) == ["grant"]
+    assert _codes(changed_since(await _season_with(person_level), TICK, _since(synced=(terms,)))) == ["grant"]
 
 
 @pytest.mark.asyncio
 async def test_a_family_line_with_nothing_after_the_posting_day_changes_nothing() -> None:
     """No false positive from the family lines: a decision or terms change by the cut, another family's line, or
     another description's or fund's change after it, says nothing."""
-    season = await _season()
-    line = replace(_UNTOUCHED, payer="regional_fund")
+    line = replace(_UNTOUCHED, payer="regional_fund", side="outside")
+    season = await _season_with(line)
     by_cut = (Synced("aid_sources", CUT, key="regional grant"), Synced("aid_fund_terms", CUT, key="regional_fund"))
-    assert changed_since(season, TICK, _since(synced=by_cut, lines=(line,))) == ()
+    assert changed_since(season, TICK, _since(synced=by_cut)) == ()
     others = (Synced("aid_sources", AFTER, key="another grant"), Synced("aid_fund_terms", AFTER, key="another_fund"))
-    assert changed_since(season, TICK, _since(synced=others, lines=(line,))) == ()
-    elsewhere = replace(line, household_cm_id=1000009, person_cm_id=1000091)
+    assert changed_since(season, TICK, _since(synced=others)) == ()
+    elsewhere = await _season_with(replace(line, household_cm_id=1000009, person_cm_id=1000091))
     after = (Synced("aid_sources", AFTER, key="regional grant"), Synced("aid_fund_terms", AFTER, key="regional_fund"))
-    assert changed_since(season, TICK, _since(synced=after, lines=(elsewhere,))) == ()
+    assert changed_since(elsewhere, TICK, _since(synced=after)) == ()
 
 
 @pytest.mark.asyncio

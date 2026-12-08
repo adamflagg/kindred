@@ -49,7 +49,7 @@ from api.services.financial_aid_ledger_service import parse_pb_datetime
 from api.services.financial_aid_reconciliation import CampLine, LineOverride, SplitPart
 from api.services.financial_aid_requesters import FaContact
 from api.services.financial_aid_rules_service import RulesVersion
-from api.services.financial_aid_to_place import SinceCorrection, SinceLog, SinceRecords
+from api.services.financial_aid_to_place import SeasonLine, SinceCorrection, SinceLog, SinceRecords
 from bunking.financial_aid.change_log import COLLECTION, AidOperationResult, AidWrite, commit_aid_writes
 from bunking.financial_aid.change_replay import LogRow
 from bunking.financial_aid.decisions import DecisionEvent, HoldEvent
@@ -100,6 +100,7 @@ class FakeDecisionsStore:
         self.attendees: list[AttendeeRow] = []  # registered attendees: whose D170 money a line is (d170_person)
         self.additions: list[AdditionRecord] = []  # aid_request_additions rows, retired ones included (D170 reads them)
         self.splits: dict[int, tuple[SplitPart, ...]] = {}  # lines a person split across requests (SP11-rest)
+        self.season_lines: list[SeasonLine] = []  # every aid_postings line of the season, slim (fetch_season_lines)
         self.synced_at: datetime | None = None  # the last successful ledger sync covering YEAR; None = never
         self.cancel_events: list[CancelEvent] = []
         self.enrollments: list[EnrollmentState] = []
@@ -144,7 +145,6 @@ class FakeDecisionsStore:
             ),
             links=self.since.links,
             removals=tuple(r for r in self.since.removals if r.ended > floor),
-            lines=self.since.lines,  # every line of the season, touched or not (as the repository reads them)
         )
 
     async def fetch_applications(self, year: int) -> list[ApplicationRecord]:
@@ -219,6 +219,11 @@ class FakeDecisionsStore:
         if recorded_times:
             return list(self.camp_lines)
         return [replace(line, recorded_at=None, updated_at=None) for line in self.camp_lines]
+
+    async def fetch_season_lines(self, year: int) -> tuple[list[CampLine], list[SeasonLine]]:
+        """As the repository reads them: the camp lines (as fetch_camp_lines, which records the read) and every line
+        of the season, slim, from the same load."""
+        return await self.fetch_camp_lines(year), list(self.season_lines)
 
     async def fetch_line_placements(self, year: int) -> dict[int, Placement]:
         return dict(self.placements)

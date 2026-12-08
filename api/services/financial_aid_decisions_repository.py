@@ -30,6 +30,7 @@ from api.constants.collections import (
     AID_PAYER_SHARES,
     AID_POSTINGS,
     AID_REQUESTS,
+    AID_SOURCES,
     ATTENDEES,
     CAMP_SESSIONS,
     PERSON_CUSTOM_VALUES,
@@ -87,7 +88,7 @@ from api.utils.pb_filters import pb_escape
 from bunking.financial_aid.change_log import COLLECTION as AID_CHANGE_LOG
 from bunking.financial_aid.change_replay import LogRow
 from bunking.financial_aid.decisions import EVENT_KINDS, HOLD_EVENT_KINDS, DecisionEvent, HoldEvent
-from bunking.financial_aid.payer import UNDECIDED, LineMeaning
+from bunking.financial_aid.payer import LineMeaning
 
 # Events that carry no amount: PocketBase stores 0 for an unset number, which must not read as $0.
 _NO_AMOUNT: Final = frozenset({"approve", "refuse", "unpost", "accept", "unaccept"})
@@ -490,6 +491,27 @@ class FinancialAidDecisionsRepository(FinancialAidIntakeRepository):
         fields = f"{_LINE_FIELDS},created,updated" if recorded_times else _LINE_FIELDS
         return [camp_line(row) for row, meaning in await self._season_lines(year, fields) if meaning.side == "camp"]
 
+    async def fetch_season_lines(self, year: int) -> tuple[list[CampLine], list[SeasonLine]]:
+        """The season build's lines from one season load (fix round 1, I2, #3436): its camp lines, as fetch_camp_lines
+        picks them, and every line of the season, camp or not, slim (who it is on, its description, who pays it, on
+        which side), which To place's changed-since check looks a family's lines up in. No read of its own."""
+        rows = await self._season_lines(year, _LINE_FIELDS)
+        camp = [camp_line(row) for row, meaning in rows if meaning.side == "camp"]
+        lines = [
+            SeasonLine(
+                int(row.transaction_cm_id),
+                int(row.household_cm_id or 0),
+                int(row.person_cm_id or 0),
+                int(row.attributed_person_cm_id or 0),
+                effective_source_key(row),
+                meaning.payer,
+                meaning.side,
+                meaning.by_request,
+            )
+            for row, meaning in rows
+        ]
+        return camp, lines
+
     async def fetch_household_links(self, year: int) -> list[Any]:
         """The season's aid_household_links rows (D26), as the 2026 loader reads them (family_household_set)."""
         return await FinancialAidRepository(self.pb).fetch_links(year)
@@ -613,23 +635,19 @@ class FinancialAidDecisionsRepository(FinancialAidIntakeRepository):
                 expand="person",
             ),
             page(CAMP_SESSIONS, f"{season} && {touched}", "cm_id,created,updated"),
-            # Every line of the season, whatever its payer and whenever touched (scan fix 1, #3436): a grant ruled
-            # not aid, made undecided again or moved to the camp side after the posting day leaves today's register
-            # and stays synced untouched, so only its family's every line brings its payer's moments. The lines
-            # touched since the floor (every funder type: a line moved into camp aid is a grant that moved) are
-            # taken from the same rows. One season-wide read, never one per household.
+            # Only the lines touched since the floor: a family's every line, touched or not (scan fix 1, #3436), is
+            # the cached season's own (Season.season_lines, fix round 1), never a season-wide read here.
             page(
                 AID_POSTINGS,
-                season,
+                f"{season} && {touched}",  # every funder type: a line moved into camp aid is a grant that moved
                 "transaction_cm_id,household_cm_id,person_cm_id,attributed_person_cm_id,effective_source_key,"
-                "source_key,created,updated",
+                "created,updated",
             ),
-            # Who pays (who-pays spec §5): every description's payer (the build's shared read, aid_build_reads), and
-            # those decided after the floor (decided_at, never the record's `updated`, which the who-pays migration
-            # and the sync move without deciding anything; payers span seasons); and every fund's terms rows up to
-            # the season, so the row the season reads is told apart from an earlier one it no longer reads
-            # (changed_at: when side, pays-last or program families changed).
-            FinancialAidRepository(self.pb).fetch_sources(),
+            # Who pays (who-pays spec §5): a description's payer decided after the floor (decided_at, never the
+            # record's `updated`, which the who-pays migration and the sync move without deciding anything; payers
+            # span seasons), and every fund's terms rows up to the season, so the row the season reads is told apart
+            # from an earlier one it no longer reads (changed_at: when side, pays-last or program families changed).
+            page(AID_SOURCES, f"decided_at > '{pb_escape(at)}'", "description_key,decided_at"),
             page(AID_FUND_TERMS, f"year <= {int(year)}", "fund_key,year,changed_at"),
             page(AID_HOUSEHOLD_LINKS, season, "household_cm_id,family_key,excluded,created,updated"),
             page(
@@ -682,7 +700,6 @@ class FinancialAidDecisionsRepository(FinancialAidIntakeRepository):
                 _json_object(getattr(row, "after", None)),
             )
 
-        payers = {str(r.description_key): str(getattr(r, "payer", "") or "") for r in sources}
         synced = [
             *(
                 Synced(
@@ -726,35 +743,20 @@ class FinancialAidDecisionsRepository(FinancialAidIntakeRepository):
             ),
             synced=tuple(synced),
             grant_lines=tuple(
-                line
-                for line in (
-                    GrantLineRow(
-                        int(r.transaction_cm_id),
-                        int(r.household_cm_id or 0),
-                        int(r.person_cm_id or 0),
-                        int(r.attributed_person_cm_id or 0),
-                        effective_source_key(r),
-                        parse_pb_datetime(getattr(r, "created", None)),
-                        parse_pb_datetime(getattr(r, "updated", None)),
-                    )
-                    for r in postings
-                )
-                if any(stamp is not None and stamp > floor for stamp in (line.created, line.updated))
-            ),
-            links=tuple(LinkRow(int(r.household_cm_id), str(r.family_key), bool(r.excluded), when(r)) for r in links),
-            removals=tuple(
-                SyncRemoval(str(r.service), ended) for r in runs if (ended := parse_pb_datetime(r.ended)) is not None
-            ),
-            lines=tuple(
-                SeasonLine(
+                GrantLineRow(
                     int(r.transaction_cm_id),
                     int(r.household_cm_id or 0),
                     int(r.person_cm_id or 0),
                     int(r.attributed_person_cm_id or 0),
-                    effective_source_key(r),
-                    payers.get(effective_source_key(r), UNDECIDED),
+                    str(r.effective_source_key or ""),
+                    parse_pb_datetime(getattr(r, "created", None)),
+                    parse_pb_datetime(getattr(r, "updated", None)),
                 )
                 for r in postings
+            ),
+            links=tuple(LinkRow(int(r.household_cm_id), str(r.family_key), bool(r.excluded), when(r)) for r in links),
+            removals=tuple(
+                SyncRemoval(str(r.service), ended) for r in runs if (ended := parse_pb_datetime(r.ended)) is not None
             ),
         )
 
