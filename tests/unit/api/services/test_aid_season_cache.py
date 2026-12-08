@@ -792,6 +792,22 @@ async def test_the_season_sync_scope_is_exactly_what_a_season_build_reads() -> N
     assert set(layer1.AID_SYNC_INPUT_TABLES) <= AID_SEASON_SYNC_TABLES  # a layer-1 clear always clears layer 2
 
 
+@pytest.mark.asyncio
+async def test_a_season_build_reads_fund_terms_and_they_are_year_scoped_not_sync_written() -> None:
+    """The who-pays rule's per-season fund terms (aid_fund_terms) are one of the season build's reads, carried in the
+    cached build like the sources and grantors beside them. They are year-scoped (a write clears only its own season,
+    never SEASON_SPANNING_COLLECTIONS) and no sync writes them (never AID_SEASON_SYNC_TABLES)."""
+    from tests.unit.api.services.pb_recording import RecordingPb
+    from tests.unit.api.services.test_aid_pb_budget import _build_tables
+    from tests.unit.api.services.test_aid_pb_budget import _service as budget_service
+
+    pb = RecordingPb(_build_tables())
+    await budget_service(pb, cached=True).named_season(YEAR)
+    assert pb.count(AID_FUND_TERMS) == 1  # once per season build, never per row
+    assert AID_FUND_TERMS not in SEASON_SPANNING_COLLECTIONS
+    assert AID_FUND_TERMS not in AID_SEASON_SYNC_TABLES
+
+
 @pytest.mark.parametrize("sync_type", SEASON_CLEARING)
 def test_the_scope_predicate_clears_for_every_clearing_job(sync_type: str | None) -> None:
     assert sync_changes_aid_season(sync_type)

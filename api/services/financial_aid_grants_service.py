@@ -50,7 +50,7 @@ from api.schemas.financial_aid_grants import (
     WithdrawIn,
 )
 from api.services.camp_calendar import CAMP_TZ
-from api.services.financial_aid_fund_terms import TermsChange, plan_terms_writes
+from api.services.financial_aid_fund_terms import TermsChange, payer_index_from_records, plan_terms_writes
 from api.services.financial_aid_grants_register import (
     CAMPER_PROGRAM_FAMILIES,
     CamperSuggestion,
@@ -92,7 +92,7 @@ from bunking.financial_aid.change_log import (
     new_record_id,
     race_conflict,
 )
-from bunking.financial_aid.payer import NOT_AID, OWN_AID_KEY
+from bunking.financial_aid.payer import NOT_AID, OWN_AID_KEY, PayerIndex
 from bunking.pocketbase_batch import BatchRequestFailedError
 from bunking.session_order import session_order
 
@@ -330,6 +330,7 @@ class _Loaded:
     rows: list[RegisterRow]
     sources: list[Any]
     grantors: list[Any]
+    payers: PayerIndex  # the who-pays rule, folded once from the sources, grantors and fund terms loaded here
     answers: list[FormAnswer]
     family_sets: dict[int, list[int]]
     members: list[Any]
@@ -566,6 +567,7 @@ class GrantsService:
             links,
             request_raw,
             answers_raw,
+            fund_terms_raw,
         ) = await asyncio.gather(
             self.repo.fetch_grant_postings(year),
             self.repo.fetch_commitments(year),
@@ -575,6 +577,7 @@ class GrantsService:
             self.repo.fetch_links(year),
             self.repo.fetch_request_refs(year),
             self.repo.fetch_grant_answers(year),
+            self.repo.fetch_fund_terms(),  # year-scoped rows, every season's: a line reads its own season's or the latest earlier
         )
         lines = [_line(p) for p in postings]
         placements = {p.transaction_cm_id: p for p in (_placement(o) for o in overrides) if p is not None}
@@ -682,6 +685,7 @@ class GrantsService:
             rows=rows,
             sources=sources,
             grantors=grantors_raw,
+            payers=payer_index_from_records(sources, grantors_raw, fund_terms_raw),
             answers=answers,
             family_sets=family_sets,
             members=members,

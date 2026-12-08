@@ -13,9 +13,15 @@ earlier season's (``terms_for``); an edit to one season never changes another
 
 from __future__ import annotations
 
+from bisect import bisect_right
+from collections import defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final, Literal
+
+from bunking.logging_config import get_logger
+
+logger = get_logger(__name__)
 
 NOT_AID: Final = "not_aid"
 UNDECIDED: Final = ""
@@ -73,3 +79,122 @@ def terms_for(rows: Mapping[tuple[str, int], FundTerms], fund_key: str, year: in
     """
     years = [row_year for key, row_year in rows if key == fund_key and row_year <= year]
     return rows[(fund_key, max(years))] if years else None
+
+
+Side = Literal["camp", "outside", "not_aid", "undecided"]
+
+
+@dataclass(frozen=True)
+class Fund:
+    """One ``aid_grantors`` row: a fund a line's payer can name. ``archived`` is a set ``retired_at``."""
+
+    key: str
+    name: str
+    archived: bool
+    notes: str
+
+
+@dataclass(frozen=True)
+class LineMeaning:
+    """What a CampMinder line means, derived from its payer and that fund's terms in the line's season (spec §5).
+
+    ``fund`` and ``terms`` are None for ``not_aid`` and ``undecided`` lines.
+    """
+
+    payer: str
+    side: Side
+    fund: Fund | None
+    terms: FundTerms | None
+
+    @property
+    def counts_as_aid(self) -> bool:
+        return self.side in ("camp", "outside")
+
+    @property
+    def counts_toward_budget(self) -> bool:
+        return self.side == "camp"
+
+    @property
+    def pays_last(self) -> bool:
+        return self.terms is not None and self.terms.pays_last
+
+    @property
+    def offsets_award(self) -> bool:
+        return self.side == "outside" and not self.pays_last
+
+    @property
+    def incentive(self) -> bool:
+        return self.terms is not None and self.terms.incentive
+
+    @property
+    def by_request(self) -> bool:
+        return self.terms is not None and self.terms.by_request
+
+    @property
+    def program_families(self) -> frozenset[str]:
+        if self.terms is None or self.terms.by_request:
+            return frozenset()
+        return self.terms.program_families
+
+    @property
+    def needs_group(self) -> bool:
+        return self.side == "outside" and not self.program_families
+
+    @property
+    def grantor_key(self) -> str:
+        return self.payer if self.side == "outside" else ""
+
+    @property
+    def aid_form_question(self) -> str:
+        return self.terms.aid_form_question if self.terms is not None else ""
+
+
+_UNDECIDED_MEANING: Final = LineMeaning(UNDECIDED, "undecided", None, None)
+_NOT_AID_MEANING: Final = LineMeaning(NOT_AID, "not_aid", None, None)
+
+
+class PayerIndex:
+    """The one rule every reader uses to read a line's payer. Built once per season build (never per row).
+
+    ``payers`` is description_key -> payer, ``funds`` is fund key -> Fund, ``terms`` is every fund's rows keyed
+    (fund_key, year). A payer naming a fund that is missing, or one with no terms by the line's season, reads as
+    ``undecided`` and logs a warning: a bad row never crashes a read, and never silently counts as aid.
+    """
+
+    def __init__(
+        self, payers: Mapping[str, str], funds: Mapping[str, Fund], terms: Mapping[tuple[str, int], FundTerms]
+    ) -> None:
+        self._payers = payers
+        self._funds = funds
+        self._terms = terms
+        by_fund: defaultdict[str, list[int]] = defaultdict(list)
+        for fund_key, year in terms:
+            by_fund[fund_key].append(year)
+        self._years = {key: sorted(years) for key, years in by_fund.items()}
+
+    def funds(self) -> Mapping[str, Fund]:
+        return self._funds
+
+    def fund_terms(self, fund_key: str, year: int) -> FundTerms | None:
+        """``terms_for`` over the rows, with each fund's years sorted once instead of scanned per call."""
+        years = self._years.get(fund_key, [])
+        at = bisect_right(years, year)
+        return self._terms[(fund_key, years[at - 1])] if at else None
+
+    def meaning(self, description_key: str, year: int) -> LineMeaning:
+        payer = self._payers.get(description_key, UNDECIDED)
+        if payer == UNDECIDED:
+            return _UNDECIDED_MEANING
+        if payer == NOT_AID:
+            return _NOT_AID_MEANING
+        fund = self._funds.get(payer)
+        if fund is None:
+            logger.warning(
+                "aid payer %r (description %r) names no fund; reading it as undecided", payer, description_key
+            )
+            return _UNDECIDED_MEANING
+        terms = self.fund_terms(payer, year)
+        if terms is None:
+            logger.warning("aid fund %r has no terms in or before %s; reading it as undecided", payer, year)
+            return _UNDECIDED_MEANING
+        return LineMeaning(payer, terms.side, fund, terms)

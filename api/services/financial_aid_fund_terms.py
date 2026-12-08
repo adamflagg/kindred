@@ -38,7 +38,9 @@ from bunking.financial_aid.payer import (
     NOT_AID,
     OWN_AID_KEY,
     UNDECIDED,
+    Fund,
     FundTerms,
+    PayerIndex,
     payer_from_legacy,
     terms_for,
 )
@@ -88,6 +90,25 @@ def fund_terms_from_record(record: Any) -> FundTerms:
         pays_last=bool(getattr(record, "pays_after_camp_aid", False)),
         aid_form_question=str(getattr(record, "aid_form_question", "") or ""),
         changed_at=str(getattr(record, "changed_at", "") or ""),
+    )
+
+
+def payer_index_from_records(sources: Iterable[Any], grantors: Iterable[Any], terms: Iterable[Any]) -> PayerIndex:
+    """The one PayerIndex, from the three loads it reads: aid_sources (description_key -> payer), aid_grantors (the
+    funds; a set ``retired_at`` is archived) and every season's aid_fund_terms rows."""
+    rows = [fund_terms_from_record(r) for r in terms]
+    return PayerIndex(
+        {str(s.description_key): str(getattr(s, "payer", "") or UNDECIDED) for s in sources},
+        {
+            str(g.key): Fund(
+                key=str(g.key),
+                name=str(getattr(g, "name", "") or ""),
+                archived=bool(getattr(g, "retired_at", "")),
+                notes=str(getattr(g, "notes", "") or ""),
+            )
+            for g in grantors
+        },
+        {(t.fund_key, t.year): t for t in rows},
     )
 
 

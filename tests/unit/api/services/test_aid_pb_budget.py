@@ -330,4 +330,6 @@ async def test_a_warm_requests_page_set_reads_the_fa_mirror_never(season_pb: Rec
     assert season_pb.count(FA_MIRROR) == 0, _summary(season_pb)
     # 37 + 3: from 2027 Season's budget also reads D170's household links, request additions and registered
     # attendees (owner #48); the 2027 fixture season now pays them, as 2026 always did.
-    assert len(season_pb.calls) <= 40, _summary(season_pb)
+    # 40 + 2: each register load (two in this page set) also reads aid_fund_terms, beside the sources and grantors it
+    # already reads, so the who-pays rule (bunking.financial_aid.payer.PayerIndex) is folded once per load.
+    assert len(season_pb.calls) <= 42, _summary(season_pb)

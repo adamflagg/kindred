@@ -113,6 +113,7 @@ AID_FILTER_FIELDS: Final[dict[str, frozenset[str]]] = {
     "aid_postings": frozenset({"year", "funder_type"}),
     "aid_sources": frozenset(),
     "aid_grantors": frozenset(),
+    "aid_fund_terms": frozenset(),
     "financial_aid_applications": frozenset({"year", "one_happy_camper", "synagogue_grant"}),
     "sync_runs": frozenset({"service", "status", "year", "dry_run"}),
 }
@@ -121,6 +122,7 @@ _AID_SORTS: Final[dict[str, frozenset[str]]] = {
     "aid_postings": frozenset({"transaction_cm_id"}),
     "aid_sources": frozenset({"description_key"}),
     "aid_grantors": frozenset({"name"}),
+    "aid_fund_terms": frozenset({"fund_key", "year"}),
     "sync_runs": frozenset({"started"}),
 }
 _AID_RELATIONS: Final[dict[str, dict[str, str]]] = {"financial_aid_applications": {"household": "households"}}
@@ -986,6 +988,7 @@ def season_pb() -> SeasonPb:
         "aid_household_links": _links(),
         "aid_grants": grants,
         "aid_grantors": grantors,
+        "aid_fund_terms": [],
         "aid_sources": sources,
         "financial_aid_applications": _fa_mirror(),
         "sync_runs": _sync_runs(),

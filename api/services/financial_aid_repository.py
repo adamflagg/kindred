@@ -13,6 +13,7 @@ write whose log row could be lost.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
@@ -38,6 +39,7 @@ from api.services.pb_precise_datetime import aid_collection
 from api.services.pb_read import pb_read
 from api.utils.pb_filters import pb_escape
 from bunking.financial_aid.change_log import COLLECTION as CHANGE_LOG
+from bunking.financial_aid.payer import PayerIndex
 
 PAGE_SIZE = 1000
 ID_CHUNK = 100
@@ -163,6 +165,17 @@ class FinancialAidRepository:
         """Every fund's terms rows, every season: a season reads its own row or the latest earlier one
         (payer.terms_for), so a read for one season still needs the earlier ones. Small (a few dozen per season)."""
         return await self._page(AID_FUND_TERMS, {"sort": f"fund_key,year,{STABLE_SORT}"})
+
+    async def fetch_payer_index(self) -> PayerIndex:
+        """The who-pays rule's index (bunking.financial_aid.payer): three loads, sources (each description's payer),
+        grantors (the funds) and every season's fund terms, folded once. A season build carries it from its own
+        loads instead (FinancialAidGrantsService._load), so a reader never calls this per row."""
+        from api.services.financial_aid_fund_terms import payer_index_from_records  # noqa: PLC0415 - it imports this module
+
+        sources, grantors, terms = await asyncio.gather(
+            self.fetch_sources(), self.fetch_grantors(), self.fetch_fund_terms()
+        )
+        return payer_index_from_records(sources, grantors, terms)
 
     async def fetch_source_changes(self) -> list[Any]:
         """Every logged write to aid_sources, any season, oldest first: Money › Sources' last change (D105). A source
