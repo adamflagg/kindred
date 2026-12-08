@@ -169,7 +169,7 @@ class FinancialAidRepository:
     async def fetch_payer_index(self) -> PayerIndex:
         """The who-pays rule's index (bunking.financial_aid.payer): three loads, sources (each description's payer),
         grantors (the funds) and every season's fund terms, folded once. A season build carries it from its own
-        loads instead (FinancialAidGrantsService._load), so a reader never calls this per row."""
+        loads instead (GrantsService._load), so a reader never calls this per row."""
         from api.services.financial_aid_fund_terms import payer_index_from_records  # noqa: PLC0415 - it imports this module
 
         sources, grantors, terms = await asyncio.gather(

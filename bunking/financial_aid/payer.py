@@ -171,6 +171,7 @@ class PayerIndex:
         for fund_key, year in terms:
             by_fund[fund_key].append(year)
         self._years = {key: sorted(years) for key, years in by_fund.items()}
+        self._warned: set[tuple[str, int]] = set()  # (payer, year) cases already logged: one warning each, not per line
 
     def funds(self) -> Mapping[str, Fund]:
         return self._funds
@@ -189,12 +190,15 @@ class PayerIndex:
             return _NOT_AID_MEANING
         fund = self._funds.get(payer)
         if fund is None:
-            logger.warning(
-                "aid payer %r (description %r) names no fund; reading it as undecided", payer, description_key
-            )
-            return _UNDECIDED_MEANING
+            self._warn_once(payer, year, "aid payer %r names no fund (season %s); reading it as undecided")
+            return LineMeaning(payer, "undecided", None, None)
         terms = self.fund_terms(payer, year)
         if terms is None:
-            logger.warning("aid fund %r has no terms in or before %s; reading it as undecided", payer, year)
-            return _UNDECIDED_MEANING
+            self._warn_once(payer, year, "aid fund %r has no terms in or before %s; reading it as undecided")
+            return LineMeaning(payer, "undecided", None, None)
         return LineMeaning(payer, terms.side, fund, terms)
+
+    def _warn_once(self, payer: str, year: int, message: str) -> None:
+        if (payer, year) not in self._warned:
+            self._warned.add((payer, year))
+            logger.warning(message, payer, year)

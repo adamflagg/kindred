@@ -12,7 +12,7 @@ from bunking.financial_aid.payer import Fund, FundTerms, LineMeaning, PayerIndex
 OWN = "own_aid"
 NEED = "community_fund_a"
 INCENTIVE = "community_fund_b"
-GONE = "community_fund_gone"
+RETIRED = "community_fund_retired"
 YEAR = 2026
 
 
@@ -36,9 +36,10 @@ def _index(extra_terms: list[FundTerms] | None = None) -> PayerIndex:
         _terms(OWN, side="camp", by_request=True),
         _terms(NEED, program_families=frozenset({"overnight"}), aid_form_question="fund_a_ask"),
         _terms(INCENTIVE, incentive=True, pays_last=True),
+        _terms(RETIRED),
         *(extra_terms or []),
     ]
-    funds = {k: Fund(key=k, name=f"Fund {k}", archived=k == GONE, notes="") for k in (OWN, NEED, INCENTIVE)}
+    funds = {k: Fund(key=k, name=f"Fund {k}", archived=k == RETIRED, notes="") for k in (OWN, NEED, INCENTIVE, RETIRED)}
     payers = {
         "own line": OWN,
         "need line": NEED,
@@ -46,6 +47,7 @@ def _index(extra_terms: list[FundTerms] | None = None) -> PayerIndex:
         "marker line": "not_aid",
         "undecided line": "",
         "orphan line": "community_fund_missing",
+        "retired line": RETIRED,
     }
     return PayerIndex(payers, funds, {(t.fund_key, t.year): t for t in terms})
 
@@ -141,9 +143,40 @@ def test_meaning_uses_the_postings_season_terms() -> None:
 
 def test_the_index_exposes_funds_and_terms() -> None:
     index = _index()
-    assert set(index.funds()) == {OWN, NEED, INCENTIVE}
+    assert set(index.funds()) == {OWN, NEED, INCENTIVE, RETIRED}
     terms = index.fund_terms(NEED, 2030)
     assert terms is not None
     assert terms.year == YEAR
     assert index.fund_terms(NEED, 2025) is None
     assert isinstance(index.meaning("need line", YEAR), LineMeaning)
+
+
+def test_an_archived_fund_still_counts_as_aid() -> None:
+    m = _index().meaning("retired line", YEAR)
+    assert m.fund is not None
+    assert m.fund.archived
+    assert m.side == "outside"
+    assert m.counts_as_aid
+
+
+def test_an_undecided_meaning_from_a_bad_payer_keeps_the_key() -> None:
+    index = _index()
+    assert index.meaning("orphan line", YEAR).payer == "community_fund_missing"
+    no_terms = index.meaning("need line", YEAR - 1)
+    assert no_terms.payer == NEED
+    assert no_terms.side == "undecided"
+    assert no_terms.fund is None
+    assert no_terms.terms is None
+
+
+def test_each_bad_payer_and_year_warns_once_per_index(caplog: pytest.LogCaptureFixture) -> None:
+    index = _index()
+    with caplog.at_level(logging.WARNING):
+        for _ in range(3):
+            index.meaning("orphan line", YEAR)
+            index.meaning("need line", YEAR - 1)
+    assert caplog.text.count("community_fund_missing") == 1
+    assert caplog.text.count(NEED) == 1
+    with caplog.at_level(logging.WARNING):
+        index.meaning("need line", YEAR - 2)
+    assert caplog.text.count(NEED) == 2
