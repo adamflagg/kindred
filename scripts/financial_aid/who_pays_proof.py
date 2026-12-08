@@ -23,6 +23,10 @@ route) and waits for each to finish, so the posting attribution is the code unde
 financial_transactions from the running PocketBase only: no CampMinder call and no CampMinder credentials. It writes the
 local copy's aid_postings (and the automatic Posted ticks a finished aid sync makes), as a nightly run would.
 
+A read that answers an error stops the snapshot, unless `--allow-missing <section>` names it: then it is kept as a
+failed read, which `diff` always reports UNEXPLAINED (even the same error on both sides). A timed read that fails fails
+its timing. `--base` must be this machine (localhost / 127.0.0.1) unless `--i-know-this-is-not-local`.
+
 `diff` prints every difference with the rule that explains it, or UNEXPLAINED, and the timing check. It exits 1 on
 any unexplained difference or a timing past §5a (a warm read slower by more than max(10%, 50 ms) of its median; a cold
 build slower by more than 20% of its median), 2 on bad arguments, 0 otherwise. Each `--allow` rule (RULES below) names
@@ -53,7 +57,8 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Final
+from typing import Any, Final, Protocol
+from urllib.parse import urlparse
 
 import httpx
 from dotenv import load_dotenv
@@ -121,11 +126,14 @@ LIST_KEYS: Final[tuple[tuple[str, ...], ...]] = (
 class PathRule:
     """One path a rule may touch: a regex matched against the whole path. Its named groups other than `season` must
     each hold a value in the rule's scope for that season. `after_in`: the new value must be one of these. `added_only`:
-    the path must be absent before (a new field or row), never a changed value."""
+    the path must be absent before (a new field or row), never a changed value. `removed_only`: the reverse.
+    `decrease_only`: both sides numbers, the after one smaller."""
 
     pattern: str
     after_in: tuple[Any, ...] | None = None
     added_only: bool = False
+    removed_only: bool = False  # present before, absent after: a row or list entry may only go
+    decrease_only: bool = False  # a number may only fall
 
 
 @dataclass(frozen=True)
@@ -144,6 +152,7 @@ class AllowRule:
 
 _S: Final = r"seasons/(?P<season>\d{4})"
 _ROW_KEY_LINE: Final = r"\[[^|\]]*\|(?P<{g}>\d+)\|[^\]]*\]"  # a register-row key "kind|<transaction>|<commitment>"
+_OUTSIDE_GRANTS: Final = r"(outside_grants|outside_grants_requests(/(families|requests))?)"
 _ATTRIBUTION: Final = (
     r"(attributed_session_cm_id|attributed_person_cm_id|attribution_level|attribution_method|program_family|request_id"
     r"|candidate_program_families(\[[^\]]*\])?)"
@@ -157,8 +166,10 @@ RULES: Final[dict[str, AllowRule]] = {
             why=(
                 "§8: lines whose fund had the old 'incentive' funder type now read as outside grants, so their register "
                 "rows and offsets, their households' Family Camp shares and grants, the Ledger's Outside grants column, "
-                "the below-the-line outside grants of their requests' pools, This week's Development outside counts and "
-                "the late full-coverage line move. Awards, Remaining and Development totals do not."
+                "the below-the-line outside grants of the pools their requests sit in, This week's 'Outside grants in' "
+                "and the late full-coverage line (for their requests only) move. No award moves: not the grid, not the "
+                "camp award's below-the-line part (outside_budget), not held money, not Remaining, not the season's "
+                "award count, not a Development total."
             ),
             paths=(
                 PathRule(_S + r"/register/(grants|needs_camper|waiting)" + _ROW_KEY_LINE.format(g="line") + r"(/.*)?"),
@@ -177,17 +188,19 @@ RULES: Final[dict[str, AllowRule]] = {
                 PathRule(
                     _S + r"/households/(?P<household>\d+)/requests\[[^\]]+\]/(grants|grants_applied|grants_beyond_owed)"
                 ),
-                PathRule(_S + r"/grid/rows\[(?P<request>[^\]]+)\]/rounds\[[^\]]+\]/(outside_budget|outside_label)"),
-                PathRule(_S + r"/budget/pools\[(?P<pool>[^\]]+)\]/below(/.*)?"),
-                PathRule(_S + r"/budget/(total/below(/.*)?|outside_grants_off_requests)"),
+                PathRule(_S + r"/budget/pools\[(?P<pool>[^\]]+)\]/below/" + _OUTSIDE_GRANTS),
+                PathRule(_S + r"/budget/total/below/" + _OUTSIDE_GRANTS),
+                PathRule(_S + r"/budget/outside_grants_off_requests"),
                 PathRule(_S + r"/money_ledger/rows\[(?P<household>\d+)\]/outside_grants"),
                 PathRule(_S + r"/money_ledger/outside_grants"),
                 PathRule(_S + r"/money_ledger_lines/outside_grants/(amount|lines\[(?P<line>\d+)\](/.*)?)"),
                 PathRule(
                     _S + r"/net_totals/rows\[(?P<household>\d+)\|[^\]]*\]/(funder_type|counts_toward_budget)",
                 ),
-                PathRule(_S + r"/today/casework\[late_full_coverage\](/.*)?"),
-                PathRule(_S + r"/week/development\[(outside_in|awards)\]/(value|previous)"),
+                PathRule(_S + r"/today/casework\[late_full_coverage\]/request_ids\[(?P<request>[^\]]+)\]"),
+                PathRule(_S + r"/today/casework\[late_full_coverage\]/(items|families)"),
+                PathRule(_S + r"/today/casework\[late_full_coverage\]/next_up\[(?P<household>\d+)\](/.*)?"),
+                PathRule(_S + r"/week/development\[outside_in\]/(value|previous)"),
             ),
             groups={
                 "line": "incentive_line",
@@ -210,7 +223,7 @@ RULES: Final[dict[str, AllowRule]] = {
             why=(
                 "§5: a not-aid description has no 'who paid' (None, never another value), and an outside description "
                 "that does not count as aid no longer 'needs a group' (False), on Money › Sources, Funding sources and "
-                "the Funders 'Needs a group' line on Today."
+                "the Funders 'Needs a group' line on Today, which may only fall, by not-aid funders and descriptions."
             ),
             paths=(
                 PathRule(_S + r"/sources/sources\[(?P<description>[^\]]+)\]/who_paid", after_in=(None,)),
@@ -224,9 +237,22 @@ RULES: Final[dict[str, AllowRule]] = {
                     _S + r"/funding_sources/rows\[[^\]]*\]/descriptions\[(?P<description>[^\]]+)\]/needs_group",
                     after_in=(False,),
                 ),
-                PathRule(_S + r"/today/development\[needs_group\](/.*)?"),
+                PathRule(_S + r"/today/development\[needs_group\]/(items|families)", decrease_only=True),
+                PathRule(
+                    _S + r"/today/development\[needs_group\]/names\[(?P<name>[^\]]+)\]",
+                    removed_only=True,
+                ),
+                PathRule(
+                    _S + r"/today/development\[needs_group\]/links\[(?P<link>[^\]]+)\]",
+                    removed_only=True,
+                ),
             ),
-            groups={"description": "not_aid_description", "funder": "not_aid_funder"},
+            groups={
+                "description": "not_aid_description",
+                "funder": "not_aid_funder",
+                "name": "not_aid_name",
+                "link": "not_aid_link",
+            },
         ),
         AllowRule(
             name="camp-description-no-group",
@@ -234,19 +260,21 @@ RULES: Final[dict[str, AllowRule]] = {
                 "§5: the camp's own aid is paid by request, with no program list, so its description shows no families "
                 "or group on Funding sources."
             ),
-            paths=(
-                PathRule(
-                    _S
-                    + r"/funding_sources/sources\[(?P<description>[^\]]+)\]/(group|group_label|families(\[[^\]]*\])?)"
-                ),
-                PathRule(_S + r"/funding_sources/rows\[camp\|[^\]]*\]/(group|group_label)"),
-                PathRule(
-                    _S
-                    + r"/funding_sources/rows\[camp\|[^\]]*\]/descriptions\[(?P<description>[^\]]+)\]"
-                    + r"/(group|group_label|families(\[[^\]]*\])?)"
-                ),
+            paths=tuple(
+                path
+                for prefix in (
+                    _S + r"/funding_sources/sources\[(?P<description>[^\]]+)\]",
+                    _S + r"/funding_sources/rows\[(?P<row>[^\]]+)\]",
+                    _S + r"/funding_sources/rows\[(?P<row>[^\]]+)\]/descriptions\[(?P<description>[^\]]+)\]",
+                )
+                for path in (
+                    PathRule(prefix + r"/group", after_in=(None,)),
+                    PathRule(prefix + r"/group_label", after_in=("",)),
+                    PathRule(prefix + r"/families", after_in=(None, [])),
+                    PathRule(prefix + r"/families\[[^\]]*\]", removed_only=True),
+                )
             ),
-            groups={"description": "camp_description"},
+            groups={"description": "camp_description", "row": "camp_row"},
         ),
         AllowRule(
             name="one-household-line-joins-fund",
@@ -274,10 +302,10 @@ RULES: Final[dict[str, AllowRule]] = {
             name="fund-fields-added",
             why=(
                 "§7: the Ledger summary gains fund cells and the fund list, and net totals and ledger lines a fund_key. "
-                "New fields only: a value present before may not change."
+                "New fields only, whole: a field present before (even as a list) may not change or gain a row."
             ),
             paths=(
-                PathRule(_S + r"/.*/(funds|fund_cells)(\[[^\]]*\])?", added_only=True),
+                PathRule(_S + r"/.*/(funds|fund_cells)", added_only=True),
                 PathRule(_S + r"/.*/fund_key", added_only=True),
             ),
         ),
@@ -301,6 +329,7 @@ class Difference:
     after: Any
     rule: str | None = None
     note: str = ""
+    unexplainable: bool = False  # a failed read: no rule may explain it
 
 
 @dataclass
@@ -337,18 +366,31 @@ def _list_keyer(sides: Sequence[Sequence[Any]]) -> Callable[[int, Any], str] | N
     if not items:
         return None
     if all(not isinstance(i, Mapping | list) for i in items):
-        if all(len({json.dumps(i, sort_keys=True, default=str) for i in side}) == len(side) for side in sides):
-            return lambda _i, item: _key_text(item)
-        return None
+        return _unique_or_none(sides, _scalar_key)
     if not all(isinstance(i, Mapping) for i in items):
         return None
     for fields in LIST_KEYS:
         if any(_get(i, f) is MISSING for i in items for f in fields):
             continue
-        keys = [[tuple(_get(i, f) for f in fields) for i in side] for side in sides]
-        if all(len(set(map(repr, k))) == len(k) for k in keys):
-            return _fields_keyer(fields)
+        keyer = _unique_or_none(sides, _fields_keyer(fields))
+        if keyer is not None:
+            return keyer
     return None
+
+
+def _unique_or_none(
+    sides: Sequence[Sequence[Any]], keyer: Callable[[int, Any], str]
+) -> Callable[[int, Any], str] | None:
+    """The keyer when the names it makes (the very strings used as keys) are unique on each side."""
+    for side in sides:
+        names = [keyer(i, item) for i, item in enumerate(side)]
+        if len(set(names)) != len(names):
+            return None
+    return keyer
+
+
+def _scalar_key(_i: int, item: Any) -> str:
+    return _key_text(item)
 
 
 def _fields_keyer(fields: tuple[str, ...]) -> Callable[[int, Any], str]:
@@ -361,10 +403,24 @@ def _fields_keyer(fields: tuple[str, ...]) -> Callable[[int, Any], str]:
 def _keyed(items: Sequence[Any], keyer: Callable[[int, Any], str] | None) -> dict[str, Any]:
     if keyer is None:
         return {f"#{i}": item for i, item in enumerate(items)}
-    return {keyer(i, item): item for i, item in enumerate(items)}
+    out: dict[str, Any] = {}
+    for i, item in enumerate(items):
+        name = keyer(i, item)
+        if name in out:
+            raise ValueError(f"two rows share the key {name!r}")  # never expected: _list_keyer checked the names
+        out[name] = item
+    return out
+
+
+def _failed(node: Any) -> bool:
+    return isinstance(node, Mapping) and "_status" in node
 
 
 def _walk(path: str, before: Any, after: Any, out: list[Difference]) -> None:
+    if _failed(before) or _failed(after):
+        # A read that failed on either side compared nothing, even when both sides failed the same way.
+        out.append(Difference(path, before, after, note="a read failed: nothing was compared", unexplainable=True))
+        return
     if isinstance(before, Mapping) and isinstance(after, Mapping):
         for key in sorted(set(before) | set(after), key=str):
             if key in IGNORED_KEYS or str(key).startswith(IGNORED_PREFIX):
@@ -381,6 +437,10 @@ def _walk(path: str, before: Any, after: Any, out: list[Difference]) -> None:
         return
     if before != after or (type(before) is not type(after) and not _same_number(before, after)):
         out.append(Difference(path, before, after))
+
+
+def _number(value: Any) -> bool:
+    return isinstance(value, int | float) and not isinstance(value, bool)
 
 
 def _same_number(a: Any, b: Any) -> bool:
@@ -420,16 +480,28 @@ def _scopes(before: Mapping[str, Any], after: Mapping[str, Any]) -> Scopes:
     orphan_desc = {
         k for k, s in sources.items() if not s.get("implied_program_families") and s.get("payer") in funds_with_families
     }
+    by_funder: dict[str, set[str]] = {}
+    for k, s in sources.items():
+        if s.get("grantor_key"):
+            by_funder.setdefault(str(s["grantor_key"]), set()).add(k)
+    not_aid_funders = {f for f, descs in by_funder.items() if descs <= not_aid_desc}  # every description not-aid
     scopes: Scopes = {
         "not_aid_description": {"*": frozenset(not_aid_desc)},
-        "not_aid_funder": {
-            "*": frozenset(str(sources[k].get("grantor_key")) for k in not_aid_desc if sources[k].get("grantor_key"))
-        },
+        "not_aid_funder": {"*": frozenset(not_aid_funders)},
         "camp_description": {"*": frozenset(camp_desc)},
     }
-    for name in ("incentive_line", "incentive_household", "incentive_request", "incentive_pool", "orphan_posting"):
+    for name in (
+        "incentive_line",
+        "incentive_household",
+        "incentive_request",
+        "incentive_pool",
+        "orphan_posting",
+        "added_not_aid_posting",
+        "not_aid_name",
+        "not_aid_link",
+        "camp_row",
+    ):
         scopes[name] = {}
-    scopes["added_not_aid_posting"] = {}
     after_seasons: Mapping[str, Any] = after.get("seasons", {})
     for year, season in before.get("seasons", {}).items():
         postings: Mapping[str, Mapping[str, Any]] = season.get("postings", {})
@@ -439,13 +511,13 @@ def _scopes(before: Mapping[str, Any], after: Mapping[str, Any]) -> Scopes:
             if p.get("ref_funder_type") == "incentive" or _effective_key(p) in incentive_desc
         }
         households = {str(postings[t].get("household_cm_id")) for t in lines}
-        requests = {str(postings[t].get("request_id")) for t in lines if postings[t].get("request_id")}
+        # Only the requests those lines' register rows sit on (either side): never every request of the household.
+        requests: set[str] = set()
         for snap in (season, after_seasons.get(year, {})):
-            for grant in snap.get("register", {}).get("grants", []):
-                if str(grant.get("transaction_cm_id")) in lines:
+            for grant in _rows(snap, "register", "grants"):
+                if grant.get("kind", "ledger") == "ledger" and str(grant.get("transaction_cm_id")) in lines:
                     requests |= {str(r.get("request_id")) for r in grant.get("requests", [])}
-        grid_rows = season.get("grid", {}).get("rows", [])
-        requests |= {str(r.get("request_id")) for r in grid_rows if str(r.get("household_cm_id")) in households}
+        grid_rows = _rows(season, "grid", "rows")
         pools = {str(r.get("pool")) for r in grid_rows if str(r.get("request_id")) in requests}
         scopes["incentive_line"][year] = frozenset(lines)
         scopes["incentive_household"][year] = frozenset(households)
@@ -456,7 +528,53 @@ def _scopes(before: Mapping[str, Any], after: Mapping[str, Any]) -> Scopes:
         scopes["added_not_aid_posting"][year] = frozenset(
             t for t, p in after_postings.items() if t not in postings and _effective_key(p) in not_aid_desc
         )
+        names, links = _not_aid_names(season, not_aid_funders, not_aid_desc)
+        scopes["not_aid_name"][year] = names
+        scopes["not_aid_link"][year] = links
+        scopes["camp_row"][year] = _camp_rows(season, after_seasons.get(year, {}), camp_desc)
     return scopes
+
+
+def _rows(season: Mapping[str, Any], section: str, field_name: str) -> list[Mapping[str, Any]]:
+    node = season.get(section, {})
+    rows = node.get(field_name, []) if isinstance(node, Mapping) else []
+    return [r for r in rows if isinstance(r, Mapping)]
+
+
+def _not_aid_names(
+    season: Mapping[str, Any], funders: set[str], descriptions: set[str]
+) -> tuple[frozenset[str], frozenset[str]]:
+    """What Today's development lines name a not-aid funder or description by (`names`), and where they open
+    (`links`: "funder:<key>", "row:<aid_sources id>"), from the before snapshot's own reads."""
+    names: set[str] = set()
+    links = {f"funder:{f}" for f in funders}
+    for grantor in _rows(season, "grantors", "grantors"):
+        if grantor.get("key") in funders:
+            names.add(str(grantor.get("name")))
+    for row in _rows(season, "funding_sources", "rows"):
+        if row.get("kind") == "funder" and row.get("grantor_key") in funders:
+            names.add(str(row.get("name")))
+    for source in _rows(season, "sources", "sources"):
+        if source.get("description_key") in descriptions:
+            if source.get("id"):
+                links.add(f"row:{source['id']}")
+            if not source.get("grantor_key"):
+                names.add(str(source.get("source_name") or source.get("description") or ""))
+    return frozenset(n for n in names if n), frozenset(links)
+
+
+def _camp_rows(before: Mapping[str, Any], after: Mapping[str, Any], camp_desc: set[str]) -> frozenset[str]:
+    """The Funding sources rows (by the key the diff names them with) whose descriptions are all the camp's own."""
+    sides = (_rows(before, "funding_sources", "rows"), _rows(after, "funding_sources", "rows"))
+    keyer = _list_keyer(sides)
+    if keyer is None:
+        return frozenset()
+    out: set[str] = set()
+    for i, row in enumerate(sides[0]):
+        keys = {d.get("description_key") for d in row.get("descriptions", []) if isinstance(d, Mapping)}
+        if keys and keys <= camp_desc:
+            out.add(keyer(i, row))
+    return frozenset(out)
 
 
 def _in_scope(scopes: Scopes, scope: str, season: str | None, value: str) -> bool:
@@ -473,6 +591,10 @@ def _match(rule: AllowRule, diff: Difference, scopes: Scopes) -> tuple[str, str]
         if path_rule.added_only and diff.before is not MISSING:
             continue
         if path_rule.after_in is not None and diff.after not in path_rule.after_in:
+            continue
+        if path_rule.removed_only and (diff.before is MISSING or diff.after is not MISSING):
+            continue
+        if path_rule.decrease_only and not (_number(diff.before) and _number(diff.after) and diff.after < diff.before):
             continue
         found = m.groupdict()
         season = found.get("season")
@@ -491,6 +613,8 @@ def _match(rule: AllowRule, diff: Difference, scopes: Scopes) -> tuple[str, str]
 def _explain(diffs: list[Difference], allow: Sequence[str], scopes: Scopes) -> list[Difference]:
     claims: dict[int, tuple[str, str, str]] = {}  # diff index -> (rule, season, subject)
     for i, diff in enumerate(diffs):
+        if diff.unexplainable:
+            continue
         for name in allow:
             hit = _match(RULES[name], diff, scopes)
             if hit is not None:
@@ -533,6 +657,9 @@ def _timings(before: Mapping[str, Any], after: Mapping[str, Any]) -> tuple[list[
         b_year, a_year = b_all.get(year, {}), a_all.get(year, {})
         for read in sorted(set(b_year) | set(a_year)):
             b, a = b_year.get(read, {}), a_year.get(read, {})
+            for side, entry in (("before", b), ("after", a)):
+                if entry.get("bad_status"):
+                    failures.append(f"{year} {read}: a timed read failed on the {side} side ({entry['bad_status']})")
             for kind in ("warm_ms", "cold_ms"):
                 label = f"{year} {read} {kind[:4]}"
                 if not b.get(kind) or not a.get(kind):
@@ -602,6 +729,7 @@ API: Final = "/api/financial-aid"
 DEFAULT_ADMIN_EMAIL: Final = "admin@camp.local"  # the dev superuser, as scripts/utils/auth.py
 DEFAULT_ADMIN_PASSWORD: Final = "campbunking123"  # the dev default, public in scripts/utils/auth.py
 CACHE_CLEAR: Final = "/api/metrics/cache/invalidate"
+LOCAL_HOSTS: Final = frozenset({"localhost", "127.0.0.1", "::1"})
 BUSY: Final = frozenset({"running", "pending"})  # pocketbase/sync/orchestrator.go's status words
 DONE: Final = frozenset({"success", "completed"})
 POSTING_FIELDS: Final = (
@@ -787,23 +915,59 @@ def _strip_history(data: Any) -> Any:
     return data
 
 
-def _read(http: Http, path: str, params: Mapping[str, Any]) -> Any:
+class Client(Protocol):
+    """What `snapshot` needs from the stack (Http; a table in the tests)."""
+
+    def request(
+        self, method: str, path: str, *, params: Mapping[str, Any] | None = None, body: Any = None, pb: bool = False
+    ) -> tuple[int, Any, float]: ...
+
+    def ok(self, method: str, path: str, **kw: Any) -> Any: ...
+
+    def pb_records(self, collection: str, fields: Sequence[str], filter_: str = "") -> list[dict[str, Any]]: ...
+
+
+def _read(http: Client, section: str, path: str, params: Mapping[str, Any], allow_missing: frozenset[str]) -> Any:
+    """One compared read. A failed read stops the snapshot unless its section is named in --allow-missing; then it is
+    kept as {"_status": ...}, which `diff` reports UNEXPLAINED whatever the other side holds."""
     status, data, _ = http.request("GET", path, params=params)
-    return data if status < 300 else {"_status": status, "_detail": data}
+    if status < 300:
+        return data
+    if section not in allow_missing:
+        raise SystemExit(f"{section}: GET {path} answered {status}: {_fmt(data)} (--allow-missing {section} to go on)")
+    print(f"{section}: GET {path} answered {status}; kept as a failed read", file=sys.stderr)
+    return {"_status": status, "_detail": data}
+
+
+def _timed(http: Client, path: str, params: Mapping[str, Any], statuses: list[int]) -> float:
+    status, _, elapsed = http.request("GET", path, params=params)
+    statuses.append(status)
+    return elapsed
+
+
+def _by_description_key(sources: Sequence[Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
+    out: dict[str, dict[str, Any]] = {}
+    for s in sources:
+        key = str(s["description_key"])
+        if key in out:
+            raise SystemExit(f"aid_sources holds description_key {key!r} twice: the snapshot cannot tell them apart")
+        out[key] = {k: v for k, v in s.items() if k != "description_key"}
+    return out
 
 
 def snapshot(
-    http: Http, years: Sequence[int], time_years: Sequence[int], *, warm_runs: int, cold_runs: int
+    http: Client,
+    years: Sequence[int],
+    time_years: Sequence[int],
+    *,
+    warm_runs: int,
+    cold_runs: int,
+    allow_missing: frozenset[str] = frozenset(),
 ) -> dict[str, Any]:
     postings = http.pb_records("aid_postings", POSTING_FIELDS)
     sources = http.pb_records("aid_sources", SOURCE_FIELDS)
     terms = http.pb_records("aid_fund_terms", TERMS_FIELDS)
-    snap: dict[str, Any] = {
-        "sources": {s["description_key"]: {k: v for k, v in s.items() if k != "description_key"} for s in sources},
-        "fund_terms": {},
-        "seasons": {},
-        "timings": {},
-    }
+    snap: dict[str, Any] = {"sources": _by_description_key(sources), "fund_terms": {}, "seasons": {}, "timings": {}}
     for row in sorted(terms, key=lambda r: (r["fund_key"], r["year"])):
         snap["fund_terms"].setdefault(row["fund_key"], []).append({k: v for k, v in row.items() if k != "fund_key"})
     for year in years:
@@ -818,34 +982,46 @@ def snapshot(
             row = {k: v for k, v in p.items() if k not in ("transaction_cm_id", "year", "funder_type")}
             season["postings"][key] = {**row, "ref_funder_type": p.get("funder_type", "")}
         for section, (path, params) in season_reads(year).items():
-            data = _read(http, path, params)
+            data = _read(http, section, path, params, allow_missing)
             season[section] = _strip_history(data) if section == "history" else data
         for total in ("in_campminder_net", "outside_grants"):
             season.setdefault("money_ledger_lines", {})[total] = _read(
-                http, f"{API}/money/{year}/ledger/lines", {"total": total}
+                http, "money_ledger_lines", f"{API}/money/{year}/ledger/lines", {"total": total}, allow_missing
             )
         grants = season["register"].get("grants", []) if isinstance(season["register"], Mapping) else []
         households = sorted({int(g["household_cm_id"]) for g in grants if g.get("household_cm_id")})
         print(f"season {year}: {len(households)} household pages", file=sys.stderr)
-        season["households"] = {str(hh): _read(http, f"{API}/household-page/{year}/{hh}", {}) for hh in households}
+        season["households"] = {
+            str(hh): _read(http, "households", f"{API}/household-page/{year}/{hh}", {}, allow_missing)
+            for hh in households
+        }
         snap["seasons"][str(year)] = season
     # Warm first, every season, then cold: a cold read clears every season's cache, and the API re-warms the synced
-    # seasons SYNC_WARM_SETTLE_SECONDS after the last clear, which must not land inside a warm measurement.
+    # seasons SYNC_WARM_SETTLE_SECONDS after the last clear, which must not land inside a warm measurement. Every timed
+    # read's status is kept: a failed read (an error page is fast) fails the timing in `diff`.
     for year in time_years:
         print(f"season {year}: warm timings", file=sys.stderr)
         for name, (path, params) in timed_reads(year).items():
-            _read(http, path, params)
-            runs = [http.request("GET", path, params=params)[2] for _ in range(warm_runs)]
-            snap["timings"].setdefault(str(year), {})[name] = {"warm_ms": runs}
+            statuses: list[int] = []
+            _timed(http, path, params, statuses)
+            runs = [_timed(http, path, params, statuses) for _ in range(warm_runs)]
+            snap["timings"].setdefault(str(year), {})[name] = {"warm_ms": runs, "statuses": statuses}
     for year in time_years:
         print(f"season {year}: cold timings", file=sys.stderr)
         for name, (path, params) in timed_reads(year).items():
+            entry = snap["timings"][str(year)][name]
             runs = []
             for _ in range(cold_runs):
                 http.ok("POST", CACHE_CLEAR, params={"sync_type": "aid_postings"})
-                runs.append(http.request("GET", path, params=params)[2])
-            snap["timings"][str(year)][name]["cold_ms"] = runs
+                runs.append(_timed(http, path, params, entry["statuses"]))
+            entry["cold_ms"] = runs
+            entry["bad_status"] = sorted({s for s in entry.pop("statuses") if s >= 300})
     return snap
+
+
+def is_local_base(base: str) -> bool:
+    """A stack on this machine: the proof runs on a production COPY, never against a live host."""
+    return urlparse(base).hostname in LOCAL_HOSTS
 
 
 def _years(text: str) -> list[int]:
@@ -877,6 +1053,16 @@ def _parser() -> argparse.ArgumentParser:
     snap.add_argument("--as-user", default=os.getenv("WHO_PAYS_PROOF_USER", ""), help="the users email to impersonate")
     snap.add_argument("--label", default="", help="a note kept in the snapshot's meta (e.g. before / after)")
     snap.add_argument("--timeout", type=float, default=600.0, help="per-request timeout in seconds")
+    snap.add_argument(
+        "--allow-missing",
+        action="append",
+        default=[],
+        help="a section whose failed read is kept (as a failed read, which diff reports UNEXPLAINED) instead of "
+        "stopping the snapshot; comma-separated, off by default",
+    )
+    snap.add_argument(
+        "--i-know-this-is-not-local", action="store_true", help="allow a --base that is not localhost / 127.0.0.1"
+    )
     diff = sub.add_parser("diff", help="compare two snapshots")
     diff.add_argument("before", type=Path)
     diff.add_argument("after", type=Path)
@@ -898,6 +1084,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 2
         print_report(report, summary=args.summary)
         return 0 if report.passed else 1
+    if not is_local_base(args.base) and not args.i_know_this_is_not_local:
+        print(f"refusing {args.base}: not a local stack (--i-know-this-is-not-local to override)", file=sys.stderr)
+        return 2
     load_dotenv(Path.cwd() / ".env", override=False)  # the worktree's superuser credentials, as start_dev.sh reads them
     http = Http(args.base, timeout=args.timeout)
     how = login(http, token=args.token, as_user=args.as_user)
@@ -911,7 +1100,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             run_aid_sync(http, year)
         time.sleep(args.settle_seconds)
     time_years = _years(args.time_years) if args.time_years else years[-2:]
-    snap = snapshot(http, years, time_years, warm_runs=args.warm_runs, cold_runs=args.cold_runs)
+    allow_missing = frozenset(n.strip() for item in args.allow_missing for n in item.split(",") if n.strip())
+    snap = snapshot(
+        http, years, time_years, warm_runs=args.warm_runs, cold_runs=args.cold_runs, allow_missing=allow_missing
+    )
     snap["meta"] = {
         "label": args.label,
         "base": args.base,

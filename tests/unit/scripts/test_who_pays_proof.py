@@ -12,7 +12,8 @@ from typing import Any
 
 import pytest
 
-from scripts.financial_aid.who_pays_proof import RULES, diff_snapshots, main
+from scripts.financial_aid import who_pays_proof
+from scripts.financial_aid.who_pays_proof import RULES, diff_snapshots, main, snapshot
 
 ALL_RULES = tuple(RULES)
 Y = "2026"
@@ -150,23 +151,34 @@ def _base() -> dict[str, Any]:
                             "household_cm_id": 5001,
                             "pool": "summer",
                             "total_decided": 1200.0,
-                            "rounds": [{"round": 1, "decided": 1200.0, "outside_budget": 300.0}],
+                            "rounds": [{"round": 1, "decided": 1200.0, "outside_budget": 0.0}],
                         },
                         {
                             "request_id": "req00000000002b",
                             "household_cm_id": 5002,
                             "pool": "family_camp",
                             "total_decided": 800.0,
-                            "rounds": [{"round": 1, "decided": 800.0, "outside_budget": None}],
+                            "rounds": [{"round": 1, "decided": 800.0, "outside_budget": 0.0}],
                         },
                     ]
                 },
                 "budget": {
                     "pools": [
-                        {"pool": "summer", "remaining": 5000.0, "below": {"outside": 300.0}},
-                        {"pool": "family_camp", "remaining": 2000.0, "below": {"outside": 0.0}},
+                        {
+                            "pool": "summer",
+                            "remaining": 5000.0,
+                            "below": {"held": None, "held_asked": None, "outside_grants": 300.0, "outside_budget": 0.0},
+                        },
+                        {
+                            "pool": "family_camp",
+                            "remaining": 2000.0,
+                            "below": {"held": None, "held_asked": None, "outside_grants": 0.0, "outside_budget": 0.0},
+                        },
                     ],
-                    "total": {"remaining": 7000.0, "below": {"outside": 300.0}},
+                    "total": {
+                        "remaining": 7000.0,
+                        "below": {"held": None, "held_asked": None, "outside_grants": 300.0, "outside_budget": 0.0},
+                    },
                     "outside_grants_off_requests": 0.0,
                 },
                 "register": {
@@ -349,7 +361,7 @@ def _allowed_only_by(rule: str, before: dict[str, Any], after: dict[str, Any]) -
 
 def _never_allowed(before: dict[str, Any], after: dict[str, Any]) -> None:
     report = diff_snapshots(before, after, allow=ALL_RULES)
-    assert report.unexplained, "the case must differ"
+    assert report.unexplained, "every difference was explained: a false pass"
     assert not report.passed
 
 
@@ -447,13 +459,14 @@ def test_old_incentive_type_covers_its_lines_offsets_shares_and_aggregates() -> 
     before, after = _base(), _base()
     s = _season(after)
     _grant(after, 9002)["funder_type"] = "outside"
-    _row(s["grid"]["rows"], request_id="req00000000002b")["rounds"][0]["outside_budget"] = 150.0
-    _row(s["budget"]["pools"], pool="family_camp")["below"]["outside"] = 150.0
-    s["budget"]["total"]["below"]["outside"] = 450.0
+    _row(s["budget"]["pools"], pool="family_camp")["below"]["outside_grants"] = 150.0
+    s["budget"]["total"]["below"]["outside_grants"] = 450.0
     s["budget"]["outside_grants_off_requests"] = 150.0
     _row(s["money_ledger"]["rows"], household_cm_id=5002)["outside_grants"] = 150.0
     s["money_ledger"]["outside_grants"] = 450.0
-    _row(s["today"]["casework"], key="late_full_coverage")["items"] = 1
+    late = _row(s["today"]["casework"], key="late_full_coverage")
+    late["items"] = 1
+    late["request_ids"] = ["req00000000002b"]
     _row(s["week"]["development"], key="outside_in")["value"] = 450.0
     _allowed_only_by("old-incentive-type", before, after)
 
@@ -461,7 +474,7 @@ def test_old_incentive_type_covers_its_lines_offsets_shares_and_aggregates() -> 
 def test_old_incentive_type_does_not_reach_other_pools_lines_or_remaining() -> None:
     before = _base()
     summer_below = _base()
-    _row(_season(summer_below)["budget"]["pools"], pool="summer")["below"]["outside"] = 450.0
+    _row(_season(summer_below)["budget"]["pools"], pool="summer")["below"]["outside_grants"] = 450.0
     _never_allowed(before, summer_below)
     remaining = _base()
     _row(_season(remaining)["budget"]["pools"], pool="family_camp")["remaining"] = 1850.0
@@ -650,3 +663,222 @@ def test_main_diff_refuses_an_unknown_rule(tmp_path: Path) -> None:
     snap = tmp_path / "s.json"
     snap.write_text(json.dumps(_base()))
     assert main(["diff", str(snap), str(snap), "--allow", "no-such-rule"]) == 2
+
+
+# --- Fix round 1: every false pass the review found must now read UNEXPLAINED ----------------------------------------
+
+
+def test_review_c1_the_same_failed_read_on_both_sides_is_unexplained() -> None:
+    before, after = _base(), _base()
+    for snap in (before, after):
+        _season(snap)["register"] = {"_status": 500, "_detail": {"detail": "Internal server error"}}
+        _season(snap)["households"] = {}
+    report = diff_snapshots(before, after, allow=ALL_RULES)
+    assert not report.passed
+    assert "seasons/2026/register" in _paths(report.unexplained)
+
+
+def test_review_c1_a_failed_timed_read_fails_the_timing() -> None:
+    after = _base()
+    after["timings"][Y]["requests"]["bad_status"] = [500]
+    report = diff_snapshots(_base(), after, allow=ALL_RULES)
+    assert not report.passed
+    assert any("requests" in f and "500" in f for f in report.timing_failures)
+
+
+class FakeHttp:
+    """The snapshot's client, answering from a table: path -> (status, body). Every unlisted read answers 200 {}."""
+
+    def __init__(self, routes: dict[str, tuple[int, Any]], pb: dict[str, list[dict[str, Any]]]) -> None:
+        self.routes = routes
+        self.pb = pb
+
+    def request(
+        self, method: str, path: str, *, params: Any = None, body: Any = None, pb: bool = False
+    ) -> tuple[int, Any, float]:
+        if method != "GET":
+            return 200, {}, 1.0
+        status, data = self.routes.get(path, (200, {}))
+        return status, data, 1.0
+
+    def ok(self, method: str, path: str, **kw: Any) -> Any:
+        status, data, _ = self.request(method, path, **kw)
+        if status >= 300:
+            raise SystemExit(f"{path} {status}")
+        return data
+
+    def pb_records(self, collection: str, fields: Any, filter_: str = "") -> list[dict[str, Any]]:
+        return self.pb.get(collection, [])
+
+
+_PB: dict[str, list[dict[str, Any]]] = {
+    "aid_postings": [],
+    "aid_sources": [{"description_key": "community_fund_a", "payer": "community_fund_a"}],
+    "aid_fund_terms": [],
+}
+
+
+def test_review_c1_a_snapshot_read_that_fails_stops_the_snapshot() -> None:
+    http = FakeHttp({"/api/financial-aid/grants/2026": (500, {"detail": "Internal server error"})}, _PB)
+    with pytest.raises(SystemExit, match="register"):
+        snapshot(http, [2026], [], warm_runs=1, cold_runs=1)
+
+
+def test_review_c1_allow_missing_lets_a_named_section_through_but_diff_still_fails_it() -> None:
+    http = FakeHttp({"/api/financial-aid/grants/2026": (500, {"detail": "Internal server error"})}, _PB)
+    snap = snapshot(http, [2026], [], warm_runs=1, cold_runs=1, allow_missing=frozenset({"register"}))
+    assert snap["seasons"]["2026"]["register"]["_status"] == 500
+    assert not diff_snapshots(snap, copy.deepcopy(snap), allow=ALL_RULES).passed
+
+
+def test_review_c1_a_timed_read_that_fails_is_recorded_and_fails_the_timing() -> None:
+    http = FakeHttp({"/api/financial-aid/decisions/2026/grid": (503, {})}, _PB)
+    snap = snapshot(
+        http, [2025], [2026], warm_runs=2, cold_runs=1, allow_missing=frozenset({"grid"})
+    )  # 2025 is read; 2026 only timed
+    assert snap["timings"]["2026"]["requests"]["bad_status"]
+    ok = copy.deepcopy(snap)
+    ok["timings"]["2026"]["requests"]["bad_status"] = []
+    assert diff_snapshots(ok, snap, allow=ALL_RULES).timing_failures
+
+
+def test_review_c1_duplicate_description_keys_stop_the_snapshot() -> None:
+    pb = {**_PB, "aid_sources": _PB["aid_sources"] * 2}
+    with pytest.raises(SystemExit, match="community_fund_a"):
+        snapshot(FakeHttp({}, pb), [2026], [], warm_runs=1, cold_runs=1)
+
+
+def test_review_c2a_the_camp_award_below_the_line_on_the_grid_never_moves() -> None:
+    after = _base()
+    _row(_season(after)["grid"]["rows"], request_id="req00000000002b")["rounds"][0]["outside_budget"] = 150.0
+    _never_allowed(_base(), after)
+
+
+def test_review_c2b_only_the_outside_grants_below_the_line_may_move() -> None:
+    for field_name in ("held_asked", "outside_budget"):
+        after = _base()
+        _row(_season(after)["budget"]["pools"], pool="family_camp")["below"][field_name] = 99.0
+        _never_allowed(_base(), after)
+        total = _base()
+        _season(total)["budget"]["total"]["below"][field_name] = 99.0
+        _never_allowed(_base(), total)
+
+
+def test_review_c2c_a_request_of_the_household_not_on_the_line_is_out_of_scope() -> None:
+    before = _base()
+    _season(before)["grid"]["rows"].append(
+        {"request_id": "req00000000003c", "household_cm_id": 5002, "pool": "summer", "total_decided": 400.0}
+    )
+    after = copy.deepcopy(before)
+    _row(_season(after)["budget"]["pools"], pool="summer")["below"]["outside_grants"] = 450.0
+    _never_allowed(before, after)
+
+
+def test_review_i3_late_full_coverage_takes_only_the_old_incentive_requests() -> None:
+    after = _base()
+    late = _row(_season(after)["today"]["casework"], key="late_full_coverage")
+    late["items"] = 1
+    late["request_ids"] = ["req00000000001a"]
+    _never_allowed(_base(), after)
+
+
+def test_review_i3_the_season_award_count_never_moves() -> None:
+    after = _base()
+    _season(after)["week"]["development"].append({"key": "awards", "value": 3.0, "previous": 0.0})
+    before = _base()
+    _season(before)["week"]["development"].append({"key": "awards", "value": 2.0, "previous": 0.0})
+    _never_allowed(before, after)
+
+
+def test_review_i3_needs_group_on_today_may_only_fall_by_not_aid_funders() -> None:
+    before = _base()
+    rises = _base()
+    _row(_season(rises)["today"]["development"], key="needs_group")["items"] = 2
+    _never_allowed(before, rises)
+    other_name = _base()
+    _row(_season(other_name)["today"]["development"], key="needs_group")["names"] = ["Community Fund A"]
+    _never_allowed(before, other_name)
+
+
+def test_review_i4_the_camp_description_may_only_lose_its_families_and_group() -> None:
+    before = _base()
+    gained = _base()
+    _row(_season(gained)["funding_sources"]["sources"], description_key="camp_aid")["families"] = [
+        "summer",
+        "family_camp",
+        "teen",
+    ]
+    _never_allowed(before, gained)
+    regrouped = _base()
+    _row(_season(regrouped)["funding_sources"]["sources"], description_key="camp_aid")["group"] = "summer"
+    _never_allowed(before, regrouped)
+
+
+def test_review_i4_a_camp_section_row_of_another_description_is_out_of_scope() -> None:
+    before = _base()
+    _season(before)["funding_sources"]["rows"].append(
+        {
+            "section": "camp",
+            "kind": "description",
+            "grantor_key": "",
+            "name": "Application marker",
+            "group": "all",
+            "group_label": "All",
+            "needs_group": False,
+            "descriptions": [{"description_key": "application_marker", "group": "all"}],
+        }
+    )
+    after = copy.deepcopy(before)
+    _row(_season(after)["funding_sources"]["rows"], name="Application marker")["group"] = None
+    _never_allowed(before, after)
+
+
+def test_review_i5_rows_whose_joined_keys_collide_are_still_compared() -> None:
+    before = _base()
+    rows = _season(before)["funding_sources"]["rows"]
+    rows.append({**rows[1], "grantor_key": "fund|x", "name": "y"})
+    rows.append({**rows[1], "grantor_key": "fund", "name": "x|y"})
+    after = copy.deepcopy(before)
+    _season(after)["funding_sources"]["rows"][-2]["needs_group"] = False
+    report = diff_snapshots(before, after, allow=[])
+    assert report.unexplained, "a change on a row whose key collides must still be seen"
+
+
+def test_review_i6_a_snapshot_refuses_a_host_that_is_not_local(tmp_path: Path) -> None:
+    is_local_base = who_pays_proof.is_local_base
+    assert is_local_base("http://localhost:8356")
+    assert is_local_base("http://127.0.0.1:8456")
+    assert not is_local_base("https://dashboard.example.org")
+    assert main(["snapshot", "--base", "https://dashboard.example.org", "--out", str(tmp_path / "s.json")]) == 2
+    assert not (tmp_path / "s.json").exists()
+
+
+def test_review_minor_a_funder_with_a_counting_description_is_not_a_not_aid_funder() -> None:
+    before = _base()
+    before["sources"]["fund_b_counting"] = {
+        "funder_type": "outside",
+        "payer": "community_fund_b",
+        "grantor_key": "community_fund_b",
+        "counts_as_aid": True,
+        "implied_program_families": [],
+    }
+    after = copy.deepcopy(before)
+    _row(_season(after)["funding_sources"]["rows"], grantor_key="community_fund_b")["needs_group"] = False
+    _never_allowed(before, after)
+
+
+def test_review_minor_a_fund_row_added_to_an_existing_fund_list_is_unexplained() -> None:
+    before = _base()
+    _season(before)["summary"]["funds"] = [{"key": "own_aid", "name": "Camp's own aid", "side": "camp"}]
+    after = copy.deepcopy(before)
+    _season(after)["summary"]["funds"].append(
+        {"key": "community_fund_a", "name": "Community Fund A", "side": "outside"}
+    )
+    _never_allowed(before, after)
+
+
+def test_review_c1_no_rule_may_explain_a_failed_read_even_on_its_own_path() -> None:
+    after = _base()
+    _season(after)["register"]["unmapped"] = {"_status": 500, "_detail": {}}  # where undecided-in-needs-attention reads
+    report = diff_snapshots(_base(), after, allow=ALL_RULES)
+    assert _paths(report.unexplained) == {"seasons/2026/register/unmapped"}
