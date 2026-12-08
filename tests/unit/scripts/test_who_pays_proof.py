@@ -973,7 +973,9 @@ def test_review2_a_failed_history_read_kept_by_allow_missing_never_diffs_clean()
     http = FakeHttp({"/api/financial-aid/history/2026": (500, {"detail": "Internal server error"})}, _PB)
     snap = snapshot(http, [2026], [], warm_runs=1, cold_runs=1, allow_missing=frozenset({"history"}))
     assert snap["seasons"]["2026"]["history"]["_status"] == 500
-    assert not diff_snapshots(snap, copy.deepcopy(snap), allow=ALL_RULES).passed
+    report = diff_snapshots(snap, copy.deepcopy(snap), allow=ALL_RULES)
+    assert not report.passed
+    assert "seasons/2026/history" in _paths(report.unexplained)  # the History read itself, UNEXPLAINED
 
 
 def test_review2_a_timing_with_no_status_record_fails() -> None:
@@ -1009,6 +1011,8 @@ def test_review2_a_not_aid_description_with_a_funder_is_named_by_its_own_text() 
     before = _base()
     _row(_season(before)["today"]["development"], key="needs_group")["names"] = ["Lapsed outside grant"]
     after = copy.deepcopy(before)
+    # Scan fix 4a: the line falls only by a not-aid description whose own needs_group turns off.
+    _row(_season(after)["sources"]["sources"], description_key="lapsed_outside_grant")["needs_group"] = False
     line = _row(_season(after)["today"]["development"], key="needs_group")
     line["items"] = 0
     line["names"] = []
@@ -1096,7 +1100,9 @@ def test_review3_a_history_read_missing_its_counts_is_a_failed_read() -> None:
     with pytest.raises(SystemExit, match="history"):
         snapshot(http, [2026], [], warm_runs=1, cold_runs=1)
     snap = snapshot(http, [2026], [], warm_runs=1, cold_runs=1, allow_missing=frozenset({"history"}))
-    assert not diff_snapshots(snap, copy.deepcopy(snap), allow=ALL_RULES).passed
+    report = diff_snapshots(snap, copy.deepcopy(snap), allow=ALL_RULES)
+    assert not report.passed
+    assert "seasons/2026/history" in _paths(report.unexplained)  # the History read itself, UNEXPLAINED
 
 
 def test_review3_money_on_a_share_not_named_by_a_before_request_is_unexplained() -> None:
@@ -1517,3 +1523,186 @@ def test_review5_d1_the_family_share_never_rises_even_within_the_cap() -> None:
     after = _base()
     _season(after)["households"]["5002"]["totals"]["family_share"] = 1300.0
     _only_unexplained(after, "households/5002/totals/family_share")
+
+
+# --- Scan fix 4 (#3436): tightenings ----------------------------------------------------------------------------------
+
+
+def test_scan4a_needs_group_on_today_falls_by_no_more_than_the_flipped_descriptions() -> None:
+    # The Funders 'Needs a group' count may fall only by the not-aid descriptions whose own needs_group flips
+    # true -> false between the snapshots (Money › Sources), never by any amount.
+    before = _base()
+    _row(_season(before)["today"]["development"], key="needs_group")["items"] = 2
+    one = copy.deepcopy(before)
+    _row(_season(one)["sources"]["sources"], description_key="lapsed_outside_grant")["needs_group"] = False
+    _row(_season(one)["today"]["development"], key="needs_group")["items"] = 1
+    _allowed_only_by("not-aid-description-words", before, one)
+    two = copy.deepcopy(one)
+    _row(_season(two)["today"]["development"], key="needs_group")["items"] = 0
+    _only_unexplained(two, "today/development[needs_group]/items", before)
+    none_flipped = copy.deepcopy(before)
+    _row(_season(none_flipped)["today"]["development"], key="needs_group")["items"] = 1
+    _only_unexplained(none_flipped, "today/development[needs_group]/items", before)
+
+
+def _net_row(**extra: Any) -> dict[str, Any]:
+    return {
+        "posting_household_cm_id": 5001,
+        "effective_source_key": "camp_aid",
+        "program": "summer",
+        "attributed_person_cm_id": 1000002,
+        "attributed_session_cm_id": 1000102,
+        "amount": 1200.0,
+        **extra,
+    }
+
+
+def test_scan4b_fund_fields_are_added_only_in_the_sections_that_gain_them() -> None:
+    before = _base()
+    _season(before)["net_totals"] = {"rows": [_net_row()]}
+    _season(before)["money_ledger_lines"] = {"camp_aid": {"amount": 1200.0, "lines": [{"transaction_cm_id": 9005}]}}
+    after = copy.deepcopy(before)
+    s = _season(after)
+    s["summary"]["funds"] = [{"key": "own_aid", "name": "Camp's own aid", "side": "camp"}]
+    s["summary"]["fund_cells"] = [{"program": "summer", "fund_key": "own_aid", "amount": 1200.0}]
+    s["net_totals"]["rows"][0]["fund_key"] = "own_aid"
+    s["money_ledger_lines"]["camp_aid"]["lines"][0]["fund_key"] = "own_aid"
+    _allowed_only_by("fund-fields-added", before, after)
+
+    ledger_row = copy.deepcopy(before)
+    _row(_season(ledger_row)["money_ledger"]["rows"], household_cm_id=5001)["fund_key"] = "own_aid"
+    _only_unexplained(ledger_row, "money_ledger/rows[5001]/fund_key", before)
+    funding = copy.deepcopy(before)
+    _season(funding)["funding_sources"]["funds"] = [{"key": "own_aid"}]
+    _only_unexplained(funding, "funding_sources/funds", before)
+    register = copy.deepcopy(before)
+    _season(register)["register"]["fund_cells"] = []
+    _only_unexplained(register, "register/fund_cells", before)
+
+
+def test_scan4c_development_values_are_compared_by_column() -> None:
+    columns = [{"season": 2025, "basis": "r", "label": "2025"}, {"season": 2026, "basis": "P", "label": "2026"}]
+    before = _base()
+    _season(before)["development"] = {
+        "columns": columns,
+        "rows": [{"key": "need_based", "group": None, "values": [1200.0, 800.0]}],
+    }
+    swapped = copy.deepcopy(before)
+    _season(swapped)["development"]["rows"][0]["values"] = [800.0, 1200.0]
+    report = diff_snapshots(before, swapped, allow=ALL_RULES)
+    assert not report.passed
+    assert report.unexplained
+    assert all("/development/rows[need_based|]/values" in d.path for d in report.unexplained)
+    # The same figures under the same columns, the columns merely listed in another order: nothing moved.
+    reordered = copy.deepcopy(before)
+    _season(reordered)["development"] = {
+        "columns": columns[::-1],
+        "rows": [{"key": "need_based", "group": None, "values": [800.0, 1200.0]}],
+    }
+    assert diff_snapshots(before, reordered, allow=ALL_RULES).passed
+
+
+def test_scan4d_a_camp_side_row_of_a_later_season_does_not_make_a_fund_camp_this_season() -> None:
+    def cleared(snap: dict[str, Any]) -> dict[str, Any]:
+        after = copy.deepcopy(snap)
+        _row(_season(after)["funding_sources"]["sources"], description_key="community_fund_a").update(
+            group=None, group_label="", families=[]
+        )
+        return after
+
+    later = _base()
+    later["fund_terms"]["community_fund_a"].append({"year": 2027, "side": "camp", "program_families": []})
+    _never_allowed(later, cleared(later))
+    this_season = _base()
+    this_season["fund_terms"]["community_fund_a"].append({"year": 2026, "side": "camp", "program_families": []})
+    _allowed_only_by("camp-description-no-group", this_season, cleared(this_season))
+
+
+def test_scan4d_a_later_seasons_families_do_not_make_a_line_an_orphan_this_season() -> None:
+    def joined(snap: dict[str, Any]) -> dict[str, Any]:
+        after = copy.deepcopy(snap)
+        _season(after)["postings"]["9003"].update(
+            attributed_session_cm_id=1000201, program_family="family_camp", attribution_method="fund_families"
+        )
+        return after
+
+    later = _base()
+    later["fund_terms"]["old_family_fund"] = [
+        {"year": 2017, "side": "outside", "program_families": []},
+        {"year": 2027, "side": "outside", "program_families": ["family_camp"]},
+    ]
+    _never_allowed(later, joined(later))
+    this_season = _base()
+    this_season["fund_terms"]["old_family_fund"] = [
+        {"year": 2017, "side": "outside", "program_families": []},
+        {"year": 2026, "side": "outside", "program_families": ["family_camp"]},
+    ]
+    _allowed_only_by("one-household-line-joins-fund", this_season, joined(this_season))
+
+
+def test_scan4e_only_a_household_level_posting_may_join_its_funds_families() -> None:
+    before = _base()
+    _season(before)["postings"]["9003"].update(attribution_level="person", attributed_person_cm_id=1000003)
+    after = copy.deepcopy(before)
+    _season(after)["postings"]["9003"].update(
+        attributed_session_cm_id=1000201, program_family="family_camp", attribution_method="fund_families"
+    )
+    _never_allowed(before, after)
+
+
+class _SyncStatus:
+    """The stack's sync routes for run_aid_sync: the POST starts the run; each status read answers the next entry of
+    `slots` (the last one again once they run out)."""
+
+    def __init__(self, slots: list[dict[str, Any]]) -> None:
+        self.slots = slots
+        self.posts = 0
+
+    def request(self, method: str, path: str, **kw: Any) -> tuple[int, Any, float]:
+        assert (method, path) == ("POST", "/api/custom/sync/aid-postings")
+        self.posts += 1
+        return 200, {"status": "started"}, 1.0
+
+    def ok(self, method: str, path: str, **kw: Any) -> Any:
+        assert (method, path) == ("GET", "/api/custom/sync/status")
+        slot = self.slots.pop(0) if len(self.slots) > 1 else self.slots[0]
+        return {"aid_postings": slot}
+
+
+def _wait(monkeypatch: pytest.MonkeyPatch, slots: list[dict[str, Any]]) -> None:
+    monkeypatch.setattr("scripts.financial_aid.who_pays_proof.time.sleep", lambda _s: None)
+    who_pays_proof.run_aid_sync(_SyncStatus(slots), 2026, timeout_s=0.2)  # type: ignore[arg-type]
+
+
+def test_scan4f_the_sync_wait_accepts_the_run_it_started(monkeypatch: pytest.MonkeyPatch) -> None:
+    _wait(
+        monkeypatch,
+        [
+            {"run_token": "old", "status": "success", "year": 2026},
+            {"run_token": "ours", "status": "running", "year": 2026},
+            {"run_token": "ours", "status": "running", "year": 2026},
+            {"run_token": "ours", "status": "success", "year": 2026},
+        ],
+    )
+
+
+def test_scan4f_the_sync_wait_never_accepts_another_runs_result(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Another season's run in the slot after the POST is not this one.
+    with pytest.raises(SystemExit):
+        _wait(
+            monkeypatch,
+            [
+                {"run_token": "old", "status": "success", "year": 2026},
+                {"run_token": "other", "status": "success", "year": 2025},
+            ],
+        )
+    # This run replaced in the slot by another before it was seen to finish: its own ending is unknown.
+    with pytest.raises(SystemExit):
+        _wait(
+            monkeypatch,
+            [
+                {"run_token": "old", "status": "success", "year": 2026},
+                {"run_token": "ours", "status": "running", "year": 2026},
+                {"run_token": "next", "status": "success", "year": 2026},
+            ],
+        )

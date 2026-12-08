@@ -340,7 +340,8 @@ RULES: Final[dict[str, AllowRule]] = {
             why=(
                 "§5: a not-aid description has no 'who paid' (None, never another value), and an outside description "
                 "that does not count as aid no longer 'needs a group' (False), on Money › Sources, Funding sources and "
-                "the Funders 'Needs a group' line on Today, which may only fall, by not-aid funders and descriptions."
+                "the Funders 'Needs a group' line on Today, which may only fall, by not-aid funders and descriptions, "
+                "and by no more than the not-aid descriptions whose own needs_group turns off."
             ),
             paths=(
                 PathRule(_S + r"/sources/sources\[(?P<description>[^\]]+)\]/who_paid", after_in=(None,)),
@@ -354,7 +355,13 @@ RULES: Final[dict[str, AllowRule]] = {
                     _S + r"/funding_sources/rows\[[^\]]*\]/descriptions\[(?P<description>[^\]]+)\]/needs_group",
                     after_in=(False,),
                 ),
-                PathRule(_S + r"/today/development\[needs_group\]/(items|families)", decrease_only=True),
+                # By no more than the not-aid descriptions whose own needs_group (Money › Sources) flips true ->
+                # false between the snapshots, never by any amount.
+                PathRule(
+                    _S + r"/today/development\[needs_group\]/(items|families)",
+                    decrease_only=True,
+                    cap="needs_group_flips",
+                ),
                 PathRule(
                     _S + r"/today/development\[needs_group\]/names\[(?P<name>[^\]]+)\]",
                     removed_only=True,
@@ -422,8 +429,9 @@ RULES: Final[dict[str, AllowRule]] = {
                 "New fields only, whole: a field present before (even as a list) may not change or gain a row."
             ),
             paths=(
-                PathRule(_S + r"/.*/(funds|fund_cells)", added_only=True),
-                PathRule(_S + r"/.*/fund_key", added_only=True),
+                PathRule(_S + r"/summary/(funds|fund_cells)", added_only=True),
+                PathRule(_S + r"/net_totals/rows\[[^\]]*\]/fund_key", added_only=True),
+                PathRule(_S + r"/money_ledger_lines/[^/\[]+/lines\[[^\]]*\]/fund_key", added_only=True),
             ),
         ),
         AllowRule(
@@ -590,16 +598,6 @@ def _scopes(before: Mapping[str, Any], after: Mapping[str, Any]) -> tuple[Scopes
     terms: Mapping[str, Sequence[Mapping[str, Any]]] = before.get("fund_terms", {})
     incentive_desc = {k for k, s in sources.items() if s.get("funder_type") == "incentive"}
     not_aid_desc = {k for k, s in sources.items() if s.get("payer") == "not_aid"}
-    camp_funds = {fund for fund, rows in terms.items() if any(r.get("side") == "camp" for r in rows)}
-    camp_desc = {
-        k
-        for k, s in sources.items()
-        if s.get("payer") in camp_funds or (s.get("funder_type") == "camp" and s.get("payer") != "not_aid")
-    }
-    funds_with_families = {fund for fund, rows in terms.items() if any(r.get("program_families") for r in rows)}
-    orphan_desc = {
-        k for k, s in sources.items() if not s.get("implied_program_families") and s.get("payer") in funds_with_families
-    }
     by_funder: dict[str, set[str]] = {}
     for k, s in sources.items():
         if s.get("grantor_key"):
@@ -608,10 +606,10 @@ def _scopes(before: Mapping[str, Any], after: Mapping[str, Any]) -> tuple[Scopes
     scopes: Scopes = {
         "not_aid_description": {"*": frozenset(not_aid_desc)},
         "not_aid_funder": {"*": frozenset(not_aid_funders)},
-        "camp_description": {"*": frozenset(camp_desc)},
     }
     caps: Caps = {}
     for name in (
+        "camp_description",
         "incentive_line",
         "incentive_household",
         "incentive_request",
@@ -628,6 +626,22 @@ def _scopes(before: Mapping[str, Any], after: Mapping[str, Any]) -> tuple[Scopes
     after_seasons: Mapping[str, Any] = after.get("seasons", {})
     for year, season in before.get("seasons", {}).items():
         postings: Mapping[str, Mapping[str, Any]] = season.get("postings", {})
+        # What each fund is IN THIS SEASON: its own terms row, else the latest earlier season's (payer.terms_for),
+        # never a later season's.
+        season_terms = {fund: row for fund in terms if (row := _terms_in(terms, fund, int(year))) is not None}
+        camp_funds = {fund for fund, row in season_terms.items() if row.get("side") == "camp"}
+        camp_desc = {
+            k
+            for k, s in sources.items()
+            if s.get("payer") in camp_funds or (s.get("funder_type") == "camp" and s.get("payer") != "not_aid")
+        }
+        funds_with_families = {fund for fund, row in season_terms.items() if row.get("program_families")}
+        orphan_desc = {
+            k
+            for k, s in sources.items()
+            if not s.get("implied_program_families") and s.get("payer") in funds_with_families
+        }
+        scopes["camp_description"][year] = frozenset(camp_desc)
         lines = {
             t
             for t, p in postings.items()
@@ -660,7 +674,14 @@ def _scopes(before: Mapping[str, Any], after: Mapping[str, Any]) -> tuple[Scopes
         )
         for table, by_key in _caps(season, postings, lines).items():
             caps.setdefault(table, {})[year] = by_key
-        scopes["orphan_posting"][year] = frozenset(t for t, p in postings.items() if _effective_key(p) in orphan_desc)
+        # Household-level lines only: §8's join is of a line placed at the household, never one on a person.
+        scopes["orphan_posting"][year] = frozenset(
+            t
+            for t, p in postings.items()
+            if _effective_key(p) in orphan_desc
+            and p.get("attribution_level") == "household"
+            and not p.get("attributed_person_cm_id")
+        )
         after_postings: Mapping[str, Mapping[str, Any]] = after_seasons.get(year, {}).get("postings", {})
         scopes["added_not_aid_posting"][year] = frozenset(
             t for t, p in after_postings.items() if t not in postings and _effective_key(p) in not_aid_desc
@@ -669,7 +690,26 @@ def _scopes(before: Mapping[str, Any], after: Mapping[str, Any]) -> tuple[Scopes
         scopes["not_aid_name"][year] = names
         scopes["not_aid_link"][year] = links
         scopes["camp_row"][year] = _camp_rows(season, after_seasons.get(year, {}), camp_desc)
+        caps.setdefault("needs_group_flips", {})[year] = {
+            "*": float(_needs_group_flips(season, after_seasons.get(year, {}), not_aid_desc))
+        }
     return scopes, caps
+
+
+def _terms_in(terms: Mapping[str, Sequence[Mapping[str, Any]]], fund: str, year: int) -> Mapping[str, Any] | None:
+    """The terms row `fund` has in `year`: its own, else the latest earlier season's; None before its first."""
+    rows = [r for r in terms.get(fund, ()) if isinstance(r, Mapping) and _number(r.get("year")) and r["year"] <= year]
+    return max(rows, key=lambda r: r["year"]) if rows else None
+
+
+def _needs_group_flips(before: Mapping[str, Any], after: Mapping[str, Any], descriptions: set[str]) -> int:
+    """How many of `descriptions` show needs_group on Money › Sources before and not after (their own rows)."""
+
+    def needs(season: Mapping[str, Any]) -> dict[str, Any]:
+        return {str(r.get("description_key")): r.get("needs_group") for r in _rows(season, "sources", "sources")}
+
+    was, now = needs(before), needs(after)
+    return sum(1 for key in descriptions if was.get(key) is True and now.get(key) is False)
 
 
 def _amount_key(value: Any) -> str:
@@ -917,6 +957,39 @@ def _timings(before: Mapping[str, Any], after: Mapping[str, Any]) -> tuple[list[
     return failures, lines
 
 
+def _by_column(top: str, node: Any) -> Any:
+    """Reports › Development's rows hold one value per column, in `columns` order: a list of scalars, which the diff
+    would key by value (order-free), so two columns trading figures would compare equal. Each row's values are keyed
+    by their column (season|basis) instead, or by position where a side lists no matching columns. Copies; the
+    snapshot is left as read."""
+    if top != "seasons" or not isinstance(node, Mapping):
+        return node
+    out = dict(node)
+    for year, season in node.items():
+        dev = season.get("development") if isinstance(season, Mapping) else None
+        if not isinstance(dev, Mapping) or _failed(dev) or not isinstance(dev.get("rows"), list):
+            continue
+        columns = dev.get("columns")
+        names = [
+            f"{_key_text(c.get('season'))}|{_key_text(c.get('basis'))}" if isinstance(c, Mapping) else f"#{i}"
+            for i, c in enumerate(columns if isinstance(columns, list) else [])
+        ]
+        rows = [
+            {**row, "values": _values_by_column(row["values"], names)}
+            if isinstance(row, Mapping) and isinstance(row.get("values"), list)
+            else row
+            for row in dev["rows"]
+        ]
+        out[year] = {**season, "development": {**dev, "rows": rows}}
+    return out
+
+
+def _values_by_column(values: list[Any], names: list[str]) -> dict[str, Any]:
+    if len(names) == len(values) and len(set(names)) == len(names):
+        return dict(zip(names, values, strict=True))
+    return {f"#{i}": value for i, value in enumerate(values)}
+
+
 def diff_snapshots(before: Mapping[str, Any], after: Mapping[str, Any], allow: Iterable[str]) -> DiffReport:
     allowed = list(dict.fromkeys(allow))
     unknown = [name for name in allowed if name not in RULES]
@@ -924,7 +997,7 @@ def diff_snapshots(before: Mapping[str, Any], after: Mapping[str, Any], allow: I
         raise ValueError(f"unknown rule(s): {', '.join(unknown)}; known: {', '.join(RULES)}")
     raw: list[Difference] = []
     for top in COMPARED_TOP:
-        _walk(top, before.get(top, MISSING), after.get(top, MISSING), raw)
+        _walk(top, _by_column(top, before.get(top, MISSING)), _by_column(top, after.get(top, MISSING)), raw)
     failures, lines = _timings(before, after)
     scopes, caps = _scopes(before, after)
     return DiffReport(_explain(raw, allowed, scopes, caps), failures, lines)
@@ -1139,14 +1212,31 @@ def run_aid_sync(http: Http, year: int, *, timeout_s: float = 1800) -> None:
         if code != 409 or time.monotonic() > deadline:
             raise SystemExit(f"aid_postings sync for {year} answered {code}: {_fmt(data)}")
         time.sleep(5)
-    while time.monotonic() < deadline:
-        entry = slot()
-        if entry.get("run_token") and entry.get("run_token") != previous and entry.get("status") not in BUSY:
+    # The orchestrator puts the run in the job's slot before the POST answers (RunSingleSyncWithService), so the slot
+    # read right after it is the run this POST started: its token is the one waited on. Another run's result (another
+    # season's, or a later run that replaced this one before it was seen to end) is never taken for it.
+    started = slot()
+    ours = started.get("run_token")
+    if not ours or ours == previous or started.get("year") != year:
+        raise SystemExit(
+            f"aid_postings sync for {year}: the run it started is not in the slot "
+            f"(found token {ours!r}, season {started.get('year')!r})"
+        )
+    entry = started
+    while True:
+        if entry.get("run_token") != ours:
+            raise SystemExit(
+                f"aid_postings sync for {year}: another run ({entry.get('run_token')!r}) replaced it before it was "
+                "seen to end, so how it ended is unknown"
+            )
+        if entry.get("status") not in BUSY:
             if entry.get("status") not in DONE:
                 raise SystemExit(f"aid_postings sync for {year} ended {entry.get('status')}: {entry.get('error', '')}")
             return
+        if time.monotonic() >= deadline:
+            raise SystemExit(f"aid_postings sync for {year} did not finish in {timeout_s:.0f} s")
         time.sleep(3)
-    raise SystemExit(f"aid_postings sync for {year} did not finish in {timeout_s:.0f} s")
+        entry = slot()
 
 
 def _strip_history(data: Any) -> Any:
