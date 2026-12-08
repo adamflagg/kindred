@@ -1,0 +1,652 @@
+"""The who-pays proof's diff: two prod-copy snapshots (before and after PR 2's readers switch) and the speed check.
+
+Every figure here is fictional. A snapshot holds the API's own responses per season, the ledger's postings and the
+who-pays tables read from PocketBase, and the timings. The diff flattens both, keys each list by its rows' own ids, and
+lets a difference through only when a named rule (``--allow``) covers its path, for the rows the rule's scope names.
+"""
+
+import copy
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from scripts.financial_aid.who_pays_proof import RULES, diff_snapshots, main
+
+ALL_RULES = tuple(RULES)
+Y = "2026"
+
+
+def _base() -> dict[str, Any]:
+    """One season: an outside grant (9001), an old-incentive-type grant (9002) on a Family Camp household, two lines of
+    an old fund whose description has no family list (9003, 9004), and a camp line (9005)."""
+    posting = {
+        "household_cm_id": 0,
+        "amount": 0.0,
+        "source_key": "",
+        "effective_source_key": "",
+        "is_reversed": False,
+        "attribution_level": "person",
+        "attribution_method": "single_session",
+        "program_family": "summer",
+        "attributed_person_cm_id": 0,
+        "attributed_session_cm_id": 0,
+        "request_id": "",
+        "candidate_program_families": [],
+        "ref_funder_type": "",
+    }
+
+    def line(**kw: Any) -> dict[str, Any]:
+        return {**posting, **kw}
+
+    return {
+        "meta": {"label": "fixture"},
+        "sources": {
+            "community_fund_a": {
+                "funder_type": "outside",
+                "payer": "community_fund_a",
+                "grantor_key": "community_fund_a",
+                "counts_as_aid": True,
+                "implied_program_families": ["summer"],
+            },
+            "family_weekend_match": {
+                "funder_type": "incentive",
+                "payer": "family_weekend_match",
+                "grantor_key": "family_weekend_match",
+                "counts_as_aid": True,
+                "implied_program_families": ["family_camp"],
+            },
+            "old_family_grant": {
+                "funder_type": "outside",
+                "payer": "old_family_fund",
+                "grantor_key": "old_family_fund",
+                "counts_as_aid": True,
+                "implied_program_families": [],
+            },
+            "camp_aid": {
+                "funder_type": "camp",
+                "payer": "own_aid",
+                "grantor_key": "",
+                "counts_as_aid": True,
+                "implied_program_families": [],
+            },
+            "application_marker": {
+                "funder_type": "camp",
+                "payer": "not_aid",
+                "grantor_key": "",
+                "counts_as_aid": False,
+                "implied_program_families": [],
+            },
+            "lapsed_outside_grant": {
+                "funder_type": "outside",
+                "payer": "not_aid",
+                "grantor_key": "community_fund_b",
+                "counts_as_aid": False,
+                "implied_program_families": [],
+            },
+        },
+        "fund_terms": {
+            "old_family_fund": [{"year": 2017, "side": "outside", "program_families": ["family_camp"]}],
+            "community_fund_a": [{"year": 2017, "side": "outside", "program_families": ["summer"]}],
+            "own_aid": [{"year": 2017, "side": "camp", "program_families": []}],
+        },
+        "seasons": {
+            Y: {
+                "postings": {
+                    "9001": line(
+                        household_cm_id=5001,
+                        amount=300.0,
+                        source_key="community_fund_a",
+                        effective_source_key="community_fund_a",
+                        attributed_person_cm_id=1000002,
+                        attributed_session_cm_id=1000102,
+                        request_id="req00000000001a",
+                        ref_funder_type="outside",
+                    ),
+                    "9002": line(
+                        household_cm_id=5002,
+                        amount=150.0,
+                        source_key="family_weekend_match",
+                        effective_source_key="family_weekend_match",
+                        attribution_level="household",
+                        program_family="family_camp",
+                        attributed_session_cm_id=1000201,
+                        ref_funder_type="incentive",
+                    ),
+                    "9003": line(
+                        household_cm_id=5003,
+                        amount=90.0,
+                        source_key="old_family_grant",
+                        effective_source_key="old_family_grant",
+                        attribution_level="household",
+                        program_family="",
+                        ref_funder_type="outside",
+                    ),
+                    "9004": line(
+                        household_cm_id=5004,
+                        amount=60.0,
+                        source_key="old_family_grant",
+                        effective_source_key="old_family_grant",
+                        attribution_level="household",
+                        program_family="",
+                        ref_funder_type="outside",
+                    ),
+                    "9005": line(
+                        household_cm_id=5001,
+                        amount=1200.0,
+                        source_key="camp_aid",
+                        effective_source_key="camp_aid",
+                        attributed_person_cm_id=1000002,
+                        attributed_session_cm_id=1000102,
+                        request_id="req00000000001a",
+                        ref_funder_type="camp",
+                    ),
+                },
+                "grid": {
+                    "rows": [
+                        {
+                            "request_id": "req00000000001a",
+                            "household_cm_id": 5001,
+                            "pool": "summer",
+                            "total_decided": 1200.0,
+                            "rounds": [{"round": 1, "decided": 1200.0, "outside_budget": 300.0}],
+                        },
+                        {
+                            "request_id": "req00000000002b",
+                            "household_cm_id": 5002,
+                            "pool": "family_camp",
+                            "total_decided": 800.0,
+                            "rounds": [{"round": 1, "decided": 800.0, "outside_budget": None}],
+                        },
+                    ]
+                },
+                "budget": {
+                    "pools": [
+                        {"pool": "summer", "remaining": 5000.0, "below": {"outside": 300.0}},
+                        {"pool": "family_camp", "remaining": 2000.0, "below": {"outside": 0.0}},
+                    ],
+                    "total": {"remaining": 7000.0, "below": {"outside": 300.0}},
+                    "outside_grants_off_requests": 0.0,
+                },
+                "register": {
+                    "grants": [
+                        {
+                            "kind": "ledger",
+                            "transaction_cm_id": 9001,
+                            "commitment_id": "",
+                            "household_cm_id": 5001,
+                            "funder_type": "outside",
+                            "session_cm_id": 1000102,
+                            "amount": 300.0,
+                            "requests": [{"request_id": "req00000000001a", "amount": 300.0, "offsets": "round"}],
+                        },
+                        {
+                            "kind": "ledger",
+                            "transaction_cm_id": 9002,
+                            "commitment_id": "",
+                            "household_cm_id": 5002,
+                            "funder_type": "incentive",
+                            "session_cm_id": 1000201,
+                            "amount": 150.0,
+                            "requests": [{"request_id": "req00000000002b", "amount": 150.0, "offsets": "incentive"}],
+                        },
+                        {
+                            "kind": "commitment",
+                            "transaction_cm_id": 0,
+                            "commitment_id": "cmt000000000001",
+                            "household_cm_id": 5001,
+                            "funder_type": "outside",
+                            "session_cm_id": 1000102,
+                            "amount": 100.0,
+                            "requests": [],
+                        },
+                    ],
+                    "needs_camper": [],
+                    "unmapped": [],
+                    "waiting": [],
+                    "expected": [{"household_cm_id": 5001, "kind": "synagogue", "person_cm_ids": [1000002]}],
+                },
+                "households": {
+                    "5002": {
+                        "totals": {"cost": 2000.0, "decided": 800.0, "grants": 0.0, "family_share": 1200.0},
+                        "requests": [{"row": {"request_id": "req00000000002b", "total_decided": 800.0}, "grants": 0.0}],
+                    },
+                    "5001": {
+                        "totals": {"cost": 3000.0, "decided": 1200.0, "grants": 300.0, "family_share": 1500.0},
+                        "requests": [
+                            {"row": {"request_id": "req00000000001a", "total_decided": 1200.0}, "grants": 300.0}
+                        ],
+                    },
+                },
+                "money_ledger": {
+                    "rows": [
+                        {"household_cm_id": 5001, "in_campminder_net": 1200.0, "outside_grants": 300.0},
+                        {"household_cm_id": 5002, "in_campminder_net": 0.0, "outside_grants": 0.0},
+                    ],
+                    "in_campminder_net": 1200.0,
+                    "outside_grants": 300.0,
+                },
+                "summary": {
+                    "cells": [{"program": "summer", "source_family": "camp_fa", "amount": 1200.0}],
+                },
+                "today": {
+                    "casework": [
+                        {"key": "late_full_coverage", "items": 0, "request_ids": []},
+                        {"key": "grants", "items": 2, "request_ids": []},
+                    ],
+                    "development": [{"key": "needs_group", "items": 1, "names": ["Community Fund B"]}],
+                },
+                "week": {
+                    "development": [
+                        {"key": "outside_in", "value": 300.0, "previous": 0.0},
+                        {"key": "funders_edited", "value": 0.0, "previous": 0.0},
+                    ]
+                },
+                "sources": {
+                    "sources": [
+                        {"description_key": "community_fund_a", "who_paid": "another funder", "needs_group": False},
+                        {"description_key": "application_marker", "who_paid": "the camp", "needs_group": False},
+                        {"description_key": "lapsed_outside_grant", "who_paid": "another funder", "needs_group": True},
+                    ]
+                },
+                "funding_sources": {
+                    "sources": [
+                        {
+                            "description_key": "camp_aid",
+                            "group": "all",
+                            "group_label": "All",
+                            "families": ["summer", "family_camp"],
+                            "needs_group": False,
+                        },
+                        {
+                            "description_key": "community_fund_a",
+                            "group": "summer",
+                            "group_label": "Summer",
+                            "families": ["summer"],
+                            "needs_group": False,
+                        },
+                        {
+                            "description_key": "lapsed_outside_grant",
+                            "group": None,
+                            "group_label": "",
+                            "families": [],
+                            "needs_group": True,
+                        },
+                    ],
+                    "rows": [
+                        {
+                            "section": "camp",
+                            "kind": "description",
+                            "grantor_key": "",
+                            "name": "Camp aid",
+                            "group": "all",
+                            "group_label": "All",
+                            "needs_group": False,
+                            "descriptions": [{"description_key": "camp_aid", "group": "all", "families": ["summer"]}],
+                        },
+                        {
+                            "section": "outside",
+                            "kind": "funder",
+                            "grantor_key": "community_fund_b",
+                            "name": "Community Fund B",
+                            "group": None,
+                            "group_label": "",
+                            "needs_group": True,
+                            "descriptions": [{"description_key": "lapsed_outside_grant", "needs_group": True}],
+                        },
+                        {
+                            "section": "outside",
+                            "kind": "funder",
+                            "grantor_key": "community_fund_a",
+                            "name": "Community Fund A",
+                            "group": "summer",
+                            "group_label": "Summer",
+                            "needs_group": False,
+                            "descriptions": [{"description_key": "community_fund_a", "needs_group": False}],
+                        },
+                    ],
+                },
+                "development": {"rows": [{"key": "need_based", "group": None, "values": [1200.0]}]},
+                "history": {"total": 12, "kind_counts": [{"kind": "money", "operations": 5}]},
+            }
+        },
+        "timings": {
+            Y: {
+                "requests": {"cold_ms": [1000.0, 1000.0, 1000.0], "warm_ms": [100.0] * 5},
+                "development": {"cold_ms": [2000.0, 2000.0, 2000.0], "warm_ms": [1000.0] * 5},
+            }
+        },
+    }
+
+
+def _season(snap: dict[str, Any]) -> dict[str, Any]:
+    season: dict[str, Any] = snap["seasons"][Y]
+    return season
+
+
+def _grant(snap: dict[str, Any], txn: int) -> dict[str, Any]:
+    return next(g for g in _season(snap)["register"]["grants"] if g["transaction_cm_id"] == txn)
+
+
+def _row(rows: list[dict[str, Any]], **match: Any) -> dict[str, Any]:
+    return next(r for r in rows if all(r.get(k) == v for k, v in match.items()))
+
+
+def _paths(diffs: list[Any]) -> set[str]:
+    return {d.path for d in diffs}
+
+
+def _allowed_only_by(rule: str, before: dict[str, Any], after: dict[str, Any]) -> None:
+    """The rule explains every difference on its own, and no other rule explains any of them."""
+    alone = diff_snapshots(before, after, allow=[rule])
+    assert alone.differences, "the case must differ"
+    assert alone.unexplained == [], [(d.path, d.before, d.after) for d in alone.unexplained]
+    assert {d.rule for d in alone.differences} == {rule}
+    others = diff_snapshots(before, after, allow=[r for r in ALL_RULES if r != rule])
+    assert _paths(others.unexplained) == _paths(alone.differences)
+
+
+def _never_allowed(before: dict[str, Any], after: dict[str, Any]) -> None:
+    report = diff_snapshots(before, after, allow=ALL_RULES)
+    assert report.unexplained, "the case must differ"
+    assert not report.passed
+
+
+# --- The brief's five ------------------------------------------------------------------------------------------------
+
+
+def test_diff_passes_identical_snapshots() -> None:
+    report = diff_snapshots(_base(), _base(), allow=[])
+    assert report.differences == []
+    assert report.timing_failures == []
+    assert report.passed
+
+
+def test_diff_flags_an_unexplained_award_change() -> None:
+    before, after = _base(), _base()
+    _row(_season(after)["grid"]["rows"], request_id="req00000000001a")["total_decided"] = 1100.0
+    report = diff_snapshots(before, after, allow=ALL_RULES)
+    assert not report.passed
+    assert _paths(report.unexplained) == {"seasons/2026/grid/rows[req00000000001a]/total_decided"}
+    (d,) = report.unexplained
+    assert (d.before, d.after) == (1200.0, 1100.0)
+
+
+def test_diff_allows_the_old_incentive_type_reclassification_only() -> None:
+    before, after = _base(), _base()
+    # The old-incentive line now reads as an outside grant that offsets its request.
+    g = _grant(after, 9002)
+    g["funder_type"] = "outside"
+    g["requests"][0]["offsets"] = "round"
+    hh = _season(after)["households"]["5002"]
+    hh["totals"]["grants"] = 150.0
+    hh["totals"]["family_share"] = 1050.0
+    hh["requests"][0]["grants"] = 150.0
+    _allowed_only_by("old-incentive-type", before, after)
+
+    # The same change on an outside line, or the award on the old-incentive household, is not the rule's.
+    other = _base()
+    _grant(other, 9001)["requests"][0]["offsets"] = "after_offer"
+    _never_allowed(before, other)
+    award = _base()
+    _season(award)["households"]["5002"]["totals"]["decided"] = 750.0
+    _never_allowed(before, award)
+    award_row = _base()
+    _season(award_row)["households"]["5002"]["requests"][0]["row"]["total_decided"] = 750.0
+    _never_allowed(before, award_row)
+
+
+def test_diff_fails_a_warm_read_slower_than_the_threshold() -> None:
+    before = _base()
+    # requests: 100 ms warm, so the limit is 100 + max(10, 50) = 150 ms.
+    ok = _base()
+    ok["timings"][Y]["requests"]["warm_ms"] = [140.0] * 5
+    assert diff_snapshots(before, ok, allow=[]).timing_failures == []
+    slow = _base()
+    slow["timings"][Y]["requests"]["warm_ms"] = [160.0, 158.0, 155.0, 170.0, 151.0]
+    report = diff_snapshots(before, slow, allow=ALL_RULES)
+    assert not report.passed
+    assert len(report.timing_failures) == 1
+    assert "requests" in report.timing_failures[0]
+    assert "warm" in report.timing_failures[0]
+    # development: 1000 ms warm, so 10% (100 ms) is the larger margin.
+    dev_ok = _base()
+    dev_ok["timings"][Y]["development"]["warm_ms"] = [1090.0] * 5
+    assert diff_snapshots(before, dev_ok, allow=[]).timing_failures == []
+    dev_slow = _base()
+    dev_slow["timings"][Y]["development"]["warm_ms"] = [1110.0] * 5
+    assert len(diff_snapshots(before, dev_slow, allow=[]).timing_failures) == 1
+
+
+def test_diff_fails_a_cold_build_slower_than_20_percent() -> None:
+    before = _base()
+    ok = _base()
+    ok["timings"][Y]["requests"]["cold_ms"] = [1190.0, 1150.0, 1300.0]  # median 1190 < 1200
+    assert diff_snapshots(before, ok, allow=[]).timing_failures == []
+    slow = _base()
+    slow["timings"][Y]["requests"]["cold_ms"] = [1250.0, 1210.0, 1400.0]  # median 1250 > 1200
+    report = diff_snapshots(before, slow, allow=ALL_RULES)
+    assert not report.passed
+    assert len(report.timing_failures) == 1
+    assert "cold" in report.timing_failures[0]
+
+
+def test_diff_fails_a_timing_measured_on_one_side_only() -> None:
+    after = _base()
+    del after["timings"][Y]["development"]
+    report = diff_snapshots(_base(), after, allow=[])
+    assert not report.passed
+    assert any("development" in f for f in report.timing_failures)
+
+
+# --- One test per allowed rule: exactly its paths, nothing else ------------------------------------------------------
+
+
+def test_old_incentive_type_covers_its_lines_offsets_shares_and_aggregates() -> None:
+    before, after = _base(), _base()
+    s = _season(after)
+    _grant(after, 9002)["funder_type"] = "outside"
+    _row(s["grid"]["rows"], request_id="req00000000002b")["rounds"][0]["outside_budget"] = 150.0
+    _row(s["budget"]["pools"], pool="family_camp")["below"]["outside"] = 150.0
+    s["budget"]["total"]["below"]["outside"] = 450.0
+    s["budget"]["outside_grants_off_requests"] = 150.0
+    _row(s["money_ledger"]["rows"], household_cm_id=5002)["outside_grants"] = 150.0
+    s["money_ledger"]["outside_grants"] = 450.0
+    _row(s["today"]["casework"], key="late_full_coverage")["items"] = 1
+    _row(s["week"]["development"], key="outside_in")["value"] = 450.0
+    _allowed_only_by("old-incentive-type", before, after)
+
+
+def test_old_incentive_type_does_not_reach_other_pools_lines_or_remaining() -> None:
+    before = _base()
+    summer_below = _base()
+    _row(_season(summer_below)["budget"]["pools"], pool="summer")["below"]["outside"] = 450.0
+    _never_allowed(before, summer_below)
+    remaining = _base()
+    _row(_season(remaining)["budget"]["pools"], pool="family_camp")["remaining"] = 1850.0
+    _never_allowed(before, remaining)
+    other_household = _base()
+    _row(_season(other_household)["money_ledger"]["rows"], household_cm_id=5001)["outside_grants"] = 450.0
+    _never_allowed(before, other_household)
+    edited = _base()
+    _row(_season(edited)["week"]["development"], key="funders_edited")["value"] = 1.0
+    _never_allowed(before, edited)
+    attribution = _base()
+    _season(attribution)["postings"]["9002"]["attributed_session_cm_id"] = 1000202
+    _never_allowed(before, attribution)
+
+
+def test_old_incentive_type_needs_the_line_old_type_from_the_before_snapshot() -> None:
+    # A season with no old-incentive line: the aggregates it would allow stay closed.
+    before = _base()
+    _grant(before, 9002)["funder_type"] = "outside"
+    _season(before)["postings"]["9002"]["ref_funder_type"] = "outside"
+    before["sources"]["family_weekend_match"]["funder_type"] = "outside"
+    after = copy.deepcopy(before)
+    _row(_season(after)["today"]["casework"], key="late_full_coverage")["items"] = 1
+    _never_allowed(before, after)
+
+
+def test_undecided_in_needs_attention_covers_the_unmapped_list_only() -> None:
+    before, after = _base(), _base()
+    _season(after)["register"]["unmapped"] = [
+        {"source_id": "src000000000001", "description_key": "new_line", "lines": 2, "amount": 80.0}
+    ]
+    _allowed_only_by("undecided-in-needs-attention", before, after)
+    total = _base()
+    _row(_season(total)["today"]["casework"], key="grants")["items"] = 3
+    _never_allowed(before, total)
+
+
+def test_not_aid_description_words_covers_who_paid_cleared_and_needs_group_off() -> None:
+    before, after = _base(), _base()
+    s = _season(after)
+    _row(s["sources"]["sources"], description_key="application_marker")["who_paid"] = None
+    _row(s["sources"]["sources"], description_key="lapsed_outside_grant")["who_paid"] = None
+    _row(s["sources"]["sources"], description_key="lapsed_outside_grant")["needs_group"] = False
+    _row(s["funding_sources"]["sources"], description_key="lapsed_outside_grant")["needs_group"] = False
+    row = _row(s["funding_sources"]["rows"], grantor_key="community_fund_b")
+    row["needs_group"] = False
+    row["descriptions"][0]["needs_group"] = False
+    dev = _row(s["today"]["development"], key="needs_group")
+    dev["items"] = 0
+    dev["names"] = []
+    _allowed_only_by("not-aid-description-words", before, after)
+
+
+def test_not_aid_description_words_refuses_other_values_and_descriptions() -> None:
+    before = _base()
+    named = _base()
+    _row(_season(named)["sources"]["sources"], description_key="application_marker")["who_paid"] = "another funder"
+    _never_allowed(before, named)
+    switched_on = _base()
+    _row(_season(switched_on)["sources"]["sources"], description_key="community_fund_a")["needs_group"] = True
+    _never_allowed(before, switched_on)
+    counted = _base()
+    _row(_season(counted)["sources"]["sources"], description_key="community_fund_a")["who_paid"] = None
+    _never_allowed(before, counted)
+
+
+def test_camp_description_no_group_covers_the_camp_description_on_funding_sources() -> None:
+    before, after = _base(), _base()
+    s = _season(after)
+    camp = _row(s["funding_sources"]["sources"], description_key="camp_aid")
+    camp.update(group=None, group_label="", families=[])
+    row = _row(s["funding_sources"]["rows"], section="camp")
+    row.update(group=None, group_label="")
+    row["descriptions"][0].update(group=None, families=[])
+    _allowed_only_by("camp-description-no-group", before, after)
+    outside = _base()
+    _row(_season(outside)["funding_sources"]["sources"], description_key="community_fund_a")["families"] = []
+    _never_allowed(before, outside)
+
+
+def test_one_household_line_joins_fund_allows_one_posting_and_no_second() -> None:
+    before, after = _base(), _base()
+    p = _season(after)["postings"]["9003"]
+    p.update(attributed_session_cm_id=1000201, program_family="family_camp", attribution_method="fund_families")
+    _allowed_only_by("one-household-line-joins-fund", before, after)
+
+    two = copy.deepcopy(after)
+    _season(two)["postings"]["9004"]["attributed_session_cm_id"] = 1000201
+    report = diff_snapshots(before, two, allow=ALL_RULES)
+    assert not report.passed
+    assert "seasons/2026/postings/9004/attributed_session_cm_id" in _paths(report.unexplained)
+    assert "seasons/2026/postings/9003/attributed_session_cm_id" in _paths(report.unexplained)
+
+    out_of_scope = _base()
+    _season(out_of_scope)["postings"]["9001"]["attributed_session_cm_id"] = 1000103
+    _never_allowed(before, out_of_scope)
+
+
+def test_fund_fields_added_allows_new_fund_fields_but_never_a_changed_one() -> None:
+    before, after = _base(), _base()
+    s = _season(after)
+    s["summary"]["funds"] = [{"key": "community_fund_a", "name": "Community Fund A", "side": "outside"}]
+    s["summary"]["fund_cells"] = [{"program": "summer", "fund_key": "own_aid", "amount": 1200.0}]
+    _allowed_only_by("fund-fields-added", before, after)
+
+    changed_before = _base()
+    _season(changed_before)["summary"]["funds"] = [{"key": "own_aid", "name": "Camp's own aid", "side": "camp"}]
+    changed_after = copy.deepcopy(changed_before)
+    _season(changed_after)["summary"]["funds"][0]["side"] = "outside"
+    _never_allowed(changed_before, changed_after)
+    dropped = copy.deepcopy(changed_before)
+    _season(dropped)["summary"]["funds"] = []
+    _never_allowed(changed_before, dropped)
+
+    keyed_before = _base()
+    _row(_season(keyed_before)["money_ledger"]["rows"], household_cm_id=5001)["fund_key"] = "own_aid"
+    keyed_after = copy.deepcopy(keyed_before)
+    _row(_season(keyed_after)["money_ledger"]["rows"], household_cm_id=5001)["fund_key"] = "community_fund_a"
+    _never_allowed(keyed_before, keyed_after)
+
+
+def test_not_aid_lines_synced_allows_new_postings_of_not_aid_descriptions_only() -> None:
+    before, after = _base(), _base()
+    template = dict(_season(after)["postings"]["9001"])
+    _season(after)["postings"]["9006"] = {
+        **template,
+        "source_key": "lapsed_outside_grant",
+        "effective_source_key": "lapsed_outside_grant",
+        "request_id": "",
+    }
+    _allowed_only_by("not-aid-lines-synced", before, after)
+    counted = _base()
+    _season(counted)["postings"]["9007"] = {**template, "request_id": ""}
+    _never_allowed(before, counted)
+
+
+def test_history_chip_counts_never_move() -> None:
+    before, after = _base(), _base()
+    _row(_season(after)["history"]["kind_counts"], kind="money")["operations"] = 6
+    _never_allowed(before, after)
+
+
+def test_a_rule_left_out_of_allow_explains_nothing() -> None:
+    before, after = _base(), _base()
+    _grant(after, 9002)["funder_type"] = "outside"
+    report = diff_snapshots(before, after, allow=[])
+    assert _paths(report.unexplained) == {"seasons/2026/register/grants[ledger|9002|]/funder_type"}
+
+
+def test_an_added_or_removed_row_is_a_difference() -> None:
+    before, after = _base(), _base()
+    _season(after)["register"]["expected"] = []
+    report = diff_snapshots(before, after, allow=ALL_RULES)
+    assert _paths(report.unexplained) == {"seasons/2026/register/expected[5001|synagogue]"}
+
+
+def test_every_rule_names_its_paths_and_why() -> None:
+    for name, rule in RULES.items():
+        assert rule.name == name
+        assert rule.why.strip()
+        assert rule.paths
+
+
+# --- The command line ------------------------------------------------------------------------------------------------
+
+
+def test_main_diff_exits_0_on_a_clean_pair_and_1_on_an_unexplained_change(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    before = tmp_path / "before.json"
+    after = tmp_path / "after.json"
+    before.write_text(json.dumps(_base()))
+    after.write_text(json.dumps(_base()))
+    assert main(["diff", str(before), str(after), "--allow", "old-incentive-type"]) == 0
+
+    changed = _base()
+    _row(_season(changed)["grid"]["rows"], request_id="req00000000001a")["total_decided"] = 1100.0
+    after.write_text(json.dumps(changed))
+    assert main(["diff", str(before), str(after), "--allow", ",".join(ALL_RULES)]) == 1
+    out = capsys.readouterr().out
+    assert "seasons/2026/grid/rows[req00000000001a]/total_decided" in out
+    assert "1200.0 -> 1100.0" in out
+
+
+def test_main_diff_refuses_an_unknown_rule(tmp_path: Path) -> None:
+    snap = tmp_path / "s.json"
+    snap.write_text(json.dumps(_base()))
+    assert main(["diff", str(snap), str(snap), "--allow", "no-such-rule"]) == 2
