@@ -692,6 +692,21 @@ def test_a_family_camp_line_in_another_session_never_fulfils_the_households_comm
     assert _one(rows, kind="commitment").requests == (RequestShare("req-fc-1", Decimal(500)),)
 
 
+def test_an_undecided_line_placed_on_family_camp_is_waiting_evidence_for_the_households_commitment() -> None:
+    """Item B's evidence reads the line's program as the register reads a placed line's: the placement's session,
+    never the stale family CampMinder stamped. A summer-stamped undecided line staff placed on a Family Camp weekend
+    is a possible match for the household's Family Camp commitment."""
+    line = _line(9101, "300", source_key=OTHER)  # stamped summer, nobody has decided who pays it
+    (waiting,) = _attention(
+        lines=(line,),
+        commitments=(_fc_commitment(),),
+        placements={9101: Placement(9101, 1050, FC2, "summer")},
+        enrollments=FC_ENROLLED,
+        requests=FC_REQUESTS,
+    ).waiting
+    assert (waiting.reason, waiting.transaction_cm_id) == ("possible_match", 9101)
+
+
 def test_a_family_camp_line_never_fulfils_a_summer_commitment_in_the_household() -> None:
     rows = build_register(
         _inputs(lines=(_fc_line(),), commitments=(_commitment(),), enrollments=FC_ENROLLED, requests=FC_REQUESTS)

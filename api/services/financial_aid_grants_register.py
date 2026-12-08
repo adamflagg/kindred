@@ -771,18 +771,26 @@ class _Undecided:
 
 
 def _undecided_evidence(inputs: RegisterInputs) -> tuple[_Undecided, ...]:
+    """Each live undecided line, its camper and program read as build_register reads a line's: a placement's session
+    decides the program (the enrollment's family), else the family CampMinder's attribution stamped."""
     enrolled = frozenset(e.person_cm_id for e in inputs.enrollments)
-    return tuple(
-        _Undecided(
-            ln.transaction_cm_id,
-            ln.household_cm_id,
-            _line_camper(ln, inputs.placements.get(ln.transaction_cm_id), enrolled).person_cm_id,
-            ln.program_family,
-            camp_day(ln.post_date),
+    families = {(e.person_cm_id, e.session_cm_id): e.program_family for e in inputs.enrollments}
+    evidence: list[_Undecided] = []
+    for ln in inputs.lines:
+        if ln.meaning.side != "undecided" or ln.is_reversed:
+            continue
+        camper = _line_camper(ln, inputs.placements.get(ln.transaction_cm_id), enrolled)
+        family = _family(camper.person_cm_id, camper.session_cm_id, camper.program_family, families)
+        evidence.append(
+            _Undecided(
+                ln.transaction_cm_id,
+                ln.household_cm_id,
+                camper.person_cm_id,
+                family or ln.program_family,
+                camp_day(ln.post_date),
+            )
         )
-        for ln in inputs.lines
-        if ln.meaning.side == "undecided" and not ln.is_reversed
-    )
+    return tuple(evidence)
 
 
 def _waiting_reason(
