@@ -6,9 +6,11 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal
+from typing import Any
 
 import pytest
 
+from bunking.financial_aid.money import ZERO
 from bunking.financial_aid.reports.development import (
     ADULT,
     AGE_UNKNOWN,
@@ -23,6 +25,7 @@ from bunking.financial_aid.reports.development import (
     DevelopmentColumn,
     DevelopmentInputs,
     DevGroup,
+    FundCredit,
     GrantMoney,
     GroupFigures,
     Person,
@@ -30,7 +33,7 @@ from bunking.financial_aid.reports.development import (
     development_column,
     gender_label,
 )
-from bunking.financial_aid.reports.facts import is_capped, need
+from bunking.financial_aid.reports.facts import ReportRequest, is_capped, need
 from tests.unit.bunking.financial_aid.report_fixtures import req, rnd
 
 CAMP = DevGroup("camp_pool", "Camp", "summer")
@@ -684,3 +687,220 @@ def test_a_cancelled_request_in_no_group_is_counted_by_its_reason_there() -> Non
     )
     assert column.not_in_group.cancelled_by_reason == {"schedule": 1}
     assert _camp(column).cancelled_by_reason == {}
+
+
+def _osc_request(**change: Any) -> ReportRequest:
+    return req(
+        "reqemma00000001",
+        rnd(1, ask="7000", outside_budget=True, outside_posted="6770", outside_funder="fictional_fund"),
+        person=EMMA,
+        **change,
+    )
+
+
+def test_an_outside_budget_round_is_outside_money_of_its_funder() -> None:
+    """A round outside the budget is its funder's money: it counts like that funder's own grant line would."""
+    column = development_column(
+        _inputs(
+            requests=(_osc_request(),),
+            round_funders={"fictional_fund": FundCredit("fictional_fund", False)},
+        )
+    )
+    camp = _camp(column)
+    assert (camp.outside_awards, camp.camp_awards, camp.total_awards) == (Decimal(6770), ZERO, Decimal(6770))
+    assert (camp.outside_award_count, camp.awards, camp.recipients) == (1, 1, 1)
+    assert camp.money_by_recipient == {EMMA: Decimal(6770)}
+    assert SourceLine("fictional_fund", "camp_pool", Decimal(6770), 1) in column.by_source
+
+
+def test_an_outside_budget_round_credited_to_an_incentive_fund_is_incentive_money() -> None:
+    column = development_column(
+        _inputs(
+            requests=(_osc_request(),),
+            round_funders={"fictional_fund": FundCredit("fictional_fund", True)},
+        )
+    )
+    assert _camp(column).incentive_awards == Decimal(6770)
+
+
+def test_an_outside_budget_round_with_no_known_funder_is_not_credited() -> None:
+    column = development_column(_inputs(requests=(_osc_request(),), round_funders={}))
+    camp = _camp(column)
+    assert (camp.outside_awards, camp.recipients, camp.awards) == (ZERO, 0, 0)
+
+
+def test_an_outside_budget_round_of_a_request_not_attended_is_not_credited() -> None:
+    column = development_column(
+        _inputs(
+            attendance=(_went(LIAM, 1000002),),
+            requests=(_osc_request(),),
+            round_funders={"fictional_fund": FundCredit("fictional_fund", False)},
+        )
+    )
+    camp = _camp(column)
+    assert (camp.outside_awards, camp.recipients, camp.awards) == (ZERO, 0, 0)
+
+
+def test_an_outside_budget_round_of_a_request_in_no_group_counts_in_not_in_a_group() -> None:
+    column = development_column(
+        _inputs(
+            attendance=(_went(EMMA, 1000001, NOT_REPORTED),),
+            requests=(_osc_request(pool=NOT_REPORTED),),
+            round_funders={"fictional_fund": FundCredit("fictional_fund", False)},
+        )
+    )
+    assert (column.not_in_group.outside, column.not_in_group.awards) == (Decimal(6770), 1)
+    assert SourceLine("fictional_fund", NOT_REPORTED, Decimal(6770), 1) in column.by_source
+
+
+def test_the_round_credit_skips_when_that_funds_own_line_is_on_the_request() -> None:
+    """Review focus 5: the funder's own ledger line on the same camper and session is the money; the round must not
+    count it a second time."""
+    column = development_column(
+        _inputs(
+            requests=(_osc_request(),),
+            grants=(
+                GrantMoney(
+                    "fictional grant",
+                    1000001,
+                    EMMA,
+                    "camp_pool",
+                    Decimal(6770),
+                    session_cm_id=1000101,
+                    fund_key="fictional_fund",
+                ),
+            ),
+            round_funders={"fictional_fund": FundCredit("fictional_fund", False)},
+        )
+    )
+    camp = _camp(column)
+    assert (camp.outside_awards, camp.outside_award_count) == (Decimal(6770), 1)
+    assert SourceLine("fictional grant", "camp_pool", Decimal(6770), 1) in column.by_source
+    assert not any(line.source_key == "fictional_fund" for line in column.by_source)
+
+
+def test_a_fund_line_its_own_gate_skipped_does_not_suppress_the_rounds_credit() -> None:
+    """The same-fund guard is for money that was counted: a line placed in a group nobody of that household attended
+    is skipped, so the round's outside money is the only record of it and must still count."""
+    skipped = GrantMoney(
+        "fictional grant", 1000001, EMMA, "weekend_pool", Decimal(100), session_cm_id=1000101, fund_key="fictional_fund"
+    )
+    column = development_column(
+        _inputs(
+            requests=(_osc_request(),),
+            grants=(skipped,),
+            round_funders={"fictional_fund": FundCredit("fictional_fund", False)},
+        )
+    )
+    assert _camp(column).outside_awards == Decimal(6770)
+
+
+def _funded(fund: str = "fictional_fund", incentive: bool = False) -> dict[str, FundCredit]:
+    return {fund: FundCredit(fund, incentive)}
+
+
+def _osc_round(posted: str | None = "6770", *, n: int = 1, funder: str | None = "fictional_fund") -> Any:
+    return rnd(n, ask="7000", outside_budget=True, outside_posted=posted, outside_funder=funder)
+
+
+def test_an_outside_round_skips_a_round_with_no_known_funder_and_credits_a_later_one() -> None:
+    unknown = _osc_round("100", funder="unlisted_fund")
+    known = _osc_round("6770", n=2)
+    column = development_column(
+        _inputs(requests=(req("reqemma00000001", unknown, known, person=EMMA),), round_funders=_funded())
+    )
+    camp = _camp(column)
+    assert (camp.outside_awards, camp.outside_award_count) == (Decimal(6770), 1)
+
+
+def test_an_outside_round_with_nothing_posted_is_not_a_credit_and_one_dollar_is() -> None:
+    nothing = development_column(
+        _inputs(requests=(req("reqemma00000001", _osc_round(None), person=EMMA),), round_funders=_funded())
+    )
+    assert (_camp(nothing).outside_award_count, _camp(nothing).awards, _camp(nothing).recipients) == (0, 0, 0)
+    assert not any(line.source_key == "fictional_fund" for line in nothing.by_source)
+    one = development_column(
+        _inputs(requests=(req("reqemma00000001", _osc_round("1"), person=EMMA),), round_funders=_funded())
+    )
+    assert (_camp(one).outside_awards, _camp(one).outside_award_count) == (Decimal(1), 1)
+
+
+def test_an_outside_round_of_a_camper_with_id_one_is_the_campers_own_money() -> None:
+    column = development_column(
+        _inputs(
+            attendance=(_went(1, 1000001),),
+            requests=(req("reqcamper0000001", _osc_round(), person=1),),
+            round_funders=_funded(),
+        )
+    )
+    camp = _camp(column)
+    assert (camp.recipients, camp.household_level.lines) == (1, 0)
+    assert camp.money_by_recipient == {1: Decimal(6770)}
+
+
+def test_outside_rounds_in_a_family_group_are_the_households_money_and_one_award_per_session() -> None:
+    column = development_column(
+        _inputs(
+            attendance=(_went(EMMA, 1000005, "weekend_pool"), _went(LIAM, 1000005, "weekend_pool")),
+            requests=(
+                req("reqfam000000001", _osc_round(), person=EMMA, household=1000005, pool="weekend_pool"),
+                req("reqfam000000002", _osc_round(), person=LIAM, household=1000005, pool="weekend_pool"),
+            ),
+            round_funders=_funded(),
+            earlier_family_households={"weekend_pool": frozenset({1000005})},
+        )
+    )
+    weekend = next(g for g in column.groups if g.group == "weekend_pool")
+    assert weekend.awards == 1  # one household at one session, whoever's request it was
+    assert weekend.money_by_recipient == {1000005: Decimal(13540)}
+    assert (weekend.recipients, weekend.first_time, weekend.returning) == (1, 0, 1)
+
+
+def test_household_level_grants_in_a_camper_group_tally_lines_households_and_money() -> None:
+    column = development_column(
+        _inputs(
+            grants=(
+                GrantMoney("fictional grant", 1000001, 0, "camp_pool", Decimal(100)),
+                GrantMoney("fictional grant", 1000001, 0, "camp_pool", Decimal(50)),
+                GrantMoney("fictional grant", 1000002, 0, "camp_pool", Decimal(30)),
+            ),
+        )
+    )
+    camp = _camp(column)
+    assert (camp.household_level.lines, camp.household_level.households) == (3, 2)
+    assert camp.household_level.amount == Decimal(180)
+    assert camp.household_level_by_household == {1000001: Decimal(150), 1000002: Decimal(30)}
+
+
+def test_an_outside_round_counts_its_household_once_beside_the_camps_own_money() -> None:
+    camp_round = rnd(1, ask="7000", posted="500")
+    column = development_column(
+        _inputs(
+            requests=(req("reqemma00000001", camp_round, _osc_round(n=2), person=EMMA),),
+            round_funders=_funded(),
+        )
+    )
+    camp = _camp(column)
+    assert (camp.camp_awards, camp.outside_awards, camp.families) == (Decimal(500), Decimal(6770), 1)
+
+
+def test_an_ungrouped_outside_round_of_a_household_level_request_counts_its_household_and_incentive() -> None:
+    camp_round = rnd(1, ask="7000", posted="500", pool=NOT_REPORTED)
+    column = development_column(
+        _inputs(
+            attendance=(_went(0, 1000001, NOT_REPORTED),),
+            requests=(
+                req(
+                    "reqhouse0000001",
+                    camp_round,
+                    rnd(2, ask="7000", outside_budget=True, outside_posted="6770", outside_funder="fictional_fund"),
+                    person=0,
+                    pool=NOT_REPORTED,
+                ),
+            ),
+            round_funders=_funded(incentive=True),
+        )
+    )
+    group = column.not_in_group
+    assert (group.camp, group.outside, group.incentive) == (Decimal(500), Decimal(6770), Decimal(6770))
+    assert (group.households, column.families) == (1, 1)
