@@ -547,7 +547,9 @@ def _needs_decision(inputs: TodayInputs) -> dict[str, tuple[str, str]]:
     key: (the description as CampMinder writes it, where it opens on Money › Funders). Grants › Needs attention's
     "unmapped" group and the ledger's unclassified read both list them; a description in both is one item."""
     out = {
-        u.description_key: (u.description or u.description_key, f"row:{u.source_id}") for u in inputs.grants.unmapped
+        # a description aid_sources has no record of yet (source_id "") has no row to open: the decide view instead
+        u.description_key: (u.description or u.description_key, f"row:{u.source_id}" if u.source_id else "show:decide")
+        for u in inputs.grants.unmapped
     }
     for u in inputs.unclassified:
         out.setdefault(u.source_key, (u.description or u.source_key, "show:decide"))

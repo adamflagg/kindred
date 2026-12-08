@@ -747,6 +747,19 @@ def test_archive_refused_while_lines_have_money_this_season(store: Store, sent: 
     assert sent.batches == []
 
 
+def test_archive_refused_while_an_open_grant_names_the_fund_says_archive(store: Store, sent: Sent) -> None:
+    # Money › Funders archives a funder: the refusal speaks the tab's words, not the old "retire a grantor".
+    store.commitments = [SimpleNamespace(grantor_key=FUND_B)]
+    response = _client(PERSONA_DEVELOPMENT).post(f"/api/financial-aid/funds/{FUND_B}/archive", json={})
+    assert response.status_code == 409, response.text
+    message = str(response.json()["detail"])
+    assert "can't be archived yet" in message
+    assert "another funder" in message
+    assert "retire" not in message
+    assert "grantor" not in message
+    assert sent.batches == []
+
+
 def test_a_line_reclassified_onto_the_fund_holds_it_too(store: Store, sent: Sent) -> None:
     store.postings = [
         SimpleNamespace(

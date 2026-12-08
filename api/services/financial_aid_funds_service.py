@@ -74,7 +74,7 @@ def fund_key_from_name(name: str) -> str:
     ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
     key = re.sub(r"[^a-z0-9]+", "_", ascii_name.lower()).strip("_")
     if not key:
-        raise FinancialAidValidationError("A fund's name needs a letter or a digit")
+        raise FinancialAidValidationError("A fund's name needs a Latin letter or a digit to make its key")
     if not key[0].isalpha():
         key = f"fund_{key}"
     return key[:_KEY_LIMIT].rstrip("_")

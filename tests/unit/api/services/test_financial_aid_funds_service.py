@@ -52,6 +52,17 @@ def test_no_fund_may_take_a_reserved_payer_the_ledgers_outside_or_a_program_fami
     assert set(get_args(ProgramFamily)) <= RESERVED_FUND_KEYS
 
 
+def test_no_fund_may_take_a_key_every_browser_object_already_has() -> None:
+    # The screens look fund keys up in plain objects ({key: name}); the one lower-case name every object inherits
+    # would read as a function, not a fund's name.
+    assert fund_key_from_name("Constructor") in RESERVED_FUND_KEYS
+
+
+def test_a_name_in_another_script_is_told_it_needs_latin_letters_or_digits() -> None:
+    with pytest.raises(FinancialAidValidationError, match="Latin letter"):
+        fund_key_from_name("שלום")
+
+
 def test_a_reporting_group_is_the_families_its_pool_funds_that_season() -> None:
     assert pool_families(2026, "summer_pool", FOUND) == {"summer", "quest"}
     assert pool_families(2026, None, FOUND) == frozenset()

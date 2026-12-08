@@ -100,7 +100,11 @@ if TYPE_CHECKING:
 # Keys no fund may take: the reserved payers (not_aid is "never counted"; own_aid is the camp's own fund, made by the
 # who-pays migration), "outside" and "undecided" (the Ledger's Source filter names the whole outside column and the
 # lines nobody has decided by them) and every program family (the ledger's vocabulary, which group filters share).
-RESERVED_FUND_KEYS: Final = frozenset({NOT_AID, OWN_AID_KEY, "outside", "undecided", *get_args(ProgramFamily)})
+# "constructor" too: the screens look fund keys up in plain objects, and it is the one key fund_key_from_name can make
+# that every such object already has (the rest of Object.prototype is camelCase or starts with "_").
+RESERVED_FUND_KEYS: Final = frozenset(
+    {NOT_AID, OWN_AID_KEY, "outside", "undecided", "constructor", *get_args(ProgramFamily)}
+)
 
 
 class GrantorKeyTakenError(FinancialAidValidationError):
@@ -116,7 +120,7 @@ def _count(n: int, one: str, many: str) -> str:
 
 
 class GrantorInUseError(FinancialAidValidationError):
-    """A grantor an open grant still names can't be retired (409): the count says what to fix first.
+    """A fund an open grant still names can't be archived on Money › Funders (409): the count says what to fix first.
 
     `descriptions` stays in the 409 detail so its shape doesn't change, but is always 0: since the owner's
     2026-10-14 ruling a mapped CampMinder description no longer blocks a retire."""
@@ -127,7 +131,7 @@ class GrantorInUseError(FinancialAidValidationError):
         named = _count(grants, "open grant still names", "open grants still name") + " it"
         them = "it" if grants == 1 else "them"
         super().__init__(
-            f"{name} can't be retired yet: {named}. Move {them} to another grantor or withdraw {them} first."
+            f"{name} can't be archived yet: {named}. Move {them} to another funder or withdraw {them} first."
         )
 
 

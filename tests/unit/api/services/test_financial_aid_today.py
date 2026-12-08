@@ -1755,6 +1755,18 @@ def test_development_chips_open_their_own_funders_row() -> None:
     assert _line(dev, "needs_group").links == ["row:src2"]
 
 
+def test_an_undecided_description_with_no_sources_record_opens_the_decide_view() -> None:
+    """A register line whose description aid_sources has no record yet (source_id "") has no row to open on Money ›
+    Funders: it opens the decide view, as a ledger-only description does, never an empty `row:`."""
+    grants = _grants(
+        unmapped=[
+            UnmappedDescriptionOut(source_id="", description_key="outside award", description="", lines=1, amount=10.0)
+        ]
+    )
+    dev = build_today(_inputs([], grants=grants), casework=False, finance=False, development=True).development
+    assert _line(dev, "needs_decision").links == ["show:decide"]
+
+
 # --- Owner ruling 20 (2026-10-11): a season whose posts carry no post date at all ---------------------------------
 
 
