@@ -106,6 +106,36 @@ describe('ledgerModel', () => {
     expect(programLabelsOf(undefined)).toEqual({})
   })
 
+  // Who pays (spec §7, PR 3): the family cells go in PR 4, so no screen may read them; a label comes from the
+  // pivot's rows or the fund cells.
+  it('reads labels from the fund cells, never the legacy family cells', () => {
+    const summary = {
+      ...SUMMARY,
+      by_program: [],
+      cells: [
+        {
+          program: 'teen',
+          program_label: 'Legacy words',
+          source_family: 'camp_fa',
+          amount: 1,
+          postings: 1,
+          households: 1,
+        },
+      ],
+      fund_cells: [
+        {
+          program: 'quest',
+          program_label: 'Quests',
+          fund_key: '',
+          amount: 1,
+          postings: 1,
+          households: 1,
+        },
+      ],
+    }
+    expect(programLabelsOf(summary)).toEqual({ quest: 'Quests' })
+  })
+
   it('offers only the programs the summary has money under, labelled, buckets left out', () => {
     expect(programChoicesOf(SUMMARY, RANK)).toEqual([
       { value: 'summer', label: 'Summer Sessions' },

@@ -39,10 +39,13 @@ export function summaryProgramWords(program: string, label?: string | null): str
   return NO_PROGRAM_WORDS[program] ?? OTHER_PROGRAM_WORDS
 }
 
-/** The labels the summary sends, by program key (empty labels skipped). */
+/**
+ * The labels the summary sends, by program key (empty labels skipped): the pivot's rows, then the fund cells
+ * (who-pays spec §7). Never the legacy family `cells`, which go in PR 4.
+ */
 export function programLabelsOf(summary: ApiAidSummary | undefined): Record<string, string> {
   const labels: Record<string, string> = {}
-  const rows = [...(summary?.by_program ?? []), ...(summary?.cells ?? [])]
+  const rows = [...(summary?.by_program ?? []), ...(summary?.fund_cells ?? [])]
   for (const row of rows) {
     if (row.program_label !== undefined && row.program_label !== '') {
       labels[row.program] ??= row.program_label
