@@ -96,6 +96,37 @@ describe('FundEditor', () => {
     expect(within(editor).getByText('Covers: At Camp, Quest, Teen')).toBeInTheDocument()
   })
 
+  it('names the stored group’s own families while it stays picked, the picked group’s once it changes', async () => {
+    const narrowed = { ...FUND_A, terms: { ...FUND_A.terms!, program_families: ['summer'] } }
+    const { editor } = renderEditor(narrowed)
+    expect(within(editor).getByText('Covers: At Camp')).toBeInTheDocument()
+    await userEvent.click(within(editor).getByRole('button', { name: /^Reporting group:/ }))
+    await userEvent.click(await screen.findByRole('option', { name: 'Pool B' }))
+    expect(within(editor).getByText('Covers: Family Camp')).toBeInTheDocument()
+    await userEvent.click(within(editor).getByRole('button', { name: /^Reporting group:/ }))
+    await userEvent.click(await screen.findByRole('option', { name: 'Pool A' }))
+    expect(within(editor).getByText('Covers: At Camp')).toBeInTheDocument()
+  })
+
+  it('lets a name or notes save with no group, but not a terms change', async () => {
+    const bare = {
+      ...FUND_A,
+      terms: {
+        ...FUND_A.terms!,
+        reporting_group: null,
+        reporting_group_label: '',
+        program_families: [],
+      },
+    }
+    const { editor } = renderEditor(bare)
+    const save = within(editor).getByRole('button', { name: 'Save' })
+    await userEvent.type(within(editor).getByRole('textbox', { name: 'Notes' }), 'x')
+    expect(save).toBeEnabled()
+    await userEvent.click(within(editor).getByRole('checkbox', { name: 'Label Incentive' }))
+    expect(save).toBeDisabled()
+    expect(within(editor).getByText('Pick a reporting group.')).toBeInTheDocument()
+  })
+
   it('holds the Reporting group picker at 210px', () => {
     const { editor } = renderEditor(FUND_C)
     const box = within(editor)
@@ -184,7 +215,7 @@ describe('FundEditor', () => {
     ).toBeInTheDocument()
   })
 
-  it('reads "several groups" from the server’s label, not from the stored families', () => {
+  it('reads "several groups" from the server’s label, not from the stored families', async () => {
     const noPool = {
       ...FUND_C,
       terms: {
@@ -198,6 +229,9 @@ describe('FundEditor', () => {
     expect(
       within(editor).getByRole('button', { name: /^Reporting group: — pick —/ })
     ).toBeInTheDocument()
+    // Name and notes may save without a group; it is a terms save that needs one.
+    expect(within(editor).getByText('Nothing to save yet.')).toBeInTheDocument()
+    await userEvent.click(within(editor).getByRole('checkbox', { name: 'Label Incentive' }))
     expect(within(editor).getByText('Pick a reporting group.')).toBeInTheDocument()
     expect(within(editor).getByRole('button', { name: 'Save' })).toBeDisabled()
   })

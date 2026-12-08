@@ -8,6 +8,7 @@ import { useAidFundingSources } from '../../../hooks/camperships/useAidFundingSo
 import { useAidFunds } from '../../../hooks/camperships/useAidFunds'
 import { useAidProgramNames } from '../../../hooks/camperships/useAidProgramNames'
 import { useAidSources } from '../../../hooks/camperships/useAidSources'
+import { useYear } from '../../../hooks/useCurrentYear'
 import { usePermissions } from '../../../hooks/usePermissions'
 import { QueryGuard } from '../../QueryGuard'
 import type { AidView } from '../kit/asOf'
@@ -142,6 +143,7 @@ export function FundersTab({ view }: { view: AidView }) {
   const rules = hasPermission(Permission.FINANCIAL_AID_RULES)
   const canDecide = rules || hasPermission(Permission.FINANCIAL_AID_GRANTORS)
   const camp = getCampNameShort()
+  const currentSeason = useYear()
   const [params, setParams] = useSearchParams()
   const filter = parseFundersFilter(params.get('show'))
   const rowParam = params.get('row')
@@ -242,8 +244,9 @@ export function FundersTab({ view }: { view: AidView }) {
       const order = (rows ?? []).map(rowKey)
       const at = order.indexOf(key)
       const from = highlighted === null ? -1 : order.indexOf(highlighted)
-      if (at === -1 || from === -1) return
-      const step = at > from ? 1 : -1
+      if (at === -1) return
+      // A fresh tab (nothing open): ↓ lands on the first row and ↑ on the last, so walk on from there.
+      const step = from === -1 ? (at === 0 ? 1 : -1) : at > from ? 1 : -1
       for (let i = at; i >= 0 && i < order.length; i += step) {
         const next = order[i]
         if (next !== undefined && opens(next)) {
@@ -408,7 +411,11 @@ export function FundersTab({ view }: { view: AidView }) {
           key={row.id}
           row={row}
           liveLineNames={
-            (sourceList ?? []).filter((s) => s.payer === row.fund.key && (s.lines ?? 0) > 0).length
+            // Another season's lines don't hold Archive…: the server refuses (409, shown inline) if it must.
+            view.year !== currentSeason
+              ? 0
+              : (sourceList ?? []).filter((s) => s.payer === row.fund.key && (s.lines ?? 0) > 0)
+                  .length
           }
           year={view.year}
           pools={pools}
@@ -564,18 +571,21 @@ function renderName(
   switch (r.kind) {
     case 'needs-decision-head':
       return (
-        <span className="block truncate">
-          <span className="font-bold">Needs a decision</span>
-          <span className={`${CS_POPEN_TEXT} ml-2.5 font-normal`}>{r.words}</span>
-          <span className={`${CS_PMETA} ml-1.5 font-normal`}>{`· ${r.meta}`}</span>
+        <span className="flex min-w-0 items-baseline">
+          <span className="flex-none font-bold">Needs a decision</span>
+          <Cut text={r.words} className={`${CS_POPEN_TEXT} ml-2.5 min-w-0 font-normal`} />
+          <Cut text={`· ${r.meta}`} className={`${CS_PMETA} ml-1.5 min-w-0 font-normal`} />
         </span>
       )
     case 'caption':
     case 'archived-caption':
       return (
-        <span className={`${CS_CAPTION} block truncate pt-3`}>
-          {r.title}
-          <span className="ml-1.5 font-medium tracking-normal normal-case">{`· ${r.meta}`}</span>
+        <span className={`${CS_CAPTION} flex min-w-0 items-baseline pt-3`}>
+          <Cut text={r.title} className="min-w-0" />
+          <Cut
+            text={`· ${r.meta}`}
+            className="ml-1.5 min-w-0 font-medium tracking-normal normal-case"
+          />
         </span>
       )
     case 'fund':
@@ -610,13 +620,13 @@ function renderName(
       return (
         <button
           type="button"
-          className={`${CS_LINK_CELL} block w-full truncate pl-4 text-left`}
+          className={`${CS_LINK_CELL} flex w-full min-w-0 pl-4 text-left`}
           onClick={(event) => {
             event.stopPropagation()
             expand(r.fundKey)
           }}
         >
-          {r.words}
+          <Cut text={r.words} className="min-w-0" />
         </button>
       )
     case 'not-aid-head':
@@ -631,7 +641,7 @@ function renderName(
         >
           {caret(notAidShown)}
           <span className="text-muted-foreground font-bold">Not aid</span>
-          <span className={`${CS_PMETA} ml-1.5 truncate font-normal`}>{`· ${r.words}`}</span>
+          <Cut text={`· ${r.words}`} className={`${CS_PMETA} ml-1.5 min-w-0 font-normal`} />
         </button>
       )
   }

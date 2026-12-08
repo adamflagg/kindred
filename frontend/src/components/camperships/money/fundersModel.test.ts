@@ -163,6 +163,21 @@ describe('the order: Needs a decision, own aid, outside A–Z, Not aid, Archived
 })
 
 describe('Needs a decision', () => {
+  it('asks for a group of a live outside fund with no group and no group label, whatever needs_group says', () => {
+    const bare = {
+      ...FUND_A,
+      terms: {
+        ...FUND_A.terms!,
+        reporting_group: null,
+        reporting_group_label: '',
+        needs_group: false,
+      },
+    }
+    const rows = fundersRows([], [bare], [bare.terms], FUNDS_YEAR, 'all', '', {})
+    expect(rows.find((r) => r.kind === 'fund')).toMatchObject({ needsGroup: true })
+    expect(fundersCounts([], [bare], [bare.terms], FUNDS_YEAR)).toMatchObject({ needsGroup: 1 })
+  })
+
   it('counts undecided lines plus live outside funds with no group (an archived one never asks)', () => {
     expect(fundersCounts(LINES, FUNDS, TERMS, FUNDS_YEAR)).toEqual({
       funds: 5,
@@ -208,7 +223,12 @@ describe('Needs a decision', () => {
 
   it('has no head when nothing needs deciding', () => {
     const decided = LINES.filter((l) => l.side !== 'undecided')
-    const grouped = TERMS.map((t) => ({ ...t, needs_group: false }))
+    const grouped = TERMS.map((t) => ({
+      ...t,
+      needs_group: false,
+      reporting_group: t.reporting_group ?? 'pool_a',
+      reporting_group_label: t.reporting_group_label || 'Pool A',
+    }))
     const rows = fundersRows(decided, FUNDS, grouped, FUNDS_YEAR, 'all', '', {})
     expect(rows.some((r) => r.kind === 'needs-decision-head')).toBe(false)
   })

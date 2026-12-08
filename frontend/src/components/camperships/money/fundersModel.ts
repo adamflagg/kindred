@@ -152,9 +152,14 @@ function campOrder(t: Map<string, ApiAidFundTerms>) {
     byName(a, b)
 }
 
-/** A live outside fund with no reporting group (the server's `needs_group`). */
+/**
+ * A live outside fund with no reporting group: the server's `needs_group`, or no group and no group label at all
+ * (the by-request fund reads its group per request and is camp-side, so never here).
+ */
 const fundNeedsGroup = (fund: ApiAidFund, t: ApiAidFundTerms | undefined) =>
-  !isArchived(fund) && t?.side === 'outside' && t.needs_group
+  !isArchived(fund) &&
+  t?.side === 'outside' &&
+  (t.needs_group || (t.reporting_group === null && t.reporting_group_label === ''))
 
 export interface FundersCounts {
   /** Live funds (the All count). */

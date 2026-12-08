@@ -37,7 +37,8 @@ let granted: string[] = []
 vi.mock('../../../hooks/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: (p: string) => granted.includes(p) }),
 }))
-vi.mock('../../../hooks/useCurrentYear', () => ({ useYear: () => 2027 }))
+let currentSeason = 2027
+vi.mock('../../../hooks/useCurrentYear', () => ({ useYear: () => currentSeason }))
 // The camp's name comes from branding, never from code: a fictional one here.
 vi.mock('../../../config/branding', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../config/branding')>()),
@@ -80,6 +81,7 @@ const writes = () =>
 
 beforeEach(() => {
   granted = FINANCE
+  currentSeason = 2027
   sourcesRead = { year: 2027, sources: [...LINES] }
   fundsRead = FUNDS_2027
   answers = []
@@ -342,7 +344,7 @@ describe('the look (visual audit against the mock)', () => {
     renderTab()
     await loaded()
     const words = within(rowByKey('caption:own')).getByText("Camp Alder's own aid")
-    expect(words).toHaveClass('font-extrabold', 'pt-3', 'uppercase')
+    expect(words.parentElement).toHaveClass('font-extrabold', 'pt-3', 'uppercase')
   })
 
   it('indents a fund head, a line and "+ more" as the mock does', async () => {
@@ -386,6 +388,39 @@ describe('the look (visual audit against the mock)', () => {
       'text-[13.5px]'
     )
     expect(within(panel).getByText(/line names in CampMinder/)).toHaveClass('text-[12.5px]')
+  })
+})
+
+describe('Keyboard and archive on the Funders tab', () => {
+  it('↓ on a fresh tab opens the first line or fund, ↑ the last', async () => {
+    renderTab()
+    await loaded()
+    await userEvent.keyboard('{ArrowDown}')
+    await waitFor(() => expect(where()).toMatch(/row=|funder=/))
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(where()).not.toMatch(/row=|funder=/))
+    await userEvent.keyboard('{ArrowUp}')
+    await waitFor(() => expect(where()).toMatch(/row=|funder=/))
+  })
+
+  it('leaves Archive… to the server when the season shown is not the current one', async () => {
+    currentSeason = 2028
+    renderTab('/aid/money/funders?funder=community_fund_a')
+    const panel = await screen.findByTestId('fund-panel')
+    await userEvent.click(within(panel).getByRole('button', { name: 'Edit…' }))
+    expect(within(await fundEditor()).getByRole('button', { name: 'Archive…' })).toBeEnabled()
+  })
+
+  it('cuts every truncated table text with a title', async () => {
+    renderTab()
+    await loaded()
+    const cut = Array.from(
+      document.querySelectorAll('tbody [class*="truncate"]:not([class*="rounded-full"])')
+    )
+    expect(cut.length).toBeGreaterThan(0)
+    expect(
+      cut.filter((el) => !el.hasAttribute('title')).map((el) => el.outerHTML.slice(0, 200))
+    ).toEqual([])
   })
 })
 

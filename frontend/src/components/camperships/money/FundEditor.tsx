@@ -147,7 +147,10 @@ export function FundEditor({
     byRequest || !namesReady
       ? ''
       : pool !== undefined
-        ? coversWords(pool.families, names)
+        ? // The stored group's own families while it stays picked (they can be narrower than the pool's).
+          pool.key === before.reporting_group
+          ? coversWords(before.program_families, names)
+          : coversWords(pool.families, names)
         : group === null && severalGroups
           ? coversWords(before.program_families, names)
           : ''
@@ -157,7 +160,9 @@ export function FundEditor({
     : termsPatch(before, { reportingGroup: group, incentive, paysLast: draftPaysLast, note: '' })
   const fundChanged = !isNew && (name.trim() !== fund.name || notes.trim() !== fund.notes.trim())
   const changed = isNew || fundChanged || Object.keys(patch).length > 0
-  const groupOk = byRequest || side === 'camp' || group !== null || severalGroups
+  // Only a terms save needs a group: a name or notes change saves without one.
+  const termsSave = isNew || Object.keys(patch).length > 0
+  const groupOk = byRequest || side === 'camp' || group !== null || severalGroups || !termsSave
   const reason = !groupOk
     ? poolsState === 'ready'
       ? 'Pick a reporting group.'
