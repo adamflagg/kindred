@@ -470,31 +470,38 @@ A historical replay differs from a synced season's run in two more ways:
   post-skip list, and the queue's dedupe key includes it. A run of N or N−1 refuses `skip=` with
   400: it is the live data's refresh and keeps its full job list.
 
-### Rows CampMinder stops returning: staff kept, staff-linked persons retired
+### Rows CampMinder stops returning: retire, not delete
 
-Owner ruling OD-05 = B (PM-7 = A): staff records stay after a staff member is fired, even in the
-current season, so the record is there to look back at. Owner ruling C (2026-10-26) narrowed the
-first cut to what is safe without touching any screen:
+Owner ruling OD-05 = B (PM-7 = A) keeps staff records after a staff member is fired, and owner
+ruling OD-08 = (a) (2026-12-08) extends the same idea to people, households and sessions: the
+nightly sync stops deleting what CampMinder stops returning.
 
 - **`staff`, `staff_applications`, `staff_vehicle_info` and `staff_skills` have no orphan sweep**, in
   any season or run. A row the run did not find keeps its last values (`TestStaffSyncsHaveNoDeletePath`
   pins that none of the four files can delete).
-- **A person with a staff record that season is retired, not deleted.** Where the persons sweep
-  deletes (the nightly and a staff run of N or N−1), a person some `staff` row of the same year
-  points at gets `retired_at` stamped instead (`RetireOrphansGuarded` in `base_sync.go`); every
-  guard the delete had still applies, and a person already retired keeps its first date. The row
-  keeps `staff.person`, which a delete used to blank (and the second blank collided on staff's
-  `UNIQUE(year, person)`). A run that sees the person again clears `retired_at`.
-- **Every other person, and every session, is deleted as before.** `camp_sessions` has no
-  `retired_at`. Retiring them too is the PERSON-RETIRE follow-up: it waits on what staff should see
-  for a retired row (owner question OD-08), because many list reads would start showing them.
-- The runs that keep their orphans (hourly, a replay, the all-seasons re-sync) still neither delete
-  nor retire.
+- **Every person and every household is retired, never deleted.** Where the sweep runs (the nightly
+  and a staff run of N or N−1), a row this run did not find gets `retired_at` stamped with the
+  night Kindred first noticed it missing (`RetireOrphansGuarded` in `base_sync.go` for persons;
+  `deleteHouseholdOrphans` in `persons.go` for households). Every guard the delete had still
+  applies, and a row already retired keeps its first date. The row keeps every link: `staff.person`,
+  bunk assignments, aid, custom values. A retire is a save, so none of the delete cascades
+  (`normalized_mappings`, draft placements, custom values) fire.
+- **A session is retired only when something still references it**, and deleted otherwise
+  (`sweepOrphans` in `sessions.go`, `sync/session_references.go`). A reference is any relation
+  field pointing at `camp_sessions` (found in the schema at run time: attendees, bunk assignments
+  and plans, scenarios, the lodging tables...) or a listed CampMinder-id field of the same season
+  (aid requests and postings, bunk requests, financial transactions, lodging, Jotform...). A session
+  nothing references is a season-setup draft and is still deleted. If the reference check itself
+  fails, the session is retired. `TestSessionReferenceListCoversTheBootedSchema` (CI's "Session
+  reference list agreement" step) fails a new session-id field the list does not classify.
+- **Un-retire is automatic.** A run that sees the row again clears `retired_at`, in an open season
+  and a closed one alike (the closed-season freeze passes `retired_at` through).
+- The runs that keep their orphans (hourly, a replay, the all-seasons re-sync) neither delete nor
+  retire.
 - **`attendees` is unchanged:** a stale enrollment is still deleted, so a person CampMinder merged
   into another does not count twice.
-
-Nothing in the UI reads `retired_at` today. A retired staff person has no attendee row that
-season, so camper lists keyed off attendees do not show them.
+- A retire is counted as an update, not a deletion, so it does not raise the run's
+  `deleted_count`.
 
 ### Financial transactions: rolling seasons and the one-off backfill
 

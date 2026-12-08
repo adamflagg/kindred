@@ -46,8 +46,10 @@ func TestSyncNeverWritesTheStaffOwnedWeekendStatus(t *testing.T) {
 		if entry.IsDir() || !strings.HasSuffix(name, ".go") {
 			continue
 		}
-		// This file names the collection in order to look for it.
-		if name == "lodging_session_status_test.go" {
+		// This file names the collection in order to look for it. session_references.go names it
+		// only to READ whether a dropped session is still referenced (a SELECT ... LIMIT 1 that
+		// keeps a cancelled weekend's session from being deleted, OD-08); it writes nothing.
+		if name == "lodging_session_status_test.go" || name == "session_references.go" {
 			continue
 		}
 

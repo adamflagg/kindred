@@ -90,7 +90,7 @@ func TestPersonsOrphanSweep_SurvivesReplay(t *testing.T) {
 	assertOrphanSweepSurvivesReplay(t, replayOrphanSweepConfig{
 		// Positive control: one person the fixture never processes. cm_id is
 		// non-zero so the sweep's getIDFunc keys it, and nothing tracks that
-		// key, so a LIVE sweep must delete it. Without this the whole test
+		// key, so a LIVE sweep must retire it (OD-08 = (a)). Without this the whole test
 		// passes with the sweep switched off -- see SeedOrphan.
 		SeedOrphan: func(_ replayT) error {
 			saveRecord(t, app, "persons", map[string]any{
@@ -128,8 +128,9 @@ func TestPersonsOrphanSweep_SurvivesReplay(t *testing.T) {
 			}
 			return nil
 		},
+		// Live rows: since OD-08 = (a) the sweep retires an orphan person rather than deleting it.
 		CountRows: func(t replayT) int {
-			rows, err := app.FindRecordsByFilter("persons", filter, "", 0, 0)
+			rows, err := app.FindRecordsByFilter("persons", liveRowsFilter(filter), "", 0, 0)
 			if err != nil {
 				t.Fatalf("query persons: %v", err)
 			}

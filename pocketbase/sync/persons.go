@@ -3,7 +3,6 @@ package sync
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,6 +16,7 @@ import (
 	"github.com/camp/kindred/pocketbase/campminder"
 	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/pocketbase/tools/types"
 )
 
 // personsCollection is the PocketBase collection name for persons.
@@ -440,7 +440,7 @@ func (s *PersonsSync) processHouseholds(
 		"cm_id", "greeting", "mailing_title", "alternate_mailing_title",
 		"billing_mailing_title", "household_phone",
 		"billing_address1", "billing_address2", "billing_city", "billing_state",
-		"billing_postal_code", "billing_country",
+		"billing_postal_code", "billing_country", retiredAtField,
 	}
 
 	for householdID, householdData := range households {
@@ -454,6 +454,9 @@ func (s *PersonsSync) processHouseholds(
 			householdStats.Rejected++
 			continue
 		}
+		// CampMinder returned this household, so the row is live: a retired one is un-retired by the
+		// compare like any other changed field.
+		pbData[retiredAtField] = ""
 
 		// A closed season keeps an existing household's fields, filling only blanks.
 		if existing := existingHouseholds[householdID]; existing != nil {
@@ -1327,16 +1330,13 @@ func (s *PersonsSync) skipSweepForStaffFetchFailure(entity, consequence string, 
 
 // deleteOrphans sweeps the persons this season holds that CampMinder no longer returned.
 //
-// A person with a staff record this season is RETIRED -- retired_at stamped, the row kept --
-// instead of deleted (owner ruling C, 2026-10-26, the narrowed form of OD-05 = B and PM-7 = A).
-// The row keeps staff.person, so a dismissed staff member stays in Staff Analysis, and a delete no
-// longer blanks staff.person and collides on staff's UNIQUE(year, person) (bug B1). processPerson
-// un-retires a person CampMinder sends again.
-//
-// Every other orphan is deleted exactly as before. Retiring them too waits on PERSON-RETIRE: about
-// fifteen persons reads would start showing retired rows, and what staff should see for one is
-// open owner question OD-08. A retired staff person has no attendee row this season, so the
-// camper-facing reads keyed off attendees do not surface them.
+// Every such person is RETIRED -- retired_at stamped with the night Kindred first noticed them
+// missing, the row and every link kept -- never deleted (owner ruling OD-08 = (a), 2026-12-08,
+// generalizing ruling C, which retired only staff-linked persons, #3303). A dismissed staff member
+// stays in Staff Analysis, a merged-away camper stays readable from history, and no delete blanks
+// staff.person into staff's UNIQUE(year, person) (bug B1). processPerson un-retires a person
+// CampMinder sends again. What staff see for a retired person: pickers and search hide them, pages
+// staff read mark them.
 //
 // The guards are unchanged: a kept run, a failed sync, a rejection, a collapse and a failed staff
 // fetch all leave every row as it is.
@@ -1364,11 +1364,6 @@ func (s *PersonsSync) deleteOrphans(year int) error {
 
 	filter := fmt.Sprintf("year = %d", year)
 
-	staffLinked, err := s.staffLinkedPersonIDs(year)
-	if err != nil {
-		return err
-	}
-
 	return s.RetireOrphansGuarded(
 		"persons",
 		func(record *core.Record) (string, bool) {
@@ -1388,33 +1383,8 @@ func (s *PersonsSync) deleteOrphans(year int) error {
 			Computed: len(s.ProcessedKeys),
 			Hint:     "check that the CampMinder person feed returned this season",
 		},
-		func(record *core.Record) bool { return staffLinked[record.Id] },
+		func(*core.Record) bool { return true },
 	)
-}
-
-// staffLinkedPersonIDs returns the persons record ids a staff row of this season points at. A
-// database with no staff collection has no staff records, so nobody is staff-linked; any other
-// read failure is returned, and the sweep is abandoned rather than deleting a staff person.
-func (s *PersonsSync) staffLinkedPersonIDs(year int) (map[string]bool, error) {
-	if _, err := s.App.FindCollectionByNameOrId("staff"); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return map[string]bool{}, nil
-		}
-		return nil, fmt.Errorf("finding the staff collection: %w", err)
-	}
-	var rows []struct {
-		Person string `db:"person"`
-	}
-	if err := s.App.DB().NewQuery(
-		"SELECT DISTINCT person FROM staff WHERE year = {:year} AND person != ''",
-	).Bind(dbx.Params{"year": year}).All(&rows); err != nil {
-		return nil, fmt.Errorf("reading staff.person for %d: %w", year, err)
-	}
-	linked := make(map[string]bool, len(rows))
-	for _, r := range rows {
-		linked[r.Person] = true
-	}
-	return linked, nil
 }
 
 // updateAttendeeRelations updates attendee records to populate the person relation field
@@ -1892,7 +1862,11 @@ func (s *PersonsSync) updatePersonHouseholdRelations(
 	return nil
 }
 
-// deleteHouseholdOrphans deletes households that exist in PocketBase but weren't processed from CampMinder
+// deleteHouseholdOrphans retires the households this season holds that CampMinder no longer
+// returned: retired_at is stamped with the night Kindred first noticed them missing and the row is
+// kept, never deleted (owner ruling OD-08 = (a), 2026-12-08). Only live rows are read, so a
+// household already retired keeps its first date. processHouseholds un-retires a household
+// CampMinder sends again.
 //
 // This sweep takes NO rejection guard, and that is the deliberate exception to
 // kindred#2295 rather than an omission.
@@ -1928,8 +1902,9 @@ func (s *PersonsSync) deleteHouseholdOrphans(year int, processedIDs map[int]bool
 	// This sweep is persons' own, outside BaseSyncService, so it honors the keep-orphans switch
 	// itself: the all-seasons re-sync's and the hourly run's (all_seasons_resync.go), and a
 	// historical replay's, which counts what it keeps (replay_orphans.go).
+	filter := liveRowsFilter(fmt.Sprintf("year = %d", year))
 	if s.keptOrphans("household", func() (int, error) {
-		records, err := s.App.FindRecordsByFilter("households", fmt.Sprintf("year = %d", year), "", 0, 0)
+		records, err := s.App.FindRecordsByFilter("households", filter, "", 0, 0)
 		if err != nil {
 			return 0, fmt.Errorf("querying households for orphan count: %w", err)
 		}
@@ -1946,13 +1921,12 @@ func (s *PersonsSync) deleteHouseholdOrphans(year int, processedIDs map[int]bool
 
 	slog.Info("Checking for orphaned households")
 
-	filter := fmt.Sprintf("year = %d", year)
 	records, err := s.App.FindRecordsByFilter("households", filter, "", 0, 0)
 	if err != nil {
 		return fmt.Errorf("querying households for orphan check: %w", err)
 	}
 
-	deleted := 0
+	retired := 0
 	for _, record := range records {
 		cmID, ok := record.Get("cm_id").(float64)
 		if !ok || cmID == 0 {
@@ -1960,22 +1934,26 @@ func (s *PersonsSync) deleteHouseholdOrphans(year int, processedIDs map[int]bool
 		}
 
 		if !processedIDs[int(cmID)] {
+			slog.Info("Retiring orphaned record", "entity", "household", "id", int(cmID))
 			if s.DryRun {
-				deleted++
+				retired++
 				continue
 			}
-			if err := s.App.Delete(record); err != nil {
-				slog.Error("Error deleting orphaned household", "cm_id", int(cmID), "error", err)
+			// A save, not a delete, so every link to the household survives. Counted as an update,
+			// as base_sync's retire is.
+			record.Set(retiredAtField, types.NowDateTime())
+			if err := s.App.Save(record); err != nil {
+				slog.Error("Error retiring orphaned household", "cm_id", int(cmID), "error", err)
 				s.Stats.Errors++
 			} else {
-				deleted++
-				s.Stats.Deleted++ // the persons run's deleted_count (base_sync's sweeps do the same); never on a dry run
+				retired++
+				s.Stats.Updated++
 			}
 		}
 	}
 
-	if deleted > 0 {
-		slog.Info("Deleted orphaned households", "count", deleted)
+	if retired > 0 {
+		slog.Info("Retired orphaned households", "count", retired)
 	}
 	return nil
 }

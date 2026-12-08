@@ -1,6 +1,7 @@
 package sync
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
@@ -86,27 +87,19 @@ func TestUpdateRelationsAndCleanupCountsPersonSweepFailure(t *testing.T) {
 	}
 }
 
-// TestDeleteHouseholdOrphansCountsBlockedDeleteAsError drives the household
-// sweep's own delete loop (persons.go's deleteHouseholdOrphans), not the
-// wrapper -- a blocked App.Delete must increment Stats.Errors even though the
-// function still returns nil (the row is a genuine orphan; only the delete
-// failed). Same blocking mechanism as
-// TestPerServiceDeleteOrphansCountsBlockedDeletesAsErrors.
-func TestDeleteHouseholdOrphansCountsBlockedDeleteAsError(t *testing.T) {
+// TestDeleteHouseholdOrphansCountsBlockedRetireAsError drives the household
+// sweep's own write loop (persons.go's deleteHouseholdOrphans), not the
+// wrapper -- a blocked save of the retire stamp must increment Stats.Errors even
+// though the function still returns nil (the row is a genuine orphan; only the
+// write failed). Since OD-08 = (a) that write is a retire, not a delete.
+func TestDeleteHouseholdOrphansCountsBlockedRetireAsError(t *testing.T) {
 	t.Parallel()
 
 	app := newHouseholdsTestApp(t)
-	col, err := app.FindCollectionByNameOrId("households")
-	if err != nil {
-		t.Fatalf("find households: %v", err)
-	}
-
 	seedHousehold(t, app, 900, 2026) // a genuine orphan -- not in processedIDs below
-	orphan, findErr := app.FindFirstRecordByFilter("households", "cm_id = 900")
-	if findErr != nil {
-		t.Fatalf("find seeded household: %v", findErr)
-	}
-	blockDeleteWithRequiredRelation(t, app, col, orphan.Id)
+	app.OnRecordUpdate("households").BindFunc(func(*core.RecordEvent) error {
+		return errors.New("forced save failure")
+	})
 
 	s := &PersonsSync{BaseSyncService: BaseSyncService{App: app}}
 
@@ -115,7 +108,10 @@ func TestDeleteHouseholdOrphansCountsBlockedDeleteAsError(t *testing.T) {
 	}
 
 	if s.Stats.Errors != 1 {
-		t.Errorf("Stats.Errors = %d, want 1 -- a blocked household delete must count as a failure",
+		t.Errorf("Stats.Errors = %d, want 1 -- a blocked household retire must count as a failure",
 			s.Stats.Errors)
+	}
+	if s.Stats.Updated != 0 {
+		t.Errorf("Stats.Updated = %d, want 0 -- a failed retire wrote nothing", s.Stats.Updated)
 	}
 }

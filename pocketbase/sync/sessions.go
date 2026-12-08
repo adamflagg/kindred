@@ -260,14 +260,7 @@ func (s *SessionsSync) Sync(ctx context.Context) error {
 			namesKept++
 		}
 
-		// Process the record - specify fields to compare (including parent_id and all new fields)
-		compareFields := []string{
-			"cm_id", "name", "start_date", "end_date", "session_type", "parent_id",
-			"description", "is_active", "sort_order", "session_group",
-			"is_day", "is_residential", "is_for_children", "is_for_adults",
-			"start_grade_id", "end_grade_id", "gender_id",
-		}
-		if err := s.ProcessSimpleRecord("camp_sessions", key, pbData, existingRecords, compareFields); err != nil {
+		if err := s.ProcessSimpleRecord("camp_sessions", key, pbData, existingRecords, sessionCompareFields); err != nil {
 			if errors.Is(err, errRejectedRecord) {
 				slog.Warn("Rejected session", "error", err)
 				s.Stats.Rejected++
@@ -294,6 +287,14 @@ func (s *SessionsSync) Sync(ctx context.Context) error {
 
 	s.LogSyncComplete("Sessions")
 	return nil
+}
+
+// sessionCompareFields are the camp_sessions fields whose change makes the sessions sync rewrite a row.
+var sessionCompareFields = []string{
+	"cm_id", "name", "start_date", "end_date", "session_type", "parent_id",
+	"description", "is_active", "sort_order", "session_group",
+	"is_day", "is_residential", "is_for_children", "is_for_adults",
+	"start_grade_id", "end_grade_id", "gender_id", retiredAtField,
 }
 
 // transformSessionToPBWithParent transforms CampMinder session data to PocketBase format
@@ -390,6 +391,10 @@ func (s *SessionsSync) transformSessionToPBWithParent(
 	pbData["start_grade_id"] = data["StartGradeID"]
 	pbData["end_grade_id"] = data["EndGradeID"]
 	pbData["gender_id"] = data["GenderID"]
+
+	// CampMinder returned this session, so the row is live: a retired one is un-retired by the
+	// compare like any other changed field.
+	pbData[retiredAtField] = ""
 
 	return pbData, nil
 }
@@ -893,11 +898,14 @@ func (s *SessionsSync) isAGSession(session sessionInfo, allSessions []sessionInf
 	return false
 }
 
-// sweepOrphans deletes the sessions this season holds that CampMinder no longer returned. Sessions
-// are deleted, not retired: owner ruling C (2026-10-26) keeps retire-not-delete to staff-linked
-// persons until the general retire work (PERSON-RETIRE) settles what staff see for a retired row.
+// sweepOrphans sweeps the sessions this season holds that CampMinder no longer returned (owner
+// ruling OD-08 = (a), 2026-12-08). A session something still references -- an enrollment, an aid
+// request or posting, a bunk assignment or plan, a bunk request, a lodging row, a scenario -- is
+// RETIRED: retired_at is stamped and the row and every link kept. A session nothing references is
+// a season-setup draft and is deleted, as before. Only live rows are read, so a retired session
+// keeps its first date. The write path un-retires a session CampMinder sends again.
 func (s *SessionsSync) sweepOrphans(filter string) error {
-	return s.DeleteOrphans(
+	return s.RetireOrphans(
 		"camp_sessions",
 		func(record *core.Record) (string, bool) {
 			cmID, cmOK := record.Get("cm_id").(float64)
@@ -909,6 +917,7 @@ func (s *SessionsSync) sweepOrphans(filter string) error {
 		},
 		"session",
 		filter,
+		func(record *core.Record) bool { return sessionReferenced(s.App, record) },
 	)
 }
 

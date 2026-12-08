@@ -87,7 +87,10 @@ func TestDeleteOrphansFromPreloadedCountsItsDeletionsInStats(t *testing.T) {
 	}
 }
 
-func TestPersonsHouseholdSweepCountsItsDeletionsInStats(t *testing.T) {
+// TestPersonsHouseholdSweepCountsItsRetirementsAsUpdates: since OD-08 = (a) the household sweep
+// retires rather than deletes, so a swept household is an update (as base_sync's retire counts it)
+// and never a deletion; a dry run counts neither.
+func TestPersonsHouseholdSweepCountsItsRetirementsAsUpdates(t *testing.T) {
 	t.Parallel()
 	for _, dryRun := range []bool{false, true} {
 		app := newHouseholdsTestApp(t)
@@ -106,8 +109,11 @@ func TestPersonsHouseholdSweepCountsItsDeletionsInStats(t *testing.T) {
 		if dryRun {
 			want = 0
 		}
-		if s.Stats.Deleted != want {
-			t.Errorf("dryRun=%v: Stats.Deleted = %d, want %d", dryRun, s.Stats.Deleted, want)
+		if s.Stats.Updated != want {
+			t.Errorf("dryRun=%v: Stats.Updated = %d, want %d", dryRun, s.Stats.Updated, want)
+		}
+		if s.Stats.Deleted != 0 {
+			t.Errorf("dryRun=%v: Stats.Deleted = %d, want 0: a household is never deleted", dryRun, s.Stats.Deleted)
 		}
 	}
 }
