@@ -658,9 +658,7 @@ export const queryKeys = {
    * never on object identity or `.length` (CR #4, kindred#2753): a
    * secondary attendee's session/status/bunk can change while the array
    * stays the same length and the primary camper's own object is untouched,
-   * and neither of those would move the old key at all. The session's
-   * `retired_at` is in it too (PERSON-RETIRE, OD-08): the rows carry the
-   * session's retired mark, so a sync that retires it must re-run them.
+   * and neither of those would move the old key at all.
    */
   currentYearCamperRows: (
     personCmId: number | null,
@@ -670,7 +668,6 @@ export const queryKeys = {
       session_cm_id: number
       attendee_status?: string
       assigned_bunk?: string
-      expand?: { session?: { retired_at?: string } | null } | null
     }>
   ) =>
     [
@@ -679,7 +676,7 @@ export const queryKeys = {
       year,
       attendees.map(
         (a) =>
-          `${a.person_cm_id}:${a.session_cm_id}:${a.attendee_status ?? ''}:${a.assigned_bunk ?? ''}:${a.expand?.session?.retired_at ?? ''}`
+          `${a.person_cm_id}:${a.session_cm_id}:${a.attendee_status ?? ''}:${a.assigned_bunk ?? ''}`
       ),
     ] as const,
 
