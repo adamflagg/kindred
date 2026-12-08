@@ -200,15 +200,15 @@ class PayerIndex:
             return line_meaning(NOT_AID, "not_aid", None, None)
         fund = self._funds.get(payer)
         if fund is None:
-            self._warn_once(payer, year, "aid payer %r names no fund (season %s); reading it as undecided")
+            self.warn_once(payer, year, "aid payer %r names no fund (season %s); reading it as undecided")
             return line_meaning(payer, "undecided", None, None)
         terms = self.fund_terms(payer, year)
         if terms is None:
-            self._warn_once(payer, year, "aid fund %r has no terms in or before %s; reading it as undecided")
+            self.warn_once(payer, year, "aid fund %r has no terms in or before %s; reading it as undecided")
             return line_meaning(payer, "undecided", None, None)
         return line_meaning(payer, terms.side, fund, terms)
 
-    def _warn_once(self, payer: str, year: int, message: str) -> None:
+    def warn_once(self, payer: str, year: int, message: str) -> None:
         if (payer, year) not in self._warned:
             self._warned.add((payer, year))
             logger.warning(message, payer, year)

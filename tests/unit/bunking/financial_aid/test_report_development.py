@@ -6,9 +6,11 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal
+from typing import Any
 
 import pytest
 
+from bunking.financial_aid.money import ZERO
 from bunking.financial_aid.reports.development import (
     ADULT,
     AGE_UNKNOWN,
@@ -31,7 +33,7 @@ from bunking.financial_aid.reports.development import (
     development_column,
     gender_label,
 )
-from bunking.financial_aid.reports.facts import is_capped, need
+from bunking.financial_aid.reports.facts import ReportRequest, is_capped, need
 from tests.unit.bunking.financial_aid.report_fixtures import req, rnd
 
 CAMP = DevGroup("camp_pool", "Camp", "summer")
@@ -40,7 +42,6 @@ BMITZVAH = DevGroup("bmitzvah_pool", "B'mitzvah", "campers")
 GROUPS = (CAMP, WEEKEND, BMITZVAH)
 EMMA, LIAM, SAMUEL, OLIVIA = 1000011, 1000021, 1000031, 1000041
 SESSION_START = date(2027, 6, 20)
-ZERO_D = Decimal(0)
 
 
 def _went(person: int, household: int, group: str = "camp_pool", start: date = SESSION_START) -> Attendance:
@@ -688,12 +689,12 @@ def test_a_cancelled_request_in_no_group_is_counted_by_its_reason_there() -> Non
     assert _camp(column).cancelled_by_reason == {}
 
 
-def _osc_request(**change: object) -> object:
+def _osc_request(**change: Any) -> ReportRequest:
     return req(
         "reqemma00000001",
         rnd(1, ask="7000", outside_budget=True, outside_posted="6770", outside_funder="fictional_fund"),
         person=EMMA,
-        **change,  # type: ignore[arg-type]
+        **change,
     )
 
 
@@ -706,7 +707,7 @@ def test_an_outside_budget_round_is_outside_money_of_its_funder() -> None:
         )
     )
     camp = _camp(column)
-    assert (camp.outside_awards, camp.camp_awards, camp.total_awards) == (Decimal(6770), ZERO_D, Decimal(6770))
+    assert (camp.outside_awards, camp.camp_awards, camp.total_awards) == (Decimal(6770), ZERO, Decimal(6770))
     assert (camp.outside_award_count, camp.awards, camp.recipients) == (1, 1, 1)
     assert camp.money_by_recipient == {EMMA: Decimal(6770)}
     assert SourceLine("fictional_fund", "camp_pool", Decimal(6770), 1) in column.by_source
@@ -725,7 +726,7 @@ def test_an_outside_budget_round_credited_to_an_incentive_fund_is_incentive_mone
 def test_an_outside_budget_round_with_no_known_funder_is_not_credited() -> None:
     column = development_column(_inputs(requests=(_osc_request(),), round_funders={}))
     camp = _camp(column)
-    assert (camp.outside_awards, camp.recipients, camp.awards) == (ZERO_D, 0, 0)
+    assert (camp.outside_awards, camp.recipients, camp.awards) == (ZERO, 0, 0)
 
 
 def test_an_outside_budget_round_of_a_request_not_attended_is_not_credited() -> None:
@@ -737,7 +738,7 @@ def test_an_outside_budget_round_of_a_request_not_attended_is_not_credited() -> 
         )
     )
     camp = _camp(column)
-    assert (camp.outside_awards, camp.recipients, camp.awards) == (ZERO_D, 0, 0)
+    assert (camp.outside_awards, camp.recipients, camp.awards) == (ZERO, 0, 0)
 
 
 def test_an_outside_budget_round_of_a_request_in_no_group_counts_in_not_in_a_group() -> None:
@@ -765,3 +766,17 @@ def test_the_round_credit_skips_when_that_funds_own_line_is_on_the_request() -> 
     camp = _camp(column)
     assert (camp.outside_awards, camp.outside_award_count) == (Decimal(6770), 1)
     assert SourceLine("fictional_fund", "camp_pool", Decimal(6770), 1) in column.by_source
+
+
+def test_a_fund_line_its_own_gate_skipped_does_not_suppress_the_rounds_credit() -> None:
+    """The same-fund guard is for money that was counted: a line placed in a group nobody of that household attended
+    is skipped, so the round's outside money is the only record of it and must still count."""
+    skipped = GrantMoney("fictional_fund", 1000001, EMMA, "weekend_pool", Decimal(100), session_cm_id=1000101)
+    column = development_column(
+        _inputs(
+            requests=(_osc_request(),),
+            grants=(skipped,),
+            round_funders={"fictional_fund": FundCredit("fictional_fund", False)},
+        )
+    )
+    assert _camp(column).outside_awards == Decimal(6770)

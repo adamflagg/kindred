@@ -352,7 +352,18 @@ def development_column(inputs: DevelopmentInputs) -> DevelopmentColumn:
 
     # A round's outside money is skipped where its own fund's ledger line sits on the same camper and session, so the
     # money counts once (the line's amount alone).
-    line_keys = {(line.source_key, line.person_cm_id, line.session_cm_id) for line in inputs.grants}
+    # Only lines that are counted suppress it: a line its own attendance gate skipped leaves the round as the record.
+    credited: list[tuple[GrantMoney, DevGroup | None]] = []
+    for line in inputs.grants:
+        placed = groups.get(line.group or NOT_REPORTED)
+        if placed is not None and line.from_fund and not attended(placed, line.person_cm_id, line.household_cm_id):
+            placed = None  # its funder's group, which the household didn't attend: no group, never dropped
+        if placed is None:
+            if attended_anything(line.person_cm_id, line.household_cm_id):
+                credited.append((line, None))
+        elif attended(placed, line.person_cm_id, line.household_cm_id):
+            credited.append((line, placed))
+    line_keys = {(line.source_key, line.person_cm_id, line.session_cm_id) for line, _ in credited}
 
     def round_credits(request: ReportRequest) -> list[tuple[FundCredit, Decimal]]:
         credits: list[tuple[FundCredit, Decimal]] = []
@@ -436,37 +447,17 @@ def development_column(inputs: DevelopmentInputs) -> DevelopmentColumn:
                     tally.in_full += 1
                 else:
                     tally.in_part += 1
-    for line in inputs.grants:
-        group = groups.get(line.group or NOT_REPORTED)
-        if group is not None and line.from_fund and not attended(group, line.person_cm_id, line.household_cm_id):
-            group = None  # its funder's group, which the household didn't attend: no group, never dropped
-        incentive = line.source_key in inputs.incentive_sources
-        if group is None:
-            if attended_anything(line.person_cm_id, line.household_cm_id):
-                credit_outside(
-                    None,
-                    outside_groups,
-                    line.source_key,
-                    NOT_REPORTED,
-                    line.person_cm_id,
-                    line.household_cm_id,
-                    line.session_cm_id,
-                    line.amount,
-                    incentive,
-                )
-            continue
-        if not attended(group, line.person_cm_id, line.household_cm_id):
-            continue
+    for line, group in credited:
         credit_outside(
             group,
-            tallies[group.key],
+            outside_groups if group is None else tallies[group.key],
             line.source_key,
-            group.key,
+            NOT_REPORTED if group is None else group.key,
             line.person_cm_id,
             line.household_cm_id,
             line.session_cm_id,
             line.amount,
-            incentive,
+            line.source_key in inputs.incentive_sources,
         )
 
     figures = tuple(_figures(groups[key], tallies[key], inputs, first_start, teen_program[key]) for key in groups)

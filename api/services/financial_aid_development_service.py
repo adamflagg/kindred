@@ -93,6 +93,7 @@ from bunking.financial_aid.reports.development import (
     DevelopmentColumn,
     DevelopmentInputs,
     DevGroup,
+    FundCredit,
     GrantMoney,
     GroupFigures,
     GroupKind,
@@ -100,7 +101,7 @@ from bunking.financial_aid.reports.development import (
     development_column,
     gender_label,
 )
-from bunking.financial_aid.reports.facts import ReportRequest, average
+from bunking.financial_aid.reports.facts import REPORT_ROUNDS, ReportRequest, average
 from bunking.financial_aid.reports.history import ReportedFigure
 from bunking.financial_aid.reports.recipients import SUMMER_AID_FAMILIES, OutsideCredit, sheet_ages
 from bunking.financial_aid.reports.zips import HouseholdAddress, ZipRow, ZipTable, every_camper, with_aid
@@ -865,13 +866,14 @@ class FinancialAidDevelopmentService:
             corrections = [
                 c for c in corrections if (made := parse_pb_datetime(c.created)) is not None and made < cutoff
             ]
+        requests = reported_requests(
+            report_requests(season, received={}, corrections=corrections, document=document), grouping_
+        )
         inputs = DevelopmentInputs(
             groups=grouping_.groups,
             # The requests are placed by the same rules as the groups: under borrowed groups (#53) the season has
             # no rules, so an unpriced request would otherwise have no pool and fall outside every group.
-            requests=reported_requests(
-                report_requests(season, received={}, corrections=corrections, document=document), grouping_
-            ),
+            requests=requests,
             grants=grant_money(
                 lines,
                 grouping_,
@@ -896,6 +898,7 @@ class FinancialAidDevelopmentService:
             incentive_sources=frozenset(
                 key for key in {row.source_key for row in lines} if payers.meaning(key, season.year).incentive
             ),
+            round_funders=_round_funders(requests, payers, season.year),
         )
         built = development_column(inputs)
         if budget is not None:  # the Budget row: this camp's first approved budget total (D96)
@@ -1441,6 +1444,7 @@ def _sources(
         return []
     labels = {g.key: g.label for g in grouping_.groups}
     by_key = {s.description_key: s for s in sources}
+    funds = payers.funds()
     meanings = _meanings(payers, sources, year)
     funder_of = {
         d.description_key: row
@@ -1460,9 +1464,17 @@ def _sources(
         source = by_key.get(line.source_key)
         camp = line.source_key == CAMP_SOURCE
         funder = funder_of.get(line.source_key)
-        meaning = payers.meaning(line.source_key, year)
+        # A round below the line is credited to the fund its decision type names, whose key is no description's.
+        round_fund = not camp and source is None and line.source_key in funds
+        meaning = payers.payer_meaning(line.source_key, year) if round_fund else payers.meaning(line.source_key, year)
         incentive = meaning.incentive
-        source_key = f"funder:{funder.grantor_key}" if funder is not None else line.source_key
+        source_key = (
+            f"funder:{funder.grantor_key}"
+            if funder is not None
+            else f"funder:{line.source_key}"
+            if round_fund
+            else line.source_key
+        )
         key = (source_key, line.group, incentive)
         totals[key] = totals.get(key, ZERO) + line.amount  # summed exactly, rounded once
         if key in merged:
@@ -1472,6 +1484,8 @@ def _sources(
             name = "The camp's awards"
         elif funder is not None:
             name = funder.name
+        elif round_fund:
+            name = grantors[line.source_key].name if line.source_key in grantors else funds[line.source_key].name
         else:
             name = source.source_name if source is not None else line.source_key
         merged[key] = DevelopmentSourceOut(
@@ -1486,11 +1500,37 @@ def _sources(
             # Why a line in no group has none: its funder has no group, or pays for several. Neither, and the line
             # is in no group by its own placement or its household (the screen's "needs a group" is only the first).
             # An outside funder whose families reach no pool this season needs a group too (scan of #3446).
-            needs_group=meaning.needs_group
-            or (meaning.side == "outside" and group_of(meaning.program_families, grouping_) == (None, "")),
-            several_groups=group_of(meaning.program_families, grouping_)[1] == SEVERAL_GROUPS,
+            # A round below the line is in its request's own group, so its fund's group facts matter only when it has none.
+            needs_group=(not round_fund or line.group == NOT_REPORTED)
+            and (
+                meaning.needs_group
+                or (meaning.side == "outside" and group_of(meaning.program_families, grouping_) == (None, ""))
+            ),
+            several_groups=(not round_fund or line.group == NOT_REPORTED)
+            and group_of(meaning.program_families, grouping_)[1] == SEVERAL_GROUPS,
         )
     return [out.model_copy(update={"amount": money(totals[key])}) for key, out in merged.items()]
+
+
+def _round_funders(requests: Iterable[ReportRequest], payers: PayerIndex, year: int) -> dict[str, FundCredit]:
+    """The outside fund behind each decision type a round below the line names (who-pays: the type's key is the fund's).
+    A key that names no outside fund (none at all, or the camp's own) credits nothing, with one warning per key."""
+    keys = {
+        f.outside_funder
+        for request in requests
+        for n in REPORT_ROUNDS
+        if (f := request.round(n)) is not None and f.outside_funder
+    }
+    funders: dict[str, FundCredit] = {}
+    for key in sorted(keys):
+        meaning = payers.payer_meaning(key, year)
+        if meaning.side == "outside":
+            funders[key] = FundCredit(key, meaning.incentive)
+        else:
+            payers.warn_once(
+                key, year, "outside-the-budget round type %r pays no outside fund (season %s); not counted"
+            )
+    return funders
 
 
 def _meanings(payers: PayerIndex, sources: Iterable[SourceRecord], year: int) -> dict[str, LineMeaning]:

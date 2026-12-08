@@ -48,7 +48,7 @@ from tests.unit.api.services.decisions_fakes import (
 )
 from tests.unit.api.services.development_fakes import FakeDevelopmentStore, FixtureSource, went
 from tests.unit.api.services.financial_aid_fakes import SESSIONS, YEAR, intake_rules
-from tests.unit.api.services.reports_fakes import FakeReportsStore, report_season
+from tests.unit.api.services.reports_fakes import FakeReportsStore, posted, report_season
 from tests.unit.bunking.financial_aid.fixtures import with_lever, with_levers
 
 pytestmark = pytest.mark.asyncio
@@ -1614,3 +1614,69 @@ async def test_a_past_ag_session_under_a_renamed_parent_takes_the_program_its_pa
     found = grouping(rules, past, counterparts=counterparts)
     assert found.by_session[2000101] == "camp_pool"
     assert found.by_session[2000103] == "camp_pool"
+
+
+# An outside fund that pays a round's decision type (its key): rounds below the line name it, never a ledger line.
+FICTIONAL = FixtureSource(
+    "src000000000021", "fictional grant", "Fictional Grant", "outside", False, ("summer",), "fictional_fund"
+)
+FICTIONAL_FUND = GrantorRecord("fictional_fund", "Fictional Fund Foundation", retired=False)
+
+
+def _below_the_line(decision_type: str = "fictional_fund") -> Any:
+    """report_season with Emma's posted Round 1 (1,500) sitting below the line under `decision_type`."""
+    store = report_season()
+    store.events = [e for e in store.events if e.request_id != "reqemma00000001"]
+    event = posted("ev0000000000001", "reqemma00000001", 1, "1500", 2)
+    snapshot = {
+        **(event.snapshot or {}),
+        "counts_toward_budget": False,
+        "decision_round": 1,
+        "decision_type": decision_type,
+    }
+    store.events.append(replace(event, snapshot=snapshot))
+    return store
+
+
+def _fictional_fund(**change: Any) -> FakeDevelopmentStore:
+    return _development(source_rows=[FICTIONAL], grantor_rows=[FICTIONAL_FUND], **change)
+
+
+async def test_an_osc_shaped_round_shows_under_its_outside_fund_in_sources() -> None:
+    """A round the camp's budget leaves out is its outside fund's money: Development shows it by the grantor's name,
+    paid by another funder, need-based, in the round's own group (so no 'needs a group')."""
+    out = await _service(_fictional_fund(), store=_below_the_line()).development(YEAR)
+    assert [
+        (s.name, s.who_paid, s.incentive, s.group, s.amount, s.awards, s.needs_group, s.several_groups)
+        for s in out.sources
+    ] == [("Fictional Fund Foundation", "another funder", False, "camp_pool", 1500.0, 1, False, False)]
+    assert _row(out, "total_awards", "camp_pool").values == [1500.0]
+
+
+async def test_an_incentive_fund_round_lands_in_of_which_incentive() -> None:
+    incentive = replace(FICTIONAL, incentive=True)
+    development = _development(source_rows=[incentive], grantor_rows=[FICTIONAL_FUND])
+    out = await _service(development, store=_below_the_line()).development(YEAR)
+    assert [(s.name, s.incentive, s.amount) for s in out.sources] == [("Fictional Fund Foundation", True, 1500.0)]
+    assert _row(out, "incentive_awards", "camp_pool").values == [1500.0]
+
+
+async def test_a_decision_type_that_names_no_fund_credits_nothing_and_warns_once(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level("WARNING"):
+        out = await _service(_development(), store=_below_the_line("not_a_fund")).development(YEAR)
+    assert out.sources == []
+    assert _row(out, "total_awards", "camp_pool").values == [0.0]
+    assert sum("not_a_fund" in r.getMessage() for r in caplog.records) == 1
+
+
+async def test_a_decision_type_naming_a_camp_side_fund_credits_nothing_and_warns_once(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    camp_fund = FixtureSource("src000000000022", "camp fund grant", "Camp Fund", "camp", False, (), "camp_fund")
+    development = _development(source_rows=[camp_fund])
+    with caplog.at_level("WARNING"):
+        out = await _service(development, store=_below_the_line("camp_fund")).development(YEAR)
+    assert out.sources == []
+    assert sum("camp_fund" in r.getMessage() for r in caplog.records) == 1
