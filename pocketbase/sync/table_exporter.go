@@ -597,6 +597,8 @@ func GetReadableYearExports() []ExportConfig {
 				{Field: "is_camper", Header: "Is Camper", Type: FieldTypeBool},
 				{Field: "tshirt_size", Header: "T-Shirt Size", Type: FieldTypeText},
 				{Field: "tags", Header: "Tags", Type: FieldTypeMultiRelation, RelatedCol: "person_tag_defs", RelatedField: "name"},
+				// OD-08 = (a): a row CampMinder stopped returning is kept and stamped; empty when live.
+				{Field: "retired_at", Header: "No longer in CampMinder since", Type: FieldTypeDate},
 			},
 		},
 		// Sessions - session definitions
@@ -628,6 +630,8 @@ func GetReadableYearExports() []ExportConfig {
 					Field: "session_group", Header: "Session Group", Type: FieldTypeRelation,
 					RelatedCol: "session_groups", RelatedField: "name",
 				},
+				// OD-08 = (a): a row CampMinder stopped returning is kept and stamped; empty when live.
+				{Field: "retired_at", Header: "No longer in CampMinder since", Type: FieldTypeDate},
 			},
 		},
 		// Staff - staff records with positions, assignments, dates
@@ -806,6 +810,8 @@ func GetReadableYearExports() []ExportConfig {
 			Columns: []ColumnConfig{
 				{Field: "cm_id", Header: "Household ID", Type: FieldTypeNumber},
 				{Field: "mailing_title", Header: "Mailing Title", Type: FieldTypeText},
+				// OD-08 = (a): a row CampMinder stopped returning is kept and stamped; empty when live.
+				{Field: "retired_at", Header: "No longer in CampMinder since", Type: FieldTypeDate},
 			},
 		},
 		// Session Groups - session groupings
