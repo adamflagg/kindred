@@ -23,6 +23,7 @@ from bunking.financial_aid.reports.development import (
     DevelopmentColumn,
     DevelopmentInputs,
     DevGroup,
+    FundCredit,
     GrantMoney,
     GroupFigures,
     Person,
@@ -39,6 +40,7 @@ BMITZVAH = DevGroup("bmitzvah_pool", "B'mitzvah", "campers")
 GROUPS = (CAMP, WEEKEND, BMITZVAH)
 EMMA, LIAM, SAMUEL, OLIVIA = 1000011, 1000021, 1000031, 1000041
 SESSION_START = date(2027, 6, 20)
+ZERO_D = Decimal(0)
 
 
 def _went(person: int, household: int, group: str = "camp_pool", start: date = SESSION_START) -> Attendance:
@@ -684,3 +686,82 @@ def test_a_cancelled_request_in_no_group_is_counted_by_its_reason_there() -> Non
     )
     assert column.not_in_group.cancelled_by_reason == {"schedule": 1}
     assert _camp(column).cancelled_by_reason == {}
+
+
+def _osc_request(**change: object) -> object:
+    return req(
+        "reqemma00000001",
+        rnd(1, ask="7000", outside_budget=True, outside_posted="6770", outside_funder="fictional_fund"),
+        person=EMMA,
+        **change,  # type: ignore[arg-type]
+    )
+
+
+def test_an_outside_budget_round_is_outside_money_of_its_funder() -> None:
+    """A round outside the budget is its funder's money: it counts like that funder's own grant line would."""
+    column = development_column(
+        _inputs(
+            requests=(_osc_request(),),
+            round_funders={"fictional_fund": FundCredit("fictional_fund", False)},
+        )
+    )
+    camp = _camp(column)
+    assert (camp.outside_awards, camp.camp_awards, camp.total_awards) == (Decimal(6770), ZERO_D, Decimal(6770))
+    assert (camp.outside_award_count, camp.awards, camp.recipients) == (1, 1, 1)
+    assert camp.money_by_recipient == {EMMA: Decimal(6770)}
+    assert SourceLine("fictional_fund", "camp_pool", Decimal(6770), 1) in column.by_source
+
+
+def test_an_outside_budget_round_credited_to_an_incentive_fund_is_incentive_money() -> None:
+    column = development_column(
+        _inputs(
+            requests=(_osc_request(),),
+            round_funders={"fictional_fund": FundCredit("fictional_fund", True)},
+        )
+    )
+    assert _camp(column).incentive_awards == Decimal(6770)
+
+
+def test_an_outside_budget_round_with_no_known_funder_is_not_credited() -> None:
+    column = development_column(_inputs(requests=(_osc_request(),), round_funders={}))
+    camp = _camp(column)
+    assert (camp.outside_awards, camp.recipients, camp.awards) == (ZERO_D, 0, 0)
+
+
+def test_an_outside_budget_round_of_a_request_not_attended_is_not_credited() -> None:
+    column = development_column(
+        _inputs(
+            attendance=(_went(LIAM, 1000002),),
+            requests=(_osc_request(),),
+            round_funders={"fictional_fund": FundCredit("fictional_fund", False)},
+        )
+    )
+    camp = _camp(column)
+    assert (camp.outside_awards, camp.recipients, camp.awards) == (ZERO_D, 0, 0)
+
+
+def test_an_outside_budget_round_of_a_request_in_no_group_counts_in_not_in_a_group() -> None:
+    column = development_column(
+        _inputs(
+            attendance=(_went(EMMA, 1000001, NOT_REPORTED),),
+            requests=(_osc_request(pool=NOT_REPORTED),),
+            round_funders={"fictional_fund": FundCredit("fictional_fund", False)},
+        )
+    )
+    assert (column.not_in_group.outside, column.not_in_group.awards) == (Decimal(6770), 1)
+    assert SourceLine("fictional_fund", NOT_REPORTED, Decimal(6770), 1) in column.by_source
+
+
+def test_the_round_credit_skips_when_that_funds_own_line_is_on_the_request() -> None:
+    """Review focus 5: the funder's own ledger line on the same camper and session is the money; the round must not
+    count it a second time."""
+    column = development_column(
+        _inputs(
+            requests=(_osc_request(),),
+            grants=(GrantMoney("fictional_fund", 1000001, EMMA, "camp_pool", Decimal(6770), session_cm_id=1000101),),
+            round_funders={"fictional_fund": FundCredit("fictional_fund", False)},
+        )
+    )
+    camp = _camp(column)
+    assert (camp.outside_awards, camp.outside_award_count) == (Decimal(6770), 1)
+    assert SourceLine("fictional_fund", "camp_pool", Decimal(6770), 1) in column.by_source

@@ -67,6 +67,9 @@ class RoundFacts:
     outside_budget: bool = False  # paid wholly outside the budget (D121), posted or not: never awarded, out of % of ask
     outside_posted: Decimal | None = None  # an outside-budget round's Posted lock: the outside funder's money
     outside_decided: Decimal | None = None  # an outside-budget round's decided amount while it needs an offer
+    # The decision-type key of a round below the line (the same condition as `outside_posted`): the key Development
+    # looks up in `round_funders` to credit the round's money to its funder. None for a round inside the budget.
+    outside_funder: str | None = None
 
     @property
     def posted(self) -> Decimal | None:

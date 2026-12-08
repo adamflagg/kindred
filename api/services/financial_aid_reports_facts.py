@@ -157,6 +157,7 @@ def _round(
         # apart so "% of ask incl. grants" counts it as grants while the camp's columns never do.
         outside_posted=locked_out if posted and below else None,
         outside_decided=decided_out if waiting and below else None,
+        outside_funder=view.decision_type if view is not None and below else None,
     )
 
 

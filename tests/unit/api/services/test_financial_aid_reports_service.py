@@ -1126,3 +1126,23 @@ async def test_a_grant_reduced_fund_round_reports_the_same_camp_award_and_a_smal
     )
     waiting = _round(1, view, None, r1_ask=None, tier_now=2, home_pool="camp_pool")
     assert (waiting.decided, waiting.outside_decided, waiting.outside_budget) == (Decimal(2000), Decimal(1100), False)
+
+
+async def test_an_outside_budget_round_carries_its_decision_type_as_its_funder() -> None:
+    """The round's decision type names its funder when the round sits below the line; an in-budget round has none."""
+    view = RoundView(
+        round=1,
+        status="posted",
+        ask=Decimal(7000),
+        decided=None,
+        locked=Decimal(6770),
+        accepted=True,
+        pending=None,
+        counts_toward_budget=False,
+        pool="camp_pool",
+        decision_type="full_cost",
+    )
+    outside = _round(1, view, None, r1_ask=None, tier_now=2, home_pool="camp_pool")
+    assert (outside.outside_funder, outside.locked, outside.outside_posted) == ("full_cost", None, Decimal(6770))
+    inside = _round(1, replace(view, counts_toward_budget=True), None, r1_ask=None, tier_now=2, home_pool="camp_pool")
+    assert inside.outside_funder is None

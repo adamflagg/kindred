@@ -52,7 +52,7 @@ from decimal import Decimal
 from typing import Final, Literal
 
 from bunking.financial_aid.money import ZERO
-from bunking.financial_aid.reports.facts import ReportRequest, average, is_capped, need
+from bunking.financial_aid.reports.facts import REPORT_ROUNDS, ReportRequest, average, is_capped, need
 from bunking.financial_aid.scenarios.committee import pct
 
 # D94: the one gender identity rule, shared with Analytics (#2898); re-exported for this module's callers.
@@ -109,6 +109,15 @@ class GrantMoney:
 
 
 @dataclass(frozen=True)
+class FundCredit:
+    """Where an outside-the-budget round's money counts: the outside fund (`source_key`, as a grant line's) that pays
+    for its decision type, and whether that fund carries the incentive label."""
+
+    source_key: str
+    incentive: bool
+
+
+@dataclass(frozen=True)
 class DevelopmentInputs:
     groups: tuple[DevGroup, ...]
     requests: tuple[ReportRequest, ...]  # Part A's facts: the camp's money, asks, standing, cancel reasons
@@ -120,6 +129,9 @@ class DevelopmentInputs:
     family_of: Mapping[int, str] = field(default_factory=dict)  # household -> its aid family (aid_household_links)
     # The descriptions whose fund carries the incentive label in the column's season (D88; who-pays spec §5): a detail line
     incentive_sources: frozenset[str] = frozenset()
+    # Decision-type key -> the fund whose outside money a round of that type is (`RoundFacts.outside_funder`). Only the
+    # keys named here are credited; a round below the line with an unknown funder counts nowhere, as before.
+    round_funders: Mapping[str, FundCredit] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -305,6 +317,55 @@ def development_column(inputs: DevelopmentInputs) -> DevelopmentColumn:
             return household in attended_households[group.key]
         return person in attended_people[group.key]
 
+    def credit_outside(
+        group: DevGroup | None,
+        tally: _Tally,
+        key: str,
+        group_key: str,
+        person: int,
+        household: int,
+        session: int,
+        amount: Decimal,
+        incentive: bool,
+    ) -> None:
+        """One outside amount of a funder, on a camper or household that already passed the attendance gate."""
+        tally.outside += amount
+        tally.outside_count += 1
+        tally.awards.add(group, person, household, session)
+        tally.households.add(household)
+        if incentive:
+            tally.incentive += amount
+        source(key, group_key, amount)
+        if group is None:
+            return
+        if group.kind == "families":
+            tally.recipients.add(household)
+            tally.camper_money[household] += amount  # the ZIP read's dollars; a family group's key
+        elif person > 0:
+            tally.recipients.add(person)
+            tally.camper_money[person] += amount
+        else:
+            tally.household_lines += 1
+            tally.household_level_households.add(household)
+            tally.household_amount += amount
+            tally.household_money[household] += amount
+
+    # A round's outside money is skipped where its own fund's ledger line sits on the same camper and session, so the
+    # money counts once (the line's amount alone).
+    line_keys = {(line.source_key, line.person_cm_id, line.session_cm_id) for line in inputs.grants}
+
+    def round_credits(request: ReportRequest) -> list[tuple[FundCredit, Decimal]]:
+        credits: list[tuple[FundCredit, Decimal]] = []
+        for n in REPORT_ROUNDS:
+            facts = request.round(n)
+            credit = inputs.round_funders.get(facts.outside_funder) if facts and facts.outside_funder else None
+            if credit is None or (credit.source_key, request.person_cm_id, request.session_cm_id) in line_keys:
+                continue
+            amount = request.outside_funded((n,))
+            if amount > 0:
+                credits.append((credit, amount))
+        return credits
+
     for request in inputs.requests:
         if not request.counts_as_received:  # a posted duplicate is Finance's cancelled line alone, never Development's
             continue
@@ -317,6 +378,19 @@ def development_column(inputs: DevelopmentInputs) -> DevelopmentColumn:
                 outside_groups.awards.add(None, request.person_cm_id, request.household_cm_id, request.session_cm_id)
                 outside_groups.households.add(request.household_cm_id)
                 source(CAMP_SOURCE, NOT_REPORTED, money)
+            if attended_anything(request.person_cm_id, request.household_cm_id):
+                for credit, amount in round_credits(request):
+                    credit_outside(
+                        None,
+                        outside_groups,
+                        credit.source_key,
+                        NOT_REPORTED,
+                        request.person_cm_id,
+                        request.household_cm_id,
+                        request.session_cm_id,
+                        amount,
+                        credit.incentive,
+                    )
             if request.standing == "cancelled":
                 outside_groups.cancelled[request.cancel_reason or NOT_RECORDED_REASON] += 1
             continue
@@ -342,6 +416,18 @@ def development_column(inputs: DevelopmentInputs) -> DevelopmentColumn:
             tally.households.add(request.household_cm_id)
             tally.camper_money[whom] += money
             source(CAMP_SOURCE, group.key, money)
+        for credit, amount in round_credits(request):
+            credit_outside(
+                group,
+                tally,
+                credit.source_key,
+                group.key,
+                request.person_cm_id,
+                request.household_cm_id,
+                request.session_cm_id,
+                amount,
+                credit.incentive,
+            )
         asked = [f for n in (2, 3) if (f := request.round(n)) is not None and f.ask is not None]
         if asked:
             tally.submitted += 1
@@ -354,37 +440,34 @@ def development_column(inputs: DevelopmentInputs) -> DevelopmentColumn:
         group = groups.get(line.group or NOT_REPORTED)
         if group is not None and line.from_fund and not attended(group, line.person_cm_id, line.household_cm_id):
             group = None  # its funder's group, which the household didn't attend: no group, never dropped
+        incentive = line.source_key in inputs.incentive_sources
         if group is None:
             if attended_anything(line.person_cm_id, line.household_cm_id):
-                outside_groups.outside += line.amount
-                outside_groups.outside_count += 1
-                outside_groups.awards.add(None, line.person_cm_id, line.household_cm_id, line.session_cm_id)
-                outside_groups.households.add(line.household_cm_id)
-                if line.source_key in inputs.incentive_sources:
-                    outside_groups.incentive += line.amount
-                source(line.source_key, NOT_REPORTED, line.amount)
+                credit_outside(
+                    None,
+                    outside_groups,
+                    line.source_key,
+                    NOT_REPORTED,
+                    line.person_cm_id,
+                    line.household_cm_id,
+                    line.session_cm_id,
+                    line.amount,
+                    incentive,
+                )
             continue
         if not attended(group, line.person_cm_id, line.household_cm_id):
             continue
-        tally = tallies[group.key]
-        tally.outside += line.amount
-        tally.outside_count += 1
-        tally.awards.add(group, line.person_cm_id, line.household_cm_id, line.session_cm_id)
-        tally.households.add(line.household_cm_id)
-        if line.source_key in inputs.incentive_sources:
-            tally.incentive += line.amount
-        source(line.source_key, group.key, line.amount)
-        if group.kind == "families":
-            tally.recipients.add(line.household_cm_id)
-            tally.camper_money[line.household_cm_id] += line.amount  # the ZIP read's dollars; a family group's key
-        elif line.person_cm_id > 0:
-            tally.recipients.add(line.person_cm_id)
-            tally.camper_money[line.person_cm_id] += line.amount
-        else:
-            tally.household_lines += 1
-            tally.household_level_households.add(line.household_cm_id)
-            tally.household_amount += line.amount
-            tally.household_money[line.household_cm_id] += line.amount
+        credit_outside(
+            group,
+            tallies[group.key],
+            line.source_key,
+            group.key,
+            line.person_cm_id,
+            line.household_cm_id,
+            line.session_cm_id,
+            line.amount,
+            incentive,
+        )
 
     figures = tuple(_figures(groups[key], tallies[key], inputs, first_start, teen_program[key]) for key in groups)
     families = set().union(outside_groups.households, *(t.households for t in tallies.values()))
