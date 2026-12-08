@@ -90,8 +90,19 @@ func (s *LodgingAssignmentsSync) deferToFamilyCard(
 		s.issues.HoldConflictsFor(in.PersonCMID)
 		return familyCardUncompared
 	}
-	if found && !unitsChanged(familyUnits, s.placementFor(res)) {
-		return familyCardCompared
+	if found {
+		same, treeErr := s.sameCabinByContainment(familyUnits, s.placementFor(res))
+		if treeErr != nil {
+			slog.Error("lodging_assignments_sync: reading the lodging unit tree",
+				"household_cm_id", householdCMID, "session_cm_id", sessionCMID, "error", treeErr)
+			s.Stats.Errors++
+			s.recordWriteFailure(in)
+			s.issues.HoldConflictsFor(in.PersonCMID)
+			return familyCardUncompared
+		}
+		if same {
+			return familyCardCompared
+		}
 	}
 	s.issues.Record(Issue{
 		Kind:           issueCabinConflict,
@@ -160,4 +171,61 @@ func (s *LodgingAssignmentsSync) householdPlacementUnits(
 type householdSessionKey struct {
 	HouseholdCMID int
 	SessionCMID   int
+}
+
+// sameCabinByContainment reports whether the family's units and the adult's
+// units name the same cabin. Owner ruling 2026-12-08 (after OD-52): a room
+// inside the family's building, or the family's room inside the adult's
+// building -- one unit containing the other in the lodging unit tree -- is the
+// SAME cabin, as the board treats a placement made at container level. Sibling
+// rooms are not: containment is the ancestor/descendant relation, never "same
+// parent".
+//
+// A placement is a SET of units (a merge). One set matches the other when every
+// unit of one is the same as, inside, or a container of some unit of the other,
+// in either direction; so a room inside a merged pair of rooms matches the pair.
+func (s *LodgingAssignmentsSync) sameCabinByContainment(familyUnits, personUnits []string) (bool, error) {
+	if !unitsChanged(familyUnits, personUnits) {
+		return true, nil
+	}
+	if len(familyUnits) == 0 || len(personUnits) == 0 {
+		return false, nil
+	}
+	tree, err := BuildUnitTree(s.App)
+	if err != nil {
+		return false, err
+	}
+	return unitsAllRelated(tree, personUnits, familyUnits) ||
+		unitsAllRelated(tree, familyUnits, personUnits), nil
+}
+
+// unitsAllRelated reports whether every unit in from is the same as, inside,
+// or a container of at least one unit in to.
+func unitsAllRelated(tree map[string]UnitNode, from, to []string) bool {
+	for _, a := range from {
+		related := false
+		for _, b := range to {
+			if unitContains(tree, a, b) || unitContains(tree, b, a) {
+				related = true
+				break
+			}
+		}
+		if !related {
+			return false
+		}
+	}
+	return true
+}
+
+// unitContains reports whether outer is inner or an ancestor of it. The visited
+// guard bounds the walk against a parent loop already in the data.
+func unitContains(tree map[string]UnitNode, outer, inner string) bool {
+	visited := make(map[string]bool, 4)
+	for cur := inner; cur != "" && !visited[cur]; cur = tree[cur].ParentID {
+		if cur == outer {
+			return true
+		}
+		visited[cur] = true
+	}
+	return false
 }
