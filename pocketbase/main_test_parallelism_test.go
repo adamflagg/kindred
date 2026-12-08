@@ -479,6 +479,7 @@ var serialGroups = []struct {
 		pkg:    "lodging",
 		reason: "captureStdout / captureLogs swap process-global output",
 		tests: []string{
+			"TestDismissingACabinConflictDoesNotAttemptAReplay",
 			"TestGuardUnitYearSkipsAnAbsentCollection",
 			"TestIgnoringAPartylessRowDoesNotAttemptAReplay",
 			"TestMappingAPartylessRowStillAttemptsAReplay",

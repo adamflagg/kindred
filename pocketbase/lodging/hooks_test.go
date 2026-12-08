@@ -1295,6 +1295,42 @@ func TestMappingAPartylessRowStillAttemptsAReplay(t *testing.T) {
 	}
 }
 
+// OD-52: a cabin_conflict row stands for an Adult Reg adult on their family's
+// card, whose person cabin must never become a placement. Staff dismiss it; a
+// replay on that tick could only re-run the ingest for the value, re-record
+// the conflict and reopen the row just dismissed. So the dismissal replays
+// nothing. Counting the replay-attempt log line stands in for counting
+// invocations, as in the tests around this one.
+func TestDismissingACabinConflictDoesNotAttemptAReplay(t *testing.T) {
+	app, err := tests.NewTestAppWithConfig(core.BaseAppConfig{
+		EncryptionEnv: "pb_test_env",
+		IsDev:         true, // so app.Logger() prints synchronously; see captureStdout.
+	})
+	if err != nil {
+		t.Fatalf("NewTestAppWithConfig: %v", err)
+	}
+	defer app.Cleanup()
+
+	setupCollections(t, app)
+	issue := newIssue(t, app, "cabin_conflict", "Cabin B", 2026, 2000003, 3000003)
+
+	wireHooks(app)
+
+	const marker = "Replaying a resolved lodging issue"
+
+	output := captureStdout(t, func() {
+		issue.Set("is_resolved", true)
+		issue.Set("resolution_note", "Dismissed by staff.")
+		if err := app.Save(issue); err != nil {
+			t.Fatalf("dismissing the issue: %v", err)
+		}
+	})
+
+	if got := strings.Count(output, marker); got != 0 {
+		t.Fatalf("dismissing a cabin conflict attempted %d replay(s), want 0 (log: %q)", got, output)
+	}
+}
+
 // kindred#2784: the sync's own close is not a staff tick. CloseAnswered saves
 // is_resolved = true on the ambiguous_session rows captured value history
 // answered, and replayOnResolve is a model-level hook, so a plain Save fires

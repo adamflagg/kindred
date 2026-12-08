@@ -242,9 +242,10 @@ done
 # constants in lodging_issues.go -- is what PocketBase validates writes against.
 # A constant added on the Go side without the matching migration fails at save
 # time in production and nowhere else, because the test fixture models kind as a
-# plain text field. unknown_party and write_failed arrived in 1500000125.
+# plain text field. unknown_party and write_failed arrived in 1500000125,
+# cabin_conflict in 1500000264.
 ik=$(field_prop lodging_ingest_issues kind values || true)
-want_ik='["unresolved_alias","ambiguous_alias","ambiguous_session","no_session","field_zero_values","unknown_party","write_failed"]'
+want_ik='["unresolved_alias","ambiguous_alias","ambiguous_session","no_session","field_zero_values","unknown_party","write_failed","cabin_conflict"]'
 [[ "$ik" == "$want_ik" ]] \
   || note "lodging_ingest_issues.kind values are $ik, want $want_ik"
 

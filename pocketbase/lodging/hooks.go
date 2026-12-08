@@ -857,6 +857,14 @@ func replayOnResolveEvent(deps replayDeps, e *core.RecordEvent) error {
 	// Party-SCOPED rows are untouched by this check: resolved_alias means
 	// nothing for them either way.
 	kind := e.Record.GetString("kind")
+	// OD-52: a cabin_conflict row has no placing action. Staff dismiss it, and
+	// the value behind it belongs to an Adult Reg adult on their family's card,
+	// whose person cabin must never become a placement. A replay could only
+	// re-record the conflict and reopen the row just dismissed; ReplayIssue
+	// refuses the kind too, but a refusal here would log as a failure.
+	if kind == "cabin_conflict" {
+		return e.Next()
+	}
 	isPartylessAliasKind := kind == "unresolved_alias" || kind == "ambiguous_alias"
 	if !partyScoped && isPartylessAliasKind && e.Record.GetString("resolved_alias") == "" {
 		return e.Next()

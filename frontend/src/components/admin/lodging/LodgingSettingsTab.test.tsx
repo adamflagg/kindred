@@ -1,5 +1,5 @@
 /**
- * The lodging settings host: seven sections, driven by the route param.
+ * The lodging settings host: eight sections, driven by the route param.
  *
  * The docstring said "three" while the file rendered four — `season` shipped
  * without being covered here, and this test was the thing that should have
@@ -16,6 +16,9 @@ import { LodgingSettingsTab } from './LodgingSettingsTab'
 vi.mock('./LodgingUnitsPanel', () => ({ LodgingUnitsPanel: () => <div>UNITS PANEL</div> }))
 vi.mock('./LodgingAliasesPanel', () => ({ LodgingAliasesPanel: () => <div>ALIASES PANEL</div> }))
 vi.mock('./UnresolvedAliasQueue', () => ({ UnresolvedAliasQueue: () => <div>QUEUE PANEL</div> }))
+vi.mock('./CabinConflictQueue', () => ({
+  CabinConflictQueue: () => <div>CABIN CONFLICTS PANEL</div>,
+}))
 vi.mock('./CabinWeekendsQueue', () => ({
   CabinWeekendsQueue: () => <div>CABIN WEEKENDS PANEL</div>,
 }))
@@ -73,6 +76,13 @@ describe('LodgingSettingsTab', () => {
     expect(screen.getByText('QUEUE PANEL')).toBeInTheDocument()
   })
 
+  it('renders the cabin conflict list', () => {
+    // OD-52: an Adult Reg adult on their family's card whose CampMinder
+    // cabin is not the family's.
+    renderAt('/manage/lodging/conflicts')
+    expect(screen.getByText('CABIN CONFLICTS PANEL')).toBeInTheDocument()
+  })
+
   it('renders the cabin-weekend attribution queue', () => {
     // kindred#2648 UI half — the always-accessible home for confirming which
     // weekend an ambiguous CampMinder cabin value belongs to.
@@ -105,6 +115,7 @@ describe('LodgingSettingsTab', () => {
       ['Cabin name aliases', '/manage/lodging/aliases'],
       ['Unresolved names', '/manage/lodging/unresolved'],
       ['Cabin Weekends', '/manage/lodging/attribution'],
+      ['Cabin conflicts', '/manage/lodging/conflicts'],
       ['Season', '/manage/lodging/season'],
       ['Weekend status', '/manage/lodging/status'],
       ['Jotform', '/manage/lodging/jotform'],

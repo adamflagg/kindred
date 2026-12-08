@@ -56,6 +56,15 @@ func ReplayIssue(app core.App, issueID string) (ReplayResult, error) {
 		return result, fmt.Errorf("issue %s is not resolved; nothing to replay", issueID)
 	}
 
+	if row.GetString("kind") == issueCabinConflict {
+		// OD-52: a cabin_conflict row stands for an Adult Reg adult on their
+		// family's card, whose person value must never become a placement.
+		// Replaying it would re-run the ingest for that value and could only
+		// re-record the same conflict -- and reopen the row staff just
+		// dismissed. Nothing here is a repair.
+		return result, fmt.Errorf("issue %s is a cabin conflict; it has nothing to place", issueID)
+	}
+
 	householdCMID := row.GetInt("household_cm_id")
 	personCMID := row.GetInt("person_cm_id")
 	if householdCMID == 0 && personCMID == 0 {
@@ -514,6 +523,12 @@ func reopenRecorded(issues *IssueRecorder, recorded []Issue) error {
 			return fmt.Errorf("no queue row found for the %s item just flushed", recorded[i].Kind)
 		}
 		if !row.GetBool("is_resolved") {
+			continue
+		}
+		// A resolved cabin_conflict row is either staff's dismissal, which a
+		// click on some other row must not undo, or the sync's own close, which
+		// Flush has just reopened. Neither is this click's unfinished job.
+		if recorded[i].Kind == issueCabinConflict {
 			continue
 		}
 		if isIgnoredPartylessAliasRow(recorded[i].Kind, row) {

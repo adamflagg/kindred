@@ -3,6 +3,7 @@ package sync
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -41,7 +42,35 @@ const (
 	// durable or queryable, so the value would otherwise vanish once the log
 	// rotates.
 	issueWriteFailed = "write_failed"
+	// OD-52 (owner ruling 2026-12-08): an Adult Reg adult at the same Family
+	// Camp weekend as their household's family is on the family's card, so the
+	// ingest writes no person placement for them there. When CampMinder's
+	// person cabin for them is not the family's cabin at that weekend, or the
+	// family has none, this item lets staff sort it out. It has no placing
+	// action: staff dismiss it, and the replay refuses it (migration
+	// 1500000264). See lodging_cabin_conflict.go.
+	issueCabinConflict = "cabin_conflict"
 )
+
+// cabinConflictClearedNote is the resolution_note the sync writes when it
+// closes a cabin_conflict row because the conflict went away. It is also how
+// the sync tells its own close from a staff dismissal: only a row carrying
+// this exact note is reopened when the conflict comes back.
+const cabinConflictClearedNote = "Closed by the sync: " +
+	"CampMinder's cabins for this person and their family no longer disagree."
+
+// cabinConflictLapsedNote replaces a staff dismissal's note once the conflict
+// it dismissed has gone away. The row stays resolved, but the dismissal no
+// longer stands for a live conflict, so Flush reopens the row if the values
+// disagree again -- that is a new conflict staff have not seen.
+const cabinConflictLapsedNote = "Dismissed by staff; later closed by the sync when " +
+	"CampMinder's cabins for this person and their family no longer disagreed."
+
+// syncClosedCabinConflict reports whether a resolved cabin_conflict row was
+// last closed by the sync rather than by a standing staff dismissal.
+func syncClosedCabinConflict(note string) bool {
+	return note == cabinConflictClearedNote || note == cabinConflictLapsedNote
+}
 
 // Issue is one work-queue item. Zero-valued HouseholdCMID / PersonCMID mean "not
 // specific to one party" and collapse the item across parties -- an unmapped
@@ -83,6 +112,11 @@ type IssueRecorder struct {
 	// CloseAnswered deterministic. See Answer.
 	answered      map[string]*SessionAnswer
 	answeredOrder []string
+
+	// uncompared holds the people whose person cabin value this run read but
+	// could not compare with their family's (see HoldConflictsFor). Their
+	// cabin_conflict rows are neither closed nor marked lapsed this run.
+	uncompared map[int]bool
 }
 
 // NewIssueRecorder returns a recorder that accumulates work-queue items for one
@@ -94,6 +128,20 @@ func NewIssueRecorder(app core.App, year int) *IssueRecorder {
 		pending:  make(map[string]*pendingIssue),
 		answered: make(map[string]*SessionAnswer),
 	}
+}
+
+// HoldConflictsFor records that this run read personCMID's cabin value but
+// could not compare it with their family's: the string does not resolve, the
+// weekend is undetermined, or a read failed. "Not observed" then says nothing
+// about whether the conflict went away, so their rows are left as they are.
+func (r *IssueRecorder) HoldConflictsFor(personCMID int) {
+	if personCMID == 0 {
+		return
+	}
+	if r.uncompared == nil {
+		r.uncompared = make(map[int]bool)
+	}
+	r.uncompared[personCMID] = true
 }
 
 // Record adds one observation. Repeated identical observations increment the
@@ -113,6 +161,15 @@ func (r *IssueRecorder) Record(i Issue) {
 		// Later observations may carry a suggestion the first did not.
 		if p.issue.SuggestedSession == "" {
 			p.issue.SuggestedSession = i.SuggestedSession
+		}
+		// One person whose same cabin string conflicts at two weekends is one
+		// item naming both weekends.
+		if i.Kind == issueCabinConflict {
+			for _, cmID := range i.CandidateCMIDs {
+				if !slices.Contains(p.issue.CandidateCMIDs, cmID) {
+					p.issue.CandidateCMIDs = append(p.issue.CandidateCMIDs, cmID)
+				}
+			}
 		}
 		return
 	}
@@ -198,6 +255,17 @@ func (r *IssueRecorder) Flush(now time.Time) (created, updated int, err error) {
 			rec.Set("person_cm_id", p.issue.PersonCMID)
 			rec.Set("first_seen", stamp)
 			rec.Set("is_resolved", false)
+		}
+		// A cabin_conflict the sync closed because it went away has come back:
+		// reopen it. So has one staff dismissed whose conflict since went away
+		// (cabinConflictLapsedNote), or one that now stands at a weekend the
+		// dismissal did not name. A standing dismissal of the same conflict is
+		// a human's decision, and a later sync must not un-tick it.
+		if !isNew && p.issue.Kind == issueCabinConflict && rec.GetBool("is_resolved") &&
+			(syncClosedCabinConflict(rec.GetString("resolution_note")) ||
+				gainsWeekend(rec, p.issue.CandidateCMIDs)) {
+			rec.Set("is_resolved", false)
+			rec.Set("resolution_note", "")
 		}
 		rec.Set("occurrences", p.occurrences)
 		rec.Set("last_seen", stamp)
@@ -290,6 +358,10 @@ type SessionAnswer struct {
 	// the string maps to no unit (its alias row is queued), or the write failed
 	// (its own row is queued).
 	Unplaced []SessionWindow
+	// OnFamilyCard had a cabin string for an Adult Reg adult on their family's
+	// card there (OD-52): the family's placement is theirs, so nothing is
+	// written, but the weekend is as answered as a placed one.
+	OnFamilyCard []SessionWindow
 }
 
 func (a *SessionAnswer) key() string {
@@ -302,7 +374,15 @@ func (a *SessionAnswer) note() string {
 	var b strings.Builder
 	b.WriteString("Closed by the sync: attributed from captured cabin history ")
 	b.WriteString("(each weekend takes the cabin in effect when it started). ")
-	b.WriteString("Placed: " + sessionNames(a.Placed) + ".")
+	if len(a.Placed) > 0 {
+		b.WriteString("Placed: " + sessionNames(a.Placed) + ".")
+	}
+	if len(a.OnFamilyCard) > 0 {
+		if len(a.Placed) > 0 {
+			b.WriteString(" ")
+		}
+		b.WriteString("On their family's card: " + sessionNames(a.OnFamilyCard) + ".")
+	}
 	if len(a.Overwritten) > 0 {
 		b.WriteString(" Not placed: " + sessionNames(a.Overwritten) +
 			" -- that weekend's cabin was overwritten before capture began.")
@@ -432,6 +512,114 @@ func (r *IssueRecorder) CloseAnswered() (int, error) {
 		closed++
 	}
 	return closed, nil
+}
+
+// ClearedConflictRows returns the open cabin_conflict rows for this year that
+// this run did not observe, writing nothing: the dry-run preview of
+// CloseClearedConflicts.
+//
+// The caller must only ask after a pass that read every person cabin value,
+// since "not observed" is then "no longer in conflict": the adult's cabin now
+// matches the family's, the family is no longer at that weekend, or the value
+// is gone. A person whose value was read but not compared (HoldConflictsFor)
+// is skipped. A row staff dismissed is already resolved and never listed.
+func (r *IssueRecorder) ClearedConflictRows() ([]QueueClosure, error) {
+	rows, err := r.unobservedConflicts(false)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]QueueClosure, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, QueueClosure{
+			ID: row.Id, Kind: issueCabinConflict,
+			HouseholdCMID: row.GetInt("household_cm_id"), PersonCMID: row.GetInt("person_cm_id"),
+			Note: cabinConflictClearedNote,
+		})
+	}
+	return out, nil
+}
+
+// unobservedConflicts returns this year's cabin_conflict rows, open or
+// resolved as asked, that this run did not observe and did not hold.
+func (r *IssueRecorder) unobservedConflicts(resolved bool) ([]*core.Record, error) {
+	filter := "year = {:year} && kind = {:kind} && is_resolved = false"
+	if resolved {
+		filter = "year = {:year} && kind = {:kind} && is_resolved = true"
+	}
+	rows, err := r.app.FindRecordsByFilter("lodging_ingest_issues", filter, "id", 0, 0,
+		dbx.Params{"year": r.year, "kind": issueCabinConflict})
+	if err != nil {
+		return nil, fmt.Errorf("finding cabin conflicts: %w", err)
+	}
+	out := rows[:0]
+	for _, row := range rows {
+		observed := Issue{
+			Kind: issueCabinConflict, RawValue: row.GetString("raw_value"),
+			SourceField: row.GetString("source_field"), Year: row.GetInt("year"),
+			HouseholdCMID: row.GetInt("household_cm_id"), PersonCMID: row.GetInt("person_cm_id"),
+		}
+		if _, seen := r.pending[observed.dedupKey()]; seen || r.uncompared[observed.PersonCMID] {
+			continue
+		}
+		out = append(out, row)
+	}
+	return out, nil
+}
+
+// CloseClearedConflicts closes every row ClearedConflictRows names, with
+// cabinConflictClearedNote, so Flush can reopen it if the conflict returns.
+// A staff-dismissed row whose conflict also went away is relabelled
+// cabinConflictLapsedNote, still resolved, for the same reason. Saved through
+// closedBySyncContext like CloseAnswered, so replayOnResolve does not read the
+// close as a staff tick. Call it after Flush, on a committing run.
+func (r *IssueRecorder) CloseClearedConflicts() (int, error) {
+	closures, err := r.ClearedConflictRows()
+	if err != nil {
+		return 0, err
+	}
+	closed := 0
+	for _, c := range closures {
+		row, findErr := r.app.FindRecordById("lodging_ingest_issues", c.ID)
+		if findErr != nil {
+			return closed, fmt.Errorf("reloading issue %s to close it: %w", c.ID, findErr)
+		}
+		row.Set("is_resolved", true)
+		row.Set("resolution_note", c.Note)
+		if saveErr := r.app.SaveWithContext(closedBySyncContext(), row); saveErr != nil {
+			return closed, fmt.Errorf("closing issue %s: %w", c.ID, saveErr)
+		}
+		closed++
+	}
+
+	dismissed, err := r.unobservedConflicts(true)
+	if err != nil {
+		return closed, err
+	}
+	for _, row := range dismissed {
+		if syncClosedCabinConflict(row.GetString("resolution_note")) {
+			continue
+		}
+		row.Set("resolution_note", cabinConflictLapsedNote)
+		if saveErr := r.app.SaveWithContext(closedBySyncContext(), row); saveErr != nil {
+			return closed, fmt.Errorf("marking dismissed issue %s lapsed: %w", row.Id, saveErr)
+		}
+	}
+	return closed, nil
+}
+
+// gainsWeekend reports whether candidates names a weekend the row's stored
+// candidate_session_cm_ids does not.
+func gainsWeekend(row *core.Record, candidates []int) bool {
+	var stored []int
+	if err := row.UnmarshalJSONField("candidate_session_cm_ids", &stored); err != nil {
+		return false
+	}
+	for _, cmID := range candidates {
+		if !slices.Contains(stored, cmID) {
+			return true
+		}
+	}
+	return false
 }
 
 type closedBySyncKey struct{}
