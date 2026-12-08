@@ -664,8 +664,8 @@ class ToPlaceService:
                 ticked = [n for n, state in season.rounds.get(request_id, {}).items() if state.posted]
                 if after < before and ticked:
                     problems.append(
-                        f"line {txn}: Round {max(ticked)} on this request is already ticked. "
-                        "Untick it first, then re-split."
+                        f"line {txn}: Round {max(ticked)} on this request is already marked Posted. "
+                        "Uncheck Posted on it first, then re-split."
                     )
         return problems
 

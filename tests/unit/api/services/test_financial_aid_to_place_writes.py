@@ -720,7 +720,10 @@ async def test_a_resplit_that_takes_money_off_a_ticked_round_is_refused_and_writ
     store = _partly_placed_on_a_ticked_round()
     await _split_then_lose_liam(store)
     operations, standing = len(store.operations), store.splits[9001]
-    with pytest.raises(DecisionRefusedError, match=r"Round 1 on this request is already ticked\. Untick it first"):
+    with pytest.raises(
+        DecisionRefusedError,
+        match=r"Round 1 on this request is already marked Posted\. Uncheck Posted on it first, then re-split",
+    ):
         await to_place_service(store).place(YEAR, 9001, _place((EMMA, "1000"), (MIA, "1500")), ACTOR)
     assert len(store.operations) == operations
     assert store.splits[9001] == standing
@@ -759,7 +762,7 @@ async def test_after_unticking_the_round_the_resplit_goes_through() -> None:
 async def test_the_preview_refuses_the_same_resplit_in_the_same_words() -> None:
     store = _partly_placed_on_a_ticked_round()
     await _split_then_lose_liam(store)
-    with pytest.raises(DecisionRefusedError, match="already ticked"):
+    with pytest.raises(DecisionRefusedError, match="already marked Posted"):
         await to_place_service(store).preview(
             YEAR,
             9001,
