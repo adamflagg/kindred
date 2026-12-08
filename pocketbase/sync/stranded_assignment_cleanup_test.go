@@ -141,6 +141,7 @@ func setupStrandedCollections(t *testing.T, app core.App) {
 	sessions.Fields.Add(&core.TextField{Name: "session_type"})
 	sessions.Fields.Add(&core.DateField{Name: "start_date"})
 	sessions.Fields.Add(&core.DateField{Name: "end_date"})
+	sessions.Fields.Add(&core.NumberField{Name: "parent_id"})
 	if err := app.Save(sessions); err != nil {
 		t.Fatalf("create camp_sessions: %v", err)
 	}
@@ -1572,5 +1573,59 @@ func TestStrandedAssignmentCleanup_ProdAuditStaffExclusionIsNarrow(t *testing.T)
 
 	if svc.Stats.ProdAuditWarnings != 3 {
 		t.Errorf("want 3 warnings (stranded staff row + two non-bunk-staff orphans), got %d", svc.Stats.ProdAuditWarnings)
+	}
+}
+
+// OD-52: an Adult Reg household placed at its paired Family Camp weekend is
+// ENROLLED there, through its Adult Reg session. The household index used to
+// read `family` sessions only, so this draft -- an adults-only household's own
+// card on the board -- read as an orphan and was deleted.
+func TestStrandedAssignmentCleanup_KeepsAnAdultRegHouseholdDraftAtItsPairedWeekend(t *testing.T) {
+	t.Parallel()
+	app, err := pbtests.NewTestApp()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer app.Cleanup()
+	setupStrandedCollections(t, app)
+
+	family := addLodgingSession(t, app, 100, "family", 2026)
+	adultReg := saveRec(t, app, "camp_sessions", map[string]any{
+		"cm_id": 200, "session_type": "family_adult", "parent_id": 100, "year": 2026,
+		"start_date": "2026-05-23 07:00:00.000Z", "end_date": "2026-05-26 07:00:00.000Z",
+	})
+	unit := addLodgingUnit(t, app, "ridge-a")
+	scenario := saveRec(t, app, "saved_scenarios", map[string]any{"name": "April", "session": family.Id, "year": 2026})
+
+	// Another family IS enrolled at the weekend, so the pass trusts its
+	// enrollment data for that session and really judges the draft.
+	child := saveRec(t, app, "persons", map[string]any{"cm_id": 9001, "household_id": 5001, "year": 2026})
+	saveRec(t, app, "attendees", map[string]any{
+		"person": child.Id, "person_id": 9001, "session": family.Id, "status_id": 2, "year": 2026,
+	})
+	adult := saveRec(t, app, "persons", map[string]any{"cm_id": 9101, "household_id": 5101, "year": 2026})
+	saveRec(t, app, "attendees", map[string]any{
+		"person": adult.Id, "person_id": 9101, "session": adultReg.Id, "status_id": 2, "year": 2026,
+	})
+
+	household := saveRec(t, app, "lodging_assignments_draft", map[string]any{
+		"session": family.Id, "session_cm_id": 100, "year": 2026, "scenario": scenario.Id,
+		"units": []string{unit.Id}, "household_cm_id": 5101, "source": "staff_manual", "staff_touched": true,
+	})
+	person := saveRec(t, app, "lodging_assignments_draft", map[string]any{
+		"session": family.Id, "session_cm_id": 100, "year": 2026, "scenario": scenario.Id,
+		"units": []string{unit.Id}, "person_cm_id": 9101, "source": "staff_manual", "staff_touched": true,
+	})
+
+	svc := NewStrandedAssignmentCleanupSync(app)
+	svc.SetYear(2026)
+	if err = svc.Sync(context.Background()); err != nil {
+		t.Fatalf("Sync: %v", err)
+	}
+
+	for name, id := range map[string]string{"household": household.Id, "person": person.Id} {
+		if _, err := app.FindRecordById("lodging_assignments_draft", id); err != nil {
+			t.Errorf("the Adult Reg %s draft at its paired weekend was swept: %v", name, err)
+		}
 	}
 }

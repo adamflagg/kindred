@@ -59,6 +59,8 @@ func newSyncTestApp(t *testing.T) core.App {
 	sessions.Fields.Add(&core.DateField{Name: "start_date"})
 	sessions.Fields.Add(&core.DateField{Name: "end_date"})
 	sessions.Fields.Add(&core.NumberField{Name: "year"})
+	// An Adult Reg session's paired Family Camp weekend (its cm_id), OD-52.
+	sessions.Fields.Add(&core.NumberField{Name: "parent_id"})
 	saveCollection(t, app, sessions)
 
 	households := core.NewBaseCollection("households")
@@ -404,6 +406,16 @@ func addSession(t *testing.T, app core.App, cmID int, name, sessionType, start, 
 	t.Helper()
 	return saveRecord(t, app, "camp_sessions", map[string]any{
 		"cm_id": cmID, "name": name, "session_type": sessionType,
+		"start_date": start, "end_date": end, "year": year,
+	})
+}
+
+// addAdultRegSession seeds a `family_adult` ("Adult Reg") session paired to
+// the Family Camp weekend whose cm_id is parentCMID, with that weekend's dates.
+func addAdultRegSession(t *testing.T, app core.App, cmID, parentCMID int, start, end string, year int) string {
+	t.Helper()
+	return saveRecord(t, app, "camp_sessions", map[string]any{
+		"cm_id": cmID, "name": "Adult Reg", "session_type": "family_adult", "parent_id": parentCMID,
 		"start_date": start, "end_date": end, "year": year,
 	})
 }

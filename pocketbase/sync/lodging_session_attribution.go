@@ -173,6 +173,13 @@ func buildSessionIndex(
 	if err != nil {
 		return nil, err
 	}
+	paired, err := loadAdultRegPairedWindows(app, year)
+	if err != nil {
+		return nil, err
+	}
+	for adultRegID, window := range paired {
+		windows[adultRegID] = window
+	}
 
 	// Only the household index needs the person -> household mapping, and
 	// building it is a full paged scan of persons for the year.
@@ -223,6 +230,47 @@ func buildSessionIndex(
 		})
 	}
 	return result, nil
+}
+
+// loadAdultRegPairedWindows maps each `family_adult` ("Adult Reg") session's
+// PB id -> the window of the Family Camp weekend it is paired with
+// (parent_id holds that weekend's cm_id).
+//
+// OD-52: an Adult Reg adult is housed on the paired weekend's board, as a
+// member of their family's card or as an own card, so their enrolment counts
+// as an enrolment AT that weekend for both grains. Every caller of
+// buildSessionIndex reads it that way at once: the ingest's household and
+// person passes (CampMinder's cabin lands on the paired board), the replay,
+// and the stranded cleanup (which would otherwise delete an Adult Reg own
+// card's placement as not enrolled). The window is the Family Camp weekend's
+// OWN, so a placement names that session and dedupes with a child of the same
+// household there. A pairing with no such weekend this year contributes
+// nothing rather than a window naming the Adult Reg session itself.
+func loadAdultRegPairedWindows(app core.App, year int) (map[string]SessionWindow, error) {
+	adultReg, err := app.FindRecordsByFilter("camp_sessions",
+		"year = {:year} && session_type = {:type}", "", 0, 0,
+		dbx.Params{"year": year, "type": sessionTypeFamilyAdult})
+	if err != nil {
+		return nil, fmt.Errorf("loading Adult Reg sessions for %d: %w", year, err)
+	}
+	if len(adultReg) == 0 {
+		return map[string]SessionWindow{}, nil
+	}
+	families, err := LoadSessionWindows(app, year, []string{sessionTypeFamily})
+	if err != nil {
+		return nil, err
+	}
+	byCMID := make(map[int]SessionWindow, len(families))
+	for _, w := range families {
+		byCMID[w.CMID] = w
+	}
+	out := make(map[string]SessionWindow, len(adultReg))
+	for _, r := range adultReg {
+		if w, ok := byCMID[r.GetInt("parent_id")]; ok {
+			out[r.Id] = w
+		}
+	}
+	return out, nil
 }
 
 // loadPersonHouseholdCMIDs maps person CampMinder id -> household CampMinder id.

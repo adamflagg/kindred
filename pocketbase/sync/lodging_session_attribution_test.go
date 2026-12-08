@@ -265,3 +265,75 @@ func TestAttributeSessionAmbiguousWithoutTimestamp(t *testing.T) {
 		t.Errorf("BestGuess = %q; there is nothing to base a guess on", got.BestGuess)
 	}
 }
+
+// OD-52: an Adult Reg (`family_adult`) enrolment is an enrolment at its PAIRED
+// Family Camp weekend, for both grains. The window is the Family Camp
+// weekend's own, so a placement lands on that board and dedupes with a child
+// of the same household there.
+func TestBuildSessionIndexAttributesAdultRegToItsPairedWeekend(t *testing.T) {
+	t.Parallel()
+	app := newSyncTestApp(t)
+	fc1 := addSession(t, app, cmIDFamilyCamp1, "Family Camp 1", "family",
+		"2025-05-23 07:00:00.000Z", "2025-05-26 07:00:00.000Z", 2025)
+	ar1 := addAdultRegSession(t, app, 1309601, cmIDFamilyCamp1,
+		"2025-05-23 07:00:00.000Z", "2025-05-26 07:00:00.000Z", 2025)
+
+	// An adults-only household: two Adult Reg adults, no child.
+	hh := addHousehold(t, app, 9101, 2025)
+	grace := addPerson(t, app, 5101, 9101, 2025, hh)
+	noah := addPerson(t, app, 5102, 9101, 2025, hh)
+	addAttendee(t, app, grace, ar1, 5101, 2, 2025)
+	addAttendee(t, app, noah, ar1, 5102, 2, 2025)
+
+	// A family whose grandparent registered on Adult Reg: one weekend, once.
+	hh2 := addHousehold(t, app, 9102, 2025)
+	emma := addPerson(t, app, 5103, 9102, 2025, hh2)
+	olivia := addPerson(t, app, 5104, 9102, 2025, hh2)
+	addAttendee(t, app, emma, fc1, 5103, 2, 2025)
+	addAttendee(t, app, olivia, ar1, 5104, 2, 2025)
+
+	households, err := BuildHouseholdSessionIndex(app, 2025, []string{"family"})
+	if err != nil {
+		t.Fatalf("BuildHouseholdSessionIndex: %v", err)
+	}
+	for _, hhCMID := range []int{9101, 9102} {
+		got := households[hhCMID]
+		if len(got) != 1 || got[0].CMID != cmIDFamilyCamp1 || got[0].ID != fc1 {
+			t.Errorf("household %d windows = %+v, want only Family Camp 1 (%s)", hhCMID, got, fc1)
+		}
+	}
+
+	people, err := BuildPersonSessionIndex(app, 2025, []string{"adult"})
+	if err != nil {
+		t.Fatalf("BuildPersonSessionIndex: %v", err)
+	}
+	for _, personCMID := range []int{5101, 5102, 5104} {
+		got := people[personCMID]
+		if len(got) != 1 || got[0].CMID != cmIDFamilyCamp1 || got[0].ID != fc1 {
+			t.Errorf("person %d windows = %+v, want only Family Camp 1 (%s)", personCMID, got, fc1)
+		}
+	}
+	if len(people[5103]) != 0 {
+		t.Errorf("a Family Camp child is not a person-grain party: %+v", people[5103])
+	}
+}
+
+// An Adult Reg session whose paired weekend is not in the year has nowhere to
+// land: no window, rather than a window naming the Adult Reg session itself.
+func TestBuildSessionIndexSkipsAnAdultRegSessionWithNoPairedWeekend(t *testing.T) {
+	t.Parallel()
+	app := newSyncTestApp(t)
+	ar := addAdultRegSession(t, app, 1309601, 1999999,
+		"2025-05-23 07:00:00.000Z", "2025-05-26 07:00:00.000Z", 2025)
+	hh := addHousehold(t, app, 9101, 2025)
+	grace := addPerson(t, app, 5101, 9101, 2025, hh)
+	addAttendee(t, app, grace, ar, 5101, 2, 2025)
+
+	households, err := BuildHouseholdSessionIndex(app, 2025, []string{"family"})
+	if err != nil {
+		t.Fatalf("BuildHouseholdSessionIndex: %v", err)
+	}
+	if len(households[9101]) != 0 {
+		t.Errorf("windows = %+v, want none", households[9101])
+	}
+}
