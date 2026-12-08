@@ -1,6 +1,7 @@
 package sync
 
 import (
+	"context"
 	"fmt"
 	"testing"
 	"time"
@@ -216,5 +217,84 @@ func TestSnapshotUsesFullTimestamp(t *testing.T) {
 	expected := "2026-06-15 14:30:45.000Z"
 	if formatted != expected {
 		t.Errorf("expected %s, got %s", expected, formatted)
+	}
+}
+
+// OD-08: a retired session is kept only because something still references it. It is no
+// longer offered for enrolment, so the nightly snapshot must not draw a live zero line for it
+// on the velocity and trend charts.
+func TestEnrollmentSnapshotsSkipRetiredSessions(t *testing.T) {
+	t.Parallel()
+	app, err := tests.NewTestApp()
+	if err != nil {
+		t.Fatalf("NewTestApp: %v", err)
+	}
+	t.Cleanup(app.Cleanup)
+
+	sessions := core.NewBaseCollection("camp_sessions")
+	sessions.Fields.Add(&core.NumberField{Name: "cm_id"})
+	sessions.Fields.Add(&core.NumberField{Name: "year"})
+	sessions.Fields.Add(&core.TextField{Name: "session_type"})
+	sessions.Fields.Add(&core.TextField{Name: "retired_at"})
+	saveCollection(t, app, sessions)
+
+	persons := core.NewBaseCollection("persons")
+	persons.Fields.Add(&core.NumberField{Name: "cm_id"})
+	persons.Fields.Add(&core.NumberField{Name: "year"})
+	persons.Fields.Add(&core.TextField{Name: "gender"})
+	saveCollection(t, app, persons)
+
+	attendees := core.NewBaseCollection("attendees")
+	attendees.Fields.Add(&core.NumberField{Name: "person_id"})
+	attendees.Fields.Add(&core.NumberField{Name: "year"})
+	attendees.Fields.Add(&core.NumberField{Name: "status_id"})
+	attendees.Fields.Add(&core.TextField{Name: "status"})
+	attendees.Fields.Add(&core.RelationField{Name: "session", CollectionId: sessions.Id, MaxSelect: 1})
+	saveCollection(t, app, attendees)
+
+	snaps := core.NewBaseCollection("enrollment_snapshots")
+	snaps.Fields.Add(&core.TextField{Name: "snapshot_datetime"})
+	snaps.Fields.Add(&core.NumberField{Name: "year"})
+	snaps.Fields.Add(&core.NumberField{Name: "session_cm_id"})
+	snaps.Fields.Add(&core.RelationField{Name: "session", CollectionId: sessions.Id, MaxSelect: 1})
+	for _, f := range []string{
+		"enrolled_count", "waitlisted_count", "cancelled_count",
+		"enrolled_male_count", "enrolled_female_count", "waitlisted_male_count",
+		"waitlisted_female_count", "cancelled_male_count", "cancelled_female_count",
+	} {
+		snaps.Fields.Add(&core.NumberField{Name: f})
+	}
+	saveCollection(t, app, snaps)
+
+	for _, s := range []struct {
+		cmID    int
+		retired string
+	}{{5101, ""}, {5102, "2026-11-30 00:00:00.000Z"}} {
+		r := core.NewRecord(sessions)
+		r.Set("cm_id", s.cmID)
+		r.Set("year", 2026)
+		r.Set("session_type", "main")
+		r.Set("retired_at", s.retired)
+		if saveErr := app.Save(r); saveErr != nil {
+			t.Fatalf("save session: %v", saveErr)
+		}
+	}
+
+	svc := NewEnrollmentSnapshotsSync(app)
+	svc.SetYear(2026)
+	if syncErr := svc.Sync(context.Background()); syncErr != nil {
+		t.Fatalf("Sync: %v", syncErr)
+	}
+
+	rows, err := app.FindRecordsByFilter("enrollment_snapshots", "year = 2026", "", 0, 0)
+	if err != nil {
+		t.Fatalf("find snapshots: %v", err)
+	}
+	if len(rows) != 1 || rows[0].GetInt("session_cm_id") != 5101 {
+		got := make([]int, 0, len(rows))
+		for _, r := range rows {
+			got = append(got, r.GetInt("session_cm_id"))
+		}
+		t.Fatalf("snapshots for sessions %v; want only the live session 5101", got)
 	}
 }

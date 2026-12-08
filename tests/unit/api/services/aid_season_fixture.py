@@ -393,6 +393,7 @@ def _households() -> list[Any]:
             billing_postal_code="",
             billing_country="",
             aid_adults="[]",
+            retired_at="",  # 1500000261: '' while CampMinder still returns the household
             created=_stamp(f"{year}-01-05"),
             updated=_stamp(f"{year}-01-05"),
         )

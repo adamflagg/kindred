@@ -220,9 +220,10 @@ func principalHousehold(person map[string]any, cmID int, targets map[int]bool) (
 
 // writeAidAdults stores each season household's list: placed's, or none. A household whose
 // stored list already matches is not saved. Returns how many changed (counted on a dry run
-// too, where nothing is written).
+// too, where nothing is written). A retired household (OD-08) keeps the list it last had.
 func (s *PersonsSync) writeAidAdults(year int, placed map[int][]aidAdult) (int, error) {
-	records, err := s.App.FindRecordsByFilter("households", fmt.Sprintf("year = %d", year), "", 0, 0)
+	records, err := s.App.FindRecordsByFilter("households",
+		liveRowsFilter(fmt.Sprintf("year = %d", year)), "", 0, 0)
 	if err != nil {
 		return 0, fmt.Errorf("aid adults: reading households: %w", err)
 	}

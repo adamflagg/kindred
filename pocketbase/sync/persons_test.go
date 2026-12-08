@@ -2275,7 +2275,8 @@ func TestOrphanSweepSkippedWhenStaffFetchFailed(t *testing.T) {
 				t.Fatalf("deleteOrphans: %v", err)
 			}
 
-			_, err := app.FindFirstRecordByFilter("persons", "cm_id = 2001")
+			// Swept means retired since OD-08 = (a): the row stays, no longer live.
+			_, err := app.FindFirstRecordByFilter("persons", liveRowsFilter("cm_id = 2001"))
 			swept := err != nil
 
 			if swept != tc.wantSwept {
@@ -2285,7 +2286,7 @@ func TestOrphanSweepSkippedWhenStaffFetchFailed(t *testing.T) {
 			// The skip must not fail the run: updateRelationsAndCleanup turns a
 			// deleteOrphans error into Stats.Errors++, and a deliberate skip is not
 			// an error. (deleteOrphans returning nil is asserted above.)
-			if _, err := app.FindFirstRecordByFilter("persons", "cm_id = 1001"); err != nil {
+			if _, err := app.FindFirstRecordByFilter("persons", liveRowsFilter("cm_id = 1001")); err != nil {
 				t.Errorf("the tracked camper was swept: %v", err)
 			}
 		})
@@ -2341,13 +2342,14 @@ func TestHouseholdOrphanSweepSkippedWhenStaffFetchFailed(t *testing.T) {
 				t.Fatalf("deleteHouseholdOrphans: %v", err)
 			}
 
-			_, err := app.FindFirstRecordByFilter("households", "cm_id = 3002")
+			// Swept means retired since OD-08 = (a): the row stays, no longer live.
+			_, err := app.FindFirstRecordByFilter("households", liveRowsFilter("cm_id = 3002"))
 			swept := err != nil
 
 			if swept != tc.wantSwept {
 				t.Errorf("household swept = %v, want %v (lookup err: %v)", swept, tc.wantSwept, err)
 			}
-			if _, err := app.FindFirstRecordByFilter("households", "cm_id = 3001"); err != nil {
+			if _, err := app.FindFirstRecordByFilter("households", liveRowsFilter("cm_id = 3001")); err != nil {
 				t.Errorf("the tracked household was swept: %v", err)
 			}
 		})

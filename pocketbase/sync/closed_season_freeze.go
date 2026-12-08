@@ -214,7 +214,9 @@ var closedSeasonCorrections = map[string]bool{
 }
 
 // closedSeasonIdentity names the row rather than describing it; the keep rule leaves it alone.
-var closedSeasonIdentity = map[string]bool{"cm_id": true, "year": true}
+// retired_at is here too: it describes nothing about the season, only whether CampMinder still
+// returns the row, so a closed season's re-read that returns a retired row un-retires it (OD-08).
+var closedSeasonIdentity = map[string]bool{"cm_id": true, "year": true, retiredAtField: true}
 
 // keepAsOfSeason applies the closed-season rule to an existing row's update, in place, BEFORE
 // the caller compares and writes: a field in corrections is left in pbData (CampMinder's value

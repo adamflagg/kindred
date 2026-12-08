@@ -268,6 +268,16 @@ func (s *PersonCustomFieldValuesSync) preloadFieldDefMapping() (map[int]string, 
 
 // getPersonIDsToSync returns the list of person CampMinder IDs to sync based on session filter
 func (s *PersonCustomFieldValuesSync) getPersonIDsToSync(year int) ([]int, error) {
+	ids, err := s.candidatePersonIDs(year)
+	if err != nil {
+		return nil, err
+	}
+	// OD-08: a retired person keeps its stored values; CampMinder is not asked again.
+	return withoutRetiredCMIDs(s.App, "persons", year, ids)
+}
+
+// candidatePersonIDs is the scope's cohort before retired persons are dropped.
+func (s *PersonCustomFieldValuesSync) candidatePersonIDs(year int) ([]int, error) {
 	// Exhaustive on purpose. An unhandled scope must NOT fall through: the constructor sets
 	// Session to DefaultSession, so the session guard below is false and control would reach
 	// the year-wide filter -- the ~43-minute unrestricted sweep of every person in the year,

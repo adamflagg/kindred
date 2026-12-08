@@ -259,6 +259,16 @@ func (s *HouseholdCustomFieldValuesSync) preloadFieldDefMapping() (map[int]strin
 
 // getHouseholdIDsToSync returns the list of household CampMinder IDs to sync based on session filter
 func (s *HouseholdCustomFieldValuesSync) getHouseholdIDsToSync(year int) ([]int, error) {
+	ids, err := s.candidateHouseholdIDs(year)
+	if err != nil {
+		return nil, err
+	}
+	// OD-08: a retired household keeps its stored values; CampMinder is not asked again.
+	return withoutRetiredCMIDs(s.App, "households", year, ids)
+}
+
+// candidateHouseholdIDs is the scope's cohort before retired households are dropped.
+func (s *HouseholdCustomFieldValuesSync) candidateHouseholdIDs(year int) ([]int, error) {
 	// Exhaustive on purpose. An unhandled scope must NOT fall through: the constructor sets
 	// Session to DefaultSession, so the session guard below is false and control would reach
 	// the year-wide filter -- the ~29-minute unrestricted sweep of every household in the

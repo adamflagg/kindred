@@ -57,7 +57,15 @@ func TestSyncNeverWritesTheStaffOwnedWeekendStatus(t *testing.T) {
 		}
 		scanned++
 
-		if strings.Contains(string(body), statusCollection) {
+		text := string(body)
+		// session_references.go names it once, as an entry of the sessions sweep's reference list,
+		// which only READS whether a dropped session is still referenced (a SELECT ... LIMIT 1 that
+		// keeps a cancelled weekend's session from being deleted, OD-08). That one entry is allowed;
+		// any other mention in that file is scanned like everywhere else.
+		if name == "session_references.go" {
+			text = strings.Replace(text, `{"`+statusCollection+`", "session_cm_id"}`, "", 1)
+		}
+		if strings.Contains(text, statusCollection) {
 			t.Errorf("%s references %q; the weekend cancellation flag is staff-owned and "+
 				"nothing in the sync layer may write or clear it (kindred#2092)", name, statusCollection)
 		}

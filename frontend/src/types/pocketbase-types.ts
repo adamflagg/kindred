@@ -1359,6 +1359,7 @@ export type CampSessionsRecord = {
   is_residential?: boolean
   name: string
   parent_id?: number
+  retired_at?: IsoDateString
   session_group?: RecordIdString
   session_type: CampSessionsSessionTypeOptions
   sort_order?: number
@@ -1945,6 +1946,7 @@ export type HouseholdsRecord<Taid_adults = unknown> = {
   household_phone?: string
   id: string
   mailing_title?: string
+  retired_at?: IsoDateString
   updated: IsoAutoDateString
   year: number
 }

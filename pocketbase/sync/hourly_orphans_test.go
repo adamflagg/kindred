@@ -265,8 +265,12 @@ func TestPersonsSweepKeepsOrphansWhenAsked(t *testing.T) {
 			if keep {
 				want = 3
 			}
-			if n := countRows(t, app, "persons", "year = 2027"); n != want {
-				t.Errorf("%d persons left, want %d", n, want)
+			// Live rows: since OD-08 = (a) the sweep retires an orphan person rather than deleting it.
+			if n := countRows(t, app, "persons", liveRowsFilter("year = 2027")); n != want {
+				t.Errorf("%d persons live, want %d", n, want)
+			}
+			if n := countRows(t, app, "persons", "year = 2027"); n != 3 {
+				t.Errorf("%d persons left, want 3: a person is never deleted", n)
 			}
 		})
 	}

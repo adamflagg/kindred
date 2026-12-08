@@ -18,9 +18,10 @@ import (
 	pbtests "github.com/pocketbase/pocketbase/tests"
 )
 
-// TestDeleteHouseholdOrphansDryRunDeletesNothing proves the delete site is
-// gated: a household that would be swept as an orphan survives a dry run.
-func TestDeleteHouseholdOrphansDryRunDeletesNothing(t *testing.T) {
+// TestDeleteHouseholdOrphansDryRunWritesNothing proves the sweep's write site is
+// gated: a household that would be swept as an orphan is neither deleted nor
+// retired by a dry run.
+func TestDeleteHouseholdOrphansDryRunWritesNothing(t *testing.T) {
 	t.Parallel()
 
 	app := newHouseholdsTestApp(t)
@@ -38,7 +39,10 @@ func TestDeleteHouseholdOrphansDryRunDeletesNothing(t *testing.T) {
 		t.Fatalf("re-query: %v", queryErr)
 	}
 	if len(rows) != 1 {
-		t.Errorf("dry run deleted %d households; want 1 (the orphan survives)", len(rows))
+		t.Fatalf("dry run left %d households; want 1 (the orphan survives)", len(rows))
+	}
+	if !rows[0].GetDateTime(retiredAtField).IsZero() {
+		t.Error("dry run retired the orphan household; it must write nothing")
 	}
 }
 

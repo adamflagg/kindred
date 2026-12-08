@@ -215,11 +215,25 @@ func (b *BaseSyncService) DeleteOrphans(
 	return b.deleteOrphans(collection, getIDFunc, entityName, filter, nil, nil)
 }
 
-// retiredAtField is the marker the persons sweep stamps on a staff-linked person CampMinder
-// stopped returning, instead of deleting the row (owner ruling C, 2026-10-26, narrowing OD-05 = B
-// and PM-7 = A). Empty means live. The row keeps every link; a later sync that sees it again
-// clears the marker.
+// retiredAtField is the marker a sweep stamps on a row CampMinder stopped returning, instead of
+// deleting it: every person and household, and every session something still references (owner
+// ruling OD-08 = (a), 2026-12-08, generalizing ruling C's staff-linked persons, #3303). The date
+// is the night Kindred first noticed the row missing. Empty means live. The row keeps every link,
+// and a later sync that sees it again clears the marker.
 const retiredAtField = "retired_at"
+
+// RetireOrphans is DeleteOrphans for a collection some of whose orphans are retired rather than
+// deleted: retireIf decides per orphan, as in RetireOrphansGuarded. It takes no collapse guard,
+// for the callers DeleteOrphans serves. The collection must carry a retiredAtField date field.
+func (b *BaseSyncService) RetireOrphans(
+	collection string,
+	getIDFunc func(record *core.Record) (string, bool),
+	entityName string,
+	filter string,
+	retireIf func(record *core.Record) bool,
+) error {
+	return b.deleteOrphans(collection, getIDFunc, entityName, filter, nil, retireIf)
+}
 
 // RetireOrphansGuarded is DeleteOrphansGuarded for a collection some of whose orphans are retired
 // rather than deleted: retireIf decides per orphan. A retired orphan gets retired_at stamped and
@@ -269,8 +283,8 @@ func (b *BaseSyncService) DeleteOrphansGuarded(
 // service has to remember, and forgetting it is silent: the sweep runs and the row
 // is gone (kindred#2295).
 //
-// These four entry points -- the three DeleteOrphans forms and RetireOrphansGuarded --
-// are the whole exposed surface. The one hand-rolled sweep a rejecting service owns,
+// These five entry points -- the three DeleteOrphans forms, RetireOrphans and
+// RetireOrphansGuarded -- are the whole exposed surface. The one hand-rolled sweep a rejecting service owns,
 // PersonsSync.deleteHouseholdOrphans, is structurally exempt rather than overlooked --
 // it builds its key set upstream of the transform that rejects, so nothing is ever
 // missing from it. The reasoning is at that function. The services that carry their own
@@ -335,7 +349,7 @@ type orphanCandidate struct {
 // such boundary, and it keeps the sweep correct if anyone ever moves a delete
 // back inside the scan.
 //
-// retireIf, when set (RetireOrphansGuarded), turns the delete into a retirement for the orphans it
+// retireIf, when set (RetireOrphans, RetireOrphansGuarded), turns the delete into a retirement for the orphans it
 // picks: the scan reads only live rows, and a picked orphan is stamped retired_at and saved
 // instead of deleted. Nil deletes every orphan.
 func (b *BaseSyncService) deleteOrphans(
@@ -477,6 +491,38 @@ func (b *BaseSyncService) deleteOrphans(
 	}
 
 	return nil
+}
+
+// withoutRetiredCMIDs drops the CampMinder ids of a season's retired rows (OD-08) from a list
+// that drives per-record CampMinder calls. CampMinder no longer returns a retired record, so
+// asking for it only logs an error, or lets an orphan sweep delete what Kindred kept.
+func withoutRetiredCMIDs(app core.App, collection string, year int, ids []int) ([]int, error) {
+	if len(ids) == 0 {
+		return ids, nil
+	}
+	// Only cm_id is read: retired rows are never deleted, so they pile up over a season, and a
+	// whole-record read of each would carry every wide column for nothing.
+	var retiredIDs []int
+	if err := app.DB().Select("cm_id").From(collection).
+		Where(dbx.HashExp{"year": year}).
+		AndWhere(dbx.Not(dbx.HashExp{retiredAtField: ""})).
+		Column(&retiredIDs); err != nil {
+		return nil, fmt.Errorf("reading retired %s: %w", collection, err)
+	}
+	if len(retiredIDs) == 0 {
+		return ids, nil
+	}
+	retired := make(map[int]bool, len(retiredIDs))
+	for _, id := range retiredIDs {
+		retired[id] = true
+	}
+	out := make([]int, 0, len(ids))
+	for _, id := range ids {
+		if !retired[id] {
+			out = append(out, id)
+		}
+	}
+	return out, nil
 }
 
 // liveRowsFilter narrows a sweep's filter to rows not yet retired. It stays parameter-free, as

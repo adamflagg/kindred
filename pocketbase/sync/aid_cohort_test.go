@@ -12,7 +12,7 @@ import (
 // creating each collection only if the fixture does not already have it.
 func addAidCohortCollections(t *testing.T, app core.App) {
 	t.Helper()
-	ensure := func(name string, numbers []string, bools []string) {
+	ensure := func(name string, numbers []string, bools []string, dates ...string) {
 		if _, err := app.FindCollectionByNameOrId(name); err == nil {
 			return
 		}
@@ -23,6 +23,9 @@ func addAidCohortCollections(t *testing.T, app core.App) {
 		for _, n := range bools {
 			c.Fields.Add(&core.BoolField{Name: n})
 		}
+		for _, n := range dates {
+			c.Fields.Add(&core.DateField{Name: n})
+		}
 		if err := app.Save(c); err != nil {
 			t.Fatalf("save %s: %v", name, err)
 		}
@@ -30,8 +33,8 @@ func addAidCohortCollections(t *testing.T, app core.App) {
 	ensure("financial_aid_applications", []string{"person_id", "year"}, []string{"is_applicant"})
 	ensure("financial_transactions",
 		[]string{"year", "person_cm_id", "household_cm_id", "financial_category_cm_id"}, nil)
-	ensure("households", []string{"cm_id", "year"}, nil)
-	ensure("persons", []string{"cm_id", "household_id", "year"}, nil)
+	ensure("households", []string{"cm_id", "year"}, nil, retiredAtField) // migration 1500000261
+	ensure("persons", []string{"cm_id", "household_id", "year"}, nil, retiredAtField)
 }
 
 func aidPosting(t *testing.T, app core.App, year, personCMID, householdCMID, category int) {
@@ -265,5 +268,84 @@ func TestWidenedDailyPassSweepStaysInsideItsCohort(t *testing.T) {
 	if _, err := app.FindFirstRecordByFilter("person_custom_values",
 		"person = {:p} && field_definition = 'pb_field_900'", map[string]any{"p": aidPB}); err == nil {
 		t.Error("positive control: the in-cohort person's stale value was not swept")
+	}
+}
+
+// OD-08: CampMinder no longer returns a retired person or household, so asking it for their
+// custom values every run only logs an error or, worse, sweeps away the values Kindred kept.
+// Neither custom-values job, nor the aid cohort that widens them, may drive a retired record.
+func TestCustomValuesDriversSkipRetiredRecords(t *testing.T) {
+	t.Parallel()
+	app := cadenceTestApp(t)
+	const year = 2026
+	const retired = "2026-11-30 00:00:00.000Z"
+	fc := cadenceAddSession(t, app, 1001, sessionTypeFamily, year)
+
+	hhLive := cadenceAddHousehold(t, app, 701, year)
+	pLive := cadenceAddPerson(t, app, 801, 701, year, hhLive)
+	cadenceAddAttendee(t, app, pLive, fc, "enrolled", 801, statusIDActiveEnrolled, year)
+
+	// A retired family still sitting on the weekend's attendee list.
+	hhGone := cadenceAddHousehold(t, app, 702, year)
+	pGone := cadenceAddPerson(t, app, 802, 702, year, hhGone)
+	cadenceAddAttendee(t, app, pGone, fc, "enrolled", 802, statusIDActiveEnrolled, year)
+
+	// A retired aid applicant, in a retired household named on an aid posting.
+	hhAidGone := cadenceAddHousehold(t, app, 9310009, year)
+	cadenceAddPerson(t, app, 9300009, 9310009, year, hhAidGone)
+	aidApplication(t, app, year, 9300009, true)
+	aidPosting(t, app, year, 0, 9310009, aidCategoryFamilyIncentive)
+
+	for _, row := range []struct {
+		collection string
+		cmID       int
+	}{{"persons", 802}, {"households", 702}, {"persons", 9300009}, {"households", 9310009}} {
+		rec := findByCMID(t, app, row.collection, row.cmID, year)
+		rec.Set(retiredAtField, retired)
+		if saveErr := app.Save(rec); saveErr != nil {
+			t.Fatalf("retire %s %d: %v", row.collection, row.cmID, saveErr)
+		}
+	}
+
+	cohort, err := loadAidCohort(app, year)
+	if err != nil {
+		t.Fatalf("loadAidCohort: %v", err)
+	}
+	if len(cohort.personCMIDs) != 0 || len(cohort.householdCMIDs) != 0 {
+		t.Errorf("aid cohort = %+v, want empty (its only family is retired)", cohort)
+	}
+
+	for _, scope := range []Scope{ScopeFamilyCamp, ScopeAll} {
+		ps := NewPersonCustomFieldValuesSync(app, nil)
+		ps.Scope = scope
+		ids, idsErr := ps.getPersonIDsToSync(year)
+		if idsErr != nil {
+			t.Fatalf("getPersonIDsToSync(%s): %v", scope, idsErr)
+		}
+		if !intsEqual(ids, []int{801}) {
+			t.Errorf("person custom values (%s) drive %v, want [801] only", scope, ids)
+		}
+
+		hs := NewHouseholdCustomFieldValuesSync(app, nil)
+		hs.Scope = scope
+		hids, hidsErr := hs.getHouseholdIDsToSync(year)
+		if hidsErr != nil {
+			t.Fatalf("getHouseholdIDsToSync(%s): %v", scope, hidsErr)
+		}
+		if !intsEqual(hids, []int{701}) {
+			t.Errorf("household custom values (%s) drive %v, want [701] only", scope, hids)
+		}
+	}
+
+	// Refresh Housing's one-weekend run reads the weekend's attendees; it skips them too.
+	ps := NewPersonCustomFieldValuesSync(app, nil)
+	ps.Scope = ScopeFamilyCamp
+	ps.Session = "1001"
+	ids, err := ps.getPersonIDsToSync(year)
+	if err != nil {
+		t.Fatalf("getPersonIDsToSync(session): %v", err)
+	}
+	if !intsEqual(ids, []int{801}) {
+		t.Errorf("one-weekend person cohort = %v, want [801] only", ids)
 	}
 }

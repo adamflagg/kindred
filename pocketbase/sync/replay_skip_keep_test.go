@@ -433,7 +433,7 @@ func seedCMIDRows(t *testing.T, collection string, year int, cmIDs ...int) core.
 		t.Fatal(err)
 	}
 	col.Fields.Add(&core.NumberField{Name: "cm_id"})
-	col.Fields.Add(&core.DateField{Name: retiredAtField}) // persons retires staff-linked rows; households ignores it
+	col.Fields.Add(&core.DateField{Name: retiredAtField}) // both sweeps retire their orphans (OD-08 = (a))
 	if err = app.Save(col); err != nil {
 		t.Fatal(err)
 	}
@@ -449,8 +449,9 @@ func seedCMIDRows(t *testing.T, collection string, year int, cmIDs ...int) core.
 }
 
 // TestPersonsSweepsKeepEverythingOnAReplay: on a replay the real persons and households sweeps
-// delete nothing and log how many orphans they kept. The control is the same short feed on a
-// normal run, which deletes the two orphans. Serial: captureSweepLogs swaps slog's default.
+// retire nothing and log how many orphans they kept. The control is the same short feed on a
+// normal run, which retires the two orphans (OD-08 = (a): neither sweep deletes).
+// Serial: captureSweepLogs swaps slog's default.
 func TestPersonsSweepsKeepEverythingOnAReplay(t *testing.T) {
 	for _, replay := range []bool{true, false} {
 		t.Run(fmt.Sprintf("replay=%v", replay), func(t *testing.T) {
@@ -481,11 +482,18 @@ func TestPersonsSweepsKeepEverythingOnAReplay(t *testing.T) {
 			if replay {
 				want = 3
 			}
-			if n := countRows(t, persons, "persons", "year = 2021"); n != want {
-				t.Errorf("%d persons left, want %d", n, want)
+			live := liveRowsFilter("year = 2021")
+			if n := countRows(t, persons, "persons", live); n != want {
+				t.Errorf("%d persons live, want %d", n, want)
 			}
-			if n := countRows(t, households, "households", "year = 2021"); n != want {
-				t.Errorf("%d households left, want %d", n, want)
+			if n := countRows(t, households, "households", live); n != want {
+				t.Errorf("%d households live, want %d", n, want)
+			}
+			if n := countRows(t, persons, "persons", "year = 2021"); n != 3 {
+				t.Errorf("%d persons left, want 3: a person is never deleted", n)
+			}
+			if n := countRows(t, households, "households", "year = 2021"); n != 3 {
+				t.Errorf("%d households left, want 3: a household is never deleted", n)
 			}
 
 			out := logs.String()

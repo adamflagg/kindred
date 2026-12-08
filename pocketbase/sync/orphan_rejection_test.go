@@ -266,6 +266,7 @@ func newHouseholdsTestApp(t *testing.T) core.App {
 		col.Fields.Add(&core.TextField{Name: f})
 	}
 	col.Fields.Add(&core.NumberField{Name: "year"})
+	col.Fields.Add(&core.DateField{Name: retiredAtField}) // migration 1500000261
 	col.Fields.Add(&core.AutodateField{Name: "created", OnCreate: true})
 	if saveErr := app.Save(col); saveErr != nil {
 		t.Fatalf("save households: %v", saveErr)
@@ -289,9 +290,11 @@ func seedHousehold(t *testing.T, app core.App, cmID, year int) {
 	}
 }
 
+// householdCMIDs returns the cm_ids of the season's LIVE households: since OD-08 = (a) the sweep
+// retires an orphan household rather than deleting it, so a swept row is one no longer live.
 func householdCMIDs(t *testing.T, app core.App, year int) map[int]bool {
 	t.Helper()
-	records, err := app.FindRecordsByFilter("households", fmt.Sprintf("year = %d", year), "", 0, 0)
+	records, err := app.FindRecordsByFilter("households", liveRowsFilter(fmt.Sprintf("year = %d", year)), "", 0, 0)
 	if err != nil {
 		t.Fatalf("re-query households: %v", err)
 	}
@@ -385,14 +388,14 @@ func TestPersonsHouseholdSweepStillCollectsOrphansWhenAHouseholdWasRejected(t *t
 
 	survivors := householdCMIDs(t, app, 2026)
 	if !survivors[200] {
-		t.Error("the rejected household's row was deleted -- upstream tracking is what " +
+		t.Error("the rejected household's row was swept -- upstream tracking is what " +
 			"protects it here, and it has stopped working")
 	}
 	if !survivors[100] {
-		t.Error("household 100 was deleted -- it is still upstream")
+		t.Error("household 100 was swept -- it is still upstream")
 	}
 	if survivors[900] {
-		t.Error("the genuine orphan survived a run that merely rejected a household -- " +
+		t.Error("the genuine orphan was not retired on a run that merely rejected a household -- " +
 			"persons needs no rejection guard, and adding one only leaves real orphans behind")
 	}
 }

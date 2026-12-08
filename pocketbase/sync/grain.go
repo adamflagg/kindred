@@ -203,7 +203,8 @@ var serviceGrainDeclarations = []ServiceGrain{
 
 	{Service: "sessions", Writes: []CollectionGrain{{
 		Collection: "camp_sessions",
-		NoGrain:    "ProcessSimpleRecord + unguarded DeleteOrphans (sessions.go)",
+		NoGrain: "ProcessSimpleRecord + unguarded RetireOrphans (sessions.go): a dropped " +
+			"session is retired if referenced, else deleted",
 	}}},
 
 	{Service: serviceNameAttendees, Writes: []CollectionGrain{
@@ -246,9 +247,9 @@ var serviceGrainDeclarations = []ServiceGrain{
 		},
 		{
 			Collection: "households",
-			NoGrain: "swept by PersonsSync.deleteHouseholdOrphans, hand-rolled rather " +
-				"than routed through DeleteOrphansGuarded because it builds its key set " +
-				"upstream of the transform that rejects (see skipSweepForRejections)",
+			NoGrain: "swept (retired, never deleted) by PersonsSync.deleteHouseholdOrphans, " +
+				"hand-rolled rather than routed through RetireOrphansGuarded because it builds " +
+				"its key set upstream of the transform that rejects (see skipSweepForRejections)",
 		},
 	}},
 
