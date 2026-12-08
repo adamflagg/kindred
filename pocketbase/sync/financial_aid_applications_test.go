@@ -1191,3 +1191,42 @@ func TestFAUpsertIdempotencyBehavior(t *testing.T) {
 		t.Error("Expected update needed for different data")
 	}
 }
+
+// TestFAOutOfRangeCountsReadAsUnknown pins NOD-DB-2: a dependents or programs count past the
+// collection's own limit (num_children 50, num_programs 20) used to fail the whole row's save.
+// It now reads as unknown (0, the aidform.ParseCount convention) with a note, and the row stays.
+func TestFAOutOfRangeCountsReadAsUnknown(t *testing.T) {
+	t.Parallel()
+	s := &FinancialAidApplicationsSync{}
+	tests := []struct {
+		name, field, value string
+		wantChildren       int
+		wantPrograms       int
+		wantNote           bool
+	}{
+		{"children typo", "FA-Number of Children in Fam", "70", 0, 0, true},
+		{"children year-sized", "FA-Number of Children in Fam", "13200", 0, 0, true},
+		{"children at limit", "FA-Number of Children in Fam", "50", 50, 0, false},
+		{"children normal", "FA-Number of Children in Fam", "3", 3, 0, false},
+		{"programs typo", "FA-Number of Programs", "1222", 0, 0, true},
+		{"programs just over", "FA-Number of Programs", "21", 0, 0, true},
+		{"programs at limit", "FA-Number of Programs", "20", 0, 20, false},
+		{"programs 30 is fine for children only", "FA-Number of Children in Fam", "30", 30, 0, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			app := &faApplicationData{}
+			s.mapFieldToApplication(app, tt.field, tt.value)
+			if app.numChildren != tt.wantChildren || app.numPrograms != tt.wantPrograms {
+				t.Errorf("children=%d programs=%d, want %d/%d", app.numChildren, app.numPrograms, tt.wantChildren, tt.wantPrograms)
+			}
+			if got := len(app.countNotes) > 0; got != tt.wantNote {
+				t.Errorf("note recorded = %v, want %v (%v)", got, tt.wantNote, app.countNotes)
+			}
+			data := app.toRecordData(2020)
+			if data["num_children"] == nil || data["num_programs"] == nil {
+				t.Error("row data must still carry both counts")
+			}
+		})
+	}
+}

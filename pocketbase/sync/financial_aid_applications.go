@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/camp/kindred/pocketbase/aidform"
 	"github.com/pocketbase/pocketbase/core"
 )
 
@@ -160,6 +161,10 @@ type faApplicationData struct {
 	totalEduExpenses     float64
 	totalHousingExpenses float64
 	totalRent            float64
+
+	// countNotes holds a note per count column (num_children, num_programs) whose CampMinder
+	// answer was past the column's limit and was read as unknown (0) instead of dropping the row.
+	countNotes map[string]string
 
 	// Family Info
 	numChildren          int
@@ -552,10 +557,32 @@ func (s *FinancialAidApplicationsSync) processApplications(
 	// Convert map to slice (preallocate for efficiency)
 	result := make([]*faApplicationData, 0, len(appMap))
 	for _, app := range appMap {
+		for column, note := range app.countNotes {
+			slog.Warn("Aid form count past its limit; read as unknown, row kept",
+				"person", app.personPBID, "column", column, "note", note)
+		}
 		result = append(result, app)
 	}
 
 	return result
+}
+
+// faMaxPrograms is financial_aid_applications.num_programs's own maximum (migration 1500000036).
+const faMaxPrograms = 20
+
+// boundedCount reads a count answer. One past the column's limit is a typo (a year or a dollar
+// figure typed into the field), and the collection would refuse the whole row for it. Same rule as
+// aidform.ParseCount (NOD-DB-2): read it as unknown, 0, with a note, and keep the row.
+func (app *faApplicationData) boundedCount(column, value string, limit int) int {
+	n := parseNumberValue(value)
+	if !aidform.CountInRange(n, limit) {
+		if app.countNotes == nil {
+			app.countNotes = map[string]string{}
+		}
+		app.countNotes[column] = aidform.NoteCountOutOfRange + ": " + strings.TrimSpace(value)
+		return 0
+	}
+	return int(n)
 }
 
 // mapFieldToApplication maps a field value to the application data structure
@@ -739,7 +766,7 @@ func (s *FinancialAidApplicationsSync) mapFieldToApplication(app *faApplicationD
 	// Family Info
 	case "FA-Number of Children in Fam":
 		if app.numChildren == 0 {
-			app.numChildren = int(parseNumberValue(value))
+			app.numChildren = app.boundedCount("num_children", value, aidform.MaxCount)
 		}
 	case "FA-Single Parent":
 		if !app.singleParent {
@@ -833,7 +860,7 @@ func (s *FinancialAidApplicationsSync) mapFieldToApplication(app *faApplicationD
 		}
 	case "FA-Number of Programs":
 		if app.numPrograms == 0 {
-			app.numPrograms = int(parseNumberValue(value))
+			app.numPrograms = app.boundedCount("num_programs", value, faMaxPrograms)
 		}
 	case "FA-How many sessions":
 		if app.numSessions == 0 {
