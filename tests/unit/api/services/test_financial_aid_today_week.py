@@ -547,7 +547,9 @@ async def test_s1_two_sessions_are_two_awards_and_a_camp_only_grant_is_not_an_ou
     _event(store, "reqjohnson00001", "post", _at(4, 14))
     _event(store, "reqjohnson00002", "post", _at(4, 15))
     camp = replace(
-        grant_row("reqjohnson00001", "800", funder_type="camp"), person_cm_id=1000099, recorded_at=_at(4, 15)
+        grant_row("reqjohnson00001", "800", funder_type="outside", side="camp"),
+        person_cm_id=1000099,
+        recorded_at=_at(4, 15),
     )
     week = await _service(store, _Grants([camp])).read(2031, casework=False, finance=False, development=True)
     assert _awards(week) == (2, 0)

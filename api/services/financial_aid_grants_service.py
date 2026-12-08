@@ -92,7 +92,7 @@ from bunking.financial_aid.change_log import (
     new_record_id,
     race_conflict,
 )
-from bunking.financial_aid.payer import NOT_AID, OWN_AID_KEY, PayerIndex
+from bunking.financial_aid.payer import NOT_AID, OWN_AID_KEY, FundTerms, PayerIndex
 from bunking.pocketbase_batch import BatchRequestFailedError
 from bunking.session_order import session_order
 
@@ -205,13 +205,19 @@ def _expanded(record: Any, name: str) -> Any | None:
     return (getattr(record, "expand", None) or {}).get(name)
 
 
-def _line(p: Any) -> GrantLine:
+def _effective_source_key(p: Any) -> str:
+    """The description a posting reads as: its reclassification's when one names it, else its own."""
+    return str(p.effective_source_key or p.source_key)
+
+
+def _line(p: Any, payers: PayerIndex, year: int) -> GrantLine:
+    key = _effective_source_key(p)
     return GrantLine(
         transaction_cm_id=int(p.transaction_cm_id),
         household_cm_id=int(p.household_cm_id or 0),
         person_cm_id=int(p.person_cm_id or 0),
         amount=aid_dollars(p.amount),
-        source_key=str(p.effective_source_key or p.source_key),
+        source_key=key,
         source_family=str(p.source_family or "unclassified"),
         funder_type=str(p.funder_type or ""),
         post_date=str(p.post_date or ""),
@@ -221,7 +227,13 @@ def _line(p: Any) -> GrantLine:
         attributed_person_cm_id=int(p.attributed_person_cm_id or 0),
         attributed_session_cm_id=int(p.attributed_session_cm_id or 0),
         program_family=str(p.program_family or ""),
+        meaning=payers.meaning(key, year),
     )
+
+
+def _season_terms(payers: PayerIndex, year: int) -> dict[str, FundTerms]:
+    """Each fund's terms in `year` (its own row, else the latest earlier one): what a commitment naming it reads."""
+    return {key: terms for key in payers.funds() if (terms := payers.fund_terms(key, year)) is not None}
 
 
 def _placement(o: Any) -> Placement | None:
@@ -579,7 +591,13 @@ class GrantsService:
             self.repo.fetch_grant_answers(year),
             self.repo.fetch_fund_terms(),  # year-scoped rows, every season's: a line reads its own season's or the latest earlier
         )
-        lines = [_line(p) for p in postings]
+        payers = payer_index_from_records(sources, grantors_raw, fund_terms_raw)
+        # Who pays each line, read now (who-pays spec §5): the register's grants are the lines an outside fund pays,
+        # and the undecided ones are listed to decide. The camp's own aid and lines decided as never aid are no part
+        # of it, whatever the sync stamped on them.
+        lines = [
+            line for line in (_line(p, payers, year) for p in postings) if line.meaning.side in ("outside", "undecided")
+        ]
         placements = {p.transaction_cm_id: p for p in (_placement(o) for o in overrides) if p is not None}
         commitments = [_commitment(c) for c in commitments_raw]
         answers = [
@@ -663,21 +681,15 @@ class GrantsService:
                     end_date=str(getattr(s, "end_date", "") or ""),
                     parent_cm_id=int(getattr(s, "parent_id", 0) or 0),
                 )
-        grantor_by_source = {str(s.description_key): str(getattr(s, "grantor_key", "") or "") for s in sources}
         inputs = RegisterInputs(
             lines=lines,
             placements=placements,
             commitments=commitments,
-            grantor_by_source=grantor_by_source,
             enrollments=enrollments,
             requests=requests,
-            pays_after_grantors=frozenset(str(g.key) for g in grantors_raw if g.pays_after_camp_aid),
+            fund_terms=_season_terms(payers, year),
             household_people=household_people,
             family_households=family_households,
-            families_by_source={
-                str(s.description_key): frozenset(str(f) for f in (getattr(s, "implied_program_families", None) or []))
-                for s in sources
-            },
         )
         rows = build_register(inputs)
         return _Loaded(
@@ -685,7 +697,7 @@ class GrantsService:
             rows=rows,
             sources=sources,
             grantors=grantors_raw,
-            payers=payer_index_from_records(sources, grantors_raw, fund_terms_raw),
+            payers=payers,
             answers=answers,
             family_sets=family_sets,
             members=members,
@@ -729,13 +741,12 @@ class GrantsService:
             for h, hs in family_sets.items()
         }
         attention = needs_attention(rows, inputs, candidates=candidates, today=self._today())
-        grantor_families: dict[str, set[str]] = defaultdict(set)
-        for s in sources:
-            if getattr(s, "grantor_key", ""):
-                grantor_families[str(s.grantor_key)].add(str(s.source_family))
-        expected = expected_grants(answers, rows, {k: frozenset(v) for k, v in grantor_families.items()})
+        # Expected keys on the aid form question each fund answers this season (who-pays spec §5).
+        questions = {key: terms.aid_form_question for key, terms in inputs.fund_terms.items()}
+        expected = expected_grants(answers, rows, questions)
         active_names = {str(g.key): str(g.name) for g in grantors_raw if not grantor_retired_at(g)}
-        display = expected_display_names({k: frozenset(v) for k, v in grantor_families.items()}, active_names)
+        display = expected_display_names(questions, active_names)
+        line_families = {ln.transaction_cm_id: ln.meaning.program_families for ln in inputs.lines}
 
         household_names = {int(h.cm_id): h for h in household_rows}
         grantor_names = {str(g.key): str(g.name) for g in grantors_raw}
@@ -746,8 +757,8 @@ class GrantsService:
 
         def sessions_of(cm: int, row: RegisterRow) -> list[CandidateSessionOut]:
             # The register's own eligibility (D95/D100, as _sole_camper): active enrolled, in a camper
-            # program the row's source can pay for.
-            group = inputs.families_by_source.get(row.source_key, frozenset())
+            # program the row's fund can pay for this season.
+            group = line_families.get(row.transaction_cm_id, frozenset())
             pays_for = group & CAMPER_PROGRAM_FAMILIES if group else CAMPER_PROGRAM_FAMILIES
             mine = {
                 e.session_cm_id
@@ -897,7 +908,12 @@ class GrantsService:
         `_program_family` (Ruling 1/2) -- the same rules `_commitment_fields` uses -- except that a
         person-only placement whose camper names no single family keeps the line's own program.
         """
-        lines = {int(p.transaction_cm_id): p for p in await self.repo.fetch_grant_postings(year) if not p.is_reversed}
+        postings, payers = await asyncio.gather(self.repo.fetch_grant_postings(year), self.repo.fetch_payer_index())
+        lines = {
+            int(p.transaction_cm_id): p
+            for p in postings
+            if not p.is_reversed and payers.meaning(_effective_source_key(p), year).side == "outside"
+        }
         for p in body.placements:
             if p.transaction_cm_id not in lines:
                 raise FinancialAidValidationError(
@@ -993,16 +1009,13 @@ class GrantsService:
         if grantor is None:
             raise FinancialAidNotFoundError(f"grantor {body.grantor_key!r} not found")
         refuse_retired_grantor(grantor)
-        funders = {
-            str(s.funder_type)
-            for s in await self.repo.fetch_sources()
-            if getattr(s, "grantor_key", "") == body.grantor_key
-        }
-        if funders == {"incentive"}:
-            # Decision 4: a family incentive posts in CampMinder directly and the rules don't price it
-            # (incentives were culled, §9.9); counted as a commitment it would offset like a grant.
+        terms = (await self.repo.fetch_payer_index()).fund_terms(body.grantor_key, year)
+        if terms is not None and terms.side == "camp":
+            # Decision 4: a commitment is an outside grant not yet posted (D55). The camp's own aid posts in
+            # CampMinder and is priced by the rules; counted as a commitment it would offset like a grant. The side
+            # is the fund's in the commitment's season (who-pays spec §5).
             raise FinancialAidValidationError(
-                "a family incentive isn't entered as a commitment; it posts in CampMinder"
+                f"{grantor.name} is the camp's own aid, not an outside grant; it isn't entered as a commitment"
             )
         links = await self.repo.fetch_links(year)
         members = (await self._family_members(year, links, {body.household_cm_id}))[body.household_cm_id]

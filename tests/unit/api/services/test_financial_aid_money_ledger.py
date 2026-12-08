@@ -202,6 +202,7 @@ def _household_grant(txn: int, *, session: int, basis: str = "household", person
         source_key="",
         source_family="other_outside",
         funder_type="outside",
+        side="outside",
         amount=Decimal(250),
         recorded_on="2027-03-08",
         recorded_at=None,

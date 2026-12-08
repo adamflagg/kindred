@@ -82,6 +82,11 @@ def register_row(placement: Mapping[str, Any]) -> RegisterRow:
     return _ROW.validate_python(dict(placement))
 
 
+def _same(placement: Mapping[str, Any], row: RegisterRow) -> bool:
+    """Whether a logged placement records `row`: equal as register rows, read back as the log reads them."""
+    return register_row(placement) == register_row(placement_json(row))
+
+
 @dataclass(frozen=True)
 class PlacementsRecorded:
     """What one record appended: `place` rows and `remove` rows (both 0 when the log already held it)."""
@@ -173,7 +178,9 @@ def placement_writes(year: int, rows: Sequence[RegisterRow], records: Iterable[P
             continue
         body = placement_json(row)
         last = logged.get(key)
-        if last is not None and last.event == "place" and dict(last.placement or {}) == body:
+        # Compared as rows, not as JSON: a row logged before the register gained a field reads that field's default,
+        # so gaining one (who pays' side and incentive) re-logs only the grants whose value differs from it.
+        if last is not None and last.event == "place" and last.placement is not None and _same(last.placement, row):
             continue
         writes.append(_write(year, key, row.household_cm_id, "place", body))
     for key, last in sorted(logged.items()):

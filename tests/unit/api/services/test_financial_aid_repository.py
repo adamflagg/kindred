@@ -236,6 +236,24 @@ async def test_open_commitments_naming_a_grantor_span_every_season_and_escape_th
     assert "year" not in str(calls[0]["filter"])
 
 
+@pytest.mark.asyncio
+async def test_grant_postings_are_the_whole_season_never_filtered_by_a_stamped_copy() -> None:
+    """Who-pays spec §5: who pays is read when the register is built, so the read loads the season's postings, live
+    and reversed, and the rule filters them. The sync's stamped funder_type is never a filter: a decision made since
+    the last sync must move the register on the next page load."""
+    from api.services.financial_aid_grants_repository import GrantsRepository
+
+    pb, calls = _pb()
+    await GrantsRepository(pb).fetch_grant_postings(2031)
+    assert pb.collection.call_args.args == ("aid_postings",)
+    assert calls[0]["filter"] == "year = 2031"
+    assert "funder_type" not in str(calls[0].get("filter"))
+    # Every line of the season now, so only the columns the register reads (who pays reads the effective description).
+    assert {"transaction_cm_id", "amount", "effective_source_key", "source_key", "is_reversed"} <= set(
+        str(calls[0]["fields"]).split(",")
+    )
+
+
 def test_override_row_must_place_or_reclassify() -> None:
     with pytest.raises(ValidationError):
         OverrideRow(transaction_cm_id=9001)

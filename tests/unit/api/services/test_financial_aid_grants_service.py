@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Collection
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -24,6 +25,7 @@ from api.schemas.financial_aid_grants import (
     PlaceGrantsIn,
     WithdrawIn,
 )
+from api.services.financial_aid_fund_terms import payer_index_from_records
 from api.services.financial_aid_grants_service import (
     GrantorInUseError,
     GrantorKeyTakenError,
@@ -74,6 +76,25 @@ def _source(key: str, grantor_key: str = "", **kw: Any) -> SimpleNamespace:
         "classified_by": "config_file",
         "note": "",
         "grantor_key": grantor_key,
+        "payer": grantor_key,  # who pays: the fund, or '' when nobody has decided
+    }
+    base.update(kw)
+    return SimpleNamespace(**base)
+
+
+def _terms_row(key: str = "regional_fund", **kw: Any) -> SimpleNamespace:
+    """One aid_fund_terms row: what `key` is from 2017 on (an outside fund paying for any camper program)."""
+    base: dict[str, Any] = {
+        "id": f"ft-{key}",
+        "fund_key": key,
+        "year": 2017,
+        "side": "outside",
+        "by_request": False,
+        "program_families": [],
+        "incentive": False,
+        "pays_after_camp_aid": False,
+        "aid_form_question": "",
+        "changed_at": "",
     }
     base.update(kw)
     return SimpleNamespace(**base)
@@ -87,6 +108,13 @@ def _repo(**values: Any) -> MagicMock:
     repo.fetch_sources = AsyncMock(return_value=values.get("sources", []))
     repo.fetch_open_commitments_naming = AsyncMock(return_value=values.get("open_commitments", []))
     repo.fetch_fund_terms = AsyncMock(return_value=values.get("fund_terms", []))
+
+    async def _payer_index() -> Any:  # the real fold, over whatever the three loads above answer when called
+        return payer_index_from_records(
+            repo.fetch_sources.return_value, repo.fetch_grantors.return_value, repo.fetch_fund_terms.return_value
+        )
+
+    repo.fetch_payer_index = AsyncMock(side_effect=_payer_index)
     return repo
 
 
@@ -471,6 +499,7 @@ def _read_repo(**kw: Any) -> MagicMock:
     repo = _repo(
         grantors=[_grantor()],
         sources=[_source("regional grant - north", "regional_fund", description="Regional Grant - North")],
+        fund_terms=kw.get("fund_terms", [_terms_row()]),
     )
     repo.fetch_grant_postings = AsyncMock(return_value=kw.get("postings", [_posting(9001, 500)]))
     repo.fetch_commitments = AsyncMock(return_value=kw.get("commitments", []))
@@ -660,18 +689,81 @@ async def test_a_grant_whose_linked_household_applied_still_needs_a_camper() -> 
 
 
 @pytest.mark.asyncio
-async def test_read_reads_the_sources_reporting_group_before_tying() -> None:
-    """D100: a Quest-only source can't pay for a summer camper, so the grant stays at household
+async def test_read_reads_the_funds_reporting_group_before_tying() -> None:
+    """D100: a Quest-only fund (its season terms) can't pay for a summer camper, so the grant stays at household
     level -- and, the household never having applied, off "needs a camper" (D126)."""
-    repo = _never_applied_repo()
-    repo.fetch_sources = AsyncMock(
-        return_value=[_source("regional grant - north", "regional_fund", implied_program_families=["quest"])]
-    )
+    repo = _never_applied_repo(fund_terms=[_terms_row(program_families=["quest"])])
     service, _ = _service(repo)
     out = await service.read(2031)
     (row,) = out.grants
     assert (row.person_cm_id, row.camper_basis, row.counts) == (0, "none", False)
     assert out.needs_camper == []
+
+
+def _who_pays_repo() -> MagicMock:
+    """A season whose postings hold every kind of line the sync keeps (who-pays spec §5): a grant whose stamped copy
+    still says "incentive", the camp's own aid, a line decided as never aid, an undecided line, and a line whose
+    reclassification points it at the outside fund though its own description is the camp's."""
+    repo = _read_repo(
+        postings=[
+            _posting(9001, 500, person_cm_id=1001, funder_type="incentive", source_family="jfam_incentive"),
+            _posting(9002, 700, person_cm_id=1001, source_key="camp aid", effective_source_key="camp aid"),
+            _posting(9003, 80, person_cm_id=1001, source_key="refund", effective_source_key="refund"),
+            _posting(9004, 60, person_cm_id=1001, source_key="mystery", effective_source_key="mystery"),
+            _posting(9005, 90, person_cm_id=1001, source_key="camp aid", funder_type="camp"),
+        ],
+        fund_terms=[_terms_row(incentive=True), _terms_row("own_aid", side="camp", by_request=True)],
+    )
+    repo.fetch_grantors = AsyncMock(return_value=[_grantor(), _grantor(id="gra-own", key="own_aid", name="Own")])
+    repo.fetch_sources = AsyncMock(
+        return_value=[
+            _source("regional grant - north", "regional_fund", description="Regional Grant - North"),
+            _source("camp aid", "", payer="own_aid", funder_type="camp"),
+            _source("refund", "", payer="not_aid", funder_type="camp"),
+            _source("mystery", "", payer="", funder_type="unknown", description="Mystery"),
+        ]
+    )
+    return repo
+
+
+@pytest.mark.asyncio
+async def test_the_register_is_what_the_who_pays_rule_reads_as_an_outside_grant() -> None:
+    """The stamped copies decide nothing: the line stamped "incentive" is an outside grant (§8), the camp's own aid
+    and a never-aid line are not grants, a reclassified line reads its effective description, and an undecided line
+    is listed to decide, counting nowhere."""
+    service, _ = _service(_who_pays_repo())
+    out, rows = await service.read_with_rows(2031)
+    assert sorted((r.transaction_cm_id, r.side, r.incentive) for r in rows) == [
+        (9001, "outside", True),
+        (9005, "outside", True),
+    ]
+    assert [(u.description_key, u.lines, u.amount, u.description) for u in out.unmapped] == [
+        ("mystery", 1, 60.0, "Mystery")
+    ]
+
+
+@pytest.mark.asyncio
+async def test_an_old_incentive_type_grant_now_reaches_the_calculator() -> None:
+    """Spec §8: the old "incentive" funder type is gone, so its grant offsets the award like any outside grant."""
+    from api.services.financial_aid_grants_register import grant_inputs_by_request
+
+    service, _ = _service(_who_pays_repo())
+    rows = await service.register_rows(2031)
+    assert {k: [g.amount for g in v] for k, v in grant_inputs_by_request(rows).items()} == {
+        "req-emma-1": [Decimal(500), Decimal(90)]
+    }
+
+
+@pytest.mark.asyncio
+async def test_the_register_reads_each_funds_terms_in_the_season_read() -> None:
+    """A fund edit in a later season changes that season only: 2031 reads the 2017 row, 2032 its own."""
+    repo = _read_repo(
+        postings=[_posting(9001, 500, person_cm_id=1001)],
+        fund_terms=[_terms_row(), _terms_row(year=2032, pays_after_camp_aid=True)],
+    )
+    service, _ = _service(repo)
+    ((row,), (later,)) = (await service.register_rows(2031), await service.register_rows(2032))
+    assert (row.pays_after_camp_aid, later.pays_after_camp_aid) == (False, True)
 
 
 @pytest.mark.asyncio
@@ -688,10 +780,11 @@ async def test_register_rows_are_the_rows_the_read_reports() -> None:
 
 @pytest.mark.asyncio
 async def test_register_rows_mark_a_pays_after_camp_aid_grantors_grants() -> None:
-    """D143: the register carries the grantor fact on each row, so the calculator bridge can leave
-    the grant out while the register keeps it."""
-    repo = _read_repo(postings=[_posting(9001, 500, person_cm_id=1001)])
-    repo.fetch_grantors = AsyncMock(return_value=[_grantor(full_coverage=True, pays_after_camp_aid=True)])
+    """D143: the register carries the fund's season pays-last term on each row, so the calculator bridge can
+    leave the grant out while the register keeps it."""
+    repo = _read_repo(
+        postings=[_posting(9001, 500, person_cm_id=1001)], fund_terms=[_terms_row(pays_after_camp_aid=True)]
+    )
     service, _ = _service(repo)
     (row,) = await service.register_rows(2031)
     assert (row.grantor_key, row.pays_after_camp_aid, row.counts) == ("regional_fund", True, True)
@@ -773,10 +866,8 @@ async def test_an_expected_grant_carries_its_one_active_grantors_name() -> None:
     answer = SimpleNamespace(
         person_id=1002, one_happy_camper="Yes", synagogue_grant="No", expand={"household": SimpleNamespace(cm_id=100)}
     )
-    repo = _read_repo(answers=[answer])
-    repo.fetch_sources = AsyncMock(
-        return_value=[_source("camper fund", "regional_fund", source_family="one_happy_camper")]
-    )
+    # No line posted yet: a line from the fund answering the question would clear the Expected grant.
+    repo = _read_repo(answers=[answer], postings=[], fund_terms=[_terms_row(aid_form_question="one_happy_camper")])
     (expected,) = (await _service(repo)[0].read(2031)).expected
     assert expected.display_name == "Regional Fund"
     retired = _grantor(retired_at="2031-01-01 00:00:00.000Z")
@@ -870,7 +961,9 @@ def _persons_by_household(persons: list[SimpleNamespace]) -> Any:
 
 
 def _place_repo(**kw: Any) -> MagicMock:
-    repo = _repo()
+    repo = _repo(
+        grantors=[_grantor()], sources=[_source("regional grant - north", "regional_fund")], fund_terms=[_terms_row()]
+    )
     repo.fetch_grant_postings = AsyncMock(return_value=kw.get("postings", [_posting(9001, 500), _posting(9002, 300)]))
     repo.fetch_overrides = AsyncMock(return_value=kw.get("overrides", []))
     repo.fetch_links = AsyncMock(return_value=[])
@@ -1015,6 +1108,22 @@ async def test_one_bad_placement_refuses_the_whole_batch(row: dict[str, Any], me
 
 
 @pytest.mark.asyncio
+async def test_place_refuses_a_line_the_rule_does_not_read_as_a_grant() -> None:
+    """Placing a camper is for grants. A line paid by the camp's own aid is not one, whatever its stamped copy
+    says (who pays is read now, not at the last sync)."""
+    repo = _place_repo(postings=[_posting(9001, 500, source_key="camp aid", effective_source_key="camp aid")])
+    repo.fetch_sources = AsyncMock(
+        return_value=[_source("regional grant - north", "regional_fund"), _source("camp aid", "", payer="own_aid")]
+    )
+    repo.fetch_grantors = AsyncMock(return_value=[_grantor(), _grantor(id="gra-own", key="own_aid", name="Own")])
+    repo.fetch_fund_terms = AsyncMock(return_value=[_terms_row(), _terms_row("own_aid", side="camp")])
+    service, spy = _service(repo)
+    with pytest.raises(FinancialAidValidationError, match="not a live grant line"):
+        await service.place(2031, _placements({"transaction_cm_id": 9001, "person_cm_id": 1001}), ACTOR)
+    assert not spy.called
+
+
+@pytest.mark.asyncio
 async def test_place_accepts_a_person_linked_only_via_a_childhood_household() -> None:
     """Ruling 2a: fetch_household_persons' real pool is own household OR a childhood household,
     not just fetch_household_members' own-household-only pool. Pins this against a regression
@@ -1118,7 +1227,7 @@ def test_a_placement_batch_names_each_transaction_once() -> None:
 
 
 def _commit_repo(**kw: Any) -> MagicMock:
-    repo = _repo(grantor=kw.get("grantor", _grantor()))
+    repo = _repo(grantor=kw.get("grantor", _grantor()), fund_terms=kw.get("fund_terms", [_terms_row()]))
     repo.fetch_links = AsyncMock(return_value=[])
     persons = [_person(1001, "Emma"), _person(1050, "Riley", household=150)]
 
@@ -1202,17 +1311,42 @@ async def test_a_commitments_camper_must_be_in_the_household() -> None:
 
 
 @pytest.mark.asyncio
-async def test_a_commitment_cannot_name_an_incentive_grantor() -> None:
-    repo = _commit_repo()
+async def test_a_commitment_may_name_an_incentive_labelled_outside_fund() -> None:
+    """Who-pays spec §8: the old "incentive" funder type is gone; an outside fund with the incentive label offsets
+    like every outside grant, so a commitment from it is entered like any other (the old refusal is gone)."""
+    repo = _commit_repo(fund_terms=[_terms_row(incentive=True)])
     repo.fetch_sources = AsyncMock(
         return_value=[
             _source("family incentive grant", "regional_fund", funder_type="incentive", source_family="jfam_incentive")
         ]
     )
     service, spy = _service(repo)
-    with pytest.raises(FinancialAidValidationError, match="incentive"):
-        await service.create_commitment(2031, _commitment_in(), ACTOR)
+    out = await service.create_commitment(2031, _commitment_in(), ACTOR)
+    assert out.status == "open"
+    assert spy.called
+
+
+@pytest.mark.asyncio
+async def test_commitment_refused_for_a_camp_fund() -> None:
+    """A commitment is an outside grant not yet posted (D55). The camp's own aid is not one: its fund is on the camp
+    side in the commitment's season, so it is refused before anything is written."""
+    own = _grantor(id="gra-own", key="own_aid", name="Camp's own aid")
+    repo = _commit_repo(grantor=own, fund_terms=[_terms_row("own_aid", side="camp", by_request=True)])
+    service, spy = _service(repo)
+    with pytest.raises(FinancialAidValidationError, match="the camp's own aid"):
+        await service.create_commitment(2031, _commitment_in(grantor_key="own_aid"), ACTOR)
     assert not spy.called
+
+
+@pytest.mark.asyncio
+async def test_a_commitment_reads_the_funds_side_in_its_own_season() -> None:
+    """A fund that moved to the camp side in 2032 still takes a 2031 commitment: the season's terms decide."""
+    repo = _commit_repo(fund_terms=[_terms_row(), _terms_row(year=2032, side="camp")])
+    service, spy = _service(repo)
+    await service.create_commitment(2031, _commitment_in(), ACTOR)
+    assert spy.called
+    with pytest.raises(FinancialAidValidationError, match="the camp's own aid"):
+        await service.create_commitment(2032, _commitment_in(), ACTOR)
 
 
 @pytest.mark.asyncio

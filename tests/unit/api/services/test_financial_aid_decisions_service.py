@@ -356,11 +356,31 @@ async def test_a_pays_after_camp_aid_grant_never_lowers_the_award_but_sits_below
 
 
 @pytest.mark.asyncio
-async def test_an_incentive_line_never_reaches_the_calculator() -> None:
+async def test_an_outside_incentive_grant_now_lowers_the_award() -> None:
+    """Who-pays spec §8: the old "incentive" funder type is gone; an outside fund with the incentive label offsets."""
     store = FakeDecisionsStore()
     seed_request(store, EMMA)
-    (row,) = (await _service(store, register=[grant_row(EMMA, "500", funder_type="incentive")]).grid(YEAR)).rows
+    register = [grant_row(EMMA, "500", funder_type="incentive", incentive=True)]
+    (row,) = (await _service(store, register=register).grid(YEAR)).rows
+    assert row.rounds[0].decided == 1000.0
+
+
+@pytest.mark.asyncio
+async def test_a_grant_the_rule_does_not_read_as_outside_never_reaches_the_calculator_or_the_budget() -> None:
+    """Who pays is the row's side (the who-pays rule), never the stamped funder_type: a counted row on the camp side
+    lowers no award and is no outside money, on a request or off one."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    register = [
+        grant_row(EMMA, "500", side="camp"),
+        grant_row(EMMA, "300", side="undecided", on_request=False, transaction_cm_id=9002),
+    ]
+    service = _service(store, register=register)
+    (row,) = (await service.grid(YEAR)).rows
     assert row.rounds[0].decided == 1500.0
+    budget = await service.budget(YEAR)
+    camp = next(p for p in budget.pools if p.pool == "camp_pool")
+    assert (camp.below.outside_grants, budget.outside_grants_off_requests) == (0.0, 0.0)
 
 
 # --- the writes (Task 7) -----------------------------------------------------------------------

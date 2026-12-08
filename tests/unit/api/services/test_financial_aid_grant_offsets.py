@@ -199,9 +199,11 @@ async def test_a_pays_after_camp_aid_grant_offsets_no_round() -> None:
 
 
 @pytest.mark.asyncio
-async def test_an_incentive_offsets_no_round() -> None:
-    """D88: the rules meet an incentive through grants.incentives, never as a grant the award is lowered by."""
-    assert await _offset(grant_row(EMMA, "500", funder_type="incentive")) == ShareOffset("incentive")
+async def test_an_outside_incentive_grant_now_offsets() -> None:
+    """Who-pays spec §8: the old "incentive" funder type is gone. A grant from an outside fund carrying the incentive
+    label (Development's) offsets Round 1 like every outside grant that does not pay last."""
+    row = grant_row(EMMA, "500", funder_type="incentive", incentive=True)
+    assert await _offset(row) == await _offset(grant_row(EMMA, "500")) == ShareOffset("round", 1, Decimal(1000))
 
 
 @pytest.mark.asyncio
@@ -336,7 +338,8 @@ def test_as_of_reads_the_decisions_recorded_by_the_placement_only() -> None:
 
 def test_as_of_says_why_no_round_counts_a_share() -> None:
     assert _as_of(grant_row(EMMA, "500"), MAR21, program="family_camp") == ShareOffset("not_offset_program")
-    assert _as_of(grant_row(EMMA, "500", funder_type="incentive"), MAR21) == ShareOffset("incentive")
+    incentive = grant_row(EMMA, "500", funder_type="incentive", incentive=True)
+    assert _as_of(incentive, MAR21) == _as_of(grant_row(EMMA, "500"), MAR21) == ShareOffset("round", 1)
     assert _as_of(grant_row(EMMA, "500", pays_after_camp_aid=True), MAR21) == ShareOffset("pays_after_camp_aid")
     assert _as_of(grant_row(EMMA, "500"), MAR21, program=None) == ShareOffset("not_priced")  # no program then
     (share,) = grant_row(EMMA, "500").requests

@@ -1,5 +1,5 @@
-"""The round a grant offsets (campership slice 3, ask 10; clean spec §8.2 "the aid request it offsets"; D43, D88,
-D116, D143).
+"""The round a grant offsets (campership slice 3, ask 10; clean spec §8.2 "the aid request it offsets"; D43, D116,
+D143; who-pays spec §8: the "incentive" reason is gone, as every outside grant that doesn't pay last offsets).
 
 Each share of a counted grant on an aid request is classified by the calculator's flag-free grant_round_at (_offset),
 fed the share exactly as pricing's bridge feeds it (reaches_calculator, bridge_input), against the request as the
@@ -67,9 +67,9 @@ def _offset(row: RegisterRow, share: RequestShare, basis: _Basis | None) -> Shar
     """The rule both reads share: why the bridge leaves a row out, else the round grant_round_at names under `basis`
     (None: the request has no program or rules to read, so "not_priced"). No amount: the caller adds one."""
     if not reaches_calculator(row):
-        # A share exists only on a counted row, and the register holds outside and incentive lines only, so the bridge
-        # leaves it out for one of two reasons.
-        return ShareOffset("incentive" if row.funder_type != "outside" else "pays_after_camp_aid")
+        # A share exists only on a counted row, and only an outside grant counts (who-pays spec §5), so the bridge
+        # leaves it out for one reason: its fund pays last (D143). A fund's incentive label is never a reason (§8).
+        return ShareOffset("pays_after_camp_aid")
     if basis is None:
         return ShareOffset("not_priced")
     program_key, r1_decided_at, r2_decided_at, rules = basis

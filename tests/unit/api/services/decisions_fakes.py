@@ -52,6 +52,7 @@ from api.services.financial_aid_to_place import SinceCorrection, SinceLog, Since
 from bunking.financial_aid.change_log import COLLECTION, AidOperationResult, AidWrite, commit_aid_writes
 from bunking.financial_aid.change_replay import LogRow
 from bunking.financial_aid.decisions import DecisionEvent, HoldEvent
+from bunking.financial_aid.payer import Side
 from bunking.financial_aid.rules.lifecycle import SectionStatus
 from bunking.financial_aid.rules.schema import SECTION_NAMES, AidRules, SectionName
 from bunking.pocketbase_batch import IF_MATCH, if_match
@@ -495,12 +496,16 @@ def grant_row(
     funder_type: str = "outside",
     on_request: bool = True,
     pays_after_camp_aid: bool = False,
+    side: Side = "outside",
+    incentive: bool = False,
+    transaction_cm_id: int = 9001,
 ) -> RegisterRow:
-    """One counted grants-register row, placed on `request_id` unless `on_request` is False."""
+    """One counted grants-register row, placed on `request_id` unless `on_request` is False. `side` is who pays by
+    the who-pays rule; `funder_type` is the sync's old stamped copy, which no rule reads."""
     value = Decimal(amount)
     return RegisterRow(
         kind="ledger",
-        transaction_cm_id=9001,
+        transaction_cm_id=transaction_cm_id,
         commitment_id="",
         household_cm_id=1000001,
         person_cm_id=1000011,
@@ -511,6 +516,7 @@ def grant_row(
         source_key="regional grant",
         source_family="other_outside",
         funder_type=funder_type,
+        side=side,
         amount=value,
         recorded_on="2027-02-10",
         recorded_at=datetime(2027, 2, 10, 17, 0, tzinfo=UTC),
@@ -521,6 +527,7 @@ def grant_row(
         fulfils_commitment_id="",
         requests=(RequestShare(request_id, value),) if on_request else (),
         pays_after_camp_aid=pays_after_camp_aid,
+        incentive=incentive,
     )
 
 

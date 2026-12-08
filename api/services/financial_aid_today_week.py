@@ -228,7 +228,7 @@ def _development(
     funder_log: Sequence[LogRow],
     requests: Mapping[str, RequestRecord],
 ) -> list[WeekFigureOut]:
-    outside = [r for r in _live_grants(register) if r.funder_type == "outside"]
+    outside = [r for r in _live_grants(register) if r.side == "outside"]  # who pays, by the who-pays rule
     now, before = windows.split(outside, _recorded_day)
     edits, edits_before = windows.split(funder_log, lambda r: _day(r.created))
     one_day = timedelta(days=1)

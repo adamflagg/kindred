@@ -121,8 +121,9 @@ def test_a_grant_line_with_a_blank_family_reads_not_yet_classified() -> None:
     """A CampMinder grant line whose posting has no family reads "Not yet classified", as the posting line
     and the money ledger do for the same posting; only a commitment row sends a blank family."""
     from api.services.financial_aid_grants_service import _line
+    from bunking.financial_aid.payer import PayerIndex
     from tests.unit.api.services.test_financial_aid_grants_service import _posting as _grant_posting
 
-    line = _line(_grant_posting(9001, 500.0, source_family=""))
+    line = _line(_grant_posting(9001, 500.0, source_family=""), PayerIndex({}, {}, {}), 2031)
     assert line.source_family == "unclassified"
     assert source_family_label(line.source_family) == "Not yet classified"

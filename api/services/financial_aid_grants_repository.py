@@ -18,6 +18,13 @@ from api.services.financial_aid_repository import FinancialAidRepository
 from api.services.lodging_repository import STABLE_SORT
 from api.utils.pb_filters import pb_escape
 
+# The columns the register reads off a posting (grants service _line, place). The read spans every line of the season
+# (who pays is read at read time), so it asks for these only.
+GRANT_POSTING_FIELDS: Final = (
+    "id,transaction_cm_id,household_cm_id,person_cm_id,amount,effective_source_key,source_key,source_family,"
+    "funder_type,post_date,is_reversed,reversal_date,attribution_method,attributed_person_cm_id,"
+    "attributed_session_cm_id,program_family"
+)
 # The columns fetch_grant_answers' callers read off its rows (layer 1's projection includes them).
 GRANT_ANSWER_FIELDS: Final = "person_id,one_happy_camper,synagogue_grant,expand.household.cm_id"
 
@@ -31,10 +38,13 @@ def _may_say_yes(answer: Any) -> bool:
 
 class GrantsRepository(FinancialAidRepository):
     async def fetch_grant_postings(self, year: int) -> list[Any]:
-        """Every grant line this season, live AND reversed (a reversed line stays one row, D74).
-        funder_type is the classification after any reclassification (aid_postings materializes it)."""
-        flt = f"year = {int(year)} && (funder_type = 'outside' || funder_type = 'incentive')"
-        return await self._page(AID_POSTINGS, {"filter": flt, "sort": STABLE_SORT})
+        """Every aid line this season, live AND reversed (a reversed line stays one row, D74). Who pays a line is
+        read when the register is built (the who-pays rule over its effective description), never from the sync's
+        stamped funder_type, so a decision made since the last sync moves the register on the next page load: the
+        caller keeps the lines an outside fund pays (and the undecided ones, to list)."""
+        return await self._page(
+            AID_POSTINGS, {"filter": f"year = {int(year)}", "sort": STABLE_SORT, "fields": GRANT_POSTING_FIELDS}
+        )
 
     async def fetch_commitments(self, year: int) -> list[Any]:
         return await self._page(AID_GRANTS, {"filter": f"year = {int(year)}", "sort": STABLE_SORT})

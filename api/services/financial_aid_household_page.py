@@ -170,16 +170,21 @@ def band_grants_by_request(register: Iterable[RegisterRow]) -> dict[str, Decimal
     return outside_grants_by_request(register)
 
 
-def grant_rows_with_band_flag(grants: Iterable[GrantRowOut], rows: Sequence[GridRowOut]) -> list[HouseholdGrantRowOut]:
+def grant_rows_with_band_flag(
+    grants: Iterable[GrantRowOut], rows: Sequence[GridRowOut], register: Iterable[RegisterRow]
+) -> list[HouseholdGrantRowOut]:
     """Each grant row with in_band: whether the band counted it. Same rule as band_grants_by_request
-    (counts_as_outside) and totals (included requests only), so a counted grant on a withdrawn or duplicate
-    request reads False. The band takes a grant per request share: a grant split over a live and a withdrawn
-    request reads True, and only its live share is in the band."""
+    (counts_as_outside over the register row the grant row shows, read by the who-pays rule, never its stamped
+    funder_type) and totals (included requests only), so a counted grant on a withdrawn or duplicate request
+    reads False. The band takes a grant per request share: a grant split over a live and a withdrawn
+    request reads True, and only its live share is in the band. `register` is the rows `grants` was built from."""
     live = {row.request_id for row in rows if included(row)}
+    outside = {(r.kind, r.transaction_cm_id, r.commitment_id) for r in register if counts_as_outside(r.counts, r.side)}
     return [
         HouseholdGrantRowOut(
             **g.model_dump(),
-            in_band=counts_as_outside(g.counts, g.funder_type) and any(s.request_id in live for s in g.requests),
+            in_band=(g.kind, g.transaction_cm_id, g.commitment_id) in outside
+            and any(s.request_id in live for s in g.requests),
         )
         for g in grants
     ]
@@ -726,7 +731,9 @@ class HouseholdPageService:
             season_done=self._season_done,
         )
         # season() must start BEFORE shared.read(): the season cache's stamp depends on that order.
-        season, (grants, _), done = await asyncio.gather(decisions.season(year), shared.read(), decisions.is_done(year))
+        season, (grants, register), done = await asyncio.gather(
+            decisions.season(year), shared.read(), decisions.is_done(year)
+        )
         season = await decisions.with_unticked(season)  # D162: the grid's own rows, Not reconciled's reasons and all
         scope = page_scope(household_cm_id, season.requests, season.shares)
         households = set(scope.households)
@@ -955,7 +962,7 @@ class HouseholdPageService:
                 )
                 for d in incomes
             ],
-            grants=grant_rows_with_band_flag(grant_rows, rows),
+            grants=grant_rows_with_band_flag(grant_rows, rows, register),
             expected=[e for e in grants.expected if e.household_cm_id in households],
             postings=[
                 posting_line(p, accepted)
