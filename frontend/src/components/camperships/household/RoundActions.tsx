@@ -74,9 +74,9 @@ const asRound = (n: number): 1 | 2 | 3 | null => (n === 1 || n === 2 || n === 3 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : "Couldn't save")
 
 /**
- * What the undo form says first (B22, owner sitting B: no "a posted amount stands" sentence; ruled
- * 2026-10-05: no "Undoing returns Round N to today's $X" line either, as a posted round's decided
- * figure is its locked amount).
+ * What the undo form says first (B22, owner sitting B: no "a posted amount stands" sentence). The
+ * 2026-10-05 call that also dropped "Undoing returns Round N to today's $X" was reversed by the owner
+ * on 2026-12-06 (OD-27): the line is back, under the hint, with the figure the server names.
  */
 const UNDO_HINT = 'For a box checked by mistake.'
 
@@ -116,6 +116,9 @@ export function RoundUndoForm({
       hint={
         <>
           <span className="block">{UNDO_HINT}</span>
+          {line.undoTo !== null && (
+            <span className="block">{`Undoing returns Round ${String(line.round)} to today's ${formatMoney(line.undoTo)}.`}</span>
+          )}
           <span className="block">{UNDO_WARNING}</span>
         </>
       }

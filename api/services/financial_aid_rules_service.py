@@ -1596,6 +1596,25 @@ class FinancialAidRulesService:
                 status = updated
         return writes, sorted(not_locked, key=SECTION_NAMES.index)
 
+    async def unlock_writes(self, year: int, sections: Collection[SectionName]) -> list[AidWrite]:
+        """The writes that lift the locks a Posted tick took, back to approved, for `undo_posted` to commit in the
+        SAME operation as the undo (CS-18). EVERY live version of `year` holding one of `sections` locked gets them:
+        a branch carries its parent's locks (`carry_forward`), so the same round's lock can sit on several versions,
+        and one left behind would still tell Scenarios a posted round read it. Approval stays (`carry_forward`'s
+        own lift); only the lock goes. A section not locked on a version is not written."""
+        wanted = set(sections)
+        writes: list[AidWrite] = []
+        for row in await self._store.list_versions(year):
+            version = _to_version(row)
+            status = version.section_status
+            for section in SECTION_NAMES:
+                if section not in wanted or status[section].state != "locked":
+                    continue
+                updated = carry_forward(status, unlock=[section])
+                writes.append(_status_write(version, status, updated, section, log_action="unlock", reason=None))
+                status = updated
+        return writes
+
     async def discard_draft(
         self, year: int, base_version: int, *, actor: str, past_season_reason: str | None = None
     ) -> None:

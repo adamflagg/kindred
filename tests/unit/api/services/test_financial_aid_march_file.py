@@ -446,3 +446,54 @@ async def test_the_household_attendees_read_is_one_season_fill_by_the_membership
         (HOUSEHOLD, LIAM_ID, FC_SESSION, 2, date(2014, 3, 2))
     ]
     assert (asked.count("persons"), asked.count("attendees")) == (1, 1)
+
+
+# --- UB-3097-4 (G-O1; owner bulk ruling 2026-12-06: add a warning) --------------------------------
+
+
+async def _fc_out(store: FakeDecisionsStore, decided: str = "800") -> Any:
+    priced_by_id = {FAMILY: priced(FAMILY, HOUSEHOLD, view(1, "needs_offer", decided=decided))}
+
+    async def season(year: int) -> SimpleNamespace:
+        return _season(store, priced_by_id)
+
+    service = SimpleNamespace(season=season, with_unticked=_as_is)
+    return await MarchFileService(cast("FinancialAidDecisionsService", service), store).read(YEAR)
+
+
+@pytest.mark.asyncio
+async def test_a_family_camp_request_with_no_attending_child_is_counted_so_its_blank_row_can_be_warned_about() -> None:
+    """An all-adult household still writes its blank row (the registrar's file shape), and the read counts it."""
+    out = await _fc_out(_fc_store(_member(SAMUEL_ID, "1985-06-01")))
+    assert [(r.camper_first, r.personal_id) for r in out.rows] == [("", None)]
+    assert out.no_child_requests == 1
+
+
+@pytest.mark.asyncio
+async def test_a_family_camp_request_that_names_a_child_is_not_counted() -> None:
+    out = await _fc_out(_fc_store(_member(LIAM_ID, "2014-03-02")))
+    assert out.no_child_requests == 0
+
+
+@pytest.mark.asyncio
+async def test_a_blank_request_with_two_payer_shares_is_counted_once_not_per_row() -> None:
+    store = _fc_store(_member(SAMUEL_ID, "1985-06-01"))
+    store.shares = [share_row(FAMILY, HOUSEHOLD, "60"), share_row(FAMILY, 1000004, "40")]
+    out = await _fc_out(store, "1000")
+    assert len(out.rows) == 2
+    assert out.no_child_requests == 1
+
+
+@pytest.mark.asyncio
+async def test_a_summer_camper_row_is_never_counted_as_a_nameless_family_camp_row() -> None:
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA, household=1000001, person=1000011)
+    store.camper_names = {1000011: ("Emma", "Johnson")}
+    priced_by_id = {EMMA: priced(EMMA, 1000001, view(1, "needs_offer", decided="1420"))}
+
+    async def season(year: int) -> SimpleNamespace:
+        return _season(store, priced_by_id)
+
+    service = SimpleNamespace(season=season, with_unticked=_as_is)
+    out = await MarchFileService(cast("FinancialAidDecisionsService", service), store).read(YEAR)
+    assert (len(out.rows), out.no_child_requests) == (1, 0)

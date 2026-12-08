@@ -10496,6 +10496,10 @@ export type MarchFileOut = {
    * Zero Left Out
    */
   zero_left_out?: number
+  /**
+   * No Child Requests
+   */
+  no_child_requests?: number
 }
 
 /**
@@ -16915,6 +16919,10 @@ export type RoundOut = {
    * Would Change By
    */
   would_change_by: number | null
+  /**
+   * Undo To
+   */
+  undo_to?: number | null
   /**
    * Counts Toward Budget
    */

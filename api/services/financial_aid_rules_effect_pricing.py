@@ -1,6 +1,6 @@
 """Measures a rules approval's effect (H3): the season priced on the version that priced it before the approval,
 then on the one that prices it after, compared by approval_counts. Writes nothing: the decisions service is built
-with log_placements=False (no grant-placement rows), and PinnedRules refuses lock_writes."""
+with log_placements=False (no grant-placement rows), and PinnedRules refuses lock_writes and unlock_writes."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ class VersionedRules(PricingRules, Protocol):
 
 class PinnedRules:
     """PricingRules with the version that prices the season pinned: `latest_approved` for the pricing sections answers
-    `pinned`; every other read is the real one. Measuring never locks, so `lock_writes` refuses."""
+    `pinned`; every other read is the real one. Measuring never locks, so `lock_writes` and `unlock_writes` refuse."""
 
     def __init__(self, rules: PricingRules, pinned: RulesVersion | None) -> None:
         self._rules = rules
@@ -46,6 +46,9 @@ class PinnedRules:
         self, year: int, version: int, sections: Collection[SectionName]
     ) -> tuple[list[AidWrite], list[SectionName]]:
         raise RuntimeError("measuring an approval's effect never locks")
+
+    async def unlock_writes(self, year: int, sections: Collection[SectionName]) -> list[AidWrite]:
+        raise RuntimeError("measuring an approval's effect never unlocks")
 
 
 class SeasonApprovalEffects:

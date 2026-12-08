@@ -37,7 +37,8 @@ ID stays each payer share's household, and every payer share of the request name
   * A person with no birthdate can't be ranked, so is never chosen; nor is one born after the first day (bad data,
     not a child at camp).
   * If no child qualifies (an all-adult household, or no dated child), the row stays as it was: blank names and no
-    Personal Id, and the request is logged at info.
+    Personal Id, and the request is logged at info. The read counts those requests (`no_child_requests`, requests not
+    rows) so the result line can warn the registrar before the file is sent (UB-3097-4).
 The household's members are read in one batch for the whole file (the store's fetch_household_attendees), never
 per request.
 
@@ -216,26 +217,30 @@ class MarchFileService:
         shares = march_shares(
             season.requests, season.priced, season.shares, left_out, season.in_campminder(), zero_left_out
         )
-        shares = await self._name_family_camp_children(year, season, shares)
+        shares, no_child = await self._name_family_camp_children(year, season, shares)
         people = sorted({share.person_cm_id for share in shares if share.person_cm_id > 0})
         names = await self._store.fetch_camper_names(year, people)
         rows = march_rows(shares, names)
         logger.info(
-            "March file year=%s rows=%s requests=%s left_out=%s zero_left_out=%s",
+            "March file year=%s rows=%s requests=%s left_out=%s zero_left_out=%s no_child=%s",
             year,
             len(rows),
             len({s.request_id for s in shares}),
             len(left_out),
             len(zero_left_out),
+            no_child,
         )
-        return MarchFileOut(year=year, rows=rows, zero_left_out=len(zero_left_out))
+        return MarchFileOut(year=year, rows=rows, zero_left_out=len(zero_left_out), no_child_requests=no_child)
 
-    async def _name_family_camp_children(self, year: int, season: Season, shares: list[MarchShare]) -> list[MarchShare]:
+    async def _name_family_camp_children(
+        self, year: int, season: Season, shares: list[MarchShare]
+    ) -> tuple[list[MarchShare], int]:
         """Each household request's shares (person 0) take the oldest attending child's Personal Id (ruling A3 (a));
-        one read of the household members for the whole file."""
+        one read of the household members for the whole file. Also how many of those requests found no child, whose
+        rows stay blank (UB-3097-4)."""
         asks = {s.request_id for s in shares if s.person_cm_id <= 0}
         if not asks:
-            return shares
+            return shares, 0
         households = {season.requests[r].household_cm_id for r in asks}
         attendees = await self._store.fetch_household_attendees(year, households)
         chosen: dict[str, int] = {}
@@ -252,4 +257,5 @@ class MarchFileService:
                 logger.info("March file: request %s has no child attending to name; its row stays blank", request_id)
             else:
                 chosen[request_id] = child
-        return [replace(s, person_cm_id=chosen[s.request_id]) if s.request_id in chosen else s for s in shares]
+        named = [replace(s, person_cm_id=chosen[s.request_id]) if s.request_id in chosen else s for s in shares]
+        return named, len(asks) - len(chosen)

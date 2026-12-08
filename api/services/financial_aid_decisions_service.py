@@ -428,6 +428,7 @@ class PricingRules(Protocol):
     async def lock_writes(
         self, year: int, version: int, sections: Collection[SectionName]
     ) -> tuple[list[AidWrite], list[SectionName]]: ...
+    async def unlock_writes(self, year: int, sections: Collection[SectionName]) -> list[AidWrite]: ...
 
 
 RegisterSource = Callable[[int], Awaitable[Sequence[RegisterRow]]]
@@ -1515,6 +1516,29 @@ def _reproduced_refusal(rounds: Mapping[int, RoundState], n: int | None = None) 
     return REPRODUCED_READ_ONLY if any(state.lock_source in LOADED for state in states) else None
 
 
+def undo_to(
+    item: RequestToPrice | None, rules: AidRules | None, rounds: Mapping[int, RoundState], n: int, at: datetime
+) -> Decimal | None:
+    """What posted round n works out to on `rules` once its Posted tick is undone (UB-3020-0): the request priced again
+    with round n unposted. None when there is nothing to name: no inputs or rules, a round Undo Posted refuses (a
+    loaded read-only one, one with Accepted ticked, or a later round posted), or one that would not price to an amount
+    (a hold)."""
+    state = rounds.get(n, RoundState(round=n))
+    if (
+        item is None
+        or rules is None
+        or not state.posted
+        or state.accepted
+        or _reproduced_refusal(rounds, n) is not None
+    ):
+        return None
+    if any(rounds.get(m, RoundState(round=m)).posted for m in range(n + 1, 4)):
+        return None
+    undone = DecisionEvent(id="undo-to", request_id=item.request_id, round=n, kind="unpost", created=at)
+    view = price_request(replace(item, rounds={**item.rounds, n: apply_event(state, undone)}), rules).view(n)
+    return view.decided if view is not None and view.status == "needs_offer" else None
+
+
 def _ask_refusal(rounds: Mapping[int, RoundState], n: int) -> str | None:
     """Why a Round n ask can't be keyed now, or None. The write and the editor's preview share it (plan review I2)."""
     if rounds.get(n, RoundState(round=n)).posted:
@@ -2521,9 +2545,13 @@ class FinancialAidDecisionsService:
         names: Names,
         request_id: str,
         requesters: Mapping[str, str | None] | None = None,
+        *,
+        with_undo_to: bool = False,
     ) -> GridRowOut:
         """One request's grid row, with the Requests views it is in (slice 1, D21). The grid and the
-        household page build their rows here, so the two always show the same figures."""
+        household page build their rows here, so the two always show the same figures. `with_undo_to` (the household
+        page's Undo Posted form, UB-3020-0) also prices each undoable posted round again without its tick: one more
+        pricing per posted round, which the grid's every-request read leaves out."""
         families, campers = names
         rules = season.rules.document if season.rules is not None else None
         row = grid_row(
@@ -2584,7 +2612,21 @@ class FinancialAidDecisionsService:
                     for u in season.unticked.get(request_id, ())
                 ],
                 "rounds": [
-                    _awaiting_round(_pending_round(r, season.pending.get((request_id, r.round))), awaiting)
+                    _awaiting_round(_pending_round(r, season.pending.get((request_id, r.round))), awaiting).model_copy(
+                        update={
+                            "undo_to": _money(
+                                undo_to(
+                                    season.inputs.get(request_id),
+                                    rules,
+                                    season.rounds.get(request_id, {}),
+                                    r.round,
+                                    self._clock(),
+                                )
+                                if with_undo_to and r.status == "posted"
+                                else None
+                            )
+                        }
+                    )
                     for r in row.rounds
                 ],
             }
@@ -3017,7 +3059,9 @@ class FinancialAidDecisionsService:
 
     async def undo_posted(self, year: int, body: UnpostIn, actor: str) -> DecisionWriteOut:
         """Undo a mistaken Posted tick (Decision 10): refused while Accepted is ticked or a later round
-        is posted. The history keeps both rows; rules-section locks are not reversed."""
+        is posted. The history keeps both rows. When no request in the season is left with this round posted, the
+        rules sections its first tick locked (ROUND_SECTIONS) go back to approved, on every version holding them,
+        in the same operation (CS-18): nothing has read them since. Any other posted request keeps them locked."""
         request = await self._store.fetch_request(body.request_id)
         if request is None or request.year != year:
             raise DecisionNotFoundError(f"request {body.request_id} is not in {year}")
@@ -3034,8 +3078,20 @@ class FinancialAidDecisionsService:
             if later is not None and later.posted:
                 raise DecisionRefusedError(f"Round {m} is posted and builds on Round {n}: undo it first")
         write = self._write(request, n, "unpost", actor, note=body.reason)
-        result = await self._store.commit([write], actor=actor, reason=body.reason, require_reason=True)
+        unlocks = (
+            []
+            if await self._posted_elsewhere(year, request.id, n)
+            else await self._rules.unlock_writes(year, ROUND_SECTIONS[n])
+        )
+        result = await self._store.commit([write, *unlocks], actor=actor, reason=body.reason, require_reason=True)
         return DecisionWriteOut(year=year, written=1, unchanged=0, operation_id=result.operation_id)
+
+    async def _posted_elsewhere(self, year: int, request_id: str, n: int) -> bool:
+        """Whether any OTHER request of the season has round `n` posted (the season's events folded as they stand)."""
+        rounds = fold_rounds(await self._store.fetch_decision_events(year))
+        return any(
+            states.get(n) is not None and states[n].posted for other, states in rounds.items() if other != request_id
+        )
 
     async def tick_writes(
         self,

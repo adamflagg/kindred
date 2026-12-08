@@ -29,7 +29,12 @@ export interface StatusInput {
   readonly selected: number
   readonly hidden: number
   readonly result: TickResult | null
-  readonly march: { readonly said: string | null; readonly error: string | null } | null
+  readonly march: {
+    readonly said: string | null
+    readonly error: string | null
+    /** The said line carries a warning (UB-3097-4): amber, not green. */
+    readonly warned?: boolean
+  } | null
 }
 
 export interface RequestsStatus {
@@ -91,7 +96,12 @@ export function requestsStatus(input: StatusInput): RequestsStatus | null {
       return { text: input.march.error, title: input.march.error, tone: 'warn', dismiss: 'march' }
     }
     if (input.march.said !== null) {
-      return { text: input.march.said, title: input.march.said, tone: 'ok', dismiss: 'march' }
+      return {
+        text: input.march.said,
+        title: input.march.said,
+        tone: input.march.warned === true ? 'warn' : 'ok',
+        dismiss: 'march',
+      }
     }
   }
   return null

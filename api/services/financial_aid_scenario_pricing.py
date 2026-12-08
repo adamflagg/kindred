@@ -172,6 +172,9 @@ class _Approved:
     ) -> tuple[list[AidWrite], list[SectionName]]:
         raise SnapshotError("A scenario never writes: nothing locks")
 
+    async def unlock_writes(self, year: int, sections: Collection[SectionName]) -> list[AidWrite]:
+        raise SnapshotError("A scenario never writes: nothing unlocks")
+
 
 async def capture_season(
     store: DecisionsStore,

@@ -362,6 +362,7 @@ class FakeRules:
         self.as_of_calls: list[datetime] = []
         self.not_locked: list[SectionName] = []
         self.lock_calls: list[tuple[int, int, tuple[SectionName, ...]]] = []
+        self.unlock_calls: list[tuple[int, tuple[SectionName, ...]]] = []
         self.revision_reads: list[int] = []
 
     async def latest_approved(self, year: int, sections: Collection[SectionName]) -> RulesVersion | None:
@@ -407,6 +408,24 @@ class FakeRules:
             if section not in self.not_locked
         ]
         return writes, [s for s in named if s in self.not_locked]
+
+    async def unlock_writes(self, year: int, sections: Collection[SectionName]) -> list[AidWrite]:
+        named = tuple(sections)
+        self.unlock_calls.append((year, named))
+        return [
+            AidWrite(
+                collection=AID_RULES,
+                action="update",
+                year=year,
+                record_id=RULES_ID,
+                before={"section_status": {section: "locked"}},
+                data={"section_status": {section: "approved"}},
+                log_action="unlock",
+                entity_id=f"{year}:1:{section}",
+                expected_revision=0,
+            )
+            for section in named
+        ]
 
 
 def seed_request(

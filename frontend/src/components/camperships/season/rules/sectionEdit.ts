@@ -431,8 +431,8 @@ function goneWords(opened: unknown, path: readonly string[]): string {
 /**
  * The section with every typed box applied. A box that can't be read leaves its setting as it
  * was, and is named in `problems`; nothing is sent while any is. A typed setting that is no longer
- * in the section (a row the opened content lost) is named too, in `problems` and `gone`, never
- * dropped silently.
+ * in the section (a row the opened content lost), or still there with no box to edit it, is named too,
+ * in `problems` and `gone`, never dropped silently.
  */
 export function applyEdits(
   opened: Readonly<Record<string, unknown>>,
@@ -447,10 +447,16 @@ export function applyEdits(
     const path = pathOf(key)
     const spec = specOf(path)
     if (spec === null) {
-      if (valueAt(opened, path) === undefined) {
-        problems.set(key, goneWords(opened, path))
-        gone.add(key)
-      }
+      // No box for it now. The setting gone from the section, or still there but no longer editable (a lever the
+      // rebased rules turned into plain words): either way the typed value is not applied, so it is named, in
+      // `problems` and `gone` so Drop What Has Gone clears it. Never dropped silently (G9-F4).
+      problems.set(
+        key,
+        valueAt(opened, path) === undefined
+          ? goneWords(opened, path)
+          : `${fieldName(path)} can no longer be edited here; drop it`
+      )
+      gone.add(key)
       continue
     }
     const parsed = parseSetting(raw, spec)

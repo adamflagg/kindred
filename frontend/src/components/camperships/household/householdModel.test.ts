@@ -307,6 +307,13 @@ describe('fix round 1 model (review of Task 20)', () => {
     expect(line).not.toHaveProperty('wouldChangeBy')
   })
 
+  it('carries the figure Undo Posted returns a posted round to, and null when the server names none (UB-3020-0)', () => {
+    const named = gridRow({ rounds: [roundOut(1, 'posted', { posted: 1420, undo_to: 1380 })] })
+    expect(roundLines(householdRequest(named))[0]).toMatchObject({ undoTo: 1380 })
+    const absent = gridRow({ rounds: [roundOut(1, 'posted', { posted: 1420 })] })
+    expect(roundLines(householdRequest(absent))[0]).toMatchObject({ undoTo: null })
+  })
+
   it('gives a share with no posted figure no confirmation, whatever the request-wide state (I2)', () => {
     expect(
       shareConfirmation({

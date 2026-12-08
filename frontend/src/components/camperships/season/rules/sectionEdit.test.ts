@@ -7,6 +7,7 @@ import {
   editKey,
   fieldName,
   fieldSpec,
+  fixFirstWords,
   parseSetting,
   prepareContent,
   refusalWords,
@@ -347,6 +348,30 @@ describe('where an edit and a change meet (I3)', () => {
     )
     expect(applied.gone.has(editKey(['bands', '2', 'lower']))).toBe(true)
     expect(applied.content).toEqual(rebased)
+  })
+})
+
+describe('a typed edit whose setting still has a value but no box (G9-F4)', () => {
+  it('is named in problems and gone, never dropped silently, and leaves the content as opened', () => {
+    const tiers = contentOf('tiers')
+    const key = editKey(['bands', '0', 'lower'])
+    expect(valueAt(tiers, ['bands', '0', 'lower'])).toBeDefined() // the value is still there
+    const applied = applyEdits(tiers, new Map([[key, '5000']]), () => null) // but nothing edits it any more
+    expect(applied.problems.get(key)).toBe(
+      `${fieldName(['bands', '0', 'lower'])} can no longer be edited here; drop it`
+    )
+    expect(applied.gone.has(key)).toBe(true)
+    expect(applied.changed).toEqual([])
+    expect(applied.content).toEqual(tiers)
+    expect(fixFirstWords(applied)).toBe(applied.problems.get(key))
+  })
+
+  it('still reports a setting that is gone altogether in the gone words, not these', () => {
+    const tiers = contentOf('tiers')
+    const rebased = { ...tiers, bands: [{ lower: '0', upper: '40000' }] }
+    const key = editKey(['bands', '2', 'lower'])
+    const applied = applyEdits(rebased, new Map([[key, '1']]), () => null)
+    expect(applied.problems.get(key)).toBe('Row 3 of Income bands is gone; retype it')
   })
 })
 
