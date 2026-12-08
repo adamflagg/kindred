@@ -59,7 +59,20 @@ const baseMockContext = {
   hasTli: true,
   selectedTeenType: null as 'scit' | 'tli' | null,
   setSelectedTeenType: mockSetSelectedTeenType,
-  durationGroups: new Map([['1-week', []]]) as MetricsSessionContextType['durationGroups'],
+  durationGroups: new Map([
+    [
+      '1-week',
+      [
+        {
+          cm_id: 1001,
+          name: 'Session 1',
+          session_type: 'main',
+          start_date: '2026-06-15',
+          end_date: '2026-06-21',
+        },
+      ],
+    ],
+  ]) as MetricsSessionContextType['durationGroups'],
   durationParam: undefined,
   filterOptions: {} as MetricsSessionContextType['filterOptions'],
   expandedRetention: false,
@@ -199,5 +212,31 @@ describe('MetricsSessionSelector — presets as headings (2B, 5i)', () => {
       render(<MetricsSessionSelector />)
       expect(screen.getByRole('button')).toHaveTextContent(label)
     })
+  })
+})
+
+describe('MetricsSessionSelector — duration entries skip retired sessions', () => {
+  const session = (cm_id: number, retired_at: string) => ({
+    cm_id,
+    name: `S${String(cm_id)}`,
+    session_type: 'main' as const,
+    start_date: '2026-06-15',
+    end_date: '2026-06-29',
+    retired_at,
+  })
+
+  it('drops a duration whose sessions are all retired and keeps one with a live session', async () => {
+    mockUseMetricsSession.mockReturnValue({
+      ...baseMockContext,
+      durationGroups: new Map([
+        ['1-week', [session(1, '2026-11-03 00:00:00.000Z')]],
+        ['2-week', [session(2, ''), session(3, '2026-11-03 00:00:00.000Z')]],
+      ]) as unknown as MetricsSessionContextType['durationGroups'],
+    })
+    const user = userEvent.setup()
+    render(<MetricsSessionSelector />)
+    await user.click(screen.getByRole('button'))
+    expect(screen.queryByRole('option', { name: '1 Week' })).not.toBeInTheDocument()
+    expect(screen.getByRole('option', { name: '2 Week' })).toBeInTheDocument()
   })
 })

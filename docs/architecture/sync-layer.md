@@ -518,8 +518,8 @@ nightly sync stops deleting what CampMinder stops returning.
   sessions cache, Analytics' session groups, the solver session list and last year's sessions in
   Populate from previous year. Aid rules validation does not ask staff to group or price a
   retired session or its AG sessions.
-- **Marked where staff read what happened**, with the kit's `RetiredMark` ("No longer in CampMinder
-  since <date>", camp-time day): the camper page header (whose CampMinder link becomes "Not in
+- **Marked where staff read what happened**, with the kit's `RetiredMark` ("Not in CM since <date>",
+  the camp-time day): the camper page header (whose CampMinder link becomes "Not in
   CampMinder"), the Camperships household page (households, adults, form owners, request and grant
   rows, and a "no longer in CampMinder" history line from `system:campminder`), the weekends list,
   and Staff Analysis. The board's camper panel, the camper journey and the analytics drill-down rows

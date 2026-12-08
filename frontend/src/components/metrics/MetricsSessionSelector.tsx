@@ -121,11 +121,14 @@ export function MetricsSessionSelector({ notUsedHere = false }: { notUsedHere?: 
           })),
         ]
       : []),
-    ...[...durationGroups.keys()].map((category) => ({
-      value: `${DURATION_PREFIX}${category}`,
-      label: DURATION_LABELS[category],
-      group: 'By Duration',
-    })),
+    // A duration is listed only while a session the picker offers is in it (a retired one is hidden above).
+    ...[...durationGroups.entries()]
+      .filter(([, group]) => liveOnly(group).length > 0)
+      .map(([category]) => ({
+        value: `${DURATION_PREFIX}${category}`,
+        label: DURATION_LABELS[category],
+        group: 'By Duration',
+      })),
   ]
 
   return (

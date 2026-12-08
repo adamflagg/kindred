@@ -32,7 +32,7 @@ vi.mock('react-router', () => ({
 
 const ENROLLED: DrilldownFilter = { type: 'status', value: 'enrolled', label: 'Enrolled Campers' }
 const STAMP = '2026-11-03 18:00:00.000Z'
-const WORDS = 'No longer in CampMinder since Nov 3, 2026'
+const WORDS = 'Not in CM since Nov 3, 2026'
 
 function camper(over: Partial<DrilldownAttendee>): DrilldownAttendee {
   return {
