@@ -7,12 +7,13 @@ the old server's endpoint and login fails at the user-info step.
 """
 
 from pathlib import Path
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
-def _patched_provider() -> dict:
+def _patched_provider() -> dict[str, Any]:
     from scripts.setup import configure_pocketbase_oauth as mod
 
     response = MagicMock(status_code=200)
@@ -29,8 +30,8 @@ def _patched_provider() -> dict:
             },
         )
     assert ok
-    body = mock_patch.call_args.kwargs["json"]
-    return body["oauth2"]["providers"][0]
+    provider: dict[str, Any] = mock_patch.call_args.kwargs["json"]["oauth2"]["providers"][0]
+    return provider
 
 
 def test_setup_script_sends_user_info_url_key() -> None:
