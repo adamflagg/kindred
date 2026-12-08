@@ -72,20 +72,6 @@ func syncClosedCabinConflict(note string) bool {
 	return note == cabinConflictClearedNote || note == cabinConflictLapsedNote
 }
 
-// HoldConflictsFor records that this run read personCMID's cabin value but
-// could not compare it with their family's: the string does not resolve, the
-// weekend is undetermined, or a read failed. "Not observed" then says nothing
-// about whether the conflict went away, so their rows are left as they are.
-func (r *IssueRecorder) HoldConflictsFor(personCMID int) {
-	if personCMID == 0 {
-		return
-	}
-	if r.uncompared == nil {
-		r.uncompared = make(map[int]bool)
-	}
-	r.uncompared[personCMID] = true
-}
-
 // Issue is one work-queue item. Zero-valued HouseholdCMID / PersonCMID mean "not
 // specific to one party" and collapse the item across parties -- an unmapped
 // cabin string is one thing to fix, however many households hit it.
@@ -142,6 +128,20 @@ func NewIssueRecorder(app core.App, year int) *IssueRecorder {
 		pending:  make(map[string]*pendingIssue),
 		answered: make(map[string]*SessionAnswer),
 	}
+}
+
+// HoldConflictsFor records that this run read personCMID's cabin value but
+// could not compare it with their family's: the string does not resolve, the
+// weekend is undetermined, or a read failed. "Not observed" then says nothing
+// about whether the conflict went away, so their rows are left as they are.
+func (r *IssueRecorder) HoldConflictsFor(personCMID int) {
+	if personCMID == 0 {
+		return
+	}
+	if r.uncompared == nil {
+		r.uncompared = make(map[int]bool)
+	}
+	r.uncompared[personCMID] = true
 }
 
 // Record adds one observation. Repeated identical observations increment the
