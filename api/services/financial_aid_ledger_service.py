@@ -145,8 +145,8 @@ class NamedSource(NamedTuple):
 
 def needs_group(source: Any) -> bool:
     """D100 by the OLD fields: an outside (or still-incentive) source with no reporting group (no implied program
-    family). Development's funding sources still read it until their switch; the Ledger's reads use the who-pays rule's
-    LineMeaning.needs_group (the fund's group in the season)."""
+    family). No reader uses it now (who-pays PR 2): every one reads the who-pays rule's LineMeaning.needs_group (the
+    fund's group in the season). It goes with the old fields in PR 4."""
     return str(source.funder_type) in GRANT_FUNDER_TYPES and not list(source.implied_program_families or [])
 
 

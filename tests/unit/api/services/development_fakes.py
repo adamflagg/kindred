@@ -21,14 +21,26 @@ from api.services.financial_aid_development_repository import (
     PersonRecord,
     SourceRecord,
     StoredColumns,
+    counted_source_lines,
 )
-from api.services.financial_aid_ledger_service import last_changes, source_lines
+from api.services.financial_aid_fund_terms import FORM_QUESTION_BY_FAMILY, fund_terms_from_record
+from api.services.financial_aid_ledger_service import last_changes
 from api.services.financial_aid_reported_recipients_repository import (
     StoredRecipient,
     recipient_fields,
     recipient_from_record,
 )
 from bunking.financial_aid.change_log import COLLECTION, AidOperationResult, AidWrite, commit_aid_writes
+from bunking.financial_aid.payer import (
+    BASE_TERMS_YEAR,
+    NOT_AID,
+    OWN_AID_KEY,
+    UNDECIDED,
+    Fund,
+    FundTerms,
+    PayerIndex,
+    payer_from_legacy,
+)
 from bunking.financial_aid.reports.zips import HouseholdAddress
 from pocketbase import PocketBase
 from tests.unit.api.services.financial_aid_fakes import _BatchTwin
@@ -74,9 +86,33 @@ class FakeDevelopmentStore:
     operations: list[list[AidWrite]] = field(default_factory=list)  # every commit attempted
     terms_rows: list[Any] = field(default_factory=list)  # aid_fund_terms records (who-pays spec §5)
     season: int = 2027  # the current season: an edit to an earlier one pins the later seasons up to here
+    # aid_sources.payer by description_key. A source not named here reads as the PR 1 backfill decided it from its old
+    # fields (`_backfilled_payer`).
+    payers: dict[str, str] = field(default_factory=dict)
+    payer_reads: int = 0  # how many times a who-pays index was read
 
     async def fund_terms(self) -> list[Any]:
         return list(self.terms_rows)
+
+    async def payer_index(self) -> PayerIndex:
+        """The who-pays rule's index over this store's rows, as the database holds them after the PR 1 backfill: each
+        source's payer (`payers`, else the backfill's), the funds (`grantor_rows`, and any fund a payer names that the
+        fixture gives no directory row), and every fund's terms (`terms_rows`; a fund with none reads the one row the
+        backfill writes from its lines, `_backfilled_terms`). Most fixtures predate funds, hence the defaults."""
+        self.payer_reads += 1
+        payers = {s.description_key: self._payer(s) for s in self.source_rows}
+        funds = {g.key: Fund(g.key, g.name, g.retired, "") for g in self.grantor_rows}
+        for key in set(payers.values()) - {UNDECIDED, NOT_AID} - set(funds):
+            funds[key] = Fund(key, key, False, "")
+        terms = {(t.fund_key, t.year): t for t in map(fund_terms_from_record, self.terms_rows)}
+        stored = {key for key, _ in terms}
+        for key in set(funds) - stored:
+            lines = [s for s in self.source_rows if payers[s.description_key] == key]
+            terms[(key, BASE_TERMS_YEAR)] = _backfilled_terms(key, lines)
+        return PayerIndex(payers, funds, terms)
+
+    def _payer(self, source: SourceRecord) -> str:
+        return self.payers.get(source.description_key, _backfilled_payer(source))
 
     async def current_season(self) -> int:
         return self.season
@@ -119,14 +155,15 @@ class FakeDevelopmentStore:
         self.recipient_reads.append(year)
         return [r for r in self.recipient_rows if r.recipient.year == year]
 
-    async def outside_credits(self, year: int) -> list[OutsideCreditRecord]:
+    async def outside_credits(self, year: int, payers: PayerIndex | None = None) -> list[OutsideCreditRecord]:
+        """The credits as given: which lines are outside credits is the real repository's (tested there)."""
         return list(self.credit_rows.get(year, []))
 
     async def reported_recipient(self, record_id: str) -> StoredRecipient | None:
         return next((r for r in self.recipient_rows if r.id == record_id), None)
 
-    async def source_lines(self, year: int) -> dict[str, tuple[int, Decimal]]:
-        return source_lines(self.posting_rows)
+    async def source_lines(self, year: int, payers: PayerIndex | None = None) -> dict[str, tuple[int, Decimal]]:
+        return counted_source_lines(self.posting_rows, payers or await self.payer_index(), year)
 
     async def source_changes(self) -> dict[str, SourceChangeOut]:
         return last_changes(self.change_rows)
@@ -189,6 +226,33 @@ class FakeDevelopmentStore:
         current = self.recipient_rows[at]
         merged = {**_recipient_body(current), **body}
         self.recipient_rows[at] = recipient_from_record(SimpleNamespace(id=current.id, **merged))
+
+
+def _backfilled_payer(source: SourceRecord) -> str:
+    """The payer the PR 1 backfill gives a line from its old fields. An outside line naming no grantor, where the
+    backfill STOPs, is paid by a fund keyed by its own description: the old fixtures' one-description funders."""
+    payer = payer_from_legacy(source.funder_type, source.counts_as_aid, source.grantor_key)
+    return source.description_key if payer is None else payer
+
+
+def _backfilled_terms(fund_key: str, lines: Sequence[SourceRecord]) -> FundTerms:
+    """The 2017 row the backfill writes for a fund from the lines it pays: the camp's own fund by request with no
+    program list; an outside fund paying the union of its lines' families, with the incentive label they agree on
+    (none when they disagree, as the first dual write leaves it) and the one aid form question they answer."""
+    camp = fund_key == OWN_AID_KEY
+    flags = {line.incentive for line in lines}
+    questions = {q for line in lines if (q := FORM_QUESTION_BY_FAMILY.get(line.source_family))}
+    return FundTerms(
+        fund_key=fund_key,
+        year=BASE_TERMS_YEAR,
+        side="camp" if camp else "outside",
+        by_request=camp,
+        program_families=frozenset() if camp else frozenset(f for line in lines for f in line.implied_program_families),
+        incentive=not camp and flags == {True},
+        pays_last=False,
+        aid_form_question=questions.pop() if len(questions) == 1 else "",
+        changed_at="",
+    )
 
 
 def _recipient_body(stored: StoredRecipient) -> dict[str, Any]:

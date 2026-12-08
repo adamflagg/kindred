@@ -113,7 +113,8 @@ class DevelopmentInputs:
     earlier_summer: frozenset[int]  # persons with a summer-group attendance in an earlier season
     earlier_family_households: Mapping[str, frozenset[int]]  # family group key -> households seen in it before
     family_of: Mapping[int, str] = field(default_factory=dict)  # household -> its aid family (aid_household_links)
-    incentive_sources: frozenset[str] = frozenset()  # sources flagged incentive (D88): a detail line
+    # The descriptions whose fund carries the incentive label in the column's season (D88; who-pays spec §5): a detail line
+    incentive_sources: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)

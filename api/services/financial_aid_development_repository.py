@@ -1,8 +1,8 @@
 """PocketBase reads for Reports › Development (Reports back end, Part B; clean spec §5.11, §9.4): the season's
 registrations with their sessions and households, the people development counts (age, gender identity), the
 earlier seasons' attendance (first-time), aid families
-(aid_household_links) and the sources with their incentive flag (D88). Its one write (Part C) is a Funding sources
-edit, through 4a.
+(aid_household_links), the sources, and who pays each one (the who-pays rule's index: a fund's incentive label, D88,
+and its program families are its season terms). Its one write (Part C) is a Funding sources edit, through 4a.
 
 Development never reads the raw person_custom_values table (§10) and, but for one carve-out, never
 aid_postings.attributed_* (the grants register places outside lines; the camp's money comes from the decisions
@@ -28,7 +28,7 @@ Single uvicorn process assumed (docker/Dockerfile.api): with workers this cache 
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -39,8 +39,9 @@ from api.dependencies import development_history_cache
 from api.schemas.financial_aid import SourceChangeOut
 from api.services.financial_aid_grants_service import grantor_retired_at
 from api.services.financial_aid_ledger_service import (
-    GRANT_FUNDER_TYPES,
     aid_dollars,
+    aid_lines,
+    effective_source_key,
     last_changes,
     parse_pb_datetime,
     source_lines,
@@ -52,6 +53,7 @@ from api.services.lodging_cache_warm import current_season_year
 from api.services.pb_read import pb_read
 from api.utils.pb_filters import pb_escape
 from bunking.financial_aid.change_log import AidOperationResult, AidWrite, commit_aid_writes, race_conflict
+from bunking.financial_aid.payer import PayerIndex
 from bunking.financial_aid.reports.zips import HouseholdAddress
 from bunking.pocketbase_batch import BatchRequestFailedError
 
@@ -86,8 +88,8 @@ class AttendanceRecord:
 
 @dataclass(frozen=True)
 class OutsideCreditRecord:
-    """A live outside or incentive credit of the season (aid_postings): who CampMinder posted it to (0 = the
-    household), where the sync placed it, and the description and program family that classify it."""
+    """A live credit an outside fund pays (aid_postings, by who pays it): who CampMinder posted it to (0 = the
+    household), where the sync placed it, its effective description and the program family the sync placed it in."""
 
     household_cm_id: int
     person_cm_id: int
@@ -117,6 +119,11 @@ class PersonRecord:
 
 @dataclass(frozen=True)
 class SourceRecord:
+    """One aid_sources row: the description and its name, and the line's OLD classification fields. Who pays it, and
+    what that fund is in a season (side, incentive label, program families), are the who-pays rule's
+    (`DevelopmentRepository.payer_index`); the old fields are read only by Set a Group's line write and its dual write
+    of the fund's terms (who-pays PR 1), until PR 4 drops them."""
+
     id: str
     description_key: str
     source_name: str
@@ -178,6 +185,14 @@ def source_record(record: Any) -> SourceRecord:
         counts_as_aid=bool(getattr(record, "counts_as_aid", False)),
         source_family=str(getattr(record, "source_family", "") or ""),
     )
+
+
+def counted_source_lines(postings: Iterable[Any], payers: PayerIndex, year: int) -> dict[str, tuple[int, Decimal]]:
+    """Each description's live lines in `year` and their net (Money > Sources' count, `source_lines`), by the
+    description that classifies them now, leaving out every line decided never aid: the sync syncs a primary
+    category's lines whatever their payer (who-pays spec §5), so such a line sits in aid_postings, counted on no
+    description. An undecided line counts on its own (undecided) description, as it always did, in no fund's."""
+    return source_lines(p for p, _ in aid_lines(postings, payers, year))
 
 
 @dataclass(frozen=True)
@@ -299,6 +314,12 @@ class DevelopmentRepository:
     async def sources(self) -> list[SourceRecord]:
         return [source_record(row) for row in await self._aid.fetch_sources()]
 
+    async def payer_index(self) -> PayerIndex:
+        """The who-pays rule's index (bunking.financial_aid.payer): each description's payer, the funds and every
+        season's fund terms. Inside a page read's aid_build_reads scope its three reads are the ones `sources`,
+        `grantors` and `fund_terms` share, so a Development read reads each table once."""
+        return await self._aid.fetch_payer_index()
+
     async def grantors(self) -> list[GrantorRecord]:
         return [grantor_record(row) for row in await self._aid.fetch_grantors()]
 
@@ -334,29 +355,31 @@ class DevelopmentRepository:
         """A past season's Campership sheet, as loaded (owner ruling 2026-10-16): its summer age lines' only source."""
         return await ReportedRecipientsRepository(self.pb).reported_recipients(year)
 
-    async def outside_credits(self, year: int) -> list[OutsideCreditRecord]:
-        """The season's live outside and incentive credits (#55: an outside-only family's camper, when certain).
-        `aid_dollars > 0`: the column keeps CampMinder's sign, so a credit is negative there."""
+    async def outside_credits(self, year: int, payers: PayerIndex) -> list[OutsideCreditRecord]:
+        """The season's live outside credits (#55: an outside-only family's camper, when certain): the lines an outside
+        fund pays in `year`, by who pays their effective description (who-pays spec §5), never the sync's stamped
+        funder_type. `aid_dollars > 0`: the column keeps CampMinder's sign, so a credit is negative there."""
         return [
             OutsideCreditRecord(
                 household_cm_id=int(p.household_cm_id or 0),
                 person_cm_id=int(p.person_cm_id or 0),
                 attributed_person_cm_id=int(p.attributed_person_cm_id or 0),
                 attribution_level=str(p.attribution_level or ""),
-                source_key=str(p.effective_source_key or p.source_key),
+                source_key=key,
                 program_family=str(p.program_family or ""),
             )
             for p in await self._aid.fetch_postings(year)
-            if str(p.funder_type or "") in GRANT_FUNDER_TYPES and aid_dollars(p.amount) > 0
+            if payers.meaning(key := effective_source_key(p), year).side == "outside" and aid_dollars(p.amount) > 0
         ]
 
     async def reported_recipient(self, record_id: str) -> StoredRecipient | None:
         return await ReportedRecipientsRepository(self.pb).reported_recipient(record_id)
 
-    async def source_lines(self, year: int) -> dict[str, tuple[int, Decimal]]:
+    async def source_lines(self, year: int, payers: PayerIndex) -> dict[str, tuple[int, Decimal]]:
         """Each description's live lines this season and their net, by the description that classifies them now
-        (after any reclassifying override): Money > Sources' count, so Funding sources' agrees with it."""
-        return source_lines(await self._aid.fetch_postings(year))
+        (after any reclassifying override), no line decided never aid (`counted_source_lines`): Money > Sources'
+        count, so Funding sources' agrees with it."""
+        return counted_source_lines(await self._aid.fetch_postings(year), payers, year)
 
     async def source_changes(self) -> dict[str, SourceChangeOut]:
         """Each aid_sources record's last logged edit, any season (Money > Sources' last change)."""

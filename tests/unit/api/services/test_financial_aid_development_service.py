@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -751,17 +752,102 @@ async def test_an_unclassified_source_is_not_folded_even_if_it_still_names_a_fun
     assert [(s.name, s.amount) for s in out.sources[1:]] == [("Mystery Fund", 100.0), ("Regional Camp Fund", 500.0)]
 
 
-async def test_a_funders_incentive_and_need_based_money_stay_on_separate_lines() -> None:
-    """D88's three facts survive the grouping: incentive money is not folded into need-based money."""
+async def test_a_funds_money_reads_its_funds_season_label_on_one_line() -> None:
+    """D88's incentive fact is the fund's Development label in the season (who-pays spec §5), not each description's
+    own flag: every description of a fund labelled incentive in 2027 is incentive money there, on the fund's one line,
+    whatever flag a description still carries."""
     store = _by_funder()
-    store.source_rows[1] = replace(REGIONAL_SPRING, incentive=True)
+    store.terms_rows = [_terms(2017, incentive=False), _terms(YEAR, incentive=True)]
     out = await _service(
         store, register=[_line("regional grant", "500"), _line("regional grant 2", "250")]
     ).development(YEAR)
-    assert [(s.name, s.incentive, s.amount) for s in out.sources[1:]] == [
-        ("Regional Camp Fund", False, 500.0),
-        ("Regional Camp Fund", True, 250.0),
-    ]
+    assert [(s.name, s.incentive, s.amount) for s in out.sources[1:]] == [("Regional Camp Fund", True, 750.0)]
+    assert _row(out, "incentive_awards", "camp_pool").values == [750.0]
+
+
+# --- who pays: the incentive label and a fund's families are the fund's, read for the season (who-pays spec §5) ------
+
+
+def _terms(
+    year: int, fund: str = "regional_fund", *, incentive: bool = False, families: Sequence[str] = ("summer",)
+) -> SimpleNamespace:
+    """One aid_fund_terms record: the fund, outside, in `year`."""
+    return SimpleNamespace(
+        id=f"aft{fund[:6]}{year}"[:15],
+        fund_key=fund,
+        year=year,
+        side="outside",
+        by_request=False,
+        program_families=list(families),
+        incentive=incentive,
+        pays_after_camp_aid=False,
+        aid_form_question="",
+        changed_at="",
+    )
+
+
+def _labelled(*terms: SimpleNamespace) -> FakeDevelopmentStore:
+    """The regional fund pays its description's lines; its descriptions carry no incentive flag of their own."""
+    store = _development(source_rows=[replace(REGIONAL, grantor_key="regional_fund")], grantor_rows=[REGIONAL_FUND])
+    store.terms_rows = list(terms)
+    return store
+
+
+@pytest.mark.parametrize(
+    ("terms", "incentive"),
+    [
+        ((_terms(2026, incentive=False), _terms(2027, incentive=True)), 500.0),  # 2027 reads its own row
+        ((_terms(2026, incentive=True), _terms(2027, incentive=False)), 0.0),  # never the earlier season's
+        ((_terms(2026, incentive=True),), 500.0),  # no 2027 row: 2027 inherits 2026's
+        ((_terms(2026, incentive=False), _terms(2028, incentive=True)), 0.0),  # a later season's row is never read
+    ],
+    ids=["own-row", "not-the-earlier-row", "inherits", "not-a-later-row"],
+)
+async def test_incentive_total_follows_the_funds_season_label(
+    terms: tuple[SimpleNamespace, ...], incentive: float
+) -> None:
+    """The incentive split reads the fund's label for the column's season (who-pays spec §5: incentive = the fund's
+    terms), each season its own row or the latest earlier one. Need-based 2026, incentive 2027: 2027's column is
+    incentive money. The grant line itself says nothing (its register row is need-based)."""
+    out = await _service(_labelled(*terms), register=[grant_row("reqemma00000001", "500")]).development(YEAR)
+    assert _row(out, "incentive_awards", "camp_pool").values == [incentive]
+    assert _row(out, "outside_awards", "camp_pool").values == [500.0]  # the split moves nothing else
+    [fund] = [s for s in out.sources if s.name == "Regional Camp Fund"]
+    assert fund.incentive is (incentive > 0)
+
+
+async def test_summer_age_lines_use_the_funds_families() -> None:
+    """#55's summer test for an outside-only family's credit reads the families its FUND pays for in that season
+    (who-pays spec §5), not the description's own list: a description with no list whose fund pays for summer in
+    2025 counts Liam; one whose list says summer, but whose fund pays only for Family Camp in 2025, counts nobody."""
+    credit = OutsideCreditRecord(1000002, 0, 0, "none", "valley youth", "")
+
+    def store(line_families: tuple[str, ...], *terms: SimpleNamespace) -> FakeDevelopmentStore:
+        development = _outside_only_2025(credit)
+        line = replace(SUMMER_GRANT, description_key="valley youth", implied_program_families=line_families)
+        development.source_rows = [REGIONAL, replace(line, grantor_key="valley_fund")]
+        development.grantor_rows = [GrantorRecord("valley_fund", "Valley Youth Fund", retired=False)]
+        development.terms_rows = list(terms)
+        return development
+
+    counted = await _service(
+        store((), _terms(2017, "valley_fund", families=("family_camp",)), _terms(2025, "valley_fund")),
+        _backfilled_2025(),
+    ).development(YEAR)
+    assert _row(counted, "teens", "camp_pool").values[0] == 1.0  # Liam: the fund pays for summer in 2025
+
+    nobody = await _service(
+        store(("summer",), _terms(2017, "valley_fund"), _terms(2025, "valley_fund", families=("family_camp",))),
+        _backfilled_2025(),
+    ).development(YEAR)
+    assert _row(nobody, "teens", "camp_pool").values[0] == 0.0  # the fund pays only for Family Camp in 2025
+
+
+async def test_the_report_reads_who_pays_once() -> None:
+    """Who-pays spec §5a: one index per page read, never one per season, column or row."""
+    store = _labelled(_terms(2017))
+    await _service(store, register=[grant_row("reqemma00000001", "500")]).development(YEAR)
+    assert store.payer_reads == 1
 
 
 async def test_a_request_above_its_sessions_cost_counts_at_the_cost_and_the_column_counts_it() -> None:

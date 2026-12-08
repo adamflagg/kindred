@@ -23,6 +23,8 @@ from api.dependencies import aid_season_cache
 from api.services.aid_season_cache import on_aid_commit
 from api.services.financial_aid_decisions_repository import FinancialAidDecisionsRepository
 from api.services.financial_aid_decisions_service import FinancialAidDecisionsService
+from api.services.financial_aid_development_repository import DevelopmentRepository
+from api.services.financial_aid_development_service import FinancialAidDevelopmentService
 from api.services.financial_aid_grants_repository import GrantsRepository
 from api.services.financial_aid_grants_service import GrantsService
 from api.services.financial_aid_household_page import household_labels
@@ -37,6 +39,7 @@ from bunking.financial_aid.change_log import AidWrite
 from tests.unit.api.services.decisions_fakes import FakeRules, approved
 from tests.unit.api.services.financial_aid_fakes import SESSIONS, YEAR
 from tests.unit.api.services.pb_recording import HEAVY, RecordingPb
+from tests.unit.api.services.reports_fakes import FakeReportsStore
 
 COLD_BUDGET = 100
 AFTER_WRITE_BUDGET = 20
@@ -342,3 +345,35 @@ async def test_a_warm_requests_page_set_reads_the_fa_mirror_never(season_pb: Rec
     # 5 -> 2), and of the other shared reads (attribution overrides 3 -> 2). This week's own register load keeps its
     # reads.
     assert len(season_pb.calls) <= 37, _summary(season_pb)
+
+
+# --- Reports › Development (who-pays spec §5a: the rule read once per page, never per season, column or row) -------
+
+WHO_PAYS_TABLES = ("aid_sources", "aid_grantors", "aid_fund_terms")
+
+
+async def _development_page(pb: RecordingPb) -> None:
+    """The Development report and its Funding sources list, through the real repositories and the process's season
+    cache, as the router builds them."""
+    store = FinancialAidDecisionsRepository(pb)
+    store.commit = _discard_commit  # type: ignore[method-assign, assignment]  # see _service
+    service = FinancialAidDevelopmentService(
+        store,
+        FakeRules(approved()),
+        GrantsService(GrantsRepository(pb)).register_rows,
+        DevelopmentRepository(pb),
+        FakeReportsStore(),
+        season_cache=aid_season_cache,
+    )
+    await service.development(YEAR)
+    await service.funding_sources(YEAR)
+
+
+@pytest.mark.asyncio
+async def test_a_warm_development_page_reads_each_who_pays_table_once_per_read(season_pb: RecordingPb) -> None:
+    """Warm (the season cache already holds the seasons), each of the two page reads reads aid_sources, aid_grantors
+    and aid_fund_terms once: its descriptions' names, its funds and the who-pays index share one read of each."""
+    await _development_page(season_pb)
+    season_pb.reset()
+    await _development_page(season_pb)
+    assert [season_pb.count(t) for t in WHO_PAYS_TABLES] == [2, 2, 2], _summary(season_pb)

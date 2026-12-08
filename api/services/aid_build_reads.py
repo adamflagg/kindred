@@ -14,7 +14,8 @@ general read memo: a build writes nothing (owner ruling 2026-10-16: the grant pl
 step and the warm, record_placements), so nothing it reads can go stale under it.
 
 A page read that writes nothing may open one too, for its own reads, when several of its readers read who pays (who-pays
-spec §5a): Today's read, To place's read (and its Reclassify's reads, before the write), and Money › Ledger's read. A
+spec §5a): Today's read, To place's read (and its Reclassify's reads, before the write), Money › Ledger's read, and
+Reports › Development's report and Funding sources reads (and a funder save's reads, before the write). A
 season build inside one still opens its own. Never around a write: a scope's reads are the reads before it.
 
 SAME ROWS, SAME COLUMNS. A shared read is one canonical query: the requests read is the whole record with the filter

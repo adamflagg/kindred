@@ -312,7 +312,9 @@ def _mixed_funder() -> FakeDevelopmentStore:
 
 
 async def test_a_group_only_funder_save_leaves_each_descriptions_incentive_flag() -> None:
-    """Omitting incentive keeps each description's own flag: a mixed funder is not flattened."""
+    """Omitting incentive keeps each description's own flag: a mixed funder's lines are not flattened. The row shows
+    the fund's ONE label for the season (who-pays spec §5: incentive is the fund's terms); its lines disagreeing, the
+    dual write leaves it as the season read it, need-based."""
     store = _mixed_funder()
     out = await _service(store).save_funder(
         YEAR, "regional_fund", FundingSourceIn(group="weekend_pool"), actor=DEVELOPMENT
@@ -320,7 +322,7 @@ async def test_a_group_only_funder_save_leaves_each_descriptions_incentive_flag(
     operation = _line_writes(store)
     assert all("incentive" not in (w.data or {}) for w in operation)
     assert all("implied_program_families" in (w.data or {}) for w in operation)
-    assert out.incentive is None  # still mixed
+    assert out.incentive is False  # the fund's label: a fund is never mixed within a season
 
 
 async def test_an_incentive_flag_on_the_funder_sets_every_description() -> None:
@@ -941,3 +943,112 @@ async def test_a_later_edit_to_another_line_keeps_a_past_seasons_group_out_of_th
         OLD_TERMS_STAMP,
         True,
     )
+
+
+# --- who pays: the sections, facts and counts read the rule for the season (who-pays PR 2, spec §5, §7) ------------
+
+TOWN = SourceRecord("src000000000021", "town grant", "Town Grant", "camp", False, ())  # stamped camp, paid outside
+STAFF = SourceRecord(
+    "src000000000022", "staff discount", "Staff Discount", "outside", False, ("summer",), "regional_fund"
+)
+DECLINED = replace(
+    SourceRecord("src000000000023", "gift card", "Gift Card", "outside", False, (), "community_fund_a"),
+    counts_as_aid=False,
+)
+
+
+def _who_pays() -> FakeDevelopmentStore:
+    """Every line's payer contradicts its stamped funder type: the town grant is paid by an outside fund, the staff
+    discount is the camp's own aid, the gift card is decided never aid, the mystery fund undecided."""
+    return FakeDevelopmentStore(
+        source_rows=[TOWN, STAFF, DECLINED, MYSTERY],
+        grantor_rows=[FUND_A, FUND],
+        payers={"town grant": "community_fund_a", "staff discount": "own_aid", "gift card": "not_aid"},
+        terms_rows=[_terms_record(2017, program_families=["summer"])],
+    )
+
+
+async def test_the_sections_follow_who_pays_not_the_stamped_type() -> None:
+    """A description is a funding source when an outside fund pays it in the season, the camp's own when the camp's
+    fund does, unclassified while undecided; one decided never aid is no source of any kind, so it is not listed."""
+    out = await _service(_who_pays()).funding_sources(YEAR)
+    assert [(r.kind, r.name, r.section, r.editable) for r in out.rows] == [
+        ("funder", "Community Fund A", "outside", True),
+        ("description", "Mystery Fund", "unclassified", False),
+        ("description", "Staff Discount", "camp", False),
+    ]
+    assert [d.name for d in out.rows[0].descriptions] == ["Town Grant"]
+    assert [(s.name, s.funder_type) for s in out.sources] == [("Town Grant", "outside")]
+    assert out.rows[2].descriptions[0].funder_type == "camp"
+
+
+async def test_a_description_shows_its_funds_label_and_group_for_the_season() -> None:
+    """The incentive label, the program families and so the group are the fund's terms for the season asked, not the
+    description's own fields (who-pays spec §5). Need-based with no group until 2027, incentive for Camp from 2027."""
+    store = FakeDevelopmentStore(
+        source_rows=[replace(REGIONAL, grantor_key="community_fund_a", implied_program_families=())],
+        grantor_rows=[FUND_A],
+        terms_rows=[_terms_record(2017), _terms_record(YEAR, program_families=["quest", "summer"], incentive=True)],
+    )
+    shown = {year: (await _service(store).funding_sources(year)).sources[0] for year in (YEAR - 1, YEAR)}
+    assert [(s.incentive, s.group, s.families, s.needs_group) for s in shown.values()] == [
+        (False, None, [], True),
+        (True, "camp_pool", ["quest", "summer"], False),
+    ]
+
+
+async def test_a_line_decided_never_aid_is_counted_nowhere() -> None:
+    """The sync now syncs a primary category's lines whatever their payer, so a line decided never aid sits in
+    aid_postings: no description counts it, not even one it is reclassified onto. An undecided line still counts on
+    its own (unclassified) row, as it always did, and in no fund's."""
+    store = _who_pays()
+    store.posting_rows = [
+        _posting("town grant", -200.0),
+        _posting("gift card", -75.0),
+        _posting("staff discount", -40.0, effective="gift card"),  # reclassified onto the never-aid description
+        _posting("mystery fund", -30.0),
+    ]
+    out = await _service(store).funding_sources(YEAR)
+    counted = {d.name: (d.lines, d.amount) for r in out.rows for d in r.descriptions}
+    assert counted == {"Town Grant": (1, 200.0), "Mystery Fund": (1, 30.0), "Staff Discount": (0, 0.0)}
+
+
+async def test_a_camp_side_description_is_refused_by_who_pays_not_its_stamped_type() -> None:
+    """Only an outside fund's description has a group here: the refusal reads the side of who pays it in the season
+    (its fund's terms), so a camp-paid description stamped "outside" is refused and an outside-paid one stamped
+    "camp" is saved."""
+    store = _who_pays()
+    with pytest.raises(ReportsRefusedError, match="Only an outside source"):
+        await _service(store).save_funding_source(
+            YEAR, STAFF.id, FundingSourceIn(group="weekend_pool"), actor=DEVELOPMENT
+        )
+    with pytest.raises(ReportsRefusedError, match="classif"):
+        await _service(store).save_funding_source(
+            YEAR, DECLINED.id, FundingSourceIn(group="camp_pool"), actor=DEVELOPMENT
+        )
+    assert store.operations == []
+    await _service(store).save_funding_source(YEAR, TOWN.id, FundingSourceIn(group="camp_pool"), actor=DEVELOPMENT)
+    assert [w.record_id for w in _line_writes(store)] == [TOWN.id]
+
+
+async def test_a_fund_camp_side_in_the_season_is_refused_as_a_funder() -> None:
+    """A fund whose terms put it on the camp's side in the season is not a funding source that season: refused, and
+    nothing written. The same fund, outside the season before, is saved for that season."""
+    store = FakeDevelopmentStore(
+        source_rows=[replace(REGIONAL, grantor_key="community_fund_a")],
+        grantor_rows=[FUND_A],
+        terms_rows=[
+            _terms_record(2017, program_families=["quest", "summer"], id="aftfunda0002017"),
+            _terms_record(YEAR, side="camp", id="aftfunda0002027"),
+        ],
+    )
+    with pytest.raises(ReportsRefusedError, match="outside"):
+        await _service(store).save_funder(
+            YEAR, "community_fund_a", FundingSourceIn(group="weekend_pool"), actor=DEVELOPMENT
+        )
+    assert store.operations == []
+    out = await _service(store).save_funder(
+        YEAR - 1, "community_fund_a", FundingSourceIn(incentive=True), actor=DEVELOPMENT
+    )
+    assert [w.record_id for w in _line_writes(store)] == [REGIONAL.id]
+    assert out.incentive is True
