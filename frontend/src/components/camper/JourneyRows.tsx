@@ -55,6 +55,7 @@ const VARIANTS = {
     cabin: 'text-sm',
     icon: 'h-3.5 w-3.5',
     badge: 'text-[10px]',
+    markPull: '-mt-1.5',
   },
   compact: {
     showSubtitle: false,
@@ -68,6 +69,7 @@ const VARIANTS = {
     cabin: 'text-xs',
     icon: 'h-3 w-3',
     badge: 'text-[9px]',
+    markPull: '-mt-1',
   },
 } as const
 
@@ -119,14 +121,6 @@ export function JourneyRows({ rows, variant = 'full' }: JourneyRowsProps) {
                 <span className={`text-muted-foreground min-w-0 truncate ${sz.session}`}>
                   {row.session}
                 </span>
-                {/* A session CampMinder no longer returns (OD-08): the row stays, marked. Under the name, not
-                    beside it: this column is as wide as its widest name, so a chip beside one would widen it for
-                    every row. */}
-                {row.sessionRetiredAt !== undefined && (
-                  <span className="min-w-0">
-                    <RetiredMark retiredAt={row.sessionRetiredAt} />
-                  </span>
-                )}
                 {/* Which family weekend it was — the half that tells two
                     numbered weekends apart, and the half CampMinder buries in
                     a 54-character name. Muted and one size down: it qualifies
@@ -211,6 +205,20 @@ export function JourneyRows({ rows, variant = 'full' }: JourneyRowsProps) {
                   )
                 )}
               </div>
+
+              {/* A session CampMinder no longer returns (OD-08): the row stays, marked, on a grid line of its own
+                  under the session name. NOT inside the session cell: that column is `minmax(0, max-content)`, so
+                  a full-length chip there widened it for every row and squeezed the cabin column to its icon. This
+                  cell starts at the session column and spans through the badge; an item spanning the flexible
+                  cabin track adds nothing to the session column's width. Pulled up into the row gap. */}
+              {row.sessionRetiredAt !== undefined && (
+                <div
+                  data-col="session-mark"
+                  className={`col-span-3 col-start-3 min-w-0 ${sz.markPull} ${dim}`}
+                >
+                  <RetiredMark retiredAt={row.sessionRetiredAt} />
+                </div>
+              )}
             </Fragment>
           )
         })}

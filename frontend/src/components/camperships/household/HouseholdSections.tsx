@@ -874,7 +874,7 @@ export function HistoryPanel({ page }: { page: ApiAidHouseholdPage }) {
           <div
             key={line.key}
             data-testid="history-line"
-            className={`border-border/60 flex items-baseline gap-2 border-b py-[3px] text-[12.5px] last:border-b-0${line.system === true ? 'text-muted-foreground italic' : ''}`}
+            className={`border-border/60 flex items-baseline gap-2 border-b py-[3px] text-[12.5px] last:border-b-0 ${line.system === true ? 'text-muted-foreground italic' : ''}`}
           >
             <span>
               {line.parts.map((part, i) =>

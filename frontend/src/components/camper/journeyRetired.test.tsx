@@ -18,6 +18,18 @@ const history: HistoricalRecord[] = [
   { year: 2025, sessionName: 'Session 2', sessionType: 'main', bunkName: 'B-3' },
 ]
 
+// The mark's own cell comes straight after its row's session-bearing cells, so the session it qualifies is the
+// nearest session cell before it.
+function expectMarkUnderSession(mark: HTMLElement, sessionName: RegExp) {
+  const markCell = mark.closest('[data-col="session-mark"]') as HTMLElement
+  const cells = Array.from(markCell.parentElement?.children ?? [])
+  const sessionCell = cells
+    .slice(0, cells.indexOf(markCell))
+    .reverse()
+    .find((el) => el.getAttribute('data-col') === 'session') as HTMLElement
+  expect(within(sessionCell).getByText(sessionName)).toBeInTheDocument()
+}
+
 describe('camper journey rows for a retired session (OD-08)', () => {
   it('carries the session stamp onto the row, and leaves a live row without one', () => {
     const rows = journeyRowsFromHistory(history, 2026)
@@ -32,10 +44,23 @@ describe('camper journey rows for a retired session (OD-08)', () => {
       const marks = screen.getAllByTestId('retired-mark')
       expect(marks).toHaveLength(1)
       expect(marks[0]).toHaveTextContent('No longer in CampMinder since Sep 14, 2026')
-      const cell = marks[0]?.closest('[data-col="session"]') as HTMLElement
-      expect(within(cell).getByText(/Session 3b|3b/)).toBeInTheDocument()
+      expectMarkUnderSession(marks[0] as HTMLElement, /Session 3b|3b/)
     }
   )
+
+  // The session column is `minmax(0, max-content)`: anything inside it widens it for EVERY row. A full-length chip in
+  // that cell squeezed the 1fr cabin column to its icon on every row (screenshot review of #3431). So the mark gets a
+  // grid cell of its own on the next line, starting at the session column and spanning through the badge: a spanning
+  // item that crosses the flexible cabin track adds nothing to the session column's max-content width.
+  it('keeps the mark out of the session cell, so the session column stays as wide as its names', () => {
+    render(<JourneyRows rows={journeyRowsFromHistory(history, 2026)} variant="compact" />)
+    const mark = screen.getByTestId('retired-mark')
+    expect(mark.closest('[data-col="session"]')).toBeNull()
+    const markCell = mark.closest('[data-col="session-mark"]') as HTMLElement
+    expect(markCell.className.split(' ')).toEqual(
+      expect.arrayContaining(['col-start-3', 'col-span-3', 'min-w-0'])
+    )
+  })
 
   // Prior years come from the server's journey (`session_retired_at`, mapped in `fetchCamperJourney`); they wear the
   // same mark in the same place as the current year's.
@@ -53,7 +78,6 @@ describe('camper journey rows for a retired session (OD-08)', () => {
     render(<JourneyRows rows={journeyRowsFromHistory(prior, 2026)} variant="full" />)
     const marks = screen.getAllByTestId('retired-mark')
     expect(marks).toHaveLength(1)
-    const cell = marks[0]?.closest('[data-col="session"]') as HTMLElement
-    expect(within(cell).getByText(/Session 4|4/)).toBeInTheDocument()
+    expectMarkUnderSession(marks[0] as HTMLElement, /Session 4|4/)
   })
 })

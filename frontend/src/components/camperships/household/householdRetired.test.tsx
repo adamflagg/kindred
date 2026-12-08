@@ -59,6 +59,8 @@ describe('household history: the night CampMinder stopped returning the househol
     expect(line).toHaveTextContent('Household no longer in CampMinder · Nov 3, 2026')
     expect(line).not.toHaveTextContent(/CampMinder Household/)
     expect(line.className).toMatch(/italic/)
+    // Each class must be its own token: a missing space once glued `last:border-b-0text-muted-foreground`.
+    expect(line).toHaveClass('text-muted-foreground', 'italic', 'last:border-b-0')
   })
 })
 
