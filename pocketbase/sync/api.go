@@ -1849,12 +1849,6 @@ func processQueuedSyncs(orchestrator *Orchestrator) {
 	case "phase":
 		// Run all jobs in the phase sequentially
 		phase := Phase(qs.Service)
-		// Checked again at run time: an item queued while its season was still synced can be
-		// dequeued after the Oct 15 rollover has closed it.
-		if msg := closedSeasonRunPhaseRefusal(qs.Year, phase); msg != "" {
-			slog.Error("Queued phase sync dropped", "id", qs.ID, "phase", phase, "year", qs.Year, "reason", msg)
-			break
-		}
 		jobs := phaseExecutionJobs(phase)
 		slog.Info("Queued phase sync: Running jobs",
 			"phase", phase, "year", qs.Year, "jobs", jobs, "debug", qs.Debug)
@@ -1870,6 +1864,14 @@ func processQueuedSyncs(orchestrator *Orchestrator) {
 		releasePhase, claimErr := orchestrator.claimPhaseRun(ctx)
 		if claimErr != nil {
 			slog.Error("Queued phase sync abandoned while waiting for the queues", "phase", phase, "error", claimErr)
+			break
+		}
+		// Checked again at run time, and only once the slot is held: an item queued while its
+		// season was still synced can be dequeued, or wait out the all-seasons hold, past the
+		// Oct 15 rollover that closes it.
+		if msg := runPhaseSeasonRefusal(qs.Year, phase); msg != "" {
+			releasePhase()
+			slog.Error("Queued phase sync dropped", "id", qs.ID, "phase", phase, "year", qs.Year, "reason", msg)
 			break
 		}
 
@@ -2973,16 +2975,30 @@ func runPhaseReadsCampMinder(phase Phase) bool {
 	return phase == PhaseSource || phase == PhaseExpensive
 }
 
-// closedSeasonRunPhaseRefusal is the refusal for a Run Phase that would read CampMinder for a
-// CLOSED season (isClosedSeason), or "" when the phase may run. CampMinder answers a closed
-// season with today's data, so such a run would file today's state under a past year. The
-// historical replay (the unified run with that year) is the path for a closed season.
-func closedSeasonRunPhaseRefusal(year int, phase Phase) string {
-	if !runPhaseReadsCampMinder(phase) || !isClosedSeason(year, nowFn()) {
+// runPhaseSeasonRefusal is the refusal for a Run Phase that would read CampMinder for a season
+// outside the synced pair [N, N-1], or "" when the phase may run. Only the synced seasons have
+// a client of their own (phaseSeasonInstance); any other year's CampMinder jobs would run on the
+// primary's client and file the primary's data under that year. A CLOSED season (isClosedSeason)
+// is also one CampMinder answers with today's data; its path is the historical replay (Run Sync
+// with that year). With an invalid CAMPMINDER_SEASON_ID no season can be placed, so the
+// CampMinder phases are refused for every year, naming the setting.
+func runPhaseSeasonRefusal(year int, phase Phase) string {
+	if !runPhaseReadsCampMinder(phase) {
 		return ""
 	}
-	return fmt.Sprintf("Run Phase %s reads CampMinder, which answers a closed season with today's data. "+
-		"Use the historical replay for %d instead.", phase, year)
+	seasons, err := SyncedSeasons(nowFn())
+	if err != nil {
+		return fmt.Sprintf("Run Phase can't read CampMinder until the season setting is fixed: %v", err)
+	}
+	if slices.Contains(seasons, year) {
+		return ""
+	}
+	msg := fmt.Sprintf("Run Phase reads CampMinder only for the synced seasons %d and %d; for %d it "+
+		"would file %d's data under %d.", seasons[0], seasons[1], year, seasons[0], year)
+	if year < slices.Min(seasons) {
+		msg += fmt.Sprintf(" %d is a closed season: use Run Sync for %d (the historical replay) instead.", year, year)
+	}
+	return msg
 }
 
 // handleGetPhases returns list of available sync phases with metadata
@@ -3092,7 +3108,7 @@ func handleRunPhase(e *core.RequestEvent, scheduler *Scheduler) error {
 	}
 
 	// Refused before the busy check below, so a refused phase is never queued either.
-	if msg := closedSeasonRunPhaseRefusal(year, phase); msg != "" {
+	if msg := runPhaseSeasonRefusal(year, phase); msg != "" {
 		return e.JSON(http.StatusBadRequest, map[string]any{"error": msg})
 	}
 
