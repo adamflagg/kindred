@@ -1272,13 +1272,14 @@ def _adult_reg(
     household_pb_id: str,
     household_cm_id: int,
     age: float = 68.0,
+    preferred: str = "",
 ) -> SimpleNamespace:
     """An Adult Reg attendee row, expanded the way `fetch_adult_reg_attendees` returns it."""
     person = _rec(
         cm_id=cm_id,
         first_name=first,
         last_name=last,
-        preferred_name="",
+        preferred_name=preferred,
         age=age,
         grade=None,
         household=household_pb_id,
@@ -1423,6 +1424,44 @@ class TestAdultRegOnFamilyBoard:
 
         party = roster.parties[0]
         assert [a.display_name for a in party.adults] == ["Christina Chen", "Christopher Chen"]
+        assert [a.adult_reg for a in party.adults] == [False, True]
+        assert party.party_size == 3
+
+    @pytest.mark.asyncio
+    async def test_a_full_name_slot_that_the_legal_name_contradicts_is_another_person(self) -> None:
+        # Samantha goes by "Sam", and "Sam" shortens Samuel too -- but her
+        # legal name says she is not Samuel. The "Samuel Chen" slot is a
+        # second real adult, and merging them would hide his bed.
+        repo = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_households={"hh_1": _household()},
+            fetch_attendees_for_session=[_child()],
+            fetch_family_camp_adults={"hh_1": [_adult(1, "Samuel Chen")]},
+            fetch_adult_reg_attendees=[_adult_reg(1000050, "Samantha", "Chen", "hh_1", 2000001, preferred="Sam")],
+        )
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+
+        party = roster.parties[0]
+        assert [a.display_name for a in party.adults] == ["Samuel Chen", "Sam Chen"]
+        assert [a.adult_reg for a in party.adults] == [False, True]
+        assert party.party_size == 3
+
+    @pytest.mark.asyncio
+    async def test_a_slot_typed_by_another_nickname_of_the_legal_name_still_matches(self) -> None:
+        # Legal "Robert", goes by "Bob", typed "Rob": a nickname of the legal
+        # name, so the same adult.
+        repo = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_households={"hh_1": _household()},
+            fetch_attendees_for_session=[_child()],
+            fetch_family_camp_adults={"hh_1": [_adult(1, "Olivia Johnson"), _adult(2, "Rob Chen")]},
+            fetch_adult_reg_attendees=[_adult_reg(1000050, "Robert", "Chen", "hh_1", 2000001, preferred="Bob")],
+        )
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+
+        party = roster.parties[0]
         assert [a.adult_reg for a in party.adults] == [False, True]
         assert party.party_size == 3
 
@@ -1600,6 +1639,48 @@ class TestAdultRegOnFamilyBoard:
         assert party.unit_code == "ridge-a"
         assert party.placement_person_cm_id == 1000071
         assert party.placement_household_cm_id == 0
+
+    @pytest.mark.asyncio
+    async def test_a_lone_card_never_carries_a_family_row_named_by_the_legacy_household_id(self) -> None:
+        # The grandparent's household RELATION is their own household, but
+        # the legacy `household_id` column names the grandchildren's, which is
+        # placed here. Carrying that row would make a drag of the grandparent
+        # move the whole family, and an unplace delete the family's row.
+        repo = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_units=[_unit("u1", "ridge-a", "Ridge A", sleeps=5)],
+            fetch_households={
+                "hh_1": _household(),
+                "hh_9": _household("hh_9", 2000009, "The Johnson Household"),
+            },
+            fetch_attendees_for_session=[_child()],
+            fetch_adult_reg_attendees=[_adult_reg(1000090, "Olivia", "Johnson", "hh_9", 2000001)],
+            fetch_assignments=[_placement_row(household_cm_id=2000001)],
+        )
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+
+        lone = next(p for p in roster.parties if p.grain == "person")
+        assert lone.unit_code == ""
+        assert lone.placement_household_cm_id == 0
+
+    @pytest.mark.asyncio
+    async def test_a_lone_card_carries_its_household_relation_row(self) -> None:
+        # The household card it used to be was keyed by the RELATION's
+        # household, so that is the row it keeps -- not the legacy column's.
+        repo = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_units=[_unit("u1", "ridge-a", "Ridge A", sleeps=5)],
+            fetch_households={"hh_7": _household("hh_7", 2000007, "The Garcia Family")},
+            fetch_adult_reg_attendees=[_adult_reg(1000070, "Emma", "Garcia", "hh_7", 2000099)],
+            fetch_assignments=[_placement_row(household_cm_id=2000007)],
+        )
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+
+        party = roster.parties[0]
+        assert party.unit_code == "ridge-a"
+        assert party.placement_household_cm_id == 2000007
 
     @pytest.mark.asyncio
     async def test_own_key_wins_and_names_no_other_row(self) -> None:

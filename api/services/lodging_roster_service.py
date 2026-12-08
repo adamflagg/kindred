@@ -594,22 +594,25 @@ def _name_key(name: str) -> str:
 
 def _slot_is_nickname_of(slot: PartyAdult, person: Any) -> bool:
     """The typed slot is this person under a nickname: the SAME last name, and
-    a first name that is the person's preferred or legal first name's
-    nickname, or the other way round ("Sam Chen" for Samuel Chen).
+    a first name that is the person's legal first name's nickname, or the
+    other way round ("Sam Chen" for Samuel Chen).
 
     `is_nickname_of` reads only directed nickname pairs, so two full names
     that merely share a short form (Christopher, Christina) never match.
+
+    The LEGAL first name decides, and the preferred one only stands in when
+    there is no legal one. A preferred name is usually itself a short form,
+    so matching against it would let it bridge two full names: Samantha who
+    goes by "Sam" would take a "Samuel Chen" slot, merging two real people.
+    A preferred name typed exactly is still matched, by the exact pass.
     """
     last = _name_key(_s(person, "last_name"))
     typed = _name_key(slot.display_name)
     if not last or not typed.endswith(f" {last}"):
         return False
     typed_first = typed[: -len(last) - 1].strip()
-    return any(
-        is_nickname_of(typed_first, first)
-        for first in (_s(person, "preferred_name"), _s(person, "first_name"))
-        if first.strip()
-    )
+    first = _s(person, "first_name").strip() or _s(person, "preferred_name").strip()
+    return bool(first) and is_nickname_of(typed_first, first)
 
 
 def _match_adult_reg_slots(slots: list[PartyAdult], people: list[tuple[Any, int]]) -> dict[int, PartyAdult]:
@@ -4150,16 +4153,26 @@ class LodgingRosterService:
                 )
             )
 
+        family_household_cm_ids = {party.household_cm_id for party in party_by_household_pb_id.values()}
         for person, person_cm_id in singles:
             household_cm_id = _i(person, "household_id")
             placement = placement_by_person.get(person_cm_id)
             carried_from_household = 0
-            if placement is None and household_cm_id > 0 and household_cm_id in placement_by_household:
-                # Placed as a household card before a member cancelled. Never a
-                # family's row: a household with a family card here would have
-                # joined it, not become an own card.
-                carried_from_household = household_cm_id
-                placement = placement_by_household[household_cm_id]
+            # Placed as a household card before a member cancelled. That card
+            # was keyed by the household RELATION's cm_id (the grouping above),
+            # never the legacy `household_id` column: the two can differ, and
+            # the column may name a family placed here, whose row a drag of
+            # this card would then move. A family's row is never carried.
+            relation = households.get(_s(person, "household"))
+            relation_cm_id = _i(relation, "cm_id") if relation is not None else 0
+            if (
+                placement is None
+                and relation_cm_id > 0
+                and relation_cm_id not in family_household_cm_ids
+                and relation_cm_id in placement_by_household
+            ):
+                carried_from_household = relation_cm_id
+                placement = placement_by_household[relation_cm_id]
             if placement is None:
                 placement = _NO_PLACEMENT
             own.append(
