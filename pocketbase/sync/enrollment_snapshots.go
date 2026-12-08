@@ -117,9 +117,10 @@ func (s *EnrollmentSnapshotsSync) Sync(ctx context.Context) error {
 	now := time.Now().UTC()
 	snapshotDateStr := now.Format("2006-01-02 15:04:05.000Z")
 
-	// Fetch all sessions for the year
-	sessionFilter := fmt.Sprintf(
-		"year = %d && (session_type = 'main' || session_type = 'embedded' || session_type = 'ag')", year)
+	// Fetch all live sessions for the year. A retired session (OD-08) is kept only because
+	// something references it; a nightly zero snapshot would draw a live line for it.
+	sessionFilter := liveRowsFilter(fmt.Sprintf(
+		"year = %d && (session_type = 'main' || session_type = 'embedded' || session_type = 'ag')", year))
 	sessions, err := s.App.FindRecordsByFilter("camp_sessions", sessionFilter, "", 0, 0)
 	if err != nil {
 		return fmt.Errorf("loading sessions: %w", err)

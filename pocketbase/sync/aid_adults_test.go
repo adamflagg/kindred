@@ -33,6 +33,7 @@ func aidAdultsTestApp(t *testing.T) core.App {
 		households.Fields.Add(&core.TextField{Name: name})
 	}
 	households.Fields.Add(&core.JSONField{Name: "aid_adults", MaxSize: 20000, Hidden: true})
+	households.Fields.Add(&core.DateField{Name: retiredAtField}) // migration 1500000259
 	if err := app.Save(households); err != nil {
 		t.Fatalf("save households: %v", err)
 	}
@@ -225,6 +226,29 @@ func TestSyncAidAdults_RewritesEachRunAndClearsHouseholdsThatLeave(t *testing.T)
 	// 9410001 replaced and 9410003 cleared; 9410002 already held its adults, so it is not saved.
 	if stats.Updated != 2 {
 		t.Errorf("updated = %d, want 2", stats.Updated)
+	}
+}
+
+// OD-08: a retired household drops out of the aid cohort because CampMinder no longer returns
+// it. The adults Kindred last read for it stay on the record, which keeps every link.
+func TestSyncAidAdults_KeepsARetiredHouseholdsAdults(t *testing.T) {
+	t.Parallel()
+	app := aidAdultsTestApp(t)
+	held := []aidAdult{{CMID: 9400199, First: "Emma", Last: "Johnson", Role: 1, IsGuardian: true}}
+	aidAdultsHousehold(t, app, 9410009, held)
+	gone := findByCMID(t, app, "households", 9410009, aidAdultsYear)
+	gone.Set(retiredAtField, "2026-11-30 00:00:00.000Z")
+	if err := app.Save(gone); err != nil {
+		t.Fatalf("retire household: %v", err)
+	}
+	relatives, households, fetch := seedAidAdultsCohort(t, app)
+
+	s := NewPersonsSync(app, nil)
+	if _, err := s.syncAidAdults(aidAdultsYear, relatives, households, fetch.fetch); err != nil {
+		t.Fatalf("syncAidAdults: %v", err)
+	}
+	if got := householdAidAdults(t, app, 9410009); !slices.Equal(got, held) {
+		t.Errorf("retired household aid_adults = %+v, want kept %+v", got, held)
 	}
 }
 

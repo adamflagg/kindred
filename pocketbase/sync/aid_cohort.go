@@ -61,7 +61,8 @@ func loadAidCohort(app core.App, year int) (aidCohort, error) {
 		}
 	}
 
-	yearFilter := fmt.Sprintf("year = %d", year)
+	// Live rows only (OD-08): a retired household or person is not asked of CampMinder again.
+	yearFilter := liveRowsFilter(fmt.Sprintf("year = %d", year))
 	households, err := app.FindRecordsByFilter("households", yearFilter, "", 0, 0)
 	if err != nil {
 		return aidCohort{}, fmt.Errorf("aid cohort: reading households: %w", err)

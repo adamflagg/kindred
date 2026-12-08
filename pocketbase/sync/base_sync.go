@@ -493,6 +493,34 @@ func (b *BaseSyncService) deleteOrphans(
 	return nil
 }
 
+// withoutRetiredCMIDs drops the CampMinder ids of a season's retired rows (OD-08) from a list
+// that drives per-record CampMinder calls. CampMinder no longer returns a retired record, so
+// asking for it only logs an error, or lets an orphan sweep delete what Kindred kept.
+func withoutRetiredCMIDs(app core.App, collection string, year int, ids []int) ([]int, error) {
+	if len(ids) == 0 {
+		return ids, nil
+	}
+	rows, err := app.FindRecordsByFilter(collection,
+		fmt.Sprintf("year = %d && %s != ''", year, retiredAtField), "", 0, 0)
+	if err != nil {
+		return nil, fmt.Errorf("reading retired %s: %w", collection, err)
+	}
+	if len(rows) == 0 {
+		return ids, nil
+	}
+	retired := make(map[int]bool, len(rows))
+	for _, r := range rows {
+		retired[r.GetInt("cm_id")] = true
+	}
+	out := make([]int, 0, len(ids))
+	for _, id := range ids {
+		if !retired[id] {
+			out = append(out, id)
+		}
+	}
+	return out, nil
+}
+
 // liveRowsFilter narrows a sweep's filter to rows not yet retired. It stays parameter-free, as
 // collectOrphans requires.
 func liveRowsFilter(filter string) string {
