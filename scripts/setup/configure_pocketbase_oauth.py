@@ -192,7 +192,7 @@ def configure_oauth2(token: str, endpoints: dict[str, str]) -> bool:
                 "clientSecret": OIDC_CLIENT_SECRET,
                 "authURL": endpoints["auth_url"],
                 "tokenURL": endpoints["token_url"],
-                "userURL": endpoints["userinfo_url"],
+                "userInfoURL": endpoints["userinfo_url"],
                 "pkce": True,
                 "enabled": True,
                 "scopes": ["openid", "email", "profile", "groups"],
