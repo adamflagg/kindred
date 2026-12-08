@@ -6,6 +6,7 @@ import { pb } from '../../lib/pocketbase'
 import { useYear } from '../../hooks/useCurrentYear'
 import { queryKeys, syncDataOptions } from '../../utils/queryKeys'
 import { SOURCE_FIELD_OPTIONS } from '../../utils/sourceFieldLabels'
+import { liveOnly } from '../../utils/retired'
 
 export interface ProcessRequestOptionsState {
   session: string
@@ -78,7 +79,9 @@ export default function ProcessRequestOptions({
     ]
 
     if (sessions) {
-      for (const s of sessions) {
+      // A session CampMinder no longer returns is not offered (PERSON-RETIRE, OD-08 "the mix"). Filtered here, not
+      // in the read: its cache key (queryKeys.sessions) is shared with Post-check's URL resolver.
+      for (const s of liveOnly(sessions)) {
         options.push({ value: String(s.cm_id), label: s.name })
       }
     }

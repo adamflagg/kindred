@@ -23,6 +23,7 @@ import { useMetricsSessions } from '../hooks/useMetricsSessions'
 import { metricsFilter } from '../hooks/useMetrics'
 import { useSessionNameByCmId } from '../hooks/useSessionNameByCmId'
 import { matchSessionInYear } from '../utils/resolveSessionForYear'
+import { liveOnly } from '../utils/retired'
 import { MetricsSessionContext, type MetricsSessionContextType } from '../hooks/useMetricsSession'
 import {
   sortSessionsByDate,
@@ -191,22 +192,27 @@ export function MetricsSessionProvider({ children }: { children: ReactNode }) {
     return activeSessionTypes.join(',')
   }, [activeSessionTypes])
 
+  // The picker's groups: what staff CHOOSE from, so a session CampMinder no longer returns is not offered
+  // (PERSON-RETIRE, OD-08 "the mix"). `sessions` keeps it, so a ?session= link still names it and the stale-link
+  // mapping above still finds it.
+  const offeredSessions = useMemo(() => liveOnly(sessions), [sessions])
+
   // Split sessions into camp (main/embedded only), quest, and teen groups
   const campSessions = useMemo(() => {
-    return sortSessionsByDate(sessions.filter(isMainOrEmbedded))
-  }, [sessions])
+    return sortSessionsByDate(offeredSessions.filter(isMainOrEmbedded))
+  }, [offeredSessions])
 
   const questSessions = useMemo(() => {
-    return sortSessionsByDate(sessions.filter(isQuestSession))
-  }, [sessions])
+    return sortSessionsByDate(offeredSessions.filter(isQuestSession))
+  }, [offeredSessions])
 
   const teenSessions = useMemo(() => {
     return sortSessionsByDate(
-      sessions.filter((s) =>
+      offeredSessions.filter((s) =>
         TEEN_PROGRAM_TYPES.includes(s.session_type as (typeof TEEN_PROGRAM_TYPES)[number])
       )
     )
-  }, [sessions])
+  }, [offeredSessions])
 
   const hasScit = useMemo(() => teenSessions.some((s) => s.session_type === 'scit'), [teenSessions])
   const hasTli = useMemo(() => teenSessions.some((s) => s.session_type === 'tli'), [teenSessions])

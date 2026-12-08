@@ -23,7 +23,9 @@ export function useAdminSessions(year: number) {
     queryFn: async () => {
       const typeFilter = ADMIN_SESSION_TYPES.map((t) => `session_type = "${t}"`).join(' || ')
       const sessions = await pb.collection('camp_sessions').getFullList({
-        filter: `year = ${year} && (${typeFilter})`,
+        // The Admin session table offers sessions to configure: one CampMinder no longer returns is hidden
+        // (PERSON-RETIRE, OD-08 "the mix"; utils/retired.ts).
+        filter: `year = ${year} && (${typeFilter}) && retired_at = ""`,
         sort: 'start_date',
       })
       const summerWindow = getSummerWindow(sessions)

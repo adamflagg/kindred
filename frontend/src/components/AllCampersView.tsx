@@ -36,6 +36,7 @@ import {
   FILTER_QUESTS,
   FILTER_TEENS,
 } from '../utils/allCampersUtils'
+import { liveOnly } from '../utils/retired'
 import { mergeMultiSessionCampers } from '../utils/mergeMultiSessionCampers'
 import type { MergedCamper } from '../utils/mergeMultiSessionCampers'
 import type { Camper, Session } from '../types/app-types'
@@ -228,6 +229,13 @@ export default function AllCampersView() {
   )
 
   const teenSessions = useMemo(() => dropdownSessions.filter(isTeenProgram), [dropdownSessions])
+
+  // The dropdown's own session options: a session CampMinder no longer returns is not offered (PERSON-RETIRE,
+  // OD-08 "the mix": hidden where staff choose). Scoping and counts keep it, so a camper still enrolled in it stays
+  // on the roster.
+  const offeredCampSessions = useMemo(() => liveOnly(campSessions), [campSessions])
+  const offeredTeenSessions = useMemo(() => liveOnly(teenSessions), [teenSessions])
+  const offeredQuestSessions = useMemo(() => liveOnly(questSessions), [questSessions])
 
   // PocketBase session IDs in scope: every window-gated dropdown session plus
   // its relationship-grouped children (AG sessions under their parent main).
@@ -456,7 +464,7 @@ export default function AllCampersView() {
                   </ListboxOption>
 
                   {/* Camp sessions */}
-                  {campSessions.length > 0 && (
+                  {offeredCampSessions.length > 0 && (
                     <div role="group" aria-labelledby="campers-camp-sessions-group-label">
                       <div className="border-border my-1 border-t" />
                       <div
@@ -465,7 +473,7 @@ export default function AllCampersView() {
                       >
                         Camp Sessions
                       </div>
-                      {campSessions.map((session) => (
+                      {offeredCampSessions.map((session) => (
                         <ListboxOption
                           key={session.id}
                           value={session.id}
@@ -478,7 +486,7 @@ export default function AllCampersView() {
                   )}
 
                   {/* Teen Programs */}
-                  {teenSessions.length > 0 && (
+                  {offeredTeenSessions.length > 0 && (
                     <div role="group" aria-labelledby="campers-teen-programs-group-label">
                       <div className="border-border my-1 border-t" />
                       <div
@@ -487,7 +495,7 @@ export default function AllCampersView() {
                       >
                         Teen Programs
                       </div>
-                      {teenSessions.map((session) => (
+                      {offeredTeenSessions.map((session) => (
                         <ListboxOption
                           key={session.id}
                           value={session.id}
@@ -500,7 +508,7 @@ export default function AllCampersView() {
                   )}
 
                   {/* Quests */}
-                  {questSessions.length > 0 && (
+                  {offeredQuestSessions.length > 0 && (
                     <div role="group" aria-labelledby="campers-quests-group-label">
                       <div className="border-border my-1 border-t" />
                       <div
@@ -509,7 +517,7 @@ export default function AllCampersView() {
                       >
                         Quests
                       </div>
-                      {questSessions.map((session) => (
+                      {offeredQuestSessions.map((session) => (
                         <ListboxOption
                           key={session.id}
                           value={session.id}

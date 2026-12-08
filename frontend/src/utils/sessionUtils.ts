@@ -4,6 +4,7 @@
 
 import type { Session } from '../types/app-types'
 import { isMainOrEmbedded, isQuestSession } from './sessionTypePredicates'
+import { isRetired } from './retired'
 
 // Map session names to friendly URL segments
 const SESSION_NAME_TO_URL: Record<string, string> = {
@@ -116,12 +117,14 @@ export function sortSessionsByDate<T extends { name: string; start_date: string 
 }
 
 /**
- * Filter sessions to main and embedded types only
+ * The sessions the board's session switcher offers: main and embedded, and not one CampMinder no longer returns
+ * (PERSON-RETIRE, OD-08 "the mix": hidden where staff choose). URL resolution reads the unfiltered list, so a link
+ * to a retired session still opens it.
  */
-export function filterSelectableSessions<T extends { session_type?: string | null }>(
-  sessions: T[]
-): T[] {
-  return sessions.filter(isMainOrEmbedded)
+export function filterSelectableSessions<
+  T extends { session_type?: string | null; retired_at?: string | null | undefined },
+>(sessions: T[]): T[] {
+  return sessions.filter((s) => isMainOrEmbedded(s) && !isRetired(s.retired_at))
 }
 
 /**

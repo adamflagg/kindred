@@ -63,6 +63,7 @@ import {
   isNote,
   isRulesSection,
   keyLabel,
+  offeredSessionIds,
   rulesVocabulary,
   sectionIssues,
   stampOf,
@@ -148,7 +149,8 @@ function useSessionNames() {
 function editContext(
   document: ApiAidRulesDraft['document'],
   sessionNames: ReadonlyMap<number, string> | undefined,
-  vocabulary: Pick<RulesVocabulary, 'programs' | 'pools'>
+  vocabulary: Pick<RulesVocabulary, 'programs' | 'pools'>,
+  retiredSessions: ReadonlySet<number>
 ): EditContext {
   const programs = Object.entries(document.programs as Record<string, ApiAidProgramProfile>)
   const claims = (program: ApiAidProgramProfile): number[] =>
@@ -167,9 +169,14 @@ function editContext(
         label: pool.label,
       })
     ),
-    // The season's sessions in the Camperships order (the names map iterates that way), then any id only a program claims.
+    // The season's sessions in the Camperships order (the names map iterates that way), less any CampMinder no longer
+    // returns that no program lists (OD-08), then any id only a program claims.
     sessions: [
-      ...(sessionNames?.keys() ?? []),
+      ...offeredSessionIds(
+        sessionNames?.keys() ?? [],
+        retiredSessions,
+        new Set(programs.flatMap(([, program]) => claims(program)))
+      ),
       ...[...ids].filter((id) => !sessionNames?.has(id)).sort((a, b) => a - b),
     ].map((id) => ({ id, name: sessionNames?.get(id) ?? `Session ${String(id)}` })),
     // Open to aid, with a class (the mock's OFFSETTABLE); a program already offset stays offered so it can be unchecked.
@@ -328,6 +335,10 @@ function ChaptersBody({
   // Programs and costs' two reads live here, beside the names, so the card and its editor take them as props.
   const catalog = useAidSessionCatalog(year)
   const catalogError = useAidSessionCatalogError(year)
+  // Sessions CampMinder no longer returns (OD-08): the Rules editor stops offering them to a program.
+  const retiredSessions: ReadonlySet<number> = new Set(
+    (catalog ?? []).filter((s) => s.retired === true).map((s) => s.cmId)
+  )
   const cancelled = useLodgingCancelledSessions(year)
   const [params, setSearchParams] = useSearchParams()
   const [inView, setInView] = useState<number | null>(null)
@@ -516,7 +527,7 @@ function ChaptersBody({
         section={section}
         draft={draft}
         names={{ ...names, section }}
-        context={editContext(draft.document, sessions, names)}
+        context={editContext(draft.document, sessions, names, retiredSessions)}
         renderBody={({ content, control, cell }) =>
           isGridPart(section) ? (
             gridBody(section, content, cell)

@@ -139,4 +139,17 @@ describe('useSessionList', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
     expect(result.current.data?.[0]?.attendee_count).toBe(0)
   })
+
+  // PERSON-RETIRE (OD-08 "the mix"): this list only offers sessions to pick (solver debug, Pre-validate), so a
+  // session CampMinder no longer returns is hidden at the read.
+  it('hides a session CampMinder no longer returns (retired_at stamped)', async () => {
+    const sessionsGetFullList = vi.fn().mockResolvedValue([])
+    mockCollection.mockImplementation((name: string) => ({
+      getFullList: name === 'camp_sessions' ? sessionsGetFullList : vi.fn().mockResolvedValue([]),
+    }))
+    const { result } = renderHook(() => useSessionList(), { wrapper: createWrapper() })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    const callArg = sessionsGetFullList.mock.calls[0]?.[0] as { filter?: string } | undefined
+    expect(callArg?.filter).toContain('retired_at = ""')
+  })
 })

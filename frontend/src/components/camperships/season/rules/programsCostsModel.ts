@@ -195,8 +195,12 @@ export function cardView(
           : null,
     }
   }
-  const rows = sessions.filter((s) => !isAgChild(s, byId)).map(rowOf)
-  const ags = sessions.filter((s) => isAgChild(s, byId))
+  // A session CampMinder no longer returns is not laid out (PERSON-RETIRE, OD-08 "the mix": hidden where finance
+  // chooses a group and price); what the rules say about it stays in the document. `byId` keeps it, so the AG
+  // session of a retired parent is still known as an AG child, and is left out with its parent.
+  const offered = sessions.filter((s) => s.retired !== true)
+  const rows = offered.filter((s) => !isAgChild(s, byId)).map(rowOf)
+  const ags = offered.filter((s) => isAgChild(s, byId))
   const view: CardGroup[] = groups.map((g) => {
     const mine = rows.filter((r) => r.group === g.pool)
     const running = mine.filter((r) => !r.notRunning)

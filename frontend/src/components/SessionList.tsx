@@ -455,7 +455,9 @@ export default function SessionList() {
     queryKey: ['sessions', currentYear],
     queryFn: async () => {
       const results = await pb.collection('camp_sessions').getFullList<CampSessionsResponse>({
-        filter: `(session_type = "main" || session_type = "embedded") && year = ${currentYear}`,
+        // A session CampMinder no longer returns is not listed (PERSON-RETIRE, OD-08 "the mix": this page is where
+        // staff choose a session). Each card's AG children below stay unfiltered: they are counts, not choices.
+        filter: `(session_type = "main" || session_type = "embedded") && year = ${currentYear} && retired_at = ""`,
         sort: 'start_date,cm_id',
       })
       return results

@@ -32,7 +32,9 @@ function useSummerSessions(year: number) {
     queryFn: async () => {
       const typeFilter = SUMMER_CAMP_TYPES.map((t) => `session_type = "${t}"`).join(' || ')
       return await pb.collection('camp_sessions').getFullList({
-        filter: `year = ${year} && (${typeFilter})`,
+        // Live sessions only: populating chooses which sessions to copy from and into, and one CampMinder no
+        // longer returns is left out (PERSON-RETIRE, OD-08 "the mix").
+        filter: `year = ${year} && (${typeFilter}) && retired_at = ""`,
         sort: 'start_date',
       })
     },

@@ -4,6 +4,7 @@ import { useAuth } from '../../contexts/AuthContext'
 import { pb } from '../../lib/pocketbase'
 import { aidRetry } from '../../services/camperships/aidRetry'
 import { queryKeys } from '../../utils/queryKeys'
+import { isRetired } from '../../utils/retired'
 
 export interface CatalogSession {
   readonly cmId: number
@@ -13,6 +14,12 @@ export interface CatalogSession {
   readonly sortOrder: number
   readonly type: string
   readonly parentId: number
+  /**
+   * True for a session CampMinder no longer returns (PERSON-RETIRE, OD-08 "the mix"); absent while it is live.
+   * Kept in the catalog so the Rules editor still names a session a program already lists; Programs and costs
+   * (`cardView`) and the editor's session picks (`offeredSessionIds`) leave it out.
+   */
+  readonly retired?: true
 }
 
 interface Row {
@@ -23,6 +30,7 @@ interface Row {
   sort_order: number | null
   session_type: string
   parent_id: number | null
+  retired_at?: string | null
 }
 
 function useCatalogQuery(year: number) {
@@ -32,7 +40,7 @@ function useCatalogQuery(year: number) {
     queryFn: async () => {
       const rows = await pb.collection('camp_sessions').getFullList<Row>({
         filter: `year = ${String(year)}`,
-        fields: 'cm_id,name,start_date,end_date,sort_order,session_type,parent_id',
+        fields: 'cm_id,name,start_date,end_date,sort_order,session_type,parent_id,retired_at',
         sort: 'start_date,sort_order,cm_id',
       })
       return rows.map((r): CatalogSession => ({
@@ -43,6 +51,7 @@ function useCatalogQuery(year: number) {
         sortOrder: r.sort_order ?? 0,
         type: r.session_type,
         parentId: r.parent_id ?? 0,
+        ...(isRetired(r.retired_at) ? { retired: true as const } : {}),
       }))
     },
     // Keyed under a prefix other surfaces share, so it misses the financial-aid retry default

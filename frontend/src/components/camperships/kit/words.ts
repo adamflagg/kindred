@@ -1,3 +1,5 @@
+import { retiredSinceDate } from '../../../utils/retired'
+
 /** A pill's words in sentence case: the first letter capitalised, the rest left as the source wrote it. */
 export const sentenceCase = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
 
@@ -26,3 +28,14 @@ export const FORM_SOURCE_WORDS: Readonly<Record<FormSource, string>> = {
 /** CLOSED-SEASONS-DONE (CSD-4): the "Closed N" chip's title (ClosedChip). */
 export const CLOSED_CHIP_TITLE =
   'Closed: this season is closed. Its requests show as they stood, and nothing in it needs doing.'
+
+/** PERSON-RETIRE (OD-08): what a page says in place of its "View in CampMinder" link once the record is gone. */
+export const NOT_IN_CAMPMINDER = 'Not in CampMinder'
+
+/**
+ * `RetiredMark`'s words, "No longer in CampMinder since Nov 3, 2026": the approved mock's wording, which spells
+ * CampMinder out in the chip (owner, retire-looks "Mark = Chip").
+ */
+export function retiredMarkWords(retiredAt: string): string {
+  return `No longer in CampMinder since ${retiredSinceDate(retiredAt)}`
+}

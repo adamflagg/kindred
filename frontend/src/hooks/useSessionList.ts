@@ -27,6 +27,8 @@ export interface SessionListItem {
 // embedded sessions, sorted by start_date then cm_id. AG sessions roll up into
 // their parent main session at solve time (the solver fetches the parent and
 // pulls its AG children via parent_id), so AG entries don't need their own row.
+// It only offers sessions to pick (solver debug, Pre-validate), so a session CampMinder no longer returns is
+// hidden at the read (PERSON-RETIRE, OD-08 "the mix"; utils/retired.ts).
 export function useSessionList() {
   const year = useYear()
   return useQuery<SessionListItem[]>({
@@ -34,7 +36,7 @@ export function useSessionList() {
     queryFn: async () => {
       const [sessions, attendees] = await Promise.all([
         pb.collection('camp_sessions').getFullList({
-          filter: `year = ${year} && (session_type = "main" || session_type = "embedded")`,
+          filter: `year = ${year} && (session_type = "main" || session_type = "embedded") && retired_at = ""`,
           sort: 'start_date,cm_id',
         }),
         pb.collection('attendees').getFullList({

@@ -5,6 +5,7 @@
  */
 
 import { isMainOrEmbedded, isAgSession } from './sessionTypePredicates'
+import { isRetired } from './retired'
 
 /**
  * Session with type information for debug parser
@@ -15,15 +16,17 @@ export interface DebugSession {
   name: string
   session_type?: string
   parent_id?: number | null
+  retired_at?: string | null
 }
 
 /**
  * Get sessions for the dropdown in debug parser
  * - Includes: main, embedded sessions
- * - Excludes: AG (grouped with parent)
+ * - Excludes: AG (grouped with parent), and a session CampMinder no longer returns (PERSON-RETIRE, OD-08 "the
+ *   mix": hidden where staff choose; `buildAgSessionCmIdMap` keeps it as a lookup)
  */
 export function getDebugDropdownSessions(sessions: DebugSession[]): DebugSession[] {
-  return sessions.filter(isMainOrEmbedded)
+  return sessions.filter((s) => isMainOrEmbedded(s) && !isRetired(s.retired_at))
 }
 
 /**
