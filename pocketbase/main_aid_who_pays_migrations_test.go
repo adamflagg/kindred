@@ -98,7 +98,7 @@ func TestAidWhoPaysMigrationStopsWhenAFundsLinesDisagreeOnFamilies(t *testing.T)
 	t.Parallel()
 	up := readAidMigrationUp(t, aidWhoPaysMigration(t))
 	for _, want := range []string{
-		`const familySet = families.slice().sort().join(",")`,
+		`const familySet = Array.from(new Set(families)).sort().join(",")`,
 		`if (families.length > 0) {`,
 		`vote.familySets[familySet] = true`,
 		`if (Object.keys(vote.familySets).length > 1) {`,
@@ -196,8 +196,9 @@ func TestAidWhoPaysMigrationNamesNoFunder(t *testing.T) {
 			t.Errorf("missing %s", want)
 		}
 	}
+	lowered := strings.ToLower(file)
 	for _, word := range aidWhoPaysFunderWords(t) {
-		if regexp.MustCompile(`\b` + regexp.QuoteMeta(word) + `\b`).MatchString(file) {
+		if regexp.MustCompile(`\b` + regexp.QuoteMeta(strings.ToLower(word)) + `\b`).MatchString(lowered) {
 			// The word itself is private, so the failure names only its length.
 			t.Errorf("the migration contains a word from a funding source's name (%d letters)", len(word))
 		}

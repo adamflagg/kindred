@@ -64,6 +64,10 @@ def build_db(path: Path, *, break_it: str = "") -> Path:
         con.execute("DELETE FROM aid_fund_terms WHERE fund_key = 'community_fund_a'")
     if break_it == "decided":
         con.execute("UPDATE aid_sources SET decided_at = '' WHERE description_key = 'unk'")
+    if break_it == "repeated_family":
+        con.execute(
+            'UPDATE aid_sources SET implied_program_families = \'["beta","alpha","beta"]\' WHERE description_key = \'fund_a_other\''
+        )
     if break_it == "stop":
         con.execute("UPDATE aid_sources SET grantor_key = '' WHERE description_key = 'fund_a_line'")
     con.commit()
@@ -78,6 +82,11 @@ def test_clean_db_has_no_mismatches(tmp_path: Path) -> None:
 @pytest.mark.parametrize("kind", ["payer", "terms", "missing_terms", "decided", "stop"])
 def test_each_kind_of_drift_is_reported(tmp_path: Path, kind: str) -> None:
     assert check_db(build_db(tmp_path / "a.db", break_it=kind))
+
+
+def test_repeated_family_in_one_line_is_not_a_disagreement(tmp_path: Path) -> None:
+    # One line lists a family twice, another once: the same set, so the fund is not stopped.
+    assert check_db(build_db(tmp_path / "a.db", break_it="repeated_family")) == []
 
 
 def test_main_exit_codes_and_wording(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

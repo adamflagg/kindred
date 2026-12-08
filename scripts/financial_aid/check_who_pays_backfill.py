@@ -88,7 +88,7 @@ def expected_who_pays(
             )
             vote["families"].update(families)
             if families:
-                vote["sets"].add(",".join(sorted(families)))
+                vote["sets"].add(",".join(sorted(set(families))))
             vote["incentive"].add(_bool(row["incentive"]))
             question = FORM_QUESTION_BY_FAMILY.get(row["source_family"] or "")
             if question:

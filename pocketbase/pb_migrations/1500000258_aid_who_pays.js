@@ -120,7 +120,7 @@ function decideWhoPays(sourceRows, grantorRows) {
           vote.families[family] = true
         }
         if (families.length > 0) {
-          const familySet = families.slice().sort().join(",")
+          const familySet = Array.from(new Set(families)).sort().join(",")
           vote.familySets[familySet] = true
         }
         vote.incentive[String(row.getBool("incentive"))] = true
