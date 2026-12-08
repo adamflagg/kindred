@@ -33,8 +33,9 @@ class JotformFormRow(BaseModel):
 
     session_cm_id: int
     session_name: str
-    # `adult` or `family_adult`: an Adult Reg session has no weekend board, so
-    # the tab reviews its filings in place rather than on a Requests tab.
+    # `adult` or `family_adult`: an Adult Reg session has no weekend board of its
+    # own (its adults sit on the paired Family Camp board), so the tab reviews
+    # its filings in place rather than on a Requests tab.
     session_type: str = ""
     form_id: str = ""
     # The title in Jotform, read by the pull: shown so a wrong year's form is noticed.

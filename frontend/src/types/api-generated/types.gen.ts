@@ -12009,6 +12009,10 @@ export type PartyAdult = {
    * Age
    */
   age?: number | null
+  /**
+   * Adult Reg
+   */
+  adult_reg?: boolean
 }
 
 /**
@@ -16535,6 +16539,10 @@ export type RosterParty = {
    */
   person_cm_id?: number
   /**
+   * Adult Reg
+   */
+  adult_reg?: boolean
+  /**
    * Display Name
    */
   display_name?: string
@@ -18360,7 +18368,7 @@ export type ShareRequestSummary = {
   /**
    * Eligibility
    */
-  eligibility?: 'open' | 'named' | 'declined' | 'unknown'
+  eligibility?: 'open' | 'named' | 'declined' | 'unknown' | 'not_asked'
   /**
    * Eligibility Source
    */

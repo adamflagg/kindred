@@ -68,8 +68,11 @@ independently.
     Jotform beside the adult weekends (`JOTFORM_SESSION_TYPES`, `api/services/jotform_repository.py`), and its filings
     are matched against that session's registrations as an adult weekend's are. With no weekend board to hold a Requests
     tab, its queue is reviewed on the Jotform tab itself. A regular `family` weekend takes no Jotform.
-  - **Not yet on the weekend board**: no cards, no household linking, no cabin attribution. That arrives with the 2027
-    Family Camp lodging work. It stays off the adult board, the weekend list and summer metrics.
+  - **Shares its paired weekend's lodging board** (owner ruling 2026-10-14, OD-52): Adult Reg has no board of its own,
+    but its enrolled adults appear on the Family Camp board the session's `parent_id` names. An adult whose household has
+    people at the weekend joins that family's card (and counts as a bed); anyone else gets an own card, flagged
+    `adult_reg`, with sharing "not asked". Read by `LodgingRepository.fetch_adult_reg_attendees`. Adult Reg stays out of
+    the adult board, the weekend list and summer metrics.
 
 ## Frontend AG Detection Best Practices
 - Use `session.session_type === 'ag'` to detect AG sessions (not name string matching)
