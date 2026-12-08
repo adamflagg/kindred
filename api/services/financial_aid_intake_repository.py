@@ -88,6 +88,7 @@ from api.services.financial_aid_rules_service import AidRulesRepository, Financi
 from api.services.pb_precise_datetime import aid_collection
 from api.services.pb_read import pb_read
 from api.utils.pb_filters import pb_escape
+from api.utils.retired import LIVE_FILTER
 from bunking.financial_aid.change_log import AidOperationResult, AidWrite, commit_aid_writes
 from bunking.financial_aid.rules.schema import AidRules, SectionName
 
@@ -548,7 +549,7 @@ class FinancialAidIntakeRepository:
         rows = await self._page(
             ATTENDEES,
             {
-                "filter": f"year = {year} && ({_REGISTERED_FILTER})",
+                "filter": f"year = {year} && ({_REGISTERED_FILTER}) && {LIVE_FILTER}",
                 "expand": "person,session",
                 "fields": "id,person_id,status_id,expand.person.household_id,expand.session.cm_id",
                 "sort": STABLE_SORT,
@@ -593,7 +594,7 @@ class FinancialAidIntakeRepository:
         rows = await self._page(
             ATTENDEES,
             {
-                "filter": f"year = {int(year)}",
+                "filter": f"year = {int(year)} && {LIVE_FILTER}",
                 "expand": "person,session",
                 "fields": "id,person_id,status_id,effective_date,enrollment_date,"
                 "expand.person.household_id,expand.session.cm_id",

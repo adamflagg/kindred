@@ -104,6 +104,7 @@ from api.services.lodging_rules import (
 )
 from api.services.person_housing_rules import ADULT_WEEKEND_CABIN_FIELD_CM_IDS, LIVE_HOUSING_FROM_YEAR
 from api.utils.pb_filters import pb_escape
+from api.utils.retired import LIVE_FILTER
 from api.utils.session_metrics import CAMPER_JOURNEY_SESSION_TYPES, SUMMER_TEEN_TYPES
 from bunking.logging_config import get_logger
 
@@ -329,6 +330,10 @@ class LodgingRepository:
         `batch` is a parameter of `get_full_list` itself, NOT a member of
         `query_params`: putting it in the dict is accepted silently and leaves
         the SDK default of 100 in place.
+
+        Every attendees read here also narrows to live rows (`LIVE_FILTER`, owner ruling NG-02 = D): the weekly
+        all-seasons pass retires a closed season's enrollment CampMinder stopped returning instead of deleting it,
+        and a retired row must read as the deleted row it used to be -- no badge, journey year or roster moves.
         """
         return await asyncio.to_thread(
             self.pb.collection(collection).get_full_list,
@@ -712,7 +717,7 @@ class LodgingRepository:
         return await self._page(
             ATTENDEES,
             query_params={
-                "filter": f'session = "{pb_escape(session_pb_id)}" && year = {year} && {ACTIVE_ENROLLED_FILTER}',
+                "filter": f'session = "{pb_escape(session_pb_id)}" && year = {year} && {ACTIVE_ENROLLED_FILTER} && {LIVE_FILTER}',
                 "expand": "person",
                 "sort": STABLE_SORT,
             },
@@ -835,7 +840,7 @@ class LodgingRepository:
         return await self._page(
             ATTENDEES,
             query_params={
-                "filter": f'({person_clause}) && session.session_type = "family"',
+                "filter": f'({person_clause}) && {LIVE_FILTER} && session.session_type = "family"',
                 # `session` alongside `person` (kindred#2420): the journey
                 # needs to know WHICH session this attendee row is enrolled
                 # in, to compute that child's age at that specific session's
@@ -910,7 +915,7 @@ class LodgingRepository:
         return await self._page(
             ATTENDEES,
             query_params={
-                "filter": f'person_id = {person_cm_id} && session.session_type = "adult" && {ACTIVE_ENROLLED_FILTER}',
+                "filter": f'person_id = {person_cm_id} && session.session_type = "adult" && {ACTIVE_ENROLLED_FILTER} && {LIVE_FILTER}',
                 "expand": "session",
                 "sort": STABLE_SORT,
             },
@@ -969,7 +974,7 @@ class LodgingRepository:
             ATTENDEES,
             query_params={
                 "filter": (
-                    f"person_id = {person_cm_id} && year <= {view_year} && {ACTIVE_ENROLLED_FILTER}"
+                    f"person_id = {person_cm_id} && year <= {view_year} && {ACTIVE_ENROLLED_FILTER} && {LIVE_FILTER}"
                     f" && ({_journey_type_filter()})"
                 ),
                 "expand": "session",
@@ -1270,6 +1275,7 @@ class LodgingRepository:
             query_params={
                 "filter": (
                     f'year < {year} && session.session_type = "{pb_escape(FAMILY_SESSION_TYPE)}" && {ACTIVE_ENROLLED_FILTER}'
+                    f" && {LIVE_FILTER}"
                 ),
                 "expand": "person",
                 "fields": _HOUSEHOLD_ID_VIA_PERSON_FIELDS,
@@ -1296,6 +1302,7 @@ class LodgingRepository:
             query_params={
                 "filter": (
                     f'year = {year} && session.session_type = "{pb_escape(FAMILY_SESSION_TYPE)}" && {ACTIVE_ENROLLED_FILTER}'
+                    f" && {LIVE_FILTER}"
                 ),
                 "expand": "person",
                 "fields": _HOUSEHOLD_ID_VIA_PERSON_FIELDS,
@@ -1320,6 +1327,7 @@ class LodgingRepository:
             query_params={
                 "filter": (
                     f'year = {year} && session.session_type = "{pb_escape(FAMILY_SESSION_TYPE)}" && {ACTIVE_ENROLLED_FILTER}'
+                    f" && {LIVE_FILTER}"
                 ),
                 "expand": "person,session",
                 "sort": STABLE_SORT,
@@ -1394,6 +1402,7 @@ class LodgingRepository:
             query_params={
                 "filter": (
                     f'year < {year} && session.session_type = "{pb_escape(ADULT_SESSION_TYPE)}" && {ACTIVE_ENROLLED_FILTER}'
+                    f" && {LIVE_FILTER}"
                 ),
                 "fields": _PERSON_ID_FIELDS,
                 "sort": STABLE_SORT,
@@ -1421,7 +1430,10 @@ class LodgingRepository:
         return await self._page(
             ATTENDEES,
             query_params={
-                "filter": f'year = {year} && session.session_type = "{pb_escape(ADULT_SESSION_TYPE)}" && {ACTIVE_ENROLLED_FILTER}',
+                "filter": (
+                    f'year = {year} && session.session_type = "{pb_escape(ADULT_SESSION_TYPE)}" && {ACTIVE_ENROLLED_FILTER}'
+                    f" && {LIVE_FILTER}"
+                ),
                 "expand": "session",
                 "sort": STABLE_SORT,
             },
@@ -1798,7 +1810,7 @@ class LodgingRepository:
         rows = await self._page(
             ATTENDEES,
             query_params={
-                "filter": (f"year = {year} && ({_attendee_weekend_session_filter()})"),
+                "filter": f"year = {year} && ({_attendee_weekend_session_filter()}) && {LIVE_FILTER}",
                 "expand": "person",
                 "sort": STABLE_SORT,
             },
@@ -1828,7 +1840,7 @@ class LodgingRepository:
             query_params={
                 "filter": (
                     f'year = {year} && person.household = "{pb_escape(household_pb_id)}" '
-                    f"&& ({_attendee_weekend_session_filter()})"
+                    f"&& ({_attendee_weekend_session_filter()}) && {LIVE_FILTER}"
                 ),
                 "sort": STABLE_SORT,
             },

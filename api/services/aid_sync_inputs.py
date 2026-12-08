@@ -62,6 +62,7 @@ from api.services.pb_precise_datetime import aid_collection
 from api.services.pb_read import pb_read
 from api.services.warm_settle import SettleDeadline
 from api.utils.pb_filters import pb_escape
+from api.utils.retired import LIVE_FILTER
 from bunking.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -232,7 +233,12 @@ class _Loader:
                 PERSONS, {"filter": f"year = {y}", "expand": ",".join(_HOUSEHOLD_RELATIONS), "fields": _PERSON_FIELDS}
             ),
             self._all(HOUSEHOLDS, {"filter": f"year = {y}", "fields": HOUSEHOLD_COLUMNS}),
-            self._all(ATTENDEES, {"filter": f"year = {y}", "expand": "person,session", "fields": _ATTENDEE_FIELDS}),
+            # A retired registration (NG-02 = D: CampMinder stopped returning a closed season's row) is the deleted row it
+            # used to be: no cohort, eligibility or enrollment reads it.
+            self._all(
+                ATTENDEES,
+                {"filter": f"year = {y} && {LIVE_FILTER}", "expand": "person,session", "fields": _ATTENDEE_FIELDS},
+            ),
             self._all(
                 PERSON_CUSTOM_VALUES,
                 {"filter": f"year = {y} && ({field_ids})", "fields": _EQUITY_VALUE_FIELDS, "sort": _EQUITY_VALUE_SORT},

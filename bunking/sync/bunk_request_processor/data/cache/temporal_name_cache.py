@@ -12,6 +12,7 @@ This eliminates SQL queries for name resolution and fixes the apostrophe bug
 from typing import Any
 
 from api.utils.location_label import person_city_only
+from api.utils.retired import LIVE_FILTER
 from api.utils.session_metrics import get_person_from_expand, get_session_from_expand
 from bunking.logging_config import get_logger
 
@@ -101,7 +102,7 @@ class TemporalNameCache:
             # CampMinder stopped returning, kept rather than deleted by the nightly sweep) is not a
             # name-match candidate, as it was not when the sweep deleted the row.
             persons = self.pb.collection("persons").get_full_list(
-                query_params={"filter": f"year = {self.year} && retired_at = ''"}
+                query_params={"filter": f"year = {self.year} && {LIVE_FILTER}"}
             )
 
             for person_record in persons:
@@ -155,7 +156,7 @@ class TemporalNameCache:
             # Load attendees for current year with session expanded
             attendees = self.pb.collection("attendees").get_full_list(
                 query_params={
-                    "filter": f"year = {self.year}",
+                    "filter": f"year = {self.year} && {LIVE_FILTER}",
                     "expand": "session",
                 }
             )

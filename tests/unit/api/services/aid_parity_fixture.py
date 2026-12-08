@@ -83,7 +83,8 @@ _COLLECTION_FIELDS: Final[dict[str, frozenset[str]]] = {
         }
     ),
     "households": frozenset({"year", "cm_id"}),
-    "attendees": frozenset({"year", "person_id", "status_id", "person.household_id", "person.cm_id"}),
+    # retired_at: the live-row clause every attendee read adds (NG-02 = D, migration 1500000262).
+    "attendees": frozenset({"year", "person_id", "status_id", "person.household_id", "person.cm_id", "retired_at"}),
     "person_custom_values": frozenset({"year", "person.cm_id", "field_definition", "field_definition.cm_id"}),
     "custom_field_defs": frozenset({"year", "cm_id"}),
     "camp_sessions": frozenset({"year", "cm_id"}),
@@ -236,7 +237,9 @@ class FilteringPb:
     def resolve(self, collection: str, path: str, record: Any) -> Any:
         """The value of `path` on `record`: a plain field, or `relation.field` through the related record."""
         head, _, tail = path.partition(".")
-        value = getattr(record, head, None)
+        # `retired_at` is a column PocketBase gives every row, '' while live (migrations 1500000252..262): a fixture
+        # row that never set it is a live one, as a stored row of the same shape would be.
+        value = getattr(record, head, "" if head == "retired_at" else None)
         if not tail:
             return value
         target = _RELATIONS[collection][head]

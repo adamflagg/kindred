@@ -25,6 +25,7 @@ from api.constants.collections import (
 from api.constants.filters import ACTIVE_ENROLLED_FILTER
 from api.services.reconstruction import parse_date_only
 from api.utils.pb_filters import pb_escape
+from api.utils.retired import LIVE_FILTER, live_filter
 from api.utils.session_metrics import parse_teen_config_key
 from bunking.logging_config import get_logger
 from bunking.solver.constants import DEFAULT_BUNK_CAPACITY
@@ -97,6 +98,10 @@ class MetricsRepository:
 
     All methods that interact with PocketBase are isolated here,
     allowing the service layer to be tested with mocked data.
+
+    Every attendees read skips a retired row (owner ruling NG-02 = D): the weekly all-seasons pass keeps a closed
+    season's enrollment CampMinder stopped returning and stamps `retired_at` instead of deleting it, so a metric
+    reads it exactly as the deleted row it used to be. MetricsSQLRepository does the same in SQL.
     """
 
     # Batch size for person ID queries to avoid overly long filter strings
@@ -145,7 +150,7 @@ class MetricsRepository:
         expand = "person,session" if expand_person else "session"
         return await asyncio.to_thread(
             self.pb.collection(ATTENDEES).get_full_list,
-            query_params={"filter": filter_str, "expand": expand},
+            query_params={"filter": live_filter(filter_str), "expand": expand},
         )
 
     async def fetch_persons(self, year: int) -> dict[int, Any]:
@@ -260,7 +265,7 @@ class MetricsRepository:
 
             batch_results = await asyncio.to_thread(
                 self.pb.collection(ATTENDEES).get_full_list,
-                query_params={"filter": filter_str, "expand": "session"},
+                query_params={"filter": live_filter(filter_str), "expand": "session"},
             )
             all_results.extend(batch_results)
 
@@ -334,7 +339,7 @@ class MetricsRepository:
 
         return await asyncio.to_thread(
             self.pb.collection(ATTENDEES).get_full_list,
-            query_params={"filter": filter_str, "expand": "person,session"},
+            query_params={"filter": live_filter(filter_str), "expand": "person,session"},
         )
 
     async def fetch_status_history(
@@ -431,7 +436,7 @@ class MetricsRepository:
         expand = "session,person" if expand_person else "session"
         return await asyncio.to_thread(
             self.pb.collection(ATTENDEES).get_full_list,
-            query_params={"filter": filter_str, "expand": expand},
+            query_params={"filter": live_filter(filter_str), "expand": expand},
         )
 
     async def fetch_status_transitions(
@@ -538,7 +543,7 @@ class MetricsRepository:
         false positives from cancelled attendees whose enrollment_date is
         the cancel PostDate rather than the original registration date.
         """
-        base = f"year = {year}"
+        base = f"year = {year} && {LIVE_FILTER}"
         # 1. effective_date present and before anchor
         eff_filter = f'{base} && effective_date != "" && effective_date < "{pb_escape(anchor_date)}"'
         try:

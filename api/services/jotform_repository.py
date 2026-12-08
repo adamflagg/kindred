@@ -33,6 +33,7 @@ from api.constants.collections import (
 from api.constants.filters import ACTIVE_ENROLLED_FILTER
 from api.services.lodging_repository import ADULT_SESSION_TYPE, STABLE_SORT
 from api.utils.pb_filters import pb_escape
+from api.utils.retired import LIVE_FILTER
 
 PAGE_SIZE = 1000
 
@@ -102,7 +103,7 @@ class JotformRepository:
         return await self._page(
             ATTENDEES,
             query_params={
-                "filter": f"year = {year} && {ACTIVE_ENROLLED_FILTER} && {_jotform_types('session.session_type')}"
+                "filter": f"year = {year} && {ACTIVE_ENROLLED_FILTER} && {LIVE_FILTER} && {_jotform_types('session.session_type')}"
                 + _weekend("session.cm_id", session_cm_id),
                 "expand": "person,session",
                 "sort": STABLE_SORT,

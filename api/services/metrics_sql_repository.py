@@ -22,6 +22,10 @@ logger = get_logger(__name__)
 
 
 # Stored blanks that must read as None (the drill-down's `??` fallbacks), and the json column.
+# Every attendees query skips a retired row (owner ruling NG-02 = D): the weekly all-seasons pass keeps a closed
+# season's enrollment CampMinder stopped returning and stamps `retired_at` ('' while live) instead of deleting it, so a
+# metric reads it as the deleted row it used to be. COALESCE: a NULL reads as live.
+_LIVE_ATTENDEE = " AND COALESCE(a.retired_at, '') = ''"
 _BLANK_AS_NONE = frozenset({"preferred_name", "address_state", "birthdate", "primary_childhood_household"})
 
 
@@ -150,7 +154,7 @@ class MetricsSQLRepository:
                 SELECT {columns}
                 FROM attendees a
                 {joins}
-                WHERE a.year = ?
+                WHERE a.year = ?{_LIVE_ATTENDEE}
             """
         params: list[Any] = [year]
 
@@ -328,7 +332,7 @@ class MetricsSQLRepository:
                     FROM attendees a
                     JOIN camp_sessions cs ON a.session = cs.id
                     WHERE a.person_id IN ({placeholders})
-                      AND a.status_id = 2
+                      AND a.status_id = 2{_LIVE_ATTENDEE}
                       AND a.year <= ?""",
                 [*batch, max_year],
             )
@@ -466,7 +470,8 @@ class MetricsSQLRepository:
         status_filter: str | list[str] | None = None,
     ) -> list[Any]:
         """Fetch attendees with both person and session expansion."""
-        sql = """SELECT a.person_id, a.year, a.status, a.status_id,
+        sql = (
+            """SELECT a.person_id, a.year, a.status, a.status_id,
                         a.enrollment_date, a.effective_date,
                         cs.cm_id AS _session_cm_id, cs.name AS _session_name,
                         cs.session_type AS _session_type,
@@ -492,6 +497,8 @@ class MetricsSQLRepository:
                  JOIN camp_sessions cs ON a.session = cs.id
                  JOIN persons p ON a.person = p.id
                  WHERE a.year = ?"""
+            + _LIVE_ATTENDEE
+        )
         params: list[Any] = [year]
 
         if status_filter is None or status_filter == "enrolled":
@@ -679,7 +686,7 @@ class MetricsSQLRepository:
                             cs.end_date AS _session_end_date{person_cols}
                      FROM attendees a
                      JOIN camp_sessions cs ON a.session = cs.id{person_join}
-                     WHERE a.year = ?
+                     WHERE a.year = ?{_LIVE_ATTENDEE}
                        AND (a.enrollment_date IS NOT NULL AND a.enrollment_date != ''
                             OR a.effective_date IS NOT NULL AND a.effective_date != '')"""
 
@@ -794,8 +801,8 @@ class MetricsSQLRepository:
     async def has_pre_anchor_enrollments(self, year: int, anchor_date: str) -> bool:
         """Check if any attendees have enrollment dates before the anchor."""
         rows = self._query(
-            """SELECT 1 FROM attendees
-               WHERE year = ?
+            f"""SELECT 1 FROM attendees a
+               WHERE a.year = ?{_LIVE_ATTENDEE}
                  AND ((effective_date != '' AND effective_date < ?)
                       OR (effective_date = '' AND enrollment_date != '' AND enrollment_date < ?))
                LIMIT 1""",

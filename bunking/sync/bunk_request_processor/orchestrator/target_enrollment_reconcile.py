@@ -35,6 +35,7 @@ silently leave stale `resolved` rows in `bunk_requests` between CSV uploads.
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from api.utils.retired import LIVE_FILTER
 from bunking.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -146,7 +147,7 @@ def run_target_reconcile_phase(pb_client: Any, year: int) -> dict[str, int]:
     """
     try:
         attendees = pb_client.collection("attendees").get_full_list(
-            query_params={"filter": f"year = {year}", "expand": "session"},
+            query_params={"filter": f"year = {year} && {LIVE_FILTER}", "expand": "session"},
         )
     except Exception as e:
         logger.warning(f"target_reconcile: failed to fetch attendees: {e}")

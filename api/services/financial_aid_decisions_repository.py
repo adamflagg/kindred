@@ -618,6 +618,9 @@ class FinancialAidDecisionsRepository(FinancialAidIntakeRepository):
             # `field` too: changed_since skips a legacy include_override row by it, and PocketBase returns only the
             # fields asked for.
             page(AID_APPLICATION_CORRECTIONS, f"{season} && {after}", "application,request,field,created"),
+            # Retired rows included, unlike every enrollment read (NG-02 = D): this read finds what CHANGED, and a
+            # registration CampMinder stopped returning has changed -- the nightly's retired_at stamp moves `updated`.
+            # Skipping it would hide a removal the sync no longer reports as a deletion.
             page(
                 ATTENDEES,
                 f"{season} && {touched}",

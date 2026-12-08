@@ -548,5 +548,7 @@ async def test_the_dated_attendee_read_takes_every_status_with_both_dates() -> N
     )
     assert (row.effective_date, row.enrollment_date) == ("2027-07-27 00:00:00.000Z", "2027-07-28 05:40:00.000Z")
     params = handle.get_full_list.call_args.kwargs["query_params"]
-    assert params["filter"] == "year = 2027"  # any status: a cancelled same-day registration still makes an ask unclear
+    # Any status: a cancelled same-day registration still makes an ask unclear. Live rows only: a retired registration
+    # (owner ruling NG-02 = D) is the deleted row it used to be.
+    assert params["filter"] == "year = 2027 && retired_at = ''"
     assert {"effective_date", "enrollment_date", "status_id"} <= set(params["fields"].split(","))

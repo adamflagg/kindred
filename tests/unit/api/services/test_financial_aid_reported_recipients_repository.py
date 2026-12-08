@@ -67,4 +67,9 @@ async def test_registrants_are_one_read_of_the_season_at_any_status() -> None:
     pb = _Rows([SimpleNamespace(person_id=1000011), SimpleNamespace(person_id=1000012), SimpleNamespace(person_id=0)])
     assert await DevelopmentRepository(pb).registrants(2025) == {1000011, 1000012}
     [query] = pb.asked
-    assert (query["collection"], query["filter"], query["fields"]) == ("attendees", "year = 2025", "person_id")
+    # Any status, live rows only: a retired registration (owner ruling NG-02 = D) is the deleted row it used to be.
+    assert (query["collection"], query["filter"], query["fields"]) == (
+        "attendees",
+        "year = 2025 && retired_at = ''",
+        "person_id",
+    )

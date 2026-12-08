@@ -9,6 +9,7 @@ from itertools import batched
 from typing import Any
 
 from api.utils.pb_filters import pb_escape
+from api.utils.retired import LIVE_FILTER
 from api.utils.session_metrics import get_person_from_expand, get_session_from_expand
 from bunking.logging_config import get_logger
 from pocketbase import PocketBase
@@ -21,6 +22,10 @@ from .person_repository import PersonRepository
 from .session_repository import VALID_BUNKING_SESSION_TYPES
 
 logger = get_logger(__name__)
+
+# Every attendees read here narrows to live rows (owner ruling NG-02 = D): the weekly all-seasons pass keeps a closed
+# season's enrollment CampMinder stopped returning and stamps `retired_at` instead of deleting it, so a retired row is
+# the deleted row it used to be -- never a session, a peer or a prior-year bunkmate.
 
 
 class AttendeeRepository:
@@ -58,7 +63,7 @@ class AttendeeRepository:
         try:
             # DB field is person_id, not person_cm_id
             # Need expand for session since session_id field was deleted
-            filter_str = f"person_id = {person_cm_id} && year = {year}"
+            filter_str = f"person_id = {person_cm_id} && year = {year} && {LIVE_FILTER}"
             if session_cm_id is not None:
                 filter_str += f" && session.cm_id = {session_cm_id}"
 
@@ -95,7 +100,7 @@ class AttendeeRepository:
         try:
             # session_id field was deleted - need to expand session relation
             result = self.pb.collection("attendees").get_full_list(
-                query_params={"filter": f"year = {year}", "expand": "session"}
+                query_params={"filter": f"year = {year} && {LIVE_FILTER}", "expand": "session"}
             )
 
             # Filter by session CM ID in Python (via expanded relation)
@@ -243,7 +248,7 @@ class AttendeeRepository:
             # have multiple enrollments (summer + family camp + quests)
             items = self.pb.collection("attendees").get_full_list(
                 query_params={
-                    "filter": f"({or_clause}) && year = {year}",
+                    "filter": f"({or_clause}) && year = {year} && {LIVE_FILTER}",
                     "expand": "session",  # Need expand since session_id field deleted
                 },
             )
@@ -315,7 +320,7 @@ class AttendeeRepository:
 
             items = self.pb.collection("attendees").get_full_list(
                 query_params={
-                    "filter": f"({or_clause}) && year = {year}",
+                    "filter": f"({or_clause}) && year = {year} && {LIVE_FILTER}",
                     "expand": "session",
                 },
             )
@@ -372,7 +377,7 @@ class AttendeeRepository:
 
             items = self.pb.collection("attendees").get_full_list(
                 query_params={
-                    "filter": f"({or_clause}) && year = {year}",
+                    "filter": f"({or_clause}) && year = {year} && {LIVE_FILTER}",
                     "expand": "session",
                 },
             )
@@ -649,7 +654,7 @@ class AttendeeRepository:
 
             # Load attendees for current AND previous year
             previous_year = year - 1
-            filter_str = f"(year = {year} || year = {previous_year}) && status = 'enrolled'"
+            filter_str = f"(year = {year} || year = {previous_year}) && status = 'enrolled' && {LIVE_FILTER}"
 
             attendees = self.pb.collection("attendees").get_full_list(
                 query_params={"filter": filter_str, "expand": "person,session"}
