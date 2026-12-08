@@ -649,6 +649,40 @@ class ToPlaceService:
             raise DecisionRefusedError("it is already placed that way")
         return whole, split, write
 
+    @staticmethod
+    def _ticked_round_problems(season: Season, outcome: Outcome, rows: Sequence[PlaceLinesRow]) -> list[str]:
+        """OD-29: a placement replaces the line's whole old placement, so it can take money off a request that
+        already holds some of it. Where that request has a ticked (Posted) round, the round's lock was made on
+        that money: refuse, naming the round, and let a person untick it first. Only money taken OFF counts;
+        keeping or adding money to a ticked round is fine. The "changed since" withhold is a separate rule. Every
+        ticked round is named: any one of them refuses, so naming only one would refuse again once it is unchecked.
+        Line amounts are positive, so only a request that holds the line now can lose money: just those are read.
+        A cancelled request is skipped, as a withdrawn one is (which the ledger never holds money on)."""
+        holders: dict[int, list[str]] = {}
+        for request_id, held in season.ledger.by_request.items():
+            for txn in dict.fromkeys(ln.transaction_cm_id for ln in held):
+                holders.setdefault(txn, []).append(request_id)
+        problems: list[str] = []
+        for row in rows:
+            txn = row.transaction_cm_id
+            for request_id in holders.get(txn, ()):
+                if request_id in season.cancellations:
+                    continue  # owner, 2026-12-08: a cancelled request is treated like a withdrawn one
+                before = sum((ln.amount for ln in season.ledger.lines(request_id) if ln.transaction_cm_id == txn), ZERO)
+                after = sum((ln.amount for ln in outcome.ledger.lines(request_id) if ln.transaction_cm_id == txn), ZERO)
+                ticked = sorted(n for n, state in season.rounds.get(request_id, {}).items() if state.posted)
+                if after < before and ticked:
+                    named = (
+                        f"Round {ticked[0]} on this request is"
+                        if len(ticked) == 1
+                        else f"Rounds {', '.join(map(str, ticked[:-1]))} and {ticked[-1]} on this request are"
+                    )
+                    them = "it" if len(ticked) == 1 else "them"
+                    problems.append(
+                        f"line {txn}: {named} already marked Posted. Uncheck Posted on {them} first, then re-split."
+                    )
+        return problems
+
     async def _plan(self, year: int, rows: Sequence[PlaceLinesRow], note: str, actor: str) -> _Plan:
         """One plan for the write and its preview (§4.10: what you confirm is what's written). Each line's override,
         the end of any Leave at family level, where the money lands, and the Posted ticks it makes, less the ticks
@@ -706,6 +740,7 @@ class ToPlaceService:
                         else ""
                     )
                     problems.append(f"line {row.transaction_cm_id}: this part would not land on {part.request_id}{why}")
+        problems.extend(self._ticked_round_problems(season, outcome, rows))
         if problems:
             raise DecisionRefusedError("; ".join(problems))
         # D16, owner ruling 2026-10-01, refined (option a): each round locks at its decided amount as of its posting

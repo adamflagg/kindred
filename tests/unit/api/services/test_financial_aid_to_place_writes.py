@@ -19,8 +19,10 @@ from api.schemas.financial_aid_to_place import (
     PlaceLinesIn,
     PlaceLinesRow,
     PlacePartIn,
+    PlacePreviewIn,
     ReclassifyLineIn,
 )
+from api.services.financial_aid_cancellations import CancelEvent
 from api.services.financial_aid_decisions_service import DecisionNotFoundError, DecisionRefusedError
 from api.services.financial_aid_to_place import LEFT_DISPOSITION, TO_PLACE_FLAG, LeftLine, LineDetail, OverrideRow
 from bunking.financial_aid.change_log import AidWrite, AidWriteConflictError
@@ -40,6 +42,8 @@ from tests.unit.api.services.to_place_fakes import (
     to_place_service,
 )
 
+MIA = "reqmia000000001"
+NOAH = "reqnoah00000001"
 MAY1 = datetime(2027, 5, 1, 18, 0, tzinfo=UTC)
 JUN1 = datetime(2027, 6, 1, 18, 0, tzinfo=UTC)
 
@@ -695,6 +699,125 @@ async def test_a_partly_placed_line_says_so_when_its_parts_do_not_cover_the_whol
     store.requests[LIAM] = replace(store.requests[LIAM], status="withdrawn")
     with pytest.raises(DecisionRefusedError, match="partly placed; a placement replaces all of it"):
         await service.place(YEAR, 9001, _place((EMMA, "1000")), ACTOR)
+
+
+def _partly_placed_on_a_ticked_round() -> FakeToPlaceStore:
+    """OD-29. A 2,500 line is split Emma 1,500 / Liam 1,000, which ticks Emma's Round 1; Liam's request then
+    goes, leaving 1,000 unplaced. Mia (a third sibling's request) is the new home the registrar re-splits to."""
+    store = FakeToPlaceStore()
+    seed_request(store, EMMA)
+    seed_request(store, LIAM, person=1000012)
+    seed_request(store, MIA, person=1000013)
+    seed_line(store, 9001, "2500", person=0, posted=MAR8)
+    return store
+
+
+async def _split_then_lose_liam(store: FakeToPlaceStore) -> None:
+    await to_place_service(store).place(YEAR, 9001, _place((EMMA, "1500"), (LIAM, "1000")), ACTOR)
+    store.requests[LIAM] = replace(store.requests[LIAM], status="withdrawn")
+
+
+@pytest.mark.asyncio
+async def test_a_resplit_that_takes_money_off_a_ticked_round_is_refused_and_writes_nothing() -> None:
+    store = _partly_placed_on_a_ticked_round()
+    await _split_then_lose_liam(store)
+    operations, standing = len(store.operations), store.splits[9001]
+    with pytest.raises(
+        DecisionRefusedError,
+        match=r"Round 1 on this request is already marked Posted\. Uncheck Posted on it first, then re-split",
+    ):
+        await to_place_service(store).place(YEAR, 9001, _place((EMMA, "1000"), (MIA, "1500")), ACTOR)
+    assert len(store.operations) == operations
+    assert store.splits[9001] == standing
+
+
+@pytest.mark.asyncio
+async def test_the_refusal_names_every_ticked_round_on_the_request() -> None:
+    """Any ticked round refuses, so naming only the highest would refuse again once it is unchecked."""
+    store = _partly_placed_on_a_ticked_round()
+    await _split_then_lose_liam(store)
+    store.events.append(
+        DecisionEvent(id="ev9999999999996", request_id=EMMA, round=2, kind="post", amount=Decimal(0), created=MAY1)
+    )
+    with pytest.raises(
+        DecisionRefusedError,
+        match=r"Rounds 1 and 2 on this request are already marked Posted\. Uncheck Posted on them first, then re-split",
+    ):
+        await to_place_service(store).place(YEAR, 9001, _place((EMMA, "1000"), (MIA, "1500")), ACTOR)
+
+
+@pytest.mark.asyncio
+async def test_a_resplit_that_leaves_the_ticked_round_alone_still_works() -> None:
+    store = _partly_placed_on_a_ticked_round()
+    await _split_then_lose_liam(store)
+    out = await to_place_service(store).place(YEAR, 9001, _place((EMMA, "1500"), (MIA, "1000")), ACTOR)
+    assert out.placed == [9001]
+    assert [(p.person_cm_id, p.amount) for p in store.splits[9001]] == [
+        (1000011, Decimal(1500)),
+        (1000013, Decimal(1000)),
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("how", ["withdrawn", "cancelled", "live"])
+async def test_moving_money_off_a_gone_sibling_with_a_posted_round_is_not_refused(how: str) -> None:
+    """Owner ruling 2026-12-08: a cancelled request is treated exactly like a withdrawn one, so money moved
+    off it is not refused even where it holds a Posted round."""
+    store = _partly_placed_on_a_ticked_round()
+    seed_request(store, NOAH, person=1000014)
+    # Noah's request goes, so 500 of the line waits unplaced and the line is still in To place.
+    await to_place_service(store).place(YEAR, 9001, _place((EMMA, "1000"), (LIAM, "1000"), (NOAH, "500")), ACTOR)
+    store.requests[NOAH] = replace(store.requests[NOAH], status="withdrawn")
+    store.events.append(
+        DecisionEvent(id="ev9999999999995", request_id=LIAM, round=1, kind="post", amount=Decimal(0), created=MAY1)
+    )
+    if how == "withdrawn":
+        store.requests[LIAM] = replace(store.requests[LIAM], status="withdrawn")
+    elif how == "cancelled":
+        store.cancel_events.append(
+            CancelEvent("can000000000002", LIAM, "cancel", MAY1, reason="not_known", in_kindred=True, actor=ACTOR)
+        )
+    if how == "live":
+        with pytest.raises(DecisionRefusedError, match="already marked Posted"):
+            await to_place_service(store).place(YEAR, 9001, _place((EMMA, "1500"), (MIA, "1000")), ACTOR)
+        return
+    out = await to_place_service(store).place(YEAR, 9001, _place((EMMA, "1500"), (MIA, "1000")), ACTOR)
+    assert out.placed == [9001]
+
+
+@pytest.mark.asyncio
+async def test_a_resplit_that_adds_money_to_a_ticked_round_still_works() -> None:
+    store = _partly_placed_on_a_ticked_round()
+    await _split_then_lose_liam(store)
+    await to_place_service(store).place(YEAR, 9001, _place((EMMA, "2000"), (MIA, "500")), ACTOR)
+    assert store.splits[9001][0].amount == Decimal(2000)
+
+
+@pytest.mark.asyncio
+async def test_after_unticking_the_round_the_resplit_goes_through() -> None:
+    store = _partly_placed_on_a_ticked_round()
+    await _split_then_lose_liam(store)
+    store.events.append(DecisionEvent(id="ev9999999999997", request_id=EMMA, round=1, kind="unpost", created=MAY1))
+    await to_place_service(store).place(YEAR, 9001, _place((EMMA, "1000"), (MIA, "1500")), ACTOR)
+    assert store.splits[9001][0].amount == Decimal(1000)
+
+
+@pytest.mark.asyncio
+async def test_the_preview_refuses_the_same_resplit_in_the_same_words() -> None:
+    store = _partly_placed_on_a_ticked_round()
+    await _split_then_lose_liam(store)
+    with pytest.raises(DecisionRefusedError, match="already marked Posted"):
+        await to_place_service(store).preview(
+            YEAR,
+            9001,
+            PlacePreviewIn(
+                parts=[
+                    PlacePartIn(request_id=EMMA, amount=Decimal(1000)),
+                    PlacePartIn(request_id=MIA, amount=Decimal(1500)),
+                ]
+            ),
+            ACTOR,
+        )
 
 
 @pytest.mark.asyncio
