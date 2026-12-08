@@ -497,7 +497,7 @@ class FundingSourceRowOut(BaseModel):
     `group` / `incentive` show only when every description agrees (else None: "several groups" / mixed)."""
 
     kind: Literal["funder", "description"]
-    section: Literal["outside", "camp", "unclassified"]  # N3: an unknown funder type is listed, read-only
+    section: Literal["outside", "camp", "unclassified"]  # N3: an undecided description is listed, read-only
     grantor_key: str  # "" for a description row
     name: str  # the grantor's name, or the description's source name
     retired: bool  # a retired grantor, kept for history

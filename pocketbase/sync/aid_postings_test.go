@@ -358,7 +358,12 @@ func TestAidTestFixtureFieldsAreDeclaredInMigrations(t *testing.T) {
 		colAidOverrides:      {"1500000199_aid_overrides_and_dispositions.js"},
 		colAidFundTerms:      {"1500000258_aid_who_pays.js"},
 	}
-	dropped := aidFieldsDroppedBy(t, "1500000263_aid_who_pays_drop_legacy.js")
+	// Found by its name, not its number, so a renumber above main's highest never breaks this test.
+	drops, globErr := filepath.Glob(filepath.Join("..", "pb_migrations", "*_aid_who_pays_drop_legacy.js"))
+	if globErr != nil || len(drops) != 1 {
+		t.Fatalf("want exactly one pb_migrations/*_aid_who_pays_drop_legacy.js, got %v (err %v)", drops, globErr)
+	}
+	dropped := aidFieldsDroppedBy(t, filepath.Base(drops[0]))
 	if len(dropped[colAidSources]) == 0 || len(dropped[colAidPostings]) == 0 {
 		t.Fatalf("the drop migration must be read as removing fields, got %v", dropped)
 	}

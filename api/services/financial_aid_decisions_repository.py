@@ -635,7 +635,7 @@ class FinancialAidDecisionsRepository(FinancialAidIntakeRepository):
             # the cached season's own (Season.season_lines, fix round 1), never a season-wide read here.
             page(
                 AID_POSTINGS,
-                f"{season} && {touched}",  # every funder type: a line moved into camp aid is a grant that moved
+                f"{season} && {touched}",  # every payer: a line moved into camp aid is a grant that moved
                 "transaction_cm_id,household_cm_id,person_cm_id,attributed_person_cm_id,effective_source_key,"
                 "created,updated",
             ),

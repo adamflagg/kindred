@@ -110,7 +110,7 @@ class LedgerFilters:
     def _source_keeps(self, piece: Piece) -> bool:
         """`source="outside"` is the Outside grants column itself (a piece that isn't camp aid), whatever its fund;
         `source="undecided"` the pieces nobody has decided who pays. Any other value is a fund's key (who-pays spec §6):
-        a piece passes when that fund pays it. The sync's stamped source family is no filter value."""
+        a piece passes when that fund pays it."""
         if self.source == OUTSIDE_SOURCE:
             return not piece.camp
         if self.source == UNDECIDED_SOURCE:

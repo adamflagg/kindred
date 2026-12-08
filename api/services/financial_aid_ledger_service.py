@@ -100,7 +100,7 @@ def effective_source_key(posting: Any) -> str:
 def aid_lines(postings: Iterable[Any], payers: PayerIndex, year: int) -> list[tuple[Any, LineMeaning]]:
     """The postings that are in the Ledger, each with what it means (who-pays spec §5, read once per line from the
     one index the read built): every line but one decided never aid. The sync syncs a primary category's lines
-    whatever their payer, so a not-aid line now sits in aid_postings stamped with the old camp copies; it was never
+    whatever their payer, so a not-aid line now sits in aid_postings; it was never
     in the Ledger before, and it is in no figure, list or flag here. An undecided line stays: it is listed, as it
     always was, and counted in no camp or outside total."""
     out: list[tuple[Any, LineMeaning]] = []
@@ -587,7 +587,7 @@ class FinancialAidLedgerService:
 
     async def net_totals(self, year: int, as_of: date | None = None) -> NetTotalsResponse:
         """Net aid by posting household, description, program, camper and session (sub-project 11's seam). Who pays a
-        group is its description's (one per group, as the description is in the key), by the rule: its funder type,
+        group is its description's (one per group, as the description is in the key), by the rule: its side,
         fund and budget flag. A line decided never aid is in no group."""
         postings, undated = await self._counted(year, as_of)
         links = await self.repo.fetch_links(year)
@@ -773,7 +773,7 @@ class FinancialAidLedgerService:
                 continue  # a 3839 row classified as aid is already in the ledger
             key = normalize_aid_label(str(r.description or ""))
             if key in sources and meaning[key].side == "not_aid":
-                continue  # staff or the config file already ruled this description is not aid
+                continue  # who pays already rules this description not aid
             groups[(int(r.financial_category_cm_id or 0), str(r.description or ""))].append(r)
         return [
             AidLikeOutside(

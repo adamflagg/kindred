@@ -789,7 +789,7 @@ def _grant_moments(
         g.source_key for g in since.records.grant_lines if g.transaction_cm_id in lines
     }
     camp = {line.transaction_cm_id for line in season.camp_lines}
-    # The family's camp-aid lines too: today's funder type, which a Reclassify since the posting day may have set.
+    # The family's camp-aid lines too: today's payer, which a Reclassify since the posting day may have set.
     lines |= {
         line.transaction_cm_id
         for line in season.camp_lines

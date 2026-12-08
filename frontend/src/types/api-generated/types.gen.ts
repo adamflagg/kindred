@@ -13784,8 +13784,8 @@ export type ProgramRowOut = {
  * ProgramSplit
  *
  * F10's pivot row (money-v2 "Posted in CampMinder by program and source"; owner 10-08, R3-2): one program's
- * posted aid by who paid, from the posting's funder type after any reclassification (D97). camp_aid: funder type
- * camp (net); outside_grants: outside and incentive (D55); unclassified: a source nobody classified yet.
+ * posted aid by who paid, from who pays the posting's effective description (who-pays spec §5; D97). camp_aid: the
+ * camp side (net); outside_grants: an outside fund's; unclassified: a description nobody has decided yet.
  * total = the three. program is program_bucket's key (a program family, "ambiguous" or "unattributed").
  */
 export type ProgramSplit = {

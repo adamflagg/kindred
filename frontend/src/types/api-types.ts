@@ -547,11 +547,11 @@ export type ApiAidFundSave = FundSave
 export type ApiAidFundTermsIn = FundTermsIn
 export type ApiAidFundStateIn = FundStateIn
 
-/** Posted totals by program and source family (inventory F10; `GET /summary`). Mirrors Python `SummaryResponse`. */
+/** Posted totals by program and fund (inventory F10; `GET /summary`). Mirrors Python `SummaryResponse`. */
 export type ApiAidSummary = SummaryResponse
 /**
  * F10's pivot (money-v2: Camp aid · Outside grants · Total per program) and the camp-aid shares
- * under it, split by the posting's funder type on the server (PR A; owner 10-08, R3-2). Mirrors
+ * under it, split by who pays the posting on the server (PR A; owner 10-08, R3-2). Mirrors
  * Python `ProgramSplit`, `CampAidLevel`.
  */
 export type ApiAidProgramSplit = ProgramSplit

@@ -3,8 +3,8 @@
 
 Pure functions over records the decisions service read. Nothing here writes.
 
-PLACEMENT. A camp-aid line (an aid_postings row whose funder type, after any reclassification, is
-"camp"; live, or the reversed credit leg kept as history) sits on ONE request only when that is the
+PLACEMENT. A camp-aid line (an aid_postings row the camp side pays, by who pays its effective
+description; live, or the reversed credit leg kept as history) sits on ONE request only when that is the
 only request it could be (main spec §11: "a posting on the camper ... whose person has one request in
 that program this season belongs to that request"). That is a rule, not an inference (D16).
 Anything else stays at family level: it waits in Money > To place (sub-project 11), never ticks on
