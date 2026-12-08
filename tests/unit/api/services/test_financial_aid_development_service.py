@@ -60,6 +60,7 @@ REGIONAL = FixtureSource("src000000000001", "regional grant", "Regional Camp Fun
 VALLEY = FixtureSource("src000000000003", "valley grant", "Valley Grant", "outside", False, ())
 VALLEY_INCENTIVE = FixtureSource("src000000000004", "valley incentive", "Valley Incentive", "outside", True, ())
 # A funder paying for two reporting groups (summer is camp_pool, bmitzvah is bmitzvah_pool).
+OFF_POOL = FixtureSource("src000000000006", "off pool grant", "Off Pool Fund", "outside", False, ("family_school",))
 TWO_GROUPS = FixtureSource(
     "src000000000005", "two groups grant", "Two Groups Fund", "outside", False, ("summer", "bmitzvah")
 )
@@ -608,6 +609,28 @@ async def test_a_line_placed_on_a_program_in_no_pool_stays_in_no_group_not_its_f
     assert _row(out, "not_in_group_amount", None).values == [300.0]
     assert _row(out, "outside_awards", "camp_pool").values == [0.0]
     assert _row(out, "total_awards", None).values == [1800.0]
+
+
+async def test_a_funder_whose_programs_reach_no_group_this_season_still_needs_a_group() -> None:
+    """A funder whose only program is in no pool this season (Family School) has no group to give an unplaced line, so
+    the line stays in no group and its source line says the funder needs a group, not a muted "no group" (scan of
+    #3446)."""
+    development = _development(source_rows=[REGIONAL, OFF_POOL])
+    out = await _service(development, register=[_household_line("300", source="off pool grant")]).development(YEAR)
+    assert _row(out, "not_in_group_amount", None).values == [300.0]
+    line = next(s for s in out.sources if s.name == "Off Pool Fund")
+    assert (line.group, line.needs_group, line.several_groups) == (NOT_REPORTED, True, False)
+
+
+async def test_a_line_naming_a_camper_but_no_program_takes_its_funders_group_and_credits_that_camper() -> None:
+    """Owner 2026-12-08 (scan of #3446, point 1): a line on Liam with no session or program takes its funder's group;
+    Liam attended that group, so the money is his: he is a recipient, and the line is not household-level."""
+    on_liam = replace(_household_line("300"), person_cm_id=LIAM, camper_basis="ledger")
+    out = await _service(_development(), register=[on_liam]).development(YEAR)
+    assert _row(out, "outside_awards", "camp_pool").values == [300.0]
+    assert _row(out, "household_level_lines", "camp_pool").values == [0.0]
+    assert _row(out, "recipients", "camp_pool").values == [2.0]  # Emma, and Liam for this line
+    assert _row(out, "not_in_group_amount", None).values == [0.0]
 
 
 async def test_a_two_group_funders_unplaced_line_stays_in_no_group() -> None:

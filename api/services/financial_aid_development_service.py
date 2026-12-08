@@ -1412,7 +1412,9 @@ def _sources(
             awards=line.awards,
             # Why a line in no group has none: its funder has no group, or pays for several. Neither, and the line
             # is in no group by its own placement or its household (the screen's "needs a group" is only the first).
-            needs_group=meaning.needs_group,
+            # An outside funder whose families reach no pool this season needs a group too (scan of #3446).
+            needs_group=meaning.needs_group
+            or (meaning.side == "outside" and group_of(meaning.program_families, grouping_) == (None, "")),
             several_groups=group_of(meaning.program_families, grouping_)[1] == SEVERAL_GROUPS,
         )
     return [out.model_copy(update={"amount": money(totals[key])}) for key, out in merged.items()]
