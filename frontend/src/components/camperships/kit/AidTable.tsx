@@ -26,6 +26,7 @@ import {
   CS_BAND_WARN,
   DETAIL_LINE,
   DETAIL_ROW,
+  OPENED_ROW_LAYER,
   EDITOR_ROW,
   GROUP_ROW,
   HELP_HEADER,
@@ -1074,7 +1075,7 @@ export function AidTable<Row>({
             <tr>
               <td colSpan={span} className={EDITOR_ROW} data-aid-editor="">
                 {/* Sticky-left like the group headings, so focus doesn't snap a right-scrolled table back. */}
-                <div className="sticky left-3 w-fit max-w-5xl">
+                <div className={`sticky left-3 ${OPENED_ROW_LAYER} w-fit max-w-5xl`}>
                   {renderBelowHighlighted(row, nav)}
                 </div>
               </td>

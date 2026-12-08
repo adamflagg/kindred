@@ -153,8 +153,14 @@ export const DETAIL_ROW = `${DETAIL_TINT} overflow-visible border-b border-amber
  * amber rule, unclipped, its table inset 34px under the line's label (past the caret), wrapping.
  */
 export const FOLD_PANEL = `${DETAIL_TINT} overflow-visible border-b border-amber-300 pt-1 pr-3 pb-2 pl-[34px] whitespace-normal dark:border-amber-800`
+/**
+ * The layer of an opened row's sticky line and editor. Sticky makes each its own stacking context, so a picker
+ * opened inside can rise no higher than the line: it must sit above the pinned body cells (z-10) of the rows below,
+ * or the list drops behind them (Money › Funders' green bands), and under the held header (z-20 and up).
+ */
+export const OPENED_ROW_LAYER = 'z-[15]'
 /** The line itself: stuck at the box's left, as wide as the box (set inline), wrapping. */
-export const DETAIL_LINE = 'sticky left-0 box-border px-3 whitespace-normal'
+export const DETAIL_LINE = `sticky left-0 ${OPENED_ROW_LAYER} box-border px-3 whitespace-normal`
 
 /** A row's own tick (the Tick column, and the detail line's Tick Accepted). */
 export const TICK_BUTTON =

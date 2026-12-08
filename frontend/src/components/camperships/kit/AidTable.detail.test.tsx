@@ -319,3 +319,29 @@ describe('AidTable: the opened row and its detail line are brought into view tog
     expect(margins.at(-1)).toBe('33px')
   })
 })
+
+/** A cell's z layer from its class (`z-10`, `z-[15]`); 0 for none, i.e. `auto`. */
+const zOf = (el: Element) => {
+  for (const c of classesOf(el)) {
+    const m = /^z-(?:\[(\d+)\]|(\d+))$/.exec(c)
+    if (m) return Number(m[1] ?? m[2])
+  }
+  return 0
+}
+
+// The opened line is sticky, so it is its own stacking context: a picker opened inside it (Money ›
+// Funders' funder picker) can rise no higher than the line itself. Without a layer of its own the line
+// paints under the pinned cells of every row below, and the picker's list drops behind the green
+// group bands (owner, 2026-12-07). It must sit above those cells and under the held header.
+describe('AidTable: the opened detail line lies above the rows below it', () => {
+  it('is layered over the pinned body cells and under the held header', async () => {
+    render(<Table />)
+    await userEvent.click(screen.getByText('Emma Johnson'))
+    const line = screen.getByText('Detail of Emma Johnson').closest('[data-aid-detail] td > div')
+    expect(line).not.toBeNull()
+    const pinnedBelow = screen.getByText('Liam Garcia').closest('td') as HTMLElement
+    const pinnedHeader = screen.getByRole('columnheader', { name: 'Camper' })
+    expect(zOf(line as Element)).toBeGreaterThan(zOf(pinnedBelow))
+    expect(zOf(line as Element)).toBeLessThan(zOf(pinnedHeader))
+  })
+})
