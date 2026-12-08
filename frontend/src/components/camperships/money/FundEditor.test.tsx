@@ -32,7 +32,21 @@ const NAMES = { summer: 'At Camp', quest: 'Quest', teen: 'Teen', family_camp: 'F
 
 function renderEditor(
   fund: ApiAidFund | null,
-  { year = 2027, canPickCampSide = true, liveLineNames = 0 } = {}
+  {
+    year = 2027,
+    canPickCampSide = true,
+    liveLineNames = 0,
+    poolsState = 'ready',
+    pools = POOLS,
+    names = NAMES,
+  }: {
+    year?: number
+    canPickCampSide?: boolean
+    liveLineNames?: number
+    poolsState?: 'loading' | 'error' | 'ready'
+    pools?: readonly Pool[]
+    names?: Readonly<Record<string, string>>
+  } = {}
 ) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const onArchive = vi.fn()
@@ -42,8 +56,9 @@ function renderEditor(
         fund={fund}
         terms={fund?.terms ?? null}
         year={year}
-        pools={POOLS}
-        names={NAMES}
+        pools={pools}
+        poolsState={poolsState}
+        names={names}
         canPickCampSide={canPickCampSide}
         lineNames={3}
         liveLineNames={liveLineNames}
@@ -105,16 +120,86 @@ describe('FundEditor', () => {
     )
   })
 
-  it('creates outside by default; only finance may make a fund the camp’s own', async () => {
+  it('offers development only the outside side, as read-only words', () => {
     const { editor } = renderEditor(null, { canPickCampSide: false })
     expect(within(editor).getByText('New funder')).toBeInTheDocument()
     expect(within(editor).getByText('Pick a reporting group.')).toBeInTheDocument()
+    expect(within(editor).getByText('An outside funder · never in the budget')).toBeInTheDocument()
+    expect(within(editor).queryByRole('button', { name: /^Who pays it:/ })).toBeNull()
+    expect(screen.queryByText("Camp Alder's own aid")).toBeNull()
+  })
+
+  it('lets finance pick the camp’s own side on create', async () => {
+    const { editor } = renderEditor(null)
     await userEvent.click(
       within(editor).getByRole('button', { name: /^Who pays it: An outside funder/ })
     )
-    expect(screen.getByRole('option', { name: "Camp Alder's own aid" })).toHaveAttribute(
-      'aria-disabled',
-      'true'
-    )
+    expect(screen.getByRole('option', { name: "Camp Alder's own aid" })).toBeInTheDocument()
+  })
+
+  it('says the groups are loading, on the picker and on the Save reason', () => {
+    const { editor } = renderEditor(null, { poolsState: 'loading', pools: [] })
+    expect(
+      within(editor).getByRole('button', { name: /^Reporting group: groups loading…/ })
+    ).toBeInTheDocument()
+    expect(within(editor).getByText('Groups loading…')).toBeInTheDocument()
+    expect(within(editor).queryByText('Pick a reporting group.')).toBeNull()
+  })
+
+  it('says the groups could not load, on the picker and on the Save reason', () => {
+    const { editor } = renderEditor(null, { poolsState: 'error', pools: [] })
+    expect(
+      within(editor).getByRole('button', { name: /^Reporting group: ⚠ groups couldn't load/ })
+    ).toBeInTheDocument()
+    expect(within(editor).getByText("⚠ Groups couldn't load.")).toBeInTheDocument()
+  })
+
+  it('never shows raw family keys in Covers when the program names fail', () => {
+    const { editor } = renderEditor(FUND_C, { names: {} })
+    expect(within(editor).queryByText(/family_camp|family camp/i)).toBeNull()
+    expect(
+      within(editor).getByText('One group per funder. Its lines follow it.')
+    ).toBeInTheDocument()
+  })
+
+  it('reads "several groups" from the server’s label, not from the stored families', () => {
+    const noPool = {
+      ...FUND_C,
+      terms: {
+        ...FUND_C.terms!,
+        reporting_group: null,
+        reporting_group_label: '',
+        program_families: ['family_camp'],
+      },
+    }
+    const { editor } = renderEditor(noPool)
+    expect(
+      within(editor).getByRole('button', { name: /^Reporting group: — pick —/ })
+    ).toBeInTheDocument()
+    expect(within(editor).getByText('Pick a reporting group.')).toBeInTheDocument()
+    expect(within(editor).getByRole('button', { name: 'Save' })).toBeDisabled()
+  })
+
+  it('reads the face from the label when the server says several groups', () => {
+    const several = {
+      ...FUND_C,
+      terms: {
+        ...FUND_C.terms!,
+        reporting_group: null,
+        reporting_group_label: 'several groups',
+        program_families: ['family_camp', 'summer'],
+      },
+    }
+    const { editor } = renderEditor(several)
+    expect(
+      within(editor).getByRole('button', { name: /^Reporting group: several groups/ })
+    ).toBeInTheDocument()
+  })
+
+  it('does not count a trailing space in Notes as a change', async () => {
+    const { editor } = renderEditor({ ...FUND_C, notes: 'Keep this' })
+    await userEvent.type(within(editor).getByRole('textbox', { name: 'Notes' }), ' ')
+    expect(within(editor).getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(within(editor).getByText('Nothing to save yet.')).toBeInTheDocument()
   })
 })

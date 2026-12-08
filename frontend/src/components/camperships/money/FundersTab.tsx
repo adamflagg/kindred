@@ -27,7 +27,7 @@ import { Money } from '../kit/MoneyText'
 import { StatusPill } from '../kit/Pills'
 import { AidSegmented } from '../kit/Segmented'
 import { AidDefinitionNotes } from '../shell/AidDefinitionNotes'
-import { FundEditor } from './FundEditor'
+import { FundEditor, type PoolsState } from './FundEditor'
 import { FundOpenRow } from './FundOpenRow'
 import {
   fundersCounts,
@@ -156,6 +156,8 @@ export function FundersTab({ view }: { view: AidView }) {
   const fundList = funds.data?.funds
   const terms = useMemo(() => fundTermsOf(fundList ?? []), [fundList])
   const pools = useMemo(() => poolsOfGroups(funding.data?.groups ?? []), [funding.data])
+  const poolsState: PoolsState =
+    funding.data !== undefined ? 'ready' : funding.isError ? 'error' : 'loading'
   const fundNames = useMemo(
     () => new Map((fundList ?? []).map((f) => [f.key, f.name] as const)),
     [fundList]
@@ -402,6 +404,7 @@ export function FundersTab({ view }: { view: AidView }) {
           }
           year={view.year}
           pools={pools}
+          poolsState={poolsState}
           names={names}
           canEdit={rules || (canDecide && !campSide)}
           canPickCampSide={rules}
@@ -422,16 +425,6 @@ export function FundersTab({ view }: { view: AidView }) {
     shown !== null ? (
       <span className={CS_TOOLBAR_STATUS} title={shown}>
         ✓ {shown}
-      </span>
-    ) : funds.error && !funds.data ? (
-      <span
-        className={CS_TOOLBAR_STATUS.replace(
-          'text-muted-foreground',
-          'text-amber-700 dark:text-amber-400'
-        )}
-        title="The funders couldn't load; their lines are listed as they were."
-      >
-        ⚠ The funders couldn&apos;t load.
       </span>
     ) : undefined
 
@@ -467,7 +460,12 @@ export function FundersTab({ view }: { view: AidView }) {
                   value={filter}
                   options={fundersSwitcher(counts)}
                   onChange={(value) => {
-                    setUrl({ show: value === 'all' ? null : value, row: null, funder: null })
+                    setUrl({
+                      show: value === 'all' ? null : value,
+                      row: null,
+                      funder: null,
+                      grantor: null,
+                    })
                   }}
                 />
                 <label
@@ -477,7 +475,21 @@ export function FundersTab({ view }: { view: AidView }) {
                   <input
                     type="checkbox"
                     checked={showArchived}
-                    onChange={(event) => setUrl({ archived: event.target.checked ? '1' : null })}
+                    onChange={(event) => {
+                      if (event.target.checked) {
+                        setUrl({ archived: '1' })
+                        return
+                      }
+                      // An open archived fund goes with its row: it would otherwise hold Show archived on.
+                      const openArchived =
+                        (funderParam !== null && archivedKeys.has(funderParam)) ||
+                        (rowSource !== undefined && archivedKeys.has(rowSource.payer))
+                      setUrl(
+                        openArchived
+                          ? { archived: null, row: null, funder: null, grantor: null }
+                          : { archived: null }
+                      )
+                    }}
                   />
                   {`Show archived (${String(counts.archived)})`}
                 </label>
@@ -498,6 +510,7 @@ export function FundersTab({ view }: { view: AidView }) {
                   terms={null}
                   year={view.year}
                   pools={pools}
+                  poolsState={poolsState}
                   names={names}
                   canPickCampSide={rules}
                   lineNames={0}

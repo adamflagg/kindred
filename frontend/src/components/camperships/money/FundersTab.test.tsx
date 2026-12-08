@@ -60,6 +60,9 @@ const BASE = '/api/financial-aid'
 let sourcesRead: ApiAidSources = { year: 2027, sources: [...LINES] }
 let fundsRead: ApiAidFunds = FUNDS_2027
 let answers: Response[] = []
+/** A read made to fail (500) or never answer, by route. */
+let failing: 'sources' | 'funding' | null = null
+let hanging: 'sources' | 'funding' | null = null
 let fetchSpy: MockInstance<typeof fetch>
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 const writes = () =>
@@ -76,6 +79,8 @@ beforeEach(() => {
   sourcesRead = { year: 2027, sources: [...LINES] }
   fundsRead = FUNDS_2027
   answers = []
+  failing = null
+  hanging = null
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((url, init) => {
     const path = String(url)
     const method = init?.method ?? 'GET'
@@ -84,9 +89,15 @@ beforeEach(() => {
       return Promise.resolve(queued ?? json({}))
     }
     if (path.startsWith(`${BASE}/funds`)) return Promise.resolve(json(fundsRead))
-    if (path.includes('/funding-sources')) return Promise.resolve(json(FUNDING_SOURCES_2027))
+    if (path.includes('/funding-sources')) {
+      if (hanging === 'funding') return new Promise<Response>(() => undefined)
+      if (failing === 'funding') return Promise.resolve(json({ detail: 'down' }, 500))
+      return Promise.resolve(json(FUNDING_SOURCES_2027))
+    }
     if (path.includes('/definitions')) return Promise.resolve(json({ surface: 'x', notes: [] }))
     if (path.includes('/rules/')) return Promise.resolve(json(RULES_2027))
+    if (hanging === 'sources') return new Promise<Response>(() => undefined)
+    if (failing === 'sources') return Promise.resolve(json({ detail: 'down' }, 500))
     return Promise.resolve(json(sourcesRead))
   })
 })
@@ -538,5 +549,156 @@ describe('the fund editor', () => {
     const panel = await screen.findByTestId('line-panel')
     expect(screen.queryByRole('button', { name: 'New Funder…' })).toBeNull()
     expect(within(panel).queryByRole('button', { name: /who pays/ })).toBeNull()
+  })
+})
+
+describe('fix round 1 (review of the Funders tab)', () => {
+  it('says the list is loading, then that it could not load', async () => {
+    hanging = 'sources'
+    const { unmount } = renderTab()
+    expect(await screen.findByText(/Loading funders data/)).toBeInTheDocument()
+    unmount()
+    hanging = null
+    failing = 'sources'
+    renderTab()
+    expect(await screen.findByText(/Failed to load funders data/)).toBeInTheDocument()
+  })
+
+  it('reads "Nothing needs a decision." when nothing does', async () => {
+    sourcesRead = { year: 2027, sources: [LINE_A1] }
+    fundsRead = { year: 2027, funds: [FUND_A] }
+    renderTab('/aid/money/funders?show=decide')
+    expect(await screen.findByText('Nothing needs a decision.')).toBeInTheDocument()
+  })
+
+  it('opens a fund from the old ?grantor= link too', async () => {
+    renderTab('/aid/money/funders?grantor=community_fund_c')
+    const panel = await screen.findByTestId('fund-panel')
+    expect(within(panel).getByText('Outside funder')).toBeInTheDocument()
+    expect(rowKeys()).toContain('fund:community_fund_c')
+  })
+
+  it('sends no note when a who-pays save has none', async () => {
+    answers = [json({ ...LINE_UNDECIDED_X, payer: FUND_A.key, side: 'outside' })]
+    renderTab(`/aid/money/funders?row=${LINE_UNDECIDED_X.id}`)
+    const panel = await screen.findByTestId('line-panel')
+    await userEvent.click(within(panel).getByRole('button', { name: 'Say who pays…' }))
+    const editor = await lineEditor()
+    await pickOption(editor, 'Who pays', /Community Fund A · pays last/)
+    await userEvent.click(within(editor).getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(writes()).toEqual([
+        {
+          url: `${BASE}/sources/${LINE_UNDECIDED_X.id}/payer`,
+          method: 'PUT',
+          body: { payer: FUND_A.key },
+        },
+      ])
+    )
+  })
+
+  it('opens the Not aid list and clears the row after a Not aid decision', async () => {
+    answers = [json({ ...LINE_UNDECIDED_X, payer: 'not_aid', side: 'not_aid' })]
+    renderTab(`/aid/money/funders?row=${LINE_UNDECIDED_X.id}`)
+    const panel = await screen.findByTestId('line-panel')
+    await userEvent.click(within(panel).getByRole('button', { name: 'Say who pays…' }))
+    const editor = await lineEditor()
+    await pickOption(editor, 'Who pays', /Not aid/)
+    await userEvent.click(within(editor).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(where()).not.toContain('row='))
+    expect(rowKeys()).toContain('line:srcmarker000001')
+  })
+
+  it('clears an open fund when the Show filter changes, as opening a row does', async () => {
+    renderTab('/aid/money/funders?grantor=community_fund_b')
+    await screen.findByTestId('fund-panel')
+    await userEvent.click(screen.getByRole('button', { name: /^Needs a decision/ }))
+    expect(where()).toContain('show=decide')
+    expect(where()).not.toContain('grantor=')
+    expect(where()).not.toContain('funder=')
+  })
+
+  it('closes an open archived fund when Show archived is unchecked', async () => {
+    renderTab('/aid/money/funders?funder=community_fund_d')
+    await screen.findByTestId('fund-panel')
+    const box = screen.getByRole('checkbox', { name: /Show archived/ })
+    expect(box).toBeChecked()
+    await userEvent.click(box)
+    expect(where()).not.toContain('funder=')
+    expect(screen.queryByTestId('fund-panel')).toBeNull()
+    expect(screen.getByRole('checkbox', { name: /Show archived/ })).not.toBeChecked()
+  })
+
+  it('says the groups are loading or could not load in a new funder’s editor', async () => {
+    hanging = 'funding'
+    const { unmount } = renderTab()
+    await loaded()
+    await userEvent.click(screen.getByRole('button', { name: 'New Funder…' }))
+    expect(await within(await fundEditor()).findByText('Groups loading…')).toBeInTheDocument()
+    unmount()
+    hanging = null
+    failing = 'funding'
+    renderTab()
+    await loaded()
+    await userEvent.click(screen.getByRole('button', { name: 'New Funder…' }))
+    expect(
+      await within(await fundEditor()).findByText("⚠ Groups couldn't load.")
+    ).toBeInTheDocument()
+  })
+
+  it('writes the season’s settings first; when the name is then refused, says what saved and stays open', async () => {
+    answers = [json(FUND_C.terms), json({ detail: { message: 'That name is taken' } }, 409)]
+    renderTab('/aid/money/funders?funder=community_fund_c')
+    const panel = await screen.findByTestId('fund-panel')
+    await userEvent.click(within(panel).getByRole('button', { name: 'Edit…' }))
+    const editor = await fundEditor()
+    await pickOption(editor, 'Reporting group', 'Pool A')
+    const name = within(editor).getByRole('textbox', { name: 'Name' })
+    await userEvent.clear(name)
+    await userEvent.type(name, 'Community Fund A')
+    await userEvent.click(within(editor).getByRole('button', { name: 'Save' }))
+    expect(
+      await within(editor).findByText(
+        /^Settings for 2027 saved; the name and notes weren't: That name is taken/
+      )
+    ).toBeInTheDocument()
+    expect(writes().map((w) => w.url)).toEqual([
+      `${BASE}/funds/community_fund_c/terms/2027`,
+      `${BASE}/funds/community_fund_c`,
+    ])
+    expect(screen.getByTestId('fund-editor')).toBeInTheDocument()
+  })
+
+  it('sends only the fund’s own save when only Notes changed', async () => {
+    answers = [json({ ...FUND_C, notes: 'Keep this' })]
+    renderTab('/aid/money/funders?funder=community_fund_c')
+    const panel = await screen.findByTestId('fund-panel')
+    await userEvent.click(within(panel).getByRole('button', { name: 'Edit…' }))
+    const editor = await fundEditor()
+    await userEvent.type(within(editor).getByRole('textbox', { name: 'Notes' }), 'Keep this')
+    await userEvent.click(within(editor).getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(writes()).toEqual([
+        {
+          url: `${BASE}/funds/community_fund_c`,
+          method: 'PUT',
+          body: { name: 'Community Fund C', notes: 'Keep this' },
+        },
+      ])
+    )
+  })
+
+  it('offers development no Restore… on an archived camp-side fund', async () => {
+    granted = DEVELOPMENT
+    fundsRead = {
+      year: 2027,
+      funds: FUNDS.map((f) =>
+        f.key === 'match_program' ? { ...f, retired_at: '2026-01-05T17:00:00Z' } : f
+      ),
+    }
+    renderTab('/aid/money/funders?funder=match_program')
+    const panel = await screen.findByTestId('fund-panel')
+    expect(within(panel).queryByRole('button', { name: /Restore/ })).toBeNull()
+    expect(within(panel).getByText(/Read only for you/)).toBeInTheDocument()
   })
 })

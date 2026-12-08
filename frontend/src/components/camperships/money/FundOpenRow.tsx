@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 import { getCampNameShort } from '../../../config/branding'
 import { CS_BTN, CS_BTN2, CS_PANEL_HEAD, CS_PMETA } from '../kit/csType'
-import { FundEditor, FundStateEditor } from './FundEditor'
+import { FundEditor, FundStateEditor, type PoolsState } from './FundEditor'
 import type { FundersFund } from './fundersModel'
 import { LEFT_PANEL, RIGHT_PANEL, TWO_PANELS } from './LineOpenRow'
 import type { Pool } from './sourcesModel'
@@ -21,6 +21,7 @@ export function FundOpenRow({
   liveLineNames,
   year,
   pools,
+  poolsState,
   names,
   canEdit,
   canPickCampSide,
@@ -32,6 +33,7 @@ export function FundOpenRow({
   liveLineNames: number
   year: number
   pools: readonly Pool[]
+  poolsState: PoolsState
   names: Readonly<Record<string, string>>
   canEdit: boolean
   canPickCampSide: boolean
@@ -55,6 +57,7 @@ export function FundOpenRow({
           terms={row.terms}
           year={year}
           pools={pools}
+          poolsState={poolsState}
           names={names}
           canPickCampSide={canPickCampSide}
           lineNames={row.lineNames}

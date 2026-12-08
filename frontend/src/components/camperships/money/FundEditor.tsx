@@ -38,6 +38,17 @@ const plural = (n: number, one: string, many = `${one}s`) => `${String(n)} ${n =
 
 type Side = 'camp' | 'outside'
 
+/** Where the reporting groups' read stands: the picker and the Save reason say so until they are ready. */
+export type PoolsState = 'loading' | 'error' | 'ready'
+const POOLS_FACE: Readonly<Record<'loading' | 'error', string>> = {
+  loading: 'groups loading…',
+  error: "⚠ groups couldn't load",
+}
+const POOLS_REASON: Readonly<Record<'loading' | 'error', string>> = {
+  loading: 'Groups loading…',
+  error: "⚠ Groups couldn't load.",
+}
+
 /** A fund read with no terms for the season: what an omitted term keeps (nothing set). */
 function noTerms(key: string, year: number): ApiAidFundTerms {
   return {
@@ -69,6 +80,7 @@ export function FundEditor({
   terms,
   year,
   pools,
+  poolsState,
   names,
   canPickCampSide,
   lineNames,
@@ -81,6 +93,7 @@ export function FundEditor({
   terms: ApiAidFundTerms | null
   year: number
   pools: readonly Pool[]
+  poolsState: PoolsState
   names: Readonly<Record<string, string>>
   canPickCampSide: boolean
   /** How many line names it pays, and how many of them have money this season (Archive… waits for none). */
@@ -108,26 +121,32 @@ export function FundEditor({
   const busy = create.isPending || saveFund.isPending || saveTerms.isPending
 
   const byRequest = !isNew && before.by_request
-  // "several groups": families that reach more than one pool, kept until a group is picked.
+  // "several groups" is the server's word (`reporting_group_label` with no single group), kept until a group is
+  // picked. Families that map to no pool are not several groups: that fund still needs one.
   const severalGroups =
-    !isNew && before.reporting_group === null && before.program_families.length > 0
+    !isNew && before.reporting_group === null && before.reporting_group_label !== ''
+  // Program names that failed to load leave Covers out rather than spell the keys.
+  const namesReady = Object.keys(names).length > 0
   const pool = pools.find((p) => p.key === group)
-  const covers = byRequest
-    ? ''
-    : pool !== undefined
-      ? coversWords(pool.families, names)
-      : group === null && severalGroups
-        ? coversWords(before.program_families, names)
-        : ''
+  const covers =
+    byRequest || !namesReady
+      ? ''
+      : pool !== undefined
+        ? coversWords(pool.families, names)
+        : group === null && severalGroups
+          ? coversWords(before.program_families, names)
+          : ''
   const draftPaysLast = side === 'camp' ? before.pays_last && !isNew : paysLast
   const patch = isNew
     ? {}
     : termsPatch(before, { reportingGroup: group, incentive, paysLast: draftPaysLast, note: '' })
-  const fundChanged = !isNew && (name.trim() !== fund.name || notes !== fund.notes)
+  const fundChanged = !isNew && (name.trim() !== fund.name || notes.trim() !== fund.notes.trim())
   const changed = isNew || fundChanged || Object.keys(patch).length > 0
   const groupOk = byRequest || side === 'camp' || group !== null || severalGroups
   const reason = !groupOk
-    ? 'Pick a reporting group.'
+    ? poolsState === 'ready'
+      ? 'Pick a reporting group.'
+      : POOLS_REASON[poolsState]
     : name.trim() === ''
       ? 'A name is required.'
       : changed
@@ -138,6 +157,7 @@ export function FundEditor({
   const save = async () => {
     if (!ok || busy) return
     setError(null)
+    let termsSaved = false
     try {
       if (fund === null) {
         const made = await create.mutateAsync({
@@ -159,6 +179,7 @@ export function FundEditor({
       // The season's terms first: the write a camp-side refusal (403) stops, before the name moves.
       if (Object.keys(patch).length > 0) {
         await saveTerms.mutateAsync({ key: fund.key, year, body: patch })
+        termsSaved = true
       }
       if (fundChanged) {
         await saveFund.mutateAsync({
@@ -168,7 +189,14 @@ export function FundEditor({
       }
       onDone(`${name.trim()}: saved. Its ${plural(lineNames, 'line name')} follow it.`, fund.key)
     } catch (caught) {
-      setError(refusalWords(caught))
+      // The season's settings went first: say they are saved when only the name and notes were refused.
+      setError(
+        termsSaved
+          ? `Settings for ${String(year)} saved; the name and notes weren't: ${
+              caught instanceof Error ? caught.message : "couldn't save"
+            }`
+          : refusalWords(caught)
+      )
     }
   }
 
@@ -255,19 +283,14 @@ export function FundEditor({
         <p className={`${CS_PHEAD} mt-2.5 mb-1`}>{`Settings for ${String(year)}`}</p>
         <EditorGrid>
           <EditorField label="Who pays it">
-            {isNew ? (
+            {isNew && canPickCampSide ? (
               <AidPicker
                 label="Who pays it"
                 size="field"
                 value={side}
                 options={[
                   { value: 'outside', label: 'An outside funder' },
-                  {
-                    value: 'camp',
-                    label: `${camp}'s own aid`,
-                    disabled: !canPickCampSide,
-                    ...(canPickCampSide ? {} : { title: `Only finance adds to ${camp}'s own aid` }),
-                  },
+                  { value: 'camp', label: `${camp}'s own aid` },
                 ]}
                 onChange={(value) => setSide(value)}
               />
@@ -297,7 +320,9 @@ export function FundEditor({
                   size="field"
                   value={group ?? ''}
                   options={groupOptions}
-                  placeholder={severalGroups ? 'several groups' : '— pick —'}
+                  disabled={poolsState !== 'ready'}
+                  {...(poolsState !== 'ready' ? { faceText: POOLS_FACE[poolsState] } : {})}
+                  placeholder={severalGroups ? before.reporting_group_label : '— pick —'}
                   onChange={(value) => setGroup(value)}
                 />
                 <span
