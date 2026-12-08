@@ -223,7 +223,9 @@ describe('the list, grouped by who pays (mock Proposed)', () => {
     ).toBeInTheDocument()
     for (const header of ['Reporting group', 'Label', 'Lines this season', '$ this season']) {
       expect(
-        screen.getByRole('columnheader', { name: new RegExp(header.replace('$', '\\$')) })
+        screen.getByRole('columnheader', {
+          name: new RegExp(header.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
+        })
       ).toBeInTheDocument()
     }
   })
