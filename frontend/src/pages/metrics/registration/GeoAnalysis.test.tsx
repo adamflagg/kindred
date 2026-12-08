@@ -137,6 +137,8 @@ describe('GeoAnalysis — no comparison when the season dates cannot be used (MG
     ).toBeInTheDocument()
     expect(screen.queryByText('vs final')).toBeNull()
     expect(screen.queryByText('vs same point')).toBeNull()
+    // With no comparison tables to show, the map stays: no "showing comparison tables below"
+    expect(screen.queryByText(/Map view is available in single-year mode/)).toBeNull()
   })
 })
 

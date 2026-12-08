@@ -156,6 +156,8 @@ export default function CancellationAnalysis() {
   // The compare query keeps its previous result too, so a new compare year gets the busy cue
   // as well: its label must not sit over the last compare year's numbers (D-UNCOVERED, #3207).
   const busy = isPlaceholderData || comparison?.isPlaceholderData === true
+  // With no comparison to show (MG-8) the charts read as one year, full width
+  const comparing = isComparing && unavailableLine === null
   const busyYear = isPlaceholderData || compareYear === null ? currentYear : compareYear
 
   // #2898 ruling 58: campers with no identity answer count by the Gender field; a visible line under each
@@ -503,12 +505,12 @@ export default function CancellationAnalysis() {
             {/* Session Chart */}
             {data.by_session.length > 0 && primarySession && (
               <>
-                <div className={isComparing ? 'grid grid-cols-1 gap-6 lg:grid-cols-2' : ''}>
+                <div className={comparing ? 'grid grid-cols-1 gap-6 lg:grid-cols-2' : ''}>
                   <CssStackedHorizontalBarChart
                     data={primarySession.data}
                     segments={CANCEL_SEGMENTS}
                     title={
-                      isComparing
+                      comparing
                         ? `${currentYear} Cancellations by Session`
                         : 'Cancellations by Session'
                     }
@@ -526,7 +528,7 @@ export default function CancellationAnalysis() {
                       }
                     }}
                   />
-                  {isComparing && compSessionData && (
+                  {comparing && compSessionData && (
                     <CssStackedHorizontalBarChart
                       data={compSessionData.data}
                       segments={CANCEL_SEGMENTS}

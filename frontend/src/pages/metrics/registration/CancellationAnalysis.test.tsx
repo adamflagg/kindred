@@ -290,6 +290,30 @@ describe('CancellationAnalysis — same point last year (PM-8 A)', () => {
     expect(within(card('Has Other Sessions')).queryByText(/vs 2025/)).toBeNull()
   })
 
+  it('draws one full-width session chart, not half of a pair, when there is no comparison (MG-8)', () => {
+    comparing()
+    vi.mocked(useComparisonCancellationData).mockReturnValue({
+      primary: {
+        data: { ...mockData, by_session: [sessionRow({})] },
+        isLoading: false,
+        error: null,
+      },
+      comparison: {
+        data: {
+          ...mockData,
+          year: 2025,
+          by_session: [sessionRow({ total_cancelled: 2750 })],
+          prior_basis: 'unavailable',
+          prior_unavailable_reason: 'season_dates_unreadable',
+        },
+      },
+    } as unknown as ReturnType<typeof useComparisonCancellationData>)
+    render(<CancellationAnalysis />)
+    expect(screen.getByText('Cancellations by Session')).toBeInTheDocument()
+    expect(screen.queryByText('2026 Cancellations by Session')).toBeNull()
+    expect(screen.queryByText('2025 Cancellations by Session')).toBeNull()
+  })
+
   it('says when the season has no registration dates set (MG-8)', () => {
     comparing()
     withComparison({

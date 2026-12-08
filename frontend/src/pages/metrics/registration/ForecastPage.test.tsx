@@ -657,6 +657,72 @@ describe('ForecastPage like-with-like (#3209 rows 23, 24, 26)', () => {
     expect(screen.getByText('% Goal')).toBeInTheDocument()
   })
 
+  it('drops the prior cells from the grand total row too (MG-8)', async () => {
+    const campSession = session({
+      session_cm_id: 1001,
+      session_name: 'Session 1',
+      session_type: 'main',
+    })
+    const questSession = session({
+      session_cm_id: 2001,
+      session_name: 'Teen Quests',
+      session_type: 'quest',
+    })
+    setupMockFetch(
+      mockResponse(
+        [campSession, questSession],
+        { prior_year_count: 4321, participants_vs_prior_year: -1234, two_year_prior_count: 3210 },
+        { prior_basis: 'unavailable', prior_unavailable_reason: 'season_dates_unreadable' }
+      )
+    )
+    renderWithProviders(<ForecastPage />)
+    const row = (await screen.findByText('Grand Total')).closest('tr')!
+    // The section rows drop three cells; the grand total row lines up with them and shows no final
+    expect(row.textContent).not.toContain('4,321')
+    expect(row.textContent).not.toContain('3,210')
+    const sectionRow = screen.getByText('Session 1').closest('tr')!
+    expect(row.querySelectorAll('td')).toHaveLength(sectionRow.querySelectorAll('td').length)
+  })
+
+  it('a sort on a prior column leaves the rows in order once those columns are gone (MG-8)', async () => {
+    const three = [
+      session({ session_cm_id: 1, session_name: 'Session 2', participants_vs_prior_year: 1 }),
+      session({ session_cm_id: 2, session_name: 'Session 3', participants_vs_prior_year: 20 }),
+      session({ session_cm_id: 3, session_name: 'Session 4', participants_vs_prior_year: -3 }),
+    ]
+    const order = () =>
+      screen
+        .getAllByRole('row')
+        .map((r) => r.querySelector('td')?.textContent ?? '')
+        .filter((t) => /^Session \d/.test(t))
+    setupMockFetch(mockResponse(three, {}, { prior_basis: 'final' }))
+    const { rerender } = renderWithProviders(<ForecastPage />)
+    fireEvent.click(await screen.findByRole('button', { name: /^vs final/ }))
+    expect(order()).toEqual(['Session 3', 'Session 2', 'Session 4'])
+
+    // A new read (another filter) comes back with the season's dates unusable: the sorted column is gone
+    setupMockFetch(
+      mockResponse(
+        three,
+        {},
+        { prior_basis: 'unavailable', prior_unavailable_reason: 'season_dates_unreadable' }
+      )
+    )
+    mockUseMetricsSession.mockReturnValue({
+      ...defaultMetricsSession(),
+      sessionTypesParam: 'main,embedded,ag',
+    })
+    rerender(
+      <QueryClientProvider client={createTestQueryClient()}>
+        <MemoryRouter>
+          <ForecastPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+    await screen.findByText("No comparison: 2026's registration dates couldn't be read.")
+    expect(order()).toEqual(['Session 2', 'Session 3', 'Session 4'])
+  })
+
   it('says when the season has no registration dates set (MG-8)', async () => {
     setupMockFetch(
       mockResponse(

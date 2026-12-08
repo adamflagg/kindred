@@ -54,6 +54,9 @@ type ForecastField =
   | 'revDelta'
   | 'revPct'
 
+/** The columns that compare with prior years: gone when the season has no comparison (MG-8). */
+const PRIOR_FIELDS: ReadonlySet<ForecastField> = new Set(['prior', 'vsPrior', 'twoYear'])
+
 interface ForecastSort {
   direction: (field: ForecastField) => 'ascending' | 'descending' | null
   toggle: (field: ForecastField) => void
@@ -429,8 +432,11 @@ export default function ForecastPage() {
   ).map((section) => ({
     ...section,
     // A pending vs-prior cell reads "updates tomorrow" and is blank in the CSV, so it sorts as a blank.
+    // MG-8: a sort left on a prior column that is no longer shown leaves the rows in order.
     sessions: sort.apply(section.sessions, (row, field) =>
-      deltaPending && field === 'vsPrior' ? null : forecastSortValue(row, field)
+      (deltaPending && field === 'vsPrior') || (!showPrior && PRIOR_FIELDS.has(field))
+        ? null
+        : forecastSortValue(row, field)
     ),
   }))
   const showSectionHeadings = sections.length >= 2
@@ -536,7 +542,12 @@ export default function ForecastPage() {
             <div className="border-border overflow-x-auto rounded-xl border">
               <table className="w-full border-collapse">
                 <tbody>
-                  <SessionRow session={grand_total} isTotal deltaPending={deltaPending} />
+                  <SessionRow
+                    session={grand_total}
+                    isTotal
+                    deltaPending={deltaPending}
+                    showPrior={showPrior}
+                  />
                 </tbody>
               </table>
             </div>

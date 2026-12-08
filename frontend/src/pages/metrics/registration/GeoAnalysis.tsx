@@ -79,6 +79,8 @@ export default function GeoAnalysis() {
     comparison?.data
   )
   const compareBasis = describeGeoCompareBasis(compareYear, compData)
+  // With no comparison to show (MG-8) the page reads as one year: the map stays
+  const comparing = isComparing && unavailableLine === null
   // On the priority date itself the changes wait a day (ruling 9), as on Overview and Cancellations.
   const pending = compareBasis?.pending ?? false
   // The compare query keeps its previous result too, so a new compare year gets the busy cue
@@ -308,7 +310,7 @@ export default function GeoAnalysis() {
 
               {/* Map - hidden in comparison mode */}
               <div data-tour="reg-geo-map">
-                {isComparing ? (
+                {comparing ? (
                   <div className="card-lodge p-6 text-center">
                     <p className="text-muted-foreground text-sm">
                       Map view is available in single-year mode. Showing comparison tables below.
