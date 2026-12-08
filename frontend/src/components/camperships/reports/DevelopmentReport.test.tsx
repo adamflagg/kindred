@@ -15,6 +15,7 @@ import {
   DEVELOPMENT,
   DEVELOPMENT_GRANTORS,
   DEVELOPMENT_LIVE,
+  DEVELOPMENT_NO_GROUP_REASONS,
 } from './developmentFixtures'
 import { dayBefore } from './developmentModel'
 import { DevelopmentReport } from './DevelopmentReport'
@@ -202,6 +203,23 @@ describe('the grantor lines (D3)', () => {
     // the words that used to be a second line are gone from the screen
     expect(within(table).queryByText(/another funder ·/)).toBeNull()
     expect(screen.getAllByRole('table')).toHaveLength(1)
+  })
+
+  it('draw “needs a group” only for a funder with none; a grouped funder’s line in no group says so plainly', async () => {
+    liveAnswer = () => json(DEVELOPMENT_NO_GROUP_REASONS)
+    renderReport()
+    const table = await screen.findByRole('table', { name: 'Development report' })
+    expect(within(table).queryByText('needs a group')).toBeNull()
+    const c = within(table).getByText('Grantor C').closest('td') as HTMLElement
+    expect(within(c).getByText('· no group')).toHaveAttribute(
+      'title',
+      "In no group: placed on a session in no pool, or its family attended none of its funder's group"
+    )
+    const d = within(table).getByText('Grantor D').closest('td') as HTMLElement
+    expect(within(d).getByText('several groups')).toHaveAttribute(
+      'title',
+      'Its funder pays for more than one program group, so a line on no camper has none'
+    )
   })
 })
 

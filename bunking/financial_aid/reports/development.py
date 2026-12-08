@@ -29,9 +29,11 @@ reporting groups). The service resolves every input to a group first; this modul
   families (D93)  CampMinder households that got money, counted once; `shared_households` / `shared_campers` say how
                   many households share a camper (the camper's own household plus its linked households).
   not in a group money development counts but no group holds (NOT_REPORTED): a session that isn't a reported
-                  program (Family School, "other"), a grant line no group claims (its source "needs a group", or it
-                  funds two groups, D100). It is in Total Awards Granted and the families, shown as its own line, and
-                  in no camper cut; its people attended anything at all.
+                  program (Family School, "other"), a grant line no group claims (its funder "needs a group", or it
+                  funds two groups, D100), or a line grouped by its funder whose household attended only another
+                  group (`GrantMoney.from_fund`). It is in Total Awards Granted, its incentive money in "of which
+                  incentive grants", and the families, shown as its own line, and in no camper cut; its people
+                  attended anything at all.
   TLI + SCIT      (§5.11, D89: "stays a program line") the summer group's recipients who attended a teen-program
                   session (SCIT, TLI).
   appeals (D101)  requests with an ask in Round 2 or later, for a camper (or household) who attended, once per
@@ -101,6 +103,9 @@ class GrantMoney:
     group: str | None  # None: no reported group (a program development doesn't report)
     amount: Decimal
     session_cm_id: int = 0  # the session the line is placed on; 0 when the ledger names none
+    # The group is its funder's, not its placement's (owner ruling 2026-12-08): nobody placed the line, so it took the
+    # one group its funder pays for. When its household didn't attend that group, the money stays in no group.
+    from_fund: bool = False
 
 
 @dataclass(frozen=True)
@@ -179,6 +184,7 @@ class NotInGroup:
     awards: int
     households: int
     cancelled_by_reason: Mapping[str, int] = field(default_factory=dict)
+    incentive: Decimal = ZERO  # the incentive-flagged sources' money among `outside` (D88's detail line)
 
     @property
     def total(self) -> Decimal:
@@ -346,12 +352,16 @@ def development_column(inputs: DevelopmentInputs) -> DevelopmentColumn:
                     tally.in_part += 1
     for line in inputs.grants:
         group = groups.get(line.group or NOT_REPORTED)
+        if group is not None and line.from_fund and not attended(group, line.person_cm_id, line.household_cm_id):
+            group = None  # its funder's group, which the household didn't attend: no group, never dropped
         if group is None:
             if attended_anything(line.person_cm_id, line.household_cm_id):
                 outside_groups.outside += line.amount
                 outside_groups.outside_count += 1
                 outside_groups.awards.add(None, line.person_cm_id, line.household_cm_id, line.session_cm_id)
                 outside_groups.households.add(line.household_cm_id)
+                if line.source_key in inputs.incentive_sources:
+                    outside_groups.incentive += line.amount
                 source(line.source_key, NOT_REPORTED, line.amount)
             continue
         if not attended(group, line.person_cm_id, line.household_cm_id):
@@ -390,6 +400,7 @@ def development_column(inputs: DevelopmentInputs) -> DevelopmentColumn:
         awards=outside_groups.awards.count(),
         households=len(outside_groups.households),
         cancelled_by_reason=dict(outside_groups.cancelled),
+        incentive=outside_groups.incentive,
     )
     return DevelopmentColumn(
         groups=figures,

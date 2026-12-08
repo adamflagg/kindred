@@ -445,25 +445,39 @@ export function rebuildReason(dev: ApiAidDevelopment): string | null {
   return dev.not_built.find((item) => item.figure === 'rebuild')?.reason ?? null
 }
 
+/** Why a line in no group has none (owner ruling 2026-12-08: an unplaced line takes its funder's one group). */
+export type NoGroupReason = 'needs a group' | 'several groups' | 'no group'
+
 /** A funder line's facts, as the final mock draws them at the right of its name. */
 export interface FunderFacts {
   readonly kind: 'incentive' | 'need-based'
-  /** The reporting group by short name (title: the full name), or null: "needs a group". */
+  /** The reporting group by short name (title: the full name), or null: the line is in no group. */
   readonly pool: { readonly short: string; readonly full: string } | null
+  /**
+   * A line in no group: its funder has no group ("needs a group"), or pays for several; else "no group", where the
+   * line's own placement or its family keeps it out of its funder's one group. Null when the line has a group.
+   */
+  readonly noGroup: NoGroupReason | null
   /** The source has no funder yet: a CampMinder description no funder claims. */
   readonly noFunder: boolean
 }
 
+function noGroupReason(source: ApiAidDevelopment['sources'][number]): NoGroupReason {
+  if (source.needs_group === true) return 'needs a group'
+  return source.several_groups === true ? 'several groups' : 'no group'
+}
+
 export function funderFacts(source: ApiAidDevelopment['sources'][number]): FunderFacts {
+  const inGroup = source.group !== ''
   return {
     kind: source.incentive ? 'incentive' : 'need-based',
-    pool:
-      source.group === ''
-        ? null
-        : {
-            short: tableShortLabel({ key: source.group, label: source.group_label }),
-            full: source.group_label,
-          },
+    pool: inGroup
+      ? {
+          short: tableShortLabel({ key: source.group, label: source.group_label }),
+          full: source.group_label,
+        }
+      : null,
+    noGroup: inGroup ? null : noGroupReason(source),
     noFunder: !source.source_key.startsWith('funder:'),
   }
 }
@@ -474,7 +488,7 @@ function factsWords(source: ApiAidDevelopment['sources'][number]): string {
   return [
     source.who_paid,
     facts.kind,
-    facts.pool === null ? 'needs a group' : facts.pool.full,
+    facts.pool?.full ?? facts.noGroup,
     ...(facts.noFunder ? ['no funder yet'] : []),
   ].join(' · ')
 }

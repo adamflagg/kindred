@@ -11,9 +11,10 @@ column's summer age lines are the dashboard's all the same, counted from that se
 loaded (aid_reported_recipients; owner ruling 2026-10-16), and blank until then.
 
 Groups are the season's budget pools (D100). Each money line finds its group: the camp's awards by their request's
-home pool; an outside line by its session's program, else by its program family's pool. A household-level line of a
-never-applied household (D142) counts here even though the register doesn't count it for pricing ("Known limits":
-development sums those itself); it is shown as household-level in every camper cut.
+home pool; an outside line by its session's program, else by its program family's pool, else (nobody placed it) by
+the one group its funder pays for that season (owner ruling 2026-12-08). A household-level line (D142, or one nobody
+placed) counts here even though the register doesn't count it for pricing ("Known limits": development sums those
+itself); it is shown as household-level in every camper cut, and never as a recipient.
 
 Nothing here is a family's row (D66, D90): the response carries aggregates only.
 """
@@ -262,12 +263,15 @@ def pool_families(year: int, pool: str | None, found: Grouping) -> frozenset[str
     return families
 
 
+SEVERAL_GROUPS: Final = "several groups"
+
+
 def group_of(families: Iterable[str], found: Grouping) -> tuple[str | None, str]:
     """The reporting group program families read as in a season, and its label: the one pool they all reach; None
     with "several groups" when they reach more than one, None with "" when none."""
     pools = {found.by_family[f] for f in families if f in found.by_family}
     if len(pools) != 1:
-        return None, "several groups" if pools else ""
+        return None, SEVERAL_GROUPS if pools else ""
     (pool,) = pools
     return pool, {g.key: g.label for g in found.groups}.get(pool, pool)
 
@@ -291,22 +295,46 @@ def _live_on(row: RegisterRow, as_of: date | None) -> bool:
 
 
 def grant_money(
-    rows: Iterable[RegisterRow], grouping_: Grouping, *, as_of: date | None = None
+    rows: Iterable[RegisterRow],
+    grouping_: Grouping,
+    *,
+    as_of: date | None = None,
+    fund_families: Callable[[str], Iterable[str]] | None = None,
 ) -> tuple[GrantMoney, ...]:
     """Every live ledger line an outside fund pays (the register's, by who pays it; D87: every outside grant is money
     given; it counts as an award by item 32's distinct combos), placed or not: a
     commitment not yet posted is not money given out, and a reversed line isn't either. A dated column reads the
-    lines as they stood at the end of `as_of`; which camper a line sits on is today's placement."""
+    lines as they stood at the end of `as_of`; which camper a line sits on is today's placement.
+
+    A line's group is its placement's: its session's pool, else its program family's. RULED (owner 2026-12-08):
+    "using the funders program vs the applied line item program SHOULD match in lieu of it being put on a specific
+    child/parent/family with a specific target program which lives in one of the groups anyway, this would just slot
+    in the ones that are currently inappropriately hidden." So when the placement gives no group, the line takes the
+    one group its funder pays for that season (`fund_families`: a line's source key -> its fund's program families).
+    It stays household-level: no camper is made up for it. No group is left for a funder with none (D100's "needs a
+    group") or one paying for several."""
     out: list[GrantMoney] = []
     for row in rows:
         if row.kind != "ledger" or not _live_on(row, as_of):
             continue
+        from_fund = False
         if row.session_cm_id > 0 and row.session_cm_id in grouping_.by_session:
             group: str | None = grouping_.by_session[row.session_cm_id]
         else:
-            group = grouping_.by_family.get(row.program_family)  # None: no group (D100's "needs a group")
+            group = grouping_.by_family.get(row.program_family)
+            if group is None and fund_families is not None:
+                group, _ = group_of(fund_families(row.source_key), grouping_)  # None: no group, or several
+                from_fund = group is not None
         out.append(
-            GrantMoney(row.source_key, row.household_cm_id, row.person_cm_id, group, row.amount, row.session_cm_id)
+            GrantMoney(
+                row.source_key,
+                row.household_cm_id,
+                row.person_cm_id,
+                group,
+                row.amount,
+                row.session_cm_id,
+                from_fund=from_fund,
+            )
         )
     return tuple(out)
 
@@ -377,11 +405,13 @@ _ROWS: Final[tuple[_RowSpec, ...]] = (
     _RowSpec("camp_awards", "money", "this camp's awards (awarded = Posted)", "dollars", True, None, None),
     _RowSpec("outside_awards", "money", "outside grants, every funder", "dollars", True, None, None),
     _RowSpec("incentive_awards", "money", "of which incentive grants", "dollars", True, None, None),
-    # Money no group holds (D100's "needs a group"; Family School and "other"): in the totals, its own line.
+    # Money no group holds: a funder with no group (D100's "needs a group") or several, a funder-grouped line whose
+    # household attended only another group, a session in no pool (Family School, "other"). In the totals, its own line.
     _RowSpec(
         "not_in_group_amount",
         "money",
-        "Money in no group (a source that needs a group, a program in no pool, other)",
+        "Money in no group (a funder with no group or several, a family outside its funder's group, a session in no "
+        "pool)",
         "dollars",
         False,
         None,
@@ -511,6 +541,7 @@ def _total_value(key: str, column: DevelopmentColumn) -> Decimal | int | None:
         "total_awards": column.not_in_group.total,
         "camp_awards": column.not_in_group.camp,
         "outside_awards": column.not_in_group.outside,
+        "incentive_awards": column.not_in_group.incentive,  # "of which" reconciles with the incentive money by source
         "awards": column.not_in_group.awards,
         "declined_insufficient": column.not_in_group.cancelled_by_reason.get(AID_NOT_ENOUGH, 0),
         **{f"cancelled_{r}": n for r, n in column.not_in_group.cancelled_by_reason.items()},
@@ -769,7 +800,12 @@ class FinancialAidDevelopmentService:
             requests=reported_requests(
                 report_requests(season, received={}, corrections=corrections, document=document), grouping_
             ),
-            grants=grant_money(lines, grouping_, as_of=as_of),
+            grants=grant_money(
+                lines,
+                grouping_,
+                as_of=as_of,
+                fund_families=lambda key: payers.meaning(key, season.year).program_families,
+            ),
             attendance=attended,
             persons={
                 p.person_cm_id: Person(
@@ -1349,7 +1385,8 @@ def _sources(
         source = by_key.get(line.source_key)
         camp = line.source_key == CAMP_SOURCE
         funder = funder_of.get(line.source_key)
-        incentive = payers.meaning(line.source_key, year).incentive
+        meaning = payers.meaning(line.source_key, year)
+        incentive = meaning.incentive
         source_key = f"funder:{funder.grantor_key}" if funder is not None else line.source_key
         key = (source_key, line.group, incentive)
         totals[key] = totals.get(key, ZERO) + line.amount  # summed exactly, rounded once
@@ -1371,6 +1408,10 @@ def _sources(
             group_label=labels.get(line.group, line.group),
             amount=money(line.amount),
             awards=line.awards,
+            # Why a line in no group has none: its funder has no group, or pays for several. Neither, and the line
+            # is in no group by its own placement or its household (the screen's "needs a group" is only the first).
+            needs_group=meaning.needs_group,
+            several_groups=group_of(meaning.program_families, grouping_)[1] == SEVERAL_GROUPS,
         )
     return [out.model_copy(update={"amount": money(totals[key])}) for key, out in merged.items()]
 
