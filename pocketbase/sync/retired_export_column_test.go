@@ -40,7 +40,8 @@ func TestRetiredColumnRendersTheCampLocalDayOrNothing(t *testing.T) {
 	t.Parallel()
 	pacific, err := time.LoadLocation("America/Los_Angeles")
 	if err != nil {
-		t.Skip("no tzdata")
+		// The package embeds time/tzdata, so this never skips quietly.
+		t.Fatalf("tzdata: %v", err)
 	}
 	// 05:00 UTC on Nov 3 is still Nov 2 in camp's Pacific time.
 	stamp, _ := types.ParseDateTime("2026-11-03 05:00:00.000Z")
@@ -54,9 +55,9 @@ func TestRetiredColumnRendersTheCampLocalDayOrNothing(t *testing.T) {
 	if got := campDayIn(types.DateTime{}, pacific); got != "" {
 		t.Errorf("live row renders %q, want empty", got)
 	}
-	// The column type routes through the same rendering (date only, never a time of day).
+	// The column type routes through camp time (campLocation), never UTC's day or a time of day.
 	col := ColumnConfig{Field: retiredAtField, Type: FieldTypeCampDay}
-	if got, _ := NewFieldResolver().ResolveValue(stamp, &col).(string); len(got) != len("2026-11-02") {
-		t.Errorf("resolver renders %q, want a bare date", got)
+	if got, want := NewFieldResolver().ResolveValue(stamp, &col), campDayIn(stamp, campLocation()); got != want {
+		t.Errorf("resolver renders %v, want the camp-local day %q", got, want)
 	}
 }
