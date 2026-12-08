@@ -378,7 +378,7 @@ func TestLikeForLike_ReplayAgreesWithTheSync(t *testing.T) {
 }
 
 // A household value placed at an Adult Reg weekend while the household was
-// adults-only stops reaching that weekend once its family enrols at another.
+// adults-only stops reaching that weekend once its family enrolls at another.
 // The mirror sweep removes the row: otherwise it would sit there for good, and
 // the grandparent's own card would read the family's cabin through the
 // household fallback, which is case 3 reached in the other registration order.

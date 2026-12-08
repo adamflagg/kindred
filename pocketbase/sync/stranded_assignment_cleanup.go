@@ -261,7 +261,7 @@ func draftPresence(idx *sessionIndexes) lodgingPresence {
 // ATTRIBUTION: a mirror row is CampMinder's value placed at a weekend, and one
 // at a weekend the value can no longer reach is stale. OD-52: a household
 // placed at its Adult Reg weekend while adults-only stops reaching it once its
-// family enrols elsewhere (like for like), and its row there must go, or the
+// family enrolls elsewhere (like for like), and its row there must go, or the
 // grandparent's card keeps reading the family's cabin through the household
 // fallback. LodgingAssignmentsSync.deleteLodgingOrphans deletes by this and
 // reconcileLodgingOrphans' production audit reports by it, so the two agree.
