@@ -11,10 +11,14 @@ the camp's own aid fund), refuses to write if the builder's leak gate finds anyt
 with a fresh MANIFEST. No real data is read; the camp brand tokens come from the gitignored
 branding config, as in the builder.
 
-Usage (from the repo root):
-    cd pocketbase && go build -o /tmp/pb . && cd ..
-    uv run python -m scripts.setup.synthetic.migrate_fixture --pocketbase /tmp/pb
-    uv run python -m scripts.setup.synthetic.scan_leaks --artifact <gunzipped copy> --artifact-only
+``tests/setup/test_fixture_migration_pin.py`` fails PR CI while any ``pocketbase/pb_migrations`` file is
+missing from the fixture's ``_migrations`` table, so every new migration needs this refresh. Two
+migration PRs in flight both rewrite the binary .gz: the second one re-runs this script after
+rebasing, and never hand-merges the binary.
+
+Usage (from the repo root; needs Go and the gitignored branding config):
+    uv run python -m scripts.setup.synthetic.migrate_fixture
+builds PocketBase from this tree into a temp dir. ``--pocketbase <binary>`` skips the build.
 """
 
 import argparse
@@ -32,6 +36,45 @@ from scripts.setup.synthetic import anonymizer, build_synthetic_db, scan_leaks, 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_ARTIFACT = _REPO_ROOT / "tests" / "fixtures" / "synthetic_pb" / "data.db.gz"
 MIGRATIONS = _REPO_ROOT / "pocketbase" / "pb_migrations"
+
+
+# Gitignored per-deployment files PocketBase's admin UI writes locally (.gitignore). They are not part of
+# the tracked schema, so neither the pin nor the refresh may count or apply them.
+LOCAL_ONLY_MIGRATIONS = "*_updated_users.js"
+
+
+def pending_migrations(db: Path, migrations: Path = MIGRATIONS) -> list[str]:
+    """Migration files on disk that the fixture's ``_migrations`` table has not applied, sorted.
+    Rows only the fixture has (PocketBase's built-in ``*.go`` ones, files since consolidated away)
+    are ignored."""
+    conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    try:
+        applied = {row[0] for row in conn.execute("SELECT file FROM _migrations")}
+    finally:
+        conn.close()
+    local_only = set(migrations.glob(LOCAL_ONLY_MIGRATIONS))
+    return sorted(p.name for p in migrations.glob("*.js") if p.name not in applied and p not in local_only)
+
+
+def refresh_message(pending: list[str]) -> str:
+    listing = "\n".join(f"  - {name}" for name in pending)
+    return (
+        "the synthetic fixture (tests/fixtures/synthetic_pb/data.db.gz) has not applied these "
+        f"migrations:\n{listing}\n"
+        "Refresh it and commit the result (data.db.gz and MANIFEST.json):\n"
+        "  uv run python -m scripts.setup.synthetic.migrate_fixture\n"
+        "If another migration PR also refreshed the fixture, rebase and re-run this; never hand-merge the .gz.\n"
+        "If you consolidated migrations: the merged CREATE must keep the original CREATE's exact filename "
+        "(a renamed one reads as never applied, and `migrate up` then fails with a table-already-exists error, "
+        "as prod's boot would). Restore the name instead of refreshing."
+    )
+
+
+def build_pocketbase(dest: Path) -> Path:
+    """Build PocketBase from this tree (the migrations it applies are the ones on disk)."""
+    binary = dest / "pocketbase"
+    subprocess.run(["go", "build", "-o", str(binary), "."], cwd=_REPO_ROOT / "pocketbase", check=True)
+    return binary
 
 
 def _leak_problems(db: Path, camp_tokens: list[str]) -> list[str]:
@@ -63,8 +106,11 @@ def _migrate_in(work: Path, artifact: Path, pocketbase: Path, camp_tokens: list[
     with gzip.open(artifact, "rb") as fin, open(db, "wb") as fout:
         shutil.copyfileobj(fin, fout)
     # PocketBase finds JS migrations in pb_migrations beside its binary or working dir.
-    shutil.copytree(MIGRATIONS, work / "pb_migrations")
+    shutil.copytree(MIGRATIONS, work / "pb_migrations", ignore=shutil.ignore_patterns(LOCAL_ONLY_MIGRATIONS))
     subprocess.run([str(pocketbase), "migrate", "up", "--dir", str(pb_data)], cwd=work, check=True)
+    # Prod's boot-time OnServe hook (pocketbase/main.go) runs this; it drops _migrations rows for files a
+    # consolidation deleted, so the fixture's history matches prod's.
+    subprocess.run([str(pocketbase), "migrate", "history-sync", "--dir", str(pb_data)], cwd=work, check=True)
 
     conn = sqlite3.connect(db)
     conn.execute("PRAGMA foreign_keys=OFF")
@@ -111,11 +157,24 @@ def _migrate_in(work: Path, artifact: Path, pocketbase: Path, camp_tokens: list[
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description="Run pending migrations on the committed synthetic fixture.")
-    p.add_argument("--pocketbase", type=Path, required=True, help="a PocketBase binary built from this tree")
+    p.add_argument(
+        "--pocketbase",
+        type=Path,
+        default=None,
+        help="a PocketBase binary built from this tree (default: go build one into a temp dir)",
+    )
     p.add_argument("--artifact", type=Path, default=DEFAULT_ARTIFACT)
     p.add_argument("--branding", type=Path, default=build_synthetic_db.DEFAULT_BRANDING)
     args = p.parse_args(argv)
-    return migrate(args.artifact, args.pocketbase, args.branding)
+    if args.pocketbase is not None:
+        return migrate(args.artifact, args.pocketbase, args.branding)
+    with tempfile.TemporaryDirectory(prefix="synthetic-pb-bin-") as bin_dir:
+        try:
+            binary = build_pocketbase(Path(bin_dir))
+        except (OSError, subprocess.CalledProcessError) as exc:
+            print(f"Building PocketBase failed ({exc}). Install Go, or pass --pocketbase <binary>.", file=sys.stderr)
+            return 1
+        return migrate(args.artifact, binary, args.branding)
 
 
 if __name__ == "__main__":

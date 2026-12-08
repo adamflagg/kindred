@@ -49,6 +49,18 @@ Do not backfill gaps left by past consolidation runs — those numbers are "burn
 
 ⚠️ **Renumber BEFORE you first boot the branch, not after.** `_migrations` keys on the exact filename, so renaming a migration your dev database already applied makes PocketBase treat it as brand new: an ALTER silently re-runs and a CREATE fails the boot with `Collection name must be unique`. `scripts/dev/verify-migration-history.sh` catches it (and `start_dev.sh` runs it before every boot), but the recovery is manual and depends on whether the file's content changed too — see `docs/reference/pocketbase-migrations.md` § "Renumbering a migration you have already applied locally". Do not reach for the obvious drop-and-re-run; it destroys local data when the table is not empty.
 
+### Every new migration needs a fixture refresh
+
+CD's metrics suites read the committed synthetic fixture (`tests/fixtures/synthetic_pb/data.db.gz`) directly, and PR CI never runs them. `tests/setup/test_fixture_migration_pin.py` therefore fails PR CI while any file in `pb_migrations/` is missing from the fixture's `_migrations` table. After adding a migration, run, from the repo root:
+
+```bash
+uv run python -m scripts.setup.synthetic.migrate_fixture   # builds PocketBase from this tree, migrates, scrubs, leak-gates
+```
+
+and commit `tests/fixtures/synthetic_pb/data.db.gz` and `MANIFEST.json` with it. **Two migration PRs in flight both rewrite the binary `.gz`**: the second to merge must rebase and re-run the script, never hand-merge the binary.
+
+**Consolidating a table's migrations needs no fixture refresh, provided the merged CREATE keeps its exact filename** (the consolidate-migrations invariant). The fixture already lists that name, so the pin passes and `migrate up` skips it, as prod does. Rows for the deleted absorbed files linger in the fixture until the next refresh, where `migrate_fixture.py` runs `migrate history-sync`, the same step prod runs on boot. If the pin flags a CREATE filename after a consolidation, the file was renamed: restore the name. Do not refresh, since `migrate up` would fail with a table-already-exists error, exactly as prod's boot would.
+
 ### History-sync (why consolidation is safe)
 
 `main.go` registers an `OnServe` hook that runs `migrate history-sync` on every server boot. It reconciles prod's `_migrations` table against the on-disk file list automatically — no per-round helper migrations needed when consolidating. Skill: `consolidate-migrations`.
