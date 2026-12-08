@@ -1,16 +1,39 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { RosterPartyRow } from '../../types/lodging'
 import { PartyRequestSections } from './PartyRequestSections'
 
+let canManage = false
 vi.mock('../../hooks/usePermissions', () => ({
-  usePermissions: () => ({ isAdmin: false, permissions: [], hasPermission: () => false }),
+  usePermissions: () => ({ isAdmin: false, permissions: [], hasPermission: () => canManage }),
 }))
+const useHouseholdMedical = vi.fn(
+  (_year: number, _household: number | null, _enabled: boolean) => ({
+    data: undefined,
+    isLoading: false,
+    error: null,
+  })
+)
+const usePersonNeedNarrative = vi.fn(
+  (_year: number, _person: number | null, _enabled: boolean) => ({
+    data: undefined,
+    isLoading: false,
+    error: null,
+  })
+)
 vi.mock('../../hooks/useWeekendRoster', () => ({
-  useHouseholdMedical: () => ({ data: undefined, isLoading: false, error: null }),
-  usePersonNeedNarrative: () => ({ data: undefined, isLoading: false, error: null }),
+  useHouseholdMedical: (year: number, household: number | null, enabled: boolean) =>
+    useHouseholdMedical(year, household, enabled),
+  usePersonNeedNarrative: (year: number, person: number | null, enabled: boolean) =>
+    usePersonNeedNarrative(year, person, enabled),
 }))
+
+beforeEach(() => {
+  canManage = false
+  useHouseholdMedical.mockClear()
+  usePersonNeedNarrative.mockClear()
+})
 
 const household: RosterPartyRow = {
   grain: 'household',
@@ -116,5 +139,66 @@ describe('PartyRequestSections — adult guest (kindred#2759)', () => {
     render(<PartyRequestSections party={guest} year={2026} householdCmId={0} />)
     const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
     expect(headings).toEqual(['Share request', 'Housing needs'])
+  })
+})
+
+describe('PartyRequestSections — Adult Reg needs text (OD-52)', () => {
+  it('reads an adults-only Adult Reg card’s adults by person, never its household row', () => {
+    canManage = true
+    render(
+      <PartyRequestSections
+        party={{
+          grain: 'household',
+          household_cm_id: 2000007,
+          adult_reg: true,
+          display_name: 'Emma · Samuel Garcia',
+          adults: [
+            {
+              adult_number: 1,
+              display_name: 'Emma Garcia',
+              adult_reg: true,
+              person_cm_id: 1000070,
+            },
+            {
+              adult_number: 2,
+              display_name: 'Samuel Garcia',
+              adult_reg: true,
+              person_cm_id: 1000071,
+            },
+          ],
+          flags: { needs_accommodation: true },
+        }}
+        year={2026}
+        householdCmId={2000007}
+      />
+    )
+    expect(useHouseholdMedical).not.toHaveBeenCalledWith(2026, 2000007, true)
+    expect(usePersonNeedNarrative).toHaveBeenCalledWith(2026, 1000070, true)
+    expect(usePersonNeedNarrative).toHaveBeenCalledWith(2026, 1000071, true)
+  })
+
+  it('reads a joined adult’s own words on a family card, and the family’s as before', () => {
+    canManage = true
+    render(
+      <PartyRequestSections
+        party={{
+          ...household,
+          adults: [
+            { adult_number: 1, display_name: 'Olivia Johnson' },
+            {
+              adult_number: 2,
+              display_name: 'Grace Johnson',
+              adult_reg: true,
+              person_cm_id: 1000050,
+            },
+          ],
+          flags: { needs_accommodation: true },
+        }}
+        year={2026}
+        householdCmId={1000001}
+      />
+    )
+    expect(useHouseholdMedical).toHaveBeenCalledWith(2026, 1000001, true)
+    expect(usePersonNeedNarrative).toHaveBeenCalledWith(2026, 1000050, true)
   })
 })

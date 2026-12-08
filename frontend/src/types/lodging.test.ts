@@ -92,6 +92,9 @@ const _exhaustivePartyAdult: Required<PartyAdultRow> = {
   // OD-52: registered on the paired Adult Reg form, joined onto this card or
   // on an own card. The panel and the print mark read it.
   adult_reg: false,
+  // OD-52: an Adult Reg adult's own id, so the panel reads their needs text by
+  // person. 0 on a family-form adult, whose slot carries no id.
+  person_cm_id: 0,
 }
 void _exhaustivePartyAdult
 

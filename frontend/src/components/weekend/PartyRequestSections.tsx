@@ -15,7 +15,8 @@
 import type { RosterPartyRow } from '../../types/lodging'
 import { isAdultSessionType } from '../../utils/sessionTypePredicates'
 import { BunkingRequestPanel } from './BunkingRequestPanel'
-import { HousingNeedDetails } from './HousingNeedDetails'
+import { HousingNeedDetails, type AdultRegWordsSource } from './HousingNeedDetails'
+import { namedAdults } from './householdIdentity'
 import { Section } from './PanelSection'
 import { ShareRequestPanel } from './ShareRequestPanel'
 
@@ -30,6 +31,15 @@ export interface PartyRequestSectionsProps {
    * Jotform section and registration-tagged needs.
    */
   sessionType?: string | undefined
+}
+
+/** The party's Adult Reg adults whose own words to read (OD-52). */
+function adultRegSources(party: RosterPartyRow): AdultRegWordsSource[] {
+  return namedAdults(party).flatMap((adult) =>
+    adult.adult_reg === true && (adult.person_cm_id ?? 0) > 0
+      ? [{ personCmId: adult.person_cm_id ?? 0, name: adult.display_name ?? '' }]
+      : []
+  )
 }
 
 export function PartyRequestSections({
@@ -63,14 +73,19 @@ export function PartyRequestSections({
   }
 
   // An Adult Reg own card (OD-52): its form asks no share question, so there
-  // is no Share request to show, only the needs.
+  // is no Share request to show, only the needs. Its words are the adults'
+  // OWN, read by person -- never the household medical row, which holds the
+  // household's Family Camp answer (blank, or a grandchild's from another
+  // weekend). A lone adult reads as a lone adult-weekend guest does; an
+  // adults-only household names each adult's words.
   if (party.adult_reg === true) {
     const isPerson = party.grain === 'person'
     return (
       <HousingNeedDetails
         party={party}
-        householdCmId={!isPerson && householdCmId > 0 ? householdCmId : null}
+        householdCmId={null}
         personCmId={isPerson && (party.person_cm_id ?? 0) > 0 ? (party.person_cm_id ?? null) : null}
+        adultRegWords={isPerson ? undefined : adultRegSources(party)}
         year={year}
         title="Housing needs"
       />
@@ -88,9 +103,12 @@ export function PartyRequestSections({
           panel shows one household, so its rows carry their own words.
           kindred#2255's section 2 is superseded -- the duplication it
           proposed collapsing behind a click is removed instead. */}
+      {/* A joined Adult Reg adult's needs OR into this card, so their own
+          words print beside the family's, named (OD-52). */}
       <HousingNeedDetails
         party={party}
         householdCmId={householdCmId > 0 ? householdCmId : null}
+        adultRegWords={adultRegSources(party)}
         year={year}
         title="Housing needs"
       />

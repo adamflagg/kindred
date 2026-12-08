@@ -42,6 +42,15 @@
  * Jotform filing's comment (`jotformAccommodation`) shows whatever registration
  * says: the form had no conditional logic on it for 2026, so guests answered No
  * and still wrote a real need. It prints once, under its Jotform line.
+ *
+ * ## Adult Reg adults' words (OD-52)
+ *
+ * An Adult Reg adult answers the same person-level question, so their words
+ * are read the same way: by person, never from the household medical row.
+ * `adultRegWords` lists them -- every adult on an adults-only Adult Reg card,
+ * or the adults who joined a family's card -- and each one's text prints
+ * under the Accommodation row with their name, since a card holds several.
+ * A family's own words still come from its household row, beside them.
  */
 import { HandHeart, HandHelping, ShieldAlert, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -77,9 +86,55 @@ export interface HousingNeedDetailsProps {
   jotformAccommodation?: JotformAccommodationRow | null | undefined
   /** kindred#2759: tags every row with its source ("Registration") when a second source sits beside it. */
   sourceTag?: string | undefined
+  /** OD-52: Adult Reg adults whose own words print, named, under the
+   *  Accommodation row. Each is read by person, one request per adult. */
+  adultRegWords?: readonly AdultRegWordsSource[] | undefined
   /** Draw a titled section around the rows -- and nothing, heading included,
    *  when there are none (owner ruling 2026-10-07: no empty headings). */
   title?: string | undefined
+}
+
+/** One Adult Reg adult whose own needs text to read (OD-52). */
+export interface AdultRegWordsSource {
+  personCmId: number
+  name: string
+}
+
+/**
+ * One Adult Reg adult's own Accommodation-Explain, named. Its own component so
+ * each adult is one `usePersonNeedNarrative` call -- the same opt-in,
+ * uncached read a lone guest's panel makes. Draws nothing while loading or
+ * when the adult wrote nothing: the row's label already carries the need.
+ */
+function AdultRegWords({
+  source,
+  year,
+  enabled,
+  isBlocker,
+}: {
+  source: AdultRegWordsSource
+  year: number
+  enabled: boolean
+  isBlocker: boolean
+}) {
+  const { data, error } = usePersonNeedNarrative(year, source.personCmId, enabled)
+  if (!enabled) return null
+  const text = error !== null ? error.message : (data?.accommodation_explain ?? '').trim()
+  if (text.length === 0) return null
+  return (
+    <p
+      data-testid={`adult-reg-words-${String(source.personCmId)}`}
+      className={
+        error !== null
+          ? 'pl-6 text-sm text-red-600 dark:text-red-400'
+          : isBlocker
+            ? 'text-sm whitespace-pre-wrap text-red-700 dark:text-red-300'
+            : 'text-foreground/85 pl-6 text-sm whitespace-pre-wrap'
+      }
+    >
+      <span className="font-semibold">{`${source.name}:`}</span> {text}
+    </p>
+  )
 }
 
 interface PanelRow {
@@ -151,6 +206,7 @@ export function HousingNeedDetails({
   jotformSays,
   jotformAccommodation,
   sourceTag,
+  adultRegWords,
   title,
 }: HousingNeedDetailsProps) {
   const { hasPermission } = usePermissions()
@@ -434,6 +490,16 @@ export function HousingNeedDetails({
               {text}
             </p>
           ))}
+          {(row.key === 'accommodation' || row.key === 'blocker') &&
+            (adultRegWords ?? []).map((source) => (
+              <AdultRegWords
+                key={source.personCmId}
+                source={source}
+                year={year}
+                enabled={mayRead}
+                isBlocker={row.isBlocker === true}
+              />
+            ))}
           {(() => {
             const line = lineFor(row.key)
             return line !== undefined ? <JotformSays line={line} /> : null
