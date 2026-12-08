@@ -91,6 +91,18 @@ func (ix fundTermsIndex) familiesFor(payer string, year int) []string {
 	return t.families()
 }
 
+// isFund reports whether payer reads as a fund in year: it names a fund (aidPayerIsFund) that has terms in or
+// before that season. A payer naming a fund with no terms by then reads as undecided, as payer.py
+// PayerIndex.meaning has it. (Python also reads a payer whose aid_grantors row is missing as undecided; the sync
+// does not load aid_grantors, and a terms row exists only for a fund the server created, so the terms stand in.)
+func (ix fundTermsIndex) isFund(payer string, year int) bool {
+	if !aidPayerIsFund(payer) {
+		return false
+	}
+	_, ok := ix.For(payer, year)
+	return ok
+}
+
 // aidPayerIsFund reports whether a payer names a fund: neither undecided (empty) nor the reserved not_aid.
 func aidPayerIsFund(payer string) bool {
 	return payer != "" && payer != aidPayerNotAid

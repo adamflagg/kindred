@@ -429,13 +429,13 @@ func (s *AidPostingsSync) syncYear(
 				return err
 			}
 		}
-		if !includeAidRow(category, amount, src, src != nil && aidPayerIsFund(src.Payer)) {
+		if src != nil && aidPayerIsFund(src.Payer) && !terms.isFund(src.Payer, year) {
+			fundsWithoutTerms[src.Payer] = true
+		}
+		if !includeAidRow(category, amount, src, src != nil && terms.isFund(src.Payer, year)) {
 			continue
 		}
 		// The line's families are its fund's, in this posting's season (spec §5); not the line's own old list.
-		if _, ok := terms.For(src.Payer, year); aidPayerIsFund(src.Payer) && !ok {
-			fundsWithoutTerms[src.Payer] = true
-		}
 		families := terms.familiesFor(src.Payer, year)
 		in := aidPostingInput{TransactionCMID: t.GetInt("cm_id"), HouseholdCMID: t.GetInt(txnHouseholdCMID),
 			PersonCMID: t.GetInt(txnPersonCMID), ImpliedFamilies: families}
@@ -452,8 +452,9 @@ func (s *AidPostingsSync) syncYear(
 		})
 	}
 	if len(fundsWithoutTerms) > 0 {
-		// payer.py reads such a line as undecided; here it is placed with no families. One line per season.
-		slog.Warn("Aid lines name a fund with no aid_fund_terms row in or before this season; placed with no families",
+		// payer.py reads such a line as undecided: an adjustments line is not synced, a primary one is placed with
+		// no families. One line per season.
+		slog.Warn("Aid lines name a fund with no aid_fund_terms row in or before this season; read as undecided",
 			"year", year, "fund_keys", slices.Sorted(maps.Keys(fundsWithoutTerms)))
 	}
 	computeAidFlags(drafts, statuses)

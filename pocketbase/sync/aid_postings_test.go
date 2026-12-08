@@ -145,6 +145,7 @@ func TestAidPostingsSyncSeedsNewDescriptionsFromTheConfigFile(t *testing.T) {
 	t.Parallel()
 	f := newAidFixture(t)
 	seedAidSiblings(f, 2026)
+	f.fundTerms(aidPayerOwnAid, 2017, fundSideCamp, true) // the migration's camp-side fund
 	f.txn(9010, 2026, -200, aidCategoryFamilyIncentive, aidTestIncentive, 100, 0, 0, false)
 	f.txn(9011, 2026, -300, aidCategoryAdjustments, aidTestCampAid, 100, 0, 0, false)
 
@@ -269,6 +270,7 @@ func TestAidPostingsSyncDryRunSeedsNoSourceRow(t *testing.T) {
 	t.Parallel()
 	f := newAidFixture(t)
 	seedAidSiblings(f, 2026)
+	f.fundTerms(aidPayerOwnAid, 2017, fundSideCamp, true) // the migration's camp-side fund
 	f.txn(9011, 2026, -300, aidCategoryAdjustments, aidTestCampAid, 100, 0, 0, false)
 	s := f.service()
 	s.Year, s.DryRun, s.ConfigPath = 2026, true, f.writeConfig(aidTestConfig)
@@ -376,6 +378,7 @@ func TestAidPostingsSyncSweepsARowThatIsNoLongerAid(t *testing.T) {
 	t.Parallel()
 	f := newAidFixture(t)
 	seedAidSiblings(f, 2026)
+	f.fundTerms("community_fund_a", 2017, fundSideOutside, false)
 	f.paidSource("Work Exchange Credit", "community_fund_a")
 	f.txn(9001, 2026, -750, aidCategoryFinancialAssistance, aidTestCampAid, 100, 1001, 0, false)
 	f.txn(9002, 2026, -400, aidCategoryAdjustments, "Work Exchange Credit", 100, 1002, 0, false)
@@ -689,6 +692,7 @@ func TestAidPostingsSyncASeasonGuardRefusalDoesNotStopTheOthers(t *testing.T) {
 
 	// Season 2025 (N-1): one aid posting exists from an earlier run.
 	f.household(1100, 2025)
+	f.fundTerms("legacy_fund", 2017, fundSideOutside, false)
 	f.paidSource(aidTestLegacy, "legacy_fund")
 	f.txn(9101, 2025, -100, aidCategoryAdjustments, aidTestLegacy, 1100, 0, 0, false)
 	f.run("", 2025)
@@ -1019,6 +1023,7 @@ func TestIncludeAidRowAdjustmentNeedsAFund(t *testing.T) {
 
 	f := newAidFixture(t)
 	seedAidSiblings(f, 2026)
+	f.fundTerms("community_fund_a", 2017, fundSideOutside, false)
 	f.paidSource("Community Fund A Grant", "community_fund_a")
 	f.paidSource("Undecided Outside Grant", "")
 	f.paidSource("Staff Discount", aidPayerNotAid)
@@ -1028,5 +1033,52 @@ func TestIncludeAidRowAdjustmentNeedsAFund(t *testing.T) {
 	f.run("", 2026)
 	if got := f.rows(colAidPostings, 2026); len(got) != 1 || got[0].GetInt("transaction_cm_id") != 9011 {
 		t.Fatalf("only the fund-paid adjustment 9011 is synced, got %d postings", len(got))
+	}
+}
+
+// Parity with payer.py PayerIndex.meaning: a payer naming a fund with no terms in or before the posting's season reads
+// as undecided, so its adjustments line is not synced. The fund here has terms only from 2027 on.
+func TestAidPostingsSyncAdjustmentPaidByAFundWithNoTermsYetIsNotSynced(t *testing.T) {
+	t.Parallel()
+	f := newAidFixture(t)
+	seedAidSiblings(f, 2026)
+	f.fundTerms("community_fund_a", 2017, fundSideOutside, false)
+	f.fundTerms("community_fund_b", 2027, fundSideOutside, false)
+	f.paidSource("Community Fund A Grant", "community_fund_a")
+	f.paidSource("Community Fund B Grant", "community_fund_b")
+	f.txn(9011, 2026, -300, aidCategoryAdjustments, "Community Fund A Grant", 100, 0, 0, false)
+	f.txn(9012, 2026, -300, aidCategoryAdjustments, "Community Fund B Grant", 100, 0, 0, false)
+
+	f.run("", 2026)
+
+	if got := f.rows(colAidPostings, 2026); len(got) != 1 || got[0].GetInt("transaction_cm_id") != 9011 {
+		t.Fatalf("only 9011 (a fund with 2026 terms) is synced; a fund with no terms by 2026 is undecided, got %d",
+			len(got))
+	}
+}
+
+// A primary-category line is synced whatever its payer (spec §5): deciding it is not aid leaves it in the ledger on
+// the next run, never swept -- readers drop it by the rule.
+func TestAidPostingsSyncKeepsAPrimaryLineWhosePayerBecomesNotAid(t *testing.T) {
+	t.Parallel()
+	f := newAidFixture(t)
+	seedAidSiblings(f, 2026)
+	f.fundTerms("community_fund_a", 2017, fundSideOutside, false)
+	f.paidSource("Community Fund A Grant", "community_fund_a")
+	f.txn(9001, 2026, -400, aidCategoryFinancialAssistance, "Community Fund A Grant", 100, 1001, 0, false)
+	f.run("", 2026)
+
+	rec := f.source("community fund a grant")
+	rec.Set("payer", aidPayerNotAid)
+	if err := f.app.Save(rec); err != nil {
+		t.Fatal(err)
+	}
+	s := f.run("", 2026)
+
+	if got := f.rows(colAidPostings, 2026); len(got) != 1 || got[0].GetInt("transaction_cm_id") != 9001 {
+		t.Fatalf("9001 must stay synced after its payer becomes not_aid, got %d postings", len(got))
+	}
+	if st := s.GetStats(); st.Deleted != 0 {
+		t.Errorf("nothing may be swept, got %+v", st)
 	}
 }
