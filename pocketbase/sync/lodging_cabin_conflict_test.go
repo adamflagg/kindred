@@ -226,8 +226,8 @@ func TestCabinConflict_ClearsWhenTheValuesAgreeAgain(t *testing.T) {
 	// a human's decision and the next sync leaves it alone.
 	reopened.Set("is_resolved", true)
 	reopened.Set("resolution_note", "Dismissed by staff.")
-	if err := app.Save(reopened); err != nil {
-		t.Fatalf("dismiss: %v", err)
+	if saveErr := app.Save(reopened); saveErr != nil {
+		t.Fatalf("dismiss: %v", saveErr)
 	}
 	runLodgingSync(t, app, 2026, false)
 	dismissed, err := app.FindRecordById("lodging_ingest_issues", first.Id)
@@ -382,8 +382,8 @@ func setRecordValue(t *testing.T, app core.App, collection, id, value string) {
 		t.Fatalf("find %s %s: %v", collection, id, err)
 	}
 	rec.Set("value", value)
-	if err := app.Save(rec); err != nil {
-		t.Fatalf("save %s %s: %v", collection, id, err)
+	if saveErr := app.Save(rec); saveErr != nil {
+		t.Fatalf("save %s %s: %v", collection, id, saveErr)
 	}
 }
 
@@ -395,8 +395,8 @@ func dismissIssue(t *testing.T, app core.App, id string) {
 		t.Fatalf("find issue: %v", err)
 	}
 	rec.Set("is_resolved", true)
-	if err := app.Save(rec); err != nil {
-		t.Fatalf("dismiss: %v", err)
+	if saveErr := app.Save(rec); saveErr != nil {
+		t.Fatalf("dismiss: %v", saveErr)
 	}
 }
 
@@ -479,8 +479,8 @@ func TestCabinConflict_AValueThatNoLongerResolvesLeavesTheRowOpen(t *testing.T) 
 	if err != nil {
 		t.Fatalf("find alias: %v", err)
 	}
-	if err := app.Delete(alias); err != nil {
-		t.Fatalf("delete alias: %v", err)
+	if deleteErr := app.Delete(alias); deleteErr != nil {
+		t.Fatalf("delete alias: %v", deleteErr)
 	}
 	runLodgingSync(t, app, 2026, false)
 

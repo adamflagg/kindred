@@ -53,7 +53,9 @@ const (
 //
 // An unresolved string is not compared. Its unresolved_alias row is already
 // queued; once staff map it, the alias replay runs this same comparison.
-func (s *LodgingAssignmentsSync) deferToFamilyCard(in *ingestContext, res AliasResolution, attr Attribution) familyCardOutcome {
+func (s *LodgingAssignmentsSync) deferToFamilyCard(
+	in *ingestContext, res AliasResolution, attr Attribution,
+) familyCardOutcome {
 	if in.PersonCMID == 0 {
 		return ownCard
 	}
@@ -110,15 +112,17 @@ func (s *LodgingAssignmentsSync) deferToFamilyCard(in *ingestContext, res AliasR
 // runs first). A replay does not, so they are built on first use, once per
 // scope, through the same buildSessionIndexes the sync calls -- one derivation,
 // so a click and the next sync agree.
-func (s *LodgingAssignmentsSync) familyAtWeekend(personCMID, sessionCMID, year int) (int, bool, error) {
-	householdCMID := s.householdOfPerson[personCMID]
+func (s *LodgingAssignmentsSync) familyAtWeekend(
+	personCMID, sessionCMID, year int,
+) (householdCMID int, joins bool, err error) {
+	householdCMID = s.householdOfPerson[personCMID]
 	if householdCMID == 0 || sessionCMID == 0 {
 		return householdCMID, false, nil
 	}
 	if !s.householdIndexesLoaded {
-		indexes, err := buildSessionIndexes(s.App, year, []string{sessionTypeFamily}, true, allParties)
-		if err != nil {
-			return householdCMID, false, fmt.Errorf("building household session index: %w", err)
+		indexes, buildErr := buildSessionIndexes(s.App, year, []string{sessionTypeFamily}, true, allParties)
+		if buildErr != nil {
+			return householdCMID, false, fmt.Errorf("building household session index: %w", buildErr)
 		}
 		s.householdIndexes = indexes
 		s.householdIndexesLoaded = true
@@ -132,10 +136,12 @@ func (s *LodgingAssignmentsSync) familyAtWeekend(personCMID, sessionCMID, year i
 // It reads lodging_assignments, which the household grain wrote earlier in
 // this same run (and which a replay reads too). A dry run writes nothing, so
 // the household grain's plan from this run is read first.
-func (s *LodgingAssignmentsSync) householdPlacementUnits(householdCMID, sessionCMID, year int) ([]string, bool, error) {
+func (s *LodgingAssignmentsSync) householdPlacementUnits(
+	householdCMID, sessionCMID, year int,
+) (units []string, found bool, err error) {
 	if s.DryRun {
-		if units, ok := s.plannedHouseholdUnits[householdSessionKey{householdCMID, sessionCMID}]; ok {
-			return units, true, nil
+		if planned, ok := s.plannedHouseholdUnits[householdSessionKey{householdCMID, sessionCMID}]; ok {
+			return planned, true, nil
 		}
 	}
 	rows, err := s.App.FindRecordsByFilter("lodging_assignments",

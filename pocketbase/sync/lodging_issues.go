@@ -56,13 +56,15 @@ const (
 // closes a cabin_conflict row because the conflict went away. It is also how
 // the sync tells its own close from a staff dismissal: only a row carrying
 // this exact note is reopened when the conflict comes back.
-const cabinConflictClearedNote = "Closed by the sync: CampMinder's cabins for this person and their family no longer disagree."
+const cabinConflictClearedNote = "Closed by the sync: " +
+	"CampMinder's cabins for this person and their family no longer disagree."
 
 // cabinConflictLapsedNote replaces a staff dismissal's note once the conflict
 // it dismissed has gone away. The row stays resolved, but the dismissal no
 // longer stands for a live conflict, so Flush reopens the row if the values
 // disagree again -- that is a new conflict staff have not seen.
-const cabinConflictLapsedNote = "Dismissed by staff; later closed by the sync when CampMinder's cabins for this person and their family no longer disagreed."
+const cabinConflictLapsedNote = "Dismissed by staff; later closed by the sync when " +
+	"CampMinder's cabins for this person and their family no longer disagreed."
 
 // syncClosedCabinConflict reports whether a resolved cabin_conflict row was
 // last closed by the sync rather than by a standing staff dismissal.
