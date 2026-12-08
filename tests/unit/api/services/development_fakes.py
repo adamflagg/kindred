@@ -4,7 +4,7 @@ edit) runs 4a's real commit_aid_writes over a fake batch. Fictional only (tests/
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
@@ -12,7 +12,7 @@ from typing import Any, Final, cast
 
 import httpx
 
-from api.constants.collections import AID_FUND_TERMS, AID_REPORT_DEFINITIONS, AID_REPORTED_RECIPIENTS, AID_SOURCES
+from api.constants.collections import AID_FUND_TERMS, AID_REPORT_DEFINITIONS, AID_REPORTED_RECIPIENTS
 from api.schemas.financial_aid import SourceChangeOut
 from api.services.financial_aid_development_repository import (
     AttendanceRecord,
@@ -235,15 +235,6 @@ class FakeDevelopmentStore:
             collection, body = parts[2], dict(item.get("body") or {})
             if collection == COLLECTION:
                 self.log.append(body)
-            elif collection == AID_SOURCES and item["method"] == "PATCH":
-                at = next(i for i, s in enumerate(self.source_rows) if s.id == parts[4])
-                current = self.source_rows[at]
-                families = body.get("implied_program_families", current.implied_program_families)
-                self.source_rows[at] = replace(
-                    current,
-                    implied_program_families=tuple(families),
-                    incentive=bool(body.get("incentive", current.incentive)),
-                )
             elif collection == AID_FUND_TERMS:
                 self._write_terms(item["method"], parts, body)
             elif collection == AID_REPORTED_RECIPIENTS:
