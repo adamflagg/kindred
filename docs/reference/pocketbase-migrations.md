@@ -276,11 +276,22 @@ Before committing any migration:
 - [ ] **Dynamic collection lookups** using `app.findCollectionByNameOrId()`
 - [ ] **`go build .`** passes in pocketbase/
 - [ ] **Fresh DB test** - delete pb_data/ and verify schema creates correctly
+- [ ] **Synthetic fixture refreshed** — `uv run python -m scripts.setup.synthetic.migrate_fixture`, then commit `tests/fixtures/synthetic_pb/data.db.gz` and `MANIFEST.json` (PR CI fails until you do)
 - [ ] **Seed script updated** — if adding/removing a collection, verify `scripts/setup/seed_from_prod.py` handles it (auto-discovered, but check skip lists)
 
 **Enum update workaround**: If migration applies but enum values unchanged, re-check that the `values` array is a direct property of the field (no `options: {}` wrapper), then write a new, higher-numbered migration that sets `collection.fields.getByName(...).values` and calls `app.save()`, as `1500000243_camp_sessions_family_adult_type.js` does. (`scripts/fix_request_type_enum.py`, which this line used to name, no longer exists.)
 
 **Schema iteration**: Use index-based `for` loops, NOT `for...of` (causes "object is not iterable").
+
+## Synthetic fixture refresh
+
+CD's metrics suites read `tests/fixtures/synthetic_pb/data.db.gz` directly and PR CI never runs them, so a migration that changes a column the metrics code reads merges green and fails CD (#3431's `persons.retired_at`). `tests/setup/test_fixture_migration_pin.py` closes that gap: it fails PR CI while any `pb_migrations/*.js` file is absent from the fixture's `_migrations` table, and its message lists the missing files and the command. Rows only the fixture has (PocketBase's built-in `*.go` migrations, files since consolidated away) are ignored. The repo registers no Go migrations of its own; the test fails if one appears.
+
+```bash
+uv run python -m scripts.setup.synthetic.migrate_fixture   # needs Go; builds PocketBase itself
+```
+
+Commit the rewritten `data.db.gz` and `MANIFEST.json`. **Two parallel migration PRs both rewrite the binary**: the second must rebase, then re-run the script. Never hand-merge the `.gz`. Pass `--pocketbase <binary>` to skip the build.
 
 ## Migration Consolidation
 
