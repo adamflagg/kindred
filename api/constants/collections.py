@@ -181,6 +181,8 @@ AID_HOUSEHOLD_LINKS = "aid_household_links"
 AID_ATTRIBUTION_OVERRIDES = "aid_attribution_overrides"
 AID_FLAG_DISPOSITIONS = "aid_flag_dispositions"
 AID_GRANTORS = "aid_grantors"
+# What a fund is in a season (who-pays spec §5): one row per fund per season, read with fallback (payer.terms_for).
+AID_FUND_TERMS = "aid_fund_terms"
 AID_GRANTS = "aid_grants"
 AID_DECISIONS = "aid_decisions"
 AID_CANCELLATIONS = "aid_cancellations"

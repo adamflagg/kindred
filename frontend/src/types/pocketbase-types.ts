@@ -21,6 +21,7 @@ export const Collections = {
   AidDecisions: 'aid_decisions',
   AidFlagDispositions: 'aid_flag_dispositions',
   AidFormResponses: 'aid_form_responses',
+  AidFundTerms: 'aid_fund_terms',
   AidGoogleForms: 'aid_google_forms',
   AidGrantPlacements: 'aid_grant_placements',
   AidGrantors: 'aid_grantors',
@@ -531,6 +532,34 @@ export type AidFormResponsesRecord<
   year: number
 }
 
+export const AidFundTermsSideOptions = {
+  camp: 'camp',
+  outside: 'outside',
+} as const
+export type AidFundTermsSideOptions =
+  (typeof AidFundTermsSideOptions)[keyof typeof AidFundTermsSideOptions]
+
+export const AidFundTermsAidFormQuestionOptions = {
+  one_happy_camper: 'one_happy_camper',
+  synagogue: 'synagogue',
+} as const
+export type AidFundTermsAidFormQuestionOptions =
+  (typeof AidFundTermsAidFormQuestionOptions)[keyof typeof AidFundTermsAidFormQuestionOptions]
+export type AidFundTermsRecord<Tprogram_families = unknown> = {
+  aid_form_question?: AidFundTermsAidFormQuestionOptions
+  by_request?: boolean
+  changed_at?: IsoDateString
+  created: IsoAutoDateString
+  fund_key: string
+  id: string
+  incentive?: boolean
+  pays_after_camp_aid?: boolean
+  program_families?: null | Tprogram_families
+  side: AidFundTermsSideOptions
+  updated: IsoAutoDateString
+  year: number
+}
+
 export type AidGoogleFormsRecord<Tchoice_map = unknown, Tquestion_map = unknown> = {
   choice_map?: null | Tchoice_map
   created: IsoAutoDateString
@@ -579,6 +608,7 @@ export type AidGrantorsRecord<Taliases = unknown> = {
   key: string
   name: string
   note?: string
+  notes?: string
   pays_after_camp_aid?: boolean
   retired_at?: IsoDateString
   updated: IsoAutoDateString
@@ -1082,6 +1112,7 @@ export type AidSourcesRecord<Timplied_program_families = unknown> = {
   counts_as_aid?: boolean
   counts_toward_budget?: boolean
   created: IsoAutoDateString
+  decided_at?: IsoDateString
   description?: string
   description_key: string
   funder_type: AidSourcesFunderTypeOptions
@@ -1090,6 +1121,7 @@ export type AidSourcesRecord<Timplied_program_families = unknown> = {
   implied_program_families?: null | Timplied_program_families
   incentive?: boolean
   note?: string
+  payer?: string
   source_family: AidSourcesSourceFamilyOptions
   source_name?: string
   updated: IsoAutoDateString
@@ -2913,6 +2945,10 @@ export type AidFormResponsesResponse<
   Texpand = unknown,
 > = Required<AidFormResponsesRecord<Tmatch_candidates, Tparse_notes, Treported_income_fields>> &
   BaseSystemFields<Texpand>
+export type AidFundTermsResponse<Tprogram_families = unknown, Texpand = unknown> = Required<
+  AidFundTermsRecord<Tprogram_families>
+> &
+  BaseSystemFields<Texpand>
 export type AidGoogleFormsResponse<
   Tchoice_map = unknown,
   Tquestion_map = unknown,
@@ -3225,6 +3261,7 @@ export type CollectionRecords = {
   aid_decisions: AidDecisionsRecord
   aid_flag_dispositions: AidFlagDispositionsRecord
   aid_form_responses: AidFormResponsesRecord
+  aid_fund_terms: AidFundTermsRecord
   aid_google_forms: AidGoogleFormsRecord
   aid_grant_placements: AidGrantPlacementsRecord
   aid_grantors: AidGrantorsRecord
@@ -3339,6 +3376,7 @@ export type CollectionResponses = {
   aid_decisions: AidDecisionsResponse
   aid_flag_dispositions: AidFlagDispositionsResponse
   aid_form_responses: AidFormResponsesResponse
+  aid_fund_terms: AidFundTermsResponse
   aid_google_forms: AidGoogleFormsResponse
   aid_grant_placements: AidGrantPlacementsResponse
   aid_grantors: AidGrantorsResponse

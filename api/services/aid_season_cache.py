@@ -66,6 +66,8 @@ logger = get_logger(__name__)
 # priced on it -- funding sources and grantors feed the grants register, and Reports reads last season beside this
 # one -- so it clears every year. aid_report_definitions feeds no season; it is here because the rule is the schema's,
 # not a guess about readers. Pinned to the generated PocketBase types by test_aid_season_cache.py.
+# aid_fund_terms is NOT here: a fund's terms are per season (who-pays spec §5a), so an edit clears only the seasons it
+# wrote (financial_aid_fund_terms.py gives each pinned season's row its own year).
 SEASON_SPANNING_COLLECTIONS: frozenset[str] = frozenset({"aid_grantors", "aid_report_definitions", "aid_sources"})
 
 # What a sync's completion must clear this cache for: the sync-written collections a season build reads -- layer 1's

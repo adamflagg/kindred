@@ -27,6 +27,7 @@ from api.constants.collections import (
     AID_DECISIONS,
     AID_FLAG_DISPOSITIONS,
     AID_FORM_RESPONSES,
+    AID_FUND_TERMS,
     AID_GOOGLE_FORMS,
     AID_GRANT_PLACEMENTS,
     AID_GRANTORS,
@@ -90,6 +91,7 @@ ENTITY_KINDS: Final[Mapping[str, HistoryKind]] = {
     AID_GRANTS: "grants",
     AID_GRANT_PLACEMENTS: "grants",
     AID_GRANTORS: "grants",
+    AID_FUND_TERMS: "grants",  # a fund's per-season terms (who-pays spec §5): facts about the fund, as its grantor row
     AID_PAYER_SHARES: "money",
     AID_APPLICATIONS: "money",
     AID_APPLICATION_CORRECTIONS: "money",

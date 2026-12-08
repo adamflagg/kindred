@@ -25,6 +25,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from api.constants.collections import AID_FUND_TERMS
 from api.dependencies import aid_inputs_cache, aid_season_cache
 from api.schemas.financial_aid_decisions import ManualHoldIn
 from api.services import aid_season_cache as layer2
@@ -470,6 +471,35 @@ async def test_a_write_to_a_season_spanning_table_clears_every_year(collection: 
     on_aid_commit([write], STAFF)
     assert await service.season(YEAR - 1) is not last
     assert await service.season(YEAR) is not this
+
+
+@pytest.mark.asyncio
+async def test_a_fund_terms_write_clears_only_its_own_season() -> None:
+    """aid_fund_terms has a `year` (who-pays spec §5a): a season's terms are that season's read, so an edit clears
+    only the seasons it wrote -- each pinned season's row carries its own year -- never every season."""
+    assert AID_FUND_TERMS not in SEASON_SPANNING_COLLECTIONS
+    store = _store()
+    service = _service(store, aid_season_cache)
+    this, last = await service.season(YEAR), await service.season(YEAR - 1)
+    write = AidWrite(
+        collection=AID_FUND_TERMS,
+        action="update",
+        year=YEAR,
+        record_id="trm000000000001",
+        before={"incentive": False},
+        data={"incentive": True},
+    )
+    on_aid_commit([write], STAFF)
+    assert await service.season(YEAR) is not this
+    assert await service.season(YEAR - 1) is last
+
+
+def test_the_generated_types_hold_fund_terms_with_a_year() -> None:
+    """The season-spanning scan below can only class aid_fund_terms if the generated types hold it."""
+    types = (ROOT / "frontend" / "src" / "types" / "pocketbase-types.ts").read_text()
+    match = re.search(r"export type AidFundTermsRecord(?:<[^>]*>)? = \{(.*?)\n\}", types, re.DOTALL)
+    assert match is not None, "regenerate frontend/src/types/pocketbase-types.ts"
+    assert re.search(r"\n\s*year:", match.group(1))
 
 
 def test_the_season_spanning_tables_are_every_aid_table_with_no_year() -> None:
