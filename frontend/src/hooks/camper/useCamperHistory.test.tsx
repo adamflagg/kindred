@@ -544,4 +544,20 @@ describe('useCamperHistory retired sessions (OD-08)', () => {
     await waitFor(() => expect(result.current.camperHistory[0]?.sessionName).toBe('Session 4'))
     expect(result.current.camperHistory[0]?.sessionRetiredAt).toBe('2026-09-14 18:00:00.000Z')
   })
+
+  it('an AG row whose parent main did not load keeps its own name and its own stamp, as the server does', async () => {
+    const ag = currentCamper({
+      sessionCmId: 701,
+      sessionType: 'ag',
+      parentId: 700,
+      name: 'AG Session 4',
+    })
+    ;(ag.expand as unknown as { session: Record<string, unknown> }).session['retired_at'] =
+      '2026-09-14 18:00:00.000Z'
+    const { result } = renderHook(() => useCamperHistory(8000101, YEAR, ag, [ag]), {
+      wrapper: createWrapper(),
+    })
+    await waitFor(() => expect(result.current.camperHistory[0]?.sessionName).toBe('AG Session 4'))
+    expect(result.current.camperHistory[0]?.sessionRetiredAt).toBe('2026-09-14 18:00:00.000Z')
+  })
 })

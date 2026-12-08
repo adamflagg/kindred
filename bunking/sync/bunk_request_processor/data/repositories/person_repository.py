@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 from api.utils.location_label import person_city_only
 from api.utils.pb_filters import pb_escape
-from api.utils.retired import is_retired
+from api.utils.retired import LIVE_FILTER, is_retired
 from api.utils.session_metrics import get_session_from_expand
 from bunking.logging_config import get_logger
 from pocketbase import PocketBase
@@ -34,7 +34,9 @@ logger = get_logger(__name__)
 # every PocketBase fallback, so a lookup without the cache never offers a person the cache would not. That includes the
 # exact-id reads (find_by_cm_id, bulk_find_by_cm_ids): with the cache they already answer None for a retired person,
 # and the request processor uses them to resolve a requester or a named target, never a historical reference.
-# Checked after the read rather than in each query's filter, so one rule covers all ten reads.
+# Checked after the read, so one rule covers all ten reads. The three by-id reads (find_by_cm_id, bulk_find_by_cm_ids,
+# find_by_session) also ask PocketBase for live rows: they read every season and keep one row, or a page the size of
+# the id list, so a retired older-season row must not take the slot a live row of the same person needs.
 
 
 def _describe_search_error(e: Exception) -> str:
@@ -116,7 +118,9 @@ class PersonRepository(Repository):
 
         # Query database as fallback
         try:
-            result = self.pb.collection("persons").get_list(query_params={"filter": f"cm_id = {cm_id}", "perPage": 1})
+            result = self.pb.collection("persons").get_list(
+                query_params={"filter": f"cm_id = {cm_id} && {LIVE_FILTER}", "perPage": 1}
+            )
 
             if result.items:
                 person = self._map_to_person(result.items[0])
@@ -318,7 +322,7 @@ class PersonRepository(Repository):
             # Batch fetch all persons
             cm_ids_str = ", ".join(map(str, person_cm_ids))
             persons = self.pb.collection("persons").get_list(
-                query_params={"filter": f"cm_id IN ({cm_ids_str})", "perPage": len(person_cm_ids)}
+                query_params={"filter": f"cm_id IN ({cm_ids_str}) && {LIVE_FILTER}", "perPage": len(person_cm_ids)}
             )
 
             return [p for p in (self._map_to_person(item) for item in persons.items) if p is not None]
@@ -409,7 +413,7 @@ class PersonRepository(Repository):
             cm_ids_str = ", ".join(map(str, uncached_ids))
 
             query_result = self.pb.collection("persons").get_list(
-                query_params={"filter": f"cm_id IN ({cm_ids_str})", "perPage": len(uncached_ids)}
+                query_params={"filter": f"cm_id IN ({cm_ids_str}) && {LIVE_FILTER}", "perPage": len(uncached_ids)}
             )
 
             for item in query_result.items:
