@@ -31,6 +31,7 @@ from api.constants.collections import (
 from api.schemas.financial_aid_decisions import PostedIn, PostedRow
 from api.services.financial_aid_cancellations import CancelEvent, EnrollmentState
 from api.services.financial_aid_decisions_repository import cancel_event, decision_event, hold_event
+from api.services.financial_aid_fund_terms import payer_index_from_records
 from api.services.financial_aid_grant_placements import PlacementRecord, placement_record
 from api.services.financial_aid_grants_register import Placement, RegisterRow, RequestShare
 from api.services.financial_aid_intake_plan import application_fields, request_fields
@@ -48,10 +49,11 @@ from api.services.financial_aid_ledger_service import parse_pb_datetime
 from api.services.financial_aid_reconciliation import CampLine, LineOverride, SplitPart
 from api.services.financial_aid_requesters import FaContact
 from api.services.financial_aid_rules_service import RulesVersion
-from api.services.financial_aid_to_place import SinceCorrection, SinceLog, SinceRecords
+from api.services.financial_aid_to_place import SeasonLine, SinceCorrection, SinceLog, SinceRecords
 from bunking.financial_aid.change_log import COLLECTION, AidOperationResult, AidWrite, commit_aid_writes
 from bunking.financial_aid.change_replay import LogRow
 from bunking.financial_aid.decisions import DecisionEvent, HoldEvent
+from bunking.financial_aid.payer import PayerIndex, Side
 from bunking.financial_aid.rules.lifecycle import SectionStatus
 from bunking.financial_aid.rules.schema import SECTION_NAMES, AidRules, SectionName
 from bunking.pocketbase_batch import IF_MATCH, if_match
@@ -98,6 +100,7 @@ class FakeDecisionsStore:
         self.attendees: list[AttendeeRow] = []  # registered attendees: whose D170 money a line is (d170_person)
         self.additions: list[AdditionRecord] = []  # aid_request_additions rows, retired ones included (D170 reads them)
         self.splits: dict[int, tuple[SplitPart, ...]] = {}  # lines a person split across requests (SP11-rest)
+        self.season_lines: list[SeasonLine] = []  # every aid_postings line of the season, slim (fetch_season_lines)
         self.synced_at: datetime | None = None  # the last successful ledger sync covering YEAR; None = never
         self.cancel_events: list[CancelEvent] = []
         self.enrollments: list[EnrollmentState] = []
@@ -216,6 +219,11 @@ class FakeDecisionsStore:
         if recorded_times:
             return list(self.camp_lines)
         return [replace(line, recorded_at=None, updated_at=None) for line in self.camp_lines]
+
+    async def fetch_season_lines(self, year: int) -> tuple[list[CampLine], list[SeasonLine]]:
+        """As the repository reads them: the camp lines (as fetch_camp_lines, which records the read) and every line
+        of the season, slim, from the same load."""
+        return await self.fetch_camp_lines(year), list(self.season_lines)
 
     async def fetch_line_placements(self, year: int) -> dict[int, Placement]:
         return dict(self.placements)
@@ -495,12 +503,16 @@ def grant_row(
     funder_type: str = "outside",
     on_request: bool = True,
     pays_after_camp_aid: bool = False,
+    side: Side = "outside",
+    incentive: bool = False,
+    transaction_cm_id: int = 9001,
 ) -> RegisterRow:
-    """One counted grants-register row, placed on `request_id` unless `on_request` is False."""
+    """One counted grants-register row, placed on `request_id` unless `on_request` is False. `side` is who pays by
+    the who-pays rule; `funder_type` is the sync's old stamped copy, which no rule reads."""
     value = Decimal(amount)
     return RegisterRow(
         kind="ledger",
-        transaction_cm_id=9001,
+        transaction_cm_id=transaction_cm_id,
         commitment_id="",
         household_cm_id=1000001,
         person_cm_id=1000011,
@@ -511,6 +523,7 @@ def grant_row(
         source_key="regional grant",
         source_family="other_outside",
         funder_type=funder_type,
+        side=side,
         amount=value,
         recorded_on="2027-02-10",
         recorded_at=datetime(2027, 2, 10, 17, 0, tzinfo=UTC),
@@ -521,6 +534,7 @@ def grant_row(
         fulfils_commitment_id="",
         requests=(RequestShare(request_id, value),) if on_request else (),
         pays_after_camp_aid=pays_after_camp_aid,
+        incentive=incentive,
     )
 
 
@@ -665,3 +679,62 @@ def tick(*rows: tuple[str, int, str]) -> PostedIn:
         rows=[PostedRow(request_id=r, round=n, amount=Decimal(a)) for r, n, a in rows],
         posted_on=date(2027, 3, 9),
     )
+
+
+# --- who pays (who-pays spec §5): the three small tables the rule reads ---------------------------------------------
+
+OWN_AID = "own_aid"  # the camp's own fund, as the who-pays migration made it
+FUND_A = "community_fund_a"  # an outside fund that pays for summer
+FUND_B = "community_fund_b"  # an outside fund with no program group (it needs one)
+# Each description's payer, as the shared fakes name them: the camp's own aid, an outside grant, a description decided
+# as never aid, and one nobody has decided yet.
+WHO_PAYS: dict[str, str] = {
+    "camp fa": OWN_AID,
+    "camp fa quest": OWN_AID,
+    "summer program grant": FUND_A,
+    "refer a friend": "not_aid",
+    "new description": "",
+}
+
+
+def who_pays_tables(payers: dict[str, str] | None = None) -> dict[str, list[Any]]:
+    """aid_sources, aid_grantors and aid_fund_terms rows for `payers` (description key -> payer; WHO_PAYS when None):
+    the camp's own fund on the camp side by request, Community Fund A outside paying for summer, Community Fund B
+    outside with no group. Each fund has one terms row from 2017, as the who-pays migration wrote it."""
+
+    def terms(key: str, side: str, families: list[str], *, by_request: bool = False) -> SimpleNamespace:
+        return SimpleNamespace(
+            id=f"ft{key[:13]:0>13}",
+            fund_key=key,
+            year=2017,
+            side=side,
+            by_request=by_request,
+            program_families=families,
+            incentive=False,
+            pays_after_camp_aid=False,
+            aid_form_question="",
+            changed_at="2026-12-07 00:00:00.000Z",
+        )
+
+    return {
+        "aid_sources": [
+            SimpleNamespace(id=f"so{n:013d}", description_key=key, description=key.title(), payer=payer)
+            for n, (key, payer) in enumerate(sorted((WHO_PAYS if payers is None else payers).items()), start=1)
+        ],
+        "aid_grantors": [
+            SimpleNamespace(key=OWN_AID, name="Camp's own aid", retired_at="", notes=""),
+            SimpleNamespace(key=FUND_A, name="Community Fund A", retired_at="", notes=""),
+            SimpleNamespace(key=FUND_B, name="Community Fund B", retired_at="", notes=""),
+        ],
+        "aid_fund_terms": [
+            terms(OWN_AID, "camp", [], by_request=True),
+            terms(FUND_A, "outside", ["summer"]),
+            terms(FUND_B, "outside", []),
+        ],
+    }
+
+
+def who_pays_index(payers: dict[str, str] | None = None) -> PayerIndex:
+    """The PayerIndex who_pays_tables' rows fold into, for a test double with no PocketBase."""
+    tables = who_pays_tables(payers)
+    return payer_index_from_records(tables["aid_sources"], tables["aid_grantors"], tables["aid_fund_terms"])

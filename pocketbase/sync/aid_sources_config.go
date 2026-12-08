@@ -35,6 +35,10 @@ const (
 	aidFunderCamp               = "camp"
 	aidFunderOutside            = "outside"
 	aidFunderIncentive          = "incentive"
+
+	// aidSourceFamilyCampFA is the camp's own aid (aid_sources.source_family): only the file's validation and the
+	// copies stamped on postings still read source_family; who pays and the fund's side replace it (spec §5).
+	aidSourceFamilyCampFA = "camp_fa"
 )
 
 // The classified vocabularies. "unclassified" / "unknown" are not listed: only

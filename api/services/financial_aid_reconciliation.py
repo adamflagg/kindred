@@ -91,9 +91,11 @@ def camp_date(moment: datetime) -> date:
 
 @dataclass(frozen=True)
 class CampLine:
-    """One camp-aid aid_postings row, in aid dollars (positive). Callers must pass only
-    funder_type == "camp" lines (after reclassification). person_cm_id is CampMinder's posted
-    person (0 = posted to the household); the attributed_* fields are Go's attribution."""
+    """One camp-aid aid_postings row, in aid dollars (positive). Callers must pass only the camp side's
+    lines by the who-pays rule over the line's effective description (fetch_camp_lines; who-pays spec §7),
+    never lines picked by the sync's stamped funder_type: a line decided never aid, or one nobody has
+    decided, is no camp line. person_cm_id is CampMinder's posted person (0 = posted to the household);
+    the attributed_* fields are Go's attribution."""
 
     transaction_cm_id: int
     household_cm_id: int

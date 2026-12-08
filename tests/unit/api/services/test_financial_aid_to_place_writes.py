@@ -24,9 +24,17 @@ from api.schemas.financial_aid_to_place import (
 )
 from api.services.financial_aid_cancellations import CancelEvent
 from api.services.financial_aid_decisions_service import DecisionNotFoundError, DecisionRefusedError
-from api.services.financial_aid_to_place import LEFT_DISPOSITION, TO_PLACE_FLAG, LeftLine, LineDetail, OverrideRow
+from api.services.financial_aid_to_place import (
+    LEFT_DISPOSITION,
+    TO_PLACE_FLAG,
+    LeftLine,
+    LineDetail,
+    OverrideRow,
+    SourceRow,
+)
 from bunking.financial_aid.change_log import AidWrite, AidWriteConflictError
 from bunking.financial_aid.decisions import DecisionEvent
+from bunking.financial_aid.payer import Side
 from bunking.pocketbase_batch import BatchLimitError, BatchRequestFailedError
 from tests.unit.api.services.decisions_fakes import ACTOR, RULES_ID, seed_line, seed_request
 from tests.unit.api.services.financial_aid_fakes import YEAR
@@ -374,6 +382,26 @@ async def test_a_reclassification_must_name_another_classified_aid_source(key: s
     with pytest.raises(DecisionRefusedError, match=why):
         await to_place_service(store).reclassify(YEAR, 9001, ReclassifyLineIn(source_key=key, reason="r"), ACTOR)
     assert store.operations == []
+
+
+@pytest.mark.asyncio
+async def test_reclassify_target_excludes_not_aid_and_undecided() -> None:
+    """Who-pays spec §7: a reclassification's target is a description whose payer is decided and is not Not aid: a
+    camp-side fund's or an outside fund's, as the old "classified aid source" was. One nobody has decided (or whose
+    payer the rule reads as undecided) and one ruled never aid are refused."""
+    refused: tuple[tuple[str, Side], ...] = (("undecided line", "undecided"), ("never aid line", "not_aid"))
+    for key, side in refused:
+        store = one_line()
+        store.sources[key] = SourceRow(key, key.title(), side=side)
+        with pytest.raises(DecisionRefusedError, match="not classified as aid"):
+            await to_place_service(store).reclassify(YEAR, 9001, ReclassifyLineIn(source_key=key, reason="r"), ACTOR)
+        assert store.operations == []
+    accepted: tuple[tuple[str, Side], ...] = (("other camp line", "camp"), ("outside line", "outside"))
+    for key, side in accepted:
+        store = one_line()
+        store.sources[key] = SourceRow(key, key.title(), side=side)
+        out = await to_place_service(store).reclassify(YEAR, 9001, ReclassifyLineIn(source_key=key, reason="r"), ACTOR)
+        assert out.written == 1
 
 
 @pytest.mark.asyncio

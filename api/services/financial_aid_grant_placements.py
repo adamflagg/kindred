@@ -36,7 +36,7 @@ from dataclasses import dataclass, replace
 from datetime import date, datetime
 from typing import Any, Final, Literal
 
-from pydantic import TypeAdapter
+from pydantic import TypeAdapter, ValidationError
 
 from api.constants.collections import AID_GRANT_PLACEMENTS
 from api.services.financial_aid_grants_register import RegisterRow, camp_day
@@ -80,6 +80,17 @@ def placement_json(row: RegisterRow) -> dict[str, Any]:
 def register_row(placement: Mapping[str, Any]) -> RegisterRow:
     """A logged placement back into the register row it recorded."""
     return _ROW.validate_python(dict(placement))
+
+
+def _same(placement: Mapping[str, Any], row: RegisterRow) -> bool:
+    """Whether a logged placement records `row`: equal as register rows, read back as the log reads them. One the
+    register can no longer read differs, so the grant is placed again (as the JSON comparison did) and recording
+    never fails on it."""
+    try:
+        logged = register_row(placement)
+    except ValidationError:
+        return False
+    return logged == register_row(placement_json(row))
 
 
 @dataclass(frozen=True)
@@ -173,7 +184,9 @@ def placement_writes(year: int, rows: Sequence[RegisterRow], records: Iterable[P
             continue
         body = placement_json(row)
         last = logged.get(key)
-        if last is not None and last.event == "place" and dict(last.placement or {}) == body:
+        # Compared as rows, not as JSON: a row logged before the register gained a field reads that field's default,
+        # so gaining one (who pays' side and incentive) re-logs only the grants whose value differs from it.
+        if last is not None and last.event == "place" and last.placement is not None and _same(last.placement, row):
             continue
         writes.append(_write(year, key, row.household_cm_id, "place", body))
     for key, last in sorted(logged.items()):

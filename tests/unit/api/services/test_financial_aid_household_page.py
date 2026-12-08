@@ -48,8 +48,10 @@ from api.services.financial_aid_household_page import (
 from api.services.financial_aid_intake_types import PayerShareRecord
 from api.services.financial_aid_requesters import FaContact
 from bunking.financial_aid.decisions import RoundState
+from bunking.financial_aid.payer import PayerIndex
 from tests.unit.api.services.decisions_fakes import (
     ACTOR,
+    OWN_AID,
     T0,
     FakeDecisionsStore,
     FakeRules,
@@ -57,6 +59,7 @@ from tests.unit.api.services.decisions_fakes import (
     grant_row,
     seed_request,
     share_row,
+    who_pays_index,
 )
 from tests.unit.api.services.financial_aid_fakes import YEAR
 
@@ -559,6 +562,10 @@ class _Ledger:
     async def fetch_dispositions(self, year: int) -> list[Any]:
         return []
 
+    async def fetch_payer_index(self) -> PayerIndex:
+        """Who pays: the camp's own fund pays this file's camp aid; "refer a friend" is decided never aid."""
+        return who_pays_index({"camp financial assistance": OWN_AID, "refer a friend": "not_aid"})
+
     async def fetch_households(self, year: int, cm_ids: Collection[int], *, adults: bool = False) -> list[Any]:
         self.household_reads.append(frozenset(cm_ids))
         self.adults_reads.append(adults)
@@ -858,6 +865,19 @@ async def test_a_short_name_takes_its_campers_oldest_first_as_the_weekend_roster
 
 def replace_ns(ns: SimpleNamespace, **kw: Any) -> SimpleNamespace:
     return SimpleNamespace(**{**vars(ns), **kw})
+
+
+@pytest.mark.asyncio
+async def test_the_page_lists_no_posting_decided_never_aid() -> None:
+    """The sync syncs a line decided never aid now, stamped as camp aid; it was never in the ledger, so the page lists
+    it nowhere (who-pays spec §5). Every posting it lists reads who pays it, never the stamp."""
+    ledger = _Ledger()
+    ledger.postings.append(
+        _posting(9103, JOHNSON, 40.0, source_key="refer a friend", effective_source_key="refer a friend")
+    )
+    page = await _page_service(_family(), ledger=ledger).read(YEAR, JOHNSON)
+    assert [p.transaction_cm_id for p in page.postings] == [9100, 9101]
+    assert {(p.funder_type, p.counts_toward_budget) for p in page.postings} == {("camp", True)}
 
 
 @pytest.mark.asyncio
@@ -1650,14 +1670,14 @@ async def test_a_household_card_names_its_county_from_the_billing_zip(monkeypatc
 # --- each grant row says whether the band counted it ---------------------------------------------
 
 
-def _flags(grants: list[GrantRowOut], rows: list[GridRowOut]) -> list[bool]:
-    return [g.in_band for g in grant_rows_with_band_flag(grants, rows)]
+def _flags(grants: list[GrantRowOut], rows: list[GridRowOut], register: list[RegisterRow]) -> list[bool]:
+    return [g.in_band for g in grant_rows_with_band_flag(grants, rows, register)]
 
 
 def test_a_counted_outside_grant_on_a_live_request_is_in_the_band() -> None:
     rows = [_row(EMMA, JOHNSON)]
     grants = [_grant_out(JOHNSON, EMMA, 200.0, 9001)]
-    assert _flags(grants, rows) == [True]
+    assert _flags(grants, rows, [grant_row(EMMA, "200")]) == [True]
     assert totals(rows, band_grants_by_request([grant_row(EMMA, "200")])).grants == 200.0
 
 
@@ -1665,15 +1685,30 @@ def test_a_counted_outside_grant_on_a_live_request_is_in_the_band() -> None:
 def test_the_same_grant_on_a_withdrawn_or_duplicate_request_is_not_in_the_band(status: str) -> None:
     rows = [_row(EMMA, JOHNSON, request_status=status), _row(LIAM, JOHNSON)]
     grants = [_grant_out(JOHNSON, EMMA, 200.0, 9001)]
-    assert _flags(grants, rows) == [False]
+    assert _flags(grants, rows, [grant_row(EMMA, "200")]) == [False]
     assert totals(rows, band_grants_by_request([grant_row(EMMA, "200")])).grants == 0.0
 
 
 def test_a_grant_that_does_not_count_or_is_not_outside_is_not_in_the_band() -> None:
+    """Who pays is the register row's side (the who-pays rule), never the stamped funder_type the grant row shows."""
     rows = [_row(EMMA, JOHNSON)]
     uncounted = _grant_out(JOHNSON, EMMA, 200.0, 9001).model_copy(update={"counts": False})
-    camp = _grant_out(JOHNSON, EMMA, 200.0, 9002).model_copy(update={"funder_type": "camp"})
-    assert _flags([uncounted, camp], rows) == [False, False]
+    camp = _grant_out(JOHNSON, EMMA, 200.0, 9002)  # its stamped copy still says outside
+    register = [
+        replace(grant_row(EMMA, "200"), counts=False),
+        grant_row(EMMA, "200", side="camp", transaction_cm_id=9002),
+    ]
+    assert _flags([uncounted, camp], rows, register) == [False, False]
+    assert _flags([_grant_out(JOHNSON, EMMA, 200.0, 9003)], rows, register) == [False]  # in no register row
+
+
+def test_an_old_incentive_type_grant_is_in_the_band() -> None:
+    """Spec §8: a grant whose stamped copy still says "incentive" is outside money when an outside fund pays it."""
+    rows = [_row(EMMA, JOHNSON)]
+    grant = _grant_out(JOHNSON, EMMA, 200.0, 9001).model_copy(update={"funder_type": "incentive"})
+    register = [grant_row(EMMA, "200", funder_type="incentive", incentive=True)]
+    assert _flags([grant], rows, register) == [True]
+    assert band_grants_by_request(register) == {EMMA: Decimal(200)}
 
 
 def test_the_bands_grant_figure_is_the_sum_over_the_rows_flagged_in_band() -> None:
@@ -1685,7 +1720,7 @@ def test_the_bands_grant_figure_is_the_sum_over_the_rows_flagged_in_band() -> No
     ]
     register = [grant_row(EMMA, "200"), grant_row(LIAM, "300")]
     live = {r.request_id for r in rows if r.request_status == "active"}
-    flagged = grant_rows_with_band_flag(grants, rows)
+    flagged = grant_rows_with_band_flag(grants, rows, register)
     from_rows = sum(s.amount for g in flagged if g.in_band for s in g.requests if s.request_id in live)
     assert totals(rows, band_grants_by_request(register)).grants == from_rows == 200.0
 
@@ -1702,7 +1737,7 @@ def test_a_grant_split_over_a_live_and_a_withdrawn_request_is_in_the_band_for_it
     register = [
         replace(grant_row(EMMA, "300"), requests=(RequestShare(EMMA, Decimal(100)), RequestShare(LIAM, Decimal(200))))
     ]
-    assert _flags([split], rows) == [True]
+    assert _flags([split], rows, register) == [True]
     assert totals(rows, band_grants_by_request(register)).grants == 100.0
 
 
@@ -1711,7 +1746,8 @@ def test_a_last_dollar_grant_is_in_the_band_as_the_band_counts_it() -> None:
     pays-after-camp-aid mark, so flipping Decision 7 is also grant_rows_with_band_flag and this test."""
     rows = [_row(EMMA, JOHNSON)]
     assert band_grants_by_request([grant_row(EMMA, "2000", pays_after_camp_aid=True)]) == {EMMA: Decimal(2000)}
-    assert _flags([_grant_out(JOHNSON, EMMA, 2000.0, 9001)], rows) == [True]
+    last_dollar = [grant_row(EMMA, "2000", pays_after_camp_aid=True)]
+    assert _flags([_grant_out(JOHNSON, EMMA, 2000.0, 9001)], rows, last_dollar) == [True]
 
 
 @pytest.mark.asyncio

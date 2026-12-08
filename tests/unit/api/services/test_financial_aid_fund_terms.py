@@ -12,7 +12,7 @@ from collections.abc import Iterator
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -433,3 +433,44 @@ def test_a_stamp_keeps_its_milliseconds() -> None:
     precision (financial_aid_decisions_repository's floor): a change at .900 in the second a request was decided at
     .400 must not read as .000, before the decision."""
     assert pb_stamp(datetime(2026, 12, 7, 18, 30, 5, 900_123, tzinfo=UTC)) == "2026-12-07 18:30:05.900Z"
+
+
+@pytest.mark.asyncio
+async def test_the_repository_folds_sources_grantors_and_terms_into_one_payer_index() -> None:
+    from types import SimpleNamespace
+
+    from api.services.financial_aid_repository import FinancialAidRepository
+
+    repo = FinancialAidRepository(MagicMock())
+    sources = [
+        SimpleNamespace(description_key="line a", payer="fund_a"),
+        SimpleNamespace(description_key="line b", payer=""),
+    ]
+    grantors = [
+        SimpleNamespace(key="fund_a", name="Fund A", retired_at="", notes="n"),
+        SimpleNamespace(key="fund_old", name="Old", retired_at="2026-01-01 00:00:00.000Z", notes=""),
+    ]
+    terms = [
+        SimpleNamespace(
+            fund_key="fund_a",
+            year=2026,
+            side="outside",
+            by_request=False,
+            program_families=["day"],
+            incentive=False,
+            pays_after_camp_aid=False,
+            aid_form_question="",
+            changed_at="",
+        )
+    ]
+    with (
+        patch.object(FinancialAidRepository, "fetch_sources", AsyncMock(return_value=sources)),
+        patch.object(FinancialAidRepository, "fetch_grantors", AsyncMock(return_value=grantors)),
+        patch.object(FinancialAidRepository, "fetch_fund_terms", AsyncMock(return_value=terms)),
+    ):
+        index = await repo.fetch_payer_index()
+    assert index.funds()["fund_old"].archived
+    assert not index.funds()["fund_a"].archived
+    assert index.funds()["fund_a"].notes == "n"
+    assert index.meaning("line a", 2026).side == "outside"
+    assert index.meaning("line b", 2026).side == "undecided"

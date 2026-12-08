@@ -4,6 +4,7 @@ sources) to plain types. Fictional records only."""
 from __future__ import annotations
 
 from datetime import date
+from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
@@ -11,9 +12,11 @@ import pytest
 from api.services.financial_aid_development_repository import (
     DevelopmentRepository,
     attendance_record,
+    counted_source_lines,
     person_record,
     source_record,
 )
+from bunking.financial_aid.payer import Fund, FundTerms, PayerIndex
 
 
 def test_an_attendee_reads_its_expanded_session_and_household() -> None:
@@ -123,20 +126,63 @@ def _posting(txn: int, funder_type: str, amount: float, **kw: object) -> SimpleN
     return SimpleNamespace(**base)
 
 
+def _payers() -> PayerIndex:
+    """Who pays each description (fictional funds): an outside fund, the camp's own aid, never aid, and undecided."""
+    terms = {
+        ("community_fund_a", 2017): FundTerms(
+            "community_fund_a", 2017, "outside", False, frozenset(), False, False, "", ""
+        ),
+        ("own_aid", 2017): FundTerms("own_aid", 2017, "camp", True, frozenset(), False, False, "", ""),
+    }
+    return PayerIndex(
+        {
+            "valley youth summer": "community_fund_a",
+            "family incentive": "community_fund_a",
+            "camp aid": "own_aid",
+            "gift card": "not_aid",
+            "mystery": "",
+        },
+        {
+            "community_fund_a": Fund("community_fund_a", "Community Fund A", False, ""),
+            "own_aid": Fund("own_aid", "Camp's own aid", False, ""),
+        },
+        terms,
+    )
+
+
 @pytest.mark.asyncio
-async def test_outside_credits_are_the_live_outside_and_incentive_credits_by_their_effective_source() -> None:
-    """#55: a credit is negative in CampMinder's sign; the camp's own lines and an unclassified one aren't outside."""
+async def test_outside_credits_by_who_pays() -> None:
+    """#55: a credit is negative in CampMinder's sign. Which lines are outside credits is who pays each one's
+    effective description (who-pays spec §5), never the sync's stamped funder type: the camp's own aid, a line decided
+    never aid and an undecided one aren't outside, whatever they are stamped."""
     pb = _Postings(
         [
-            _posting(1, "outside", -300.0),
-            _posting(2, "incentive", -100.0, effective_source_key="incentive fund"),
+            _posting(1, "camp", -300.0),  # stamped camp, an outside fund pays it
+            _posting(2, "camp", -100.0, source_key="camp aid", effective_source_key="family incentive"),
             _posting(3, "outside", 300.0),  # a charge, not a credit
-            _posting(4, "camp", -900.0),
-            _posting(5, "unknown", -50.0),
+            _posting(4, "outside", -900.0, source_key="camp aid"),
+            _posting(5, "outside", -50.0, source_key="gift card"),
+            _posting(6, "outside", -60.0, source_key="mystery"),
+            _posting(7, "outside", -70.0, effective_source_key="camp aid"),  # reclassified onto the camp's own
         ]
     )
-    credits = await DevelopmentRepository(pb).outside_credits(2025)
+    credits = await DevelopmentRepository(pb).outside_credits(2025, _payers())
     assert [(c.source_key, c.attributed_person_cm_id, c.attribution_level) for c in credits] == [
         ("valley youth summer", 1000021, "person"),
-        ("incentive fund", 1000021, "person"),
+        ("family incentive", 1000021, "person"),
     ]
+
+
+def test_source_lines_count_no_line_decided_never_aid() -> None:
+    """Funding sources' per-description lines: a line decided never aid is counted on no description (the sync now
+    syncs it), an undecided one on its own, each by its effective description."""
+    rows = [
+        _posting(1, "outside", -300.0),
+        _posting(2, "camp", -50.0, source_key="gift card"),
+        _posting(3, "camp", -20.0, source_key="camp aid", effective_source_key="gift card"),
+        _posting(4, "unknown", -60.0, source_key="mystery"),
+    ]
+    assert counted_source_lines(rows, _payers(), 2025) == {
+        "valley youth summer": (1, Decimal(300)),
+        "mystery": (1, Decimal(60)),
+    }

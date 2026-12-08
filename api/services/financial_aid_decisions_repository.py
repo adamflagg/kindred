@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 import re
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any, Final
@@ -21,6 +21,7 @@ from api.constants.collections import (
     AID_ATTRIBUTION_OVERRIDES,
     AID_CANCELLATIONS,
     AID_DECISIONS,
+    AID_FUND_TERMS,
     AID_GRANT_PLACEMENTS,
     AID_GRANTORS,
     AID_GRANTS,
@@ -48,6 +49,7 @@ from api.services.financial_aid_intake_repository import (
 )
 from api.services.financial_aid_ledger_service import (
     aid_dollars,
+    effective_source_key,
     household_display_name,
     parse_pb_datetime,
     person_display_name,
@@ -72,6 +74,7 @@ from api.services.financial_aid_to_place import (
     LineDetail,
     LinkRow,
     OverrideRow,
+    SeasonLine,
     SinceCorrection,
     SinceLog,
     SinceRecords,
@@ -85,6 +88,7 @@ from api.utils.pb_filters import pb_escape
 from bunking.financial_aid.change_log import COLLECTION as AID_CHANGE_LOG
 from bunking.financial_aid.change_replay import LogRow
 from bunking.financial_aid.decisions import EVENT_KINDS, HOLD_EVENT_KINDS, DecisionEvent, HoldEvent
+from bunking.financial_aid.payer import LineMeaning
 
 # Events that carry no amount: PocketBase stores 0 for an unset number, which must not read as $0.
 _NO_AMOUNT: Final = frozenset({"approve", "refuse", "unpost", "accept", "unaccept"})
@@ -180,15 +184,17 @@ def camper_name(record: Any) -> tuple[str, str]:
     )
 
 
-def ledger_line(record: Any) -> LedgerLine:
-    """Any aid_postings record as Money > Ledger reads it: its money and dates as a line (camp_line), and its
-    classification after any reclassification. A blank funder type is an unclassified description's ("unknown")."""
+def ledger_line(record: Any, meaning: LineMeaning) -> LedgerLine:
+    """Any aid_postings record the Ledger holds, as Money > Ledger reads it: its money and dates as a line (camp_line),
+    and who pays it (`meaning`, the who-pays rule over its effective description: its side and fund). The stamped
+    source family stays for the old Source filter until PR 4; nothing reads the stamped funder_type."""
     return LedgerLine(
         line=camp_line(record),
-        funder_type=str(getattr(record, "funder_type", "") or "unknown"),
-        source_key=str(getattr(record, "effective_source_key", "") or ""),
+        side=meaning.side,
+        source_key=effective_source_key(record),  # the description who pays is read from (its own when none moved it)
         source_family=str(getattr(record, "source_family", "") or "unclassified"),
         flags=tuple(sorted({str(flag) for flag in _json_list(getattr(record, "flags", None))})),
+        fund_key=meaning.payer if meaning.counts_as_aid else "",
     )
 
 
@@ -273,13 +279,15 @@ def hold_event(record: Any) -> HoldEvent:
     )
 
 
+# source_key too: who pays a line is its effective description's, else its own description's (effective_source_key).
 _LINE_FIELDS = (
     "transaction_cm_id,household_cm_id,person_cm_id,amount,post_date,is_reversed,reversal_date,"
-    "attributed_person_cm_id,attributed_session_cm_id,program_family,attribution_level,effective_source_key"
+    "attributed_person_cm_id,attributed_session_cm_id,program_family,attribution_level,effective_source_key,source_key"
 )
 
-# Money > Ledger reads every funder's line, with its classification and Kindred's recorded times (the recorded axis).
-_LEDGER_FIELDS = f"{_LINE_FIELDS},funder_type,source_family,flags,created,updated"
+# Money > Ledger reads every funder's line, with its stamped family (the old Source filter's) and Kindred's recorded
+# times (the recorded axis). Who pays it is read by the rule, never from a stamped copy.
+_LEDGER_FIELDS = f"{_LINE_FIELDS},source_family,flags,created,updated"
 # sync_runs.trigger values a current-season queue records (sync/orchestrator.go). Only `daily` runs
 # aid_postings and financial_transactions today; each such run spans seasons N-1..N+1, but Go records it
 # with year = the configured season N (UsesSeasonWindow; the rolling transactions sync).
@@ -290,8 +298,10 @@ _TRANSACTIONS_SERVICE: Final = "financial_transactions"
 _RUN_PAGE = 100
 _HOLD_SEASON_FIELDS = "id,request,event,code,note,actor,created"
 # D16b: the aid_change_log entities whose rows say something that prices a request changed. aid_rules is read
-# apart (approved_as_of_each); aid_sources and auto household links are read from their own `updated`, and so are
-# grantors as well (their log rows carry the season configured when saved, not necessarily the placement's).
+# apart (approved_as_of_each); auto household links are read from their own `updated`, and who pays (a description's
+# decided_at, the season's fund terms' changed_at) from those columns (who-pays spec §5), never from aid_fund_terms' log
+# rows: a pin logs under the pinned season, so another season's edit would read as this one's. A grantor's log row
+# stays, as it always counted (its season is the one configured when it was saved).
 _SINCE_PLAIN: Final = (
     AID_REQUESTS,
     AID_APPLICATIONS,
@@ -303,6 +313,24 @@ _SINCE_PLAIN: Final = (
 )
 # ...and those whose rows must be read with their before and after, which name a grant's household or person.
 _SINCE_NAMED: Final = (AID_ATTRIBUTION_OVERRIDES, AID_GRANTS, AID_HOUSEHOLD_LINKS)
+
+
+def _terms_changed_since(rows: Iterable[Any], year: int, floor: datetime) -> list[Synced]:
+    """D16b's fund terms (who-pays spec §5): for each fund, the aid_fund_terms row `year` reads (its own, else the
+    latest earlier season's, payer.terms_for), when that row's changed_at is after the floor. A later season's row,
+    or an earlier one `year` no longer reads, is another season's: an edit to another season never changes this one
+    (an edit pins the later seasons first, each keeping the changed_at it read). An undated row never changed."""
+    read: dict[str, Any] = {}
+    for row in rows:
+        row_year = int(row.year)
+        if row_year <= year and (str(row.fund_key) not in read or row_year > int(read[str(row.fund_key)].year)):
+            read[str(row.fund_key)] = row
+    out: list[Synced] = []
+    for key, row in sorted(read.items()):
+        changed = parse_pb_datetime(getattr(row, "changed_at", None))
+        if changed is not None and changed > floor:
+            out.append(Synced("aid_fund_terms", changed, key=key))
+    return out
 
 
 class FinancialAidDecisionsRepository(FinancialAidIntakeRepository):
@@ -432,28 +460,57 @@ class FinancialAidDecisionsRepository(FinancialAidIntakeRepository):
                 )
         return out
 
-    async def fetch_ledger_lines(self, year: int) -> list[LedgerLine]:
-        """Every aid_postings line of the season, every funder, live and reversed, with when Kindred recorded and last
-        wrote it (the recorded as-of axis): Money > Ledger's family rows and the lines behind their totals."""
-        rows = await self._page(
-            AID_POSTINGS,
-            {"filter": f"year = {int(year)}", "sort": "transaction_cm_id,id", "fields": _LEDGER_FIELDS},
+    async def _season_lines(self, year: int, fields: str) -> list[tuple[Any, LineMeaning]]:
+        """Every aid_postings row of the season, live and reversed, each with who pays it: one season load and one
+        who-pays index (whose three small reads a season build shares, aid_build_reads), never a read per line and
+        never a filter on a stamped classification copy (who-pays spec §5, §5a)."""
+        rows, payers = await asyncio.gather(
+            self._page(
+                AID_POSTINGS, {"filter": f"year = {int(year)}", "sort": "transaction_cm_id,id", "fields": fields}
+            ),
+            FinancialAidRepository(self.pb).fetch_payer_index(),
         )
-        return [ledger_line(row) for row in rows]
+        return [(row, payers.meaning(effective_source_key(row), int(year))) for row in rows]
+
+    async def fetch_ledger_lines(self, year: int) -> list[LedgerLine]:
+        """Every aid_postings line of the season in the Ledger, live and reversed, with when Kindred recorded and last
+        wrote it (the recorded as-of axis): Money > Ledger's family rows and the lines behind their totals. A line
+        decided never aid is left out: the sync syncs one now, but it was never in the Ledger (who-pays spec §5)."""
+        return [
+            ledger_line(row, meaning)
+            for row, meaning in await self._season_lines(year, _LEDGER_FIELDS)
+            if meaning.side != "not_aid"
+        ]
 
     async def fetch_camp_lines(self, year: int, *, recorded_times: bool = False) -> list[CampLine]:
-        """The season's camp-aid lines, live and reversed (spec §5.5: the camp's own aid, after any
-        reclassification, which aid_postings materializes in funder_type). `recorded_times` also reads
-        when Kindred recorded and last wrote each row, which only a past read needs (as_recorded)."""
-        rows = await self._page(
-            AID_POSTINGS,
-            {
-                "filter": f"year = {int(year)} && funder_type = 'camp'",
-                "sort": "transaction_cm_id,id",
-                "fields": f"{_LINE_FIELDS},created,updated" if recorded_times else _LINE_FIELDS,
-            },
-        )
-        return [camp_line(row) for row in rows]
+        """The season's camp-aid lines, live and reversed (spec §5.5): the lines the camp's own side pays by the
+        who-pays rule over each line's effective description (who-pays spec §7), never the sync's stamped funder_type.
+        A line decided never aid, one nobody has decided and one whose description has no source row are none.
+        `recorded_times` also reads when Kindred recorded and last wrote each row, which only a past read needs
+        (as_recorded)."""
+        fields = f"{_LINE_FIELDS},created,updated" if recorded_times else _LINE_FIELDS
+        return [camp_line(row) for row, meaning in await self._season_lines(year, fields) if meaning.side == "camp"]
+
+    async def fetch_season_lines(self, year: int) -> tuple[list[CampLine], list[SeasonLine]]:
+        """The season build's lines from one season load (fix round 1, I2, #3436): its camp lines, as fetch_camp_lines
+        picks them, and every line of the season, camp or not, slim (who it is on, its description, who pays it, on
+        which side), which To place's changed-since check looks a family's lines up in. No read of its own."""
+        rows = await self._season_lines(year, _LINE_FIELDS)
+        camp = [camp_line(row) for row, meaning in rows if meaning.side == "camp"]
+        lines = [
+            SeasonLine(
+                int(row.transaction_cm_id),
+                int(row.household_cm_id or 0),
+                int(row.person_cm_id or 0),
+                int(row.attributed_person_cm_id or 0),
+                effective_source_key(row),
+                meaning.payer,
+                meaning.side,
+                meaning.by_request,
+            )
+            for row, meaning in rows
+        ]
+        return camp, lines
 
     async def fetch_household_links(self, year: int) -> list[Any]:
         """The season's aid_household_links rows (D26), as the 2026 loader reads them (family_household_set)."""
@@ -469,17 +526,15 @@ class FinancialAidDecisionsRepository(FinancialAidIntakeRepository):
         return {o.transaction_cm_id: o.split for o in overrides if o.split}
 
     async def fetch_line_details(self, year: int) -> dict[int, LineDetail]:
-        """Each camp-aid line's description after any reclassification, and Go's posting flags (To place)."""
-        rows = await self._page(
-            AID_POSTINGS,
-            {
-                "filter": f"year = {int(year)} && funder_type = 'camp'",
-                "sort": "transaction_cm_id,id",
-                "fields": "transaction_cm_id,effective_source_key,flags,transaction_note",
-            },
+        """Each camp-aid line's description after any reclassification, and Go's posting flags (To place). The camp-aid
+        lines are fetch_camp_lines': the camp side's by the who-pays rule, so no flag of a not-aid line reaches To
+        place."""
+        lines = await self._season_lines(
+            year, "transaction_cm_id,effective_source_key,source_key,flags,transaction_note"
         )
         details: dict[int, LineDetail] = {}
-        for row in rows:  # one row per transaction today; two would keep the first description, every flag
+        for row in (row for row, meaning in lines if meaning.side == "camp"):
+            # one row per transaction today; two would keep the first description, every flag
             txn = int(row.transaction_cm_id)
             known = details.get(txn)
             flags = {str(flag) for flag in _json_list(getattr(row, "flags", None))}
@@ -517,17 +572,25 @@ class FinancialAidDecisionsRepository(FinancialAidIntakeRepository):
             if str(row.flag) == TO_PLACE_FLAG and str(row.disposition) == LEFT_DISPOSITION
         }
 
-    async def fetch_source_rows(self) -> dict[str, SourceRow]:
-        """The description registry, as Reclassify checks it and To place names a line's description."""
+    async def fetch_source_rows(self, year: int) -> dict[str, SourceRow]:
+        """The description registry, as Reclassify checks it and To place names a line's description: each
+        description with who pays its lines in `year` by the who-pays rule (spec §5), never the old copies. The index
+        is folded from the same aid_sources read the rows come from, beside one read each of the funds and their
+        terms (shared with the rest of a read that opened a scope, aid_build_reads)."""
+        from api.services.financial_aid_fund_terms import payer_index_from_records  # noqa: PLC0415 - it imports this module
+
+        repo = FinancialAidRepository(self.pb)
+        sources, grantors, terms = await asyncio.gather(
+            repo.fetch_sources(), repo.fetch_grantors(), repo.fetch_fund_terms()
+        )
+        payers = payer_index_from_records(sources, grantors, terms)
         return {
             str(row.description_key): SourceRow(
                 description_key=str(row.description_key),
                 description=str(row.description or row.description_key),
-                classified=str(row.classified_by) != "unclassified",
-                counts_as_aid=bool(row.counts_as_aid),
-                funder_type=str(row.funder_type or ""),
+                side=payers.meaning(str(row.description_key), int(year)).side,
             )
-            for row in await FinancialAidRepository(self.pb).fetch_sources()
+            for row in sources
         }
 
     async def fetch_changed_since(self, year: int, floor: datetime, *, persons: bool) -> SinceRecords:
@@ -572,16 +635,20 @@ class FinancialAidDecisionsRepository(FinancialAidIntakeRepository):
                 expand="person",
             ),
             page(CAMP_SESSIONS, f"{season} && {touched}", "cm_id,created,updated"),
+            # Only the lines touched since the floor: a family's every line, touched or not (scan fix 1, #3436), is
+            # the cached season's own (Season.season_lines, fix round 1), never a season-wide read here.
             page(
                 AID_POSTINGS,
                 f"{season} && {touched}",  # every funder type: a line moved into camp aid is a grant that moved
                 "transaction_cm_id,household_cm_id,person_cm_id,attributed_person_cm_id,effective_source_key,"
                 "created,updated",
             ),
-            page(AID_SOURCES, touched, "description_key,created,updated"),
-            # The grantor directory spans seasons, and its log rows carry the season configured when each was
-            # saved, which a late placement's may not be: the record's own `updated` dates it whatever the season.
-            page(AID_GRANTORS, touched, "key,created,updated"),
+            # Who pays (who-pays spec §5): a description's payer decided after the floor (decided_at, never the
+            # record's `updated`, which the who-pays migration and the sync move without deciding anything; payers
+            # span seasons), and every fund's terms rows up to the season, so the row the season reads is told apart
+            # from an earlier one it no longer reads (changed_at: when side, pays-last or program families changed).
+            page(AID_SOURCES, f"decided_at > '{pb_escape(at)}'", "description_key,decided_at"),
+            page(AID_FUND_TERMS, f"year <= {int(year)}", "fund_key,year,changed_at"),
             page(AID_HOUSEHOLD_LINKS, season, "household_cm_id,family_key,excluded,created,updated"),
             page(
                 SYNC_RUNS,
@@ -601,7 +668,7 @@ class FinancialAidDecisionsRepository(FinancialAidIntakeRepository):
             sessions,
             postings,
             sources,
-            grantors,
+            terms,
             links,
             runs,
             *people,
@@ -651,8 +718,12 @@ class FinancialAidDecisionsRepository(FinancialAidIntakeRepository):
                 for r in equity
             ),
             *(Synced("camp_sessions", when(r), session_cm_id=int(r.cm_id or 0)) for r in sessions),
-            *(Synced("aid_sources", when(r), key=str(r.description_key)) for r in sources),
-            *(Synced("aid_grantors", when(r), key=str(r.key)) for r in grantors),
+            *(
+                Synced("aid_sources", decided, key=str(r.description_key))
+                for r in sources
+                if (decided := parse_pb_datetime(getattr(r, "decided_at", None))) is not None and decided > floor
+            ),
+            *_terms_changed_since(terms, int(year), floor),
             *(
                 Synced("persons", when(r), person_cm_id=int(r.cm_id or 0), household_cm_id=int(r.household_id or 0))
                 for rows in people

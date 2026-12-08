@@ -46,6 +46,8 @@ from api.schemas.financial_aid import (
     SourceChangeOut,
     StaleStaffLink,
     SummaryCell,
+    SummaryFund,
+    SummaryFundCell,
     SummaryResponse,
     UnclassifiedSource,
     WhoPaid,
@@ -53,7 +55,9 @@ from api.schemas.financial_aid import (
 from api.services.camp_calendar import CAMP_TZ
 from api.services.financial_aid_program_labels import ProgramLabelLoader
 from api.services.financial_aid_repository import FaRequestRow, FinancialAidRepository
+from api.services.lodging_cache_warm import current_season_year
 from bunking.financial_aid.errors import FinancialAidError
+from bunking.financial_aid.payer import LineMeaning, PayerIndex, Side
 
 _CENT = Decimal("0.01")
 _ZERO = Decimal(0)
@@ -61,8 +65,9 @@ _WHITESPACE = re.compile(r"\s+")
 _HYPHEN = re.compile(r"\s*-\s*")
 _DASHES = str.maketrans({"–": "-", "—": "-", "−": "-"})  # en, em, minus
 
-# The funder types whose aid_postings lines are grants (D55): outside grants and funds, and
-# family incentives. The camp's own aid is "camp"; an unclassified line is "unknown".
+# The OLD funder types whose aid_postings lines are grants (D55): outside grants and funds, and family incentives. No
+# Ledger reader reads them any more (who pays a line is the rule's, bunking.financial_aid.payer); Development and the old
+# classify / map writes still do, until their own switch and PR 4.
 GRANT_FUNDER_TYPES: Final = frozenset({"outside", "incentive"})
 # Go's attribution level for money a staff placement put on a request: what a split line's placed dollars read as on
 # /summary (D151). Go never emits "decision" and a split's override places nothing, so Go infers a split line's level.
@@ -84,11 +89,51 @@ _CAMP_AID_ORDER: Final[tuple[CampAidGroup, ...]] = ("placed", "household", "not_
 _SHARE = Decimal("0.0001")
 
 
-def _who_paid_bucket(funder_type: str) -> str:
-    """F10's columns: camp aid, outside grants (outside and incentive, D55), or a source nobody classified."""
-    if funder_type == "camp":
+def _who_paid_bucket(side: Side) -> str:
+    """F10's columns, by who pays the line (who-pays spec §5): camp aid (the camp side), outside grants (an outside
+    fund's), or a line nobody has decided. A line decided never aid has no column: no reader counts it."""
+    if side == "camp":
         return "camp"
-    return "outside" if funder_type in GRANT_FUNDER_TYPES else "unclassified"
+    return "outside" if side == "outside" else "unclassified"
+
+
+# NetAidTotal.funder_type and AidPostingLine.funder_type, from who pays (who-pays spec §5's table): the old type's
+# words, so a reader of those fields reads what it always did. "incentive" is gone (§8): an outside fund's line.
+_FUNDER_WORD: Final[Mapping[Side, str]] = {
+    "camp": "camp",
+    "outside": "outside",
+    "undecided": "unknown",
+    "not_aid": "unknown",
+}
+
+
+def effective_source_key(posting: Any) -> str:
+    """The description a posting reads as: its reclassification's when one names it, else its own (§5.5)."""
+    return str(getattr(posting, "effective_source_key", "") or getattr(posting, "source_key", "") or "")
+
+
+def aid_lines(postings: Iterable[Any], payers: PayerIndex, year: int) -> list[tuple[Any, LineMeaning]]:
+    """The postings that are in the Ledger, each with what it means (who-pays spec §5, read once per line from the
+    one index the read built): every line but one decided never aid. The sync syncs a primary category's lines
+    whatever their payer, so a not-aid line now sits in aid_postings stamped with the old camp copies; it was never
+    in the Ledger before, and it is in no figure, list or flag here. An undecided line stays: it is listed, as it
+    always was, and counted in no camp or outside total."""
+    out: list[tuple[Any, LineMeaning]] = []
+    for p in postings:
+        meaning = payers.meaning(effective_source_key(p), year)
+        if meaning.side != "not_aid":
+            out.append((p, meaning))
+    return out
+
+
+def _fund_cell(meaning: LineMeaning, funds: dict[str, SummaryFund]) -> str:
+    """The fund a line's summary cell is under, noting the fund in `funds`: its payer when a fund pays it, else "" (an
+    undecided line, including one naming a fund that is missing or has no terms by the season)."""
+    if meaning.fund is None or meaning.terms is None:
+        return ""
+    if meaning.payer not in funds:
+        funds[meaning.payer] = SummaryFund(key=meaning.payer, name=meaning.fund.name, side=meaning.terms.side)
+    return meaning.payer
 
 
 class NamedSource(NamedTuple):
@@ -99,16 +144,18 @@ class NamedSource(NamedTuple):
 
 
 def needs_group(source: Any) -> bool:
-    """D100: an outside (or still-incentive) source with no reporting group (no implied program family), so the ledger
-    has no program to place its household-level lines with. The same rule as Funding sources' needs_group (#2967)."""
+    """D100 by the OLD fields: an outside (or still-incentive) source with no reporting group (no implied program
+    family). No reader uses it now (who-pays PR 2): every one reads the who-pays rule's LineMeaning.needs_group (the
+    fund's group in the season). It goes with the old fields in PR 4."""
     return str(source.funder_type) in GRANT_FUNDER_TYPES and not list(source.implied_program_families or [])
 
 
-def who_paid(funder_type: str) -> WhoPaid | None:
-    """D88's "who paid": the camp's own money, or another funder's; None while the description is unclassified."""
-    if funder_type == "camp":
+def who_paid(side: Side) -> WhoPaid | None:
+    """D88's "who paid", from the side who pays the description (who-pays spec §5): the camp's own money, or another
+    funder's; None while nobody has decided, or when it is decided never aid."""
+    if side == "camp":
         return "the camp"
-    if funder_type in GRANT_FUNDER_TYPES:
+    if side == "outside":
         return "another funder"
     return None
 
@@ -226,17 +273,19 @@ def _flags_of(posting: Any, accepted: Mapping[tuple[int, str], str]) -> tuple[li
     return open_flags, accepted_flags
 
 
-def posting_line(posting: Any, accepted: Mapping[tuple[int, str], str]) -> AidPostingLine:
+def posting_line(posting: Any, accepted: Mapping[tuple[int, str], str], meaning: LineMeaning) -> AidPostingLine:
+    """One posting as the household views list it. Its funder type and whether it counts toward the budget are who
+    pays it (`meaning`, the rule's), never the sync's stamped copies; its source family is still the stamped one."""
     open_flags, accepted_flags = _flags_of(posting, accepted)
     return AidPostingLine(
         transaction_cm_id=int(posting.transaction_cm_id),
         household_cm_id=int(posting.household_cm_id or 0),
         amount=money(aid_dollars(posting.amount)),
         source_key=str(posting.source_key),
-        effective_source_key=str(posting.effective_source_key or posting.source_key),
+        effective_source_key=effective_source_key(posting),
         source_family=str(posting.source_family or "unclassified"),
-        funder_type=str(posting.funder_type or "unknown"),
-        counts_toward_budget=bool(posting.counts_toward_budget),
+        funder_type=_FUNDER_WORD[meaning.side],
+        counts_toward_budget=meaning.counts_toward_budget,
         post_date=str(posting.post_date or ""),
         is_reversed=bool(posting.is_reversed),
         reversal_date=str(posting.reversal_date or ""),
@@ -280,7 +329,9 @@ def _total(postings: Iterable[Any]) -> Decimal:
     return sum((aid_dollars(p.amount) for p in postings), _ZERO)
 
 
-def source_row(s: Any) -> AidSourceRow:
+def source_row(s: Any, meaning: LineMeaning) -> AidSourceRow:
+    """One description as Money › Sources lists it. Who paid and whether it needs a group are who pays it (`meaning`:
+    its payer's fund in the season read, who-pays spec §5); its other fields are the registry's own, as stored."""
     return AidSourceRow(
         id=str(s.id),
         description_key=str(s.description_key),
@@ -294,8 +345,8 @@ def source_row(s: Any) -> AidSourceRow:
         implied_program_families=list(s.implied_program_families or []),
         classified_by=str(s.classified_by),
         note=str(s.note or ""),
-        needs_group=needs_group(s),
-        who_paid=who_paid(str(s.funder_type)),
+        needs_group=meaning.needs_group,
+        who_paid=who_paid(meaning.side),
         incentive=bool(getattr(s, "incentive", False)),
     )
 
@@ -307,7 +358,7 @@ def source_lines(postings: Iterable[Any]) -> dict[str, tuple[int, Decimal]]:
     counts: Counter[str] = Counter()
     amounts: dict[str, Decimal] = defaultdict(Decimal)
     for p in postings:
-        key = str(p.effective_source_key or p.source_key)
+        key = effective_source_key(p)
         counts[key] += 1
         amounts[key] += aid_dollars(p.amount)
     return {key: (counts[key], amounts[key]) for key in counts}
@@ -327,15 +378,14 @@ def last_changes(rows: Iterable[Any]) -> dict[str, SourceChangeOut]:
     return out
 
 
-def _unclassified(postings: Iterable[Any], sources: Mapping[str, Any]) -> list[UnclassifiedSource]:
-    """Live lines whose description aid_sources doesn't know, or knows as unclassified, by the description that
-    classifies them now (effective_source_key: a line an override moved onto a classified source is resolved; §5.5)."""
+def _unclassified(lines: Iterable[tuple[Any, LineMeaning]], sources: Mapping[str, Any]) -> list[UnclassifiedSource]:
+    """Live lines nobody has decided who pays (who-pays spec §5: undecided, including a description aid_sources doesn't
+    know), by the description that classifies them now (effective_source_key: a line an override moved onto a decided
+    source is resolved; §5.5)."""
     unclassified: dict[str, list[Any]] = defaultdict(list)
-    for p in postings:
-        key = str(p.effective_source_key or p.source_key)
-        source = sources.get(key)
-        if source is None or source.classified_by == "unclassified":
-            unclassified[key].append(p)
+    for p, meaning in lines:
+        if meaning.side == "undecided":
+            unclassified[effective_source_key(p)].append(p)
     return [
         UnclassifiedSource(
             source_key=key,
@@ -355,40 +405,59 @@ class FinancialAidLedgerService:
     async def _labels(self, year: int) -> Mapping[str, str]:
         return await self._program_labels(year) if self._program_labels is not None else {}
 
-    async def _sources_by_key(self) -> dict[str, Any]:
-        return {str(s.description_key): s for s in await self.repo.fetch_sources()}
+    async def _who_pays(self) -> tuple[PayerIndex, list[Any], list[Any]]:
+        """The who-pays index, folded from ONE read each of aid_sources, aid_grantors and aid_fund_terms, with the
+        source and grantor rows it was folded from, so a read that also needs those rows reads them no second time."""
+        from api.services.financial_aid_fund_terms import payer_index_from_records  # noqa: PLC0415 - it imports this module
 
-    async def _counted(self, year: int, as_of: date | None) -> tuple[list[Any], int]:
-        """The postings that count now (as_of None) or as of the date, and how
-        many were left out of an as-of figure for want of a date."""
+        sources, grantors, terms = await asyncio.gather(
+            self.repo.fetch_sources(), self.repo.fetch_grantors(), self.repo.fetch_fund_terms()
+        )
+        return payer_index_from_records(sources, grantors, terms), sources, grantors
+
+    async def _aid_lines(
+        self, year: int, *households: Any, **postings: Any
+    ) -> tuple[list[tuple[Any, LineMeaning]], PayerIndex, dict[str, Any]]:
+        """The season's postings in the Ledger, each with who pays it (aid_lines), the index that said so, and the
+        source rows by description key: one postings read and one read of each who-pays table, never per line."""
+        rows, (payers, sources, _) = await asyncio.gather(
+            self.repo.fetch_postings(year, *households, **postings), self._who_pays()
+        )
+        return aid_lines(rows, payers, year), payers, {str(s.description_key): s for s in sources}
+
+    async def _counted(self, year: int, as_of: date | None) -> tuple[list[tuple[Any, LineMeaning]], int]:
+        """The Ledger's postings that count now (as_of None) or as of the date, each with who pays it, and how many were
+        left out of an as-of figure for want of a date."""
         cutoff = as_of_cutoff(as_of) if as_of is not None else None
-        if cutoff is None:
-            postings = await self.repo.fetch_postings(year)
-        else:
-            postings = await self.repo.fetch_postings(year, include_reversed=True)
-        counted: list[Any] = []
+        lines, _, _ = await (self._aid_lines(year) if cutoff is None else self._aid_lines(year, include_reversed=True))
+        counted: list[tuple[Any, LineMeaning]] = []
         undated = 0
-        for p in postings:
+        for p, meaning in lines:
             verdict = live_at(p, cutoff)
             if verdict is None:
                 undated += 1
             elif verdict:
-                counted.append(p)
+                counted.append((p, meaning))
         return counted, undated
 
     async def sources(self, year: int | None = None) -> AidSourcesResponse:
         """Money › Sources (§8.1): every description in the registry with its classification, D88's who paid (and
         the mapped grantor's name), D100's needs-a-group check and D105's last logged change; with `year`, also the
-        season's live lines each description classifies and their net. Without it no postings are read."""
-        sources, grantors, changes = await asyncio.gather(
-            self.repo.fetch_sources(), self.repo.fetch_grantors(), self.repo.fetch_source_changes()
-        )
+        season's live lines each description classifies and their net. Without it no postings are read. Who paid and
+        needs-a-group are who pays the description in `year`, or in the current season when none is named; a line
+        decided never aid is no line here."""
+        (payers, sources, grantors), changes = await asyncio.gather(self._who_pays(), self.repo.fetch_source_changes())
+        season = year if year is not None else await current_season_year(self.repo.pb)
         names = {str(g.key): str(g.name) for g in grantors}
         last = last_changes(changes)
-        counted = source_lines(await self.repo.fetch_postings(year)) if year is not None else {}
+        counted = (
+            source_lines(p for p, _ in aid_lines(await self.repo.fetch_postings(year), payers, year))
+            if year is not None
+            else {}
+        )
         rows: list[AidSourceRow] = []
         for s in sources:
-            row = source_row(s)
+            row = source_row(s, payers.meaning(str(s.description_key), season))
             update: dict[str, Any] = {"grantor_name": names.get(row.grantor_key, ""), "last_change": last.get(row.id)}
             if year is not None:
                 lines, amount = counted.get(row.description_key, (0, _ZERO))
@@ -399,8 +468,8 @@ class FinancialAidLedgerService:
     async def household(self, year: int, household_cm_id: int) -> HouseholdDetailResponse:
         links = await self.repo.fetch_links(year)
         family = family_household_set(links, household_cm_id)
-        postings = await self.repo.fetch_postings(year, family, include_reversed=True)
-        if not postings:
+        lines, _, _ = await self._aid_lines(year, family, include_reversed=True)
+        if not lines:
             raise FinancialAidNotFoundError(f"household {household_cm_id} has no aid ledger rows in {year}")
         accepted = _accepted_index(await self.repo.fetch_dispositions(year))
         people = await self.repo.fetch_household_persons(year, family)
@@ -408,14 +477,14 @@ class FinancialAidLedgerService:
         enrollments = await self.repo.fetch_enrollments(year, sorted(names))
         households = {int(h.cm_id): h for h in await self.repo.fetch_households(year, family)}
         requests = await self.repo.fetch_fa_requests(year, family)
-        history = sorted(postings, key=lambda p: (str(p.post_date or ""), int(p.transaction_cm_id)))
+        history = sorted(lines, key=lambda pm: (str(pm[0].post_date or ""), int(pm[0].transaction_cm_id)))
         return HouseholdDetailResponse(
             year=year,
             household_cm_id=household_cm_id,
             display_name=household_display_name(households.get(household_cm_id), household_cm_id),
             family_households=family,
-            total_aid=money(_total(p for p in postings if not p.is_reversed)),
-            postings=[posting_line(p, accepted) for p in history],
+            total_aid=money(_total(p for p, _ in lines if not p.is_reversed)),
+            postings=[posting_line(p, accepted, meaning) for p, meaning in history],
             enrollments=sorted(
                 (
                     HouseholdEnrollment(
@@ -437,17 +506,26 @@ class FinancialAidLedgerService:
     async def summary(
         self, year: int, as_of: date | None = None, *, split_placed: Mapping[int, Decimal] | None = None
     ) -> SummaryResponse:
-        """F10: posted totals by program × source family (§8.1). `split_placed` (a live read from the first ticked
-        season) is Kindred's placement of each split camp-aid line (D151): its placed dollars count at "override", as
-        a whole-line staff placement does, never at the level Go's attribution leaves a split line at. Without it the
-        levels are Go's. No total and no cell moves either way. Also F10's split by who paid (R3-2): `by_program`, the
-        season's three figures, and camp aid's shares by how far it was placed (a split line's placed dollars count as
-        placed, D151)."""
+        """F10: posted totals by program × source family (§8.1), and by program × fund (who-pays spec §7: `fund_cells`
+        and the `funds` they name; the family cells stay until the screen moves to funds). `split_placed` (a live read
+        from the first ticked season) is Kindred's placement of each split camp-aid line (D151): its placed dollars
+        count at "override", as a whole-line staff placement does, never at the level Go's attribution leaves a split
+        line at. Without it the levels are Go's. No total and no cell moves either way. Also F10's split by who paid
+        (R3-2): `by_program`, the season's three figures, and camp aid's shares by how far it was placed (a split
+        line's placed dollars count as placed, D151).
+
+        Who pays each line is the rule's, read once per line from one index (aid_lines): camp aid and what counts
+        toward the budget are the camp side, outside grants an outside fund's, and an undecided line is listed under
+        "unclassified" (fund "") and counted in neither. A line decided never aid is in nothing."""
         postings, undated = await self._counted(year, as_of)
         names = await self._labels(year)
         amounts: dict[tuple[str, str], Decimal] = defaultdict(Decimal)
         counts: Counter[tuple[str, str]] = Counter()
         households: dict[tuple[str, str], set[int]] = defaultdict(set)
+        fund_amounts: dict[tuple[str, str], Decimal] = defaultdict(Decimal)
+        fund_counts: Counter[tuple[str, str]] = Counter()
+        fund_households: dict[tuple[str, str], set[int]] = defaultdict(set)
+        funds: dict[str, SummaryFund] = {}
         by_level: dict[str, Decimal] = defaultdict(Decimal)
         split: dict[str, dict[str, Decimal]] = defaultdict(lambda: defaultdict(Decimal))
         split_postings: Counter[str] = Counter()
@@ -455,19 +533,23 @@ class FinancialAidLedgerService:
         season: dict[str, Decimal] = defaultdict(Decimal)
         camp_levels: dict[str, Decimal] = defaultdict(Decimal)
         total = budget = _ZERO
-        for p in postings:
+        for p, meaning in postings:
             dollars = aid_dollars(p.amount)
             key = (program_bucket(p), str(p.source_family or "unclassified"))
             amounts[key] += dollars
             counts[key] += 1
             households[key].add(int(p.household_cm_id or 0))
-            who = _who_paid_bucket(str(p.funder_type))
+            fund_key = _fund_cell(meaning, funds)
+            fund_amounts[(key[0], fund_key)] += dollars
+            fund_counts[(key[0], fund_key)] += 1
+            fund_households[(key[0], fund_key)].add(int(p.household_cm_id or 0))
+            who = _who_paid_bucket(meaning.side)
             split[key[0]][who] += dollars
             split_postings[key[0]] += 1
             split_households[key[0]].add(int(p.household_cm_id or 0))
             season[who] += dollars
             placed = _ZERO
-            if split_placed is not None and str(p.funder_type) == "camp":
+            if split_placed is not None and meaning.side == "camp":
                 placed = min(split_placed.get(int(p.transaction_cm_id), _ZERO), dollars)
             if placed:
                 by_level[PLACED_BY_STAFF] += placed
@@ -479,7 +561,7 @@ class FinancialAidLedgerService:
                 if dollars != placed or not placed:
                     camp_levels[_CAMP_AID_GROUP.get(str(p.attribution_level), "not_placed")] += dollars - placed
             total += dollars
-            if p.counts_toward_budget:
+            if meaning.counts_toward_budget:
                 budget += dollars
         cells = [
             SummaryCell(
@@ -491,6 +573,17 @@ class FinancialAidLedgerService:
                 households=len(households[k]),
             )
             for k in sorted(amounts)
+        ]
+        fund_cells = [
+            SummaryFundCell(
+                program=k[0],
+                program_label=names.get(k[0], ""),
+                fund_key=k[1],
+                amount=money(fund_amounts[k]),
+                postings=fund_counts[k],
+                households=len(fund_households[k]),
+            )
+            for k in sorted(fund_amounts)
         ]
         by_program = [
             ProgramSplit(
@@ -522,6 +615,8 @@ class FinancialAidLedgerService:
             by_level={k: money(v) for k, v in by_level.items()},
             by_level_basis="placements" if split_placed is not None else "attribution",
             cells=cells,
+            funds=sorted(funds.values(), key=lambda f: (f.side != "camp", f.name.casefold(), f.key)),
+            fund_cells=fund_cells,
             undated_postings=undated,
             by_program=by_program,
             camp_aid=money(camp),
@@ -531,22 +626,28 @@ class FinancialAidLedgerService:
         )
 
     async def net_totals(self, year: int, as_of: date | None = None) -> NetTotalsResponse:
+        """Net aid by posting household, description, program, camper and session (sub-project 11's seam). Who pays a
+        group is its description's (one per group, as the description is in the key), by the rule: its funder type,
+        fund and budget flag. A line decided never aid is in no group."""
         postings, undated = await self._counted(year, as_of)
         links = await self.repo.fetch_links(year)
         groups: dict[tuple[int, str, str, int, int], list[Any]] = defaultdict(list)
-        for p in postings:
+        meanings: dict[str, LineMeaning] = {}
+        for p, meaning in postings:
             key = (
                 int(p.household_cm_id or 0),
-                str(p.effective_source_key or p.source_key),
+                effective_source_key(p),
                 program_bucket(p),
                 int(p.attributed_person_cm_id or 0),
                 int(p.attributed_session_cm_id or 0),
             )
             groups[key].append(p)
+            meanings[key[1]] = meaning
         rows = []
         for (household, source_key, program, person, session), items in groups.items():
             family = family_household_set(links, household) if household > 0 else []
             first = items[0]
+            meaning = meanings[source_key]
             rows.append(
                 NetAidTotal(
                     posting_household_cm_id=household,
@@ -554,8 +655,9 @@ class FinancialAidLedgerService:
                     family_households=family,
                     effective_source_key=source_key,
                     source_family=str(first.source_family or "unclassified"),
-                    funder_type=str(first.funder_type or "unknown"),
-                    counts_toward_budget=bool(first.counts_toward_budget),
+                    funder_type=_FUNDER_WORD[meaning.side],
+                    counts_toward_budget=meaning.counts_toward_budget,
+                    fund_key=meaning.payer if meaning.counts_as_aid else "",
                     program=program,
                     attributed_person_cm_id=person,
                     attributed_session_cm_id=session,
@@ -578,7 +680,7 @@ class FinancialAidLedgerService:
         return NetTotalsResponse(
             year=year,
             as_of=as_of.isoformat() if as_of else None,
-            total_aid=money(_total(postings)),
+            total_aid=money(_total(p for p, _ in postings)),
             undated_postings=undated,
             rows=rows,
         )
@@ -590,24 +692,28 @@ class FinancialAidLedgerService:
 
     async def needs_group_descriptions(self, year: int) -> dict[str, NamedSource]:
         """`needs_group_sources`, each key with its description as CampMinder writes it and its record id (Today's
-        development chips name the description and open its Funders row, audit D8/X5), in key order."""
-        postings, sources = await asyncio.gather(self.repo.fetch_postings(year), self._sources_by_key())
-        used = {str(p.effective_source_key or p.source_key) for p in postings}
+        development chips name the description and open its Funders row, audit D8/X5), in key order. A description
+        needs a group when who pays its lines is an outside fund with no group this season (who-pays spec §5)."""
+        lines, _, sources = await self._aid_lines(year)
+        needing = {effective_source_key(p) for p, meaning in lines if meaning.needs_group}
         return {
             key: NamedSource(str(getattr(sources[key], "description", "") or key), str(sources[key].id))
-            for key in sorted(used)
-            if key in sources and needs_group(sources[key])
+            for key in sorted(needing)
+            if key in sources
         }
 
     async def unclassified_sources(self, year: int) -> list[UnclassifiedSource]:
-        """Data quality's unclassified descriptions alone (slice 1's Today), from two reads."""
-        postings, sources = await asyncio.gather(self.repo.fetch_postings(year), self._sources_by_key())
-        return _unclassified(postings, sources)
+        """Data quality's undecided descriptions alone (slice 1's Today), from the postings and who pays them."""
+        lines, _, sources = await self._aid_lines(year)
+        return _unclassified(lines, sources)
 
     async def data_quality(self, year: int) -> DataQualityResponse:
-        every = await self.repo.fetch_postings(year, include_reversed=True)
-        postings = [p for p in every if not p.is_reversed]
-        sources = await self._sources_by_key()
+        """The ledger's data checks, over the lines in the Ledger (aid_lines): a line decided never aid is synced now
+        and flagged by the sync like any other, but nothing here raises it, counts it, or treats it as known."""
+        lines, payers, sources = await self._aid_lines(year, include_reversed=True)
+        every = [p for p, _ in lines]
+        live = [(p, meaning) for p, meaning in lines if not p.is_reversed]
+        postings = [p for p, _ in live]
         overrides = await self.repo.fetch_overrides(year)
         dispositions = await self.repo.fetch_dispositions(year)
         links = await self.repo.fetch_links(year)
@@ -630,12 +736,12 @@ class FinancialAidLedgerService:
         open_counts: Counter[str] = Counter()
         accepted_counts: Counter[str] = Counter()
         flagged = []
-        for p in sorted(postings, key=lambda p: int(p.transaction_cm_id)):
+        for p, meaning in sorted(live, key=lambda pm: int(pm[0].transaction_cm_id)):
             opened, closed = _flags_of(p, accepted)
             open_counts.update(opened)
             accepted_counts.update(closed.keys())
             if opened:
-                flagged.append(posting_line(p, accepted))
+                flagged.append(posting_line(p, accepted, meaning))
 
         known = {int(p.transaction_cm_id) for p in every}
         active = [lk for lk in links if not lk.excluded]
@@ -647,7 +753,7 @@ class FinancialAidLedgerService:
         cross, unknown = await self._off_season_sessions(year)
         return DataQualityResponse(
             year=year,
-            unclassified_sources=_unclassified(postings, sources),
+            unclassified_sources=_unclassified(live, sources),
             orphan_reversal_legs=orphans,
             flag_counts=dict(open_counts),
             accepted_flag_counts=dict(accepted_counts),
@@ -672,7 +778,7 @@ class FinancialAidLedgerService:
             ],
             cross_season_sessions=cross,
             unknown_sessions=unknown,
-            aid_like_outside_categories=await self._aid_like_outside(year, sources, known),
+            aid_like_outside_categories=await self._aid_like_outside(year, sources, known, payers),
         )
 
     async def _off_season_sessions(self, year: int) -> tuple[list[SessionMismatch], list[SessionMismatch]]:
@@ -694,21 +800,22 @@ class FinancialAidLedgerService:
             (cross if others else unknown).append(mismatch)
         return cross, unknown
 
-    async def _aid_like_outside(self, year: int, sources: dict[str, Any], in_ledger: set[int]) -> list[AidLikeOutside]:
+    async def _aid_like_outside(
+        self, year: int, sources: dict[str, Any], in_ledger: set[int], payers: PayerIndex
+    ) -> list[AidLikeOutside]:
+        """Rows outside the aid categories whose description reads like aid: like a description a fund pays this season
+        (who-pays spec §5), and not one already ruled never aid."""
+        meaning = {key: payers.meaning(key, year) for key in sources}
         aid_descriptions = sorted(
-            {
-                str(s.description)
-                for s in sources.values()
-                if s.counts_as_aid and s.classified_by != "unclassified" and s.description
-            }
+            {str(s.description) for key, s in sources.items() if meaning[key].counts_as_aid and s.description}
         )
         rows = await self.repo.fetch_aid_like_outside(year, aid_descriptions)
         groups: dict[tuple[int, str], list[Any]] = defaultdict(list)
         for r in rows:
             if int(r.cm_id) in in_ledger:
                 continue  # a 3839 row classified as aid is already in the ledger
-            source = sources.get(normalize_aid_label(str(r.description or "")))
-            if source is not None and source.classified_by != "unclassified" and not source.counts_as_aid:
+            key = normalize_aid_label(str(r.description or ""))
+            if key in sources and meaning[key].side == "not_aid":
                 continue  # staff or the config file already ruled this description is not aid
             groups[(int(r.financial_category_cm_id or 0), str(r.description or ""))].append(r)
         return [

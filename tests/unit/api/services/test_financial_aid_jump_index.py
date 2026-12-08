@@ -12,6 +12,7 @@ import pytest
 
 from api.services.financial_aid_jump_index import JumpIndexRepository, JumpIndexService, Touch
 from api.services.financial_aid_requesters import FaContact
+from tests.unit.api.services.decisions_fakes import who_pays_tables
 
 YEAR = 2031
 
@@ -299,13 +300,17 @@ async def test_the_repository_reads_five_season_tables_with_only_the_ids_it_need
         Touch(1000003, 0),
         Touch(1000004, 1000041),
     }
+    # Who pays each posting's description too (scan fix 3): the payer index's three small reads, any season.
+    payer_reads = {"aid_sources", "aid_grantors", "aid_fund_terms"}
     assert {name for name, _ in calls} == {
         "aid_applications",
         "aid_requests",
         "aid_payer_shares",
         "aid_postings",
         "aid_grants",
+        *payer_reads,
     }
+    calls = [(name, params) for name, params in calls if name not in payer_reads]
     filters = {name: str(params["filter"]) for name, params in calls}
     # Reversed postings count as activity; a withdrawn commitment doesn't (the register leaves it out, so its
     # household's page would be a 404: plan review minor 1).
@@ -314,6 +319,43 @@ async def test_the_repository_reads_five_season_tables_with_only_the_ids_it_need
     for _, params in calls:
         assert "fields" in params
         assert params["sort"] == "id"
+
+
+@pytest.mark.asyncio
+async def test_a_household_whose_only_lines_are_not_aid_is_not_in_the_index() -> None:
+    """Scan fix 3 (#3436): the sync keeps a not-aid line in aid_postings now (who-pays spec §5), but it is no aid
+    activity: a household with only such lines would open on "no aid activity". The postings go through the Ledger's
+    own rule (aid_lines): a not-aid line is no touch; an aid line, or one nobody has decided yet, still is."""
+    pb, _ = _pb(
+        {
+            "aid_postings": [
+                SimpleNamespace(
+                    household_cm_id=1000005,
+                    person_cm_id=1000051,
+                    attributed_person_cm_id=0,
+                    effective_source_key="refer a friend",
+                    source_key="refer a friend",
+                ),
+                SimpleNamespace(
+                    household_cm_id=1000003,
+                    person_cm_id=0,
+                    attributed_person_cm_id=0,
+                    effective_source_key="camp fa",
+                    source_key="camp fa",
+                ),
+                SimpleNamespace(
+                    household_cm_id=1000006,
+                    person_cm_id=0,
+                    attributed_person_cm_id=0,
+                    effective_source_key="new description",
+                    source_key="new description",
+                ),
+            ],
+            **who_pays_tables(),
+        }
+    )
+    touches = await JumpIndexRepository(pb).fetch_touches(YEAR)
+    assert set(touches) == {Touch(1000003, 0), Touch(1000006, 0)}
 
 
 @pytest.mark.asyncio

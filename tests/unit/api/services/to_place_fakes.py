@@ -27,7 +27,17 @@ from api.services.financial_aid_to_place import (
     SourceRow,
 )
 from api.services.financial_aid_to_place_service import ToPlaceService
-from tests.unit.api.services.decisions_fakes import T0, FakeDecisionsStore, FakeRules, approved, seed_line, seed_request
+from bunking.financial_aid.payer import Side
+from tests.unit.api.services.decisions_fakes import (
+    FUND_A,
+    OWN_AID,
+    T0,
+    FakeDecisionsStore,
+    FakeRules,
+    approved,
+    seed_line,
+    seed_request,
+)
 
 EMMA = "reqemma00000001"
 MAR8 = datetime(2027, 3, 8, 18, 0, tzinfo=UTC)
@@ -38,18 +48,13 @@ QUEST_KEY = "camp fa quest"
 
 
 def _sources() -> dict[str, SourceRow]:
+    """Each description with who pays it this season, by the who-pays rule's side."""
     return {
-        CAMP_KEY: SourceRow(CAMP_KEY, "Camp FA", classified=True, counts_as_aid=True, funder_type="camp"),
-        QUEST_KEY: SourceRow(QUEST_KEY, "Camp FA Quest", classified=True, counts_as_aid=True, funder_type="camp"),
-        GRANT_KEY: SourceRow(
-            GRANT_KEY, "Summer Program Grant", classified=True, counts_as_aid=True, funder_type="outside"
-        ),
-        "refer a friend": SourceRow(
-            "refer a friend", "Refer a Friend", classified=True, counts_as_aid=False, funder_type="unknown"
-        ),
-        "new description": SourceRow(
-            "new description", "New Description", classified=False, counts_as_aid=False, funder_type="unknown"
-        ),
+        CAMP_KEY: SourceRow(CAMP_KEY, "Camp FA", side="camp"),
+        QUEST_KEY: SourceRow(QUEST_KEY, "Camp FA Quest", side="camp"),
+        GRANT_KEY: SourceRow(GRANT_KEY, "Summer Program Grant", side="outside"),
+        "refer a friend": SourceRow("refer a friend", "Refer a Friend", side="not_aid"),
+        "new description": SourceRow("new description", "New Description", side="undecided"),
     }
 
 
@@ -98,6 +103,7 @@ class FakeToPlaceStore(FakeDecisionsStore):
                 details[line.transaction_cm_id].description_key,
                 "camp_fa",
                 details[line.transaction_cm_id].flags,
+                fund_key=OWN_AID,
             )
             for line in self.camp_lines
         ]
@@ -109,7 +115,7 @@ class FakeToPlaceStore(FakeDecisionsStore):
     async def fetch_left_lines(self, year: int) -> dict[int, LeftLine]:
         return dict(self.left)
 
-    async def fetch_source_rows(self) -> dict[str, SourceRow]:
+    async def fetch_source_rows(self, year: int) -> dict[str, SourceRow]:
         return dict(self.sources)
 
     def apply_batch(self, requests: list[dict[str, Any]]) -> httpx.Response:
@@ -231,12 +237,14 @@ def seed_grant_line(
     person: int = 0,
     posted: datetime | None = MAR8,
     reversed_at: datetime | None = None,
-    funder_type: str = "outside",
+    side: Side = "outside",
     source_family: str = "other_outside",
     source_key: str = GRANT_KEY,
+    fund_key: str = FUND_A,
 ) -> LedgerLine:
-    """Another funder's line in the ledger (an outside grant unless a test says otherwise): Money > Ledger's Outside
-    grants. Kindred recorded it when it posted and last wrote it when it was reversed, as seed_line does."""
+    """Another funder's line in the ledger (an outside fund's grant unless a test says otherwise, or one nobody has
+    decided): Money > Ledger's Outside grants. Kindred recorded it when it posted and last wrote it when it was
+    reversed, as seed_line does."""
     written = [t for t in (posted, reversed_at) if t is not None]
     line = LedgerLine(
         CampLine(
@@ -250,9 +258,10 @@ def seed_grant_line(
             recorded_at=posted,
             updated_at=max(written) if written else None,
         ),
-        funder_type,
+        side,
         source_key,
         source_family,
+        fund_key=fund_key if side != "undecided" else "",
     )
     store.other_lines.append(line)
     return line

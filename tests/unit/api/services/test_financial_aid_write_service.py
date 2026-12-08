@@ -27,6 +27,7 @@ from api.services.financial_aid_ledger_service import FinancialAidNotFoundError,
 from api.services.financial_aid_write_service import FinancialAidWriteService
 from bunking.financial_aid.change_log import CONFLICT_MESSAGE, AidWrite, AidWriteConflictError, commit_aid_writes
 from bunking.pocketbase_batch import BatchRequest, BatchRequestFailedError, BatchResult
+from tests.unit.api.services.decisions_fakes import FUND_A, FUND_B, OWN_AID, who_pays_index
 
 ACTOR = "finance@example.com"
 SOURCE_ID = "src000000000001"
@@ -108,6 +109,10 @@ def _service(repo: MagicMock) -> tuple[FinancialAidWriteService, _Spy]:
         repo.fetch_sources = AsyncMock(return_value=[])
     if not isinstance(repo.fetch_fund_terms, AsyncMock):
         repo.fetch_fund_terms = AsyncMock(return_value=[])
+    # The echoed row reads who paid from who pays the description after the write (who-pays spec §5): no payer here
+    # unless a test names one.
+    if not isinstance(repo.fetch_payer_index, AsyncMock):
+        repo.fetch_payer_index = AsyncMock(return_value=who_pays_index({}))
     return FinancialAidWriteService(repo, clock=lambda: NOW), spy
 
 
@@ -165,6 +170,20 @@ async def test_classify_source_marks_it_staff_in_one_logged_write() -> None:
         "other_outside",
         False,
     )
+
+
+@pytest.mark.asyncio
+async def test_the_classify_echo_reads_who_pays_the_description_after_the_write() -> None:
+    """Who paid and needs-a-group on the echoed row are who pays the description, read after the write in the
+    current season (who-pays spec §5), never the classification's old funder type."""
+    repo = MagicMock()
+    source = _source()
+    repo.get_source = AsyncMock(return_value=source)
+    repo.fetch_payer_index = AsyncMock(return_value=who_pays_index({str(source.description_key): FUND_B}))
+    service, _ = _service(repo)
+    row = await service.classify_source(SOURCE_ID, _classification(), ACTOR)
+    assert (row.who_paid, row.needs_group) == ("another funder", True)
+    repo.fetch_payer_index.assert_awaited_once()
 
 
 @pytest.mark.asyncio
@@ -360,6 +379,16 @@ def _override_repo(existing: list[SimpleNamespace] | None = None) -> MagicMock:
         ]
     )
     repo.fetch_overrides = AsyncMock(return_value=existing or [])
+    # Who pays each description (who-pays spec §5), agreeing with the old fields above.
+    repo.fetch_payer_index = AsyncMock(
+        return_value=who_pays_index(
+            {
+                "example camp financial assistance": OWN_AID,
+                "outside program award (reclassified)": FUND_A,
+                "mystery grant": "",
+            }
+        )
+    )
     return repo
 
 
@@ -476,6 +505,36 @@ async def test_a_reclassify_only_override_must_name_a_classified_aid_source() ->
         (9006, "source 'no such source' is not in aid_sources"),
         (9001, "source 'mystery grant' is not classified as aid"),
     ]
+
+
+@pytest.mark.asyncio
+async def test_a_reclassify_target_is_checked_by_who_pays_it_as_to_place_checks_it() -> None:
+    """The bulk load's Reclassify target is a description who pays decides is aid (who-pays spec §7, as To place's
+    Reclassify checks it), never the description's old per-line fields: an old "outside, counts" line no fund pays is
+    undecided, and a description the old fields never classified is aid once a fund pays it."""
+    repo = _override_repo()
+    repo.fetch_payer_index = AsyncMock(
+        return_value=who_pays_index({"outside program award (reclassified)": "", "mystery grant": FUND_A})
+    )
+    service, spy = _service(repo)
+    body = OverrideBulkLoad(
+        year=2026,
+        source="staff",
+        reason="Reclassified by who pays",
+        rows=[
+            OverrideRow(transaction_cm_id=9005, source_key_override="Outside Program Award (reclassified)"),
+            OverrideRow(transaction_cm_id=9006, source_key_override="mystery grant"),
+        ],
+    )
+
+    got = await service.load_overrides(body, ACTOR)
+
+    assert [(r.transaction_cm_id, r.reason) for r in got.rejected] == [
+        (9005, "source 'outside program award (reclassified)' is not classified as aid"),
+    ]
+    [write] = spy.writes
+    assert write.after is not None
+    assert write.after["source_key_override"] == "mystery grant"
 
 
 @pytest.mark.asyncio
@@ -1260,6 +1319,7 @@ async def test_two_concurrent_edits_to_one_funds_lines_both_reach_its_terms() ->
     repo.fetch_sources = store.fetch_sources
     repo.fetch_fund_terms = store.fetch_fund_terms
     repo.get_grantor = AsyncMock(return_value=_FUND_A)
+    repo.fetch_payer_index = AsyncMock(return_value=who_pays_index({}))  # the echoed row's who-pays read
     patch("api.services.financial_aid_write_service.commit_aid_writes", store.commit).start()
     patch("api.services.financial_aid_write_service.current_season_year", AsyncMock(return_value=2026)).start()
     service = FinancialAidWriteService(repo, clock=lambda: NOW)

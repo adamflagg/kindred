@@ -25,14 +25,52 @@ from api.services.financial_aid_grants_register import (
     program_family_for_session_type,
     split_equally,
 )
+from bunking.financial_aid.payer import Fund, FundTerms, LineMeaning, PayerIndex
 
 GRANT = "regional grant - north"
-OTHER = "city grant"  # a description that names no grantor yet
-CITY = "city fund award"  # a description mapped to another grantor
+OTHER = "city grant"  # a description nobody has decided yet: its payer is undecided
+CITY = "city fund award"  # a description paid by another fund
+NOT_AID_LINE = "registration refund"  # a description decided as never aid
+LAST_DOLLAR = "last dollar award"  # a description paid by a fund that pays after the camp's award
+LAST_DOLLAR_FUND = "last_dollar_fund"
 EMMA, LIAM = 1001, 1002  # siblings in household 100
 S1, S2, S3 = 1000101, 1000102, 1000103  # summer sessions
 HOUSEHOLD = 100
-GRANTORS = {GRANT: "regional_fund", OTHER: "", CITY: "city_fund"}
+YEAR = 2031
+PAYERS = {GRANT: "regional_fund", OTHER: "", CITY: "city_fund", NOT_AID_LINE: "not_aid", LAST_DOLLAR: LAST_DOLLAR_FUND}
+
+
+def _terms(
+    key: str,
+    *,
+    side: Any = "outside",
+    families: frozenset[str] = frozenset(),
+    incentive: bool = False,
+    pays_last: bool = False,
+    question: str = "",
+) -> FundTerms:
+    return FundTerms(key, 2017, side, False, families, incentive, pays_last, question, "")
+
+
+# The season's fund terms the commitments read (each fund's row for the season).
+FUND_TERMS = {
+    "regional_fund": _terms("regional_fund"),
+    "city_fund": _terms("city_fund"),
+    LAST_DOLLAR_FUND: _terms(LAST_DOLLAR_FUND, pays_last=True),
+}
+
+
+def _meaning(
+    source_key: str, payers: dict[str, str] | None = None, terms: dict[str, FundTerms] | None = None
+) -> LineMeaning:
+    """What the who-pays rule says `source_key` means this season, from the test's payers and fund terms."""
+    terms = FUND_TERMS if terms is None else terms
+    index = PayerIndex(
+        PAYERS if payers is None else payers,
+        {key: Fund(key, key.replace("_", " ").title(), False, "") for key in terms},
+        {(t.fund_key, t.year): t for t in terms.values()},
+    )
+    return index.meaning(source_key, YEAR)
 
 
 def _line(txn: int = 9001, amount: str = "500", **kw: Any) -> GrantLine:
@@ -53,6 +91,8 @@ def _line(txn: int = 9001, amount: str = "500", **kw: Any) -> GrantLine:
         "program_family": "summer",
     }
     base.update(kw)
+    if "meaning" not in kw:
+        base["meaning"] = _meaning(base["source_key"])
     return GrantLine(**base)
 
 
@@ -90,7 +130,7 @@ def _inputs(**kw: Any) -> RegisterInputs:
         "lines": (),
         "placements": {},
         "commitments": (),
-        "grantor_by_source": GRANTORS,
+        "fund_terms": FUND_TERMS,
         "enrollments": ENROLLED,
         "requests": REQUESTS,
     }
@@ -141,10 +181,88 @@ def test_a_reversed_line_stays_one_row_and_counts_toward_nothing() -> None:
     assert (row.is_reversed, row.counts, row.requests) == (True, False, ())
 
 
-def test_the_grantor_comes_from_the_descriptions_mapping() -> None:
-    rows = build_register(_inputs(lines=(_line(), _line(9002, source_key=OTHER))))
+def test_the_grantor_is_the_fund_that_pays_the_description() -> None:
+    rows = build_register(_inputs(lines=(_line(), _line(9002, source_key=CITY))))
     assert _one(rows, transaction_cm_id=9001).grantor_key == "regional_fund"
-    assert _one(rows, transaction_cm_id=9002).grantor_key == ""
+    assert _one(rows, transaction_cm_id=9002).grantor_key == "city_fund"
+
+
+# --- who pays (who-pays spec §5, §8) ------------------------------------------------------------
+
+
+def test_a_row_carries_its_lines_side_and_incentive_label() -> None:
+    labelled = {**FUND_TERMS, "regional_fund": _terms("regional_fund", incentive=True)}
+    line = _line(person_cm_id=EMMA, meaning=_meaning(GRANT, terms=labelled))
+    (row,) = build_register(_inputs(lines=(line,)))
+    assert (row.side, row.incentive, row.grantor_key) == ("outside", True, "regional_fund")
+
+
+def test_an_outside_incentive_grant_now_offsets() -> None:
+    """Spec §8: the old "incentive" funder type is gone. An outside fund carrying the incentive label (a
+    Development label, not a funder type) lowers the award like every outside grant that does not pay last."""
+    labelled = {**FUND_TERMS, "regional_fund": _terms("regional_fund", incentive=True)}
+    line = _line(person_cm_id=EMMA, attributed_session_cm_id=S1, meaning=_meaning(GRANT, terms=labelled))
+    rows = build_register(_inputs(lines=(line,)))
+    (grant,) = grant_inputs_by_request(rows)["req-emma-1"]
+    assert grant.amount == Decimal(500)
+    assert outside_grants_by_request(rows) == {"req-emma-1": Decimal(500)}
+
+
+def test_pays_last_still_never_offsets() -> None:
+    """D143 is unchanged: a fund that pays last is outside money below the line, never an award offset."""
+    line = _line(person_cm_id=EMMA, attributed_session_cm_id=S1, source_key=LAST_DOLLAR)
+    rows = build_register(_inputs(lines=(line,)))
+    assert (rows[0].side, rows[0].pays_after_camp_aid) == ("outside", True)
+    assert grant_inputs_by_request(rows) == {}
+    assert outside_grants_by_request(rows) == {"req-emma-1": Decimal(500)}
+
+
+def test_undecided_line_reaches_nothing() -> None:
+    """A line nobody has decided counts nowhere (spec §5): no register row, no offset, no outside money. It waits
+    in Needs attention as a description to decide."""
+    inputs = _inputs(lines=(_line(person_cm_id=EMMA, attributed_session_cm_id=S1, source_key=OTHER),))
+    rows = build_register(inputs)
+    assert rows == []
+    assert grant_inputs_by_request(rows) == {}
+    assert outside_grants_by_request(rows) == {}
+    (unmapped,) = needs_attention(rows, inputs, candidates={}, today=TODAY).unmapped
+    assert (unmapped.source_key, unmapped.lines, unmapped.amount) == (OTHER, 1, Decimal(500))
+
+
+def test_not_aid_line_reaches_nothing() -> None:
+    """A line decided as never aid is in nothing at all, not even Needs attention."""
+    inputs = _inputs(lines=(_line(person_cm_id=EMMA, attributed_session_cm_id=S1, source_key=NOT_AID_LINE),))
+    rows = build_register(inputs)
+    assert rows == []
+    attention = needs_attention(rows, inputs, candidates={HOUSEHOLD: (EMMA, LIAM)}, today=TODAY)
+    assert (attention.unmapped, attention.needs_camper) == ((), ())
+
+
+def test_a_camp_side_line_is_not_a_grant() -> None:
+    """The camp's own aid is not outside money: a line it pays is never a register row."""
+    camp = {**FUND_TERMS, "own_aid": FundTerms("own_aid", 2017, "camp", True, frozenset(), False, False, "", "")}
+    line = _line(person_cm_id=EMMA, meaning=_meaning("camp aid", {"camp aid": "own_aid"}, camp))
+    assert build_register(_inputs(lines=(line,))) == []
+
+
+def test_a_commitment_whose_fund_is_not_outside_this_season_counts_nowhere() -> None:
+    """A commitment is an outside grant not yet posted (D55). One whose fund reads as the camp's own aid this season,
+    or has no terms by the season (undecided, as the rule reads a line it pays), stays listed but counts nowhere."""
+    camp = {**FUND_TERMS, "regional_fund": _terms("regional_fund", side="camp")}
+    for terms in (camp, {}):
+        rows = build_register(_inputs(commitments=(_commitment(session_cm_id=S1),), fund_terms=terms))
+        row = _one(rows, kind="commitment")
+        assert (row.side, row.counts, row.requests) == ("camp" if terms else "undecided", False, ())
+        assert grant_inputs_by_request(rows) == outside_grants_by_request(rows) == {}
+
+
+def test_a_commitment_reads_its_funds_season_terms() -> None:
+    """A commitment names a fund: its side, label and pays-last are that fund's terms this season."""
+    terms = {**FUND_TERMS, "regional_fund": _terms("regional_fund", incentive=True, pays_last=True)}
+    rows = build_register(_inputs(commitments=(_commitment(session_cm_id=S1),), fund_terms=terms))
+    row = _one(rows, kind="commitment")
+    assert (row.side, row.incentive, row.pays_after_camp_aid, row.counts) == ("outside", True, True, True)
+    assert grant_inputs_by_request(rows) == {}
 
 
 # --- commitments ----------------------------------------------------------------------
@@ -190,16 +308,14 @@ def test_a_line_from_another_grantor_does_not_fulfil_a_commitment() -> None:
     assert {r.kind for r in rows} == {"ledger", "commitment"}
 
 
-def test_an_unmapped_line_never_fulfils_and_the_commitment_waits_as_a_possible_match() -> None:
-    """Owner ruling 2026-09-29 (item B): pairing a line whose description names no grantor with a
-    commitment is an inference (D16), so it is never decided silently. Both count until finance
-    maps the description -- a double count that shows twice: in Unmapped, and in Waiting with the
-    line as evidence."""
+def test_an_undecided_line_never_fulfils_and_the_commitment_waits_as_a_possible_match() -> None:
+    """Owner ruling 2026-09-29 (item B): pairing a line whose description nobody has decided with a
+    commitment is an inference (D16), so it is never decided silently. The commitment counts; the undecided
+    line counts nowhere (who-pays spec §5) and shows twice: in Unmapped, and in Waiting as evidence."""
     line = _line(person_cm_id=EMMA, source_key=OTHER)
     inputs = _inputs(lines=(line,), commitments=(_commitment(),))
     rows = build_register(inputs)
-    assert {r.kind: r.counts for r in rows} == {"ledger": True, "commitment": True}
-    assert _one(rows, kind="ledger").fulfils_commitment_id == ""
+    assert {r.kind: r.counts for r in rows} == {"commitment": True}
     attention = needs_attention(rows, inputs, candidates={}, today=TODAY)
     (waiting,) = attention.waiting
     assert (waiting.reason, waiting.transaction_cm_id) == ("possible_match", 9001)
@@ -207,30 +323,29 @@ def test_an_unmapped_line_never_fulfils_and_the_commitment_waits_as_a_possible_m
 
 
 def test_only_the_same_grantor_line_fulfils() -> None:
-    lines = (_line(9001, person_cm_id=EMMA, source_key=OTHER), _line(9002, person_cm_id=EMMA))
+    lines = (_line(9001, person_cm_id=EMMA, source_key=CITY), _line(9002, person_cm_id=EMMA))
     rows = build_register(_inputs(lines=lines, commitments=(_commitment(),)))
     assert {r.transaction_cm_id: r.fulfils_commitment_id for r in rows} == {9001: "", 9002: "com000000000001"}
 
 
-def test_at_go_live_another_grantors_unmapped_line_does_not_swallow_a_commitment() -> None:
-    """Every description is unmapped until the grantor bootstrap runs. A camper's $1,000 grant from
-    one source must not "fulfil" a $500 commitment from another, which would silently drop the $500."""
-    unmapped = {GRANT: "", OTHER: "", CITY: ""}
-    line = _line(amount="1000", person_cm_id=EMMA, source_key=CITY)
-    commitment = _commitment(grantor_key="synagogue_fund")
-    rows = build_register(_inputs(lines=(line,), commitments=(commitment,), grantor_by_source=unmapped))
+def test_an_undecided_line_does_not_swallow_another_funds_commitment() -> None:
+    """A camper's $1,000 line whose description nobody has decided must not "fulfil" a $500 commitment from a
+    fund, which would silently drop the $500. The undecided line counts nowhere until someone decides it."""
+    undecided = {GRANT: "", OTHER: "", CITY: ""}
+    line = _line(amount="1000", person_cm_id=EMMA, source_key=CITY, meaning=_meaning(CITY, undecided))
+    commitment = _commitment(grantor_key="city_fund")
+    rows = build_register(_inputs(lines=(line,), commitments=(commitment,)))
     total = sum((g.amount for gs in grant_inputs_by_request(rows).values() for g in gs), Decimal(0))
-    assert total == Decimal(1500)
+    assert total == Decimal(500)
 
 
-def test_an_unmapped_incentive_line_never_fulfils_an_outside_commitment() -> None:
-    """FIX: only an outside-funded line is a fulfilment candidate. An unmapped INCENTIVE
-    line posted to the same camper must not swallow the outside commitment -- that would stop the
-    commitment counting and drop the grant from grant_inputs_by_request entirely."""
-    incentive = _line(9002, "400", person_cm_id=EMMA, source_key=OTHER, funder_type="incentive")
-    rows = build_register(_inputs(lines=(incentive,), commitments=(_commitment(session_cm_id=S1),)))
-    assert {r.kind for r in rows} == {"ledger", "commitment"}
-    assert _one(rows, kind="ledger").fulfils_commitment_id == ""
+def test_an_undecided_line_never_fulfils_an_outside_commitment() -> None:
+    """FIX: only an outside-funded line is a fulfilment candidate. An undecided line posted to the same camper
+    must not swallow the outside commitment -- that would stop the commitment counting and drop the grant from
+    grant_inputs_by_request entirely."""
+    undecided = _line(9002, "400", person_cm_id=EMMA, source_key=OTHER)
+    rows = build_register(_inputs(lines=(undecided,), commitments=(_commitment(session_cm_id=S1),)))
+    assert {r.kind for r in rows} == {"commitment"}
     commitment_row = _one(rows, kind="commitment")
     assert commitment_row.counts is True
     assert commitment_row.requests == (RequestShare("req-emma-1", Decimal(500)),)
@@ -577,6 +692,21 @@ def test_a_family_camp_line_in_another_session_never_fulfils_the_households_comm
     assert _one(rows, kind="commitment").requests == (RequestShare("req-fc-1", Decimal(500)),)
 
 
+def test_an_undecided_line_placed_on_family_camp_is_waiting_evidence_for_the_households_commitment() -> None:
+    """Item B's evidence reads the line's program as the register reads a placed line's: the placement's session,
+    never the stale family CampMinder stamped. A summer-stamped undecided line staff placed on a Family Camp weekend
+    is a possible match for the household's Family Camp commitment."""
+    line = _line(9101, "300", source_key=OTHER)  # stamped summer, nobody has decided who pays it
+    (waiting,) = _attention(
+        lines=(line,),
+        commitments=(_fc_commitment(),),
+        placements={9101: Placement(9101, 1050, FC2, "summer")},
+        enrollments=FC_ENROLLED,
+        requests=FC_REQUESTS,
+    ).waiting
+    assert (waiting.reason, waiting.transaction_cm_id) == ("possible_match", 9101)
+
+
 def test_a_family_camp_line_never_fulfils_a_summer_commitment_in_the_household() -> None:
     rows = build_register(
         _inputs(lines=(_fc_line(),), commitments=(_commitment(),), enrollments=FC_ENROLLED, requests=FC_REQUESTS)
@@ -584,29 +714,30 @@ def test_a_family_camp_line_never_fulfils_a_summer_commitment_in_the_household()
     assert {r.kind for r in rows} == {"ledger", "commitment"}
 
 
-def test_a_family_camp_incentive_counts_but_never_reaches_the_bridge() -> None:
-    line = _fc_line(funder_type="incentive", source_family="jfam_incentive", attributed_session_cm_id=FC1)
+def test_a_family_camp_grant_from_an_incentive_labelled_outside_fund_reaches_the_bridge() -> None:
+    """Spec §8: the old "incentive" funder type (a Family Camp outside fund) is an outside fund with the
+    incentive label now, so its household grant reaches the calculator. Whether the season's rules offset a
+    Family Camp award is the rules' call (grants.offset_programs), not the register's."""
+    labelled = {**FUND_TERMS, "regional_fund": _terms("regional_fund", incentive=True)}
+    line = _fc_line(attributed_session_cm_id=FC1, meaning=_meaning(GRANT, terms=labelled))
     rows = build_register(_inputs(lines=(line,), enrollments=FC_ENROLLED, requests=FC_REQUESTS))
-    assert _one(rows, transaction_cm_id=9101).counts is True
-    assert grant_inputs_by_request(rows) == {}
+    row = _one(rows, transaction_cm_id=9101)
+    assert (row.counts, row.incentive) == (True, True)
+    assert list(grant_inputs_by_request(rows)) == [r.id for r in FC_REQUESTS if r.session_cm_id == FC1]
 
 
 # --- the calculator bridge ---------------------------------------------------------------
 
 
 def test_grant_inputs_by_request_carries_only_counting_outside_grants() -> None:
-    incentive = _line(9002, "200", funder_type="incentive", source_family="jfam_incentive")
-    lines = (_line(9001, "1000", person_cm_id=EMMA, attributed_session_cm_id=0, program_family="summer"), incentive)
+    undecided = _line(9002, "200", source_key=OTHER)
+    lines = (_line(9001, "1000", person_cm_id=EMMA, attributed_session_cm_id=0, program_family="summer"), undecided)
     rows = build_register(_inputs(lines=lines, placements={9002: Placement(9002, EMMA, S1, "summer")}))
     inputs = grant_inputs_by_request(rows)
     assert sorted(inputs) == ["req-emma-1", "req-emma-2"]
     (grant,) = inputs["req-emma-1"]
     assert (grant.amount, grant.state) == (Decimal("500.00"), "committed")
     assert grant.recorded_at == datetime(2031, 2, 10, 17, 0, tzinfo=UTC)
-
-
-LAST_DOLLAR = "last dollar award"  # a description mapped to a grantor that pays after the camp's award
-LAST_DOLLAR_FUND = "last_dollar_fund"
 
 
 def _last_dollar_register() -> list[Any]:
@@ -617,14 +748,7 @@ def _last_dollar_register() -> list[Any]:
         _line(9002, "2000", person_cm_id=EMMA, source_key=LAST_DOLLAR),
     )
     commitment = _commitment(grantor_key=LAST_DOLLAR_FUND, person_cm_id=LIAM, session_cm_id=S1, amount="1800")
-    return build_register(
-        _inputs(
-            lines=lines,
-            commitments=(commitment,),
-            grantor_by_source={**GRANTORS, LAST_DOLLAR: LAST_DOLLAR_FUND},
-            pays_after_grantors=frozenset({LAST_DOLLAR_FUND}),
-        )
-    )
+    return build_register(_inputs(lines=lines, commitments=(commitment,)))
 
 
 def test_a_pays_after_camp_aid_grant_never_reaches_the_bridge() -> None:
@@ -761,8 +885,8 @@ def test_a_family_camp_commitment_whose_household_line_was_reversed_waits_as_pos
     assert (waiting.reason, waiting.transaction_cm_id) == ("posted_then_reversed", 9101)
 
 
-def test_an_unmapped_family_camp_line_is_a_possible_match_for_the_households_commitment() -> None:
-    """Item B for a household program: an unmapped household-level Family Camp line never fulfils the
+def test_an_undecided_family_camp_line_is_a_possible_match_for_the_households_commitment() -> None:
+    """Item B for a household program: an undecided household-level Family Camp line never fulfils the
     commitment but is shown beside it, as it would be on the camper for a summer commitment."""
     line = _fc_line(source_key=OTHER)
     (waiting,) = _attention(
@@ -895,22 +1019,26 @@ def test_a_camper_outside_the_household_is_never_tied() -> None:
     assert (row.person_cm_id, row.camper_basis) == (0, "none")
 
 
-def test_the_sources_reporting_group_decides_which_campers_it_can_pay_for() -> None:
-    """D100: a source says which programs it funds. A Camp & Quest source can't pay for the teen
+def _funds_families(families: frozenset[str]) -> LineMeaning:
+    """The default line's fund, paying for `families` this season (its reporting group, D100)."""
+    return _meaning(GRANT, terms={**FUND_TERMS, "regional_fund": _terms("regional_fund", families=families)})
+
+
+def test_the_funds_reporting_group_decides_which_campers_it_can_pay_for() -> None:
+    """D100: a fund says which programs it pays for (its season terms). A Camp & Quest fund can't pay for the teen
     sibling, so the summer camper is the only one it can pay for."""
     row, _ = _never_applied(
         Enrollment(OLIVIA, S1, "summer", 2),
         Enrollment(RILEY, T1, "teen", 2),
-        families_by_source={GRANT: frozenset({"summer", "quest"})},
+        line={"meaning": _funds_families(frozenset({"summer", "quest"}))},
     )
     assert (row.person_cm_id, row.camper_basis) == (OLIVIA, "sole_camper")
 
 
-def test_a_source_that_funds_no_camper_program_is_never_tied_to_a_camper() -> None:
+def test_a_fund_that_pays_for_no_camper_program_is_never_tied_to_a_camper() -> None:
     row, _ = _never_applied(
         Enrollment(OLIVIA, S1, "summer", 2),
-        families_by_source={GRANT: frozenset({"adult_weekend"})},
-        line={"program_family": ""},
+        line={"program_family": "", "meaning": _funds_families(frozenset({"adult_weekend"}))},
     )
     assert (row.person_cm_id, row.camper_basis) == (0, "none")
 
@@ -961,8 +1089,15 @@ def test_placed_named_and_reversed_lines_never_need_a_camper() -> None:
     assert needs == ()
 
 
-def test_unmapped_descriptions_group_their_live_lines() -> None:
-    lines = (_line(9001, "200", source_key=OTHER), _line(9002, "300", source_key=OTHER), _line(9003, "50"))
+def test_undecided_descriptions_group_their_live_lines() -> None:
+    reversed_line = _line(9004, "70", source_key=OTHER, is_reversed=True, reversal_date="2031-02-20 17:00:00.000Z")
+    lines = (
+        _line(9001, "200", source_key=OTHER),
+        _line(9002, "300", source_key=OTHER),
+        _line(9003, "50"),
+        _line(9005, "90", source_key=NOT_AID_LINE),
+        reversed_line,
+    )
     (unmapped,) = _attention(lines=lines).unmapped
     assert (unmapped.source_key, unmapped.lines, unmapped.amount) == (OTHER, 2, Decimal(500))
 
@@ -986,37 +1121,59 @@ def test_a_fulfilled_commitment_no_longer_waits() -> None:
 
 # --- Expected (D56) ------------------------------------------------------------------------------
 
-FAMILIES = {"regional_fund": frozenset({"other_outside"}), "happy_fund": frozenset({"one_happy_camper"})}
+# The season's aid form question each fund answers ('' = none).
+QUESTIONS = {"regional_fund": "", "happy_fund": "one_happy_camper"}
+HAPPY = "happy camper award"  # a description paid by the fund that answers the One Happy Camper question
 
 
 def test_a_yes_answer_with_no_grant_of_that_kind_is_expected() -> None:
     answers = [FormAnswer(EMMA, HOUSEHOLD, True, False), FormAnswer(LIAM, HOUSEHOLD, True, True)]
-    assert expected_grants(answers, [], FAMILIES) == [
+    assert expected_grants(answers, [], QUESTIONS) == [
         ExpectedGrant(HOUSEHOLD, "one_happy_camper", (EMMA, LIAM)),
         ExpectedGrant(HOUSEHOLD, "synagogue", (LIAM,)),
     ]
 
 
+def _happy_line(**kw: Any) -> GrantLine:
+    terms = {**FUND_TERMS, "happy_fund": _terms("happy_fund", question="one_happy_camper")}
+    return _line(source_key=HAPPY, meaning=_meaning(HAPPY, {**PAYERS, HAPPY: "happy_fund"}, terms), **kw)
+
+
+def test_expected_grant_clears_when_a_fund_answering_that_question_posts() -> None:
+    """Who-pays spec §5: Expected keys on the aid form question the fund answers, never on a line's family."""
+    answers = [FormAnswer(EMMA, HOUSEHOLD, True, True)]
+    rows = build_register(_inputs(lines=(_happy_line(source_family="other_outside"),)))
+    assert expected_grants(answers, rows, QUESTIONS) == [ExpectedGrant(HOUSEHOLD, "synagogue", (EMMA,))]
+
+
+def test_expected_stays_when_a_line_of_the_old_family_comes_from_a_fund_answering_no_question() -> None:
+    rows = build_register(_inputs(lines=(_line(source_family="one_happy_camper"),)))
+    assert expected_grants([FormAnswer(EMMA, HOUSEHOLD, True, False)], rows, QUESTIONS) == [
+        ExpectedGrant(HOUSEHOLD, "one_happy_camper", (EMMA,))
+    ]
+
+
 def test_expected_clears_itself_when_a_line_of_that_kind_arrives_even_reversed() -> None:
-    line = _line(source_family="one_happy_camper", is_reversed=True, reversal_date="2031-04-01 17:00:00.000Z")
+    line = _happy_line(is_reversed=True, reversal_date="2031-04-01 17:00:00.000Z")
     rows = build_register(_inputs(lines=(line,)))
-    assert expected_grants([FormAnswer(EMMA, HOUSEHOLD, True, False)], rows, FAMILIES) == []
+    assert expected_grants([FormAnswer(EMMA, HOUSEHOLD, True, False)], rows, QUESTIONS) == []
 
 
 def test_expected_clears_itself_when_a_commitment_from_a_grantor_of_that_kind_is_entered() -> None:
-    rows = build_register(_inputs(commitments=(_commitment(grantor_key="happy_fund"),)))
-    assert expected_grants([FormAnswer(EMMA, HOUSEHOLD, True, False)], rows, FAMILIES) == []
+    terms = {**FUND_TERMS, "happy_fund": _terms("happy_fund", question="one_happy_camper")}
+    rows = build_register(_inputs(commitments=(_commitment(grantor_key="happy_fund"),), fund_terms=terms))
+    assert expected_grants([FormAnswer(EMMA, HOUSEHOLD, True, False)], rows, QUESTIONS) == []
 
 
 def test_expected_is_never_a_grant() -> None:
     """D56: nothing Expected reaches the calculator."""
     rows = build_register(_inputs())
-    assert expected_grants([FormAnswer(EMMA, HOUSEHOLD, True, True)], rows, FAMILIES)
+    assert expected_grants([FormAnswer(EMMA, HOUSEHOLD, True, True)], rows, QUESTIONS)
     assert grant_inputs_by_request(rows) == {}
 
 
 def test_an_answer_with_no_household_is_skipped() -> None:
-    assert expected_grants([FormAnswer(EMMA, 0, True, True)], [], FAMILIES) == []
+    assert expected_grants([FormAnswer(EMMA, 0, True, True)], [], QUESTIONS) == []
 
 
 def test_a_fulfilled_commitments_line_still_carries_its_own_post_instant() -> None:
@@ -1029,23 +1186,23 @@ def test_a_fulfilled_commitments_line_still_carries_its_own_post_instant() -> No
 
 
 def test_an_expected_kind_is_named_after_its_one_grantor() -> None:
-    """Read 10: the grantor directory's own name (data, never code), when exactly one active grantor carries the
-    kind's source family."""
-    families = {"regional_fund": frozenset({"one_happy_camper"})}
-    assert expected_display_names(families, {"regional_fund": "Regional Camp Fund"}) == {
+    """Read 10: the grantor directory's own name (data, never code), when exactly one active fund answers the
+    kind's aid form question."""
+    questions = {"regional_fund": "one_happy_camper", "city_fund": ""}
+    assert expected_display_names(questions, {"regional_fund": "Regional Camp Fund", "city_fund": "City"}) == {
         "one_happy_camper": "Regional Camp Fund"
     }
 
 
 def test_a_kind_two_grantors_share_has_no_name() -> None:
-    families = {"riverside": frozenset({"synagogue_federation"}), "hillside": frozenset({"synagogue_federation"})}
+    questions = {"riverside": "synagogue", "hillside": "synagogue"}
     names = {"riverside": "Riverside Congregation", "hillside": "Hillside Congregation"}
-    assert expected_display_names(families, names) == {}
+    assert expected_display_names(questions, names) == {}
 
 
 def test_a_retired_grantor_names_nothing() -> None:
     """The caller passes only active grantors' names; a family carried only by a retired one has no name."""
-    assert expected_display_names({"old_fund": frozenset({"one_happy_camper"})}, {}) == {}
+    assert expected_display_names({"old_fund": "one_happy_camper"}, {}) == {}
 
 
 # --- a posting's day is its camp-time (Pacific) day, never its UTC date (main spec §6.2) ----------------------------

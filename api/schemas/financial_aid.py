@@ -69,8 +69,10 @@ OverrideSource = Literal["sheet_2026_match", "staff"]
 
 class AidPostingLine(SourceFamilyLabelled):
     """One aid_postings row. source_key is the posting's own description;
-    effective_source_key, source_family, funder_type and counts_toward_budget are
-    after any per-posting reclassification. A reversed row is history: is_reversed
+    effective_source_key and source_family are after any per-posting reclassification,
+    and funder_type and counts_toward_budget are who pays the line by the who-pays rule
+    over that effective description (camp, outside, or unknown while nobody has
+    decided; who-pays spec §5), never the sync's stamped copies. A reversed row is history: is_reversed
     with its reversal_date. open_flags are the flags no disposition has accepted;
     accepted_flags maps each accepted flag to its disposition."""
 
@@ -134,6 +136,26 @@ class SummaryCell(SourceFamilyLabelled):
     households: int
 
 
+class SummaryFund(BaseModel):
+    """A fund a summary cell names (who-pays spec §7): its key, its name, and its side in the season read."""
+
+    key: str
+    name: str
+    side: Literal["camp", "outside"]
+
+
+class SummaryFundCell(BaseModel):
+    """One program's posted aid paid by one fund (who-pays spec §7). fund_key "" is the lines nobody has decided who
+    pays (the `unclassified` figure's money); every other key is in SummaryResponse.funds."""
+
+    program: str
+    program_label: str = ""  # as SummaryCell.program_label
+    fund_key: str
+    amount: float
+    postings: int
+    households: int
+
+
 class ProgramSplit(BaseModel):
     """F10's pivot row (money-v2 "Posted in CampMinder by program and source"; owner 10-08, R3-2): one program's
     posted aid by who paid, from the posting's funder type after any reclassification (D97). camp_aid: funder type
@@ -181,6 +203,10 @@ class SummaryResponse(BaseModel):
     # "attribution": Go's levels alone (a past day, or a season before To place).
     by_level_basis: Literal["placements", "attribution"] = "attribution"
     cells: list[SummaryCell]
+    # Who-pays spec §7: the same money by program × fund, and the funds those cells name (camp side first, then by
+    # name). The family `cells` stay beside them until the screen moves to funds (PR 3) and go in PR 4.
+    funds: list[SummaryFund] = Field(default_factory=list)
+    fund_cells: list[SummaryFundCell] = Field(default_factory=list)
     undated_postings: int = 0
     # F10 as money-v2 draws it (owner 10-08, R3-2): per program by who paid, the season's three figures (the
     # pivot's footer; they add up to total_aid), and camp aid's shares by how far it was placed. Defaults keep
@@ -204,14 +230,15 @@ class NetAidTotal(SourceFamilyLabelled):
     family_households: list[int]
     effective_source_key: str
     source_family: str
-    funder_type: str
-    counts_toward_budget: bool
+    funder_type: str  # who pays the group (who-pays spec §5): camp, outside, or unknown while nobody has decided
+    counts_toward_budget: bool  # the camp side, by the rule
     program: str
     attributed_person_cm_id: int
     attributed_session_cm_id: int
     amount: float
     postings: int
     levels: dict[str, int]
+    fund_key: str = ""  # the fund that pays it; "" while nobody has decided
     last_post_date: str
 
 

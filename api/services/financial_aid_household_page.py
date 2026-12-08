@@ -68,6 +68,7 @@ from api.services.financial_aid_intake_types import (
 )
 from api.services.financial_aid_ledger_service import (
     accepted_index,
+    aid_lines,
     household_display_name,
     money,
     parse_pb_datetime,
@@ -86,6 +87,7 @@ from bunking.financial_aid.calculator.result import TraceStep
 from bunking.financial_aid.decisions import PricedRequest, RoundState
 from bunking.financial_aid.decisions.rounds import REPRODUCED
 from bunking.financial_aid.errors import FinancialAidError
+from bunking.financial_aid.payer import PayerIndex
 from bunking.geo_normalizer.zip_counties import county_for_postal_code
 
 _ZERO = Decimal(0)
@@ -170,16 +172,21 @@ def band_grants_by_request(register: Iterable[RegisterRow]) -> dict[str, Decimal
     return outside_grants_by_request(register)
 
 
-def grant_rows_with_band_flag(grants: Iterable[GrantRowOut], rows: Sequence[GridRowOut]) -> list[HouseholdGrantRowOut]:
+def grant_rows_with_band_flag(
+    grants: Iterable[GrantRowOut], rows: Sequence[GridRowOut], register: Iterable[RegisterRow]
+) -> list[HouseholdGrantRowOut]:
     """Each grant row with in_band: whether the band counted it. Same rule as band_grants_by_request
-    (counts_as_outside) and totals (included requests only), so a counted grant on a withdrawn or duplicate
-    request reads False. The band takes a grant per request share: a grant split over a live and a withdrawn
-    request reads True, and only its live share is in the band."""
+    (counts_as_outside over the register row the grant row shows, read by the who-pays rule, never its stamped
+    funder_type) and totals (included requests only), so a counted grant on a withdrawn or duplicate request
+    reads False. The band takes a grant per request share: a grant split over a live and a withdrawn
+    request reads True, and only its live share is in the band. `register` is the rows `grants` was built from."""
     live = {row.request_id for row in rows if included(row)}
+    outside = {(r.kind, r.transaction_cm_id, r.commitment_id) for r in register if counts_as_outside(r.counts, r.side)}
     return [
         HouseholdGrantRowOut(
             **g.model_dump(),
-            in_band=counts_as_outside(g.counts, g.funder_type) and any(s.request_id in live for s in g.requests),
+            in_band=(g.kind, g.transaction_cm_id, g.commitment_id) in outside
+            and any(s.request_id in live for s in g.requests),
         )
         for g in grants
     ]
@@ -307,6 +314,7 @@ class HouseholdLedgerReads(Protocol):
         self, year: int, household_ids: Collection[int] | None = None, *, include_reversed: bool = False
     ) -> list[Any]: ...
     async def fetch_dispositions(self, year: int) -> list[Any]: ...
+    async def fetch_payer_index(self) -> PayerIndex: ...
     async def fetch_households(self, year: int, cm_ids: Collection[int], *, adults: bool = False) -> list[Any]: ...
     async def fetch_persons(self, year: int, cm_ids: Collection[int]) -> list[Any]: ...
     async def fetch_household_members(self, year: int, household_ids: Collection[int]) -> list[Any]: ...
@@ -726,7 +734,9 @@ class HouseholdPageService:
             season_done=self._season_done,
         )
         # season() must start BEFORE shared.read(): the season cache's stamp depends on that order.
-        season, (grants, _), done = await asyncio.gather(decisions.season(year), shared.read(), decisions.is_done(year))
+        season, (grants, register), done = await asyncio.gather(
+            decisions.season(year), shared.read(), decisions.is_done(year)
+        )
         season = await decisions.with_unticked(season)  # D162: the grid's own rows, Not reconciled's reasons and all
         scope = page_scope(household_cm_id, season.requests, season.shares)
         households = set(scope.households)
@@ -744,10 +754,11 @@ class HouseholdPageService:
         twins = [r for found in waiting.values() for r in found]
         twin_households = {r.household_cm_id for r in twins} - households
         (
-            (names, user_names, postings, dispositions, household_rows, persons),
+            (names, user_names, all_postings, dispositions, household_rows, persons),
             links,
             details,
             contacts,
+            payers,
         ) = await asyncio.gather(
             asyncio.gather(
                 self._store.fetch_names(
@@ -764,7 +775,11 @@ class HouseholdPageService:
             self._ledger.fetch_links(year),
             asyncio.gather(*(_income(self._casework, year, h) for h in scope.households)),
             self._store.fetch_fa_contacts(year),
+            self._ledger.fetch_payer_index(),
         )
+        # The household's lines in the Ledger, each with who pays it (who-pays spec §5): a line decided never aid is
+        # synced now, but is no aid on this page, as it was never in the ledger before.
+        postings = aid_lines(all_postings, payers, year)
         additions = additions_by_request_key(await self._additions(year) if self._additions is not None else [])
         requesters = requester_names(contacts, season.requests.values())
         # A done season's Undo Posted is refused (_OPEN_YEAR), so its cards name no undo_to and price nothing again.
@@ -955,11 +970,13 @@ class HouseholdPageService:
                 )
                 for d in incomes
             ],
-            grants=grant_rows_with_band_flag(grant_rows, rows),
+            grants=grant_rows_with_band_flag(grant_rows, rows, register),
             expected=[e for e in grants.expected if e.household_cm_id in households],
             postings=[
-                posting_line(p, accepted)
-                for p in sorted(postings, key=lambda p: (str(p.post_date or ""), int(p.transaction_cm_id)))
+                posting_line(p, accepted, meaning)
+                for p, meaning in sorted(
+                    postings, key=lambda pm: (str(pm[0].post_date or ""), int(pm[0].transaction_cm_id))
+                )
             ],
             links=[link_out(ln) for ln in family_links],
             history=[entry for record in log if (entry := _history_entry(record, request_ids)) is not None],

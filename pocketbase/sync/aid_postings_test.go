@@ -138,13 +138,16 @@ func aidSourceSnapshot(t *testing.T, rec *core.Record) map[string]string {
 
 // D105: the file seeds a description Kindred has no row for yet, with the file's
 // classification, before any season runs -- so a posting under a file-named description
-// is classified in the same run, never flagged unclassified (a fresh database seeds whole).
+// is classified in the same run (a fresh database seeds whole). Who pays comes from the
+// legacy rule, and the file names no grantor: a counting outside or incentive line is
+// seeded undecided, so it is flagged and placed with no fund families until staff decide it.
 func TestAidPostingsSyncSeedsNewDescriptionsFromTheConfigFile(t *testing.T) {
 	t.Parallel()
 	f := newAidFixture(t)
 	seedAidSiblings(f, 2026)
+	f.fundTerms(aidPayerOwnAid, 2017, fundSideCamp, true) // the migration's camp-side fund
 	f.txn(9010, 2026, -200, aidCategoryFamilyIncentive, aidTestIncentive, 100, 0, 0, false)
-	f.txn(9011, 2026, -300, aidCategoryAdjustments, aidTestLegacy, 100, 0, 0, false)
+	f.txn(9011, 2026, -300, aidCategoryAdjustments, aidTestCampAid, 100, 0, 0, false)
 
 	s := f.run(f.writeConfig(aidTestConfig), 2026)
 
@@ -173,18 +176,22 @@ func TestAidPostingsSyncSeedsNewDescriptionsFromTheConfigFile(t *testing.T) {
 	if st := s.GetStats(); st.Created != len(want)+2 {
 		t.Errorf("three seeded sources and two postings are created, got %+v", st)
 	}
+	// The file's family list no longer places a line: only a fund's season terms do, and this line has no fund yet.
 	inc := f.posting(9010)
-	if inc.GetString("attribution_method") != aidMethodSourceImplied || inc.GetInt("attributed_session_cm_id") != 21 {
-		t.Errorf("incentive grant must follow its implied family to session 21: %v", inc.FieldsData())
+	if inc.GetString("attribution_level") != aidLevelAmbiguous ||
+		!slices.Equal(aidJSON(t, inc, "flags"), []string{aidFlagUnclassifiedSource}) {
+		t.Errorf("an undecided incentive grant is flagged and placed with no families: %v", inc.FieldsData())
 	}
-	legacy := f.posting(9011) // 3839, included only because the file says it counts as aid
-	if legacy.GetString("attribution_level") != aidLevelAmbiguous ||
-		!slices.Equal(aidJSON(t, legacy, "candidate_program_families"),
+	// 3839, included only because the file's seed decides who pays (the camp's own aid, a fund). A counting
+	// outside line the file seeds names no grantor, so it stays undecided and its adjustments would not sync.
+	adj := f.posting(9011)
+	if adj.GetString("attribution_level") != aidLevelAmbiguous ||
+		!slices.Equal(aidJSON(t, adj, "candidate_program_families"),
 			[]string{programFamilyFamilyCamp, programFamilySummer}) {
-		t.Errorf("legacy grant must be ambiguous across both families: %v", legacy.FieldsData())
+		t.Errorf("the household's camp aid must be ambiguous across both families: %v", adj.FieldsData())
 	}
-	if flags := aidJSON(t, legacy, "flags"); slices.Contains(flags, aidFlagUnclassifiedSource) {
-		t.Errorf("a classified source must not be flagged: %v", flags)
+	if flags := aidJSON(t, adj, "flags"); slices.Contains(flags, aidFlagUnclassifiedSource) {
+		t.Errorf("a decided source must not be flagged: %v", flags)
 	}
 }
 
@@ -197,7 +204,7 @@ func TestAidPostingsSyncNeverOverwritesASeededRowWhenTheFileChanges(t *testing.T
 	f := newAidFixture(t)
 	seedAidSiblings(f, 2026)
 	f.txn(9001, 2026, -750, aidCategoryFinancialAssistance, aidTestCampAid, 100, 1001, 0, false)
-	f.txn(9011, 2026, -300, aidCategoryAdjustments, aidTestLegacy, 100, 0, 0, false)
+	f.txn(9011, 2026, -300, aidCategoryFinancialAssistance, aidTestLegacy, 100, 0, 0, false)
 	f.run(f.writeConfig(aidTestConfig), 2026)
 
 	legacy := f.source(normalizeAidLabel(aidTestLegacy))
@@ -263,7 +270,8 @@ func TestAidPostingsSyncDryRunSeedsNoSourceRow(t *testing.T) {
 	t.Parallel()
 	f := newAidFixture(t)
 	seedAidSiblings(f, 2026)
-	f.txn(9011, 2026, -300, aidCategoryAdjustments, aidTestLegacy, 100, 0, 0, false)
+	f.fundTerms(aidPayerOwnAid, 2017, fundSideCamp, true) // the migration's camp-side fund
+	f.txn(9011, 2026, -300, aidCategoryAdjustments, aidTestCampAid, 100, 0, 0, false)
 	s := f.service()
 	s.Year, s.DryRun, s.ConfigPath = 2026, true, f.writeConfig(aidTestConfig)
 	if err := s.Sync(t.Context()); err != nil {
@@ -272,7 +280,7 @@ func TestAidPostingsSyncDryRunSeedsNoSourceRow(t *testing.T) {
 	if n := len(f.rows(colAidSources, 0)); n != 0 {
 		t.Fatalf("a dry run wrote %d source rows", n)
 	}
-	// 9011 is category 3839: it is aid only because the in-memory seed says so.
+	// 9011 is category 3839: it is aid only because the in-memory seed decides who pays (a fund).
 	if st := s.GetStats(); st.Created != 1 {
 		t.Errorf("a dry run must report the would-be 3839 posting, got %+v", st)
 	}
@@ -370,19 +378,19 @@ func TestAidPostingsSyncSweepsARowThatIsNoLongerAid(t *testing.T) {
 	t.Parallel()
 	f := newAidFixture(t)
 	seedAidSiblings(f, 2026)
+	f.fundTerms("community_fund_a", 2017, fundSideOutside, false)
+	f.paidSource("Work Exchange Credit", "community_fund_a")
 	f.txn(9001, 2026, -750, aidCategoryFinancialAssistance, aidTestCampAid, 100, 1001, 0, false)
-	f.txn(9002, 2026, -400, aidCategoryFinancialAssistance, "Placeholder Credit", 100, 1002, 0, false)
+	f.txn(9002, 2026, -400, aidCategoryAdjustments, "Work Exchange Credit", 100, 1002, 0, false)
 	f.run("", 2026)
-
-	rec, err := f.app.FindFirstRecordByFilter(colAidSources, "description_key = {:k}",
-		dbx.Params{"k": "placeholder credit"})
-	if err != nil {
-		t.Fatal(err)
+	if got := len(f.rows(colAidPostings, 2026)); got != 2 {
+		t.Fatalf("setup: an adjustment paid by a fund is aid, expected 2 postings, got %d", got)
 	}
-	rec.Set("source_family", "placeholder")
-	rec.Set("funder_type", "camp")
-	rec.Set("counts_as_aid", false)
-	rec.Set("classified_by", aidClassifiedStaff)
+
+	// Staff decide the adjustment is not aid. Only an adjustments line leaves the ledger this way: a primary
+	// category line is synced whatever its payer (who-pays spec §5) and readers drop it by rule.
+	rec := f.source("work exchange credit")
+	rec.Set("payer", aidPayerNotAid)
 	if err := f.app.Save(rec); err != nil {
 		t.Fatal(err)
 	}
@@ -442,6 +450,7 @@ func TestAidTestFixtureFieldsAreDeclaredInMigrations(t *testing.T) {
 		colAidHouseholdLinks: {"1500000197_aid_household_links.js"},
 		colAidPostings:       {"1500000198_aid_postings.js"},
 		colAidOverrides:      {"1500000199_aid_overrides_and_dispositions.js"},
+		colAidFundTerms:      {"1500000258_aid_who_pays.js"},
 	}
 	for name, list := range files {
 		var raw strings.Builder
@@ -683,23 +692,21 @@ func TestAidPostingsSyncASeasonGuardRefusalDoesNotStopTheOthers(t *testing.T) {
 
 	// Season 2025 (N-1): one aid posting exists from an earlier run.
 	f.household(1100, 2025)
-	f.txn(9101, 2025, -100, aidCategoryFinancialAssistance, aidTestLegacy, 1100, 0, 0, false)
+	f.fundTerms("legacy_fund", 2017, fundSideOutside, false)
+	f.paidSource(aidTestLegacy, "legacy_fund")
+	f.txn(9101, 2025, -100, aidCategoryAdjustments, aidTestLegacy, 1100, 0, 0, false)
 	f.run("", 2025)
 	if got := len(f.rows(colAidPostings, 2025)); got != 1 {
 		t.Fatalf("setup: expected one 2025 posting, got %d", got)
 	}
 
-	// Staff reclassify its source as not aid, so a rerun computes zero drafts
-	// for 2025 while financial_transactions for 2025 still has rows -- exactly
-	// the collapse OrphanSweepGuard exists to refuse.
-	rec, err := f.app.FindFirstRecordByFilter(colAidSources, "description_key = {:k}",
-		dbx.Params{"k": normalizeAidLabel(aidTestLegacy)})
+	// Staff decide its (adjustments) source is not aid, so a rerun computes zero
+	// drafts for 2025 while financial_transactions for 2025 still has rows --
+	// exactly the collapse OrphanSweepGuard exists to refuse.
+	rec := f.source(normalizeAidLabel(aidTestLegacy))
+	rec.Set("payer", aidPayerNotAid)
+	err := f.app.Save(rec)
 	if err != nil {
-		t.Fatal(err)
-	}
-	rec.Set("counts_as_aid", false)
-	rec.Set("classified_by", aidClassifiedStaff)
-	if err = f.app.Save(rec); err != nil {
 		t.Fatal(err)
 	}
 
@@ -824,6 +831,46 @@ func TestAidPostingsSyncDoesNotWarnAtExactlyHalfUnclassified(t *testing.T) {
 	}
 }
 
+// TestAidPostingsSyncWarnsWhenMostDecidedAidIsUnclassifiedBesideNotAidLines: who-pays spec §5 syncs not_aid
+// lines now, and they are decided (just not aid), so they are left out of the denominator. 2 of the 3 live aid
+// lines are unclassified: that warns, however many not_aid lines sit beside them (2 of 5 would not).
+func TestAidPostingsSyncWarnsWhenMostDecidedAidIsUnclassifiedBesideNotAidLines(t *testing.T) {
+	t.Parallel()
+	f := newAidFixture(t)
+	seedAidSiblings(f, 2026)
+	f.paidSource("Placeholder Credit", aidPayerNotAid)
+	f.txn(9001, 2026, -750, aidCategoryFinancialAssistance, aidTestCampAid, 100, 1001, 0, false) // classified
+	f.txn(9002, 2026, -100, aidCategoryFinancialAssistance, "Mystery Grant A", 100, 1002, 0, false)
+	f.txn(9003, 2026, -200, aidCategoryFinancialAssistance, "Mystery Grant B", 100, 1002, 0, false)
+	f.txn(9004, 2026, -300, aidCategoryFinancialAssistance, "Placeholder Credit", 100, 1002, 0, false)
+	f.txn(9005, 2026, -400, aidCategoryFinancialAssistance, "Placeholder Credit", 100, 1001, 0, false)
+
+	s := f.run(f.writeConfig(aidTestConfig), 2026)
+
+	if got := s.GetStats().AidLedgerWarnings; got != 1 {
+		t.Errorf("2 of 3 live aid lines unclassified (not_aid aside) must warn once, got AidLedgerWarnings=%d",
+			got)
+	}
+}
+
+// TestAidPostingsSyncNotAidLinesAreNotUnclassified: not_aid lines are decided, so a season of them beside one
+// classified line never warns (they count in neither the numerator nor the denominator).
+func TestAidPostingsSyncNotAidLinesAreNotUnclassified(t *testing.T) {
+	t.Parallel()
+	f := newAidFixture(t)
+	seedAidSiblings(f, 2026)
+	f.paidSource("Placeholder Credit", aidPayerNotAid)
+	f.txn(9001, 2026, -750, aidCategoryFinancialAssistance, aidTestCampAid, 100, 1001, 0, false) // classified
+	f.txn(9004, 2026, -300, aidCategoryFinancialAssistance, "Placeholder Credit", 100, 1002, 0, false)
+	f.txn(9005, 2026, -400, aidCategoryFinancialAssistance, "Placeholder Credit", 100, 1001, 0, false)
+
+	s := f.run(f.writeConfig(aidTestConfig), 2026)
+
+	if got := s.GetStats().AidLedgerWarnings; got != 0 {
+		t.Errorf("not_aid lines are decided and must not warn, got AidLedgerWarnings=%d", got)
+	}
+}
+
 // ---------------------------------------------------------------------------
 // F2/P2(b): financial_transactions failing earlier in the same run must not let
 // aid_postings report clean success off yesterday's data.
@@ -930,5 +977,148 @@ func TestAidPostingsSweepKeepsALinkStaffExcludedDuringTheSync(t *testing.T) {
 	want := []string{fmt.Sprintf("%d staff excluded=true", excluded)}
 	if !slices.Equal(kept, want) {
 		t.Errorf("stale links after the sweep = %v, want %v: the staff exclusion was deleted", kept, want)
+	}
+}
+
+// Who-pays spec §5: every non-zero line in the two primary aid categories is synced whatever its decision. A Not
+// aid line is synced too -- readers drop it by the rule -- and carries no unclassified flag (it is decided).
+func TestIncludeAidRowSyncsNotAidPrimaryLines(t *testing.T) {
+	t.Parallel()
+	notAid := &aidSourceView{Payer: aidPayerNotAid, ClassifiedBy: aidClassifiedStaff}
+	for _, category := range []int{aidCategoryFinancialAssistance, aidCategoryFamilyIncentive} {
+		if !includeAidRow(category, -400, notAid, false) {
+			t.Errorf("category %d: a not_aid primary line must be synced", category)
+		}
+		if includeAidRow(category, 0, notAid, false) {
+			t.Errorf("category %d: a zero line is never synced", category)
+		}
+	}
+
+	f := newAidFixture(t)
+	seedAidSiblings(f, 2026)
+	f.paidSource("Placeholder Credit", aidPayerNotAid)
+	f.txn(9002, 2026, -400, aidCategoryFinancialAssistance, "Placeholder Credit", 100, 1002, 0, false)
+	f.run("", 2026)
+	if flags := aidJSON(t, f.posting(9002), "flags"); slices.Contains(flags, aidFlagUnclassifiedSource) {
+		t.Errorf("a not_aid line is decided and must not be flagged unclassified: %v", flags)
+	}
+}
+
+// An undecided primary line (empty payer) is synced, as an unclassified line is today, and is flagged: the flag
+// now reads an empty payer -- a classified row whose payer is still undecided is flagged, a decided one is not.
+func TestIncludeAidRowSyncsUndecidedPrimaryLines(t *testing.T) {
+	t.Parallel()
+	undecided := &aidSourceView{Payer: "", ClassifiedBy: aidClassifiedConfigFile}
+	for _, category := range []int{aidCategoryFinancialAssistance, aidCategoryFamilyIncentive} {
+		if !includeAidRow(category, -250, undecided, false) {
+			t.Errorf("category %d: an undecided primary line must be synced", category)
+		}
+	}
+	if includeAidRow(aidCategoryFinancialAssistance, -250, nil, false) {
+		t.Error("a line with no source row is never synced")
+	}
+
+	f := newAidFixture(t)
+	seedAidSiblings(f, 2026)
+	f.paidSource("Undecided Outside Grant", "")
+	f.paidSource("Community Fund A Grant", "community_fund_a")
+	f.txn(9003, 2026, -250, aidCategoryFamilyIncentive, "Undecided Outside Grant", 100, 1001, 0, false)
+	f.txn(9004, 2026, -250, aidCategoryFinancialAssistance, "Community Fund A Grant", 100, 1001, 0, false)
+	f.run("", 2026)
+	if flags := aidJSON(t, f.posting(9003), "flags"); !slices.Equal(flags, []string{aidFlagUnclassifiedSource}) {
+		t.Errorf("an undecided line (payer '') must be flagged unclassified, got %v", flags)
+	}
+	if flags := aidJSON(t, f.posting(9004), "flags"); slices.Contains(flags, aidFlagUnclassifiedSource) {
+		t.Errorf("a line paid by a fund must not be flagged unclassified, got %v", flags)
+	}
+}
+
+// An adjustments-category line (mostly staff discounts and work exchange) is synced only when its description's
+// payer is a fund. Undecided and not_aid adjustments are never synced, and a line with no source row never is.
+func TestIncludeAidRowAdjustmentNeedsAFund(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name   string
+		src    *aidSourceView
+		isFund bool
+		want   bool
+	}{
+		{"paid by a fund", &aidSourceView{Payer: "community_fund_a"}, true, true},
+		{"not aid", &aidSourceView{Payer: aidPayerNotAid}, false, false},
+		// The old counts_as_aid flag is no longer read: an undecided line stays out even if its row said it counted.
+		{"undecided", &aidSourceView{Payer: "", ClassifiedBy: aidClassifiedStaff}, false, false},
+		{"no source row", nil, false, false},
+	}
+	for _, c := range cases {
+		if got := includeAidRow(aidCategoryAdjustments, -300, c.src, c.isFund); got != c.want {
+			t.Errorf("%s: includeAidRow = %v, want %v", c.name, got, c.want)
+		}
+	}
+	if includeAidRow(aidCategoryAdjustments, 0, &aidSourceView{Payer: "community_fund_a"}, true) {
+		t.Error("a zero adjustment is never synced")
+	}
+	if includeAidRow(aidTestFeeCat, -300, &aidSourceView{Payer: "community_fund_a"}, true) {
+		t.Error("a non-aid category is never synced")
+	}
+
+	f := newAidFixture(t)
+	seedAidSiblings(f, 2026)
+	f.fundTerms("community_fund_a", 2017, fundSideOutside, false)
+	f.paidSource("Community Fund A Grant", "community_fund_a")
+	f.paidSource("Undecided Outside Grant", "")
+	f.paidSource("Staff Discount", aidPayerNotAid)
+	f.txn(9011, 2026, -300, aidCategoryAdjustments, "Community Fund A Grant", 100, 0, 0, false)
+	f.txn(9012, 2026, -300, aidCategoryAdjustments, "Undecided Outside Grant", 100, 0, 0, false)
+	f.txn(9013, 2026, -300, aidCategoryAdjustments, "Staff Discount", 100, 0, 0, false)
+	f.run("", 2026)
+	if got := f.rows(colAidPostings, 2026); len(got) != 1 || got[0].GetInt("transaction_cm_id") != 9011 {
+		t.Fatalf("only the fund-paid adjustment 9011 is synced, got %d postings", len(got))
+	}
+}
+
+// Parity with payer.py PayerIndex.meaning: a payer naming a fund with no terms in or before the posting's season reads
+// as undecided, so its adjustments line is not synced. The fund here has terms only from 2027 on.
+func TestAidPostingsSyncAdjustmentPaidByAFundWithNoTermsYetIsNotSynced(t *testing.T) {
+	t.Parallel()
+	f := newAidFixture(t)
+	seedAidSiblings(f, 2026)
+	f.fundTerms("community_fund_a", 2017, fundSideOutside, false)
+	f.fundTerms("community_fund_b", 2027, fundSideOutside, false)
+	f.paidSource("Community Fund A Grant", "community_fund_a")
+	f.paidSource("Community Fund B Grant", "community_fund_b")
+	f.txn(9011, 2026, -300, aidCategoryAdjustments, "Community Fund A Grant", 100, 0, 0, false)
+	f.txn(9012, 2026, -300, aidCategoryAdjustments, "Community Fund B Grant", 100, 0, 0, false)
+
+	f.run("", 2026)
+
+	if got := f.rows(colAidPostings, 2026); len(got) != 1 || got[0].GetInt("transaction_cm_id") != 9011 {
+		t.Fatalf("only 9011 (a fund with 2026 terms) is synced; a fund with no terms by 2026 is undecided, got %d",
+			len(got))
+	}
+}
+
+// A primary-category line is synced whatever its payer (spec §5): deciding it is not aid leaves it in the ledger on
+// the next run, never swept -- readers drop it by the rule.
+func TestAidPostingsSyncKeepsAPrimaryLineWhosePayerBecomesNotAid(t *testing.T) {
+	t.Parallel()
+	f := newAidFixture(t)
+	seedAidSiblings(f, 2026)
+	f.fundTerms("community_fund_a", 2017, fundSideOutside, false)
+	f.paidSource("Community Fund A Grant", "community_fund_a")
+	f.txn(9001, 2026, -400, aidCategoryFinancialAssistance, "Community Fund A Grant", 100, 1001, 0, false)
+	f.run("", 2026)
+
+	rec := f.source("community fund a grant")
+	rec.Set("payer", aidPayerNotAid)
+	if err := f.app.Save(rec); err != nil {
+		t.Fatal(err)
+	}
+	s := f.run("", 2026)
+
+	if got := f.rows(colAidPostings, 2026); len(got) != 1 || got[0].GetInt("transaction_cm_id") != 9001 {
+		t.Fatalf("9001 must stay synced after its payer becomes not_aid, got %d postings", len(got))
+	}
+	if st := s.GetStats(); st.Deleted != 0 {
+		t.Errorf("nothing may be swept, got %+v", st)
 	}
 }

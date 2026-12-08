@@ -70,7 +70,7 @@ def test_the_routes_pass_the_day_the_axis_and_the_filters() -> None:
     "url",
     [
         f"{BASE}?level=ambiguous",  # Go's level, not the Ledger's (D151)
-        f"{BASE}?source=space_camp",
+        f"{BASE}?source=Space%20Camp",  # no fund key, family or "outside" is shaped like this
         f"{BASE}?program=unattributed",  # a reporting bucket, not a program
         f"{BASE}?as_of_axis=sideways",
         f"{BASE}/lines",  # a total is required
@@ -81,3 +81,12 @@ def test_the_routes_pass_the_day_the_axis_and_the_filters() -> None:
 def test_an_unknown_value_is_422(url: str) -> None:
     _stub()
     assert _client().get(url).status_code == 422
+
+
+def test_the_source_filter_passes_a_fund_key_through() -> None:
+    """Who-pays spec §7: the Source filter is by fund key, which the server cannot list in a schema; an unknown fund's
+    key reads as a fund with no lines. The old family values still pass (test_the_routes_pass_the_day_...)."""
+    service = _stub()
+    response = _client().get(f"{BASE}?source=community_fund_a")
+    assert response.status_code == 200, response.text
+    assert service.ledger.call_args.kwargs["filters"] == LedgerFilters("community_fund_a", None, None)

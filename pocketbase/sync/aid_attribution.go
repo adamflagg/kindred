@@ -63,6 +63,10 @@ func (o aidOverride) places() bool {
 	return o.PersonCMID > 0 || o.SessionCMID > 0 || o.Family != ""
 }
 
+// aidPostingInput is one line to place. ImpliedFamilies is the program families
+// the line's fund pays for in the posting's season (aid_fund_terms, who-pays
+// spec §5); empty when the line has no fund (not_aid, undecided) or its fund is
+// by request, and then rules 5/6 below change nothing.
 type aidPostingInput struct {
 	TransactionCMID int
 	HouseholdCMID   int

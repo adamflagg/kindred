@@ -1680,6 +1680,8 @@ export type {
   SubjectNoteWriteResponse,
   SuggestionOut,
   SummaryCell,
+  SummaryFund,
+  SummaryFundCell,
   SummaryResponse,
   SummerYearsBreakdown,
   SummerYearsEnrollment,

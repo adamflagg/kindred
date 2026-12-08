@@ -56,6 +56,7 @@ from api.schemas.financial_aid_to_place import (
     ToPlaceResponse,
     ToPlaceWriteOut,
 )
+from api.services.aid_build_reads import build_scoped_reads
 from api.services.camp_calendar import CAMP_TZ
 from api.services.financial_aid_decisions_service import (
     FIRST_TICKED_SEASON,
@@ -120,7 +121,7 @@ class ToPlaceStore(Protocol):
     async def fetch_line_details(self, year: int) -> dict[int, LineDetail]: ...
     async def fetch_override_rows(self, year: int) -> dict[int, OverrideRow]: ...
     async def fetch_left_lines(self, year: int) -> dict[int, LeftLine]: ...
-    async def fetch_source_rows(self) -> dict[str, SourceRow]: ...
+    async def fetch_source_rows(self, year: int) -> dict[str, SourceRow]: ...
     async def fetch_names(
         self, year: int, household_cm_ids: Collection[int], person_cm_ids: Collection[int]
     ) -> tuple[dict[int, str], dict[int, str]]: ...
@@ -422,13 +423,16 @@ class ToPlaceService:
             return ToPlaceResponse(
                 year=year, household_cm_id=household_cm_id, open_count=0, open_total=0, groups=[], skipped=skipped
             )
-        season, details, overrides, left, sources = await asyncio.gather(
-            self._decisions.season(year),
-            self._store.fetch_line_details(year),
-            self._store.fetch_override_rows(year),
-            self._store.fetch_left_lines(year),
-            self._store.fetch_source_rows(),
-        )
+        # One scope for the page's reads (aid_build_reads): the line details and the description rows both read who
+        # pays (who-pays spec §5a), so each who-pays table is read once, not once per reader. Reads only.
+        with build_scoped_reads():
+            season, details, overrides, left, sources = await asyncio.gather(
+                self._decisions.season(year),
+                self._store.fetch_line_details(year),
+                self._store.fetch_override_rows(year),
+                self._store.fetch_left_lines(year),
+                self._store.fetch_source_rows(year),
+            )
         items = to_place(season, details)
         if household_cm_id is not None:
             scope = page_scope(household_cm_id, season)
@@ -944,22 +948,24 @@ class ToPlaceService:
         """Reclassify (D104, `rules`): the line's money is really another source's. Writes the override's
         source_key_override (keeping any placement it holds), with a reason. Go applies it on the next
         aid_postings run, which is when the line leaves camp aid (or moves within it). The target must be a
-        classified aid source: this plan's choice, D104 doesn't make it."""
+        description whose payer is decided and isn't Not aid (a camp-side or an outside fund, by the who-pays rule this
+        season): this plan's choice, D104 doesn't make it."""
         if skipped := _gate(year):
             raise DecisionRefusedError(skipped)
-        season, details, overrides, sources, left = await asyncio.gather(
-            self._decisions.season(year),
-            self._store.fetch_line_details(year),
-            self._store.fetch_override_rows(year),
-            self._store.fetch_source_rows(),
-            self._store.fetch_left_lines(year),
-        )
+        with build_scoped_reads():  # the reads alone, as read() does: the write below is outside the scope
+            season, details, overrides, sources, left = await asyncio.gather(
+                self._decisions.season(year),
+                self._store.fetch_line_details(year),
+                self._store.fetch_override_rows(year),
+                self._store.fetch_source_rows(year),
+                self._store.fetch_left_lines(year),
+            )
         self._pool_item(season, transaction_cm_id)
         key = body.source_key
         target = sources.get(key)
         if target is None:
             raise DecisionRefusedError(f"source {key!r} is not in aid_sources")
-        if not target.classified or not target.counts_as_aid:
+        if not target.counts_as_aid:  # who pays it: undecided, or ruled never aid (who-pays spec §7)
             raise DecisionRefusedError(f"source {key!r} is not classified as aid")
         detail = details.get(transaction_cm_id)
         current = overrides.get(transaction_cm_id)

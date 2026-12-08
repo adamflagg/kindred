@@ -49,6 +49,7 @@ from api.schemas.financial_aid_reports import (
     ZipRowOut,
     ZipTableOut,
 )
+from api.services.aid_build_reads import build_scoped_reads
 from api.services.aid_season_cache import AidSeasonCache
 from api.services.camp_calendar import CAMP_TZ
 from api.services.financial_aid_calc_inputs import ag_parent_of
@@ -69,17 +70,11 @@ from api.services.financial_aid_development_repository import (
     SourceRecord,
     StoredColumns,
 )
-from api.services.financial_aid_fund_terms import FundLine, line_terms_writes
+from api.services.financial_aid_fund_terms import TermsChange, plan_terms_writes
 from api.services.financial_aid_grants_register import PROGRAM_FAMILY_BY_SESSION_TYPE, RegisterRow, camp_day
 from api.services.financial_aid_intake_service import season_lock
 from api.services.financial_aid_intake_types import SessionRow
-from api.services.financial_aid_ledger_service import (
-    GRANT_FUNDER_TYPES,
-    as_of_cutoff,
-    money,
-    needs_group,
-    parse_pb_datetime,
-)
+from api.services.financial_aid_ledger_service import GRANT_FUNDER_TYPES, as_of_cutoff, money, parse_pb_datetime
 from api.services.financial_aid_reported_recipients_repository import StoredRecipient
 from api.services.financial_aid_reports_facts import report_requests
 from api.services.financial_aid_reports_service import ReportsRefusedError, ReportsStore
@@ -87,6 +82,7 @@ from api.services.financial_aid_rules_service import RulesVersion
 from bunking.financial_aid.change_log import AidOperationResult, AidWrite
 from bunking.financial_aid.errors import FinancialAidError
 from bunking.financial_aid.money import ZERO
+from bunking.financial_aid.payer import LineMeaning, PayerIndex, Side
 from bunking.financial_aid.reports.development import (
     ADULT,
     AGE_UNKNOWN,
@@ -201,8 +197,9 @@ class DevelopmentStore(Protocol):
     async def sources(self) -> list[SourceRecord]: ...
     async def grantors(self) -> list[GrantorRecord]: ...
     async def reported_recipients(self, year: int) -> list[StoredRecipient]: ...
-    async def outside_credits(self, year: int) -> list[OutsideCreditRecord]: ...
-    async def source_lines(self, year: int) -> dict[str, tuple[int, Decimal]]: ...
+    async def outside_credits(self, year: int, payers: PayerIndex) -> list[OutsideCreditRecord]: ...
+    async def source_lines(self, year: int, payers: PayerIndex) -> dict[str, tuple[int, Decimal]]: ...
+    async def payer_index(self) -> PayerIndex: ...
     async def source_changes(self) -> dict[str, SourceChangeOut]: ...
     async def source(self, source_id: str) -> SourceRecord | None: ...
     async def fund_terms(self) -> list[Any]: ...
@@ -287,7 +284,8 @@ def _live_on(row: RegisterRow, as_of: date | None) -> bool:
 def grant_money(
     rows: Iterable[RegisterRow], grouping_: Grouping, *, as_of: date | None = None
 ) -> tuple[GrantMoney, ...]:
-    """Every live outside or incentive ledger line (D87: every outside grant is money given; it counts as an award by item 32's distinct combos), placed or not: a
+    """Every live ledger line an outside fund pays (the register's, by who pays it; D87: every outside grant is money
+    given; it counts as an award by item 32's distinct combos), placed or not: a
     commitment not yet posted is not money given out, and a reversed line isn't either. A dated column reads the
     lines as they stood at the end of `as_of`; which camper a line sits on is today's placement."""
     out: list[GrantMoney] = []
@@ -542,36 +540,80 @@ def _number(value: Decimal | int | None, unit: Unit) -> float | None:
     return float(value)
 
 
-def _fund_line(source: SourceRecord) -> FundLine:
-    return FundLine(
-        id=source.id,
-        funder_type=source.funder_type,
-        counts_as_aid=source.counts_as_aid,
-        grantor_key=source.grantor_key,
-        incentive=source.incentive,
-        program_families=frozenset(source.implied_program_families),
-        source_family=source.source_family,
-    )
-
-
 def _keeps_group(body: FundingSourceIn, shown: str | None) -> bool:
     """The families stay as they are when the body leaves the group out (absent), or sends it as shown. An explicit
     null is a clear: it is told apart from absent by `model_fields_set`."""
     return "group" not in body.model_fields_set or body.group == shown
 
 
-def _reach(source: SourceRecord, found: Grouping) -> set[str]:
-    """The pools a source's program families reach now."""
-    return {found.by_family[f] for f in source.implied_program_families if f in found.by_family}
+def _reach(families: Iterable[str], found: Grouping) -> set[str]:
+    """The pools these program families reach now."""
+    return {found.by_family[f] for f in families if f in found.by_family}
 
 
-def _keeps(body: FundingSourceIn, found: Grouping, members: Sequence[SourceRecord], shown: str | None) -> bool:
-    """`_keeps_group`, and for `groups`: the picked set is exactly the set every member reaches now (finance's narrower
-    setting survives). Both fields absent keeps the families."""
+def _keeps(body: FundingSourceIn, found: Grouping, shown: Sequence[FundingSourceOut], group: str | None) -> bool:
+    """`_keeps_group` against the group as shown, and for `groups`: the picked set is exactly the set every
+    description as shown reaches now (finance's narrower setting survives). Both fields absent keeps the families."""
     if "groups" in body.model_fields_set:
         picked = set(body.groups or ())
-        return all(_reach(m, found) == picked for m in members)
-    return _keeps_group(body, shown)
+        return all(_reach(d.families, found) == picked for d in shown)
+    return _keeps_group(body, group)
+
+
+@dataclass(frozen=True)
+class _LineEdit:
+    write: AidWrite | None  # the description's own write; None when its old fields already say what the save asks
+    after: SourceRecord  # the description as it is after the save
+    families_changed: bool  # the save changes the families the screen showed (Go's tie-break input)
+
+
+def _line_edit(
+    year: int, source: SourceRecord, shown: FundingSourceOut, families: Sequence[str] | None, incentive: bool | None
+) -> _LineEdit:
+    """Decision 43 for one description, against what the screen shows for the season (`shown`, fix round 1): a field
+    the save changes from the shown value (`families` / `incentive`; None keeps it) is dual-written onto the
+    description where its own old field differs. A field the save leaves as shown is never written, so a groups-only
+    save never moves the description's flag, nor an incentive-only one its families."""
+    families_changed = families is not None and sorted(families) != sorted(shown.families)
+    incentive_changed = incentive is not None and incentive != shown.incentive
+    before: dict[str, Any] = {
+        "implied_program_families": list(source.implied_program_families),
+        "incentive": source.incentive,
+    }
+    asked: dict[str, Any] = {}
+    if families_changed and families is not None:
+        asked["implied_program_families"] = sorted(families)
+    if incentive_changed:
+        asked["incentive"] = incentive
+    changed = {key: value for key, value in asked.items() if before[key] != value}
+    after = replace(
+        source,
+        implied_program_families=tuple(changed.get("implied_program_families", source.implied_program_families)),
+        incentive=bool(changed.get("incentive", source.incentive)),
+    )
+    write = (
+        AidWrite(
+            collection=AID_SOURCES,
+            action="update",
+            year=year,
+            record_id=source.id,
+            before=before,
+            data=changed,
+            log_action="funding_source",
+        )
+        if changed
+        else None
+    )
+    return _LineEdit(write, after, families_changed)
+
+
+def _refuse_unless_outside(side: Side) -> None:
+    """Only a description an outside fund pays has a group here (who pays it, and that fund's side in the season). A
+    description decided never aid is refused, or not, as before (`_listed_side`)."""
+    if side == "camp":
+        raise ReportsRefusedError("Only an outside source is a funding source: the camp's own aid has no group")
+    if side != "outside":
+        raise ReportsRefusedError("Only an outside source has a group here: classify this source first (Sources)")
 
 
 class FinancialAidDevelopmentService:
@@ -653,7 +695,7 @@ class FinancialAidDevelopmentService:
             view.status == "posted" for p in season.priced.values() for view in p.rounds
         )
         if priced:
-            native = await self._native(season, await self._development.sources())
+            native = await self._native(season, await self._development.payer_index())
             found, attended, column = native.grouping, native.attended, native.column
         else:
             document = season.rules.document if season.rules is not None else None
@@ -702,20 +744,26 @@ class FinancialAidDevelopmentService:
     # --- Funding sources (D88, D100; Part C) -----------------------------------------------------------------
 
     async def funding_sources(self, year: int) -> FundingSourcesResponse:
-        """Every source with its three facts and its reporting group under `year`'s pools: the outside sources (the
-        per-description edit list) and the rows by funder (D159). Read-only rows follow: the unclassified (N3: listed,
-        so staff can fix the classification) and the camp's own."""
-        found = await self._season_grouping(year)
-        every, grantor_rows, counted, changed = await asyncio.gather(
-            self._development.sources(),
-            self._development.grantors(),
-            self._development.source_lines(year),
-            self._development.source_changes(),
-        )
+        """Every source with its three facts and its reporting group under `year`'s pools, by who pays it in `year`
+        (who-pays spec §5): the descriptions an outside fund pays (the per-description edit list) and the rows by fund
+        (D159). Read-only rows follow: the undecided (N3: listed, so staff can decide them) and the camp's own. A
+        description decided never aid stays listed as before (`_listed_side`). One read scope (aid_build_reads),
+        so the names, the funds and the who-pays index share one read of each table."""
+        with build_scoped_reads():
+            found = await self._season_grouping(year)
+            payers, every, grantor_rows, changed = await asyncio.gather(
+                self._development.payer_index(),
+                self._development.sources(),
+                self._development.grantors(),
+                self._development.source_changes(),
+            )
+            counted = await self._development.source_lines(year, payers)
         grantors = {g.key: g for g in grantor_rows}
-        outside = [s for s in every if s.funder_type in GRANT_FUNDER_TYPES]
-        unclassified = [s for s in every if s.funder_type not in GRANT_FUNDER_TYPES and s.funder_type != "camp"]
-        own = [s for s in every if s.funder_type == "camp"]
+        meanings = _meanings(payers, every, year)
+        by_side: dict[Side, list[SourceRecord]] = defaultdict(list)
+        for source in every:
+            by_side[_listed_side(source, meanings[source.description_key])].append(source)
+        outside, unclassified, own = by_side["outside"], by_side["undecided"], by_side["camp"]
         return FundingSourcesResponse(
             year=year,
             groups=[
@@ -728,29 +776,28 @@ class FinancialAidDevelopmentService:
                 for g in found.groups
             ],
             sources=[
-                _funding_source(s, found, counted=counted.get(s.description_key, (0, ZERO)), last=changed.get(s.id))
+                _funding_source(
+                    s,
+                    found,
+                    meanings[s.description_key],
+                    counted=counted.get(s.description_key, (0, ZERO)),
+                    last=changed.get(s.id),
+                )
                 for s in sorted(outside, key=lambda s: (s.source_name.lower(), s.id))
             ],
             rows=[
-                *funder_rows(outside, grantors, found, "outside", counted=counted, changed=changed),
-                *funder_rows(unclassified, grantors, found, "unclassified", counted=counted, changed=changed),
-                *funder_rows(own, grantors, found, "camp", counted=counted, changed=changed),
+                *funder_rows(outside, grantors, found, "outside", meanings, counted=counted, changed=changed),
+                *funder_rows(unclassified, grantors, found, "unclassified", meanings, counted=counted, changed=changed),
+                *funder_rows(own, grantors, found, "camp", meanings, counted=counted, changed=changed),
             ],
             group_change_warning=GROUP_CHANGE_WARNING,
         )
 
-    def _planned(
-        self, year: int, source: SourceRecord, body: FundingSourceIn, found: Grouping, *, keep_group: bool
-    ) -> tuple[dict[str, Any], dict[str, Any], SourceRecord]:
-        """Decision 43 for one description: its before, what changes, and the source after. `keep_group`: the group
-        as shown, or a body that does not mention the group, so the families stay exactly (an incentive-only save
-        never rewrites them); an explicit null group clears them. `groups` (several pools) writes the sorted union of
-        the families each picked pool funds; `[]` or null clears, and the pools every member reaches now, picked exactly,
-        keep the families (`_keeps`)."""
-        families = list(source.implied_program_families)
-        if keep_group:
-            pass
-        elif "groups" in body.model_fields_set:
+    def _target_families(self, year: int, body: FundingSourceIn, found: Grouping) -> list[str]:
+        """The families a save that does NOT keep the group asks for (`_keeps`): `groups` (several pools) the sorted
+        union of the families each picked pool funds, `[]` or null none; `group` the families its pool funds, an
+        explicit null none."""
+        if "groups" in body.model_fields_set:
             picked = list(dict.fromkeys(body.groups or ()))
             pools = {g.key for g in found.groups}
             for key in picked:
@@ -762,31 +809,54 @@ class FinancialAidDevelopmentService:
                 if not funded:
                     raise ReportsRefusedError(f"No program of {year} funds {key!r}: nothing to point the source at")
                 union |= funded
-            families = sorted(union)
-        elif body.group is None:
-            families = []
-        else:
-            if body.group not in {g.key for g in found.groups}:
-                raise ReportsRefusedError(f"{body.group!r} is not one of {year}'s budget pools")
-            families = sorted(f for f, pool in found.by_family.items() if pool == body.group)
-            if not families:
-                raise ReportsRefusedError(f"No program of {year} funds {body.group!r}: nothing to point the source at")
-        before = {"implied_program_families": list(source.implied_program_families), "incentive": source.incentive}
-        incentive = source.incentive if body.incentive is None else body.incentive  # None: this description's own
-        after: dict[str, Any] = {"implied_program_families": families, "incentive": incentive}
-        changed = {key: value for key, value in after.items() if before[key] != value}
-        return before, changed, replace(source, implied_program_families=tuple(families), incentive=incentive)
+            return sorted(union)
+        if body.group is None:
+            return []
+        if body.group not in {g.key for g in found.groups}:
+            raise ReportsRefusedError(f"{body.group!r} is not one of {year}'s budget pools")
+        families = sorted(f for f, pool in found.by_family.items() if pool == body.group)
+        if not families:
+            raise ReportsRefusedError(f"No program of {year} funds {body.group!r}: nothing to point the source at")
+        return families
+
+    async def _season_terms_writes(
+        self, year: int, fund_key: str, families: Sequence[str] | None, incentive: bool | None
+    ) -> list[AidWrite]:
+        """Who-pays PR 1's dual write, for the season the save edits: the fund's terms for `year` set to what the save
+        asks (`families` None and `incentive` None keep them), in the SAME operation as its line writes, through PR
+        1's `plan_terms_writes`: only the terms that differ from what the season reads are written (none: no write),
+        the later seasons inheriting the old values are pinned first, and changed_at moves only with the families."""
+        records, current = await asyncio.gather(self._development.fund_terms(), self._development.current_season())
+        writes, _ = plan_terms_writes(
+            records,
+            fund_key,
+            year,
+            TermsChange(program_families=None if families is None else frozenset(families), incentive=incentive),
+            current_season=current,
+            now=self._clock(),
+            new_side="outside",
+        )
+        return writes
 
     async def save_funding_source(
         self, year: int, source_id: str, body: FundingSourceIn, *, actor: str
     ) -> FundingSourceOut:
-        """Set a source's reporting group (stored as the program families that `year`'s pool funds, D100's
-        implied_program_families) and its incentive flag (D88), with its aid_change_log row. Only what changed is
-        written: the families are rewritten only when the group itself changes, so finance's narrower program setting
-        (D100: "specific programs within them") or a source over several groups survives an incentive-only save.
-        Nothing changed: nothing written. Read, derived and committed under the CURRENT season's lock, the one every
-        writer of a line or a fund's terms shares (classify, map, the grantor directory): a line spans seasons, so an
-        edit that read the lines before another committed would derive its fund's terms from stale lines."""
+        """Set a source's reporting group (stored as the program families that `year`'s pool funds) and its incentive
+        label (D88), for the season the screen shows, with its aid_change_log row.
+
+        A save edits what the screen shows for `year` (coordinator ruling on who-pays PR 2, fix round 1): its paying
+        fund's terms for that season (who-pays spec §5), so each field is "changed" against THOSE values, never
+        against the description's own season-independent fields. A changed field is written to the season's terms
+        (`_season_terms_writes`, which pins later seasons forward) and dual-written onto the description where its
+        own old field differs, in one operation. Only what changed is written: the families only when the group
+        itself changes, so a narrower setting (D100: "specific programs within them") or several groups survive an
+        incentive-only save. A save that matches the season writes nothing, whatever the description's own fields
+        say. A description decided never aid has no fund: it is shown, saved and refused as before (`_listed_side`).
+
+        Only a description an outside fund pays in `year` has a group here: who pays it and that fund's side for the
+        season decide, never the stamped funder type. Read, derived and committed under the CURRENT season's lock,
+        the one every writer of a line or a fund's terms shares (classify, map, the grantor directory). The answer
+        reads who pays after the write."""
         async with season_lock(await self._development.current_season()):
             return await self._save_funding_source(year, source_id, body, actor=actor)
 
@@ -796,116 +866,85 @@ class FinancialAidDevelopmentService:
         source = await self._development.source(source_id)
         if source is None:
             raise FundingSourceNotFoundError(f"No aid source {source_id}")
-        if source.funder_type not in GRANT_FUNDER_TYPES:
-            if source.funder_type == "camp":
-                raise ReportsRefusedError("Only an outside source is a funding source: the camp's own aid has no group")
-            raise ReportsRefusedError("Only an outside source has a group here: classify this source first (Sources)")
+        payers = await self._development.payer_index()
+        meaning = payers.meaning(source.description_key, year)
+        _refuse_unless_outside(_listed_side(source, meaning))
         found = await self._season_grouping(year)
-        before, changed, updated = self._planned(
-            year,
-            source,
-            body,
-            found,
-            keep_group=_keeps(body, found, [source], _funding_source(source, found).group),
-        )
-        if changed:
-            members = [
-                updated if s.id == source_id else s
-                for s in await self._development.sources()
-                if source.grantor_key and s.grantor_key == source.grantor_key
-            ]
-            await self._development.commit(
-                [
-                    AidWrite(
-                        collection=AID_SOURCES,
-                        action="update",
-                        year=year,
-                        record_id=source_id,
-                        before=before,
-                        data=changed,
-                        log_action="funding_source",
-                    ),
-                    *await self._fund_terms_writes(year, source.grantor_key, members, [source]),
-                ],
-                actor=actor,
-                reason=body.note or None,
-            )
-        return _funding_source(updated, found, families_changed="implied_program_families" in changed)
-
-    async def _fund_terms_writes(
-        self, year: int, fund_key: str, members: Sequence[SourceRecord], saved: Sequence[SourceRecord]
-    ) -> list[AidWrite]:
-        """Who-pays PR 1's dual write: a Set a Group edit also sets its fund's terms for `year` (the season whose pools
-        the families came from), in the SAME operation as the lines: `line_terms_writes`, the rule classify and map
-        share. `members` are the fund's lines after the edit, `saved` the lines it wrote as they were before it: only
-        the terms the edit changed move (an incentive-only save sets the fund's incentive, never its families). A save
-        whose lines changed nothing writes no terms. `fund_key` "" (a line naming no grantor) has no fund to write."""
-        if not fund_key:
-            return []
-        records, current = await asyncio.gather(self._development.fund_terms(), self._development.current_season())
-        return line_terms_writes(
-            records,
-            [fund_key],
-            [_fund_line(s) for s in members],
-            {s.id: _fund_line(s) for s in saved},
-            year=year,
-            current_season=current,
-            now=self._clock(),
+        shown = _funding_source(source, found, meaning)
+        families = None if _keeps(body, found, [shown], shown.group) else self._target_families(year, body, found)
+        edit = _line_edit(year, source, shown, families, body.incentive)
+        writes = [edit.write] if edit.write is not None else []
+        if meaning.side == "outside":
+            writes += await self._season_terms_writes(year, meaning.payer, families, body.incentive)
+        if writes:
+            await self._development.commit(writes, actor=actor, reason=body.note or None)
+            payers = await self._development.payer_index()  # what the edit made of its fund's terms
+        return _funding_source(
+            edit.after, found, payers.meaning(source.description_key, year), families_changed=edit.families_changed
         )
 
     async def save_funder(
         self, year: int, grantor_key: str, body: FundingSourceIn, *, actor: str
     ) -> FundingSourceRowOut:
-        """Decision 48 (D159): a funder row's group and incentive flag, written to each of its outside descriptions in
-        ONE logged operation, each writing only what changed (Decision 43). "The group as shown" is the row's: a row
-        shown as several groups, saved with the group absent (or shown unchanged), keeps every description's families;
-        an explicit null group clears them. Unclassified sources are
-        never members (N3): they are listed read-only, and classifying them is the Sources route's. Under the current
-        season's lock, as save_funding_source is."""
+        """Decision 48 (D159): a funder row's group and incentive label for the season the screen shows, written in
+        ONE logged operation: the fund's terms for `year` and each description the row lists, as save_funding_source
+        writes one (each field "changed" against what the season shows, only what changed). "The group as shown" is
+        the row's: a row shown as several groups, saved with the group absent (or shown unchanged), keeps the
+        families; an explicit null group clears them. Its descriptions are the ones its row lists (`_row_fund`: the
+        ones it pays in `year`, and a never-aid one naming it, as before); unclassified sources are never members
+        (N3): they are listed read-only, and classifying them is the Sources route's. A fund on the camp's side in
+        `year` (its terms for the season) is no funding source, and is refused. Under the current season's lock, as
+        save_funding_source is."""
         async with season_lock(await self._development.current_season()):
             return await self._save_funder(year, grantor_key, body, actor=actor)
 
     async def _save_funder(
         self, year: int, grantor_key: str, body: FundingSourceIn, *, actor: str
     ) -> FundingSourceRowOut:
-        grantors = {g.key: g for g in await self._development.grantors()}
+        with build_scoped_reads():  # the reads alone: the write below is outside the scope
+            grantor_rows, sources, payers = await asyncio.gather(
+                self._development.grantors(), self._development.sources(), self._development.payer_index()
+            )
+        grantors = {g.key: g for g in grantor_rows}
+        terms = payers.fund_terms(grantor_key, year)
+        if terms is not None and terms.side == "camp":
+            raise ReportsRefusedError("Only an outside fund is a funding source: the camp's own aid has no group")
+        meanings = _meanings(payers, sources, year)
         members = [
             s
-            for s in await self._development.sources()
-            if s.grantor_key == grantor_key and s.funder_type in GRANT_FUNDER_TYPES
+            for s in sources
+            if _listed_side(s, meanings[s.description_key]) == "outside"
+            and _row_fund(s, meanings[s.description_key]) == grantor_key
         ]
         if grantor_key not in grantors or not members:
             raise FunderNotFoundError(f"No funder {grantor_key} with an outside source")
         found = await self._season_grouping(year)
-        keep_group = _keeps(body, found, members, _row_of(grantors[grantor_key], members, found, "outside").group)
-        writes: list[AidWrite] = []
-        updated: list[SourceRecord] = []
-        families_changed = False
-        for source in members:
-            before, changed, after = self._planned(year, source, body, found, keep_group=keep_group)
-            updated.append(after)
-            if changed:
-                families_changed = families_changed or "implied_program_families" in changed
-                writes.append(
-                    AidWrite(
-                        collection=AID_SOURCES,
-                        action="update",
-                        year=year,
-                        record_id=source.id,
-                        before=before,
-                        data=changed,
-                        log_action="funding_source",
-                    )
-                )
+        row = _row_of(grantors[grantor_key], members, found, "outside", meanings)
+        families = (
+            None if _keeps(body, found, row.descriptions, row.group) else self._target_families(year, body, found)
+        )
+        shown = {d.source_id: d for d in row.descriptions}
+        edits = [_line_edit(year, s, shown[s.id], families, body.incentive) for s in members]
+        writes = [e.write for e in edits if e.write is not None]
+        if any(meanings[s.description_key].side == "outside" for s in members):  # a never-aid one pays nothing
+            writes += await self._season_terms_writes(year, grantor_key, families, body.incentive)
         if writes:
-            writes.extend(await self._fund_terms_writes(year, grantor_key, updated, members))
             await self._development.commit(writes, actor=actor, reason=body.note or None)
-        return _row_of(grantors[grantor_key], updated, found, "outside", families_changed=families_changed)
+            payers = await self._development.payer_index()  # what the edit made of the fund's terms
+        updated = [e.after for e in edits]
+        return _row_of(
+            grantors[grantor_key],
+            updated,
+            found,
+            "outside",
+            _meanings(payers, updated, year),
+            families_changed=any(e.families_changed for e in edits),
+        )
 
     async def _native(
         self,
         season: Season,
-        sources: Sequence[SourceRecord],
+        payers: PayerIndex,
         *,
         as_of: date | None = None,
         register: Sequence[RegisterRow] | None = None,
@@ -914,13 +953,15 @@ class FinancialAidDevelopmentService:
     ) -> _Native:
         """One P column: `season` priced now, or (a dated column) `season` as of the end of `as_of` (3c-1's past
         read) with the live season's `register` cut to that day. `budget`: the Budget row's total. `borrowed`: the
-        newest approved season's rules, whose groups a season with no approved rules of its own follows (#53)."""
+        newest approved season's rules, whose groups a season with no approved rules of its own follows (#53). `payers`:
+        who pays each line, whose fund's label for the season is its incentive fact (who-pays spec §5)."""
         # Development's money is all money (the camp's awards plus every live outside grant line) on campers who
         # attended (D29, ruled as built: R2b).
         document = season.rules.document if season.rules is not None else borrowed
         records = await self._development.attendances(season.year)
         grouping_ = grouping(document, season.sessions.values())
         attended = attendance(records, grouping_, as_of=as_of)
+        lines = season.register if register is None else register
         kinds = {g.key: g.kind for g in grouping_.groups}
         summer_people = {a.person_cm_id for a in attended if kinds.get(a.group) == "summer"}
         family_households = {a.household_cm_id for a in attended if kinds.get(a.group) == "families"}
@@ -939,7 +980,7 @@ class FinancialAidDevelopmentService:
             requests=reported_requests(
                 report_requests(season, received={}, corrections=corrections, document=document), grouping_
             ),
-            grants=grant_money(season.register if register is None else register, grouping_, as_of=as_of),
+            grants=grant_money(lines, grouping_, as_of=as_of),
             attendance=attended,
             persons={
                 p.person_cm_id: Person(
@@ -954,14 +995,17 @@ class FinancialAidDevelopmentService:
                 if g.kind == "families"
             },
             family_of=await self._development.family_keys(season.year),
-            incentive_sources=frozenset(s.description_key for s in sources if s.incentive),
+            # D88's incentive fact: the label of the fund paying the line in this season (its terms for the season).
+            incentive_sources=frozenset(
+                key for key in {row.source_key for row in lines} if payers.meaning(key, season.year).incentive
+            ),
         )
         built = development_column(inputs)
         if budget is not None:  # the Budget row: this camp's first approved budget total (D96)
             built = replace(built, budget=budget)
         return _Native(built, grouping_, attended)
 
-    async def _sheet_ages(self, year: int, sources: Sequence[SourceRecord] = ()) -> dict[str, int] | None:
+    async def _sheet_ages(self, year: int, payers: PayerIndex) -> dict[str, int] | None:
         """An as-reported season's summer recipients by age, from that season's Campership sheet; None until it is
         loaded."""
         # RULED (owner 2026-10-16, CS-AGES25): "don't auto count all summer kids in a family if one kid in the family
@@ -978,17 +1022,18 @@ class FinancialAidDevelopmentService:
         # camper enters the age lines only when certain (bunking.financial_aid.reports.recipients._certain_camper),
         # never fanned out to siblings, and only from a summer, Quest or teen source or program: a Family Camp,
         # B*Mitzvah or weekend grant adds nobody, even posted to a summer camper. Past seasons' synced aid_requests
-        # are never read here (FIRST_REQUEST_SEASON).
-        summer_sources = {s.description_key for s in sources if SUMMER_AID_FAMILIES & set(s.implied_program_families)}
+        # are never read here (FIRST_REQUEST_SEASON). A source is a summer one when the fund paying it pays for summer,
+        # Quest or teen that season (its terms' program families, who-pays spec §5).
         outside = [
             OutsideCredit(
                 household_cm_id=c.household_cm_id,
                 person_cm_id=c.person_cm_id,
                 attributed_person_cm_id=c.attributed_person_cm_id,
                 attribution_level=c.attribution_level,
-                summer_source=c.source_key in summer_sources or c.program_family in SUMMER_AID_FAMILIES,
+                summer_source=bool(SUMMER_AID_FAMILIES & payers.meaning(c.source_key, year).program_families)
+                or c.program_family in SUMMER_AID_FAMILIES,
             )
-            for c in await self._development.outside_credits(year)
+            for c in await self._development.outside_credits(year, payers)
         ]
         stays = [
             r for r in await self._development.attendances(year) if r.status_id == 2 and r.session_type in SUMMER_TYPES
@@ -1030,7 +1075,13 @@ class FinancialAidDevelopmentService:
                 raise ReportsRefusedError(
                     f"{column.season} is not shown on the {year} report (this season and the last)"
                 )
-        sources = await self._development.sources()
+        # One read scope for the page (aid_build_reads; it writes nothing): the names, the funds and the who-pays
+        # index share one read of each table, and the index is read once for every season, column and row.
+        with build_scoped_reads():
+            return await self._report(year, column, today)
+
+    async def _report(self, year: int, column: DatedColumn | None, today: date) -> DevelopmentResponse:
+        sources, payers = await asyncio.gather(self._development.sources(), self._development.payer_index())
         natives: dict[int, DevelopmentColumn] = {}
         dated: dict[tuple[int, date], DevelopmentColumn] = {}
         latest: Grouping | None = None
@@ -1050,7 +1101,7 @@ class FinancialAidDevelopmentService:
             if season_year == year and season.rules is None:
                 borrowed = await self._groups_from(year)
             document = borrowed[1] if borrowed is not None and season_year == year else None
-            native = await self._native(season, sources, budget=budget, borrowed=document)
+            native = await self._native(season, payers, budget=budget, borrowed=document)
             natives[season_year], latest = native.column, native.grouping
             if column is not None and column.season == season_year:
                 past = await self._decisions.past_season(season_year, column.as_of, "campminder")
@@ -1058,7 +1109,7 @@ class FinancialAidDevelopmentService:
                 passed = budget if _budget_passed_by(first, column.as_of) else None
                 dated[(season_year, column.as_of)] = (
                     await self._native(
-                        past, sources, as_of=column.as_of, register=season.register, budget=passed, borrowed=document
+                        past, payers, as_of=column.as_of, register=season.register, budget=passed, borrowed=document
                     )
                 ).column
         reported = [
@@ -1076,7 +1127,7 @@ class FinancialAidDevelopmentService:
             latest = grouping(own or (borrowed[1] if borrowed is not None else None), season.sessions.values())
         columns = _columns(typed, natives, today, dated, budgets, report_year=year)
         ages = {
-            season: await self._sheet_ages(season, sources)
+            season: await self._sheet_ages(season, payers)
             for season in sorted({c.season for c, _ in columns if c.basis == "r"} - set(natives))
         }
         not_built = [NotBuiltOut(figure=k, reason=v) for k, v in NOT_BUILT.items()]
@@ -1100,7 +1151,7 @@ class FinancialAidDevelopmentService:
             columns=[_name_blank_lines(c, index, rows) if c.not_rebuilt else c for index, (c, _) in enumerate(columns)],
             rows=rows,
             sources=_sources(
-                natives.get(year), latest, sources, {g.key: g for g in await self._development.grantors()}
+                natives.get(year), latest, sources, {g.key: g for g in await self._development.grantors()}, payers, year
             ),
             not_built=not_built,
         )
@@ -1362,36 +1413,75 @@ def _zip_table(table: ZipTable) -> ZipTableOut:
     return ZipTableOut(rows=[row(r) for r in table.rows], total=row(table.total), zips=table.zips)
 
 
-_FUNDER_TYPES: Final[Mapping[str, Literal["outside", "incentive", "camp", "unknown"]]] = {
+def _stamped_side(source: SourceRecord) -> Side:
+    """The section a description's OLD stamped funder_type listed it in: outside (or the old incentive type), the
+    camp's own, else unclassified."""
+    if source.funder_type in GRANT_FUNDER_TYPES:
+        return "outside"
+    return "camp" if source.funder_type == "camp" else "undecided"
+
+
+def _listed_side(source: SourceRecord, meaning: LineMeaning) -> Side:
+    """Where Funding sources lists a description, and whether it saves: who pays it in the season. One decided never
+    aid has no fund to list it under, so it is listed, shown and saved exactly as before, by its stamped type
+    (coordinator ruling on who-pays PR 2: no list staff see changes, and staff re-decide a never-aid line on this
+    screen until PR 3's tab ships). Its lines count nowhere either way (`counted_source_lines`)."""
+    return _stamped_side(source) if meaning.side == "not_aid" else meaning.side
+
+
+# FundingSourceOut.funder_type, from the side who pays the description (who-pays spec §5's table): the old type's words.
+# "incentive" is gone (§8): a fund carrying the incentive label is an outside fund.
+_FUNDER_WORD: Final[Mapping[Side, Literal["outside", "camp", "unknown"]]] = {
+    "outside": "outside",
+    "camp": "camp",
+    "undecided": "unknown",
+    "not_aid": "unknown",
+}
+# A never-aid description's funder_type as before: its stamped type's word.
+_STAMPED_WORD: Final[Mapping[str, Literal["outside", "incentive", "camp"]]] = {
     "outside": "outside",
     "incentive": "incentive",
     "camp": "camp",
 }
 
 
+def _row_fund(source: SourceRecord, meaning: LineMeaning) -> str:
+    """The fund whose row lists a description: the payer, when an outside fund pays it; a never-aid description's
+    stamped grantor, as before (`_listed_side`); "" for none. A funder save's members are its row's (`save_funder`)."""
+    return source.grantor_key if meaning.side == "not_aid" else meaning.grantor_key
+
+
 def _funding_source(
     source: SourceRecord,
     found: Grouping,
+    meaning: LineMeaning,
     *,
     families_changed: bool = False,
     counted: tuple[int, Decimal] | None = None,
     last: SourceChangeOut | None = None,
 ) -> FundingSourceOut:
-    pools = {found.by_family[f] for f in source.implied_program_families if f in found.by_family}
+    """One description as Funding sources shows it in a season: what it is, by who pays it and that fund's terms for
+    the season (who-pays spec §5): the side, the incentive label, the program families and so the group. One decided
+    never aid shows its own old fields, as before (`_listed_side`)."""
+    before = meaning.side == "not_aid"
+    families = sorted(source.implied_program_families if before else meaning.program_families)
+    pools = {found.by_family[f] for f in families if f in found.by_family}
     labels = {g.key: g.label for g in found.groups}
     group = next(iter(pools)) if len(pools) == 1 else None
+    editable = _listed_side(source, meaning) == "outside"
     return FundingSourceOut(
         source_id=source.id,
         description_key=source.description_key,
         name=source.source_name,
-        funder_type=_FUNDER_TYPES.get(source.funder_type, "unknown"),
-        editable=source.funder_type in GRANT_FUNDER_TYPES,
+        funder_type=_STAMPED_WORD.get(source.funder_type, "unknown") if before else _FUNDER_WORD[meaning.side],
+        editable=editable,
         families_changed=families_changed,
-        incentive=source.incentive,
+        incentive=source.incentive if before else meaning.incentive,
         group=group,
         group_label=labels.get(group, group) if group is not None else ("several groups" if pools else ""),
-        needs_group=needs_group(source),  # the ledger's rule (D100): outside or incentive with no group, never camp's
-        families=list(source.implied_program_families),
+        # the ledger's rule (D100): an outside fund with no group, never camp's; as before for a never-aid description
+        needs_group=(editable and not families) if before else meaning.needs_group,
+        families=families,
         lines=counted[0] if counted is not None else None,
         amount=money(counted[1]) if counted is not None else None,
         last_change=last,
@@ -1406,6 +1496,7 @@ def _row_of(
     members: Sequence[SourceRecord],
     found: Grouping,
     section: RowSection,
+    meanings: Mapping[str, LineMeaning],
     *,
     families_changed: bool = False,
     counted: Mapping[str, tuple[int, Decimal]] | None = None,
@@ -1417,6 +1508,7 @@ def _row_of(
         _funding_source(
             s,
             found,
+            meanings[s.description_key],
             counted=None if tallies is None else tallies[i],
             last=None if changed is None else changed.get(s.id),
         )
@@ -1450,25 +1542,28 @@ def funder_rows(
     grantors: Mapping[str, GrantorRecord],
     found: Grouping,
     section: RowSection,
+    meanings: Mapping[str, LineMeaning],
     *,
     counted: Mapping[str, tuple[int, Decimal]] | None = None,
     changed: Mapping[str, SourceChangeOut] | None = None,
 ) -> list[FundingSourceRowOut]:
-    """D159: one row per funder where the grantor directory groups descriptions (a retired grantor still names its
-    row, for history), else one row per description; by name. Funding sources and Development's money by source both
-    group through this one helper."""
+    """D159: one row per outside fund that pays descriptions (who pays them in the season, `meanings` by description
+    key; a retired fund still names its row, for history), else one row per description; by name. Only an outside
+    fund groups: the camp's own descriptions and the undecided ones stay a row each. Funding sources and
+    Development's money by source both group through this one helper."""
     by_funder: dict[str, list[SourceRecord]] = defaultdict(list)
     singles: list[SourceRecord] = []
     for source in sources:
-        if source.grantor_key and source.grantor_key in grantors:
-            by_funder[source.grantor_key].append(source)
+        fund = _row_fund(source, meanings[source.description_key])
+        if fund and fund in grantors:
+            by_funder[fund].append(source)
         else:
             singles.append(source)
     rows = [
-        _row_of(grantors[key], members, found, section, counted=counted, changed=changed)
+        _row_of(grantors[key], members, found, section, meanings, counted=counted, changed=changed)
         for key, members in by_funder.items()
     ]
-    rows += [_row_of(None, [source], found, section, counted=counted, changed=changed) for source in singles]
+    rows += [_row_of(None, [source], found, section, meanings, counted=counted, changed=changed) for source in singles]
     return sorted(rows, key=lambda r: (r.name.lower(), r.grantor_key, r.descriptions[0].source_id))
 
 
@@ -1477,18 +1572,26 @@ def _sources(
     grouping_: Grouping,
     sources: Sequence[SourceRecord],
     grantors: Mapping[str, GrantorRecord],
+    payers: PayerIndex,
+    year: int,
 ) -> list[DevelopmentSourceOut]:
-    """Money by source (D88), one line per funder where the grantor directory groups descriptions, else one per
-    description (owner item 52): the same grouping Funding sources shows, through `funder_rows`. A funder's incentive
-    and need-based money stay on separate lines (D88's three facts); an unclassified source is its own line (N3)."""
+    """Money by source (D88), one line per fund where an outside fund pays descriptions, else one per description
+    (owner item 52): the same grouping Funding sources shows, through `funder_rows`. A line's incentive fact is its
+    fund's label in the column's season (who-pays spec §5), so a fund's money is one line in a season; incentive and
+    need-based money still never share a line (D88's three facts). An undecided source is its own line (N3)."""
     if column is None:
         return []
     labels = {g.key: g.label for g in grouping_.groups}
     by_key = {s.description_key: s for s in sources}
+    meanings = _meanings(payers, sources, year)
     funder_of = {
         d.description_key: row
         for row in funder_rows(
-            [s for s in sources if s.funder_type in GRANT_FUNDER_TYPES], grantors, grouping_, "outside"
+            [s for s in sources if meanings[s.description_key].side == "outside"],
+            grantors,
+            grouping_,
+            "outside",
+            meanings,
         )
         if row.kind == "funder"
         for d in row.descriptions
@@ -1499,7 +1602,7 @@ def _sources(
         source = by_key.get(line.source_key)
         camp = line.source_key == CAMP_SOURCE
         funder = funder_of.get(line.source_key)
-        incentive = bool(source is not None and source.incentive)
+        incentive = payers.meaning(line.source_key, year).incentive
         source_key = f"funder:{funder.grantor_key}" if funder is not None else line.source_key
         key = (source_key, line.group, incentive)
         totals[key] = totals.get(key, ZERO) + line.amount  # summed exactly, rounded once
@@ -1523,3 +1626,8 @@ def _sources(
             awards=line.awards,
         )
     return [out.model_copy(update={"amount": money(totals[key])}) for key, out in merged.items()]
+
+
+def _meanings(payers: PayerIndex, sources: Iterable[SourceRecord], year: int) -> dict[str, LineMeaning]:
+    """What each description means in `year` (who-pays spec §5): who pays it, and that fund's terms for the season."""
+    return {s.description_key: payers.meaning(s.description_key, year) for s in sources}

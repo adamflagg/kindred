@@ -106,14 +106,16 @@ def test_a_blank_family_sends_a_blank_label() -> None:
 def test_the_ledger_services_builders_send_the_label() -> None:
     """The Sources registry row and the posting line (the Ledger's lines) carry the words, not just the key."""
     from api.services.financial_aid_ledger_service import posting_line, source_row
+    from tests.unit.api.services.decisions_fakes import who_pays_index
     from tests.unit.api.services.test_financial_aid_ledger_service import _posting
     from tests.unit.api.services.test_financial_aid_sources_read import _source
 
-    row = source_row(_source("regional grant", "src000000000001"))
+    meaning = who_pays_index({}).meaning("regional grant", 2027)
+    row = source_row(_source("regional grant", "src000000000001"), meaning)
     assert (row.source_family, row.source_family_label) == ("other_outside", "Other outside grants")
-    line = posting_line(_posting(1, 1000001, -100.0), {})
+    line = posting_line(_posting(1, 1000001, -100.0), {}, meaning)
     assert (line.source_family, line.source_family_label) == ("camp_fa", "Camp financial aid")
-    blank = posting_line(_posting(2, 1000001, -100.0, source_family=""), {})
+    blank = posting_line(_posting(2, 1000001, -100.0, source_family=""), {}, meaning)
     assert (blank.source_family, blank.source_family_label) == ("unclassified", "Not yet classified")
 
 
@@ -121,8 +123,9 @@ def test_a_grant_line_with_a_blank_family_reads_not_yet_classified() -> None:
     """A CampMinder grant line whose posting has no family reads "Not yet classified", as the posting line
     and the money ledger do for the same posting; only a commitment row sends a blank family."""
     from api.services.financial_aid_grants_service import _line
+    from bunking.financial_aid.payer import PayerIndex
     from tests.unit.api.services.test_financial_aid_grants_service import _posting as _grant_posting
 
-    line = _line(_grant_posting(9001, 500.0, source_family=""))
+    line = _line(_grant_posting(9001, 500.0, source_family=""), PayerIndex({}, {}, {}), 2031)
     assert line.source_family == "unclassified"
     assert source_family_label(line.source_family) == "Not yet classified"

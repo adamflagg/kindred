@@ -28,7 +28,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Collection, Iterable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from decimal import ROUND_FLOOR, Decimal
 from typing import TYPE_CHECKING, Any, Final, Literal, get_args
@@ -60,6 +60,7 @@ from api.services.financial_aid_reconciliation import (
 )
 from bunking.financial_aid.decisions import PricedRequest
 from bunking.financial_aid.money import ZERO
+from bunking.financial_aid.payer import NOT_AID, UNDECIDED, Side
 
 if TYPE_CHECKING:  # annotations only: the repository imports this module, and must not import the service
     from api.services.financial_aid_decisions_service import Season
@@ -129,13 +130,17 @@ class LeftLine:
 
 @dataclass(frozen=True)
 class SourceRow:
-    """An aid_sources row as Reclassify checks it (D104) and To place names it."""
+    """An aid_sources row as Reclassify checks it (D104) and To place names it: its description, and who pays its
+    lines this season by the who-pays rule (spec §5: a fund's side, ``not_aid`` or ``undecided``)."""
 
     description_key: str
     description: str
-    classified: bool
-    counts_as_aid: bool
-    funder_type: str
+    side: Side
+
+    @property
+    def counts_as_aid(self) -> bool:
+        """Decided, and not Not aid: a camp-side or an outside fund pays it (Reclassify's target, spec §7)."""
+        return self.side in ("camp", "outside")
 
 
 @dataclass(frozen=True)
@@ -503,16 +508,17 @@ class SinceCorrection:
 
 @dataclass(frozen=True)
 class Synced:
-    """A CampMinder-synced record created or changed after the floor, at the later of its created and
-    updated: attendees, persons, person_custom_values (equity fields only), camp_sessions, aid_sources,
-    aid_grantors."""
+    """A record created or changed after the floor. A CampMinder-synced one at the later of its created and updated:
+    attendees, persons, person_custom_values (equity fields only), camp_sessions. Who pays (who-pays spec §5): an
+    aid_sources row at its decided_at (when its payer last changed), and a fund's aid_fund_terms row the season reads
+    at its changed_at (when its side, pays-last or program families last changed)."""
 
     collection: str
     at: datetime
     person_cm_id: int = 0
     household_cm_id: int = 0
     session_cm_id: int = 0
-    key: str = ""  # aid_sources: the description key; aid_grantors: the grantor key
+    key: str = ""  # aid_sources: the description key; aid_fund_terms: the fund key
 
 
 @dataclass(frozen=True)
@@ -526,6 +532,63 @@ class GrantLineRow:
     source_key: str
     created: datetime | None
     updated: datetime | None
+
+
+@dataclass(frozen=True)
+class SeasonLine:
+    """An aid_postings row of the season, whatever its payer and whenever it was last touched, with who pays its
+    description now (aid_sources.payer: a fund's key, ``not_aid`` or ``""`` undecided), on which side, and whether
+    that fund gives by request. D16b reads a family's every line through it: a grant that stops being outside money
+    after the posting day drops out of today's register, and a not-aid line stays synced (who-pays spec §5), so
+    neither the register nor a removal names it. Built by the season from the rows its camp lines are picked from
+    (fetch_season_lines), so it costs no read of its own and is as fresh as the cached season."""
+
+    transaction_cm_id: int
+    household_cm_id: int
+    person_cm_id: int
+    attributed_person_cm_id: int
+    description_key: str
+    payer: str
+    side: Side
+    by_request: bool
+
+
+@dataclass(frozen=True)
+class SeasonLines:
+    """The season's lines indexed once per season build: by household, and by every person a line is on (posted,
+    attributed, or a part of a split), each in the season's line order. A tick looks its family up; it never scans
+    the season's every line."""
+
+    by_household: Mapping[int, tuple[SeasonLine, ...]] = field(default_factory=dict)
+    by_person: Mapping[int, tuple[SeasonLine, ...]] = field(default_factory=dict)
+
+    def of(self, households: Iterable[int], people: Iterable[int]) -> list[SeasonLine]:
+        """The lines on any of `households` or `people`, each once, in the season's order."""
+        found = {
+            id(line): line
+            for line in (
+                *(line for h in households for line in self.by_household.get(h, ())),
+                *(line for p in people for line in self.by_person.get(p, ())),
+            )
+        }
+        return list(found.values())
+
+
+def season_line_index(lines: Iterable[SeasonLine], splits: Mapping[int, tuple[SplitPart, ...]]) -> SeasonLines:
+    """Index the season's lines by household and by person, once (the season build calls it)."""
+    by_household: dict[int, list[SeasonLine]] = defaultdict(list)
+    by_person: dict[int, list[SeasonLine]] = defaultdict(list)
+    for line in lines:
+        by_household[line.household_cm_id].append(line)
+        persons = {line.person_cm_id, line.attributed_person_cm_id}
+        # A line split to one of the people counts, as the camp lines' match does (fix round 1, M5).
+        persons |= {part.person_cm_id for part in splits.get(line.transaction_cm_id, ())}
+        for person in sorted(persons - {0}):
+            by_person[person].append(line)
+    return SeasonLines(
+        {h: tuple(found) for h, found in by_household.items()},
+        {p: tuple(found) for p, found in by_person.items()},
+    )
 
 
 @dataclass(frozen=True)
@@ -737,6 +800,20 @@ def _grant_moments(
         or any(p.person_cm_id in people for p in season.splits.get(line.transaction_cm_id, ()))
     }
     keys = {link.family_key for link in since.records.links if link.household_cm_id in households}
+    # Every family line of the season, whatever its register membership or touched time (scan fix 1, #3436): a grant
+    # ruled not aid, undecided again or moved to the camp side after the posting day has left today's register and
+    # stays synced, so only its description's decided_at and its fund's season terms' changed_at can say it moved.
+    # Looked up in the cached season's index (fix round 1, I2/I3): no postings read, no scan of the season's lines.
+    # A line the camp's own fund pays by request (own aid) brings neither moment (fix round 1, I4): the bug is a line
+    # LEAVING outside money, and camp aid never prices a request (D81/D146), so its description's decided_at and its
+    # fund's changed_at would flag camp-aid families for nothing. Accepted residual: a line moved from an outside fund
+    # onto the camp's own after posting is caught only once the next sync re-touches its posting (the touched lines'
+    # path, grant_lines).
+    family_lines = [
+        line for line in season.season_lines.of(households, people) if not (line.side == "camp" and line.by_request)
+    ]
+    sources |= {line.description_key for line in family_lines if line.description_key}
+    funds = grantors | {line.payer for line in family_lines if line.payer not in (NOT_AID, UNDECIDED)}
     moments: list[datetime] = []
     synced_at = {g.transaction_cm_id: g.created for g in since.records.grant_lines if g.created is not None}
     for grant in rows:  # CampMinder's own dates (the campminder axis): posted or reversed after the posting day
@@ -764,13 +841,13 @@ def _grant_moments(
         for link in since.records.links
         if link.at is not None and link.at > cut and (link.household_cm_id in households or link.family_key in keys)
     )
-    moments.extend(  # a description or a grantor (read from its own record: the directory spans seasons)
+    moments.extend(  # who pays a description was decided, or its fund's terms this season changed (who-pays §5)
         synced.at
         for synced in since.records.synced
         if synced.at > cut
         and (
             (synced.collection == "aid_sources" and synced.key in sources)
-            or (synced.collection == "aid_grantors" and synced.key in grantors)
+            or (synced.collection == "aid_fund_terms" and synced.key in funds)
         )
     )
     return moments

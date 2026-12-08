@@ -20,6 +20,7 @@ from api.services.financial_aid_ledger_service import (
     normalize_aid_label,
     program_bucket,
 )
+from tests.unit.api.services.decisions_fakes import FUND_A, FUND_B, OWN_AID, who_pays_tables
 
 CAMP = "example camp financial assistance"
 GRANT = "regional grant - north"
@@ -67,9 +68,28 @@ def _grant(txn: int, household: int, amount: float, **kw: Any) -> SimpleNamespac
 
 
 def _source(
-    key: str, family: str, *, budget: bool, classified_by: str = "config_file", aid: bool = True, description: str = ""
+    key: str,
+    family: str,
+    *,
+    budget: bool,
+    classified_by: str = "config_file",
+    aid: bool = True,
+    description: str = "",
+    payer: str | None = None,
 ) -> SimpleNamespace:
+    """An aid_sources row; its payer is what the who-pays backfill made of its old fields unless a test names one."""
+    if payer is None:
+        payer = (
+            ""
+            if classified_by == "unclassified"
+            else "not_aid"
+            if not aid
+            else OWN_AID
+            if family == "camp_fa"
+            else FUND_A
+        )
     return SimpleNamespace(
+        payer=payer,
         id=f"src-{family}",
         description_key=key,
         description=description or key.title(),
@@ -105,8 +125,41 @@ def _disposition(txn: int, flag: str, kind: str = "accepted_let_stand") -> Simpl
 _DEFAULTS: dict[str, Any] = {"fetch_session_ids": set(), "fetch_session_seasons": {}}
 
 
-def _repo(**values: Any) -> MagicMock:
+# Who pays this file's descriptions: the camp's own fund, and an outside fund for the grant and the reclassification target.
+_PAYERS: dict[str, str] = {
+    CAMP: OWN_AID,
+    GRANT: FUND_A,
+    OUTSIDE: FUND_A,
+    "refer a friend": "not_aid",  # NOT_AID below: decided never aid
+    "new description": "",  # UNDECIDED below: nobody has decided
+}
+
+
+def _repo(*, payers: dict[str, str] | None = None, **values: Any) -> MagicMock:
+    """The repository double. aid_sources holds the test's own source rows and, for every other description `payers`
+    or _PAYERS names, a bare row with its payer; the funds and their terms are who_pays_tables'. `payers` is read at
+    each aid_sources read, so a test that changes it sees the next read move with no sync."""
     repo = MagicMock()
+    chosen = payers if payers is not None else {}
+    given = list(values.get("fetch_sources", []))
+
+    async def sources() -> list[Any]:
+        own = {str(s.description_key) for s in given}
+        named = {**_PAYERS, **chosen}
+        # Bare payer rows, with no description: only who pays them, never a description data quality could match.
+        rows = [
+            SimpleNamespace(**{**vars(r), "description": ""})
+            for r in who_pays_tables(named)["aid_sources"]
+            if r.description_key not in own
+        ]
+        return [
+            *(SimpleNamespace(**{**vars(s), "payer": chosen.get(str(s.description_key), s.payer)}) for s in given),
+            *rows,
+        ]
+
+    tables = who_pays_tables({})
+    repo.fetch_grantors = AsyncMock(return_value=tables["aid_grantors"])
+    repo.fetch_fund_terms = AsyncMock(return_value=tables["aid_fund_terms"])
     for name in (
         "fetch_postings",
         "fetch_sources",
@@ -123,8 +176,10 @@ def _repo(**values: Any) -> MagicMock:
         "fetch_session_seasons",
         "fetch_off_season_session_rows",
         "fetch_aid_like_outside",
+        "fetch_source_changes",
     ):
         setattr(repo, name, AsyncMock(return_value=values.get(name, _DEFAULTS.get(name, []))))
+    repo.fetch_sources = AsyncMock(side_effect=sources)
     return repo
 
 
@@ -662,3 +717,174 @@ async def test_the_household_level_share_equals_the_program_tables_household_lev
     assert household_share.amount == table_row.camp_aid == 300.0
     placed = next(lvl for lvl in got.camp_aid_levels if lvl.group == "placed")
     assert placed.amount == 700.0 + 450.0
+
+
+# --- who pays (who-pays spec §5, §7, §8): the summary, net totals and data quality read the rule -------------------
+
+NOT_AID = "refer a friend"  # a description decided as never aid
+UNDECIDED = "new description"  # one nobody has decided
+
+
+def _stamped_camp(txn: int, household: int, amount: float, key: str, **kw: Any) -> SimpleNamespace:
+    """A line the sync stamped as the camp's own aid counting toward the budget, whatever who pays it says."""
+    return _posting(txn, household, amount, source_key=key, effective_source_key=key, **kw)
+
+
+@pytest.mark.asyncio
+async def test_not_aid_and_undecided_lines_are_in_no_total() -> None:
+    """Since the sync syncs every primary-category line whatever its payer, a line decided never aid arrives stamped as
+    camp aid that counts toward the budget. It is in no figure: not the total, a cell, a level, the who-paid split or a
+    net total (such lines were never in the Ledger before). An undecided line is in no counted total either: not camp
+    aid, not outside grants, not the budget; it is listed in the unclassified column, as it always was."""
+    plain = await FinancialAidLedgerService(_repo(fetch_postings=_five_postings())).summary(2026)
+    postings = [
+        *_five_postings(),
+        _stamped_camp(9008, 500, -999.0, NOT_AID),
+        _stamped_camp(9009, 600, -10.0, UNDECIDED),
+    ]
+    service = FinancialAidLedgerService(_repo(fetch_postings=postings))
+    got = await service.summary(2026)
+    assert (got.total_aid, got.counts_toward_budget) == (plain.total_aid + 10.0, plain.counts_toward_budget)
+    assert (got.camp_aid, got.outside_grants, got.unclassified) == (
+        plain.camp_aid,
+        plain.outside_grants,
+        plain.unclassified + 10.0,
+    )
+    assert got.by_level == {**plain.by_level, "session": plain.by_level["session"] + 10.0}
+    assert 999.0 not in {c.amount for c in got.cells}
+    assert sum(c.amount for c in got.fund_cells if c.fund_key) == plain.camp_aid + plain.outside_grants
+    assert sum(c.amount for c in got.fund_cells if not c.fund_key) == got.unclassified
+    nets = await service.net_totals(2026)
+    assert NOT_AID not in {r.effective_source_key for r in nets.rows}
+    assert nets.total_aid == got.total_aid
+    undecided = next(r for r in nets.rows if r.effective_source_key == UNDECIDED)
+    assert (undecided.funder_type, undecided.counts_toward_budget, undecided.fund_key) == ("unknown", False, "")
+
+
+@pytest.mark.asyncio
+async def test_summary_counts_toward_budget_from_who_pays() -> None:
+    """What counts toward the budget is the camp side by the rule, never the sync's stamped flag: a line stamped
+    outside whose description the camp's own fund pays counts, and one stamped camp an outside fund pays doesn't."""
+    postings = [
+        _posting(9001, 100, -700.0),  # camp, as stamped
+        _grant(9002, 200, -300.0, source_key="camp moved", effective_source_key="camp moved"),
+        _posting(9003, 300, -50.0, source_key="grant moved", effective_source_key="grant moved"),
+    ]
+    payers = {"camp moved": OWN_AID, "grant moved": FUND_A}
+    got = await FinancialAidLedgerService(_repo(fetch_postings=postings, payers=payers)).summary(2026)
+    assert (got.counts_toward_budget, got.camp_aid, got.outside_grants) == (1000.0, 1000.0, 50.0)
+
+
+@pytest.mark.asyncio
+async def test_summary_cells_by_fund() -> None:
+    """The Ledger summary gains per-fund cells and the funds they name (who-pays spec §7); the old family cells stay,
+    unchanged, until the screen moves to funds (PR 3). An undecided line's cell has no fund."""
+    postings = [
+        *_five_postings(),
+        _grant(9006, 500, -10.0, source_key="valley grant", effective_source_key="valley grant"),
+    ]
+    got = await FinancialAidLedgerService(_repo(fetch_postings=postings, payers={"valley grant": FUND_B})).summary(2026)
+    assert [(f.key, f.name, f.side) for f in got.funds] == [
+        (OWN_AID, "Camp's own aid", "camp"),
+        (FUND_A, "Community Fund A", "outside"),
+        (FUND_B, "Community Fund B", "outside"),
+    ]
+    assert [(c.program, c.fund_key, c.amount, c.postings, c.households) for c in got.fund_cells] == [
+        ("ambiguous", OWN_AID, 300.0, 1, 1),
+        ("summer", FUND_A, 600.0, 1, 1),
+        ("summer", FUND_B, 10.0, 1, 1),
+        ("summer", OWN_AID, 700.0, 1, 1),
+        ("unattributed", "", 25.0, 1, 1),
+        ("unattributed", FUND_A, 50.0, 1, 1),
+    ]
+    assert [(c.program, c.source_family, c.amount) for c in got.cells] == [
+        ("ambiguous", "camp_fa", 300.0),
+        ("summer", "camp_fa", 700.0),
+        ("summer", "other_outside", 610.0),
+        ("unattributed", "other_outside", 50.0),
+        ("unattributed", "unclassified", 25.0),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_who_pays_change_moves_the_summary_without_a_sync() -> None:
+    """A who-pays decision shows on the next read with no sync (who-pays spec §5): no posting changes, only the
+    description's payer, and the budget moves by the grant's money."""
+    payers: dict[str, str] = {}
+    service = FinancialAidLedgerService(_repo(fetch_postings=_five_postings(), payers=payers))
+    before = await service.summary(2026)
+    payers[GRANT] = OWN_AID  # the grant's description is now the camp's own aid
+    after = await service.summary(2026)
+    assert after.counts_toward_budget == before.counts_toward_budget + 50.0
+    assert (after.camp_aid, after.outside_grants) == (before.camp_aid + 50.0, before.outside_grants - 50.0)
+    payers[GRANT] = "not_aid"  # and then never aid
+    assert (await service.summary(2026)).total_aid == before.total_aid - 50.0
+
+
+@pytest.mark.asyncio
+async def test_net_totals_read_who_pays_each_group() -> None:
+    postings = [
+        _posting(9001, 300, -400.0, attributed_person_cm_id=1005),
+        _grant(9003, 400, -100.0, attributed_person_cm_id=1005, funder_type="incentive"),
+    ]
+    got = await FinancialAidLedgerService(_repo(fetch_postings=postings)).net_totals(2026)
+    assert [(r.effective_source_key, r.fund_key, r.funder_type, r.counts_toward_budget) for r in got.rows] == [
+        (CAMP, OWN_AID, "camp", True),
+        (GRANT, FUND_A, "outside", False),  # the old incentive type is gone: an outside fund's grant (§8)
+    ]
+
+
+@pytest.mark.asyncio
+async def test_a_household_lists_no_line_decided_never_aid() -> None:
+    repo = _repo(
+        fetch_postings=[_posting(9001, 100, -500.0), _stamped_camp(9002, 100, -999.0, NOT_AID)],
+        fetch_dispositions=[],
+    )
+    got = await FinancialAidLedgerService(repo).household(2026, 100)
+    assert [p.transaction_cm_id for p in got.postings] == [9001]
+    assert got.total_aid == 500.0
+    assert (got.postings[0].funder_type, got.postings[0].counts_toward_budget) == ("camp", True)
+
+
+@pytest.mark.asyncio
+async def test_data_quality_raises_nothing_about_a_line_decided_never_aid() -> None:
+    """The sync flags a not-aid line like any other (positive_amount, a live line on a cancelled enrollment); data
+    quality surfaces none of it, and never lists it as unclassified. An undecided line's flags stay: they were always
+    raised, unclassified_source among them."""
+    repo = _repo(
+        fetch_postings=[
+            _stamped_camp(9001, 100, 50.0, NOT_AID, flags=["positive_amount", "live_aid_on_cancelled_enrollment"]),
+            _stamped_camp(9002, 100, -20.0, UNDECIDED, flags=["unclassified_source"]),
+            _posting(9003, 100, -100.0, attribution_level="none", program_family=""),
+        ],
+        fetch_sources=[_source(CAMP, "camp_fa", budget=True)],
+    )
+    got = await FinancialAidLedgerService(repo).data_quality(2026)
+    assert got.flag_counts == {"unclassified_source": 1}
+    assert [p.transaction_cm_id for p in got.flagged_postings] == [9002]
+    assert [u.source_key for u in got.unclassified_sources] == [UNDECIDED]
+    assert got.no_enrollment_postings == 1
+
+
+@pytest.mark.asyncio
+async def test_each_read_reads_the_who_pays_tables_once() -> None:
+    """The registry rows a read needs (descriptions, data quality's checks) and the who-pays index are folded from one
+    read of each table: aid_sources is read once per call, never once for the rule and again for the rows."""
+    repo = _repo(fetch_postings=_five_postings(), fetch_sources=[_source(CAMP, "camp_fa", budget=True)])
+    service = FinancialAidLedgerService(repo)
+    for read in (
+        service.unclassified_sources(2026),
+        service.needs_group_descriptions(2026),
+        service.data_quality(2026),
+        service.summary(2026),
+        service.net_totals(2026),
+    ):  # sources() too: test_financial_aid_sources_read
+        repo.fetch_sources.reset_mock()
+        repo.fetch_grantors.reset_mock()
+        repo.fetch_fund_terms.reset_mock()
+        await read
+        assert (
+            repo.fetch_sources.await_count,
+            repo.fetch_grantors.await_count,
+            repo.fetch_fund_terms.await_count,
+        ) == (1, 1, 1)

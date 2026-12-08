@@ -214,10 +214,13 @@ from api.services.financial_aid_share_split import grid_shares, payers
 from api.services.financial_aid_to_place import (
     SYNC_HISTORY,
     ChangedReason,
+    SeasonLine,
+    SeasonLines,
     SinceInputs,
     SinceRecords,
     on_placed_money,
     reads_person_fields,
+    season_line_index,
     withheld_why,
     withhold,
 )
@@ -394,6 +397,7 @@ class DecisionsStore(Protocol):
     async def fetch_camper_names(self, year: int, person_cm_ids: Collection[int]) -> dict[int, tuple[str, str]]: ...
     async def fetch_fa_contacts(self, year: int) -> list[FaContact]: ...
     async def fetch_camp_lines(self, year: int, *, recorded_times: bool = False) -> list[CampLine]: ...
+    async def fetch_season_lines(self, year: int) -> tuple[list[CampLine], list[SeasonLine]]: ...
     async def fetch_household_links(self, year: int) -> list[Any]: ...
     async def fetch_registered_attendees(self, year: int) -> list[AttendeeRow]: ...
     async def fetch_line_placements(self, year: int) -> dict[int, Placement]: ...
@@ -488,6 +492,11 @@ class Season:
     # SP11-rest: what the live ledger was built from, so To place can re-place a line and see where it lands.
     # Empty on a past read.
     camp_lines: tuple[CampLine, ...] = ()
+    # Scan fix r1 (I2/I3, #3436): every line of the season, slim, indexed by household and person, from the rows the
+    # camp lines are picked from (no read of its own). To place's changed-since check looks a family's lines up here.
+    # Fresh as the cached season: a who-pays decision goes through commit_aid_writes, which clears it. Empty on a past
+    # read.
+    season_lines: SeasonLines = field(default_factory=SeasonLines)
     placements: Mapping[int, Placement] = field(default_factory=dict)
     # Slice 1 part 2 (reads 5-6): each request's standing cost-override row (aid_application_corrections), dated by
     # the read's day on a past read.
@@ -1681,9 +1690,11 @@ class FinancialAidDecisionsService:
 
     async def _ledger_side(
         self, year: int
-    ) -> tuple[list[CampLine], dict[int, Placement], dict[int, tuple[SplitPart, ...]], datetime | None]:
+    ) -> tuple[
+        tuple[list[CampLine], list[SeasonLine]], dict[int, Placement], dict[int, tuple[SplitPart, ...]], datetime | None
+    ]:
         return await asyncio.gather(
-            self._store.fetch_camp_lines(year),
+            self._store.fetch_season_lines(year),
             self._store.fetch_line_placements(year),
             self._store.fetch_line_splits(year),
             self._store.fetch_last_ledger_sync(year),
@@ -1736,7 +1747,7 @@ class FinancialAidDecisionsService:
         (
             side,
             (sessions, shares, events, hold_events, register),
-            (camp_lines, placements, splits, synced_at),
+            ((camp_lines, season_lines), placements, splits, synced_at),
             cancel_events,
         ) = await asyncio.gather(
             self._request_side(year, names=names),
@@ -1859,6 +1870,7 @@ class FinancialAidDecisionsService:
             live_tiers=live_tiers,
             cost_only=cost_only,
             camp_lines=tuple(camp_lines),
+            season_lines=season_line_index(season_lines, splits),
             placements=placements,
             splits=splits,
             cost_overrides=cost_overrides,
@@ -2420,11 +2432,7 @@ class FinancialAidDecisionsService:
         # reaches the calculator but is still outside money below the line (D125).
         by_request = outside_grants_by_request(season.register)
         off = sum(
-            (
-                row.amount
-                for row in season.register
-                if counts_as_outside(row.counts, row.funder_type) and not row.requests
-            ),
+            (row.amount for row in season.register if counts_as_outside(row.counts, row.side) and not row.requests),
             ZERO,
         )
         document = season.rules.document if season.rules is not None else None

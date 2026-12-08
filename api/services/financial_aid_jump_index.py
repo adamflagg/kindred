@@ -3,7 +3,8 @@
 no server call per keystroke. financial_aid.view only: a summary-only user has no jump box (D65).
 
 Aid activity is any of: an aid application, a request, a payer share (the paying home finds the
-camper it pays for, D26's both directions), an aid posting live or reversed, or a grant commitment that
+camper it pays for, D26's both directions), an aid posting live or reversed that is in the Ledger (aid_lines:
+a line decided never aid is synced now, who-pays spec §5, but is no aid activity), or a grant commitment that
 isn't withdrawn (a withdrawn one is history, not a register row).
 Names follow the ledger and grants reads (household_display_name, person_display_name).
 """
@@ -19,7 +20,7 @@ from typing import Any, Protocol
 from api.constants.collections import AID_APPLICATIONS, AID_GRANTS, AID_PAYER_SHARES, AID_POSTINGS, AID_REQUESTS
 from api.schemas.financial_aid_surfaces import JumpIndexHousehold, JumpIndexPerson, JumpIndexResponse
 from api.services.financial_aid_intake_repository import read_fa_contacts
-from api.services.financial_aid_ledger_service import household_display_name, person_display_name
+from api.services.financial_aid_ledger_service import aid_lines, household_display_name, person_display_name
 from api.services.financial_aid_repository import FinancialAidRepository
 from api.services.financial_aid_requesters import FaContact, requester_resolver
 from api.services.lodging_repository import STABLE_SORT
@@ -49,13 +50,15 @@ class JumpIndexRepository(FinancialAidRepository):
         return await read_fa_contacts(self.pb, year)
 
     async def fetch_touches(self, year: int) -> list[Touch]:
-        """The season's aid activity, five reads at once, each with only the ids it needs."""
+        """The season's aid activity, five season reads at once, each with only the ids it needs, and who pays each
+        posting's description (the payer index's three small reads), so a not-aid line is no activity."""
         season = {"filter": f"year = {int(year)}", "sort": STABLE_SORT}
-        applications, requests, shares, postings, commitments = await asyncio.gather(
+        posting_fields = "household_cm_id,person_cm_id,attributed_person_cm_id,effective_source_key,source_key"
+        applications, requests, shares, postings, commitments, payers = await asyncio.gather(
             self._page(AID_APPLICATIONS, {**season, "fields": "household_cm_id"}),
             self._page(AID_REQUESTS, {**season, "fields": "id,household_cm_id,person_cm_id"}),
             self._page(AID_PAYER_SHARES, {**season, "fields": "request,household_cm_id"}),
-            self._page(AID_POSTINGS, {**season, "fields": "household_cm_id,person_cm_id,attributed_person_cm_id"}),
+            self._page(AID_POSTINGS, {**season, "fields": posting_fields}),
             self._page(
                 AID_GRANTS,
                 {
@@ -64,12 +67,13 @@ class JumpIndexRepository(FinancialAidRepository):
                     "fields": "household_cm_id,person_cm_id",
                 },
             ),
+            self.fetch_payer_index(),
         )
         person_of = {str(r.id): _int(r.person_cm_id) for r in requests}
         touches = [Touch(_int(a.household_cm_id), 0) for a in applications]
         touches += [Touch(_int(r.household_cm_id), _int(r.person_cm_id)) for r in requests]
         touches += [Touch(_int(s.household_cm_id), person_of.get(str(s.request), 0)) for s in shares]
-        for p in postings:
+        for p, _ in aid_lines(postings, payers, int(year)):
             people = {_int(p.person_cm_id), _int(p.attributed_person_cm_id)} - {0}
             touches += [Touch(_int(p.household_cm_id), person) for person in people or {0}]
         touches += [Touch(_int(c.household_cm_id), _int(c.person_cm_id)) for c in commitments]

@@ -6,13 +6,15 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
 from api.schemas.financial_aid import SourceChangeOut
 from api.services.financial_aid_ledger_service import FinancialAidLedgerService, needs_group, source_row, who_paid
 from api.services.financial_aid_repository import FinancialAidRepository
+from bunking.financial_aid.payer import Side
+from tests.unit.api.services.decisions_fakes import FUND_A, FUND_B, OWN_AID, who_pays_index, who_pays_tables
 
 
 def _source(
@@ -41,11 +43,41 @@ def _line(txn: int, key: str, amount: float, *, effective: str = "") -> SimpleNa
     return SimpleNamespace(transaction_cm_id=txn, source_key=key, effective_source_key=effective or key, amount=amount)
 
 
-def _repo(**values: Any) -> MagicMock:
+# Who pays each description these tests name: the camp's own fund, an outside fund with no program group (Community
+# Fund B, so it needs one) and one paying for summer (Community Fund A), unless a test names its own.
+_PAYERS: dict[str, str] = {
+    "camp fa": OWN_AID,
+    "regional grant": FUND_B,
+    "valley grant": FUND_B,
+    "summer grant": FUND_A,
+    "new aid line": "",
+}
+
+
+def _repo(*, payers: dict[str, str] | None = None, **values: Any) -> MagicMock:
+    """Each source row carries its payer (_PAYERS, or `payers`); the funds are the test's grantors and
+    who_pays_tables' funds, with their terms."""
+    named = {**_PAYERS, **(payers or {})}
+    tables = who_pays_tables({})
     repo = MagicMock()
-    for name in ("fetch_sources", "fetch_grantors", "fetch_source_changes", "fetch_postings"):
+    for name in ("fetch_source_changes", "fetch_postings"):
         setattr(repo, name, AsyncMock(return_value=values.get(name, [])))
+    repo.fetch_sources = AsyncMock(
+        return_value=[
+            SimpleNamespace(**{**vars(s), "payer": named.get(str(s.description_key), "")})
+            for s in values.get("fetch_sources", [])
+        ]
+    )
+    repo.fetch_grantors = AsyncMock(return_value=[*values.get("fetch_grantors", []), *tables["aid_grantors"]])
+    repo.fetch_fund_terms = AsyncMock(return_value=tables["aid_fund_terms"])
     return repo
+
+
+@pytest.fixture(autouse=True)
+def _current_season() -> Any:
+    """A list read with no season reads who pays as of the current one."""
+    with patch("api.services.financial_aid_ledger_service.current_season_year", AsyncMock(return_value=2027)) as found:
+        yield found
 
 
 # --- the row's own facts (every read and write echo) ------------------------------------------------------
@@ -67,17 +99,34 @@ def test_an_outside_source_with_no_program_family_needs_a_group(funder: str, fam
 
 
 @pytest.mark.parametrize(
-    ("funder", "paid"),
-    [("camp", "the camp"), ("outside", "another funder"), ("incentive", "another funder"), ("unknown", None)],
+    ("side", "paid"),
+    [("camp", "the camp"), ("outside", "another funder"), ("undecided", None), ("not_aid", None)],
 )
-def test_who_paid_is_the_camp_or_another_funder(funder: str, paid: str | None) -> None:
-    """D88's first fact (§5.7: who paid, the camp or another funder), in DevelopmentSourceOut.who_paid's words."""
-    assert who_paid(funder) == paid
+def test_who_paid_is_the_camp_or_another_funder(side: Side, paid: str | None) -> None:
+    """D88's first fact (§5.7: who paid, the camp or another funder), in DevelopmentSourceOut.who_paid's words: the
+    side who pays the description is on (who-pays spec §5)."""
+    assert who_paid(side) == paid
 
 
 def test_a_row_carries_its_own_facts() -> None:
-    row = source_row(_source("regional grant", "src000000000001"))
+    index = who_pays_index(_PAYERS)
+    row = source_row(_source("regional grant", "src000000000001"), index.meaning("regional grant", 2027))
     assert (row.needs_group, row.who_paid) == (True, "another funder")
+
+
+def test_who_paid_and_needs_a_group_are_read_from_who_pays_never_the_old_fields() -> None:
+    """Who-pays spec §5: a description's fund decides both. Stamped camp but paid by an outside fund with no group: another
+    funder's, and it needs a group. Stamped outside with no families of its own, but its fund pays for summer: it
+    needs none (the fund's group is the line's). Stamped outside, decided never aid: neither."""
+    index = who_pays_index({**_PAYERS, "moved": FUND_B, "grouped": FUND_A, "never": "not_aid"})
+    moved = source_row(_source("moved", "src000000000001", funder="camp"), index.meaning("moved", 2027))
+    grouped = source_row(_source("grouped", "src000000000002"), index.meaning("grouped", 2027))
+    never = source_row(_source("never", "src000000000003"), index.meaning("never", 2027))
+    assert [(r.who_paid, r.needs_group) for r in (moved, grouped, never)] == [
+        ("another funder", True),
+        ("another funder", False),
+        (None, False),
+    ]
 
 
 # --- Today's count (season-scoped) --------------------------------------------------------------------------
@@ -163,6 +212,12 @@ async def test_the_registry_with_its_season_lines_grantor_and_last_change() -> N
     )
     assert (out.sources[0].last_change, out.sources[2].last_change) == (None, None)  # never edited in the app
     repo.fetch_postings.assert_awaited_once_with(2027)
+    # The rows, the grantors' names and who pays are folded from one read of each table.
+    assert (repo.fetch_sources.await_count, repo.fetch_grantors.await_count, repo.fetch_fund_terms.await_count) == (
+        1,
+        1,
+        1,
+    )
 
 
 @pytest.mark.asyncio
@@ -191,8 +246,21 @@ async def test_the_last_change_read_asks_the_log_for_source_writes_of_every_seas
 
 def test_a_row_carries_its_incentive_flag_never_its_funder_type() -> None:
     """D88: "incentive" is a per-source flag; an incentive-flagged source stays funder type outside."""
-    assert source_row(_source("regional grant", "src000000000001", incentive=True)).incentive is True
-    assert source_row(_source("regional grant", "src000000000001", incentive=False)).incentive is False
+    meaning = who_pays_index(_PAYERS).meaning("regional grant", 2027)
+    assert source_row(_source("regional grant", "src000000000001", incentive=True), meaning).incentive is True
+    assert source_row(_source("regional grant", "src000000000001", incentive=False), meaning).incentive is False
+
+
+@pytest.mark.asyncio
+async def test_a_season_counts_no_line_decided_never_aid() -> None:
+    """A not-aid description's lines are synced now (who-pays spec §5) but are no aid: the list counts none."""
+    repo = _repo(
+        fetch_sources=[_source("refer a friend", "src000000000001", funder="camp", counts_as_aid=False)],
+        fetch_postings=[_line(9001, "refer a friend", -40.0)],
+        payers={"refer a friend": "not_aid"},
+    )
+    (row,) = (await FinancialAidLedgerService(repo).sources(2027)).sources
+    assert (row.lines, row.amount, row.who_paid) == (0, 0.0, None)
 
 
 @pytest.mark.asyncio

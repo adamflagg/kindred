@@ -27,10 +27,13 @@ from api.services.financial_aid_decisions_repository import (
 from api.services.financial_aid_decisions_service import FinancialAidDecisionsService
 from api.services.financial_aid_grants_register import Placement, RegisterRow
 from api.services.financial_aid_intake_types import UNKNOWN_EQUITY
-from api.services.financial_aid_reconciliation import confirmation
+from api.services.financial_aid_reconciliation import SplitPart, confirmation
+from api.services.financial_aid_to_place import SeasonLine
 from tests.unit.api.services.decisions_fakes import (
     ACTOR,
+    OWN_AID,
     T0,
+    WHO_PAYS,
     FakeDecisionsStore,
     FakeRules,
     approved,
@@ -41,8 +44,10 @@ from tests.unit.api.services.decisions_fakes import (
     seed_override,
     seed_request,
     share_row,
+    who_pays_tables,
 )
 from tests.unit.api.services.financial_aid_fakes import YEAR
+from tests.unit.api.services.pb_recording import RecordingPb
 from tests.unit.api.services.test_financial_aid_decisions_service import EMMA, LIAM, _posted, _service
 from tests.unit.api.services.test_financial_aid_reconciliation import POSTED_R1, R1
 
@@ -116,16 +121,134 @@ def test_only_an_override_naming_a_person_or_a_session_places_a_line() -> None:
     assert line_placement(staff) == Placement(9001, 1000012, 0, "summer")
 
 
+def _posting(txn: int, key: str, *, funder_type: str = "camp", effective: str | None = None) -> SimpleNamespace:
+    """An aid_postings row whose stamped funder_type is the sync's old copy, which no reader may trust: who pays it is
+    read from its description now (`effective`, a reclassification's target, else its own)."""
+    return SimpleNamespace(
+        transaction_cm_id=txn,
+        household_cm_id=1000001,
+        person_cm_id=0,
+        amount=-100,
+        post_date="2027-03-08 18:00:00.000Z",
+        is_reversed=False,
+        reversal_date="",
+        attributed_person_cm_id=0,
+        attributed_session_cm_id=0,
+        program_family="summer",
+        attribution_level="none",
+        source_key=key,
+        effective_source_key=key if effective is None else effective,
+        funder_type=funder_type,
+        source_family="camp_fa" if funder_type == "camp" else "other_outside",
+        counts_toward_budget=funder_type == "camp",
+        flags=["positive_amount"],
+        transaction_note="",
+        created="2027-03-09 06:00:00.000Z",
+        updated="2027-03-09 06:00:00.000Z",
+    )
+
+
+# Every line a primary aid category can carry since the sync syncs them whatever their payer, each STAMPED as camp aid
+# by the sync's old copy unless it says otherwise: only the camp side's are camp lines.
+_SEASON_POSTINGS = [
+    _posting(9001, "camp fa"),  # the camp's own aid
+    _posting(9002, "refer a friend"),  # decided never aid, still stamped camp
+    _posting(9003, "new description"),  # nobody has decided, still stamped camp
+    _posting(9004, "summer program grant", funder_type="outside", effective="camp fa"),  # reclassified onto camp aid
+    _posting(9005, "camp fa", effective="summer program grant"),  # reclassified onto an outside grant
+    _posting(9006, "a description with no source row"),
+    _posting(9007, "camp fa quest", effective=""),  # no effective key: its own description pays
+]
+
+
+def _who_pays_pb(postings: list[Any] = _SEASON_POSTINGS, payers: dict[str, str] | None = None) -> RecordingPb:
+    return RecordingPb({"aid_postings": list(postings), **who_pays_tables(payers)})
+
+
 @pytest.mark.asyncio
-async def test_camp_aid_lines_are_read_live_and_reversed_by_their_funder_type() -> None:
+async def test_camp_lines_are_the_camp_side() -> None:
+    """Who-pays spec §5/§7: the camp lines are the lines the camp's own fund pays, read by the rule over each line's
+    effective description, never by the sync's stamped funder_type. A line decided never aid, one nobody decided, and
+    one whose description has no source row are no camp line, whatever the stamp says."""
+    pb = _who_pays_pb()
+    lines = await FinancialAidDecisionsRepository(pb).fetch_camp_lines(YEAR)
+    assert [ln.transaction_cm_id for ln in lines] == [9001, 9004, 9007]
+    postings_filters = [f for c, f in pb.calls if c == "aid_postings"]
+    assert postings_filters == [f"year = {YEAR}"]  # one season load, every line, never filtered by a stamped copy
+
+
+@pytest.mark.asyncio
+async def test_the_season_keeps_every_line_slim_from_the_camp_lines_own_read() -> None:
+    """Scan fix r1 (I2, #3436): the season build already loads every line of the season to pick its camp lines; the
+    same rows give each line's slim record (who it is on, its description, who pays it and on which side), so To
+    place's changed-since check reads no postings of its own. One season load, every line, camp or not."""
+    pb = _who_pays_pb()
+    camp, lines = await FinancialAidDecisionsRepository(pb).fetch_season_lines(YEAR)
+    assert [ln.transaction_cm_id for ln in camp] == [9001, 9004, 9007]
+    assert lines == [
+        SeasonLine(9001, 1000001, 0, 0, "camp fa", OWN_AID, "camp", True),
+        SeasonLine(9002, 1000001, 0, 0, "refer a friend", "not_aid", "not_aid", False),
+        SeasonLine(9003, 1000001, 0, 0, "new description", "", "undecided", False),
+        SeasonLine(9004, 1000001, 0, 0, "camp fa", OWN_AID, "camp", True),
+        SeasonLine(9005, 1000001, 0, 0, "summer program grant", "community_fund_a", "outside", False),
+        SeasonLine(9006, 1000001, 0, 0, "a description with no source row", "", "undecided", False),
+        SeasonLine(9007, 1000001, 0, 0, "camp fa quest", OWN_AID, "camp", True),
+    ]
+    assert [f for c, f in pb.calls if c == "aid_postings"] == [f"year = {YEAR}"]
+
+
+@pytest.mark.asyncio
+async def test_the_season_indexes_its_lines_by_household_and_by_person_once() -> None:
+    """The cached season holds its lines indexed by household and by every person a line is on (posted, attributed,
+    or a split part), so a tick looks its family's lines up instead of scanning the season's."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    posted = SeasonLine(7001, 1000005, 1000011, 0, "regional grant", "not_aid", "not_aid", False)
+    attributed = SeasonLine(7002, 1000006, 0, 1000011, "regional grant", "not_aid", "not_aid", False)
+    split = SeasonLine(7003, 1000007, 0, 0, "regional grant", "not_aid", "not_aid", False)
+    store.season_lines = [posted, attributed, split]
+    store.splits[7003] = (SplitPart(1000012, 0, "summer", Decimal(100)),)
+    season = await _service(store).season(YEAR)
+    index = season.season_lines
+    assert index.by_household == {1000005: (posted,), 1000006: (attributed,), 1000007: (split,)}
+    assert index.by_person == {1000011: (posted, attributed), 1000012: (split,)}
+    assert store.camp_line_reads == [False]  # the camp lines still come from the one season read
+
+
+@pytest.mark.asyncio
+async def test_the_line_details_are_the_camp_sides_too() -> None:
+    pb = _who_pays_pb()
+    details = await FinancialAidDecisionsRepository(pb).fetch_line_details(YEAR)
+    assert sorted(details) == [9001, 9004, 9007]
+    assert "funder_type" not in " ".join(f for c, f in pb.calls if c == "aid_postings")
+
+
+@pytest.mark.asyncio
+async def test_a_who_pays_decision_moves_the_camp_lines_with_no_sync() -> None:
+    """The stamps stay as the last sync wrote them; deciding the undecided description is the camp's own aid makes its
+    line a camp line on the next read."""
+    before = await FinancialAidDecisionsRepository(_who_pays_pb()).fetch_camp_lines(YEAR)
+    decided = await FinancialAidDecisionsRepository(
+        _who_pays_pb(payers={**WHO_PAYS, "new description": OWN_AID})
+    ).fetch_camp_lines(YEAR)
+    assert 9003 not in {ln.transaction_cm_id for ln in before}
+    assert 9003 in {ln.transaction_cm_id for ln in decided}
+
+
+@pytest.mark.asyncio
+async def test_camp_lines_read_the_line_columns_they_need() -> None:
+    tables = who_pays_tables()
+    recorder = MagicMock(return_value=[])
     pb = MagicMock()
-    pb.collection.return_value.get_full_list.return_value = []
+    pb.collection.side_effect = lambda name: MagicMock(
+        get_full_list=recorder if name == "aid_postings" else MagicMock(return_value=tables.get(name, []))
+    )
     await FinancialAidDecisionsRepository(pb).fetch_camp_lines(YEAR)
-    pb.collection.assert_called_with("aid_postings")
-    query = pb.collection.return_value.get_full_list.call_args.kwargs["query_params"]
-    assert query["filter"] == f"year = {YEAR} && funder_type = 'camp'"
-    assert query["sort"] == "transaction_cm_id,id"
-    assert set(query["fields"].split(",")) == {
+    recorder.assert_called_once()
+    params = recorder.call_args.kwargs["query_params"]
+    assert params["filter"] == f"year = {YEAR}"
+    assert params["sort"] == "transaction_cm_id,id"
+    assert set(params["fields"].split(",")) == {
         "transaction_cm_id",
         "household_cm_id",
         "person_cm_id",
@@ -138,6 +261,7 @@ async def test_camp_aid_lines_are_read_live_and_reversed_by_their_funder_type() 
         "program_family",
         "attribution_level",  # the loader's person-level guard reads it; unread, the guard is inert
         "effective_source_key",
+        "source_key",  # who pays a line with no effective description is its own description's payer
     }
 
 
@@ -995,13 +1119,17 @@ def test_a_line_carries_when_kindred_recorded_and_last_wrote_it() -> None:
 
 @pytest.mark.asyncio
 async def test_the_repository_reads_recorded_times_only_when_asked() -> None:
+    tables = who_pays_tables()
+    recorder = MagicMock(return_value=[])
     pb = MagicMock()
-    pb.collection.return_value.get_full_list.return_value = []
+    pb.collection.side_effect = lambda name: MagicMock(
+        get_full_list=recorder if name == "aid_postings" else MagicMock(return_value=tables.get(name, []))
+    )
     repo = FinancialAidDecisionsRepository(pb)
     await repo.fetch_camp_lines(YEAR, recorded_times=True)
-    stamped = set(pb.collection.return_value.get_full_list.call_args.kwargs["query_params"]["fields"].split(","))
+    stamped = set(recorder.call_args.kwargs["query_params"]["fields"].split(","))
     await repo.fetch_camp_lines(YEAR)
-    plain = set(pb.collection.return_value.get_full_list.call_args.kwargs["query_params"]["fields"].split(","))
+    plain = set(recorder.call_args.kwargs["query_params"]["fields"].split(","))
     assert stamped - plain == {"created", "updated"}
 
 

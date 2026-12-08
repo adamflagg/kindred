@@ -23,6 +23,8 @@ from api.dependencies import aid_season_cache
 from api.services.aid_season_cache import on_aid_commit
 from api.services.financial_aid_decisions_repository import FinancialAidDecisionsRepository
 from api.services.financial_aid_decisions_service import FinancialAidDecisionsService
+from api.services.financial_aid_development_repository import DevelopmentRepository
+from api.services.financial_aid_development_service import FinancialAidDevelopmentService
 from api.services.financial_aid_grants_repository import GrantsRepository
 from api.services.financial_aid_grants_service import GrantsService
 from api.services.financial_aid_household_page import household_labels
@@ -37,6 +39,7 @@ from bunking.financial_aid.change_log import AidWrite
 from tests.unit.api.services.decisions_fakes import FakeRules, approved
 from tests.unit.api.services.financial_aid_fakes import SESSIONS, YEAR
 from tests.unit.api.services.pb_recording import HEAVY, RecordingPb
+from tests.unit.api.services.reports_fakes import FakeReportsStore
 
 COLD_BUDGET = 100
 AFTER_WRITE_BUDGET = 20
@@ -330,4 +333,50 @@ async def test_a_warm_requests_page_set_reads_the_fa_mirror_never(season_pb: Rec
     assert season_pb.count(FA_MIRROR) == 0, _summary(season_pb)
     # 37 + 3: from 2027 Season's budget also reads D170's household links, request additions and registered
     # attendees (owner #48); the 2027 fixture season now pays them, as 2026 always did.
+    # 40 + 2: each register load (two in this page set) also reads aid_fund_terms, beside the sources and grantors it
+    # already reads, so the who-pays rule (bunking.financial_aid.payer.PayerIndex) is folded once per load.
+    # 42 + 7: three reads outside any season build now read who pays (who-pays spec §7). Today's two finance
+    # description reads (the undecided descriptions, those needing a group) each read aid_sources once, as before, and
+    # now aid_grantors and aid_fund_terms beside it (+4); To place's line details reads the rule's three small tables
+    # (+3). Each table is tens of rows. A season build adds none: the register and the camp lines share them
+    # (aid_build_reads).
+    # 49 - 12: Today's read runs in one aid_build_reads scope, so its grants register, its two description reads and
+    # To place's line details share one read of each who-pays table (sources 7 -> 3, grantors 7 -> 3, fund terms
+    # 5 -> 2), and of the other shared reads (attribution overrides 3 -> 2). This week's own register load keeps its
+    # reads.
+    # 37 + 3 (#3436 scan fix 3): the jump index reads who pays each posting's description (the payer index: sources,
+    # grantors and fund terms, tens of rows each), so a household whose only lines are not aid is no aid activity. It
+    # runs outside any season build, so it shares none of them.
     assert len(season_pb.calls) <= 40, _summary(season_pb)
+
+
+# --- Reports › Development (who-pays spec §5a: the rule read once per page, never per season, column or row) -------
+
+WHO_PAYS_TABLES = ("aid_sources", "aid_grantors", "aid_fund_terms")
+
+
+async def _development_page(pb: RecordingPb) -> None:
+    """The Development report and its Funding sources list, through the real repositories and the process's season
+    cache, as the router builds them."""
+    store = FinancialAidDecisionsRepository(pb)
+    store.commit = _discard_commit  # type: ignore[method-assign, assignment]  # see _service
+    service = FinancialAidDevelopmentService(
+        store,
+        FakeRules(approved()),
+        GrantsService(GrantsRepository(pb)).register_rows,
+        DevelopmentRepository(pb),
+        FakeReportsStore(),
+        season_cache=aid_season_cache,
+    )
+    await service.development(YEAR)
+    await service.funding_sources(YEAR)
+
+
+@pytest.mark.asyncio
+async def test_a_warm_development_page_reads_each_who_pays_table_once_per_read(season_pb: RecordingPb) -> None:
+    """Warm (the season cache already holds the seasons), each of the two page reads reads aid_sources, aid_grantors
+    and aid_fund_terms once: its descriptions' names, its funds and the who-pays index share one read of each."""
+    await _development_page(season_pb)
+    season_pb.reset()
+    await _development_page(season_pb)
+    assert [season_pb.count(t) for t in WHO_PAYS_TABLES] == [2, 2, 2], _summary(season_pb)

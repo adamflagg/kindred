@@ -54,6 +54,41 @@ def test_a_logged_placement_reads_back_as_the_register_row_it_recorded() -> None
     assert register_row(placement_json(after)) == after
 
 
+def _before_who_pays(row: RegisterRow) -> dict[str, Any]:
+    """A placement logged before the register carried who pays: the same JSON without side or incentive."""
+    return {k: v for k, v in placement_json(row).items() if k not in ("side", "incentive")}
+
+
+def test_a_placement_logged_before_who_pays_reads_back_as_outside_money() -> None:
+    """Every row the register could log before who pays (spec §5) was an outside or incentive line or a commitment,
+    each outside money by the rule now, so a logged row with no side reads as outside, with no incentive label."""
+    old = _before_who_pays(grant_row(EMMA, "500", funder_type="incentive"))
+    assert "side" not in old
+    row = register_row(old)
+    assert (row.side, row.incentive, row.funder_type) == ("outside", False, "incentive")
+
+
+def test_a_grant_logged_before_who_pays_is_not_placed_again_when_nothing_moved() -> None:
+    """The register gaining side and incentive moves no placement: the log compares rows, not their JSON keys, so
+    an old row is placed again only when what it records differs (here a fund's incentive label appeared)."""
+    line = grant_row(EMMA, "500")
+    old = replace(_logged(line, T0), placement=_before_who_pays(line))
+    assert placement_writes(YEAR, [line], [old]) == []
+    (again,) = placement_writes(YEAR, [replace(line, incentive=True)], [old])
+    assert again.data is not None
+    assert again.data["placement"]["incentive"] is True
+
+
+def test_a_logged_placement_that_does_not_read_back_is_placed_again() -> None:
+    """A logged row the register can no longer read (a field it never had the shape of) differs from every row: the
+    grant is placed again, as the JSON comparison did, and recording never fails on it."""
+    line = grant_row(EMMA, "500")
+    broken = replace(_logged(line, T0), placement={**placement_json(line), "amount": "not money"})
+    (again,) = placement_writes(YEAR, [line], [broken])
+    assert again.data is not None
+    assert again.data["placement"] == placement_json(line)
+
+
 def test_the_first_pricing_logs_every_grant_and_an_unchanged_one_writes_nothing() -> None:
     line = grant_row(EMMA, "500")
     (write,) = placement_writes(YEAR, [line], [])

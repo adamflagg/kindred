@@ -429,6 +429,17 @@ async def test_grants_on_the_request_feed_percent_of_ask_with_grants() -> None:
     assert (two.grants, two.pct_of_ask_with_grants) == (500.0, 80.0)
 
 
+async def test_a_grant_reports_count_by_who_pays_never_by_its_stamped_copy() -> None:
+    """Who-pays spec §8: an outside fund's grant stamped "incentive" is a grant here; a counted row the rule reads as
+    the camp's own aid is not, whatever its stamped funder_type says."""
+    register = [
+        grant_row(EMMA, "500", funder_type="incentive", incentive=True),
+        grant_row(EMMA, "300", side="camp", transaction_cm_id=9002),
+    ]
+    out = await _service(report_season(), register=register).statistics(YEAR, table="camp", round_=1)
+    assert _tier(out.rows, 2).grants == 500.0
+
+
 async def test_the_round_1_deadline_switch_leaves_out_requests_received_after_it() -> None:
     """D138: off by default; when on, the figures are labelled and say what they leave out."""
     service = _service(report_season(liam_late=True))

@@ -175,12 +175,20 @@ def test_the_fixture_serves_the_season_shapes_it_adds() -> None:
     pb = season_pb()
     camp = pb.collection("aid_postings").get_full_list(
         query_params={
-            "filter": f"year = {YEAR} && funder_type = 'camp'",
+            "filter": f"year = {YEAR}",
             "sort": "transaction_cm_id,id",
             "fields": "transaction_cm_id,amount",
         }
     )
-    assert [r.transaction_cm_id for r in camp] == [8000001, T_CHEN_CAMP, T_GARCIA_CAMP, T_NOAH_CAMP]
+    # Every line of the season (who pays each is read by the rule, never filtered on a stamped copy).
+    assert [r.transaction_cm_id for r in camp] == [
+        8000001,
+        T_CHEN_CAMP,
+        T_GARCIA_CAMP,
+        T_EMMA_GRANT,
+        T_OKAFOR_GRANT,
+        T_NOAH_CAMP,
+    ]
     assert not hasattr(camp[0], "funder_type")  # projected to the fields asked for
     runs = pb.collection("sync_runs").get_list(
         1,

@@ -110,9 +110,11 @@ AID_FILTER_FIELDS: Final[dict[str, frozenset[str]]] = {
     "aid_attribution_overrides": frozenset({"year"}),
     "aid_household_links": frozenset({"year"}),
     "aid_grants": frozenset({"year"}),
-    "aid_postings": frozenset({"year", "funder_type"}),
+    # No reader filters postings by a stamped classification copy: who pays a line is read by the rule (who-pays §5).
+    "aid_postings": frozenset({"year"}),
     "aid_sources": frozenset(),
     "aid_grantors": frozenset(),
+    "aid_fund_terms": frozenset(),
     "financial_aid_applications": frozenset({"year", "one_happy_camper", "synagogue_grant"}),
     "sync_runs": frozenset({"service", "status", "year", "dry_run"}),
 }
@@ -121,6 +123,7 @@ _AID_SORTS: Final[dict[str, frozenset[str]]] = {
     "aid_postings": frozenset({"transaction_cm_id"}),
     "aid_sources": frozenset({"description_key"}),
     "aid_grantors": frozenset({"name"}),
+    "aid_fund_terms": frozenset({"fund_key", "year"}),
     "sync_runs": frozenset({"started"}),
 }
 _AID_RELATIONS: Final[dict[str, dict[str, str]]] = {"financial_aid_applications": {"household": "households"}}
@@ -830,7 +833,7 @@ def _links() -> list[Any]:
     ]
 
 
-def _grants_and_registry() -> tuple[list[Any], list[Any], list[Any]]:
+def _grants_and_registry() -> tuple[list[Any], list[Any], list[Any], list[Any]]:
     grants = [
         _rec(
             id="gr0000000000001",
@@ -870,12 +873,22 @@ def _grants_and_registry() -> tuple[list[Any], list[Any], list[Any]]:
             pays_after_camp_aid=False,
             retired_at="",
         ),
+        # The camp's own fund, as the who-pays migration made it (who-pays spec §5).
+        _rec(
+            id="gt0000000000002",
+            key="own_aid",
+            name="Camp's own aid",
+            aliases=[],
+            pays_after_camp_aid=False,
+            retired_at="",
+        ),
     ]
     sources = [
         _rec(
             id="so0000000000001",
             description_key="camp aid",
             description="Camp aid",
+            payer="own_aid",
             grantor_key="",
             source_family="camp",
             funder_type="camp",
@@ -885,13 +898,32 @@ def _grants_and_registry() -> tuple[list[Any], list[Any], list[Any]]:
             id="so0000000000002",
             description_key="regional grant",
             description="Regional grant",
+            payer="regional_fund",
             grantor_key="regional_fund",
             source_family="other_outside",
             funder_type="outside",
             implied_program_families=["summer"],
         ),
     ]
-    return grants, grantors, sources
+
+    # What each fund is from 2017 on, as the who-pays migration wrote it from the sources above: the regional fund an
+    # outside fund paying for its description's summer program, the camp's own fund reporting by request.
+    def terms(key: str, side: str, *, by_request: bool = False, families: list[str] | None = None) -> SimpleNamespace:
+        return _rec(
+            id=f"ft{key:0>13}"[:15],
+            fund_key=key,
+            year=2017,
+            side=side,
+            by_request=by_request,
+            program_families=families or [],
+            incentive=False,
+            pays_after_camp_aid=False,
+            aid_form_question="",
+            changed_at=_stamp("2026-12-07"),
+        )
+
+    fund_terms = [terms("regional_fund", "outside", families=["summer"]), terms("own_aid", "camp", by_request=True)]
+    return grants, grantors, sources, fund_terms
 
 
 def _fa_mirror() -> list[Any]:
@@ -955,7 +987,7 @@ def _sync_runs() -> list[Any]:
 def season_pb() -> SeasonPb:
     """A fresh copy of the season: every call builds new records, so two calls never share a row."""
     defs, values = _custom_values()
-    grants, grantors, sources = _grants_and_registry()
+    grants, grantors, sources, fund_terms = _grants_and_registry()
     tables: dict[str, list[Any]] = {
         "households": _households(),
         "persons": _persons(),
@@ -986,6 +1018,7 @@ def season_pb() -> SeasonPb:
         "aid_household_links": _links(),
         "aid_grants": grants,
         "aid_grantors": grantors,
+        "aid_fund_terms": fund_terms,
         "aid_sources": sources,
         "financial_aid_applications": _fa_mirror(),
         "sync_runs": _sync_runs(),
