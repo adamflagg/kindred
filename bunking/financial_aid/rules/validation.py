@@ -666,7 +666,9 @@ def _group_sessions(rules: AidRules, context: ValidationContext | None) -> dict[
     """pool -> {session: cost_source} for every running session an open, pooled, priced program claims: its explicit
     ids, then the context's sessions it claims by type. AG children with a parent, not-running sessions and retired
     sessions (OD-08: no row to price them on) are left out (spec §7.2, §8). A `typed` program has no price to miss."""
-    skip = _ag_children(context) | _not_running(rules, context) | _retired(context)
+    # _not_running's context only adds AG children, which _ag_children already holds here.
+    skip = _ag_children(context) | _not_running(rules, context)  # pragma: no mutate  # its context cannot change skip
+    skip |= _retired(context)
     out: dict[str, dict[int, str]] = {}
 
     def add(session: int, key: str) -> None:
