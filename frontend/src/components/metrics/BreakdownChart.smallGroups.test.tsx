@@ -1,3 +1,4 @@
+import { cloneElement, type ReactElement } from 'react'
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -9,6 +10,7 @@ import { BreakdownChart } from './BreakdownChart'
 // every group, each on its own row, with its count and percentage. Nothing is merged and nothing needs a hover.
 
 const pieLabels: unknown[] = []
+const tooltipContents: unknown[] = []
 
 vi.mock('recharts', () => ({
   ResponsiveContainer: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -18,7 +20,10 @@ vi.mock('recharts', () => ({
     pieLabels.push(label)
     return <svg />
   },
-  Tooltip: () => null,
+  Tooltip: ({ content }: { content?: unknown }) => {
+    tooltipContents.push(content)
+    return null
+  },
 }))
 
 // Shaped like the reproduction: two big groups, then eight groups of 1 to 4 campers (252 in all).
@@ -55,6 +60,21 @@ const renderGender = (onSegmentClick = vi.fn()) =>
   )
 
 describe('BreakdownChart side table (PM-5 = A)', () => {
+  it('keeps a hover tooltip on a slice with its count and share (owner, 2026-12-08)', () => {
+    tooltipContents.length = 0
+    renderGender()
+    expect(tooltipContents.length).toBeGreaterThan(0)
+    const tip = tooltipContents[0] as ReactElement
+    render(
+      cloneElement(tip, {
+        active: true,
+        payload: [{ payload: data[0] }],
+      } as object)
+    )
+    expect(screen.getAllByText('Girl/woman').length).toBeGreaterThan(0)
+    expect(screen.getByText('48.8%', { selector: 'span' })).toBeInTheDocument()
+  })
+
   it('draws no words on the slices', () => {
     pieLabels.length = 0
     renderGender()

@@ -3,6 +3,7 @@
  * fixed order (#76 a) with the kit's colour tokens, and the outer ring wears the same colour as its gender at the
  * part's opacity (the kit's colours are hex and var(), so shading by parsing an HSL string no longer works).
  */
+import { cloneElement, type ReactElement } from 'react'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
@@ -18,6 +19,15 @@ import {
   GENDER_TRANSGENDER_BOY_MAN,
 } from '../camperships/kit/genderIdentity'
 import type { GenderBreakdown } from '../../types/metrics'
+
+const tooltipContents: unknown[] = []
+vi.mock('recharts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('recharts')>()),
+  Tooltip: ({ content }: { content?: unknown }) => {
+    tooltipContents.push(content)
+    return null
+  },
+}))
 
 const PARTS = [
   { key: 'no_enrollment', label: 'No Other Sessions', opacity: 1 },
@@ -61,6 +71,23 @@ describe('nestedGenderRings', () => {
 })
 
 describe('NestedGenderDonut side table (PM-5 = A)', () => {
+  it('keeps a hover tooltip on a slice with its count and its share of all (owner, 2026-12-08)', () => {
+    tooltipContents.length = 0
+    render(<NestedGenderDonut data={data} parts={PARTS} outerRing="other sessions" />)
+    expect(tooltipContents.length).toBeGreaterThan(0)
+    const tip = tooltipContents[0] as ReactElement
+    render(
+      cloneElement(tip, {
+        active: true,
+        payload: [{ payload: { name: 'Boy/man · Has Other Sessions', value: 3 } }],
+      } as object)
+    )
+    const card = screen.getByText('Boy/man · Has Other Sessions').parentElement!
+    // 3 of the 10 campers in the chart
+    expect(within(card).getByText('30.0%')).toBeInTheDocument()
+    expect(within(card).getByText('3')).toBeInTheDocument()
+  })
+
   const rowsOf = () => within(screen.getByRole('table')).getAllByRole('row')
 
   it('lists every label on its own row in the fixed order, with its total and each part', () => {

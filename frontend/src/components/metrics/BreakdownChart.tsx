@@ -15,6 +15,7 @@ import type { DrilldownFilter } from '../../types/metrics'
 import { ChartCard } from './ChartCard'
 import { formatCount, formatPercent } from '../../utils/numberFormat'
 import { ChartSideTable, DonutCenter } from './ChartSideTable'
+import { SliceTooltip } from './SliceTooltip'
 
 const COLORS = [
   'hsl(160, 100%, 35%)', // Primary green
@@ -151,6 +152,7 @@ export function BreakdownChart({
                   <Cell key={`cell-${index}`} fill={getColor(index, d.name)} />
                 ))}
               </Pie>
+              <Tooltip content={<SliceTooltip />} />
             </PieChart>
             <DonutCenter total={total} unit={sideTableValue.toLowerCase()} />
           </div>

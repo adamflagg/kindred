@@ -10,10 +10,11 @@
  */
 
 import type { ReactNode } from 'react'
-import { PieChart, Pie, Cell } from 'recharts'
+import { PieChart, Pie, Cell, Tooltip } from 'recharts'
 import type { GenderBreakdown, DrilldownFilter } from '../../types/metrics'
 import { ChartCard } from './ChartCard'
 import { ChartSideTable } from './ChartSideTable'
+import { SliceTooltip } from './SliceTooltip'
 import { genderDisplayName } from '../camperships/kit/genderIdentity'
 import { nestedGenderRings, type DonutPart, type OuterSlice, type Slice } from './nestedGenderRings'
 
@@ -47,6 +48,7 @@ export function NestedGenderDonut({
   footer,
 }: NestedGenderDonutProps) {
   const { inner, outer } = nestedGenderRings(data, parts, remainder)
+  const total = data.reduce((sum, g) => sum + g.count, 0)
 
   const open = (item: Slice | undefined) => {
     if (!onSegmentClick || !item) return
@@ -100,6 +102,7 @@ export function NestedGenderDonut({
               <Cell key={`outer-${i}`} fill={d.color} fillOpacity={d.opacity} />
             ))}
           </Pie>
+          <Tooltip content={<SliceTooltip total={total} />} />
         </PieChart>
         <ChartSideTable
           labelHeader="Gender"
