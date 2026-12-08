@@ -55,6 +55,7 @@ from api.services.financial_aid_rules_service import RulesNotFoundError, RulesVe
 from api.services.financial_aid_to_place_service import NO_OPEN_LINES, OpenToPlace, ToPlaceCounts, open_to_place
 from bunking.financial_aid.decisions.pricing import NO_APPROVED_RULES
 from bunking.financial_aid.decisions.rounds import DecisionEvent
+from bunking.financial_aid.payer import OWN_AID_KEY
 from bunking.financial_aid.rules.schema import AidRules
 
 CASEWORK_LINES: Final[tuple[TodayKey, ...]] = (
@@ -614,7 +615,8 @@ def _named(key: TodayKey, named: Iterable[tuple[str, str]], kind: TodayItemKind)
 def _development(inputs: TodayInputs) -> list[TodayLineOut]:
     """Spec 2026-10-10 §5.1/§7.3: funder upkeep. Funders by name (not families), descriptions as CampMinder writes
     them (audit D8). A retired funder is history and needs no upkeep."""
-    live = [g for g in inputs.grantors if not g.retired_at]
+    # The camp's own fund is not an outside funder; these upkeep lines predate it, so it is never counted.
+    live = [g for g in inputs.grantors if not g.retired_at and g.key != OWN_AID_KEY]
     lines = {
         "no_contact": _named(
             "no_contact", ((g.name, f"funder:{g.key}") for g in live if not g.contacts.strip()), "funders"

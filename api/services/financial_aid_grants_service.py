@@ -398,7 +398,12 @@ class GrantsService:
     async def list_grantors(self, *, include_retired: bool = False, year: int | None = None) -> GrantorsResponse:
         """The directory. Retired grantors are left out (pickers never offer one) unless include_retired. With `year`,
         each grantor carries its season's grant lines (grantor_seasons); without it the register is never read."""
-        grantors = [g for g in await self.repo.fetch_grantors() if include_retired or not grantor_retired_at(g)]
+        # The camp's own fund is not an outside funder, and this directory and its pickers predate it: keep it off.
+        grantors = [
+            g
+            for g in await self.repo.fetch_grantors()
+            if g.key != OWN_AID_KEY and (include_retired or not grantor_retired_at(g))
+        ]
         descriptions = _descriptions_by_grantor(await self.repo.fetch_sources())
         seasons = grantor_seasons(year, await self.register_rows(year)) if year is not None else {}
 

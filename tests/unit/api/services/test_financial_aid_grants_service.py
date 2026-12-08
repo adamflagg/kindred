@@ -340,6 +340,14 @@ def test_a_retire_reason_is_required() -> None:
 
 
 @pytest.mark.asyncio
+async def test_the_directory_never_lists_the_camps_own_fund() -> None:
+    repo = _repo(grantors=[_grantor(), _grantor(id="gra3", key="own_aid", name="Own Aid")])
+    service, _ = _service(repo)
+    assert [g.key for g in (await service.list_grantors()).grantors] == ["regional_fund"]
+    assert [g.key for g in (await service.list_grantors(include_retired=True)).grantors] == ["regional_fund"]
+
+
+@pytest.mark.asyncio
 async def test_the_directory_hides_retired_grantors_unless_asked() -> None:
     repo = _repo(
         grantors=[_grantor(), _grantor(id="gra2", key="old_fund", name="Old Fund", retired_at=RETIRED_AT)],
