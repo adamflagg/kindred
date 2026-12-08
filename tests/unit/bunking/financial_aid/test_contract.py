@@ -28,6 +28,8 @@ def test_application_inputs_are_household_level() -> None:
         "dependents",
         "figures",
         "answers",
+        # D-D165: the FAMILY answers pooled from the rest of the family's aid forms in the request's bucket.
+        "family_answers",
         "income_override",
     } == set(ApplicationInputs.model_fields)
 

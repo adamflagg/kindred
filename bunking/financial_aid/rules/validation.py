@@ -30,7 +30,9 @@ from bunking.financial_aid.rules.lookup import (
     round2_table,
 )
 from bunking.financial_aid.rules.schema import (
+    EQUITY_FIELD_REACH,
     RETIRED_YES_NO_FIELDS,
+    SOURCE_REACH,
     YES_NO_ANSWER_FIELDS,
     AidRules,
     EquityCriterion,
@@ -271,6 +273,18 @@ def _check_equity(rules: AidRules, issues: _Issues) -> None:
                 "aid form: it is never live, so this criterion would never fire. Remove it or point it at a "
                 "live field",
             )
+        mismatched = _reach_mismatch(criterion)
+        if mismatched is not None:
+            reach = EQUITY_FIELD_REACH[mismatched]
+            issues.error(
+                "equity",
+                "equity_reach_mismatch",
+                f"equity.criteria.{i}.source",
+                f"Criterion '{criterion.key}' reads '{mismatched}' as a {criterion.source} answer, but it is "
+                + ("the whole family's answer" if reach == "family" else "one camper's own answer")
+                + " (D165), so this criterion would never fire. Set its source to "
+                + next(source for source, r in SOURCE_REACH.items() if r == reach),
+            )
 
 
 # How a No can reach a criterion: the calculator passes "No", and other spellings of it are
@@ -289,6 +303,14 @@ def _yes_no_field_matching_no(criterion: EquityCriterion) -> str | None:
     if not matches_no:
         return None
     return next((f for f in (criterion.field, *criterion.also_fields) if f in YES_NO_ANSWER_FIELDS), None)
+
+
+def _reach_mismatch(criterion: EquityCriterion) -> str | None:
+    """The field this criterion reads under the other reach (D165: a FAMILY answer read as a camper's own, or an
+    INDIVIDUAL one read as the household's), or None. A field the classification does not list has nothing to
+    disagree with."""
+    own = SOURCE_REACH[criterion.source]
+    return next((f for f in (criterion.field, *criterion.also_fields) if EQUITY_FIELD_REACH.get(f, own) != own), None)
 
 
 def _retired_field_referenced(criterion: EquityCriterion) -> str | None:

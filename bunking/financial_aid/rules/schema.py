@@ -111,6 +111,29 @@ RETIRED_YES_NO_FIELDS: tuple[str, ...] = (
     "owns_home",
 )
 
+# Owner D-D165 (2026-10-15), verbatim: "if its a family type equity such as unemployed or single parent, it affects
+# the family camp registration, or all individuals on a summer camp if siblings both apply. if, however, only one
+# sibling is eg: transgender, only THAT sibling gets THAT individual equity boost."
+#
+# So every aid-form answer a tier boost can read is one of two kinds, and this is the one place that says which:
+#   family      the household's answer. It reaches every request the family applied for in that bucket: each
+#               sibling's summer request, the Family Camp registration, and each adult's own aid form request
+#               (ApplicationInputs.family_answers pools it across the family's forms).
+#   individual  one person's own answer. It reaches only that camper's (or adult's) own request.
+# A criterion's `source` names the kind it reads (SOURCE_REACH); validation refuses one that reads an answer of
+# the other kind, since it could never fire. "dependents" is the household's count of children.
+EquityReach = Literal["family", "individual"]
+EQUITY_FIELD_REACH: Final[dict[str, EquityReach]] = {
+    "unemployment": "family",
+    "gov_subsidies": "family",
+    "single_parent": "family",
+    "dependents": "family",
+    "bipoc": "individual",
+    "gender_identity": "individual",
+    "pronouns": "individual",
+}
+SOURCE_REACH: Final[dict[str, EquityReach]] = {"household": "family", "camper": "individual"}
+
 
 class RulesModel(BaseModel):
     """Every rules model: unknown fields are errors, and values are immutable."""
