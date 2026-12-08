@@ -1438,43 +1438,48 @@ describe('FamilyDetailsPanel — Adult Reg adults on a Family Camp board (OD-52)
   }
   const tags = () => screen.getAllByTestId('party-session-tag').map((el) => el.textContent)
 
-  it('labels each member of a family with a joined adult by session, Adult Reg row marked', () => {
+  // Owner ruling 2026-12-08: an Adult Reg adult is the same as anyone else on
+  // the board. The panel names their session on the right and marks them with
+  // the paper-page icon, and explains nothing more: no "How ... is on this
+  // card" section, no highlighted row, no single-parent hint.
+  const marks = () => screen.queryAllByTestId('adult-reg-mark')
+  const rowOf = (name: string) => screen.getByText(name).closest('li') as HTMLElement
+
+  it('labels each member of a family with a joined adult by session', () => {
     show(joinedFamily())
     expect(tags()).toEqual([W, W, 'Adult Reg: Family Camp 2', W, W])
-    const arRow = screen.getByText('Liam Chen · 68').closest('li') as HTMLElement
-    expect(within(arRow).getByTestId('party-session-tag')).toHaveTextContent(
+    expect(within(rowOf('Liam Chen · 68')).getByTestId('party-session-tag')).toHaveTextContent(
       'Adult Reg: Family Camp 2'
     )
   })
 
-  it('explains how the joined adult is on this card', () => {
+  it('marks the joined adult with the Adult Reg icon, and nobody else', () => {
     show(joinedFamily())
-    const section = screen.getByRole('heading', { name: 'How Liam Chen is on this card' })
-      .parentElement as HTMLElement
-    const s = within(section)
-    expect(s.getByText('Joined by household')).toBeInTheDocument()
-    expect(
-      s.getByText(
-        'Liam Chen registered on the Adult Reg form for Family Camp 2. Their CampMinder household is the Chen household, and 4 of its people are at Family Camp 2, so they join this card. Nobody linked them by hand.'
-      )
-    ).toBeInTheDocument()
-    expect(s.getByText('Takes a bed here')).toBeInTheDocument()
-    expect(s.getByText("Counted in this card's 5 and in Cabin 4's beds.")).toBeInTheDocument()
-    expect(s.getByText('Metrics')).toBeInTheDocument()
-    expect(
-      s.getByText(
-        'Counted under Adult Reg: Family Camp 2, not under Family Camp 2. They share the lodging board but are counted separately.'
-      )
-    ).toBeInTheDocument()
-    expect(s.getByText('If the household changes')).toBeInTheDocument()
-    expect(
-      s.getByText(
-        "While the season is open, the next sync follows CampMinder. If Liam Chen moves to a household that has people at Family Camp 2, they join that family's card. Otherwise they get their own card. Placement is handled as normal. Once the season is closed it is frozen, and nothing changes after the fact."
-      )
-    ).toBeInTheDocument()
+    expect(marks()).toHaveLength(1)
+    expect(within(rowOf('Liam Chen · 68')).getByTestId('adult-reg-mark')).toBeInTheDocument()
+    expect(within(rowOf('Emma Chen')).queryByTestId('adult-reg-mark')).toBeNull()
   })
 
-  it('says the single-parent mark went when a joined adult makes two adults', () => {
+  it('draws the Adult Reg row and its session like every other row, with no highlight', () => {
+    show(joinedFamily())
+    const arRow = rowOf('Liam Chen · 68')
+    expect(arRow.className).toBe(rowOf('Emma Chen').className)
+    const arTag = within(arRow).getByTestId('party-session-tag')
+    expect(arTag.className).toBe(
+      within(rowOf('Emma Chen')).getByTestId('party-session-tag').className
+    )
+  })
+
+  it('explains nothing about how a joined adult is on the card', () => {
+    show(joinedFamily())
+    expect(screen.queryByRole('heading', { name: /^How / })).toBeNull()
+    expect(screen.queryByText('Joined by household')).toBeNull()
+    expect(screen.queryByText('Takes a bed here')).toBeNull()
+    expect(screen.queryByText('If the household changes')).toBeNull()
+    expect(screen.queryByText(/counted separately/)).toBeNull()
+  })
+
+  it('adds no single-parent hint when a joined adult makes two adults', () => {
     show(
       party({
         adults: [
@@ -1483,11 +1488,7 @@ describe('FamilyDetailsPanel — Adult Reg adults on a Family Camp board (OD-52)
         ],
       })
     )
-    expect(
-      screen.getByText(
-        'Riley Sam no longer shows the single-parent mark, because Samuel Sam makes two adults on this card. The mark shows only while a parent is the only adult.'
-      )
-    ).toBeInTheDocument()
+    expect(screen.queryByText(/single-parent mark/)).toBeNull()
   })
 
   it('subtitles a lone Adult Reg card by its form, never as an adult weekend guest', () => {
@@ -1500,85 +1501,20 @@ describe('FamilyDetailsPanel — Adult Reg adults on a Family Camp board (OD-52)
     expect(screen.queryByText('Adult weekend guest')).not.toBeInTheDocument()
   })
 
-  it('explains a lone own card, waiting in the queue', () => {
+  it('marks a lone own card and explains nothing', () => {
     show(ownPerson())
     expect(tags()).toEqual(['Adult Reg: Family Camp 2'])
-    const section = screen.getByRole('heading', { name: 'How Riley Johnson is on this board' })
-      .parentElement as HTMLElement
-    const s = within(section)
-    expect(s.getByText('Own card: no household match')).toBeInTheDocument()
-    expect(
-      s.getByText(
-        'Their CampMinder household has nobody at Family Camp 2, so they get their own card.'
-      )
-    ).toBeInTheDocument()
-    expect(s.getByText('Not placed yet')).toBeInTheDocument()
-    expect(
-      s.getByText(
-        'Waiting in the unplaced queue under the board. The "Adult Reg" filter shows only these cards.'
-      )
-    ).toBeInTheDocument()
-    expect(
-      s.getByText(
-        "While the season is open, the next sync follows CampMinder. If Riley Johnson moves to a household that has people at Family Camp 2, they join that family's card. Otherwise they get their own card. Placement is handled as normal. Once the season is closed it is frozen, and nothing changes after the fact."
-      )
-    ).toBeInTheDocument()
+    expect(marks()).toHaveLength(1)
+    expect(screen.queryByRole('heading', { name: /^How / })).toBeNull()
+    expect(screen.queryByText('Not placed yet')).toBeNull()
   })
 
-  it('explains an adults-only household card, placed', () => {
+  it('marks both adults of an adults-only household and explains nothing', () => {
     show(ownHousehold())
-    expect(screen.getAllByText('Adult Reg: Family Camp 2').length).toBeGreaterThanOrEqual(3)
-    const section = screen.getByRole('heading', { name: 'How this household is on this board' })
-      .parentElement as HTMLElement
-    const s = within(section)
-    expect(s.getByText('Adults-only household, own card')).toBeInTheDocument()
-    expect(
-      s.getByText(
-        'Emma and Samuel both registered on the Adult Reg form. They share a CampMinder household and nobody else in it is at Family Camp 2, so the household gets one card of its own.'
-      )
-    ).toBeInTheDocument()
-    expect(s.getByText('Placed in Lodge Room 2')).toBeInTheDocument()
-    expect(
-      s.getByText(
-        'An ordinary card, placed in a room or a merged building the same way as on the adult weekend board.'
-      )
-    ).toBeInTheDocument()
-    expect(
-      s.getByText(
-        "While the season is open, the next sync follows CampMinder. If either adult moves to a household that has people at Family Camp 2, they join that family's card. Otherwise they get their own card. Placement is handled as normal. Once the season is closed it is frozen, and nothing changes after the fact."
-      )
-    ).toBeInTheDocument()
-  })
-
-  it('says "any adult", not "either adult", for an own card of three or more', () => {
-    const base = ownHousehold()
-    show({
-      ...base,
-      display_name: 'Emma · Liam · Samuel Garcia',
-      adults: [
-        ...(base.adults ?? []),
-        { adult_number: 3, display_name: 'Liam Garcia', age: 40, adult_reg: true },
-      ],
-      party_size: 3,
-    })
-    const change = screen.getByTestId('adult-reg-row-change')
-    expect(change).toHaveTextContent('If any adult moves to a household')
-    expect(change).not.toHaveTextContent('either adult')
-  })
-
-  it('says "move", plural, when two Adult Reg adults joined one family card', () => {
-    const base = joinedFamily()
-    show({
-      ...base,
-      adults: [
-        ...(base.adults ?? []),
-        { adult_number: 4, display_name: 'Grace Chen', age: 66, adult_reg: true },
-      ],
-      party_size: 6,
-    })
-    const change = screen.getByTestId('adult-reg-row-change')
-    expect(change).toHaveTextContent('If Liam Chen and Grace Chen move to a household')
-    expect(change).not.toHaveTextContent('moves')
+    expect(tags()).toEqual(['Adult Reg: Family Camp 2', 'Adult Reg: Family Camp 2'])
+    expect(marks()).toHaveLength(2)
+    expect(screen.queryByRole('heading', { name: /^How / })).toBeNull()
+    expect(screen.queryByText('Placed in Lodge Room 2')).toBeNull()
   })
 
   it('asks no share question of an own card, and still shows its needs', () => {
@@ -1591,6 +1527,6 @@ describe('FamilyDetailsPanel — Adult Reg adults on a Family Camp board (OD-52)
   it('leaves a family with no Adult Reg adult exactly as it was', () => {
     show(party())
     expect(screen.queryAllByTestId('party-session-tag')).toHaveLength(0)
-    expect(screen.queryByRole('heading', { name: /^How / })).toBeNull()
+    expect(screen.queryAllByTestId('adult-reg-mark')).toHaveLength(0)
   })
 })

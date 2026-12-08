@@ -21,7 +21,7 @@
  * **One component, both surfaces.** The board and the map both open this same
  * slide-in overlay — there is no second implementation to keep in sync.
  */
-import { Baby, Clock, Home, Repeat, Star, Users } from 'lucide-react'
+import { Baby, Clock, FileText, Home, Repeat, Star, Users } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
@@ -30,7 +30,6 @@ import { displayCampMinderAge } from '../../utils/age'
 import { formatGradeName } from '../../utils/gradeUtils'
 import { Tooltip } from '../ui/Tooltip'
 import { adultRegLabel } from './adultReg'
-import { AdultRegSection } from './AdultRegSection'
 import { HouseholdJourneyCard } from './HouseholdJourneyCard'
 import { namedAdults, partyFamilyLabel, partyHeadcount } from './householdIdentity'
 import { Section } from './PanelSection'
@@ -89,20 +88,31 @@ export interface FamilyDetailsPanelProps {
 }
 
 const ROW_BASE = 'flex flex-wrap items-baseline gap-2 text-sm'
-// The mock's highlighted Adult Reg row.
-const AR_ROW = 'rounded-md bg-forest-50 px-1.5 ring-1 ring-forest-700/30 dark:bg-forest-900/30'
 
-/** The right-aligned session on a Party row, once any Adult Reg adult is on the card. */
-function SessionTag({ adultReg, children }: { adultReg: boolean; children: ReactNode }) {
+/**
+ * The right-aligned session on a Party row, once any Adult Reg adult is on the
+ * card. Every row draws it alike: owner ruling 2026-12-08, an Adult Reg adult
+ * is the same as anyone else, so the session name and the icon say enough and
+ * the row carries no highlight.
+ */
+function SessionTag({ children }: { children: ReactNode }) {
   return (
     <span
       data-testid="party-session-tag"
-      className={`ml-auto text-xs whitespace-nowrap ${
-        adultReg ? 'text-forest-800 dark:text-forest-300 font-semibold' : 'text-muted-foreground'
-      }`}
+      className="text-muted-foreground ml-auto text-xs whitespace-nowrap"
     >
       {children}
     </span>
+  )
+}
+
+/** The paper-page icon after an Adult Reg adult's name, as the printed sheet draws it (OD-52). */
+function AdultRegMark() {
+  return (
+    <FileText
+      data-testid="adult-reg-mark"
+      className="text-muted-foreground h-3 w-3 flex-shrink-0 self-center"
+    />
   )
 }
 
@@ -251,26 +261,19 @@ export function FamilyDetailsPanel({
             {adults.map((adult, index) => (
               <li
                 key={`${String(adult.adult_number ?? index)}-${String(adult.display_name)}`}
-                className={
-                  adult.adult_reg === true
-                    ? `${ROW_BASE} ${AR_ROW}`
-                    : showsSessions
-                      ? `${ROW_BASE} px-1.5`
-                      : ROW_BASE
-                }
+                className={ROW_BASE}
               >
                 <span className="text-foreground">
                   {adult.adult_reg === true && adult.age != null && adult.age > 0
                     ? `${String(adult.display_name)} · ${displayCampMinderAge(adult.age)}`
                     : adult.display_name}
                 </span>
+                {adult.adult_reg === true && <AdultRegMark />}
                 {(adult.relationship ?? '').length > 0 && (
                   <span className="text-muted-foreground text-xs">{adult.relationship}</span>
                 )}
                 {showsSessions && (
-                  <SessionTag adultReg={adult.adult_reg === true}>
-                    {adult.adult_reg === true ? arLabel : weekendName}
-                  </SessionTag>
+                  <SessionTag>{adult.adult_reg === true ? arLabel : weekendName}</SessionTag>
                 )}
               </li>
             ))}
@@ -280,10 +283,7 @@ export function FamilyDetailsPanel({
         {children.length > 0 && (
           <ul className="flex flex-col gap-0.5">
             {children.map((child, index) => (
-              <li
-                key={String(child.person_cm_id ?? index)}
-                className={showsSessions ? `${ROW_BASE} px-1.5` : ROW_BASE}
-              >
+              <li key={String(child.person_cm_id ?? index)} className={ROW_BASE}>
                 <span className="text-foreground">{child.display_name}</span>
                 {/* The Baby mark's own pink, the same hue `FamilyCard` draws
                     it in and `unplacedFilters` names — deliberately outside
@@ -324,14 +324,12 @@ export function FamilyDetailsPanel({
                     .filter((part) => part.length > 0)
                     .join(' · ')}
                 </span>
-                {showsSessions && <SessionTag adultReg={false}>{weekendName}</SessionTag>}
+                {showsSessions && <SessionTag>{weekendName}</SessionTag>}
               </li>
             ))}
           </ul>
         )}
       </Section>
-
-      <AdultRegSection party={party} weekendName={weekendName} />
 
       <PartyRequestSections
         party={party}

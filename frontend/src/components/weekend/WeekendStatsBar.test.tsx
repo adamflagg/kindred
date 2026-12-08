@@ -421,18 +421,12 @@ describe('WeekendStatsBar — Adult Reg adults on a Family Camp board (OD-52)', 
     )
   }
 
-  it('counts joined adults and own cards apart', () => {
-    bar([joinedFamily, ownHousehold, ownPerson])
-    expect(screen.getByTestId('adult-reg-stats')).toHaveTextContent(
-      '4 Adult Reg adults: 1 joined a family, 3 on 2 own cards'
-    )
-  })
-
-  it('speaks in the singular for one adult on one card', () => {
-    bar([ownPerson])
-    expect(screen.getByTestId('adult-reg-stats')).toHaveTextContent(
-      '1 Adult Reg adult: 0 joined a family, 1 on 1 own card'
-    )
+  // Owner ruling 2026-12-08: Adult Reg adults are the same as anyone else, so
+  // the bar carries no Adult Reg breakdown; beds and placed simply include them.
+  it('adds no Adult Reg line, however many Adult Reg adults the board holds', () => {
+    const { container } = bar([joinedFamily, ownHousehold, ownPerson])
+    expect(screen.queryByTestId('adult-reg-stats')).not.toBeInTheDocument()
+    expect(container).not.toHaveTextContent(/Adult Reg/)
   })
 
   it('says nothing when the board has no Adult Reg adult', () => {

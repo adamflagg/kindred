@@ -35,14 +35,13 @@
  * lodging": "84 placed · 52 of 240 shared-cabin places · 32 in other lodging".
  * Same three groups, so the same one-line budget. The family bar is unchanged.
  */
-import { AlertCircle, BedDouble, FileText, Home, Users } from 'lucide-react'
+import { AlertCircle, BedDouble, Home, Users } from 'lucide-react'
 import { useMemo, type ReactNode } from 'react'
 
 import type { LodgingUnitRow, RosterCountSummary, RosterPartyRow } from '../../types/lodging'
 import { isAdultSessionType } from '../../utils/sessionTypePredicates'
 import { Tooltip } from '../ui/Tooltip'
 import { ADULT_SHARED_CABIN_GUESTS, adultLodgingTally } from './adultCapacity'
-import { adultRegTally } from './adultReg'
 
 export interface WeekendStatsBarProps {
   counts: RosterCountSummary
@@ -97,9 +96,6 @@ export function WeekendStatsBar({
     () => (isAdult ? adultLodgingTally(parties, units) : null),
     [isAdult, parties, units]
   )
-  // Family weekends only: Adult Reg adults share this board (OD-52).
-  const adultReg = useMemo(() => (isAdult ? null : adultRegTally(parties)), [isAdult, parties])
-  const adultRegTotal = adultReg === null ? 0 : adultReg.joined + adultReg.onOwnCards
   const partiesTotal = counts.parties_total ?? 0
   const partiesAssigned = counts.parties_assigned ?? 0
   const partiesUnassigned = counts.parties_unassigned ?? 0
@@ -222,34 +218,6 @@ export function WeekendStatsBar({
                 </span>
               )}
             </div>
-
-            {adultReg !== null && adultRegTotal > 0 && (
-              <>
-                {DIVIDER}
-                <div data-testid="adult-reg-stats" className="flex items-center gap-2">
-                  <FileText className="text-muted-foreground h-4 w-4 flex-shrink-0" />
-                  {/* One run of text, so the figures read as the mock's sentence. */}
-                  <span className="text-muted-foreground">
-                    <span className="text-foreground font-semibold tabular-nums">
-                      {adultRegTotal}
-                    </span>
-                    {adultRegTotal === 1 ? ' Adult Reg adult: ' : ' Adult Reg adults: '}
-                    <span className="text-foreground font-semibold tabular-nums">
-                      {adultReg.joined}
-                    </span>
-                    {' joined a family, '}
-                    <span className="text-foreground font-semibold tabular-nums">
-                      {adultReg.onOwnCards}
-                    </span>
-                    {' on '}
-                    <span className="text-foreground font-semibold tabular-nums">
-                      {adultReg.ownCards}
-                    </span>
-                    {adultReg.ownCards === 1 ? ' own card' : ' own cards'}
-                  </span>
-                </div>
-              </>
-            )}
           </>
         )}
 

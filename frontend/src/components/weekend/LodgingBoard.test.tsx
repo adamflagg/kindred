@@ -1191,12 +1191,9 @@ describe('LodgingBoard — the Adult Reg queue filter (OD-52)', () => {
       { wrapper }
     )
     await userEvent.click(screen.getByRole('button', { name: /Riley Johnson/ }))
-    expect(
-      screen.getByRole('heading', { name: 'How Riley Johnson is on this board' })
-    ).toBeInTheDocument()
-    expect(
-      screen.getByText(/^Their CampMinder household has nobody at Family Camp 2/)
-    ).toBeInTheDocument()
+    // The subtitle and the Party row's session tag both carry the form's label
+    // (owner ruling 2026-12-08: the panel explains nothing more).
+    expect(screen.getAllByText('Adult Reg: Family Camp 2')).toHaveLength(2)
   })
 })
 

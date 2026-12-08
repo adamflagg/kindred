@@ -55,7 +55,6 @@ import {
   PushWriteInsEntry,
   ScenarioCompareEntry,
 } from '../components/weekend'
-import { adultRegLabel } from '../components/weekend/adultReg'
 import { useCurrentYear } from '../hooks/useCurrentYear'
 import { useDismissOnDeadSpace } from '../hooks/useDismissOnDeadSpace'
 import { useJotformWeekendQueue } from '../hooks/useJotformAdmin'
@@ -298,15 +297,6 @@ export default function WeekendRosterPage() {
   const weekendName = selectedSession
     ? sessionName(selectedSession.name, selectedSession.session_type, 'identity')
     : ''
-  // Any Adult Reg adult, joined onto a family or on an own card (OD-52).
-  const hasAdultReg = useMemo(
-    () =>
-      parties.some(
-        (party) =>
-          party.adult_reg === true || (party.adults ?? []).some((adult) => adult.adult_reg === true)
-      ),
-    [parties]
-  )
 
   // These two build a whole model to read a length — `countBoardSlots` indexes
   // the entire board, and `countMapUnits` builds the board AND the map model on
@@ -451,12 +441,6 @@ export default function WeekendRosterPage() {
                 }`}
               >
                 {selectedSession.session_type === 'adult' ? 'Adult' : 'Family'}
-              </span>
-            )}
-
-            {selectedSession && hasAdultReg && (
-              <span className="border-border text-muted-foreground rounded-full border px-2 py-0.5 text-xs">
-                {`with ${adultRegLabel(weekendName)}`}
               </span>
             )}
 

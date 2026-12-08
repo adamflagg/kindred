@@ -380,7 +380,10 @@ describe('header', () => {
     expect(screen.queryByText('May 22–25, 2026')).not.toBeInTheDocument()
   })
 
-  it('says the board carries its Adult Reg adults beside the Family badge (OD-52)', () => {
+  // Owner ruling 2026-12-08: Adult Reg adults are the same as anyone else, so
+  // the header carries no "with Adult Reg" chip; the icon beside each name is
+  // the only Adult Reg mark.
+  it('adds no Adult Reg chip to the header of a board with Adult Reg adults (OD-52)', () => {
     rosterQuery.data = {
       year: 2026,
       session_cm_id: 1000001,
@@ -397,7 +400,7 @@ describe('header', () => {
       counts: {},
     }
     renderPage()
-    expect(screen.getByText('with Adult Reg: Family Camp 1')).toBeInTheDocument()
+    expect(screen.getByRole('banner')).not.toHaveTextContent(/Adult Reg/)
   })
 
   it('names no Adult Reg session on a board without Adult Reg adults', () => {
