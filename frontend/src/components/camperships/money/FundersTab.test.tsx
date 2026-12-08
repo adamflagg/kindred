@@ -18,6 +18,7 @@ import {
   FUNDS,
   FUNDS_2027,
   LINE_A1,
+  LINE_A2,
   LINE_D,
   LINE_OWN_SUMMER,
   LINE_UNDECIDED_X,
@@ -279,6 +280,18 @@ describe('the list, grouped by who pays (mock Proposed)', () => {
     expect(where()).not.toContain('show=')
   })
 
+  it('shows a camp-side fund with no reporting group as a muted "no group yet"', async () => {
+    fundsRead = {
+      year: 2027,
+      funds: FUNDS.map((f) => (f.key === 'match_program' ? noGroup(f) : f)),
+    }
+    renderTab()
+    await loaded()
+    const words = within(rowByKey('fund:match_program')).getByText('no group yet')
+    expect(words).toHaveClass('text-muted-foreground')
+    expect(within(rowByKey('fund:community_fund_a')).queryByText('no group yet')).toBeNull()
+  })
+
   it('shows a fund whose families span several pools as "several groups"', async () => {
     fundsRead = {
       year: 2027,
@@ -292,6 +305,10 @@ describe('the list, grouped by who pays (mock Proposed)', () => {
   })
 })
 
+const noGroup = (f: ApiAidFund): ApiAidFund => ({
+  ...f,
+  terms: f.terms ? { ...f.terms, reporting_group: null, reporting_group_label: '' } : null,
+})
 const severalGroups = (f: ApiAidFund): ApiAidFund => ({
   ...f,
   terms: f.terms
@@ -338,6 +355,15 @@ describe('the look (visual audit against the mock)', () => {
     expect(firstCell('more:community_fund_a')?.className).toMatch(/\bpl-4\b/)
   })
 
+  it('puts the Not aid head’s name at the mock’s offset: no gap on the button, the meta carries ml-1.5', async () => {
+    renderTab()
+    await loaded()
+    const head = rowByKey('not-aid').querySelector('td')?.firstElementChild
+    expect(head?.className).toContain('gap-0')
+    expect(head?.className).not.toContain('gap-1.5')
+    expect(within(rowByKey('not-aid')).getByText(/^· /)).toHaveClass('ml-1.5')
+  })
+
   it('heads every panel of an opened line in the editors’ head style, indented under the line', async () => {
     renderTab()
     await loaded()
@@ -364,6 +390,16 @@ describe('the look (visual audit against the mock)', () => {
 })
 
 describe('Who pays for one line', () => {
+  it('keeps a line’s fund expanded once it was opened: ↓ then ↑ comes back to the same line', async () => {
+    renderTab(`/aid/money/funders?row=${LINE_A2.id}`)
+    await screen.findByTestId('line-panel')
+    expect(where()).toContain(`row=${LINE_A2.id}`)
+    await userEvent.keyboard('{ArrowDown}')
+    expect(where()).not.toContain(`row=${LINE_A2.id}`)
+    await userEvent.keyboard('{ArrowUp}')
+    expect(where()).toContain(`row=${LINE_A2.id}`)
+  })
+
   it('opens a line from ?row= and keeps it in the URL', async () => {
     renderTab(`/aid/money/funders?row=${LINE_A1.id}`)
     const panel = await screen.findByTestId('line-panel')

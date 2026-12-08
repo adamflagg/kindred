@@ -191,6 +191,11 @@ export function FundersTab({ view }: { view: AidView }) {
     (rowSource !== undefined && archivedKeys.has(rowSource.payer))
   const rowPayer = rowSource?.payer ?? null
   const rowNotAid = rowSource?.side === 'not_aid'
+  // A fund whose line was opened stays expanded (adjusted during render, as React advises), so ↓ then ↑
+  // comes back to that line instead of stopping at its fund's "+ more".
+  if (rowPayer !== null && rowPayer !== '' && !expanded.has(rowPayer)) {
+    setExpanded(new Set([...expanded, rowPayer]))
+  }
   const tableView = useMemo((): FundersView => {
     const open = new Set(expanded)
     if (funderParam !== null) open.add(funderParam)
@@ -328,6 +333,9 @@ export function FundersTab({ view }: { view: AidView }) {
           if (r.needsGroup) return <StatusPill tone="amber">Needs a group</StatusPill>
           if (r.terms?.by_request === true) {
             return <span className="text-muted-foreground">{r.groupWords}</span>
+          }
+          if (r.groupWords === '' && r.terms?.side === 'camp') {
+            return <span className="text-muted-foreground">no group yet</span>
           }
           return r.groupWords
         },
@@ -615,7 +623,7 @@ function renderName(
       return (
         <button
           type="button"
-          className="flex w-full min-w-0 items-baseline gap-1.5 text-left"
+          className="flex w-full min-w-0 items-baseline gap-0 text-left"
           onClick={(event) => {
             event.stopPropagation()
             toggleNotAid()
@@ -623,7 +631,7 @@ function renderName(
         >
           {caret(notAidShown)}
           <span className="text-muted-foreground font-bold">Not aid</span>
-          <span className={`${CS_PMETA} truncate font-normal`}>{`· ${r.words}`}</span>
+          <span className={`${CS_PMETA} ml-1.5 truncate font-normal`}>{`· ${r.words}`}</span>
         </button>
       )
   }
