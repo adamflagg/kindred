@@ -14,6 +14,7 @@ import { answerValue } from './householdModel'
 import { conflictsOf, type FieldConflict, type Variant } from './incomeModel'
 
 const HOLD_CODE = 'household_income_conflict'
+const ANSWER_HOLD_CODE = 'household_answer_conflict'
 const OVERRIDE_FIELD = 'income_override'
 
 /** One form's column: whose form, and its header ("Emma's form"). */
@@ -114,13 +115,13 @@ export function usingNote(
     : `${String(chosen.count)} of ${String(chosen.of)} forms`
 }
 
-/** The rounds the household's income conflict holds, from its held requests' stages. */
-function heldRounds(page: ApiAidHouseholdPage, income: ApiAidIncome): number[] {
+/** The rounds a conflict's hold (`code`) holds for the household, from its held requests' stages. */
+function heldRounds(page: ApiAidHouseholdPage, income: ApiAidIncome, code = HOLD_CODE): number[] {
   const rounds = page.requests
     .filter(
       (r) =>
         r.row.household_cm_id === income.household_cm_id &&
-        r.row.holds.some((hold) => hold.code === HOLD_CODE)
+        r.row.holds.some((hold) => hold.code === code)
     )
     .flatMap((r) => (r.row.stage?.round == null ? [] : [r.row.stage.round]))
   return [...new Set(rounds)].sort((a, b) => a - b)
@@ -156,8 +157,19 @@ export function whyWords(
     return `The forms disagree. No income is used until one is picked${holdClause(heldRounds(page, income))}.`
   }
   const chosen = chosenOf(answer, conflict)
-  if (chosen === null) return 'The forms disagree.'
-  return chosen.kind === 'tie'
-    ? 'The forms disagree. Until one is picked, a tie uses the form with the lower CampMinder id.'
-    : 'The forms disagree. Until one is picked, the figure most forms give is used.'
+  const used =
+    chosen === null
+      ? 'The forms disagree.'
+      : chosen.kind === 'tie'
+        ? 'The forms disagree. Until one is picked, a tie uses the form with the lower CampMinder id.'
+        : 'The forms disagree. Until one is picked, the figure most forms give is used.'
+  // OD-30: while the season's Forms disagree check holds, the request also waits for one to be picked.
+  return used + waitClause(heldRounds(page, income, ANSWER_HOLD_CODE))
+}
+
+function waitClause(rounds: readonly number[]): string {
+  if (rounds.length === 0) return ''
+  if (rounds.length === 1) return ` Round ${String(rounds[0])} waits on hold until then.`
+  const last = rounds.at(-1) ?? 0
+  return ` Rounds ${rounds.slice(0, -1).join(', ')} and ${String(last)} wait on hold until then.`
 }

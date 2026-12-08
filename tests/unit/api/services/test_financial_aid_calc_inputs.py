@@ -234,6 +234,64 @@ async def test_an_income_conflict_holds_whatever_the_rules_say(check: dict[str, 
     assert all(("household_income_conflict", "hold") in [(i.code, i.severity) for i in r.issues] for r in results)
 
 
+def _answer_conflict_store() -> Any:
+    """Household 1000001's two forms agree on income but give different numbers of children (OD-30)."""
+    store = seeded_store()
+    store.fa_rows[0] = fa_row(
+        1000011, 1000001, summer="Session 2", summer_ask=1500.0, total_gross_income=85000.0, num_children=2.0
+    )
+    store.fa_rows[1] = fa_row(
+        1000012, 1000001, fc="Family Camp 6", fc_ask=900.0, total_gross_income=85000.0, num_children=3.0
+    )
+    return store
+
+
+def _issues(results: Any, code: str) -> list[tuple[str, str]]:
+    return [(i.code, i.severity) for r in results for i in r.issues if i.code == code]
+
+
+@pytest.mark.asyncio
+async def test_a_household_answer_conflict_holds_by_default() -> None:  # OD-30 = A (owner 2026-12-08)
+    """A season that does not list the check holds, as every intake check does (spec 10.5): "Hold by default"."""
+    store, casework = await built(_answer_conflict_store())
+    results = await casework.calculator_inputs_for(YEAR, 1000001, intake_rules())
+    assert len(results) == 2
+    assert all(("household_answer_conflict", "hold") in [(i.code, i.severity) for i in r.issues] for r in results)
+    assert all(
+        r.application.dependents == 2 for r in results
+    )  # still priced on the most common value (a tie: lowest id)
+
+
+@pytest.mark.asyncio
+async def test_finance_can_switch_the_household_answer_conflict_to_a_note_or_off() -> None:  # OD-30 = A
+    store, casework = await built(_answer_conflict_store())
+    note = with_lever(intake_rules(), "quality_checks.checks.household_answer_conflict", {"severity": "warn"})
+    noted = await casework.calculator_inputs_for(YEAR, 1000001, note)
+    assert _issues(noted, "household_answer_conflict") == [("household_answer_conflict", "warn")] * 2
+    off = with_lever(intake_rules(), "quality_checks.checks.household_answer_conflict", {"enabled": False})
+    assert _issues(await casework.calculator_inputs_for(YEAR, 1000001, off), "household_answer_conflict") == []
+
+
+@pytest.mark.asyncio
+async def test_a_household_answer_conflict_clears_when_staff_correct_every_disagreeing_answer() -> None:
+    store, casework = await built(_answer_conflict_store())
+    await casework.add_correction(YEAR, 1000001, "num_children", "3", "Called the family.", ACTOR)
+    after = await casework.calculator_inputs_for(YEAR, 1000001, intake_rules())
+    assert len(after) == 2
+    assert _issues(after, "household_answer_conflict") == []
+    assert all(r.application.dependents == 3 for r in after)
+
+
+@pytest.mark.asyncio
+async def test_an_income_conflict_alone_raises_no_household_answer_conflict() -> None:
+    store = seeded_store()
+    store.fa_rows[1] = fa_row(1000012, 1000001, fc="Family Camp 6", fc_ask=900.0, total_gross_income=95000.0)
+    store, casework = await built(store)
+    results = await casework.calculator_inputs_for(YEAR, 1000001, intake_rules())
+    assert len(results) == 2
+    assert _issues(results, "household_answer_conflict") == []
+
+
 @pytest.mark.asyncio
 async def test_a_request_waiting_for_approved_rules_is_blocked_never_priced() -> None:  # owner ruling Q4
     store = seeded_store()

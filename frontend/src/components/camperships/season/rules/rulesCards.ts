@@ -149,7 +149,7 @@ export const CARD_SPECS: Readonly<Partial<Record<ApiAidRulesSection, CardSpec>>>
     ],
   },
   quality_checks: {
-    lead: 'Hold → the request waits until staff look · Note → only informs · Award above cost and Household income conflict always hold. The list of checks is read-only.',
+    lead: 'Hold → the request waits until staff look · Note → only informs · Award above cost and Household income conflict always hold. Forms disagree is the forms giving different children, expenses, rent or savings. The list of checks is read-only.',
     groups: [],
     readOnly: [],
   },

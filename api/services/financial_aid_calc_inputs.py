@@ -298,6 +298,19 @@ def unresolved_income_conflict(
     return False
 
 
+def unresolved_answer_conflict(
+    application_flags: Sequence[Mapping[str, Any]], answers: Mapping[str, EffectiveValue]
+) -> bool:
+    """A household_answer_conflict (the forms disagree on an answer other than income) with a field staff have not
+    corrected. Unlike income, the request is still priced on the answer most forms give; the check decides whether
+    it waits for a staff look first (OD-30)."""
+    for flag in application_flags:
+        if flag.get("code") == "household_answer_conflict":
+            fields = dict(flag.get("detail", {})).get("fields", {})
+            return any(not answers[name].corrected for name in fields if name in answers)
+    return False
+
+
 def request_issues(
     request: RequestRecord,
     application_flags: Sequence[Mapping[str, Any]],
@@ -315,6 +328,15 @@ def request_issues(
             _hold(
                 "household_income_conflict",
                 "The applications differ: call the family and enter the income to use",
+            )
+        )
+    if unresolved_answer_conflict(application_flags, answers):
+        # Hold by default; finance can make it a note on Rules › Checks (OD-30 = A, owner 2026-12-08).
+        found.append(
+            _check_issue(
+                rules,
+                "household_answer_conflict",
+                "The forms disagree on an answer other than income: choose which form to use",
             )
         )
     if awaiting_approved_rules(request):

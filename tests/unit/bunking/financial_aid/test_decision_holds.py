@@ -161,6 +161,8 @@ def test_a_release_of_a_hold_that_clears_only_when_fixed_never_lifts_it() -> Non
 def test_which_holds_a_release_can_lift() -> None:
     assert releasable(PLACEHOLDER)
     assert releasable(CalcIssue(code="duplicate_survivor_withdrawn", severity="hold", message="x"))
+    # OD-30 = A: the forms' other answers disagreeing waits for a staff look, and a release with a note is that look.
+    assert releasable(CalcIssue(code="household_answer_conflict", severity="hold", message="x"))
     assert not releasable(CalcIssue(code="ask_above_cost", severity="warn", message="x"))
     assert not releasable(CalcIssue(code="income_missing", severity="needs_input", message="x"))
     for code in (

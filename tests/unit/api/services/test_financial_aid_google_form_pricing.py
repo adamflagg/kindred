@@ -86,6 +86,32 @@ async def test_casework_prices_the_adult_from_her_own_form_and_the_household_con
 
 
 @pytest.mark.asyncio
+async def test_the_household_answer_conflict_never_holds_a_request_priced_from_its_own_form() -> None:  # OD-30
+    store = gform_store(
+        form_response(total_gross_income=104000.0, expected_gross_income=104000.0),
+        attendees=[
+            *enrolled(RACHEL, RACHEL_HOUSEHOLD, ADULT_WEEKEND_A),
+            *enrolled(CHILD, RACHEL_HOUSEHOLD, 1000101),
+            *enrolled(1000093, RACHEL_HOUSEHOLD, 1000101),
+        ],
+        fa_rows=[
+            fa_row(CHILD, RACHEL_HOUSEHOLD, summer="Session 2", summer_ask=1500.0, num_children=2.0),
+            fa_row(1000093, RACHEL_HOUSEHOLD, summer="Session 2", summer_ask=1500.0, num_children=3.0),
+        ],
+    )
+    await FinancialAidIntakeService(store).build(2027)
+    results = {
+        r.request_id: r
+        for r in await FinancialAidCaseworkService(store).calculator_inputs_for(2027, RACHEL_HOUSEHOLD, intake_rules())
+    }
+    adult = store.request_for(person=RACHEL, program="adult_weekend")
+    assert "household_answer_conflict" not in _codes(results[adult.id].issues)
+    others = [r for rid, r in results.items() if rid != adult.id]
+    assert len(others) == 2
+    assert all("household_answer_conflict" in _codes(r.issues) for r in others)
+
+
+@pytest.mark.asyncio
 async def test_the_decisions_service_prices_the_adult_from_her_own_form() -> None:
     store, _ = await both_forms()
     adult = store.request_for(person=RACHEL, program="adult_weekend")  # type: ignore[attr-defined]

@@ -13,6 +13,7 @@ import { ROUND_STATUS_WORDS } from './stage'
 /** Short words per check and hold code; an unknown code reads as its own words. */
 const CODE_WORDS: Readonly<Record<string, string>> = {
   household_income_conflict: 'Income conflict',
+  household_answer_conflict: 'Forms disagree',
   placeholder_income: 'Placeholder income',
   payer_shares_incomplete: 'Payer shares',
   py_confirm_tier_change: 'Tier change',

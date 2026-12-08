@@ -64,6 +64,13 @@ def test_s1_income_conflict() -> None:
     )
 
 
+def test_s1b_household_answer_conflict() -> None:  # OD-30 = A (owner 2026-12-08)
+    flags = ({"code": "household_answer_conflict", "detail": {"fields": {"num_children": [1, 2]}}},)
+    assert _intake_message("household_answer_conflict", _request(), flags) == (
+        "The forms disagree on an answer other than income: choose which form to use"
+    )
+
+
 def test_s2_awaiting_rules_clears_at_the_next_intake_run_not_on_approval() -> None:
     request = _request(flags=({"code": FLAG_AWAITING_RULES},))
     assert _intake_message(FLAG_AWAITING_RULES, request) == (

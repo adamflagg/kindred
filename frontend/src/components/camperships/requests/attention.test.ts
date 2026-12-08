@@ -24,6 +24,8 @@ const TODAY = '2027-04-01'
 describe('codeWords (Decision 7)', () => {
   it('names a known check, and puts an unknown one into words', () => {
     expect(codeWords('household_income_conflict')).toBe('Income conflict')
+    // OD-30 = A: the forms disagreeing on an answer other than income (children, expenses, rent, savings).
+    expect(codeWords('household_answer_conflict')).toBe('Forms disagree')
     expect(codeWords('some_new_check')).toBe('Some new check')
   })
 

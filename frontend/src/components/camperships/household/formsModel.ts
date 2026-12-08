@@ -64,17 +64,36 @@ export function formChoices(page: ApiAidHouseholdPage, income: ApiAidIncome): Fo
 /**
  * The income-conflict banner's words (owner feedback on #3387): each open INCOME answer the forms
  * disagree on, with every form's figure: "Gross income: $82,000 (Emma) vs $64,000 (Noah)", several
- * joined by "; ". Only `income_conflict` holds the request, so an answer conflict is left out. Null
+ * joined by "; ". The other answers are the forms-disagree banner's (`answerConflictWords`). Null
  * when the household has no income on the page or nothing open.
  */
 export function incomeConflictWords(
   page: ApiAidHouseholdPage,
   householdCmId: number
 ): string | null {
+  return conflictWords(page, householdCmId, 'income_conflict')
+}
+
+/**
+ * The forms-disagree banner's words (OD-30): each open answer OTHER than income the forms disagree
+ * on, worded as `incomeConflictWords` words income: "Children: 3 (Emma) vs 2 (Noah)".
+ */
+export function answerConflictWords(
+  page: ApiAidHouseholdPage,
+  householdCmId: number
+): string | null {
+  return conflictWords(page, householdCmId, 'household_answer_conflict')
+}
+
+function conflictWords(
+  page: ApiAidHouseholdPage,
+  householdCmId: number,
+  code: string
+): string | null {
   const income = page.incomes.find((i) => i.household_cm_id === householdCmId)
   if (income === undefined) return null
   const each = openConflicts(income)
-    .filter((c) => c.code === 'income_conflict')
+    .filter((c) => c.code === code)
     .map((c) => {
       const figures = c.variants.map(
         (v) =>
@@ -147,15 +166,21 @@ const numberWords = (n: number) => NUMBER_WORDS[n] ?? String(n)
 
 /**
  * What saving a correction on this answer settles (the Correct… row's line): one of its flag's
- * answers still open. Only an income conflict holds the request (`household_income_conflict`), so
- * only it names the hold. Null when the answer is in no open conflict, or is already corrected.
+ * answers still open. An income conflict always holds the request (`household_income_conflict`); an
+ * answer conflict holds only while the season's Forms disagree check is a hold and it holds one of
+ * the household's requests (`answerHeld`, OD-30). Only a holding conflict names the hold. Null when
+ * the answer is in no open conflict, or is already corrected.
  */
-export function settleWords(income: ApiAidIncome, answer: ApiAidAnswer): string | null {
+export function settleWords(
+  income: ApiAidIncome,
+  answer: ApiAidAnswer,
+  answerHeld = false
+): string | null {
   if (answer.corrected) return null
   const own = openConflicts(income).find((c) => c.field === answer.field)
   if (own === undefined) return null
   const n = openConflicts(income).filter((c) => c.code === own.code).length
-  if (own.code === 'income_conflict') {
+  if (own.code === 'income_conflict' || answerHeld) {
     return n === 1
       ? 'This settles the last one. The hold clears.'
       : `This settles 1 of the ${String(n)}. The hold clears when all ${numberWords(n)} agree.`
@@ -238,4 +263,15 @@ export function formOutcomeWords(
     words.push(`${name}'s form left ${labels} blank: correct ${it} by hand or use ${other}.`)
   }
   return words
+}
+
+/** True when a request of the household is held by `code` (a released hold is no longer on the row). */
+export function householdHeldBy(
+  page: ApiAidHouseholdPage,
+  householdCmId: number,
+  code: string
+): boolean {
+  return page.requests.some(
+    (r) => r.row.household_cm_id === householdCmId && r.row.holds.some((hold) => hold.code === code)
+  )
 }

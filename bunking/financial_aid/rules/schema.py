@@ -65,6 +65,7 @@ QualityCheckKey = Literal[
     "unmatched_session",
     "family_cost_missing",
     "household_income_conflict",
+    "household_answer_conflict",
 ]
 QUALITY_CHECK_KEYS: tuple[QualityCheckKey, ...] = get_args(QualityCheckKey)
 
@@ -585,7 +586,9 @@ class QualityCheck(RulesModel):
     `award_above_cost` always holds: validation refuses a warning or a disabled one, and
     the calculator runs it whether or not the season lists it. `household_income_conflict`
     also always holds: validation refuses a warning or a disabled one here too, and
-    sub-project 5 raises it at `hold` whatever the season lists.
+    sub-project 5 raises it at `hold` whatever the season lists. `household_answer_conflict` (the forms
+    disagreeing on an answer other than income) holds by default like every intake check, and finance may
+    make it a note (OD-30, owner 2026-12-08).
     """
 
     enabled: bool = True

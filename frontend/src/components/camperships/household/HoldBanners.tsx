@@ -2,16 +2,18 @@ import type { ReactNode } from 'react'
 
 import type { ApiAidHouseholdPage, ApiAidHouseholdRequest } from '../../../types/api-types'
 import { StatusPill } from '../kit/Pills'
-import { incomeConflictWords } from './formsModel'
+import { answerConflictWords, incomeConflictWords } from './formsModel'
 import { camperOf, groupHolds, holdWords, joinNames, type HoldDetail } from './householdModel'
 
-/** The income conflict says which answer the forms disagree on and each form's figure (owner feedback on #3387). */
+/** A conflict says which answer the forms disagree on and each form's figure (owner feedback on #3387; OD-30). */
 const detailOf =
   (page: ApiAidHouseholdPage): HoldDetail =>
   (request, hold) =>
     hold.code === 'household_income_conflict'
       ? incomeConflictWords(page, request.row.household_cm_id)
-      : null
+      : hold.code === 'household_answer_conflict'
+        ? answerConflictWords(page, request.row.household_cm_id)
+        : null
 
 /**
  * The hold banners (§6.3 item 3; main spec §10.5): one per hold on the page's requests (a problem
