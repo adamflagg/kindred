@@ -1566,6 +1566,21 @@ describe('FamilyDetailsPanel — Adult Reg adults on a Family Camp board (OD-52)
     expect(change).not.toHaveTextContent('either adult')
   })
 
+  it('says "move", plural, when two Adult Reg adults joined one family card', () => {
+    const base = joinedFamily()
+    show({
+      ...base,
+      adults: [
+        ...(base.adults ?? []),
+        { adult_number: 4, display_name: 'Grace Chen', age: 66, adult_reg: true },
+      ],
+      party_size: 6,
+    })
+    const change = screen.getByTestId('adult-reg-row-change')
+    expect(change).toHaveTextContent('If Liam Chen and Grace Chen move to a household')
+    expect(change).not.toHaveTextContent('moves')
+  })
+
   it('asks no share question of an own card, and still shows its needs', () => {
     show({ ...ownHousehold(), flags: { needs_power: true } })
     const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)

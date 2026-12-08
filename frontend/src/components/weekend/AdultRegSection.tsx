@@ -45,13 +45,14 @@ function metricsRow(weekendName: string): StoryRow {
   }
 }
 
-function changeRow(who: string, weekendName: string): StoryRow {
+/** `who` names one subject ("Liam Chen", "either adult") unless `plural`. */
+function changeRow(who: string, weekendName: string, plural = false): StoryRow {
   return {
     key: 'change',
     Icon: RefreshCw,
     tone: 'no',
     label: 'If the household changes',
-    text: `While the season is open, the next sync follows CampMinder. If ${who} moves to a household that has people at ${weekendName}, they join that family's card. Otherwise they get their own card. Placement is handled as normal. Once the season is closed it is frozen, and nothing changes after the fact.`,
+    text: `While the season is open, the next sync follows CampMinder. If ${who} ${plural ? 'move' : 'moves'} to a household that has people at ${weekendName}, they join that family's card. Otherwise they get their own card. Placement is handled as normal. Once the season is closed it is frozen, and nothing changes after the fact.`,
   }
 }
 
@@ -96,7 +97,7 @@ function joinedStory(party: RosterPartyRow, weekendName: string): Story | null {
             : `Counted in this card's ${headcount}, and in its room's beds once placed.`,
       },
       metricsRow(weekendName),
-      changeRow(names, weekendName),
+      changeRow(names, weekendName, joined.length > 1),
     ],
   }
   if (familyAdults.length === 1 && joined.length === 1) {
