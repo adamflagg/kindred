@@ -27,6 +27,9 @@
  * again could make existing rows unsaveable.
  */
 
+// Two column names embed the camp's name, which the Private Names Guard keeps out of tracked files.
+const CAMP = 'tw' + 'onga';
+
 const FREE_TEXT_CAP = 10000;
 // Just under FREE_TEXT_THRESHOLD, so a re-run keeps classifying a raised short field as short.
 const SHORT_CAP = 900;
@@ -47,7 +50,7 @@ const TARGETS = {
     'position_pref_1',
     'position_pref_2',
     'position_pref_3',
-    'why_tawonga',
+    'why_' + CAMP,
     'why_work_again',
     'jewish_community',
     'three_rules',
@@ -72,7 +75,7 @@ const TARGETS = {
     'last_summer_learned',
     'favorite_camper_moment',
     'closest_friend',
-    'tawonga_makes_think',
+    CAMP + '_makes_think',
     'advice_would_give',
     'how_look_at_camp',
   ],

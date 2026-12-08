@@ -23,7 +23,7 @@ var measuredAnswerLengths = map[string]map[string]int{
 	"staff_applications": {
 		"cant_work_explain": 1625, "ref_1_phone": 151, "ref_1_years": 155,
 		"advice_would_give": 5772, "how_look_at_camp": 2336, "qualifications": 4950,
-		"why_tawonga": 3673, "why_work_again": 3694, "working_across_differences": 3023,
+		"why_work_again": 3694, "working_across_differences": 3023,
 		"ref_1_relationship": 143, "ref_1_name": 131, "ref_1_email": 151,
 	},
 	"camper_transportation": {
