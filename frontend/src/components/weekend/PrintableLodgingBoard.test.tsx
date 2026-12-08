@@ -7,7 +7,7 @@
 import { render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
+import type { LodgingUnitRow, RosterPartyRow, WriteInCoverRow } from '../../types/lodging'
 import { buildBoard } from './boardLayout'
 import { PrintableLodgingBoard } from './PrintableLodgingBoard'
 
@@ -229,6 +229,77 @@ describe('PrintableLodgingBoard', () => {
     window.dispatchEvent(new Event('afterprint'))
     expect(document.documentElement.classList.contains('dark')).toBe(true)
     document.documentElement.classList.remove('dark')
+  })
+
+  describe('write-ins (what the screen card counts and draws)', () => {
+    function cover(overrides: Partial<WriteInCoverRow> = {}): WriteInCoverRow {
+      return {
+        unit_id: 'u-lr3',
+        unit_code: 'lodge-3',
+        unit_name: 'Lodge Room 3',
+        occupant_name: 'Riley Sam',
+        note: '',
+        party_size: 2,
+        relation: 'own',
+        unit_sleeps: 3,
+        ...overrides,
+      }
+    }
+    function withWriteIns(code: string, covers: WriteInCoverRow[]): LodgingUnitRow[] {
+      return UNITS.map((u) => (u.code === code ? { ...u, write_ins: covers } : u))
+    }
+
+    it('prints a room held only by a sized write-in with its name and count, not Empty', () => {
+      renderSheet([JOHNSON], withWriteIns('lodge-3', [cover()]))
+      const box = unitBox('Lodge Room 3')
+      expect(within(box).queryByText('Empty')).not.toBeInTheDocument()
+      expect(within(box).getByText('Riley Sam')).toBeInTheDocument()
+      expect(within(box).getByText('2/3')).toBeInTheDocument()
+    })
+
+    it('prints an unsized write-in the way the card does: the name, and an em dash for the count', () => {
+      renderSheet([JOHNSON], withWriteIns('lodge-3', [cover({ party_size: null })]))
+      const box = unitBox('Lodge Room 3')
+      expect(within(box).getByText('Riley Sam')).toBeInTheDocument()
+      expect(within(box).getByText('—/3')).toBeInTheDocument()
+    })
+
+    it('lists write-ins after the party names and adds their count to the occupancy', () => {
+      renderSheet(
+        [CHEN],
+        withWriteIns('cabin-4', [
+          cover({ unit_id: 'u-c4', unit_code: 'cabin-4', unit_name: 'Cabin 4', party_size: 1 }),
+        ])
+      )
+      const box = unitBox('Cabin 4')
+      const lines = [...box.querySelectorAll('[data-print-person]')].map((el) => el.textContent)
+      expect(lines).toEqual([
+        'Olivia Chen',
+        'Liam Chen',
+        'Emma Chen (8)',
+        'Riley Chen (11)',
+        'Riley Sam',
+      ])
+      expect(within(box).getByText('5/6')).toBeInTheDocument()
+    })
+
+    it('names an unnamed write-in the way the board does', () => {
+      renderSheet([JOHNSON], withWriteIns('lodge-3', [cover({ occupant_name: '' })]))
+      expect(within(unitBox('Lodge Room 3')).getByText('Occupant not named')).toBeInTheDocument()
+    })
+  })
+
+  it('keys two cards whose household id is 0 apart (partyKey)', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    renderSheet([
+      { ...JOHNSON, household_cm_id: 0, display_name: 'The Johnson Family' },
+      { ...JOHNSON, household_cm_id: 0, display_name: 'The Garcia Family' },
+    ])
+    const duplicateKey = error.mock.calls.some((args) =>
+      args.some((a) => typeof a === 'string' && a.includes('same key'))
+    )
+    error.mockRestore()
+    expect(duplicateKey).toBe(false)
   })
 
   it("prints the board's areas and units in the board's order", () => {

@@ -646,6 +646,36 @@ describe('FamilyCard — what it shows', () => {
       expect(screen.getByTestId('family-card-single-parent')).toBeInTheDocument()
     })
 
+    // OD-52 owner ruling: the mark is for a parent who is the ONLY adult. Once
+    // an Adult Reg adult joins the card it goes away, and it never lands on a
+    // joined Adult Reg adult.
+    it('says nothing once an Adult Reg adult has joined the one form adult', () => {
+      render(
+        <FamilyCard
+          party={party({
+            adults: [
+              { adult_number: 1, display_name: 'Emma Johnson', relationship: 'Mother' },
+              { adult_number: 2, display_name: 'Samuel Johnson', adult_reg: true },
+            ],
+          })}
+          onOpen={vi.fn()}
+        />
+      )
+      expect(screen.queryByTestId('family-card-single-parent')).not.toBeInTheDocument()
+    })
+
+    it('never marks a family whose only attending adult is a joined Adult Reg adult', () => {
+      render(
+        <FamilyCard
+          party={party({
+            adults: [{ adult_number: 1, display_name: 'Samuel Johnson', adult_reg: true }],
+          })}
+          onOpen={vi.fn()}
+        />
+      )
+      expect(screen.queryByTestId('family-card-single-parent')).not.toBeInTheDocument()
+    })
+
     it('says nothing when no adult is named at all — a data gap, not a single parent', () => {
       render(<FamilyCard party={party({ adults: [] })} onOpen={vi.fn()} />)
       expect(screen.queryByTestId('family-card-single-parent')).not.toBeInTheDocument()

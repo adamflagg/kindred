@@ -360,8 +360,12 @@ function FamilyCardIdentity({ party }: { party: RosterPartyRow }) {
    * (kindred#1925/#2046) and would false-positive a two-parent household
    * where one adult never RSVP'd for this session. `computeAttendingAdults`
    * already grain-gates, so no separate household check is needed.
+   *
+   * OD-52 owner ruling: the mark means the parent is the ONLY adult, so it
+   * goes once an Adult Reg adult joins the card, and it never lands on a
+   * joined Adult Reg adult — exactly one form adult and no Adult Reg one.
    */
-  const isSingleParent = attendingAdults.length === 1
+  const isSingleParent = attendingAdults.length === 1 && attendingAdults[0]?.adult_reg !== true
   // An adults-only Adult Reg household (OD-52) has no children to title it,
   // so its server-built "Emma · Samuel Garcia" names it, and line 2 would
   // only repeat those adults.

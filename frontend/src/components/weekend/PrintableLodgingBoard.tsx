@@ -3,9 +3,13 @@ import { useEffect, useMemo, useRef } from 'react'
 
 import type { LodgingUnitRow, PartyChildRow, RosterPartyRow } from '../../types/lodging'
 import { displayTruncatedAge } from '../../utils/age'
+import { isAdultSessionType } from '../../utils/sessionTypePredicates'
+import { occupancyClaim } from './adultCapacity'
 import { buildBoard, slotOccupancy } from './boardLayout'
 import { attendingAdults } from './householdIdentity'
+import { partyKey } from './partyKey'
 import { effectiveSleeps } from './rosterAttention'
+import { coveringWriteIns, writeInDemand, writeInEntries, writeInOccupantLabel } from './writeIn'
 
 /**
  * The weekend lodging board on paper (OD-52): Letter landscape, white in
@@ -26,6 +30,8 @@ export interface PrintableLodgingBoardProps {
   /** The weekend's identity name, e.g. "Family Camp 2" (`sessionName(..., 'identity')`). */
   weekendName: string
   year: number
+  /** As `LodgingBoard` takes it: decides the write-in arithmetic, as on the card. */
+  sessionType?: string
 }
 
 interface PrintLine {
@@ -71,10 +77,7 @@ function childLines(children: readonly PartyChildRow[], partyId: string): PrintL
 
 /** Attending adults, then children. An Adult Reg own card marks every adult on it. */
 function partyLines(party: RosterPartyRow): PrintLine[] {
-  const partyId =
-    party.grain === 'household'
-      ? `h${String(party.household_cm_id ?? 0)}`
-      : `p${String(party.person_cm_id ?? 0)}`
+  const partyId = partyKey(party)
   const ownCard = party.adult_reg === true
   const children = childLines(party.children ?? [], partyId)
 
@@ -115,7 +118,9 @@ export function PrintableLodgingBoard({
   units,
   weekendName,
   year,
+  sessionType = '',
 }: PrintableLodgingBoardProps) {
+  const isAdult = isAdultSessionType(sessionType)
   const subLineRef = useRef<HTMLDivElement>(null)
   const adultRegName = `Adult Reg: ${weekendName}`
   const includes = parties.some(hasAdultReg) ? adultRegName : null
@@ -182,6 +187,19 @@ export function PrintableLodgingBoard({
             {area.slots.map((slot) => {
               const { occupants } = slotOccupancy(slot, units)
               const beds = effectiveSleeps(slot.unit, units)
+              // The card's own write-in reading (`LodgingUnitCard`): the names
+              // from `writeInEntries`, the count from `writeInDemand`'s
+              // `sized`, and the em dash where a write-in holds the room with
+              // no recorded size on a family weekend.
+              const writeIns = writeInEntries(slot.unit)
+              const { sized: writeInPeople } = writeInDemand(
+                occupancyClaim(slot.unit, beds, isAdult).limit,
+                coveringWriteIns(slot.unit),
+                isAdult
+              )
+              const wholesaleWriteIn =
+                !isAdult && writeIns.length > 0 && occupants + writeInPeople === 0
+              const figure = wholesaleWriteIn ? '—' : String(occupants + writeInPeople)
               return (
                 <div
                   key={slot.unit.code}
@@ -191,17 +209,15 @@ export function PrintableLodgingBoard({
                   <div className="mb-1 flex justify-between border-b border-[#e7e5e4] pb-[3px] text-[12px] font-bold">
                     <span>{slot.unit.name}</span>
                     <span className="font-normal text-[#57534e] tabular-nums">
-                      {`${String(occupants)}/${beds === null ? '—' : String(beds)}`}
+                      {`${figure}/${beds === null ? '—' : String(beds)}`}
                     </span>
                   </div>
-                  {slot.parties.length === 0 && <div className="text-[#a8a29e] italic">Empty</div>}
+                  {slot.parties.length === 0 && writeIns.length === 0 && (
+                    <div className="text-[#a8a29e] italic">Empty</div>
+                  )}
                   {slot.parties.map((party, index) => (
                     <div
-                      key={
-                        party.grain === 'household'
-                          ? `h${String(party.household_cm_id)}`
-                          : `p${String(party.person_cm_id)}`
-                      }
+                      key={partyKey(party)}
                       className={`py-0.5 ${index > 0 ? 'border-t border-dotted border-[#d6d3d1]' : ''}`}
                     >
                       {partyLines(party).map((line) => (
@@ -214,6 +230,20 @@ export function PrintableLodgingBoard({
                           {line.adultReg && <AdultRegMark />}
                         </div>
                       ))}
+                    </div>
+                  ))}
+                  {writeIns.map((entry, index) => (
+                    <div
+                      key={`w:${entry.key}`}
+                      data-print-person
+                      data-print-write-in
+                      className={`py-0.5 ${
+                        slot.parties.length > 0 || index > 0
+                          ? 'border-t border-dotted border-[#d6d3d1]'
+                          : ''
+                      }`}
+                    >
+                      {writeInOccupantLabel(entry.occupant)}
                     </div>
                   ))}
                 </div>

@@ -405,7 +405,9 @@ export default function WeekendRosterPage() {
           is the same two wrappers. Nothing here navigates AWAY from the
           weekend: the lander is the brand link in AppLayout, and the lodging
           editor is under Manage. */}
-      <header className="mb-4 print:hidden">
+      {/* Off the paper only for the Housing tab's printed board (OD-52); every
+          other tab prints with its title and chrome, as it did before. */}
+      <header className={view === 'housing' ? 'mb-4 print:hidden' : 'mb-4'}>
         <div className="card-lodge p-3 sm:p-4">
           <div className="flex flex-wrap items-center gap-3">
             {/* The weekend IS the title, and the title IS the switcher — the
@@ -526,7 +528,13 @@ export default function WeekendRosterPage() {
           <>
             {/* Unified navigation region — tabs + contextual stats, sticky,
                 exactly as the summer session view stacks them. */}
-            <div className="bg-background/95 sticky top-0 z-10 backdrop-blur-sm print:hidden">
+            <div
+              className={
+                view === 'housing'
+                  ? 'bg-background/95 sticky top-0 z-10 backdrop-blur-sm print:hidden'
+                  : 'bg-background/95 sticky top-0 z-10 backdrop-blur-sm'
+              }
+            >
               <nav className="border-border/50 border-b py-2" aria-label="View">
                 <div className="flex flex-wrap items-center gap-1.5" role="tablist">
                   {TABS.map((tab) => {
@@ -691,6 +699,7 @@ export default function WeekendRosterPage() {
                             units={units}
                             weekendName={weekendName}
                             year={currentYear}
+                            sessionType={sessionType}
                           />
                         </Suspense>
                       </SubjectNotesScope>

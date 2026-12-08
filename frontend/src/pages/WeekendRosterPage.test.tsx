@@ -409,9 +409,25 @@ describe('header', () => {
   })
 
   it('keeps the page header off the printed board (OD-52)', () => {
-    renderPage()
+    // The Housing tab only: it is the tab whose print is the board sheet.
+    renderPage('1000001', 'housing')
     expect(screen.getByRole('banner')).toHaveClass('print:hidden')
+    expect(screen.getByRole('navigation', { name: 'View' }).parentElement).toHaveClass(
+      'print:hidden'
+    )
   })
+
+  it.each(['roster', 'map'])(
+    'keeps the header and tabs when the %s tab is printed after Housing was opened',
+    async (other) => {
+      renderPage('1000001', 'housing')
+      await userEvent.click(screen.getByRole('tab', { name: new RegExp(`^${other}`, 'i') }))
+      expect(screen.getByRole('banner')).not.toHaveClass('print:hidden')
+      expect(screen.getByRole('navigation', { name: 'View' }).parentElement).not.toHaveClass(
+        'print:hidden'
+      )
+    }
+  )
 
   it('labels an adult weekend distinctly', () => {
     rosterQuery.data = { year: 2026, session_cm_id: 1000002, parties: [], units: [], counts: {} }

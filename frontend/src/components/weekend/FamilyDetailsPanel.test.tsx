@@ -1550,6 +1550,22 @@ describe('FamilyDetailsPanel — Adult Reg adults on a Family Camp board (OD-52)
     ).toBeInTheDocument()
   })
 
+  it('says "any adult", not "either adult", for an own card of three or more', () => {
+    const base = ownHousehold()
+    show({
+      ...base,
+      display_name: 'Emma · Liam · Samuel Garcia',
+      adults: [
+        ...(base.adults ?? []),
+        { adult_number: 3, display_name: 'Liam Garcia', age: 40, adult_reg: true },
+      ],
+      party_size: 3,
+    })
+    const change = screen.getByTestId('adult-reg-row-change')
+    expect(change).toHaveTextContent('If any adult moves to a household')
+    expect(change).not.toHaveTextContent('either adult')
+  })
+
   it('asks no share question of an own card, and still shows its needs', () => {
     show({ ...ownHousehold(), flags: { needs_power: true } })
     const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)

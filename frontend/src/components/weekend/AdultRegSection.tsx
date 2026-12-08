@@ -157,7 +157,7 @@ function ownCardStory(party: RosterPartyRow, weekendName: string): Story {
       },
       placement,
       metricsRow(weekendName),
-      changeRow('either adult', weekendName),
+      changeRow(names.length > 2 ? 'any adult' : 'either adult', weekendName),
     ],
   }
 }
