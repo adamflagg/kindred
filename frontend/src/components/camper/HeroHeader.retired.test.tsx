@@ -41,7 +41,7 @@ describe('HeroHeader for a person CampMinder no longer returns (OD-08)', () => {
   it('marks the person under the name, in the dark variant for the dark hero', () => {
     renderHero('2026-11-03 18:00:00.000Z')
     const mark = screen.getByTestId('retired-mark')
-    expect(mark).toHaveTextContent('No longer in CampMinder since Nov 3, 2026')
+    expect(mark).toHaveTextContent('Not in CM since Nov 3, 2026')
     expect(mark.className).toBe(RETIRED_PILL_DARK)
   })
 

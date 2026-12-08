@@ -732,7 +732,7 @@ describe('StaffCabinAnalysisPage: a counselor CampMinder no longer returns (OD-0
     renderPage()
     const jordan = screen.getByRole('rowheader', { name: /Jordan Lee/ })
     expect(within(jordan).getByTestId('retired-mark')).toHaveTextContent(
-      'No longer in CampMinder since Nov 3, 2026'
+      'Not in CM since Nov 3, 2026'
     )
     const alex = screen.getByRole('rowheader', { name: /Alex Rivera/ })
     expect(within(alex).queryByTestId('retired-mark')).not.toBeInTheDocument()

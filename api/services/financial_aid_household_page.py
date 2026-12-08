@@ -694,8 +694,9 @@ RETIRED_ACTOR: Final = "system:campminder"
 
 def with_retired_lines(history: Sequence[HistoryEntryOut], households: Iterable[Any]) -> list[HistoryEntryOut]:
     """`history` with a "Household no longer in CampMinder" system line for each retired household among `households`
-    (its households row), at its `retired_at`, placed in time order after any line at the same instant (owner ruling
-    OD-08 = (a): history is where staff read what happened). A live household, or one with no row, adds nothing."""
+    (its households row), at its `retired_at`, placed in time order after any line at the same instant, except that it
+    never splits one operation's rows: it waits until they end, even past a later one (owner ruling OD-08 = (a): history
+    is where staff read what happened). A live household, or one with no row, adds nothing."""
     out = list(history)
     for household in households:
         at = parse_pb_datetime(retired_at(household))
@@ -714,6 +715,18 @@ def with_retired_lines(history: Sequence[HistoryEntryOut], households: Iterable[
             after=None,
         )
         index = next((i for i, entry in enumerate(out) if entry.at > at), len(out))
+        # The screen reads adjacent rows of one operation as one line; a line landing between two of them would
+        # print that operation twice. Wait until the operation's rows end, and behind any retired line already
+        # waiting there that retired no later, so two of them keep their time order.
+        while index < len(out) and (
+            (
+                index > 0
+                and out[index - 1].operation_id == out[index].operation_id != ""
+                and out[index - 1].entity == out[index].entity
+            )
+            or (out[index].actor == RETIRED_ACTOR and out[index].at <= at)
+        ):
+            index += 1
         out.insert(index, line)
     return out
 

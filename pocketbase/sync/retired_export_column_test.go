@@ -2,6 +2,7 @@ package sync
 
 import (
 	"testing"
+	"time"
 
 	"github.com/pocketbase/pocketbase/tools/types"
 )
@@ -21,8 +22,8 @@ func TestYearExportsCarryTheRetiredColumn(t *testing.T) {
 				if col.Header != "No longer in CampMinder since" {
 					t.Errorf("%s: retired_at header = %q", cfg.Collection, col.Header)
 				}
-				if col.Type != FieldTypeDate {
-					t.Errorf("%s: retired_at type = %v, want FieldTypeDate", cfg.Collection, col.Type)
+				if col.Type != FieldTypeCampDay {
+					t.Errorf("%s: retired_at type = %v, want FieldTypeCampDay", cfg.Collection, col.Type)
 				}
 				want[cfg.Collection] = true
 			}
@@ -35,15 +36,28 @@ func TestYearExportsCarryTheRetiredColumn(t *testing.T) {
 	}
 }
 
-func TestRetiredColumnRendersTheDateOrNothing(t *testing.T) {
+func TestRetiredColumnRendersTheCampLocalDayOrNothing(t *testing.T) {
 	t.Parallel()
-	col := ColumnConfig{Field: retiredAtField, Header: "No longer in CampMinder since", Type: FieldTypeDate}
-	r := NewFieldResolver()
-	stamp, _ := types.ParseDateTime("2026-11-03 05:00:00.000Z")
-	if got := r.ResolveValue(stamp, &col); got != "2026-11-03 05:00:00.000Z" {
-		t.Errorf("retired row renders %v, want the stamp", got)
+	pacific, err := time.LoadLocation("America/Los_Angeles")
+	if err != nil {
+		// The package embeds time/tzdata, so this never skips quietly.
+		t.Fatalf("tzdata: %v", err)
 	}
-	if got := r.ResolveValue(types.DateTime{}, &col); got != "" {
+	// 05:00 UTC on Nov 3 is still Nov 2 in camp's Pacific time.
+	stamp, _ := types.ParseDateTime("2026-11-03 05:00:00.000Z")
+	if got := campDayIn(stamp, pacific); got != "2026-11-02" {
+		t.Errorf("retired row renders %v, want the camp-local day 2026-11-02", got)
+	}
+	noon, _ := types.ParseDateTime("2026-11-03 20:00:00.000Z")
+	if got := campDayIn(noon, pacific); got != "2026-11-03" {
+		t.Errorf("retired row renders %v, want 2026-11-03", got)
+	}
+	if got := campDayIn(types.DateTime{}, pacific); got != "" {
 		t.Errorf("live row renders %q, want empty", got)
+	}
+	// The column type routes through camp time (campLocation), never UTC's day or a time of day.
+	col := ColumnConfig{Field: retiredAtField, Type: FieldTypeCampDay}
+	if got, want := NewFieldResolver().ResolveValue(stamp, &col), campDayIn(stamp, campLocation()); got != want {
+		t.Errorf("resolver renders %v, want the camp-local day %q", got, want)
 	}
 }

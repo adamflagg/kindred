@@ -860,7 +860,7 @@ describe('AidHouseholdPage: a household CampMinder no longer returns (OD-08)', (
     }
     renderAt('/aid/households/1000001')
     const mark = within(band()).getByTestId('retired-mark')
-    expect(mark).toHaveTextContent('No longer in CampMinder since Nov 3, 2026')
+    expect(mark).toHaveTextContent('Not in CM since Nov 3, 2026')
     expect(mark.className).toMatch(/bg-white/)
   })
 

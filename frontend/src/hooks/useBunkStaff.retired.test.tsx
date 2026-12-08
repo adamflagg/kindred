@@ -23,7 +23,7 @@ import { useBunkStaff, type BunkStaffInfo } from './useBunkStaff'
 import { buildStaffRetentionData } from './useStaffRetentionData'
 
 const STAMP = '2026-11-03 18:00:00.000Z'
-const WORDS = 'No longer in CampMinder since Nov 3, 2026'
+const WORDS = 'Not in CM since Nov 3, 2026'
 
 const person = (id: string, cmId: number, first: string, last: string, retired = '') => ({
   id,

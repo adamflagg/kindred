@@ -115,7 +115,7 @@ describe('CamperDetail for a person CampMinder no longer returns (OD-08)', () =>
   it('marks the hero (dark) and swaps the CampMinder link for a label', async () => {
     renderDetail()
     const mark = await screen.findByTestId('retired-mark')
-    expect(mark).toHaveTextContent('No longer in CampMinder since Nov 3, 2026')
+    expect(mark).toHaveTextContent('Not in CM since Nov 3, 2026')
     expect(mark.className).toBe(RETIRED_PILL_DARK)
     expect(screen.getByText('Not in CampMinder')).toBeInTheDocument()
   })
@@ -124,7 +124,7 @@ describe('CamperDetail for a person CampMinder no longer returns (OD-08)', () =>
     enrolled = false
     renderDetail()
     const mark = await screen.findByTestId('retired-mark')
-    expect(mark).toHaveTextContent('No longer in CampMinder since Nov 3, 2026')
+    expect(mark).toHaveTextContent('Not in CM since Nov 3, 2026')
     expect(mark.className).toBe(RETIRED_PILL)
   })
 

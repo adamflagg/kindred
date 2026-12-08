@@ -54,7 +54,7 @@ class HouseholdAdultOut(BaseModel):
     role_label: str
     is_guardian: bool
     # Owner ruling OD-08 = (a): when CampMinder stopped returning this adult's persons record, the PocketBase date the
-    # nightly stamped, as stored ("No longer in CampMinder since <date>"); "" while live. A mark only: nothing on the
+    # nightly stamped, as stored ("Not in CM since <date>"); "" while live. A mark only: nothing on the
     # page is filtered by it.
     retired_at: str = ""
 
@@ -92,7 +92,7 @@ class HouseholdCardOut(BaseModel):
     label: str = ""
     label_tiebreak: str = ""
     # Owner ruling OD-08 = (a): when CampMinder stopped returning the household (its households row for the season), the
-    # PocketBase date the nightly stamped, as stored ("No longer in CampMinder since <date>"); "" while live. A mark
+    # PocketBase date the nightly stamped, as stored ("Not in CM since <date>"); "" while live. A mark
     # only: nothing on the page is filtered by it.
     retired_at: str = ""
 
@@ -194,7 +194,7 @@ class HouseholdRequestOut(BaseModel):
     own_answers: list[AnswerOut] | None = None
     form_submitted_at: str = ""
     # Owner ruling OD-08 = (a): when CampMinder stopped returning the request's camper (row.person_cm_id), the
-    # PocketBase date the nightly stamped, as stored ("No longer in CampMinder since <date>"); "" while live, and for a
+    # PocketBase date the nightly stamped, as stored ("Not in CM since <date>"); "" while live, and for a
     # household-level request with no camper. A mark only: nothing on the page is filtered by it.
     camper_retired_at: str = ""
 
@@ -206,7 +206,7 @@ class FormPersonOut(BaseModel):
     first_name: str
     last_name: str
     # Owner ruling OD-08 = (a): when CampMinder stopped returning this person, the PocketBase date the nightly stamped,
-    # as stored ("No longer in CampMinder since <date>"); "" while live. A mark only: nothing on the page is filtered by
+    # as stored ("Not in CM since <date>"); "" while live. A mark only: nothing on the page is filtered by
     # it.
     retired_at: str = ""
 
@@ -257,7 +257,7 @@ class HouseholdGrantRowOut(GrantRowOut):
         "the band"
     )
     # Owner ruling OD-08 = (a): when CampMinder stopped returning the row's camper (person_cm_id), the PocketBase date
-    # the nightly stamped, as stored ("No longer in CampMinder since <date>"); "" while live, and for a row naming no
+    # the nightly stamped, as stored ("Not in CM since <date>"); "" while live, and for a row naming no
     # camper. Named camper_ so it never reads as the grant's own state (a grantor has a retired_at too). A mark only:
     # nothing on the page is filtered by it.
     camper_retired_at: str = ""
@@ -277,7 +277,7 @@ class HouseholdPageLinkOut(HouseholdLinkRow):
     label: str = ""
     label_tiebreak: str = ""
     # Owner ruling OD-08 = (a): when CampMinder stopped returning the linked household (its households row for the
-    # season), the PocketBase date the nightly stamped, as stored ("No longer in CampMinder since <date>"); "" while
+    # season), the PocketBase date the nightly stamped, as stored ("Not in CM since <date>"); "" while
     # live. A mark only: nothing on the page is filtered by it.
     retired_at: str = ""
 

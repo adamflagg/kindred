@@ -33,9 +33,9 @@ export const CLOSED_CHIP_TITLE =
 export const NOT_IN_CAMPMINDER = 'Not in CampMinder'
 
 /**
- * `RetiredMark`'s words, "No longer in CampMinder since Nov 3, 2026": the approved mock's wording, which spells
- * CampMinder out in the chip (owner, retire-looks "Mark = Chip").
+ * `RetiredMark`'s words, "Not in CM since Nov 3, 2026" (owner, 2026-12-08: the short form; the data headings
+ * and the "Not in CampMinder" label keep CampMinder spelled out).
  */
 export function retiredMarkWords(retiredAt: string): string {
-  return `No longer in CampMinder since ${retiredSinceDate(retiredAt)}`
+  return `Not in CM since ${retiredSinceDate(retiredAt)}`
 }

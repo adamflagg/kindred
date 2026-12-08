@@ -20,7 +20,7 @@ import { GROSS_CONFLICT, income, plainAnswers, TWO_HOUSEHOLD_PAGE } from './sect
 
 // Midday UTC, so the camp-time day is the same Nov 3 (the mark reads the day on camp time).
 const STAMP = '2026-11-03 18:00:00.000Z'
-const WORDS = 'No longer in CampMinder since Nov 3, 2026'
+const WORDS = 'Not in CM since Nov 3, 2026'
 
 const retiredEntry = (householdCmId: number): ApiAidHistoryEntry => ({
   at: STAMP.replace(' ', 'T'),

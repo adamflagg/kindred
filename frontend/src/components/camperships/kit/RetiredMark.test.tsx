@@ -6,14 +6,12 @@ import { RetiredMark } from './RetiredMark'
 import { NOT_IN_CAMPMINDER, retiredMarkWords } from './words'
 
 // PERSON-RETIRE (owner ruling OD-08 = a, "the mix", 2026-12-08; mock retire-looks "Mark = Chip"): a page staff READ
-// marks a record CampMinder no longer returns with one neutral warm-grey chip, "No longer in CampMinder since
+// marks a record CampMinder no longer returns with one neutral warm-grey chip, "Not in CM since
 // <date>". A kit chip (kit-first rule), used the same way outside /aid.
 describe('RetiredMark (OD-08)', () => {
-  it('reads "No longer in CampMinder since <date>", with the date on camp time', () => {
+  it('reads "Not in CM since <date>", with the date on camp time', () => {
     render(<RetiredMark retiredAt="2026-11-03 18:00:00.000Z" />)
-    expect(screen.getByTestId('retired-mark')).toHaveTextContent(
-      'No longer in CampMinder since Nov 3, 2026'
-    )
+    expect(screen.getByTestId('retired-mark')).toHaveTextContent('Not in CM since Nov 3, 2026')
   })
 
   it('draws nothing for a live record, so a caller can always render it', () => {
@@ -59,7 +57,7 @@ describe('RetiredMark (OD-08)', () => {
   it('carries its full words and what they mean in its title (a chip truncates; §8)', () => {
     render(<RetiredMark retiredAt="2026-11-03 18:00:00.000Z" />)
     const title = screen.getByTestId('retired-mark').getAttribute('title') ?? ''
-    expect(title).toContain('No longer in CampMinder since Nov 3, 2026')
+    expect(title).toContain('Not in CM since Nov 3, 2026')
     expect(title).toMatch(/comes back on its own/i)
     // An older season re-reads CampMinder weekly, not nightly, so the words promise no particular night.
     expect(title).not.toMatch(/next night/i)
@@ -73,7 +71,7 @@ describe('RetiredMark (OD-08)', () => {
   })
 
   it('exports its words for a caller that needs them as text (a CSV, a title)', () => {
-    expect(retiredMarkWords('2026-09-14')).toBe('No longer in CampMinder since Sep 14, 2026')
+    expect(retiredMarkWords('2026-09-14')).toBe('Not in CM since Sep 14, 2026')
     expect(NOT_IN_CAMPMINDER).toBe('Not in CampMinder')
   })
 })

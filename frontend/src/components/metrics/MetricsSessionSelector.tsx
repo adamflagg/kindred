@@ -86,11 +86,17 @@ export function MetricsSessionSelector({ notUsedHere = false }: { notUsedHere?: 
 
   // The picker is where staff CHOOSE, so a session CampMinder no longer returns is not offered (PERSON-RETIRE,
   // OD-08 "the mix"). The context's lists keep it for the reports that read them.
-  const liveCamp = liveOnly(campSessions)
-  const liveQuest = liveOnly(questSessions)
-  const liveTeen = liveOnly(teenSessions)
+  // The selection you are on stays listed even when retired, or the picker would hold a value matching no option
+  // (the same rule as the board's session switcher).
+  const offered = <T extends { cm_id: number; retired_at?: string | null | undefined }>(
+    rows: T[]
+  ) => rows.filter((s) => liveOnly([s]).length > 0 || s.cm_id === selectedSessionCmId)
+  const liveCamp = offered(campSessions)
+  const liveQuest = offered(questSessions)
+  const liveTeen = offered(teenSessions)
   const teenTypes = ([hasScit && 'scit', hasTli && 'tli'] as const).filter(
-    (t): t is 'scit' | 'tli' => t !== false && liveTeen.some((s) => s.session_type === t)
+    (t): t is 'scit' | 'tli' =>
+      t !== false && (t === selectedTeenType || liveTeen.some((s) => s.session_type === t))
   )
   const options: Array<AidPickerOption<string>> = [
     { value: ALL_SUMMER_VALUE, label: 'All Summer' },
@@ -106,7 +112,8 @@ export function MetricsSessionSelector({ notUsedHere = false }: { notUsedHere?: 
       label: s.name,
       level: 'indent' as const,
     })),
-    ...(teenTypes.length > 0
+    // The Teens view being open keeps its heading too, so the picker never loses the view being shown.
+    ...(teenTypes.length > 0 || viewMode === 'teens'
       ? [
           {
             value: ALL_TEENS_VALUE,
@@ -121,11 +128,15 @@ export function MetricsSessionSelector({ notUsedHere = false }: { notUsedHere?: 
           })),
         ]
       : []),
-    ...[...durationGroups.keys()].map((category) => ({
-      value: `${DURATION_PREFIX}${category}`,
-      label: DURATION_LABELS[category],
-      group: 'By Duration',
-    })),
+    // A duration is listed only while a live session is in it; the selected duration is the one exception.
+    // (A selected retired session does not keep its duration: the session row itself stays listed.)
+    ...[...durationGroups.entries()]
+      .filter(([category, group]) => category === selectedDuration || liveOnly(group).length > 0)
+      .map(([category]) => ({
+        value: `${DURATION_PREFIX}${category}`,
+        label: DURATION_LABELS[category],
+        group: 'By Duration',
+      })),
   ]
 
   return (

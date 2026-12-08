@@ -59,7 +59,20 @@ const baseMockContext = {
   hasTli: true,
   selectedTeenType: null as 'scit' | 'tli' | null,
   setSelectedTeenType: mockSetSelectedTeenType,
-  durationGroups: new Map([['1-week', []]]) as MetricsSessionContextType['durationGroups'],
+  durationGroups: new Map([
+    [
+      '1-week',
+      [
+        {
+          cm_id: 1001,
+          name: 'Session 1',
+          session_type: 'main',
+          start_date: '2026-06-15',
+          end_date: '2026-06-21',
+        },
+      ],
+    ],
+  ]) as MetricsSessionContextType['durationGroups'],
   durationParam: undefined,
   filterOptions: {} as MetricsSessionContextType['filterOptions'],
   expandedRetention: false,
@@ -199,5 +212,97 @@ describe('MetricsSessionSelector — presets as headings (2B, 5i)', () => {
       render(<MetricsSessionSelector />)
       expect(screen.getByRole('button')).toHaveTextContent(label)
     })
+  })
+})
+
+describe('MetricsSessionSelector — duration entries skip retired sessions', () => {
+  const session = (cm_id: number, retired_at: string) => ({
+    cm_id,
+    name: `S${String(cm_id)}`,
+    session_type: 'main' as const,
+    start_date: '2026-06-15',
+    end_date: '2026-06-29',
+    retired_at,
+  })
+
+  it('drops a duration whose sessions are all retired and keeps one with a live session', async () => {
+    mockUseMetricsSession.mockReturnValue({
+      ...baseMockContext,
+      durationGroups: new Map([
+        ['1-week', [session(1, '2026-11-03 00:00:00.000Z')]],
+        ['2-week', [session(2, ''), session(3, '2026-11-03 00:00:00.000Z')]],
+      ]) as unknown as MetricsSessionContextType['durationGroups'],
+    })
+    const user = userEvent.setup()
+    render(<MetricsSessionSelector />)
+    await user.click(screen.getByRole('button'))
+    expect(screen.queryByRole('option', { name: '1 Week' })).not.toBeInTheDocument()
+    expect(screen.getByRole('option', { name: '2 Week' })).toBeInTheDocument()
+  })
+
+  it('keeps the selected duration listed even when all its sessions are retired', async () => {
+    mockUseMetricsSession.mockReturnValue({
+      ...baseMockContext,
+      selectedDuration: '1-week',
+      durationGroups: new Map([
+        ['1-week', [session(1, '2026-11-03 00:00:00.000Z')]],
+      ]) as unknown as MetricsSessionContextType['durationGroups'],
+    })
+    const user = userEvent.setup()
+    render(<MetricsSessionSelector />)
+    await user.click(screen.getByRole('button'))
+    expect(screen.getByRole('option', { name: /1 Week/ })).toBeInTheDocument()
+  })
+})
+
+describe('MetricsSessionSelector — selection stays listed (teens, durations)', () => {
+  const RETIRED = '2026-11-03 00:00:00.000Z'
+  const allTeensRetired = baseMockContext.teenSessions.map((t) => ({ ...t, retired_at: RETIRED }))
+
+  async function openWith(overrides: Partial<MetricsSessionContextType>) {
+    mockUseMetricsSession.mockReturnValue({
+      ...baseMockContext,
+      teenSessions: allTeensRetired,
+      ...overrides,
+    })
+    const user = userEvent.setup()
+    render(<MetricsSessionSelector />)
+    await user.click(screen.getByRole('button'))
+  }
+
+  it('hides Teens when every teen session is retired and nothing teen is selected', async () => {
+    await openWith({})
+    expect(screen.queryByRole('option', { name: /^Teens/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'SCIT' })).not.toBeInTheDocument()
+  })
+
+  it('keeps the selected teen type listed when all its sessions are retired', async () => {
+    await openWith({ selectedTeenType: 'scit' })
+    expect(screen.getByRole('option', { name: /^Teens/ })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'SCIT' })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'TLI' })).not.toBeInTheDocument()
+  })
+
+  it('keeps the Teens heading while the Teens view is open and all teen sessions are retired', async () => {
+    await openWith({ viewMode: 'teens' })
+    expect(screen.getByRole('option', { name: /^Teens/ })).toBeInTheDocument()
+  })
+
+  it('drops a duration of retired sessions even while one of its sessions is selected', async () => {
+    const retired = {
+      cm_id: 1,
+      name: 'S1',
+      session_type: 'main' as const,
+      start_date: '2026-06-15',
+      end_date: '2026-06-29',
+      retired_at: RETIRED,
+    }
+    await openWith({
+      selectedSessionCmId: 1,
+      durationGroups: new Map([
+        ['1-week', [retired]],
+      ]) as unknown as MetricsSessionContextType['durationGroups'],
+    })
+    expect(screen.queryByRole('option', { name: '1 Week' })).not.toBeInTheDocument()
   })
 })
