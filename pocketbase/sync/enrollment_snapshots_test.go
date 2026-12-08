@@ -275,15 +275,15 @@ func TestEnrollmentSnapshotsSkipRetiredSessions(t *testing.T) {
 		r.Set("year", 2026)
 		r.Set("session_type", "main")
 		r.Set("retired_at", s.retired)
-		if err := app.Save(r); err != nil {
-			t.Fatalf("save session: %v", err)
+		if saveErr := app.Save(r); saveErr != nil {
+			t.Fatalf("save session: %v", saveErr)
 		}
 	}
 
 	svc := NewEnrollmentSnapshotsSync(app)
 	svc.SetYear(2026)
-	if err := svc.Sync(context.Background()); err != nil {
-		t.Fatalf("Sync: %v", err)
+	if syncErr := svc.Sync(context.Background()); syncErr != nil {
+		t.Fatalf("Sync: %v", syncErr)
 	}
 
 	rows, err := app.FindRecordsByFilter("enrollment_snapshots", "year = 2026", "", 0, 0)

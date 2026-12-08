@@ -302,8 +302,8 @@ func TestCustomValuesDriversSkipRetiredRecords(t *testing.T) {
 	}{{"persons", 802}, {"households", 702}, {"persons", 9300009}, {"households", 9310009}} {
 		rec := findByCMID(t, app, row.collection, row.cmID, year)
 		rec.Set(retiredAtField, retired)
-		if err := app.Save(rec); err != nil {
-			t.Fatalf("retire %s %d: %v", row.collection, row.cmID, err)
+		if saveErr := app.Save(rec); saveErr != nil {
+			t.Fatalf("retire %s %d: %v", row.collection, row.cmID, saveErr)
 		}
 	}
 
@@ -318,9 +318,9 @@ func TestCustomValuesDriversSkipRetiredRecords(t *testing.T) {
 	for _, scope := range []Scope{ScopeFamilyCamp, ScopeAll} {
 		ps := NewPersonCustomFieldValuesSync(app, nil)
 		ps.Scope = scope
-		ids, err := ps.getPersonIDsToSync(year)
-		if err != nil {
-			t.Fatalf("getPersonIDsToSync(%s): %v", scope, err)
+		ids, idsErr := ps.getPersonIDsToSync(year)
+		if idsErr != nil {
+			t.Fatalf("getPersonIDsToSync(%s): %v", scope, idsErr)
 		}
 		if !intsEqual(ids, []int{801}) {
 			t.Errorf("person custom values (%s) drive %v, want [801] only", scope, ids)
@@ -328,9 +328,9 @@ func TestCustomValuesDriversSkipRetiredRecords(t *testing.T) {
 
 		hs := NewHouseholdCustomFieldValuesSync(app, nil)
 		hs.Scope = scope
-		hids, err := hs.getHouseholdIDsToSync(year)
-		if err != nil {
-			t.Fatalf("getHouseholdIDsToSync(%s): %v", scope, err)
+		hids, hidsErr := hs.getHouseholdIDsToSync(year)
+		if hidsErr != nil {
+			t.Fatalf("getHouseholdIDsToSync(%s): %v", scope, hidsErr)
 		}
 		if !intsEqual(hids, []int{701}) {
 			t.Errorf("household custom values (%s) drive %v, want [701] only", scope, hids)
