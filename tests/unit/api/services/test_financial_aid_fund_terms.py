@@ -388,6 +388,24 @@ async def test_a_terms_edit_waits_for_the_seasons_lock(spy: AidCommitSpy) -> Non
     assert spy.called
 
 
+@pytest.mark.asyncio
+async def test_an_edit_to_a_past_season_waits_for_the_current_seasons_lock(spy: AidCommitSpy) -> None:
+    """Every writer of a fund's terms shares ONE lock, the current season's: a past-season edit updates the same row
+    a Set a Group for that season does, and pins rows a current-season edit creates (CodeRabbit on #3425)."""
+    service = _service(_record(2017, BASE_2017))
+    lock = season_lock(2026)
+    await lock.acquire()
+    task = asyncio.create_task(
+        service.write(FUND, 2024, TermsChange(incentive=True), reason=REASON, actor=STAFF, current_season=2026)
+    )
+    for _ in range(10):
+        await asyncio.sleep(0)
+    assert not spy.called
+    lock.release()
+    await task
+    assert spy.called
+
+
 def test_the_base_year_is_the_backfills() -> None:
     """The migration (1500000258_aid_who_pays.js TERMS_YEAR) writes every fund's first row at 2017; a fund made later
     starts there too."""

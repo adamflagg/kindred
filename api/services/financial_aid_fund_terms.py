@@ -145,9 +145,9 @@ def plan_terms_writes(
     backfill's), not at ``year``: a line's payer is not per season, so a first row at ``year`` would leave the fund's
     lines in earlier seasons reading no terms. Every season inherits it, and the returned terms are that row's.
 
-    A caller's lock is keyed on ``year`` even when the row lands at the base year. That is safe because two writers
-    that both read "no row" both plan a create of (fund, 2017), and the unique (fund_key, year) index refuses the
-    second batch whole (a 409); one that reads after the other committed sees the row and edits ``year`` as usual."""
+    Every caller holds the current season's lock, so writers of one fund's terms never interleave in this process;
+    the unique (fund_key, year) index is the backstop: two batches that both create one season's row (a first row at
+    the base year, a pin) cannot both commit, and the second is refused whole (a 409)."""
     own = [r for r in records if str(r.fund_key) == fund_key]
     own_ids = {int(r.year): str(r.id) for r in own}
     rows = {(fund_key, terms.year): terms for terms in map(fund_terms_from_record, own)}
@@ -306,9 +306,10 @@ class FundTermsService:
         (module docstring), in one commit_aid_writes operation of its own. Returns the terms ``year`` reads afterwards.
         An edit that changes nothing writes nothing and returns the row the season already reads. A fund with no terms
         in or before ``year`` needs ``changes.side`` (``plan_terms_writes``). Read, planned and committed under
-        ``year``'s season lock, with every other writer of a fund's terms (classify, map, Set a Group, the grantor
-        directory): without it an edit that read the terms before another committed could write over it."""
-        async with season_lock(year):
+        the CURRENT season's lock, the one every other writer of a fund's terms shares (classify, map, Set a Group,
+        the grantor directory) whichever season it edits: without it an edit that read the terms before another
+        committed could write over it."""
+        async with season_lock(current_season):
             return await self._write(fund_key, year, changes, reason=reason, actor=actor, current_season=current_season)
 
     async def _write(

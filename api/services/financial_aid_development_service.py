@@ -784,9 +784,10 @@ class FinancialAidDevelopmentService:
         implied_program_families) and its incentive flag (D88), with its aid_change_log row. Only what changed is
         written: the families are rewritten only when the group itself changes, so finance's narrower program setting
         (D100: "specific programs within them") or a source over several groups survives an incentive-only save.
-        Nothing changed: nothing written. Read, derived and committed under `year`'s season lock, with every other
-        writer of a fund's terms: an edit that read the lines before another committed would drop its families."""
-        async with season_lock(year):
+        Nothing changed: nothing written. Read, derived and committed under the CURRENT season's lock, the one every
+        writer of a line or a fund's terms shares (classify, map, the grantor directory): a line spans seasons, so an
+        edit that read the lines before another committed would derive its fund's terms from stale lines."""
+        async with season_lock(await self._development.current_season()):
             return await self._save_funding_source(year, source_id, body, actor=actor)
 
     async def _save_funding_source(
@@ -858,9 +859,9 @@ class FinancialAidDevelopmentService:
         ONE logged operation, each writing only what changed (Decision 43). "The group as shown" is the row's: a row
         shown as several groups, saved with the group absent (or shown unchanged), keeps every description's families;
         an explicit null group clears them. Unclassified sources are
-        never members (N3): they are listed read-only, and classifying them is the Sources route's. Under `year`'s
-        season lock, as save_funding_source is."""
-        async with season_lock(year):
+        never members (N3): they are listed read-only, and classifying them is the Sources route's. Under the current
+        season's lock, as save_funding_source is."""
+        async with season_lock(await self._development.current_season()):
             return await self._save_funder(year, grantor_key, body, actor=actor)
 
     async def _save_funder(

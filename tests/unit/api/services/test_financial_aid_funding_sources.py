@@ -814,6 +814,50 @@ async def test_set_a_group_waits_for_the_seasons_lock() -> None:
     assert len(store.operations) == 1
 
 
+async def test_set_a_group_for_a_past_season_waits_for_the_current_seasons_lock() -> None:
+    """Set a Group writes a line that spans seasons, as classify and map do under the CURRENT season's lock, and
+    re-derives its fund's terms from every line: a past-season edit holding only its own season's lock could read the
+    line before a concurrent remap committed, and leave both funds' terms derived from stale lines (CodeRabbit on
+    #3425). So every writer of a line or a fund's terms shares the current season's lock."""
+    store = FakeDevelopmentStore(
+        source_rows=[replace(YEARS_AT_CAMP, grantor_key="community_fund_a")],
+        grantor_rows=[FUND_A],
+        terms_rows=[_terms_record(2017)],
+        season=YEAR + 1,
+    )
+    lock = season_lock(YEAR + 1)
+    await lock.acquire()
+    task = asyncio.create_task(
+        _service(store).save_funding_source(
+            YEAR, YEARS_AT_CAMP.id, FundingSourceIn(group="camp_pool", note="set by development"), actor=DEVELOPMENT
+        )
+    )
+    for _ in range(10):
+        await asyncio.sleep(0)
+    assert store.operations == []
+    lock.release()
+    await task
+    assert len(store.operations) == 1
+
+
+async def test_a_funder_row_save_for_a_past_season_waits_for_the_current_seasons_lock() -> None:
+    store = _by_funder()
+    store.season = YEAR + 1
+    lock = season_lock(YEAR + 1)
+    await lock.acquire()
+    task = asyncio.create_task(
+        _service(store).save_funder(
+            YEAR, "regional_fund", FundingSourceIn(group="camp_pool", incentive=True, note="flagged"), actor=DEVELOPMENT
+        )
+    )
+    for _ in range(10):
+        await asyncio.sleep(0)
+    assert store.operations == []
+    lock.release()
+    await task
+    assert len(store.operations) == 1
+
+
 async def test_a_funder_row_save_waits_for_the_seasons_lock() -> None:
     store = _by_funder()
     lock = season_lock(YEAR)
