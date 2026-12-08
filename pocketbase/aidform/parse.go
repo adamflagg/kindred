@@ -264,7 +264,7 @@ func ParseCount(typed string) (value int, known bool, note string) {
 		return n, true, ""
 	}
 	n, err := strconv.Atoi(m[1])
-	if err != nil || n < 0 || n > maxCount {
+	if err != nil || !CountInRange(float64(n), maxCount) {
 		return 0, false, NoteNotNumber
 	}
 	return n, true, ""

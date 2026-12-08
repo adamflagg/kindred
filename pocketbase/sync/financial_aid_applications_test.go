@@ -1211,6 +1211,7 @@ func TestFAOutOfRangeCountsReadAsUnknown(t *testing.T) {
 		{"programs typo", "FA-Number of Programs", "1222", 0, 0, true},
 		{"programs just over", "FA-Number of Programs", "21", 0, 0, true},
 		{"programs at limit", "FA-Number of Programs", "20", 0, 20, false},
+		{"sessions typo", "FA-How many sessions", "2026", 0, 0, true},
 		{"programs 30 is fine for children only", "FA-Number of Children in Fam", "30", 30, 0, false},
 	}
 	for _, tt := range tests {
@@ -1224,9 +1225,22 @@ func TestFAOutOfRangeCountsReadAsUnknown(t *testing.T) {
 				t.Errorf("note recorded = %v, want %v (%v)", got, tt.wantNote, app.countNotes)
 			}
 			data := app.toRecordData(2020)
-			if data["num_children"] == nil || data["num_programs"] == nil {
-				t.Error("row data must still carry both counts")
+			if data["num_children"] != float64(tt.wantChildren) || data["num_programs"] != float64(tt.wantPrograms) {
+				t.Errorf("row data children=%v programs=%v, want %d/%d",
+					data["num_children"], data["num_programs"], tt.wantChildren, tt.wantPrograms)
 			}
 		})
+	}
+}
+
+// A later in-range answer supersedes an earlier out-of-range one and its note.
+func TestFALaterValidCountClearsNote(t *testing.T) {
+	t.Parallel()
+	s := &FinancialAidApplicationsSync{}
+	app := &faApplicationData{}
+	s.mapFieldToApplication(app, "FA-Number of Children in Fam", "70")
+	s.mapFieldToApplication(app, "FA-Number of Children in Fam", "3")
+	if app.numChildren != 3 || len(app.countNotes) != 0 {
+		t.Errorf("children=%d notes=%v, want 3 and none", app.numChildren, app.countNotes)
 	}
 }

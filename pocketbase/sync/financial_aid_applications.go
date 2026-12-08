@@ -567,22 +567,24 @@ func (s *FinancialAidApplicationsSync) processApplications(
 	return result
 }
 
-// faMaxPrograms is financial_aid_applications.num_programs's own maximum (migration 1500000036).
+// faMaxPrograms is the maximum of num_programs and num_sessions (migration 1500000036).
 const faMaxPrograms = 20
 
 // boundedCount reads a count answer. One past the column's limit is a typo (a year or a dollar
 // figure typed into the field), and the collection would refuse the whole row for it. Same rule as
-// aidform.ParseCount (NOD-DB-2): read it as unknown, 0, with a note, and keep the row.
+// aidform.ParseCount (NOD-DB-2): read it as unknown, 0, and keep the row. The note is log-only
+// here: the mirror table has no notes column (see processApplications).
 func (app *faApplicationData) boundedCount(column, value string, limit int) int {
 	n := parseNumberValue(value)
-	if !aidform.CountInRange(n, limit) {
-		if app.countNotes == nil {
-			app.countNotes = map[string]string{}
-		}
-		app.countNotes[column] = aidform.NoteCountOutOfRange + ": " + strings.TrimSpace(value)
-		return 0
+	if aidform.CountInRange(n, limit) {
+		delete(app.countNotes, column) // a later in-range answer supersedes an earlier typo
+		return int(n)
 	}
-	return int(n)
+	if app.countNotes == nil {
+		app.countNotes = map[string]string{}
+	}
+	app.countNotes[column] = aidform.NoteCountOutOfRange + ": " + strings.TrimSpace(value)
+	return 0
 }
 
 // mapFieldToApplication maps a field value to the application data structure
@@ -864,7 +866,7 @@ func (s *FinancialAidApplicationsSync) mapFieldToApplication(app *faApplicationD
 		}
 	case "FA-How many sessions":
 		if app.numSessions == 0 {
-			app.numSessions = int(parseNumberValue(value))
+			app.numSessions = app.boundedCount("num_sessions", value, faMaxPrograms)
 		}
 
 	// COVID/Disaster
