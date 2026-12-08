@@ -2,8 +2,9 @@
 
 Auth override pattern mirrors test_bunk_graph_satisfaction_fields.py:
 - Build a minimal FastAPI app with just the satisfaction router.
-- Override get_current_user with an admin user (is_admin=True bypasses all
-  require_permission checks, since the checker short-circuits on is_admin).
+- Override get_current_user with an admin user (is_admin=True passes the
+  router's scenario check, which short-circuits on is_admin). The access tests
+  at the bottom of this file swap in non-admin users via _client_as.
 - Patch module-level deps (build_session_context, session_satisfaction) so
   no real PB or network calls occur.
 """
@@ -32,6 +33,19 @@ def _admin_user() -> AuthUser:
         groups=["admin"],
         is_admin=True,
     )
+
+
+def _plain_user(permissions: set[str] | None = None) -> AuthUser:
+    """A signed-in, non-admin user. Defaults to no permissions at all."""
+    user = AuthUser(
+        username="TestStaff",
+        email="staff@example.com",
+        display_name="Test Staff",
+        groups=[],
+        is_admin=False,
+    )
+    user.permissions = permissions or set()
+    return user
 
 
 def _empty_camper(cm_id: int) -> CamperSatisfaction:
@@ -194,3 +208,92 @@ def test_scenario_id_valid_format_accepted(
 
     r = client.get("/api/satisfaction?session=5&year=2026&scenario=abc123def456789")
     assert r.status_code != 422
+
+
+# ---------------------------------------------------------------------------
+# Access: real placements are readable by any signed-in user; scenario (draft)
+# reads stay behind bunking.manage. Mirrors the social-graph endpoint.
+# ---------------------------------------------------------------------------
+
+
+def _client_as(user: AuthUser) -> TestClient:
+    from api.routers import satisfaction
+
+    app = FastAPI()
+    app.include_router(satisfaction.router)
+    app.dependency_overrides[get_current_user] = lambda: user
+    return TestClient(app)
+
+
+def _stub_satisfaction(mock_build_ctx: AsyncMock, mock_session_sat: MagicMock, scenario_id: str | None) -> None:
+    ctx = MagicMock()
+    ctx.related_session_ids = [999]
+    mock_build_ctx.return_value = ctx
+    mock_session_sat.return_value = SatisfactionResponse(
+        campers={}, session_cm_id=999, year=2026, scenario_id=scenario_id
+    )
+
+
+@patch("api.routers.satisfaction.session_satisfaction")
+@patch("api.routers.satisfaction.build_session_context", new_callable=AsyncMock)
+def test_real_placements_readable_without_bunking_manage(
+    mock_build_ctx: AsyncMock,
+    mock_session_sat: MagicMock,
+) -> None:
+    """A signed-in user with no permissions can read production satisfaction."""
+    _stub_satisfaction(mock_build_ctx, mock_session_sat, None)
+
+    r = _client_as(_plain_user()).get("/api/satisfaction?session=999&year=2026")
+
+    assert r.status_code == 200, r.text
+    mock_session_sat.assert_called_once()
+    assert mock_session_sat.call_args.kwargs["scenario_id"] is None
+
+
+@patch("api.routers.satisfaction.session_satisfaction")
+@patch("api.routers.satisfaction.build_session_context", new_callable=AsyncMock)
+def test_scenario_read_refused_without_bunking_manage(
+    mock_build_ctx: AsyncMock,
+    mock_session_sat: MagicMock,
+) -> None:
+    """Draft placements stay behind bunking.manage: 403, and nothing is computed."""
+    _stub_satisfaction(mock_build_ctx, mock_session_sat, "abc123def456789")
+
+    r = _client_as(_plain_user({"camperships.view"})).get(
+        "/api/satisfaction?session=999&year=2026&scenario=abc123def456789"
+    )
+
+    assert r.status_code == 403
+    assert "bunking.manage" in r.json()["detail"]
+    mock_session_sat.assert_not_called()
+    mock_build_ctx.assert_not_called()
+
+
+@patch("api.routers.satisfaction.session_satisfaction")
+@patch("api.routers.satisfaction.build_session_context", new_callable=AsyncMock)
+def test_scenario_read_allowed_with_bunking_manage(
+    mock_build_ctx: AsyncMock,
+    mock_session_sat: MagicMock,
+) -> None:
+    _stub_satisfaction(mock_build_ctx, mock_session_sat, "abc123def456789")
+
+    r = _client_as(_plain_user({"bunking.manage"})).get(
+        "/api/satisfaction?session=999&year=2026&scenario=abc123def456789"
+    )
+
+    assert r.status_code == 200, r.text
+    assert mock_session_sat.call_args.kwargs["scenario_id"] == "abc123def456789"
+
+
+@patch("api.routers.satisfaction.session_satisfaction")
+@patch("api.routers.satisfaction.build_session_context", new_callable=AsyncMock)
+def test_scenario_read_allowed_for_admin(
+    mock_build_ctx: AsyncMock,
+    mock_session_sat: MagicMock,
+    client: TestClient,
+) -> None:
+    _stub_satisfaction(mock_build_ctx, mock_session_sat, "abc123def456789")
+
+    r = client.get("/api/satisfaction?session=999&year=2026&scenario=abc123def456789")
+
+    assert r.status_code == 200, r.text
