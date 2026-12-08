@@ -136,14 +136,16 @@ func TestBuildSessionIndexFilteredToOnePartyMatchesTheFullIndex(t *testing.T) {
 	liam := addPerson(t, app, 5002, 9002, 2025, hh2)
 	addAttendee(t, app, liam, fc1, 5002, 2, 2025)
 
-	full, err := buildSessionIndex(app, 2025, []string{"family"}, true, allParties)
+	fullIdx, err := buildSessionIndexes(app, 2025, []string{"family"}, true, allParties)
 	if err != nil {
 		t.Fatalf("full index: %v", err)
 	}
-	scoped, err := buildSessionIndex(app, 2025, []string{"family"}, true, 9001)
+	scopedIdx, err := buildSessionIndexes(app, 2025, []string{"family"}, true, 9001)
 	if err != nil {
 		t.Fatalf("scoped index: %v", err)
 	}
+	// Replay's per-party path reads the attribution reading.
+	full, scoped := fullIdx.Attribution, scopedIdx.Attribution
 
 	if len(scoped) != 1 {
 		t.Fatalf("scoped index holds %d parties, want only 9001", len(scoped))

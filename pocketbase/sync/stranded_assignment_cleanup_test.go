@@ -188,7 +188,7 @@ func setupStrandedCollections(t *testing.T, app core.App) {
 	attendees := core.NewBaseCollection("attendees")
 	attendees.Fields.Add(&core.RelationField{Name: "person", CollectionId: persons.Id, MaxSelect: 1})
 	// BuildHouseholdSessionIndex/BuildPersonSessionIndex key off person_id (the
-	// CampMinder id), not the `person` relation -- see buildSessionIndex.
+	// CampMinder id), not the `person` relation -- see buildSessionIndexes.
 	attendees.Fields.Add(&core.NumberField{Name: "person_id"})
 	attendees.Fields.Add(&core.RelationField{Name: "session", CollectionId: sessions.Id, MaxSelect: 1})
 	attendees.Fields.Add(&core.NumberField{Name: "status_id"})

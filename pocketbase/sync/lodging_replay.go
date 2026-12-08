@@ -265,11 +265,12 @@ func ReplayPartylessIssue(app core.App, issueID string) (int, error) {
 	// filter is the wrong tool at this scale: it prunes in Go AFTER a whole-year
 	// attendee scan, so calling it inside this loop would run one such scan per
 	// household, and a string 300 households wrote is a common shape.
-	sessionIndex, err := buildSessionIndex(
+	indexes, err := buildSessionIndexes(
 		app, year, sessionTypesForGrain(byHousehold), byHousehold, allParties)
 	if err != nil {
 		return 0, fmt.Errorf("building the session index: %w", err)
 	}
+	sessionIndex := indexes.Attribution
 
 	now := time.Now().UTC()
 	placed := 0
@@ -633,17 +634,18 @@ func (s *LodgingAssignmentsSync) sessionWindowsFor(
 		cmID = householdCMID
 	}
 
-	index, err := buildSessionIndex(s.App, year, sessionTypesForGrain(byHousehold), byHousehold, cmID)
+	indexes, err := buildSessionIndexes(s.App, year, sessionTypesForGrain(byHousehold), byHousehold, cmID)
 	if err != nil {
 		return nil, err
 	}
-	return index[cmID], nil
+	return indexes.Attribution[cmID], nil
 }
 
 // sessionTypesForGrain names the weekends a grain's cabin value can possibly
 // describe: family weekends for a household's answer, adult ones for a person's.
-// Either grain ALSO gets the Family Camp weekend an Adult Reg enrolment is
-// paired with (OD-52); buildSessionIndex adds that itself, outside these types.
+// Either grain can ALSO get the Family Camp weekend an Adult Reg enrolment is
+// paired with (OD-52), like for like; buildSessionIndexes adds that itself,
+// outside these types.
 //
 // It is one function rather than a line in each replay path because the two
 // have to agree with the sync's two grain passes and with each other. A replay

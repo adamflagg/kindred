@@ -66,10 +66,11 @@ type LodgingAssignmentsSync struct {
 	enrolledByPersonSession map[string]int // "<personPBID>|<sessionPBID>" -> count
 	adultsByHouseholdPBID   map[string]int
 
-	// householdSessionIndex / personSessionIndex are the SAME indexes
-	// syncHouseholdGrain / syncPersonGrain build to attribute values, captured
-	// here so deleteLodgingOrphans can reuse them rather than re-deriving the
-	// enrolled set (#2028).
+	// householdSessionIndex / personSessionIndex are the ENROLMENT readings
+	// syncHouseholdGrain / syncPersonGrain build alongside the ones they
+	// attribute values with (sessionIndexes), captured here so
+	// deleteLodgingOrphans can reuse them rather than re-deriving the enrolled
+	// set (#2028). They are what stranded_assignment_cleanup's audit reads too.
 	householdSessionIndex map[int][]SessionWindow
 	personSessionIndex    map[int][]SessionWindow
 
@@ -325,11 +326,14 @@ func (s *LodgingAssignmentsSync) Sync(ctx context.Context) error {
 func (s *LodgingAssignmentsSync) syncHouseholdGrain(
 	ctx context.Context, year int, fieldTargets map[string]string, counts map[int]int, now time.Time,
 ) error {
-	sessionIndex, err := BuildHouseholdSessionIndex(s.App, year, []string{sessionTypeFamily})
+	indexes, err := buildSessionIndexes(s.App, year, []string{sessionTypeFamily}, true, allParties)
 	if err != nil {
 		return fmt.Errorf("building household session index: %w", err)
 	}
-	s.householdSessionIndex = sessionIndex
+	// Values attribute like for like (OD-52); the orphan sweep asks who is
+	// enrolled, which counts every window. See sessionIndexes.
+	sessionIndex := indexes.Attribution
+	s.householdSessionIndex = indexes.Enrolment
 	householdCMIDs, err := s.cmIDsByPBID("households", year)
 	if err != nil {
 		return err
@@ -389,17 +393,18 @@ func (s *LodgingAssignmentsSync) syncHouseholdGrain(
 // active enrollment is enrolled in an `adult` session and none in a `family` one,
 // so the candidate set is adult sessions -- plus, from OD-52, the Family Camp
 // weekend an Adult Reg (`family_adult`) enrolment is paired with, which
-// buildSessionIndex adds for every grain whatever sessionTypes names. The
+// buildSessionIndexes adds whatever sessionTypes names. The
 // handful with no enrollment at all (5 in 2024, 4 in 2025) fall through to a
 // no_session queue item.
 func (s *LodgingAssignmentsSync) syncPersonGrain(
 	ctx context.Context, year int, fieldTargets map[string]string, counts map[int]int, now time.Time,
 ) error {
-	sessionIndex, err := BuildPersonSessionIndex(s.App, year, []string{sessionTypeAdult})
+	indexes, err := buildSessionIndexes(s.App, year, []string{sessionTypeAdult}, false, allParties)
 	if err != nil {
 		return fmt.Errorf("building person session index: %w", err)
 	}
-	s.personSessionIndex = sessionIndex
+	sessionIndex := indexes.Attribution
+	s.personSessionIndex = indexes.Enrolment
 	personCMIDs, err := s.cmIDsByPBID("persons", year)
 	if err != nil {
 		return err
@@ -1226,7 +1231,7 @@ func (s *LodgingAssignmentsSync) sweepSeasons() []int {
 // audit runs against lodging_assignments -- instead of a hand-rolled copy, so
 // the audit log and the actual deletion can never silently disagree about
 // which rows are orphaned. That function is driven by absence from
-// s.householdSessionIndex / s.personSessionIndex, the SAME indexes
+// s.householdSessionIndex / s.personSessionIndex, the enrolment indexes
 // syncHouseholdGrain / syncPersonGrain just built above, not re-derived --
 // exactly as bunk_assignments.deleteOrphans() is driven by absence from its own
 // CampMinder pull. A household that cancels after being placed keeps its cabin
