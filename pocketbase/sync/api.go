@@ -1849,6 +1849,12 @@ func processQueuedSyncs(orchestrator *Orchestrator) {
 	case "phase":
 		// Run all jobs in the phase sequentially
 		phase := Phase(qs.Service)
+		// Checked again at run time: an item queued while its season was still synced can be
+		// dequeued after the Oct 15 rollover has closed it.
+		if msg := closedSeasonRunPhaseRefusal(qs.Year, phase); msg != "" {
+			slog.Error("Queued phase sync dropped", "id", qs.ID, "phase", phase, "year", qs.Year, "reason", msg)
+			break
+		}
 		jobs := phaseExecutionJobs(phase)
 		slog.Info("Queued phase sync: Running jobs",
 			"phase", phase, "year", qs.Year, "jobs", jobs, "debug", qs.Debug)
@@ -2959,6 +2965,26 @@ func phaseSeasonInstance(o *Orchestrator, job string, year int, debug bool) (svc
 	return svc, false
 }
 
+// runPhaseReadsCampMinder reports whether a Run Phase of phase calls the CampMinder API. Source
+// and expensive do. Transform derives tables from stored rows (person_custom_values and the like)
+// and FastAPI reads of PocketBase; process reads the uploaded CSV and asks FastAPI to process
+// requests; export writes Google Sheets. None of those three calls CampMinder.
+func runPhaseReadsCampMinder(phase Phase) bool {
+	return phase == PhaseSource || phase == PhaseExpensive
+}
+
+// closedSeasonRunPhaseRefusal is the refusal for a Run Phase that would read CampMinder for a
+// CLOSED season (isClosedSeason), or "" when the phase may run. CampMinder answers a closed
+// season with today's data, so such a run would file today's state under a past year. The
+// historical replay (the unified run with that year) is the path for a closed season.
+func closedSeasonRunPhaseRefusal(year int, phase Phase) string {
+	if !runPhaseReadsCampMinder(phase) || !isClosedSeason(year, nowFn()) {
+		return ""
+	}
+	return fmt.Sprintf("Run Phase %s reads CampMinder, which answers a closed season with today's data. "+
+		"Use the historical replay for %d instead.", phase, year)
+}
+
 // handleGetPhases returns list of available sync phases with metadata
 func handleGetPhases(e *core.RequestEvent) error {
 	phases := GetAllPhases()
@@ -3063,6 +3089,11 @@ func handleRunPhase(e *core.RequestEvent, scheduler *Scheduler) error {
 		return e.JSON(http.StatusBadRequest, map[string]any{
 			"error": "No jobs found for phase: " + string(phase),
 		})
+	}
+
+	// Refused before the busy check below, so a refused phase is never queued either.
+	if msg := closedSeasonRunPhaseRefusal(year, phase); msg != "" {
+		return e.JSON(http.StatusBadRequest, map[string]any{"error": msg})
 	}
 
 	// Parse optional debug parameter

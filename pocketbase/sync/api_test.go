@@ -2253,9 +2253,16 @@ func TestPhaseExecutionJobsExcludesScopeFamilyCampForExpensivePhase(t *testing.T
 func TestHandleRunPhaseImmediateResponseExcludesScopeFamilyCampJobs(t *testing.T) {
 	t.Parallel()
 	scheduler := NewScheduler(nil)
+	// The primary season: a closed season's expensive phase is refused outright
+	// (run_phase_closed_season_test.go), which would leave no jobs list to check.
+	primary, err := ParseSeasonYear()
+	if err != nil {
+		t.Fatalf("ParseSeasonYear: %v", err)
+	}
 
 	re := &core.RequestEvent{}
-	re.Request = httptest.NewRequest(http.MethodPost, "/?year=2025&phase=expensive", http.NoBody)
+	re.Request = httptest.NewRequest(http.MethodPost,
+		fmt.Sprintf("/?year=%d&phase=expensive", primary), http.NoBody)
 	rec := httptest.NewRecorder()
 	re.Response = rec
 

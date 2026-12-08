@@ -239,7 +239,7 @@ def test_a_moves_records_are_written_together_ahead_of_the_runs_other_writes() -
 @pytest.mark.asyncio
 async def test_a_camper_with_a_withdrawn_request_still_moves_in_place_and_the_withdrawn_request_rides_along() -> None:
     """The prod shape after an earlier answer change: the camper's application also holds a withdrawn request. Only
-    live requests decide the in-place re-key (owner ruling 2026-10-16), and the withdrawn one moves with the
+    live requests decide the in-place re-key (coordinator call, 2026-10-16), and the withdrawn one moves with the
     application, still withdrawn: no application or request is created and nothing is withdrawn."""
     store = FakeAidStore()
     store.rules = intake_rules()
