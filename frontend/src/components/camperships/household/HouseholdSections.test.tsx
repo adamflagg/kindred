@@ -709,7 +709,7 @@ describe('GrantsPostingsPanel (§6.3 item 6; D30, D31, D56, D74, D127)', () => {
     render(
       <GrantsPostingsPanel
         programNames={{}}
-        page={householdPage({ grants: [{ ...grant, funder_type: 'other', in_band: true }] })}
+        page={householdPage({ grants: [{ ...grant, in_band: true }] })}
       />
     )
     expect(screen.queryByText('not counted')).toBeNull()

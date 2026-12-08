@@ -1682,7 +1682,6 @@ export type {
   SubjectNoteWriteRequest,
   SubjectNoteWriteResponse,
   SuggestionOut,
-  SummaryCell,
   SummaryFund,
   SummaryFundCell,
   SummaryResponse,

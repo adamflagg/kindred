@@ -19,30 +19,6 @@ export const SUMMARY: ApiAidSummary = {
   counts_toward_budget: 612540,
   by_level: { decision: 640180, override: 12400, ambiguous: 9800, novel_level: 100 },
   by_level_basis: 'placements',
-  cells: [
-    {
-      program: 'summer',
-      program_label: 'Summer Sessions',
-      source_family: 'camp_fa',
-      amount: 541200,
-      postings: 612,
-      households: 301,
-    },
-    {
-      program: 'summer',
-      source_family: 'other_outside',
-      amount: 98400,
-      postings: 61,
-      households: 58,
-    },
-    {
-      program: 'family_camp',
-      source_family: 'camp_fa',
-      amount: 48500,
-      postings: 22,
-      households: 20,
-    },
-  ],
   undated_postings: 0,
   // PR A's F10 split (money-v2's pivot): per program by who paid, and the camp-aid shares. The
   // server's sort is by program key; the screen orders by the rules (R3-10). Shapes as
@@ -232,7 +208,6 @@ export const LEDGER_LINES: ApiAidLedgerLines = {
       family_name: 'Johnson',
       camper: '',
       description: 'Camp aid · Summer',
-      source_family: 'camp_fa',
       fund_key: 'own_aid',
       program: 'summer',
       program_label: 'Summer Sessions',
@@ -249,7 +224,6 @@ export const LEDGER_LINES: ApiAidLedgerLines = {
       family_name: 'Johnson',
       camper: 'Emma Johnson',
       description: 'Camp aid · Summer',
-      source_family: 'camp_fa',
       fund_key: 'own_aid',
       program: 'summer',
       program_label: 'Summer Sessions',

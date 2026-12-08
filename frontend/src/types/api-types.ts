@@ -195,7 +195,6 @@ import type {
   GrantorsResponse,
   SourceChangeOut,
   PayerIn,
-  SummaryCell,
   SummaryResponse,
   LedgerFamilyOut,
   LedgerLineOut,
@@ -509,7 +508,7 @@ export type ApiAidPlacePreview = PlacePreviewOut
 /**
  * Money › Funders: the CampMinder description registry (spec §8.1; D58, D88, D100, D105). Mirrors
  * Python `AidSourcesResponse`/`AidSourceRow`; `GET /sources?year=` adds each row's lines and $ this
- * season. `source_family` is a plain string here; the write's Literal names funders (P-12).
+ * season.
  */
 export type ApiAidSources = AidSourcesResponse
 export type ApiAidSourceRow = AidSourceRow
@@ -550,7 +549,6 @@ export type ApiAidFundStateIn = FundStateIn
 
 /** Posted totals by program and source family (inventory F10; `GET /summary`). Mirrors Python `SummaryResponse`. */
 export type ApiAidSummary = SummaryResponse
-export type ApiAidSummaryCell = SummaryCell
 /**
  * F10's pivot (money-v2: Camp aid · Outside grants · Total per program) and the camp-aid shares
  * under it, split by the posting's funder type on the server (PR A; owner 10-08, R3-2). Mirrors
