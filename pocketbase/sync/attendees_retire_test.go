@@ -36,31 +36,35 @@ func TestAttendeesSweepRetiresAClosedSeasonsStaleEnrollment(t *testing.T) {
 		saveRecord(t, app, "persons", map[string]any{"cm_id": p, "year": year})
 	}
 	staleID := saveRecord(t, app, "attendees", map[string]any{
-		"person_id": gone, "session": sessionPBID, "status": "enrolled", "status_id": float64(2), "year": year,
+		"person_id": gone, "session": sessionPBID, "status": "enrolled", "status_id": float64(2),
+		"year": year,
 	})
 
 	t.Setenv("CAMPMINDER_PRIMARY_KEY", "test-subscription-key")
-	client, err := campminder.NewClient(&campminder.Config{APIKey: "test-key", ClientID: "test-client", SeasonID: year})
+	client, err := campminder.NewClient(
+		&campminder.Config{APIKey: "test-key", ClientID: "test-client", SeasonID: year})
 	if err != nil {
 		t.Fatalf("campminder.NewClient: %v", err)
 	}
-	enrollment := map[string]any{"SessionID": float64(sessionCMID), "StatusID": float64(2), "PostDate": "2024-01-05T00:00:00Z"}
+	enrollment := map[string]any{
+		"SessionID": float64(sessionCMID), "StatusID": float64(2), "PostDate": "2024-01-05T00:00:00Z",
+	}
 
 	run := func(people ...int) {
 		t.Helper()
 		s := NewAttendeesSync(app, client)
-		if err := s.loadSessionIDs(); err != nil {
-			t.Fatalf("loadSessionIDs: %v", err)
+		if loadErr := s.loadSessionIDs(); loadErr != nil {
+			t.Fatalf("loadSessionIDs: %v", loadErr)
 		}
 		existing := attendeesExistingForReplay(t, s, filter)
 		for _, p := range people {
-			if err := s.processEnrollment(p, enrollment, existing); err != nil {
-				t.Fatalf("processEnrollment(%d): %v", p, err)
+			if procErr := s.processEnrollment(p, enrollment, existing); procErr != nil {
+				t.Fatalf("processEnrollment(%d): %v", p, procErr)
 			}
 		}
 		s.SyncSuccessful = true
-		if err := s.deleteOrphans(); err != nil {
-			t.Fatalf("deleteOrphans: %v", err)
+		if sweepErr := s.deleteOrphans(); sweepErr != nil {
+			t.Fatalf("deleteOrphans: %v", sweepErr)
 		}
 	}
 
@@ -84,7 +88,8 @@ func TestAttendeesSweepRetiresAClosedSeasonsStaleEnrollment(t *testing.T) {
 		t.Fatalf("find: %v", err)
 	}
 	if !stale.GetDateTime(retiredAtField).IsZero() {
-		t.Errorf("retired_at = %v after CampMinder returned the enrollment, want cleared", stale.GetDateTime(retiredAtField))
+		t.Errorf("retired_at = %v after CampMinder returned the enrollment, want cleared",
+			stale.GetDateTime(retiredAtField))
 	}
 	if n := countRows(t, app, "attendees", filter); n != 2 {
 		t.Errorf("attendees = %d, want 2", n)
@@ -99,7 +104,7 @@ func addAttendeesRetiredAt(t *testing.T, app core.App) {
 		t.Fatalf("find attendees: %v", err)
 	}
 	col.Fields.Add(&core.DateField{Name: retiredAtField})
-	if err := app.Save(col); err != nil {
-		t.Fatalf("save attendees: %v", err)
+	if saveErr := app.Save(col); saveErr != nil {
+		t.Fatalf("save attendees: %v", saveErr)
 	}
 }
