@@ -125,6 +125,7 @@ class SourceRecord:
     implied_program_families: tuple[str, ...]
     grantor_key: str = ""  # aid_sources.grantor_key: the description's funder in the grantor directory ("" = none)
     counts_as_aid: bool = True  # aid_sources.counts_as_aid: with grantor_key, whether the line pays through its fund
+    source_family: str = ""  # aid_sources.source_family: which aid form question (if any) the line's fund answers
 
 
 def _day(value: Any) -> date | None:
@@ -175,6 +176,7 @@ def source_record(record: Any) -> SourceRecord:
         implied_program_families=tuple(sorted(str(f) for f in families)),
         grantor_key=str(getattr(record, "grantor_key", "") or ""),
         counts_as_aid=bool(getattr(record, "counts_as_aid", False)),
+        source_family=str(getattr(record, "source_family", "") or ""),
     )
 
 

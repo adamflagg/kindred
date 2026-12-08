@@ -1143,3 +1143,59 @@ async def test_classifying_a_funds_line_as_incentive_makes_the_fund_incentive() 
 
     terms = _terms_writes(spy)["community_fund_a"]
     assert (terms.data or {})["incentive"] is True
+
+
+@pytest.mark.asyncio
+async def test_mapping_a_form_question_line_to_a_fund_gives_the_fund_its_question() -> None:
+    """The backfill takes a fund's aid_form_question from its lines' source_family; the dual write must too, or a
+    fund made by Create a grantor never answers the question its mapped line does."""
+    source = _source(
+        source_family="synagogue_federation", funder_type="outside", counts_as_aid=True, payer="", decided_at=""
+    )
+    repo = _mapping_repo(source, _FUND_A)
+    repo.fetch_sources = AsyncMock(return_value=[source])
+    repo.fetch_fund_terms = AsyncMock(return_value=[_terms_record(2017)])
+    service, spy = _service(repo)
+
+    await service.map_source_grantor(SOURCE_ID, _mapping("community_fund_a"), ACTOR)
+
+    terms = _terms_writes(spy)["community_fund_a"]
+    assert (terms.data or {})["aid_form_question"] == "synagogue"
+
+
+@pytest.mark.asyncio
+async def test_classifying_a_funds_only_question_line_away_clears_the_funds_question() -> None:
+    """As the backfill: a fund none of whose paying lines answers a form question has none."""
+    source = _source(
+        source_family="one_happy_camper",
+        funder_type="outside",
+        counts_as_aid=True,
+        grantor_key="community_fund_a",
+        payer="community_fund_a",
+    )
+    repo = MagicMock()
+    repo.get_source = AsyncMock(return_value=source)
+    repo.fetch_sources = AsyncMock(return_value=[source])
+    repo.fetch_fund_terms = AsyncMock(
+        return_value=[_terms_record(2017, program_families=["summer", "teen"], aid_form_question="one_happy_camper")]
+    )
+    service, spy = _service(repo)
+
+    await service.classify_source(SOURCE_ID, _classification(source_family="other_outside"), ACTOR)
+
+    terms = _terms_writes(spy)["community_fund_a"]
+    assert (terms.data or {})["aid_form_question"] == ""
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("key", ["own_aid", "not_aid"])
+async def test_mapping_a_line_to_a_reserved_fund_key_is_refused(key: str) -> None:
+    """An outside line never pays through the camp's own fund, and not_aid is no fund: the backfill STOPs on either,
+    so a live mapping must not create one. Nothing is written."""
+    source = _source(funder_type="outside", counts_as_aid=True, payer="", decided_at="")
+    reserved = SimpleNamespace(id="gra000000000009", key=key, name="Reserved")
+    service, spy = _service(_mapping_repo(source, reserved))
+
+    with pytest.raises(FinancialAidValidationError, match="reserved"):
+        await service.map_source_grantor(SOURCE_ID, _mapping(key), ACTOR)
+    spy.commit.assert_not_called()

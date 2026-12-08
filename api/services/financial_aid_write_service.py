@@ -54,7 +54,7 @@ from api.services.financial_aid_repository import FinancialAidRepository
 from api.services.lodging_cache_warm import current_season_year
 from bunking.financial_aid.change_diff import changed_fields
 from bunking.financial_aid.change_log import AidWrite, AidWriteConflictError, commit_aid_writes, race_conflict
-from bunking.financial_aid.payer import UNDECIDED, payer_from_legacy
+from bunking.financial_aid.payer import NOT_AID, OWN_AID_KEY, UNDECIDED, payer_from_legacy
 from bunking.pocketbase_batch import MAX_BATCH_REQUESTS, BatchRequestFailedError
 
 # A bulk load is ONE atomic operation: each changed row is two batch requests
@@ -234,6 +234,7 @@ class FinancialAidWriteService:
             grantor_key=str(after["grantor_key"]),
             incentive=bool(after["incentive"]),
             program_families=frozenset(after["implied_program_families"]),
+            source_family=str(after["source_family"] or ""),
         )
         terms = await self._line_terms(current, line, season)
         await self._commit_source([write, *terms], actor=actor, reason=body.note)
@@ -251,6 +252,10 @@ class FinancialAidWriteService:
         if current is None:
             raise FinancialAidNotFoundError(f"aid source {source_id} not found")
         key = body.grantor_key or ""
+        if key in (NOT_AID, OWN_AID_KEY):
+            # The backfill STOPs on an outside line naming either (who-pays spec §6): not_aid is no fund, and the
+            # camp's own fund pays no outside grant. A live mapping must not create that case.
+            raise FinancialAidValidationError(f"{key!r} is a reserved fund key; an outside line cannot name it")
         if key:
             if str(current.funder_type) not in GRANT_FUNDER_TYPES:
                 raise FinancialAidValidationError(

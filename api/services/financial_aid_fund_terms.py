@@ -23,10 +23,10 @@ row carries its own ``year`` (aid_fund_terms is not season-spanning, aid_season_
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Collection, Iterable
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, fields, replace
 from datetime import UTC, datetime
-from typing import Any, Literal
+from typing import Any, Final, Literal
 
 from api.constants.collections import AID_FUND_TERMS
 from api.services.financial_aid_ledger_service import FinancialAidValidationError
@@ -41,6 +41,12 @@ Side = Literal["camp", "outside"]
 _PB_DATETIME = "%Y-%m-%d %H:%M:%S.000Z"
 # The terms whose change moves changed_at: the ones that price a request (spec §5).
 _DATED_FIELDS = ("side", "pays_last", "program_families")
+# The aid form question a line's source_family answers, as the backfill reads it (1500000258_aid_who_pays.js
+# FORM_QUESTION_BY_FAMILY, check_who_pays_backfill.py).
+FORM_QUESTION_BY_FAMILY: Final[Mapping[str, str]] = {
+    "one_happy_camper": "one_happy_camper",
+    "synagogue_federation": "synagogue",
+}
 
 
 @dataclass(frozen=True)
@@ -202,7 +208,8 @@ def plan_terms_writes(
 @dataclass(frozen=True)
 class FundLine:
     """One aid_sources line as the PR 1 dual write reads it: the old fields that say whether (and how) it pays
-    through a fund. ``program_families`` is its implied_program_families."""
+    through a fund. ``program_families`` is its implied_program_families; ``source_family`` says which aid form
+    question (if any) its fund answers."""
 
     id: str
     funder_type: str
@@ -210,6 +217,7 @@ class FundLine:
     grantor_key: str
     incentive: bool
     program_families: frozenset[str]
+    source_family: str
 
 
 def fund_line_from_record(record: Any) -> FundLine:
@@ -221,6 +229,7 @@ def fund_line_from_record(record: Any) -> FundLine:
         grantor_key=str(getattr(record, "grantor_key", "") or ""),
         incentive=bool(getattr(record, "incentive", False)),
         program_families=frozenset(str(f) for f in (getattr(record, "implied_program_families", None) or [])),
+        source_family=str(getattr(record, "source_family", "") or ""),
     )
 
 
@@ -241,7 +250,9 @@ def line_terms_writes(
     ``lines`` are every aid_sources line as it is AFTER the edit; ``edited`` the ids the edit wrote. A line pays
     through a fund when the legacy rule (``payer_from_legacy``) names that fund. The fund's program_families are the
     union of its paying lines' families (a line with none adds nothing); its incentive is the flag the edited paying
-    lines carry when they agree, and is left as the season reads it otherwise. ``fund_keys`` with no fund behind them
+    lines carry when they agree, and is left as the season reads it otherwise; its aid_form_question is the one
+    question its paying lines answer ('' when none does; left as the season reads it when they answer both, where the
+    backfill STOPs). ``fund_keys`` with no fund behind them
     ('' undecided, not_aid) and the camp's own fund (by request, no program list, no incentive) are skipped. A fund
     with no terms yet gets its first row, side outside: every fund a line names by grantor_key is an outside fund."""
     lines = list(lines)
@@ -253,9 +264,11 @@ def line_terms_writes(
             if payer_from_legacy(line.funder_type, line.counts_as_aid, line.grantor_key) == fund_key
         ]
         flags = {line.incentive for line in paying if line.id in edited}
+        questions = {q for line in paying if (q := FORM_QUESTION_BY_FAMILY.get(line.source_family))}
         changes = TermsChange(
             program_families=frozenset(f for line in paying for f in line.program_families),
             incentive=flags.pop() if len(flags) == 1 else None,
+            aid_form_question=questions.pop() if len(questions) == 1 else ("" if not questions else None),
         )
         planned, _ = plan_terms_writes(
             records, fund_key, year, changes, current_season=current_season, now=now, new_side="outside"

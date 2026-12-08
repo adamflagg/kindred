@@ -549,6 +549,7 @@ def _fund_line(source: SourceRecord) -> FundLine:
         grantor_key=source.grantor_key,
         incentive=source.incentive,
         program_families=frozenset(source.implied_program_families),
+        source_family=source.source_family,
     )
 
 

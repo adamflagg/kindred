@@ -774,3 +774,20 @@ async def test_a_save_whose_lines_change_while_the_funds_terms_already_agree_wri
     lines, terms = _split(operation)
     assert [w.data for w in lines] == [{"implied_program_families": ["quest", "summer"]}]
     assert terms == []
+
+
+async def test_set_group_carries_the_funds_form_question_from_its_lines() -> None:
+    """The terms Set a Group writes are re-derived from the fund's lines as the backfill derived them, form question
+    included: a fund whose line answers the synagogue question keeps (or gains) it, never loses it to a group edit."""
+    store = FakeDevelopmentStore(
+        source_rows=[replace(REGIONAL, grantor_key="community_fund_a", source_family="synagogue_federation")],
+        grantor_rows=[FUND_A],
+        terms_rows=[_terms_record(2017, program_families=["quest", "summer"])],
+    )
+    await _service(store).save_funding_source(
+        YEAR, REGIONAL.id, FundingSourceIn(group="camp_pool", incentive=True), actor=DEVELOPMENT
+    )
+    [operation] = store.operations
+    _, [terms] = _split(operation)
+    assert terms.data is not None
+    assert terms.data["aid_form_question"] == "synagogue"
