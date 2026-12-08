@@ -2083,6 +2083,7 @@ export const LodgingIngestIssuesKindOptions = {
   field_zero_values: 'field_zero_values',
   unknown_party: 'unknown_party',
   write_failed: 'write_failed',
+  cabin_conflict: 'cabin_conflict',
 } as const
 export type LodgingIngestIssuesKindOptions =
   (typeof LodgingIngestIssuesKindOptions)[keyof typeof LodgingIngestIssuesKindOptions]

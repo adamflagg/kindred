@@ -3,6 +3,7 @@ package sync
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -41,7 +42,21 @@ const (
 	// durable or queryable, so the value would otherwise vanish once the log
 	// rotates.
 	issueWriteFailed = "write_failed"
+	// OD-52 (owner ruling 2026-12-08): an Adult Reg adult at the same Family
+	// Camp weekend as their household's family is on the family's card, so the
+	// ingest writes no person placement for them there. When CampMinder's
+	// person cabin for them is not the family's cabin at that weekend, or the
+	// family has none, this item lets staff sort it out. It has no placing
+	// action: staff dismiss it, and the replay refuses it (migration
+	// 1500000264). See lodging_cabin_conflict.go.
+	issueCabinConflict = "cabin_conflict"
 )
+
+// cabinConflictClearedNote is the resolution_note the sync writes when it
+// closes a cabin_conflict row because the conflict went away. It is also how
+// the sync tells its own close from a staff dismissal: only a row carrying
+// this exact note is reopened when the conflict comes back.
+const cabinConflictClearedNote = "Closed by the sync: CampMinder's cabins for this person and their family no longer disagree."
 
 // Issue is one work-queue item. Zero-valued HouseholdCMID / PersonCMID mean "not
 // specific to one party" and collapse the item across parties -- an unmapped
@@ -113,6 +128,15 @@ func (r *IssueRecorder) Record(i Issue) {
 		// Later observations may carry a suggestion the first did not.
 		if p.issue.SuggestedSession == "" {
 			p.issue.SuggestedSession = i.SuggestedSession
+		}
+		// One person whose same cabin string conflicts at two weekends is one
+		// item naming both weekends.
+		if i.Kind == issueCabinConflict {
+			for _, cmID := range i.CandidateCMIDs {
+				if !slices.Contains(p.issue.CandidateCMIDs, cmID) {
+					p.issue.CandidateCMIDs = append(p.issue.CandidateCMIDs, cmID)
+				}
+			}
 		}
 		return
 	}
@@ -198,6 +222,14 @@ func (r *IssueRecorder) Flush(now time.Time) (created, updated int, err error) {
 			rec.Set("person_cm_id", p.issue.PersonCMID)
 			rec.Set("first_seen", stamp)
 			rec.Set("is_resolved", false)
+		}
+		// A cabin_conflict the sync closed because it went away has come back:
+		// reopen it. Only the sync's own close is undone -- a row staff
+		// dismissed carries their note, and a later sync must not un-tick it.
+		if !isNew && p.issue.Kind == issueCabinConflict && rec.GetBool("is_resolved") &&
+			rec.GetString("resolution_note") == cabinConflictClearedNote {
+			rec.Set("is_resolved", false)
+			rec.Set("resolution_note", "")
 		}
 		rec.Set("occurrences", p.occurrences)
 		rec.Set("last_seen", stamp)
@@ -426,6 +458,66 @@ func (r *IssueRecorder) CloseAnswered() (int, error) {
 		// replay of a row whose raw_value is an older cabin string re-records
 		// it and reopens the row just closed. UnsafeWithoutHooks would skip the
 		// field interceptors too, so `updated` would stop moving.
+		if saveErr := r.app.SaveWithContext(closedBySyncContext(), row); saveErr != nil {
+			return closed, fmt.Errorf("closing issue %s: %w", c.ID, saveErr)
+		}
+		closed++
+	}
+	return closed, nil
+}
+
+// ClearedConflictRows returns the open cabin_conflict rows for this year that
+// this run did not observe, writing nothing: the dry-run preview of
+// CloseClearedConflicts.
+//
+// The caller must only ask after a pass that read every person cabin value,
+// since "not observed" is then "no longer in conflict": the adult's cabin now
+// matches the family's, the family is no longer at that weekend, or the value
+// is gone. A row staff dismissed is already resolved and never listed.
+func (r *IssueRecorder) ClearedConflictRows() ([]QueueClosure, error) {
+	rows, err := r.app.FindRecordsByFilter("lodging_ingest_issues",
+		"year = {:year} && kind = {:kind} && is_resolved = false", "id", 0, 0,
+		dbx.Params{"year": r.year, "kind": issueCabinConflict})
+	if err != nil {
+		return nil, fmt.Errorf("finding open cabin conflicts: %w", err)
+	}
+	var out []QueueClosure
+	for _, row := range rows {
+		observed := Issue{
+			Kind: issueCabinConflict, RawValue: row.GetString("raw_value"),
+			SourceField: row.GetString("source_field"), Year: row.GetInt("year"),
+			HouseholdCMID: row.GetInt("household_cm_id"), PersonCMID: row.GetInt("person_cm_id"),
+		}
+		if _, seen := r.pending[observed.dedupKey()]; seen {
+			continue
+		}
+		out = append(out, QueueClosure{
+			ID: row.Id, Kind: issueCabinConflict,
+			HouseholdCMID: observed.HouseholdCMID, PersonCMID: observed.PersonCMID,
+			Note: cabinConflictClearedNote,
+		})
+	}
+	return out, nil
+}
+
+// CloseClearedConflicts closes every row ClearedConflictRows names, with
+// cabinConflictClearedNote, so Flush can reopen it if the conflict returns.
+// Saved through closedBySyncContext like CloseAnswered, so replayOnResolve
+// does not read the close as a staff tick. Call it after Flush, on a
+// committing run.
+func (r *IssueRecorder) CloseClearedConflicts() (int, error) {
+	closures, err := r.ClearedConflictRows()
+	if err != nil {
+		return 0, err
+	}
+	closed := 0
+	for _, c := range closures {
+		row, findErr := r.app.FindRecordById("lodging_ingest_issues", c.ID)
+		if findErr != nil {
+			return closed, fmt.Errorf("reloading issue %s to close it: %w", c.ID, findErr)
+		}
+		row.Set("is_resolved", true)
+		row.Set("resolution_note", c.Note)
 		if saveErr := r.app.SaveWithContext(closedBySyncContext(), row); saveErr != nil {
 			return closed, fmt.Errorf("closing issue %s: %w", c.ID, saveErr)
 		}

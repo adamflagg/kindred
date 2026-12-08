@@ -72,6 +72,26 @@ type LodgingAssignmentsSync struct {
 	// set (#2028).
 	householdIndexes sessionIndexes
 	personIndexes    sessionIndexes
+	// householdIndexesLoaded is set once householdIndexes holds the year's
+	// household indexes: by syncHouseholdGrain, or on first use by
+	// familyAtWeekend in a replay scope, which builds no grain pass.
+	householdIndexesLoaded bool
+
+	// householdOfPerson maps person CampMinder id -> household CampMinder id,
+	// built with the party-size indexes from the same persons scan. The cabin
+	// conflict check (lodging_cabin_conflict.go) reads it to find an Adult Reg
+	// adult's family.
+	householdOfPerson map[int]int
+
+	// plannedHouseholdUnits is what a dry run's household grain would have
+	// placed, so the person grain can compare against this run's plan rather
+	// than against rows the dry run never wrote.
+	plannedHouseholdUnits map[householdSessionKey][]string
+
+	// personGrainRan is set once the person grain has read every person cabin
+	// value this run. Only then can a cabin_conflict this run did not observe be
+	// closed as cleared: with the field unmapped nothing was observed at all.
+	personGrainRan bool
 
 	// confirmed holds the weekends staff picked for the parties CampMinder
 	// cannot place itself. Loaded once per run, alongside the indexes above,
@@ -135,6 +155,9 @@ func (s *LodgingAssignmentsSync) Sync(ctx context.Context) error {
 	s.SyncSuccessful = false
 	s.DryRunPlan = nil
 	s.DryRunClosures = nil
+	s.plannedHouseholdUnits = nil
+	s.personGrainRan = false
+	s.householdIndexesLoaded = false
 
 	year := s.Year
 	if year == 0 {
@@ -218,6 +241,13 @@ func (s *LodgingAssignmentsSync) Sync(ctx context.Context) error {
 		if s.DryRunClosures, err = s.issues.AnsweredRows(); err != nil {
 			return err
 		}
+		if s.personGrainRan {
+			cleared, clearedErr := s.issues.ClearedConflictRows()
+			if clearedErr != nil {
+				return clearedErr
+			}
+			s.DryRunClosures = append(s.DryRunClosures, cleared...)
+		}
 		slog.Info("Dry run - computed but not writing", "year", year,
 			"planned_placements", len(s.DryRunPlan), "queue_rows_to_close", len(s.DryRunClosures))
 		s.SyncSuccessful = true
@@ -291,6 +321,18 @@ func (s *LodgingAssignmentsSync) Sync(ctx context.Context) error {
 		return fmt.Errorf("closing queue rows history answered: %w", err)
 	}
 
+	// The same reasoning for cabin_conflict rows (OD-52): an Adult Reg adult
+	// whose person cabin now matches their family's, or who is no longer on the
+	// family's card, was not re-observed, and their open row closes. Only when
+	// the person grain read every value -- otherwise "not observed" means
+	// "not read".
+	conflictsCleared := 0
+	if s.personGrainRan {
+		if conflictsCleared, err = s.issues.CloseClearedConflicts(); err != nil {
+			return fmt.Errorf("closing cleared cabin conflicts: %w", err)
+		}
+	}
+
 	if err := UpsertFieldMappingStatus(s.App, year, counts, priorCounts); err != nil {
 		return fmt.Errorf("updating field mapping status: %w", err)
 	}
@@ -316,6 +358,7 @@ func (s *LodgingAssignmentsSync) Sync(ctx context.Context) error {
 		"errors", s.Stats.Errors,
 		"queued_issues", issuesCreated+issuesUpdated,
 		"closed_issues", issuesClosed,
+		"cleared_cabin_conflicts", conflictsCleared,
 	)
 	return nil
 }
@@ -332,6 +375,7 @@ func (s *LodgingAssignmentsSync) syncHouseholdGrain(
 	// Values attribute like for like (OD-52); see sessionIndexes.
 	sessionIndex := indexes.Attribution
 	s.householdIndexes = indexes
+	s.householdIndexesLoaded = true
 	householdCMIDs, err := s.cmIDsByPBID("households", year)
 	if err != nil {
 		return err
@@ -451,6 +495,7 @@ func (s *LodgingAssignmentsSync) syncPersonGrain(
 			ConfirmedSessionCMID: s.confirmed.forParty(0, personCMID),
 		})
 	}
+	s.personGrainRan = true
 	return nil
 }
 
@@ -557,6 +602,9 @@ func (s *LodgingAssignmentsSync) ingestValue(in *ingestContext) {
 		return // flag, do not guess (spec 3.6)
 	}
 
+	if s.deferToFamilyCard(in, res, attr) {
+		return // on the family's card; see lodging_cabin_conflict.go
+	}
 	s.writeAttributed(in, res, attr)
 }
 
@@ -639,6 +687,11 @@ func (s *LodgingAssignmentsSync) ingestFromHistory(in *ingestContext, weekends [
 			one.fromHistory = true
 			res := s.resolveObserved(&one)
 			attr := Attribution{SessionID: w.Window.ID, Candidates: in.Candidates, Reason: attrSingleSession}
+			if s.deferToFamilyCard(&one, res, attr) {
+				// On the family's card: the family's placement answers this
+				// weekend, so it is neither placed nor unplaced for this party.
+				continue
+			}
 			if s.writeAttributed(&one, res, attr) {
 				answer.Placed = append(answer.Placed, w.Window)
 			} else {
@@ -677,6 +730,12 @@ func (s *LodgingAssignmentsSync) writeAttributed(in *ingestContext, res AliasRes
 		}
 		if res.Resolved {
 			planned.UnitIDs = s.placementFor(res)
+			if in.HouseholdCMID > 0 && in.PersonCMID == 0 {
+				if s.plannedHouseholdUnits == nil {
+					s.plannedHouseholdUnits = make(map[householdSessionKey][]string)
+				}
+				s.plannedHouseholdUnits[householdSessionKey{in.HouseholdCMID, planned.SessionCMID}] = planned.UnitIDs
+			}
 		}
 		s.DryRunPlan = append(s.DryRunPlan, planned)
 		return res.Resolved
@@ -1109,9 +1168,11 @@ func (s *LodgingAssignmentsSync) buildPartySizeIndexes(year int) error {
 		return fmt.Errorf("indexing persons for party size: %w", err)
 	}
 	s.personsByHouseholdCMID = make(map[int][]*core.Record)
+	s.householdOfPerson = make(map[int]int, len(persons))
 	for _, p := range persons {
 		if hh := p.GetInt("household_id"); hh > 0 {
 			s.personsByHouseholdCMID[hh] = append(s.personsByHouseholdCMID[hh], p)
+			s.householdOfPerson[p.GetInt("cm_id")] = hh
 		}
 	}
 
