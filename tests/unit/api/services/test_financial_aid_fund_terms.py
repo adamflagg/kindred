@@ -16,7 +16,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from api.services.financial_aid_fund_terms import FundTermsService, TermsChange
+from api.services.financial_aid_fund_terms import FundTermsService, TermsChange, pb_stamp
 from api.services.financial_aid_intake_service import season_lock
 from api.services.financial_aid_ledger_service import FinancialAidValidationError
 from bunking.financial_aid.change_log import AidWrite, AidWriteConflictError
@@ -426,3 +426,10 @@ async def test_a_fund_with_a_base_row_edited_in_a_later_season_still_writes_that
     writes = _by_year(spy)
     assert set(writes) == {2026, 2027}
     assert writes[2027].log_action == "pin"
+
+
+def test_a_stamp_keeps_its_milliseconds() -> None:
+    """decided_at and changed_at are what the "changed after it was decided" check compares with millisecond
+    precision (financial_aid_decisions_repository's floor): a change at .900 in the second a request was decided at
+    .400 must not read as .000, before the decision."""
+    assert pb_stamp(datetime(2026, 12, 7, 18, 30, 5, 900_123, tzinfo=UTC)) == "2026-12-07 18:30:05.900Z"

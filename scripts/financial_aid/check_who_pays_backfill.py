@@ -142,7 +142,8 @@ def _normalise_actual(row: sqlite3.Row) -> dict[str, Any]:
 
 def check_db(path: Path) -> list[str]:
     """Every mismatch between the backfill the DB holds and the legacy rule; empty when they agree."""
-    con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    # as_uri() percent-encodes the path, so a "?" or "#" in it is part of the file name, never URI syntax.
+    con = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
     try:
         sources = [dict(r) for r in con.execute("SELECT * FROM aid_sources")]

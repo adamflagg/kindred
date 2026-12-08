@@ -254,8 +254,10 @@ class FinancialAidWriteService:
 
     async def map_source_grantor(self, source_id: str, body: SourceGrantorIn, actor: str) -> AidSourceRow:
         """Names (or clears) the grantor a CampMinder description belongs to (spec §8.2, D58).
-        Writes only grantor_key: a mapping is not a classification, so classified_by stays as it was
-        (Decision 9). The file never rewrites a row that exists (D105), so nothing else touches it.
+        Writes grantor_key (and, when the legacy rule's payer moves with it, payer and decided_at), plus the season
+        terms of the funds the line pays through before and after, in one operation. A mapping is not a classification,
+        so classified_by stays as it was (Decision 9). The file never rewrites a row that exists (D105), so nothing else
+        touches it.
         Serialised with every other writer of the season's fund terms, as classify_source is."""
         season = await current_season_year(self.repo.pb)
         async with season_lock(season):

@@ -35,10 +35,10 @@ func TestPayerFromLegacyFollowsTheBackfillRule(t *testing.T) {
 	}
 }
 
-// A description the config file seeds gets its payer by the legacy rule on every sync (PR 1 must not drift while
-// nothing reads payer yet). The file names no grantor, so a counting outside or incentive line is undecided (empty
-// payer). decided_at is set only when the seed decided something: an undecided line, like a sync-created
-// unclassified one, has never been decided.
+// A description the config file seeds gets its payer by the legacy rule when the seed creates its row (PR 1 must
+// not drift while nothing reads payer yet; an existing row is never rewritten). The file names no grantor, so a
+// counting outside or incentive line is undecided (empty payer). decided_at is set only when the seed decided
+// something: an undecided line, like a sync-created unclassified one, has never been decided.
 func TestSeededSourceGetsPayerByTheLegacyRule(t *testing.T) {
 	t.Parallel()
 	f := newAidFixture(t)

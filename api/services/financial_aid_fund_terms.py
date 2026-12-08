@@ -46,8 +46,6 @@ from bunking.pocketbase_batch import BatchRequestFailedError
 
 Side = Literal["camp", "outside"]
 
-# PocketBase's date format, as the grantor retire write stores retired_at.
-_PB_DATETIME = "%Y-%m-%d %H:%M:%S.000Z"
 # The terms whose change moves changed_at: the ones that price a request (spec §5).
 _DATED_FIELDS = ("side", "pays_last", "program_families")
 # The aid form question a line's source_family answers, as the backfill reads it (1500000258_aid_who_pays.js
@@ -118,8 +116,10 @@ def _entity_id(fund_key: str, year: int) -> str:
 
 
 def pb_stamp(moment: datetime) -> str:
-    """``moment`` in PocketBase's date format (UTC), as changed_at and decided_at store it."""
-    return moment.astimezone(UTC).strftime(_PB_DATETIME)
+    """``moment`` in PocketBase's date format (UTC), as changed_at and decided_at store it: to the millisecond, since
+    the "changed after it was decided" check compares at that precision (financial_aid_decisions_repository)."""
+    at = moment.astimezone(UTC)
+    return at.strftime("%Y-%m-%d %H:%M:%S.") + f"{at.microsecond // 1000:03d}Z"
 
 
 def plan_terms_writes(

@@ -101,3 +101,9 @@ def test_checker_opens_read_only(tmp_path: Path) -> None:
     before = path.read_bytes()
     check_db(path)
     assert path.read_bytes() == before
+
+
+def test_a_path_with_uri_characters_opens_that_file(tmp_path: Path) -> None:
+    """The DB path goes into a SQLite file: URI, so a '?' or '#' in it must not be read as the URI's own syntax (which
+    would open, or create, a different file)."""
+    assert check_db(build_db(tmp_path / "copy?#1.db")) == []
