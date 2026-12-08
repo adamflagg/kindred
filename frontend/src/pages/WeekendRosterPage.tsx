@@ -24,7 +24,7 @@
  * preference, proximity mode or request text looks wrong, the fix belongs in
  * the Go ingest so every surface sees the correction at once.
  */
-import { Heart, Home, Link2, Map as MapIcon, Users } from 'lucide-react'
+import { Heart, Home, Link2, Map as MapIcon, Printer, Users } from 'lucide-react'
 import { Activity, lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useParams } from 'react-router'
@@ -80,6 +80,11 @@ import { isRetired } from '../utils/retired'
  */
 const LodgingBoard = lazy(() =>
   import('../components/weekend/LodgingBoard').then((m) => ({ default: m.LodgingBoard }))
+)
+const PrintableLodgingBoard = lazy(() =>
+  import('../components/weekend/PrintableLodgingBoard').then((m) => ({
+    default: m.PrintableLodgingBoard,
+  }))
 )
 const LodgingMap = lazy(() =>
   import('../components/weekend/LodgingMap').then((m) => ({ default: m.LodgingMap }))
@@ -400,7 +405,7 @@ export default function WeekendRosterPage() {
           is the same two wrappers. Nothing here navigates AWAY from the
           weekend: the lander is the brand link in AppLayout, and the lodging
           editor is under Manage. */}
-      <header className="mb-4">
+      <header className="mb-4 print:hidden">
         <div className="card-lodge p-3 sm:p-4">
           <div className="flex flex-wrap items-center gap-3">
             {/* The weekend IS the title, and the title IS the switcher — the
@@ -521,7 +526,7 @@ export default function WeekendRosterPage() {
           <>
             {/* Unified navigation region — tabs + contextual stats, sticky,
                 exactly as the summer session view stacks them. */}
-            <div className="bg-background/95 sticky top-0 z-10 backdrop-blur-sm">
+            <div className="bg-background/95 sticky top-0 z-10 backdrop-blur-sm print:hidden">
               <nav className="border-border/50 border-b py-2" aria-label="View">
                 <div className="flex flex-wrap items-center gap-1.5" role="tablist">
                   {TABS.map((tab) => {
@@ -557,6 +562,18 @@ export default function WeekendRosterPage() {
                       </button>
                     )
                   })}
+                  {view === 'housing' && (
+                    // The printed board (OD-52) is the Housing tab's paper copy.
+                    <button
+                      type="button"
+                      data-testid="weekend-print-board"
+                      onClick={() => window.print()}
+                      className="text-muted-foreground hover:text-foreground ml-auto flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium"
+                    >
+                      <Printer className="h-4 w-4" />
+                      <span>Print</span>
+                    </button>
+                  )}
                 </div>
               </nav>
 
@@ -656,16 +673,24 @@ export default function WeekendRosterPage() {
                         canManage={canManageLodging}
                       >
                         <Suspense fallback={<TabLoadingFallback />}>
-                          <LodgingBoard
+                          <div className="print:hidden">
+                            <LodgingBoard
+                              parties={parties}
+                              units={units}
+                              year={currentYear}
+                              scenario={scenario}
+                              sessionCmId={selectedCmId ?? 0}
+                              canManage={canManageLodging}
+                              sessionType={sessionType}
+                              maleOnly={maleOnly}
+                              weekendName={weekendName}
+                            />
+                          </div>
+                          <PrintableLodgingBoard
                             parties={parties}
                             units={units}
-                            year={currentYear}
-                            scenario={scenario}
-                            sessionCmId={selectedCmId ?? 0}
-                            canManage={canManageLodging}
-                            sessionType={sessionType}
-                            maleOnly={maleOnly}
                             weekendName={weekendName}
+                            year={currentYear}
                           />
                         </Suspense>
                       </SubjectNotesScope>

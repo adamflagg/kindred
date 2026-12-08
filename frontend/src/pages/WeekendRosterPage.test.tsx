@@ -29,6 +29,12 @@ vi.mock('../hooks/useWeekendRoster', () => ({
 // The Groups tab (kindred#1913) is a real React Query hook, and these page
 // tests deliberately render without a QueryClientProvider — every other data
 // hook here is mocked for the same reason. The tab strip reads only the count.
+// The printed sheet repeats every unit name, which would make the board's own
+// text ambiguous here; PrintableLodgingBoard.test.tsx covers its content.
+vi.mock('../components/weekend/PrintableLodgingBoard', () => ({
+  PrintableLodgingBoard: () => <div data-testid="printable-lodging-board" />,
+}))
+
 vi.mock('../hooks/useWeekendFriendGroups', () => ({
   useWeekendFriendGroups: () => ({ data: { groups: [] }, isLoading: false, error: null }),
   useFriendGroupMutations: () => ({
@@ -391,6 +397,20 @@ describe('header', () => {
   it('names no Adult Reg session on a board without Adult Reg adults', () => {
     renderPage()
     expect(screen.queryByText(/Adult Reg/)).not.toBeInTheDocument()
+  })
+
+  it('prints the board from a Print button on the Housing tab (OD-52)', async () => {
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {})
+    renderPage()
+    await userEvent.click(screen.getByTestId('weekend-print-board'))
+    expect(print).toHaveBeenCalledTimes(1)
+    expect(await screen.findByTestId('printable-lodging-board')).toBeInTheDocument()
+    print.mockRestore()
+  })
+
+  it('keeps the page header off the printed board (OD-52)', () => {
+    renderPage()
+    expect(screen.getByRole('banner')).toHaveClass('print:hidden')
   })
 
   it('labels an adult weekend distinctly', () => {
