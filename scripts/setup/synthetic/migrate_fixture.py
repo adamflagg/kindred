@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Bring the committed synthetic fixture up to the current migrations (issue #1623 follow-up).
+
+The fixture (``tests/fixtures/synthetic_pb/data.db.gz``) is built once from real data by
+``build_synthetic_db`` and then goes stale as migrations land: CD's metrics suites read it with
+``SELECT <PERSON_FIELDS> FROM persons``, so a column added by a migration and read by metrics fails
+CD after merge (#3431's ``persons.retired_at``, 2026-12-08). Rebuilding from real data is heavy and
+needs a prod copy; this script instead runs PocketBase's own ``migrate up`` on the committed fixture,
+then applies the builder's scrubs and table-emptying steps again (a migration may seed a row, such as
+the camp's own aid fund), refuses to write if the builder's leak gate finds anything, and re-gzips it
+with a fresh MANIFEST. No real data is read; the camp brand tokens come from the gitignored
+branding config, as in the builder.
+
+Usage (from the repo root):
+    cd pocketbase && go build -o /tmp/pb . && cd ..
+    uv run python -m scripts.setup.synthetic.migrate_fixture --pocketbase /tmp/pb
+    uv run python -m scripts.setup.synthetic.scan_leaks --artifact <gunzipped copy> --artifact-only
+"""
+
+import argparse
+import gzip
+import json
+import shutil
+import sqlite3
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from scripts.setup.synthetic import anonymizer, build_synthetic_db, scan_leaks, select_subset
+
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+DEFAULT_ARTIFACT = _REPO_ROOT / "tests" / "fixtures" / "synthetic_pb" / "data.db.gz"
+MIGRATIONS = _REPO_ROOT / "pocketbase" / "pb_migrations"
+
+
+def _leak_problems(db: Path, camp_tokens: list[str]) -> list[str]:
+    """The builder's artifact-side leak gate. A migration can seed a row or add brand wording to a
+    table this script does not empty, and the builder's anonymizer and de-brander do not run here."""
+    problems = [str(v) for v in scan_leaks.scan(str(db), camp_tokens=camp_tokens)]
+    problems.extend(f"[system] {p}" for p in build_synthetic_db._system_table_violations(db, camp_tokens))
+    return problems
+
+
+def migrate(artifact: Path, pocketbase: Path, branding: Path = build_synthetic_db.DEFAULT_BRANDING) -> int:
+    # Same fail-loud rule as the builder: without the brand tokens the gate would scan for nothing.
+    try:
+        _, camp_tokens = build_synthetic_db._camp_scrub_config(branding)
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+    work = Path(tempfile.mkdtemp(prefix="synthetic-migrate-"))
+    try:
+        return _migrate_in(work, artifact, pocketbase, camp_tokens)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def _migrate_in(work: Path, artifact: Path, pocketbase: Path, camp_tokens: list[str]) -> int:
+    pb_data = work / "pb_data"
+    pb_data.mkdir()
+    db = pb_data / "data.db"
+    with gzip.open(artifact, "rb") as fin, open(db, "wb") as fout:
+        shutil.copyfileobj(fin, fout)
+    # PocketBase finds JS migrations in pb_migrations beside its binary or working dir.
+    shutil.copytree(MIGRATIONS, work / "pb_migrations")
+    subprocess.run([str(pocketbase), "migrate", "up", "--dir", str(pb_data)], cwd=work, check=True)
+
+    conn = sqlite3.connect(db)
+    conn.execute("PRAGMA foreign_keys=OFF")
+    build_synthetic_db._empty_tables(conn, scan_leaks.DROP_LIST_TABLES)
+    build_synthetic_db._empty_tables(conn, build_synthetic_db._lodging_tables(conn))
+    build_synthetic_db._empty_tables(conn, build_synthetic_db._aid_tables(conn))
+    build_synthetic_db._empty_tables(conn, build_synthetic_db.AUTH_TABLES)
+    build_synthetic_db._scrub_params(conn)
+    build_synthetic_db._scrub_auth_collection_options(conn)
+    build_synthetic_db._strip_brand_schema_columns(conn)
+    conn.commit()
+    conn.execute("VACUUM")
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    conn.close()
+    for suffix in ("-wal", "-shm"):
+        sib = db.with_name(db.name + suffix)
+        if sib.exists():
+            sib.unlink()
+
+    problems = _leak_problems(db, camp_tokens)
+    if problems:
+        print("\nLEAK SCAN FAILED - refusing to write the artifact.", file=sys.stderr)
+        for problem in problems[:50]:
+            print(f"  {problem}", file=sys.stderr)
+        return 1
+
+    # mtime=0 and no file name in the header: the same DB always gzips to the same bytes.
+    with open(db, "rb") as fin, open(artifact, "wb") as raw:
+        with gzip.GzipFile(filename="", mode="wb", fileobj=raw, compresslevel=9, mtime=0) as fout:
+            shutil.copyfileobj(fin, fout)
+    manifest = {
+        "source_issue": 1623,
+        "seed": anonymizer.SEED,
+        "target_years": list(select_subset.TARGET_YEARS),
+        "row_counts": build_synthetic_db._row_counts(db),
+        "logical_dump_sha256": build_synthetic_db._logical_dump_sha(db),
+        "artifact_bytes": artifact.stat().st_size,
+    }
+    artifact.with_name("MANIFEST.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    print(f"OK: {artifact} ({artifact.stat().st_size / 1024:.0f} KB)")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description="Run pending migrations on the committed synthetic fixture.")
+    p.add_argument("--pocketbase", type=Path, required=True, help="a PocketBase binary built from this tree")
+    p.add_argument("--artifact", type=Path, default=DEFAULT_ARTIFACT)
+    p.add_argument("--branding", type=Path, default=build_synthetic_db.DEFAULT_BRANDING)
+    args = p.parse_args(argv)
+    return migrate(args.artifact, args.pocketbase, args.branding)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
