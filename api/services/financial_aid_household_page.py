@@ -221,6 +221,25 @@ def _band_states(row: GridRowOut) -> list[tuple[ConfirmationStatusOut, Decimal]]
     return [(c.status, Decimal(str(c.gap)))]
 
 
+def band_decided(row: GridRowOut) -> Decimal | None:
+    """A request's decided aid as the band counts it: its decided total plus a late match still owed its tick.
+    A match recorded after Round 1 posted is decided money the camp has committed, but it joins `total_decided`
+    only once ticked (then late_match.status is "posted" and it is inside the lock, so it is never added here
+    twice). A converted Round 1 or a match-only request carries its match inside the round and owes no late one."""
+    decided = dollars(row.total_decided)
+    if decided is None:
+        return None
+    owed = sum(
+        (
+            Decimal(str(r.late_match.amount))
+            for r in row.rounds
+            if r.late_match is not None and r.late_match.status == "needs_offer"
+        ),
+        _ZERO,
+    )
+    return decided + owed
+
+
 def request_grants(
     row: GridRowOut, grants_by_request: Mapping[str, Decimal]
 ) -> tuple[Decimal, Decimal | None, Decimal | None]:
@@ -230,7 +249,7 @@ def request_grants(
     does, `totals` reports the excess as aid_over_cost). Applied and
     beyond are None until the request has a cost and a decided total, and for a request outside the band."""
     grants = grants_by_request.get(row.request_id, _ZERO)
-    cost, decided = dollars(row.cost), dollars(row.total_decided)
+    cost, decided = dollars(row.cost), band_decided(row)
     if not included(row) or cost is None or decided is None:
         return grants, None, None
     applied = min(grants, max(_ZERO, cost - decided))
@@ -246,7 +265,7 @@ def totals(rows: Sequence[GridRowOut], grants_by_request: Mapping[str, Decimal])
     request every figure is "—"."""
     rows = [row for row in rows if included(row)]
     costs = [dollars(row.cost) for row in rows]
-    decided = [dollars(row.total_decided) for row in rows]
+    decided = [band_decided(row) for row in rows]
     cost = sum((c for c in costs if c is not None), _ZERO) if rows and None not in costs else None
     aid = _sum(decided)
     grants = sum((grants_by_request.get(row.request_id, _ZERO) for row in rows), _ZERO)
