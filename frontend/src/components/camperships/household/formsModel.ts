@@ -67,7 +67,8 @@ const BANNER_ORDER = ['income_conflict', 'household_answer_conflict']
 /**
  * The forms-disagree banner's words (NOD-FD-1 = B, owner 12-08): every open answer the forms
  * disagree on, income first, each with every form's figure. The forms are named on the first
- * figure and again only where a later figure's forms differ from it:
+ * figure; a later figure that splits the forms the same way reads in the first's order, unnamed, and
+ * one that splits them differently names them again:
  * "Their forms disagree on 3 answers: Gross income $84,000 (Emma) vs $90,000 (Noah) · Savings
  * (not retirement) $3,200 vs $3,600 · Children 3 vs 2". Null when the household has no income on
  * the page or nothing open.
@@ -81,12 +82,22 @@ export function formsDisagreeWords(
   const open = openConflicts(income).sort(
     (a, b) => BANNER_ORDER.indexOf(a.code) - BANNER_ORDER.indexOf(b.code)
   )
-  const formsOf = (c: FieldConflict) => JSON.stringify(c.variants.map((v) => v.personCmIds))
   const first = open[0]
   if (first === undefined) return null
+  const formsOf = (v: FieldConflict['variants'][number]) =>
+    JSON.stringify([...v.personCmIds].sort((a, b) => a - b))
+  const order = first.variants.map(formsOf)
   const each = open.map((c) => {
-    const named = c === first || formsOf(c) !== formsOf(first)
-    const figures = c.variants.map((v) => {
+    // A later answer that splits the forms as the first does reads in the first's order, unnamed.
+    const lined =
+      c !== first &&
+      c.variants.length === order.length &&
+      c.variants.every((v) => order.includes(formsOf(v)))
+    const named = !lined
+    const variants = lined
+      ? [...c.variants].sort((a, b) => order.indexOf(formsOf(a)) - order.indexOf(formsOf(b)))
+      : c.variants
+    const figures = variants.map((v) => {
       const value = answerValue(c.field, String(v.value))
       return named
         ? `${value} (${joinNames(v.personCmIds.map((id) => formOwner(page, id)))})`

@@ -95,7 +95,30 @@ describe('formsDisagreeWords: what the one forms-disagree banner says', () => {
     )
   })
 
-  it('names the forms again where a figure is not the first figure’s forms in the same order', () => {
+  it('lines a later figure up with the first figure’s form order, so the names are not repeated', () => {
+    const flag = {
+      code: 'household_answer_conflict',
+      detail: {
+        fields: {
+          non_retirement_savings: [
+            { value: 3200, person_cm_ids: [1000002] },
+            { value: 3600, person_cm_ids: [1000010] },
+          ],
+          total_medical_expenses: [
+            { value: 2800, person_cm_ids: [1000010] },
+            { value: 15000, person_cm_ids: [1000002] },
+          ],
+        },
+        resolved_by_correction: false,
+      },
+    }
+    expect(formsDisagreeWords(page([flag]), 1000001)).toBe(
+      'Their forms disagree on 2 answers: Savings (not retirement) $3,200 (Emma) vs $3,600 (Samuel) · ' +
+        'Medical expenses $15,000 vs $2,800'
+    )
+  })
+
+  it('names the forms again where a figure splits the forms differently from the first', () => {
     const flag = {
       code: 'income_conflict',
       detail: {
