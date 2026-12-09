@@ -3,6 +3,16 @@ import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import PostCheckPopout from './index'
+import { solverService } from '../../services/solver'
+
+// OD-59 (owner 12-08, A): validating needs bunking.manage on the server, so the popout gates it as SessionHeader does.
+const { perms } = vi.hoisted(() => ({ perms: { granted: ['bunking.manage'] as string[] } }))
+vi.mock('../../hooks/usePermissions', () => ({
+  usePermissions: () => ({
+    hasPermission: (p: string) => perms.granted.includes(p),
+    hasAnyPermission: (...ps: string[]) => ps.some((p) => perms.granted.includes(p)),
+  }),
+}))
 
 // Mock AuthContext so the component can call useAuth()
 vi.mock('../../contexts/AuthContext', () => ({
@@ -146,6 +156,7 @@ const renderRoute = (path: string) => {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  perms.granted = ['bunking.manage']
   mockGetFullList.mockResolvedValue(DEFAULT_SESSIONS)
 })
 
@@ -180,5 +191,13 @@ describe('PostCheckPopout', () => {
       expect(screen.getByText(/failed to load sessions/i)).toBeInTheDocument()
     })
     expect(screen.queryByText(/session not found/i)).toBeNull()
+  })
+
+  it('never validates for a viewer without bunking.manage: they get the access page, not a 403 (OD-59)', async () => {
+    perms.granted = ['bunking.view']
+    renderRoute('/session/2/post-check')
+    expect(await screen.findByText('Access Restricted')).toBeInTheDocument()
+    expect(solverService.validateBunking).not.toHaveBeenCalled()
+    expect(screen.queryByText(/failed to load results/i)).toBeNull()
   })
 })

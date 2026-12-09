@@ -13,6 +13,8 @@ import type { PreCheckCacheValue } from '../../services/solver'
 import { pb } from '../../lib/pocketbase'
 import { findSessionByUrlSegment } from '../../utils/sessionUtils'
 import type { Session } from '../../types/app-types'
+import { RequirePermission } from '../../components/RequirePermission'
+import { Permission } from '../../constants/permissions'
 
 interface CampSessionsResponse {
   id: string
@@ -42,8 +44,19 @@ interface CampSessionsResponse {
  *
  * The :sessionId path segment is a friendly URL segment (e.g. "2", "taste-1")
  * resolved via findSessionByUrlSegment. The ?scenario= query param is optional.
+ *
+ * OD-59 (owner 12-08, A): validating needs bunking.manage on the server, so only a manager gets past the gate, as only
+ * a manager sees SessionHeader's Validate Bunking. Anyone else gets the access page, never a validate call and its 403.
  */
 export default function PostCheckPopout() {
+  return (
+    <RequirePermission permission={Permission.BUNKING_MANAGE}>
+      <PostCheckPopoutPage />
+    </RequirePermission>
+  )
+}
+
+function PostCheckPopoutPage() {
   const { sessionId: sessionIdSegment } = useParams<{ sessionId: string }>()
   const [params] = useSearchParams()
   const scenarioId = params.get('scenario') ?? undefined
