@@ -57,21 +57,35 @@ type FamilyCampDerivedSync struct {
 	// replay_orphans.go, NOD-DB-6 = A). Set only on the season instance a
 	// closed-season run builds, never from a request.
 	keepOrphans bool
+	// closedSeason is set by Sync from the year it runs for (isClosedSeason) and
+	// keeps the sweeps the same way. It covers the paths that run an instance no
+	// replay switched: the Manage > Sync card and its dry run
+	// (handleFamilyCampDerivedSync) and Run Phase transform. Reset every Sync, so
+	// the registered instance never carries it into an open season's run.
+	closedSeason bool
 }
 
 // keepOrphansForReplay makes a closed-season run keep and count this job's orphans.
 func (s *FamilyCampDerivedSync) keepOrphansForReplay() { s.keepOrphans = true }
 
+// keepsOrphans reports whether this run's sweeps keep their rows: a closed season.
+func (s *FamilyCampDerivedSync) keepsOrphans() bool { return s.keepOrphans || s.closedSeason }
+
 // keptOrphans reports, and logs with its count, a sweep this run keeps
-// (keepOrphans). The count is the rows the sweep would have deleted: those this
-// run did not compute, less any protected would leave alone anyway.
+// (keepsOrphans). The count is the rows the sweep would have deleted: those this
+// run did not compute, less any protected would leave alone anyway. A computed
+// set the guard would refuse is still a broken input, so it is logged as a
+// warning even though nothing is deleted.
 func (s *FamilyCampDerivedSync) keptOrphans(
-	entity string, existing map[string]*core.Record, processed map[string]bool,
+	entity string, year int, existing map[string]*core.Record, processed map[string]bool,
 	protected func(*core.Record) bool,
 ) bool {
-	if !s.keepOrphans {
+	if !s.keepsOrphans() {
 		return false
 	}
+	warnKeptCollapse(OrphanSweepGuard{
+		Entity: entity, Year: year, Computed: len(processed), Hint: familyCampSweepHint,
+	}, len(existing))
 	logReplayKeptOrphans(entity, s.SyncSuccessful, func() (int, error) {
 		n := 0
 		for key, record := range existing {
@@ -456,6 +470,7 @@ func (s *FamilyCampDerivedSync) Sync(ctx context.Context) error {
 	if year < 2017 || year > 2050 {
 		return fmt.Errorf("invalid year %d: must be between 2017 and 2050", year)
 	}
+	s.closedSeason = isClosedSeason(year, nowFn())
 
 	slog.Info("Starting family camp derived computation",
 		"year", year,
@@ -2586,7 +2601,7 @@ func (s *FamilyCampDerivedSync) reportDryRun(
 
 	s.DryRunDiff = make(map[string]DryRunDiff, len(tables))
 	for _, t := range tables {
-		if s.keepOrphans {
+		if s.keepsOrphans() {
 			// A closed-season run keeps its orphans, so its sweep neither deletes
 			// nor can be refused: the forecast says so.
 			t.diff.Kept, t.diff.WouldDelete, t.diff.GuardWouldRefuse = t.diff.WouldDelete, 0, false
@@ -3227,7 +3242,7 @@ func isNamelessButAttributedAdult(record *core.Record) bool {
 func (s *FamilyCampDerivedSync) deleteOrphanedAdults(
 	existing map[string]*core.Record, year int,
 ) (int, error) {
-	if s.keptOrphans("family_camp_adults", existing, s.ProcessedAdultKeys, isNamelessButAttributedAdult) {
+	if s.keptOrphans("family_camp_adults", year, existing, s.ProcessedAdultKeys, isNamelessButAttributedAdult) {
 		return 0, nil
 	}
 	if !s.SyncSuccessful {
@@ -3287,7 +3302,7 @@ func (s *FamilyCampDerivedSync) deleteOrphanedAdults(
 func (s *FamilyCampDerivedSync) deleteOrphanedRegistrations(
 	existing map[string]*core.Record, year int,
 ) (int, error) {
-	if s.keptOrphans("family_camp_registrations", existing, s.ProcessedRegKeys, nil) {
+	if s.keptOrphans("family_camp_registrations", year, existing, s.ProcessedRegKeys, nil) {
 		return 0, nil
 	}
 	if !s.SyncSuccessful {
@@ -3334,7 +3349,7 @@ func (s *FamilyCampDerivedSync) deleteOrphanedRegistrations(
 func (s *FamilyCampDerivedSync) deleteOrphanedMedical(
 	existing map[string]*core.Record, year int,
 ) (int, error) {
-	if s.keptOrphans("family_camp_medical", existing, s.ProcessedMedicalKeys, nil) {
+	if s.keptOrphans("family_camp_medical", year, existing, s.ProcessedMedicalKeys, nil) {
 		return 0, nil
 	}
 	if !s.SyncSuccessful {

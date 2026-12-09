@@ -28,8 +28,12 @@ import (
 // rebuilt from them went next: that is how five second-adult family_camp_adults rows for
 // 2017-2019 were lost on the 2026-10-16 replay. financial_aid_applications derives from the
 // stored FA- answers just as family_camp_derived derives from the stored Family Camp ones, so it
-// keeps with its input. Both closed-season paths reach this through RunSyncWithOptions: a full
-// replay and a named single job (?service=X&year=<closed>). The open seasons still delete.
+// keeps with its input. A full replay and a named single job (?service=X&year=<closed>) both
+// reach this through RunSyncWithOptions. family_camp_derived and financial_aid_applications also
+// decide it themselves from the year each Sync runs for (closedSeason), because their own
+// Manage > Sync cards and Run Phase transform accept a closed year and run an instance no replay
+// switched. The custom-values jobs need no such check: every other route that runs them refuses a
+// year outside N, N-1. The open seasons still delete.
 //
 // Every other sweep runs as normal. The attendees sweep must: a stale enrollment (a person
 // CampMinder merged into another) would otherwise count twice. The other derived jobs' sweeps
@@ -83,6 +87,16 @@ func keepReplayOrphans(overrides map[string]Service, closed bool) {
 		if k, ok := svc.(replayOrphanKeeper); ok {
 			k.keepOrphansForReplay()
 		}
+	}
+}
+
+// warnKeptCollapse logs, as a warning, a kept sweep whose computed set the guard would refuse.
+// The sweep deletes nothing either way, but a collapsed input (an empty answer load, a lost
+// field-definition map) must not read as an ordinary keep.
+func warnKeptCollapse(guard OrphanSweepGuard, existing int) {
+	if err := guard.Check(existing); err != nil {
+		slog.Warn("Keeping orphans, but this run's computed set looks collapsed",
+			"entity", guard.Entity, "year", guard.Year, "error", err)
 	}
 }
 

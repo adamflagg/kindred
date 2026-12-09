@@ -69,6 +69,10 @@ type FinancialAidApplicationsSync struct {
 	// kept: a run of a closed season, whose FA- answers are kept too
 	// (keepOrphansForReplay, replay_orphans.go, NOD-DB-6 = A).
 	keepOrphans bool
+	// closedSeason is set by Sync from the year it runs for (isClosedSeason) and
+	// keeps the sweep the same way, on the paths that run an instance no replay
+	// switched (the Manage > Sync card, Run Phase transform). Reset every Sync.
+	closedSeason bool
 }
 
 // keepOrphansForReplay makes a closed-season run keep and count this job's orphans.
@@ -255,6 +259,7 @@ func (s *FinancialAidApplicationsSync) Sync(ctx context.Context) error {
 	if year < 2017 || year > 2050 {
 		return fmt.Errorf("invalid year %d: must be between 2017 and 2050", year)
 	}
+	s.closedSeason = isClosedSeason(year, nowFn())
 
 	slog.Info("Starting financial aid applications computation",
 		"year", year,
@@ -1131,7 +1136,14 @@ func (s *FinancialAidApplicationsSync) upsertApplications(
 func (s *FinancialAidApplicationsSync) deleteOrphans(
 	existing map[string]*core.Record, computed map[string]bool, year int,
 ) (int, error) {
-	if s.keepOrphans {
+	guard := OrphanSweepGuard{
+		Entity:   serviceNameFinancialAidApplications,
+		Year:     year,
+		Computed: len(computed),
+		Hint:     "check that person_custom_values holds this season's FA- answers (the weekly custom-values sweep)",
+	}
+	if s.keepOrphans || s.closedSeason {
+		warnKeptCollapse(guard, len(existing))
 		logReplayKeptOrphans(serviceNameFinancialAidApplications, s.SyncSuccessful, func() (int, error) {
 			n := 0
 			for personPBID := range existing {
@@ -1142,12 +1154,6 @@ func (s *FinancialAidApplicationsSync) deleteOrphans(
 			return n, nil
 		})
 		return 0, nil
-	}
-	guard := OrphanSweepGuard{
-		Entity:   serviceNameFinancialAidApplications,
-		Year:     year,
-		Computed: len(computed),
-		Hint:     "check that person_custom_values holds this season's FA- answers (the weekly custom-values sweep)",
 	}
 	if err := guard.Check(len(existing)); err != nil {
 		return 0, err
