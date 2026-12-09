@@ -181,8 +181,7 @@ export function AidHeroCard({
   const headline = figureFirst && figureUnit !== undefined
   return (
     <section className={CS_HERO_CARD}>
-      {/* Headline variant: the figure line sits on the LAST baseline of the title block, i.e. the description row's. */}
-      <div className={`flex gap-4 ${headline ? '[align-items:last_baseline]' : 'items-center'}`}>
+      <div className="flex items-center gap-4">
         <div className="min-w-0">
           <h2 className={CS_HERO_TITLE}>{title}</h2>
           <div className={CS_SMALL}>{description}</div>

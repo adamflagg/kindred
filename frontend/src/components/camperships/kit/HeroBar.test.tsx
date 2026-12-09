@@ -142,7 +142,7 @@ describe('AidHeroCard', () => {
     const fig = screen.getByTestId('hero-figure')
     expect(fig.textContent).toBe('of live requests have an offer86%')
   })
-  it("headline variant: figure and unit in the title classes 5px apart, the rest in the description classes, on the description row's baseline", () => {
+  it('headline variant: figure and unit in the title classes 5px apart, the rest in the description classes, centred', () => {
     wrap(
       <AidHeroCard
         title="Where this season's aid came from"
@@ -158,8 +158,7 @@ describe('AidHeroCard', () => {
     const box = screen.getByTestId('hero-figure')
     expect(box.textContent).toBe('7helped · 6 campers · 1 family')
     expect(box.className).toContain('gap-[5px]')
-    expect(box.parentElement?.className).toContain('[align-items:last_baseline]')
-    expect(box.parentElement?.className).not.toContain('items-center')
+    expect(box.parentElement?.className).toContain('items-center')
     const h2 = screen.getByRole('heading', { name: "Where this season's aid came from" })
     const fig = box.querySelector('b')
     const unit = screen.getByText('helped')
