@@ -98,14 +98,15 @@ export function HoldActions({
 const FORMS_HOLD = 'household_answer_conflict'
 
 /**
- * A partial release in words: who was released and who was not, with the first refusal's reason
- * ("Released for Ada Reyes, not for Ben Reyes: …"; "Not released for Ada Reyes and Ben Reyes: …").
+ * A partial release in words, counted in requests because one camper at two sessions is two requests
+ * with one name ("Released 1 of 2 requests; not for Ben Reyes: …"; "Not released for Ada Reyes and
+ * Ben Reyes: …"), with the first refusal's reason.
  */
-function releaseFailureWords(done: readonly string[], failed: readonly string[], why: string) {
-  const unique = (names: readonly string[]) => joinNames([...new Set(names)])
-  return done.length === 0
-    ? `Not released for ${unique(failed)}: ${why}`
-    : `Released for ${unique(done)}, not for ${unique(failed)}: ${why}`
+function releaseFailureWords(done: number, failed: readonly string[], why: string) {
+  const names = joinNames([...new Set(failed)])
+  return done === 0
+    ? `Not released for ${names}: ${why}`
+    : `Released ${String(done)} of ${String(done + failed.length)} requests; not for ${names}: ${why}`
 }
 
 /**
@@ -134,7 +135,7 @@ export function FormsHoldActions({
   const releasable = !incomeOpen && holding.length > 0
 
   const releaseAll = async (note: string) => {
-    const done: string[] = []
+    let done = 0
     const failed: string[] = []
     let why = ''
     // One at a time, so a refusal names exactly who is still held; a retry finds only those left.
@@ -144,7 +145,7 @@ export function FormsHoldActions({
           requestId: request.row.request_id,
           body: { code: FORMS_HOLD, released: true, note },
         })
-        done.push(camperOf(request))
+        done += 1
       } catch (caught) {
         failed.push(camperOf(request))
         if (why === '') why = caught instanceof Error ? caught.message : "Couldn't save"
@@ -154,7 +155,9 @@ export function FormsHoldActions({
     setOpen(false)
   }
 
-  if (open && releasable) {
+  // Open stays open once clicked: each write refetches the page, and a refusal must stay on screen
+  // even when the refetch leaves nothing to release. Back closes it.
+  if (open) {
     return (
       <ReasonForm
         head="Releasing the hold"

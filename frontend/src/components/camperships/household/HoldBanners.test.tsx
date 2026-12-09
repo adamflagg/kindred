@@ -217,6 +217,20 @@ describe('HoldBanners (§6.3 item 3)', () => {
         ).toBeInTheDocument()
       })
 
+      // Review of #3460: with no figures to show, the banner keeps both holds' messages.
+      it('says both holds’ messages when it has no figures (no income on the page)', () => {
+        const page = householdPage({
+          requests: [
+            camper('r1', 1000002, 'Ada Reyes', [conflict, answers]),
+            camper('r2', 1000010, 'Ben Reyes', [answers]),
+          ],
+          incomes: [],
+        })
+        render(<HoldBanners page={page} />)
+        expect(screen.getAllByText('Forms disagree')).toHaveLength(1)
+        expect(screen.getByText(`${conflict.message} · ${answers.message}`)).toBeInTheDocument()
+      })
+
       it('hands the forms banner to formsActions, never to the per-hold actions', () => {
         const page = householdPage({
           requests: [camper('r1', 1000002, 'Ada Reyes', [answers])],

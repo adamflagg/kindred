@@ -118,6 +118,35 @@ describe('formsDisagreeWords: what the one forms-disagree banner says', () => {
     )
   })
 
+  // Review of #3460: an unnamed figure reads in the order of the figure just before it.
+  it('names the forms again after a differently split figure, even when it splits like the first', () => {
+    const flag = {
+      code: 'income_conflict',
+      detail: {
+        fields: {
+          total_gross_income: [
+            { value: 84000, person_cm_ids: [1000002, 1000010] },
+            { value: 64000, person_cm_ids: [1000099] },
+          ],
+          expected_gross_income: [
+            { value: 86000, person_cm_ids: [1000002] },
+            { value: 66000, person_cm_ids: [1000010, 1000099] },
+          ],
+          total_housing_expenses: [
+            { value: 30000, person_cm_ids: [1000002, 1000010] },
+            { value: 36000, person_cm_ids: [1000099] },
+          ],
+        },
+        resolved_by_correction: false,
+      },
+    }
+    expect(formsDisagreeWords(page([flag]), 1000001)).toBe(
+      'Their forms disagree on 3 answers: Gross income $84,000 (Emma and Samuel) vs $64,000 (person 1000099) · ' +
+        'Expected gross income $86,000 (Emma) vs $66,000 (Samuel and person 1000099) · ' +
+        'Housing expenses $30,000 (Emma and Samuel) vs $36,000 (person 1000099)'
+    )
+  })
+
   it('names the forms again where a figure splits the forms differently from the first', () => {
     const flag = {
       code: 'income_conflict',

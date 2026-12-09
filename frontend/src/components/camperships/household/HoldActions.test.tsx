@@ -366,9 +366,51 @@ describe('FormsHoldActions (NOD-FD-1 = B)', () => {
     await userEvent.type(screen.getByLabelText('Release note'), 'Called{Enter}')
     expect(release).toHaveBeenCalledTimes(2)
     expect(
-      screen.getByText('Released for Ada Reyes, not for Ben Reyes: The request changed under you')
+      screen.getByText('Released 1 of 2 requests; not for Ben Reyes: The request changed under you')
     ).toBeInTheDocument()
     expect(screen.getByLabelText('Release note')).toHaveValue('Called')
+  })
+
+  // Review of #3460: one camper at two sessions is two requests with one name.
+  it('counts requests, so one camper on both sides still reads clearly', async () => {
+    release
+      .mockImplementationOnce(() => Promise.resolve({}))
+      .mockImplementationOnce(() => Promise.reject(new Error('Refused')))
+    const requests = [camper('r1', 'Ada Reyes', [answers]), camper('r2', 'Ada Reyes', [answers])]
+    render(<FormsHoldActions requests={requests} incomeOpen={false} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Release…' }))
+    await userEvent.type(screen.getByLabelText('Release note'), 'Called{Enter}')
+    expect(
+      screen.getByText('Released 1 of 2 requests; not for Ada Reyes: Refused')
+    ).toBeInTheDocument()
+  })
+
+  // Review of #3460: each write refetches the page, so the failed request may stop holding mid-loop.
+  it('keeps the refusal on screen when the refetch drops the request that failed', async () => {
+    const ada = camper('r1', 'Ada Reyes', [answers])
+    const ben = camper('r2', 'Ben Reyes', [answers])
+    const view = render(<FormsHoldActions requests={[ada, ben]} incomeOpen={false} />)
+    release
+      .mockImplementationOnce(() => Promise.resolve({}))
+      .mockImplementationOnce(() => {
+        // The refetch after these writes: Ada released, Ben withdrawn under the person.
+        view.rerender(
+          <FormsHoldActions
+            requests={[camper('r2', 'Ben Reyes', [answers], { request_status: 'withdrawn' })]}
+            incomeOpen={false}
+          />
+        )
+        return Promise.reject(new Error('The request was withdrawn'))
+      })
+    await userEvent.click(screen.getByRole('button', { name: 'Release…' }))
+    await userEvent.type(screen.getByLabelText('Release note'), 'Called{Enter}')
+    expect(
+      screen.getByText('Released 1 of 2 requests; not for Ben Reyes: The request was withdrawn')
+    ).toBeInTheDocument()
+    // Back closes it, and with nothing left to release no Release… comes back.
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(screen.queryByLabelText('Release note')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Release…' })).toBeNull()
   })
 
   it('says none released when every write fails', async () => {

@@ -67,8 +67,8 @@ const BANNER_ORDER = ['income_conflict', 'household_answer_conflict']
 /**
  * The forms-disagree banner's words (NOD-FD-1 = B, owner 12-08): every open answer the forms
  * disagree on, income first, each with every form's figure. The forms are named on the first
- * figure; a later figure that splits the forms the same way reads in the first's order, unnamed, and
- * one that splits them differently names them again:
+ * figure; a later figure that splits the forms as the one just before it reads in that order,
+ * unnamed, and one that splits them differently names them again:
  * "Their forms disagree on 3 answers: Gross income $84,000 (Emma) vs $90,000 (Noah) · Savings
  * (not retirement) $3,200 vs $3,600 · Children 3 vs 2". Null when the household has no income on
  * the page or nothing open.
@@ -82,26 +82,27 @@ export function formsDisagreeWords(
   const open = openConflicts(income).sort(
     (a, b) => BANNER_ORDER.indexOf(a.code) - BANNER_ORDER.indexOf(b.code)
   )
-  const first = open[0]
-  if (first === undefined) return null
+  if (open.length === 0) return null
   const formsOf = (v: FieldConflict['variants'][number]) =>
     JSON.stringify([...v.personCmIds].sort((a, b) => a - b))
-  const order = first.variants.map(formsOf)
+  // The order the figure just before was read in; null before the first.
+  let order: string[] | null = null
   const each = open.map((c) => {
-    // A later answer that splits the forms as the first does reads in the first's order, unnamed.
+    // An answer that splits the forms as the one before it does reads in that order, unnamed.
+    const prev = order
     const lined =
-      c !== first &&
-      c.variants.length === order.length &&
-      c.variants.every((v) => order.includes(formsOf(v)))
-    const named = !lined
+      prev !== null &&
+      c.variants.length === prev.length &&
+      c.variants.every((v) => prev.includes(formsOf(v)))
     const variants = lined
-      ? [...c.variants].sort((a, b) => order.indexOf(formsOf(a)) - order.indexOf(formsOf(b)))
+      ? [...c.variants].sort((a, b) => prev.indexOf(formsOf(a)) - prev.indexOf(formsOf(b)))
       : c.variants
+    order = variants.map(formsOf)
     const figures = variants.map((v) => {
       const value = answerValue(c.field, String(v.value))
-      return named
-        ? `${value} (${joinNames(v.personCmIds.map((id) => formOwner(page, id)))})`
-        : value
+      return lined
+        ? value
+        : `${value} (${joinNames(v.personCmIds.map((id) => formOwner(page, id)))})`
     })
     return `${answerWords(c.field)} ${figures.join(' vs ')}`
   })

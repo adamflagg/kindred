@@ -3,7 +3,14 @@ import type { ReactNode } from 'react'
 import type { ApiAidHouseholdPage, ApiAidHouseholdRequest } from '../../../types/api-types'
 import { StatusPill } from '../kit/Pills'
 import { formsDisagreeWords } from './formsModel'
-import { camperOf, groupHolds, holdWords, joinNames, type HoldDetail } from './householdModel'
+import {
+  camperOf,
+  FORMS_CODES,
+  groupHolds,
+  holdWords,
+  joinNames,
+  type HoldDetail,
+} from './householdModel'
 
 /**
  * The forms-disagree banner says every answer the forms disagree on, with each form's figure (owner
@@ -12,9 +19,17 @@ import { camperOf, groupHolds, holdWords, joinNames, type HoldDetail } from './h
 const detailOf =
   (page: ApiAidHouseholdPage): HoldDetail =>
   (request, hold) =>
-    hold.code === 'household_income_conflict' || hold.code === 'household_answer_conflict'
-      ? formsDisagreeWords(page, request.row.household_cm_id)
-      : null
+    FORMS_CODES.has(hold.code) ? formsDisagreeWords(page, request.row.household_cm_id) : null
+
+/** With no figures to show, the forms banner says every merged hold's own message, once each. */
+const formsMessages = (requests: readonly ApiAidHouseholdRequest[]): string =>
+  [
+    ...new Set(
+      requests.flatMap((r) =>
+        r.row.holds.filter((h) => FORMS_CODES.has(h.code)).map((h) => h.message)
+      )
+    ),
+  ].join(' · ')
 
 /**
  * The hold banners (§6.3 item 3; main spec §10.5): one per hold on the page's requests (a problem
@@ -58,8 +73,8 @@ export function HoldBanners({
             <b>{joinNames([...new Set(requests.map(camperOf))])}</b>
             {/* The words take the room left and wrap inside it, so the fix stays at the right of the first line. */}
             <span className="min-w-0 flex-1">
-              {forms !== null && detail !== null ? (
-                detail
+              {forms !== null ? (
+                (detail ?? formsMessages(requests))
               ) : (
                 <>
                   {hold.message}

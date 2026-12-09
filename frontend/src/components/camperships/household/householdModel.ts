@@ -275,7 +275,7 @@ const NO_DETAIL: HoldDetail = () => null
  * The forms disagreeing (NOD-FD-1 = B, owner 12-08): the income conflict and the other-answer
  * conflict are one household problem, so every request holding either is one banner per household.
  */
-const FORMS_CODES: ReadonlySet<string> = new Set([
+export const FORMS_CODES: ReadonlySet<string> = new Set([
   'household_income_conflict',
   'household_answer_conflict',
 ])
