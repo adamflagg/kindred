@@ -176,7 +176,11 @@ export function WorkingRequestCard({
   const actions = (
     <>
       {cardEdits(row).map((edit) => button(CARD_EDIT_LABEL[edit], { kind: 'edit', edit }))}
-      {live && !c && !manualHeld && button('Put on Hold…', { kind: 'hold' })}
+      {live &&
+        !c &&
+        !manualHeld &&
+        row.match_only !== true &&
+        button('Put on Hold…', { kind: 'hold' })}
       {live && !c && button('Cancel Request…', { kind: 'cancel' })}
       {live &&
         c?.by === 'campminder' &&

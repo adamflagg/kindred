@@ -45,7 +45,7 @@ export const SECTION_WORDS: Readonly<Record<ApiAidDevelopmentRow['section'], str
 
 /** The muted words after each section's name, on the same line (the final mock's section rows). */
 export const SECTION_DESCRIPTIONS: Readonly<Record<ApiAidDevelopmentRow['section'], string>> = {
-  money: "all money: the camp's awards, a camp fund's lines and every outside grant",
+  money: "all money: the camp's awards (its match included) and every outside grant",
   counts:
     'campers who attended and got money from any source, once per program; Weekend counts families',
   appeals: "the camp's own requests",

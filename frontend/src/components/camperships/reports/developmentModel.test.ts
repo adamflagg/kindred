@@ -192,7 +192,7 @@ describe('the report', () => {
 
   it('describes each section after its name, as the mock does', () => {
     expect(SECTION_DESCRIPTIONS).toEqual({
-      money: "all money: the camp's awards, a camp fund's lines and every outside grant",
+      money: "all money: the camp's awards (its match included) and every outside grant",
       counts:
         'campers who attended and got money from any source, once per program; Weekend counts families',
       appeals: "the camp's own requests",

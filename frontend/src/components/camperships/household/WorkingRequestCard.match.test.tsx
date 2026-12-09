@@ -99,6 +99,29 @@ describe('Set Match… on the request card', () => {
   })
 })
 
+describe('a request made only for a match', () => {
+  it('offers no appeal, Round 3 or hold, and keeps Cancel Request…', () => {
+    renderCard(
+      [FUND],
+      gridRow({
+        match_only: true,
+        rounds: [roundOut(1, 'posted')],
+        appeal_refusal: null,
+      })
+    )
+    expect(screen.queryByRole('button', { name: 'Edit the Appeal…' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Round 3 Ask…' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Put on Hold…' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Cancel Request…' })).toBeInTheDocument()
+  })
+
+  it('still offers them on an ordinary request', () => {
+    renderCard([FUND], gridRow({ rounds: [roundOut(1, 'posted')], appeal_refusal: null }))
+    expect(screen.getByRole('button', { name: 'Round 3 Ask…' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Put on Hold…' })).toBeInTheDocument()
+  })
+})
+
 describe('a late match on the request card', () => {
   const posted = (late: Parameters<typeof roundOut>[2]) =>
     gridRow({

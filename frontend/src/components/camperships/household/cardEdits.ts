@@ -20,6 +20,8 @@ export function cardEdits(row: ApiAidGridRow): CardEditKind[] {
   // The server's `_live`: a withdrawn or duplicate request takes no new asks or amounts.
   if (!isLiveRequest(row)) return []
   if (row.cancellation) return []
+  // A request made only for a CampMinder match line has no appeal or Round 3 to edit: it exists to carry the match.
+  if (row.match_only === true) return []
   const edits: CardEditKind[] = []
   if (appealTarget(row).kind === 'appeal') edits.push('appeal')
   const r3 = roundOf(row, 3)
