@@ -74,7 +74,8 @@ const STRIP_LABELS: Readonly<Record<StripMeasure, string>> = {
  * approval open their Requests views; posted and accepted open All (no `view`: All is its absence)
  * on the round's figure, `posted=n` / `accepted=n` (interim per owner 10-06, seasonFigure.ts), so
  * the list holds the rows the count counts, by the round the money was posted in; never `round=`,
- * which is the round a request is in now. A link opens every request in the round, whatever pays
+ * which is the round a request is in now. Owner 12-09 (CSTATE-CSS-G9 A): the list matches the figure
+ * and the strip count, and a request that has moved on carries a "now in Round N" tag. A link opens every request in the round, whatever pays
  * for it (R10, owner 10-07); the figures count only the camp's own money, and the counts count
  * every request (A8).
  * Needs an offer and pending approval carry the count's round too: in those two views the grid reads
@@ -228,7 +229,8 @@ export function cellValue(row: BudgetRow, column: BudgetColumn): number | null {
  * Where a figure opens (D20: every figure opens its rows, from the same server query).
  * - Posted and Accepted: All, on the pool and the line's figure: `posted=` / `accepted=` with its
  *   round, or `all` on a pool or total line (D153; interim per owner 10-06, seasonFigure.ts). Never
- *   `round=`: that is the round a request is in now, not the one its money was posted in.
+ *   `round=`: that is the round a request is in now, not the one its money was posted in. Owner 12-09
+ *   (CSTATE-CSS-G9 A): the list matches the figure and the strip count, movers tagged "now in Round N".
  * - Needs an offer and Pending approval: their Requests views, on the pool and, on a round line
  *   (and the Pending approval line under it), that round; in those views the grid reads `round=`
  *   as the round in that status (views.ts `matchesRound`), not the round a request is in now, so
@@ -308,7 +310,8 @@ export function confirmedWords(row: BudgetRow): string | null {
  * Where the amber line opens: Requests › Not reconciled, filtered as the Posted figure beside it is
  * (`cellHref`): the row's pool (none for the total), and the Posted figure, `posted=` with a round
  * line's round or `all` (interim per owner 10-06, seasonFigure.ts); never `round=`, the round a
- * request is in now. A link opens every request in the round, whatever pays for it (R10, owner
+ * request is in now. Owner 12-09 (CSTATE-CSS-G9 A): the Posted list matches the figure and the strip
+ * count, movers tagged "now in Round N". A link opens every request in the round, whatever pays for it (R10, owner
  * 10-07); the figures count only the camp's own money, and the counts count every request (A8).
  * Residue the grid can't close: confirmation is per request, not per round,
  * so an over-confirmed request (nothing unconfirmed) or one whose round N is filled while a later

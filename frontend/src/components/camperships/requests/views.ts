@@ -570,6 +570,8 @@ export interface GridFilters {
    * A Season Posted / Accepted figure's rows (`posted=` / `accepted=`; interim per owner 10-06, "a
    * but c eventually": seasonFigure.ts). Slice 4 J built server-sent ids for Reports counts only
    * (`?report=`); a Season figure moves onto the same mechanism once a Season ids route exists.
+   * Owner 12-09 (CSTATE-CSS-G9 A): the list matches the figure and the strip count, so it keeps
+   * requests that have since moved on to a later round; each carries a "now in Round N" tag.
    */
   readonly figure: SeasonFigure | null
 }
