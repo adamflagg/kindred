@@ -101,6 +101,9 @@ class RoundState:
     match_fund: str = ""
     match_recorded_at: datetime | None = None
     match_in_lock: Decimal = Decimal(0)
+    # N10: the CampMinder posting day of a converted Round 1's match lock (its `post`'s effective_on), the day D54's
+    # clawback counts reversals from. Read only while `match_in_lock` holds that lock and Round 1 is not posted.
+    match_lock_on: date | None = None
     # A match recorded after Round 1 posted is ticked Posted on its own (`match_post`); its amount is added to
     # `locked_amount` and taken back off by `match_unpost`.
     late_match_posted: bool = False
@@ -192,7 +195,9 @@ def apply_event(state: RoundState, event: DecisionEvent) -> RoundState:
     if kind == "refuse":
         return replace(state, approval="refused")
     if kind == "post" and _converted_lock(state, event):
-        return replace(state, match_in_lock=_lock_match(event.snapshot), **_NO_LATE_MATCH)
+        return replace(
+            state, match_in_lock=_lock_match(event.snapshot), match_lock_on=event.effective_on, **_NO_LATE_MATCH
+        )
     if kind == "post":
         return replace(
             state,

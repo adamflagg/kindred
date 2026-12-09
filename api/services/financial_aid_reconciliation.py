@@ -449,7 +449,8 @@ def _place(
         mine = by_person.get(line.person_cm_id, ())
         if not mine:
             return _household_request(line, by_household, own_closed)
-        if line.camp_fund_key and line.attributed_session_cm_id:
+        if line.camp_fund_key and line.attributed_session_cm_id and not ignore_program:
+            # N9 places a live match by its session; a reversal's closed pass never narrows by Go's re-tag (D54).
             return _one([r for r in mine if r.session_cm_id == line.attributed_session_cm_id])
         only = _one(mine)
         if isinstance(only, _Miss):
@@ -595,12 +596,15 @@ def build_ledger(
 
 def _posted_day(state: RoundState | None) -> date:
     """The day a posted round was posted in CampMinder (its tick's effective_on), else the day it
-    locked; date.min when neither is known, so any reversal counts."""
+    locked, else a converted Round 1's match lock's posting day (N10); date.min when none is known, so any
+    reversal counts."""
     if state is None:
         return date.min
     if state.posted_on is not None:
         return state.posted_on
-    return camp_date(state.locked_at) if state.locked_at is not None else date.min
+    if state.locked_at is not None:
+        return camp_date(state.locked_at)
+    return state.match_lock_on or date.min
 
 
 def clawed_back_on(

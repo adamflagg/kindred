@@ -1184,6 +1184,16 @@ def test_a_match_line_on_a_session_the_camper_has_no_request_for_is_on_no_reques
     assert placed([match_line(2, "500", person=1000011, session=1000101, family="summer")], one) == {2: "emma"}
 
 
+def test_a_reversed_match_line_go_re_attributed_to_another_session_still_reaches_its_closed_request() -> None:
+    """Scan #3462: N9's session narrowing is for placing a live match. A reversal follows the person's closed request
+    however Go re-tagged it since (D54): after the cancel Go re-attributes the line from the session the camper is still
+    enrolled in, and the clawback must still find the withdrawn request on the session the match was posted for."""
+    withdrawn = request("old", person=1000011, status="withdrawn")
+    rev = match_line(1, "500", person=1000011, posted=MAR9, reversed_at=JUN1, session=1000106, family="quest")
+    ledger = build_ledger([rev], {}, [withdrawn], None, posted_request_ids=frozenset({"old"}))
+    assert [ln.transaction_cm_id for ln in ledger.closed_lines("old")] == [1]
+
+
 def test_both_lines_reversed_on_a_cancelled_request_claw_back_all_of_round_1() -> None:
     """300 + 500 posted, both reversed: CampMinder took back all of Round 1, so it counts nowhere (Remaining +800)."""
     r1 = priced("emma", 1000001, with_match(view(1, "posted", locked="800"), match="500"))
@@ -1345,3 +1355,50 @@ def test_a_late_match_a_person_undid_waits_on_regular_aid_too() -> None:
     )
     assert undone.ticks == ()
     assert [(s.round, s.code, s.match) for s in undone.stops] == [(1, "undone", True)]
+
+
+# --- scan #3462: a converted match lock's posted day ---------------------------------------------------------------
+
+from bunking.financial_aid.decisions import fold_rounds
+from bunking.financial_aid.decisions.rounds import REGULAR_OPEN
+
+
+def _converted_rounds(posted_on: date) -> dict[int, RoundState]:
+    """A form's request that took over a match-only request's lock posted in CampMinder on `posted_on` (N10)."""
+    events = [
+        DecisionEvent(
+            id="ev0000000000001",
+            request_id="emma",
+            round=1,
+            kind="match",
+            created=datetime(2027, 4, 1, 9, tzinfo=UTC),
+            amount=Decimal(400),
+            snapshot={"fund": MATCH_FUND, "source": "campminder"},
+        ),
+        DecisionEvent(
+            id="ev0000000000002",
+            request_id="emma",
+            round=1,
+            kind="post",
+            created=datetime(2027, 4, 1, 9, tzinfo=UTC),
+            amount=Decimal(400),
+            effective_on=posted_on,
+            lock_source="campminder_added",
+            snapshot={"round": 1, "match": "400", "match_fund": MATCH_FUND, REGULAR_OPEN: True},
+        ),
+    ]
+    return fold_rounds(events)["emma"]
+
+
+def test_a_converted_match_lock_is_never_clawed_back_by_a_reversal_older_than_its_posting() -> None:
+    """D54 counts only a reversal on or after the money's first posted day. A converted Round 1 is not posted (N10), but
+    its match lock is CampMinder's money posted on the match-only request's day, so a correction reversed before
+    that day is no clawback of it."""
+    rounds = _converted_rounds(date(2027, 3, 10))
+    r1 = priced("emma", 1000001, replace(view(1, "needs_offer"), match_posted=Decimal(400)))
+    old = line(1, "250", posted=datetime(2027, 1, 20, 18, tzinfo=UTC), reversed_at=datetime(2027, 2, 1, 18, tzinfo=UTC))
+    out, day = apply_clawback(r1, rounds, [old], eligible=True, family_lines=[])
+    assert (day, [v.clawed_back for v in out.rounds]) == (None, [False])
+    later = line(2, "400", posted=MAR9, reversed_at=JUN1)
+    out, day = apply_clawback(r1, rounds, [old, later], eligible=True, family_lines=[])
+    assert (day, [v.clawed_back for v in out.rounds]) == (date(2027, 6, 1), [True])

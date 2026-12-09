@@ -1410,30 +1410,30 @@ class FinancialAidCaseworkService:
         who has no request on its session: Add a Request…'s own planner, the addition's source the match's and its ask
         the match, with its Round 1 recorded and Posted at CampMinder's money. Nothing is committed: the ledger's job
         commits these with its own writes. An item the planner refuses (no enrolled registration, a request already
-        holding the slot) is left out, so its line waits on D170; the rest still plan."""
+        holding the slot) is left out, so its line waits on D170; the rest still plan. The caller holds intake's
+        season_lock from this plan through its commit (it is not reentrant, so this does not take it)."""
         writes: list[AidWrite] = []
-        async with season_lock(year):
-            ctx = await self._addition_context(year)
-            for match in items:
-                item = AdditionItem(
+        ctx = await self._addition_context(year)
+        for match in items:
+            item = AdditionItem(
+                match.household_cm_id,
+                match.person_cm_id,
+                match.session_cm_id,
+                float(match.amount),
+                MATCH_ONLY_REASON,
+            )
+            try:
+                planned = await self._plan_addition(ctx, item, MATCH_ONLY_REASON, actor, match=match)
+            except (CaseworkValidationError, CaseworkNotFoundError, DuplicateRequestError) as exc:
+                logger.info(
+                    "Match-only request not made: household=%s person=%s session=%s: %s",
                     match.household_cm_id,
                     match.person_cm_id,
                     match.session_cm_id,
-                    float(match.amount),
-                    MATCH_ONLY_REASON,
+                    exc,
                 )
-                try:
-                    planned = await self._plan_addition(ctx, item, MATCH_ONLY_REASON, actor, match=match)
-                except (CaseworkValidationError, CaseworkNotFoundError, DuplicateRequestError) as exc:
-                    logger.info(
-                        "Match-only request not made: household=%s person=%s session=%s: %s",
-                        match.household_cm_id,
-                        match.person_cm_id,
-                        match.session_cm_id,
-                        exc,
-                    )
-                    continue
-                writes.extend(planned.writes)
+                continue
+            writes.extend(planned.writes)
         return writes
 
     async def add_request(

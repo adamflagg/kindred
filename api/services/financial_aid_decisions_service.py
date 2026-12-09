@@ -158,6 +158,7 @@ from api.services.financial_aid_grants_register import (
 )
 from api.services.financial_aid_intake_plan import application_fields, request_fields, share_entity_id
 from api.services.financial_aid_intake_repository import application_record, request_record
+from api.services.financial_aid_intake_service import season_lock
 from api.services.financial_aid_intake_types import (
     INTAKE_ACTOR,
     ORIGIN_MATCH,
@@ -3601,34 +3602,39 @@ class FinancialAidDecisionsService:
                 operation_id="",
                 skipped=f"{year} predates the ledger checking Posted, which starts in {FIRST_TICKED_SEASON}",
             )
-        season = await self.season(year)
-        if season.rules is None:
-            return LedgerTicksOut(
-                year=year, ticked=0, operation_id="", skipped=f"{year}'s pricing rules are not approved yet"
-            )
-        # The match job first (spec A v2, R-d, R-e, N10): what it records reprices Round 1, so the walk reads the
-        # season again after it. Idempotent: a match recorded or a request made is there the next night.
-        matched = await self._match_writes(season)
-        match_operation = ""
-        counts = {"matches_recorded": matched.recorded, "match_requests_created": matched.created}
-        if matched.writes:
-            # One batch, all or nothing: a refused batch wrote none of it, and the next night plans it again. A refusal
-            # never stops the night's ticks (fix round 1): it is logged and counted, and the walk runs as before.
-            try:
-                done = await self._store.commit(matched.writes, actor=LEDGER_ACTOR)
-            except BatchError as exc:
-                failed = matched.recorded + matched.created + matched.converted
-                logger.warning(
-                    "Aid ledger match job not written year=%s planned=%s writes=%s error=%s",
-                    year,
-                    failed,
-                    len(matched.writes),
-                    exc,
+        # The match job reads, plans and commits under intake's season_lock (scan #3462): it makes requests and additions
+        # and moves request statuses, which a staff Add a Request… or an intake build landing in between would
+        # collide with or be written over. The walk's ticks are decisions events, outside it as before.
+        async with season_lock(year):
+            season = await self.season(year)
+            if season.rules is None:
+                return LedgerTicksOut(
+                    year=year, ticked=0, operation_id="", skipped=f"{year}'s pricing rules are not approved yet"
                 )
-                counts = {"match_writes_failed": failed}
-            else:
-                match_operation = done.operation_id
-                season = await self.season(year)
+            # The match job first (spec A v2, R-d, R-e, N10): what it records reprices Round 1, so the walk reads the
+            # season again after it. Idempotent: a match recorded or a request made is there the next night.
+            matched = await self._match_writes(season)
+            match_operation = ""
+            counts = {"matches_recorded": matched.recorded, "match_requests_created": matched.created}
+            if matched.writes:
+                # One batch, all or nothing: a refused batch wrote none of it, and the next night plans it again. A
+                # refusal never stops the night's ticks (fix round 1): it is logged and counted, and the walk runs as
+                # before.
+                try:
+                    done = await self._store.commit(matched.writes, actor=LEDGER_ACTOR)
+                except BatchError as exc:
+                    failed = matched.recorded + matched.created + matched.converted
+                    logger.warning(
+                        "Aid ledger match job not written year=%s planned=%s writes=%s error=%s",
+                        year,
+                        failed,
+                        len(matched.writes),
+                        exc,
+                    )
+                    counts = {"match_writes_failed": failed}
+                else:
+                    match_operation = done.operation_id
+                    season = await self.season(year)
         ticks = ledger_ticks(
             season.priced.values(),
             season.ledger,

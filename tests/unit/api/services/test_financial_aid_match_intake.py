@@ -19,6 +19,7 @@ from api.schemas.financial_aid_decisions import GridRowOut
 from api.services.financial_aid_campminder_money import D170Reads, aid_on_no_request_lines, family_camp_sessions
 from api.services.financial_aid_casework_service import FinancialAidCaseworkService
 from api.services.financial_aid_decisions_service import FinancialAidDecisionsService
+from api.services.financial_aid_intake_service import season_lock
 from api.services.financial_aid_intake_types import (
     ADDITION_SOURCE_MATCH,
     STATUS_DUPLICATE,
@@ -234,6 +235,28 @@ async def _match_only(store: FakeDecisionsStore) -> str:
     assert out.match_requests_created == 1
     (request,) = [r for r in store.requests.values() if r.person_cm_id == LIAM_P]
     return request.id
+
+
+@pytest.mark.asyncio
+async def test_the_match_job_commits_under_the_season_lock_it_planned_under() -> None:
+    """Scan #3462: the match-only request is planned under intake's season_lock (Add a Request…'s own planner), so it
+    must also be committed under it: a staff Add a Request… or an intake build landing between the plan and the
+    commit would otherwise collide with it or be written over (season_lock's own rule)."""
+    store = _store()
+    seed_request(store, EMMA)
+    _match_line(store, 9002, "400", person=LIAM_P, session=SESSION_2)
+    held: list[bool] = []
+    commit = store.commit
+
+    async def watched(writes: Any, **kwargs: Any) -> Any:
+        if any(w.collection == "aid_request_additions" for w in writes):
+            held.append(season_lock(YEAR).locked())
+        return await commit(writes, **kwargs)
+
+    store.commit = watched  # type: ignore[method-assign]
+    out = await _service(store).ledger_ticks(YEAR)
+    assert (out.match_requests_created, held) == (1, [True])
+    assert not season_lock(YEAR).locked()
 
 
 @pytest.mark.asyncio
