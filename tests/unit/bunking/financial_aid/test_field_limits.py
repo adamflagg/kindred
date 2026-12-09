@@ -20,7 +20,9 @@ dict value; ``{key}`` is a dict key. A union such as ``int | None`` adds no suff
 
 from __future__ import annotations
 
+import importlib
 import inspect
+import pkgutil
 import types
 import typing
 from decimal import Decimal
@@ -30,10 +32,14 @@ import pytest
 from pydantic import BaseModel, TypeAdapter, ValidationError
 from pydantic.fields import FieldInfo
 
-import bunking.financial_aid.calculator.inputs as inputs_module
-import bunking.financial_aid.rules.schema as schema_module
+import bunking.financial_aid as aid_package
 
-LIMIT_KEYS = ("ge", "gt", "le", "lt", "min_length", "max_length", "pattern", "strip_whitespace")
+LIMIT_KEYS = (
+    "ge", "gt", "le", "lt", "min_length", "max_length", "pattern", "strip_whitespace",
+    "max_digits", "decimal_places", "multiple_of", "allow_inf_nan",
+)  # fmt: skip
+# Keys a limit may carry that _edges has no edge generator for: fail loudly rather than pin nothing.
+EDGE_KEYS = {"ge", "gt", "le", "lt", "min_length", "max_length", "pattern", "strip_whitespace"}
 KEY = {"max_length": 64, "pattern": "^[a-z][a-z0-9_]*$"}
 MONEY = {"ge": 0}
 PERCENT = {"ge": 0, "le": 100}
@@ -161,7 +167,7 @@ def _collect(annotation: Any, path: str, out: list[tuple[str, dict[str, Any], An
         _collect(base, path, out)
         return
     args = typing.get_args(annotation)
-    if origin is dict:
+    if origin is dict and len(args) == 2:
         _collect(args[0], f"{path}{{key}}", out)
         _collect(args[1], f"{path}[]", out)
     elif origin in (Union, types.UnionType):
@@ -172,9 +178,20 @@ def _collect(annotation: Any, path: str, out: list[tuple[str, dict[str, Any], An
             _collect(arg, f"{path}[]", out)
 
 
+def _aid_modules() -> list[types.ModuleType]:
+    """Every module under bunking.financial_aid, so a limit added to a new file is caught too."""
+    found = [aid_package]
+    for info in pkgutil.walk_packages(aid_package.__path__, f"{aid_package.__name__}."):
+        found.append(importlib.import_module(info.name))
+    return found
+
+
+AID_MODULES = _aid_modules()
+
+
 def collected_limits() -> list[tuple[str, dict[str, Any], Any]]:
     out: list[tuple[str, dict[str, Any], Any]] = []
-    for module in (schema_module, inputs_module):
+    for module in AID_MODULES:
         for name, obj in vars(module).items():
             if not (inspect.isclass(obj) and issubclass(obj, BaseModel)) or obj.__module__ != module.__name__:
                 continue
@@ -189,9 +206,12 @@ def collected_limits() -> list[tuple[str, dict[str, Any], Any]]:
     return out
 
 
+COLLECTED = collected_limits()
+
+
 def test_the_limits_are_exactly_the_checked_in_table() -> None:
-    actual = {path: limits for path, limits, _ in collected_limits()}
-    assert len(actual) == len(collected_limits()), "two limits share a path; refine the path grammar"
+    actual = {path: limits for path, limits, _ in COLLECTED}
+    assert len(actual) == len(COLLECTED), "two limits share a path; refine the path grammar"
     added = sorted(set(actual) - set(EXPECTED_LIMITS))
     removed = sorted(set(EXPECTED_LIMITS) - set(actual))
     changed = sorted(p for p in set(actual) & set(EXPECTED_LIMITS) if actual[p] != EXPECTED_LIMITS[p])
@@ -213,7 +233,9 @@ def _base_kind(annotation: Any) -> tuple[Any, str]:
             break
     if typing.get_origin(annotation) is list:
         return list[Any], "list"
-    return annotation, {int: "int", Decimal: "decimal", str: "str"}[annotation]
+    kinds = {int: "int", Decimal: "decimal", str: "str"}
+    assert annotation in kinds, f"limit on an unsupported type {annotation}: teach _base_kind about it"
+    return annotation, kinds[annotation]
 
 
 def _carrier(annotation: Any) -> tuple[Any, str]:
@@ -259,9 +281,13 @@ def _edges(limits: dict[str, Any], kind: str) -> tuple[list[Any], list[Any]]:
     if "max_length" in limits:
         ok.append(_sized(kind, limits["max_length"]))
         bad.append(_sized(kind, limits["max_length"] + 1))
-        if limits.get("strip_whitespace"):
-            ok.append("  " + _sized(kind, limits["max_length"]) + "  ")  # padding is not counted
+    if limits.get("strip_whitespace"):
+        # Padding is stripped before any length check, so it is never counted.
+        ok.append("  " + _sized(kind, limits.get("max_length", 1)) + "  ")
+        if "min_length" in limits:
+            bad.append("   ")
     if "pattern" in limits:
+        assert limits["pattern"] in PATTERN_SAMPLES, f"add accepted/refused samples for {limits['pattern']!r}"
         good_samples, bad_samples = PATTERN_SAMPLES[limits["pattern"]]
         ok.extend(good_samples)
         bad.extend(bad_samples)
@@ -270,14 +296,16 @@ def _edges(limits: dict[str, Any], kind: str) -> tuple[list[Any], list[Any]]:
 
 @pytest.mark.parametrize(
     ("path", "limits", "annotation"),
-    collected_limits(),
-    ids=[path for path, _, _ in collected_limits()],
+    COLLECTED,
+    ids=[path for path, _, _ in COLLECTED],
 )
 def test_each_limit_accepts_its_edge_and_rejects_one_step_past(
     path: str, limits: dict[str, Any], annotation: Any
 ) -> None:
     carrier, kind = _carrier(annotation)
     adapter = TypeAdapter(carrier)
+    unsupported = set(limits) - EDGE_KEYS
+    assert not unsupported, f"{path}: no edge generator for {sorted(unsupported)}; add one to _edges"
     ok, bad = _edges(limits, kind)
     assert ok or bad, f"{path}: no edge values generated for {limits}"
     for value in ok:
