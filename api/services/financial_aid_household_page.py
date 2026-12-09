@@ -255,6 +255,9 @@ def totals(rows: Sequence[GridRowOut], grants_by_request: Mapping[str, Decimal])
     parts = [request_grants(row, grants_by_request) for row in rows]
     applied = [a for _, a, _ in parts]
     beyond = [b for _, _, b in parts]
+    over = sum(
+        (max(_ZERO, d - c) for c, d in zip(costs, decided, strict=True) if c is not None and d is not None), _ZERO
+    )
     known = share is not None  # grants applied wait with the family's share (Decision 1)
     return HouseholdTotalsOut(
         cost=money(cost) if cost is not None else None,
@@ -266,6 +269,7 @@ def totals(rows: Sequence[GridRowOut], grants_by_request: Mapping[str, Decimal])
         decided_partial=any(r.status in _UNDECIDED for row in rows for r in row.rounds),
         grants_applied=money(sum((a for a in applied if a is not None), _ZERO)) if known else None,
         grants_beyond_owed=money(sum((b for b in beyond if b is not None), _ZERO)) if known else None,
+        aid_over_cost=money(over) if known else None,
     )
 
 

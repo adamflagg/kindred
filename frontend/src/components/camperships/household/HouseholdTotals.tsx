@@ -29,7 +29,9 @@ function Op({ sign }: { sign: string }) {
 function addsUp(t: ApiAidHouseholdTotals, grants: number | null): boolean {
   if (t.cost === null || t.decided === null || grants === null || t.family_share === null)
     return false
-  return toCents(t.cost) - toCents(t.decided) - toCents(grants) === toCents(t.family_share)
+  // OD-36 = B: the excess of aid over cost is named in the note under the band, so the equation is still drawn.
+  const over = toCents(t.aid_over_cost ?? 0)
+  return toCents(t.cost) - toCents(t.decided) - toCents(grants) + over === toCents(t.family_share)
 }
 
 /**
@@ -63,6 +65,7 @@ export function HouseholdTotals({
   const applied = totals.grants_applied ?? null
   const grants = applied ?? totals.grants
   const beyond = totals.grants_beyond_owed ?? 0
+  const overCost = totals.aid_over_cost ?? 0
   const equation = addsUp(totals, grants)
   return (
     <div className="flex shrink-0 flex-col items-end gap-0.5">
@@ -98,6 +101,13 @@ export function HouseholdTotals({
           />
         </div>
       </div>
+      {overCost > 0 && (
+        <p className="text-forest-200 text-[11px]">
+          {totals.family_share === 0
+            ? `aid is ${formatMoney(overCost)} over cost, so the share is shown as $0`
+            : `aid is ${formatMoney(overCost)} over cost on a request, so that request's share is shown as $0`}
+        </p>
+      )}
       {beyond > 0 && (
         <p className="text-forest-200 text-[11px]">
           +{formatMoney(beyond)} in grants beyond what was owed

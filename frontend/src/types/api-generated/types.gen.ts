@@ -8899,6 +8899,10 @@ export type HouseholdTotalsOut = {
    */
   grants_beyond_owed?: number | null
   /**
+   * Aid Over Cost
+   */
+  aid_over_cost?: number | null
+  /**
    * Decided Partial
    */
   decided_partial?: boolean
