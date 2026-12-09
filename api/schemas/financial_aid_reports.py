@@ -461,7 +461,8 @@ class DevelopmentSourceOut(BaseModel):
     needs_group: bool = False
     several_groups: bool = False
     # Campers helped by this line's FUNDER this season, each once across all its lines (CSTATE-CSS-X2, owner 12-08:
-    # Today's funder key). The same on every line of one funder: a reader takes it once, never sums it.
+    # Today's funder key). The same on every line of one funder: a reader takes it once, never sums it. It is the WHOLE
+    # helped count, campers and families together (owner 12-09); the camper part alone is funder_campers - funder_families.
     funder_campers: int = 0
     # Of those, the households whose grant names no camper (owner 12-09: Today's key reads "1 camper · 1 family"). Part
     # of funder_campers, never added to it: campers alone is funder_campers - funder_families.
@@ -471,7 +472,8 @@ class DevelopmentSourceOut(BaseModel):
 class OtherFundersOut(BaseModel):
     """Today's folded funder key (CSTATE-CSS-X2, owner 12-08, ruling #61): with more than seven outside funders, every
     one past the top six by amount is one "N other funders" key. `campers` is the campers they helped, each camper once
-    across the whole group, so a camper two of them helped counts once."""
+    across the whole group, so a camper two of them helped counts once. Like funder_campers it is the whole helped count;
+    the camper part alone is campers - families."""
 
     names: list[str]  # the folded funders, in rank order: by amount over all their lines, then by name
     campers: int
@@ -488,6 +490,7 @@ class DevelopmentResponse(BaseModel):
     not_built: list[NotBuiltOut]
     # Today's development headline (CSTATE-CSS-X2, owner 12-08): campers helped, each once across every group and money
     # in no group (a household whose grant names no camper, or a Family Camp household, as one). 0 with no live column.
+    # The WHOLE helped count (campers and families together); the camper part alone is campers_helped - families_helped.
     campers_helped: int = 0
     # Of campers_helped, the households whose grant names no camper (owner 12-09: "6 helped · 4 campers · 2 families").
     # Part of campers_helped, never added to it: campers alone is campers_helped - families_helped.

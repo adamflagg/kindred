@@ -1089,7 +1089,8 @@ def other_funders(sources: Sequence[DevelopmentSourceOut], helped: Mapping[str, 
 
 def _households(helped: Iterable[int]) -> int:
     """How many of a helped set are households (owner 12-09): a household whose grant names no camper is stored as its
-    negated id (`helped` in the development report), so the split of "helped" into campers and families is a sign."""
+    negated id (`helped` in the development report), so the split of "helped" into campers and families is a sign. A line
+    with no camper and no household id at all would be 0 and read as a camper; the whole count already had it as one."""
     return sum(1 for who in helped if who < 0)
 
 
