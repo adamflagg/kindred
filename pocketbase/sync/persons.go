@@ -73,7 +73,7 @@ const (
 	subStatsHouseholds               = "households"
 	subStatsPersonHouseholdRelations = "person_household_relations"
 	subStatsAttendeePersonRelations  = "attendee_person_relations"
-	subStatsAidAdults                = "aid_household_adults"
+	subStatsAidHouseholdAdults       = "aid_household_adults"
 	subStatsHouseholdsRetired        = "households_retired"
 )
 
@@ -127,7 +127,7 @@ func (s *PersonsSync) GetStats() Stats {
 	}{
 		{subStatsPersonHouseholdRelations, &s.householdRelationStats},
 		{subStatsAttendeePersonRelations, &s.attendeeRelationStats},
-		{subStatsAidAdults, &s.aidAdultsWriteStats},
+		{subStatsAidHouseholdAdults, &s.aidAdultsWriteStats},
 		{subStatsHouseholdsRetired, &s.householdsRetiredStats},
 	} {
 		if !sub.stats.IsNoOp() {
@@ -559,9 +559,20 @@ func (s *PersonsSync) updateRelationsAndCleanup(
 		s.Stats.Errors++
 	}
 
-	if err := s.ForceWALCheckpoint(); err != nil {
-		slog.Warn("WAL checkpoint failed", "error", err)
+	// Not BaseSyncService.ForceWALCheckpoint: it reads only the persons Created/Updated, and a run
+	// that only retired households or re-pointed links still wrote rows (kindred#3197).
+	if s.walCheckpointNeeded() {
+		if _, err := s.App.DB().NewQuery("PRAGMA wal_checkpoint(FULL)").Execute(); err != nil {
+			slog.Warn("WAL checkpoint failed", "error", err)
+		}
 	}
+}
+
+// walCheckpointNeeded reports whether the run wrote anything, persons or any sub-entity, by the
+// same write census the hourly no-op check reads (Stats.IsNoOp over GetStats).
+func (s *PersonsSync) walCheckpointNeeded() bool {
+	stats := s.GetStats()
+	return !stats.IsNoOp()
 }
 
 // logSyncResults logs the final sync statistics.

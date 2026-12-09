@@ -605,4 +605,32 @@ describe('useSyncCompletionToasts names every kind of persons-run change', () =>
 
     expect(message).toBe('Persons complete: no changes')
   })
+
+  // A link or household error lives only in its sub-entity (persons.go GetStats folds none into
+  // the persons count), so the toast's issues styling must read the sub-entities too: a green
+  // "complete" toast that says "Attendee links: 2 errors" contradicts itself.
+  it('pops the issues toast when only a sub-entity reports errors', () => {
+    mockSyncStatus = { persons: { status: 'running' } } as unknown as SyncStatusResponse
+    const { rerender } = renderHook(() => useSyncCompletionToasts())
+    mockSyncStatus = {
+      persons: {
+        status: 'success',
+        summary: {
+          created: 0,
+          updated: 0,
+          skipped: 0,
+          errors: 0,
+          sub_stats: {
+            attendee_person_relations: { created: 0, updated: 1, skipped: 0, errors: 2 },
+          },
+        },
+      },
+    } as unknown as SyncStatusResponse
+    rerender()
+
+    expect(toast.success).not.toHaveBeenCalled()
+    expect((toast as unknown as Mock).mock.calls[0]?.[0]).toBe(
+      'Persons completed with issues: Attendee links: 1 updated, 2 errors'
+    )
+  })
 })

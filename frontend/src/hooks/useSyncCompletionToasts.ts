@@ -160,7 +160,12 @@ export function useSyncCompletionToasts(
             statsText = text || 'no changes'
           }
 
-          const hasErrors = summary.errors > 0
+          // A persons sub-entity's errors are in no persons count (persons.go GetStats) but are
+          // named in the toast text above, so they must also make it an issues toast.
+          const hasErrors =
+            summary.errors > 0 ||
+            (syncType === 'persons' &&
+              Object.values(summary.sub_stats ?? {}).some((sub) => sub.errors > 0))
 
           if (hasErrors) {
             toast(`${displayName} completed with issues: ${statsText}`, {

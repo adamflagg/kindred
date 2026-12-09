@@ -660,3 +660,27 @@ func TestAPanickedCallerSuppliedRunMarksItsCollectionsForExport(t *testing.T) {
 		t.Error("attendees not marked changed after a panicked attendees run; the export skips it")
 	}
 }
+
+// TestPersonsWALCheckpointCountsEverySubEntityWrite pins the post-sweep checkpoint's trigger to the
+// whole write census, not the persons counts alone: a run that only retired households (or only
+// re-pointed links) writes rows, and BaseSyncService.ForceWALCheckpoint, which reads only the
+// persons Created/Updated, would skip the flush (kindred#3197, after retirements moved out of
+// persons Updated).
+func TestPersonsWALCheckpointCountsEverySubEntityWrite(t *testing.T) {
+	t.Parallel()
+
+	quiet := &PersonsSync{}
+	if quiet.walCheckpointNeeded() {
+		t.Error("walCheckpointNeeded() = true on a run that wrote nothing, want false")
+	}
+
+	retiredOnly := &PersonsSync{householdsRetiredStats: Stats{Updated: 1}}
+	if !retiredOnly.walCheckpointNeeded() {
+		t.Error("walCheckpointNeeded() = false on a run that retired a household, want true")
+	}
+
+	linksOnly := &PersonsSync{householdRelationStats: Stats{Updated: 2}}
+	if !linksOnly.walCheckpointNeeded() {
+		t.Error("walCheckpointNeeded() = false on a run that re-pointed household links, want true")
+	}
+}
