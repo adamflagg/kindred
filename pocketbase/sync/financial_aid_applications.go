@@ -328,19 +328,24 @@ func (s *FinancialAidApplicationsSync) Sync(ctx context.Context) error {
 	if s.closedSeason {
 		logClosedSeasonUpdatesLeft(serviceNameFinancialAidApplications, year, s.Stats.WouldUpdate)
 	}
+	computed := make(map[string]bool, len(applications))
+	for _, a := range applications {
+		computed[a.personPBID] = true
+	}
 	if s.DryRun {
-		// Nothing past this point is a forecast: the sweep and the intake rebuild both write.
+		// Only a closed season's dry run gets here. Its sweep keeps every row, so running it
+		// deletes nothing, but it judges the guard as the real run will: a collapsed computed set
+		// fails the dry run too. Nothing past it is a forecast (the intake rebuild writes).
+		_, sweepErr := s.deleteOrphans(existingMap, computed, year)
 		slog.Info("Dry run mode - computed but not writing",
 			"applications", len(applications),
 			"would_create", created,
 			"would_update", s.Stats.WouldUpdate,
 		)
+		if sweepErr != nil {
+			return wrapOrphanSweepError(sweepErr)
+		}
 		return nil
-	}
-
-	computed := make(map[string]bool, len(applications))
-	for _, a := range applications {
-		computed[a.personPBID] = true
 	}
 	deleted, sweepErr := s.deleteOrphans(existingMap, computed, year)
 	s.Stats.Deleted = deleted

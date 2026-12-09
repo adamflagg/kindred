@@ -336,6 +336,9 @@ func ReplayPartylessIssue(app core.App, issueID string) (int, error) {
 func newReplayScope(app core.App, year int) (*LodgingAssignmentsSync, error) {
 	s := NewLodgingAssignmentsSync(app)
 	s.Year = year
+	// The same premise covers a closed season: its sync creates a missing placement but leaves a
+	// stored one as it is (closed_season_create_only.go), so a click on one of its rows does too.
+	s.setClosedSeasonRun(isClosedSeasonFor(year, s.activeSeasonYear()))
 
 	var err error
 	if s.resolver, err = NewAliasResolver(app); err != nil {

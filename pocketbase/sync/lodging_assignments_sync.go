@@ -1039,7 +1039,8 @@ func (s *LodgingAssignmentsSync) assignmentInputFor(
 // countClosedSeasonDryRunPlacement counts, on a closed season's dry run, what the real run's
 // upsertAssignment would do with a resolved placement: create it, skip it (a stored one that
 // matches, or a staff_touched one), or leave a stored one that differs as it is. It reports
-// whether the placement belongs in the plan, which is every one but the last.
+// whether the placement belongs in the plan: not a staff_touched one nor one left as stored,
+// whose stored row the person grain then reads instead.
 func (s *LodgingAssignmentsSync) countClosedSeasonDryRunPlacement(in *assignmentInput) bool {
 	if err := ValidateAssignmentGrain(AssignmentGrain{
 		HouseholdCMID: in.HouseholdCMID, PersonCMID: in.PersonCMID, UnitIDs: in.UnitIDs,
@@ -1056,7 +1057,10 @@ func (s *LodgingAssignmentsSync) countClosedSeasonDryRunPlacement(in *assignment
 	case existing == nil:
 		s.Stats.Created++
 	case existing.GetBool("staff_touched"):
+		// The real run keeps it as stored, so the plan leaves it out and the person grain's
+		// comparison reads the stored row, as for a placement left as stored below.
 		s.Stats.Skipped++
+		return false
 	case storedPlacementDiffers(s.labelOf(existing), existing.GetStringSlice("units"),
 		existing.GetString("source"), existing.GetInt("party_size"), in):
 		s.Stats.WouldUpdate++

@@ -35,7 +35,17 @@ import (
 // registered instance (the switch is turned off again before the run's slot is freed).
 // family_camp_derived and financial_aid_applications decide it in their own Sync from the year
 // they run for, as #3457 made them decide their sweeps, so they take no switch. One window is
-// left: a single job that starts before the rollover and is still writing after it.
+// left: a single job that starts before the rollover and is still writing after it. A lodging
+// queue replay (newReplayScope, when staff tick a closed season's row resolved) takes the same
+// rule from the year of the row, so a click writes what that season's sync would.
+//
+// What still writes on a closed season, deliberately: history and bookkeeping, never a stored
+// answer or a row built from one. financial_aid_applications reconciles its registration-ask
+// history and fires the intake trigger (the aid intake skips a closed season itself);
+// lodging_assignments flushes its work queue and mapping status and appends history for a
+// placement it creates. A placement left as stored still counts as placed, so the queue can close
+// a row it answers: on a closed season the stored placement is the answer. A newly created custom
+// value gets its first history row.
 //
 // What it leaves alone, deliberately:
 //   - session_groups, sessions, attendees and persons: the weekly all-seasons re-sync exists to

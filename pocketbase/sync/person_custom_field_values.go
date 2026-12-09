@@ -526,9 +526,14 @@ func (s *PersonCustomFieldValuesSync) processPersonCustomFieldValue(
 		if oldValue != newValue || existingLastUpdated != newLastUpdated {
 			// A closed season's stored answer stays as stored, however CampMinder answers it today
 			// (closed_season_create_only.go). Counted, never written, and no history row: nothing
-			// changed. The dry run reports the same count.
+			// changed. The dry run reports the same count. A last_updated bump on the same value
+			// would change nothing anyone reads, so it is skipped rather than counted.
 			if s.createOnly {
-				s.Stats.WouldUpdate++
+				if oldValue == newValue {
+					s.Stats.Skipped++
+				} else {
+					s.Stats.WouldUpdate++
+				}
 				return nil
 			}
 			for key, val := range pbData {

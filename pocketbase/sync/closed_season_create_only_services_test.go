@@ -1267,3 +1267,138 @@ func TestClosedSeasonRunsLogTheUpdatesTheyLeft(t *testing.T) {
 		}
 	}
 }
+
+// ---------------------------------------------------------------------------
+// review round 1 (PR #3464)
+// ---------------------------------------------------------------------------
+
+// TestCustomValuesClosedSeasonCountsATimestampOnlyChangeAsSkipped: on a closed season an answer
+// CampMinder returns with the stored value but a newer last_updated is not an update left out:
+// nothing would read differently, so it is skipped, not counted on would_update.
+func TestCustomValuesClosedSeasonCountsATimestampOnlyChangeAsSkipped(t *testing.T) {
+	t.Parallel()
+	t.Run("person", func(t *testing.T) {
+		t.Parallel()
+		app, _ := newPersonCustomValuesCreateOnlyApp(t)
+		s := &PersonCustomFieldValuesSync{BaseSyncService: BaseSyncService{App: app, ProcessedKeys: map[string]bool{}}}
+		s.setClosedSeasonRun(true)
+		existing, err := s.PreloadCompositeRecords("person_custom_values",
+			fmt.Sprintf("year = %d", createOnlyYear), customValuesPreloadKey("person"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		entry := map[string]any{"id": float64(100), "value": testDietValueVegetarian, "lastUpdated": createOnlyNewerAt}
+		if err := s.processPersonCustomFieldValue(entry, 9400001, testPersonPBID, createOnlyYear,
+			map[int]string{100: testFieldDefPBIDPerson}, existing); err != nil {
+			t.Fatal(err)
+		}
+		if s.Stats.WouldUpdate != 0 || s.Stats.Skipped != 1 {
+			t.Errorf("would_update = %d, skipped = %d; want 0 and 1", s.Stats.WouldUpdate, s.Stats.Skipped)
+		}
+	})
+	t.Run("household", func(t *testing.T) {
+		t.Parallel()
+		app, _ := newHouseholdCustomValuesCreateOnlyApp(t)
+		s := &HouseholdCustomFieldValuesSync{BaseSyncService: BaseSyncService{App: app, ProcessedKeys: map[string]bool{}}}
+		s.setClosedSeasonRun(true)
+		existing, err := s.PreloadCompositeRecords("household_custom_values",
+			fmt.Sprintf("year = %d", createOnlyYear), customValuesPreloadKey("household"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		entry := map[string]any{"id": float64(100), "value": "3-bedroom", "lastUpdated": createOnlyNewerAt}
+		if err := s.processHouseholdCustomFieldValue(entry, 5400001, testHouseholdPBID, createOnlyYear,
+			map[int]string{100: testFieldDefPBID}, existing); err != nil {
+			t.Fatal(err)
+		}
+		if s.Stats.WouldUpdate != 0 || s.Stats.Skipped != 1 {
+			t.Errorf("would_update = %d, skipped = %d; want 0 and 1", s.Stats.WouldUpdate, s.Stats.Skipped)
+		}
+	})
+}
+
+// TestFinancialAidApplicationsClosedDryRunStillReportsACollapse: a closed season's dry run judges
+// the kept sweep's guard as the real run does, so a collapsed computed set fails the dry run
+// instead of reading clean, and nothing is deleted.
+func TestFinancialAidApplicationsClosedDryRunStillReportsACollapse(t *testing.T) {
+	t.Parallel()
+	app := newFAApplicationsTestApp(t)
+	interest := faAddDef(t, app, 1, "CA-FinancialAssistanceInterest", true)
+	for _, cm := range []int{9300011, 9300012} {
+		faAddValue(t, app, faAddPerson(t, app, cm), interest, "Yes", faSeasonalAt)
+	}
+	faRun(t, app)
+	answers, err := app.FindRecordsByFilter("person_custom_values", "", "", 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range answers {
+		if delErr := app.Delete(a); delErr != nil {
+			t.Fatal(delErr)
+		}
+	}
+
+	s := NewFinancialAidApplicationsSync(app)
+	s.Year, s.Season = faTestYear, faTestYear+3
+	s.SetDryRun(true)
+	if err := s.Sync(context.Background()); err == nil || !strings.Contains(err.Error(), "refus") {
+		t.Errorf("closed dry run over a collapsed computed set returned %v, want the guard's refusal", err)
+	}
+	if n := countRows(t, app, "financial_aid_applications", fmt.Sprintf("year = %d", faTestYear)); n != 2 {
+		t.Errorf("%d applications left, want both kept", n)
+	}
+}
+
+// TestLodgingAssignmentsClosedDryRunLeavesAStaffTouchedPlacementOutOfThePlan: the real run keeps a
+// staff_touched placement as stored, so a closed season's dry run plans the stored row (by leaving
+// it out of the plan), not the units CampMinder now names.
+func TestLodgingAssignmentsClosedDryRunLeavesAStaffTouchedPlacementOutOfThePlan(t *testing.T) {
+	t.Parallel()
+	app, _ := lodgingCreateOnlyFixture(t)
+	placed, err := app.FindFirstRecordByFilter("lodging_assignments", "household_cm_id = 9001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	placed.Set("staff_touched", true)
+	if saveErr := app.Save(placed); saveErr != nil {
+		t.Fatal(saveErr)
+	}
+	s := runLodgingCreateOnly(t, app, closedDryRun)
+	for _, p := range s.DryRunPlan {
+		if p.HouseholdCMID == 9001 {
+			t.Errorf("dry run plan holds staff_touched household 9001's placement: %+v", p)
+		}
+	}
+	if s.Stats.WouldUpdate != 0 {
+		t.Errorf("would_update = %d, want 0: a staff_touched row is skipped", s.Stats.WouldUpdate)
+	}
+}
+
+// TestLodgingReplayOnAClosedSeasonLeavesAStoredPlacement: replay's premise is that a click writes
+// what the next sync would. On a closed season that sync leaves a stored placement as it is, so a
+// replay does too: household 9001 stays in its stored unit with no move in history.
+func TestLodgingReplayOnAClosedSeasonLeavesAStoredPlacement(t *testing.T) {
+	t.Parallel()
+	app, firstUnit := lodgingCreateOnlyFixture(t)
+	if !isClosedSeason(2025, nowFn()) {
+		t.Skip("2025 is not a closed season under this primary")
+	}
+	historyBefore := countRows(t, app, "lodging_assignment_history", "year = 2025")
+	id := seedIssue(t, app, map[string]any{
+		"kind": issueWriteFailed, "raw_value": "Ridge B", "source_field": fieldNameFamilyCampCabin,
+		"year": 2025, "is_resolved": true, "household_cm_id": 9001,
+	})
+	if _, err := ReplayIssue(app, id); err != nil {
+		t.Fatalf("ReplayIssue: %v", err)
+	}
+	placed, err := app.FindFirstRecordByFilter("lodging_assignments", "household_cm_id = 9001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if units := placed.GetStringSlice("units"); len(units) != 1 || units[0] != firstUnit {
+		t.Errorf("household 9001's units = %v after a closed-season replay, want [%q] as stored", units, firstUnit)
+	}
+	if after := countRows(t, app, "lodging_assignment_history", "year = 2025"); after != historyBefore {
+		t.Errorf("history rows %d -> %d, want no move written", historyBefore, after)
+	}
+}

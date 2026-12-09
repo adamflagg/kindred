@@ -493,7 +493,9 @@ A historical replay differs from a synced season's run in three more ways:
   classifies each row (`created`, `would_update`, `skipped`) and writes nothing. The two run
   wrappers (`startSingleSync`, `RunSingleSyncWithService`) decide it from the year the run is filed
   under, when each job starts; `family_camp_derived` and `financial_aid_applications` decide it in
-  their own `Sync`. **Nothing scheduled reaches it:** the nightly, hourly and weekly runs cover only
+  their own `Sync`, and a lodging queue replay of a closed season's row follows the same rule.
+  An answer whose value is unchanged but whose `last_updated` moved is skipped, not counted.
+  **Nothing scheduled reaches it:** the nightly, hourly and weekly runs cover only
   N and N−1, and the all-seasons re-sync runs none of these jobs. Left alone on purpose: session
   groups, sessions, attendees and persons (the weekly re-sync converges them), financial
   transactions, bunks, bunk plans, bunk assignments and staff (CampMinder's record of the season),
@@ -509,8 +511,9 @@ A historical replay differs from a synced season's run in three more ways:
 **Before any historical or closed-season run (standing rule):** take a PocketBase backup, run it
 first with `dry_run=true`, and go ahead only if the dry run reads zero would-deletes: every
 `Dry run diff` line shows `would_delete=0`, and no `Deleting orphaned record` line appears. Read
-each job's `would_update` too: on a closed season those rows stay as stored, which is expected,
-but a large count is worth knowing before the run. A job
+each job's `would_update` too, from its "Closed season: stored rows kept as they are" log line or
+the run's status (it is not kept in the `sync_runs` history): on a closed season those rows stay
+as stored, which is expected, but a large count is worth knowing before the run. A job
 that cannot dry-run makes the request a 400 naming it; leave it out with `skip=`, and leave it out
 of the real run too, since nothing forecast it. `aid_postings`' dry run stops before its sweep, so
 it forecasts no deletes either.
