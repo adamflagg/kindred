@@ -1,9 +1,9 @@
 /**
  * Analytics › Today (#3207 PR 8): summer at a glance. The approved mock (round 4) with the owner's rulings:
  *
- * - Hero: enrolled campers split Returning / New to camp, against the same point last year (decision 7),
+ * - Hero: enrolled campers split Returning / New to camp, against the same day last year (decision 7),
  *   with Waitlisted and Cancelled under it, and Applied and Incomplete only when non-zero (decision 14).
- *   Registration never closes, so every change compares at the same point, all season; no "started" pill.
+ *   Registration never closes, so every change compares on the same day, all season; no "started" pill.
  * - Session fill (SessionFillCard), Pace (PaceCard) and Recent sign-ups (RecentSignupsCard).
  * - Every change in the app-wide delta tokens; Cancelled is red when it rises.
  * - Each card loads and fails on its own, with "Try again" (D-UNCOVERED).
