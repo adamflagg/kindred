@@ -2,6 +2,7 @@
 Authentication middleware v2 - supports both JWT validation and legacy modes.
 """
 
+import asyncio
 import json
 import os
 import time
@@ -29,9 +30,14 @@ logger = get_logger(__name__)
 # a guest: the users lookup comes back 200 with no items, so the staff member
 # silently gets no permissions and nothing errors. A 401/403 is retried below,
 # but that silent case can only be bounded by not trusting the token for long.
-# A short cache is the simpler of the two fixes (the other: validate it with
-# auth-refresh when older than this) and costs the same -- at most one
-# PocketBase request a minute, and only while staff are using the app.
+#
+# Once this expires the token is renewed with `auth-refresh`, which PocketBase
+# refuses for a dead token exactly as it refuses a record read, so the bound
+# holds; a refused or failed refresh falls back to a password sign-in. The
+# refresh is the cheap half (kindred#3197): a sign-in is a bcrypt check, and on
+# the bench the first page load after a quiet minute sent 4-6 of them at once,
+# up to 85% of a warm board's PocketBase time. `_get_pb_admin_token` also lets
+# only one renewal run at a time.
 _PB_ADMIN_TOKEN_TTL_SECONDS = 60
 
 
@@ -110,6 +116,9 @@ class AuthMiddleware(BaseHTTPMiddleware):
         self._userinfo_cache: dict[str, dict[str, Any]] = {}
         self._pb_admin_token: str | None = None
         self._pb_admin_token_expires: float = 0.0
+        # The renewal in flight, shared by every caller that finds the token
+        # expired while it runs (see `_get_pb_admin_token`).
+        self._pb_admin_token_renewal: asyncio.Task[str | None] | None = None
         self._permissions_cache: dict[str, dict[str, Any]] = {}
 
         # Validate auth mode
@@ -167,10 +176,28 @@ class AuthMiddleware(BaseHTTPMiddleware):
             logger.info(f"PocketBase token validator initialized for {pocketbase_url}")
 
     async def _get_pb_admin_token(self) -> str | None:
-        """Get a cached PocketBase admin token, refreshing if expired."""
+        """Get a cached PocketBase admin token, renewing it if expired.
+
+        Single-flight (kindred#3197): the first caller to find the token
+        expired starts ONE renewal, and every caller that arrives while it runs
+        awaits that same renewal and gets its answer -- a token, or None when it
+        failed. Without this, each request of a page load ran its own bcrypt
+        sign-in. The renewal is shielded, so a caller whose request is cancelled
+        does not cancel it for the others.
+        """
         if self._pb_admin_token and self._pb_admin_token_expires > time.time():
             return self._pb_admin_token
 
+        renewal = self._pb_admin_token_renewal
+        # A renewal from another event loop (a finished pytest loop) can never
+        # complete on this one, so it must not be awaited here.
+        if renewal is None or renewal.done() or renewal.get_loop() is not asyncio.get_running_loop():
+            renewal = asyncio.ensure_future(self._renew_pb_admin_token())
+            self._pb_admin_token_renewal = renewal
+        return await asyncio.shield(renewal)
+
+    async def _renew_pb_admin_token(self) -> str | None:
+        """Refresh the expired token, or sign in when there is none or the refresh fails."""
         pb_url = os.getenv("POCKETBASE_URL", "http://127.0.0.1:8090")
         admin_email = os.getenv("POCKETBASE_ADMIN_EMAIL", "admin@camp.local")
         admin_password = os.getenv("POCKETBASE_ADMIN_PASSWORD", "")
@@ -179,6 +206,38 @@ class AuthMiddleware(BaseHTTPMiddleware):
             logger.debug("No POCKETBASE_ADMIN_PASSWORD set, skipping PB permission fetch")
             return None
 
+        token: str | None = None
+        stale = self._pb_admin_token
+        if stale:
+            token = await self._refresh_pb_admin_token(pb_url, stale)
+            if token is None:
+                # Refused or failed: never refresh this token again.
+                self._drop_pb_admin_token(stale)
+        if token is None:
+            token = await self._sign_in_pb_admin(pb_url, admin_email, admin_password)
+        if token:
+            self._pb_admin_token = token
+            self._pb_admin_token_expires = time.time() + _PB_ADMIN_TOKEN_TTL_SECONDS
+        return token
+
+    async def _refresh_pb_admin_token(self, pb_url: str, token: str) -> str | None:
+        """A fresh token for `token` from `auth-refresh`, or None if PocketBase refused it or the call failed."""
+        try:
+            async with httpx.AsyncClient(timeout=5.0) as client:
+                response = await client.post(
+                    f"{pb_url}/api/collections/_superusers/auth-refresh",
+                    headers={"Authorization": token},
+                )
+                if response.status_code == 200:
+                    refreshed = response.json().get("token")
+                    return str(refreshed) if refreshed else None
+                logger.debug(f"PB admin token refresh refused: {response.status_code}; signing in")
+                return None
+        except Exception:
+            logger.debug("PB admin token refresh failed; signing in", exc_info=True)
+            return None
+
+    async def _sign_in_pb_admin(self, pb_url: str, admin_email: str, admin_password: str) -> str | None:
         try:
             async with httpx.AsyncClient(timeout=5.0) as client:
                 response = await client.post(
@@ -186,10 +245,8 @@ class AuthMiddleware(BaseHTTPMiddleware):
                     json={"identity": admin_email, "password": admin_password},
                 )
                 if response.status_code == 200:
-                    data = response.json()
-                    self._pb_admin_token = data.get("token")
-                    self._pb_admin_token_expires = time.time() + _PB_ADMIN_TOKEN_TTL_SECONDS
-                    return self._pb_admin_token
+                    signed_in = response.json().get("token")
+                    return str(signed_in) if signed_in else None
                 else:
                     logger.warning(f"PB admin auth failed: {response.status_code}")
                     return None
@@ -197,7 +254,12 @@ class AuthMiddleware(BaseHTTPMiddleware):
             logger.debug("Failed to authenticate with PocketBase for permission fetch", exc_info=True)
             return None
 
-    def _drop_pb_admin_token(self) -> None:
+    def _drop_pb_admin_token(self, token: str | None = None) -> None:
+        """Forget the cached token. Given `token`, only if it is still the cached one:
+        a request denied with an old token must not throw away the new token another
+        request already got in its place, or each denial would sign in again."""
+        if token is not None and token != self._pb_admin_token:
+            return
         self._pb_admin_token = None
         self._pb_admin_token_expires = 0.0
 
@@ -279,7 +341,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
                     # The cached token died early (its superuser's tokenKey
                     # changed). Drop it, sign in again, and retry once.
                     logger.warning(f"PB user lookup returned {status}; re-authenticating once")
-                    self._drop_pb_admin_token()
+                    self._drop_pb_admin_token(admin_token)
                     admin_token = await self._get_pb_admin_token()
                     if not admin_token:
                         return
