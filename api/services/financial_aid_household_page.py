@@ -217,7 +217,8 @@ def request_grants(
 ) -> tuple[Decimal, Decimal | None, Decimal | None]:
     """A request's counted grants, the part of them its family owed (applied), and the rest (beyond what was owed):
     ⚠38 (b), owner ruling 2026-10-01. Applied = min(grants, max(0, cost − decided)), so cost − decided − applied is the
-    request's floored share whenever its aid alone doesn't pass its cost (Decision 1 names that edge). Applied and
+    request's floored share whenever its aid alone doesn't pass its cost (Decision 1 names that edge; OD-36 = B: when it
+    does, `totals` reports the excess as aid_over_cost). Applied and
     beyond are None until the request has a cost and a decided total, and for a request outside the band."""
     grants = grants_by_request.get(row.request_id, _ZERO)
     cost, decided = dollars(row.cost), dollars(row.total_decided)

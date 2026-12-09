@@ -182,7 +182,7 @@ describe('HouseholdTotals (D77; household-totals.html B2)', () => {
       )
       expect(
         screen.getByText(
-          "aid is $300 over cost on a request, so that request's share is shown as $0"
+          "aid is $300 over cost where it passes a request's cost, so those shares are shown as $0"
         )
       ).toBeInTheDocument()
       expect(screen.getAllByText('−')).toHaveLength(2)

@@ -23,8 +23,9 @@ function Op({ sign }: { sign: string }) {
 
 /**
  * ⚠ Decision 38(b): the server floors each request's share at $0 before summing, so the figures don't
- * always satisfy cost − aid − grants applied = share (one request's aid alone can pass its cost). The
- * operators are drawn only when they do, to the cent; otherwise the figures sit side by side.
+ * always satisfy cost − aid − grants applied = share (one request's aid alone can pass its cost). OD-36 = B:
+ * the excess (`aid_over_cost`) is named in a note under the band, so the operators are drawn when the
+ * figures add up to the cent with it; otherwise the figures sit side by side.
  */
 function addsUp(t: ApiAidHouseholdTotals, grants: number | null): boolean {
   if (t.cost === null || t.decided === null || grants === null || t.family_share === null)
@@ -37,7 +38,7 @@ function addsUp(t: ApiAidHouseholdTotals, grants: number | null): boolean {
 /**
  * The household totals in the band, option B2 (§6.3 item 1; D77; household-totals.html): cost − aid
  * (decided) − grants = the family's share, then Posted with its confirmation folded into its label.
- * One row at the band's own height, and a second line when grants passed what was owed. "—" where a
+ * One row at the band's own height, and a note line each when aid passed a request's cost (OD-36 = B) or grants passed what was owed. "—" where a
  * figure isn't there yet. Each label carries its note number from the `household` definitions (§4.8).
  */
 export function HouseholdTotals({
@@ -105,7 +106,7 @@ export function HouseholdTotals({
         <p className="text-forest-200 text-[11px]">
           {totals.family_share === 0
             ? `aid is ${formatMoney(overCost)} over cost, so the share is shown as $0`
-            : `aid is ${formatMoney(overCost)} over cost on a request, so that request's share is shown as $0`}
+            : `aid is ${formatMoney(overCost)} over cost where it passes a request's cost, so those shares are shown as $0`}
         </p>
       )}
       {beyond > 0 && (
