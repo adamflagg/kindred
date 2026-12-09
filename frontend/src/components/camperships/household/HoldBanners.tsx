@@ -69,13 +69,15 @@ export function HoldBanners({
             ? actions?.(requests[0] as ApiAidHouseholdRequest, hold.code)
             : formsActions?.(requests, forms.incomeOpen)
         return (
-          // D25: the mock's .holdb grammar, one line with its fix at the right. The line never wraps
-          // (owner feedback on #3460): the words keep their natural width, so a long message squeezes
-          // the names and the actions, which stack, before it wraps itself; a short one leaves the line
-          // as it was. Only an open reason form wraps the line, to take a line of its own.
+          // D25: the mock's .holdb grammar, one line with its fix at the right. On a desktop-wide page
+          // the line never wraps (owner feedback on #3460): the words keep their natural width and the
+          // names and actions shrink a hundred times faster, so a long message stacks the names and the
+          // actions before it wraps itself; a short one leaves the line as it was. An open reason form
+          // wraps the line, to take a line of its own. A narrow page wraps it, the actions dropping to their
+          // own line, since the unbreakable names and notes would otherwise squeeze the words to a sliver.
           <div
             key={key}
-            className="group flex flex-nowrap items-center gap-x-2.5 gap-y-2 rounded-[10px] border border-red-200 bg-red-50 px-3 py-2 text-[13px] has-[form]:flex-wrap dark:border-red-900/50 dark:bg-red-900/20"
+            className="group flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-[10px] border border-red-200 bg-red-50 px-3 py-2 text-[13px] lg:flex-nowrap lg:has-[form]:flex-wrap dark:border-red-900/50 dark:bg-red-900/20"
           >
             <span className="shrink-0">
               <StatusPill tone="red">
@@ -84,10 +86,11 @@ export function HoldBanners({
             </span>
             {/* A camper at two sessions is two requests but one name (owner ruling on #3387). Squeezed,
                 the names stack, a whole name to a line. */}
-            <b>{stackableNames([...new Set(requests.map(camperOf))])}</b>
+            <b className="shrink-[100]">{stackableNames([...new Set(requests.map(camperOf))])}</b>
             {/* The words take their natural width and wrap inside what is left, so the fix stays at the
-                right. With a form open the line wraps, and the words go back to taking only the room left. */}
-            <span className="min-w-0 flex-auto group-has-[form]:flex-1">
+                right. Where the line wraps, the words take only the room left, never under 16rem: the actions
+                drop to a line of their own first. */}
+            <span className="min-w-64 flex-1 lg:flex-auto lg:group-has-[form]:flex-1">
               {forms !== null ? (
                 (detail ?? formsMessages(requests))
               ) : (
@@ -99,7 +102,9 @@ export function HoldBanners({
             </span>
             {/* A reason form opened in the slot takes its own full-width line, on the banner's green tint. */}
             {slot !== undefined && slot !== null && (
-              <div className="ml-auto has-[form]:ml-0 has-[form]:basis-full">{slot}</div>
+              <div className="ml-auto shrink-[100] has-[form]:ml-0 has-[form]:basis-full">
+                {slot}
+              </div>
             )}
           </div>
         )

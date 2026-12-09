@@ -86,27 +86,37 @@ describe('HoldBanners (§6.3 item 3)', () => {
       })
 
     // Owner feedback on #3460 (12-08): a long message must get the room, not the names or the fix.
-    // The banner stays one row and its words take their natural width, so the names and the actions
-    // give way first: the names stack, a whole name to a line, and the actions stack at the right.
-    // A short message leaves the row as it was. A reason form still takes its own line.
+    // On a desktop-wide page the banner stays one row and its words take their natural width, while
+    // the names and the actions give way first (they shrink a hundred times faster): the names stack,
+    // a whole name to a line, and the actions stack at the right. A short message leaves the row as it
+    // was. A reason form still takes its own line, and a narrow page wraps the row as before, so the
+    // unbreakable names and notes never squeeze the words to a sliver or push past the border.
     it('gives a long message the room: whole names stack, the pill keeps its width', () => {
       const awaiting: ApiAidGridRow['holds'][number] = {
         code: 'awaiting_approved_rules',
         severity: 'hold',
         message: 'Clears when finance approves',
       }
-      render(<HoldBanners page={two(awaiting)} />)
+      render(
+        <HoldBanners page={two(awaiting)} actions={() => <button type="button">fix</button>} />
+      )
       const names = screen.getByText('Ada Reyes and Ben Reyes')
       // A camper's name never breaks inside itself, and "and" goes with the last name rather than
       // standing on a line of its own: the lines break between names only.
       expect(names.textContent).toBe('Ada\u00a0Reyes and\u00a0Ben\u00a0Reyes')
+      expect(names).toHaveClass('shrink-[100]')
       const banner = names.parentElement as HTMLElement
-      expect(banner).toHaveClass('flex-nowrap', 'has-[form]:flex-wrap', 'group')
+      expect(banner).toHaveClass('group', 'flex-wrap', 'lg:flex-nowrap', 'lg:has-[form]:flex-wrap')
       expect(screen.getByText('Awaiting rules').parentElement).toHaveClass('shrink-0')
+      // The words never go below 16rem: where the row wraps, the actions drop to a line of their own
+      // first, rather than the words wrapping a word or two to a line.
       expect(screen.getByText('Clears when finance approves')).toHaveClass(
-        'flex-auto',
-        'group-has-[form]:flex-1'
+        'min-w-64',
+        'flex-1',
+        'lg:flex-auto',
+        'lg:group-has-[form]:flex-1'
       )
+      expect(screen.getByRole('button', { name: 'fix' }).parentElement).toHaveClass('shrink-[100]')
     })
 
     it('draws one banner naming both campers, with its actions once', () => {
