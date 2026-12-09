@@ -930,7 +930,7 @@ def test_each_source_line_knows_who_its_money_helped_as_recipients_counts_them()
                 req(
                     "reqfam000000005",
                     rnd(1, ask="900", posted="600", pool="weekend_pool"),
-                    person=0,
+                    person=1000051,  # a family request may name a person: the family group still counts the household
                     household=1000005,
                     pool="weekend_pool",
                     table="family",
