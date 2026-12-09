@@ -1061,6 +1061,7 @@ class FinancialAidDevelopmentService:
             sources=listed,
             not_built=not_built,
             campers_helped=_campers_helped(natives.get(year)),
+            families_helped=_families_helped(natives.get(year)),
             other_funders=other_funders(listed, helped),
         )
 
@@ -1082,7 +1083,14 @@ def other_funders(sources: Sequence[DevelopmentSourceOut], helped: Mapping[str, 
         return None
     ranked = sorted(amounts, key=lambda name: (-amounts[name], name))
     folded = ranked[FUNDERS_SHOWN:]
-    return OtherFundersOut(names=folded, campers=len(set().union(*(helped.get(n, set()) for n in folded))))
+    distinct = set().union(*(helped.get(n, set()) for n in folded))
+    return OtherFundersOut(names=folded, campers=len(distinct), families=_households(distinct))
+
+
+def _households(helped: Iterable[int]) -> int:
+    """How many of a helped set are households (owner 12-09): a household whose grant names no camper is stored as its
+    negated id (`helped` in the development report), so the split of "helped" into campers and families is a sign."""
+    return sum(1 for who in helped if who < 0)
 
 
 def _campers_helped(column: DevelopmentColumn | None) -> int:
@@ -1091,6 +1099,13 @@ def _campers_helped(column: DevelopmentColumn | None) -> int:
     if column is None:
         return 0
     return len(frozenset().union(*(line.helped for line in column.by_source)))
+
+
+def _families_helped(column: DevelopmentColumn | None) -> int:
+    """The households among `_campers_helped` (owner 12-09): the same set, so the two parts always add to the whole."""
+    if column is None:
+        return 0
+    return _households(frozenset().union(*(line.helped for line in column.by_source)))
 
 
 ColumnData = DevelopmentColumn | list[ReportedFigure]
@@ -1557,7 +1572,13 @@ def _sources(
             several_groups=several_groups,
         )
     listed = [
-        out.model_copy(update={"amount": money(totals[key]), "funder_campers": len(helped[out.name])})
+        out.model_copy(
+            update={
+                "amount": money(totals[key]),
+                "funder_campers": len(helped[out.name]),
+                "funder_families": _households(helped[out.name]),
+            }
+        )
         for key, out in merged.items()
     ]
     return listed, helped

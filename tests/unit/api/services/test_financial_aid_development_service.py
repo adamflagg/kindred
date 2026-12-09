@@ -866,6 +866,9 @@ async def test_one_funders_money_in_two_groups_is_one_line_per_group() -> None:
     # The funder's campers helped is the funder's own, on each of its lines (a reader takes it once, never sums):
     # Emma in summer and her household in the Family Camp group, as Recipients counts them.
     assert [s.funder_campers for s in out.sources[1:]] == [2, 2]
+    # Of those two helped, one is a household whose grant names no camper (owner 12-09: the "helped" label splits them).
+    assert [s.funder_families for s in out.sources[1:]] == [1, 1]
+    assert [s.funder_families for s in out.sources[:1]] == [0]
 
 
 async def test_an_unclassified_source_keeps_its_own_line_and_is_never_folded_into_a_funder() -> None:
@@ -1730,6 +1733,9 @@ async def test_campers_helped_counts_everyone_with_aid_once_including_money_in_n
     out = await _service(development, register=[_household_line("400", household=BMITZVAH_HOME)]).development(YEAR)
     assert _row(out, "recipients", None).values == [1.0]  # Emma: the line in no group is no group's recipient
     assert out.campers_helped == 2  # Emma, and the household the no-group line helped
+    # Owner 12-09: the same two, split. campers_helped stays the whole count; families_helped is the household part,
+    # so the label reads "2 helped · 1 camper · 1 family" with nothing moved.
+    assert out.families_helped == 1
 
 
 def _funder_line(name: str, amount: float, group: str = "camp_pool") -> DevelopmentSourceOut:
@@ -1743,6 +1749,16 @@ def _funder_line(name: str, amount: float, group: str = "camp_pool") -> Developm
         amount=amount,
         awards=1,
     )
+
+
+def test_the_other_funders_fold_splits_its_households_from_its_campers() -> None:
+    """Owner 12-09: the folded key's helped count splits like the headline. A household grant is a negated id in the
+    helped set; `campers` stays the whole distinct count and `families` is the household part of it."""
+    funders = [_funder_line(f"Funder {i + 1}", 900 - i * 50) for i in range(9)]
+    helped = {"Funder 7": {1, -50}, "Funder 8": {1, -50, -51}, "Funder 9": {2}}
+    fold = other_funders(funders, helped)
+    assert fold is not None
+    assert (fold.campers, fold.families) == (4, 2)
 
 
 def test_the_other_funders_fold_counts_each_camper_once_across_its_funders() -> None:

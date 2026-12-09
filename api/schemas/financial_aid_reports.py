@@ -463,6 +463,9 @@ class DevelopmentSourceOut(BaseModel):
     # Campers helped by this line's FUNDER this season, each once across all its lines (CSTATE-CSS-X2, owner 12-08:
     # Today's funder key). The same on every line of one funder: a reader takes it once, never sums it.
     funder_campers: int = 0
+    # Of those, the households whose grant names no camper (owner 12-09: Today's key reads "1 camper · 1 family"). Part
+    # of funder_campers, never added to it: campers alone is funder_campers - funder_families.
+    funder_families: int = 0
 
 
 class OtherFundersOut(BaseModel):
@@ -472,6 +475,7 @@ class OtherFundersOut(BaseModel):
 
     names: list[str]  # the folded funders, in rank order: by amount over all their lines, then by name
     campers: int
+    families: int = 0  # of `campers`, the households whose grant names no camper (owner 12-09); part of it, not extra
 
 
 class DevelopmentResponse(BaseModel):
@@ -485,6 +489,9 @@ class DevelopmentResponse(BaseModel):
     # Today's development headline (CSTATE-CSS-X2, owner 12-08): campers helped, each once across every group and money
     # in no group (a household whose grant names no camper, or a Family Camp household, as one). 0 with no live column.
     campers_helped: int = 0
+    # Of campers_helped, the households whose grant names no camper (owner 12-09: "6 helped · 4 campers · 2 families").
+    # Part of campers_helped, never added to it: campers alone is campers_helped - families_helped.
+    families_helped: int = 0
     # The funders Today's bar folds into one key, and their campers helped (each once); None: seven or fewer funders.
     other_funders: OtherFundersOut | None = None
 

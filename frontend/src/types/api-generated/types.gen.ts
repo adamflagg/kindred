@@ -4281,6 +4281,10 @@ export type DevelopmentResponse = {
    * Campers Helped
    */
   campers_helped?: number
+  /**
+   * Families Helped
+   */
+  families_helped?: number
   other_funders?: OtherFundersOut | null
 }
 
@@ -4368,6 +4372,10 @@ export type DevelopmentSourceOut = {
    * Funder Campers
    */
   funder_campers?: number
+  /**
+   * Funder Families
+   */
+  funder_families?: number
 }
 
 /**
@@ -11254,6 +11262,10 @@ export type OtherFundersOut = {
    * Campers
    */
   campers: number
+  /**
+   * Families
+   */
+  families?: number
 }
 
 /**

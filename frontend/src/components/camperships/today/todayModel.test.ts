@@ -19,6 +19,7 @@ import {
   reportingGroupTotal,
   upkeepItems,
   developmentSegments,
+  helpedParts,
   offerShare,
   overPools,
   pickTodayPage,
@@ -347,6 +348,53 @@ describe('development hero (ruling 9: outside money gets its own bar)', () => {
   it('has no "others" with seven or fewer funders', () => {
     const seven = Array.from({ length: 7 }, (_, i) => src(`F${String(i)}`, 100, 'another funder'))
     expect(developmentSegments(seven, null).funders).toHaveLength(7)
+  })
+})
+
+describe('helpedParts (owner 12-09: "helped", split into campers and families)', () => {
+  it('names both parts, the whole being their sum', () => {
+    expect(helpedParts(6, 2)).toBe('4 campers · 2 families')
+    expect(helpedParts(2, 1)).toBe('1 camper · 1 family')
+  })
+  it('drops a part at zero', () => {
+    expect(helpedParts(4, 0)).toBe('4 campers')
+    expect(helpedParts(3, 3)).toBe('3 families')
+    expect(helpedParts(0, 0)).toBe('')
+  })
+  it('a funder key reads money, then the parts; a funder with nobody helped shows money alone', () => {
+    const base = {
+      source_key: 'f',
+      name: 'Funder',
+      who_paid: 'another funder',
+      incentive: false,
+      group: 'camp_quest',
+      group_label: 'Camp & Quest',
+      amount: 1500,
+      awards: 2,
+    } as const
+    const both = developmentSegments([{ ...base, funder_campers: 2, funder_families: 1 }], null)
+    expect(at(both.funders, 0).figure).toBe('$1,500 · 1 camper · 1 family')
+    expect(at(both.funders, 0).title).toBe('Funder: $1,500 · 1 camper · 1 family helped')
+    const none = developmentSegments([{ ...base, funder_campers: 0, funder_families: 0 }], null)
+    expect(at(none.funders, 0).figure).toBe('$1,500')
+  })
+  it('the folded key splits like the rest', () => {
+    const f = (n: number) => ({
+      source_key: `f${String(n)}`,
+      name: `F${String(n)}`,
+      who_paid: 'another funder' as const,
+      incentive: false,
+      group: 'camp_quest',
+      group_label: 'Camp & Quest',
+      amount: 100,
+      awards: 1,
+    })
+    const { funders } = developmentSegments([f(1), f(2)], {
+      names: ['F1', 'F2'],
+      campers: 5,
+      families: 2,
+    })
+    expect(at(funders, 0).figure).toBe('$200 · 3 campers · 2 families')
   })
 })
 
