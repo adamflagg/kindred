@@ -252,8 +252,8 @@ export function DevelopmentHero({
       description={`${money(given)} given so far in ${String(view.year)} · live · no family is named on this page`}
       figureFirst
       figure={helped === null ? '—' : String(helped)}
+      figureUnit="helped"
       figureLabel={[
-        'helped',
         ...(helped === null ? [] : [helpedParts(helped, families)].filter(Boolean)),
         `${String(pct)}% of the money from outside funders`,
       ].join(' · ')}
