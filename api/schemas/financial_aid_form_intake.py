@@ -250,6 +250,11 @@ class FormIntakeRowOut(BaseModel):
     # that filed for another bucket reads "no aid form for <program>". Left out of the JSON when empty, so a 2026 row
     # serializes exactly as before.
     registration_only_programs: list[str] = Field(default_factory=list, exclude_if=lambda v: not v)
+    # From 2027, "Not on the form" per bucket (owner 2026-12-09, "each child needs their own form"): the buckets
+    # (program keys) the row is enrolled in that no aid form of its own covers. Summer and B*Mitzvah by the camper's own
+    # row, Family Camp by the household (a household row's only bucket), adult weekends by the adult's own adult aid
+    # form. Left out of the JSON when empty, so a 2026 row serializes exactly as before.
+    not_on_form_programs: list[str] = Field(default_factory=list, exclude_if=lambda v: not v)
     answers: list[FormAnswerOut] = Field(default_factory=list)
     registration_ask: RegistrationAskOut | None = None
     enrolled_session_cm_ids: list[int] = Field(default_factory=list)

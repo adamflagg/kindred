@@ -6,6 +6,7 @@
  */
 import { formatMoney } from '../kit/money'
 import { aidCellShortName } from '../kit/sessionShort'
+import { programLabel } from '../requests/programLabel'
 import type { RegStatus } from '../kit/regStatus'
 import { regStatusOf } from '../kit/regStatus'
 import type { BecameOut, FormIntakeRowOut, FormResponseOut } from './intakeTypes'
@@ -27,34 +28,51 @@ export interface OnFormLine {
   readonly muted: boolean
 }
 
-/** What the family's aid form asks for this row, one line per answer: "Session 2 · $3,000", "Not on the form". */
-export function onFormLines(row: FormIntakeRowOut, names: SessionIndex): OnFormLine[] {
+/**
+ * What the row's own aid form asks for, one line per answer: "Session 2 · $3,000". Per-camper filing (owner 2026-12-09,
+ * "each child needs their own form"): "Not on the form" says, per kind of program, that no form of the row's own covers
+ * it (a sibling's never does), and a registration-ask-only row keeps the amount entered at registration as its signal,
+ * whatever else the household filed.
+ */
+export function onFormLines(
+  row: FormIntakeRowOut,
+  names: SessionIndex,
+  programs: Readonly<Record<string, string>> = {}
+): OnFormLine[] {
   const answers = row.answers ?? []
-  if (answers.length > 0)
-    return answers.map((a) => {
-      const named = a.named_session_cm_id ?? 0
-      const session = names.get(named)
-      // The adult aid form's weekend in its cell form, no subtitle ("Family Camp 4"), as adult aid form mock v2 drew it.
-      const what =
-        a.form_source === 'google_form' && session !== undefined
-          ? aidCellShortName(session.name, session.session_type)
-          : named > 0
-            ? shortName(named, names)
-            : a.option_text
-      return { text: `${what} · ${formatMoney(a.ask)}`, muted: false }
-    })
-  if (row.filed) return [{ text: 'Not on the form', muted: true }]
   const reg = row.registration_ask ?? null
-  // A registration-only row (the follow-up list) keeps what the family entered: nothing else on the row says it.
-  return reg === null
-    ? [{ text: 'No aid form', muted: true }]
-    : [
-        { text: 'No aid form', muted: true },
-        {
-          text: `${formatMoney(reg.amount)} entered at registration${reg.on ? ` (${campDayOf(reg.on)})` : ''}`,
-          muted: true,
-        },
-      ]
+  const entered: OnFormLine[] =
+    reg === null
+      ? []
+      : [
+          {
+            text: `${formatMoney(reg.amount)} entered at registration${reg.on ? ` (${campDayOf(reg.on)})` : ''}`,
+            muted: true,
+          },
+        ]
+  // A household that filed nothing: the follow-up list keeps what the family entered, as nothing else on the row says it.
+  if (answers.length === 0 && !row.filed) return [{ text: 'No aid form', muted: true }, ...entered]
+  const out: OnFormLine[] = answers.map((a) => {
+    const named = a.named_session_cm_id ?? 0
+    const session = names.get(named)
+    // The adult aid form's weekend in its cell form, no subtitle ("Family Camp 4"), as adult aid form mock v2 drew it.
+    const what =
+      a.form_source === 'google_form' && session !== undefined
+        ? aidCellShortName(session.name, session.session_type)
+        : named > 0
+          ? shortName(named, names)
+          : a.option_text
+    return { text: `${what} · ${formatMoney(a.ask)}`, muted: false }
+  })
+  const missing = row.not_on_form_programs ?? []
+  if (answers.length === 0) out.push({ text: 'Not on the form', muted: true })
+  else if (missing.length > 0)
+    out.push({
+      text: `Not on the form: ${andList(missing.map((k) => programLabel(programs, k)))}`,
+      muted: true,
+    })
+  if (row.registration_only) out.push(...entered)
+  return out
 }
 
 // ── Sessions ─────────────────────────────────────────────────────────────────────────────────────

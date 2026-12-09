@@ -426,7 +426,9 @@ describe('registration ask only, per kind of program (IN-BUCKETS)', () => {
     const why = whyWords(filedElsewhere, names, words)
     expect(why?.short).toBe('No aid form for Adult weekends: asked $2,500 when registering')
     expect(why?.long).toBe(
-      "No aid form for Adult weekends. They asked $2,500 for financial assistance when registering (Nov 12), but the household's aid form doesn't cover Adult weekends, so the dashboard made no request."
+      // Per-camper filing (owner 2026-12-09): a sibling's form covers nothing for this camper, so the words never
+      // say the household's form is what's missing.
+      'No aid form for Adult weekends. They asked $2,500 for financial assistance when registering (Nov 12), but they have no aid form of their own for Adult weekends, so the dashboard made no request.'
     )
     expect(askedTitle(filedElsewhere, names, words)).toBe(
       'No aid form for Adult weekends. The registration form\'s "financial assistance" ask: $2,500, answered Nov 12.'

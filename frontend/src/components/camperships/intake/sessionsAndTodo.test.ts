@@ -50,6 +50,7 @@ const SESSIONS: IntakeSessionOut[] = [
 ]
 const names = sessionIndex(SESSIONS)
 const programs = { summer: 'At Camp', family_camp: 'Family Camp' }
+const PROGRAMS = { ...programs, bmitzvah: 'B*Mitzvah' }
 
 const ruleMade = (over: Parameters<typeof became>[0]) =>
   became({
@@ -201,6 +202,50 @@ describe('On the aid form (B3)', () => {
     expect(onFormLines(intakeRow({ key: '7:71', filed: false }), names)).toEqual([
       { text: 'No aid form', muted: true },
     ])
+  })
+
+  // Per-camper filing (owner 2026-12-09: "each child needs their own form"). A sibling's form is not this camper's:
+  // their amount is a signal on Registration ask only, shown the same way whatever else the household filed.
+  it("a registration-only camper on a sibling's form keeps the amount entered at registration", () => {
+    const noah = intakeRow({
+      key: '1:12',
+      filed: true,
+      registration_only: true,
+      registration_only_programs: ['summer', 'family_camp'],
+      not_on_form_programs: ['summer'],
+      registration_ask: { amount: 1500, on: '2027-11-12' },
+    })
+    expect(onFormLines(noah, names, PROGRAMS)).toEqual([
+      { text: 'Not on the form', muted: true },
+      { text: '$1,500 entered at registration (Nov 12)', muted: true },
+    ])
+  })
+
+  it('says "Not on the form" per kind of program beside the answers the camper has', () => {
+    const emma = intakeRow({
+      key: '1:11',
+      answers: EMMA.answers ?? [],
+      not_on_form_programs: ['bmitzvah'],
+    })
+    expect(onFormLines(emma, names, PROGRAMS)).toEqual([
+      { text: 'Session 2 · $3,000', muted: false },
+      { text: 'Not on the form: B*Mitzvah', muted: true },
+    ])
+    const asked = intakeRow({
+      key: '1:11',
+      answers: EMMA.answers ?? [],
+      not_on_form_programs: ['bmitzvah'],
+      registration_only: true,
+      registration_only_programs: ['bmitzvah'],
+      registration_ask: { amount: 500, on: null },
+    })
+    expect(onFormLines(asked, names, PROGRAMS).map((l) => l.text)).toEqual([
+      'Session 2 · $3,000',
+      'Not on the form: B*Mitzvah',
+      '$500 entered at registration',
+    ])
+    // A row whose own form covers every kind it is in says only its answers.
+    expect(onFormLines(EMMA, names, PROGRAMS).map((l) => l.text)).toEqual(['Session 2 · $3,000'])
   })
 
   it("names an adult aid form's weekend in its cell form, as before", () => {

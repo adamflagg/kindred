@@ -272,7 +272,9 @@ export function whyWords(
       if (kinds !== null)
         return {
           short: `No aid form for ${kinds}: asked ${amount} when registering`,
-          long: `No aid form for ${kinds}. They asked ${amount} for financial assistance when registering${reg ? regDate(reg) : ''}, but the household's aid form doesn't cover ${kinds}, so the dashboard made no request.`,
+          // Per camper (owner 2026-12-09): a sibling's form covers nothing for them, so the household's form is not
+          // what's missing.
+          long: `No aid form for ${kinds}. They asked ${amount} for financial assistance when registering${reg ? regDate(reg) : ''}, but they have no aid form of their own for ${kinds}, so the dashboard made no request.`,
         }
       return {
         short: `No aid form: asked ${amount} when registering`,

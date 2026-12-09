@@ -145,9 +145,10 @@ from api.services.financial_aid_registration_ask import (
     AskFact,
     AskHistoryRow,
     AttendeeDates,
+    Filings,
     RegistrationAskResult,
     ask_changes,
-    filed_programs,
+    filings,
     parse_instant,
     registration_ask_additions,
 )
@@ -317,7 +318,8 @@ class _Explainer:
         self.families: dict[int, frozenset[int]] = {}
         # IN-BUCKETS (2027 on): each bucket judged on its own facts. Set before _homes reads _named_subjects.
         self.by_bucket = season.year >= IN_BUCKETS_FIRST_SEASON
-        self.filed_buckets: dict[int, frozenset[str]] = filed_programs(season.fa_rows) if self.by_bucket else {}
+        # Per camper (owner 2026-12-09): summer and B*Mitzvah by the camper's own row, Family Camp by the household.
+        self.filings: Filings = filings(season.fa_rows) if self.by_bucket else Filings()
         # IN-FORM-ONLY (PR 2): a matched, live adult aid form response IS the aid form for its bucket, for its person.
         self.form_linked = list(linked_by_key(season.form_responses).values())
         self.form_filed: dict[int, frozenset[str]] = form_filed_programs(season.form_responses)
@@ -533,14 +535,36 @@ class _Explainer:
             out.add(PROGRAM_ADULT_WEEKEND)
         return out
 
+    def filed_for(self, subject: Subject) -> frozenset[str]:
+        """The buckets an aid form of the row's OWN files (IN-BUCKETS; per camper, owner 2026-12-09: "each child needs
+        their own form"): a camper's own summer and B*Mitzvah answers, their household's Family Camp filing and their
+        own linked adult aid form; a household row (person 0), the household's Family Camp filing. A sibling's answer
+        files nothing for them."""
+        household, person = subject
+        filed = self.filings.programs(household, person)
+        return (filed | self.form_filed.get(person, frozenset())) if person else filed
+
     def unfiled_buckets(self, subject: Subject) -> list[str]:
-        """The ask's buckets the household filed no aid form for, in bucket order: registration ask only there."""
+        """The ask's buckets no aid form of the person's own covers (filed_for), in bucket order: registration ask only
+        there."""
         household, person = subject
         if not person or household <= 0:
             return []
-        filed = self.filed_buckets.get(household, frozenset()) | self.form_filed.get(person, frozenset())
+        filed = self.filed_for(subject)
         asked = self.ask_buckets(subject)
         return [b for b in _BUCKET_ORDER if b in asked and b not in filed]
+
+    def not_on_form(self, subject: Subject, enrolled: Sequence[int]) -> list[str]:
+        """ "Not on the form", per bucket (owner 2026-12-09): the kinds of program the row is enrolled in that no aid form
+        of its own covers (filed_for), in bucket order. A camper's Family Camp weekend is the family row's, as gaps
+        reads it, so a camper row never lists Family Camp and a household row lists only it."""
+        filed = self.filed_for(subject)
+        kinds = {
+            program
+            for sid in enrolled
+            if (program := self.program(sid)) is not None and (program == PROGRAM_FAMILY_CAMP) == (subject[1] == 0)
+        }
+        return [b for b in _BUCKET_ORDER if b in kinds and b not in filed]
 
     def interest_only(self, subject: Subject) -> bool:
         household, person = subject
@@ -799,8 +823,11 @@ class _Explainer:
         # A household that filed nothing at all keeps today's reading of an ask with no bucket: registration ask only.
         nowhere = asked and not buckets and not filed
         registration_only = asked and (bool(unfiled) or nowhere)
-        # An enrolment in a registration-ask-only bucket needs no look, as a registration-only family's never did.
-        look_gaps = [] if nowhere else [g for g in gaps if g.program_key not in unfiled]
+        # Only an enrolment in a bucket the row's OWN aid form covers needs a look (owner 2026-12-09: "each child needs
+        # their own form"): in any other its registration amount is only a signal, on Registration ask only, as a
+        # registration-only family's never needed one. Add a Request… still offers every gap.
+        own = self.filed_for(subject)
+        look_gaps = [g for g in gaps if g.program_key in own]
         why: WhyNot | None = None
         detail: WhyNotDetail | None = None
         if household <= 0:
@@ -845,8 +872,9 @@ class _Explainer:
             unfiled, registration_only, why, detail, look_gaps = self._judged_by_bucket(
                 subject, filed, answers, became, live, gaps
             )
+            not_on_form = self.not_on_form(subject, enrolled)
         else:
-            unfiled, look_gaps = [], gaps
+            unfiled, look_gaps, not_on_form = [], gaps, []
             registration_only, why, detail = self._judged_by_household(
                 subject, filed, answers, registration, enrolled, became, live, gaps
             )
@@ -901,6 +929,7 @@ class _Explainer:
             filed=filed,
             registration_only=registration_only,
             registration_only_programs=unfiled,
+            not_on_form_programs=not_on_form,
             answers=answers,
             registration_ask=registration,
             enrolled_session_cm_ids=enrolled,

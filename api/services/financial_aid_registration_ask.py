@@ -2,13 +2,14 @@
 
 CampMinder keeps one "financial assistance" ask per camper per season (CA-FinancialAssistanceAmount), typed on the
 registration form, with no session on it. PR 4a keeps our own dated copy of every value it held
-(aid_registration_ask_history). This module ties each captured ask to the registration it was typed at, by date, and
-for a camper whose household filed the season's aid form for that session's bucket (IN-BUCKETS), makes the request
-the family asked for there: a TWR or a summer session for a sibling the form did not name beside a summer filing (a
-summer answer reaches TWR only when it names it: financial_aid_session_resolver), a B*Mitzvah beside a B*Mitzvah
-filing, a second Family Camp session's family request beside a Family Camp filing. Pure: intake's build reads the
-inputs, calls `registration_ask_additions`, and writes what it returns in its own one operation; Form intake calls it
-to explain why a session got no request.
+(aid_registration_ask_history). This module ties each captured ask to the registration it was typed at, by date, and,
+in a bucket the season's aid form FILED FOR THAT CAMPER (IN-BUCKETS; per camper, owner 2026-12-09), makes the request
+the family asked for there: a TWR or another summer session beside the camper's OWN summer answer (a summer answer
+reaches TWR only when it names it: financial_aid_session_resolver), a B*Mitzvah beside their own B*Mitzvah answer, a
+second Family Camp session's family request beside the household's Family Camp filing. A sibling's form files nothing
+for a camper ("each child needs their own form, basically"): the amount alone stays a signal (IN-FORM-ONLY). Pure:
+intake's build reads the inputs, calls `registration_ask_additions`, and writes what it returns in its own one
+operation; Form intake calls it to explain why a session got no request.
 
 THE MATCH (design §3, reworked by OD-19, owner rulings 2026-12-08). The camper ask is ONE field on the registration
 form shared by summer, B*Mitzvah and Family Camp ("that one 'summer/fc' form that is shared"); the adult-weekend ask
@@ -16,12 +17,15 @@ form shared by summer, B*Mitzvah and Family Camp ("that one 'summer/fc' form tha
 enrolled, they can't fill out the actual aid form, only the indicator they may ask for aid"). An AG or embedded
 session and the main session it sits under (`parent_cm_id`) count as one registration. Then, per camper:
   - ALWAYS AMBIGUOUS (ruling 1 = b, "still conservative on the criteria guessing"): two or more of their enrolled
-    registrations in those buckets that nothing CLEARLY holds (`_clear_holds`: a spec resolved to it this run, an
-    active request on it, a live addition on it; for Family Camp, the FAMILY's own) make every ask of theirs ambiguous
-    for every one of them, whatever the dates. Any doubt about a hold counts the registration open: the guess always
-    falls toward ambiguous, never toward a request.
+    registrations in FILED buckets (filed for the camper, or for Family Camp the household: `Filings`) that nothing
+    CLEARLY holds (`_clear_holds`: a spec resolved to it this run, an active request on it, a live addition on it; for
+    Family Camp, the FAMILY's own) make every ask of theirs ambiguous for every one of them, whatever the dates. A
+    registration in a bucket nobody filed for them is never a target, so it does not count here (owner 2026-12-09):
+    Noah's unfiled Family Camp 3 does not make his summer ask unclear. Any doubt about a hold counts the registration
+    open: the guess always falls toward ambiguous, never toward a request.
   - otherwise each history row H with an ask above $0 and a time that parses is matched by date over ALL their
-    enrolled registrations in those buckets, held or not: S(H) is those whose registration day (`effective_date`) is
+    enrolled registrations in those buckets, held or not, filed or not (an ask typed the day of an unfiled registration
+    may have been for it, so which one it was for is still a guess): S(H) is those whose registration day (`effective_date`) is
     within one day of H's UTC date, or whose status date (`enrollment_date`) is within 24 hours of H. One registration:
     H is ATTRIBUTED to it (of several rows, the latest wins). Two or more: H is AMBIGUOUS for every one. None: H belongs
     to no registration of those kinds.
@@ -34,9 +38,11 @@ be ONE amount (never summed, never the largest), else it is ambiguous with `asks
 
 THE FIRING RULE (design §4.1). A camper's enrollment gets one addition when all hold:
   1. year >= REGISTRATION_ASK_RULE_FIRST_SEASON (2027);
-  2. the household filed this season's aid form FOR THE SESSION'S BUCKET (IN-BUCKETS; IB-1): some form row in it
-     answers the summer question for a summer session, the B*Mitzvah question for a B*Mitzvah. A Family Camp or
-     B*Mitzvah filing alone makes no summer request, and a summer filing makes no B*Mitzvah one;
+  2. this season's aid form is filed FOR THE SESSION'S BUCKET (IN-BUCKETS; IB-1), for THIS camper (owner 2026-12-09):
+     the camper's own form row answers the summer question for a summer session, the B*Mitzvah question for a
+     B*Mitzvah; for Family Camp, some row of the household answers the Family Camp question (the family's request). A
+     sibling's answer files nothing for them, a Family Camp or B*Mitzvah filing alone makes no summer request, and a
+     summer filing makes no B*Mitzvah one;
   3. the enrollment is status 2, in a session the summer program can name (TWR's `teen` included), a B*Mitzvah or a
      Family Camp; never Hebrew school, school or other;
   4. the session is not HELD for the camper (below); a Family Camp session is not held by any family request of the
@@ -197,24 +203,42 @@ def target_program(session: SessionRow | None) -> str | None:
     return program if program in _TARGET_BUCKETS else None
 
 
-def filed_programs(fa_rows: Iterable[FaRow]) -> dict[int, frozenset[str]]:
-    """Per household, the buckets its aid form was filed for this season (IN-BUCKETS, owner 2026-10-28): summer when
-    some row answers the summer question, B*Mitzvah the B*Mitzvah one, Family Camp the Family Camp one. CampMinder's
-    aid form covers no adult weekend, so that bucket is never filed here; the adult aid Google Form files per PERSON
+@dataclass(frozen=True)
+class Filings:
+    """Who filed this season's CampMinder aid form for which bucket (IN-BUCKETS, owner 2026-10-28), per the owner's
+    2026-12-09 ruling ("each child needs their own form, basically ... summer and tbm be per camper, not family"):
+    summer and B*Mitzvah per CAMPER, keyed (household, person), when that camper's OWN row answers the question;
+    Family Camp per HOUSEHOLD, when any of its rows answers it (a Family Camp request is the family's). CampMinder's
+    aid form covers no adult weekend; the adult aid Google Form files per PERSON
     (financial_aid_google_form.form_filed_programs), and Form intake adds it. The rule only runs from
     REGISTRATION_ASK_RULE_FIRST_SEASON (2027), so it needs no gate of its own for IB-2."""
-    found: dict[int, set[str]] = defaultdict(set)
+
+    camper: Mapping[tuple[int, int], frozenset[str]] = field(default_factory=dict)
+    family: frozenset[int] = frozenset()
+
+    def programs(self, household: int, person: int) -> frozenset[str]:
+        """The buckets filed for this subject: a camper's own summer / B*Mitzvah answers and their household's Family
+        Camp filing; a household row (person 0) has only Family Camp."""
+        own = self.camper.get((household, person), frozenset()) if person > 0 else frozenset()
+        return (own | {PROGRAM_FAMILY_CAMP}) if household in self.family else own
+
+    def filed(self, household: int, person: int, program: str | None) -> bool:
+        return program is not None and program in self.programs(household, person)
+
+
+def filings(fa_rows: Iterable[FaRow]) -> Filings:
+    """The season's filings (Filings) from the FA mirror. A row with no household files nothing."""
+    camper: dict[tuple[int, int], set[str]] = defaultdict(set)
+    family: set[int] = set()
     for r in fa_rows:
         if r.household_cm_id <= 0:
             continue
-        for program, answer in (
-            (PROGRAM_SUMMER, r.summer_program),
-            (PROGRAM_BMITZVAH, r.tbm_program),
-            (PROGRAM_FAMILY_CAMP, r.fc_program),
-        ):
-            if answer.strip():
-                found[r.household_cm_id].add(program)
-    return {household: frozenset(programs) for household, programs in found.items()}
+        for program, answer in ((PROGRAM_SUMMER, r.summer_program), (PROGRAM_BMITZVAH, r.tbm_program)):
+            if answer.strip() and r.person_cm_id > 0:
+                camper[(r.household_cm_id, r.person_cm_id)].add(program)
+        if r.fc_program.strip():
+            family.add(r.household_cm_id)
+    return Filings({key: frozenset(programs) for key, programs in camper.items()}, frozenset(family))
 
 
 def _request_candidates(request: RequestRecord) -> list[int]:
@@ -363,7 +387,7 @@ def registration_ask_additions(
         return RegistrationAskResult()
     run_specs = list(specs) if specs is not None else None
     by_id = {s.cm_id: s for s in sessions}
-    filed = filed_programs(fa_rows)
+    filed = filings(fa_rows)
     held = held_sessions(run_specs or (), requests)
     blocked = _family_blocked(run_specs or (), requests)
     clear_camper, clear_family = _clear_holds(run_specs, requests, additions)
@@ -404,10 +428,12 @@ def registration_ask_additions(
             )
             for sid, family in ((sid, programs[sid] == PROGRAM_FAMILY_CAMP) for sid in home)
         }
+        # Per camper (owner 2026-12-09): summer and B*Mitzvah by the camper's own form row, Family Camp by the household.
+        filed_here = {sid: filed.filed(home[sid], person, programs[sid]) for sid in home}
         targets = {
             sid: (home[sid], program)
             for sid, program in programs.items()
-            if program in _TARGET_BUCKETS and program in filed.get(home[sid], frozenset()) and not closed[sid]
+            if program in _TARGET_BUCKETS and filed_here[sid] and not closed[sid]
         }
         if not targets:
             continue
@@ -417,7 +443,10 @@ def registration_ask_additions(
         # Sessions of a registration an ask was tied to (one registration is one request), or that is clearly held:
         # no "unattributed" gap on them.
         covered: set[int] = set()
-        open_units = [unit for unit in units.values() if not any(clear[sid] for sid in unit)]
+        # Only registrations in filed buckets count as open (owner 2026-12-09): an unfiled one is never a target.
+        open_units = [
+            unit for unit in units.values() if not any(clear[sid] for sid in unit) and any(filed_here[s] for s in unit)
+        ]
         if len(open_units) > 1:
             # OD-19 ruling 1 (b): two or more enrolled registrations no request clearly holds share one ask field, so
             # the ask cannot be split between them, whatever its dates.
