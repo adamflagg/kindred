@@ -230,6 +230,17 @@ func Money(v float64) string {
 // maxCount is financial_aid_applications.num_children's own maximum.
 const maxCount = 50
 
+// MaxCount is maxCount for the CampMinder mirror (sync), which reads the same dependents count and
+// applies the same out-of-range rule to it; num_programs keeps its own, lower limit there.
+const MaxCount = maxCount
+
+// NoteCountOutOfRange is the note for a typed count past its field's limit.
+const NoteCountOutOfRange = "out of range: not read"
+
+// CountInRange is ParseCount's range rule, for a count a caller has already parsed: within
+// [0, limit]. Past it the answer is a typo, so the caller reads it as unknown (0) with a note.
+func CountInRange(n float64, limit int) bool { return n >= 0 && n <= float64(limit) }
+
 var (
 	countWords = map[string]int{
 		"zero": 0, "none": 0, "no": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6,
@@ -253,7 +264,7 @@ func ParseCount(typed string) (value int, known bool, note string) {
 		return n, true, ""
 	}
 	n, err := strconv.Atoi(m[1])
-	if err != nil || n < 0 || n > maxCount {
+	if err != nil || !CountInRange(float64(n), maxCount) {
 		return 0, false, NoteNotNumber
 	}
 	return n, true, ""
