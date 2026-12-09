@@ -119,6 +119,22 @@ describe('HoldBanners (§6.3 item 3)', () => {
       expect(screen.getByRole('button', { name: 'fix' }).parentElement).toHaveClass('shrink-[100]')
     })
 
+    // Owner on #3460 (12-08): the words sit centred in the middle column; the names stay at the left
+    // and the actions at the right, as they were.
+    it('centres the words between the names and the actions', () => {
+      const awaiting: ApiAidGridRow['holds'][number] = {
+        code: 'awaiting_approved_rules',
+        severity: 'hold',
+        message: 'Clears when finance approves',
+      }
+      render(
+        <HoldBanners page={two(awaiting)} actions={() => <button type="button">fix</button>} />
+      )
+      expect(screen.getByText('Clears when finance approves')).toHaveClass('text-center')
+      // The actions keep their place at the right.
+      expect(screen.getByRole('button', { name: 'fix' }).parentElement).toHaveClass('ml-auto')
+    })
+
     it('draws one banner naming both campers, with its actions once', () => {
       const awaiting: ApiAidGridRow['holds'][number] = {
         code: 'awaiting_approved_rules',

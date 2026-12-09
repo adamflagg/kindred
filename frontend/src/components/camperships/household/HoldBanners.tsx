@@ -89,8 +89,9 @@ export function HoldBanners({
             <b className="shrink-[100]">{stackableNames([...new Set(requests.map(camperOf))])}</b>
             {/* The words take their natural width and wrap inside what is left, so the fix stays at the
                 right. Where the line wraps, the words take only the room left, never under 16rem: the actions
-                drop to a line of their own first. */}
-            <span className="min-w-64 flex-1 lg:flex-auto lg:group-has-[form]:flex-1">
+                drop to a line of their own first. They sit centred between the names (at the left) and
+                the actions (at the right), owner on #3460. */}
+            <span className="min-w-64 flex-1 text-center lg:flex-auto lg:group-has-[form]:flex-1">
               {forms !== null ? (
                 (detail ?? formsMessages(requests))
               ) : (
