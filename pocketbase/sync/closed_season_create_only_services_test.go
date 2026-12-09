@@ -1099,8 +1099,8 @@ func TestStaffSkillsClosedSeasonCreatesButNeverUpdates(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 // lodgingCreateOnlyFixture is a family weekend season after a first (open) run placed household
-// 9001 in Ridge A. CampMinder now says Ridge B for it (a stored placement that differs), and
-// household 9002, which has no placement yet, says Ridge A (a missing one).
+// 9001 in the first unit. CampMinder now names the second unit for it (a stored placement that
+// differs), and household 9002, which has no placement yet, names the first unit (a missing one).
 func lodgingCreateOnlyFixture(t *testing.T) (app core.App, ridgeA string) {
 	t.Helper()
 	app = newSyncTestApp(t)
@@ -1151,7 +1151,7 @@ func runLodgingCreateOnly(t *testing.T, app core.App, mode createOnlyMode) *Lodg
 }
 
 // TestLodgingAssignmentsClosedSeasonCreatesButNeverUpdates: a closed season's run leaves household
-// 9001's placement in Ridge A, with no move written to history, and counts it; household 9002's
+// 9001's placement in the first unit, with no move written to history, and counts it; household 9002's
 // missing placement is created, its history row too. Its dry run reports the same two counts,
 // writes nothing, and plans only the placement it would write. The open season's run moves 9001.
 func TestLodgingAssignmentsClosedSeasonCreatesButNeverUpdates(t *testing.T) {
