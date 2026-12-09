@@ -13,8 +13,8 @@ import { ORIGIN_WORDS } from './words'
 describe('OriginMark', () => {
   it.each([
     ['added', 'added', PILL.line],
-    ['reg_ask', 'reg. ask', PILL.line],
-    ['reg_ask_review', 'reg. ask · review', PILL.amber],
+    ['reg_ask', 'from registration', PILL.line],
+    ['reg_ask_review', 'from registration · review', PILL.amber],
   ] as const)('%s reads "%s" on the StatusPill tone it is given', (origin, words, tone) => {
     render(<OriginMark origin={origin} title="Why it is here" />)
     const pill = screen.getByText(words)
@@ -27,8 +27,8 @@ describe('OriginMark', () => {
   it('has the words a CSV or a sentence reuses, in sentence case', () => {
     expect(ORIGIN_WORDS).toEqual({
       added: 'added',
-      reg_ask: 'reg. ask',
-      reg_ask_review: 'reg. ask · review',
+      reg_ask: 'from registration',
+      reg_ask_review: 'from registration · review',
     })
   })
 })

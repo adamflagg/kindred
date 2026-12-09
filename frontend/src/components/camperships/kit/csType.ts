@@ -194,6 +194,31 @@ export const CS_BTN2 = `${BTN_SHAPE} bg-card border-border text-foreground shado
  */
 export const CS_ROW_BTN =
   'border-border bg-card text-forest-700 hover:bg-muted dark:text-forest-300 box-border inline-flex h-5 flex-none cursor-pointer items-center rounded-[7px] border px-2 text-xs leading-4 font-semibold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-45'
+/**
+ * B4 (design-language rule 29; owner 2026-12-08): a row's MAIN action, the fix itself, as the forest row button. The
+ * same 20px box as `CS_ROW_BTN`, filled, so the one thing to do on the row is the first thing seen.
+ */
+export const CS_ROW_BTN_MAIN =
+  'border-forest-700 bg-forest-700 text-white hover:bg-forest-800 hover:border-forest-800 dark:bg-forest-500 dark:border-forest-500 box-border inline-flex h-5 flex-none cursor-pointer items-center rounded-[7px] border px-2 text-xs leading-4 font-semibold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-45'
+/** Rule 29: Mark Reviewed under the main action, small and grey: "I looked, and nothing needs changing". */
+export const CS_ROW_BTN_QUIET =
+  'border-border bg-card text-muted-foreground hover:bg-muted box-border inline-flex h-[18px] flex-none cursor-pointer items-center rounded-[6px] border px-1.5 text-[11px] leading-[14px] font-medium whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-45'
+/** Rule 29: the session tag before a stacked main action ("S3 Cancel Request…"), so two fixes on one row say which is which. */
+export const CS_ROW_ACTION_TAG =
+  'inline-block min-w-[34px] text-[11.5px] font-bold text-muted-foreground'
+
+/**
+ * A session line's words as a button (B4, design-language rule 30; owner 2026-12-08 "the session requests should be
+ * clickable?"): underlined words and a trailing › say "click it" at rest, with no hover. A plain chip opens the request.
+ */
+export const SESSION_CHIP =
+  'inline-flex cursor-pointer items-baseline rounded-[6px] px-1 -mx-1 text-left underline decoration-1 underline-offset-[3px] decoration-[color-mix(in_oklab,currentColor_40%,transparent)] hover:decoration-current'
+/** Rule 30: the tint of a chip whose session is where the fix is: forest (a request to check), amber (none), stone (cancelled). */
+export const SESSION_CHIP_FIX: Readonly<Record<'ok' | 'amber' | 'stone', string>> = {
+  ok: 'bg-forest-50 ring-1 ring-inset ring-forest-200 dark:bg-forest-900/30 dark:ring-forest-800',
+  amber: 'bg-amber-50 ring-1 ring-inset ring-amber-200 dark:bg-amber-900/20 dark:ring-amber-800',
+  stone: 'bg-stone-100 ring-1 ring-inset ring-stone-300 dark:bg-stone-800 dark:ring-stone-700',
+}
 /** Download CSV and Copy: the secondary button, the same on every page, always last on its row. */
 export const CS_BTN_CSV = CS_BTN2
 /** @deprecated The 38px tool button; Download CSV is the small one now. */

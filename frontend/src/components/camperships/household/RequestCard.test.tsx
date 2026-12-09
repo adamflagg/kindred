@@ -796,7 +796,7 @@ describe('a C1 round on the decision panel', () => {
           addition: { ...added, origin: 'registration_ask', added_reason: '', reviewed: false },
         })
       )
-      expect(screen.getByText('reg. ask · review')).toBeInTheDocument()
+      expect(screen.getByText('from registration · review')).toBeInTheDocument()
       expect(screen.queryByTestId('added-by')).toBeNull()
     })
 
