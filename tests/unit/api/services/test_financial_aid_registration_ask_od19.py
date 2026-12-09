@@ -704,6 +704,20 @@ def test_a_later_ask_typed_at_another_registration_is_not_a_change_to_this_reque
     assert RULE_ADD.id in ask_changes([RULE_ADD], history, [TWR_ROW])
 
 
+def test_an_ask_typed_at_a_new_registration_the_day_this_one_was_cancelled_is_not_a_change_to_it() -> None:
+    """B3's dropped-session shape (preview, 2026-12-08): the camper cancels Taste 1 and registers for Quest the same
+    day, typing $1,800 there. The cancellation's status date is not a registration where an ask is typed, so the $1,800
+    belongs to Quest and says nothing about the Taste 1 request."""
+    taste = replace(RULE_ADD, session_cm_id=TASTE_1, ask=1500.0)
+    history = [
+        AskHistoryRow(EMMA, 1500.0, "2027-01-10T19:00:00.000+00:00", "2027-01-11 04:00:00.000Z"),
+        AskHistoryRow(EMMA, 1800.0, "2027-03-02T19:05:00.000+00:00", "2027-03-03 04:00:00.000Z"),
+    ]
+    cancelled = AttendeeDates(EMMA, JOHNSON, TASTE_1, 32, "2027-01-10 00:00:00.000Z", "2027-03-02 19:00:00.000Z")
+    attendees = [cancelled, dated(EMMA, QUEST, day="2027-03-02")]
+    assert ask_changes([taste], history, attendees) == {}
+
+
 def test_the_same_amount_saved_again_keeps_the_first_change_and_its_review() -> None:
     history = [
         AskHistoryRow(EMMA, 290.0, "2027-09-30T21:00:00.000+00:00", "2027-10-01 04:00:00.000Z"),

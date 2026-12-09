@@ -68,7 +68,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Final
 
@@ -598,8 +598,13 @@ def _camper_change(
     own = [r for r in registrations if r.session_cm_id == addition.session_cm_id]
     others = [r for r in registrations if r.session_cm_id != addition.session_cm_id]
 
+    def typed_at(found: _Ask, r: AttendeeDates) -> bool:
+        # A registration's status date is where an ask could be typed only while it is enrolled (ruling 2): the day a
+        # camper cancelled one session and signed up for another, the ask belongs to the new one (B3's dropped session).
+        return _matches(found.at, r) if r.status_id == ENROLLED else _matches(found.at, replace(r, enrollment_date=""))
+
     def elsewhere(found: _Ask) -> bool:
-        return any(_matches(found.at, r) for r in others) and not any(_matches(found.at, r) for r in own)
+        return any(typed_at(found, r) for r in others) and not any(typed_at(found, r) for r in own)
 
     mine = sorted((a for a in asks if not elsewhere(a)), key=lambda a: a.rank)
     if not mine or round(mine[-1].amount, 2) == frozen:
