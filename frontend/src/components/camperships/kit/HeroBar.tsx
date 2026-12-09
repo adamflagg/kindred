@@ -62,7 +62,7 @@ export interface HeroSegment {
   readonly title?: string
   /** The door. */
   readonly href?: string
-  /** Text ink for the words inside the segment, e.g. a delta token on Analytics › Today's shortfall. */
+  /** Text ink for the words inside the segment, e.g. a delta token. */
   readonly ink?: string
 }
 

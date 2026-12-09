@@ -261,13 +261,14 @@ function Hero({
             </button>
           )
         })}
-        {behind > 0 && (
+        {/* Ruling 9: on the priority date the change waits, so its words do too (as Other statuses' do) */}
+        {behind > 0 && !pending && (
           <span className="text-foreground whitespace-nowrap">
             Short of {point}{' '}
             <b className={`tabular-nums ${DELTA_INK.bad}`}>▼ {formatCount(behind)}</b>
           </span>
         )}
-        {priorEnrolled != null && (
+        {priorEnrolled != null && !pending && (
           <span className="text-muted-foreground whitespace-nowrap">
             {String(priorYear)} same day:{' '}
             <b className="text-foreground tabular-nums">{formatCount(priorEnrolled)}</b>

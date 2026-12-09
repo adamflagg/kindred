@@ -614,6 +614,15 @@ describe('Today › the priority date itself (ruling 9)', () => {
     renderPage()
     expect(within(hero()).getByTestId('hero-change')).toHaveTextContent('updates tomorrow')
   })
+
+  it("says neither the shortfall nor last year's count while the change waits, as Other statuses do", () => {
+    withHero({
+      prior: reg(2026, { ...PRIOR_SAME_POINT, day_offset: 0, prior_day_offset: 1 }),
+    })
+    renderPage()
+    expect(hero()).not.toHaveTextContent('Short of')
+    expect(hero()).not.toHaveTextContent('2026 same day')
+  })
 })
 
 // PR 8b (#15, #50, #51): 2026's Taste of Camp 2 (58) and Session 2b (66) fold into 2026 Session 2 (268)

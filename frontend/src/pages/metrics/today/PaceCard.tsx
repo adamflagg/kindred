@@ -6,7 +6,7 @@
  * it reads as "{year}: N" beside today's count and "{year} final N" under the chart. PM-10 = B: only the
  * live "still moving" bit is dashed; the today marker is a thin solid rule.
  *
- * PR 8b: last year's line compares what Session fill's total compares (matched sessions plus the embedded
+ * PR 8b: last year's figures ("{year}: N" and the legend) compare what Session fill's total compares (matched sessions plus the embedded
  * sessions folded into them, #15), not Velocity's whole scope, so "{year}: N" reads the total's own figure
  * and, when anything folded in, opens the same breakdown. If Session fill failed to load, Pace shows an error
  * (TodayPage, ti:P-36) rather than a comparison Session fill does not make.
