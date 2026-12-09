@@ -751,12 +751,19 @@ func (s *LodgingAssignmentsSync) writeAttributed(in *ingestContext, res AliasRes
 	// and miss that one. The work queue is unaffected either way -- Record is
 	// in-memory, and Sync returns before Flush on a dry run.
 	if s.DryRun {
-		// A closed season's run leaves a stored placement that differs as it is, so its dry run
-		// counts what the real run would and plans only what the real run would write.
-		if s.closedSeasonRun && res.Resolved {
+		// Plan only what the real run would write: a placement it keeps as stored stays out of the
+		// plan (the person grain then reads the stored row), and one it refuses is a write
+		// failure, as in the real run. A closed season's dry run also counts what it would do.
+		if res.Resolved {
 			input := s.assignmentInputFor(in, res, attr, label)
-			if !s.countClosedSeasonDryRunPlacement(&input) {
+			switch s.classifyDryRunPlacement(&input) {
+			case dryRunPlacedAsStored:
 				return true
+			case dryRunUnplaced:
+				s.Stats.Errors++
+				s.recordWriteFailure(in)
+				return false
+			case dryRunPlan: // planned below
 			}
 		}
 		planned := PlannedPlacement{
@@ -1036,39 +1043,48 @@ func (s *LodgingAssignmentsSync) assignmentInputFor(
 	return input
 }
 
-// countClosedSeasonDryRunPlacement counts, on a closed season's dry run, what the real run's
-// upsertAssignment would do with a resolved placement: create it, skip it (a stored one that
-// matches, or a staff_touched one), or leave a stored one that differs as it is. It reports
-// whether the placement belongs in the plan: not a staff_touched one nor one left as stored,
-// whose stored row the person grain then reads instead.
-func (s *LodgingAssignmentsSync) countClosedSeasonDryRunPlacement(in *assignmentInput) bool {
+// dryRunPlacement is what the real run's upsertAssignment would do with a resolved placement.
+type dryRunPlacement int
+
+const (
+	dryRunPlan           dryRunPlacement = iota // it writes (creates or updates) or keeps a match
+	dryRunPlacedAsStored                        // it keeps a stored row that differs (staff_touched, or a closed season)
+	dryRunUnplaced                              // it refuses the placement as a write failure
+)
+
+// classifyDryRunPlacement tells a dry run what the real run would do with a resolved placement, by
+// the same checks upsertAssignment makes. A closed season's dry run also counts it as the real run
+// would (created, skipped, would_update); an open one counts nothing, as before.
+func (s *LodgingAssignmentsSync) classifyDryRunPlacement(in *assignmentInput) dryRunPlacement {
 	if err := ValidateAssignmentGrain(AssignmentGrain{
 		HouseholdCMID: in.HouseholdCMID, PersonCMID: in.PersonCMID, UnitIDs: in.UnitIDs,
 	}); err != nil {
-		return true // the real run refuses it and counts an error; there is no row to forecast
+		return dryRunUnplaced
 	}
 	existing, err := s.findAssignment(in)
 	if err != nil {
 		slog.Error("Looking up assignment for the dry run", "error", err)
-		s.Stats.Errors++
-		return true
+		return dryRunUnplaced
 	}
 	switch {
 	case existing == nil:
-		s.Stats.Created++
+		if s.closedSeasonRun {
+			s.Stats.Created++
+		}
 	case existing.GetBool("staff_touched"):
-		// The real run keeps it as stored, so the plan leaves it out and the person grain's
-		// comparison reads the stored row, as for a placement left as stored below.
-		s.Stats.Skipped++
-		return false
+		if s.closedSeasonRun {
+			s.Stats.Skipped++
+		}
+		return dryRunPlacedAsStored
+	case !s.closedSeasonRun:
 	case storedPlacementDiffers(s.labelOf(existing), existing.GetStringSlice("units"),
 		existing.GetString("source"), existing.GetInt("party_size"), in):
 		s.Stats.WouldUpdate++
-		return false
+		return dryRunPlacedAsStored
 	default:
 		s.Stats.Skipped++
 	}
-	return true
+	return dryRunPlan
 }
 
 // assignmentInput is one resolved placement ready to write.

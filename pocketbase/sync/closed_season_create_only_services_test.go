@@ -1374,15 +1374,14 @@ func TestLodgingAssignmentsClosedDryRunLeavesAStaffTouchedPlacementOutOfThePlan(
 	}
 }
 
-// TestLodgingReplayOnAClosedSeasonLeavesAStoredPlacement: replay's premise is that a click writes
-// what the next sync would. On a closed season that sync leaves a stored placement as it is, so a
-// replay does too: household 9001 stays in its stored unit with no move in history.
-func TestLodgingReplayOnAClosedSeasonLeavesAStoredPlacement(t *testing.T) {
+// TestLodgingReplayOnAClosedSeasonMovesAStoredPlacement: a queue replay is staff applying a registry
+// correction. It reads only the stored value and the alias registry, never CampMinder, so it is not
+// create-only even on a closed season: household 9001 moves to the unit its stored value now names,
+// with the move in history. A closed season's sync afterwards computes the same unit and skips it.
+// Nothing here reads the clock: 2025 is the fixture's season, whatever the primary.
+func TestLodgingReplayOnAClosedSeasonMovesAStoredPlacement(t *testing.T) {
 	t.Parallel()
 	app, firstUnit := lodgingCreateOnlyFixture(t)
-	if !isClosedSeason(2025, nowFn()) {
-		t.Skip("2025 is not a closed season under this primary")
-	}
 	historyBefore := countRows(t, app, "lodging_assignment_history", "year = 2025")
 	id := seedIssue(t, app, map[string]any{
 		"kind": issueWriteFailed, "raw_value": "Ridge B", "source_field": fieldNameFamilyCampCabin,
@@ -1395,10 +1394,52 @@ func TestLodgingReplayOnAClosedSeasonLeavesAStoredPlacement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if units := placed.GetStringSlice("units"); len(units) != 1 || units[0] != firstUnit {
-		t.Errorf("household 9001's units = %v after a closed-season replay, want [%q] as stored", units, firstUnit)
+	if units := placed.GetStringSlice("units"); len(units) != 1 || units[0] == firstUnit {
+		t.Errorf("household 9001's units = %v after a replay, want it moved off %q", units, firstUnit)
 	}
-	if after := countRows(t, app, "lodging_assignment_history", "year = 2025"); after != historyBefore {
-		t.Errorf("history rows %d -> %d, want no move written", historyBefore, after)
+	if after := countRows(t, app, "lodging_assignment_history", "year = 2025"); after != historyBefore+1 {
+		t.Errorf("history rows %d -> %d, want the move written", historyBefore, after)
+	}
+
+	s := runLodgingCreateOnly(t, app, closedRealRun)
+	if s.Stats.WouldUpdate != 0 {
+		t.Errorf("closed sync after the replay: would_update = %d, want 0 (stored matches)", s.Stats.WouldUpdate)
+	}
+}
+
+// TestLodgingAssignmentsOpenDryRunLeavesAStaffTouchedPlacementOutOfThePlan: every dry run, open or
+// closed, plans a staff_touched placement as the real run keeps it: as stored, out of the plan.
+func TestLodgingAssignmentsOpenDryRunLeavesAStaffTouchedPlacementOutOfThePlan(t *testing.T) {
+	t.Parallel()
+	app, _ := lodgingCreateOnlyFixture(t)
+	placed, err := app.FindFirstRecordByFilter("lodging_assignments", "household_cm_id = 9001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	placed.Set("staff_touched", true)
+	if saveErr := app.Save(placed); saveErr != nil {
+		t.Fatal(saveErr)
+	}
+	s := runLodgingCreateOnly(t, app, openDryRun)
+	for _, p := range s.DryRunPlan {
+		if p.HouseholdCMID == 9001 {
+			t.Errorf("open dry run plan holds staff_touched household 9001's placement: %+v", p)
+		}
+	}
+	if len(s.DryRunPlan) != 1 {
+		t.Errorf("plan holds %d placements, want household 9002's only", len(s.DryRunPlan))
+	}
+}
+
+// TestClosedSeasonDryRunTreatsARefusedPlacementAsUnplaced: a placement the real run refuses
+// (an illegal grain) is a write failure there, not a placement, so the closed dry run neither plans
+// it nor counts it placed.
+func TestClosedSeasonDryRunTreatsARefusedPlacementAsUnplaced(t *testing.T) {
+	t.Parallel()
+	s := NewLodgingAssignmentsSync(newSyncTestApp(t))
+	s.setClosedSeasonRun(true)
+	got := s.classifyDryRunPlacement(&assignmentInput{Year: 2025, UnitIDs: []string{"u1"}}) // no party
+	if got != dryRunUnplaced {
+		t.Errorf("classifyDryRunPlacement = %v, want dryRunUnplaced", got)
 	}
 }

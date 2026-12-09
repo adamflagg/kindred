@@ -493,7 +493,9 @@ A historical replay differs from a synced season's run in three more ways:
   classifies each row (`created`, `would_update`, `skipped`) and writes nothing. The two run
   wrappers (`startSingleSync`, `RunSingleSyncWithService`) decide it from the year the run is filed
   under, when each job starts; `family_camp_derived` and `financial_aid_applications` decide it in
-  their own `Sync`, and a lodging queue replay of a closed season's row follows the same rule.
+  their own `Sync`. A lodging queue replay of a closed season's row is not create-only: it reads
+  only stored values and the alias registry, so a move it makes is staff correcting the registry,
+  and the season's next sync finds the stored placement matching.
   An answer whose value is unchanged but whose `last_updated` moved is skipped, not counted.
   **Nothing scheduled reaches it:** the nightly, hourly and weekly runs cover only
   N and N−1, and the all-seasons re-sync runs none of these jobs. Left alone on purpose: session

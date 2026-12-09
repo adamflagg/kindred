@@ -36,8 +36,10 @@ import (
 // family_camp_derived and financial_aid_applications decide it in their own Sync from the year
 // they run for, as #3457 made them decide their sweeps, so they take no switch. One window is
 // left: a single job that starts before the rollover and is still writing after it. A lodging
-// queue replay (newReplayScope, when staff tick a closed season's row resolved) takes the same
-// rule from the year of the row, so a click writes what that season's sync would.
+// queue replay (newReplayScope, when staff tick a closed season's row resolved) is NOT
+// create-only: it reads only stored values and the alias registry, never CampMinder, so a
+// placement it moves is staff applying a registry correction. That is the one way to correct an
+// old season's cabin; the season's next sync then finds the stored placement matching.
 //
 // What still writes on a closed season, deliberately: history and bookkeeping, never a stored
 // answer or a row built from one. financial_aid_applications reconciles its registration-ask
@@ -54,8 +56,11 @@ import (
 //   - bunks, bunk_plans, bunk_assignments, staff and financial_transactions: CampMinder's records
 //     of the season itself, not present-day answers. A late correction to an old season's ledger
 //     line is real;
-//   - normalize_geographic, aid_postings, enrollment_snapshots and stranded_assignment_cleanup:
-//     Kindred's own output, built from the tables above.
+//   - normalize_geographic: Kindred's own normalizer output (owner ruling). It follows persons,
+//     which update anyway, and its custom-value input (the congregation answers) is itself
+//     create-only on a closed season, so it cannot take a present-day answer from there;
+//   - aid_postings, enrollment_snapshots and stranded_assignment_cleanup: Kindred's own output,
+//     built from the tables above.
 //
 // Nothing scheduled reaches it. The nightly, the hourly run and the weekly custom-values cron run
 // only N and N-1, and the all-seasons re-sync runs none of these jobs, so no number staff read
