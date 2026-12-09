@@ -290,9 +290,13 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
       }
       const r = g.row
       // B4: the row's fixes are its main buttons (rule 29), Mark Reviewed the quiet one under them.
+      // Reviewer F10: Add a Request… stays on a row with nothing left to do (a reviewed gap, a registration-only
+      // row) so a request can still be added, but quiet: the forest button means "this needs doing".
+      const reasons = new Set(r.look_reasons ?? [])
+      const addNeeded = reasons.has('enrolled_no_request') || reasons.has('campminder_aid')
       const specs: AidRowActionSpec[] = rowFixes(r, names).map((f) => ({
         label: f.label,
-        tone: 'main',
+        tone: f.kind === 'add' && !addNeeded ? 'quiet' : 'main',
         tag: f.tag,
         title: fixTitle(f, r, names),
         onClick: () => open(g.key, f.kind, f),

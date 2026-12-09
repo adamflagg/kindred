@@ -183,7 +183,9 @@ function SessionsCell({
               >
                 <span className="mr-[6px] font-semibold">{l.name}</span>
                 <span className={`font-semibold ${word.ink}`}>{word.words}</span>
-                {l.amount !== null && <span className={MUTED}>{` ${formatMoney(l.amount)}`}</span>}
+                {l.amount !== null && (
+                  <span className={MUTED}>{`\u00A0${formatMoney(l.amount)}`}</span>
+                )}
               </SessionChip>
               {l.note !== null && (
                 <>

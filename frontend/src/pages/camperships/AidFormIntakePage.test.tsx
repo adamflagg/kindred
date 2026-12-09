@@ -38,6 +38,7 @@ import {
   WW,
 } from '../../components/camperships/intake/adultFormFixtures'
 import type { FormIntakeRowOut } from '../../components/camperships/intake/intakeTypes'
+import { CS_ROW_BTN_MAIN, CS_ROW_BTN_QUIET } from '../../components/camperships/kit/csType'
 import { aidPicked, chooseAid } from '../../test/aidPicker'
 import AidFormIntakePage from './AidFormIntakePage'
 
@@ -214,6 +215,13 @@ describe('Requests › Form intake', () => {
     const tli = within(emmaRow).getByText('TLI').closest('[data-session-line]') as HTMLElement
     expect(within(tli).getByText('✓')).toBeInTheDocument()
     expect(within(tli).getByText('request')).toBeInTheDocument()
+    // A chip's amount keeps its gap from the word: a leading plain space collapses at the start of a flex item
+    // ("request$585" in the preview), so it is a no-break space.
+    const amounts = within(rowOf('Ava Chen-Okafor'))
+      .getAllByText(/^\s*\$[\d,]+$/)
+      .filter((e) => e.closest('[data-session-line]') !== null)
+    expect(amounts.length).toBeGreaterThan(0)
+    for (const a of amounts) expect(a.textContent.startsWith(' ')).toBe(true)
     const twr = within(emmaRow).getByText('TWR').closest('[data-session-line]') as HTMLElement
     expect(within(twr).getByText('no request')).toBeInTheDocument()
     expect(within(emmaRow).queryByText('Active')).toBeNull()
@@ -785,6 +793,18 @@ describe('Mark Reviewed on a session with no request', () => {
       await screen.findByText("✓ Marked reviewed: Emma Johnson's TWR needs no request")
     ).toBeInTheDocument()
     expect(rowOf('Emma Johnson')).toHaveAttribute('data-kept', 'true')
+  })
+
+  it('Add a Request… is the forest main button only while the gap needs a look; once reviewed it goes quiet', async () => {
+    renderAt('/aid/requests/intake?year=2027&show=all')
+    await screen.findByText('Mia Chen')
+    const add = (name: string) =>
+      within(rowOf(name)).getByRole('button', { name: 'Add a Request…' })
+    expect(add('Emma Johnson').className).toBe(CS_ROW_BTN_MAIN)
+    // Nothing left to do on Mia's row: Add stays (a request can still be added), but quiet, like Undo Reviewed.
+    expect(add('Mia Chen').className).toBe(CS_ROW_BTN_QUIET)
+    // CampMinder aid on the gap still needs its request: the main button.
+    expect(add('Riley Sam').className).toBe(CS_ROW_BTN_MAIN)
   })
 
   it('no Mark Reviewed where CampMinder aid sits on the gap: that money still needs its request', async () => {
