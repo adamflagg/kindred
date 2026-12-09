@@ -26,7 +26,7 @@ from api.services.financial_aid_intake_gap_reviews import (
     IntakeGapReviewService,
 )
 from api.services.financial_aid_season_history import ENTITY_KINDS, Subject, subjects_from
-from tests.unit.api.services.financial_aid_fakes import YEAR, FakeAidStore
+from tests.unit.api.services.financial_aid_fakes import YEAR, FakeAidStore, fa_row
 from tests.unit.api.services.test_financial_aid_form_intake import camp
 from tests.unit.api.services.test_financial_aid_registration_ask import (
     ACTOR,
@@ -42,7 +42,7 @@ from tests.unit.api.services.test_financial_aid_registration_ask import (
 )
 
 OKAFOR, ADA = 1000006, 1000061  # a Family Camp household that never filed the form
-FAMILY_CAMP_6 = 1000202
+FAMILY_CAMP_3, FAMILY_CAMP_6 = 1000201, 1000202
 
 
 def _emma_in_the_winter_retreat() -> FakeAidStore:
@@ -183,8 +183,11 @@ async def test_a_request_added_on_the_session_clears_the_mark_so_add_then_remove
 @pytest.mark.asyncio
 async def test_a_household_row_is_reviewed_and_its_other_reasons_stay() -> None:
     """A Family Camp household row (person 0): its gap is reviewed, and CampMinder's aid on no request still needs a
-    look (the mark dismisses only the gap)."""
+    look (the mark dismisses only the gap). Only a bucket the row's own form covers has a gap that needs a look (owner
+    2026-12-09), so the household filed Family Camp, for Family Camp 3; Family Camp 6 is the weekend no request holds."""
     store = make_store()
+    store.fa_rows = [fa_row(ADA, OKAFOR, fc="Family Camp 3", fc_ask=900.0, total_gross_income=85000.0)]
+    register(store, ADA, OKAFOR, FAMILY_CAMP_3, day="2026-11-05")
     register(store, ADA, OKAFOR, FAMILY_CAMP_6, day="2027-01-05")
     store.camp_lines = [camp(59000002, OKAFOR, "458", session=FAMILY_CAMP_6)]
     await build(store)

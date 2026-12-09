@@ -242,6 +242,18 @@ describe('Requests › Form intake', () => {
     expect(aid?.className).toMatch(/amber/)
   })
 
+  it('names a kind of program the camper has no form of their own for in the program words (owner 12-09)', async () => {
+    // Per-camper filing: the row says which kind no form of the camper's own covers, in the screen's words, not the
+    // rules' key ("At Camp", never "Summer").
+    forms = formsRead([
+      ...ROWS_2027.filter((r) => r.key !== EMMA.key),
+      { ...EMMA, not_on_form_programs: ['summer'] },
+    ])
+    renderAt()
+    await screen.findByText('Emma Johnson')
+    expect(within(rowOf('Emma Johnson')).getByText('Not on the form: At Camp')).toBeInTheDocument()
+  })
+
   it('offers Add a Request… on a gap row and Mark Reviewed on a rule-made one, for casework only', async () => {
     renderAt()
     await screen.findByText('Emma Johnson')

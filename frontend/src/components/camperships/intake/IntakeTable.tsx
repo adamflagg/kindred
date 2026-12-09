@@ -589,7 +589,7 @@ export function IntakeTable({
           if (held !== null) return responseAsked(held, names, programs).main
           return onRow(
             (r) =>
-              onFormLines(r, names)
+              onFormLines(r, names, programs)
                 .map((l) => l.text)
                 .join('; '),
             (r) => responseAsked(r, names, programs).main
@@ -610,7 +610,7 @@ export function IntakeTable({
               const adult = (r.answers ?? []).some((a) => a.form_source === 'google_form')
               return (
                 <span className="flex flex-col">
-                  {onFormLines(r, names).map((l, i) => (
+                  {onFormLines(r, names, programs).map((l, i) => (
                     <span key={i} className={l.muted ? MUTED : undefined}>
                       {/* The adult aid form's mark sits before its words (design-language §6). */}
                       {adult && i === 0 && (

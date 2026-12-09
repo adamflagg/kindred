@@ -276,11 +276,13 @@ async def test_a_family_camp_household_campminder_paid_with_no_form_row_is_a_hou
     )
     out = await forms(store)
     household = row(out, OKAFOR, 0)
-    assert (household.camper_name, household.filed, household.why_not) == ("", False, "enrolled_no_request")
+    # Owner 2026-12-09 (coordinator: the literal reading): a weekend in a bucket no form of the row's own covers is no
+    # gap that needs a look, so the row has no why; CampMinder's aid on no request still needs one, as it always does.
+    assert (household.camper_name, household.filed, household.why_not) == ("", False, None)
     assert [(g.session_cm_id, g.program_key, g.campminder_amount) for g in household.gap_sessions] == [
         (FAMILY_CAMP_6, "family_camp", 458.0)
     ]
-    assert (household.can_add, household.look_reasons) == (True, ["campminder_aid", "enrolled_no_request"])
+    assert (household.can_add, household.look_reasons) == (True, ["campminder_aid"])
 
 
 # -- Mark Reviewed (Q2-A) -----------------------------------------------------------------------------------------------
@@ -423,12 +425,9 @@ async def test_find_lists_enrolled_campers_on_no_row_in_the_row_shape() -> None:
     found = await FormIntakeService(store, people_search=people).unlisted(YEAR, "Sofia Chen")
     assert asked == [["Sofia", "Chen"]]
     (one,) = found.rows
-    assert (one.household_cm_id, one.person_cm_id, one.why_not, one.can_add) == (
-        CHEN,
-        sofia,
-        "enrolled_no_request",
-        True,
-    )
+    # Per camper (owner 2026-12-09): Olivia's summer form files nothing for her sister, so Sofia's enrolment is no gap
+    # that needs a look (no why); Add a Request… is still offered for it.
+    assert (one.household_cm_id, one.person_cm_id, one.why_not, one.can_add) == (CHEN, sofia, None, True)
     assert [g.session_cm_id for g in one.gap_sessions] == [TASTE_1]
 
     by_id = await FormIntakeService(store, people_search=people).unlisted(YEAR, "1000099")
@@ -466,7 +465,9 @@ async def test_todays_line_counts_the_needs_a_look_rows_as_form_intake_does() ->
     out = build_today(_inputs([], form_intake=look), casework=True, finance=False)
     line = _line(out.casework, "form_intake")
     assert (line.items, line.families, line.item_kind) == (2, 2, "campers")
-    assert {(r.code, r.items) for r in line.reasons} == {("campminder_aid", 2), ("enrolled_no_request", 1)}
+    # Owner 2026-12-09: Okafor filed no Family Camp form, so its weekend is no "enrolled, no request" look; CampMinder's
+    # aid still is, for both families.
+    assert {(r.code, r.items) for r in line.reasons} == {("campminder_aid", 2)}
     assert {n.household_cm_id for n in line.next_up} == {SAM, OKAFOR}
     assert next(n for n in line.next_up if n.household_cm_id == SAM).label == f"Camper {RILEY}"
     assert "form_intake" in CASEWORK_LINES

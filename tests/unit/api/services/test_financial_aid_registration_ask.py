@@ -34,6 +34,7 @@ from api.services.financial_aid_registration_ask import (
     REGISTRATION_ASK_RULE_FIRST_SEASON,
     AskHistoryRow,
     AttendeeDates,
+    RegistrationAskResult,
     registration_ask_additions,
 )
 from api.services.financial_aid_season_history import (
@@ -67,7 +68,9 @@ SEASON_SESSIONS = tuple(
     for s in (*SESSIONS, *EXTRA_SESSIONS)
 )
 
-# Fictional families. The Johnsons file for Emma; her twin Noah is not on the form.
+# Fictional families. The Johnsons file for Emma; her twin Noah is not on the form. Per-camper filing (owner 2026-12-09,
+# "each child needs their own form, basically"): a sibling's row files nothing for summer or B*Mitzvah, so a shape that
+# needs Noah's (or Riley's) own amount to make a request gives him his own row, naming a session the test doesn't target.
 JOHNSON, EMMA, NOAH = 1000001, 1000011, 1000012
 CHEN, OLIVIA, OLIVIA_SIBLING = 1000002, 1000021, 1000022
 SAM, RILEY = 1000004, 1000041
@@ -151,8 +154,9 @@ def summer(person: int, household: int, text: str, ask_amount: float = 3000.0) -
 
 def bmitzvah_filed(person: int, household: int) -> FaRow:
     """IN-BUCKETS (IB-1, owner 2026-10-28): B*Mitzvah is its own bucket, so a B*Mitzvah request from the rule needs the
-    household's form to answer the B*Mitzvah question. Here a sibling's row answers it, so the camper's own ask is
-    still the one the rule ties to their registration (their own answer would make the request from the form)."""
+    form to answer the B*Mitzvah question; per camper (owner 2026-12-09), the camper's OWN row. In a full intake build
+    that answer makes the form's own request on the camper's one B*Mitzvah session, so the B*Mitzvah shapes call the
+    pure rule without intake's specs: the shape where the form's request sits on another B*Mitzvah session."""
     return fa_row(person, household, tbm="B*Mitzvah", tbm_ask=2000.0, total_gross_income=85000.0)
 
 
@@ -265,16 +269,25 @@ def test_row_3_the_status_date_alone_also_matches_a_back_dated_registration_day(
 # -- row 4: B*Mitzvah, ask 05:40 UTC the day after the Pacific registration ---------------------------------------------
 
 
-@pytest.mark.asyncio
-async def test_row_4_a_bmitzvah_ask_typed_the_next_utc_day_fires_with_its_amount() -> None:
-    store = make_store()
-    store.fa_rows = [summer(EMMA, JOHNSON, "Session 2"), bmitzvah_filed(NOAH, JOHNSON)]
-    register(store, EMMA, JOHNSON, SESSION_2, day="2026-11-12")
-    register(store, EMMA, JOHNSON, BMITZVAH, day="2027-07-27")
-    ask(store, EMMA, 5000.0, "2027-07-28T05:40:00.000+00:00")
-    await build(store)
-    assert made(store) == [(EMMA, BMITZVAH, "bmitzvah", 5000.0)]
-    (addition,) = rule_made(store)
+def test_row_4_a_bmitzvah_ask_typed_the_next_utc_day_fires_with_its_amount() -> None:
+    """Emma's own row answers B*Mitzvah (bmitzvah_filed: the pure rule, as a full build's form request would hold her
+    one B*Mitzvah session); the form's summer request holds Session 2."""
+    result = registration_ask_additions(
+        YEAR,
+        fa_rows=[summer(EMMA, JOHNSON, "Session 2"), bmitzvah_filed(EMMA, JOHNSON)],
+        sessions=SEASON_SESSIONS,
+        attendees=[
+            AttendeeDates(EMMA, JOHNSON, SESSION_2, 2, "2026-11-12 00:00:00.000Z", "2026-11-12 19:00:00.000Z"),
+            AttendeeDates(EMMA, JOHNSON, BMITZVAH, 2, "2027-07-27 00:00:00.000Z", "2027-07-27 19:00:00.000Z"),
+        ],
+        history=[AskHistoryRow(EMMA, 5000.0, "2027-07-28T05:40:00.000+00:00")],
+        additions=[],
+        requests=[_request(EMMA, SESSION_2, "active")],
+    )
+    assert [(a.person_cm_id, a.session_cm_id, a.program_key, a.ask) for a in result.additions] == [
+        (EMMA, BMITZVAH, "bmitzvah", 5000.0)
+    ]
+    (addition,) = result.additions
     assert addition.actor == REGISTRATION_ASK_ACTOR
     # The evidence in words, the day in camp time: 05:40 UTC on the 28th is the evening of the 27th.
     assert addition.reason == "CampMinder registration ask $5,000, typed 2027-07-27 at this session's registration"
@@ -285,7 +298,7 @@ def test_row_4_the_next_utc_day_matches_on_the_registration_day_alone() -> None:
     tie the ask (the test above also matches on the status date's 24 hours)."""
     result = registration_ask_additions(
         YEAR,
-        fa_rows=[summer(EMMA, JOHNSON, "Session 2"), bmitzvah_filed(NOAH, JOHNSON)],
+        fa_rows=[summer(EMMA, JOHNSON, "Session 2"), bmitzvah_filed(EMMA, JOHNSON)],
         sessions=SEASON_SESSIONS,
         attendees=[AttendeeDates(EMMA, JOHNSON, BMITZVAH, 2, "2027-07-27 00:00:00.000Z", "2027-08-20 19:00:00.000Z")],
         history=[AskHistoryRow(EMMA, 5000.0, "2027-07-28T05:40:00.000+00:00")],
@@ -331,9 +344,16 @@ async def test_row_6_a_candidate_of_an_unmatched_request_is_held_when_no_candida
 
 
 def _row_7_store() -> FakeAidStore:
+    """Noah's own row answers summer with Session 2 (registered another day), so his summer ask is his to match."""
     store = make_store()
-    store.fa_rows = [summer(EMMA, JOHNSON, "Session 2"), fa_row(NOAH, JOHNSON, registration_ask=1500.0)]
+    store.fa_rows = [
+        summer(EMMA, JOHNSON, "Session 2"),
+        fa_row(
+            NOAH, JOHNSON, summer="Session 2", summer_ask=3000.0, registration_ask=1500.0, total_gross_income=85000.0
+        ),
+    ]
     register(store, EMMA, JOHNSON, SESSION_2, day="2026-10-01")
+    register(store, NOAH, JOHNSON, SESSION_2, day="2026-10-01")
     register(store, NOAH, JOHNSON, TASTE_1, day="2026-11-12")
     register(store, NOAH, JOHNSON, TWR, day="2026-11-12")
     ask(store, NOAH, 1500.0, "2026-11-12T18:00:00.000+00:00")
@@ -447,10 +467,12 @@ def test_a_withdrawn_request_does_not_hold_its_session() -> None:
 
 
 # -- row 9: a camper the form didn't name ---------------------------------------------------------------------------------
+# Flipped by the owner's 2026-12-09 ruling ("each child needs their own form, basically"): the design made Noah's request
+# from his own amount beside his twin's form. A sibling's row files nothing for him, so his amount makes nothing.
 
 
 @pytest.mark.asyncio
-async def test_row_9_a_twin_the_form_did_not_name_gets_a_request_on_their_session() -> None:
+async def test_row_9_a_twin_the_form_did_not_name_gets_no_request_from_their_own_amount() -> None:
     store = make_store()
     store.fa_rows = [summer(EMMA, JOHNSON, "Session 2"), fa_row(NOAH, JOHNSON, registration_ask=1800.0)]
     register(store, EMMA, JOHNSON, SESSION_2, day="2026-11-12")
@@ -458,8 +480,8 @@ async def test_row_9_a_twin_the_form_did_not_name_gets_a_request_on_their_sessio
     ask(store, EMMA, 3000.0, "2026-11-12T18:00:00.000+00:00")
     ask(store, NOAH, 1800.0, "2026-11-12T18:01:00.000+00:00")
     await build(store)
-    assert made(store) == [(NOAH, SESSION_2, "summer", 1800.0)]
-    assert request_on(store, NOAH, SESSION_2) == [f"registration_ask:{SESSION_2}"]
+    assert made(store) == []
+    assert request_on(store, NOAH, SESSION_2) == []
     assert request_on(store, EMMA, SESSION_2) == ["session 2"]
 
 
@@ -468,15 +490,17 @@ async def test_row_9_a_twin_the_form_did_not_name_gets_a_request_on_their_sessio
 
 @pytest.mark.asyncio
 async def test_row_10_an_ask_in_november_fires_only_once_the_form_lands_in_march() -> None:
+    """Per camper (owner 2026-12-09): the late form is Noah's own, naming Session 2; his November ask was typed at his
+    Taste of Camp 1 registration."""
     store = make_store()
-    register(store, EMMA, JOHNSON, SESSION_2, day="2026-11-12")
-    register(store, NOAH, JOHNSON, SESSION_2, day="2026-11-12")
+    register(store, NOAH, JOHNSON, SESSION_2, day="2026-10-01")
+    register(store, NOAH, JOHNSON, TASTE_1, day="2026-11-12")
     ask(store, NOAH, 1800.0, "2026-11-12T18:00:00.000+00:00")
     await build(store)
     assert made(store) == []
-    store.fa_rows = [summer(EMMA, JOHNSON, "Session 2")]  # March: the family files the form for Emma
+    store.fa_rows = [summer(NOAH, JOHNSON, "Session 2")]  # March: the family files Noah's form
     await build(store)
-    assert made(store) == [(NOAH, SESSION_2, "summer", 1800.0)]
+    assert made(store) == [(NOAH, TASTE_1, "summer", 1800.0)]
 
 
 # -- row 11: the ask after the form ---------------------------------------------------------------------------------------
@@ -498,38 +522,47 @@ async def test_row_11_a_twr_ask_in_october_fires_on_the_run_after_it_is_captured
 
 
 # -- row 12: the slot overwritten before the form --------------------------------------------------------------------------
-# OD-19 (ruling 1 = b): Emma is enrolled in B*Mitzvah and Family Camp 2, and no request holds either (the household filed
-# no Family Camp), so the one shared CA- ask is ambiguous for her B*Mitzvah whatever its history says. Before OD-19
-# Family Camp did not count and the history's $5,000 made the B*Mitzvah request.
+# OD-19 (ruling 1 = b) made the open Family Camp 2 registration count, so the one shared CA- ask was ambiguous for her
+# B*Mitzvah. Per-camper filing (owner 2026-12-09) counts only a registration in a bucket that is filed for the camper:
+# the household filed no Family Camp, so Family Camp 2 is nobody's target and the history's $5,000 makes the B*Mitzvah
+# request again, as the design had it. Emma's own row answers B*Mitzvah (bmitzvah_filed: the pure rule).
 
 
-@pytest.mark.asyncio
-async def test_row_12_an_ask_overwritten_by_an_open_family_camp_registration_is_ambiguous() -> None:
-    store = make_store()
-    register(store, EMMA, JOHNSON, SESSION_2, day="2026-11-12")
-    register(store, EMMA, JOHNSON, BMITZVAH, day="2027-06-03")
-    ask(store, EMMA, 5000.0, "2027-06-03T20:00:00.000+00:00")
-    register(store, EMMA, JOHNSON, FAMILY_CAMP_2, day="2027-07-10")
-    ask(store, EMMA, 1500.0, "2027-07-10T20:00:00.000+00:00")  # the Family Camp registration overwrote the slot
-    store.fa_rows = [summer(EMMA, JOHNSON, "Session 2"), bmitzvah_filed(NOAH, JOHNSON)]  # the form lands in August
-    report = await build(store)
-    assert made(store) == []
-    assert report.registration_ask_ambiguous == 1  # her B*Mitzvah, the one open target
+def _row_12(late: int) -> RegistrationAskResult:
+    """Emma registers B*Mitzvah and asks $5,000; a later registration (`late`) overwrites the slot with $1,500."""
+
+    def on(session: int, day: str) -> AttendeeDates:
+        return AttendeeDates(EMMA, JOHNSON, session, 2, f"{day} 00:00:00.000Z", f"{day} 19:00:00.000Z")
+
+    return registration_ask_additions(
+        YEAR,
+        fa_rows=[summer(EMMA, JOHNSON, "Session 2"), bmitzvah_filed(EMMA, JOHNSON)],  # the form lands in August
+        sessions=SEASON_SESSIONS,
+        attendees=[on(SESSION_2, "2026-11-12"), on(BMITZVAH, "2027-06-03"), on(late, "2027-07-10")],
+        history=[
+            AskHistoryRow(EMMA, 5000.0, "2027-06-03T20:00:00.000+00:00", created="0001"),
+            AskHistoryRow(EMMA, 1500.0, "2027-07-10T20:00:00.000+00:00", created="0002"),
+        ],
+        additions=[],
+        requests=[_request(EMMA, SESSION_2, "active")],
+    )
 
 
-@pytest.mark.asyncio
-async def test_row_12_an_ask_overwritten_before_the_form_still_fires_from_history() -> None:
-    """The history half of row 12 without the open Family Camp registration: the B*Mitzvah ask, overwritten later by
-    a non-target registration's, still makes the request from history."""
-    store = make_store()
-    register(store, EMMA, JOHNSON, SESSION_2, day="2026-11-12")
-    register(store, EMMA, JOHNSON, BMITZVAH, day="2027-06-03")
-    ask(store, EMMA, 5000.0, "2027-06-03T20:00:00.000+00:00")
-    register(store, EMMA, JOHNSON, HEBREW, day="2027-07-10")
-    ask(store, EMMA, 1500.0, "2027-07-10T20:00:00.000+00:00")
-    store.fa_rows = [summer(EMMA, JOHNSON, "Session 2"), bmitzvah_filed(NOAH, JOHNSON)]
-    await build(store)
-    assert made(store) == [(EMMA, BMITZVAH, "bmitzvah", 5000.0)]
+def test_row_12_an_ask_overwritten_by_an_unfiled_family_camp_registration_still_fires_from_history() -> None:
+    result = _row_12(FAMILY_CAMP_2)
+    assert [(a.person_cm_id, a.session_cm_id, a.program_key, a.ask) for a in result.additions] == [
+        (EMMA, BMITZVAH, "bmitzvah", 5000.0)
+    ]
+    assert result.ambiguous == ()
+
+
+def test_row_12_an_ask_overwritten_before_the_form_still_fires_from_history() -> None:
+    """The history half of row 12 with a non-target registration: the B*Mitzvah ask, overwritten later by its ask,
+    still makes the request from history."""
+    result = _row_12(HEBREW)
+    assert [(a.person_cm_id, a.session_cm_id, a.program_key, a.ask) for a in result.additions] == [
+        (EMMA, BMITZVAH, "bmitzvah", 5000.0)
+    ]
 
 
 # -- row 13: the slot changes after firing ---------------------------------------------------------------------------------
@@ -661,10 +694,16 @@ async def test_row_19_of_two_attributable_rows_the_latest_amount_wins() -> None:
 # -- row 20: an AG session and its parent main session, the same day ----------------------------------------------------------
 
 
+def _noahs_own_taste_row(store: FakeAidStore) -> FaRow:
+    """Noah's own form (owner 2026-12-09) names Taste of Camp 1, registered another day; the shapes are about his AG."""
+    register(store, NOAH, JOHNSON, TASTE_1, day="2026-10-01")
+    return fa_row(NOAH, JOHNSON, summer="Taste of Camp 1", summer_ask=3000.0, registration_ask=2000.0)
+
+
 @pytest.mark.asyncio
 async def test_row_20_an_ag_session_and_its_parent_registered_together_are_one_registration() -> None:
     store = make_store()
-    store.fa_rows = [summer(EMMA, JOHNSON, "Taste of Camp 1"), fa_row(NOAH, JOHNSON, registration_ask=2000.0)]
+    store.fa_rows = [summer(EMMA, JOHNSON, "Taste of Camp 1"), _noahs_own_taste_row(store)]
     register(store, EMMA, JOHNSON, TASTE_1, day="2026-11-12")
     register(store, NOAH, JOHNSON, SESSION_2, day="2026-11-13", status=32)  # switched to the AG cabins that day
     register(store, NOAH, JOHNSON, AG_2, day="2026-11-13")
@@ -679,7 +718,7 @@ async def test_row_20_an_ag_session_and_its_parent_both_enrolled_get_one_request
     """Scan of #3270: one registration is one request. The AG session and its parent both at status 2 make the AG's
     request, the parent is not reported unattributed, and the next run never makes a second one on the parent."""
     store = make_store()
-    store.fa_rows = [summer(EMMA, JOHNSON, "Taste of Camp 1"), fa_row(NOAH, JOHNSON, registration_ask=2000.0)]
+    store.fa_rows = [summer(EMMA, JOHNSON, "Taste of Camp 1"), _noahs_own_taste_row(store)]
     register(store, EMMA, JOHNSON, TASTE_1, day="2026-11-12")
     register(store, NOAH, JOHNSON, SESSION_2, day="2026-11-13")
     register(store, NOAH, JOHNSON, AG_2, day="2026-11-13")
@@ -713,13 +752,15 @@ def test_row_20_a_request_on_the_parent_holds_its_ag_session_too() -> None:
 
 
 def _firing_shapes(store: FakeAidStore) -> None:
-    """Rows 1, 4 and 9 at once: each fires in 2027."""
-    store.fa_rows = [summer(EMMA, JOHNSON, "Session 2"), fa_row(NOAH, JOHNSON, registration_ask=1800.0)]
+    """Rows 1 and 10 and a Quest ask, at once: each fires in 2027. Per camper (owner 2026-12-09) each camper files their
+    own form; the design's row 4 (a B*Mitzvah) and row 9 (a twin on a sibling's form) no longer fire in a full build."""
+    store.fa_rows = [summer(EMMA, JOHNSON, "Session 2"), summer(NOAH, JOHNSON, "Session 2")]
     register(store, EMMA, JOHNSON, SESSION_2, day="2025-11-12")
     register(store, EMMA, JOHNSON, TWR, day="2026-09-30")
-    register(store, NOAH, JOHNSON, SESSION_2, day="2025-11-12")
-    register(store, OLIVIA, CHEN, BMITZVAH, day="2026-07-27")
-    store.fa_rows.extend([summer(OLIVIA, CHEN, "Session 2"), bmitzvah_filed(OLIVIA_SIBLING, CHEN)])
+    register(store, NOAH, JOHNSON, SESSION_2, day="2025-10-01")
+    register(store, NOAH, JOHNSON, TASTE_1, day="2025-11-12")
+    register(store, OLIVIA, CHEN, QUEST, day="2026-07-27")
+    store.fa_rows.append(summer(OLIVIA, CHEN, "Session 2"))
     register(store, OLIVIA, CHEN, SESSION_2, day="2025-11-12")
     ask(store, EMMA, 290.0, "2026-09-30T21:00:00.000+00:00")
     ask(store, NOAH, 1800.0, "2025-11-12T18:00:00.000+00:00")
@@ -767,8 +808,12 @@ def test_row_21_the_pure_rule_is_off_before_its_first_season() -> None:
 @pytest.mark.asyncio
 async def test_row_22_the_addition_and_its_request_land_in_the_runs_one_operation_and_the_report_counts() -> None:
     store = _row_8_store()  # Emma: one unattributed (her Quest)
+    # Noah and Riley each file their own form (owner 2026-12-09), naming a session registered another day.
+    store.fa_rows += [summer(NOAH, JOHNSON, "Taste of Camp 1"), summer(RILEY, JOHNSON, "Session 2")]
+    register(store, NOAH, JOHNSON, TASTE_1, day="2026-10-01")
     register(store, NOAH, JOHNSON, SESSION_2, day="2026-11-12")  # Noah: fires
     ask(store, NOAH, 1800.0, "2026-11-12T18:01:00.000+00:00")
+    register(store, RILEY, JOHNSON, SESSION_2, day="2026-10-01")
     register(store, RILEY, JOHNSON, TASTE_1, day="2026-11-14")  # Riley: ambiguous (Taste of Camp 1 + TWR)
     register(store, RILEY, JOHNSON, TWR, day="2026-11-14")
     ask(store, RILEY, 900.0, "2026-11-14T18:00:00.000+00:00")

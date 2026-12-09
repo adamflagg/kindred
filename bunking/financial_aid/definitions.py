@@ -850,9 +850,10 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
         key="intake_form_asked",
         term="On the aid form",
         text=(
-            'On the aid form: the session and amount the family\'s aid form asks for this camper. "Not on the form": '
-            'the family filed the form, but it doesn\'t list this camper. "adult aid form" marks the Google form '
-            "adults fill in for Family Camp and Adult Weekends; it prices that adult's own request."
+            "On the aid form: the session and amount the camper's own aid form asks for. Each child needs their own "
+            'aid form for summer and B*Mitzvah; Family Camp is the family\'s. "Not on the form": the camper has no aid '
+            'form of their own for that kind of program; a sibling\'s form never counts. "adult aid form" marks the '
+            "Google form adults fill in for Family Camp and Adult Weekends; it prices that adult's own request."
         ),
         spec="§9.1",
         rulings=("D20",),
@@ -863,8 +864,8 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
         text=(
             "Sessions: each session the camper or adult is in, marked ✓ enrolled or ✕ cancelled, and whether it has "
             'a request ("family request" when the family\'s own request is on it). An amount after "request" was '
-            "entered at registration: the dashboard made that request from it, because the family's aid form doesn't "
-            "list the session. A cancelled session shows only while a request is still open on it; a waitlisted one "
+            "entered at registration: the dashboard made that request from it, because the camper's own aid form "
+            "doesn't list the session. A cancelled session shows only while a request is still open on it; a waitlisted one "
             "doesn't show."
         ),
         spec="§9.1",
@@ -885,7 +886,8 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
         term="Needs a look",
         text=(
             "Needs a look: rows with something to do, said in What to do. CampMinder aid with no request behind it, "
-            "a session with no request no one has marked reviewed, a request whose session is unclear, a request still open on a session they "
+            "a session with no request no one has marked reviewed (only in a kind of program they have their "
+            "own aid form for), a request whose session is unclear, a request still open on a session they "
             "left, a request cancelled in CampMinder that still needs a reason, a new request made from the amount "
             "entered at registration or one the family has changed since, or an adult aid form deleted in Google, "
             "unlinked, or sent again after a decision."

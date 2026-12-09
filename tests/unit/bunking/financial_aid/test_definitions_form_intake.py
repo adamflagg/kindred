@@ -91,3 +91,16 @@ def test_the_needs_a_look_note_names_the_left_session_and_the_missing_cancel_rea
     assert "a session they left" in look
     assert "cancelled in CampMinder" in look
     assert "reason" in look
+
+
+def test_the_notes_say_each_camper_needs_their_own_form() -> None:
+    """Owner 2026-12-09 ("each child needs their own form, basically ... summer and tbm be per camper, not family"): the
+    notes no longer say a household's form covers its campers. Family Camp stays the family's."""
+    asked = BY_KEY["intake_form_asked"].text
+    assert "the family filed the form, but it doesn't list this camper" not in asked
+    assert "Each child needs their own aid form for summer and B*Mitzvah; Family Camp is the family's." in asked
+    assert "the camper has no aid form of their own for that kind of program; a sibling's form never counts" in asked
+    sessions = BY_KEY["intake_became"].text
+    assert "because the camper's own aid form doesn't list the session" in sessions
+    look = BY_KEY["intake_needs_a_look"].text
+    assert "only in a kind of program they have their own aid form for" in look

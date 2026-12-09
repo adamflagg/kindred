@@ -17,13 +17,14 @@ import pytest
 
 from api.schemas.financial_aid_form_intake import FormIntakeRowOut
 from api.services.financial_aid_form_intake import FormIntakeService
-from api.services.financial_aid_registration_ask import AttendeeDates
+from api.services.financial_aid_registration_ask import AttendeeDates, registration_ask_additions
 from tests.unit.api.services.financial_aid_fakes import YEAR, FakeAidStore
 from tests.unit.api.services.test_financial_aid_registration_ask import (
     EMMA,
     JOHNSON,
     NOAH,
     QUEST,
+    SEASON_SESSIONS,
     SESSION_2,
     TASTE_1,
     ask,
@@ -57,14 +58,35 @@ async def _row(store: FakeAidStore, person: int, household: int = JOHNSON) -> Fo
     return next(r for r in rows if (r.household_cm_id, r.person_cm_id) == (household, person))
 
 
+def _made_under_the_household_reading(store: FakeAidStore) -> None:
+    """The rule-made request Noah's ask made BEFORE per-camper filing (owner 2026-12-09), when Emma's summer answer filed
+    for the whole household: the rule run as it read then (his filing standing in for hers). No cleanup was ruled, so
+    such a request still stands and Form intake still says what to do about its session; today's rule never makes it
+    again (its slot is taken) and never makes one like it."""
+    (addition,) = registration_ask_additions(
+        YEAR,
+        fa_rows=[summer(NOAH, JOHNSON, "Session 2")],
+        sessions=SEASON_SESSIONS,
+        attendees=store.attendee_dates,
+        history=store.ask_history,
+        additions=[],
+        requests=[],
+    ).additions
+    store.additions[addition.id] = addition
+
+
 def _dropped_backup() -> FakeAidStore:
-    """Noah's ask made a Taste of Camp 1 request; he then cleared Quest's waitlist and cancelled Taste of Camp 1."""
+    """Noah's ask made a Taste of Camp 1 request (under the household reading: _made_under_the_household_reading); he
+    then cleared Quest's waitlist and cancelled Taste of Camp 1. Per camper his own summer form would hold a summer
+    session of his, and a staff-held request's whole summer program says whether CampMinder cancelled it, so only a
+    request made before the ruling can be left with nothing in summer holding him."""
     store = make_store()
     store.fa_rows = [summer(EMMA, JOHNSON, "Session 2")]
     register(store, EMMA, JOHNSON, SESSION_2, day="2026-10-01")
     register(store, NOAH, JOHNSON, TASTE_1, day=ASK_DAY)
     register(store, NOAH, JOHNSON, QUEST, day=ASK_DAY, status=8)
     ask(store, NOAH, 1500.0, ASK_AT)
+    _made_under_the_household_reading(store)
     return store
 
 
