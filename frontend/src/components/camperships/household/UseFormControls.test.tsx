@@ -44,6 +44,7 @@ function wrote(over: Partial<ApiAidUseFormOut> = {}): ApiAidUseFormOut {
     })),
     skipped_blank: [],
     unchanged: [],
+    kept: [],
     still_disagreeing: [],
     ...over,
   }
