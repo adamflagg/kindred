@@ -280,7 +280,7 @@ describe('Today › hero (enrolled campers)', () => {
     renderPage()
     expect(hero()).toHaveTextContent('Returning 692')
     expect(hero()).toHaveTextContent('New to camp 188')
-    expect(hero()).toHaveTextContent('same point 2026 902')
+    expect(hero()).toHaveTextContent('2026 same day: 902')
   })
 
   it('names one session in the title when the scope picks it', () => {
@@ -777,7 +777,7 @@ describe('Today › the embedded add (PR 8b)', () => {
     withSessions(undefined, { error: new Error('boom') })
     renderPage()
     expect(within(hero()).getByTestId('hero-figure')).toHaveTextContent('880')
-    expect(hero()).toHaveTextContent('same point 2026 902')
+    expect(hero()).toHaveTextContent('2026 same day: 902')
   })
 
   it('one session picked: the headline compares with its folded campers, each once (#51)', () => {
@@ -789,7 +789,7 @@ describe('Today › the embedded add (PR 8b)', () => {
     )
     withSessions({ ...FOLDED, rows: [S2_FOLDED], headline_prior: 380 })
     renderPage()
-    expect(hero()).toHaveTextContent('same point 2026 380')
+    expect(hero()).toHaveTextContent('2026 same day: 380')
     expect(within(hero()).getByTestId('hero-change')).toHaveTextContent('▲ 500') // 880 vs 380
   })
 
@@ -808,6 +808,26 @@ describe('Today › the embedded add (PR 8b)', () => {
   it('a whole-scope headline is unchanged (#51)', () => {
     withSessions({ ...FOLDED, headline_prior: null })
     renderPage()
-    expect(hero()).toHaveTextContent('same point 2026 902')
+    expect(hero()).toHaveTextContent('2026 same day: 902')
+  })
+})
+
+// Owner, 2026-12-08 (#3455 calls 1 and 2, PM-9 = A): the hero bar and the Other statuses rows draw this year
+// only. Last year is a number ("2026 same day: N"), and "Short of same point" stays as words, not a red segment.
+describe('TodayPage draws this year only (PM-9 A)', () => {
+  it('has no last-year tick or red shortfall segment on the hero bar, and says both in words', () => {
+    renderPage()
+    expect(within(hero()).queryByTestId('hero-marker')).toBeNull()
+    expect(within(hero()).getAllByTestId('hero-seg')).toHaveLength(2) // Returning, New to camp
+    expect(hero()).toHaveTextContent('Short of same point 2026 ▼ 22')
+    expect(hero()).toHaveTextContent('2026 same day: 902')
+    expect(hero().querySelector('.border-dashed')).toBeNull()
+  })
+
+  it('has no last-year tick on the Waitlisted and Cancelled rows', () => {
+    renderPage()
+    for (const row of ['status-Waitlisted', 'status-Cancelled']) {
+      expect(within(hero()).getByTestId(row).querySelector('.border-dashed')).toBeNull()
+    }
   })
 })

@@ -140,12 +140,14 @@ vi.mock('recharts', () => {
       dataKey,
       name,
       strokeDasharray,
+      stroke,
     }: {
       dataKey: string
       name: string
       strokeDasharray?: string
+      stroke?: string
     }) => (
-      <div data-line={dataKey} data-dash={strokeDasharray ?? ''}>
+      <div data-line={dataKey} data-dash={strokeDasharray ?? ''} data-stroke={stroke ?? ''}>
         {name}
       </div>
     ),
@@ -333,5 +335,37 @@ describe.each([
     fireEvent.click(screen.getByRole('button', { name: 'Weekly Delta' }))
     expectOnlyEarlierYearsDashed(true)
     expectPhaseLinesSolid()
+  })
+})
+
+// Owner, 2026-12-08 (#3455 call 4): on Weekly Delta by gender, Cancelled has its own shade of the gender's
+// colour, so it is never told from New by line width alone.
+describe('Velocity › Weekly Delta by gender gives Cancelled its own shade', () => {
+  beforeEach(() => {
+    state.splitByGender = true
+    state.genderBasis = 'identity'
+    state.priors = [2025]
+    state.data = { ...response('identity'), today_day_offset: 20 }
+  })
+  afterEach(() => {
+    state.priors = []
+  })
+
+  it("draws each gender's Cancelled in a shade apart from its New, this year and last", () => {
+    render(
+      <MemoryRouter>
+        <VelocityPage />
+      </MemoryRouter>
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Weekly Delta' }))
+    const stroke = (key: string) =>
+      document.querySelector(`[data-line="${key}"]`)?.getAttribute('data-stroke') ?? null
+    for (const suffix of ['', '_2025']) {
+      const fresh = stroke(`weekly_new_girl_woman${suffix}`)
+      const cancelled = stroke(`weekly_cancelled_girl_woman${suffix}`)
+      expect(fresh).toBeTruthy()
+      expect(cancelled).toBeTruthy()
+      expect(cancelled).not.toBe(fresh)
+    }
   })
 })

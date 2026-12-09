@@ -57,6 +57,15 @@ export function velocityGenderSeries(
   }))
 }
 
+/**
+ * Weekly Delta by gender draws New and Cancelled per gender. Owner, 2026-12-08 (#3455): Cancelled gets its
+ * own shade of the gender's colour, pulled toward the page's text colour, so it stays apart from New in
+ * both themes without telling the two apart by line width alone.
+ */
+export function cancelledShade(color: string): string {
+  return `color-mix(in srgb, ${color} 55%, hsl(var(--foreground)))`
+}
+
 /** A By Session cell: boys / girls on the Gender field, the group's count on gender identity. */
 export function sessionGenderCount(
   row: SessionGenderBreakdown | undefined,

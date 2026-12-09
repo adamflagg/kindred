@@ -68,6 +68,7 @@ import {
 } from '../../../utils/chartFormatters'
 import PartialWeekDot from './PartialWeekDot'
 import {
+  cancelledShade,
   sessionGenderCount,
   velocityFallbackSeasons,
   velocityGenderSeries,
@@ -904,7 +905,7 @@ export default function VelocityPage() {
                           type="monotone"
                           dataKey={`weekly_cancelled_${series.key}`}
                           name={`Cancelled ${series.label} ${currentYear}`}
-                          stroke={series.color}
+                          stroke={cancelledShade(series.color)}
                           strokeWidth={2}
                           dot={<PartialWeekDot />}
                           activeDot={{ r: 5 }}
@@ -931,7 +932,7 @@ export default function VelocityPage() {
                             type="monotone"
                             dataKey={`weekly_cancelled_${series.key}_${year}`}
                             name={`Cancelled ${series.label} ${year}`}
-                            stroke={series.color}
+                            stroke={cancelledShade(series.color)}
                             strokeWidth={1}
                             strokeDasharray="6 3"
                             dot={false}

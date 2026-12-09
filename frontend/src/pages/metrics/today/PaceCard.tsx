@@ -246,6 +246,12 @@ function PaceChart({
           <i className="bg-forest-700 dark:bg-forest-400 mr-1 inline-block h-[3px] w-3.5 rounded-sm align-middle" />
           {String(year)}
         </span>
+        {/* owner, 2026-12-08 (#3455 call 6): the legend names what the "{year}: N" by today's count is */}
+        {priorNow != null && (
+          <span className="whitespace-nowrap">
+            {String(priorYear)} same day: {formatCount(priorNow)}
+          </span>
+        )}
         {priorFinal != null && (
           <span className="whitespace-nowrap">
             {String(priorYear)} final {formatCount(priorFinal)}

@@ -79,6 +79,8 @@ function StatusRows({
   dashNote: number | undefined
 }) {
   const location = useLocation()
+  // PM-9 = A (owner, 2026-12-08, #3455 call 2): no last-year tick; last year is the number beside the bar.
+  // The scale still spans last year's count, so the bars keep the lengths they had.
   const scale = Math.max(1, ...rows.map((r) => Math.max(r.now, r.prior ?? 0)))
   const grid = { gridTemplateColumns: '150px minmax(0,1fr) 90px 190px' }
   return (
@@ -120,12 +122,6 @@ function StatusRows({
                 />
                 <span style={{ flexGrow: 100 - pct, flexShrink: 1, flexBasis: 0 }} />
               </div>
-              {r.prior != null && (
-                <span
-                  className="border-foreground/60 pointer-events-none absolute -top-1 -bottom-1 border-l-2 border-dashed"
-                  style={{ left: `${String((r.prior / scale) * 100)}%` }}
-                />
-              )}
             </div>
             <span className="text-right font-semibold tabular-nums">{formatCount(r.now)}</span>
             <span className="text-right">
@@ -200,17 +196,8 @@ function Hero({
       tone: 'progress',
     },
   ]
-  if (behind > 0) {
-    segments.push({
-      key: 'gap',
-      value: behind,
-      label: `Short of ${point}`,
-      figure: formatCount(behind),
-      inner: `▼ ${formatCount(behind)}`,
-      tone: 'gap',
-      ink: DELTA_INK.bad,
-    })
-  }
+  // PM-9 = A (owner, 2026-12-08, #3455 call 1): the bar draws this year only. Last year and the shortfall
+  // are said in words under it ("Short of same point 2026 ▼ 22", "2026 same day: 902"), not drawn as marks.
   const statusRows: StatusRow[] = [
     {
       label: 'Waitlisted',
@@ -255,13 +242,7 @@ function Hero({
         </>
       }
     >
-      <AidHeroBar
-        segments={segments}
-        reveal
-        {...(priorEnrolled != null
-          ? { marker: { at: priorEnrolled, title: `${point}: ${formatCount(priorEnrolled)}` } }
-          : {})}
-      />
+      <AidHeroBar segments={segments} reveal />
       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] leading-[18px]">
         {(['ret', 'new'] as const).map((key) => {
           const seg = segments.find((s) => s.key === key)
@@ -282,15 +263,14 @@ function Hero({
         })}
         {behind > 0 && (
           <span className="text-foreground whitespace-nowrap">
-            <i className="bg-muted mr-1.5 inline-block size-[9px] rounded-[2px]" />
             Short of {point}{' '}
             <b className={`tabular-nums ${DELTA_INK.bad}`}>▼ {formatCount(behind)}</b>
           </span>
         )}
         {priorEnrolled != null && (
           <span className="text-muted-foreground whitespace-nowrap">
-            <i className="border-foreground/60 mr-1.5 inline-block h-[11px] border-l-2 border-dashed align-[-1px]" />
-            {point} <b className="text-foreground tabular-nums">{formatCount(priorEnrolled)}</b>
+            {String(priorYear)} same day:{' '}
+            <b className="text-foreground tabular-nums">{formatCount(priorEnrolled)}</b>
           </span>
         )}
       </div>
