@@ -474,7 +474,33 @@ A historical replay differs from a synced season's run in three more ways:
   replay and for a named single job of a closed year (`?service=X&year=<closed>`).
   `family_camp_derived` and `financial_aid_applications` also decide it from their own year, so
   their Manage > Sync cards and Run Phase transform keep too. The family-camp dry run reports these
-  rows as `kept`, never `would_delete`. Every other sweep runs, the attendees sweep included.
+  rows as `kept`, never `would_delete`. `household_demographics`, `camper_dietary`,
+  `camper_transportation` and `quest_registrations` keep and count their sweeps the same way (see
+  the next bullet). Every other sweep runs, the attendees sweep included.
+  A duplicate adult slot (`dedupeAdultSlots`' loser) is kept on a closed season too: the newer
+  "never delete on a closed season" ruling governs over August's "destroy the duplicate". Removing
+  one is a hand operation.
+- **A closed season's custom values, and every job built from them, create but never update**
+  (owner ruling 2026-12-08, `sync/closed_season_create_only.go`). The set
+  (`closedSeasonCreateOnlyJobs`): `person_custom_values` and `household_custom_values` (scoped
+  variants included), `family_camp_derived`, `financial_aid_applications`, `household_demographics`,
+  `camper_dietary`, `camper_transportation`, `quest_registrations`, `lodging_assignments`,
+  `staff_skills`, `staff_applications` and `staff_vehicle_info`. CampMinder answers an old season
+  with present-day values, so a missing row is created (an old season's aid-form rows or cabins
+  can still be filled), but a stored row that now reads differently is left as stored. Each update
+  left out is counted as `would_update` on the job's stats and logged ("Closed season: stored rows
+  kept as they are, no updates"); `updated` stays 0. A closed-season dry run of these jobs
+  classifies each row (`created`, `would_update`, `skipped`) and writes nothing. The two run
+  wrappers (`startSingleSync`, `RunSingleSyncWithService`) decide it from the year the run is filed
+  under, when each job starts; `family_camp_derived` and `financial_aid_applications` decide it in
+  their own `Sync`. **Nothing scheduled reaches it:** the nightly, hourly and weekly runs cover only
+  N and N−1, and the all-seasons re-sync runs none of these jobs. Left alone on purpose: session
+  groups, sessions, attendees and persons (the weekly re-sync converges them), financial
+  transactions, bunks, bunk plans, bunk assignments and staff (CampMinder's record of the season),
+  and Kindred's own transforms.
+- **The Oct 15 rollover window (owner ruling, accepted):** the closed-season decision is made per
+  job, when it starts, so a single job of N−1 that starts before the rollover and is still writing
+  after it runs as an open season (it can update and sweep).
 - **`skip=<job,job>` leaves jobs out**, on the immediate and the queued path alike (`subtractJobs`).
   Every name must be a registry job, or the request is a 400. The dry-run check judges the
   post-skip list, and the queue's dedupe key includes it. A run of N or N−1 refuses `skip=` with
@@ -482,7 +508,9 @@ A historical replay differs from a synced season's run in three more ways:
 
 **Before any historical or closed-season run (standing rule):** take a PocketBase backup, run it
 first with `dry_run=true`, and go ahead only if the dry run reads zero would-deletes: every
-`Dry run diff` line shows `would_delete=0`, and no `Deleting orphaned record` line appears. A job
+`Dry run diff` line shows `would_delete=0`, and no `Deleting orphaned record` line appears. Read
+each job's `would_update` too: on a closed season those rows stay as stored, which is expected,
+but a large count is worth knowing before the run. A job
 that cannot dry-run makes the request a 400 naming it; leave it out with `skip=`, and leave it out
 of the real run too, since nothing forecast it. `aid_postings`' dry run stops before its sweep, so
 it forecasts no deletes either.

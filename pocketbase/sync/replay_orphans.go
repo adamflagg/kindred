@@ -34,9 +34,17 @@ import (
 // Manage > Sync cards and Run Phase transform accept a closed year and run an instance no replay
 // switched. The custom-values jobs decide it when their instance is built: a staff run queued for
 // N-1 that starts after the Oct 15 rollover goes through seasonInstance, which switches it the
-// same way, and every other route refuses a year outside N, N-1 at its start. One window is not
-// covered: a run of N-1 that STARTS before the rollover and reaches its custom-values sweep after
-// it still sweeps, because the decision was made at its start. The open seasons still delete.
+// same way, and every other route refuses a year outside N, N-1 at its start. The run wrappers
+// also switch each custom-values job when it starts (closed_season_create_only.go), so the one
+// window left (owner ruling, accepted) is a single job of N-1 that STARTS before the Oct 15
+// rollover and is still sweeping after it: it sweeps, because its decision was made at its
+// start. The open seasons still delete.
+//
+// A closed season's household_demographics, camper_dietary, camper_transportation and
+// quest_registrations sweeps keep and count too. They are built from the same custom values, and
+// the run wrappers switch them per job (closedSeasonRunner in closed_season_create_only.go, which
+// also makes every job built from custom values create but never update on a closed season).
+// The guard against a collapsed computed set still refuses on those kept paths.
 //
 // Every other sweep runs as normal. The attendees sweep must: a stale enrollment (a person
 // CampMinder merged into another) would otherwise count twice. The other derived jobs' sweeps
