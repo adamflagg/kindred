@@ -2443,3 +2443,73 @@ async def test_a_request_priced_by_its_own_adult_aid_form_carries_that_answer_se
     assert [(a.field, a.effective) for a in emma.own_answers or []] == [("total_gross_income", "104000")]
     liam = by_id[LIAM]
     assert (liam.answers_source, liam.own_answers, liam.form_submitted_at) == ("", None, "")
+
+
+async def _changed_card(request_ask: float) -> Any:
+    """OD-19 ruling 7: Emma's rule-made $290 request, the family's ask now $600, the request's own ask `request_ask`."""
+    from dataclasses import replace as _replace
+
+    from api.services.financial_aid_intake_types import AdditionRecord
+    from api.services.financial_aid_registration_ask import AskHistoryRow, AttendeeDates
+
+    store = _family()
+    added = store.requests[EMMA] = _replace(
+        store.requests[EMMA], program_option_key="registration_ask:1000101", ask=request_ask
+    )
+    person = added.person_cm_id
+    addition = AdditionRecord(
+        id="addemma00000005",
+        year=YEAR,
+        household_cm_id=added.household_cm_id,
+        person_cm_id=person,
+        program_key=added.program_key,
+        session_cm_id=1000101,
+        ask=290.0,
+        source="registration_ask",
+        reason="CampMinder registration ask $290, typed 2027-09-30 at this session's registration",
+        actor="system:registration_ask",
+    )
+
+    async def additions(year: int) -> list[AdditionRecord]:
+        return [addition]
+
+    async def asks(year: int) -> tuple[list[AskHistoryRow], list[AttendeeDates]]:
+        return (
+            [
+                AskHistoryRow(person, 290.0, "2027-09-30T21:00:00.000+00:00", "2027-10-01 04:00:00.000Z"),
+                AskHistoryRow(person, 600.0, "2027-10-05T21:00:00.000+00:00", "2027-10-06 04:00:00.000Z"),
+            ],
+            [],
+        )
+
+    service = HouseholdPageService(
+        store=store,
+        pricing=FakeRules(approved()),
+        grants=_Grants(),
+        casework=_Casework(store),
+        ledger=_Ledger(),
+        history=_History(),
+        additions=additions,
+        registration_asks=asks,
+        clock=lambda: T0,
+    )
+    cards = {card.row.request_id: card for card in (await service.read(YEAR, JOHNSON)).requests}
+    return cards[EMMA].addition
+
+
+@pytest.mark.asyncio
+async def test_a_changed_ask_on_the_card_names_the_requests_current_amount() -> None:
+    """OD-19 ruling 7: "This request is $X" reads the request's effective ask (a correction included), as the card's
+    own Ask does."""
+    found = await _changed_card(450.0)
+    assert found is not None
+    assert found.ask_changed is not None
+    assert (found.ask_changed.amount, found.ask_changed.made_at, found.ask_changed.request_ask) == (600.0, 290.0, 450.0)
+
+
+@pytest.mark.asyncio
+async def test_a_card_already_at_the_familys_new_amount_carries_no_changed_ask() -> None:
+    """Nothing left to decide once the request holds the family's new amount (to the cent)."""
+    found = await _changed_card(600.0)
+    assert found is not None
+    assert found.ask_changed is None

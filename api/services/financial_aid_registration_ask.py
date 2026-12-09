@@ -547,7 +547,12 @@ def ask_changes(
     held the frozen amount, ignoring an ask typed at ANOTHER of their registrations and not at this one (it was for
     that one, as the rule's own match reads it): their latest ask ($0 included), when it differs, dated by the first
     row of its run of that amount (CampMinder re-saving the same value is no new change). Of several changed campers
-    the latest is shown; it counts as reviewed only when Mark Reviewed came after every one of them was captured."""
+    the latest is shown; it counts as reviewed only when Mark Reviewed came after every one of them was captured.
+
+    A Family Camp request also reads a camper whose asks never held the frozen amount (ruling 8, owner 2026-12-08: a
+    sibling entering a different amount after the family's request was made is flagged like any changed amount), on
+    the asks they typed after the request was made (the addition's `created`) only: the latest of those, above $0 and
+    not the frozen amount, is a change, dated by the first row of its run. A camper's own request is unchanged."""
     rows: dict[int, list[_Ask]] = defaultdict(list)
     for row in history:
         at = parse_instant(row.source_changed_at)
@@ -593,8 +598,13 @@ def _camper_change(
 ) -> _Ask | None:
     """One camper's change to a frozen request (ask_changes), as the first row of the run of their latest amount."""
     frozen = round(addition.ask, 2)
-    if not any(round(a.amount, 2) == frozen for a in asks):
-        return None
+    held = any(round(a.amount, 2) == frozen for a in asks)
+    if not held:
+        if addition.person_cm_id > 0:
+            return None
+        # Ruling 8: a sibling of a Family Camp request counts on what they typed after it was made, and only above $0.
+        made = parse_instant(addition.created)
+        asks = [a for a in asks if made is not None and a.at > made]
     own = [r for r in registrations if r.session_cm_id == addition.session_cm_id]
     others = [r for r in registrations if r.session_cm_id != addition.session_cm_id]
 
@@ -607,7 +617,7 @@ def _camper_change(
         return any(typed_at(found, r) for r in others) and not any(typed_at(found, r) for r in own)
 
     mine = sorted((a for a in asks if not elsewhere(a)), key=lambda a: a.rank)
-    if not mine or round(mine[-1].amount, 2) == frozen:
+    if not mine or round(mine[-1].amount, 2) == frozen or (not held and mine[-1].amount <= 0):
         return None
     latest = round(mine[-1].amount, 2)
     first = mine[-1]

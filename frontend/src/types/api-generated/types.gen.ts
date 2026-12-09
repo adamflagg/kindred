@@ -1131,6 +1131,10 @@ export type AskChangedOut = {
    * Reviewed
    */
   reviewed: boolean
+  /**
+   * Request Ask
+   */
+  request_ask?: number | null
 }
 
 /**
@@ -3423,6 +3427,10 @@ export type CorrectionCreate = {
    * Request Id
    */
   request_id?: string
+  /**
+   * Review Addition Id
+   */
+  review_addition_id?: string
 }
 
 /**
@@ -5715,6 +5723,8 @@ export type FormIntakeRowOut = {
     | 'session_unclear'
     | 'registration_ask_unreviewed'
     | 'registration_ask_changed'
+    | 'request_left_session'
+    | 'cancelled_no_reason'
     | 'form_changed_after_decision'
     | 'form_response_deleted'
     | 'form_response_unlinked'
@@ -5729,6 +5739,10 @@ export type FormIntakeRowOut = {
    * Family Asks
    */
   family_asks?: Array<FamilyAsksOut>
+  /**
+   * Family Request Session Cm Ids
+   */
+  family_request_session_cm_ids?: Array<number>
 }
 
 /**
@@ -6035,6 +6049,8 @@ export type FormResponseOut = {
     | 'session_unclear'
     | 'registration_ask_unreviewed'
     | 'registration_ask_changed'
+    | 'request_left_session'
+    | 'cancelled_no_reason'
     | 'form_changed_after_decision'
     | 'form_response_deleted'
     | 'form_response_unlinked'
@@ -10135,6 +10151,14 @@ export type LeftSessionOut = {
    * On
    */
   on?: string | null
+  /**
+   * Request Id
+   */
+  request_id?: string
+  /**
+   * Campminder Cancelled
+   */
+  campminder_cancelled?: boolean
 }
 
 /**

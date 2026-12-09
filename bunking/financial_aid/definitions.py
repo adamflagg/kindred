@@ -884,7 +884,8 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
         term="Needs a look",
         text=(
             "Needs a look: rows with something to do, said in What to do. CampMinder aid with no request behind it, "
-            "a session with no request, a request whose session is unclear, a new request made from the amount "
+            "a session with no request, a request whose session is unclear, a request still open on a session they "
+            "left, a request cancelled in CampMinder that still needs a reason, a new request made from the amount "
             "entered at registration or one the family has changed since, or an adult aid form deleted in Google, "
             "unlinked, or sent again after a decision."
         ),

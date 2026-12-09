@@ -51,7 +51,7 @@ from api.schemas.financial_aid_household_page import (
     ReceiptOut,
     ShareLineOut,
 )
-from api.schemas.financial_aid_intake import ApplicationDetailResponse
+from api.schemas.financial_aid_intake import AnswerOut, ApplicationDetailResponse
 from api.services.aid_season_cache import AidSeasonCache
 from api.services.aid_season_state import SeasonDoneRead
 from api.services.financial_aid_addition_view import addition_view, additions_by_request_key
@@ -549,6 +549,14 @@ def _household_of(person: Any) -> int:
     return int(getattr(person, "household_id", 0) or 0)
 
 
+def _effective_money(answer: AnswerOut) -> float | None:
+    """An answer's effective amount ("600.00"), or None when blank or not a number."""
+    try:
+        return float(answer.effective) if answer.effective.strip() else None
+    except ValueError:
+        return None
+
+
 def _emails(people: Iterable[Any]) -> list[str]:
     return sorted({str(getattr(p, "primary_email", "") or "").strip() for p in people} - {""})
 
@@ -1013,6 +1021,8 @@ class HouseholdPageService:
                     # Any cancellation, CampMinder's too, takes the request out of play: no changed-ask note.
                     out_of_play=season.cancellations.get(row.request_id) is not None,
                     ask_changes=changes,
+                    # Ruling 7: "This request is $X" is the card's own effective ask, a correction included.
+                    current_ask=_effective_money(own.ask) if own is not None else None,
                 ),
             )
 

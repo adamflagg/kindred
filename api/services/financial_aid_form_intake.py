@@ -33,8 +33,11 @@ financial_aid_registration_ask, run here over the requests intake made): `regist
 shared ask could be for another open enrolled registration too (detail `family_asks_differ` on a Family Camp family
 row whose campers asked different amounts), `registration_ask_unattributed` when no ask was typed at this registration
 (detail `ask_predates_registration` when every ask is older than it). A rule-made request whose family's ask changed
-since it was frozen is in Needs a look (`registration_ask_changed`) until Mark Reviewed (OD-19). A camper the rule could not decide for gets a
-row even when the form never named them.
+since it was frozen is in Needs a look (`registration_ask_changed`) until Mark Reviewed (OD-19), unless the request
+already holds the new amount (ruling 7). A camper the rule could not decide for gets a row even when the form never
+named them. A live request on a session the row left is in Needs a look too (B3 ruling 2): `cancelled_no_reason` when
+CampMinder cancelled it and the cancellation still needs a reason, else `request_left_session`; a waitlisted
+registration is no left session.
 """
 
 from __future__ import annotations
@@ -83,7 +86,7 @@ from api.schemas.financial_aid_form_intake import (
 from api.services.aid_season_state import SeasonDoneRead
 from api.services.camp_calendar import CAMP_TZ
 from api.services.financial_aid_addition_view import addition_view, additions_by_request_key, posted_rounds
-from api.services.financial_aid_calc_inputs import session_program_key
+from api.services.financial_aid_calc_inputs import effective_ask, session_program_key
 from api.services.financial_aid_campminder_money import (
     D170Reads,
     NoRequestAid,
@@ -92,7 +95,14 @@ from api.services.financial_aid_campminder_money import (
     d170_person,
     family_camp_sessions,
 )
-from api.services.financial_aid_cancellations import CancelEvent, fold_cancellations
+from api.services.financial_aid_cancellations import (
+    CancelEvent,
+    Cancellation,
+    EnrollmentState,
+    cancellations_by_request,
+    fold_cancellations,
+    needs_reason,
+)
 from api.services.financial_aid_casework_service import _program_for
 from api.services.financial_aid_decisions_service import session_pools
 from api.services.financial_aid_google_form import (
@@ -120,13 +130,14 @@ from api.services.financial_aid_intake_types import (
     STATUS_WITHDRAWN,
     AdditionRecord,
     AttendeeRow,
+    CorrectionRecord,
     FaRow,
     RequestRecord,
     SessionRow,
     request_origin,
 )
 from api.services.financial_aid_ledger_service import family_household_set
-from api.services.financial_aid_reconciliation import CampLine
+from api.services.financial_aid_reconciliation import CampLine, camp_date
 from api.services.financial_aid_registration_ask import (
     REGISTRATION_ASK_RULE_FIRST_SEASON,
     AskChange,
@@ -180,6 +191,8 @@ class FormIntakeStore(Protocol):
     async def fetch_requests(self, year: int, application_id: str | None = None) -> list[RequestRecord]: ...
     async def fetch_decision_events(self, year: int) -> list[DecisionEvent]: ...
     async def fetch_cancellations(self, year: int) -> list[CancelEvent]: ...
+    # The season's staff corrections (None: every application's), for a request's current ask (ruling 7).
+    async def fetch_corrections(self, year: int, application_id: str | None) -> list[CorrectionRecord]: ...
     async def fetch_camp_lines(self, year: int, *, recorded_times: bool = False) -> list[CampLine]: ...
     async def fetch_household_links(self, year: int) -> list[Any]: ...
     async def load_intake_rules(self, year: int) -> AidRules | None: ...
@@ -229,6 +242,8 @@ class _Season:
     # the dated camper asks. B3's left sessions and a Family Camp row's campers' amounts read them.
     dated: list[AttendeeDates] = field(default_factory=list)
     history: list[AskHistoryRow] = field(default_factory=list)
+    # The season's staff corrections: a request's current ask, its latest request-scoped ask correction (ruling 7).
+    corrections: list[CorrectionRecord] = field(default_factory=list)
 
 
 def _session_key(sessions: Mapping[int, SessionRow]) -> Callable[[int], tuple[str, int]]:
@@ -311,6 +326,24 @@ class _Explainer:
         for d in season.dated:
             self.dated_by_session[d.session_cm_id].append(d)
         self.latest_ask = _latest_asks(season.history)
+        # B3 ruling 2: the requests CampMinder cancelled, decided as the household page decides them
+        # (cancellations_by_request), over the season's dated registrations (2027 on; none before).
+        self.by_campminder: dict[str, Cancellation] = {
+            rid: c
+            for rid, c in cancellations_by_request(
+                season.requests, season.cancellations, _enrollment_states(season.dated), season.sessions
+            ).items()
+            if c.by == "campminder"
+        }
+        # Ruling 6: the sessions each household's live Family Camp request (person 0) stands on.
+        self.family_request_sessions: dict[int, set[int]] = defaultdict(set)
+        for r in season.requests:
+            if r.person_cm_id == 0 and r.status in _LIVE and r.session_cm_id > 0:
+                self.family_request_sessions[r.household_cm_id].add(r.session_cm_id)
+        self.corrections_by_request: dict[str, list[CorrectionRecord]] = defaultdict(list)
+        for c in season.corrections:
+            if c.request_id:
+                self.corrections_by_request[c.request_id].append(c)
 
     # -- who a row is for ----------------------------------------------------------------------------------------------
 
@@ -517,6 +550,7 @@ class _Explainer:
             rounds,
             cancelled=request.id in self.cancelled,
             ask_changes=self.s.ask_changes,
+            current_ask=self.current_ask(request),
         )
         candidates = _candidates(request) if request.status == STATUS_UNMATCHED else []
         status: BecameStatus = _STATUS_WORDS.get(request.status, "withdrawn")
@@ -554,6 +588,12 @@ class _Explainer:
             ask_changed=addition.ask_changed if addition is not None else None,
             price_missing=self.price_missing(request) if self.s.year >= GOOGLE_FORM_FIRST_SEASON else None,
         )
+
+    def current_ask(self, request: RequestRecord) -> float | None:
+        """The request's ask now (ruling 7): its latest request-scoped ask correction, else the ask it was made with.
+        None when blank."""
+        effective = effective_ask(request, self.corrections_by_request.get(request.id, [])).effective
+        return float(effective) if effective else None
 
     def price_missing(self, request: RequestRecord) -> bool | None:
         """From 2027: the rules give the request's session no price yet (PR 3's "no price yet"). None when the request
@@ -749,6 +789,7 @@ class _Explainer:
             )
             if registration_only:
                 look_gaps = []
+        left = self.left_sessions(subject, became, enrolled)
         reasons: list[LookReason] = []
         if any(not a.on_request for a in aid):
             reasons.append("campminder_aid")
@@ -761,6 +802,10 @@ class _Explainer:
             reasons.append("registration_ask_unreviewed")
         if any(b.ask_changed is not None and not b.ask_changed.reviewed and b.status in waiting for b in became):
             reasons.append("registration_ask_changed")
+        if any(not s.campminder_cancelled for s in left):
+            reasons.append("request_left_session")
+        if any(s.campminder_cancelled for s in left):
+            reasons.append("cancelled_no_reason")
         # GF-4 (PR 2): a decided request's response changed, or is no longer live and linked, not applied. A vanished
         # one reads why: deleted in Google, or unlinked by staff.
         codes = {str(f.get("code")) for r in requests if r.status in _LIVE for f in r.flags}
@@ -799,8 +844,9 @@ class _Explainer:
             can_add=household > 0 and bool(gaps),
             needs_look=bool(reasons),
             look_reasons=reasons,
-            left_sessions=self.left_sessions(subject, became, enrolled),
+            left_sessions=left,
             family_asks=self.family_asks(subject, enrolled, became) if not person else [],
+            family_request_session_cm_ids=self.family_request_session_cm_ids(subject, enrolled),
         )
 
     # -- B3 (owner 2026-12-08): what Sessions and What to do read ------------------------------------------------------
@@ -809,14 +855,39 @@ class _Explainer:
         self, subject: Subject, became: Sequence[BecameOut], enrolled: Sequence[int]
     ) -> list[LeftSessionOut]:
         """The sessions a live request still stands on that the row is no longer enrolled in, with the registration's
-        status and the day it changed: something staff must do (cancel or move the request). A waitlisted or cancelled
-        registration with nothing on it is not listed."""
-        standing = {
-            b.session_cm_id
-            for b in became
-            if b.status in _STANDING and b.session_cm_id > 0 and b.session_cm_id not in enrolled
-        }
-        return [self._left(subject, sid) for sid in sorted(standing, key=self.key)]
+        status, the day it changed and the request: something staff must do. A waitlisted or cancelled registration
+        with nothing on it is not listed.
+
+        Ruling 2 (owner 2026-12-08): a WAITLISTED registration is no left session (the request stays, unflagged). A
+        request CampMinder cancelled (cancellations_by_request, as the household page reads it) is listed only while
+        its cancellation still needs a reason (needs_reason), dated by the cancellation: staff give the reason. Any
+        other left session is staff's to cancel or move (campminder_cancelled False)."""
+        standing: dict[int, str] = {}
+        for b in became:  # the row's own order: the first request on a session names it
+            if b.status in _STANDING and b.session_cm_id > 0 and b.session_cm_id not in enrolled:
+                standing.setdefault(b.session_cm_id, b.request_id)
+        out: list[LeftSessionOut] = []
+        for sid in sorted(standing, key=self.key):
+            left = self._left(subject, sid).model_copy(update={"request_id": standing[sid]})
+            if left.status == "waitlisted":
+                continue
+            cancellation = self.by_campminder.get(standing[sid])
+            if cancellation is not None:
+                if not needs_reason(cancellation, self.s.year):
+                    continue
+                day = cancellation.on.isoformat() if cancellation.on is not None else None
+                left = left.model_copy(update={"campminder_cancelled": True, "on": day})
+            out.append(left)
+        return out
+
+    def family_request_session_cm_ids(self, subject: Subject, enrolled: Sequence[int]) -> list[int]:
+        """Ruling 6: on a camper row, the sessions it is enrolled in that its household's live Family Camp request
+        stands on. A household row: none."""
+        household, person = subject
+        if not person or household <= 0:
+            return []
+        held = self.family_request_sessions.get(household, set())
+        return [sid for sid in enrolled if sid in held]
 
     def _left(self, subject: Subject, sid: int) -> LeftSessionOut:
         household, person = subject
@@ -872,6 +943,30 @@ _STANDING: Final = frozenset({"active", "duplicate_pending"})
 _WAITLISTED: Final = 8
 # attendees.status_id -> the words a left session reads; any other status is "other".
 _LEFT_WORDS: Final[dict[int, LeftStatus]] = {8: "waitlisted", 32: "cancelled", 256: "withdrawn", 64: "dismissed"}
+
+
+# attendees.status_id the cancellation rule reads (EnrollmentState): enrolled, cancelled, withdrawn.
+_ENROLLMENT_STATUS_IDS: Final = frozenset({2, 32, 256})
+
+
+def _enrollment_states(dated: Iterable[AttendeeDates]) -> list[EnrollmentState]:
+    """The season's dated registrations as the cancellation rule reads them (the decisions repository's
+    fetch_enrollment_states): enrolled, cancelled and withdrawn ones, each dated by its status date in camp time."""
+    out: list[EnrollmentState] = []
+    for d in dated:
+        if d.status_id not in _ENROLLMENT_STATUS_IDS:
+            continue
+        at = parse_instant(d.enrollment_date)
+        out.append(
+            EnrollmentState(
+                person_cm_id=d.person_cm_id,
+                household_cm_id=d.household_cm_id,
+                session_cm_id=d.session_cm_id,
+                status_id=d.status_id,
+                changed_on=camp_date(at) if at is not None else None,
+            )
+        )
+    return out
 
 
 def _latest_asks(history: Iterable[AskHistoryRow]) -> dict[int, float]:
@@ -1196,11 +1291,12 @@ class FormIntakeService:
             store.fetch_requests(year),
             store.fetch_decision_events(year),
         )
-        cancellations, lines, links, rules = await asyncio.gather(
+        cancellations, lines, links, rules, corrections = await asyncio.gather(
             store.fetch_cancellations(year),
             store.fetch_camp_lines(year),
             store.fetch_household_links(year),
             store.load_intake_rules(year),
+            store.fetch_corrections(year, None),
         )
         # D170's own read, as Season's figure and Add a Request…'s guard make it: the raw requests and additions (an
         # added request staff removed holds no money), and whose each line is (#49: a request holds only its own).
@@ -1251,6 +1347,7 @@ class FormIntakeService:
             google_form=google_form,
             dated=dated_rows,
             history=history_rows,
+            corrections=list(corrections),
         )
 
     async def _named(self, year: int, rows: list[FormIntakeRowOut]) -> list[FormIntakeRowOut]:

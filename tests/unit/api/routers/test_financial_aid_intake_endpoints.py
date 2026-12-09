@@ -327,3 +327,22 @@ def test_a_use_that_cannot_apply_is_a_422_with_its_message() -> None:
     with _client(persona_user(PERSONA_FINANCE), stub) as client:
         refused = client.post("/api/financial-aid/applications/2027/1000001/use-form", json={"person_cm_id": 1000011})
     assert (refused.status_code, refused.json()["detail"]) == (422, "nothing on this application disagrees")
+
+
+def test_a_correction_carries_the_addition_it_reviews_to_the_service() -> None:
+    """Update amount (OD-19, owner 2026-12-08): the ask correction and Mark Reviewed are one write, so the route passes
+    the rule-made addition to review beside the correction; with none, the service is called as before."""
+    stub = _stub()
+    with _client(persona_user(PERSONA_REGISTRAR), stub) as client:
+        ok = client.post(
+            "/api/financial-aid/applications/2027/1000001/corrections",
+            json={"field": "ask", "new_value": "600", "request_id": RID, "review_addition_id": "add000000000001"},
+        )
+        plain = client.post(
+            "/api/financial-aid/applications/2027/1000001/corrections",
+            json={"field": "ask", "new_value": "600", "request_id": RID},
+        )
+    assert (ok.status_code, plain.status_code) == (201, 201)
+    first, second = stub.add_correction.await_args_list
+    assert first.kwargs["review_addition_id"] == "add000000000001"
+    assert second.kwargs["review_addition_id"] == ""

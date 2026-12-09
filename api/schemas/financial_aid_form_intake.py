@@ -38,6 +38,11 @@ LookReason = Literal[
     # OD-19 ruling 3: the family's registration ask changed after the rule froze its request; Mark Reviewed clears it
     # until the next change.
     "registration_ask_changed",
+    # B3 (owner 2026-12-08): a live request still stands on a session the row left (no registration, dismissed, any
+    # status CampMinder did not cancel): staff cancel or move the request. A waitlisted registration is no left session.
+    "request_left_session",
+    # B3: CampMinder cancelled the request's registration and the cancellation still needs its reason (D164, 2027 on).
+    "cancelled_no_reason",
     # The adult aid Google Form (adult-aid form design PR 2), 2027 on. GF-4: a decided request's response changed or
     # was deleted in Google, and the change was not applied (Mark Reviewed clears it until the next different one).
     "form_changed_after_decision",
@@ -91,6 +96,9 @@ class AskChangedOut(BaseModel):
     changed_on: str  # camp time
     made_at: float
     reviewed: bool
+    # Ruling 7: the request's CURRENT ask ("This request is $X"): its latest request-scoped ask correction, else the ask
+    # it was made with. None when the caller did not read it (or the ask is blank).
+    request_ask: float | None = None
 
 
 class RequestAdditionOut(BaseModel):
@@ -150,7 +158,7 @@ class BecameOut(BaseModel):
     added_by: str = ""
     added_at: str = ""
     added_reason: str = ""
-    reviewed: bool | None = None  # rule-made requests only: False is "reg. ask · review"
+    reviewed: bool | None = None  # rule-made requests only: False is "from registration · review"
     reviewed_by: str = ""
     reviewed_at: str = ""
     # The rounds posted on it (Remove… is refused while any is: "Round N is posted: undo Posted first"), and Round 1's
@@ -191,7 +199,8 @@ class GapSessionOut(BaseModel):
 
 # A session's CampMinder registration status, in words, for one a request still stands on that its camper (or a household
 # row's household) is no longer enrolled in. "other" is any status the words don't name (none, applied, incomplete, a
-# status read with no word), "not_registered" no registration at all: the season read has none for it.
+# status read with no word), "not_registered" no registration at all: the season read has none for it. "waitlisted" is
+# never sent any more (ruling 2: a waitlisted registration is no left session); kept so the vocabulary stays stable.
 LeftStatus = Literal["waitlisted", "cancelled", "withdrawn", "dismissed", "other", "not_registered"]
 
 
@@ -203,6 +212,11 @@ class LeftSessionOut(BaseModel):
     session_cm_id: int
     status: LeftStatus
     on: str | None = None
+    # The live request standing on the session (the first, in the row's order, when more than one does).
+    request_id: str = ""
+    # CampMinder cancelled the request's registration (cancellations_by_request, as the household page reads it): it is
+    # listed only while the cancellation still needs a reason, and `on` is the cancellation's day.
+    campminder_cancelled: bool = False
 
 
 class FamilyAsksOut(BaseModel):
@@ -243,6 +257,9 @@ class FormIntakeRowOut(BaseModel):
     # B3 (2027 on in practice): left out of the JSON when empty, so a row serializes exactly as before.
     left_sessions: list[LeftSessionOut] = Field(default_factory=list, exclude_if=lambda v: not v)
     family_asks: list[FamilyAsksOut] = Field(default_factory=list, exclude_if=lambda v: not v)
+    # Ruling 6: on a camper row, the sessions it is enrolled in that the household's live Family Camp request (person 0)
+    # stands on. Empty (and left out of the JSON) on a household row.
+    family_request_session_cm_ids: list[int] = Field(default_factory=list, exclude_if=lambda v: not v)
 
 
 class FormIntakeCountsOut(BaseModel):

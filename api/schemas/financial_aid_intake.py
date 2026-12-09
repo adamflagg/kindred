@@ -139,6 +139,9 @@ class CorrectionCreate(BaseModel):
     # B30 (owner 2026-10-05): a correction's reason is optional; a blank one is stored as "". Other forms' stay required.
     reason: str = Field(default="", max_length=2000)
     request_id: str = Field(default="", max_length=15)
+    # Update amount (OD-19, owner 2026-12-08): an ask correction that also Marks this rule-made addition Reviewed, in
+    # the same commit. Only with request_id and field "ask".
+    review_addition_id: str = Field(default="", max_length=15)
 
 
 class UseFormIn(BaseModel):

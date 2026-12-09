@@ -63,3 +63,12 @@ def test_the_adult_aid_form_reads_in_the_notes() -> None:
     link = BY_KEY["intake_responses_to_link"].text
     for words in ("could not tie to one person", "exactly one registered person", "name, birthdate and email"):
         assert words in link
+
+
+def test_the_needs_a_look_note_names_the_left_session_and_the_missing_cancel_reason() -> None:
+    """B3 (owner 2026-12-08): a request still open on a session the camper left, and a CampMinder cancellation that
+    still needs its reason, are in Needs a look; the note says so in plain words."""
+    look = BY_KEY["intake_needs_a_look"].text
+    assert "a session they left" in look
+    assert "cancelled in CampMinder" in look
+    assert "reason" in look

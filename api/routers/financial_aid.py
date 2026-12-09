@@ -784,6 +784,7 @@ async def add_aid_correction(
             body.reason,
             user.email,
             body.request_id,
+            review_addition_id=body.review_addition_id,
         )
     except _ERRORS as exc:
         _raise_http(exc)
