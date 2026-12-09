@@ -1295,7 +1295,8 @@ func coalescedAdultName(a *adultData) string {
 // raw-slot evidence deliberately). On a closed season the sweep keeps every row
 // (NOD-DB-6 = A, replay_orphans.go), the losing slot's included: the newer,
 // season-specific ruling governs, and a kept duplicate can still be removed
-// later where a deleted row cannot be rebuilt.
+// by hand where a deleted row cannot be rebuilt. No sync path removes it: every
+// later run of that closed season keeps it too.
 //
 // The survivor is the LOWEST adult_number in the group. adult_number is the
 // one deterministic ordering available here (Go map iteration is not), and

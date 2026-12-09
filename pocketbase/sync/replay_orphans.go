@@ -32,10 +32,11 @@ import (
 // reach this through RunSyncWithOptions. family_camp_derived and financial_aid_applications also
 // decide it themselves from the year each Sync runs for (closedSeason), because their own
 // Manage > Sync cards and Run Phase transform accept a closed year and run an instance no replay
-// switched. The custom-values jobs need no such check: the only other route that can run them for a
-// closed year is a staff run queued for N-1 that starts after the Oct 15 rollover, and
-// seasonInstance switches its instance the same way. Every other route refuses a year outside
-// N, N-1. The open seasons still delete.
+// switched. The custom-values jobs decide it when their instance is built: a staff run queued for
+// N-1 that starts after the Oct 15 rollover goes through seasonInstance, which switches it the
+// same way, and every other route refuses a year outside N, N-1 at its start. One window is not
+// covered: a run of N-1 that STARTS before the rollover and reaches its custom-values sweep after
+// it still sweeps, because the decision was made at its start. The open seasons still delete.
 //
 // Every other sweep runs as normal. The attendees sweep must: a stale enrollment (a person
 // CampMinder merged into another) would otherwise count twice. The other derived jobs' sweeps

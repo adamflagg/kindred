@@ -483,7 +483,9 @@ A historical replay differs from a synced season's run in three more ways:
 **Before any historical or closed-season run (standing rule):** take a PocketBase backup, run it
 first with `dry_run=true`, and go ahead only if the dry run reads zero would-deletes: every
 `Dry run diff` line shows `would_delete=0`, and no `Deleting orphaned record` line appears. A job
-that cannot dry-run makes the request a 400 naming it; leave it out with `skip=`.
+that cannot dry-run makes the request a 400 naming it; leave it out with `skip=`, and leave it out
+of the real run too, since nothing forecast it. `aid_postings`' dry run stops before its sweep, so
+it forecasts no deletes either.
 
 ### Rows CampMinder stops returning: retire, not delete
 

@@ -565,11 +565,12 @@ func TestDerivedSeasonPinsTheClosedSeasonCheck(t *testing.T) {
 	}
 }
 
-// TestSeasonInstanceKeepsASeasonThatClosedWhileQueued: a staff run queued for N-1 just before the
-// Oct 15 rollover runs after it, when that season is closed, through seasonInstance. Its instance
-// keeps as a replay's would. A synced season's instance still sweeps.
+// TestSeasonInstanceKeepsAClosedSeason: seasonInstance builds a closed season's instance to keep as
+// a replay's would. It is what the queued individual path (processQueuedSyncs) runs when a staff
+// run queued for N-1 before the Oct 15 rollover starts after it; this drives seasonInstance
+// directly, not the queue. A synced season's instance still sweeps.
 // Serial: withNow swaps nowFn.
-func TestSeasonInstanceKeepsASeasonThatClosedWhileQueued(t *testing.T) {
+func TestSeasonInstanceKeepsAClosedSeason(t *testing.T) {
 	t.Setenv("CAMPMINDER_SEASON_ID", "")
 	withNow(t, afterRollover) // primary 2027: 2026 synced, 2025 closed
 	client := newTestCampMinderClient(t, 2027)

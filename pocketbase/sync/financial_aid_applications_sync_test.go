@@ -277,6 +277,7 @@ func TestFASync_RefusesToSweepWhenNoAnswersLoad(t *testing.T) {
 		})
 	}
 	s := NewFinancialAidApplicationsSync(app)
+	s.Season = faTestYear + 1 // pins faTestYear as an open season whatever the date (NOD-DB-6)
 	s.Year = faTestYear
 	err := s.Sync(context.Background())
 	if err == nil || !strings.Contains(err.Error(), "refus") {
