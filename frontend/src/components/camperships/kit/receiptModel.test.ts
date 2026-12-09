@@ -101,6 +101,7 @@ describe('bindingPhrase: every limit engine.py reports for a round', () => {
     ['r2', 'original_ask', "limited by the family's original ask"],
     ['r2', 'not_allowed', 'not open this season'],
     ['r2', 'total_cap', 'cut to fit the total-aid cap'],
+    ['r2', 'late_grants', 'lowered by grants counted after Round 1'],
     ['r3', 'request', "limited by the family's Round 3 ask"],
     ['r3', 'max_amount', 'limited by the Round 3 maximum'],
     ['r3', 'cap', 'limited by the Round 3 share of the cost'],

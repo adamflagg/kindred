@@ -113,6 +113,7 @@ const LIMITS: Readonly<Record<string, string>> = {
   original_ask: "limited by the family's original ask",
   not_allowed: 'not open this season',
   total_cap: 'cut to fit the total-aid cap',
+  late_grants: 'lowered by grants counted after Round 1',
   request: "limited by the family's Round 3 ask",
   max_amount: 'limited by the Round 3 maximum',
   not_eligible: 'not eligible for Round 3',
