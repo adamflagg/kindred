@@ -2,9 +2,10 @@
 
 A gap is an enrolled session no request holds (financial_aid_form_intake's `gaps`). Staff who checked it and need no
 request mark it reviewed: one aid_intake_gap_reviews row per (season, household, camper or 0, session), holding the
-gap's fingerprint (financial_aid_form_intake's `gap_fingerprint`: the enrollment and the amount entered at
-registration). While the fingerprint is the gap's current one the gap leaves Needs a look and Today's count; when the
-camper drops and re-enrolls, or a new amount is entered, it needs a look again, and Mark Reviewed stamps the same row
+gap's fingerprint (financial_aid_form_intake's `gap_fingerprint`: the enrollment, the amount entered at registration
+and the row's requests on the session). While the fingerprint is the gap's current one the gap leaves Needs a look and
+Today's count; when the camper drops and re-enrolls, a new amount is entered, or a request is added on the session
+(owner 2026-12-08: so add-then-remove brings the gap back), it needs a look again, and Mark Reviewed stamps the same row
 with the new fingerprint.
 
 Modelled on To place's Leave at family level (aid_flag_dispositions): the mark is a row, undo deletes it. Each call

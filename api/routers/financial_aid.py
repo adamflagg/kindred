@@ -1177,8 +1177,8 @@ async def review_intake_gaps(
 ) -> IntakeGapReviewOut:
     """Mark Reviewed on a row's gaps (OD-19, owner 2026-12-08): enrolled sessions no request holds that staff checked
     and need no request for. They leave Needs a look and Today's count until the facts change (the camper drops and
-    re-enrolls, or a new amount is entered). A session that is not one of the row's gaps now is refused (422). Logged;
-    a second call writes nothing. No rebuild: it changes no request."""
+    re-enrolls, a new amount is entered, or a request is added on the session). A session that is not one of the row's
+    gaps now is refused (422). Logged; a second call writes nothing. No rebuild: it changes no request."""
     try:
         return await _gap_reviews().review(
             year, body.household_cm_id, body.person_cm_id, body.session_cm_ids, user.email

@@ -153,6 +153,33 @@ async def test_a_new_registration_amount_flags_the_gap_again() -> None:
     assert "enrolled_no_request" in emma.look_reasons
 
 
+def _request_on(store: FakeAidStore, person: int, session: int, status: str) -> str:
+    """Staff add a request for the camper on the session (Add a Request…), in `status`: a copy of their request with
+    the session moved. Returns its id."""
+    (base,) = [r for r in store.requests.values() if r.person_cm_id == person]
+    rid = f"added-{session}"
+    store.requests[rid] = replace(base, id=rid, session_cm_id=session, program_key="twr", status=status)
+    return rid
+
+
+@pytest.mark.asyncio
+async def test_a_request_added_on_the_session_clears_the_mark_so_add_then_remove_needs_a_look_again() -> None:
+    """Owner 2026-12-08 (#11): adding a request to a reviewed gap's session clears its mark, so when that request is
+    removed again the gap is back in Needs a look."""
+    store = await _gap_store()
+    await _review(store, JOHNSON, EMMA, TWR)
+    rid = _request_on(store, EMMA, TWR, "active")
+    assert (await _row(store, JOHNSON, EMMA)).gap_sessions == []  # the request holds TWR: no gap
+    store.requests[rid] = replace(store.requests[rid], status="cancelled")
+    emma = await _row(store, JOHNSON, EMMA)
+    assert [(g.session_cm_id, g.reviewed) for g in emma.gap_sessions] == [(TWR, False)]
+    assert "enrolled_no_request" in emma.look_reasons
+    assert f"{JOHNSON}:{EMMA}" in await _today_keys(store)
+    # Mark Reviewed again holds against the new facts.
+    assert await _review(store, JOHNSON, EMMA, TWR) == 1
+    assert [g.reviewed for g in (await _row(store, JOHNSON, EMMA)).gap_sessions] == [True]
+
+
 @pytest.mark.asyncio
 async def test_a_household_row_is_reviewed_and_its_other_reasons_stay() -> None:
     """A Family Camp household row (person 0): its gap is reviewed, and CampMinder's aid on no request still needs a

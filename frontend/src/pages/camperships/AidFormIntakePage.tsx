@@ -339,7 +339,7 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
         return {
           label: 'Mark Reviewed',
           tone: 'quiet',
-          title: `${who}'s ${need}: the row leaves Needs a look until the camper drops and re-enrolls, or a new amount is entered at registration`,
+          title: `${who}'s ${need}: the row leaves Needs a look until the camper drops and re-enrolls, a new amount is entered at registration, or a request is added on it`,
           disabled: reviewGaps.isPending,
           onClick: () =>
             write(

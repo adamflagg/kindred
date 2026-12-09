@@ -478,7 +478,9 @@ class FormIntakeResponse(BaseModel):
 
 
 class FormIntakeSummaryOut(BaseModel):
-    """The Requests band link's count (owner Q1-A), the same numbers /forms gives."""
+    """The Requests band link's count (owner Q1-A), the same numbers /forms gives, except that needs_look leaves out a
+    row whose only look is a CampMinder cancellation with no reason (owner 2026-12-08: counted once, under Today's
+    "Cancelled: give a reason"), as Today's Form intake line does."""
 
     year: int
     needs_look: int

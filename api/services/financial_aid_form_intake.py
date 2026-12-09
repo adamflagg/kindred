@@ -650,7 +650,7 @@ class _Explainer:
                 Decimal(0),
             )
             review = self.gap_reviews.get((subject[0], person, sid))
-            reviewed = review is not None and review.fingerprint == self.gap_fingerprint(subject, sid)
+            reviewed = review is not None and review.fingerprint == self.gap_fingerprint(subject, sid, requests)
             out.append(
                 GapSessionOut(
                     session_cm_id=sid,
@@ -663,7 +663,7 @@ class _Explainer:
             )
         return out
 
-    def gap_fingerprint(self, subject: Subject, sid: int) -> str:
+    def gap_fingerprint(self, subject: Subject, sid: int, requests: Sequence[RequestRecord]) -> str:
         """The facts a gap's Mark Reviewed holds (OD-19, owner 2026-12-08: it "re-flags only if the facts change (the
         camper drops and re-enrolls, or a new amount is entered)"). For each person whose gap it is (the camper; on a
         Family Camp household row, every household member enrolled in the weekend, by person id):
@@ -672,7 +672,10 @@ class _Explainer:
             (effective_date) and its status date (enrollment_date, CampMinder's PostDate). Dropping and re-enrolling
             moves the status date (and a new registration brings its own day), so the fingerprint changes;
           - the amounts entered at registration: the camper ask (CA-), the adult-weekend ask (WW-) and the legacy
-            ask, as the FA mirror holds them now. A new amount changes it.
+            ask, as the FA mirror holds them now. A new amount changes it;
+          - the row's requests on the session, of any status (owner 2026-12-08, #11): adding a request there clears
+            the mark, so after add-then-remove the gap needs a look again. Requests are never deleted, only closed,
+            so a request added since the mark always shows here.
 
         Before 2027 the season reads no registration dates (fetch_attendee_dates is 2027 on), so a mark there rests on
         the amounts alone: an enrollment that never stopped is the same enrollment."""
@@ -699,7 +702,8 @@ class _Explainer:
             weekend = max((r.adult_weekend_registration_ask for r in rows), default=0.0)
             legacy = max((r.registration_ask for r in rows), default=0.0)
             parts.append(f"{p}@{','.join(dates)}${camper:.2f}/{weekend:.2f}/{legacy:.2f}")
-        return f"v1|{sid}|{';'.join(parts)}"
+        on_session = sorted(r.id for r in requests if r.session_cm_id == sid or sid in _candidates(r))
+        return f"v1|{sid}|{';'.join(parts)}|requests:{','.join(on_session)}"
 
     def campminder_aid(self, subject: Subject, requests: Sequence[RequestRecord]) -> list[CampMinderAidOut]:
         by_session: dict[int, list[CampLine]] = defaultdict(list)
@@ -1304,12 +1308,16 @@ _WAITING_BECAME: Final = frozenset({"session_unclear", "duplicate_pending"})
 def close_intake_row(row: FormIntakeRowOut) -> FormIntakeRowOut:
     """A done season's Form intake row (CLOSED-SEASONS-DONE; owner ruling NG-01): it needs no look and offers no Add a
     Request…, and a request still waiting with no posted round (Session unclear, Duplicate pending) became Closed. CampMinder's
-    aid stays on the row at its own amounts. Display only: no request changes."""
+    aid stays on the row at its own amounts. Display only: no request changes.
+
+    "Request left on a session" is an open season's only (owner 2026-12-08, #6, by this same close rule): nothing in a
+    done season can be cancelled, so a session left with a request standing on it is not listed."""
     return row.model_copy(
         update={
             "needs_look": False,
             "look_reasons": [],
             "can_add": False,
+            "left_sessions": [s for s in row.left_sessions if s.campminder_cancelled],
             "became": [
                 # A request with a posted round keeps Posted in the grid (close_row), so its entry stays as it is.
                 b.model_copy(update={"status": "closed"}) if b.status in _WAITING_BECAME and not b.posted_rounds else b
@@ -1423,8 +1431,9 @@ class FormIntakeService:
         subject = (household_cm_id, person_cm_id)
         if subject not in set(explainer.subjects()):
             return None
-        gaps = explainer.gaps(subject, explainer.requests_of(subject), explainer.enrolled(subject))
-        return {g.session_cm_id: explainer.gap_fingerprint(subject, g.session_cm_id) for g in gaps}
+        requests = explainer.requests_of(subject)
+        gaps = explainer.gaps(subject, requests, explainer.enrolled(subject))
+        return {g.session_cm_id: explainer.gap_fingerprint(subject, g.session_cm_id, requests) for g in gaps}
 
     async def _named(self, year: int, rows: list[FormIntakeRowOut]) -> list[FormIntakeRowOut]:
         households = {r.household_cm_id for r in rows if r.household_cm_id > 0}
@@ -1535,7 +1544,9 @@ class FormIntakeService:
         counts = _counts(rows, responses, pull is not None and pull.refused)
         return FormIntakeSummaryOut(
             year=year,
-            needs_look=counts.needs_look,
+            # Owner 2026-12-08 (#5): a CampMinder cancellation is counted once, under "Cancelled: give a reason", so
+            # the band counts Today's rows, not the page's Needs a look segment.
+            needs_look=len(self.today_rows(rows)),
             registration_only=counts.registration_only,
             all=counts.all,
             season_done=done,

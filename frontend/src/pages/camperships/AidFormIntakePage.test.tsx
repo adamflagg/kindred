@@ -780,6 +780,10 @@ describe('Mark Reviewed on a session with no request', () => {
     const all = labels('Emma Johnson')
     expect(all).toContain('Mark Reviewed')
     expect(all.indexOf('Add a Request…')).toBeLessThan(all.indexOf('Mark Reviewed'))
+    // Owner 2026-12-08 (#11): a request added on the session clears the mark too.
+    expect(
+      within(rowOf('Emma Johnson')).getByRole('button', { name: 'Mark Reviewed' })
+    ).toHaveAttribute('title', expect.stringMatching(/or a request is added on it$/))
     await userEvent.click(
       within(rowOf('Emma Johnson')).getByRole('button', { name: 'Mark Reviewed' })
     )

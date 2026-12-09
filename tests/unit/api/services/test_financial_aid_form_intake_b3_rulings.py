@@ -20,6 +20,7 @@ from datetime import UTC, datetime
 import pytest
 
 from api.schemas.financial_aid_form_intake import BecameOut, FormIntakeRowOut
+from api.services.aid_season_state import season_done
 from api.services.financial_aid_cancellations import CancelEvent
 from api.services.financial_aid_casework_service import FinancialAidCaseworkService
 from api.services.financial_aid_form_intake import FormIntakeService
@@ -383,3 +384,43 @@ async def test_a_campminder_cancelled_request_is_not_also_a_new_request_to_check
     assert noah.look_reasons == ["cancelled_no_reason"]
     look = await FormIntakeService(store).needs_a_look(YEAR)
     assert [r for r in look.rows if (r.household_cm_id, r.person_cm_id) == (JOHNSON, NOAH)] == []
+
+
+@pytest.mark.asyncio
+async def test_the_requests_band_count_leaves_out_a_row_whose_only_look_is_a_campminder_cancellation() -> None:
+    """Owner 2026-12-08 (#5): the Form intake count on the Requests page counts a CampMinder cancellation once, as
+    Today does: only under "Cancelled: give a reason". The page itself still lists Noah's row under Needs a look."""
+    store = await _cancelled_by_campminder()
+    noah = await _row(store, NOAH)
+    assert noah.look_reasons == ["cancelled_no_reason"]
+    service = FormIntakeService(store)
+    out = await service.forms(YEAR)
+    summary = await service.summary(YEAR)
+    assert summary.needs_look == out.counts.needs_look - 1
+    assert summary.needs_look == len((await service.needs_a_look(YEAR)).rows)
+
+
+@pytest.mark.parametrize(("configured", "listed"), [(YEAR, True), (YEAR + 1, True), (YEAR + 2, False)])
+@pytest.mark.asyncio
+async def test_a_request_left_on_a_session_is_listed_only_while_the_season_is_open(
+    configured: int, listed: bool
+) -> None:
+    """Owner 2026-12-08 (#6): "Request left on a session" is limited to seasons still open, by the season close rule
+    (aid_season_state: done once older than the prior season N-1), not a fixed year. In a done season nothing can be
+    cancelled, so the session is not listed and the row has no look for it."""
+    store = _dropped_backup()
+    await build(store)
+    set_status(store, NOAH, QUEST, 2)
+    _dated_status(store, NOAH, TASTE_1, 32, "2027-03-02")
+    await build(store)
+
+    async def configured_year() -> int:
+        return configured
+
+    async def done(year: int) -> bool:
+        return await season_done(year, configured_year)
+
+    rows = (await FormIntakeService(store, season_done=done).forms(YEAR)).rows
+    noah = next(r for r in rows if (r.household_cm_id, r.person_cm_id) == (JOHNSON, NOAH))
+    assert [s.session_cm_id for s in noah.left_sessions] == ([TASTE_1] if listed else [])
+    assert ("request_left_session" in noah.look_reasons) is listed
