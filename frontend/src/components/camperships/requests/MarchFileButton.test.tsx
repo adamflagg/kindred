@@ -89,7 +89,7 @@ describe('the March File menu item', () => {
     expect(screen.queryByText(/March File downloaded/)).toBeNull()
   })
 
-  it('reads the rows through fetchWithAuth, downloads the six columns, and says what it holds', async () => {
+  it('reads the rows through fetchWithAuth, downloads the five columns, and says what it holds', async () => {
     renderItem()
     await click()
     expect(
@@ -101,8 +101,8 @@ describe('the March File menu item', () => {
     expect(new Headers(options.headers).get('Authorization')).toBe('Bearer test-jwt')
     expect(downloaded[0]?.[1]).toBe('camperships-march-file-2027.csv')
     expect(downloaded[0]?.[0].split('\n')).toEqual([
-      'Camper: (First),Camper: (Last),Total Award,Primary Childhood ID,Personal Id,Fund',
-      'Emma,Johnson,1420,1000001,1000011,',
+      'Camper: (First),Camper: (Last),Total Award,Primary Childhood ID,Personal Id',
+      'Emma,Johnson,1420,1000001,1000011',
     ])
   })
 

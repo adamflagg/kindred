@@ -18,8 +18,6 @@ class MarchFileRowOut(BaseModel):
     total_award: float  # this payer share's whole-dollar part of Round 1's decided amount (split_award)
     primary_childhood_id: int  # the payer share's household: its CampMinder household id
     personal_id: int | None  # the camper's CampMinder person id; None for a household's own request (Family Camp)
-    # The camp's match is its own row: the match fund's name (from data). None on a regular Round 1 row.
-    fund_name: str | None = None
 
 
 class MarchFileOut(BaseModel):

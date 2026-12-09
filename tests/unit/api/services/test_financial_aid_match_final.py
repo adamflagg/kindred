@@ -46,9 +46,9 @@ async def _row(store: FakeDecisionsStore, request_id: str = EMMA) -> GridRowOut:
     return next(r for r in (await _service(store).grid(YEAR)).rows if r.request_id == request_id)
 
 
-async def _march(store: FakeDecisionsStore, request_id: str) -> list[tuple[float, str | None]]:
+async def _march(store: FakeDecisionsStore, request_id: str) -> list[float]:
     out = await MarchFileService(_service(store), store).read(YEAR)
-    return [(row.total_award, row.fund_name) for row in out.rows if row.request_id == request_id]
+    return [row.total_award for row in out.rows if row.request_id == request_id]
 
 
 def _late_match(store: FakeDecisionsStore) -> None:
@@ -76,7 +76,7 @@ async def test_the_march_file_sends_a_converted_round_1s_regular_part_only() -> 
     1,100 and no match row."""
     store = _store()
     await _converted(store)
-    assert await _march(store, LIAM) == [(1100.0, None)]
+    assert await _march(store, LIAM) == [1100.0]
 
 
 @pytest.mark.asyncio
@@ -87,7 +87,7 @@ async def test_the_march_file_leaves_out_a_match_campminder_posted_before_round_
     seed_request(store, EMMA)
     _event(store, EMMA, "match", amount=Decimal(500), snapshot={"fund": MATCH_FUND, "source": "staff"})
     _match_line(store, 9001, "500", session=SESSION_2)
-    assert await _march(store, EMMA) == [(1000.0, None)]
+    assert await _march(store, EMMA) == [1000.0]
     r1 = (await _row(store)).rounds[0]
     assert (r1.status, r1.decided, r1.match_in_campminder) == ("needs_offer", 1500.0, 500.0)
 

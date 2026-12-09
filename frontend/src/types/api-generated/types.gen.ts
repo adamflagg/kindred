@@ -10812,10 +10812,6 @@ export type MarchFileRowOut = {
    * Personal Id
    */
   personal_id: number | null
-  /**
-   * Fund Name
-   */
-  fund_name?: string | null
 }
 
 /**
