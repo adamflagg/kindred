@@ -108,6 +108,10 @@ beforeEach(() => {
       return Promise.resolve(json({ id: 'x', response_id: 'x', match_status: 'staff' }))
     if (init?.method === 'POST' && path.includes('/form-changes/'))
       return Promise.resolve(json({ request_id: 'x', reviewed_by: 'me', reviewed_at: '' }))
+    if (path.includes('/gaps/review'))
+      return Promise.resolve(
+        json({ year: 2027, household_cm_id: 0, person_cm_id: 0, session_cm_ids: [], written: 1 })
+      )
     if (init?.method === 'POST') return Promise.resolve(json({ addition: {}, request: {} }, 201))
     if (path.includes('/candidates')) return Promise.resolve(json(DANA_LINK))
     if (path.includes('/intake/2027/forms')) return Promise.resolve(json(forms))
@@ -722,6 +726,92 @@ describe('B4: a button that does it, right here', () => {
       .getByText('TWR')
       .closest('[data-session-line]') as HTMLElement
     expect(within(line).queryByRole('button')).toBeNull()
+  })
+})
+
+// Owner 2026-12-08 (gap rows): "YES, Mark Reviewed applies". A session the camper is enrolled in that no request holds
+// takes the quiet Mark Reviewed under Add a Request…; the mark is undoable, and comes back only when the facts change.
+describe('Mark Reviewed on a session with no request', () => {
+  const GAP_ROW = ROWS_2027.find(
+    (r) => r.camper_name === 'Emma Johnson' && r.key === '1000001:1000011'
+  )!
+  const REVIEWED = intakeRow({
+    ...GAP_ROW,
+    key: '1000031:1000311',
+    household_cm_id: 1000031,
+    household_label: 'Pat Chen',
+    person_cm_id: 1000311,
+    camper_name: 'Mia Chen',
+    gap_sessions: [
+      {
+        session_cm_id: TWR,
+        program_key: 'twr',
+        campminder_amount: null,
+        reviewed: true,
+        reviewed_by: 'staff@example.com',
+        reviewed_at: '2027-11-03 10:00:00.000Z',
+      },
+    ],
+    can_add: true,
+    needs_look: false,
+    look_reasons: [],
+  })
+
+  beforeEach(() => {
+    forms = formsRead([...ROWS_2027, REVIEWED])
+  })
+
+  const labels = (name: string) =>
+    within(rowOf(name))
+      .getAllByRole('button')
+      .map((b) => b.textContent)
+
+  it("Add a Request…, then the quiet Mark Reviewed; it marks the row's gap and keeps the row in view", async () => {
+    renderAt()
+    await screen.findByText('Emma Johnson')
+    const all = labels('Emma Johnson')
+    expect(all).toContain('Mark Reviewed')
+    expect(all.indexOf('Add a Request…')).toBeLessThan(all.indexOf('Mark Reviewed'))
+    await userEvent.click(
+      within(rowOf('Emma Johnson')).getByRole('button', { name: 'Mark Reviewed' })
+    )
+    await waitFor(() => expect(posts()[0]![0]).toBe('/api/financial-aid/intake/2027/gaps/review'))
+    expect(JSON.parse(posts()[0]![1]!.body as string)).toEqual({
+      household_cm_id: 1000001,
+      person_cm_id: 1000011,
+      session_cm_ids: [TWR],
+    })
+    expect(
+      await screen.findByText("✓ Marked reviewed: Emma Johnson's TWR needs no request")
+    ).toBeInTheDocument()
+    expect(rowOf('Emma Johnson')).toHaveAttribute('data-kept', 'true')
+  })
+
+  it('no Mark Reviewed where CampMinder aid sits on the gap: that money still needs its request', async () => {
+    renderAt()
+    await screen.findByText('Riley Sam')
+    expect(labels('Riley Sam')).not.toContain('Mark Reviewed')
+  })
+
+  it('a reviewed gap reads "reviewed" in Sessions and offers Undo Reviewed, which puts it back', async () => {
+    renderAt('/aid/requests/intake?year=2027&show=all')
+    await screen.findByText('Mia Chen')
+    const line = within(rowOf('Mia Chen'))
+      .getByText('TWR')
+      .closest('[data-session-line]') as HTMLElement
+    expect(line).toHaveTextContent('reviewed')
+    const all = labels('Mia Chen')
+    expect(all).toContain('Undo Reviewed')
+    expect(all).not.toContain('Mark Reviewed')
+    await userEvent.click(within(rowOf('Mia Chen')).getByRole('button', { name: 'Undo Reviewed' }))
+    await waitFor(() =>
+      expect(fetchSpy.mock.calls.find(([, init]) => init?.method === 'DELETE')?.[0]).toBe(
+        `/api/financial-aid/intake/2027/gaps/review?household_cm_id=1000031&person_cm_id=1000311&session_cm_id=${String(TWR)}`
+      )
+    )
+    expect(
+      await screen.findByText("✓ Undone: Mia Chen's TWR needs a look again")
+    ).toBeInTheDocument()
   })
 })
 

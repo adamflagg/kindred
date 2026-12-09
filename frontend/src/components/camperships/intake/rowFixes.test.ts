@@ -224,6 +224,21 @@ describe('chipFix: what a session chip opens, and its tint', () => {
     ])
   })
 
+  it('a session someone marked reviewed is a plain chip that still opens Add a Request… (owner 2026-12-08)', () => {
+    const reviewed = intakeRow({
+      ...OLIVIA,
+      gap_sessions: [
+        { session_cm_id: TWR, program_key: 'summer', campminder_amount: null, reviewed: true },
+      ],
+      needs_look: false,
+      look_reasons: [],
+    })
+    expect(chips(reviewed)).toEqual([
+      [null, 'view', 'r12', S2],
+      [null, 'add', '', TWR],
+    ])
+  })
+
   it('a left session and a CampMinder-cancelled one are stone', () => {
     expect(chips(LIAM)).toEqual([
       ['stone', 'cancel', 'r7', S3],

@@ -73,7 +73,11 @@ import {
   useAidReviewFormChange,
 } from '../../hooks/camperships/useAidFormResponses'
 import { useAidIntakeForms } from '../../hooks/camperships/useAidIntake'
-import { useAidReviewAddition } from '../../hooks/camperships/useAidIntakeWrites'
+import {
+  useAidReopenGaps,
+  useAidReviewAddition,
+  useAidReviewGaps,
+} from '../../hooks/camperships/useAidIntakeWrites'
 import { useAidCancellation } from '../../hooks/camperships/useAidWrites'
 import { useAidProgramNames } from '../../hooks/camperships/useAidProgramNames'
 import { usePermissions } from '../../hooks/usePermissions'
@@ -218,6 +222,8 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
   }
 
   const review = useAidReviewAddition()
+  const reviewGaps = useAidReviewGaps()
+  const reopenGaps = useAidReopenGaps()
   const reviewChange = useAidReviewFormChange()
   const linkWrite = useAidLinkResponse()
   const ignoreWrite = useAidIgnoreResponse()
@@ -291,9 +297,65 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
         title: fixTitle(f, r, names),
         onClick: () => open(g.key, f.kind, f),
       }))
-      const quiet = markReviewedOf(r)
+      const quiet = markReviewedOf(r) ?? gapReviewOf(r)
       if (quiet !== null) specs.push(quiet)
       return specs.length === 0 ? null : specs
+    }
+    /**
+     * Owner 2026-12-08 (gap rows): an enrolled session no request holds takes Mark Reviewed, and Undo Reviewed puts it
+     * back. Not where CampMinder aid sits on the gap: that money still needs its request (it stays amber).
+     */
+    function gapReviewOf(r: FormIntakeRowOut): AidRowActionSpec | null {
+      if (r.can_add !== true) return null
+      const gaps = (r.gap_sessions ?? []).filter((g) => g.campminder_amount == null)
+      const open = gaps.filter((g) => g.reviewed !== true)
+      const done = gaps.filter((g) => g.reviewed === true)
+      const who = camperLabel(r)
+      const where = (list: typeof gaps) =>
+        list.map((g) => tinyName(g.session_cm_id, names)).join(' and ')
+      const write = (hook: typeof reviewGaps, list: typeof gaps, words: string, failed: string) => {
+        setEditing(null)
+        hook
+          .mutateAsync({
+            year: view.year,
+            householdCmId: r.household_cm_id,
+            personCmId: r.person_cm_id,
+            sessionCmIds: list.map((g) => g.session_cm_id),
+          })
+          .then(() => {
+            keep(r.key)
+            setStatus(ok(words))
+          })
+          .catch((caught: unknown) =>
+            setStatus(warn(caught instanceof Error ? caught.message : failed))
+          )
+      }
+      if (open.length > 0 && (r.look_reasons ?? []).includes('enrolled_no_request')) {
+        const need = `${where(open)} ${open.length === 1 ? 'needs' : 'need'} no request`
+        return {
+          label: 'Mark Reviewed',
+          tone: 'quiet',
+          title: `${who}'s ${need}: the row leaves Needs a look until the camper drops and re-enrolls, or a new amount is entered at registration`,
+          disabled: reviewGaps.isPending,
+          onClick: () =>
+            write(
+              reviewGaps,
+              open,
+              `✓ Marked reviewed: ${who}'s ${need}`,
+              "Couldn't mark it reviewed"
+            ),
+        }
+      }
+      if (done.length === 0) return null
+      const again = `${where(done)} ${done.length === 1 ? 'needs' : 'need'} a look again`
+      return {
+        label: 'Undo Reviewed',
+        tone: 'quiet',
+        title: `Undo Mark Reviewed: ${who}'s ${again}`,
+        disabled: reopenGaps.isPending,
+        onClick: () =>
+          write(reopenGaps, done, `✓ Undone: ${who}'s ${again}`, "Couldn't undo Mark Reviewed"),
+      }
     }
     function markReviewedOf(r: FormIntakeRowOut): AidRowActionSpec | null {
       const changed = formChangeToReview(r)
@@ -360,7 +422,7 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
         },
       }
     }
-  }, [canWork, review, reviewChange, view.year, keep, names, open])
+  }, [canWork, review, reviewChange, reviewGaps, reopenGaps, view.year, keep, names, open])
 
   /** B4: the fix a row's button (or chip) opened, in place under the row. */
   const rowEditor = useCallback(

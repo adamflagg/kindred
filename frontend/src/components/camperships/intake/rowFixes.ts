@@ -122,9 +122,13 @@ export function chipFix(
     }
     case 'none': {
       const add = fixes.find((f) => f.kind === 'add')
-      const gap = (row.gap_sessions ?? []).some((g) => g.session_cm_id === sid)
-      return add !== undefined && gap
-        ? { fix: { ...add, sessionCmId: sid, tag: undefined }, tint: 'amber' }
+      const gap = (row.gap_sessions ?? []).find((g) => g.session_cm_id === sid)
+      // A gap someone marked reviewed (owner 2026-12-08) needs nothing done: a plain chip, still Add a Request….
+      return add !== undefined && gap !== undefined
+        ? {
+            fix: { ...add, sessionCmId: sid, tag: undefined },
+            tint: gap.reviewed === true ? null : 'amber',
+          }
         : null
     }
     default:

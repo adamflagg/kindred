@@ -424,6 +424,27 @@ describe('What to do: every other reason in plain words', () => {
     )
   })
 
+  it('a session someone marked reviewed (owner 2026-12-08, gap rows) leaves the sentence and reads "reviewed"', () => {
+    const row = look({
+      enrolled_session_cm_ids: [S3, S4],
+      gap_sessions: [
+        { session_cm_id: S3, program_key: 'summer', campminder_amount: null, reviewed: true },
+        { session_cm_id: S4, program_key: 'summer', campminder_amount: null },
+      ],
+      why_not: 'enrolled_no_request',
+      look_reasons: ['enrolled_no_request'],
+    })
+    expect(todoText(row, names, programs)).toBe(
+      "Riley is in S4, but the aid form doesn't list it. Add a request if the family wants aid for it."
+    )
+    const lines = sessionLines(row, names)
+    expect(lines.find((l) => l.session_cm_id === S3)).toMatchObject({
+      request: 'none',
+      note: 'reviewed',
+    })
+    expect(lines.find((l) => l.session_cm_id === S4)).toMatchObject({ request: 'none', note: null })
+  })
+
   it('an amount entered before the camper signed up, or at no registration of the session', () => {
     const row = look({
       registration_ask: { amount: 700, on: null },

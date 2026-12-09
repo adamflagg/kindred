@@ -161,7 +161,9 @@ export function sessionLines(row: FormIntakeRowOut, names: SessionIndex): Sessio
           : (NOTE[b.status] ?? null)
         : unclear?.status === 'closed'
           ? 'closed'
-          : null
+          : (row.gap_sessions ?? []).some((g) => g.session_cm_id === sid && g.reviewed === true)
+            ? 'reviewed'
+            : null
     const where =
       gone === undefined
         ? 'enrolled'
@@ -402,7 +404,11 @@ export function todoParts(
       ? (row.campminder_aid ?? []).filter((a) => !a.on_request).map((a) => a.session_cm_id)
       : []
   )
-  const gaps = (row.gap_sessions ?? []).map((g) => g.session_cm_id).filter((sid) => !aidOn.has(sid))
+  // A gap someone marked reviewed (owner 2026-12-08) is not said again until its facts change.
+  const gaps = (row.gap_sessions ?? [])
+    .filter((g) => g.reviewed !== true)
+    .map((g) => g.session_cm_id)
+    .filter((sid) => !aidOn.has(sid))
   if (reasons.has('enrolled_no_request') && gaps.length > 0) {
     const where = andList(gaps.map(tiny))
     const reg = row.registration_ask ?? null
