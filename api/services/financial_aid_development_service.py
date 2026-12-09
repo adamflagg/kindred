@@ -1461,6 +1461,8 @@ def _sources(
     }
     merged: dict[tuple[str, str, bool], DevelopmentSourceOut] = {}
     totals: dict[tuple[str, str, bool], Decimal] = {}
+    # Each funder's campers helped, by the name Today's funder key folds its lines under (CSTATE-CSS-X2): ids stay here.
+    helped: dict[str, set[int]] = defaultdict(set)
     for line in column.by_source:
         source = by_key.get(line.source_key)
         camp = line.source_key == CAMP_SOURCE
@@ -1491,6 +1493,7 @@ def _sources(
         several_groups = group_facts and group_of(meaning.program_families, grouping_)[1] == SEVERAL_GROUPS
         if key in merged:
             was = merged[key]
+            helped[was.name] |= line.helped
             merged[key] = was.model_copy(
                 update={
                     "awards": was.awards + line.awards,
@@ -1507,6 +1510,7 @@ def _sources(
             name = grantors[line.source_key].name if line.source_key in grantors else funds[line.source_key].name
         else:
             name = source.source_name if source is not None else line.source_key
+        helped[name] |= line.helped
         merged[key] = DevelopmentSourceOut(
             source_key=source_key,
             name=name,
@@ -1519,7 +1523,10 @@ def _sources(
             needs_group=needs_group,
             several_groups=several_groups,
         )
-    return [out.model_copy(update={"amount": money(totals[key])}) for key, out in merged.items()]
+    return [
+        out.model_copy(update={"amount": money(totals[key]), "funder_campers": len(helped[out.name])})
+        for key, out in merged.items()
+    ]
 
 
 def _round_funders(requests: Iterable[ReportRequest], payers: PayerIndex, year: int) -> dict[str, FundCredit]:

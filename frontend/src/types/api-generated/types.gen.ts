@@ -4359,6 +4359,10 @@ export type DevelopmentSourceOut = {
    * Several Groups
    */
   several_groups?: boolean
+  /**
+   * Funder Campers
+   */
+  funder_campers?: number
 }
 
 /**

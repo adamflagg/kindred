@@ -260,7 +260,13 @@ describe('finance hero (ruling 12: the budget read, no estimate)', () => {
 })
 
 describe('development hero (ruling 9: outside money gets its own bar)', () => {
-  const src = (name: string, amount: number, who: 'the camp' | 'another funder', awards = 1) => ({
+  const src = (
+    name: string,
+    amount: number,
+    who: 'the camp' | 'another funder',
+    awards = 1,
+    funderCampers = awards
+  ) => ({
     source_key: name,
     name,
     who_paid: who,
@@ -269,6 +275,7 @@ describe('development hero (ruling 9: outside money gets its own bar)', () => {
     group_label: 'Camp & Quest',
     amount,
     awards,
+    funder_campers: funderCampers,
   })
   it('splits camp from outside, then the top six funders and one "others"', () => {
     const funders = Array.from({ length: 9 }, (_, i) =>
@@ -293,23 +300,29 @@ describe('development hero (ruling 9: outside money gets its own bar)', () => {
       '3 other funders',
     ])
     expect(at(bar, 6).title).toContain('Funder 9')
-    expect(at(bar, 0).figure).toBe('$900 · 2 awards')
+    // CSTATE-CSS-X2 (owner 12-08, A): a funder's key says campers helped, as mock today-v2 does.
+    expect(at(bar, 0).figure).toBe('$900 · 2 campers')
+    expect(at(bar, 0).title).toBe('Funder 1: $900 · 2 campers helped')
+    // The folded tail adds its funders' campers (the mock's "others"): 3 funders x 2.
+    expect(at(bar, 6).figure).toBe('$1,650 · 6 campers')
   })
   it('names each funder once, adding up the sources it pays through (audit D3)', () => {
+    // The server sends a funder's campers helped on each of its lines, each camper once: taken once, never summed.
     const { funders } = developmentSegments([
-      { ...src('Community Foundation A', 950, 'another funder', 2), source_key: 'cfa grant' },
+      { ...src('Community Foundation A', 950, 'another funder', 2, 2), source_key: 'cfa grant' },
       {
-        ...src('Community Foundation A', 800, 'another funder', 1),
+        ...src('Community Foundation A', 800, 'another funder', 1, 2),
         source_key: 'cfa award',
         group: '',
       },
-      src('Lakeside', 1000, 'another funder'),
+      src('Lakeside', 1000, 'another funder', 1, 1),
     ])
     expect(funders.map((s) => [s.label, s.value])).toEqual([
       ['Community Foundation A', 1750],
       ['Lakeside', 1000],
     ])
-    expect(at(funders, 0).figure).toBe('$1,750 · 3 awards') // audit N9: exact under $10,000, never "$1k"
+    expect(at(funders, 0).figure).toBe('$1,750 · 2 campers') // audit N9: exact under $10,000, never "$1k"
+    expect(at(funders, 1).figure).toBe('$1,000 · 1 camper')
   })
   it('has no "others" with seven or fewer funders', () => {
     const seven = Array.from({ length: 7 }, (_, i) => src(`F${String(i)}`, 100, 'another funder'))

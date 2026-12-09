@@ -590,13 +590,3 @@ export function liveColumnIndex(dev: ApiAidDevelopment): number {
     (c) => c.season === dev.year && c.basis === 'P' && c.as_of === dev.figures_on
   )
 }
-
-/**
- * The season's award count across every source, live: the report's "Grants/Awards" total row (the row keyed
- * `awards`, no group) in the live column. Null when the read has no live column or the figure is not built.
- */
-export function liveAwards(dev: ApiAidDevelopment): number | null {
-  const at = liveColumnIndex(dev)
-  if (at < 0) return null
-  return dev.rows.find((r) => r.key === 'awards' && r.group === null)?.values[at] ?? null
-}

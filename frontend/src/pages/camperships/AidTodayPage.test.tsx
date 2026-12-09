@@ -98,6 +98,15 @@ const DEVELOPMENT_READ = {
       definition: '',
       values: [480, 521],
     },
+    {
+      key: 'recipients',
+      section: 'counts',
+      label: 'Recipients (attended and got money, any source)',
+      group: null,
+      unit: 'count',
+      definition: '',
+      values: [400, 463],
+    },
   ],
 } as unknown as ApiAidDevelopment
 vi.mock('../../hooks/camperships/useAidDevelopment', () => ({
@@ -340,7 +349,10 @@ describe('AidTodayPage', () => {
     expect(heads.join('|')).toMatch(/Total aid/)
     expect(heads.join('|')).toMatch(/From outside funders/)
     expect(heads.some((h) => h.startsWith('Awards'))).toBe(false)
-    expect(screen.getByTestId('hero-figure')).toHaveTextContent('521')
+    // CSTATE-CSS-X2 (owner 12-08, A): the headline is campers helped, the report's Recipients (the By program
+    // group total's Campers helped), not the 521 awards.
+    expect(screen.getByTestId('hero-figure')).toHaveTextContent('463')
+    expect(screen.getByTestId('hero-figure')).toHaveTextContent('campers helped')
   })
 
   it("the registrar fold's meta counts every live casework line, not just the five shown", async () => {

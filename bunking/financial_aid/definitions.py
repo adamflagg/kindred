@@ -942,8 +942,8 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
         key="today_aid_came_from",
         term="Where this season's aid came from",
         text=(
-            "Where this season's aid came from: the camp's Posted awards plus every outside grant, live. Awards "
-            "count each attendee and session with any aid once."
+            "Where this season's aid came from: the camp's Posted awards plus every outside grant, live. Campers "
+            "helped counts each camper with any aid once (a Family Camp household as one)."
         ),
         spec="§7.4",
         rulings=("D87",),

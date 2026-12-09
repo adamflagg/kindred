@@ -158,7 +158,10 @@ export function clockWords(key: TodayKey | string, days: number): string {
 }
 
 export const money = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`
-const awardsWord = (n: number) => `${String(n)} ${n === 1 ? 'award' : 'awards'}`
+// CSTATE-CSS-X2 (owner 12-08, A): a funder's key counts campers helped, as mock today-v2 does, not awards.
+const campersWord = (n: number) => `${String(n)} ${n === 1 ? 'camper' : 'campers'}`
+/** A funder's campers helped: the server's, the same on each of its lines, so it is read once and never summed. */
+const funderCampers = (s: ApiAidDevelopmentSource): number => s.funder_campers ?? 0
 
 /** The bar's linear stages (ruling 17), each a strip stage: the strip's word and its view. */
 const LINEAR: ReadonlyArray<{
@@ -350,13 +353,11 @@ export function developmentSegments(sources: readonly ApiAidDevelopmentSource[])
 } {
   const own = sources.filter((s) => s.who_paid === 'the camp').reduce((a, s) => a + s.amount, 0)
   // One segment per funder (audit D3): a funder paying through two descriptions is one name with both amounts.
+  // Its campers helped is already the funder's own (each camper once), so it is kept, never added.
   const byName = new Map<string, ApiAidDevelopmentSource>()
   for (const s of sources.filter((x) => x.who_paid === 'another funder')) {
     const held = byName.get(s.name)
-    byName.set(
-      s.name,
-      held ? { ...held, amount: held.amount + s.amount, awards: held.awards + s.awards } : s
-    )
+    byName.set(s.name, held ? { ...held, amount: held.amount + s.amount } : s)
   }
   const outsideList = [...byName.values()].sort((a, b) => b.amount - a.amount)
   const outside = outsideList.reduce((a, s) => a + s.amount, 0)
@@ -385,19 +386,20 @@ export function developmentSegments(sources: readonly ApiAidDevelopmentSource[])
     key: s.source_key || s.name,
     value: s.amount,
     label: s.name,
-    figure: `${formatMoneyFigure(s.amount)} · ${awardsWord(s.awards)}`,
+    figure: `${formatMoneyFigure(s.amount)} · ${campersWord(funderCampers(s))}`,
     inner: formatMoneyCompact(s.amount),
     tone: SKY[i % SKY.length] ?? 'sky0',
-    title: `${s.name}: ${money(s.amount)} · ${awardsWord(s.awards)}`,
+    title: `${s.name}: ${money(s.amount)} · ${campersWord(funderCampers(s))} helped`,
   }))
   if (others.length > 0) {
     const value = others.reduce((a, s) => a + s.amount, 0)
-    const awards = others.reduce((a, s) => a + s.awards, 0)
+    // The mock's "others": its funders' campers added up, so a camper two of them helped counts under each.
+    const campers = others.reduce((a, s) => a + funderCampers(s), 0)
     funders.push({
       key: 'others',
       value,
       label: `${String(others.length)} other funders`,
-      figure: `${formatMoneyFigure(value)} · ${awardsWord(awards)}`,
+      figure: `${formatMoneyFigure(value)} · ${campersWord(campers)}`,
       inner: `${String(others.length)} others`,
       tone: 'mute',
       title: others.map((s) => `${s.name} ${money(s.amount)}`).join(' · '),

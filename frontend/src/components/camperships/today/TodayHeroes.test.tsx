@@ -113,16 +113,17 @@ describe('the Today heroes', () => {
   })
 
   it('development hero: two bars and a caption, no family words', () => {
-    const { container } = wrap(<DevelopmentHero sources={SOURCES} awards={521} view={VIEW} />)
+    const { container } = wrap(<DevelopmentHero sources={SOURCES} campers={521} view={VIEW} />)
     expect(screen.getByText(/Outside \$\d[\d,]*, by funder/)).toBeInTheDocument()
     expect(container.textContent).not.toMatch(/household|Johnson|Garcia/)
   })
 
-  it('development hero: the awards figure, the outside share and the funder bar that folds the tail', () => {
-    wrap(<DevelopmentHero sources={SOURCES} awards={521} view={VIEW} />)
+  // CSTATE-CSS-X2 (owner 12-08, A): the headline counts campers helped, as mock today-v2 does, not awards.
+  it('development hero: the campers-helped figure, the outside share and the funder bar that folds the tail', () => {
+    wrap(<DevelopmentHero sources={SOURCES} campers={521} view={VIEW} />)
     // outside 185,000 of 946,200 given = 20%
     expect(screen.getByTestId('hero-figure')).toHaveTextContent(
-      'awards · 20% of the money from outside funders521'
+      'campers helped · 20% of the money from outside funders521'
     )
     expect(screen.getByText(/\$946,200 given so far in 2027/)).toBeInTheDocument()
     expect(screen.getByText('Outside $185,000, by funder')).toBeInTheDocument()
@@ -150,7 +151,7 @@ describe('the one reveal (spec §3)', () => {
 
   it('plays on the development hero on first load', async () => {
     const { DevelopmentHero } = await fresh()
-    const { container } = wrap(<DevelopmentHero sources={SOURCES} awards={521} view={VIEW} />)
+    const { container } = wrap(<DevelopmentHero sources={SOURCES} campers={521} view={VIEW} />)
     expect(container.querySelector('[data-reveal="true"]')).not.toBeNull()
   })
 

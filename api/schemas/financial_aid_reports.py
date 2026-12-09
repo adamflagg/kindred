@@ -460,6 +460,9 @@ class DevelopmentSourceOut(BaseModel):
     # for several. Neither: the line's own placement, or its household, keeps it out of the funder's one group.
     needs_group: bool = False
     several_groups: bool = False
+    # Campers helped by this line's FUNDER this season, each once across all its lines (CSTATE-CSS-X2, owner 12-08:
+    # Today's funder key). The same on every line of one funder: a reader takes it once, never sums it.
+    funder_campers: int = 0
 
 
 class DevelopmentResponse(BaseModel):

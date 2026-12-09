@@ -843,6 +843,15 @@ async def test_money_by_source_groups_descriptions_of_one_funder_into_one_line_w
     ]
 
 
+async def test_a_funders_campers_helped_counts_each_camper_once_across_its_descriptions() -> None:
+    """CSTATE-CSS-X2 (owner 12-08, A): Today's funder key says campers helped, distinct campers, not awards. Emma's two
+    lines from one funder's two descriptions are one camper."""
+    out = await _service(
+        _by_funder(), register=[_line("regional grant", "500"), _line("regional grant 2", "250")]
+    ).development(YEAR)
+    assert [(s.name, s.funder_campers) for s in out.sources] == [("The camp's awards", 1), ("Regional Camp Fund", 1)]
+
+
 async def test_one_funders_money_in_two_groups_is_one_line_per_group() -> None:
     """The grouping folds descriptions, never groups: a funder paying a summer line and a Family Camp line shows both."""
     weekend = replace(_line("regional grant 2", "250"), session_cm_id=1000201, program_family="family_camp")
@@ -853,6 +862,9 @@ async def test_one_funders_money_in_two_groups_is_one_line_per_group() -> None:
         ("Regional Camp Fund", "camp_pool", 500.0),
         ("Regional Camp Fund", "weekend_pool", 250.0),
     ]
+    # The funder's campers helped is the funder's own, on each of its lines (a reader takes it once, never sums):
+    # Emma in summer and her household in the Family Camp group, as Recipients counts them.
+    assert [s.funder_campers for s in out.sources[1:]] == [2, 2]
 
 
 async def test_an_unclassified_source_keeps_its_own_line_and_is_never_folded_into_a_funder() -> None:

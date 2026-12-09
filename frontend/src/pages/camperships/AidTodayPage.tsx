@@ -3,10 +3,7 @@ import { useMemo, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router'
 
 import { QueryGuard } from '../../components/QueryGuard'
-import {
-  developmentCsvName,
-  liveAwards,
-} from '../../components/camperships/reports/developmentModel'
+import { developmentCsvName } from '../../components/camperships/reports/developmentModel'
 import { aidHref, type AidView } from '../../components/camperships/kit/asOf'
 import { AidBurnUp } from '../../components/camperships/kit/BurnUp'
 import {
@@ -489,7 +486,13 @@ function DevelopmentBody({
         data={dev.data}
         label="the funder totals"
       >
-        {(data) => <DevelopmentHero sources={data.sources} awards={liveAwards(data)} view={view} />}
+        {(data) => (
+          <DevelopmentHero
+            sources={data.sources}
+            campers={reportingGroupTotal(data).campers}
+            view={view}
+          />
+        )}
       </QueryGuard>
       <TodayLayout
         head={

@@ -217,13 +217,17 @@ export function FinanceHero({
 
 const DEVELOPMENT_HREF = '/aid/reports/development'
 
+/**
+ * `campers`: campers helped (CSTATE-CSS-X2, owner 12-08, A: as mock today-v2), the report's live Recipients, the same
+ * figure as By program group's Every group Campers helped. Not awards.
+ */
 export function DevelopmentHero({
   sources,
-  awards,
+  campers,
   view,
 }: {
   readonly sources: readonly ApiAidDevelopmentSource[]
-  readonly awards: number | null
+  readonly campers: number | null
   readonly view: AidView
 }) {
   const reveal = useRevealOnce()
@@ -238,8 +242,8 @@ export function DevelopmentHero({
     <AidHeroCard
       title="Where this season's aid came from"
       description={`${money(given)} given so far in ${String(view.year)} · live · no family is named on this page`}
-      figure={awards === null ? '—' : String(awards)}
-      figureLabel={`awards · ${String(pct)}% of the money from outside funders`}
+      figure={campers === null ? '—' : String(campers)}
+      figureLabel={`campers helped · ${String(pct)}% of the money from outside funders`}
     >
       <AidHeroBar segments={main} reveal={reveal} />
       <div className="mt-2.5 mb-1 text-[12.5px] font-semibold">
