@@ -148,7 +148,7 @@ describe('PaceCard draws this year only (PM-9 A, PM-10 B)', () => {
     expect(getByText('2026 final 2,900')).toBeInTheDocument()
     expect(queryByText(/same registration day/)).toBeNull()
     // owner, 2026-12-08 (#3455 call 6): the legend names what "2026: N" is
-    expect(getByText('2026 same day: 100')).toBeInTheDocument()
+    expect(getByText('2026 same day (these sessions): 100')).toBeInTheDocument()
   })
 
   it('sizes the axis to this year alone', () => {

@@ -268,12 +268,12 @@ describe('Today › hero (enrolled campers)', () => {
     expect(within(hero()).getByTestId('hero-figure')).toHaveTextContent('880')
   })
 
-  it('compares with the same point last year, red when behind', () => {
+  it('compares with the same day last year, red when behind', () => {
     renderPage()
     const change = within(hero()).getByTestId('hero-change')
     expect(change).toHaveTextContent('▼ 22')
     expect(change.className).toContain(DELTA_INK.bad)
-    expect(hero()).toHaveTextContent('vs same point 2026')
+    expect(hero()).toHaveTextContent('vs same day 2026')
   })
 
   it('splits enrolled campers into Returning and New to camp, with last year marked', () => {
@@ -552,7 +552,7 @@ describe('Today › never "vs final" (PM-8 A)', () => {
     for (const call of calls) expect(call[3]?.samePoint).toBe('allYear')
   })
 
-  it('after the last session started, every change still reads "vs same point 2026"', () => {
+  it('after the last session started, every change still reads "vs same day 2026"', () => {
     // Late October: the season is over, and last year is still read at the same day
     const late = { day_offset: 347, prior_day_offset: 347, as_of_date: '2026-10-24' }
     withHero({ prior: reg(2026, { ...PRIOR_SAME_POINT, ...late }) })
@@ -560,10 +560,10 @@ describe('Today › never "vs final" (PM-8 A)', () => {
       q({ ...SESSIONS, ...late }) as unknown as ReturnType<typeof useTodaySessions>
     )
     renderPage()
-    expect(hero()).toHaveTextContent('vs same point 2026')
+    expect(hero()).toHaveTextContent('vs same day 2026')
     expect(hero()).not.toHaveTextContent('final')
     expect(
-      within(fill()).getByRole('columnheader', { name: /vs same point 2026/ })
+      within(fill()).getByRole('columnheader', { name: /vs same day 2026/ })
     ).toBeInTheDocument()
   })
 
@@ -592,7 +592,7 @@ describe('Today › never "vs final" (PM-8 A)', () => {
     renderPage()
     expect(screen.getByTestId('hero-change')).toHaveTextContent('—')
     expect(hero()).not.toHaveTextContent('1,211')
-    expect(hero()).not.toHaveTextContent('same point')
+    expect(hero()).not.toHaveTextContent('same day')
     // Pace's curve keeps its end label ("2026 final N"): a line's end, not a comparison
     expect(screen.queryByText(/vs 2026 final/)).toBeNull()
     expect(screen.queryByText(/new this year/)).toBeNull()
@@ -822,13 +822,13 @@ describe('Today › the embedded add (PR 8b)', () => {
 })
 
 // Owner, 2026-12-08 (#3455 calls 1 and 2, PM-9 = A): the hero bar and the Other statuses rows draw this year
-// only. Last year is a number ("2026 same day: N"), and "Short of same point" stays as words, not a red segment.
+// only. Last year is a number ("2026 same day: N"), and "Short of same day" stays as words, not a red segment.
 describe('TodayPage draws this year only (PM-9 A)', () => {
   it('has no last-year tick or red shortfall segment on the hero bar, and says both in words', () => {
     renderPage()
     expect(within(hero()).queryByTestId('hero-marker')).toBeNull()
     expect(within(hero()).getAllByTestId('hero-seg')).toHaveLength(2) // Returning, New to camp
-    expect(hero()).toHaveTextContent('Short of same point 2026 ▼ 22')
+    expect(hero()).toHaveTextContent('Short of same day 2026 ▼ 22')
     expect(hero()).toHaveTextContent('2026 same day: 902')
     expect(hero().querySelector('.border-dashed')).toBeNull()
   })
@@ -838,5 +838,21 @@ describe('TodayPage draws this year only (PM-9 A)', () => {
     for (const row of ['status-Waitlisted', 'status-Cancelled']) {
       expect(within(hero()).getByTestId(row).querySelector('.border-dashed')).toBeNull()
     }
+  })
+
+  // Owner, 2026-12-08 (#3455 ruling "four wording items", item 3): with the tick gone, a bar's empty space has
+  // no mark explaining it, so the bars scale to this year's larger row and the longer one fills the track.
+  it("scales Other statuses to this year's larger row, not to last year's count", () => {
+    withHero({
+      prior: reg(2026, { ...PRIOR_SAME_POINT, total_waitlisted: 900, total_cancelled: 900 }),
+    })
+    renderPage()
+    const grow = (row: string) =>
+      Number(
+        (within(hero()).getByTestId(row).querySelector('.bg-stone-300') as HTMLElement).style
+          .flexGrow
+      )
+    expect(grow('status-Cancelled')).toBe(100)
+    expect(grow('status-Waitlisted')).toBeCloseTo((64 / 131) * 100, 1)
   })
 })

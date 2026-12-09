@@ -80,8 +80,9 @@ function StatusRows({
 }) {
   const location = useLocation()
   // PM-9 = A (owner, 2026-12-08, #3455 call 2): no last-year tick; last year is the number beside the bar.
-  // The scale still spans last year's count, so the bars keep the lengths they had.
-  const scale = Math.max(1, ...rows.map((r) => Math.max(r.now, r.prior ?? 0)))
+  // Owner, 2026-12-08: the bars scale to this year's larger row (the longer fills the track), as no tick explains
+  // an empty stretch sized to last year's count.
+  const scale = Math.max(1, ...rows.map((r) => r.now))
   const grid = { gridTemplateColumns: '150px minmax(0,1fr) 90px 190px' }
   return (
     <div className="border-border mt-3 border-t pt-2.5">
@@ -197,7 +198,7 @@ function Hero({
     },
   ]
   // PM-9 = A (owner, 2026-12-08, #3455 call 1): the bar draws this year only. Last year and the shortfall
-  // are said in words under it ("Short of same point 2026 ▼ 22", "2026 same day: 902"), not drawn as marks.
+  // are said in words under it ("Short of same day 2026 ▼ 22", "2026 same day: 902"), not drawn as marks.
   const statusRows: StatusRow[] = [
     {
       label: 'Waitlisted',

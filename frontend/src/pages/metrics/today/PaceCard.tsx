@@ -249,7 +249,7 @@ function PaceChart({
         {/* owner, 2026-12-08 (#3455 call 6): the legend names what the "{year}: N" by today's count is */}
         {priorNow != null && (
           <span className="whitespace-nowrap">
-            {String(priorYear)} same day: {formatCount(priorNow)}
+            {String(priorYear)} same day (these sessions): {formatCount(priorNow)}
           </span>
         )}
         {priorFinal != null && (

@@ -87,8 +87,8 @@ const NEW_SESSION = row({
 })
 
 describe('basisWords', () => {
-  it('reads "vs same point" while the season is live', () => {
-    expect(basisWords('same_point', 2026)).toBe('vs same point 2026')
+  it('reads "vs same day" while the season is live', () => {
+    expect(basisWords('same_point', 2026)).toBe('vs same day 2026')
   })
   // Owner call 2026-10-26 (item 6): with no same day it says so, never "vs <year>" over nothing.
   it('never reads "final" (PM-8 A): with no same day it reads "no comparison"', () => {
