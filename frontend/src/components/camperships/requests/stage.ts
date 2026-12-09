@@ -31,6 +31,17 @@ export function latestRound(row: Pick<ApiAidGridRow, 'rounds'>): ApiAidRound | u
   )
 }
 
+/**
+ * The round a request is in now (the grid's `round=`; a Season figure's round, owner 12-08): the Stage's, or a
+ * cancelled one's last round. Null with no Stage.
+ */
+export function currentRound(row: Pick<ApiAidGridRow, 'rounds' | 'stage'>): number | null {
+  const stage = row.stage
+  if (!stage) return null
+  if (stage.round !== null) return stage.round
+  return stage.code === 'cancelled' ? (latestRound(row)?.round ?? null) : null
+}
+
 export interface Stage {
   readonly text: string
   readonly tone: PillTone

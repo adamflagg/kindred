@@ -37,7 +37,7 @@ describe('parseSeasonFigure (owner 10-06, option a)', () => {
 })
 
 describe('matchesFigure: the budget strip counts these rows (budget.py)', () => {
-  // Posted in Round 1 (accepted), and now in Round 2: still Round 1's posted figure.
+  // Posted in Round 1 (accepted), and now in Round 2: in Round 1's list no more (owner 12-08, that round only).
   const moved = gridRow({
     request_id: 'reqmovedon00001',
     rounds: [
@@ -65,6 +65,7 @@ describe('matchesFigure: the budget strip counts these rows (budget.py)', () => 
   const round2 = gridRow({
     request_id: 'reqroundtwo0001',
     rounds: [roundOut(2, 'posted', { posted: 300, accepted: true })],
+    stage: { round: 2, code: 'accepted', label: 'R2 · Accepted' },
   })
   // Needs an offer, nothing posted.
   const needs = gridRow({ request_id: 'reqneedsoffer01' })
@@ -72,12 +73,10 @@ describe('matchesFigure: the budget strip counts these rows (budget.py)', () => 
   const ids = (figure: SeasonFigure) =>
     rows.filter((r) => matchesFigure(r, figure)).map((r) => r.request_id)
 
-  it('opens a round posted in Round 1 though the request has moved on to Round 2', () => {
-    expect(ids({ measure: 'posted', round: 1 })).toEqual([
-      'reqmovedon00001',
-      'requnaccept0001',
-      'reqoutside00001',
-    ])
+  // CSTATE-CSS-G9 (owner 12-08, A): a round's link lists that round only, so a request that has moved on to
+  // Round 2 leaves Round 1's list; "any round" still holds it.
+  it('leaves out a round posted in Round 1 once the request has moved on to Round 2', () => {
+    expect(ids({ measure: 'posted', round: 1 })).toEqual(['requnaccept0001', 'reqoutside00001'])
   })
 
   it('leaves out a clawed-back posted round', () => {
@@ -86,7 +85,7 @@ describe('matchesFigure: the budget strip counts these rows (budget.py)', () => 
   })
 
   it('opens accepted only where the posted round is accepted', () => {
-    expect(ids({ measure: 'accepted', round: 1 })).toEqual(['reqmovedon00001', 'reqoutside00001'])
+    expect(ids({ measure: 'accepted', round: 1 })).toEqual(['reqoutside00001'])
   })
 
   it('reads all as any round', () => {
@@ -119,16 +118,24 @@ describe('a figure opens the whole round (R10, owner 10-07)', () => {
     expect(figureWords({ measure: 'posted', round: 1 })).toBe('Posted in Round 1')
   })
 
-  it('"Posted in Round 1" stays cumulative: a request whose Round 2 now needs an offer is still in it', () => {
-    // A pin (owner 10-07 asked; it is cumulative, seasonFigure.ts:55-69): passes before and after F1, and A8's
-    // strip counts the same request (Task 8.1's pin), so the count and the list agree.
+  it('"Posted in Round 1" is that round only: a request whose Round 2 now needs an offer is not in it', () => {
+    // CSTATE-CSS-G9 (owner 12-08, A) replaces the cumulative interim (owner 10-06/10-07): the owner asked "if someone
+    // is in eg: r2 ask or appeal or accept would they also show up in the r1 links?" and ruled they don't.
     const moved = gridRow({
       rounds: [
         roundOut(1, 'posted', { posted: 1800 }),
         roundOut(2, 'needs_offer', { decided: 400 }),
       ],
+      stage: { round: 2, code: 'needs_offer', label: 'R2 · Needs an offer' },
     })
-    expect(matchesFigure(moved, { measure: 'posted', round: 1 })).toBe(true)
+    expect(matchesFigure(moved, { measure: 'posted', round: 1 })).toBe(false)
+    expect(matchesFigure(moved, { measure: 'posted', round: 'all' })).toBe(true)
+    // Still in Round 1 (accepted, no appeal): in Round 1's list.
+    const stayed = gridRow({
+      rounds: [roundOut(1, 'posted', { posted: 1800, accepted: true })],
+      stage: { round: 1, code: 'accepted', label: 'R1 · Accepted' },
+    })
+    expect(matchesFigure(stayed, { measure: 'accepted', round: 1 })).toBe(true)
   })
 })
 
