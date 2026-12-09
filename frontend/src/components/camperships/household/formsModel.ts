@@ -61,47 +61,53 @@ export function formChoices(page: ApiAidHouseholdPage, income: ApiAidIncome): Fo
   return ids.map((personCmId) => ({ personCmId, name: formOwner(page, personCmId) }))
 }
 
-/**
- * The income-conflict banner's words (owner feedback on #3387): each open INCOME answer the forms
- * disagree on, with every form's figure: "Gross income: $82,000 (Emma) vs $64,000 (Noah)", several
- * joined by "; ". The other answers are the forms-disagree banner's (`answerConflictWords`). Null
- * when the household has no income on the page or nothing open.
- */
-export function incomeConflictWords(
-  page: ApiAidHouseholdPage,
-  householdCmId: number
-): string | null {
-  return conflictWords(page, householdCmId, 'income_conflict')
-}
+/** Income first, as the backend raises the flags, so the figures read in the order the hold clears. */
+const BANNER_ORDER = ['income_conflict', 'household_answer_conflict']
 
 /**
- * The forms-disagree banner's words (OD-30): each open answer OTHER than income the forms disagree
- * on, worded as `incomeConflictWords` words income: "Children: 3 (Emma) vs 2 (Noah)".
+ * The forms-disagree banner's words (NOD-FD-1 = B, owner 12-08): every open answer the forms
+ * disagree on, income first, each with every form's figure. The forms are named on the first
+ * figure; a later figure that splits the forms as the one just before it reads in that order,
+ * unnamed, and one that splits them differently names them again:
+ * "Their forms disagree on 3 answers: Gross income $84,000 (Emma) vs $90,000 (Noah) · Savings
+ * (not retirement) $3,200 vs $3,600 · Children 3 vs 2". Null when the household has no income on
+ * the page or nothing open.
  */
-export function answerConflictWords(
+export function formsDisagreeWords(
   page: ApiAidHouseholdPage,
   householdCmId: number
-): string | null {
-  return conflictWords(page, householdCmId, 'household_answer_conflict')
-}
-
-function conflictWords(
-  page: ApiAidHouseholdPage,
-  householdCmId: number,
-  code: string
 ): string | null {
   const income = page.incomes.find((i) => i.household_cm_id === householdCmId)
   if (income === undefined) return null
-  const each = openConflicts(income)
-    .filter((c) => c.code === code)
-    .map((c) => {
-      const figures = c.variants.map(
-        (v) =>
-          `${answerValue(c.field, String(v.value))} (${joinNames(v.personCmIds.map((id) => formOwner(page, id)))})`
-      )
-      return `${answerWords(c.field)}: ${figures.join(' vs ')}`
+  const open = openConflicts(income).sort(
+    (a, b) => BANNER_ORDER.indexOf(a.code) - BANNER_ORDER.indexOf(b.code)
+  )
+  if (open.length === 0) return null
+  const formsOf = (v: FieldConflict['variants'][number]) =>
+    JSON.stringify([...v.personCmIds].sort((a, b) => a - b))
+  // The order the figure just before was read in; null before the first.
+  let order: string[] | null = null
+  const each = open.map((c) => {
+    // An answer that splits the forms as the one before it does reads in that order, unnamed.
+    const prev = order
+    const lined =
+      prev !== null &&
+      c.variants.length === prev.length &&
+      c.variants.every((v) => prev.includes(formsOf(v)))
+    const variants = lined
+      ? [...c.variants].sort((a, b) => prev.indexOf(formsOf(a)) - prev.indexOf(formsOf(b)))
+      : c.variants
+    order = variants.map(formsOf)
+    const figures = variants.map((v) => {
+      const value = answerValue(c.field, String(v.value))
+      return lined
+        ? value
+        : `${value} (${joinNames(v.personCmIds.map((id) => formOwner(page, id)))})`
     })
-  return each.length === 0 ? null : each.join('; ')
+    return `${answerWords(c.field)} ${figures.join(' vs ')}`
+  })
+  const count = open.length === 1 ? '1 answer' : `${String(open.length)} answers`
+  return `Their forms disagree on ${count}: ${each.join(' · ')}`
 }
 
 /** "4 answers disagree" (bold) and " between Emma's form and Noah's form."; null with none open. */

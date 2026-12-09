@@ -266,10 +266,17 @@ describe('AidHouseholdPage (§6.3)', () => {
     expect(screen.getByTestId('forms-strip')).toHaveTextContent(
       "1 answer disagrees between Emma's form and Samuel's form."
     )
-    const banner = screen.getByText('The forms differ').parentElement!
-    expect(banner).toHaveTextContent('Gross income: $84,000 (Emma) vs $90,000 (Samuel)')
+    // NOD-FD-1 = B (owner 12-08): one forms-disagree banner, its figures in place of the server's
+    // message; with income open it says so and offers no Release….
+    const banner = screen.getByText(
+      'Their forms disagree on 1 answer: Gross income $84,000 (Emma) vs $90,000 (Samuel)'
+    ).parentElement!
+    expect(within(banner).getByText('Forms disagree')).toBeInTheDocument()
+    expect(screen.queryByText('The forms differ')).toBeNull()
+    expect(banner).toHaveTextContent('Income must be settled before the hold clears')
     expect(within(banner).queryByRole('button', { name: /^Use .*'s Form$/ })).toBeNull()
-    expect(within(banner).getByRole('link', { name: 'Enter the Income ↓' })).toHaveAttribute(
+    expect(within(banner).queryByRole('button', { name: 'Release…' })).toBeNull()
+    expect(within(banner).getByRole('link', { name: 'Choose Which Form ↓' })).toHaveAttribute(
       'href',
       '#income'
     )

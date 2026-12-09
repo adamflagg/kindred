@@ -41,6 +41,13 @@ export const HH_HOUSEHOLD_CARD =
 
 /** A muted 12.5px note (the mock's .note). */
 export const HH_NOTE = 'text-muted-foreground text-[12.5px]'
+/**
+ * A hold banner's actions: one line at the right, and when the banner's words need the room, a stack
+ * at the right (owner feedback on #3460), so each note is kept whole (`HH_NOTE_WHOLE`).
+ */
+export const HH_HOLD_ACTIONS = 'flex flex-wrap items-center justify-end gap-x-2.5 gap-y-1'
+/** A note in a hold banner's actions: it moves to its own line rather than break mid-sentence. */
+export const HH_NOTE_WHOLE = `${HH_NOTE} whitespace-nowrap`
 /** A forest text link with a visible dotted underline (the mock's .lnk); no hover reveal. */
 export const HH_LINK =
   'text-forest-700 dark:text-forest-300 border-forest-700 dark:border-forest-300 cursor-pointer border-b border-dotted text-[12.5px] font-semibold whitespace-nowrap'

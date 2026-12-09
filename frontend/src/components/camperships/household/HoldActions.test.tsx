@@ -2,8 +2,9 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { ApiAidGridRow } from '../../../types/api-types'
 import { gridRow, roundOut, ROW_EMMA } from '../requests/gridFixtures'
-import { HoldActions, ReleasedHolds } from './HoldActions'
+import { FormsHoldActions, HoldActions, ReleasedHolds } from './HoldActions'
 import { HoldBanners } from './HoldBanners'
 import { householdPage, householdRequest } from './householdFixtures'
 
@@ -14,10 +15,9 @@ const release = vi.fn()
 const manual = vi.fn()
 vi.mock('../../../hooks/camperships/useAidWrites', () => ({
   useAidHoldRelease: () => ({
-    mutateAsync: (vars: unknown) => {
-      release(vars)
-      return Promise.resolve({})
-    },
+    // A test makes one write fail with release.mockImplementationOnce(() => Promise.reject(...)).
+    mutateAsync: (vars: unknown) =>
+      (release(vars) as Promise<unknown> | undefined) ?? Promise.resolve({}),
   }),
   useAidManualHold: () => ({
     mutateAsync: (vars: unknown) => {
@@ -280,5 +280,178 @@ describe('reason forms take their own full-width line', () => {
       .getByLabelText('Why put it back')
       .closest('[data-editor-box]')?.parentElement
     expect(wrapper).toHaveClass('basis-full')
+  })
+})
+
+// NOD-FD-1 = B (owner 12-08): the one forms-disagree banner's actions. The strip is the one place a
+// form is chosen (#3387), so the banner links down; Release… shows only once income is settled, and
+// then releases every request in the banner.
+describe('FormsHoldActions (NOD-FD-1 = B)', () => {
+  type Hold = ApiAidGridRow['holds'][number]
+  const answers: Hold = { code: 'household_answer_conflict', severity: 'hold', message: 'm' }
+  const income: Hold = { code: 'household_income_conflict', severity: 'hold', message: 'm' }
+  const camper = (id: string, name: string, holds: Hold[], over: Partial<ApiAidGridRow> = {}) =>
+    householdRequest(gridRow({ ...ROW_EMMA, request_id: id, camper_name: name, holds, ...over }))
+
+  it('while income is open: says so, links to the strip, and offers no Release', () => {
+    render(
+      <FormsHoldActions
+        requests={[
+          camper('r1', 'Ada Reyes', [income, answers]),
+          camper('r2', 'Ben Reyes', [income, answers]),
+        ]}
+        incomeOpen
+      />
+    )
+    expect(screen.getByText('Income must be settled before the hold clears')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Choose Which Form ↓' })).toHaveAttribute(
+      'href',
+      '#income'
+    )
+    expect(screen.queryByRole('button', { name: 'Release…' })).toBeNull()
+    expect(screen.queryAllByRole('button')).toHaveLength(0)
+  })
+
+  // Owner feedback on #3460 (12-08): when the banner's words need the room, the actions give way by
+  // stacking at the right (the note over the link), never by breaking the note mid-sentence.
+  it('stacks at the right when squeezed, the note kept whole', () => {
+    render(
+      <FormsHoldActions requests={[camper('r1', 'Ada Reyes', [income, answers])]} incomeOpen />
+    )
+    const note = screen.getByText('Income must be settled before the hold clears')
+    expect(note).toHaveClass('whitespace-nowrap')
+    expect(note.parentElement).toHaveClass('flex-wrap', 'justify-end')
+  })
+
+  it('once income agrees: Release… releases every request in the banner with the one note', async () => {
+    const requests = ['r1', 'r2', 'r3', 'r4'].map((id) => camper(id, `${id} Reyes`, [answers]))
+    render(<FormsHoldActions requests={requests} incomeOpen={false} />)
+    expect(screen.queryByText('Income must be settled before the hold clears')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Choose Which Form ↓' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Release…' }))
+    expect(screen.getByText('Releases the hold on all 4 requests.')).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Release note'), 'Called the family{Enter}')
+    expect(release.mock.calls.map(([vars]) => vars)).toEqual(
+      ['r1', 'r2', 'r3', 'r4'].map((requestId) => ({
+        requestId,
+        body: { code: 'household_answer_conflict', released: true, note: 'Called the family' },
+      }))
+    )
+    expect(screen.queryByLabelText('Release note')).toBeNull()
+  })
+
+  it('releases only the requests that hold it: not a note, not a request no longer live', async () => {
+    const requests = [
+      camper('r1', 'Ada Reyes', [answers]),
+      camper('r2', 'Ben Reyes', [{ ...answers, severity: 'warn' }] as Array<typeof answers>),
+      camper('r3', 'Cy Reyes', [answers], { request_status: 'withdrawn' }),
+    ]
+    render(<FormsHoldActions requests={requests} incomeOpen={false} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Release…' }))
+    await userEvent.type(screen.getByLabelText('Release note'), 'ok{Enter}')
+    expect(release.mock.calls.map(([vars]) => (vars as { requestId: string }).requestId)).toEqual([
+      'r1',
+    ])
+  })
+
+  it('offers no Release when nothing in the banner holds (a note only)', () => {
+    render(
+      <FormsHoldActions
+        requests={[
+          camper('r1', 'Ada Reyes', [{ ...answers, severity: 'warn' }] as Array<typeof answers>),
+        ]}
+        incomeOpen={false}
+      />
+    )
+    expect(screen.queryByRole('button', { name: 'Release…' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Choose Which Form ↓' })).toBeInTheDocument()
+  })
+
+  it('says which campers released and which did not when one write fails, and keeps the note', async () => {
+    release
+      .mockImplementationOnce(() => Promise.resolve({}))
+      .mockImplementationOnce(() => Promise.reject(new Error('The request changed under you')))
+    const requests = [camper('r1', 'Ada Reyes', [answers]), camper('r2', 'Ben Reyes', [answers])]
+    render(<FormsHoldActions requests={requests} incomeOpen={false} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Release…' }))
+    await userEvent.type(screen.getByLabelText('Release note'), 'Called{Enter}')
+    expect(release).toHaveBeenCalledTimes(2)
+    expect(
+      screen.getByText('Released 1 of 2 requests; not for Ben Reyes: The request changed under you')
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText('Release note')).toHaveValue('Called')
+  })
+
+  // Review of #3460: one camper at two sessions is two requests with one name.
+  it('counts requests, so one camper on both sides still reads clearly', async () => {
+    release
+      .mockImplementationOnce(() => Promise.resolve({}))
+      .mockImplementationOnce(() => Promise.reject(new Error('Refused')))
+    const requests = [camper('r1', 'Ada Reyes', [answers]), camper('r2', 'Ada Reyes', [answers])]
+    render(<FormsHoldActions requests={requests} incomeOpen={false} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Release…' }))
+    await userEvent.type(screen.getByLabelText('Release note'), 'Called{Enter}')
+    expect(
+      screen.getByText('Released 1 of 2 requests; not for Ada Reyes: Refused')
+    ).toBeInTheDocument()
+  })
+
+  // Review of #3460: each write refetches the page, so the failed request may stop holding mid-loop.
+  it('keeps the refusal on screen when the refetch drops the request that failed', async () => {
+    const ada = camper('r1', 'Ada Reyes', [answers])
+    const ben = camper('r2', 'Ben Reyes', [answers])
+    const view = render(<FormsHoldActions requests={[ada, ben]} incomeOpen={false} />)
+    release
+      .mockImplementationOnce(() => Promise.resolve({}))
+      .mockImplementationOnce(() => {
+        // The refetch after these writes: Ada released, Ben withdrawn under the person.
+        view.rerender(
+          <FormsHoldActions
+            requests={[camper('r2', 'Ben Reyes', [answers], { request_status: 'withdrawn' })]}
+            incomeOpen={false}
+          />
+        )
+        return Promise.reject(new Error('The request was withdrawn'))
+      })
+    await userEvent.click(screen.getByRole('button', { name: 'Release…' }))
+    await userEvent.type(screen.getByLabelText('Release note'), 'Called{Enter}')
+    expect(
+      screen.getByText('Released 1 of 2 requests; not for Ben Reyes: The request was withdrawn')
+    ).toBeInTheDocument()
+    // Back closes it, and with nothing left to release no Release… comes back.
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(screen.queryByLabelText('Release note')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Release…' })).toBeNull()
+  })
+
+  it('says none released when every write fails', async () => {
+    release
+      .mockImplementationOnce(() => Promise.reject(new Error('Refused')))
+      .mockImplementationOnce(() => Promise.reject(new Error('Refused')))
+    const requests = [camper('r1', 'Ada Reyes', [answers]), camper('r2', 'Ben Reyes', [answers])]
+    render(<FormsHoldActions requests={requests} incomeOpen={false} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Release…' }))
+    await userEvent.type(screen.getByLabelText('Release note'), 'Called{Enter}')
+    expect(
+      screen.getByText('Not released for Ada Reyes and Ben Reyes: Refused')
+    ).toBeInTheDocument()
+  })
+
+  it('opens its form on a line of its own inside the banner', async () => {
+    const page = householdPage({
+      requests: [camper('r1', 'Ada Reyes', [answers]), camper('r2', 'Ben Reyes', [answers])],
+    })
+    render(
+      <HoldBanners
+        page={page}
+        formsActions={(requests, incomeOpen) => (
+          <FormsHoldActions requests={requests} incomeOpen={incomeOpen} />
+        )}
+      />
+    )
+    const slot = screen.getByRole('button', { name: 'Release…' }).closest('.ml-auto') as HTMLElement
+    expect(slot).toHaveClass('has-[form]:basis-full')
+    await userEvent.click(screen.getByRole('button', { name: 'Release…' }))
+    expect(slot).toContainElement(screen.getByLabelText('Release note'))
   })
 })

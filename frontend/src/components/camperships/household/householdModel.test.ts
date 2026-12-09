@@ -673,11 +673,12 @@ describe('groupHolds (one banner for a problem several campers share)', () => {
   })
 
   it('does not merge different messages, codes or severities', () => {
-    const other: Hold = { ...conflict, message: 'different' }
-    const warn: Hold = { ...conflict, severity: 'warn' }
+    const awaiting: Hold = { code: 'awaiting_approved_rules', severity: 'hold', message: 'same' }
+    const other: Hold = { ...awaiting, message: 'different' }
+    const warn: Hold = { ...awaiting, severity: 'warn' }
     expect(
       groupHolds([
-        req('r1', 'Ada Reyes', [conflict]),
+        req('r1', 'Ada Reyes', [awaiting]),
         req('r2', 'Ben Reyes', [other]),
         req('r3', 'Cy Reyes', [warn]),
       ])
@@ -691,7 +692,8 @@ describe('groupHolds (one banner for a problem several campers share)', () => {
       req('r2', 'Ben Reyes', [conflict]),
     ])
     expect(groups.map((g) => g.hold.code)).toEqual(['rules_error', 'household_income_conflict'])
-    expect(groups[1]?.key).toBe('r1:household_income_conflict:0')
+    // Keyed by household, not by its first member: a partial release must not remount the banner.
+    expect(groups[1]?.key).toBe('forms:1000001')
     expect(groups[1]?.requests).toHaveLength(2)
   })
 
@@ -702,7 +704,8 @@ describe('groupHolds (one banner for a problem several campers share)', () => {
   })
 
   it('keeps two identical holds on one request apart (one camper is not a group)', () => {
-    const groups = groupHolds([req('r1', 'Ada Reyes', [conflict, conflict])])
+    const awaiting: Hold = { code: 'awaiting_approved_rules', severity: 'hold', message: 'same' }
+    const groups = groupHolds([req('r1', 'Ada Reyes', [awaiting, awaiting])])
     expect(groups).toHaveLength(2)
   })
 
@@ -718,11 +721,12 @@ describe('groupHolds (one banner for a problem several campers share)', () => {
       request.row.request_id === 'r3'
         ? 'Gross income: $1 (Cy) vs $2 (Di)'
         : 'Gross income: $3 (Ada) vs $4 (Ben)'
+    const awaiting: Hold = { code: 'awaiting_approved_rules', severity: 'hold', message: 'same' }
     const groups = groupHolds(
       [
-        req('r1', 'Ada Reyes', [conflict]),
-        req('r2', 'Ben Reyes', [conflict]),
-        req('r3', 'Cy Reyes', [conflict]),
+        req('r1', 'Ada Reyes', [awaiting]),
+        req('r2', 'Ben Reyes', [awaiting]),
+        req('r3', 'Cy Reyes', [awaiting]),
       ],
       detail
     )
@@ -730,5 +734,78 @@ describe('groupHolds (one banner for a problem several campers share)', () => {
       ['r1', 'r2'],
       ['r3'],
     ])
+  })
+
+  // NOD-FD-1 = B (owner 12-08): the income conflict and the other-answer conflict are one banner per household.
+  describe('the forms-disagree banner', () => {
+    const answers: Hold = {
+      code: 'household_answer_conflict',
+      severity: 'hold',
+      message: 'The forms disagree on an answer other than income: choose which form to use',
+    }
+    const inHousehold = (id: string, name: string, household: number, holds: Hold[]) =>
+      householdRequest(
+        gridRow({ request_id: id, camper_name: name, household_cm_id: household, holds })
+      )
+
+    it('is one banner for two children with income and another answer disagreeing', () => {
+      const groups = groupHolds([
+        inHousehold('r1', 'Ada Reyes', 1000001, [conflict, answers]),
+        inHousehold('r2', 'Ben Reyes', 1000001, [conflict, answers]),
+      ])
+      expect(groups).toHaveLength(1)
+      expect(groups[0]?.requests.map((r) => r.row.request_id)).toEqual(['r1', 'r2'])
+      expect(groups[0]?.forms).toEqual({ incomeOpen: true })
+    })
+
+    it('is one banner for four requests with one other answer disagreeing, income settled', () => {
+      const groups = groupHolds(
+        ['r1', 'r2', 'r3', 'r4'].map((id, at) =>
+          inHousehold(id, ['Ada Reyes', 'Ben Reyes', 'Cy Reyes', 'Di Reyes'][at] ?? '', 1000001, [
+            answers,
+          ])
+        )
+      )
+      expect(groups).toHaveLength(1)
+      expect(groups[0]?.requests).toHaveLength(4)
+      expect(groups[0]?.forms).toEqual({ incomeOpen: false })
+    })
+
+    it('is one banner with only income disagreeing', () => {
+      const groups = groupHolds([
+        inHousehold('r1', 'Ada Reyes', 1000001, [conflict]),
+        inHousehold('r2', 'Ben Reyes', 1000001, [conflict]),
+      ])
+      expect(groups).toHaveLength(1)
+      expect(groups[0]?.forms).toEqual({ incomeOpen: true })
+    })
+
+    it('merges a note-severity forms check into the same banner', () => {
+      const note: Hold = { ...answers, severity: 'warn' }
+      const groups = groupHolds([
+        inHousehold('r1', 'Ada Reyes', 1000001, [conflict, note]),
+        inHousehold('r2', 'Ben Reyes', 1000001, [note]),
+      ])
+      expect(groups).toHaveLength(1)
+      expect(groups[0]?.requests).toHaveLength(2)
+    })
+
+    it('keeps two households apart (two disagreements, two banners)', () => {
+      const groups = groupHolds([
+        inHousehold('r1', 'Ada Reyes', 1000001, [answers]),
+        inHousehold('r2', 'Cy Garcia', 1000003, [conflict]),
+        inHousehold('r3', 'Ben Reyes', 1000001, [conflict]),
+      ])
+      expect(groups.map((g) => g.requests.map((r) => r.row.request_id))).toEqual([
+        ['r1', 'r3'],
+        ['r2'],
+      ])
+      expect(groups.map((g) => g.forms)).toEqual([{ incomeOpen: true }, { incomeOpen: true }])
+    })
+
+    it('marks every other banner as not the forms banner', () => {
+      const solo: Hold = { code: 'rules_error', severity: 'hold', message: 'solo' }
+      expect(groupHolds([req('r1', 'Ada Reyes', [solo])])[0]?.forms).toBeNull()
+    })
   })
 })
