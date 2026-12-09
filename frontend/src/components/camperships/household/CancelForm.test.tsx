@@ -3,9 +3,35 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
 import { aidPicked, aidPicker, aidOptions, chooseAid } from '../../../test/aidPicker'
+import { CS_EDITOR, CS_EDITOR_ON_WHITE } from '../kit/csType'
 import { CancelForm } from './CancelForm'
 
 describe('CancelForm (D101, D141)', () => {
+  // B4 (owner 2026-12-08): Cancel Request… and Give a Reason… open on Form intake's row, whose cream takes the white card.
+  it("is band-tinted inside a white card by default, and the white card on a row's cream", () => {
+    const card = () => screen.getByTestId('aid-editor-form').parentElement as HTMLElement
+    const { unmount } = render(
+      <CancelForm
+        initial={null}
+        submitLabel="Cancel the Request"
+        onSubmit={() => Promise.resolve()}
+        onCancel={() => undefined}
+      />
+    )
+    expect(card().className).toBe(CS_EDITOR_ON_WHITE)
+    unmount()
+    render(
+      <CancelForm
+        initial={null}
+        submitLabel="Cancel the Request"
+        onSubmit={() => Promise.resolve()}
+        onCancel={() => undefined}
+        onWhite={false}
+      />
+    )
+    expect(card().className).toBe(CS_EDITOR)
+  })
+
   it("offers D141's nine reasons, and needs a note only for another reason", async () => {
     const onSubmit = vi.fn(() => Promise.resolve())
     render(

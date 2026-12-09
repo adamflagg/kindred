@@ -295,3 +295,35 @@ async def test_updating_the_amount_with_the_review_clears_the_look_in_one_operat
     assert store.additions[addition.id].reviewed_by == ACTOR
     emma, _ = await _emma_twr(store)
     assert not {"registration_ask_changed", "registration_ask_unreviewed"} & set(emma.look_reasons)
+
+
+# == Today counts it once (owner 2026-12-08: "once, correct") ==========================================================
+
+
+@pytest.mark.asyncio
+async def test_today_counts_a_campminder_cancellation_with_no_reason_only_on_its_own_line() -> None:
+    """A request CampMinder cancelled with no reason given is Today's "Cancelled: give a reason" line's, so Form
+    intake's Today line leaves it out: the row still shows on the page, with its reason, but Today's look does not carry
+    the reason, and a row with nothing else to do is not in Today's look at all."""
+    store = await _cancelled_by_campminder()
+    noah = await _row(store, NOAH)
+    assert "cancelled_no_reason" in noah.look_reasons
+    others = [r for r in noah.look_reasons if r != "cancelled_no_reason"]
+    look = await FormIntakeService(store).needs_a_look(YEAR)
+    today = [r for r in look.rows if (r.household_cm_id, r.person_cm_id) == (JOHNSON, NOAH)]
+    if others:
+        (row,) = today
+        assert row.look_reasons == others
+    else:
+        assert today == []
+    assert all("cancelled_no_reason" not in r.look_reasons for r in look.rows)
+
+
+@pytest.mark.asyncio
+async def test_today_drops_a_row_whose_only_look_is_a_campminder_cancellation_with_no_reason() -> None:
+    store = await _cancelled_by_campminder()
+    noah = await _row(store, NOAH)
+    service = FormIntakeService(store)
+    only = noah.model_copy(update={"look_reasons": ["cancelled_no_reason"], "needs_look": True})
+    kept = noah.model_copy(update={"look_reasons": ["cancelled_no_reason", "campminder_aid"], "needs_look": True})
+    assert service.today_rows([only, kept]) == [kept.model_copy(update={"look_reasons": ["campminder_aid"]})]

@@ -39,6 +39,7 @@ export function HouseholdForm({
   onSubmit,
   onCancel,
   formRef,
+  onWhite = true,
   children,
 }: {
   /** What the form does, in sentence case ("Putting it on hold"); drawn as the uppercase panel head. */
@@ -57,6 +58,8 @@ export function HouseholdForm({
   onSubmit: () => void
   onCancel: () => void
   formRef?: Ref<HTMLFormElement> | undefined
+  /** Inside a white card (every household editor): the band tint. False on a row's cream (Form intake B4). */
+  onWhite?: boolean
   /** The fields: an EditorGrid of EditorFields. */
   children: ReactNode
 }) {
@@ -78,7 +81,7 @@ export function HouseholdForm({
       }}
     >
       <EditorForm
-        onWhite
+        onWhite={onWhite}
         heading="phead"
         title={
           <span className="flex min-w-0 items-baseline gap-2 whitespace-nowrap">

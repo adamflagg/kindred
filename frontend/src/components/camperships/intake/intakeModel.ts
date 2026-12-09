@@ -455,8 +455,10 @@ export function askChangedWords(change: {
   readonly amount: number
   readonly changed_on: string
   readonly made_at: number
+  /** Ruling 7: the request's amount now, a correction included; the amount it was made at when not read. */
+  readonly request_ask?: number | null | undefined
 }): string {
-  return `The family changed the amount entered at registration to ${formatMoney(change.amount)} (${campDayOf(change.changed_on)}). This request is ${formatMoney(change.made_at)}.`
+  return `The family changed the amount entered at registration to ${formatMoney(change.amount)} (${campDayOf(change.changed_on)}). This request is ${formatMoney(change.request_ask ?? change.made_at)}.`
 }
 
 // ── Remove… (the household card) ───────────────────────────────────────────────────────────────
@@ -501,6 +503,9 @@ export interface AddTarget {
   readonly campminderOn: ReadonlyMap<number, string>
   readonly startSession: number | null
   readonly startAsk: number | null
+  /** B4: the kids' different amounts for the session at registration (a Family Camp family), highest first: Add a
+   * Request… offers them as a choice, none picked. Empty when there is nothing to choose between. */
+  readonly askChoices: readonly number[]
 }
 
 function cmMap(gap: readonly GapSessionOut[]): Map<number, number> {
@@ -523,12 +528,27 @@ function heldOf(row: FormIntakeRowOut): AddTarget['held'] {
   return out
 }
 
-export function targetFromRow(row: FormIntakeRowOut): AddTarget {
+/**
+ * `sessionCmId` (B4): the session a chip asked for, picked when it is one of the row's gaps; else the row's own first
+ * pick (a session CampMinder paid, else the first gap).
+ */
+export function targetFromRow(row: FormIntakeRowOut, sessionCmId: number | null = null): AddTarget {
   const gap = row.gap_sessions ?? []
   const campminder = cmMap(gap)
-  const start = gap.find((g) => campminder.has(g.session_cm_id)) ?? gap[0]
+  const start =
+    gap.find((g) => g.session_cm_id === sessionCmId) ??
+    gap.find((g) => campminder.has(g.session_cm_id)) ??
+    gap[0]
   const reg = row.registration_ask ?? null
   const startSession = start?.session_cm_id ?? null
+  const askChoices =
+    row.why_not_detail === 'family_asks_differ'
+      ? [
+          ...new Set(
+            (row.family_asks ?? []).find((f) => f.session_cm_id === startSession)?.amounts ?? []
+          ),
+        ].sort((x, y) => y - x)
+      : []
   return {
     key: row.key,
     household_cm_id: row.household_cm_id,
@@ -547,7 +567,10 @@ export function targetFromRow(row: FormIntakeRowOut): AddTarget {
     ),
     startSession,
     startAsk:
-      reg?.amount ?? (startSession === null ? null : (campminder.get(startSession) ?? null)),
+      askChoices.length >= 2
+        ? null
+        : (reg?.amount ?? (startSession === null ? null : (campminder.get(startSession) ?? null))),
+    askChoices: askChoices.length >= 2 ? askChoices : [],
   }
 }
 
@@ -596,6 +619,7 @@ export function targetFromLine(
       : (base?.campminderOn ?? new Map()),
     startSession,
     startAsk: base?.registration_ask?.amount ?? line.prefill.ask,
+    askChoices: [],
   }
 }
 

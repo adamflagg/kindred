@@ -327,7 +327,7 @@ describe("What to do (B3): the six rows, in the mock's words", () => {
     const bold = (row: FormIntakeRowOut) =>
       todoParts(row, names, programs)
         .filter((p) => typeof p !== 'string')
-        .map((p) => (typeof p === 'string' ? p : p.bold))
+        .map((p) => (typeof p === 'string' ? p : 'bold' in p ? p.bold : ''))
     expect(bold(EMMA)).toEqual(['$600'])
     expect(bold(NOAH)).toEqual(['$1,500'])
     expect(bold(SAM_FAMILY)).toEqual(['$1,200', '$800'])
@@ -450,7 +450,8 @@ describe('What to do: every other reason in plain words', () => {
       look_reasons: ['session_unclear'],
     })
     expect(todoText(row, names, programs)).toBe(
-      "The aid form doesn't say which session, and Riley is in S2 and S3. Pick the right one with Settle Session… on the household page."
+      // B4 (owner 2026-12-08): Settle Session… opens on the row now, so the sentence no longer sends staff away.
+      "The aid form doesn't say which session, and Riley is in S2 and S3. Pick the right one."
     )
   })
 
@@ -487,6 +488,125 @@ describe('What to do: every other reason in plain words', () => {
       const text = todoText(row, names, programs).toLowerCase()
       for (const jargon of JARGON) expect(text).not.toContain(jargon)
     }
+  })
+})
+
+describe('B4 (owner 2026-12-08): left sessions, CampMinder cancellations, the current ask, family requests', () => {
+  const LIAM_B4 = intakeRow({
+    key: '5:53',
+    household_cm_id: 5,
+    camper_name: 'Liam Lee',
+    answers: [
+      { program_key: 'summer', option_text: 'Session 3', ask: 2000, named_session_cm_id: S3 },
+    ],
+    enrolled_session_cm_ids: [],
+    became: [
+      became({ request_id: 'r7', session_cm_id: S3, ask: 2000 }),
+      became({ request_id: 'r10', session_cm_id: TWR, ask: 585 }),
+    ],
+    left_sessions: [
+      { session_cm_id: S3, status: 'not_registered', on: null, request_id: 'r7' },
+      {
+        session_cm_id: TWR,
+        status: 'cancelled',
+        on: '2027-11-02',
+        request_id: 'r10',
+        campminder_cancelled: true,
+      },
+    ],
+    needs_look: true,
+    look_reasons: ['request_left_session', 'cancelled_no_reason'],
+  })
+
+  it("a session the camper is no longer registered for, and one CampMinder cancelled: the mock's two sentences", () => {
+    expect(todoText(LIAM_B4, names, programs)).toBe(
+      'Liam is no longer registered for S3, but its request is still open: cancel it. Liam cancelled TWR in CampMinder (Nov 2), so its request counts as cancelled. Give the reason.'
+    )
+  })
+
+  it('the CampMinder sentence ends with an Open household link, which the text (CSV, search) leaves out', () => {
+    const parts = todoParts(LIAM_B4, names, programs)
+    expect(parts[parts.length - 1]).toEqual({ household: 'Open household ›' })
+    expect(parts.filter((p) => typeof p !== 'string' && 'household' in p)).toHaveLength(1)
+  })
+
+  it('a withdrawal CampMinder recorded reads "withdrew from"', () => {
+    const row = {
+      ...LIAM_B4,
+      left_sessions: [
+        {
+          session_cm_id: TWR,
+          status: 'withdrawn' as const,
+          on: '2027-11-02',
+          request_id: 'r10',
+          campminder_cancelled: true,
+        },
+      ],
+      look_reasons: ['cancelled_no_reason' as const],
+    }
+    expect(todoText(row, names, programs)).toBe(
+      'Liam withdrew from TWR in CampMinder (Nov 2), so its request counts as cancelled. Give the reason.'
+    )
+  })
+
+  it('Sessions: the request CampMinder cancelled reads "cancelled", the one left open still reads "request"', () => {
+    expect(line(LIAM_B4)).toEqual(['left S3 request', 'left TWR cancelled'])
+    const twr = sessionLines(LIAM_B4, names)[1]
+    expect(twr?.title).toBe(
+      'Teen Winter Retreat: cancelled in CampMinder (Nov 2). Its request counts as cancelled; it needs a reason.'
+    )
+  })
+
+  it("ruling 7: an already-reviewed change names the request's current amount, a correction included", () => {
+    const row = intakeRow({
+      key: '9:92',
+      camper_name: 'Riley Sam',
+      needs_look: true,
+      enrolled_session_cm_ids: [TWR],
+      became: [
+        ruleMade({
+          session_cm_id: TWR,
+          ask: 290,
+          reviewed: true,
+          ask_changed: {
+            amount: 600,
+            changed_on: '2027-10-05',
+            made_at: 290,
+            reviewed: false,
+            request_ask: 450,
+          },
+        }),
+      ],
+      look_reasons: ['registration_ask_changed'],
+    })
+    expect(todoText(row, names, programs)).toBe(
+      'The family changed the amount entered at registration to $600 (Oct 5). This request is $450: update it if needed.'
+    )
+  })
+
+  it('ruling 6: a camper\'s Family Camp weekend the family\'s request is on reads "family request", not "no request"', () => {
+    const samuel = intakeRow({
+      key: '3:31',
+      household_cm_id: 3,
+      camper_name: 'Samuel Johnson',
+      enrolled_session_cm_ids: [FC3, FC6],
+      became: [became({ request_id: 'r11', program_key: 'family_camp', session_cm_id: FC3 })],
+      family_request_session_cm_ids: [FC6],
+    })
+    expect(line(samuel)).toEqual(['enrolled FC3 request', 'enrolled FC6 family'])
+    expect(sessionLines(samuel, names)[1]?.title).toBe(
+      "Family Camp 6: enrolled. The family's request is on it."
+    )
+    expect(todoText(samuel, names, programs)).toBe('')
+  })
+
+  it('has a sentence for the two new reasons', () => {
+    expect(REASON_TODO['request_left_session']).toBe(
+      '<Camper> is no longer registered for S3, but its request is still open: cancel it.'
+    )
+    expect(REASON_TODO['cancelled_no_reason']).toBe(
+      '<Camper> cancelled TWR in CampMinder (Nov 2), so its request counts as cancelled. Give the reason. Open household ›'
+    )
   })
 })
 

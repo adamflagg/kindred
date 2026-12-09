@@ -223,6 +223,34 @@ describe('Add a Request… (the editor)', () => {
     expect(startDraft(targetFromRow(MATEO)).ask).toBe('300')
   })
 
+  // B4 (owner 2026-12-08): a session chip opens Add a Request… for its session; kids' differing amounts are a choice.
+  it("opens with the session a chip asked for, and keeps that session's CampMinder money", () => {
+    expect(startDraft(targetFromRow(OKAFOR_HH, WFC)).session).toBe(WFC)
+    expect(startDraft(targetFromRow(OKAFOR_HH, FC2))).toEqual({
+      session: FC2,
+      ask: '458',
+      reason: '',
+      recordRound1: true,
+    })
+    // A session that is no gap is ignored: the row's own first pick stands.
+    expect(startDraft(targetFromRow(OKAFOR_HH, S3)).session).toBe(FC2)
+  })
+
+  it("offers the kids' different amounts for the session as a choice, with none picked", () => {
+    const sam = {
+      ...OKAFOR_HH,
+      campminder_aid: [],
+      gap_sessions: [{ session_cm_id: WFC, program_key: 'family_camp', campminder_amount: null }],
+      why_not: 'registration_ask_ambiguous' as const,
+      why_not_detail: 'family_asks_differ' as const,
+      family_asks: [{ session_cm_id: WFC, amounts: [800, 1200, 800] }],
+    }
+    const target = targetFromRow(sam)
+    expect(target.askChoices).toEqual([1200, 800])
+    expect(startDraft(target)).toEqual({ session: WFC, ask: '', reason: '', recordRound1: true })
+    expect(targetFromRow(EMMA).askChoices).toEqual([])
+  })
+
   it('pre-fills a D170 line: the posting suggests the session, the registration ask leads, Round 1 ticked', () => {
     const read = aidOnNoRequestRead()
     const target = targetFromLine(read.lines[0]!, LUCAS)
@@ -529,6 +557,12 @@ describe('a rule-made request whose family changed its ask (OD-19 ruling 3)', ()
   it('says the new amount, the day, and what the request is', () => {
     expect(askChangedWords(change)).toBe(
       'The family changed the amount entered at registration to $600 (Oct 5). This request is $290.'
+    )
+  })
+
+  it("ruling 7: says the request's current amount, a correction included", () => {
+    expect(askChangedWords({ ...change, request_ask: 450 })).toBe(
+      'The family changed the amount entered at registration to $600 (Oct 5). This request is $450.'
     )
   })
 

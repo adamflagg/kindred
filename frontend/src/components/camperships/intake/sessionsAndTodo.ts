@@ -64,7 +64,11 @@ export interface SessionLine {
   readonly mark: RegStatus
   /** The session's tiny form (kit/sessionShort.ts). */
   readonly name: string
-  readonly request: 'request' | 'none' | 'unclear'
+  /** B4: 'family' is a camper's Family Camp weekend the household's request is on (ruling 6); 'cancelled' a request
+   * CampMinder cancelled that still needs its reason. */
+  readonly request: 'request' | 'none' | 'unclear' | 'family' | 'cancelled'
+  /** The request standing on the session (or the unclear one that could be it), '' for none (B4's chips open it). */
+  readonly requestId: string
   /** The amount the request was made from, when it came from the registration amount. */
   readonly amount: number | null
   /** A request status that is not active, in words ("duplicate pending"); never "active". */
@@ -119,7 +123,8 @@ const fromRegistration = (b: BecameOut): number | null =>
 
 /**
  * One line per session: every enrolled session, then a session the row left that a request still stands on (B3: a
- * waitlisted or cancelled session shows only when there is something to do about it), in the season's order.
+ * cancelled session shows only when there is something to do about it; B4: a waitlisted one never does, its request
+ * stays), in the season's order.
  */
 export function sessionLines(row: FormIntakeRowOut, names: SessionIndex): SessionLine[] {
   const order = [...names.keys()]
@@ -136,7 +141,17 @@ export function sessionLines(row: FormIntakeRowOut, names: SessionIndex): Sessio
     const mark: RegStatus = gone === undefined ? 'enrolled' : regStatusOf(gone.status)
     const b = standing(row, sid)
     const unclear = b === undefined ? unclearOn(row, sid) : undefined
-    const request = b !== undefined ? 'request' : unclear !== undefined ? 'unclear' : 'none'
+    const family = (row.family_request_session_cm_ids ?? []).includes(sid)
+    const request: SessionLine['request'] =
+      gone?.campminder_cancelled === true
+        ? 'cancelled'
+        : b !== undefined
+          ? 'request'
+          : unclear !== undefined
+            ? 'unclear'
+            : family
+              ? 'family'
+              : 'none'
     const amount = b === undefined ? null : fromRegistration(b)
     const priceless = b?.price_missing === true && b.status === 'active'
     const note =
@@ -152,22 +167,27 @@ export function sessionLines(row: FormIntakeRowOut, names: SessionIndex): Sessio
         ? 'enrolled'
         : `${LEFT_WORDS[gone.status] ?? 'no longer enrolled'}${gone.on ? ` (${campDayOf(gone.on)})` : ''}`
     const what =
-      request === 'unclear'
-        ? "A request that could be for this session or another: the form doesn't say which."
-        : request === 'none'
-          ? 'No request.'
-          : gone !== undefined
-            ? 'A request is still open on it.'
-            : amount !== null
-              ? `A request, from the ${formatMoney(amount)} entered at registration.`
-              : b?.origin === 'added'
-                ? `${addedByWords(b, INTAKE_WORDS)}.`
-                : `A request${note === null ? '' : `, ${note}`}.`
+      request === 'cancelled'
+        ? 'Its request counts as cancelled; it needs a reason.'
+        : request === 'family'
+          ? "The family's request is on it."
+          : request === 'unclear'
+            ? "A request that could be for this session or another: the form doesn't say which."
+            : request === 'none'
+              ? 'No request.'
+              : gone !== undefined
+                ? 'A request is still open on it.'
+                : amount !== null
+                  ? `A request, from the ${formatMoney(amount)} entered at registration.`
+                  : b?.origin === 'added'
+                    ? `${addedByWords(b, INTAKE_WORDS)}.`
+                    : `A request${note === null ? '' : `, ${note}`}.`
     const price = priceless
       ? ' No price yet: the program has no rates or tuition entered for the season, so the request waits for them.'
       : ''
     return {
       session_cm_id: sid,
+      requestId: b?.request_id ?? unclear?.request_id ?? '',
       mark,
       name: tinyName(sid, names),
       request,
@@ -181,8 +201,14 @@ export function sessionLines(row: FormIntakeRowOut, names: SessionIndex): Sessio
 
 // ── What to do ───────────────────────────────────────────────────────────────────────────────────
 
-/** A sentence's words, with the amounts staff act on in bold (the mock's <b>). */
-export type TodoPart = string | { readonly bold: string }
+/**
+ * A sentence's words, with the amounts staff act on in bold (the mock's <b>), and B4's "Open household ›" link after
+ * a sentence that sends staff to the household page (drawn with a space before it; the text leaves it out).
+ */
+export type TodoPart = string | { readonly bold: string } | { readonly household: string }
+
+/** The link's words (B4 ruling 5). */
+export const OPEN_HOUSEHOLD = 'Open household ›'
 
 /** Words B3 took out of the page's staff text (owner: "too much lingo"). */
 export const JARGON: readonly string[] = ['reg. ask', 'became', 'covers', 'bucket', 'status 2']
@@ -207,10 +233,12 @@ export const REASON_TODO: Readonly<Record<string, string>> = {
   ask_predates_registration:
     'The family entered $X at registration before <camper> signed up for S4, so it was for another session. Add a request if they want aid for S4 too.',
   session_unclear:
-    "The aid form doesn't say which session, and <camper> is in S2 and S3. Pick the right one with Settle Session… on the household page.",
+    "The aid form doesn't say which session, and <camper> is in S2 and S3. Pick the right one.",
   campminder_aid:
     'CampMinder shows $X of aid on S4 with no request behind it. Add a request for S4 so it counts.',
-  left_session: '<Camper> cancelled S3 (date) but its request is still open: cancel it.',
+  request_left_session:
+    '<Camper> is no longer registered for S3, but its request is still open: cancel it.',
+  cancelled_no_reason: `<Camper> cancelled TWR in CampMinder (Nov 2), so its request counts as cancelled. Give the reason. ${OPEN_HOUSEHOLD}`,
   form_changed_after_decision:
     'The family sent the adult aid form again after the decision, with different answers. The request still uses the first one. Compare them, update the request if needed, then Mark Reviewed.',
   form_response_deleted:
@@ -243,8 +271,9 @@ const LEFT_VERB: Readonly<Record<string, string>> = {
   cancelled: 'cancelled',
   withdrawn: 'withdrew from',
   dismissed: 'was dismissed from',
-  waitlisted: 'is waitlisted for',
 }
+/** What CampMinder recorded, for a request it cancelled (B4 ruling 5). */
+const CAMPMINDER_VERB: Readonly<Record<string, string>> = { withdrawn: 'withdrew from' }
 
 const LIVE: ReadonlySet<BecameOut['status']> = new Set([
   'active',
@@ -277,12 +306,22 @@ export function todoParts(
   // A request still open on a session the camper left.
   const left = row.left_sessions ?? []
   for (const l of left) {
-    const verb = LEFT_VERB[l.status]
     const when = l.on ? ` (${campDayOf(l.on)})` : ''
+    if (l.campminder_cancelled === true) {
+      // B4 ruling 5: CampMinder's cancellation already counts; what is left is its reason, given in place.
+      say(
+        `${who(row, true)} ${CAMPMINDER_VERB[l.status] ?? 'cancelled'} ${tiny(l.session_cm_id)} in CampMinder${when}, so its request counts as cancelled. Give the reason.`
+      )
+      out.push({ household: OPEN_HOUSEHOLD })
+      continue
+    }
+    const verb = LEFT_VERB[l.status]
     say(
-      verb === undefined
-        ? `${who(row, true)} is no longer enrolled in ${tiny(l.session_cm_id)}${when}, but its request is still open: cancel it.`
-        : `${who(row, true)} ${verb} ${tiny(l.session_cm_id)}${when} but its request is still open: cancel it.`
+      l.status === 'not_registered'
+        ? `${who(row, true)} is no longer registered for ${tiny(l.session_cm_id)}${when}, but its request is still open: cancel it.`
+        : verb === undefined
+          ? `${who(row, true)} is no longer enrolled in ${tiny(l.session_cm_id)}${when}, but its request is still open: cancel it.`
+          : `${who(row, true)} ${verb} ${tiny(l.session_cm_id)}${when} but its request is still open: cancel it.`
     )
   }
 
@@ -323,7 +362,8 @@ export function todoParts(
       say(
         'The family changed the amount entered at registration to ',
         { bold: money(change.amount) },
-        ` (${campDayOf(change.changed_on)}). This ${named}request is ${money(b.ask)}: update it if needed.`
+        // Ruling 7: the request's amount now, a correction included.
+        ` (${campDayOf(change.changed_on)}). This ${named}request is ${money(change.request_ask ?? b.ask)}: update it if needed.`
       )
     }
   }
@@ -334,7 +374,7 @@ export function todoParts(
       const could = b.candidate_session_cm_ids ?? []
       if (b.status !== 'session_unclear' || could.length === 0) continue
       say(
-        `The aid form doesn't say which session, and ${who(row, false)} is in ${andList(could.map(tiny))}. Pick the right one with Settle Session… on the household page.`
+        `The aid form doesn't say which session, and ${who(row, false)} is in ${andList(could.map(tiny))}. Pick the right one.`
       )
     }
 
@@ -455,7 +495,7 @@ export const todoText = (
   closed = false
 ): string =>
   todoParts(row, names, programs, closed)
-    .map((p) => (typeof p === 'string' ? p : p.bold))
+    .map((p) => (typeof p === 'string' ? p : 'bold' in p ? p.bold : ''))
     .join('')
 
 /** What to do with an adult aid form response no person holds: Link… or Ignore…, in words. */

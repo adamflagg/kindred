@@ -15,6 +15,7 @@ import {
 } from '../kit/EditorLayout'
 import { Effects } from '../kit/Effects'
 import { formatMoney } from '../kit/money'
+import { AidSegmented } from '../kit/Segmented'
 import {
   addBody,
   addedStatus,
@@ -177,6 +178,23 @@ export function AddRequestEditor({
           </EditorField>
           <EditorField label="Ask" htmlFor={askId}>
             <span className="flex min-w-0 items-center gap-2">
+              {target.askChoices.length > 0 && (
+                // B4: the kids entered different amounts for the weekend; one click fills Ask (it stays editable).
+                <AidSegmented
+                  label="The kids entered"
+                  value={
+                    target.askChoices.find((x) => String(x) === draft.ask.trim()) === undefined
+                      ? ''
+                      : draft.ask.trim()
+                  }
+                  options={target.askChoices.map((x) => ({
+                    value: String(x),
+                    label: formatMoney(x),
+                    title: `One of the kids entered ${formatMoney(x)} at registration`,
+                  }))}
+                  onChange={(value) => set({ ask: value })}
+                />
+              )}
               <input
                 id={askId}
                 aria-label="Ask"

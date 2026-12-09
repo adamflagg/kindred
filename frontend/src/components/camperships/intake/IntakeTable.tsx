@@ -180,8 +180,13 @@ function SessionsCell({
 function TodoCell({ parts }: { parts: readonly TodoPart[] }) {
   return (
     <span>
-      {parts.map((p, i) =>
-        typeof p === 'string' ? <span key={i}>{p}</span> : <b key={i}>{p.bold}</b>
+      {parts.map(
+        (p, i) =>
+          typeof p === 'string' ? (
+            <span key={i}>{p}</span>
+          ) : 'bold' in p ? (
+            <b key={i}>{p.bold}</b>
+          ) : null // B4 TODO (lead #6): the Open household › link part
       )}
     </span>
   )

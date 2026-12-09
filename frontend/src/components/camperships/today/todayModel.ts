@@ -488,6 +488,8 @@ const REASON_WORDS: Readonly<Record<string, string>> = {
   session_unclear: 'session unclear',
   registration_ask_unreviewed: 'new request from registration',
   registration_ask_changed: 'registration amount changed',
+  // B4 (owner 2026-12-08). cancelled_no_reason never reaches Today's Form intake line: "Cancelled: give a reason" counts it.
+  request_left_session: 'request left on a session',
   // The adult aid form's (adult aid form design §10)
   form_response_to_link: 'responses to link',
   form_response_deleted: 'response deleted in Google',

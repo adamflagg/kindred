@@ -1466,12 +1466,27 @@ class FormIntakeService:
             to_link=counts.to_link,
         )
 
+    @staticmethod
+    def today_rows(rows: Iterable[FormIntakeRowOut]) -> list[FormIntakeRowOut]:
+        """The Needs a look rows Today's Form intake line counts. A request CampMinder cancelled with no reason given is
+        Today's "Cancelled: give a reason" line's (owner 2026-12-08: counted "once"), so its reason is left out here,
+        and a row with nothing else to do is not counted at all. The page still lists it."""
+        out: list[FormIntakeRowOut] = []
+        for row in rows:
+            if not row.needs_look:
+                continue
+            reasons = [r for r in row.look_reasons if r != "cancelled_no_reason"]
+            if not reasons:
+                continue
+            out.append(row if reasons == row.look_reasons else row.model_copy(update={"look_reasons": reasons}))
+        return out
+
     async def needs_a_look(self, year: int) -> FormIntakeLook:
         """Today's to-do line: the Needs a look rows, named (one read of the season, as /forms), the responses to link
         and a refused pull."""
         (season, rows), done = await asyncio.gather(self._rows(year), self._done(year))
         responses, pull = self._form(season, done)
-        look = [r for r in rows if r.needs_look]
+        look = self.today_rows(rows)
         return FormIntakeLook(
             tuple(await self._named(year, look)) if look else (),
             to_link=sum(1 for r in responses if r.to_link),
