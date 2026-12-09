@@ -637,7 +637,9 @@ describe('the amount a Sessions line shows (B4 mock: "After Save, Emma\'s TWR li
       ...EMMA,
       became: [
         EMMA.became![0]!,
-        { ...EMMA.became![1]!, ask_changed: undefined, reviewed: true, current_ask: 600 },
+        (({ ask_changed: _gone, ...rest }) => ({ ...rest, reviewed: true, current_ask: 600 }))(
+          EMMA.became![1]!
+        ),
       ],
       look_reasons: [],
       needs_look: false,
