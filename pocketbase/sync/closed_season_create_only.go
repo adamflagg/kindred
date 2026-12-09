@@ -46,8 +46,12 @@ import (
 // history and fires the intake trigger (the aid intake skips a closed season itself);
 // lodging_assignments flushes its work queue and mapping status and appends history for a
 // placement it creates. A placement left as stored still counts as placed, so the queue can close
-// a row it answers: on a closed season the stored placement is the answer. A newly created custom
-// value gets its first history row.
+// a row it answers: on a closed season the stored placement is the answer. When an Adult Reg
+// adult's cabin value now resolves (through the current registry) to a different unit than their
+// family's placement kept as stored, the person grain records a cabin_conflict for the closed
+// season, deliberately: the disagreement is real, and a queue replay that moves the family (the
+// staff correction path above) is what clears it. A newly created custom value gets its first
+// history row.
 //
 // What it leaves alone, deliberately:
 //   - session_groups, sessions, attendees and persons: the weekly all-seasons re-sync exists to

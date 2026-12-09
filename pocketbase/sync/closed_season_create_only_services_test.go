@@ -1438,8 +1438,8 @@ func TestClosedSeasonDryRunTreatsARefusedPlacementAsUnplaced(t *testing.T) {
 	t.Parallel()
 	s := NewLodgingAssignmentsSync(newSyncTestApp(t))
 	s.setClosedSeasonRun(true)
-	got := s.classifyDryRunPlacement(&assignmentInput{Year: 2025, UnitIDs: []string{"u1"}}) // no party
+	got := s.countAndClassifyDryRunPlacement(&assignmentInput{Year: 2025, UnitIDs: []string{"u1"}}) // no party
 	if got != dryRunUnplaced {
-		t.Errorf("classifyDryRunPlacement = %v, want dryRunUnplaced", got)
+		t.Errorf("countAndClassifyDryRunPlacement = %v, want dryRunUnplaced", got)
 	}
 }

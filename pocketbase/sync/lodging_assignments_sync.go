@@ -756,7 +756,7 @@ func (s *LodgingAssignmentsSync) writeAttributed(in *ingestContext, res AliasRes
 		// failure, as in the real run. A closed season's dry run also counts what it would do.
 		if res.Resolved {
 			input := s.assignmentInputFor(in, res, attr, label)
-			switch s.classifyDryRunPlacement(&input) {
+			switch s.countAndClassifyDryRunPlacement(&input) {
 			case dryRunPlacedAsStored:
 				return true
 			case dryRunUnplaced:
@@ -1052,10 +1052,12 @@ const (
 	dryRunUnplaced                              // it refuses the placement as a write failure
 )
 
-// classifyDryRunPlacement tells a dry run what the real run would do with a resolved placement, by
-// the same checks upsertAssignment makes. A closed season's dry run also counts it as the real run
-// would (created, skipped, would_update); an open one counts nothing, as before.
-func (s *LodgingAssignmentsSync) classifyDryRunPlacement(in *assignmentInput) dryRunPlacement {
+// countAndClassifyDryRunPlacement tells a dry run what the real run would do with a resolved
+// placement, by the same checks upsertAssignment makes, and on a closed season COUNTS it as the
+// real run would (created, skipped, would_update): call it once per placement. An open season's
+// dry run counts nothing here. A refused placement is forecast as the real run's write failure, so
+// it counts on Stats.Errors on any dry run, and the dry run reads failed as the real run would.
+func (s *LodgingAssignmentsSync) countAndClassifyDryRunPlacement(in *assignmentInput) dryRunPlacement {
 	if err := ValidateAssignmentGrain(AssignmentGrain{
 		HouseholdCMID: in.HouseholdCMID, PersonCMID: in.PersonCMID, UnitIDs: in.UnitIDs,
 	}); err != nil {
