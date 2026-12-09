@@ -277,3 +277,100 @@ def test_a_match_unpost_carries_no_amount() -> None:
         id="dec000000000001", request=EMMA, round=1, event="match_unpost", created="2027-03-09 17:00:00.000Z", amount=0
     )
     assert decision_event(record).amount is None
+
+
+# --- owner 12-09: the match reaches CampMinder as regular camp aid, so camp aid lines that cover it are its posting ---------
+# CampMinder's import has no fund column: the March file sends the match as the camp's regular aid. A late match ticks
+# when the camp aid lines on the request are beyond what Round 1's lock accounts for by at least the match; a match fund
+# line still works. CampMinder-first match creation still keys on match fund lines only.
+
+
+@pytest.mark.asyncio
+async def test_round_1_with_its_match_ticks_on_one_regular_line_and_keeps_the_match_in_its_lock() -> None:
+    """Emma's Round 1 is 1,500 with a 500 match inside. CampMinder holds ONE regular line of 1,500 and no match fund
+    line: the nightly tick posts Round 1 whole, and its lock records the match and the fund from Kindred's own record."""
+    store = _store()
+    seed_request(store, EMMA)
+    _event(store, EMMA, "match", amount=Decimal(500), snapshot={"fund": MATCH_FUND, "source": "staff"})
+    seed_line(store, 9000, "1500", posted=MAR8)
+    before = len(store.events)
+    out = await _service(store).ledger_ticks(YEAR)
+    assert (out.ticked, out.matches_recorded) == (1, 0)
+    (post,) = [e for e in store.events[before:] if e.kind == "post"]
+    assert (post.round, post.amount) == (1, Decimal(1500))
+    assert ((post.snapshot or {}).get("match"), (post.snapshot or {}).get("match_fund")) == ("500", MATCH_FUND)
+    row = await _row(store)
+    assert row.confirmation is not None
+    assert row.confirmation.status == "confirmed"
+    assert row.unticked == []
+
+
+@pytest.mark.asyncio
+async def test_a_late_match_on_a_regular_line_waits_on_the_family_with_no_over_row_and_no_resend() -> None:
+    """Round 1 posted 1,500, then a 500 match recorded (a late match). CampMinder now holds a regular 500 beside Round
+    1's 1,500, no match fund line: that is the match posted. Before tonight's tick it is pending (no Needs an offer, no
+    Not reconciled "over", no March row); the tick then marks it Posted, at 500, naming the fund Kindred recorded."""
+    store = _store()
+    _late_match(store)
+    seed_line(store, 9001, "500", posted=datetime(2027, 3, 9, 18, 0, tzinfo=UTC))
+    row = await _row(store)
+    r1 = row.rounds[0]
+    assert r1.late_match is not None
+    assert (r1.late_match.status, r1.late_match.amount, r1.late_match.cm_pending) == ("needs_offer", 500.0, True)
+    assert "needs_offer" not in (row.queues or [])
+    assert "not_reconciled" not in (row.queues or [])
+    assert row.unticked == []
+    assert row.confirmation is not None
+    assert row.confirmation.status != "over"
+    assert await _march(store, EMMA) == []
+    before = len(store.events)
+    out = await _service(store).ledger_ticks(YEAR)
+    assert (out.ticked, out.matches_recorded, out.match_requests_created) == (1, 0, 0)
+    (tick,) = store.events[before:]
+    assert (tick.kind, tick.amount, tick.lock_source, tick.effective_on) == (
+        "match_post",
+        Decimal(500),
+        "ledger",
+        date(2027, 3, 9),
+    )
+    assert dict(tick.snapshot or {}) == {"fund": MATCH_FUND}  # Kindred's record names the fund, never the line
+    after = await _row(store)
+    assert after.rounds[0].late_match is not None
+    assert after.rounds[0].late_match.status == "posted"
+    assert after.confirmation is not None
+    assert after.confirmation.status == "confirmed"
+    assert "not_reconciled" not in (after.queues or [])
+    assert await _march(store, EMMA) == []
+
+
+@pytest.mark.asyncio
+async def test_regular_aid_short_of_a_late_match_never_ticks_it_and_the_match_is_still_offered() -> None:
+    """A regular 300 beyond Round 1's lock is short of the 500 match: it is not the match's posting, so the match still
+    needs its offer (and goes in the March file), and the nightly tick writes nothing."""
+    store = _store()
+    _late_match(store)
+    seed_line(store, 9001, "300", posted=datetime(2027, 3, 9, 18, 0, tzinfo=UTC))
+    row = await _row(store)
+    assert row.rounds[0].late_match is not None
+    assert (row.rounds[0].late_match.status, row.rounds[0].late_match.cm_pending) == ("needs_offer", False)
+    assert await _march(store, EMMA) == [500.0]
+    before = len(store.events)
+    assert (await _service(store).ledger_ticks(YEAR)).ticked == 0
+    assert store.events[before:] == []
+
+
+@pytest.mark.asyncio
+async def test_a_regular_line_never_makes_a_campminder_first_match() -> None:
+    """CampMinder-first match creation keys on the match fund's lines only: regular camp aid beyond Emma's posted
+    Round 1, and regular aid on Liam who has no request, record no match and make no match-only request."""
+    store = _store()
+    seed_request(store, EMMA)
+    _event(store, EMMA, "post", amount=Decimal(1500), effective_on=date(2027, 3, 8), lock_source="ledger")
+    seed_line(store, 9000, "1500", posted=MAR8)
+    seed_line(store, 9001, "500", posted=MAR8, session=SESSION_2)
+    seed_line(store, 9002, "400", person=1000012, posted=MAR8, session=SESSION_2)
+    before = len(store.events)
+    out = await _service(store).ledger_ticks(YEAR)
+    assert (out.matches_recorded, out.match_requests_created) == (0, 0)
+    assert [e.kind for e in store.events[before:] if e.kind in ("match", "match_post")] == []
+    assert set(store.requests) == {EMMA}

@@ -1118,10 +1118,12 @@ def ledger_walk(
     whose short round waits for the payer shares (D81). Neither changes what ticks.
 
     The camp's match (spec A v2). A match recorded after Round 1 posted (`late_match_due`) is walked right after
-    Round 1: the match fund's lines covering the match tick it on its own (`LedgerTick.match`), whatever the regular
-    lines hold, and the walk goes on with it locked (Review Focus 1). Only the match fund's own lines are
-    its money, never a later round's; with none in CampMinder it needs its own offer, and later rounds walk on. Held
-    short, or un-ticked by a person (`undone_matches`, request ids), it stops with that reason, as a round would. A Round 1 not posted carries its
+    Round 1, and ticks on its own (`LedgerTick.match`) when CampMinder holds it; the walk goes on with it locked
+    (Review Focus 1). The March file sends the match as the camp's regular aid (CampMinder's import has no fund column;
+    owner 12-09), so the camp aid beyond the locks covering the match is its posting, as the match fund's own lines
+    covering it are; regular aid short of the match is no posting of it (it may be a later round's), so the match still
+    needs its own offer and later rounds walk on. Held short on the match fund's lines, or un-ticked by a person
+    (`undone_matches`, request ids), it stops with that reason, as a round would. A Round 1 not posted carries its
     recorded match (`match_recorded`) even while it can't be priced (N11): CampMinder's match line for it is expected
     money, so where that is all CampMinder holds beyond the locks (the match fund's lines, no more than the match), the
     walk stops with no reason instead of naming the round's state."""
@@ -1146,13 +1148,20 @@ def ledger_walk(
                 if due <= 0:
                     continue
                 stop = _late_match_stop(
-                    request.request_id, view, due, matched, family, request.request_id in undone_matches
+                    request.request_id,
+                    view,
+                    due,
+                    matched,
+                    in_campminder - locked,
+                    family,
+                    request.request_id in undone_matches,
                 )
                 if stop == "no_money":
                     continue  # nothing of the match in CampMinder: it needs its own offer, and later rounds walk on
                 if stop is None:
-                    # The match fund's own lines cover it (ruling 3): it ticks whatever Round 1's regular part holds, and
-                    # a regular part CampMinder holds short reads short in reconciliation, as it would with no match.
+                    # CampMinder holds the match: the camp aid beyond the locks covers it (owner 12-09), or the match
+                    # fund's own lines do (ruling 3), whatever Round 1's regular part holds; a regular part CampMinder
+                    # holds short then reads short in reconciliation, as it would with no match.
                     ticks.append(LedgerTick(request.request_id, view.round, due, posted_on, in_campminder, match=True))
                     locked += due
                     continue
@@ -1178,19 +1187,29 @@ def ledger_walk(
 
 
 def _late_match_stop(
-    request_id: str, view: RoundView, due: Decimal, matched: Decimal, family: Decimal, undone: bool
+    request_id: str,
+    view: RoundView,
+    due: Decimal,
+    matched: Decimal,
+    beyond: Decimal,
+    family: Decimal,
+    undone: bool,
 ) -> TickStop | Literal["no_money"] | None:
-    """A late match's place in the walk (final fix round, I1): only the match fund's own lines (`matched`) are its money,
-    never a later round's. None: the match fund covers it, so it ticks (with full cover). "no_money": none of it is in
-    CampMinder, so it needs its own offer. Else the reason it waits, as a round's would: a person un-ticked it
-    (`undone`), the family holds money no request takes (`family_level`), or CampMinder holds it short."""
+    """A late match's place in the walk. CampMinder holds the match (`covered`) when the camp aid placed on the request
+    beyond what the locks account for (`beyond`) is at least the match: the March file sends the match as regular camp
+    aid (owner 12-09, reversing the final fix round's "only the match fund's lines"). The match fund's own lines
+    (`matched`) covering it still do. Regular aid short of the match is never its money: it may be a later round's.
+    None: covered, so it ticks. "no_money": none of it is in CampMinder, so it needs its own offer. Else the reason it
+    waits, as a round's would: a person un-ticked it (`undone`), the family holds money no request takes
+    (`family_level`), or the match fund's lines hold it short."""
+    covered = matched >= due or beyond >= due
     if undone:
         return (
-            TickStop(request_id, view.round, "undone", view.status, matched, due, match=True)
-            if matched > 0
+            TickStop(request_id, view.round, "undone", view.status, due if covered else matched, due, match=True)
+            if covered or matched > 0
             else "no_money"
         )
-    if matched >= due:
+    if covered:
         return None
     if family > 0:  # placing comes first: the family's line may be the match
         return TickStop(request_id, view.round, "family_level", view.status, family, due, match=True)

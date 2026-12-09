@@ -16,6 +16,7 @@ import pytest
 
 from api.schemas.financial_aid_reports import DatedColumn, DevelopmentSourceOut
 from api.services.financial_aid_cancellations import CANCEL_REASONS, CancelEvent
+from api.services.financial_aid_decisions_service import FinancialAidDecisionsService
 from api.services.financial_aid_development_repository import (
     GrantorRecord,
     OutsideCreditRecord,
@@ -1884,4 +1885,39 @@ async def test_a_converted_round_1_keeps_its_match_under_the_fund_in_development
     out = await _service(_match_development(incentive=True), store=store).development(YEAR)
     assert [(s.name, s.amount) for s in out.sources] == [("Riverbend Match", 500.0)]
     assert _row(out, "total_awards", "camp_pool").values == [500.0]
+    assert _row(out, "incentive_awards", "camp_pool").values == [500.0]
+
+
+async def test_a_late_match_the_nightly_tick_posts_from_a_regular_line_is_named_from_kindreds_record() -> None:
+    """Owner 12-09: the match reaches CampMinder as regular camp aid. Emma's Round 1 posted 1,500, then a 500 match
+    recorded; CampMinder holds a regular 500 beside it, no match fund line. The nightly tick marks the match Posted, and
+    Development names it from Kindred's own record (the match event's fund), never from the CampMinder line."""
+    store = report_season()
+    # Round 1 posted March 1 and the match recorded March 2, both before the nightly tick writes (the fake's clock).
+    first = posted("ev0000000000001", "reqemma00000001", 1, "1500", 2, on=date(2027, 3, 1))
+    store.events = [e for e in store.events if e.request_id != "reqemma00000001"] + [first]
+    store.events.append(
+        DecisionEvent(
+            id="ev0000000000m01",
+            request_id="reqemma00000001",
+            round=1,
+            kind="match",
+            created=first.created + timedelta(days=1),
+            amount=Decimal(500),
+            snapshot={"fund": MATCH_FUND, "source": "staff"},
+        )
+    )
+    seed_line(store, 9000, "1500", posted=datetime(2027, 3, 1, 18, 0, tzinfo=UTC))
+    seed_line(store, 9001, "500", posted=datetime(2027, 3, 5, 18, 0, tzinfo=UTC))
+    store.synced_at = datetime(2027, 3, 6, 9, 0, tzinfo=UTC)
+
+    async def no_rows(year: int) -> list[Any]:
+        return []
+
+    decisions = FinancialAidDecisionsService(store, FakeRules(approved(intake_rules())), no_rows, clock=lambda: NOW)
+    assert (await decisions.ledger_ticks(YEAR)).ticked == 1
+    assert [(e.kind, e.amount) for e in store.events[-1:]] == [("match_post", Decimal(500))]
+    out = await _service(_match_development(incentive=True), store=store).development(YEAR)
+    assert [(s.name, s.amount) for s in out.sources] == [("The camp's awards", 1500.0), ("Riverbend Match", 500.0)]
+    assert _row(out, "total_awards", "camp_pool").values == [2000.0]
     assert _row(out, "incentive_awards", "camp_pool").values == [500.0]

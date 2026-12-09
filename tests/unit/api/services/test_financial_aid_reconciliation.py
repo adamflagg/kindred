@@ -1204,14 +1204,32 @@ def test_only_the_match_reversed_leaves_round_1_posted() -> None:
 # --- final fix round: a late match ticks on the match fund's money, and waits with a reason ---------------------------------
 
 
-def test_a_late_match_never_ticks_on_a_later_rounds_money() -> None:
-    """Round 1 posted at 1,500, a late match of 500 due, and Round 2's 500 posted in CampMinder first: the camp money
-    beyond the lock is Round 2's, not the match fund's, so the match is not marked Posted; Round 2 ticks on it."""
+def test_a_regular_line_covering_only_round_2s_money_never_ticks_the_late_match() -> None:
+    """Owner 12-09: regular camp aid ticks a late match only when it is beyond Round 1's lock by at least the match.
+    Round 1 posted 1,500, a 500 match due, and Round 2's 300 posted in CampMinder: 300 beyond the lock is short of the
+    match, so it is no posting of the match; Round 2 ticks on its own money, and the match still needs its offer."""
+    late = with_match(view(1, "posted", locked="1500"), recorded="500", late="500")
+    r1 = priced("emma", 1000001, late, view(2, "needs_offer", decided="300"))
+    walk = ledger_walk([r1], ledger_of("emma", line(1, "1500", posted=MAR8), line(2, "300", posted=MAR9)), today=TODAY)
+    assert [(t.round, t.amount, t.match) for t in walk.ticks] == [(2, Decimal(300), False)]
+    assert walk.stops == ()
+
+
+def test_a_late_match_and_round_2_on_one_regular_line_tick_the_match_first() -> None:
+    """The walk is oldest first and the match is Round 1's: with the match (500) and Round 2 (500) both owed and only
+    500 of regular aid beyond the lock, the walk cannot tell whose it is, so the match takes it, and nothing is left
+    for Round 2 (it needs its offer, no reason). Once Round 2's own 500 lands too, both are ticked."""
     late = with_match(view(1, "posted", locked="1500"), recorded="500", late="500")
     r1 = priced("emma", 1000001, late, view(2, "needs_offer", decided="500"))
-    lines = (line(1, "1500", posted=MAR8), line(2, "500", posted=MAR9))
-    ticks = ledger_walk([r1], ledger_of("emma", *lines), today=TODAY).ticks
-    assert [(t.round, t.amount, t.match) for t in ticks] == [(2, Decimal(500), False)]  # Round 2's money is Round 2's
+    one = ledger_walk([r1], ledger_of("emma", line(1, "1500", posted=MAR8), line(2, "500", posted=MAR9)), today=TODAY)
+    assert [(t.round, t.amount, t.match) for t in one.ticks] == [(1, Decimal(500), True)]
+    assert one.stops == ()
+    both = ledger_walk(
+        [r1],
+        ledger_of("emma", line(1, "1500", posted=MAR8), line(2, "500", posted=MAR9), line(3, "500", posted=MAR9)),
+        today=TODAY,
+    )
+    assert [(t.round, t.amount, t.match) for t in both.ticks] == [(1, Decimal(500), True), (2, Decimal(500), False)]
 
 
 def test_an_undone_or_short_late_match_stops_with_its_own_reason() -> None:
@@ -1266,3 +1284,64 @@ def test_no_note_for_the_match_line_a_converted_lock_already_holds() -> None:
     beyond = ledger_note(r1, [match_line(1, "350", posted=MAR9), line(2, "100", posted=MAR9)], Decimal(0))
     assert beyond is not None
     assert beyond.message == "CampMinder shows $100 for this family; not yet marked posted"
+
+
+# --- owner 12-09: the March file sends the match as regular camp aid, so camp aid lines that cover it are its posting ----
+
+
+def test_round_1_with_its_match_ticks_on_one_regular_line_of_regular_plus_match() -> None:
+    """No match fund line at all: CampMinder holds one regular line of 800 for Round 1's 300 + 500 match. It ticks
+    Round 1 whole at 800, as the walk ticks any round covered in full."""
+    r1 = priced("emma", 1000001, with_match(view(1, "needs_offer", decided="800"), match="500"))
+    walk = ledger_walk([r1], ledger_of("emma", line(1, "800", posted=MAR9, person=1000011)), today=TODAY)
+    assert [(t.round, t.amount, t.match) for t in walk.ticks] == [(1, Decimal(800), False)]
+    assert walk.stops == ()
+
+
+def test_a_late_match_ticks_on_regular_lines_beyond_round_1s_lock_by_at_least_the_match() -> None:
+    """Round 1 posted at its regular 300; a 500 match recorded after. CampMinder then holds the match as regular aid,
+    on its own line or folded into one line of 800 (no match fund line either way): beyond the lock by the match, so the
+    late match ticks on its own, and the walk goes on to Round 2 with it locked."""
+    late = with_match(view(1, "posted", locked="300"), recorded="500", late="500")
+    r1 = priced("emma", 1000001, late, view(2, "needs_offer", decided="200"))
+    for lines in ((line(1, "300", posted=MAR8), line(2, "500", posted=MAR9)), (line(1, "800", posted=MAR9),)):
+        walk = ledger_walk([r1], ledger_of("emma", *lines), today=TODAY)
+        assert [(t.round, t.amount, t.match, t.posted_on) for t in walk.ticks] == [
+            (1, Decimal(500), True, date(2027, 3, 9))
+        ]
+        assert walk.stops == ()  # Round 2's 200 isn't in CampMinder: it needs an offer, no reason
+    more = ledger_walk([r1], ledger_of("emma", line(1, "300", posted=MAR8), line(2, "700", posted=MAR9)), today=TODAY)
+    assert [(t.round, t.amount, t.match) for t in more.ticks] == [(1, Decimal(500), True), (2, Decimal(200), False)]
+
+
+def test_a_late_match_short_on_regular_lines_alone_is_no_reason_and_needs_its_offer() -> None:
+    """Regular aid beyond the lock short of the match is no posting of it (it may be a later round's): the match is
+    neither ticked nor stopped with a reason; it still needs its own offer."""
+    late = with_match(view(1, "posted", locked="300"), recorded="500", late="500")
+    walk = ledger_walk(
+        [priced("emma", 1000001, late)],
+        ledger_of("emma", line(1, "300", posted=MAR8), line(2, "200", posted=MAR9)),
+        today=TODAY,
+    )
+    assert (walk.ticks, walk.stops) == ((), ())
+
+
+def test_a_match_fund_line_and_regular_aid_together_cover_a_late_match() -> None:
+    """A match fund line still works, and with regular aid beside it the two together are the match's money."""
+    late = with_match(view(1, "posted", locked="300"), recorded="500", late="500")
+    walk = ledger_walk(
+        [priced("emma", 1000001, late)],
+        ledger_of("emma", line(1, "300", posted=MAR8), match_line(2, "250", posted=MAR9), line(3, "250", posted=MAR9)),
+        today=TODAY,
+    )
+    assert [(t.round, t.amount, t.match) for t in walk.ticks] == [(1, Decimal(500), True)]
+
+
+def test_a_late_match_a_person_undid_waits_on_regular_aid_too() -> None:
+    late = with_match(view(1, "posted", locked="300"), recorded="500", late="500")
+    covered = (line(1, "300", posted=MAR8), line(2, "500", posted=MAR9))
+    undone = ledger_walk(
+        [priced("emma", 1000001, late)], ledger_of("emma", *covered), today=TODAY, undone_matches={"emma"}
+    )
+    assert undone.ticks == ()
+    assert [(s.round, s.code, s.match) for s in undone.stops] == [(1, "undone", True)]
