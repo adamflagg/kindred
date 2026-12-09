@@ -856,11 +856,50 @@ def test_a_full_cost_type_with_a_match_never_passes_cost() -> None:
 
 def test_the_full_cost_top_up_nets_out_the_match_in_a_program_grants_do_not_offset() -> None:
     # Ungated on purpose: whatever the program, a full-cost type plus the match never passes the cost. B'mitzvah at
-    # 3,000 at 100%: Round 1 is 3,000 (the match does not offset there), so the top-up is 3,000 - 500 + 50 - 3,000.
+    # 3,000 at 100%: Round 1 is the cost less the match (2,500, capped; see below), so the top-up is the 50 extra
+    # (3,000 - 500 + 50 - 2,500) and the total is the cost plus the extra.
     result = _match(
         session_cm_id=1000301, program_key="bmitzvah", ask="5000", decision_type="full_cost_program", match_amount="500"
     )
-    assert (result.r1, result.r1_match, result.top_up) == (Decimal(3000), Decimal(500), Decimal(0))
+    assert (result.r1, result.r1_match, result.top_up, result.total) == (
+        Decimal(2500),
+        Decimal(500),
+        Decimal(50),
+        Decimal(3050),
+    )
+
+
+_BMITZVAH_FULL: dict[str, Any] = {
+    "session_cm_id": 1000301,
+    "program_key": "bmitzvah",  # 3,000, outside grants.offset_programs
+    "ask": "5000",
+    "decision_type": "full_cost_program",
+}
+
+
+def test_a_full_cost_round_1_outside_the_offset_is_capped_at_the_cost_with_the_match() -> None:
+    # Owner 2026-12-09 ("cap it"): 3,000 cost + 500 match is regular 2,500 + match 500 = 3,000, not 3,500.
+    result = _match(**_BMITZVAH_FULL, match_amount="500")
+    assert (result.r1_potential, result.r1, result.r1_match) == (Decimal(2500), Decimal(2500), Decimal(500))
+    assert result.r1 + (result.r1_match or 0) == result.cost
+    assert result.r1_bound == "match"
+
+
+@pytest.mark.parametrize(("match", "regular"), [("1", 2999), ("3000", 0), ("3500", 0)])
+def test_the_full_cost_cap_at_the_cost_floors_at_zero_and_binds_at_the_edge(match: str, regular: int) -> None:
+    result = _match(**_BMITZVAH_FULL, match_amount=match)
+    assert (result.r1_potential, result.r1) == (Decimal(regular), Decimal(regular))
+
+
+def test_a_full_cost_round_1_with_no_match_outside_the_offset_pays_the_cost() -> None:
+    result = _match(**_BMITZVAH_FULL, match_amount="0")
+    assert (result.r1_potential, result.r1, result.r1_bound) == (Decimal(3000), Decimal(3000), "full_cost")
+
+
+def test_a_table_round_1_with_a_match_outside_the_offset_is_not_capped() -> None:
+    # Control: no full_cost, so the table's 50% of 3,000 stands beside the match.
+    result = _match(session_cm_id=1000301, program_key="bmitzvah", ask="5000", match_amount="500")
+    assert (result.r1_potential, result.r1, result.r1_match) == (Decimal(1500), Decimal(1500), Decimal(500))
 
 
 # --- the match offsets only where grants offset; the minimum counts it everywhere ---------------------------------
