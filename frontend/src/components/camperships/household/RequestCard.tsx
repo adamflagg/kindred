@@ -30,6 +30,7 @@ import {
   camperOf,
   cancellationWords,
   cardCost,
+  cardDecided,
   householdChipName,
   requestStatusWords,
   roundLines,
@@ -115,7 +116,7 @@ function MoneyLine({
       )}
       {/* D13: the mock's "Decided $X · Posted $Y". */}
       <span>
-        Decided <Money value={row.total_decided} className="font-bold" /> · Posted{' '}
+        Decided <Money value={cardDecided(row)} className="font-bold" /> · Posted{' '}
         <Money value={row.total_posted} className="font-bold" />
       </span>
       {row.confirmation && <ConfirmationState confirmation={row.confirmation} />}
@@ -380,7 +381,7 @@ export function RequestCard({
           <DecisionPanel
             lines={lines}
             unreached={unreachedRounds(request)}
-            total={row.total_decided}
+            total={cardDecided(row)}
             checklist={checklist}
             nextAction={nextAction}
             lineDetail={lineDetail}

@@ -23,7 +23,7 @@ import { CANCEL_REASON_OPTIONS } from '../kit/editor'
 import type { PillTone } from '../kit/kitStyles'
 import { formatMoney, moneyCsv, toCents } from '../kit/money'
 import { codeWords } from '../requests/attention'
-import { LIVE_REQUEST_STATUSES } from '../requests/gridEditor'
+import { isLiveRequest, LIVE_REQUEST_STATUSES } from '../requests/gridEditor'
 import { ROUND_STATUS_WORDS } from '../requests/stage'
 import { matchFundWords, matchInCampminder, matchPartWords } from '../requests/matchWords'
 import { CM_PENDING_WORD } from '../requests/views'
@@ -778,4 +778,19 @@ export function householdCsvName(page: ApiAidHouseholdPage, part: 'postings' | '
     filters: [part],
     season: page.year,
   })
+}
+
+/**
+ * The card's decided figure: the server's `total_decided` plus a late match still owed its tick (needs an offer,
+ * or waiting on CampMinder), as the household band counts it (`band_decided`). A ticked late match is inside the
+ * lock already, so it is never added twice; a request no longer live or cancelled counts none.
+ */
+export function cardDecided(row: ApiAidHouseholdRequest['row']): number | null {
+  if (row.total_decided === null || row.total_decided === undefined) return null
+  if (!isLiveRequest(row) || row.cancellation) return row.total_decided
+  const owed = row.rounds.reduce(
+    (sum, r) => (r.late_match?.status === 'needs_offer' ? sum + r.late_match.amount : sum),
+    0
+  )
+  return Math.round((row.total_decided + owed) * 100) / 100
 }

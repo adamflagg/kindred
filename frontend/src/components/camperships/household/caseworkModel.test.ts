@@ -189,6 +189,13 @@ describe('which casework buttons a request takes (the server’s own refusals)',
     ).toBe(false)
   })
 
+  it('hides Set Match… on a converted Round 1, whose match lock the server refuses to change', () => {
+    const converted = [roundOut(1, 'needs_offer', { decided: 1550, match: 350, match_posted: 350 })]
+    expect(caseworkOffers({ ...ROW_EMMA, rounds: converted }, { rulesApproved: true }).match).toBe(
+      false
+    )
+  })
+
   it('hides Set Match… while the match is locked in Round 1 or ticked Posted, never for a late one waiting', () => {
     const rounds = (over: Parameters<typeof roundOut>[2]) => [roundOut(1, 'posted', over)]
     const offered = (r: ReturnType<typeof rounds>) =>

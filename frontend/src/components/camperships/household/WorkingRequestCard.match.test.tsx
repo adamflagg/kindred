@@ -122,6 +122,53 @@ describe('a request made only for a match', () => {
   })
 })
 
+describe('the card counts a late match that is owed as decided money', () => {
+  const row = (over: Parameters<typeof gridRow>[0], late: Parameters<typeof roundOut>[2]) =>
+    gridRow({
+      total_decided: 800,
+      total_posted: 800,
+      stage: { round: 1, code: 'posted', label: 'R1 · Posted' },
+      rounds: [
+        roundOut(1, 'posted', { decided: 800, posted: 800, posted_on: '2027-03-09', ...late }),
+      ],
+      queues: [],
+      ...over,
+    })
+  const OWED = { amount: 500, status: 'needs_offer', fund_name: 'Riverbend Match' } as const
+  const totalRow = () => screen.getByRole('cell', { name: 'Total' }).closest('tr')
+
+  it.each([
+    ['needs an offer', OWED],
+    ['pending in CampMinder', { ...OWED, cm_pending: true }],
+  ])('a late match %s: Total and Decided read 1,300, Posted stays 800', (_name, late) => {
+    renderCard([FUND], row({}, { late_match: late }))
+    expect(totalRow()).toHaveTextContent('$1,300')
+    expect(screen.getByText(/^Decided/)).toHaveTextContent(/Decided \$1,300 · Posted \$800/)
+  })
+
+  it('a posted late match is already in the lock: counted once', () => {
+    renderCard(
+      [FUND],
+      row(
+        { total_decided: 1300, total_posted: 1300 },
+        {
+          decided: 1300,
+          posted: 1300,
+          match: 500,
+          late_match: { ...OWED, status: 'posted', posted_on: '2027-03-12' },
+        }
+      )
+    )
+    expect(totalRow()).toHaveTextContent('$1,300')
+    expect(screen.getByText(/^Decided/)).toHaveTextContent(/Decided \$1,300 · Posted \$1,300/)
+  })
+
+  it('a request no longer live does not count it', () => {
+    renderCard([FUND], row({ request_status: 'withdrawn' }, { late_match: OWED }))
+    expect(screen.getByText(/^Decided/)).toHaveTextContent(/Decided \$800 · Posted \$800/)
+  })
+})
+
 describe('a late match on the request card', () => {
   const posted = (late: Parameters<typeof roundOut>[2]) =>
     gridRow({

@@ -113,10 +113,13 @@ export function headcountOf(
     : null
 }
 
-/** The match is locked: Round 1 is posted with a match inside its amount (in its lock, or a late match ticked Posted). */
+/**
+ * The match is locked: Round 1 is posted with a match inside its amount (in its lock, or a late match ticked Posted),
+ * or it is converted (N10) and its match lock stands (`match_posted`), which the server refuses to change.
+ */
 function matchLocked(row: ApiAidGridRow): boolean {
   const round1 = row.rounds.find((r) => r.round === 1)
-  return round1?.status === 'posted' && (round1.match ?? 0) > 0
+  return (round1?.status === 'posted' && (round1.match ?? 0) > 0) || (round1?.match_posted ?? 0) > 0
 }
 
 export interface CaseworkOffers {
