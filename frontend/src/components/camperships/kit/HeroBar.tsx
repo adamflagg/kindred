@@ -162,27 +162,50 @@ export function AidHeroCard({
   description,
   figure,
   figureLabel,
+  figureFirst = false,
+  figureUnit,
   children,
 }: {
   readonly title: string
   readonly description: ReactNode
   readonly figure: ReactNode
   readonly figureLabel: ReactNode
+  /** The figure before its label, reading left to right: "7 helped · ..." (default: label, then figure). */
+  readonly figureFirst?: boolean
+  /** The headline variant (owner 12-09, mock option E): with `figureFirst`, the figure and this unit ("helped") take
+   *  the card title's type 5px apart, and `figureLabel` follows as "· ..." in the description's small type. Only the
+   *  Development hero sets it; the other cards keep the 24px figure. */
+  readonly figureUnit?: ReactNode
   readonly children: ReactNode
 }) {
+  const headline = figureFirst && figureUnit !== undefined
   return (
     <section className={CS_HERO_CARD}>
-      <div className="flex items-center gap-4">
+      {/* Headline variant: the figure line sits on the LAST baseline of the title block, i.e. the description row's. */}
+      <div className={`flex gap-4 ${headline ? '[align-items:last_baseline]' : 'items-center'}`}>
         <div className="min-w-0">
           <h2 className={CS_HERO_TITLE}>{title}</h2>
           <div className={CS_SMALL}>{description}</div>
         </div>
         <div
           data-testid="hero-figure"
-          className="ml-auto flex items-baseline gap-2 whitespace-nowrap"
+          className={`ml-auto flex items-baseline whitespace-nowrap ${headline ? 'gap-[5px]' : 'gap-2'}`}
         >
-          <span className={CS_SMALL}>{figureLabel}</span>
-          <b className={CS_HERO_FIG}>{figure}</b>
+          {headline ? (
+            <>
+              <b className={CS_HERO_TITLE}>{figure}</b>
+              <span>
+                <span className={CS_HERO_TITLE}>{figureUnit}</span>
+                <span className={CS_SMALL}>{` · ${String(figureLabel)}`}</span>
+              </span>
+            </>
+          ) : (
+            <>
+              {figureFirst && <b className={CS_HERO_FIG}>{figure}</b>}
+              <span className={CS_SMALL}>{figureLabel}</span>
+              {!figureFirst && <b className={CS_HERO_FIG}>{figure}</b>}
+            </>
+          )}
         </div>
       </div>
       {children}

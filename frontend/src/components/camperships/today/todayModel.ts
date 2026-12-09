@@ -159,10 +159,24 @@ export function clockWords(key: TodayKey | string, days: number): string {
 }
 
 export const money = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`
-// CSTATE-CSS-X2 (owner 12-08, A): a funder's key counts campers helped, as mock today-v2 does, not awards.
+// CSTATE-CSS-X2 (owner 12-08, A): a funder's key counts who it helped, as mock today-v2 does, not awards.
 const campersWord = (n: number) => `${String(n)} ${n === 1 ? 'camper' : 'campers'}`
-/** A funder's campers helped: the server's, the same on each of its lines, so it is read once and never summed. */
-const funderCampers = (s: ApiAidDevelopmentSource): number => s.funder_campers ?? 0
+const familiesWord = (n: number) => `${String(n)} ${n === 1 ? 'family' : 'families'}`
+/**
+ * Owner 12-09: "helped" counts camper grants and household grants apart. `helped` is the server's whole (campers_helped,
+ * funder_campers, a fold's campers) and `families` the households inside it (a grant that names no camper), so campers
+ * is what is left: "4 campers · 2 families", a zero part dropped. Nobody helped: an empty string.
+ */
+export function helpedParts(helped: number, families: number): string {
+  const campers = helped - families
+  return [campers > 0 ? campersWord(campers) : '', families > 0 ? familiesWord(families) : '']
+    .filter(Boolean)
+    .join(' · ')
+}
+const withParts = (lead: string, parts: string): string => (parts ? `${lead} · ${parts}` : lead)
+/** A funder's helped: the server's, the same on each of its lines, so it is read once and never summed. */
+const funderParts = (s: ApiAidDevelopmentSource): string =>
+  helpedParts(s.funder_campers ?? 0, s.funder_families ?? 0)
 
 /** The bar's linear stages (ruling 17), each a strip stage: the strip's word and its view. */
 const LINEAR: ReadonlyArray<{
@@ -397,19 +411,19 @@ export function developmentSegments(
     key: s.source_key || s.name,
     value: s.amount,
     label: s.name,
-    figure: `${formatMoneyFigure(s.amount)} · ${campersWord(funderCampers(s))}`,
+    figure: withParts(formatMoneyFigure(s.amount), funderParts(s)),
     inner: formatMoneyCompact(s.amount),
     tone: SKY[i % SKY.length] ?? 'sky0',
-    title: `${s.name}: ${money(s.amount)} · ${campersWord(funderCampers(s))} helped`,
+    title: `${s.name}: ${money(s.amount)}${funderParts(s) ? ` · ${funderParts(s)} helped` : ''}`,
   }))
   if (fold && others.length > 0) {
     const value = others.reduce((a, s) => a + s.amount, 0)
-    const campers = fold.campers
+    const parts = helpedParts(fold.campers, fold.families ?? 0)
     funders.push({
       key: 'others',
       value,
       label: `${String(others.length)} other funders`,
-      figure: `${formatMoneyFigure(value)} · ${campersWord(campers)}`,
+      figure: withParts(formatMoneyFigure(value), parts),
       inner: `${String(others.length)} others`,
       tone: 'mute',
       title: others.map((s) => `${s.name} ${money(s.amount)}`).join(' · '),

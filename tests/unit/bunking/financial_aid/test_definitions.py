@@ -316,5 +316,7 @@ def test_developments_today_note_explains_campers_helped_not_awards() -> None:
     """CSTATE-CSS-X2 (owner 12-08, A): the headline and the funder keys count campers helped, as mock today-v2's note
     says, so the note explains campers helped rather than awards."""
     text = BY_KEY["today_aid_came_from"].text
-    assert "Campers helped counts each camper with any aid once" in text
+    # Owner 12-09: "helped" is campers plus families (a grant to a household that names no camper), counted apart.
+    assert "Helped counts each camper or family with any aid once" in text
+    assert "families are grants to a household that name no camper" in text
     assert "Awards count" not in text

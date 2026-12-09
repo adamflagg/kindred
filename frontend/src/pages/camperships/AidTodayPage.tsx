@@ -495,7 +495,8 @@ function DevelopmentBody({
         {(data) => (
           <DevelopmentHero
             sources={data.sources}
-            campers={liveColumnIndex(data) < 0 ? null : (data.campers_helped ?? null)}
+            helped={liveColumnIndex(data) < 0 ? null : (data.campers_helped ?? null)}
+            families={data.families_helped ?? 0}
             fold={data.other_funders ?? null}
             view={view}
           />

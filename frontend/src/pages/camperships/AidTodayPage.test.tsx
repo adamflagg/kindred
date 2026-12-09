@@ -85,7 +85,8 @@ const DEVELOPMENT_READ = {
   not_built: [],
   sources: SOURCES,
   campers_helped: 470,
-  other_funders: { names: ['Cedar Grove Society', 'Willow Bend Grant'], campers: 6 },
+  families_helped: 30,
+  other_funders: { names: ['Cedar Grove Society', 'Willow Bend Grant'], campers: 6, families: 1 },
   columns: [
     { season: 2026, basis: 'r', as_of: null, label: '2026' },
     { season: 2027, basis: 'P', as_of: '2027-04-10', label: '2027' },
@@ -380,10 +381,15 @@ describe('AidTodayPage', () => {
     // CSTATE-CSS-X2 (owner 12-08, A): the headline is campers helped, each once (the server's campers_helped,
     // money in no group included), not the 521 awards nor Recipients' sum over the groups (463).
     expect(screen.getByTestId('hero-figure')).toHaveTextContent('470')
-    expect(screen.getByTestId('hero-figure')).toHaveTextContent('campers helped')
+    // Owner 12-09: the label splits the 470 into 440 campers and 30 families (nothing moves).
+    expect(screen.getByTestId('hero-figure')).toHaveTextContent(
+      'helped · 440 campers · 30 families'
+    )
     // Ruling #61: the folded funders' key is the server's distinct count, not their campers added up.
     const keys = screen.getAllByTestId('hero-key').map((k) => k.textContent)
-    expect(keys.some((k) => k.includes('2 other funders') && k.includes('6 campers'))).toBe(true)
+    expect(
+      keys.some((k) => k.includes('2 other funders') && k.includes('5 campers · 1 family'))
+    ).toBe(true)
   })
 
   it("the registrar fold's meta counts every live casework line, not just the five shown", async () => {

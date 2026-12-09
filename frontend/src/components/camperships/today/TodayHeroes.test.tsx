@@ -114,7 +114,7 @@ describe('the Today heroes', () => {
 
   it('development hero: two bars and a caption, no family words', () => {
     const { container } = wrap(
-      <DevelopmentHero sources={SOURCES} campers={521} fold={null} view={VIEW} />
+      <DevelopmentHero sources={SOURCES} helped={521} families={0} fold={null} view={VIEW} />
     )
     expect(screen.getByText(/Outside \$\d[\d,]*, by funder/)).toBeInTheDocument()
     expect(container.textContent).not.toMatch(/household|Johnson|Garcia/)
@@ -122,10 +122,10 @@ describe('the Today heroes', () => {
 
   // CSTATE-CSS-X2 (owner 12-08, A): the headline counts campers helped, as mock today-v2 does, not awards.
   it('development hero: the campers-helped figure, the outside share and the funder bar that folds the tail', () => {
-    wrap(<DevelopmentHero sources={SOURCES} campers={521} fold={null} view={VIEW} />)
+    wrap(<DevelopmentHero sources={SOURCES} helped={521} families={0} fold={null} view={VIEW} />)
     // outside 185,000 of 946,200 given = 20%
     expect(screen.getByTestId('hero-figure')).toHaveTextContent(
-      'campers helped · 20% of the money from outside funders521'
+      '521helped · 521 campers · 20% of the money from outside funders'
     )
     expect(screen.getByText(/\$946,200 given so far in 2027/)).toBeInTheDocument()
     expect(screen.getByText('Outside $185,000, by funder')).toBeInTheDocument()
@@ -136,10 +136,37 @@ describe('the Today heroes', () => {
 
   // Ruling #61 (coordinator 12-08): the folded key shows the server's distinct campers, never its funders' sum.
   it('development hero: the "others" key is the server fold with its campers helped counted once', () => {
-    const fold = { names: ['Cedar Grove Society', 'Willow Bend Grant'], campers: 6 }
-    wrap(<DevelopmentHero sources={SOURCES} campers={521} fold={fold} view={VIEW} />)
+    const fold = { names: ['Cedar Grove Society', 'Willow Bend Grant'], campers: 6, families: 0 }
+    wrap(<DevelopmentHero sources={SOURCES} helped={521} families={0} fold={fold} view={VIEW} />)
     const keys = screen.getAllByTestId('hero-key').map((k) => k.textContent)
     expect(keys).toContainEqual(expect.stringMatching(/2 other funders \$10k · 6 campers/))
+  })
+})
+
+describe('the development headline splits helped into campers and families (owner 12-09)', () => {
+  it('reads "6 helped · 4 campers · 2 families", the figure being the whole', () => {
+    wrap(<DevelopmentHero sources={SOURCES} helped={6} families={2} fold={null} view={VIEW} />)
+    expect(screen.getByTestId('hero-figure')).toHaveTextContent(
+      '6helped · 4 campers · 2 families · 20% of the money from outside funders'
+    )
+  })
+  it('puts the number first, big, right before "helped" (coordinator 12-09)', () => {
+    wrap(<DevelopmentHero sources={SOURCES} helped={7} families={1} fold={null} view={VIEW} />)
+    const box = screen.getByTestId('hero-figure')
+    expect(box.firstElementChild?.tagName).toBe('B')
+    expect(box.firstElementChild).toHaveTextContent('7')
+    expect(box.lastElementChild).toHaveTextContent(
+      'helped · 6 campers · 1 family · 20% of the money from outside funders'
+    )
+  })
+  it('drops a zero part and singularises one', () => {
+    wrap(<DevelopmentHero sources={SOURCES} helped={4} families={0} fold={null} view={VIEW} />)
+    expect(screen.getByTestId('hero-figure')).toHaveTextContent('4helped · 4 campers · 20%')
+    expect(screen.getByTestId('hero-figure')).not.toHaveTextContent('famil')
+  })
+  it('says nothing while the live column is missing', () => {
+    wrap(<DevelopmentHero sources={SOURCES} helped={null} families={0} fold={null} view={VIEW} />)
+    expect(screen.getByTestId('hero-figure')).toHaveTextContent('—helped')
   })
 })
 
@@ -162,7 +189,7 @@ describe('the one reveal (spec §3)', () => {
   it('plays on the development hero on first load', async () => {
     const { DevelopmentHero } = await fresh()
     const { container } = wrap(
-      <DevelopmentHero sources={SOURCES} campers={521} fold={null} view={VIEW} />
+      <DevelopmentHero sources={SOURCES} helped={521} families={0} fold={null} view={VIEW} />
     )
     expect(container.querySelector('[data-reveal="true"]')).not.toBeNull()
   })

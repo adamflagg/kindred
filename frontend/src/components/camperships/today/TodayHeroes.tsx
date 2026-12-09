@@ -19,6 +19,7 @@ import { CLOSED_CHIP_TITLE } from '../kit/words'
 import {
   budgetSegments,
   developmentSegments,
+  helpedParts,
   money,
   offerShare,
   overPools,
@@ -219,17 +220,20 @@ export function FinanceHero({
 const DEVELOPMENT_HREF = '/aid/reports/development'
 
 /**
- * `campers`: campers helped (CSTATE-CSS-X2, owner 12-08, A: as mock today-v2), the server's `campers_helped`: everyone
- * with aid once, money in no group included. Not awards, and not Recipients' sum over the groups.
+ * `helped`: everyone helped (CSTATE-CSS-X2, owner 12-08, A: as mock today-v2), the server's `campers_helped`: everyone
+ * with aid once, money in no group included. Not awards, and not Recipients' sum over the groups. `families`: the
+ * households inside it whose grant names no camper (owner 12-09), so the label reads "6 helped · 4 campers · 2 families".
  */
 export function DevelopmentHero({
   sources,
-  campers,
+  helped,
+  families,
   fold,
   view,
 }: {
   readonly sources: readonly ApiAidDevelopmentSource[]
-  readonly campers: number | null
+  readonly helped: number | null
+  readonly families: number
   /** The server's "N other funders" fold, its campers counted once (ruling #61); null: nothing folds. */
   readonly fold: ApiAidOtherFunders | null
   readonly view: AidView
@@ -246,8 +250,13 @@ export function DevelopmentHero({
     <AidHeroCard
       title="Where this season's aid came from"
       description={`${money(given)} given so far in ${String(view.year)} · live · no family is named on this page`}
-      figure={campers === null ? '—' : String(campers)}
-      figureLabel={`campers helped · ${String(pct)}% of the money from outside funders`}
+      figureFirst
+      figure={helped === null ? '—' : String(helped)}
+      figureUnit="helped"
+      figureLabel={[
+        ...(helped === null ? [] : [helpedParts(helped, families)].filter(Boolean)),
+        `${String(pct)}% of the money from outside funders`,
+      ].join(' · ')}
     >
       <AidHeroBar segments={main} reveal={reveal} />
       <div className="mt-2.5 mb-1 text-[12.5px] font-semibold">

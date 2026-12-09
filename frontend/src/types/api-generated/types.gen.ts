@@ -4281,6 +4281,10 @@ export type DevelopmentResponse = {
    * Campers Helped
    */
   campers_helped?: number
+  /**
+   * Families Helped
+   */
+  families_helped?: number
   other_funders?: OtherFundersOut | null
 }
 
@@ -4368,6 +4372,10 @@ export type DevelopmentSourceOut = {
    * Funder Campers
    */
   funder_campers?: number
+  /**
+   * Funder Families
+   */
+  funder_families?: number
 }
 
 /**
@@ -11243,7 +11251,8 @@ export type OrphanReversal = {
  *
  * Today's folded funder key (CSTATE-CSS-X2, owner 12-08, ruling #61): with more than seven outside funders, every
  * one past the top six by amount is one "N other funders" key. `campers` is the campers they helped, each camper once
- * across the whole group, so a camper two of them helped counts once.
+ * across the whole group, so a camper two of them helped counts once. Like funder_campers it is the whole helped count;
+ * the camper part alone is campers - families.
  */
 export type OtherFundersOut = {
   /**
@@ -11254,6 +11263,10 @@ export type OtherFundersOut = {
    * Campers
    */
   campers: number
+  /**
+   * Families
+   */
+  families?: number
 }
 
 /**

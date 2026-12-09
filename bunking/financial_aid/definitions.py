@@ -942,9 +942,9 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
         key="today_aid_came_from",
         term="Where this season's aid came from",
         text=(
-            "Where this season's aid came from: the camp's Posted awards plus every outside grant, live. Campers "
-            "helped counts each camper with any aid once; a Family Camp household, or a household whose grant names "
-            "no camper, counts as one."
+            "Where this season's aid came from: the camp's Posted awards plus every outside grant, live. Helped "
+            'counts each camper or family with any aid once, split as "4 campers · 2 families"; families are grants '
+            "to a household that name no camper (a Family Camp household is one)."
         ),
         spec="§7.4",
         rulings=("D87",),

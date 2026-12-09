@@ -142,4 +142,42 @@ describe('AidHeroCard', () => {
     const fig = screen.getByTestId('hero-figure')
     expect(fig.textContent).toBe('of live requests have an offer86%')
   })
+  it("headline variant: figure and unit in the title classes 5px apart, the rest in the description classes, on the description row's baseline", () => {
+    wrap(
+      <AidHeroCard
+        title="Where this season's aid came from"
+        description="$1 given"
+        figureFirst
+        figure="7"
+        figureUnit="helped"
+        figureLabel="6 campers · 1 family"
+      >
+        <div />
+      </AidHeroCard>
+    )
+    const box = screen.getByTestId('hero-figure')
+    expect(box.textContent).toBe('7helped · 6 campers · 1 family')
+    expect(box.className).toContain('gap-[5px]')
+    expect(box.parentElement?.className).toContain('[align-items:last_baseline]')
+    expect(box.parentElement?.className).not.toContain('items-center')
+    const h2 = screen.getByRole('heading', { name: "Where this season's aid came from" })
+    const fig = box.querySelector('b')
+    const unit = screen.getByText('helped')
+    const rest = screen.getByText(/· 6 campers/)
+    expect(fig?.className).toBe(h2.className)
+    expect(unit.className).toBe(h2.className)
+    expect(rest.className).toBe(screen.getByText('$1 given').className)
+    expect(rest.className).toContain('text-xs')
+  })
+  it('without figureUnit the card is unchanged: label span in the small type, figure in the big type', () => {
+    wrap(
+      <AidHeroCard title="T" description="d" figure="86%" figureLabel="of requests" figureFirst>
+        <div />
+      </AidHeroCard>
+    )
+    const box = screen.getByTestId('hero-figure')
+    expect(box.className).toContain('gap-2')
+    expect(box.parentElement?.className).toContain('items-center')
+    expect(box.querySelector('b')?.className).toContain('text-[24px]')
+  })
 })
