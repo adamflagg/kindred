@@ -446,6 +446,15 @@ describe('RetentionOverview chart labels (P-20 option B, shorter names)', () => 
     }
   )
 
+  it.each(['Retention by 2026 Session', 'Retention by 2025 Session'])(
+    'gives %s the tiny form where the short name would clip (OD-51)',
+    (title) => {
+      render(<RetentionOverview />)
+      const shorten = retentionChartProps.get(title)?.shortenLabel
+      expect(shorten?.('Taste of Camp 2')).toBe('Taste 2')
+    }
+  )
+
   it('leaves the city and region charts as they are', () => {
     render(<RetentionOverview />)
     expect(retentionChartProps.get('Retention by City (Top 15)')).toBeDefined()

@@ -37,8 +37,7 @@ import {
   sortPriorSessionDataByDate,
 } from '../../../utils/sessionUtils'
 import { OutlierSection } from '../../../components/metrics/RetentionNotableOutliers'
-import { schoolChartName, synagogueChartName } from '../../../utils/chartLabels'
-import { sessionName } from '../../../utils/sessionName'
+import { schoolChartName, sessionChartName, synagogueChartName } from '../../../utils/chartLabels'
 import type { DrilldownFilter } from '../../../types/metrics'
 import { Loader2 } from 'lucide-react'
 import { formatCount, formatPercent, formatRate } from '../../../utils/numberFormat'
@@ -64,8 +63,8 @@ import {
 } from '../../../utils/retentionCompare'
 
 // P-20 option B (owner, 2026-10-15): the session, school and synagogue charts write
-// shorter names on the axis. City and region names are left as they are.
-const shortSessionName = (name: string) => sessionName(name, undefined, 'short')
+// shorter names on the axis; a session name the angled axis would still cut off
+// writes its tiny form (OD-51). City and region names are left as they are.
 
 export default function RetentionOverview() {
   const { currentYear } = useCurrentYear()
@@ -428,7 +427,7 @@ export default function RetentionOverview() {
               title={`Retention by ${currentYear} Session`}
               sortBy="none"
               barWidthPercent={88}
-              shortenLabel={shortSessionName}
+              shortenLabel={sessionChartName}
               compare={compare}
               onBarClick={(item) => setFilter(makeRetentionFilter('retention_session', item))}
             />
@@ -439,7 +438,7 @@ export default function RetentionOverview() {
               title={`Retention by ${priorYear} Session`}
               sortBy="none"
               barWidthPercent={88}
-              shortenLabel={shortSessionName}
+              shortenLabel={sessionChartName}
               compare={compare}
             />
           )}

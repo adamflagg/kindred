@@ -26,6 +26,12 @@ import {
  */
 export const SESSION_LABEL_WIDTH = 176
 
+/**
+ * Widest a rotated x-axis label runs before it ends in an ellipsis (px). `chartLabels.ts` sets
+ * its character budget for session names against this cap.
+ */
+export const AXIS_LABEL_MAX_PX = 80
+
 /** Height for straight x-axis labels (px). */
 export const X_AXIS_HEIGHT_STRAIGHT = 34
 /** Height for rotated x-axis labels (px). Matches the VerticalXAxis rotated container. */
@@ -520,7 +526,7 @@ export function VerticalXAxis({
                 transform: 'rotate(-40deg)',
                 transformOrigin: 'top right',
                 whiteSpace: 'nowrap',
-                maxWidth: '80px',
+                maxWidth: `${AXIS_LABEL_MAX_PX}px`,
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
               },

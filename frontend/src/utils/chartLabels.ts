@@ -6,9 +6,40 @@
  * Only the AXIS text changes. The tooltip, the drill-down filter and its title,
  * and Notable Changes all keep the full name.
  *
- * Sessions use `sessionName(..., 'short')`. Schools and synagogues use the fixed
- * rules below, which are the ones the approved mock states on its page.
+ * Sessions use `sessionName(..., 'short')`, and the `tiny` form where that would
+ * clip (OD-51 = A, owner 2026-12-08). Schools and synagogues use the fixed rules
+ * below, which are the ones the approved mock states on its page.
  */
+
+import { sessionName } from './sessionName'
+
+/**
+ * How many characters of axis label fit before the angled axis cuts it off.
+ *
+ * The axis (`VerticalXAxis`, rotated; `AXIS_LABEL_MAX_PX`) caps a label at 80px of 12px text and ends
+ * a longer one with an ellipsis. The chart hands us no measured width, and a
+ * canvas measure would depend on the web font having loaded when the labels are
+ * first built, so this is a character budget. Measured in the app's own font
+ * (DM Sans, 12px): "Session 2a" 58px, "AG 2 (7-8)" 55px, "Taste of Camp" 81px,
+ * "Rock and River Quest" 116px. Text runs about 5.7 to 6.4px a character, so 12
+ * characters is the longest label that fits 80px in ordinary names; "Taste of
+ * Camp", at 13, is the first to clip. Names built of wide capitals can still
+ * clip inside the budget, and a few narrow names over it would have fit.
+ */
+export const AXIS_LABEL_CHAR_BUDGET = 12
+
+/**
+ * A session's chart name: the `short` form, unless that would clip the axis, in
+ * which case the `tiny` form ("Taste 2"). A name `tiny` does not shorten (an
+ * unmapped quest reads as its identity whole), or shortens to a bare number
+ * that would sit beside "Session 5", stays as `short` has it.
+ */
+export function sessionChartName(name: string): string {
+  const short = sessionName(name, undefined, 'short')
+  if (short.length <= AXIS_LABEL_CHAR_BUDGET) return short
+  const tiny = sessionName(name, undefined, 'tiny')
+  return tiny && tiny.length < short.length && !/^\d+$/.test(tiny) ? tiny : short
+}
 
 /**
  * A school's chart name: drop a trailing " School" (also one just before an
