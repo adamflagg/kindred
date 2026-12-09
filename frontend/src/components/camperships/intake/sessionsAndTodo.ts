@@ -69,7 +69,7 @@ export interface SessionLine {
   readonly request: 'request' | 'none' | 'unclear' | 'family' | 'cancelled'
   /** The request standing on the session (or the unclear one that could be it), '' for none (B4's chips open it). */
   readonly requestId: string
-  /** The amount the request was made from, when it came from the registration amount. */
+  /** A request made from the registration amount: its amount now (a correction included), else as made. */
   readonly amount: number | null
   /** A request status that is not active, in words ("duplicate pending"); never "active". */
   readonly note: string | null
@@ -118,8 +118,9 @@ const unclearOn = (row: FormIntakeRowOut, sid: number): BecameOut | undefined =>
       (b.candidate_session_cm_ids ?? []).includes(sid)
   )
 
+// Its amount now (B4 mock: after Update Amount… the line reads the new amount), else the amount it was made from.
 const fromRegistration = (b: BecameOut): number | null =>
-  b.origin === 'registration_ask' ? b.ask : null
+  b.origin === 'registration_ask' ? (b.current_ask ?? b.ask) : null
 
 /**
  * One line per session: every enrolled session, then a session the row left that a request still stands on (B3: a

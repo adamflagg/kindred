@@ -63,4 +63,16 @@ describe('SessionChip', () => {
     expect(screen.getByText('S2 request')).toBeInTheDocument()
     expect(document.body).not.toHaveTextContent('›')
   })
+
+  it('keeps the underline off its ›: an atomic inline box, which a parent text decoration does not reach', () => {
+    render(
+      <SessionChip onClick={vi.fn()} title="t">
+        TWR
+      </SessionChip>
+    )
+    const arrow = [...screen.getByRole('button').querySelectorAll('span')].find(
+      (s) => s.textContent === '›'
+    )
+    expect(arrow?.className).toContain('inline-block')
+  })
 })

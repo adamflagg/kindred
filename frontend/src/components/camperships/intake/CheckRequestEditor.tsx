@@ -68,7 +68,7 @@ export function CheckRequestEditor({
   const correct = useAidCorrection()
   const change = request.ask_changed && !request.ask_changed.reviewed ? request.ask_changed : null
   // Ruling 7: the request's amount now, a correction included.
-  const current = request.ask_changed?.request_ask ?? request.ask
+  const current = request.ask_changed?.request_ask ?? request.current_ask ?? request.ask
   const [editing, setEditing] = useState(mode === 'update')
   const [amount, setAmount] = useState(String(change?.amount ?? current))
   const [reason, setReason] = useState('')
@@ -226,7 +226,7 @@ export function CheckRequestEditor({
           <>
             {change !== null && (
               <p className="mb-1.5">
-                {`The family changed the amount they entered at registration from ${formatMoney(current)} to ${formatMoney(change.amount)} on ${campDayOf(change.changed_on)}.`}
+                {`The family changed the amount they entered at registration from ${formatMoney(change.made_at)} to ${formatMoney(change.amount)} on ${campDayOf(change.changed_on)}.`}
               </p>
             )}
             <EditorGrid>

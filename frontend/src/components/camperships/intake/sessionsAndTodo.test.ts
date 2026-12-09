@@ -631,6 +631,26 @@ describe('B4 (owner 2026-12-08): left sessions, CampMinder cancellations, the cu
   })
 })
 
+describe('the amount a Sessions line shows (B4 mock: "After Save, Emma\'s TWR line reads request $600")', () => {
+  it('shows a request made from registration at its amount now, once Update Amount moved it', () => {
+    const updated = {
+      ...EMMA,
+      became: [
+        EMMA.became![0]!,
+        { ...EMMA.became![1]!, ask_changed: undefined, reviewed: true, current_ask: 600 },
+      ],
+      look_reasons: [],
+      needs_look: false,
+    }
+    expect(line(updated)).toContain('enrolled TWR request 600')
+  })
+
+  it('keeps the amount it was made from when nobody changed it', () => {
+    const made = { ...EMMA, became: [EMMA.became![0]!, { ...EMMA.became![1]!, current_ask: 290 }] }
+    expect(line(made)).toContain('enrolled TWR request 290')
+  })
+})
+
 describe('What to do for an adult aid form response no person holds', () => {
   const response = (over: Partial<FormResponseOut>): FormResponseOut => ({
     id: 'x',

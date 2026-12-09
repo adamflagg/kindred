@@ -105,10 +105,12 @@ function ActionLines({ list }: { list: readonly AidRowActionSpec[] }) {
   return (
     <span className="flex flex-col items-start gap-[5px]">
       {lines.map((line, i) => (
-        <span key={i} data-action-line="" className="inline-flex items-center gap-1">
+        // flex-wrap: a long session name ("River `n` Ridge Quest") sits above its button rather than pushing it out
+        // of the cell; buttons are keyed by place, as two fixes can share their words (two Settle Session…).
+        <span key={i} data-action-line="" className="inline-flex flex-wrap items-center gap-1">
           {line[0]?.tag !== undefined && <span className={CS_ROW_ACTION_TAG}>{line[0].tag}</span>}
-          {line.map((s) => (
-            <AidRowAction key={s.label} {...s} />
+          {line.map((s, j) => (
+            <AidRowAction key={`${String(j)}:${s.label}`} {...s} />
           ))}
         </span>
       ))}

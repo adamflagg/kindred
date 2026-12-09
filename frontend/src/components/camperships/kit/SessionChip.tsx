@@ -30,7 +30,8 @@ export function SessionChip({
       onClick={onClick}
     >
       {children}
-      <span className="ml-[5px] font-bold no-underline">›</span>
+      {/* inline-block: a parent's underline never reaches an atomic inline box (no-underline alone does nothing). */}
+      <span className="ml-[5px] inline-block font-bold no-underline">›</span>
     </button>
   )
 }

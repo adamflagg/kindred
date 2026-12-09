@@ -118,3 +118,35 @@ describe('aidActionColumn with tones', () => {
     expect(within(rowOf('d')).getByRole('button').className).toBe(cs.CS_ROW_BTN)
   })
 })
+
+describe('stacked lines in a narrow action column (B4 review, 2026-12-08)', () => {
+  it('lets a long session tag wrap above its button instead of pushing the button out of the cell', () => {
+    renderRows([
+      {
+        id: 'a',
+        specs: [
+          { label: 'Cancel Request…', tone: 'main', tag: 'Taste 1', onClick: vi.fn() },
+          { label: 'Check Request…', tone: 'main', tag: 'River `n` Ridge Quest', onClick: vi.fn() },
+        ],
+      },
+    ])
+    for (const line of rowOf('a').querySelectorAll('[data-action-line]'))
+      expect(line.className).toContain('flex-wrap')
+  })
+
+  it('draws two fixes with the same words (two requests to settle) as two buttons, keyed apart', () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    renderRows([
+      {
+        id: 'a',
+        specs: [
+          { label: 'Settle Session…', tone: 'main', onClick: vi.fn() },
+          { label: 'Settle Session…', tone: 'main', onClick: vi.fn() },
+        ],
+      },
+    ])
+    expect(within(rowOf('a')).getAllByRole('button', { name: 'Settle Session…' })).toHaveLength(2)
+    expect(errors.mock.calls.flat().join(' ')).not.toMatch(/same key/)
+    errors.mockRestore()
+  })
+})

@@ -506,6 +506,8 @@ export interface AddTarget {
   /** B4: the kids' different amounts for the session at registration (a Family Camp family), highest first: Add a
    * Request… offers them as a choice, none picked. Empty when there is nothing to choose between. */
   readonly askChoices: readonly number[]
+  /** The same choice for each of the row's weekends, so it follows the Session picker (B4 review). */
+  readonly askChoicesBy: ReadonlyMap<number, readonly number[]>
 }
 
 function cmMap(gap: readonly GapSessionOut[]): Map<number, number> {
@@ -541,14 +543,13 @@ export function targetFromRow(row: FormIntakeRowOut, sessionCmId: number | null 
     gap[0]
   const reg = row.registration_ask ?? null
   const startSession = start?.session_cm_id ?? null
-  const askChoices =
-    row.why_not_detail === 'family_asks_differ'
-      ? [
-          ...new Set(
-            (row.family_asks ?? []).find((f) => f.session_cm_id === startSession)?.amounts ?? []
-          ),
-        ].sort((x, y) => y - x)
-      : []
+  const askChoicesBy = new Map<number, readonly number[]>()
+  if (row.why_not_detail === 'family_asks_differ')
+    for (const f of row.family_asks ?? []) {
+      const amounts = [...new Set(f.amounts)].sort((x, y) => y - x)
+      if (amounts.length >= 2) askChoicesBy.set(f.session_cm_id, amounts)
+    }
+  const askChoices = (startSession === null ? undefined : askChoicesBy.get(startSession)) ?? []
   return {
     key: row.key,
     household_cm_id: row.household_cm_id,
@@ -570,7 +571,8 @@ export function targetFromRow(row: FormIntakeRowOut, sessionCmId: number | null 
       askChoices.length >= 2
         ? null
         : (reg?.amount ?? (startSession === null ? null : (campminder.get(startSession) ?? null))),
-    askChoices: askChoices.length >= 2 ? askChoices : [],
+    askChoices,
+    askChoicesBy,
   }
 }
 
@@ -620,6 +622,7 @@ export function targetFromLine(
     startSession,
     startAsk: base?.registration_ask?.amount ?? line.prefill.ask,
     askChoices: [],
+    askChoicesBy: new Map(),
   }
 }
 

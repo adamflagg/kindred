@@ -342,7 +342,10 @@ class _Explainer:
         }
         # Ruling 6: the sessions each household's live Family Camp request (person 0) stands on.
         self.family_request_sessions: dict[int, set[int]] = defaultdict(set)
+        # A cancelled one (in Kindred, or by CampMinder) keeps its raw status, so it is left out by id.
         for r in season.requests:
+            if r.id in self.cancelled or r.id in self.by_campminder:
+                continue
             if r.person_cm_id == 0 and r.status in _LIVE and r.session_cm_id > 0:
                 self.family_request_sessions[r.household_cm_id].add(r.session_cm_id)
         self.corrections_by_request: dict[str, list[CorrectionRecord]] = defaultdict(list)
@@ -579,6 +582,7 @@ class _Explainer:
             status=status,
             origin=origin,
             ask=float(request.ask),
+            current_ask=self.current_ask(request),
             why=why,
             addition_id=addition.addition_id if addition is not None else "",
             added_by=addition.added_by if addition is not None else "",
@@ -855,9 +859,12 @@ class _Explainer:
         if any(b.status == "session_unclear" and b.candidate_session_cm_ids for b in became):
             reasons.append("session_unclear")
         waiting = ("active", "session_unclear", "duplicate_pending")
-        if any(b.reviewed is False and b.status in waiting for b in became):
+        # A request CampMinder cancelled counts as cancelled ("once, correct", owner 2026-12-08): its one thing to do is
+        # its reason, never also checking or updating it (its raw status stays active, so it is left out by id).
+        checkable = [b for b in became if b.status in waiting and b.request_id not in self.by_campminder]
+        if any(b.reviewed is False for b in checkable):
             reasons.append("registration_ask_unreviewed")
-        if any(b.ask_changed is not None and not b.ask_changed.reviewed and b.status in waiting for b in became):
+        if any(b.ask_changed is not None and not b.ask_changed.reviewed for b in checkable):
             reasons.append("registration_ask_changed")
         if any(not s.campminder_cancelled for s in left):
             reasons.append("request_left_session")

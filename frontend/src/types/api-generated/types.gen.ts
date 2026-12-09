@@ -1651,6 +1651,10 @@ export type BecameOut = {
    */
   ask: number
   /**
+   * Current Ask
+   */
+  current_ask?: number | null
+  /**
    * Why
    */
   why?: 'answer_edited' | 'not_enrolled' | 'removed' | null

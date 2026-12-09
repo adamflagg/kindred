@@ -238,6 +238,27 @@ async def test_a_withdrawn_family_request_stands_on_nothing() -> None:
     assert emma.family_request_session_cm_ids == []
 
 
+@pytest.mark.asyncio
+async def test_a_cancelled_family_request_stands_on_nothing() -> None:
+    """Review 2026-12-08: a Kindred cancellation keeps the request's raw status active, so the camper row must not read
+    "family request" on a weekend whose family request is cancelled."""
+    store = _summer_and_family_camp()
+    await build(store)
+    (family,) = [r for r in store.requests.values() if r.person_cm_id == 0]
+    store.cancel_events.append(
+        CancelEvent(
+            id="cnl000000000002",
+            request_id=family.id,
+            kind="cancel",
+            created=datetime(2027, 3, 4, 18, tzinfo=UTC),
+            reason="schedule",
+            actor=ACTOR,
+        )
+    )
+    emma = await _row(store, EMMA)
+    assert emma.family_request_session_cm_ids == []
+
+
 # == Ruling 7: the request's current ask beside a changed registration ask =============================================
 
 
@@ -280,6 +301,28 @@ async def test_a_request_already_at_the_familys_new_amount_has_nothing_left_to_d
     emma, became = await _emma_twr(store)
     assert became.ask_changed is None
     assert "registration_ask_changed" not in emma.look_reasons
+
+
+@pytest.mark.asyncio
+async def test_a_request_carries_its_current_ask_after_update_amount() -> None:
+    """Review 2026-12-08: once Update Amount makes the request the family's new amount, ask_changed is gone, so the
+    request's own current_ask is what Check Request… and its Sessions line show; ask stays the amount it was made
+    from."""
+    store, request_id = await _changed_to_600()
+    (addition,) = rule_made(store)
+    await FinancialAidCaseworkService(store).add_correction(
+        YEAR, JOHNSON, "ask", "600", "", ACTOR, request_id, review_addition_id=addition.id
+    )
+    _, became = await _emma_twr(store)
+    assert became.ask_changed is None
+    assert (became.ask, became.current_ask) == (290.0, 600.0)
+
+
+@pytest.mark.asyncio
+async def test_a_request_nobody_corrected_has_its_made_ask_as_current() -> None:
+    store, _ = await _changed_to_600()
+    _, became = await _emma_twr(store)
+    assert became.current_ask == 290.0
 
 
 @pytest.mark.asyncio
@@ -327,3 +370,16 @@ async def test_today_drops_a_row_whose_only_look_is_a_campminder_cancellation_wi
     only = noah.model_copy(update={"look_reasons": ["cancelled_no_reason"], "needs_look": True})
     kept = noah.model_copy(update={"look_reasons": ["cancelled_no_reason", "campminder_aid"], "needs_look": True})
     assert service.today_rows([only, kept]) == [kept.model_copy(update={"look_reasons": ["campminder_aid"]})]
+
+
+@pytest.mark.asyncio
+async def test_a_campminder_cancelled_request_is_not_also_a_new_request_to_check() -> None:
+    """Review 2026-12-08 ("once, correct"): Noah's Taste 1 request was made from his registration amount and nobody
+    checked it, but CampMinder cancelled it with no reason. Its one thing to do is Give a Reason…, so the row does not
+    also say "new request from registration", and Today, which leaves the cancellation to its own line, has nothing of
+    Noah's to count."""
+    store = await _cancelled_by_campminder()
+    noah = await _row(store, NOAH)
+    assert noah.look_reasons == ["cancelled_no_reason"]
+    look = await FormIntakeService(store).needs_a_look(YEAR)
+    assert [r for r in look.rows if (r.household_cm_id, r.person_cm_id) == (JOHNSON, NOAH)] == []

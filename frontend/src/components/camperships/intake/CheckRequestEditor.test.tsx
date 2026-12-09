@@ -200,6 +200,25 @@ describe('Update Amount… (B4)', () => {
     expect(screen.getByText('was $450')).toBeInTheDocument()
   })
 
+  it("says the family changed it from the amount the request was made from, not staff's correction", () => {
+    const corrected = {
+      ...EMMA,
+      became: [
+        EMMA.became![0]!,
+        {
+          ...EMMA.became![1]!,
+          ask_changed: { ...EMMA.became![1]!.ask_changed!, request_ask: 450 },
+        },
+      ],
+    }
+    renderEditor(corrected, 'reqemma0000002', 'update')
+    expect(
+      screen.getByText(
+        'The family changed the amount they entered at registration from $290 to $600 on Oct 5.'
+      )
+    ).toBeInTheDocument()
+  })
+
   it('saves the amount with its reason, and clears the row in the same write', async () => {
     const { onSaved } = renderEditor(EMMA, 'reqemma0000002', 'update')
     await userEvent.type(screen.getByLabelText('Reason'), 'Family emailed')
@@ -243,5 +262,20 @@ describe('a plain chip: the request, to read (B4)', () => {
       reason: '',
       request_id: 'reqemma0000001',
     })
+  })
+})
+
+describe('the amount a request is now (B4 review, 2026-12-08)', () => {
+  it('shows a request updated since it was made at its current amount, in its head and as "was"', async () => {
+    const updated = {
+      ...MATEO,
+      became: [{ ...MATEO.became![0]!, reviewed: true, current_ask: 1000 }],
+    }
+    renderEditor(updated, 'reqmateo000001', 'view')
+    expect(screen.getByText('Teen Winter Retreat · $1,000')).toBeInTheDocument()
+    expect(screen.getByText('From the $900 entered at registration.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Correct…' }))
+    expect(screen.getByLabelText('Amount')).toHaveValue('1000')
+    expect(screen.getByText('was $1,000')).toBeInTheDocument()
   })
 })
