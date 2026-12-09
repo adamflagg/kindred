@@ -36,6 +36,7 @@ OTHER = "reqother0000001"  # a request this season doesn't hold
 # The two rules levers under which an appeal subtracts outside grants (engine.py:446-447, 570-571): both are off in 2027.
 SUBTRACTING = {
     "round2.cap_subtracts_grants": with_lever(intake_rules(), "round2.cap_subtracts_grants", True),
+    "round2.late_grants_lower_appeal": with_lever(intake_rules(), "round2.late_grants_lower_appeal", True),
     "round2.total_cap.include_grants": with_lever(
         intake_rules(), "round2.total_cap", {"pct_of_cost": "80", "include_grants": True}
     ),

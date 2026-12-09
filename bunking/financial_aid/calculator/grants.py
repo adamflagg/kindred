@@ -5,8 +5,9 @@ ruling). Grants arrive already matched to the camper by person id (sub-project
 6); this module decides which of them COUNT: committed vs received, what a grant
 recorded after the Round 1 decision does, and which grants an appeal counts: one
 recorded before the appeal is decided counts in it (owner ruling 2026-09-25, reversed by D139: an appeal never
-subtracts outside grants. That figure is read only where round2.cap_subtracts_grants or round2.total_cap.include_grants
-is on, and both are off in the 2027 rules).
+subtracts outside grants. That figure is read only where round2.cap_subtracts_grants, round2.late_grants_lower_appeal
+or round2.total_cap.include_grants
+is on, and all are off in the 2027 rules).
 """
 
 from __future__ import annotations
@@ -62,8 +63,9 @@ def grants_offset(request: RequestInputs, rules: AidRules) -> tuple[Decimal, lis
 def grants_since_round1(request: RequestInputs, rules: AidRules) -> Decimal:
     """Counted grants that Round 1 left out as late but that were recorded before the appeal
     was decided (or while it is still open). They count in the appeal, reducing Round 2 and
-    what follows it; the Round 1 award already offered stands. Read only where round2.cap_subtracts_grants or
-    round2.total_cap.include_grants is on (D139: an appeal otherwise never subtracts grants)."""
+    what follows it; the Round 1 award already offered stands. Read only where round2.cap_subtracts_grants,
+    round2.late_grants_lower_appeal or round2.total_cap.include_grants is on (D139: an appeal otherwise never
+    subtracts grants)."""
     settings = rules.grants
     if (
         request.program_key not in settings.offset_programs

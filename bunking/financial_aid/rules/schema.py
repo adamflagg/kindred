@@ -512,6 +512,11 @@ class Round2Section(RulesModel):
     # False (2026): the appeal cap ignores grants, so a capped appeal hands the offset back.
     cap_subtracts_grants: bool
     cap_by_original_ask: bool
+    # False (every stored season): off reproduces them. True: outside grants counted after Round 1's decision and
+    # before the appeal's (the grants_since_round1 window) come off a pending Round 2 award dollar for dollar,
+    # whatever grants.offset_mode says; Round 1 is never clawed back. With cap_subtracts_grants also on, the cap
+    # takes only grants_offset, so a late grant comes off once, after the cap.
+    late_grants_lower_appeal: bool = False
     tables: dict[Key, Round2Table] = Field(default_factory=dict)
     # program -> its Round 2 table; None means no Round 2 table (Round 2 is 0). Every
     # program open to aid must be listed. LEGACY: read only for a program without table_from_equity_class.

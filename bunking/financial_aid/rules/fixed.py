@@ -70,6 +70,7 @@ FIXED_PATHS: Final[Mapping[SectionName, tuple[FixedSetting, ...]]] = {
     ),
     "round2": (
         FixedSetting("cap_subtracts_grants", "The appeal cap subtracts outside grants"),
+        FixedSetting("late_grants_lower_appeal", "A grant after Round 1 lowers a waiting appeal"),
         FixedSetting("cap_by_original_ask", "Cap the appeal at the original ask"),
         FixedSetting("total_cap", "Cap on every round together"),
         FixedSetting("tables.*.inherits", "Same as another table"),
