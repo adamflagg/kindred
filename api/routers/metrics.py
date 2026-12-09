@@ -827,11 +827,14 @@ def invalidate_server_caches(sync_type: str | None) -> dict[str, int]:
     Shared by two routes, which differ only in who may call them:
     - `POST /api/internal/metrics/cache/invalidate` (api/routers/internal.py),
       unauthenticated and blocked at the edge by Caddy: PocketBase's sync
-      orchestrator after EVERY job it finishes, naming the job (kindred#2803),
-      and its hook on registration config changes -- neither carries a user
+      orchestrator after every job it finishes, naming the job (kindred#2803) --
+      except a successful run of one of the five hourly jobs that wrote nothing
+      (kindred#3197, `skipsNotifyAsNoOp` in pocketbase/sync) -- and its hook on
+      registration config changes; neither carries a user
     - `POST /api/metrics/cache/invalidate` below, `registration.manage`, admin passes (whoever can edit a screen that
       triggers the clear): the browser, on sync completion (redundant with the orchestrator's call, kept
-      because a second clear is harmless) and after admin config saves
+      because a second clear is harmless; it still fires after a no-op run the orchestrator skips, but
+      only while an admin has the Sync tab open) and after admin config saves
 
     This used to be one unauthenticated route on the middleware's skip list,
     which let anyone who could reach the API clear every cache and trigger a

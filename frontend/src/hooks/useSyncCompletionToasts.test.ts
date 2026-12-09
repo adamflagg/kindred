@@ -514,3 +514,123 @@ describe('useSyncCompletionToasts stays quiet for hourly runs', () => {
     expect(toast.success).toHaveBeenCalledTimes(1)
   })
 })
+
+// kindred#3197 (owner ruling 2026-12-09): a persons run also re-points persons' household links,
+// back-fills attendees' person links, rewrites households' aid adults and retires households
+// CampMinder no longer returns. Each is reported as its own sub-entity, so the toast must name
+// them; before, a run whose only changes were household links read "Persons complete: no changes".
+describe('useSyncCompletionToasts names every kind of persons-run change', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockSyncStatus = null
+  })
+
+  function finishPersons(summary: Record<string, unknown>) {
+    mockSyncStatus = { persons: { status: 'running' } } as unknown as SyncStatusResponse
+    const { rerender } = renderHook(() => useSyncCompletionToasts())
+    mockSyncStatus = { persons: { status: 'success', summary } } as unknown as SyncStatusResponse
+    rerender()
+    return (toast.success as Mock).mock.calls[0]?.[0] as string | undefined
+  }
+
+  it('says how many household links a links-only run updated', () => {
+    const message = finishPersons({
+      created: 0,
+      updated: 0,
+      skipped: 0,
+      errors: 0,
+      sub_stats: { person_household_relations: { created: 0, updated: 3, skipped: 0, errors: 0 } },
+    })
+
+    expect(message).toBe('Persons complete: Household links: 3 updated')
+  })
+
+  it('shows retired households on the Households line, never in the persons count', () => {
+    const message = finishPersons({
+      created: 0,
+      updated: 2,
+      skipped: 85,
+      errors: 0,
+      sub_stats: {
+        households: { created: 1, updated: 0, skipped: 45, errors: 0 },
+        households_retired: { created: 0, updated: 2, skipped: 0, errors: 0 },
+      },
+    })
+
+    expect(message).toBe(
+      'Persons complete: Persons: 2 updated, 85 skipped\nHouseholds: 1 created, 2 retired, 45 skipped'
+    )
+  })
+
+  it('shows retired households when the run touched no other household', () => {
+    const message = finishPersons({
+      created: 0,
+      updated: 0,
+      skipped: 0,
+      errors: 0,
+      sub_stats: { households_retired: { created: 0, updated: 4, skipped: 0, errors: 0 } },
+    })
+
+    expect(message).toBe('Persons complete: Households: 4 retired')
+  })
+
+  it('lists every sub-entity a run changed, one per line', () => {
+    const message = finishPersons({
+      created: 1,
+      updated: 0,
+      skipped: 0,
+      errors: 0,
+      sub_stats: {
+        households: { created: 0, updated: 1, skipped: 0, errors: 0 },
+        person_household_relations: { created: 0, updated: 3, skipped: 0, errors: 0 },
+        attendee_person_relations: { created: 0, updated: 2, skipped: 0, errors: 0 },
+        aid_household_adults: { created: 0, updated: 1, skipped: 0, errors: 0 },
+      },
+    })
+
+    expect(message).toBe(
+      'Persons complete: Persons: 1 created\nHouseholds: 1 updated\nHousehold links: 3 updated\n' +
+        'Attendee links: 2 updated\nAid adults: 1 updated'
+    )
+  })
+
+  it('still says no changes when nothing at all moved', () => {
+    const message = finishPersons({
+      created: 0,
+      updated: 0,
+      skipped: 0,
+      errors: 0,
+      sub_stats: { households: { created: 0, updated: 0, skipped: 0, errors: 0 } },
+    })
+
+    expect(message).toBe('Persons complete: no changes')
+  })
+
+  // A link or household error lives only in its sub-entity (persons.go GetStats folds none into
+  // the persons count), so the toast's issues styling must read the sub-entities too: a green
+  // "complete" toast that says "Attendee links: 2 errors" contradicts itself.
+  it('pops the issues toast when only a sub-entity reports errors', () => {
+    mockSyncStatus = { persons: { status: 'running' } } as unknown as SyncStatusResponse
+    const { rerender } = renderHook(() => useSyncCompletionToasts())
+    mockSyncStatus = {
+      persons: {
+        status: 'success',
+        summary: {
+          created: 0,
+          updated: 0,
+          skipped: 0,
+          errors: 0,
+          sub_stats: {
+            attendee_person_relations: { created: 0, updated: 1, skipped: 0, errors: 2 },
+          },
+        },
+      },
+    } as unknown as SyncStatusResponse
+    rerender()
+
+    expect(toast.success).not.toHaveBeenCalled()
+    expect((toast as unknown as Mock).mock.calls[0]?.[0]).toBe(
+      'Persons completed with issues: Attendee links: 1 updated, 2 errors'
+    )
+  })
+})

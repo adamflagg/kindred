@@ -790,9 +790,28 @@ type Stats struct {
 }
 
 // IsNoOp returns true if the sync made no changes to the database.
-// A sync is a no-op when Created, Updated, Deleted, and Errors are all zero.
-// Skipped records don't affect the data, so they're not considered changes.
+// A sync is a no-op when Created, Updated, Deleted, and Errors are all zero, on the service and
+// on every sub-entity it reports. Skipped records don't affect the data, so they're not
+// considered changes.
+//
+// The sub-entities count (kindred#3197): persons reports its household writes only through
+// SubStats, so a run that changed a household and no person read as a no-op. One level deep,
+// as totalInfrastructureErrors: SubStats is never nested further.
 func (s *Stats) IsNoOp() bool {
+	if !s.ownCountsAreZero() {
+		return false
+	}
+	for i := range s.SubStats {
+		sub := s.SubStats[i]
+		if !sub.ownCountsAreZero() {
+			return false
+		}
+	}
+	return true
+}
+
+// ownCountsAreZero is IsNoOp for this level alone, ignoring SubStats.
+func (s *Stats) ownCountsAreZero() bool {
 	return s.Created == 0 && s.Updated == 0 && s.Deleted == 0 && s.Errors == 0
 }
 
@@ -938,7 +957,12 @@ type Orchestrator struct {
 	// on an orchestrator built by NewOrchestrator -- every test's -- and wired to
 	// notifyAPIRunCompleted only on the process-wide scheduler (GetScheduler), so a test run
 	// never POSTs to whatever happens to listen on the dev API port.
-	runCompletedNotifier func(syncType string)
+	runCompletedNotifier func(syncType string) error
+	// clearOwed holds the jobs whose last clear FastAPI did not confirm, by an error or by the
+	// notify timeout. A quiet run of such a job clears anyway (finishCompletedRun), so one lost
+	// clear is repaired by the job's next run, as it was before quiet runs skipped theirs
+	// (kindred#3197). Guarded by o.mu; nil until the first clear fails.
+	clearOwed map[string]bool
 	// runCompletedNotifyTimeout bounds how long a finished run waits on runCompletedNotifier
 	// before publishing anyway. Zero means defaultRunCompletedNotifyTimeout; tests set it short.
 	runCompletedNotifyTimeout time.Duration
@@ -1125,7 +1149,9 @@ func (o *Orchestrator) isFinishingLocked(syncType string) bool {
 // reading `running` until the process restarts.
 //
 // The notification covers a FAILED run too, as the browser's sync-completion toast always
-// has: a run that failed part-way may still have written.
+// has: a run that failed part-way may still have written. The one run it skips is a
+// successful run of an audited hourly job that wrote nothing (skipsNotifyAsNoOp,
+// kindred#3197); that run is still recorded in step 1 and published in step 3.
 func (o *Orchestrator) finishCompletedRun(completed *Status) {
 	defer func() {
 		o.mu.Lock()
@@ -1135,7 +1161,32 @@ func (o *Orchestrator) finishCompletedRun(completed *Status) {
 
 	snapshot := snapshotStatus(completed)
 	o.recordSyncRun(&snapshot)
-	o.notifyRunCompleted(snapshot.Type)
+	if skipsNotifyAsNoOp(&snapshot) && !o.isClearOwed(snapshot.Type) {
+		slog.Debug("Sync wrote nothing; FastAPI's caches left as they are", "syncType", snapshot.Type)
+		return
+	}
+	o.setClearOwed(snapshot.Type, !o.notifyRunCompleted(snapshot.Type))
+}
+
+// isClearOwed reports whether syncType's last clear went unconfirmed (clearOwed).
+func (o *Orchestrator) isClearOwed(syncType string) bool {
+	o.mu.RLock()
+	defer o.mu.RUnlock()
+	return o.clearOwed[syncType]
+}
+
+// setClearOwed records whether syncType's clear just went unconfirmed (clearOwed).
+func (o *Orchestrator) setClearOwed(syncType string, owed bool) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if !owed {
+		delete(o.clearOwed, syncType)
+		return
+	}
+	if o.clearOwed == nil {
+		o.clearOwed = make(map[string]bool)
+	}
+	o.clearOwed[syncType] = true
 }
 
 // publishCompletedLocked moves a finished run from runningJobs to lastCompletedStatus. The
@@ -1786,6 +1837,11 @@ func (o *Orchestrator) startSingleSync(
 				panicStatus.Status = statusFailed
 				panicStatus.Error = fmt.Sprintf("panic: %v", r)
 				panicStatus.EndTime = &endTime
+				// The Summary is still the empty Stats the run started with, which would read as a
+				// no-op though the service may have saved rows before it panicked (kindred#3197).
+				panicStatus.Summary.Errors = 1
+				// For the same reason the nightly export must re-export its collections.
+				o.recordBatchChange(panicStatus.BatchID, syncType, panicStatus.Summary)
 
 				o.storeCompletedRun(&panicStatus)
 			}
@@ -1924,6 +1980,10 @@ func (o *Orchestrator) RunSingleSyncWithService(
 				panicStatus.Status = statusFailed
 				panicStatus.Error = fmt.Sprintf("panic: %v", r)
 				panicStatus.EndTime = &endTime
+				// As in runSingleSyncInternal: an empty Summary would read as a no-op, to the API's
+				// caches and to the nightly export alike.
+				panicStatus.Summary.Errors = 1
+				o.recordBatchChange(panicStatus.BatchID, syncType, panicStatus.Summary)
 
 				o.storeCompletedRun(&panicStatus)
 			}

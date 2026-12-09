@@ -27,10 +27,11 @@ type recordedNotifications struct {
 	got []string
 }
 
-func (r *recordedNotifications) notify(syncType string) {
+func (r *recordedNotifications) notify(syncType string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.got = append(r.got, syncType)
+	return nil
 }
 
 func (r *recordedNotifications) snapshot() []string {
@@ -57,7 +58,9 @@ func TestACompletedRunTellsTheAPIWhichJobFinished(t *testing.T) {
 	o := NewOrchestrator(nil)
 	rec := &recordedNotifications{}
 	o.runCompletedNotifier = rec.notify
-	o.RegisterService("attendees", &MockService{name: "attendees"})
+	// A run that wrote: since kindred#3197 a successful attendees run that wrote nothing skips
+	// the call (noop_notify_test.go).
+	o.RegisterService("attendees", &MockService{name: "attendees", stats: Stats{Updated: 1}})
 
 	if err := o.runSyncAndWait(context.Background(), "attendees", newBatch(triggerManual)); err != nil {
 		t.Fatalf("runSyncAndWait: %v", err)
@@ -148,9 +151,10 @@ func newBlockingNotifier() *blockingNotifier {
 	return &blockingNotifier{called: make(chan string, 4), release: make(chan struct{})}
 }
 
-func (b *blockingNotifier) notify(syncType string) {
+func (b *blockingNotifier) notify(syncType string) error {
 	b.called <- syncType
 	<-b.release
+	return nil
 }
 
 func (b *blockingNotifier) awaitCall(t *testing.T) {
@@ -367,12 +371,13 @@ func TestTheSyncRunsRowIsWrittenBeforeTheAPIIsTold(t *testing.T) {
 	app := newSyncRunsApp(t)
 	o := NewOrchestrator(app)
 	rowsWhenTold := make(chan int, 1)
-	o.runCompletedNotifier = func(string) {
+	o.runCompletedNotifier = func(string) error {
 		recs, err := app.FindAllRecords(syncRunsCollection)
 		if err != nil {
 			t.Errorf("FindAllRecords: %v", err)
 		}
 		rowsWhenTold <- len(recs)
+		return nil
 	}
 	o.RegisterService("process_requests", &MockService{name: "process_requests"})
 	if err := o.MarkSyncRunning("process_requests"); err != nil {

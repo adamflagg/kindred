@@ -474,6 +474,71 @@ describe('SyncTab nested rejected records (#2295)', () => {
   })
 })
 
+// kindred#3197 (owner ruling 2026-12-09): the Persons card names what the run changed beyond
+// persons -- households (retired ones counted apart from persons), household links, attendee
+// links and aid adults. Before, the card showed only the persons counts, so a run that changed
+// only household links showed nothing at all. Skipped rows are left to the toast: every run
+// skips most households, and the card would carry that line all day.
+describe('SyncTab Persons card names its sub-entity changes (#3197)', () => {
+  afterEach(() => {
+    personsStatus = idleStatus
+  })
+
+  function personsCard() {
+    const heading = screen.getByText('Persons', { selector: 'div' })
+    const card = heading.closest('.flex.flex-col')
+    if (!card) throw new Error('could not find the Persons card')
+    return card as HTMLElement
+  }
+
+  it('shows household links on a run that changed nothing else', () => {
+    personsStatus = {
+      status: 'success',
+      summary: {
+        created: 0,
+        updated: 0,
+        skipped: 900,
+        errors: 0,
+        sub_stats: {
+          households: { created: 0, updated: 0, skipped: 400, errors: 0 },
+          person_household_relations: { created: 0, updated: 3, skipped: 0, errors: 0 },
+        },
+      },
+    }
+
+    renderSyncTab()
+
+    expect(within(personsCard()).getByText('Household links: 3 updated')).toBeInTheDocument()
+    expect(within(personsCard()).queryByText(/^Households:/)).not.toBeInTheDocument()
+  })
+
+  it('shows retired households apart from the persons updated count', () => {
+    personsStatus = {
+      status: 'success',
+      summary: {
+        created: 0,
+        updated: 2,
+        skipped: 900,
+        errors: 0,
+        sub_stats: {
+          households: { created: 1, updated: 0, skipped: 400, errors: 0 },
+          households_retired: { created: 0, updated: 2, skipped: 0, errors: 0 },
+          attendee_person_relations: { created: 0, updated: 1, skipped: 0, errors: 0 },
+          aid_household_adults: { created: 0, updated: 4, skipped: 0, errors: 0 },
+        },
+      },
+    }
+
+    renderSyncTab()
+
+    const card = within(personsCard())
+    expect(card.getByText('2 upd')).toBeInTheDocument()
+    expect(card.getByText('Households: 1 created, 2 retired')).toBeInTheDocument()
+    expect(card.getByText('Attendee links: 1 updated')).toBeInTheDocument()
+    expect(card.getByText('Aid adults: 4 updated')).toBeInTheDocument()
+  })
+})
+
 // Regression test for #2267: Stats.DuplicateStaffStatus (pocketbase/sync/orchestrator.go) is
 // the new counter for staff records dropped because the same person appeared under more than
 // one CampMinder status in one run. Before the fix there was no counter at all and the only

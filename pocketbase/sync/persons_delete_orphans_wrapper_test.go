@@ -114,4 +114,7 @@ func TestDeleteHouseholdOrphansCountsBlockedRetireAsError(t *testing.T) {
 	if s.Stats.Updated != 0 {
 		t.Errorf("Stats.Updated = %d, want 0 -- a failed retire wrote nothing", s.Stats.Updated)
 	}
+	if retired, ok := s.GetStats().SubStats["households_retired"]; ok {
+		t.Errorf("households_retired = %+v, want absent -- a failed retire wrote nothing", retired)
+	}
 }

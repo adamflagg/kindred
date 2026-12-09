@@ -23,7 +23,8 @@ Three changes, each here:
    interval (six hours, LODGING_CACHE_BACKSTOP_SECONDS): clear and warm. An
    expiry is a clear like any other, so it is followed by a warm too.
    A sync no longer depends on a watching browser to be picked up -- the Go
-   orchestrator calls the invalidate endpoint after every job -- so the timer is
+   orchestrator calls the invalidate endpoint after every job that may have
+   written (an hourly-job run that wrote nothing skips it) -- so the timer is
    now only the backstop for a call that failed (logged as a PocketBase WARN); what the refresher changes
    is that the re-read no longer happens on somebody's click.
 

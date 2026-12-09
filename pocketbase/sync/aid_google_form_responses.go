@@ -1067,12 +1067,20 @@ func (s *AidGoogleFormResponsesSync) formRecord(app core.App, year int) (*core.R
 	return recs[0], nil
 }
 
+// aidGoogleFormsSubStats is the pull's SubStats key for its aid_google_forms season-row stamp.
+const aidGoogleFormsSubStats = "aid_google_forms"
+
 // recordForm stamps the season's form row (creating it on the first pull)
-// with the pull's maps, time and status. Not counted in Stats: it is the
-// pull's own bookkeeping, and stamping last_pulled_at every hour must not
-// read as a change that rebuilds intake.
+// with the pull's maps, time and status. Not counted in the top-level Stats: it
+// is the pull's own bookkeeping, and stamping last_pulled_at every hour must not
+// read as a change that rebuilds intake (Sync fires that on top-level counts).
+//
+// It is counted as SubStats["aid_google_forms"] instead (kindred#3197): Form
+// intake shows the stamp as its "last pulled" time and status, so a pull that
+// changed no response still wrote something FastAPI's cache must drop.
 func (s *AidGoogleFormResponsesSync) recordForm(year int, formID string, p *aidFormPull, status string) {
 	status = truncateRunes(status, aidFormPullStatusMax)
+	created := false
 	err := s.App.RunInTransaction(func(tx core.App) error {
 		rec, err := s.formRecord(tx, year)
 		if err != nil {
@@ -1085,6 +1093,7 @@ func (s *AidGoogleFormResponsesSync) recordForm(year int, formID string, p *aidF
 			}
 			rec = core.NewRecord(col)
 			rec.Set("year", year)
+			created = true
 		}
 		rec.Set("form_id", formID)
 		if p != nil {
@@ -1098,5 +1107,14 @@ func (s *AidGoogleFormResponsesSync) recordForm(year int, formID string, p *aidF
 	})
 	if err != nil {
 		slog.Warn("Could not record the adult aid form pull status", "year", year, "error", err)
+		return
 	}
+	stamp := Stats{Updated: 1}
+	if created {
+		stamp = Stats{Created: 1}
+	}
+	if s.Stats.SubStats == nil {
+		s.Stats.SubStats = map[string]Stats{}
+	}
+	s.Stats.SubStats[aidGoogleFormsSubStats] = stamp
 }

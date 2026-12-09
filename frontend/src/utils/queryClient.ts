@@ -61,7 +61,8 @@ queryClient.setQueryDefaults(queryKeys.aidPrefix(), { retry: aidRetry })
  * Ask the API to clear its server-side caches. The route requires `registration.manage`
  * or admin (it used to be unauthenticated), so this sends the PocketBase token like
  * `useApiWithAuth` does; a 401/403 is swallowed because the PocketBase sync
- * orchestrator clears the same caches itself after every job. `syncType` names the
+ * orchestrator clears the same caches itself after every job that may have written
+ * (a quiet hourly run that wrote nothing skips it, #3197). `syncType` names the
  * completed sync so the server clears only what that job could have changed.
  * Never rejects.
  */

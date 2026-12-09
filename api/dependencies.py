@@ -150,7 +150,8 @@ graph_cache = GraphCacheManager(ttl_seconds=900, max_cache_size=50)
 
 # Caches computed metrics endpoint responses in-memory.
 # TTL 2 hours (fallback); primary invalidation is the cache-invalidate endpoint,
-# which PocketBase's sync orchestrator calls after every job (kindred#2803).
+# which PocketBase's sync orchestrator calls after every job (kindred#2803) that may have
+# written: a successful hourly-job run that wrote nothing skips it (kindred#3197).
 metrics_cache = MetricsCache(ttl_seconds=7200, max_size=200)
 
 
