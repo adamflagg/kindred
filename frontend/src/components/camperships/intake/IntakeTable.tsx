@@ -4,12 +4,20 @@ import { Link } from 'react-router'
 import { POOL_NEGATIVE_INK } from '../kit/aidStyles'
 import { AidTable, type AidColumn, type AidCsvExtra } from '../kit/AidTable'
 import type { AidView } from '../kit/asOf'
-import { CS_LINK_CELL, CS_LINK_SM, CS_PANEL, CS_PMETA, CS_POPEN_META } from '../kit/csType'
+import {
+  CS_LINK_CELL,
+  CS_LINK_SM,
+  CS_OK_INK,
+  CS_PANEL,
+  CS_PMETA,
+  CS_POPEN_META,
+} from '../kit/csType'
 import { programLabel } from '../requests/programLabel'
 import { formatShortDate } from '../kit/dates'
 import { Money } from '../kit/MoneyText'
 import { AidHouseholdChip, AidNameWithChip } from '../kit/NameChips'
-import { FormSourceMark, OriginMark, StatusPill } from '../kit/Pills'
+import { FormSourceMark, StatusPill } from '../kit/Pills'
+import { RegStatusMark } from '../kit/RegStatusMark'
 import { aidActionColumn, type AidRowActionSpec } from '../kit/RowAction'
 import { formatMoney } from '../kit/money'
 import { AdultFormPanels } from './AdultFormPanels'
@@ -27,25 +35,26 @@ import {
 import {
   amberAid,
   answerProgram,
-  askedParts,
   askedTitle,
-  becameAside,
   becameSession,
-  becameStatus,
-  becameTitle,
   camperLabel,
   campDayOf,
-  enrolledWords,
   fullName,
   householdHref,
   INTAKE_WORDS,
-  originOf,
-  originTitle,
   tinyName,
   formEvidence,
   whyWords,
   type SessionIndex,
 } from './intakeModel'
+import {
+  onFormLines,
+  responseTodo,
+  sessionLines,
+  todoParts,
+  todoText,
+  type TodoPart,
+} from './sessionsAndTodo'
 import type { FormIntakeRowOut, FormResponseOut } from './intakeTypes'
 
 const MUTED = 'text-muted-foreground'
@@ -108,7 +117,8 @@ function CamperCell({ row, view }: { row: FormIntakeRowOut; view: AidView }) {
   )
 }
 
-function BecameCell({
+/** Sessions (B3): one line per session, its CampMinder mark, its tiny name, then request or no request. */
+function SessionsCell({
   row,
   names,
   programs,
@@ -117,75 +127,73 @@ function BecameCell({
   names: SessionIndex
   programs: Readonly<Record<string, string>>
 }) {
-  const why =
-    (row.gap_sessions ?? []).length > 0 || (row.became ?? []).length === 0
-      ? whyWords(row, names, programs)
-      : null
+  const lines = sessionLines(row, names)
+  if (lines.length === 0) {
+    // Enrolled in nothing: say why there is no request ("registered, not enrolled"), muted, its whole words titled.
+    const why = whyWords(row, names, programs)
+    return why === null ? (
+      DASH
+    ) : (
+      <span className={MUTED} title={why.long}>
+        {why.short}
+      </span>
+    )
+  }
   return (
-    <span className="flex min-w-0 items-center gap-[5px] overflow-hidden whitespace-nowrap">
-      {(row.became ?? []).map((b) => {
-        const status = becameStatus(b.status)
-        const origin = originOf(b)
-        const aside = becameAside(b)
-        const flag = becameFlag(b)
-        return (
-          <span key={b.request_id} className="flex flex-none items-center gap-[5px]">
-            <StatusPill tone={status.tone} title={becameTitle(b, names)}>
-              {status.words}
-            </StatusPill>
-            {becameSession(b, names) !== '' && (
-              <span className="mr-1">{becameSession(b, names)}</span>
-            )}
-            {origin !== null && <OriginMark origin={origin} title={originTitle(b, INTAKE_WORDS)} />}
-            {aside !== null && <span className={MUTED}>{aside}</span>}
-            {flag !== null && (
-              <span className={`${AMBER} cursor-help`} title={flag.title}>
-                {flag.words}
+    <span className="flex flex-col gap-[3px]">
+      {lines.map((l) => (
+        <span
+          key={l.session_cm_id}
+          data-session-line=""
+          title={l.title}
+          className="flex items-baseline gap-[6px]"
+        >
+          <span className="self-center">
+            <RegStatusMark status={l.mark} title={l.title} />
+          </span>
+          <span>
+            <span className="mr-[6px] font-semibold">{l.name}</span>
+            {l.request === 'request' ? (
+              <span className={`font-semibold ${CS_OK_INK}`}>request</span>
+            ) : (
+              <span className={`font-semibold ${AMBER}`}>
+                {l.request === 'unclear' ? 'unclear' : 'no request'}
               </span>
             )}
+            {l.amount !== null && <span className={MUTED}>{` ${formatMoney(l.amount)}`}</span>}
+            {l.note !== null && (
+              <>
+                <span className={MUTED}> · </span>
+                <span className={l.noteAmber ? `${AMBER} cursor-help` : MUTED} title={l.title}>
+                  {l.note}
+                </span>
+              </>
+            )}
           </span>
-        )
-      })}
-      {why !== null && <span className={`${MUTED} min-w-0 truncate`}>{why.short}</span>}
+        </span>
+      ))}
     </span>
   )
 }
 
-function becameText(
-  row: FormIntakeRowOut,
-  names: SessionIndex,
-  programs: Readonly<Record<string, string>>
-): string {
-  const parts = (row.became ?? []).map((b) => {
-    const origin = originOf(b)
-    return [
-      becameStatus(b.status).words,
-      becameSession(b, names),
-      origin ? `(${origin === 'added' ? 'added' : 'reg. ask'})` : '',
-      becameFlag(b)?.words ?? '',
-    ]
-      .filter(Boolean)
-      .join(' ')
-  })
-  const why = whyWords(row, names, programs)
-  if (why !== null && ((row.gap_sessions ?? []).length > 0 || parts.length === 0))
-    parts.push(why.short)
-  return parts.join(' · ')
+/** What to do (B3): one plain sentence per thing to do, the amounts staff act on in bold. Empty when nothing is. */
+function TodoCell({ parts }: { parts: readonly TodoPart[] }) {
+  return (
+    <span>
+      {parts.map((p, i) =>
+        typeof p === 'string' ? <span key={i}>{p}</span> : <b key={i}>{p.bold}</b>
+      )}
+    </span>
+  )
 }
 
-function becameLongTitle(
-  row: FormIntakeRowOut,
-  names: SessionIndex,
-  programs: Readonly<Record<string, string>>
-): string {
-  const parts = (row.became ?? []).map((b) =>
-    [becameTitle(b, names), becameFlag(b)?.title ?? ''].filter(Boolean).join(' · ')
-  )
-  const why = whyWords(row, names, programs)
-  if (why !== null && ((row.gap_sessions ?? []).length > 0 || parts.length === 0))
-    parts.push(why.long)
-  return parts.join(' · ')
-}
+const sessionsText = (row: FormIntakeRowOut, names: SessionIndex): string =>
+  sessionLines(row, names)
+    .map(
+      (l) =>
+        `${l.name} ${l.request === 'request' ? 'request' : l.request === 'unclear' ? 'unclear' : 'no request'}${l.amount === null ? '' : ` ${formatMoney(l.amount)}`}${l.note === null ? '' : ` · ${l.note}`}`
+    )
+    .join(' · ')
 
 function campminderTitle(row: FormIntakeRowOut, names: SessionIndex): string {
   const aid = row.campminder_aid ?? []
@@ -508,7 +516,7 @@ export function IntakeTable({
         key: 'camper',
         header: 'Camper',
         // Adult aid form mock v2, callout 1: 300 → 282, giving Form asked the room for its chip.
-        width: 282,
+        width: 240,
         // The search finds a camper by their own name (and, through searchExtra, their household's).
         searchable: true,
         value: onRow(camperLabel, (r) => responseCamper(r).name),
@@ -520,17 +528,18 @@ export function IntakeTable({
       },
       {
         key: 'asked',
-        header: 'Form asked',
-        width: 280,
+        header: 'On the aid form',
+        width: 170,
+        wrap: true,
         mark: marks.asked,
         value: (g) => {
           const held = askedByResponse(g)
           if (held !== null) return responseAsked(held, names, programs).main
           return onRow(
-            (r) => {
-              const p = askedParts(r, names, programs)
-              return p.reg === null ? p.main : `${p.main} · ${p.reg}`
-            },
+            (r) =>
+              onFormLines(r, names)
+                .map((l) => l.text)
+                .join('; '),
             (r) => responseAsked(r, names, programs).main
           )(g)
         },
@@ -546,17 +555,20 @@ export function IntakeTable({
           const held = askedByResponse(g)
           return onRow(
             (r) => {
-              const p = askedParts(r, names, programs)
+              const adult = (r.answers ?? []).some((a) => a.form_source === 'google_form')
               return (
-                <span className="block truncate">
-                  {/* A mark that must never cut sits before the text that may (design-language §6). */}
-                  {p.source === 'google_form' && (
-                    <span className="mr-[5px] align-[1px]">
-                      <FormSourceMark source="google_form" title={ADULT_FORM_TITLE} />
+                <span className="flex flex-col">
+                  {onFormLines(r, names).map((l, i) => (
+                    <span key={i} className={l.muted ? MUTED : undefined}>
+                      {/* The adult aid form's mark sits before its words (design-language §6). */}
+                      {adult && i === 0 && (
+                        <span className="mr-[5px] align-[1px]">
+                          <FormSourceMark source="google_form" title={ADULT_FORM_TITLE} />
+                        </span>
+                      )}
+                      <span>{l.text}</span>
                     </span>
-                  )}
-                  <span className={p.muted ? MUTED : undefined}>{p.main}</span>
-                  {p.reg !== null && <span className={MUTED}>{` · ${p.reg}`}</span>}
+                  ))}
                 </span>
               )
             },
@@ -565,62 +577,52 @@ export function IntakeTable({
         },
       },
       {
-        key: 'enrolled',
-        header: 'Enrolled',
-        width: 104,
-        help: "Sessions the camper is enrolled in this season (status 2), in the tiny form; each cell's title has the full names",
-        value: onRow(
-          (r) => enrolledWords(r, names).text,
-          () => null
-        ),
-        title: onRow(
-          (r) => enrolledWords(r, names).title,
-          () => 'No person yet, so no enrollment'
-        ),
-        render: onRow(
-          (r) => {
-            const e = enrolledWords(r, names)
-            return (
-              <span className={(r.enrolled_session_cm_ids ?? []).length === 0 ? MUTED : undefined}>
-                {e.text}
-              </span>
-            )
-          },
-          () => DASH
-        ),
-      },
-      {
-        key: 'became',
-        header: 'Became',
-        flex: true,
+        key: 'sessions',
+        header: 'Sessions',
+        width: 230,
+        wrap: true,
         mark: marks.became,
         value: onRow(
-          (r) => becameText(r, names, programs),
+          (r) => sessionsText(r, names),
           (r) => {
             const b = responseBecame(r, names)
             return `${b.words} · ${b.why}`
           }
         ),
         title: onRow(
-          (r) => becameLongTitle(r, names, programs),
+          (r) =>
+            sessionLines(r, names)
+              .map((l) => l.title)
+              .join(' '),
           (r) => responseBecame(r, names).title
         ),
         render: onRow(
-          (r) => <BecameCell row={r} names={names} programs={programs} />,
+          (r) => <SessionsCell row={r} names={names} programs={programs} />,
           (r) => {
             const b = responseBecame(r, names)
             return (
-              <span className="flex min-w-0 items-center gap-[5px] overflow-hidden whitespace-nowrap">
-                {/* The pill never cuts; the words after it do (design-language §6). */}
-                <span className="flex-none">
-                  <StatusPill tone={b.tone} title={b.title}>
-                    {b.words}
-                  </StatusPill>
-                </span>
-                <span className={`${MUTED} min-w-0 truncate`}>{b.why}</span>
+              <span>
+                <StatusPill tone={b.tone} title={b.title}>
+                  {b.words}
+                </StatusPill>{' '}
+                <span className={MUTED}>{b.why}</span>
               </span>
             )
           }
+        ),
+      },
+      {
+        key: 'todo',
+        header: 'What to do',
+        flex: true,
+        wrap: true,
+        value: onRow(
+          (r) => todoText(r, names, programs, closed),
+          (r) => responseTodo(r, names)
+        ),
+        render: onRow(
+          (r) => <TodoCell parts={todoParts(r, names, programs, closed)} />,
+          (r) => <span>{responseTodo(r, names)}</span>
         ),
       },
       {

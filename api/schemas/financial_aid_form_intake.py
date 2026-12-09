@@ -189,6 +189,30 @@ class GapSessionOut(BaseModel):
     campminder_amount: float | None = None
 
 
+# A session's CampMinder registration status, in words, for one a request still stands on that its camper (or a household
+# row's household) is no longer enrolled in. "other" is any status the words don't name (none, applied, incomplete, a
+# status read with no word), "not_registered" no registration at all: the season read has none for it.
+LeftStatus = Literal["waitlisted", "cancelled", "withdrawn", "dismissed", "other", "not_registered"]
+
+
+class LeftSessionOut(BaseModel):
+    """B3 (owner 2026-12-08): a session a live request still stands on, where the camper is no longer enrolled: "Liam
+    cancelled S3 (Mar 2) but its request is still open". `on` is the day its status last changed, camp time; None when
+    the season's read has no date (before 2027, or no registration)."""
+
+    session_cm_id: int
+    status: LeftStatus
+    on: str | None = None
+
+
+class FamilyAsksOut(BaseModel):
+    """B3: a Family Camp household row's campers' registration amounts (above $0) for one weekend they are enrolled in,
+    newest per camper: "both kids entered $1,200", "the kids entered different amounts ($1,200 and $800)"."""
+
+    session_cm_id: int
+    amounts: list[float]
+
+
 class FormIntakeRowOut(BaseModel):
     key: str  # "<household>:<person>"
     household_cm_id: int  # 0: CampMinder links the camper to no household
@@ -216,6 +240,9 @@ class FormIntakeRowOut(BaseModel):
     can_add: bool = False
     needs_look: bool = False
     look_reasons: list[LookReason] = Field(default_factory=list)
+    # B3 (2027 on in practice): left out of the JSON when empty, so a row serializes exactly as before.
+    left_sessions: list[LeftSessionOut] = Field(default_factory=list, exclude_if=lambda v: not v)
+    family_asks: list[FamilyAsksOut] = Field(default_factory=list, exclude_if=lambda v: not v)
 
 
 class FormIntakeCountsOut(BaseModel):

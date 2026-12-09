@@ -482,11 +482,12 @@ const REASON_WORDS: Readonly<Record<string, string>> = {
   r2: 'R2',
   r3: 'R3',
   // Form intake's Needs a look reasons (PR 3)
-  campminder_aid: 'CM aid on no request',
+  // B3 (owner 2026-12-08): plain words, as the page's What to do says them.
+  campminder_aid: 'CM aid with no request',
   enrolled_no_request: 'enrolled, no request',
   session_unclear: 'session unclear',
-  registration_ask_unreviewed: 'reg. ask to review',
-  registration_ask_changed: 'reg. ask changed',
+  registration_ask_unreviewed: 'new request from registration',
+  registration_ask_changed: 'registration amount changed',
   // The adult aid form's (adult aid form design §10)
   form_response_to_link: 'responses to link',
   form_response_deleted: 'response deleted in Google',

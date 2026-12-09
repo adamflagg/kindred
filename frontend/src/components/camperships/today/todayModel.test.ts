@@ -403,11 +403,12 @@ describe('reasonWords: staff text never shows a snake_case code', () => {
     expect(reasonWords('grants', reason(code))).toBe(words)
   })
   it.each([
-    ['campminder_aid', 'CM aid on no request'],
+    ['campminder_aid', 'CM aid with no request'],
     ['enrolled_no_request', 'Enrolled, no request'],
     ['session_unclear', 'Session unclear'],
-    ['registration_ask_unreviewed', 'Reg. ask to review'],
-    ['registration_ask_changed', 'Reg. ask changed'],
+    // B3 (owner 2026-12-08): plain words.
+    ['registration_ask_unreviewed', 'New request from registration'],
+    ['registration_ask_changed', 'Registration amount changed'],
   ])("words Form intake's Needs a look reason %s (the visual audit)", (code, words) => {
     expect(reasonWords('form_intake', reason(code))).toBe(words)
   })

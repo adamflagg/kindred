@@ -1,0 +1,493 @@
+/**
+ * Form intake B3 (owner 2026-12-08: "this is too much lingo. contemplate what ben actually needs to know to do his job
+ * for each type of scenario"; then "lgtm" on B3). On the aid form, Sessions and What to do, in the registrar's words.
+ * The six B3 rows are pinned to the mock's sentences; every other Needs a look reason has its own plain sentence.
+ * Fictional households only (tests/CLAUDE.md).
+ */
+import { describe, expect, it } from 'vitest'
+
+import type { FormIntakeRowOut, FormResponseOut, IntakeSessionOut } from './intakeTypes'
+import { became, intakeRow } from './intakeFixtures'
+import { sessionIndex } from './intakeModel'
+import {
+  JARGON,
+  REASON_TODO,
+  onFormLines,
+  responseTodo,
+  sessionLines,
+  todoParts,
+  todoText,
+} from './sessionsAndTodo'
+
+const S2 = 2000102
+const S3 = 2000103
+const S4 = 2000104
+const TASTE_1 = 2000105
+const QUEST = 2000106
+const TWR = 2000108
+const FC3 = 2000203
+const FC6 = 2000206
+
+const SESSIONS: IntakeSessionOut[] = [
+  { session_cm_id: S2, name: 'Session 2', session_type: 'main', program_key: 'summer' },
+  { session_cm_id: S3, name: 'Session 3', session_type: 'main', program_key: 'summer' },
+  { session_cm_id: S4, name: 'Session 4', session_type: 'main', program_key: 'summer' },
+  {
+    session_cm_id: TASTE_1,
+    name: 'Taste of Camp 1',
+    session_type: 'embedded',
+    program_key: 'summer',
+  },
+  {
+    session_cm_id: QUEST,
+    name: "River 'n' Ridge Quest",
+    session_type: 'quest',
+    program_key: 'summer',
+  },
+  { session_cm_id: TWR, name: 'Teen Winter Retreat', session_type: 'teen', program_key: 'summer' },
+  { session_cm_id: FC3, name: 'Family Camp 3', session_type: 'family', program_key: 'family_camp' },
+  { session_cm_id: FC6, name: 'Family Camp 6', session_type: 'family', program_key: 'family_camp' },
+]
+const names = sessionIndex(SESSIONS)
+const programs = { summer: 'At Camp', family_camp: 'Family Camp' }
+
+const ruleMade = (over: Parameters<typeof became>[0]) =>
+  became({
+    origin: 'registration_ask',
+    addition_id: 'add00000000001',
+    reviewed: false,
+    added_by: 'registration ask',
+    ...over,
+  })
+
+// -- the six B3 rows ---------------------------------------------------------------------------------------------
+
+const EMMA = intakeRow({
+  key: '1:11',
+  camper_name: 'Emma Garcia',
+  answers: [
+    { program_key: 'summer', option_text: 'Session 2', ask: 3000, named_session_cm_id: S2 },
+  ],
+  registration_ask: { amount: 290, on: null },
+  enrolled_session_cm_ids: [S2, TWR],
+  became: [
+    became({ request_id: 'r1', session_cm_id: S2, ask: 3000 }),
+    ruleMade({
+      request_id: 'r2',
+      session_cm_id: TWR,
+      ask: 290,
+      ask_changed: { amount: 600, changed_on: '2027-10-05', made_at: 290, reviewed: false },
+    }),
+  ],
+  needs_look: true,
+  look_reasons: ['registration_ask_unreviewed', 'registration_ask_changed'],
+})
+
+const MATEO = intakeRow({
+  key: '2:21',
+  camper_name: 'Mateo Chen',
+  answers: [],
+  registration_ask: { amount: 900, on: null },
+  enrolled_session_cm_ids: [QUEST],
+  became: [ruleMade({ request_id: 'r3', session_cm_id: QUEST, ask: 900 })],
+  needs_look: true,
+  look_reasons: ['registration_ask_unreviewed'],
+})
+
+const NOAH = intakeRow({
+  key: '1:12',
+  camper_name: 'Noah Garcia',
+  answers: [],
+  registration_ask: { amount: 1500, on: null },
+  enrolled_session_cm_ids: [TASTE_1, FC3],
+  why_not: 'registration_ask_ambiguous',
+  gap_sessions: [
+    { session_cm_id: TASTE_1, program_key: 'summer', campminder_amount: null },
+    { session_cm_id: FC3, program_key: 'family_camp', campminder_amount: null },
+  ],
+  can_add: true,
+  needs_look: true,
+  look_reasons: ['enrolled_no_request'],
+})
+
+const JOHNSON_FAMILY = intakeRow({
+  key: '3:0',
+  person_cm_id: 0,
+  camper_name: '',
+  household_label: 'The Johnson Family',
+  answers: [
+    {
+      program_key: 'family_camp',
+      option_text: 'Family Camp 3',
+      ask: 1000,
+      named_session_cm_id: FC3,
+    },
+  ],
+  enrolled_session_cm_ids: [FC3, FC6],
+  became: [
+    became({ request_id: 'r4', program_key: 'family_camp', session_cm_id: FC3, ask: 1000 }),
+    ruleMade({ request_id: 'r5', program_key: 'family_camp', session_cm_id: FC6, ask: 1200 }),
+  ],
+  family_asks: [{ session_cm_id: FC6, amounts: [1200, 1200] }],
+  needs_look: true,
+  look_reasons: ['registration_ask_unreviewed'],
+})
+
+const SAM_FAMILY = intakeRow({
+  key: '4:0',
+  person_cm_id: 0,
+  camper_name: '',
+  household_label: 'The Sam Family',
+  answers: [
+    {
+      program_key: 'family_camp',
+      option_text: 'Family Camp 3',
+      ask: 1000,
+      named_session_cm_id: FC3,
+    },
+  ],
+  enrolled_session_cm_ids: [FC3, FC6],
+  became: [became({ request_id: 'r6', program_key: 'family_camp', session_cm_id: FC3, ask: 1000 })],
+  why_not: 'registration_ask_ambiguous',
+  why_not_detail: 'family_asks_differ',
+  gap_sessions: [{ session_cm_id: FC6, program_key: 'family_camp', campminder_amount: null }],
+  family_asks: [{ session_cm_id: FC6, amounts: [1200, 800] }],
+  can_add: true,
+  needs_look: true,
+  look_reasons: ['enrolled_no_request'],
+})
+
+const LIAM = intakeRow({
+  key: '5:51',
+  camper_name: 'Liam Lee',
+  answers: [
+    { program_key: 'summer', option_text: 'Session 3', ask: 2000, named_session_cm_id: S3 },
+  ],
+  registration_ask: { amount: 1800, on: null },
+  enrolled_session_cm_ids: [S4],
+  became: [
+    became({ request_id: 'r7', session_cm_id: S3, ask: 2000, why: 'not_enrolled' }),
+    ruleMade({ request_id: 'r8', session_cm_id: S4, ask: 1800 }),
+  ],
+  left_sessions: [{ session_cm_id: S3, status: 'cancelled', on: '2027-03-02' }],
+  needs_look: true,
+  look_reasons: ['registration_ask_unreviewed'],
+})
+
+const line = (row: FormIntakeRowOut) =>
+  sessionLines(row, names).map(
+    (l) =>
+      `${l.mark} ${l.name} ${l.request}${l.amount === null ? '' : ` ${String(l.amount)}`}${l.note === null ? '' : ` (${l.note})`}`
+  )
+
+describe('On the aid form (B3)', () => {
+  it('says the session and amount without a program prefix, and "Not on the form"', () => {
+    expect(onFormLines(EMMA, names)).toEqual([{ text: 'Session 2 · $3,000', muted: false }])
+    expect(onFormLines(MATEO, names)).toEqual([{ text: 'Not on the form', muted: true }])
+    expect(onFormLines(JOHNSON_FAMILY, names)).toEqual([{ text: 'FC3 · $1,000', muted: false }])
+  })
+
+  it('a registration-only row says no aid form, and keeps the amount entered at registration', () => {
+    const riley = intakeRow({
+      key: '6:61',
+      filed: false,
+      registration_only: true,
+      registration_ask: { amount: 2500, on: '2027-11-12' },
+    })
+    expect(onFormLines(riley, names)).toEqual([
+      { text: 'No aid form', muted: true },
+      { text: '$2,500 entered at registration (Nov 12)', muted: true },
+    ])
+    expect(onFormLines(intakeRow({ key: '7:71', filed: false }), names)).toEqual([
+      { text: 'No aid form', muted: true },
+    ])
+  })
+
+  it("names an adult aid form's weekend in its cell form, as before", () => {
+    const adult = intakeRow({
+      key: '11:1',
+      answers: [
+        {
+          program_key: 'family_camp',
+          option_text: 'Family Camp 6 adults',
+          ask: 700,
+          named_session_cm_id: FC6,
+          form_source: 'google_form',
+        },
+      ],
+    })
+    expect(onFormLines(adult, names)).toEqual([{ text: 'Family Camp 6 · $700', muted: false }])
+  })
+
+  it('lists two answers on two lines', () => {
+    const two = {
+      ...EMMA,
+      answers: [
+        ...(EMMA.answers ?? []),
+        {
+          program_key: 'summer',
+          option_text: 'Teen Winter Retreat',
+          ask: 300,
+          named_session_cm_id: TWR,
+        },
+      ],
+    }
+    expect(onFormLines(two, names).map((l) => l.text)).toEqual([
+      'Session 2 · $3,000',
+      'Teen Winter Retreat · $300',
+    ])
+  })
+})
+
+describe('Sessions (B3)', () => {
+  it('draws the six rows as the mock does', () => {
+    expect(line(EMMA)).toEqual(['enrolled S2 request', 'enrolled TWR request 290'])
+    expect(line(MATEO)).toEqual(["enrolled River 'n' Ridge Quest request 900"])
+    expect(line(NOAH)).toEqual(['enrolled Taste 1 none', 'enrolled FC3 none'])
+    expect(line(JOHNSON_FAMILY)).toEqual(['enrolled FC3 request', 'enrolled FC6 request 1200'])
+    expect(line(SAM_FAMILY)).toEqual(['enrolled FC3 request', 'enrolled FC6 none'])
+    expect(line(LIAM)).toEqual(['left S3 request', 'enrolled S4 request 1800'])
+  })
+
+  it('shows a request status that is not active, and never says active', () => {
+    const pending = {
+      ...EMMA,
+      became: [became({ session_cm_id: S2, status: 'duplicate_pending' })],
+    }
+    expect(line(pending)[0]).toBe('enrolled S2 request (duplicate pending)')
+    const cancelled = { ...EMMA, became: [became({ session_cm_id: S2, status: 'cancelled' })] }
+    expect(line(cancelled)[0]).toBe('enrolled S2 request (cancelled)')
+    expect(line(EMMA).join(' ')).not.toMatch(/active/i)
+  })
+
+  it('a request whose session is unclear shows on each session it could be', () => {
+    const olivia = intakeRow({
+      key: '8:81',
+      enrolled_session_cm_ids: [S2, S3],
+      became: [
+        became({ session_cm_id: 0, status: 'session_unclear', candidate_session_cm_ids: [S2, S3] }),
+      ],
+    })
+    expect(line(olivia)).toEqual(['enrolled S2 unclear', 'enrolled S3 unclear'])
+  })
+
+  it('a withdrawn request is no request, and a waitlisted session with nothing on it is not listed', () => {
+    const moved = {
+      ...EMMA,
+      became: [became({ session_cm_id: S2, status: 'withdrawn', why: 'answer_edited' })],
+    }
+    expect(line(moved)[0]).toBe('enrolled S2 none')
+    expect(line(MATEO)).toHaveLength(1)
+  })
+
+  it("titles each line in whole words: the session's full name and where the camper stands", () => {
+    const [s3, s4] = sessionLines(LIAM, names)
+    expect(s3?.title).toBe(
+      'Session 3: cancelled in CampMinder (Mar 2). A request is still open on it.'
+    )
+    expect(s4?.title).toBe(
+      'Session 4: enrolled. A request, from the $1,800 entered at registration.'
+    )
+  })
+})
+
+describe("What to do (B3): the six rows, in the mock's words", () => {
+  it.each([
+    [
+      'Emma',
+      EMMA,
+      'New TWR request from the $290 entered at registration. The family has since changed that to $600 (Oct 5). Update the request if needed.',
+    ],
+    ['Mateo', MATEO, 'New request from the $900 entered at registration. Check it.'],
+    [
+      'Noah',
+      NOAH,
+      "The family entered $1,500 at registration, but Noah is in Taste 1 and FC3, so we can't tell which it's for. Add the request to the right one.",
+    ],
+    [
+      'Johnson',
+      JOHNSON_FAMILY,
+      'New FC6 request: both kids entered $1,200 at registration. Check it.',
+    ],
+    [
+      'Sam',
+      SAM_FAMILY,
+      'The kids entered different amounts for FC6 at registration ($1,200 and $800). Add one request with the right amount.',
+    ],
+    [
+      'Liam',
+      LIAM,
+      'Liam cancelled S3 (Mar 2) but its request is still open: cancel it. S4 has its own new request, from the $1,800 entered at registration.',
+    ],
+  ])('%s', (_who, row, words) => {
+    expect(todoText(row, names, programs)).toBe(words)
+  })
+
+  it('bolds the amounts staff act on, as the mock does', () => {
+    const bold = (row: FormIntakeRowOut) =>
+      todoParts(row, names, programs)
+        .filter((p) => typeof p !== 'string')
+        .map((p) => (typeof p === 'string' ? p : p.bold))
+    expect(bold(EMMA)).toEqual(['$600'])
+    expect(bold(NOAH)).toEqual(['$1,500'])
+    expect(bold(SAM_FAMILY)).toEqual(['$1,200', '$800'])
+  })
+})
+
+describe('What to do: every other reason in plain words', () => {
+  const look = (over: Partial<FormIntakeRowOut>) =>
+    intakeRow({ key: '9:91', camper_name: 'Riley Sam', needs_look: true, ...over })
+
+  it('a reviewed request whose amount changed since', () => {
+    const row = look({
+      enrolled_session_cm_ids: [TWR],
+      became: [
+        ruleMade({
+          session_cm_id: TWR,
+          ask: 290,
+          reviewed: true,
+          ask_changed: { amount: 600, changed_on: '2027-10-05', made_at: 290, reviewed: false },
+        }),
+      ],
+      look_reasons: ['registration_ask_changed'],
+    })
+    expect(todoText(row, names, programs)).toBe(
+      'The family changed the amount entered at registration to $600 (Oct 5). This request is $290: update it if needed.'
+    )
+  })
+
+  it('CampMinder aid with no request behind it', () => {
+    const row = look({
+      enrolled_session_cm_ids: [S4],
+      gap_sessions: [{ session_cm_id: S4, program_key: 'summer', campminder_amount: 500 }],
+      campminder_aid: [
+        { session_cm_id: S4, amount: 500, posted_on: '2027-03-09', on_request: false },
+      ],
+      why_not: 'enrolled_no_request',
+      look_reasons: ['campminder_aid', 'enrolled_no_request'],
+    })
+    expect(todoText(row, names, programs)).toBe(
+      'CampMinder shows $500 of aid on S4 with no request behind it. Add a request for S4 so it counts.'
+    )
+  })
+
+  it('CampMinder aid on a session the dashboard cannot tell', () => {
+    const row = look({
+      campminder_aid: [{ session_cm_id: 0, amount: 500, posted_on: null, on_request: false }],
+      look_reasons: ['campminder_aid'],
+    })
+    expect(todoText(row, names, programs)).toBe(
+      'CampMinder shows $500 of aid with no request behind it, on no session we can tell. Add a request for the right session so it counts.'
+    )
+  })
+
+  it('an enrolled session the form does not list', () => {
+    const row = look({
+      enrolled_session_cm_ids: [S4],
+      gap_sessions: [{ session_cm_id: S4, program_key: 'summer', campminder_amount: null }],
+      why_not: 'enrolled_no_request',
+      look_reasons: ['enrolled_no_request'],
+    })
+    expect(todoText(row, names, programs)).toBe(
+      "Riley is in S4, but the aid form doesn't list it. Add a request if the family wants aid for it."
+    )
+    const asked = { ...row, registration_ask: { amount: 700, on: null } }
+    expect(todoText(asked, names, programs)).toBe(
+      "Riley is in S4, but the aid form doesn't list it. The family entered $700 at registration. Add a request if the family wants aid for it."
+    )
+  })
+
+  it('an amount entered before the camper signed up, or at no registration of the session', () => {
+    const row = look({
+      registration_ask: { amount: 700, on: null },
+      enrolled_session_cm_ids: [S4],
+      gap_sessions: [{ session_cm_id: S4, program_key: 'summer', campminder_amount: null }],
+      why_not: 'registration_ask_unattributed',
+      why_not_detail: 'ask_predates_registration',
+      look_reasons: ['enrolled_no_request'],
+    })
+    expect(todoText(row, names, programs)).toBe(
+      'The family entered $700 at registration before Riley signed up for S4, so it was for another session. Add a request if they want aid for S4 too.'
+    )
+    expect(todoText({ ...row, why_not_detail: null }, names, programs)).toBe(
+      "The family entered $700 at registration, but not when Riley signed up for S4, so we can't tell it's for S4. Add a request if it is."
+    )
+  })
+
+  it('a request whose session is unclear', () => {
+    const row = look({
+      enrolled_session_cm_ids: [S2, S3],
+      became: [
+        became({ session_cm_id: 0, status: 'session_unclear', candidate_session_cm_ids: [S2, S3] }),
+      ],
+      look_reasons: ['session_unclear'],
+    })
+    expect(todoText(row, names, programs)).toBe(
+      "The aid form doesn't say which session, and Riley is in S2 and S3. Pick the right one with Settle Session… on the household page."
+    )
+  })
+
+  it('the adult aid form: sent again, deleted in Google, unlinked, and a weekend choice that matches none', () => {
+    const changed = look({ look_reasons: ['form_changed_after_decision'] })
+    expect(todoText(changed, names, programs)).toBe(
+      'The family sent the adult aid form again after the decision, with different answers. The request still uses the first one. Compare them, update the request if needed, then Mark Reviewed.'
+    )
+    expect(todoText(look({ look_reasons: ['form_response_deleted'] }), names, programs)).toBe(
+      'The adult aid form this request was decided on was deleted in Google. The request still uses it. Check with the family, then Mark Reviewed.'
+    )
+    expect(todoText(look({ look_reasons: ['form_response_unlinked'] }), names, programs)).toBe(
+      'The adult aid form this request was decided on is no longer linked to Riley: it was ignored, or linked to someone else. The request still uses it. Check it, then Mark Reviewed.'
+    )
+    expect(todoText(look({ look_reasons: ['form_choice_unclear'] }), names, programs)).toBe(
+      "The adult aid form's weekend choice doesn't match one weekend. Find out which weekend they mean, then add the request for it."
+    )
+  })
+
+  it('a row with nothing to do says nothing', () => {
+    expect(todoParts(intakeRow({ key: '10:1' }), names, programs)).toEqual([])
+  })
+
+  it('a closed season says nothing', () => {
+    expect(todoParts(LIAM, names, programs, true)).toEqual([])
+  })
+
+  it('has a sentence for every Needs a look reason, and none uses the old lingo', () => {
+    for (const [reason, words] of Object.entries(REASON_TODO)) {
+      expect(words, reason).not.toBe('')
+      for (const jargon of JARGON) expect(words.toLowerCase(), reason).not.toContain(jargon)
+    }
+    for (const row of [EMMA, MATEO, NOAH, JOHNSON_FAMILY, SAM_FAMILY, LIAM]) {
+      const text = todoText(row, names, programs).toLowerCase()
+      for (const jargon of JARGON) expect(text).not.toContain(jargon)
+    }
+  })
+})
+
+describe('What to do for an adult aid form response no person holds', () => {
+  const response = (over: Partial<FormResponseOut>): FormResponseOut => ({
+    id: 'x',
+    response_id: 'resp1',
+    match_status: 'unmatched',
+    form_status: 'live',
+    candidates: [],
+    ...over,
+  })
+
+  it('says to Link or Ignore, in words', () => {
+    expect(responseTodo(response({ match_status: 'not_registered' }), names)).toBe(
+      'No one registered matches this adult aid form yet. The dashboard checks every hour: Link it if you know who it is, or Ignore it.'
+    )
+    expect(
+      responseTodo(
+        response({
+          match_status: 'suggested',
+          candidates: [{ person_cm_id: 1, household_cm_id: 2, camper_name: 'Dana Lee' }],
+        }),
+        names
+      )
+    ).toBe(
+      'This adult aid form may be from Dana Lee. Check the evidence, then Link it to the right person or Ignore it.'
+    )
+    expect(responseTodo(response({ match_status: 'ignored' }), names)).toBe('')
+  })
+})

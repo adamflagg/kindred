@@ -56,6 +56,7 @@ from api.schemas.financial_aid_form_intake import (
     BecameStatus,
     BecameWhy,
     CampMinderAidOut,
+    FamilyAsksOut,
     FormAnswerOut,
     FormCandidateOut,
     FormChangeCause,
@@ -70,6 +71,8 @@ from api.schemas.financial_aid_form_intake import (
     GapSessionOut,
     GoogleFormStatusOut,
     IntakeSessionOut,
+    LeftSessionOut,
+    LeftStatus,
     LookReason,
     RegistrationAskOut,
     SupersededOut,
@@ -133,6 +136,7 @@ from api.services.financial_aid_registration_ask import (
     RegistrationAskResult,
     ask_changes,
     filed_programs,
+    parse_instant,
     registration_ask_additions,
 )
 from api.services.financial_aid_session_resolver import FAMILY_ADULT, session_named_by
@@ -221,6 +225,10 @@ class _Season:
     # The adult aid Google Form's responses and its last pull (PR 2; empty / None before 2027).
     form_responses: list[FormResponseRow] = field(default_factory=list)
     google_form: Mapping[str, str] | None = None
+    # The registration-ask rule's own reads (2027 on; empty before): every registration, any status, with its dates, and
+    # the dated camper asks. B3's left sessions and a Family Camp row's campers' amounts read them.
+    dated: list[AttendeeDates] = field(default_factory=list)
+    history: list[AskHistoryRow] = field(default_factory=list)
 
 
 def _session_key(sessions: Mapping[int, SessionRow]) -> Callable[[int], tuple[str, int]]:
@@ -299,6 +307,10 @@ class _Explainer:
         for found in season.no_request:
             self.aid_by_subject[self.d170_subject(found)].append(found)
         self.ask_facts: tuple[AskFact, ...] = (*season.asked.ambiguous, *season.asked.unattributed)
+        self.dated_by_session: dict[int, list[AttendeeDates]] = defaultdict(list)
+        for d in season.dated:
+            self.dated_by_session[d.session_cm_id].append(d)
+        self.latest_ask = _latest_asks(season.history)
 
     # -- who a row is for ----------------------------------------------------------------------------------------------
 
@@ -787,7 +799,92 @@ class _Explainer:
             can_add=household > 0 and bool(gaps),
             needs_look=bool(reasons),
             look_reasons=reasons,
+            left_sessions=self.left_sessions(subject, became, enrolled),
+            family_asks=self.family_asks(subject, enrolled, became) if not person else [],
         )
+
+    # -- B3 (owner 2026-12-08): what Sessions and What to do read ------------------------------------------------------
+
+    def left_sessions(
+        self, subject: Subject, became: Sequence[BecameOut], enrolled: Sequence[int]
+    ) -> list[LeftSessionOut]:
+        """The sessions a live request still stands on that the row is no longer enrolled in, with the registration's
+        status and the day it changed: something staff must do (cancel or move the request). A waitlisted or cancelled
+        registration with nothing on it is not listed."""
+        standing = {
+            b.session_cm_id
+            for b in became
+            if b.status in _STANDING and b.session_cm_id > 0 and b.session_cm_id not in enrolled
+        }
+        return [self._left(subject, sid) for sid in sorted(standing, key=self.key)]
+
+    def _left(self, subject: Subject, sid: int) -> LeftSessionOut:
+        household, person = subject
+        mine = [
+            d
+            for d in self.dated_by_session.get(sid, [])
+            if (d.person_cm_id == person if person else d.household_cm_id == household)
+        ]
+        if mine:
+            # The registration whose status changed last: what CampMinder says now.
+            last = max(mine, key=lambda d: (parse_instant(d.enrollment_date) is not None, d.enrollment_date))
+            at = parse_instant(last.enrollment_date)
+            return LeftSessionOut(
+                session_cm_id=sid,
+                status=_LEFT_WORDS.get(last.status_id, "other"),
+                on=at.astimezone(CAMP_TZ).date().isoformat() if at is not None else None,
+            )
+        # Before 2027 the season reads only registered statuses, with no dates.
+        registered = [
+            a.status_id
+            for a in self.s.attendees
+            if a.session_cm_id == sid and (a.person_cm_id == person if person else a.household_cm_id == household)
+        ]
+        status: LeftStatus = "waitlisted" if _WAITLISTED in registered else "other" if registered else "not_registered"
+        return LeftSessionOut(session_cm_id=sid, status=status)
+
+    def family_asks(
+        self, subject: Subject, enrolled: Sequence[int], became: Sequence[BecameOut]
+    ) -> list[FamilyAsksOut]:
+        """A Family Camp household row's campers' newest registration amounts above $0, per weekend they are enrolled
+        in that the registration-ask rule spoke about (it made the family's request there, or could not): the words
+        "both kids entered" and "the kids entered different amounts" read them."""
+        household = subject[0]
+        spoken = {f.session_cm_id for f in self.ask_facts if (f.household_cm_id, f.person_cm_id) == subject}
+        spoken |= {b.session_cm_id for b in became if b.origin == "registration_ask"}
+        out: list[FamilyAsksOut] = []
+        for sid in (s for s in enrolled if s in spoken):
+            campers = sorted(
+                {
+                    d.person_cm_id
+                    for d in self.dated_by_session.get(sid, [])
+                    if d.household_cm_id == household and d.status_id == _ENROLLED and d.person_cm_id > 0
+                }
+            )
+            amounts = [self.latest_ask[p] for p in campers if self.latest_ask.get(p, 0.0) > 0]
+            if amounts:
+                out.append(FamilyAsksOut(session_cm_id=sid, amounts=amounts))
+        return out
+
+
+# B3: a live request that still stands on its session (a withdrawn, duplicate or cancelled one stands on nothing).
+_STANDING: Final = frozenset({"active", "duplicate_pending"})
+_WAITLISTED: Final = 8
+# attendees.status_id -> the words a left session reads; any other status is "other".
+_LEFT_WORDS: Final[dict[int, LeftStatus]] = {8: "waitlisted", 32: "cancelled", 256: "withdrawn", 64: "dismissed"}
+
+
+def _latest_asks(history: Iterable[AskHistoryRow]) -> dict[int, float]:
+    """Each camper's newest registration ask ($0 included), as the rule orders them: by CampMinder's time, then arrival."""
+    newest: dict[int, tuple[tuple[Any, ...], float]] = {}
+    for row in history:
+        at = parse_instant(row.source_changed_at)
+        if row.person_cm_id <= 0 or at is None:
+            continue
+        rank = (at, row.created, row.observed_at)
+        if row.person_cm_id not in newest or rank > newest[row.person_cm_id][0]:
+            newest[row.person_cm_id] = (rank, float(row.amount))
+    return {person: amount for person, (_, amount) in newest.items()}
 
 
 def _counts(
@@ -1116,6 +1213,8 @@ class FormIntakeService:
         d170 = D170Reads(requests, additions, list(links), family_camp_sessions(sessions), attendees)
         asked = RegistrationAskResult()
         changes: dict[str, AskChange] = {}
+        dated_rows: list[AttendeeDates] = []
+        history_rows: list[AskHistoryRow] = []
         if year >= REGISTRATION_ASK_RULE_FIRST_SEASON:
             history, dated = await asyncio.gather(
                 store.fetch_registration_ask_history(year), store.fetch_attendee_dates(year)
@@ -1130,6 +1229,7 @@ class FormIntakeService:
                 requests=requests,
             )
             changes = ask_changes(additions, history, dated)
+            dated_rows, history_rows = list(dated), list(history)
         return _Season(
             year=year,
             fa_rows=fa_rows,
@@ -1149,6 +1249,8 @@ class FormIntakeService:
             ask_changes=changes,
             form_responses=responses,
             google_form=google_form,
+            dated=dated_rows,
+            history=history_rows,
         )
 
     async def _named(self, year: int, rows: list[FormIntakeRowOut]) -> list[FormIntakeRowOut]:

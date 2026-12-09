@@ -29,13 +29,8 @@ import {
   addProblem,
   addedStatus,
   amberAid,
-  askedParts,
   askedTitle,
-  askedWords,
-  becameAside,
   becameSession,
-  becameStatus,
-  becameTitle,
   INTAKE_WORDS,
   enrolledWords,
   footerWords,
@@ -81,10 +76,6 @@ describe('segments (owner Q3-A: the server decides Needs a look)', () => {
     expect(defaultSegment(false)).toBe('look')
   })
 
-  it('words a closed request Closed, in stone', () => {
-    expect(becameStatus('closed')).toEqual({ words: 'Closed', tone: 'stone' })
-  })
-
   it('puts a row in Needs a look only when the server says so', () => {
     expect(inSegment(RILEY, 'look')).toBe(true)
     // Registration only, no CampMinder aid: not a look row (Q3-A), but in Registration ask only.
@@ -102,27 +93,10 @@ describe('segments (owner Q3-A: the server decides Needs a look)', () => {
 })
 
 describe('cells', () => {
-  it('says what the form asked, in program words and the short session form', () => {
-    expect(askedWords(EMMA, names, programs)).toBe(
-      'At Camp: Teen Leadership Institute · $4,000 · reg. ask $290'
-    )
-    expect(askedWords(OLIVIA, names, programs)).toBe('At Camp: Session 2 or Taste 2 · $3,500')
-    expect(askedWords(RILEY, names, programs)).toBe('Registration ask only · $2,500 (Nov 12)')
-    expect(askedWords(MATEO, names, programs)).toBe('Registration ask only · $300')
-  })
-
   it('lists the enrolled sessions in the tiny form, and says none', () => {
     expect(enrolledWords(EMMA, names).text).toBe('TLI · TWR')
     expect(enrolledWords(EMMA, names).title).toBe('Teen Leadership Institute · Teen Winter Retreat')
     expect(enrolledWords({ ...EMMA, enrolled_session_cm_ids: [] }, names).text).toBe('none')
-  })
-
-  it('maps each status to its pill words and tone', () => {
-    expect(becameStatus('active')).toEqual({ words: 'Active', tone: 'ok' })
-    expect(becameStatus('session_unclear')).toEqual({ words: 'Session unclear', tone: 'amber' })
-    expect(becameStatus('duplicate_pending')).toEqual({ words: 'Duplicate pending', tone: 'red' })
-    expect(becameStatus('withdrawn')).toEqual({ words: 'Withdrawn', tone: 'stone' })
-    expect(becameStatus('cancelled')).toEqual({ words: 'Cancelled', tone: 'stone' })
   })
 
   it('says why a row made no request, short in the cell and whole in the title', () => {
@@ -354,18 +328,6 @@ describe('Remove… (the household card)', () => {
 })
 
 describe('the visual audit (2026-10-15)', () => {
-  it("names an answer by its session's program family, as the Requests grid does (Teen Programs, Quests)", () => {
-    const withFamily = sessionIndex(
-      SESSIONS.map((s) => ({ ...s, program_family: s.session_cm_id === TLI ? 'teen' : 'summer' }))
-    )
-    const words = { summer: 'At Camp', teen: 'Teen Programs', quest: 'Quests' }
-    expect(askedWords(EMMA, withFamily, words)).toMatch(
-      /^Teen Programs: Teen Leadership Institute · \$4,000/
-    )
-    // An answer that names no session keeps its program's word.
-    expect(askedWords(OLIVIA, withFamily, words)).toBe('At Camp: Session 2 or Taste 2 · $3,500')
-  })
-
   it('words a form request whose camper is enrolled in nothing it could be: no empty session, no broken title', () => {
     const notEnrolled = became({
       session_cm_id: 0,
@@ -374,14 +336,6 @@ describe('the visual audit (2026-10-15)', () => {
       why: 'not_enrolled',
     })
     expect(becameSession(notEnrolled, names)).toBe('')
-    expect(becameAside(notEnrolled)).toBe('not enrolled')
-    expect(becameTitle(notEnrolled, names)).toBe(
-      'Session unclear: the camper is enrolled in no session the answer could be (status 2). It settles once they enroll.'
-    )
-    // A request that lost its enrollment still reads "no longer enrolled".
-    expect(becameAside(became({ status: 'active', why: 'not_enrolled' }))).toBe(
-      'no longer enrolled'
-    )
   })
 
   it('names who added a request from their email and the day at camp', () => {
@@ -484,7 +438,6 @@ describe('registration ask only, per kind of program (IN-BUCKETS)', () => {
   it('keeps a filed answer in Form asked beside a registration ask only for another kind', () => {
     // Emma answered the form for one kind; her ask is registration ask only for another. The cell still shows her answer.
     const both = { ...EMMA, registration_only: true, registration_only_programs: ['bmitzvah'] }
-    expect(askedWords(both, names, words)).toBe(askedWords(EMMA, names, words))
     expect(askedTitle(both, names, words)).toBe(askedTitle(EMMA, names, words))
   })
 
@@ -562,42 +515,21 @@ describe('Form asked for the adult aid form (adult aid form mock v2, K1 a and ca
     ],
   }
 
-  it('drops the program prefix (the chip names the form), the weekend in its short form, and marks the source', () => {
-    expect(askedParts(grace, adultNames, words)).toEqual({
-      main: 'Family Camp 4 · $700',
-      reg: null,
-      muted: false,
-      source: 'google_form',
-    })
-  })
-
   it("keeps the prefix in the title, and says it is the adult aid form's", () => {
     expect(askedTitle(grace, adultNames, words)).toBe(
       'Family Camp: Family Camp 4: Labor Day Weekend · $700 · the adult aid form (the Google form)'
     )
-  })
-
-  it('a CampMinder row is unmarked, as it always was', () => {
-    expect(askedParts(OLIVIA, names, programs).source).toBe('campminder')
   })
 })
 
 describe('a rule-made request whose family changed its ask (OD-19 ruling 3)', () => {
   const change = { amount: 600, changed_on: '2027-10-05', made_at: 290, reviewed: false }
 
-  it('says the new ask, the day, and what the request was made at', () => {
+  // B3 (owner 2026-12-08): plain words, as the household card says it.
+  it('says the new amount, the day, and what the request is', () => {
     expect(askChangedWords(change)).toBe(
-      "Family's ask is now $600 (changed Oct 5); this request was made at $290"
+      'The family changed the amount entered at registration to $600 (Oct 5). This request is $290.'
     )
-  })
-
-  it("says the family's new ask beside the request until it is reviewed, the whole sentence in its title", () => {
-    const rule = { ...AVA.became![1]!, reviewed: true, ask_changed: change }
-    expect(becameAside(rule)).toBe('ask now $600')
-    expect(becameTitle(rule, sessionIndex([]))).toContain(
-      "Family's ask is now $600 (changed Oct 5); this request was made at $290"
-    )
-    expect(becameAside({ ...rule, ask_changed: { ...change, reviewed: true } })).toBeNull()
   })
 
   it('offers Mark Reviewed again on a reviewed request whose ask changed since', () => {

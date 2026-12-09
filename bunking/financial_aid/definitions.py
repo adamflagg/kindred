@@ -848,23 +848,23 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
     # Requests › Form intake (PR 3, spec 71 §2.4; the approved mock's four notes). Intake is the clean spec's §9.1.
     Definition(
         key="intake_form_asked",
-        term="Form asked",
+        term="On the aid form",
         text=(
-            "Form asked: the aid form's program answers, or the registration form's \"financial assistance\" ask "
-            'when no aid form was filed. "reg. ask" is that ask beside a filed form. "adult aid form" marks the '
-            "Google form adults fill in for Family Camp and Adult Weekends; it prices that adult's own request."
+            'On the aid form: the session and amount the family\'s aid form asks for this camper. "Not on the form": '
+            'the family filed the form, but it doesn\'t list this camper. "adult aid form" marks the Google form '
+            "adults fill in for Family Camp and Adult Weekends; it prices that adult's own request."
         ),
         spec="§9.1",
         rulings=("D20",),
     ),
     Definition(
         key="intake_became",
-        term="Became",
+        term="Sessions",
         text=(
-            'Became: each request the dashboard made for this camper or adult. "added": staff made it with Add a '
-            'Request…. "reg. ask": the dashboard made it from a registration ask typed within a day of that '
-            "enrollment, when no other summer, B*Mitzvah or Family Camp registration it is enrolled in could share "
-            "the ask."
+            "Sessions: each session the camper or adult is in, marked ✓ enrolled, WL waitlisted or ✕ cancelled, and "
+            'whether it has a request. An amount after "request" was entered at registration: the dashboard made '
+            "that request from it, because the family's aid form doesn't list the session. A waitlisted or "
+            "cancelled session shows only when a request is still open on it."
         ),
         spec="§9.1",
         rulings=("D20",),
@@ -873,7 +873,7 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
         key="intake_campminder_aid",
         term="CampMinder aid",
         text=(
-            "CampMinder aid: camp aid CampMinder posted on this family and session. Amber: no request holds it, so it "
+            "CampMinder aid: aid CampMinder shows on this family and session. Amber: no request is behind it, so it "
             'is shown, never counted (Season\'s "CampMinder aid on no request").'
         ),
         spec="§9.1",
@@ -883,10 +883,10 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
         key="intake_needs_a_look",
         term="Needs a look",
         text=(
-            "Needs a look: CampMinder aid on no request, an enrollment no request holds, a session that is unclear, "
-            "a request made from a registration ask that no one has reviewed yet or whose family has changed the "
-            "ask since, or an adult aid form response "
-            "deleted in Google or no longer linked, or sent again after a decision (flagged, not applied)."
+            "Needs a look: rows with something to do, said in What to do. CampMinder aid with no request behind it, "
+            "a session with no request, a request whose session is unclear, a new request made from the amount "
+            "entered at registration or one the family has changed since, or an adult aid form deleted in Google, "
+            "unlinked, or sent again after a decision."
         ),
         spec="§9.1",
         rulings=("D170",),

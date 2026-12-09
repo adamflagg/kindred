@@ -266,8 +266,8 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
         label: 'Mark Reviewed',
         title:
           askNow !== null && !askNow.reviewed
-            ? `${askChangedWords(askNow)}. Nothing changes the request: Mark Reviewed once you have decided, and it leaves Needs a look until the next change`
-            : 'The request from the registration ask is right: it leaves Needs a look',
+            ? `${askChangedWords(askNow)} Nothing changes the request on its own: update it if needed, then Mark Reviewed. It leaves Needs a look until the amount changes again`
+            : 'The request made from the amount entered at registration is right: it leaves Needs a look',
         disabled: review.isPending,
         onClick: () => {
           setEditing(null)
@@ -276,7 +276,9 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
             .then(() => {
               keep(r.key)
               setStatus(
-                ok(`✓ Marked reviewed: ${camperLabel(r)}'s request from a registration ask`)
+                ok(
+                  `✓ Marked reviewed: ${camperLabel(r)}'s request from the amount entered at registration`
+                )
               )
             })
             .catch((caught: unknown) =>

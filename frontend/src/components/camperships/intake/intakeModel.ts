@@ -6,7 +6,7 @@ import type { PillTone } from '../kit/kitStyles'
 import { aidHref, type AidView } from '../kit/asOf'
 import { formatCampDateTime, formatShortDate } from '../kit/dates'
 import { formatMoney } from '../kit/money'
-import { aidCellShortName, aidSessionName, aidTinyName } from '../kit/sessionShort'
+import { aidSessionName, aidTinyName } from '../kit/sessionShort'
 import type { FormSource, RequestOrigin } from '../kit/words'
 import { whoWords } from '../household/historyWords'
 import { programLabel } from '../requests/programLabel'
@@ -193,71 +193,6 @@ export function answerProgram(
 /** An answer's form: CampMinder's own, unless the read marks it the adult aid form (PR 2's `form_source`). */
 export const answerSource = (a: FormAnswerOut): FormSource => a.form_source ?? 'campminder'
 
-/**
- * An adult aid form answer's weekend in the cell (mock v2, callout 2): the short form with no subtitle ("Family Camp
- * 4"), and no program prefix, since the chip before it names the form.
- */
-function adultFormWhat(a: FormAnswerOut, names: SessionIndex): string {
-  const s = names.get(a.named_session_cm_id ?? 0)
-  return s === undefined ? a.option_text : aidCellShortName(s.name, s.session_type)
-}
-
-/**
- * Form asked, in two parts: what the form (or registration form) asked, and a registration ask beside a filed form.
- * `source` is the adult aid form when an answer came from it: the cell draws its mark before the words (K1 a).
- */
-export function askedParts(
-  row: FormIntakeRowOut,
-  names: SessionIndex,
-  programs: Readonly<Record<string, string>>
-): { main: string; reg: string | null; muted: boolean; source: FormSource } {
-  const reg = row.registration_ask ?? null
-  const answers = row.answers ?? []
-  const source: FormSource = answers.some((a) => answerSource(a) === 'google_form')
-    ? 'google_form'
-    : 'campminder'
-  // A row that answered the form for one kind keeps its answers here, the ask beside them (IN-BUCKETS: the ask is
-  // registration ask only for another kind). A registration-only row never has answers before 2027.
-  if (row.registration_only && reg !== null && answers.length === 0)
-    return {
-      main: `Registration ask only · ${formatMoney(reg.amount)}${regDate(reg)}`,
-      reg: null,
-      muted: false,
-      source,
-    }
-  if (answers.length === 0)
-    return {
-      main: row.filed ? 'not on the form' : 'no aid form, no registration ask',
-      reg: reg === null ? null : `reg. ask ${formatMoney(reg.amount)}`,
-      muted: true,
-      source,
-    }
-  const main = answers
-    .map((a) => {
-      if (answerSource(a) === 'google_form')
-        return `${adultFormWhat(a, names)} · ${formatMoney(a.ask)}`
-      const named = a.named_session_cm_id ?? 0
-      const what = named > 0 ? shortName(named, names) : a.option_text
-      return `${answerProgram(a, names, programs)}: ${what} · ${formatMoney(a.ask)}`
-    })
-    .join('; ')
-  return {
-    main,
-    reg: reg === null ? null : `reg. ask ${formatMoney(reg.amount)}`,
-    muted: false,
-    source,
-  }
-}
-
-export function askedWords(
-  row: FormIntakeRowOut,
-  names: SessionIndex,
-  programs: Readonly<Record<string, string>>
-): string {
-  const { main, reg } = askedParts(row, names, programs)
-  return reg === null ? main : `${main} · ${reg}`
-}
-
 /** The cell's title: whole sentences. */
 export function askedTitle(
   row: FormIntakeRowOut,
@@ -310,48 +245,13 @@ const STATUS: Readonly<Record<BecameStatus, { words: string; tone: PillTone }>> 
   // CLOSED-SEASONS-DONE (CSD-1): still waiting when its season closed; finished and quiet, as the grid draws it.
   closed: { words: 'Closed', tone: 'stone' },
 }
-export const becameStatus = (status: BecameStatus) => STATUS[status]
-
-/** A request's session in the Became cell: tiny, or its candidates while unclear. */
+/** A request's session in the opened row's Requests line: tiny, or its candidates while unclear. */
 export function becameSession(b: BecameOut, names: SessionIndex): string {
   const candidates = b.candidate_session_cm_ids ?? []
   if (b.session_cm_id === 0 && candidates.length > 0)
     return candidates.map((id) => tinyName(id, names)).join(' or ')
   // No candidates: the camper is enrolled in nothing the answer could be; the aside says so ("not enrolled").
   return b.session_cm_id === 0 ? '' : tinyName(b.session_cm_id, names)
-}
-
-/** The muted words after a withdrawn request's session ("no longer enrolled"). */
-export function becameAside(b: BecameOut): string | null {
-  if (b.why === 'not_enrolled')
-    return b.status === 'session_unclear' && b.session_cm_id === 0
-      ? 'not enrolled'
-      : 'no longer enrolled'
-  if (b.why === 'answer_edited') return 'answer changed'
-  if (b.why === 'removed') return 'removed'
-  // OD-19 ruling 3: the family's ask changed since the request was frozen, until staff Mark Reviewed it.
-  if (b.ask_changed && !b.ask_changed.reviewed)
-    return `ask now ${formatMoney(b.ask_changed.amount)}`
-  return null
-}
-
-/** The pill's title: the whole sentence. */
-export function becameTitle(b: BecameOut, names: SessionIndex): string {
-  const candidates = b.candidate_session_cm_ids ?? []
-  if (b.status === 'session_unclear' && candidates.length === 0)
-    return 'Session unclear: the camper is enrolled in no session the answer could be (status 2). It settles once they enroll.'
-  if (b.status === 'session_unclear')
-    return `Session unclear: enrolled in ${candidates.map((id) => fullName(id, names)).join(' and ')}, and the answer could be either. Settle Session… on the household.`
-  const full = b.session_cm_id === 0 ? 'session unclear' : fullName(b.session_cm_id, names)
-  if (b.why === 'not_enrolled')
-    return `Withdrawn: no longer enrolled in ${full}. Its decisions are kept.`
-  if (b.why === 'answer_edited')
-    return `Withdrawn: the family changed the form's answer from ${full}. Its decisions are kept.`
-  if (b.why === 'removed') return 'Withdrawn: removed by staff. Its decisions are kept.'
-  if (b.status === 'duplicate_pending')
-    return `Duplicate pending: another request asks for ${full} too. Keep one on the household.`
-  const changed = b.ask_changed ? ` ${askChangedWords(b.ask_changed)}.` : ''
-  return `${STATUS[b.status].words} · ${full}${changed}`
 }
 
 /** Why a row has no request (or none for a session it is enrolled in): short for the cell, whole for its title. */
@@ -547,13 +447,16 @@ export const unreviewed = (row: FormIntakeRowOut): BecameOut | undefined =>
       b.status !== 'cancelled'
   )
 
-/** OD-19 ruling 3, verbatim: the family's ask now, the day it changed, and what the request was made at. */
+/**
+ * OD-19 ruling 3, in B3's plain words (owner 2026-12-08): the amount the family entered now, the day it changed, and
+ * what the request is. The household card's note and Mark Reviewed's title.
+ */
 export function askChangedWords(change: {
   readonly amount: number
   readonly changed_on: string
   readonly made_at: number
 }): string {
-  return `Family's ask is now ${formatMoney(change.amount)} (changed ${campDayOf(change.changed_on)}); this request was made at ${formatMoney(change.made_at)}`
+  return `The family changed the amount entered at registration to ${formatMoney(change.amount)} (${campDayOf(change.changed_on)}). This request is ${formatMoney(change.made_at)}.`
 }
 
 // ── Remove… (the household card) ───────────────────────────────────────────────────────────────

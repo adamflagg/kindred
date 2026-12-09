@@ -813,7 +813,7 @@ describe('a C1 round on the decision panel', () => {
         })
       )
       expect(screen.getByTestId('ask-changed')).toHaveTextContent(
-        "Family's ask is now $600 (changed Oct 5); this request was made at $290"
+        'The family changed the amount entered at registration to $600 (Oct 5). This request is $290.'
       )
     })
 

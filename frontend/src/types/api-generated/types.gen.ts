@@ -5112,6 +5112,23 @@ export type FaRequested = {
 }
 
 /**
+ * FamilyAsksOut
+ *
+ * B3: a Family Camp household row's campers' registration amounts (above $0) for one weekend they are enrolled in,
+ * newest per camper: "both kids entered $1,200", "the kids entered different amounts ($1,200 and $800)".
+ */
+export type FamilyAsksOut = {
+  /**
+   * Session Cm Id
+   */
+  session_cm_id: number
+  /**
+   * Amounts
+   */
+  amounts: Array<number>
+}
+
+/**
  * FamilyRate
  *
  * Per-person family-camp rates for one session this season: everyone but infants pays the standard rate
@@ -5704,6 +5721,14 @@ export type FormIntakeRowOut = {
     | 'form_choice_unclear'
     | 'form_pull_refused'
   >
+  /**
+   * Left Sessions
+   */
+  left_sessions?: Array<LeftSessionOut>
+  /**
+   * Family Asks
+   */
+  family_asks?: Array<FamilyAsksOut>
 }
 
 /**
@@ -10088,6 +10113,28 @@ export type LedgerTicksOut = {
    * Skipped
    */
   skipped?: string
+}
+
+/**
+ * LeftSessionOut
+ *
+ * B3 (owner 2026-12-08): a session a live request still stands on, where the camper is no longer enrolled: "Liam
+ * cancelled S3 (Mar 2) but its request is still open". `on` is the day its status last changed, camp time; None when
+ * the season's read has no date (before 2027, or no registration).
+ */
+export type LeftSessionOut = {
+  /**
+   * Session Cm Id
+   */
+  session_cm_id: number
+  /**
+   * Status
+   */
+  status: 'waitlisted' | 'cancelled' | 'withdrawn' | 'dismissed' | 'other' | 'not_registered'
+  /**
+   * On
+   */
+  on?: string | null
 }
 
 /**
