@@ -86,7 +86,8 @@ def test_an_all_zero_headcount_is_missing_not_free() -> None:
     # (Review Focus) A household of nobody is a data problem, never a $0 cost.
     cost = resolve_cost(_family(headcount={"standard": 0, "infants": 0}), fictional_rules())
     assert cost.amount is None
-    assert cost.missing == "the family-camp number of people is missing"  # staff read "number of people" (owner)
+    # Owner 12-08 (PA-3322-5): the cause in staff's words, as family_cost_missing says it.
+    assert cost.missing == "enter the family-camp number of people"
 
 
 def test_family_camp_with_no_rate_for_the_session_is_unknown() -> None:
@@ -100,7 +101,7 @@ def test_a_missing_family_rate_names_the_session_by_its_name_not_its_id() -> Non
         _family(session_cm_id=1000299, session_name="Family Camp 2", headcount={"standard": 2}),
         fictional_rules(),
     )
-    assert cost.missing == "no family-camp rate for Family Camp 2"
+    assert cost.missing == "no Family Camp price for Family Camp 2 yet"
 
 
 def test_a_missing_tuition_names_the_session_by_its_name_when_known() -> None:

@@ -254,6 +254,7 @@ def calculate(application: ApplicationInputs, request: RequestInputs, rules: Aid
             income,
             income_tier=tier,
             cost=work.cost,
+            cost_missing=cost.missing,
             total=work.total,
             r1=work.r1,
             later_rounds=(work.r2 or ZERO) + (work.r3 or ZERO),

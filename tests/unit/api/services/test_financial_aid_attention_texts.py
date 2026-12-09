@@ -193,6 +193,38 @@ def test_q9_family_camp_cost_asks_for_the_number_of_people() -> None:
     assert _messages(result)["family_cost_missing"] == "Enter the family-camp number of people"
 
 
+def test_q9_family_camp_cost_with_no_price_says_so_not_the_number_of_people() -> None:
+    # Owner 12-08 (Decide walk #50/#51, PA-3322-5 B): the hint says the real cause; no "Waiting on finance".
+    result = _calc(
+        person_cm_id=None,
+        program_key="family_camp",
+        session_cm_id=1000299,
+        session_name="Family Camp 2",
+        headcount={"standard": 2},
+    )
+    assert _messages(result)["family_cost_missing"] == "No Family Camp price for Family Camp 2 yet"
+
+
+def test_q9_round_1_note_gives_the_same_family_camp_cause() -> None:
+    # PA-3322-5: the cost_unknown (Round 1) note says the same reason as family_cost_missing.
+    no_people = _calc(person_cm_id=None, program_key="family_camp", session_cm_id=1000201)
+    assert _messages(no_people)["cost_unknown"] == (
+        "Enter the family-camp number of people; the minimum award was used"
+    )
+    rules = with_lever(fictional_rules(), "awards.minimum_when_cost_unknown", False)
+    no_price = _calc(
+        rules,
+        person_cm_id=None,
+        program_key="family_camp",
+        session_cm_id=1000299,
+        session_name="Family Camp 2",
+        headcount={"standard": 2},
+    )
+    assert (
+        _messages(no_price)["cost_unknown"] == "No Family Camp price for Family Camp 2 yet; Round 1 cannot be computed"
+    )
+
+
 # --- note ---------------------------------------------------------------------------------------
 
 

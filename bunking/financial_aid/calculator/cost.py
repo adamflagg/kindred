@@ -73,11 +73,12 @@ def resolve_cost(request: RequestInputs, rules: AidRules) -> CostResolution:
 def _per_person(request: RequestInputs, rules: AidRules) -> CostResolution:
     headcount = request.headcount
     if headcount is None or headcount.standard + headcount.infants + headcount.children == 0:
-        return _unknown("the family-camp number of people is missing")
+        # Staff's words for the cause (owner 12-08, PA-3322-5): family_cost_missing and the Round 1 note both say it.
+        return _unknown("enter the family-camp number of people")
     rate = next((r for r in rules.cost.family_rates if r.session_cm_id == request.session_cm_id), None)
     if rate is None and request.ag_parent_cm_id is not None:  # no own rate: the AG parent's (spec §8)
         rate = next((r for r in rules.cost.family_rates if r.session_cm_id == request.ag_parent_cm_id), None)
     if rate is None:
-        return _unknown(f"no family-camp rate for {_session_words(request)}")
+        return _unknown(f"no Family Camp price for {_session_words(request)} yet")
     amount = rate.standard * (headcount.standard + headcount.children) + rate.infant * headcount.infants
     return CostResolution(amount=amount, source="per_person")
