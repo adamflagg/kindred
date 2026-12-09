@@ -18,7 +18,7 @@ import { camperLabel } from './cells'
 import { attentionFor, daysBetween, waitingSince } from './attention'
 import { LIVE_REQUEST_STATUSES } from './gridEditor'
 import { figureCsvWords, matchesFigure, type SeasonFigure } from './seasonFigure'
-import { latestRound, requestStage, roundOf } from './stage'
+import { currentRound, latestRound, requestStage, roundOf } from './stage'
 
 export type RequestViewKey = 'all' | ApiAidQueue
 
@@ -570,6 +570,8 @@ export interface GridFilters {
    * A Season Posted / Accepted figure's rows (`posted=` / `accepted=`; interim per owner 10-06, "a
    * but c eventually": seasonFigure.ts). Slice 4 J built server-sent ids for Reports counts only
    * (`?report=`); a Season figure moves onto the same mechanism once a Season ids route exists.
+   * Owner 12-09 (CSTATE-CSS-G9 A): the list matches the figure and the strip count, so it keeps
+   * requests that have since moved on to a later round; each carries a "now in Round N" tag.
    */
   readonly figure: SeasonFigure | null
 }
@@ -592,14 +594,6 @@ export const NO_FILTERS: GridFilters = {
   ids: null,
   live: false,
   figure: null,
-}
-
-/** The round a request is in now (GridFilters.round): the Stage's, or a cancelled one's last round. */
-function currentRound(row: ApiAidGridRow): number | null {
-  const stage = row.stage
-  if (!stage) return null
-  if (stage.round !== null) return stage.round
-  return stage.code === 'cancelled' ? (latestRound(row)?.round ?? null) : null
 }
 
 /**

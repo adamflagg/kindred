@@ -4277,6 +4277,11 @@ export type DevelopmentResponse = {
    * Not Built
    */
   not_built: Array<NotBuiltOut>
+  /**
+   * Campers Helped
+   */
+  campers_helped?: number
+  other_funders?: OtherFundersOut | null
 }
 
 /**
@@ -4359,6 +4364,10 @@ export type DevelopmentSourceOut = {
    * Several Groups
    */
   several_groups?: boolean
+  /**
+   * Funder Campers
+   */
+  funder_campers?: number
 }
 
 /**
@@ -11230,6 +11239,24 @@ export type OrphanReversal = {
 }
 
 /**
+ * OtherFundersOut
+ *
+ * Today's folded funder key (CSTATE-CSS-X2, owner 12-08, ruling #61): with more than seven outside funders, every
+ * one past the top six by amount is one "N other funders" key. `campers` is the campers they helped, each camper once
+ * across the whole group, so a camper two of them helped counts once.
+ */
+export type OtherFundersOut = {
+  /**
+   * Names
+   */
+  names: Array<string>
+  /**
+   * Campers
+   */
+  campers: number
+}
+
+/**
  * OutcomeRowOut
  */
 export type OutcomeRowOut = {
@@ -17628,6 +17655,37 @@ export type SchoolEnrollment = {
 }
 
 /**
+ * SeasonClosingOut
+ *
+ * Decide walk #50 (PA-3319-4; owner 12-08): the season that closes on `closes_on` still has money rows to
+ * reconcile. `rows`: its requests in To reverse or Not reconciled, each once; the two counts are each view's own (a
+ * request in both is in each). Sent only Sept 15 through Oct 14, and only when `rows` is above 0. The season still
+ * closes on schedule and nothing is deleted.
+ */
+export type SeasonClosingOut = {
+  /**
+   * Year
+   */
+  year: number
+  /**
+   * Closes On
+   */
+  closes_on: string
+  /**
+   * Rows
+   */
+  rows: number
+  /**
+   * Not Reconciled
+   */
+  not_reconciled: number
+  /**
+   * To Reverse
+   */
+  to_reverse: number
+}
+
+/**
  * SectionSaveIn
  *
  * One section editor's save: the section's whole JSON, and the rules draft version the editor opened.
@@ -20211,6 +20269,7 @@ export type TodayResponse = {
    * Season Done
    */
   season_done?: boolean
+  season_closing?: SeasonClosingOut | null
 }
 
 /**

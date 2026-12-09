@@ -5,7 +5,7 @@ import { Link, Navigate, useLocation, useSearchParams } from 'react-router'
 import { QueryGuard } from '../../components/QueryGuard'
 import {
   developmentCsvName,
-  liveAwards,
+  liveColumnIndex,
 } from '../../components/camperships/reports/developmentModel'
 import { aidHref, type AidView } from '../../components/camperships/kit/asOf'
 import { AidBurnUp } from '../../components/camperships/kit/BurnUp'
@@ -28,6 +28,7 @@ import { ReportTable } from '../../components/camperships/kit/ReportTable'
 import { AidWeekCard } from '../../components/camperships/kit/WeekCard'
 import { AidDefinitionNotes } from '../../components/camperships/shell/AidDefinitionNotes'
 import { AidPageBand } from '../../components/camperships/shell/AidPageBand'
+import { SeasonClosingLine } from '../../components/camperships/today/SeasonClosingLine'
 import {
   DevelopmentHero,
   FinanceHero,
@@ -250,6 +251,8 @@ function TodayShell({
       >
         {(data) => (
           <div className="space-y-2.5">
+            {/* Decide walk #50: the server sends it Sept 15 to Oct 14, to the people who work these queues. */}
+            {data.season_closing ? <SeasonClosingLine closing={data.season_closing} /> : null}
             {data.season_done === true ? <ClosedBody today={data} view={view} /> : children(data)}
           </div>
         )}
@@ -489,7 +492,14 @@ function DevelopmentBody({
         data={dev.data}
         label="the funder totals"
       >
-        {(data) => <DevelopmentHero sources={data.sources} awards={liveAwards(data)} view={view} />}
+        {(data) => (
+          <DevelopmentHero
+            sources={data.sources}
+            campers={liveColumnIndex(data) < 0 ? null : (data.campers_helped ?? null)}
+            fold={data.other_funders ?? null}
+            view={view}
+          />
+        )}
       </QueryGuard>
       <TodayLayout
         head={
@@ -581,7 +591,9 @@ function FinancePersona({ view }: { view: AidView }) {
 function DevelopmentPersona({ view }: { view: AidView }) {
   const today = useAidToday()
   const dev = useAidDevelopment()
-  const outside = dev.data ? developmentSegments(dev.data.sources).outside : null
+  const outside = dev.data
+    ? developmentSegments(dev.data.sources, dev.data.other_funders).outside
+    : null
   return (
     <TodayShell
       today={today}

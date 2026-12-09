@@ -40,7 +40,7 @@ financial_aid.view or .summary: aggregates only, D65).
 
 import asyncio
 from collections.abc import Mapping
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from decimal import ROUND_DOWN, Decimal
 from functools import partial
 from typing import Annotated, Final, Literal, NoReturn
@@ -232,7 +232,7 @@ from api.schemas.financial_aid_to_place import (
     ToPlaceResponse,
     ToPlaceWriteOut,
 )
-from api.services.aid_season_state import SeasonClosedError, refuse_done_season, season_done
+from api.services.aid_season_state import SeasonClosedError, read_season_setting, refuse_done_season, season_done
 from api.services.financial_aid_arrival_curves_repository import ArrivalCurveRepository
 from api.services.financial_aid_casework_service import (
     AdditionItem,
@@ -2415,6 +2415,8 @@ async def get_today(year: _Year, user: AuthUser = _CAMPERSHIPS_OPEN) -> TodayRes
         labels=_household_labels(),  # next-up households read as the grid names them (audit R2)
         season_cache=aid_season_cache,
         season_done=_season_done_read,  # CLOSED-SEASONS-DONE: nothing waits on a done season
+        # Decide walk #50: the close warning follows the sync's season and whether it is pinned, never the calendar.
+        season_setting=lambda: read_season_setting(pb, datetime.now(UTC)),
     )
     return await service.read(
         year,

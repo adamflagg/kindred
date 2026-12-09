@@ -32,6 +32,7 @@ def run_quality_checks(
     *,
     income_tier: int | None,
     cost: Decimal | None,
+    cost_missing: str | None,
     total: Decimal | None,
     r1: Decimal | None,
     later_rounds: Decimal,
@@ -106,7 +107,9 @@ def run_quality_checks(
     ):
         fire("implausible_dependents", check, f"More than {check.threshold} dependents")
     if (check := active("family_cost_missing")) and program.cost_source == "per_person" and cost is None:
-        fire("family_cost_missing", check, "Enter the family-camp number of people")
+        # The real cause from cost.py's `_per_person` (owner 12-08, PA-3322-5): no headcount, or no price for the session.
+        cause = cost_missing or "enter the family-camp number of people"
+        fire("family_cost_missing", check, cause[:1].upper() + cause[1:])
     if (
         (check := active("py_confirm_tier_change"))
         and income_tier is not None

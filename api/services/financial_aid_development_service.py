@@ -43,6 +43,7 @@ from api.schemas.financial_aid_reports import (
     FundingSourceRowOut,
     FundingSourcesResponse,
     NotBuiltOut,
+    OtherFundersOut,
     ReportColumnsResponse,
     ZipGroupOut,
     ZipResponse,
@@ -1048,17 +1049,48 @@ class FinancialAidDevelopmentService:
         if waiting := sorted(season for season, found in ages.items() if found is None):
             not_built.append(NotBuiltOut(figure="ages_need_sheet", reason=_ages_need_sheet(waiting)))
         rows = _rows(latest.groups, columns, ages)
+        listed, helped = _sources(
+            natives.get(year), latest, sources, {g.key: g for g in await self._development.grantors()}, payers, year
+        )
         return DevelopmentResponse(
             year=year,
             figures_on=today,
             groups=[DevelopmentGroupOut(key=g.key, label=g.label, kind=g.kind) for g in latest.groups],
             columns=[_name_blank_lines(c, index, rows) if c.not_rebuilt else c for index, (c, _) in enumerate(columns)],
             rows=rows,
-            sources=_sources(
-                natives.get(year), latest, sources, {g.key: g for g in await self._development.grantors()}, payers, year
-            ),
+            sources=listed,
             not_built=not_built,
+            campers_helped=_campers_helped(natives.get(year)),
+            other_funders=other_funders(listed, helped),
         )
+
+
+# Today's funder bar names this many outside funders before it folds the rest into one key (mock today-v2).
+FUNDERS_SHOWN: Final = 6
+
+
+def other_funders(sources: Sequence[DevelopmentSourceOut], helped: Mapping[str, set[int]]) -> OtherFundersOut | None:
+    """Today's "N other funders" key (CSTATE-CSS-X2, owner 12-08, ruling #61): with more than seven outside funders,
+    every one past the top six folds into one key whose campers helped counts each camper once across the group.
+    Ranked by a funder's amount over all its lines (the bar names it once), then by name, so it never hangs on line
+    order. Folded here, not on the page, because the ids behind each count never leave the server (D66, D90)."""
+    amounts: dict[str, float] = defaultdict(float)
+    for s in sources:
+        if s.who_paid == "another funder":
+            amounts[s.name] += s.amount
+    if len(amounts) <= FUNDERS_SHOWN + 1:
+        return None
+    ranked = sorted(amounts, key=lambda name: (-amounts[name], name))
+    folded = ranked[FUNDERS_SHOWN:]
+    return OtherFundersOut(names=folded, campers=len(set().union(*(helped.get(n, set()) for n in folded))))
+
+
+def _campers_helped(column: DevelopmentColumn | None) -> int:
+    """Today's development headline (CSTATE-CSS-X2, owner 12-08): everyone this season's money helped, each once, money
+    in no group included. Recipients adds up the groups instead, so it leaves out money no group holds."""
+    if column is None:
+        return 0
+    return len(frozenset().union(*(line.helped for line in column.by_source)))
 
 
 ColumnData = DevelopmentColumn | list[ReportedFigure]
@@ -1436,13 +1468,14 @@ def _sources(
     grantors: Mapping[str, GrantorRecord],
     payers: PayerIndex,
     year: int,
-) -> list[DevelopmentSourceOut]:
+) -> tuple[list[DevelopmentSourceOut], dict[str, set[int]]]:
     """Money by source (D88), one line per fund where an outside fund pays descriptions, else one per description
     (owner item 52): the same grouping Funding sources shows, through `funder_rows`. A line's incentive fact is its
     fund's label in the column's season (who-pays spec §5), so a fund's money is one line in a season; incentive and
-    need-based money still never share a line (D88's three facts). An undecided source is its own line (N3)."""
+    need-based money still never share a line (D88's three facts). An undecided source is its own line (N3).
+    Also each line name's helped ids, for `other_funders` only: they never go into a response (D66, D90)."""
     if column is None:
-        return []
+        return [], {}
     labels = {g.key: g.label for g in grouping_.groups}
     by_key = {s.description_key: s for s in sources}
     funds = payers.funds()
@@ -1461,6 +1494,8 @@ def _sources(
     }
     merged: dict[tuple[str, str, bool], DevelopmentSourceOut] = {}
     totals: dict[tuple[str, str, bool], Decimal] = {}
+    # Each funder's campers helped, by the name Today's funder key folds its lines under (CSTATE-CSS-X2): ids stay here.
+    helped: dict[str, set[int]] = defaultdict(set)
     for line in column.by_source:
         source = by_key.get(line.source_key)
         camp = line.source_key == CAMP_SOURCE
@@ -1491,6 +1526,7 @@ def _sources(
         several_groups = group_facts and group_of(meaning.program_families, grouping_)[1] == SEVERAL_GROUPS
         if key in merged:
             was = merged[key]
+            helped[was.name] |= line.helped
             merged[key] = was.model_copy(
                 update={
                     "awards": was.awards + line.awards,
@@ -1507,6 +1543,7 @@ def _sources(
             name = grantors[line.source_key].name if line.source_key in grantors else funds[line.source_key].name
         else:
             name = source.source_name if source is not None else line.source_key
+        helped[name] |= line.helped
         merged[key] = DevelopmentSourceOut(
             source_key=source_key,
             name=name,
@@ -1519,7 +1556,11 @@ def _sources(
             needs_group=needs_group,
             several_groups=several_groups,
         )
-    return [out.model_copy(update={"amount": money(totals[key])}) for key, out in merged.items()]
+    listed = [
+        out.model_copy(update={"amount": money(totals[key]), "funder_campers": len(helped[out.name])})
+        for key, out in merged.items()
+    ]
+    return listed, helped
 
 
 def _round_funders(requests: Iterable[ReportRequest], payers: PayerIndex, year: int) -> dict[str, FundCredit]:

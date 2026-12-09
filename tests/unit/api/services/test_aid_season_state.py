@@ -11,9 +11,11 @@ import pytest
 from api.services import aid_season_state, camp_calendar
 from api.services.aid_season_state import (
     SeasonClosedError,
+    SeasonSetting,
     SeasonYearUnknownError,
     configured_season_year,
     is_season_done,
+    read_season_setting,
     refuse_done_season,
     season_done,
 )
@@ -118,3 +120,39 @@ def test_the_rules_module_still_exports_the_strict_reader() -> None:
 
     assert rules.configured_season_year is configured_season_year
     assert rules.SeasonYearUnknownError is SeasonYearUnknownError
+
+
+NOW = datetime(2027, 9, 20, 18, tzinfo=UTC)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("status", "setting"),
+    [
+        ({"_configured_year": 2027, "_season_source": "rule"}, SeasonSetting(2027, pinned=False)),
+        ({"_configured_year": 2026, "_season_source": "override"}, SeasonSetting(2026, pinned=True)),
+        # A status that does not say where its season came from is never promised to roll over.
+        ({"_configured_year": 2027}, SeasonSetting(2027, pinned=True)),
+    ],
+)
+async def test_the_season_setting_says_whether_the_sync_pinned_its_season(
+    monkeypatch: pytest.MonkeyPatch, status: dict[str, object], setting: SeasonSetting
+) -> None:
+    """Decide walk #50 (coordinator 12-08): Today's close warning needs the dashboard's season and whether it follows
+    the Oct 15 rule. The sync status says both (`_configured_year`, `_season_source`, pocketbase/sync/year.go)."""
+    monkeypatch.delenv("CAMPMINDER_SEASON_ID", raising=False)
+    pb = MagicMock()
+    pb.send.return_value = status
+    assert await read_season_setting(pb, NOW) == setting
+
+
+@pytest.mark.asyncio
+async def test_an_unreadable_status_falls_back_to_the_env_pin_then_the_rule(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A read never fails for want of the status: the env override is a pin, and without one the Oct 15 rule decides."""
+    pb = MagicMock()
+    pb.send.side_effect = RuntimeError("sync status unreadable")
+    monkeypatch.setenv("CAMPMINDER_SEASON_ID", "2026")
+    assert await read_season_setting(pb, NOW) == SeasonSetting(2026, pinned=True)
+    monkeypatch.delenv("CAMPMINDER_SEASON_ID")
+    assert await read_season_setting(pb, NOW) == SeasonSetting(2027, pinned=False)
+    assert await read_season_setting(pb, datetime(2027, 10, 20, 18, tzinfo=UTC)) == SeasonSetting(2028, pinned=False)

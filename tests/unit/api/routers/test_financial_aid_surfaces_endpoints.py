@@ -203,6 +203,23 @@ def test_today_counts_to_place_on_the_repository_it_prices_with() -> None:
     assert kwargs.get("to_place") is kwargs["store"]
 
 
+@pytest.mark.asyncio
+async def test_todays_close_warning_reads_the_dashboards_season_setting() -> None:
+    """Decide walk #50 (coordinator 12-08): Today's close warning follows the sync's season and its source, so a pinned
+    season never says it closes. The router hands Today the sync status reader, not the calendar."""
+    from api.schemas.financial_aid_surfaces import TodayResponse
+    from api.services.aid_season_state import SeasonSetting
+
+    today = patch("api.routers.financial_aid.TodayService").start()
+    today.return_value.read = AsyncMock(return_value=TodayResponse(year=2031, casework=None, finance=None))
+    read = patch(
+        "api.routers.financial_aid.read_season_setting", AsyncMock(return_value=SeasonSetting(2031, pinned=True))
+    ).start()
+    assert _client(PERSONA_REGISTRAR).get("/api/financial-aid/today/2031").status_code == 200
+    assert await today.call_args.kwargs["season_setting"]() == SeasonSetting(2031, pinned=True)
+    assert read.call_count == 1
+
+
 # --- the household page (§6.3) --------------------------------------------------------------------------
 
 

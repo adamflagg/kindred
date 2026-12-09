@@ -5,6 +5,7 @@ import type {
   ApiAidBudget,
   ApiAidBudgetPool,
   ApiAidDevelopmentSource,
+  ApiAidOtherFunders,
   ApiAidTodayStages,
 } from '../../../types/api-types'
 import { POOL_NEGATIVE_INK } from '../kit/aidStyles'
@@ -217,17 +218,24 @@ export function FinanceHero({
 
 const DEVELOPMENT_HREF = '/aid/reports/development'
 
+/**
+ * `campers`: campers helped (CSTATE-CSS-X2, owner 12-08, A: as mock today-v2), the server's `campers_helped`: everyone
+ * with aid once, money in no group included. Not awards, and not Recipients' sum over the groups.
+ */
 export function DevelopmentHero({
   sources,
-  awards,
+  campers,
+  fold,
   view,
 }: {
   readonly sources: readonly ApiAidDevelopmentSource[]
-  readonly awards: number | null
+  readonly campers: number | null
+  /** The server's "N other funders" fold, its campers counted once (ruling #61); null: nothing folds. */
+  readonly fold: ApiAidOtherFunders | null
   readonly view: AidView
 }) {
   const reveal = useRevealOnce()
-  const built = developmentSegments(sources)
+  const built = developmentSegments(sources, fold)
   const href = aidHref(DEVELOPMENT_HREF, view)
   const withDoor = (list: HeroSegment[]): HeroSegment[] => list.map((s) => ({ ...s, href }))
   const main = withDoor(built.main)
@@ -238,8 +246,8 @@ export function DevelopmentHero({
     <AidHeroCard
       title="Where this season's aid came from"
       description={`${money(given)} given so far in ${String(view.year)} · live · no family is named on this page`}
-      figure={awards === null ? '—' : String(awards)}
-      figureLabel={`awards · ${String(pct)}% of the money from outside funders`}
+      figure={campers === null ? '—' : String(campers)}
+      figureLabel={`campers helped · ${String(pct)}% of the money from outside funders`}
     >
       <AidHeroBar segments={main} reveal={reveal} />
       <div className="mt-2.5 mb-1 text-[12.5px] font-semibold">

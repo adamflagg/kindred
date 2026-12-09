@@ -143,6 +143,11 @@ class SourceLine:
     group: str
     amount: Decimal
     awards: int
+    # Internal, for Today's campers helped only (CSTATE-CSS-X2, owner 12-08): NEVER copied into a response (D66, D90).
+    # Who the line's money helped: the camper, else the household (negated) in a family group or for a line that names
+    # no camper. Unlike Recipients it also holds money in no group. Not compared, so a line still equals its money and
+    # count.
+    helped: frozenset[int] = field(default=frozenset(), compare=False)
 
 
 @dataclass(frozen=True)
@@ -306,14 +311,21 @@ def development_column(inputs: DevelopmentInputs) -> DevelopmentColumn:
     # RULED: group by funder (owner item 52), DONE in Part C (C7): this is per source description; the service's
     # `_sources` folds a funder's descriptions into one line through Funding sources' `funder_rows`.
     by_source: dict[tuple[str, str], tuple[Decimal, int]] = defaultdict(lambda: (ZERO, 0))
+    helped_by_source: dict[tuple[str, str], set[int]] = defaultdict(set)
     outside_groups = _Tally()  # NOT_REPORTED's money
 
     def attended_anything(person: int, household: int) -> bool:
         return person in anyone if person > 0 else household in any_household
 
-    def source(key: str, group: str, money: Decimal) -> None:
+    def source(key: str, group: str, money: Decimal, whom: int) -> None:
         amount, count = by_source[(key, group)]
         by_source[(key, group)] = (amount + money, count + 1)
+        helped_by_source[(key, group)].add(whom)
+
+    def helped(group: DevGroup | None, person: int, household: int) -> int:
+        """Who money helped (campers helped, each once): the camper, else the household (negated) in a family group or
+        for a line that names no camper."""
+        return person if person > 0 and (group is None or group.kind != "families") else -household
 
     def attended(group: DevGroup, person: int, household: int) -> bool:
         if group.kind == "families" or person <= 0:
@@ -338,7 +350,7 @@ def development_column(inputs: DevelopmentInputs) -> DevelopmentColumn:
         tally.households.add(household)
         if incentive:
             tally.incentive += amount
-        source(key, group_key, amount)
+        source(key, group_key, amount, helped(group, person, household))
         if group is None:
             return
         if group.kind == "families":
@@ -391,7 +403,7 @@ def development_column(inputs: DevelopmentInputs) -> DevelopmentColumn:
                 outside_groups.camp_count += 1
                 outside_groups.awards.add(None, request.person_cm_id, request.household_cm_id, request.session_cm_id)
                 outside_groups.households.add(request.household_cm_id)
-                source(CAMP_SOURCE, NOT_REPORTED, money)
+                source(CAMP_SOURCE, NOT_REPORTED, money, helped(None, request.person_cm_id, request.household_cm_id))
             if attended_anything(request.person_cm_id, request.household_cm_id):
                 for credit, amount in round_credits(request):
                     credit_outside(
@@ -429,7 +441,7 @@ def development_column(inputs: DevelopmentInputs) -> DevelopmentColumn:
             tally.recipients.add(whom)
             tally.households.add(request.household_cm_id)
             tally.camper_money[whom] += money
-            source(CAMP_SOURCE, group.key, money)
+            source(CAMP_SOURCE, group.key, money, helped(group, request.person_cm_id, request.household_cm_id))
         for credit, amount in round_credits(request):
             credit_outside(
                 group,
@@ -489,7 +501,7 @@ def development_column(inputs: DevelopmentInputs) -> DevelopmentColumn:
         shared_households=shared_households,
         shared_campers=shared_campers,
         by_source=tuple(
-            SourceLine(source_key, group, amount, count)
+            SourceLine(source_key, group, amount, count, frozenset(helped_by_source[(source_key, group)]))
             for (source_key, group), (amount, count) in sorted(by_source.items(), key=lambda kv: (kv[0][1], kv[0][0]))
         ),
         not_in_group=not_in_group,

@@ -7,6 +7,7 @@ import {
   figureParam,
   figureWords,
   matchesFigure,
+  movedOnWords,
   parseSeasonFigure,
   type SeasonFigure,
 } from './seasonFigure'
@@ -78,6 +79,33 @@ describe('matchesFigure: the budget strip counts these rows (budget.py)', () => 
       'requnaccept0001',
       'reqoutside00001',
     ])
+  })
+
+  // Owner 12-09 (CSTATE-CSS-G9, A): the list matches the figure, movers included, and each mover is tagged.
+  it("tags a request that has moved on past the figure's round with the round it is in now", () => {
+    expect(movedOnWords(moved, { measure: 'posted', round: 1 })).toBe('now in Round 2')
+    const inRound3 = gridRow({
+      rounds: moved.rounds,
+      stage: { round: 3, code: 'needs_offer', label: 'R3 · Needs an offer' },
+    })
+    expect(movedOnWords(inRound3, { measure: 'accepted', round: 1 })).toBe('now in Round 3')
+    expect(movedOnWords(inRound3, { measure: 'posted', round: 2 })).toBe('now in Round 3')
+  })
+
+  it("tags nothing still in the figure's round, under any round, or with no figure", () => {
+    expect(movedOnWords(unaccepted, { measure: 'posted', round: 1 })).toBeNull() // no Stage round: still Round 1
+    expect(movedOnWords(moved, { measure: 'posted', round: 2 })).toBeNull()
+    expect(movedOnWords(moved, { measure: 'posted', round: 'all' })).toBeNull()
+    expect(movedOnWords(moved, null)).toBeNull()
+  })
+
+  // Review 12-09: a cancelled request is in no round now; its Cancelled pill says where it is, never "now in Round 2".
+  it('tags no cancelled request, whatever round it reached', () => {
+    const cancelled = gridRow({
+      rounds: moved.rounds,
+      stage: { round: null, code: 'cancelled', label: 'Cancelled' },
+    })
+    expect(movedOnWords(cancelled, { measure: 'posted', round: 1 })).toBeNull()
   })
 
   it('leaves out a clawed-back posted round', () => {

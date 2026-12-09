@@ -514,8 +514,13 @@ describe('AidRequestsPage (§6.1, §6.2)', () => {
   it('narrows to a Season figure, says so on a chip, and its ✕ clears it (owner 10-06)', async () => {
     renderAt('/aid/requests?accepted=1')
     expect(within(toolbar()).getByText('Accepted in Round 1')).toBeInTheDocument()
-    // Olivia Chen was accepted in Round 1 and is in Round 2 now: the figure still counts her.
+    // Olivia Chen was accepted in Round 1 and is in Round 2 now: the figure still counts her, so the list
+    // shows her, tagged with where she is now (owner 12-09, CSTATE-CSS-G9, A).
     expect(screen.getByText('Olivia Chen')).toBeInTheDocument()
+    expect(screen.getByText('now in Round 2')).toBeInTheDocument()
+    // The tag sits under the stage chip, not beside it: side by side in the 158px Stage column the stage chip
+    // truncated to "R2…" (preview, 12-09).
+    expect(screen.getByText('now in Round 2').closest('.flex-col')).not.toBeNull()
     expect(screen.queryByText('Samuel Johnson')).toBeNull()
     expect(screen.queryByText('Emma Johnson')).toBeNull()
     expect(screen.queryByText(/tick/i)).toBeNull()
@@ -535,6 +540,8 @@ describe('AidRequestsPage (§6.1, §6.2)', () => {
     expect(screen.getByText('Samuel Johnson')).toBeInTheDocument()
     expect(screen.getByText('Olivia Chen')).toBeInTheDocument()
     expect(screen.queryByText('Emma Johnson')).toBeNull()
+    // Any round names no round, so nobody has moved on from it.
+    expect(screen.queryByText(/^now in Round/)).toBeNull()
   })
 
   it('shows only the requests of one History operation, with its chip and ✕ (spec §9.8)', async () => {

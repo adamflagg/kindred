@@ -310,3 +310,11 @@ def test_today_notes_cite_the_main_specs_today_section_and_its_rulings() -> None
     for key, rulings in expected.items():
         assert BY_KEY[key].spec == "§7.4", key
         assert BY_KEY[key].rulings == rulings, key
+
+
+def test_developments_today_note_explains_campers_helped_not_awards() -> None:
+    """CSTATE-CSS-X2 (owner 12-08, A): the headline and the funder keys count campers helped, as mock today-v2's note
+    says, so the note explains campers helped rather than awards."""
+    text = BY_KEY["today_aid_came_from"].text
+    assert "Campers helped counts each camper with any aid once" in text
+    assert "Awards count" not in text

@@ -139,6 +139,7 @@ import type {
   SnapshotOut,
   TierRowOut,
   TierCompareOut,
+  SeasonClosingOut,
   SuggestionOut,
   TickedOut,
   ToPlaceGroupOut,
@@ -245,6 +246,7 @@ import type {
   DevelopmentResponse,
   DevelopmentRowOut,
   DevelopmentSourceOut,
+  OtherFundersOut,
   ZipGroupOut,
   ZipResponse,
   ZipRowOut,
@@ -386,6 +388,8 @@ export type ApiAidToday = TodayResponse
 export type ApiAidTodayLine = TodayLineOut
 export type ApiAidTodayNextUp = TodayNextUpOut
 export type ApiAidTodayStages = TodayStagesOut
+/** Decide walk #50: the prior season closes Oct 15 with money rows still to reconcile. */
+export type ApiAidSeasonClosing = SeasonClosingOut
 /** Today's week read (spec 2026-10-10 §8): this week against last, and the feed. */
 export type ApiAidTodayWeek = TodayWeekResponse
 export type ApiAidWeekFigure = WeekFigureOut
@@ -649,6 +653,7 @@ export type ApiAidDevelopmentGroup = DevelopmentGroupOut
 export type ApiAidDevelopmentColumn = DevelopmentColumnOut
 export type ApiAidDevelopmentRow = DevelopmentRowOut
 export type ApiAidDevelopmentSource = DevelopmentSourceOut
+export type ApiAidOtherFunders = OtherFundersOut
 
 /**
  * Reports › Development › ZIP codes (spec §9.4; D90; owner ruling C): every camper and every camper

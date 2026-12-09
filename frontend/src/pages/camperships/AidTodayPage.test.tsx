@@ -84,6 +84,8 @@ const DEVELOPMENT_READ = {
   groups: [],
   not_built: [],
   sources: SOURCES,
+  campers_helped: 470,
+  other_funders: { names: ['Cedar Grove Society', 'Willow Bend Grant'], campers: 6 },
   columns: [
     { season: 2026, basis: 'r', as_of: null, label: '2026' },
     { season: 2027, basis: 'P', as_of: '2027-04-10', label: '2027' },
@@ -97,6 +99,15 @@ const DEVELOPMENT_READ = {
       unit: 'count',
       definition: '',
       values: [480, 521],
+    },
+    {
+      key: 'recipients',
+      section: 'counts',
+      label: 'Recipients (attended and got money, any source)',
+      group: null,
+      unit: 'count',
+      definition: '',
+      values: [400, 463],
     },
   ],
 } as unknown as ApiAidDevelopment
@@ -180,6 +191,32 @@ describe('AidTodayPage', () => {
     expect(
       screen.getByText(/2 lines are overdue, and 31 requests need an offer/)
     ).toBeInTheDocument()
+  })
+
+  // Decide walk #50 (PA-3319-4; owner 12-08): the server sends the warning from Sept 15; the page draws it under the band.
+  it('warns that last season closes Oct 15 with money rows still not reconciled, when the server says so', async () => {
+    granted = ['financial_aid.view', 'financial_aid.casework']
+    todayData = {
+      ...REGISTRAR_TODAY,
+      season_closing: {
+        year: 2026,
+        closes_on: '2027-10-15',
+        rows: 3,
+        not_reconciled: 3,
+        to_reverse: 0,
+      },
+    }
+    renderPage()
+    expect(await screen.findByTestId('season-closing')).toHaveTextContent(
+      '2026 closes Oct 15: 3 money rows still not reconciled'
+    )
+  })
+
+  it('draws no closing warning without one', async () => {
+    granted = ['financial_aid.view', 'financial_aid.casework']
+    renderPage()
+    expect(await screen.findByText('Good morning')).toBeInTheDocument()
+    expect(screen.queryByTestId('season-closing')).toBeNull()
   })
 
   it('shows each page its own notes surface', async () => {
@@ -340,7 +377,13 @@ describe('AidTodayPage', () => {
     expect(heads.join('|')).toMatch(/Total aid/)
     expect(heads.join('|')).toMatch(/From outside funders/)
     expect(heads.some((h) => h.startsWith('Awards'))).toBe(false)
-    expect(screen.getByTestId('hero-figure')).toHaveTextContent('521')
+    // CSTATE-CSS-X2 (owner 12-08, A): the headline is campers helped, each once (the server's campers_helped,
+    // money in no group included), not the 521 awards nor Recipients' sum over the groups (463).
+    expect(screen.getByTestId('hero-figure')).toHaveTextContent('470')
+    expect(screen.getByTestId('hero-figure')).toHaveTextContent('campers helped')
+    // Ruling #61: the folded funders' key is the server's distinct count, not their campers added up.
+    const keys = screen.getAllByTestId('hero-key').map((k) => k.textContent)
+    expect(keys.some((k) => k.includes('2 other funders') && k.includes('6 campers'))).toBe(true)
   })
 
   it("the registrar fold's meta counts every live casework line, not just the five shown", async () => {

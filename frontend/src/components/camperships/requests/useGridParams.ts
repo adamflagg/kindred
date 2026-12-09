@@ -83,6 +83,20 @@ export function useGridParams(): GridParams {
   // Under the Appeals lens a stage is a new object (its columns swapped): held, so the grid's
   // column memo does not rebuild on every highlight move.
   const view = useMemo(() => shownView(lens, stage), [lens, stage])
+  // Held too: the grid's columns read it (a mover's "now in Round N" tag), so a new object would rebuild them on
+  // every highlight move. Keyed on the two params it is parsed from.
+  const postedRaw = params.get('posted')
+  const acceptedRaw = params.get('accepted')
+  const figure = useMemo(
+    () =>
+      parseSeasonFigure(
+        new URLSearchParams([
+          ...(postedRaw === null ? [] : [['posted', postedRaw]]),
+          ...(acceptedRaw === null ? [] : [['accepted', acceptedRaw]]),
+        ])
+      ),
+    [postedRaw, acceptedRaw]
+  )
   return {
     view,
     lens,
@@ -91,7 +105,7 @@ export function useGridParams(): GridParams {
     pool: params.get('pool'),
     round: parseRoundFilter(params.get('round')),
     live: params.get('live') === '1',
-    figure: parseSeasonFigure(params),
+    figure,
     op: parseOp(params.get('op')),
     report: reportParam,
     showIds: params.get('ids') === '1',

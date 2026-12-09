@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { ApiAidDevelopment } from '../../../types/api-types'
-import { liveAwards, liveColumnIndex } from './developmentModel'
+import { liveColumnIndex } from './developmentModel'
 
 const dev = (over: Partial<ApiAidDevelopment> = {}): ApiAidDevelopment =>
   ({
@@ -26,13 +26,7 @@ describe('the live column of the Development read', () => {
   it('finds the dashboard column of the read season as of the figures day, not a dated one', () => {
     expect(liveColumnIndex(dev())).toBe(2)
   })
-  it("reads the total Grants/Awards row's live figure, not a group's", () => {
-    expect(liveAwards(dev())).toBe(521)
-  })
-  it('is null when there is no live column or the figure is not built', () => {
-    expect(liveAwards(dev({ columns: [] }))).toBeNull()
-    expect(
-      liveAwards(dev({ rows: [{ key: 'awards', group: null, values: [1, 2, null] }] as never }))
-    ).toBeNull()
+  it('is -1 with no live column', () => {
+    expect(liveColumnIndex(dev({ columns: [] }))).toBe(-1)
   })
 })

@@ -14,9 +14,12 @@
  * `round=`: a round whose NUMBER is n (any round for `all`) is posted and not clawed back, and for
  * accepted also accepted, whatever pays for it (R10, owner 10-07). A request
  * posted in Round 1 that has moved on to Round 2 is still Round 1's figure, so a link never sends
- * `round=` (the round a request is in now) beside it.
+ * `round=` (the round a request is in now) beside it. Owner 12-09 (CSTATE-CSS-G9, A) confirmed it: the
+ * list matches the figure and the strip count, movers included, and each mover carries a "now in
+ * Round N" tag (`movedOnWords`). That ruling replaced 12-08's "that round only".
  */
 import type { ApiAidGridRow } from '../../../types/api-types'
+import { currentRound } from './stage'
 
 export type FigureMeasure = 'posted' | 'accepted'
 export type FigureRound = 1 | 2 | 3 | 'all'
@@ -63,6 +66,19 @@ export function matchesFigure(row: ApiAidGridRow, figure: SeasonFigure | null): 
       r.clawed_back !== true &&
       (figure.measure === 'posted' || r.accepted)
   )
+}
+
+/**
+ * The tag on a row a round's figure lists although the request has since moved on (owner 12-09,
+ * CSTATE-CSS-G9, A): "now in Round 2". Null when it is still in the figure's round, for any round, or
+ * with no figure.
+ */
+export function movedOnWords(row: ApiAidGridRow, figure: SeasonFigure | null): string | null {
+  if (figure === null || figure.round === 'all') return null
+  // A cancelled request is in no round now: its Cancelled pill says so (review 12-09).
+  if (row.stage?.code === 'cancelled') return null
+  const now = currentRound(row)
+  return now !== null && now > figure.round ? `now in Round ${String(now)}` : null
 }
 
 function roundWords(round: FigureRound): string {

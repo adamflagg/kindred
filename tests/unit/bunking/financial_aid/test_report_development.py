@@ -904,3 +904,58 @@ def test_an_ungrouped_outside_round_of_a_household_level_request_counts_its_hous
     group = column.not_in_group
     assert (group.camp, group.outside, group.incentive) == (Decimal(500), Decimal(6770), Decimal(6770))
     assert (group.households, column.families) == (1, 1)
+
+
+def _helped(column: DevelopmentColumn) -> dict[tuple[str, str], frozenset[int]]:
+    return {(line.source_key, line.group): line.helped for line in column.by_source}
+
+
+def test_each_source_line_knows_who_its_money_helped_as_recipients_counts_them() -> None:
+    """CSTATE-CSS-X2 (owner 12-08, A): Today's funder key counts campers helped, so each source line carries who its
+    money helped (internal, never in a response): the camper; the household (negated) in a family group or for a
+    household-level line; a camper in no group too."""
+    column = development_column(
+        _inputs(
+            attendance=(
+                _went(EMMA, 1000001),
+                _went(LIAM, 1000002),  # his household's congregation grant names no camper
+                _went(1, 1000003),  # the smallest person id there is: still a camper
+                _went(0, 1000005, "weekend_pool"),
+                _went(0, 1000006, "weekend_pool"),
+                _went(OLIVIA, 1000004, NOT_REPORTED),
+            ),
+            requests=(
+                req("reqemma00000001", rnd(1, ask="4000", posted="1500"), person=EMMA),
+                req("reqfirst0000001", rnd(1, ask="900", posted="300"), person=1, household=1000003),
+                req(
+                    "reqfam000000005",
+                    rnd(1, ask="900", posted="600", pool="weekend_pool"),
+                    person=1000051,  # a family request may name a person: the family group still counts the household
+                    household=1000005,
+                    pool="weekend_pool",
+                    table="family",
+                ),
+                req(
+                    "reqolivia000001",
+                    rnd(1, ask="900", posted="600"),
+                    person=OLIVIA,
+                    household=1000004,
+                    pool=NOT_REPORTED,
+                ),
+            ),
+            grants=(
+                GrantMoney("regional grant", 1000001, EMMA, "camp_pool", Decimal(500)),
+                GrantMoney("congregation grant", 1000002, 0, "camp_pool", Decimal(300)),  # household-level
+                GrantMoney("family incentive", 1000006, 0, "weekend_pool", Decimal(250)),
+            ),
+        )
+    )
+    assert _helped(column) == {
+        (CAMP_SOURCE, "camp_pool"): frozenset({EMMA, 1}),
+        (CAMP_SOURCE, "weekend_pool"): frozenset({-1000005}),
+        (CAMP_SOURCE, NOT_REPORTED): frozenset({OLIVIA}),
+        ("regional grant", "camp_pool"): frozenset({EMMA}),
+        ("congregation grant", "camp_pool"): frozenset({-1000002}),
+        ("family incentive", "weekend_pool"): frozenset({-1000006}),
+    }
+    assert column.total_requests == Decimal(4000 + 900 + 900)  # the groups' need; Olivia's is in no group

@@ -21,8 +21,10 @@ from api.schemas.financial_aid_decisions import (
     AskIn,
     CellOut,
     ChangedRowOut,
+    ManualHoldIn,
     PostedIn,
     PostedRow,
+    PreviewIn,
     Round3AmountIn,
     Round3ApprovalIn,
     RoundCellOut,
@@ -390,10 +392,14 @@ def _ask(n: int, amount: str, **fields: Any) -> AskIn:
     return AskIn(round=n, amount=Decimal(amount), asked_on=date(2027, 3, 20), **fields)
 
 
-def _round3_ready(store: FakeDecisionsStore) -> None:
-    """Round 1 posted, an appeal keyed, and the family's Round 3 ask with its statement of need."""
+def _round3_ready(store: FakeDecisionsStore, *, offered: bool = True) -> None:
+    """Round 1 posted, an appeal keyed, and the family's Round 3 ask with its statement of need. Round 2 is offered
+    (posted at its decided 300) unless `offered` is False, when it only needs an offer: Round 3 waits for Round 2's
+    offer (owner 12-09, 1A)."""
     _posted(store, EMMA, 1, "1500")
     _event(store, EMMA, 2, "ask", amount=Decimal(400))
+    if offered:
+        _posted(store, EMMA, 2, "300")
     _event(store, EMMA, 3, "ask", amount=Decimal(500), statement_of_need="A parent lost their job")
 
 
@@ -916,3 +922,62 @@ def test_a_round_cell_no_longer_carries_allocated_or_remaining() -> None:
     """Spec §9.4: the Rounds & budget screen stopped reading them, so they leave the schema."""
     assert {"allocated", "remaining"} & set(RoundCellOut.model_fields) == set()
     assert {"allocated", "remaining", "committed"} <= set(CellOut.model_fields)
+
+
+@pytest.mark.asyncio
+async def test_a_round_3_amount_is_refused_while_round_2_is_on_hold() -> None:
+    """Owner 12-08 (Decide walk follow-up): a Round 3 decision while Round 2 is on hold or not decided never makes
+    sense, so the write and the editor's preview refuse it; nothing is written. Released, Round 2 still needs an
+    offer, which refuses too (owner 12-09, 1A); once offered, Round 3 goes through."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    _round3_ready(store, offered=False)
+    service = _service(store)
+    await service.set_manual_hold(EMMA, ManualHoldIn(held=True, note="Waiting on the tax return"), ACTOR)
+    ops = len(store.operations)
+    with pytest.raises(DecisionRefusedError, match="Round 2 is on hold"):
+        await service.key_round3_amount(EMMA, Round3AmountIn(amount=Decimal(350)), ACTOR, can_approve=True)
+    with pytest.raises(DecisionRefusedError, match="Round 2 is on hold"):
+        await service.preview(EMMA, PreviewIn(round=3, amount=Decimal(350)), can_approve=True)
+    assert len(store.operations) == ops
+    await service.set_manual_hold(EMMA, ManualHoldIn(held=False, note="The return arrived"), ACTOR)
+    with pytest.raises(DecisionRefusedError, match="Round 2 hasn't been offered yet"):
+        await service.key_round3_amount(EMMA, Round3AmountIn(amount=Decimal(350)), ACTOR, can_approve=True)
+    _posted(store, EMMA, 2, "300")
+    out = await service.key_round3_amount(EMMA, Round3AmountIn(amount=Decimal(350)), ACTOR, can_approve=True)
+    assert out.written == 1
+
+
+@pytest.mark.asyncio
+async def test_retyping_the_round_3_amount_already_keyed_stays_a_no_op_while_round_2_is_on_hold() -> None:
+    """Review 12-09: the guard refuses deciding Round 3, and a same-amount retype decides nothing, so it answers
+    unchanged (as approving's no-op does) rather than an error; the preview agrees."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    _round3_ready(store, offered=False)
+    _event(store, EMMA, 3, "award", amount=Decimal(350))  # keyed before the guard existed
+    service = _service(store)
+    await service.set_manual_hold(EMMA, ManualHoldIn(held=True, note="Waiting on the tax return"), ACTOR)
+    ops = len(store.operations)
+    out = await service.key_round3_amount(EMMA, Round3AmountIn(amount=Decimal(350)), ACTOR, can_approve=True)
+    assert (out.written, out.unchanged) == (0, 1)
+    await service.preview(EMMA, PreviewIn(round=3, amount=Decimal(350)), can_approve=True)
+    assert len(store.operations) == ops
+    with pytest.raises(DecisionRefusedError, match="Round 2 is on hold"):
+        await service.key_round3_amount(EMMA, Round3AmountIn(amount=Decimal(400)), ACTOR, can_approve=True)
+
+
+@pytest.mark.asyncio
+async def test_finance_cannot_approve_a_round_3_amount_while_round_2_is_on_hold() -> None:
+    """Owner 12-08: approving is a Round 3 decision too, so it waits for Round 2 like keying does. Refusing one
+    still goes through: it decides nothing for Round 3."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA, session=1000102)
+    _round3_ready(store, offered=False)
+    _event(store, EMMA, 3, "award", amount=Decimal(500), needs_approval=True)  # keyed before the guard existed
+    service = _service(store)
+    await service.set_manual_hold(EMMA, ManualHoldIn(held=True, note="Waiting on the tax return"), ACTOR)
+    with pytest.raises(DecisionRefusedError, match="Round 2 is on hold"):
+        await service.decide_round3(EMMA, Round3ApprovalIn(approve=True, note="Finance, Jun 2"), "finance@example.com")
+    refused = await service.decide_round3(EMMA, Round3ApprovalIn(approve=False, note="No"), "finance@example.com")
+    assert refused.written == 1

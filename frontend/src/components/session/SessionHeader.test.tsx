@@ -178,6 +178,14 @@ describe('SessionHeader action button visibility by mode', () => {
       renderSessionHeader({ canManage: false, isProductionMode: true, currentScenario: null })
       expect(screen.queryByRole('button', { name: /pre-check/i })).not.toBeInTheDocument()
     })
+
+    // OD-59 (owner 12-08, A): the server requires BUNKING_MANAGE to validate, so a viewer gets no button.
+    it('does NOT render the Validate Bunking button (regardless of mode)', () => {
+      renderSessionHeader({ canManage: false, isProductionMode: true, currentScenario: null })
+      expect(screen.queryByRole('button', { name: /validate bunking/i })).not.toBeInTheDocument()
+      renderSessionHeader({ canManage: false, isProductionMode: false })
+      expect(screen.queryByRole('button', { name: /validate bunking/i })).not.toBeInTheDocument()
+    })
   })
 })
 

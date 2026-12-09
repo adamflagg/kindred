@@ -31,6 +31,7 @@ import {
 } from './outside'
 import { RequestDetailLine, type MarkPosted } from './RequestDetailLine'
 import { requestStage, roundOf } from './stage'
+import { movedOnWords, type SeasonFigure } from './seasonFigure'
 import { acceptedTarget, type TickAction } from './ticks'
 import {
   cmChip,
@@ -110,6 +111,8 @@ interface RequestsGridProps {
   readonly onTick?: ((row: ApiAidGridRow, action: TickAction) => void) | undefined
   /** `casework` only: the hand Posted tick on a Not reconciled row the server allows it on (#2996). Stable. */
   readonly onMarkPosted?: MarkPosted | undefined
+  /** The Season figure the rows are narrowed to: a row that has moved past its round is tagged (owner 12-09). */
+  readonly figure?: SeasonFigure | null | undefined
 }
 
 const requestKey = (row: ApiAidGridRow) => row.request_id
@@ -165,7 +168,8 @@ function renderFor(
   key: GridColumnKey,
   ctx: ColumnContext,
   links: HouseholdLinks,
-  onTick: ((row: ApiAidGridRow, action: TickAction) => void) | undefined
+  onTick: ((row: ApiAidGridRow, action: TickAction) => void) | undefined,
+  figure: SeasonFigure | null
 ): AidColumn<ApiAidGridRow>['render'] {
   switch (key) {
     case 'requestedBy':
@@ -236,12 +240,32 @@ function renderFor(
     case 'stage':
       return (row) => {
         const stage = requestStage(row)
-        return stage ? (
-          <StatusPill tone={stage.tone} title={stage.text}>
-            {stage.text}
-          </StatusPill>
-        ) : (
-          '—'
+        // Owner 12-09 (CSTATE-CSS-G9, A): a round's figure lists its movers too, each saying where it is now.
+        const moved = movedOnWords(row, figure)
+        if (!stage) return '—'
+        return (
+          // A mover's tag goes under its stage chip: beside it, the 158px column cut the stage to "R2…".
+          <span
+            className={
+              moved === null
+                ? 'flex min-w-0 items-center gap-1'
+                : 'flex min-w-0 flex-col items-start gap-0.5'
+            }
+          >
+            <StatusPill tone={stage.tone} title={stage.text}>
+              {stage.text}
+            </StatusPill>
+            {moved !== null && (
+              <span className="flex-none">
+                <StatusPill
+                  tone="muted"
+                  title={`The figure counts this request's money from an earlier round; the request is ${moved}.`}
+                >
+                  {moved}
+                </StatusPill>
+              </span>
+            )}
+          </span>
         )
       }
     case 'r3':
@@ -346,7 +370,8 @@ function buildColumns(
   links: HouseholdLinks,
   onTick: ((row: ApiAidGridRow, action: TickAction) => void) | undefined,
   noteMarks: Readonly<Record<string, NoteMark>> | undefined,
-  outsideMark: NoteMark | undefined
+  outsideMark: NoteMark | undefined,
+  figure: SeasonFigure | null
 ): Array<AidColumn<ApiAidGridRow>> {
   const ctx: ColumnContext = columnContext(view, today)
   return viewColumns(view, showIds, tickedSeason, onTick !== undefined).map((key) => {
@@ -367,7 +392,7 @@ function buildColumns(
       searchable: key === 'requestedBy' || key === 'camper',
       value: (row: ApiAidGridRow) => spec.value(row, ctx),
       sortValue: spec.sortValue,
-      render: renderFor(key, ctx, links, onTick),
+      render: renderFor(key, ctx, links, onTick, figure),
       mark: spec.noteKey !== undefined ? noteMarks?.[spec.noteKey] : undefined,
       // A money cell is cut in a narrow column ($6,866.41 in 74px): its title is the full figure.
       title:
@@ -425,10 +450,22 @@ export function RequestsGrid({
   onMatchingChange,
   onTick,
   onMarkPosted,
+  figure,
 }: RequestsGridProps) {
   const columns = useMemo(
-    () => buildColumns(view, showIds, tickedSeason, today, links, onTick, noteMarks, outsideMark),
-    [view, showIds, tickedSeason, today, links, onTick, noteMarks, outsideMark]
+    () =>
+      buildColumns(
+        view,
+        showIds,
+        tickedSeason,
+        today,
+        links,
+        onTick,
+        noteMarks,
+        outsideMark,
+        figure ?? null
+      ),
+    [view, showIds, tickedSeason, today, links, onTick, noteMarks, outsideMark, figure]
   )
   const renderDetail = useCallback(
     (row: ApiAidGridRow, nav: AidRowNav) => (

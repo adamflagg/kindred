@@ -24,6 +24,7 @@ from api.schemas.financial_aid_grants import (
     GrantsResponse,
 )
 from api.schemas.financial_aid_surfaces import (
+    SeasonClosingOut,
     TodayFlagsOut,
     TodayItemKind,
     TodayKey,
@@ -37,7 +38,7 @@ from api.schemas.financial_aid_surfaces import (
 )
 from api.services.aid_build_reads import build_scoped_reads
 from api.services.aid_season_cache import AidSeasonCache
-from api.services.aid_season_state import SeasonDoneRead
+from api.services.aid_season_state import SeasonDoneRead, SeasonSetting, closes_on, closing_season, in_close_window
 from api.services.camp_calendar import CAMP_TZ
 from api.services.financial_aid_decisions_service import (
     FIRST_TICKED_SEASON,
@@ -60,6 +61,9 @@ from api.services.financial_aid_to_place_service import NO_OPEN_LINES, OpenToPla
 from bunking.financial_aid.decisions.pricing import NO_APPROVED_RULES
 from bunking.financial_aid.decisions.rounds import DecisionEvent
 from bunking.financial_aid.rules.schema import AidRules
+from bunking.logging_config import get_logger
+
+logger = get_logger(__name__)
 
 CASEWORK_LINES: Final[tuple[TodayKey, ...]] = (
     "needs_offer",
@@ -839,6 +843,22 @@ def _closed_inputs(inputs: TodayInputs) -> TodayInputs:
     )
 
 
+def season_closing(year: int, rows: Iterable[GridRowOut]) -> SeasonClosingOut | None:
+    """Decide walk #50 (PA-3319-4; owner 12-08): the closing season's money rows still to reconcile, its requests in
+    To reverse or Not reconciled, each once. None when there are none: the line says nothing then."""
+    not_reconciled = to_reverse = either = 0
+    for row in rows:
+        queues = set(row.queues or ())
+        not_reconciled += "not_reconciled" in queues
+        to_reverse += "to_reverse" in queues
+        either += bool(queues & {"not_reconciled", "to_reverse"})
+    if either == 0:
+        return None
+    return SeasonClosingOut(
+        year=year, closes_on=closes_on(year), rows=either, not_reconciled=not_reconciled, to_reverse=to_reverse
+    )
+
+
 def build_today(
     inputs: TodayInputs, *, casework: bool, finance: bool, development: bool = False, view: bool = False
 ) -> TodayResponse:
@@ -908,11 +928,15 @@ class TodayService:
         clock: Callable[[], datetime] | None = None,
         season_cache: AidSeasonCache | None = None,
         season_done: SeasonDoneRead | None = None,
+        season_setting: Callable[[], Awaitable[SeasonSetting]] | None = None,
     ) -> None:
         """`labels`: the household page's label helper (household_labels), naming every next-up household as the grid
         names a household-level row. None: the family name. `season_cache`: the live-season cache staff reads share
-        (layer 2). `season_done` (CLOSED-SEASONS-DONE): a done season's Today has nothing waiting (`_closed_inputs`)."""
+        (layer 2). `season_done` (CLOSED-SEASONS-DONE): a done season's Today has nothing waiting (`_closed_inputs`).
+        `season_setting`: the dashboard's season and whether it is pinned, for the close warning (Decide walk #50);
+        None: no warning, as `season_done=None` closes nothing."""
         self._season_cache = season_cache
+        self._season_setting = season_setting
         self._season_done = season_done
         self._store = store
         self._pricing = pricing
@@ -1011,8 +1035,46 @@ class TodayService:
         if done:
             inputs = _closed_inputs(inputs)
         out = build_today(inputs, casework=casework, finance=finance, development=development, view=view)
-        out = out.model_copy(update={"season_done": done})
+        # Decide walk #50: the people who work To reverse and Not reconciled hear, from Sept 15, that the prior season
+        # closes on Oct 15, on its own Today and on the next season's (the two open seasons).
+        closing = await self._closing_season(inputs.today, year) if casework else None
+        warning = None
+        if closing is not None and year in (closing, closing + 1):
+            warning = await self._closing_warning(closing, rows if year == closing else None)
+        out = out.model_copy(update={"season_done": done, "season_closing": warning})
         return await self._labelled(year, out) if named else out
+
+    async def _closing_season(self, today: date, year: int) -> int | None:
+        """The season this Oct 15 closes, by the dashboard's season (aid_season_state.closing_season), never the bare
+        calendar: a pinned season never says it closes. The status is read only when `year`'s Today could warn: in the
+        window, and the closing season (today's year - 1, under the rule) or the next one."""
+        if self._season_setting is None or not in_close_window(today) or year not in (today.year - 1, today.year):
+            return None
+        return closing_season(today, await self._season_setting())
+
+    async def _closing_warning(self, year: int, rows: Sequence[GridRowOut] | None) -> SeasonClosingOut | None:
+        """The closing season's warning, from `rows` when they are already read, else read here. A failure to read the
+        closing season drops only the warning: the rest of Today never depends on it."""
+        try:
+            return season_closing(year, rows if rows is not None else await self._closing_rows(year))
+        except Exception as exc:  # the warning is extra: Today still answers without it
+            logger.warning(f"Today: {year}'s closing warning was skipped ({exc})")
+            return None
+
+    async def _closing_rows(self, year: int) -> list[GridRowOut]:
+        """The closing season's rows as its Requests grid has them (queues included; no family name is needed), priced
+        with that season's own grants register."""
+        decisions = FinancialAidDecisionsService(
+            self._store,
+            self._pricing,
+            OneGrantsLoad(self._grants, year).register,
+            clock=self._clock,
+            season_cache=self._season_cache,
+            season_done=self._season_done,
+        )
+        live, names = await _season_only(decisions, year)
+        live = await decisions.with_unticked(live)
+        return [decisions.row_of(live, names, request_id) for request_id in live.priced]
 
     async def _labelled(self, year: int, out: TodayResponse) -> TodayResponse:
         """Every household-level next-up chip named by its household label (audit R2, owner ruling 18: as the grid

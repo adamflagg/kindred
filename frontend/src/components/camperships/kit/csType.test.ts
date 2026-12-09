@@ -270,3 +270,11 @@ describe('CS_HERO_TITLE (audit K2)', () => {
     expect(cs.CS_HERO_TITLE.split(' ')).not.toContain('font-sans')
   })
 })
+
+describe('the warn line (a block that needs staff, as one line)', () => {
+  it('is the warn band with its amber border and ink, each with its dark partner', () => {
+    expect(cs.CS_WARN_LINE).toContain(kit.CS_BAND_WARN)
+    expect(cs.CS_WARN_LINE).toMatch(/border-amber-300 .*dark:border-amber-800/)
+    expect(cs.CS_WARN_INK).toBe('text-amber-800 dark:text-amber-200')
+  })
+})
