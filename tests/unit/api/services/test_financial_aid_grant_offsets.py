@@ -2,7 +2,7 @@
 D139, D143). Fictional only. Emma's request (reqemma00000001, household 1000001) prices Round 1 at 1,500 under the fake
 rules; a 500 grant known before Round 1 is decided lowers it to 1,000. `_posted` locks a round at T0 (Mar 9 2027).
 Under the 2027 rules an appeal never subtracts grants (D139), so a grant known after Round 1 posted offsets no round;
-`SUBTRACTING` turns on the two levers that make an appeal subtract them."""
+`SUBTRACTING` turns on the three levers that make an appeal subtract them."""
 
 from __future__ import annotations
 
@@ -33,7 +33,8 @@ from tests.unit.bunking.financial_aid.fixtures import with_lever
 
 MAR20 = datetime(2027, 3, 20, 17, 0, tzinfo=UTC)  # after T0's locks
 OTHER = "reqother0000001"  # a request this season doesn't hold
-# The two rules levers under which an appeal subtracts outside grants (engine.py:446-447, 570-571): both are off in 2027.
+# The three rules levers under which an appeal subtracts outside grants (round2.cap_subtracts_grants,
+# round2.late_grants_lower_appeal, round2.total_cap.include_grants): all are off in 2027.
 SUBTRACTING = {
     "round2.cap_subtracts_grants": with_lever(intake_rules(), "round2.cap_subtracts_grants", True),
     "round2.late_grants_lower_appeal": with_lever(intake_rules(), "round2.late_grants_lower_appeal", True),

@@ -521,7 +521,7 @@ def _round2(
         )
         r2 = ZERO
     inputs: dict[str, Any] = {"appeal": appeal, "cap": cap}
-    if rules.round2.late_grants_lower_appeal and work.grants_since_round1 > ZERO:
+    if rules.round2.late_grants_lower_appeal and work.grants_since_round1 > ZERO and r2 > ZERO:
         inputs["late_grants"], inputs["before_late_grants"] = work.grants_since_round1, r2
         r2, bound = max(r2 - work.grants_since_round1, ZERO), "late_grants"
     work.r2, work.r2_bound = r2, bound

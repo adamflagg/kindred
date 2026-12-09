@@ -268,10 +268,26 @@ def test_a_program_grants_do_not_offset_is_untouched() -> None:
 
 
 def test_both_levers_on_count_a_late_grant_once() -> None:
-    # The cap subtracts only the grants known at Round 1 (none here); the late grant comes off once, after the cap.
+    # A 100 grant known at Round 1 lowers Round 1 to 2,900 (cap 700) and the cap still subtracts it (600); the 300 late
+    # grant comes off once, after the cap: 300, not 0 (twice) and not 400 (the early grant not subtracted).
     both = with_lever(_LATE, "round2.cap_subtracts_grants", True)
-    result = _appeal_with_grant(both, BETWEEN)
-    assert (result.r2_cap, result.r2) == (Decimal(600), Decimal(300))
+    grants = [
+        {"amount": "100", "state": "committed", "recorded_at": "2031-02-01T12:00:00Z"},
+        {"amount": "300", "state": "committed", "recorded_at": BETWEEN},
+    ]
+    result = _appeal_with_grant(both, BETWEEN, grants_applicable=grants)
+    assert (result.r1, result.grants_offset, result.r2_cap, result.r2) == (
+        Decimal(2900),
+        Decimal(100),
+        Decimal(600),
+        Decimal(300),
+    )
+
+
+def test_a_zero_appeal_with_a_late_grant_stays_bound_by_the_appeal() -> None:
+    result = _appeal_with_grant(_LATE, BETWEEN, appeal_amount="0")
+    assert (result.r2, result.r2_bound) == (Decimal(0), "appeal")
+    assert "late_grants" not in result.step("r2").inputs
 
 
 def test_a_document_without_the_setting_validates_and_reads_off() -> None:
