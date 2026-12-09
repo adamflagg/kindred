@@ -247,6 +247,9 @@ var serialGroups = []struct {
 			"TestAWedgedAPIDelaysPublishingOnlyUntilTheTimeout",
 			"TestPersonsSweepsKeepEverythingOnAReplay",
 			"TestReplayKeepsBaseSweepsAndStillSweepsAttendees",
+			"TestFamilyCampClosedSeasonKeepsOrphanedDerivedRows",
+			"TestCustomValuesSweepsKeepOnAClosedSeason",
+			"TestFinancialAidApplicationsSweepKeepsOnAClosedSeason",
 		},
 	},
 	{
@@ -472,6 +475,7 @@ var serialGroups = []struct {
 			"TestQueuedHistoricalReplaySkipsTheNamedJobs",
 			"TestHandleUnifiedSyncDryRunChecksThePostSkipList",
 			"TestHistoricalReplayKeepsSessionAndPersonOrphans",
+			"TestClosedSeasonRunKeepsCustomValuesAndDerivedOrphans",
 		},
 	},
 	{

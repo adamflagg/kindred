@@ -1,0 +1,342 @@
+package sync
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/pocketbase/pocketbase/core"
+)
+
+// Owner ruling NOD-DB-6 = A: a run of a CLOSED season (isClosedSeason) keeps and counts the
+// custom-values sweeps, family_camp_derived's three sweeps and financial_aid_applications'
+// sweep, on a full historical replay and on a named single job for that year alike. The open
+// seasons N and N-1 still delete. replay_orphans.go holds the reasoning.
+
+// TestClosedSeasonKeepSetStaysOutOfTheAllSeasonsResync: the closed-season keep set deliberately
+// goes past the all-seasons re-sync's (TestReplayKeepSetMatchesTheAllSeasonsResync pins that one).
+// It may, because none of its jobs is in that pass: the weekly re-sync runs nothing derived and no
+// custom values, so growing this set changes nothing it does. A job added to both would need its
+// all-seasons behavior decided on purpose, and this test stops it happening by accident.
+func TestClosedSeasonKeepSetStaysOutOfTheAllSeasonsResync(t *testing.T) {
+	t.Parallel()
+	for _, job := range closedSeasonKeepOrphanJobs {
+		if slices.Contains(allSeasonsResyncJobs, job) {
+			t.Errorf("%s is in the all-seasons re-sync's pass; decide its keep there explicitly", job)
+		}
+		if slices.Contains(replayKeepOrphanJobs, job) {
+			t.Errorf("%s is already in replayKeepOrphanJobs", job)
+		}
+	}
+	for _, want := range []string{
+		serviceNamePersonCustomValues, serviceNameHouseholdCustomValues,
+		serviceNameFamilyCampDerived, serviceNameFinancialAidApplications,
+	} {
+		if !slices.Contains(closedSeasonKeepOrphanJobs, want) {
+			t.Errorf("closedSeasonKeepOrphanJobs lacks %s", want)
+		}
+	}
+}
+
+// TestClosedSeasonRunKeepsCustomValuesAndDerivedOrphans: the orchestrator switches the
+// closed-season keep set on for a full replay of a closed season and for a named single job of
+// one, and leaves it off for N-1. attendees sweeps on every run.
+func TestClosedSeasonRunKeepsCustomValuesAndDerivedOrphans(t *testing.T) {
+	t.Setenv("CAMPMINDER_SEASON_ID", "")
+	withNow(t, afterRollover) // primary 2027: 2027 and 2026 are synced, 2025 and older closed
+	client := newTestCampMinderClient(t, 2027)
+	jobs := []string{
+		"attendees", "persons",
+		serviceNamePersonCustomValues, serviceNameHouseholdCustomValues,
+		serviceNameFamilyCampDerived, serviceNameFinancialAidApplications,
+	}
+	closedSet := []string{
+		serviceNamePersonCustomValues, serviceNameHouseholdCustomValues,
+		serviceNameFamilyCampDerived, serviceNameFinancialAidApplications,
+	}
+
+	for _, tc := range []struct {
+		name     string
+		year     int
+		services []string // nil: the full replay
+		closed   bool
+	}{
+		{"full replay of 2019", 2019, nil, true},
+		{"full replay of 2025", 2025, nil, true},
+		{"run of N-1", 2026, nil, false},
+		{"named family_camp_derived for 2019", 2019, []string{serviceNameFamilyCampDerived}, true},
+		{"named person_custom_values for 2019", 2019, []string{serviceNamePersonCustomValues}, true},
+		{"named family_camp_derived for N-1", 2026, []string{serviceNameFamilyCampDerived}, false},
+	} {
+		runInBubble(t, func(t *testing.T) {
+			o, rec := newRecordingOrchestrator(t, nil, client, jobs...)
+			built := map[string]*replayKeeperRecorder{}
+			o.yearServicesFn = func(year int, _ bool) map[string]Service {
+				out := map[string]Service{}
+				for _, id := range jobs {
+					k := &replayKeeperRecorder{clientRecorder: clientRecorder{
+						id: id, client: o.BaseClient().CloneWithYear(year), rec: rec,
+					}}
+					built[id] = k
+					out[id] = k
+				}
+				return out
+			}
+			opts := Options{Year: tc.year, IncludeCustomValues: true, Services: tc.services}
+			if err := o.RunSyncWithOptions(context.Background(), opts); err != nil {
+				t.Fatal(err)
+			}
+			ran := tc.services
+			if ran == nil {
+				ran = closedSet
+			}
+			for _, id := range ran {
+				if !rec.Ran(id, tc.year) {
+					t.Fatalf("%s: %s never ran: %v", tc.name, id, rec.Runs())
+				}
+				if got := built[id].keep; got != tc.closed {
+					t.Errorf("%s: %s keeps orphans = %v, want %v", tc.name, id, got, tc.closed)
+				}
+			}
+			if tc.services == nil && built["attendees"].keep {
+				t.Errorf("%s: attendees must keep sweeping", tc.name)
+			}
+		})
+	}
+}
+
+// keepsOrphansForRun reports whether one of the closed-season keep set's real instances was
+// switched to keep its orphans.
+func keepsOrphansForRun(t *testing.T, svc Service) bool {
+	t.Helper()
+	switch s := svc.(type) {
+	case *PersonCustomFieldValuesSync:
+		return s.keepOrphans && s.countKeptOrphans
+	case *HouseholdCustomFieldValuesSync:
+		return s.keepOrphans && s.countKeptOrphans
+	case *FamilyCampDerivedSync:
+		return s.keepOrphans
+	case *FinancialAidApplicationsSync:
+		return s.keepOrphans
+	default:
+		t.Fatalf("unexpected instance %T", svc)
+		return false
+	}
+}
+
+// TestClosedSeasonKeepReachesTheRealInstances: the real season factory's instances of every job
+// in the closed-season keep set, the scoped family-camp custom-values variants included, take the
+// switch. A service that cannot take it would be silently skipped by the type assertion.
+func TestClosedSeasonKeepReachesTheRealInstances(t *testing.T) {
+	t.Parallel()
+	for _, closed := range []bool{true, false} {
+		svcs := NewOrchestrator(nil).servicesForYear(2019, false)
+		keepReplayOrphans(svcs, closed)
+		checked := 0
+		for id, svc := range svcs {
+			if !slices.Contains(closedSeasonKeepOrphanJobs, JobBase(id)) {
+				continue
+			}
+			checked++
+			if got := keepsOrphansForRun(t, svc); got != closed {
+				t.Errorf("closed=%v: %s keeps orphans = %v", closed, id, got)
+			}
+		}
+		// The two custom-values jobs, their two scoped variants, family_camp_derived and
+		// financial_aid_applications.
+		if checked != 6 {
+			t.Errorf("closed=%v: checked %d instances, want 6", closed, checked)
+		}
+		if p, ok := svcs["persons"].(*PersonsSync); !ok || !p.keepOrphans {
+			t.Errorf("closed=%v: persons must keep its orphans on any replay", closed)
+		}
+	}
+}
+
+// seedFamilyCampOrphans adds a registration and a medical row for the fixture's orphan household
+// (hhC in seedDryRunFixture), whose source answers are gone.
+func seedFamilyCampOrphans(t *testing.T, app core.App, year int) {
+	t.Helper()
+	for _, col := range []string{"family_camp_registrations", "family_camp_medical"} {
+		seedRow(t, app, col, map[string]any{
+			"year": year, "household": "hhc000000000003", enrollmentStatusColumn: enrollmentStatusNoneOnFile,
+		})
+	}
+}
+
+// TestFamilyCampClosedSeasonKeepsOrphanedDerivedRows: on a closed-season run the three sweeps keep
+// the orphan household's adults, registration and medical rows and log how many they kept; the
+// same fixture on an open-season run deletes all three. Serial: captureSweepLogs swaps slog.
+func TestFamilyCampClosedSeasonKeepsOrphanedDerivedRows(t *testing.T) {
+	const year = 2026
+	for _, keep := range []bool{true, false} {
+		t.Run(fmt.Sprintf("keep=%v", keep), func(t *testing.T) {
+			logs := captureSweepLogs(t)
+			app := newFamilyCampReplayTestApp(t)
+			seedDryRunFixture(t, app, year)
+			seedFamilyCampOrphans(t, app, year)
+
+			s := NewFamilyCampDerivedSync(app)
+			s.Year = year
+			if keep {
+				s.keepOrphansForReplay()
+			}
+			if err := s.Sync(context.Background()); err != nil {
+				t.Fatalf("Sync: %v", err)
+			}
+
+			for _, col := range []string{"family_camp_adults", "family_camp_registrations", "family_camp_medical"} {
+				rows, err := app.FindRecordsByFilter(col,
+					fmt.Sprintf("year = %d && household = 'hhc000000000003'", year), "", 0, 0)
+				if err != nil {
+					t.Fatal(err)
+				}
+				want := 0
+				if keep {
+					want = 1
+				}
+				if len(rows) != want {
+					t.Errorf("%s: %d orphan rows left, want %d", col, len(rows), want)
+				}
+				if keep && !strings.Contains(logs.String(), "entity="+col+" kept=1") {
+					t.Errorf("log lacks the kept count for %s; log:\n%s", col, logs.String())
+				}
+			}
+			if keep && s.Stats.Deleted != 0 {
+				t.Errorf("Stats.Deleted = %d on a run that keeps its orphans", s.Stats.Deleted)
+			}
+			if !keep && s.Stats.Deleted != 3 {
+				t.Errorf("Stats.Deleted = %d, want 3", s.Stats.Deleted)
+			}
+		})
+	}
+}
+
+// TestFamilyCampClosedSeasonDryRunForecastsNoDeletes: the dry run that precedes a closed-season
+// replay reads zero would-deletes, and reports the rows it would keep instead.
+func TestFamilyCampClosedSeasonDryRunForecastsNoDeletes(t *testing.T) {
+	t.Parallel()
+	const year = 2026
+	app := newFamilyCampReplayTestApp(t)
+	seedDryRunFixture(t, app, year)
+
+	s := NewFamilyCampDerivedSync(app)
+	s.Year = year
+	s.DryRun = true
+	s.keepOrphansForReplay()
+	if err := s.Sync(context.Background()); err != nil {
+		t.Fatalf("dry run: %v", err)
+	}
+	want := DryRunDiff{WouldCreate: 1, WouldUpdate: 1, Unchanged: 1, Kept: 1}
+	if got := s.DryRunDiff["family_camp_adults"]; got != want {
+		t.Errorf("adults diff = %+v, want %+v", got, want)
+	}
+}
+
+// TestCustomValuesSweepsKeepOnAClosedSeason: the real person and household custom-values sweeps,
+// switched for a closed-season run, keep an answer CampMinder no longer returns and log the count;
+// unswitched, they delete it. Serial: captureSweepLogs swaps slog.
+func TestCustomValuesSweepsKeepOnAClosedSeason(t *testing.T) {
+	const year = 2019
+	for _, tc := range []struct {
+		collection, owner, entity string
+		sweep                     func(app core.App, keep bool) error
+	}{
+		{"person_custom_values", "person", "person custom field value", func(app core.App, keep bool) error {
+			s := &PersonCustomFieldValuesSync{BaseSyncService: BaseSyncService{
+				App: app, SyncSuccessful: true,
+				ProcessedKeys: map[string]bool{fmt.Sprintf("owner_1:fd_1|%d", year): true},
+			}}
+			if keep {
+				s.keepOrphansForReplay()
+			}
+			return s.deleteOrphans(year, map[string]bool{"owner_1": true})
+		}},
+		{"household_custom_values", "household", "household custom field value", func(app core.App, keep bool) error {
+			s := &HouseholdCustomFieldValuesSync{BaseSyncService: BaseSyncService{
+				App: app, SyncSuccessful: true,
+				ProcessedKeys: map[string]bool{fmt.Sprintf("owner_1:fd_1|%d", year): true},
+			}}
+			if keep {
+				s.keepOrphansForReplay()
+			}
+			return s.deleteOrphans(year, map[string]bool{"owner_1": true})
+		}},
+	} {
+		for _, keep := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s keep=%v", tc.collection, keep), func(t *testing.T) {
+				logs := captureSweepLogs(t)
+				grain := declaredFullGrain(t, tc.collection, tc.collection)
+				app := newOrphanSweepTestApp(t, "placeholder")
+				setupCustomValuesReplayCollection(t, app, tc.collection, tc.owner, &grain)
+				for _, fd := range []string{"fd_1", "fd_2"} { // fd_2: the answer CampMinder dropped
+					saveRecord(t, app, tc.collection, map[string]any{
+						tc.owner: "owner_1", "field_definition": fd, "value": "x", "year": year,
+					})
+				}
+				if err := tc.sweep(app, keep); err != nil {
+					t.Fatal(err)
+				}
+				want := 1
+				if keep {
+					want = 2
+				}
+				if n := countRows(t, app, tc.collection, fmt.Sprintf("year = %d", year)); n != want {
+					t.Errorf("%d rows left, want %d", n, want)
+				}
+				if keep && !strings.Contains(logs.String(), fmt.Sprintf("entity=%q kept=1", tc.entity)) {
+					t.Errorf("log lacks the kept count; log:\n%s", logs.String())
+				}
+			})
+		}
+	}
+}
+
+// TestFinancialAidApplicationsSweepKeepsOnAClosedSeason: on a closed-season run the applications
+// sweep keeps a row whose FA answers are gone and logs the count; on an open season it deletes it.
+// Serial: captureSweepLogs swaps slog.
+func TestFinancialAidApplicationsSweepKeepsOnAClosedSeason(t *testing.T) {
+	const year = 2019
+	for _, keep := range []bool{true, false} {
+		t.Run(fmt.Sprintf("keep=%v", keep), func(t *testing.T) {
+			logs := captureSweepLogs(t)
+			app := newOrphanSweepTestApp(t, serviceNameFinancialAidApplications, "person")
+			existing := map[string]*core.Record{}
+			for _, person := range []string{"person_a", "person_b"} {
+				id := saveRecord(t, app, serviceNameFinancialAidApplications,
+					map[string]any{"person": person, "year": year})
+				rec, err := app.FindRecordById(serviceNameFinancialAidApplications, id)
+				if err != nil {
+					t.Fatal(err)
+				}
+				existing[person] = rec
+			}
+
+			s := NewFinancialAidApplicationsSync(app)
+			s.SyncSuccessful = true
+			if keep {
+				s.keepOrphansForReplay()
+			}
+			deleted, err := s.deleteOrphans(existing, map[string]bool{"person_a": true}, year)
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantRows, wantDeleted := 1, 1
+			if keep {
+				wantRows, wantDeleted = 2, 0
+			}
+			if deleted != wantDeleted {
+				t.Errorf("deleted = %d, want %d", deleted, wantDeleted)
+			}
+			if n := countRows(t, app, serviceNameFinancialAidApplications, fmt.Sprintf("year = %d", year)); n != wantRows {
+				t.Errorf("%d rows left, want %d", n, wantRows)
+			}
+			if keep && !strings.Contains(logs.String(),
+				fmt.Sprintf("entity=%s kept=1", serviceNameFinancialAidApplications)) {
+				t.Errorf("log lacks the kept count; log:\n%s", logs.String())
+			}
+		})
+	}
+}

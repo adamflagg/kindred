@@ -3335,10 +3335,12 @@ func (o *Orchestrator) RunSyncWithOptions(ctx context.Context, opts Options) err
 		overrides = o.replayOverrides(opts.Year, opts.Debug)
 
 		// A season outside the synced pair keeps its session groups, sessions, persons and
-		// households (replay_orphans.go).
+		// households; a closed season also keeps its custom values and the Family Camp and
+		// aid-application rows derived from them (replay_orphans.go, NOD-DB-6 = A). This covers
+		// a named single job (opts.Services) as well as a full replay.
 		// A run of N-1 sweeps as its nightly pass does.
 		if !syncedSeasonsInclude(opts.Year) {
-			keepReplayOrphans(overrides)
+			keepReplayOrphans(overrides, isClosedSeason(opts.Year, nowFn()))
 		}
 
 		slog.Info("Running sync with year override", "year", opts.Year)

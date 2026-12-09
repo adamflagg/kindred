@@ -1,6 +1,9 @@
 package sync
 
-import "log/slog"
+import (
+	"log/slog"
+	"slices"
+)
 
 // A historical replay (POST /api/custom/sync/run for a year outside the synced pair N, N-1)
 // keeps every session group, session, person and household it would otherwise sweep: the same
@@ -17,11 +20,21 @@ import "log/slog"
 // household_demographics. So on a replay those sweeps delete nothing and log how many rows they
 // kept.
 //
+// A CLOSED season (isClosedSeason: older than the synced pair N, N-1) keeps more (owner ruling
+// NOD-DB-6 = A): the custom-values sweeps (person_custom_values, household_custom_values and their
+// scoped family-camp variants), family_camp_derived's three sweeps (adults, registrations,
+// medical) and financial_aid_applications' sweep keep and count too. CampMinder no longer returns
+// some of an old season's answers, so a re-read swept those answer rows, and the derived rows
+// rebuilt from them went next: that is how five second-adult family_camp_adults rows for
+// 2017-2019 were lost on the 2026-10-16 replay. financial_aid_applications derives from the
+// stored FA- answers just as family_camp_derived derives from the stored Family Camp ones, so it
+// keeps with its input. Both closed-season paths reach this through RunSyncWithOptions: a full
+// replay and a named single job (?service=X&year=<closed>). The open seasons still delete.
+//
 // Every other sweep runs as normal. The attendees sweep must: a stale enrollment (a person
-// CampMinder merged into another) would otherwise count twice. The derived jobs' sweeps judge a
-// row by whether this run recomputed it from the stored tables, and the replay rebuilds those
-// tables; with persons and households kept, none of them deletes a row only because its person
-// or household is gone.
+// CampMinder merged into another) would otherwise count twice. The other derived jobs' sweeps
+// judge a row by whether this run recomputed it from the stored tables; with persons and
+// households kept, none of them deletes a row only because its person or household is gone.
 //
 // The flag is run-scoped: RunSyncWithOptions sets it on the season instances a replay builds
 // (replayOverrides), which are never registered and are dropped when the run ends, so the
@@ -32,6 +45,17 @@ import "log/slog"
 // allSeasonsSweepingJob, pinned by TestReplayKeepSetMatchesTheAllSeasonsResync). persons owns two
 // sweeps: the persons one (BaseSyncService) and the households one (deleteHouseholdOrphans).
 var replayKeepOrphanJobs = []string{"session_groups", "sessions", "persons"}
+
+// closedSeasonKeepOrphanJobs are the jobs whose sweeps ALSO keep every row on a run of a closed
+// season (NOD-DB-6 = A, above), matched by JobBase so the scoped custom-values variants are
+// covered. This set deliberately goes past the all-seasons re-sync's keep set: that pass runs
+// none of these jobs, so it is unaffected (TestClosedSeasonKeepSetStaysOutOfTheAllSeasonsResync).
+var closedSeasonKeepOrphanJobs = []string{
+	serviceNamePersonCustomValues,
+	serviceNameHouseholdCustomValues,
+	serviceNameFamilyCampDerived,
+	serviceNameFinancialAidApplications,
+}
 
 // replayOrphanKeeper is a service whose sweeps a historical replay can switch to keep-and-count.
 type replayOrphanKeeper interface {
@@ -46,11 +70,17 @@ func (b *BaseSyncService) keepOrphansForReplay() {
 }
 
 // keepReplayOrphans switches the replay's own instance of each replayKeepOrphanJobs job to keep
-// its orphans. overrides are the season instances replayOverrides built for this run; a job with
-// no instance there runs its registered one, which is left alone.
-func keepReplayOrphans(overrides map[string]Service) {
-	for _, job := range replayKeepOrphanJobs {
-		if k, ok := overrides[job].(replayOrphanKeeper); ok {
+// its orphans, and, when closed (the run's season is closed: isClosedSeason), each
+// closedSeasonKeepOrphanJobs job too. overrides are the season instances replayOverrides built
+// for this run; a job with no instance there runs its registered one, which is left alone.
+func keepReplayOrphans(overrides map[string]Service, closed bool) {
+	for job, svc := range overrides {
+		keep := slices.Contains(replayKeepOrphanJobs, job) ||
+			(closed && slices.Contains(closedSeasonKeepOrphanJobs, JobBase(job)))
+		if !keep {
+			continue
+		}
+		if k, ok := svc.(replayOrphanKeeper); ok {
 			k.keepOrphansForReplay()
 		}
 	}

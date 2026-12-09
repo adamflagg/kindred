@@ -51,6 +51,37 @@ type FamilyCampDerivedSync struct {
 	// It is populated only by a dry run and reset at the top of every Sync, so a
 	// writing run never leaves a stale diff behind for a caller to misread.
 	DryRunDiff map[string]DryRunDiff
+
+	// keepOrphans makes the three sweeps keep every row for the run and log how
+	// many they kept: a run of a closed season (keepOrphansForReplay,
+	// replay_orphans.go, NOD-DB-6 = A). Set only on the season instance a
+	// closed-season run builds, never from a request.
+	keepOrphans bool
+}
+
+// keepOrphansForReplay makes a closed-season run keep and count this job's orphans.
+func (s *FamilyCampDerivedSync) keepOrphansForReplay() { s.keepOrphans = true }
+
+// keptOrphans reports, and logs with its count, a sweep this run keeps
+// (keepOrphans). The count is the rows the sweep would have deleted: those this
+// run did not compute, less any protected would leave alone anyway.
+func (s *FamilyCampDerivedSync) keptOrphans(
+	entity string, existing map[string]*core.Record, processed map[string]bool,
+	protected func(*core.Record) bool,
+) bool {
+	if !s.keepOrphans {
+		return false
+	}
+	logReplayKeptOrphans(entity, s.SyncSuccessful, func() (int, error) {
+		n := 0
+		for key, record := range existing {
+			if !processed[key] && (protected == nil || !protected(record)) {
+				n++
+			}
+		}
+		return n, nil
+	})
+	return true
 }
 
 // DryRunDiff is one table's answer to "what would a real run do here", produced
@@ -89,6 +120,10 @@ type DryRunDiff struct {
 	// GuardWouldRefuse reports that the sweep would be refused rather than
 	// performed, so WouldDelete describes an intention, not an outcome.
 	GuardWouldRefuse bool
+	// Kept counts the rows WouldDelete would otherwise hold on a run that keeps
+	// its orphans (a closed season, keepOrphansForReplay). Such a run deletes
+	// nothing, so WouldDelete is 0 and GuardWouldRefuse false.
+	Kept int
 }
 
 // NewFamilyCampDerivedSync creates a new family camp derived sync service
@@ -2551,6 +2586,11 @@ func (s *FamilyCampDerivedSync) reportDryRun(
 
 	s.DryRunDiff = make(map[string]DryRunDiff, len(tables))
 	for _, t := range tables {
+		if s.keepOrphans {
+			// A closed-season run keeps its orphans, so its sweep neither deletes
+			// nor can be refused: the forecast says so.
+			t.diff.Kept, t.diff.WouldDelete, t.diff.GuardWouldRefuse = t.diff.WouldDelete, 0, false
+		}
 		s.DryRunDiff[t.name] = t.diff
 
 		slog.Info("Dry run diff",
@@ -2560,6 +2600,7 @@ func (s *FamilyCampDerivedSync) reportDryRun(
 			"would_update", t.diff.WouldUpdate,
 			"unchanged", t.diff.Unchanged,
 			"would_delete", t.diff.WouldDelete,
+			"kept", t.diff.Kept,
 			"protected", t.diff.Protected,
 			"existing", len(t.existing),
 		)
@@ -3186,6 +3227,9 @@ func isNamelessButAttributedAdult(record *core.Record) bool {
 func (s *FamilyCampDerivedSync) deleteOrphanedAdults(
 	existing map[string]*core.Record, year int,
 ) (int, error) {
+	if s.keptOrphans("family_camp_adults", existing, s.ProcessedAdultKeys, isNamelessButAttributedAdult) {
+		return 0, nil
+	}
 	if !s.SyncSuccessful {
 		slog.Info("Skipping orphan deletion for adults due to sync failure")
 		return 0, nil
@@ -3243,6 +3287,9 @@ func (s *FamilyCampDerivedSync) deleteOrphanedAdults(
 func (s *FamilyCampDerivedSync) deleteOrphanedRegistrations(
 	existing map[string]*core.Record, year int,
 ) (int, error) {
+	if s.keptOrphans("family_camp_registrations", existing, s.ProcessedRegKeys, nil) {
+		return 0, nil
+	}
 	if !s.SyncSuccessful {
 		slog.Info("Skipping orphan deletion for registrations due to sync failure")
 		return 0, nil
@@ -3287,6 +3334,9 @@ func (s *FamilyCampDerivedSync) deleteOrphanedRegistrations(
 func (s *FamilyCampDerivedSync) deleteOrphanedMedical(
 	existing map[string]*core.Record, year int,
 ) (int, error) {
+	if s.keptOrphans("family_camp_medical", existing, s.ProcessedMedicalKeys, nil) {
+		return 0, nil
+	}
 	if !s.SyncSuccessful {
 		slog.Info("Skipping orphan deletion for medical due to sync failure")
 		return 0, nil

@@ -64,7 +64,15 @@ type FinancialAidApplicationsSync struct {
 	// IntakeTrigger rebuilds campership intake after a successful non-dry-run
 	// write (sub-project 5). Production sets TriggerFinancialAidIntake; nil skips.
 	IntakeTrigger func(ctx context.Context, year int) error
+
+	// keepOrphans makes the sweep keep every row for the run and log how many it
+	// kept: a run of a closed season, whose FA- answers are kept too
+	// (keepOrphansForReplay, replay_orphans.go, NOD-DB-6 = A).
+	keepOrphans bool
 }
+
+// keepOrphansForReplay makes a closed-season run keep and count this job's orphans.
+func (s *FinancialAidApplicationsSync) keepOrphansForReplay() { s.keepOrphans = true }
 
 // NewFinancialAidApplicationsSync creates a new financial aid applications sync service
 func NewFinancialAidApplicationsSync(app core.App) *FinancialAidApplicationsSync {
@@ -1123,6 +1131,18 @@ func (s *FinancialAidApplicationsSync) upsertApplications(
 func (s *FinancialAidApplicationsSync) deleteOrphans(
 	existing map[string]*core.Record, computed map[string]bool, year int,
 ) (int, error) {
+	if s.keepOrphans {
+		logReplayKeptOrphans(serviceNameFinancialAidApplications, s.SyncSuccessful, func() (int, error) {
+			n := 0
+			for personPBID := range existing {
+				if !computed[personPBID] {
+					n++
+				}
+			}
+			return n, nil
+		})
+		return 0, nil
+	}
 	guard := OrphanSweepGuard{
 		Entity:   serviceNameFinancialAidApplications,
 		Year:     year,
