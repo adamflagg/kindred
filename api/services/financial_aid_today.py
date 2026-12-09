@@ -24,6 +24,7 @@ from api.schemas.financial_aid_grants import (
     GrantsResponse,
 )
 from api.schemas.financial_aid_surfaces import (
+    SeasonClosingOut,
     TodayFlagsOut,
     TodayItemKind,
     TodayKey,
@@ -37,7 +38,7 @@ from api.schemas.financial_aid_surfaces import (
 )
 from api.services.aid_build_reads import build_scoped_reads
 from api.services.aid_season_cache import AidSeasonCache
-from api.services.aid_season_state import SeasonDoneRead
+from api.services.aid_season_state import SeasonDoneRead, closes_on, closing_season
 from api.services.camp_calendar import CAMP_TZ
 from api.services.financial_aid_decisions_service import (
     FIRST_TICKED_SEASON,
@@ -839,6 +840,22 @@ def _closed_inputs(inputs: TodayInputs) -> TodayInputs:
     )
 
 
+def season_closing(year: int, rows: Iterable[GridRowOut]) -> SeasonClosingOut | None:
+    """Decide walk #50 (PA-3319-4; owner 12-08): the closing season's money rows still to reconcile, its requests in
+    To reverse or Not reconciled, each once. None when there are none: the line says nothing then."""
+    not_reconciled = to_reverse = either = 0
+    for row in rows:
+        queues = set(row.queues or ())
+        not_reconciled += "not_reconciled" in queues
+        to_reverse += "to_reverse" in queues
+        either += bool(queues & {"not_reconciled", "to_reverse"})
+    if either == 0:
+        return None
+    return SeasonClosingOut(
+        year=year, closes_on=closes_on(year), rows=either, not_reconciled=not_reconciled, to_reverse=to_reverse
+    )
+
+
 def build_today(
     inputs: TodayInputs, *, casework: bool, finance: bool, development: bool = False, view: bool = False
 ) -> TodayResponse:
@@ -1011,8 +1028,29 @@ class TodayService:
         if done:
             inputs = _closed_inputs(inputs)
         out = build_today(inputs, casework=casework, finance=finance, development=development, view=view)
-        out = out.model_copy(update={"season_done": done})
+        # Decide walk #50: the people who work To reverse and Not reconciled hear, from Sept 15, that the prior season
+        # closes on Oct 15, on its own Today and on the next season's (the two open seasons).
+        closing = closing_season(inputs.today) if casework else None
+        warning = None
+        if closing is not None and year in (closing, closing + 1):
+            warning = season_closing(closing, rows if year == closing else await self._closing_rows(closing))
+        out = out.model_copy(update={"season_done": done, "season_closing": warning})
         return await self._labelled(year, out) if named else out
+
+    async def _closing_rows(self, year: int) -> list[GridRowOut]:
+        """The closing season's rows as its Requests grid has them (queues included; no family name is needed), priced
+        with that season's own grants register."""
+        decisions = FinancialAidDecisionsService(
+            self._store,
+            self._pricing,
+            OneGrantsLoad(self._grants, year).register,
+            clock=self._clock,
+            season_cache=self._season_cache,
+            season_done=self._season_done,
+        )
+        live, names = await _season_only(decisions, year)
+        live = await decisions.with_unticked(live)
+        return [decisions.row_of(live, names, request_id) for request_id in live.priced]
 
     async def _labelled(self, year: int, out: TodayResponse) -> TodayResponse:
         """Every household-level next-up chip named by its household label (audit R2, owner ruling 18: as the grid

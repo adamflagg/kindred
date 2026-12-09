@@ -17624,6 +17624,37 @@ export type SchoolEnrollment = {
 }
 
 /**
+ * SeasonClosingOut
+ *
+ * Decide walk #50 (PA-3319-4; owner 12-08): the season that closes on `closes_on` still has money rows to
+ * reconcile. `rows`: its requests in To reverse or Not reconciled, each once; the two counts are each view's own (a
+ * request in both is in each). Sent only Sept 15 through Oct 14, and only when `rows` is above 0. The season still
+ * closes on schedule and nothing is deleted.
+ */
+export type SeasonClosingOut = {
+  /**
+   * Year
+   */
+  year: number
+  /**
+   * Closes On
+   */
+  closes_on: string
+  /**
+   * Rows
+   */
+  rows: number
+  /**
+   * Not Reconciled
+   */
+  not_reconciled: number
+  /**
+   * To Reverse
+   */
+  to_reverse: number
+}
+
+/**
  * SectionSaveIn
  *
  * One section editor's save: the section's whole JSON, and the rules draft version the editor opened.
@@ -20207,6 +20238,7 @@ export type TodayResponse = {
    * Season Done
    */
   season_done?: boolean
+  season_closing?: SeasonClosingOut | null
 }
 
 /**

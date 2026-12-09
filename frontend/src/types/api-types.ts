@@ -139,6 +139,7 @@ import type {
   SnapshotOut,
   TierRowOut,
   TierCompareOut,
+  SeasonClosingOut,
   SuggestionOut,
   TickedOut,
   ToPlaceGroupOut,
@@ -386,6 +387,8 @@ export type ApiAidToday = TodayResponse
 export type ApiAidTodayLine = TodayLineOut
 export type ApiAidTodayNextUp = TodayNextUpOut
 export type ApiAidTodayStages = TodayStagesOut
+/** Decide walk #50: the prior season closes Oct 15 with money rows still to reconcile. */
+export type ApiAidSeasonClosing = SeasonClosingOut
 /** Today's week read (spec 2026-10-10 §8): this week against last, and the feed. */
 export type ApiAidTodayWeek = TodayWeekResponse
 export type ApiAidWeekFigure = WeekFigureOut

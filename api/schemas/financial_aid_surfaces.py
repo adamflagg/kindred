@@ -205,6 +205,19 @@ class WeekFigureOut(BaseModel):
     blank: bool = False
 
 
+class SeasonClosingOut(BaseModel):
+    """Decide walk #50 (PA-3319-4; owner 12-08): the season that closes on `closes_on` still has money rows to
+    reconcile. `rows`: its requests in To reverse or Not reconciled, each once; the two counts are each view's own (a
+    request in both is in each). Sent only Sept 15 through Oct 14, and only when `rows` is above 0. The season still
+    closes on schedule and nothing is deleted."""
+
+    year: int
+    closes_on: date
+    rows: int
+    not_reconciled: int
+    to_reverse: int
+
+
 class TodayResponse(BaseModel):
     """Today's sections follow the user's permissions: casework None without financial_aid.casework,
     finance None without financial_aid.rules, development None without financial_aid.grantors or .summary.
@@ -225,6 +238,8 @@ class TodayResponse(BaseModel):
     posts_undated: bool | None = None
     # CLOSED-SEASONS-DONE: the season is done, so nothing waits (every line is 0) and its requests read Closed.
     season_done: bool = False
+    # Decide walk #50: casework callers, on the closing season or the one after, from Sept 15 until it closes.
+    season_closing: SeasonClosingOut | None = None
 
 
 class HouseholdMatchOut(BaseModel):

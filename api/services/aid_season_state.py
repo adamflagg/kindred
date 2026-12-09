@@ -20,9 +20,10 @@ from __future__ import annotations
 
 import os
 from collections.abc import Awaitable, Callable
+from datetime import date
 from typing import Any
 
-from api.services.camp_calendar import default_season_year
+from api.services.camp_calendar import SEASON_ROLLOVER_DAY, SEASON_ROLLOVER_MONTH, default_season_year
 from api.services.pb_read import pb_read
 from bunking.financial_aid.errors import FinancialAidError
 from bunking.logging_config import get_logger
@@ -68,6 +69,32 @@ async def configured_season_year(pb: Any) -> int:
     if season.isdigit():
         return int(season)
     raise SeasonYearUnknownError("The dashboard's season couldn't be read, so no change is accepted; try again shortly")
+
+
+# Today warns from this day until the season closes (Decide walk #50, PA-3319-4; owner ruling 2026-12-08, "B, and each
+# year thereafter"): a month's notice before the Oct 15 rollover makes last season done.
+CLOSE_WARNING_MONTH = 9
+CLOSE_WARNING_DAY = 15
+
+
+def closes_on(year: int) -> date:
+    """The day `year` closes: the Oct 15 rollover after its successor's season starts (2026 closes Oct 15, 2027)."""
+    return date(year + 1, SEASON_ROLLOVER_MONTH, SEASON_ROLLOVER_DAY)
+
+
+def closing_season(today: date) -> int | None:
+    """The season that closes this Oct 15 while Today warns about it (Sept 15 through Oct 14), else None. Every year
+    alike: last calendar year's season, the prior season N-1 that `is_season_done` turns done at the rollover."""
+    if (
+        (CLOSE_WARNING_MONTH, CLOSE_WARNING_DAY)
+        <= (today.month, today.day)
+        < (
+            SEASON_ROLLOVER_MONTH,
+            SEASON_ROLLOVER_DAY,
+        )
+    ):
+        return today.year - 1
+    return None
 
 
 def is_season_done(year: int, configured: int) -> bool:

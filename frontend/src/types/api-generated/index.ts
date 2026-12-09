@@ -1559,6 +1559,7 @@ export type {
   SearchPersonsApiDebugSearchPersonsGetErrors,
   SearchPersonsApiDebugSearchPersonsGetResponse,
   SearchPersonsApiDebugSearchPersonsGetResponses,
+  SeasonClosingOut,
   SectionSaveIn,
   SectionsSaveIn,
   SectionStatus,

@@ -191,6 +191,32 @@ describe('AidTodayPage', () => {
     ).toBeInTheDocument()
   })
 
+  // Decide walk #50 (PA-3319-4; owner 12-08): the server sends the warning from Sept 15; the page draws it under the band.
+  it('warns that last season closes Oct 15 with money rows still not reconciled, when the server says so', async () => {
+    granted = ['financial_aid.view', 'financial_aid.casework']
+    todayData = {
+      ...REGISTRAR_TODAY,
+      season_closing: {
+        year: 2026,
+        closes_on: '2027-10-15',
+        rows: 3,
+        not_reconciled: 3,
+        to_reverse: 0,
+      },
+    }
+    renderPage()
+    expect(await screen.findByTestId('season-closing')).toHaveTextContent(
+      '2026 closes Oct 15: 3 money rows still not reconciled'
+    )
+  })
+
+  it('draws no closing warning without one', async () => {
+    granted = ['financial_aid.view', 'financial_aid.casework']
+    renderPage()
+    expect(await screen.findByText('Good morning')).toBeInTheDocument()
+    expect(screen.queryByTestId('season-closing')).toBeNull()
+  })
+
   it('shows each page its own notes surface', async () => {
     granted = ['financial_aid.view', 'financial_aid.casework']
     renderPage()
