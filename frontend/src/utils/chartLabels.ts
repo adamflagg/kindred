@@ -16,7 +16,7 @@ import { sessionName } from './sessionName'
 /**
  * How many characters of axis label fit before the angled axis cuts it off.
  *
- * The axis (`VerticalXAxis`, rotated) caps a label at 80px of 12px text and ends
+ * The axis (`VerticalXAxis`, rotated; `AXIS_LABEL_MAX_PX`) caps a label at 80px of 12px text and ends
  * a longer one with an ellipsis. The chart hands us no measured width, and a
  * canvas measure would depend on the web font having loaded when the labels are
  * first built, so this is a character budget. Measured in the app's own font
@@ -30,14 +30,15 @@ export const AXIS_LABEL_CHAR_BUDGET = 12
 
 /**
  * A session's chart name: the `short` form, unless that would clip the axis, in
- * which case the `tiny` form ("Taste 2", "FC5"). A name `tiny` does not shorten
- * (an unmapped quest reads as its identity whole) stays as `short` has it.
+ * which case the `tiny` form ("Taste 2"). A name `tiny` does not shorten (an
+ * unmapped quest reads as its identity whole), or shortens to a bare number
+ * that would sit beside "Session 5", stays as `short` has it.
  */
 export function sessionChartName(name: string): string {
   const short = sessionName(name, undefined, 'short')
   if (short.length <= AXIS_LABEL_CHAR_BUDGET) return short
   const tiny = sessionName(name, undefined, 'tiny')
-  return tiny && tiny.length < short.length ? tiny : short
+  return tiny && tiny.length < short.length && !/^\d+$/.test(tiny) ? tiny : short
 }
 
 /**

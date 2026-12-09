@@ -4,6 +4,7 @@
  * rule the approved mock states on its page.
  */
 import { describe, it, expect } from 'vitest'
+import { AXIS_LABEL_MAX_PX } from '../components/metrics/cssChartUtils'
 import {
   AXIS_LABEL_CHAR_BUDGET,
   chartAxisLabels,
@@ -112,9 +113,19 @@ describe('sessionChartName (OD-51 = A)', () => {
     expect(sessionChartName(name)).toBe(short)
   })
 
-  it('keeps a short form exactly at the budget', () => {
-    // "Session 2a" is 10 chars; "Taste of Camp" is 13 and measures 81px against the 80px cap.
-    expect(sessionChartName('Session 2a')).toBe('Session 2a')
+  it('keeps a short form of exactly the budget, and shortens one a character longer', () => {
+    // "Taste of Cam" is 12 chars; "Taste of Camp" is 13 and measures 81px against the 80px cap.
+    expect(sessionChartName('Taste of Cam')).toBe('Taste of Cam')
+    expect(sessionChartName('Taste of Camp')).toBe('Taste')
+  })
+
+  it('does not write a bare number where tiny is only a digit', () => {
+    // Without a session type, tiny reads "Family Camp 5" as "5", which would sit beside "Session 5".
+    expect(sessionChartName('Family Camp 5')).toBe('Family Camp 5')
+  })
+
+  it('states the axis cap the budget was measured against', () => {
+    expect(AXIS_LABEL_MAX_PX).toBe(80)
   })
 
   it.each([
