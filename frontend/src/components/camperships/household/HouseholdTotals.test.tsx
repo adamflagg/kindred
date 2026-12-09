@@ -140,6 +140,71 @@ describe('HouseholdTotals (D77; household-totals.html B2)', () => {
       expect(screen.getAllByText('·')).toHaveLength(3)
     })
 
+    it('OD-36 = B: names the excess and keeps the equation when aid alone passes cost, and the share stays $0', () => {
+      // cost 800 - aid 900 - grants applied 0 = -100, floored to 0: the note carries the 100.
+      render(
+        <HouseholdTotals
+          totals={{
+            ...base,
+            cost: 800,
+            decided: 900,
+            grants: 0,
+            grants_applied: 0,
+            grants_beyond_owed: 0,
+            aid_over_cost: 100,
+            family_share: 0,
+          }}
+          numberOf={numberOf}
+        />
+      )
+      expect(
+        screen.getByText('aid is $100 over cost, so the share is shown as $0')
+      ).toBeInTheDocument()
+      expect(screen.getAllByText('−')).toHaveLength(2)
+      expect(screen.getByText('=')).toBeInTheDocument()
+      expect(screen.queryByText('·')).toBeNull()
+    })
+
+    it('says "on a request" when the household still owes a share from its other requests', () => {
+      render(
+        <HouseholdTotals
+          totals={{
+            ...base,
+            cost: 4000,
+            decided: 3100,
+            grants: 0,
+            grants_applied: 0,
+            aid_over_cost: 300,
+            family_share: 1200,
+          }}
+          numberOf={numberOf}
+        />
+      )
+      expect(
+        screen.getByText(
+          "aid is $300 over cost where it passes a request's cost, so those shares are shown as $0"
+        )
+      ).toBeInTheDocument()
+      expect(screen.getAllByText('−')).toHaveLength(2)
+    })
+
+    it('shows no over-cost note at zero or null', () => {
+      const t = {
+        ...base,
+        cost: 800,
+        decided: 300,
+        grants: 0,
+        grants_applied: 0,
+        family_share: 500,
+      }
+      const { rerender } = render(
+        <HouseholdTotals totals={{ ...t, aid_over_cost: 0 }} numberOf={numberOf} />
+      )
+      expect(screen.queryByText(/over cost/)).toBeNull()
+      rerender(<HouseholdTotals totals={{ ...t, aid_over_cost: null }} numberOf={numberOf} />)
+      expect(screen.queryByText(/over cost/)).toBeNull()
+    })
+
     it('says "+$X in grants beyond what was owed" only when it is above zero', () => {
       const totals = {
         ...base,

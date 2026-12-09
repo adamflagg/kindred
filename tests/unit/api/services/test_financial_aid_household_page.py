@@ -1634,13 +1634,27 @@ def test_a_mixed_household_adds_up_per_request_not_across_the_household() -> Non
 
 
 def test_when_a_requests_aid_alone_passes_its_cost_the_band_falls_short_by_the_excess() -> None:
-    """Pins today's behaviour (open owner item 1b): aid 1,108 on a 1,000 cost owes nothing (share 0) and no grant
-    applies, so cost − aid − applied reads −108, not the share. The equation holds except for that excess."""
+    """OD-36 = B (owner, 2026-12-08): aid 1,108 on a 1,000 cost owes nothing (share 0, floored) and no grant applies,
+    so cost − aid − applied reads −108, not the share. The band names the excess (aid_over_cost) instead of hiding it."""
     out = totals([_row(EMMA, JOHNSON, cost=1000.0, total_decided=1108.0)], {EMMA: Decimal(200)})
     assert (out.family_share, out.grants_applied, out.grants_beyond_owed) == (0.0, 0.0, 200.0)
     assert out.cost is not None
     assert out.decided is not None
     assert out.cost - out.decided - (out.grants_applied or 0) == -108.0
+    assert out.aid_over_cost == 108.0
+
+
+def test_aid_over_cost_sums_only_the_requests_whose_aid_alone_passes_their_cost() -> None:
+    """Emma's aid passes her cost by 100; Liam's is under his cost, so his slack never offsets her excess."""
+    rows = [_row(EMMA, JOHNSON, cost=800.0, total_decided=900.0), _row(LIAM, JOHNSON, cost=1000.0, total_decided=400.0)]
+    out = totals(rows, {})
+    assert (out.family_share, out.aid_over_cost) == (600.0, 100.0)
+
+
+def test_aid_over_cost_is_zero_when_no_request_is_over_and_none_while_the_share_is_unknown() -> None:
+    assert totals([_row(EMMA, JOHNSON, cost=1000.0, total_decided=400.0)], {}).aid_over_cost == 0.0
+    assert totals([_row(EMMA, JOHNSON, cost=1000.0, total_decided=None)], {}).aid_over_cost is None
+    assert totals([], {}).aid_over_cost is None
 
 
 @pytest.mark.asyncio
