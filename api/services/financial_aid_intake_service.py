@@ -60,6 +60,7 @@ from api.services.financial_aid_google_form import (
     FormSpecs,
     form_response_specs,
 )
+from api.services.financial_aid_grants_register import CANCELLED_STATUS_IDS
 from api.services.financial_aid_household import build_request_specs, choose_household_answers
 from api.services.financial_aid_intake_plan import (
     HouseholdIntake,
@@ -97,7 +98,6 @@ from api.services.financial_aid_intake_types import (
     RequestRecord,
     SessionRow,
 )
-from api.services.financial_aid_grants_register import CANCELLED_STATUS_IDS
 from api.services.financial_aid_ledger_service import family_household_set
 from api.services.financial_aid_registration_ask import (
     REGISTRATION_ASK_RULE_FIRST_SEASON,
@@ -613,10 +613,12 @@ class FinancialAidIntakeService:
         # left keeps its own (owner 2026-12-09, _session_choice). None before either reads them.
         dated = await store.fetch_attendee_dates(year) if year >= _DATED_FIRST_SEASON else []
         cancelled_by_household: dict[int, list[AttendeeRow]] = defaultdict(list)
+        cancelled_by_person: dict[int, list[AttendeeRow]] = defaultdict(list)
         for d in dated if year >= FIRST_REASONED_SEASON else ():
             if d.status_id in CANCELLED_STATUS_IDS:
-                row = AttendeeRow(d.person_cm_id, d.household_cm_id, d.session_cm_id, d.status_id)
-                cancelled_by_household[d.household_cm_id].append(row)
+                gone = AttendeeRow(d.person_cm_id, d.household_cm_id, d.session_cm_id, d.status_id)
+                cancelled_by_household[d.household_cm_id].append(gone)
+                cancelled_by_person[d.person_cm_id].append(gone)
 
         def intake_households(live_additions: Sequence[AdditionRecord]) -> tuple[list[HouseholdIntake], int]:
             # Staff's additions are the second spec source. A household with one and no form row (registration only,
@@ -630,8 +632,10 @@ class FinancialAidIntakeService:
                 rows = by_household.get(household_cm_id, [])
                 added = additions_by_household.get(household_cm_id, [])
                 relevant = {id(a): a for a in attendees_by_household[household_cm_id]}
+                gone = {id(a): a for a in cancelled_by_household[household_cm_id]}
                 for person_cm_id in {*(row.person_cm_id for row in rows), *(a.person_cm_id for a in added)}:
                     relevant.update({id(a): a for a in attendees_by_person[person_cm_id]})
+                    gone.update({id(a): a for a in cancelled_by_person[person_cm_id]})
                 specs = (
                     *build_request_specs(
                         household_cm_id,
@@ -640,7 +644,7 @@ class FinancialAidIntakeService:
                         list(relevant.values()),
                         added,
                         year=year,
-                        cancelled=cancelled_by_household.get(household_cm_id, ()),
+                        cancelled=list(gone.values()),
                     ),
                     *form.by_household.get(household_cm_id, ()),
                 )
