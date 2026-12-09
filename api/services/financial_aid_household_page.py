@@ -858,7 +858,13 @@ class HouseholdPageService:
             a.live and a.source == ADDITION_SOURCE_REGISTRATION_ASK and a.household_cm_id in households
             for a in season_additions
         )
-        if self._registration_asks is not None and year >= REGISTRATION_ASK_RULE_FIRST_SEASON and rule_made_here:
+        # A done season's cards are history (CLOSED-SEASONS-DONE): a changed ask is no to-do there, as on Form intake.
+        if (
+            self._registration_asks is not None
+            and year >= REGISTRATION_ASK_RULE_FIRST_SEASON
+            and rule_made_here
+            and not done
+        ):
             history, dated = await self._registration_asks(year)
             changes = ask_changes(season_additions, history, dated)
         requesters = requester_names(contacts, season.requests.values())
@@ -1004,6 +1010,8 @@ class HouseholdPageService:
                     additions,
                     season.rounds.get(row.request_id, {}),
                     cancelled=_cancelled_in_kindred(season.cancellations.get(row.request_id)),
+                    # Any cancellation, CampMinder's too, takes the request out of play: no changed-ask note.
+                    out_of_play=season.cancellations.get(row.request_id) is not None,
                     ask_changes=changes,
                 ),
             )

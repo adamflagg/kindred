@@ -41,10 +41,12 @@ def addition_view(
     rounds: Mapping[int, RoundState],
     *,
     cancelled: bool = False,
+    out_of_play: bool = False,
     ask_changes: Mapping[str, AskChange] | None = None,
 ) -> RequestAdditionOut | None:
     """The request's addition, or None for a request the aid form made (or one whose addition is not read).
     `cancelled`: the request is cancelled in Kindred, so Remove… is refused until Reopen… (casework's retire).
+    `out_of_play`: cancelled by anyone, CampMinder included; with `cancelled` it hides the changed-ask note.
     `ask_changes`: the season's (financial_aid_registration_ask.ask_changes), by addition id (OD-19 ruling 3)."""
     origin = request_origin(request.program_option_key)
     addition = by_key.get(request.key) if origin != ORIGIN_FORM else None
@@ -68,7 +70,7 @@ def addition_view(
         retire_reason=addition.retire_reason,
         # Only on a request still in play: a cancelled, duplicate or withdrawn one has nothing for staff to decide.
         ask_changed=ask_changed_out((ask_changes or {}).get(addition.id))
-        if request.status in _IN_PLAY and not cancelled
+        if request.status in _IN_PLAY and not cancelled and not out_of_play
         else None,
     )
 

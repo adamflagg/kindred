@@ -718,6 +718,18 @@ def test_an_ask_typed_at_a_new_registration_the_day_this_one_was_cancelled_is_no
     assert ask_changes([taste], history, attendees) == {}
 
 
+def test_a_change_typed_the_day_another_session_was_cancelled_is_still_a_change() -> None:
+    """Review finding (2026-12-08): cancelling another session the day the family lowers its ask does not hide the
+    change. The cancellation's status date is no registration, so the new amount is still this request's."""
+    history = [
+        AskHistoryRow(EMMA, 290.0, "2027-09-30T21:00:00.000+00:00", "2027-10-01 04:00:00.000Z"),
+        AskHistoryRow(EMMA, 600.0, "2027-10-20T19:05:00.000+00:00", "2027-10-21 04:00:00.000Z"),
+    ]
+    cancelled = AttendeeDates(EMMA, JOHNSON, SESSION_2, 32, "2027-01-10 00:00:00.000Z", "2027-10-20 19:00:00.000Z")
+    change = ask_changes([RULE_ADD], history, [TWR_ROW, cancelled])[RULE_ADD.id]
+    assert (change.amount, change.changed_on) == (600.0, "2027-10-20")
+
+
 def test_the_same_amount_saved_again_keeps_the_first_change_and_its_review() -> None:
     history = [
         AskHistoryRow(EMMA, 290.0, "2027-09-30T21:00:00.000+00:00", "2027-10-01 04:00:00.000Z"),
@@ -798,3 +810,8 @@ def test_a_cancelled_or_not_live_request_shows_no_changed_ask_on_any_surface() -
     duplicate = addition_view(replace(rule_request, status="duplicate"), by_key, {}, ask_changes=changes)
     assert duplicate is not None
     assert duplicate.ask_changed is None
+    # Review finding (2026-12-08): CampMinder cancelled it. The card still offers Remove… (only a Kindred cancel refuses
+    # it), but the request is out of play, so the household card agrees with Form intake and shows no changed ask.
+    by_campminder = addition_view(rule_request, by_key, {}, out_of_play=True, ask_changes=changes)
+    assert by_campminder is not None
+    assert (by_campminder.cancelled, by_campminder.ask_changed) == (False, None)

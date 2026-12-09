@@ -60,11 +60,11 @@ import type { FormIntakeRowOut, FormResponseOut } from './intakeTypes'
 const MUTED = 'text-muted-foreground'
 const AMBER = POOL_NEGATIVE_INK
 const rowKey = (r: IntakeGridRow) => r.key
-/** The adult aid form's mark in Form asked (K1 a): its title says which form it is. */
+/** The adult aid form's mark in On the aid form (K1 a): its title says which form it is. */
 const ADULT_FORM_TITLE =
   "The adult aid form: the Google form adults fill in for Family Camp and Adult Weekends. It prices that adult's own request."
 
-/** The footnote marks on Form asked, Became and CampMinder aid (the registry's surface `requests-form-intake`). */
+/** The footnote marks on On the aid form, Sessions and CampMinder aid (the registry's surface `requests-form-intake`). */
 export interface IntakeMarks {
   readonly asked?: { readonly n: number; readonly title?: string | undefined } | undefined
   readonly became?: { readonly n: number; readonly title?: string | undefined } | undefined
@@ -460,7 +460,7 @@ const onRow =
     r.kind === 'row' ? row(r.row) : response(r.response)
 
 /**
- * Form intake's one grid (spec 71 §2.4; the mock's `grid`): Camper · Form asked · Enrolled · Became · CampMinder aid,
+ * Form intake's one grid (spec 71 §2.4; the mock's `grid`): Camper · On the aid form · Sessions · What to do · CampMinder aid,
  * and for casework the row's own action (design rule 20). A row opens onto its evidence; the editor `editorOf` gives
  * it (Add a Request…, Link…, Ignore…) sits in its detail line. Kept rows (rule 22) are drawn but never counted.
  */

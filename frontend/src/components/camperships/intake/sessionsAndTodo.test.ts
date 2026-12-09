@@ -1,5 +1,5 @@
 /**
- * Form intake B3 (owner 2026-12-08: "this is too much lingo. contemplate what ben actually needs to know to do his job
+ * Form intake B3 (owner 2026-12-08: "this is too much lingo. contemplate what the registrar actually needs to know to do his job
  * for each type of scenario"; then "lgtm" on B3). On the aid form, Sessions and What to do, in the registrar's words.
  * The six B3 rows are pinned to the mock's sentences; every other Needs a look reason has its own plain sentence.
  * Fictional households only (tests/CLAUDE.md).
@@ -331,6 +331,22 @@ describe("What to do (B3): the six rows, in the mock's words", () => {
     expect(bold(EMMA)).toEqual(['$600'])
     expect(bold(NOAH)).toEqual(['$1,500'])
     expect(bold(SAM_FAMILY)).toEqual(['$1,200', '$800'])
+  })
+
+  it('a new request on the session the camper left is not called "its own new request"', () => {
+    const row = intakeRow({
+      key: '5:52',
+      camper_name: 'Liam Lee',
+      answers: [],
+      enrolled_session_cm_ids: [],
+      became: [ruleMade({ request_id: 'r9', session_cm_id: TWR, ask: 585 })],
+      left_sessions: [{ session_cm_id: TWR, status: 'cancelled', on: '2027-11-02' }],
+      needs_look: true,
+      look_reasons: ['registration_ask_unreviewed'],
+    })
+    expect(todoText(row, names, programs)).toBe(
+      'Liam cancelled TWR (Nov 2) but its request is still open: cancel it.'
+    )
   })
 
   it("names every session the amount could be for, though a Family Camp weekend's gap sits on the household row", () => {

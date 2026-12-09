@@ -1,5 +1,5 @@
 /**
- * Form intake B3 (owner 2026-12-08: "this is too much lingo. contemplate what ben actually needs to know to do his job
+ * Form intake B3 (owner 2026-12-08: "this is too much lingo. contemplate what the registrar actually needs to know to do his job
  * for each type of scenario"; "lgtm" on B3): On the aid form, Sessions and What to do. Sessions states only facts, one
  * line per session: the CampMinder registration (`RegStatusMark`), the session, and whether it has a request. What to
  * do is one plain sentence per thing to do, for every Needs a look reason, in the registrar's words. Pure.
@@ -295,6 +295,8 @@ export function todoParts(
     const change = b.ask_changed && !b.ask_changed.reviewed ? b.ask_changed : null
     if (!fresh && (change === null || !reasons.has('registration_ask_changed'))) continue
     const named = lines.length > 1 ? `${tiny(b.session_cm_id)} ` : ''
+    // A new request on a session the camper has since left: the "cancel it" sentence above already covers it.
+    if (fresh && left.some((l) => l.session_cm_id === b.session_cm_id)) continue
     if (fresh) {
       const kids = isFamily(row)
         ? (

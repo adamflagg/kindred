@@ -1,4 +1,4 @@
-"""Form intake "B3" (owner 2026-12-08: "contemplate what ben actually needs to know to do his job"): the facts the new
+"""Form intake "B3" (owner 2026-12-08: "contemplate what the registrar actually needs to know to do his job"): the facts the new
 Sessions and What to do columns read that the row did not carry before.
 
 - `left_sessions`: a session a request still stands on that the camper (or, for a household row, the household) is no
