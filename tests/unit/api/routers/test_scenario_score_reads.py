@@ -15,6 +15,7 @@ from typing import Any
 import pytest
 
 from api.routers.scenarios import fetch_score_persons
+from bunking.config import ConfigLoader
 from bunking.solver.objective_evaluator import evaluate_objective
 
 YEAR = 2026
@@ -35,6 +36,25 @@ class FakePB:
             ]
 
         return SimpleNamespace(get_full_list=get_full_list)
+
+
+class _StubConfig:
+    """Config without PocketBase: every key answers its default, as on a fresh install."""
+
+    def get_int(self, key: str, default: int = 0) -> int:
+        return default
+
+    def get_float(self, key: str, default: float = 0.0) -> float:
+        return default
+
+    def get_str(self, key: str, default: str = "") -> str:
+        return default
+
+    def get_bool(self, key: str, default: bool = False) -> bool:
+        return default
+
+    def get(self, key: str) -> Any:
+        return None
 
 
 def _person(cm_id: int, grade: int | None = 5, gender: str = "F", age: float = 10.5) -> SimpleNamespace:
@@ -101,7 +121,15 @@ def test_people_without_an_assignment_do_not_move_the_score() -> None:
         {"requester_id": 1000003, "requestee_id": 1000100, "request_type": "bunk_with", "is_first_requested": False},
     ]
 
-    narrowed = evaluate_objective(assigned, requests, persons_assigned, bunks)
-    year_wide = evaluate_objective(assigned, requests, [*unassigned[:2], *persons_assigned, *unassigned[2:]], bunks)
+    stub = _StubConfig()
+    with ConfigLoader.use(stub):  # type: ignore[arg-type]
+        narrowed = evaluate_objective(assigned, requests, persons_assigned, bunks, config=stub)  # type: ignore[arg-type]
+        year_wide = evaluate_objective(
+            assigned,
+            requests,
+            [*unassigned[:2], *persons_assigned, *unassigned[2:]],
+            bunks,
+            config=stub,  # type: ignore[arg-type]
+        )
 
     assert narrowed == year_wide
