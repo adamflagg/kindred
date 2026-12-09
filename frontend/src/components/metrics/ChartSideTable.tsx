@@ -124,9 +124,12 @@ export function ChartSideTable({ labelHeader, valueHeader, rows, parts }: ChartS
 }
 
 /** The donut's middle: the total and what it counts. */
+/** DonutCenter's layer: below the tooltip (SLICE_TOOLTIP_Z). */
+export const DONUT_CENTER_Z = 0
+
 export function DonutCenter({ total, unit }: { total: number; unit: string }) {
   return (
-    <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+    <div className="pointer-events-none absolute inset-0 z-0 flex flex-col items-center justify-center">
       <span className="text-foreground text-xl leading-6 font-bold">{formatCount(total)}</span>
       <span className="text-muted-foreground text-[11px]">{unit}</span>
     </div>

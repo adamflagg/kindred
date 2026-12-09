@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { BreakdownChart } from './BreakdownChart'
 import { NestedGenderDonut } from './NestedGenderDonut'
+import { DONUT_CENTER_Z } from './ChartSideTable'
 import { SLICE_TOOLTIP_Z } from './SliceTooltip'
 
 const wrapperStyles: Array<{ zIndex?: number } | undefined> = []
@@ -29,7 +30,7 @@ describe('the donut hover card layer', () => {
     wrapperStyles.length = 0
     render(<BreakdownChart data={data} title="Gender" sideTable="Gender" />)
     expect(wrapperStyles[0]?.zIndex).toBe(SLICE_TOOLTIP_Z)
-    expect(SLICE_TOOLTIP_Z).toBeGreaterThan(0)
+    expect(SLICE_TOOLTIP_Z).toBeGreaterThan(DONUT_CENTER_Z)
   })
 
   it('sits above everything on a two-ring donut', () => {

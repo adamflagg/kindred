@@ -8,6 +8,7 @@ import { ANOTHER_IDENTITY, NO_ANSWER } from '../camperships/kit/genderIdentity'
 import { formatCount } from '../../utils/numberFormat'
 import {
   LINE,
+  NO_ANSWER_HOLDS,
   anotherIdentityList,
   STRONG,
   WHAT,
@@ -123,8 +124,8 @@ export function AnotherIdentityLine({
   return (
     <p className={LINE}>
       <b className={STRONG}>{ANOTHER_IDENTITY}</b> = {list || 'none this season'}.{' '}
-      <b className={STRONG}>{NO_ANSWER}</b> = Prefer not to answer + Not given. Every label stays
-      separate in the drill-down and the CSV.
+      <b className={STRONG}>{NO_ANSWER}</b> = {NO_ANSWER_HOLDS}. Every label stays separate in the
+      drill-down and the CSV.
     </p>
   )
 }

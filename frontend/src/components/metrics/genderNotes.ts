@@ -95,6 +95,9 @@ export function needsReadWithCare(fallback: number, base: number): boolean {
 }
 
 /** What Another identity holds, with counts: "Non-binary 3, Agender 1". Empty when nobody is in it. */
+/** What the No answer group holds, said once for every note and line that defines it. */
+export const NO_ANSWER_HOLDS = 'Prefer not to answer + Not given'
+
 export function anotherIdentityList(
   counts: ReadonlyArray<Readonly<Record<string, number>>>
 ): string {
@@ -126,12 +129,14 @@ export function groupedGenderNote(
   const shown = lists.filter((l) => l.list)
   const another =
     shown.length === 0
-      ? 'none this season'
+      ? lists.length > 1
+        ? 'none in either season'
+        : 'none this season'
       : shown.length === 1 && lists.length === 1
         ? shown[0]?.list
         : shown.map((l) => `${l.season}: ${l.list}`).join('; ')
   return (
-    ` ${ANOTHER_IDENTITY}: ${another}. ${NO_ANSWER}: Prefer not to answer + Not given. ` +
+    ` ${ANOTHER_IDENTITY}: ${another}. ${NO_ANSWER}: ${NO_ANSWER_HOLDS}. ` +
     'Every label stays separate in the drill-down and the CSV.'
   )
 }

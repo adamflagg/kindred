@@ -157,7 +157,11 @@ export function CssVerticalStackedBarChart({
       {title && (
         <h3 className="text-foreground mb-2 text-base font-semibold">
           {title}
-          {titleNote !== undefined && <sup className="ml-0.5 text-[0.6em]">{titleNote}</sup>}
+          {titleNote !== undefined && (
+            <sup aria-hidden className="ml-0.5 text-[0.6em]">
+              {titleNote}
+            </sup>
+          )}
         </h3>
       )}
 
