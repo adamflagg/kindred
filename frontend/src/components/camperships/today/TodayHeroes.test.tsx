@@ -125,7 +125,7 @@ describe('the Today heroes', () => {
     wrap(<DevelopmentHero sources={SOURCES} helped={521} families={0} fold={null} view={VIEW} />)
     // outside 185,000 of 946,200 given = 20%
     expect(screen.getByTestId('hero-figure')).toHaveTextContent(
-      'helped · 521 campers · 20% of the money from outside funders521'
+      '521helped · 521 campers · 20% of the money from outside funders'
     )
     expect(screen.getByText(/\$946,200 given so far in 2027/)).toBeInTheDocument()
     expect(screen.getByText('Outside $185,000, by funder')).toBeInTheDocument()
@@ -147,17 +147,26 @@ describe('the development headline splits helped into campers and families (owne
   it('reads "6 helped · 4 campers · 2 families", the figure being the whole', () => {
     wrap(<DevelopmentHero sources={SOURCES} helped={6} families={2} fold={null} view={VIEW} />)
     expect(screen.getByTestId('hero-figure')).toHaveTextContent(
-      'helped · 4 campers · 2 families · 20% of the money from outside funders6'
+      '6helped · 4 campers · 2 families · 20% of the money from outside funders'
+    )
+  })
+  it('puts the number first, big, right before "helped" (coordinator 12-09)', () => {
+    wrap(<DevelopmentHero sources={SOURCES} helped={7} families={1} fold={null} view={VIEW} />)
+    const box = screen.getByTestId('hero-figure')
+    expect(box.firstElementChild?.tagName).toBe('B')
+    expect(box.firstElementChild).toHaveTextContent('7')
+    expect(box.lastElementChild).toHaveTextContent(
+      'helped · 6 campers · 1 family · 20% of the money from outside funders'
     )
   })
   it('drops a zero part and singularises one', () => {
     wrap(<DevelopmentHero sources={SOURCES} helped={4} families={0} fold={null} view={VIEW} />)
-    expect(screen.getByTestId('hero-figure')).toHaveTextContent('helped · 4 campers · 20%')
+    expect(screen.getByTestId('hero-figure')).toHaveTextContent('4helped · 4 campers · 20%')
     expect(screen.getByTestId('hero-figure')).not.toHaveTextContent('famil')
   })
   it('says nothing while the live column is missing', () => {
     wrap(<DevelopmentHero sources={SOURCES} helped={null} families={0} fold={null} view={VIEW} />)
-    expect(screen.getByTestId('hero-figure')).toHaveTextContent('—')
+    expect(screen.getByTestId('hero-figure')).toHaveTextContent('—helped')
   })
 })
 

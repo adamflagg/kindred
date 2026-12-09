@@ -250,6 +250,7 @@ export function DevelopmentHero({
     <AidHeroCard
       title="Where this season's aid came from"
       description={`${money(given)} given so far in ${String(view.year)} · live · no family is named on this page`}
+      figureFirst
       figure={helped === null ? '—' : String(helped)}
       figureLabel={[
         'helped',

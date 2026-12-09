@@ -162,12 +162,15 @@ export function AidHeroCard({
   description,
   figure,
   figureLabel,
+  figureFirst = false,
   children,
 }: {
   readonly title: string
   readonly description: ReactNode
   readonly figure: ReactNode
   readonly figureLabel: ReactNode
+  /** The figure before its label, reading left to right: "7 helped · ..." (default: label, then figure). */
+  readonly figureFirst?: boolean
   readonly children: ReactNode
 }) {
   return (
@@ -181,8 +184,9 @@ export function AidHeroCard({
           data-testid="hero-figure"
           className="ml-auto flex items-baseline gap-2 whitespace-nowrap"
         >
+          {figureFirst && <b className={CS_HERO_FIG}>{figure}</b>}
           <span className={CS_SMALL}>{figureLabel}</span>
-          <b className={CS_HERO_FIG}>{figure}</b>
+          {!figureFirst && <b className={CS_HERO_FIG}>{figure}</b>}
         </div>
       </div>
       {children}
