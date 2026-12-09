@@ -41,6 +41,9 @@ const (
 // years. See "Reading Derived Informational Tables (Active-Enrollment Filtering)" in
 // docs/architecture/sync-layer.md.
 type QuestRegistrationsSync struct {
+	// closedSeasonMode: a run of a closed season creates but never updates (closed_season_create_only.go).
+	closedSeasonMode
+
 	App    core.App
 	Year   int
 	DryRun bool
@@ -235,7 +238,9 @@ func (s *QuestRegistrationsSync) Sync(ctx context.Context) error {
 	// their own sweep and nothing ever read it (kindred#2283).
 	s.SyncSuccessful = len(records) > 0
 
-	if s.DryRun {
+	// A closed season's dry run goes on to the comparison, so its forecast is the diff the real
+	// run would make (closed_season_create_only.go); an open season's stays the crude count.
+	if s.DryRun && !s.closedSeasonRun {
 		slog.Info("Dry run mode - extracted but not writing",
 			"records", len(records),
 		)
@@ -259,12 +264,15 @@ func (s *QuestRegistrationsSync) Sync(ctx context.Context) error {
 	// Step 6: Delete orphans
 	deleted, orphanErr := s.deleteOrphans(ctx, records, existingRecords, year)
 	s.Stats.Deleted = deleted
+	if s.closedSeasonRun {
+		logClosedSeasonUpdatesLeft("quest_registrations", year, s.Stats.WouldUpdate)
+	}
 
 	// WAL checkpoint BEFORE the error return below -- upsertRecords has already
 	// written by this point, and the refusal path can fire on a non-empty
 	// computed set (a PARTIAL collapse), which is exactly the case where writes
 	// already happened.
-	if s.Stats.Created > 0 || s.Stats.Updated > 0 || s.Stats.Deleted > 0 {
+	if !s.DryRun && (s.Stats.Created > 0 || s.Stats.Updated > 0 || s.Stats.Deleted > 0) {
 		if err := s.forceWALCheckpoint(); err != nil {
 			slog.Warn("WAL checkpoint failed", "error", err)
 		}
@@ -1111,6 +1119,27 @@ func (s *QuestRegistrationsSync) upsertRecords(
 		record.Set("bus_alt_pickup", rec.busAltPickup)
 		record.Set("bus_alt_phone", rec.busAltPhone)
 
+		// A closed season leaves a stored row as it is (closed_season_create_only.go). This job has
+		// no comparison of its own -- an open run rewrites every stored row and counts it updated --
+		// so the fields set above are compared with what was loaded: a row that already matches is
+		// skipped, and only one that differs is an update left out. Nothing below runs for it.
+		if exists && s.closedSeasonRun {
+			if recordDiffersFromStored(record) {
+				s.Stats.WouldUpdate++
+			} else {
+				s.Stats.Skipped++
+			}
+			continue
+		}
+		if s.DryRun { // only a closed season's dry run gets here: it counts, it never writes
+			if exists {
+				updated++
+			} else {
+				created++
+			}
+			continue
+		}
+
 		if err := s.App.Save(record); err != nil {
 			slog.Error("Error saving quest_registrations record",
 				"person_id", rec.personID,
@@ -1161,6 +1190,15 @@ func (s *QuestRegistrationsSync) deleteOrphans(
 	}
 	if err := guard.Check(len(existingRecords)); err != nil {
 		return 0, err
+	}
+
+	// A closed season keeps every row its re-read no longer computes, and counts them
+	// (closed_season_create_only.go). The guard above still refuses a collapsed computed set.
+	if s.closedSeasonRun {
+		logReplayKeptOrphans("quest_registrations", s.SyncSuccessful, func() (int, error) {
+			return countKeysMissingFrom(existingRecords, records), nil
+		})
+		return 0, nil
 	}
 
 	deleted := 0

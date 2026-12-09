@@ -302,7 +302,7 @@ func (s *FinancialAidApplicationsSync) Sync(ctx context.Context) error {
 	applications := s.processApplications(personValues, personInfo)
 	slog.Info("Processed applications", "rows", len(applications), "applicants", countApplicants(applications))
 
-	if s.DryRun {
+	if s.DryRun && !s.closedSeason {
 		slog.Info("Dry run mode - computed but not writing",
 			"applications", len(applications),
 		)
@@ -312,6 +312,10 @@ func (s *FinancialAidApplicationsSync) Sync(ctx context.Context) error {
 	}
 
 	// Step 5: Upsert, then sweep this season's rows whose person has no FA answer left.
+	//
+	// A closed season's DRY run gets here too, because its forecast has to be the diff the real
+	// run would make: the rows it would create and the stored rows it would leave as they are
+	// (closed_season_create_only.go). upsertApplications writes nothing on a dry run.
 	existingMap, err := s.loadExistingApplications(ctx, year)
 	if err != nil {
 		return fmt.Errorf("loading existing applications: %w", err)
@@ -321,10 +325,27 @@ func (s *FinancialAidApplicationsSync) Sync(ctx context.Context) error {
 	s.Stats.Updated = updated
 	s.Stats.Errors = errs
 	s.SyncSuccessful = true
-
+	if s.closedSeason {
+		logClosedSeasonUpdatesLeft(serviceNameFinancialAidApplications, year, s.Stats.WouldUpdate)
+	}
 	computed := make(map[string]bool, len(applications))
 	for _, a := range applications {
 		computed[a.personPBID] = true
+	}
+	if s.DryRun {
+		// Only a closed season's dry run gets here. Its sweep keeps every row, so running it
+		// deletes nothing, but it judges the guard as the real run will: a collapsed computed set
+		// fails the dry run too. Nothing past it is a forecast (the intake rebuild writes).
+		_, sweepErr := s.deleteOrphans(existingMap, computed, year)
+		slog.Info("Dry run mode - computed but not writing",
+			"applications", len(applications),
+			"would_create", created,
+			"would_update", s.Stats.WouldUpdate,
+		)
+		if sweepErr != nil {
+			return wrapOrphanSweepError(sweepErr)
+		}
+		return nil
 	}
 	deleted, sweepErr := s.deleteOrphans(existingMap, computed, year)
 	s.Stats.Deleted = deleted
@@ -1099,6 +1120,10 @@ func (s *FinancialAidApplicationsSync) upsertApplications(
 
 			// Check if update is needed
 			if s.recordNeedsUpdate(existingData, recordData, skipFields) {
+				if s.closedSeason { // stays as stored (closed_season_create_only.go)
+					s.Stats.WouldUpdate++
+					continue
+				}
 				// Update existing record
 				for field, value := range recordData {
 					existingRecord.Set(field, value)
@@ -1120,6 +1145,10 @@ func (s *FinancialAidApplicationsSync) upsertApplications(
 			record := core.NewRecord(col)
 			for field, value := range recordData {
 				record.Set(field, value)
+			}
+			if s.DryRun { // only a closed season's dry run reaches here
+				created++
+				continue
 			}
 			if err := s.App.Save(record); err != nil {
 				slog.Error("Error creating application record",

@@ -31,6 +31,9 @@ const sourceFieldOrphanSweep = "orphan_sweep"
 // household_custom_values / person_custom_values / attendees / persons /
 // camp_sessions and the lodging registry, all from PocketBase.
 type LodgingAssignmentsSync struct {
+	// closedSeasonMode: a run of a closed season creates but never updates (closed_season_create_only.go).
+	closedSeasonMode
+
 	App    core.App
 	Year   int  // 0 = current year from env
 	DryRun bool // compute but do not write
@@ -51,6 +54,11 @@ type LodgingAssignmentsSync struct {
 	// on a dry run, and reset by every Sync. They exist so a change to
 	// attribution can be previewed against a copy of production before it
 	// ships (kindred#2784's merge gate), which a Stats count cannot do.
+	//
+	// A closed season's dry run leaves out the placements that would update a stored row,
+	// because the real run leaves that row as stored (closed_season_create_only.go): they are
+	// counted on Stats.WouldUpdate instead, and are in neither DryRunPlan nor the household
+	// plan the person grain compares against.
 	DryRunPlan     []PlannedPlacement
 	DryRunClosures []QueueClosure
 
@@ -254,6 +262,9 @@ func (s *LodgingAssignmentsSync) Sync(ctx context.Context) error {
 		}
 		slog.Info("Dry run - computed but not writing", "year", year,
 			"planned_placements", len(s.DryRunPlan), "queue_rows_to_close", len(s.DryRunClosures))
+		if s.closedSeasonRun {
+			logClosedSeasonUpdatesLeft("lodging_assignments", year, s.Stats.WouldUpdate)
+		}
 		s.SyncSuccessful = true
 		return nil
 	}
@@ -353,6 +364,9 @@ func (s *LodgingAssignmentsSync) Sync(ctx context.Context) error {
 		slog.Warn("WAL checkpoint failed", "error", err)
 	}
 
+	if s.closedSeasonRun {
+		logClosedSeasonUpdatesLeft("lodging_assignments", year, s.Stats.WouldUpdate)
+	}
 	slog.Info("Lodging assignment ingest completed",
 		"year", year,
 		"created", s.Stats.Created,
@@ -737,6 +751,21 @@ func (s *LodgingAssignmentsSync) writeAttributed(in *ingestContext, res AliasRes
 	// and miss that one. The work queue is unaffected either way -- Record is
 	// in-memory, and Sync returns before Flush on a dry run.
 	if s.DryRun {
+		// Plan only what the real run would write: a placement it keeps as stored stays out of the
+		// plan (the person grain then reads the stored row), and one it refuses is a write
+		// failure, as in the real run. A closed season's dry run also counts what it would do.
+		if res.Resolved {
+			input := s.assignmentInputFor(in, res, attr, label)
+			switch s.countAndClassifyDryRunPlacement(&input) {
+			case dryRunPlacedAsStored:
+				return true
+			case dryRunUnplaced:
+				s.Stats.Errors++
+				s.recordWriteFailure(in)
+				return false
+			case dryRunPlan: // planned below
+			}
+		}
 		planned := PlannedPlacement{
 			SessionCMID: attr.SessionCMID(), HouseholdCMID: in.HouseholdCMID, PersonCMID: in.PersonCMID,
 			Resolved: res.Resolved, FromHistory: in.fromHistory,
@@ -778,17 +807,7 @@ func (s *LodgingAssignmentsSync) writeAttributed(in *ingestContext, res AliasRes
 		return false
 	}
 
-	input := assignmentInput{
-		SessionID:     attr.SessionID,
-		SessionCMID:   attr.SessionCMID(),
-		Year:          in.Year,
-		HouseholdCMID: in.HouseholdCMID,
-		PersonCMID:    in.PersonCMID,
-		SourceField:   in.SourceField,
-		NewUnitLabel:  label,
-		UnitIDs:       s.placementFor(res),
-	}
-	input.PartySize = s.partySize(in, attr.SessionID)
+	input := s.assignmentInputFor(in, res, attr, label)
 
 	if err := s.upsertAssignment(&input, in.Now); err != nil {
 		slog.Error("Upserting lodging assignment", "raw", in.Raw, "error", err)
@@ -958,13 +977,16 @@ func (s *LodgingAssignmentsSync) upsertAssignment(in *assignmentInput, now time.
 	//
 	// unitsChanged compares the member SET, not the slice -- see its own comment
 	// for why a position-sensitive comparison is not safe here.
-	changed := isNew ||
-		oldLabel != in.NewUnitLabel ||
-		unitsChanged(oldUnits, in.UnitIDs) ||
-		oldPartySize != in.PartySize ||
-		oldSource != sourceCampMinderSync
+	changed := isNew || storedPlacementDiffers(oldLabel, oldUnits, oldSource, oldPartySize, in)
 	if !changed {
 		s.Stats.Skipped++
+		return nil
+	}
+	// A closed season creates a missing placement but leaves a stored one as it is, however
+	// CampMinder answers it today (closed_season_create_only.go): counted, with no save and no
+	// history row. An old season's first cabin fill depends on the create above.
+	if !isNew && s.closedSeasonRun {
+		s.Stats.WouldUpdate++
 		return nil
 	}
 	if err := s.App.Save(rec); err != nil {
@@ -989,6 +1011,82 @@ func (s *LodgingAssignmentsSync) upsertAssignment(in *assignmentInput, now time.
 		OldUnit: oldLabel, NewUnit: in.NewUnitLabel,
 		SourceField: in.SourceField, Now: now,
 	})
+}
+
+// storedPlacementDiffers reports whether writing in over a stored placement, snapshotted before
+// the write, would change it: the one comparison upsertAssignment and a closed season's dry run
+// both judge by.
+func storedPlacementDiffers(
+	oldLabel string, oldUnits []string, oldSource string, oldPartySize int, in *assignmentInput,
+) bool {
+	return oldLabel != in.NewUnitLabel ||
+		unitsChanged(oldUnits, in.UnitIDs) ||
+		oldPartySize != in.PartySize ||
+		oldSource != sourceCampMinderSync
+}
+
+// assignmentInputFor is the resolved placement writeAttributed would write for one attributed value.
+func (s *LodgingAssignmentsSync) assignmentInputFor(
+	in *ingestContext, res AliasResolution, attr Attribution, label string,
+) assignmentInput {
+	input := assignmentInput{
+		SessionID:     attr.SessionID,
+		SessionCMID:   attr.SessionCMID(),
+		Year:          in.Year,
+		HouseholdCMID: in.HouseholdCMID,
+		PersonCMID:    in.PersonCMID,
+		SourceField:   in.SourceField,
+		NewUnitLabel:  label,
+		UnitIDs:       s.placementFor(res),
+	}
+	input.PartySize = s.partySize(in, attr.SessionID)
+	return input
+}
+
+// dryRunPlacement is what the real run's upsertAssignment would do with a resolved placement.
+type dryRunPlacement int
+
+const (
+	dryRunPlan           dryRunPlacement = iota // it writes (creates or updates) or keeps a match
+	dryRunPlacedAsStored                        // it keeps a stored row that differs (staff_touched, or a closed season)
+	dryRunUnplaced                              // it refuses the placement as a write failure
+)
+
+// countAndClassifyDryRunPlacement tells a dry run what the real run would do with a resolved
+// placement, by the same checks upsertAssignment makes, and on a closed season COUNTS it as the
+// real run would (created, skipped, would_update): call it once per placement. An open season's
+// dry run counts nothing here. A refused placement is forecast as the real run's write failure, so
+// it counts on Stats.Errors on any dry run, and the dry run reads failed as the real run would.
+func (s *LodgingAssignmentsSync) countAndClassifyDryRunPlacement(in *assignmentInput) dryRunPlacement {
+	if err := ValidateAssignmentGrain(AssignmentGrain{
+		HouseholdCMID: in.HouseholdCMID, PersonCMID: in.PersonCMID, UnitIDs: in.UnitIDs,
+	}); err != nil {
+		return dryRunUnplaced
+	}
+	existing, err := s.findAssignment(in)
+	if err != nil {
+		slog.Error("Looking up assignment for the dry run", "error", err)
+		return dryRunUnplaced
+	}
+	switch {
+	case existing == nil:
+		if s.closedSeasonRun {
+			s.Stats.Created++
+		}
+	case existing.GetBool("staff_touched"):
+		if s.closedSeasonRun {
+			s.Stats.Skipped++
+		}
+		return dryRunPlacedAsStored
+	case !s.closedSeasonRun:
+	case storedPlacementDiffers(s.labelOf(existing), existing.GetStringSlice("units"),
+		existing.GetString("source"), existing.GetInt("party_size"), in):
+		s.Stats.WouldUpdate++
+		return dryRunPlacedAsStored
+	default:
+		s.Stats.Skipped++
+	}
+	return dryRunPlan
 }
 
 // assignmentInput is one resolved placement ready to write.

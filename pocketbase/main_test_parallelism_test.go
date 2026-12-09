@@ -251,6 +251,7 @@ var serialGroups = []struct {
 			"TestCustomValuesSweepsKeepOnAClosedSeason",
 			"TestFinancialAidApplicationsSweepKeepsOnAClosedSeason",
 			"TestKeptSweepsStillReportACollapse",
+			"TestClosedSeasonRunsLogTheUpdatesTheyLeft",
 		},
 	},
 	{
@@ -480,6 +481,7 @@ var serialGroups = []struct {
 			"TestFamilyCampSyncKeepsAClosedSeasonsOrphansWithoutTheSwitch",
 			"TestFASyncKeepsAClosedSeasonsOrphansWithoutTheSwitch",
 			"TestSeasonInstanceKeepsAClosedSeason",
+			"TestRunWrappersSwitchAClosedSeasonsCreateOnlyJobs",
 		},
 	},
 	{

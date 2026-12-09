@@ -336,6 +336,10 @@ func ReplayPartylessIssue(app core.App, issueID string) (int, error) {
 func newReplayScope(app core.App, year int) (*LodgingAssignmentsSync, error) {
 	s := NewLodgingAssignmentsSync(app)
 	s.Year = year
+	// Not create-only on a closed season, deliberately (closed_season_create_only.go): a replay
+	// reads only the stored value and Kindred's alias registry, never CampMinder, so a move it
+	// makes is staff applying a registry correction, not a present-day answer. The closed
+	// season's next sync computes the same unit and leaves it.
 
 	var err error
 	if s.resolver, err = NewAliasResolver(app); err != nil {
