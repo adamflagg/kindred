@@ -799,7 +799,8 @@ class FinancialAidIntakeRepository:
 
     async def fetch_form_written_corrections(self, year: int, correction_ids: Collection[str]) -> set[str]:
         """The corrections a Use X's Form wrote, read from their aid_change_log rows (`after.form_person_cm_id`);
-        the correction record does not carry it (OD-28a)."""
+        the correction record does not carry it (OD-28a). A correction with no readable log row counts as a hand fix: the
+        safe side, since a hand fix is never overwritten."""
         ids = {i for i in correction_ids if i}
         if not ids:
             return set()

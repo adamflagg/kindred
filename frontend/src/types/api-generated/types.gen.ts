@@ -20899,10 +20899,10 @@ export type UseFormIn = {
  * UseFormOut
  *
  * What a Use X's Form wrote: one operation of ordinary corrections (`applied`, as POST …/corrections returns
- * them). `skipped_blank`: disagreeing answers this form left blank (no write). `unchanged`: answers already corrected
- * to this form's value (no write). `kept`: answers whose latest correction was a hand fix (not a Use X's Form's) to some other value, left
- * as they were (no write; OD-28, OD-28a). `still_disagreeing`: disagreeing answers still not corrected afterwards; the
- * income hold clears once no income answer is left in it.
+ * them). `skipped_blank`: disagreeing answers this form left blank (no write). `unchanged`: answers already
+ * corrected to this form's value (no write). `kept`: answers whose latest correction was a hand fix (not a Use X's
+ * Form's) to some other value, left as they were (no write; OD-28, OD-28a). `still_disagreeing`: disagreeing
+ * answers still not corrected afterwards; the income hold clears once no income answer is left in it.
  */
 export type UseFormOut = {
   /**

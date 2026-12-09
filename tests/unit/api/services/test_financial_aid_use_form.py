@@ -180,14 +180,14 @@ async def test_a_correct_row_pick_of_a_forms_value_is_a_hand_fix_and_is_kept() -
 
 
 @pytest.mark.asyncio
-async def test_hand_then_form_then_form_replaces_on_the_second_form() -> None:
-    """The latest correction decides: the first form click replaced nothing (hand fix kept), a form click that wrote the
-    answer makes it form-written, so the next form click replaces it."""
+async def test_hand_fixes_stick_across_two_form_clicks_while_form_written_answers_are_replaced() -> None:
+    """A hand fix is kept by every form click that follows it. The answers the first click wrote are form-written, so the
+    second click replaces them."""
     store, casework = await three_forms()
     await casework.add_correction(YEAR, HOUSEHOLD, "num_children", "5", "", ACTOR)
     first = await casework.use_form(YEAR, HOUSEHOLD, EMMA, "", ACTOR)
     assert first.kept == ["num_children"]  # the hand fix stands, so the form wrote nothing there
-    # hand-correct total_rent AFTER a form click wrote it: the hand fix is the latest, so it is kept
+    # a hand fix made AFTER the first click wrote total_rent is the latest correction, so the second click keeps it
     await casework.add_correction(YEAR, HOUSEHOLD, "total_rent", "1700", "", ACTOR)
     second = await casework.use_form(YEAR, HOUSEHOLD, LIAM, "", ACTOR)
     assert sorted(second.kept) == ["num_children", "total_rent"]
