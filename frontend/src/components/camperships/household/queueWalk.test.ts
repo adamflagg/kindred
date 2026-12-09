@@ -49,15 +49,12 @@ describe('walkStops (§3.5; D14; Decision 29)', () => {
     const { filters, keep } = gridFiltersFrom(new URLSearchParams('from=all&posted=1&year=2027'))
     expect(filters).toMatchObject({ figure: { measure: 'posted', round: 1 } })
     expect(keep).toEqual({ posted: '1' })
-    // Olivia Chen was accepted in Round 1 and is in Round 2 now. Round 1's figure lists that round only
-    // (owner 12-08, CSTATE-CSS-G9), so its walk leaves her out; "any round" stops at her.
-    const walk = (round: 1 | 'all') =>
-      walkStops(GRID_ROWS, requestView('all'), TODAY, {
-        ...NO_FILTERS,
-        figure: { measure: 'accepted', round },
-      }).map((s) => s.householdCmId)
-    expect(walk(1)).toEqual([])
-    expect(walk('all')).toEqual([1000005])
+    // Olivia Chen was accepted in Round 1 and is in Round 2 now: the walk still stops at her.
+    const stops = walkStops(GRID_ROWS, requestView('all'), TODAY, {
+      ...NO_FILTERS,
+      figure: { measure: 'accepted', round: 1 },
+    })
+    expect(stops.map((s) => s.householdCmId)).toEqual([1000005])
     expect(gridFiltersFrom(new URLSearchParams('accepted=all')).keep).toEqual({ accepted: 'all' })
     expect(gridFiltersFrom(new URLSearchParams('posted=9')).filters.figure).toBeNull()
   })

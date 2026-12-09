@@ -514,9 +514,10 @@ describe('AidRequestsPage (§6.1, §6.2)', () => {
   it('narrows to a Season figure, says so on a chip, and its ✕ clears it (owner 10-06)', async () => {
     renderAt('/aid/requests?accepted=1')
     expect(within(toolbar()).getByText('Accepted in Round 1')).toBeInTheDocument()
-    // Olivia Chen was accepted in Round 1 and is in Round 2 now: Round 1's figure lists that round only
-    // (owner 12-08, CSTATE-CSS-G9), so she is not in it.
-    expect(screen.queryByText('Olivia Chen')).toBeNull()
+    // Olivia Chen was accepted in Round 1 and is in Round 2 now: the figure still counts her, so the list
+    // shows her, tagged with where she is now (owner 12-09, CSTATE-CSS-G9, A).
+    expect(screen.getByText('Olivia Chen')).toBeInTheDocument()
+    expect(screen.getByText('now in Round 2')).toBeInTheDocument()
     expect(screen.queryByText('Samuel Johnson')).toBeNull()
     expect(screen.queryByText('Emma Johnson')).toBeNull()
     expect(screen.queryByText(/tick/i)).toBeNull()
@@ -536,6 +537,8 @@ describe('AidRequestsPage (§6.1, §6.2)', () => {
     expect(screen.getByText('Samuel Johnson')).toBeInTheDocument()
     expect(screen.getByText('Olivia Chen')).toBeInTheDocument()
     expect(screen.queryByText('Emma Johnson')).toBeNull()
+    // Any round names no round, so nobody has moved on from it.
+    expect(screen.queryByText(/^now in Round/)).toBeNull()
   })
 
   it('shows only the requests of one History operation, with its chip and ✕ (spec §9.8)', async () => {
@@ -666,10 +669,10 @@ describe('AidRequestsPage (§6.1, §6.2)', () => {
   })
 
   it('carries the Season figure to the household page, so the walk keeps it', async () => {
-    renderAt('/aid/requests?posted=all')
+    renderAt('/aid/requests?posted=1')
     await userEvent.click(screen.getByRole('link', { name: 'David Chen' }))
     expect(screen.getByTestId('where')).toHaveTextContent(
-      /^\/aid\/households\/1000005\?from=all&posted=all&year=2027$/
+      /^\/aid\/households\/1000005\?from=all&posted=1&year=2027$/
     )
   })
 

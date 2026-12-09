@@ -437,11 +437,9 @@ describe('a budget link opens every request in its round (end to end; final revi
     expect(opened(strip?.href ?? null, pendingRows)).toEqual(['reqpend3a00001', 'reqpend3out001'])
   })
 
-  // CSTATE-CSS-G9 (owner 12-08, A): a round's Posted and Accepted list that round only; the pool's all-rounds
-  // line still holds a request that has moved on.
-  it("a round's Posted and Accepted open the rows posted in that round and still in it (owner 12-08)", () => {
+  it("a round's Posted and Accepted open the rows posted in that round, though they have moved on (owner 10-06)", () => {
     const postedRows = [
-      // Posted and accepted in Round 1, now needing an offer in Round 2: no longer in Round 1's list.
+      // Posted and accepted in Round 1, now needing an offer in Round 2: still Round 1's figure.
       gridRow({
         request_id: 'reqmovedon00001',
         rounds: [
@@ -478,9 +476,9 @@ describe('a budget link opens every request in its round (end to end; final revi
     const strip = stripRounds(BUDGET.strip, LIVE)[0]?.counts
     const href = (measure: 'posted' | 'accepted') =>
       strip?.find((c) => c.measure === measure)?.href ?? null
-    const postedIn1 = ['requnaccept0001', 'reqoutside00001']
+    const postedIn1 = ['reqmovedon00001', 'requnaccept0001', 'reqoutside00001']
     expect(opened(href('posted'), postedRows)).toEqual(postedIn1)
-    expect(opened(href('accepted'), postedRows)).toEqual(['reqoutside00001'])
+    expect(opened(href('accepted'), postedRows)).toEqual(['reqmovedon00001', 'reqoutside00001'])
     const rows = budgetRows(BUDGET, EVERY)
     expect(opened(cellHref(row(rows, 'pool_a:1'), 'posted', LIVE, 3), postedRows)).toEqual(
       postedIn1

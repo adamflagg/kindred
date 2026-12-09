@@ -567,10 +567,9 @@ export interface GridFilters {
   /** Only live requests, as the budget's demand counts them (owner, Decision 6(b)); arrives on a link. */
   readonly live: boolean
   /**
-   * A Season Posted / Accepted figure's rows (`posted=` / `accepted=`; seasonFigure.ts): a round's figure
-   * lists that round only, the requests still in it (owner 12-08, CSTATE-CSS-G9, replacing the cumulative
-   * interim per owner 10-06). Slice 4 J built server-sent ids for Reports counts only (`?report=`); a
-   * Season figure moves onto the same mechanism once a Season ids route exists.
+   * A Season Posted / Accepted figure's rows (`posted=` / `accepted=`; interim per owner 10-06, "a
+   * but c eventually": seasonFigure.ts). Slice 4 J built server-sent ids for Reports counts only
+   * (`?report=`); a Season figure moves onto the same mechanism once a Season ids route exists.
    */
   readonly figure: SeasonFigure | null
 }
@@ -626,8 +625,7 @@ export function filterRows(
       (filters.pool === null || row.pool === filters.pool) &&
       (!filters.live || isLiveRow(row)) &&
       matchesRound(row, view, filters.round) &&
-      // Not reconciled keeps a figure's moved-on rows (the amber line's money); every other view lists that round only.
-      matchesFigure(row, filters.figure, { stillInRound: view !== 'not_reconciled' }) &&
+      matchesFigure(row, filters.figure) &&
       (filters.ids === null || filters.ids.has(row.request_id))
   )
 }

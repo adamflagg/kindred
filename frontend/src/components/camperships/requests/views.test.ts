@@ -281,31 +281,21 @@ describe('filterRows', () => {
   })
 
   // Owner 10-06, option (a): Season's Posted / Accepted figures open on a hidden `posted=` /
-  // `accepted=` (seasonFigure.ts). Owner 12-08 (CSTATE-CSS-G9, A): a round's figure lists that round only,
-  // so a request posted in Round 1 that is in Round 2 now is in neither Round 1's list nor Round 2's.
-  it('opens a Season figure: rounds posted in that round, of requests still in it (owner 12-08)', () => {
+  // `accepted=` (seasonFigure.ts), the round the money was posted in, not the round it is in now.
+  it('opens a Season figure: rounds posted in that round, not the current round (owner 10-06)', () => {
     const names = (filters: Partial<typeof NO_FILTERS>) =>
       filterRows(GRID_ROWS, 'all', { ...NO_FILTERS, ...filters }).map((r) => r.camper_name)
-    expect(names({ figure: { measure: 'accepted', round: 1 } })).toEqual([])
-    expect(names({ figure: { measure: 'accepted', round: 'all' } })).toEqual(['Olivia Chen'])
+    expect(names({ figure: { measure: 'accepted', round: 1 } })).toEqual(['Olivia Chen'])
     expect(names({ figure: { measure: 'posted', round: 1 } }).sort()).toEqual([
+      'Olivia Chen',
       'Riley Sam',
       'Samuel Johnson',
     ])
     expect(names({ figure: { measure: 'posted', round: 2 } })).toEqual([])
-    // With round= as well: Olivia is in Round 2 now, accepted in Round 1, so Round 1's figure leaves her out.
-    expect(names({ round: 2, figure: { measure: 'accepted', round: 1 } })).toEqual([])
+    // With round= as well, both hold: Olivia is in Round 2 now, accepted in Round 1.
+    expect(names({ round: 2, figure: { measure: 'accepted', round: 1 } })).toEqual(['Olivia Chen'])
     expect(names({ round: 1, figure: { measure: 'accepted', round: 1 } })).toEqual([])
     expect(NO_FILTERS.figure).toBeNull()
-  })
-
-  it('keeps a figure that round only in a queue view too, so one figure line never lists two ways', () => {
-    // Olivia appealed into Round 2: Appeals with "Accepted in Round 1" still leaves her out (owner 12-08).
-    const appeals = filterRows(GRID_ROWS, 'appeals', {
-      ...NO_FILTERS,
-      figure: { measure: 'accepted', round: 1 },
-    })
-    expect(appeals.map((r) => r.camper_name)).toEqual([])
   })
 
   it('Needs an offer lists a round needing an offer whatever pays for it', () => {

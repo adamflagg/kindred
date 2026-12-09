@@ -654,6 +654,7 @@ export default function AidRequestsPage() {
               showIds={showIds}
               tickedSeason={data.ticked_season}
               today={today}
+              figure={figure}
               csvFilename={csvFilename}
               highlighted={highlighted}
               onHighlight={canWork ? walk.onHighlight : onHighlight}

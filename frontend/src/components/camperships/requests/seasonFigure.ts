@@ -3,21 +3,20 @@
  * Rounds & budget Posted or Accepted figure opens exactly the requests it counts. Hidden: no chip and
  * no control; the grid says what it is on a line of its own, with Show All.
  *
- * The hidden params are owner 10-06's option (a) ("a but c eventually"): the server sending each
- * figure's request ids would replace them, so this module is meant to be swapped out whole. Slice 4 J
- * built that for Reports counts (`?report=`, reportFilter.ts, on #2974's routes); a Season figure
- * needs its own ids route first, so this module stays until one exists.
+ * INTERIM, per the owner 10-06 ("a but c eventually"): the server sending each figure's request ids
+ * replaces it, so this module is meant to be swapped out whole. Slice 4 J built that for Reports
+ * counts (`?report=`, reportFilter.ts, on #2974's routes); a Season figure needs its own ids route
+ * first, so this module stays until one exists.
  * Everything it knows lives here; GridFilters, useGridParams, filterRows, AidRequestsPage and the
  * queue walk only carry it.
  *
- * Its meaning (owner 12-08, CSTATE-CSS-G9, A: "lists that round only", replacing the cumulative
- * interim per owner 10-06): a round whose NUMBER is n is posted and not clawed back, and for accepted
- * also accepted, whatever pays for it (R10, owner 10-07), on a request still in Round n (`currentRound`,
- * the grid's `round=`). A request posted in Round 1 that has moved on to Round 2 leaves Round 1's
- * list. `all` is any round, wherever the request is now. Not reconciled keeps the moved-on request
- * (`matchesFigure`'s `stillInRound`). The budget strip's count
- * (bunking/financial_aid/decisions/budget.py) still counts every request posted in the round, moved on
- * or not, so a round's count can be above its list.
+ * Its meaning is the budget's count (bunking/financial_aid/decisions/budget.py), not the grid's
+ * `round=`: a round whose NUMBER is n (any round for `all`) is posted and not clawed back, and for
+ * accepted also accepted, whatever pays for it (R10, owner 10-07). A request
+ * posted in Round 1 that has moved on to Round 2 is still Round 1's figure, so a link never sends
+ * `round=` (the round a request is in now) beside it. Owner 12-09 (CSTATE-CSS-G9, A) confirmed it: the
+ * list matches the figure and the strip count, movers included, and each mover carries a "now in
+ * Round N" tag (`movedOnWords`). That ruling replaced 12-08's "that round only".
  */
 import type { ApiAidGridRow } from '../../../types/api-types'
 import { currentRound } from './stage'
@@ -58,19 +57,8 @@ export function figureLink(measure: FigureMeasure, round: number | null): Record
 /** The names a clearing write deletes: both, so Show All leaves no figure behind. */
 export const FIGURE_PARAMS: readonly FigureMeasure[] = MEASURES
 
-/**
- * `stillInRound`: a round's figure lists that round only (owner 12-08), in All and every view a user switches
- * to with it. The one exception is the amber "not yet confirmed" line, which opens Not reconciled on the same
- * param: there a request keeps its Round n money however far it has moved on, since that money is what is
- * unreconciled.
- */
-export function matchesFigure(
-  row: ApiAidGridRow,
-  figure: SeasonFigure | null,
-  { stillInRound = true }: { readonly stillInRound?: boolean } = {}
-): boolean {
+export function matchesFigure(row: ApiAidGridRow, figure: SeasonFigure | null): boolean {
   if (figure === null) return true
-  if (stillInRound && figure.round !== 'all' && currentRound(row) !== figure.round) return false
   return row.rounds.some(
     (r) =>
       (figure.round === 'all' || r.round === figure.round) &&
@@ -78,6 +66,17 @@ export function matchesFigure(
       r.clawed_back !== true &&
       (figure.measure === 'posted' || r.accepted)
   )
+}
+
+/**
+ * The tag on a row a round's figure lists although the request has since moved on (owner 12-09,
+ * CSTATE-CSS-G9, A): "now in Round 2". Null when it is still in the figure's round, for any round, or
+ * with no figure.
+ */
+export function movedOnWords(row: ApiAidGridRow, figure: SeasonFigure | null): string | null {
+  if (figure === null || figure.round === 'all') return null
+  const now = currentRound(row)
+  return now !== null && now > figure.round ? `now in Round ${String(now)}` : null
 }
 
 function roundWords(round: FigureRound): string {
