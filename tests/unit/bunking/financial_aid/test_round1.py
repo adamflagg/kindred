@@ -881,6 +881,7 @@ def test_a_full_cost_round_1_outside_the_offset_is_capped_at_the_cost_with_the_m
     # Owner 2026-12-09 ("cap it"): 3,000 cost + 500 match is regular 2,500 + match 500 = 3,000, not 3,500.
     result = _match(**_BMITZVAH_FULL, match_amount="500")
     assert (result.r1_potential, result.r1, result.r1_match) == (Decimal(2500), Decimal(2500), Decimal(500))
+    assert result.r1 is not None
     assert result.r1 + (result.r1_match or 0) == result.cost
     assert result.r1_bound == "match"
 
