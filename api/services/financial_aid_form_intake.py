@@ -673,7 +673,7 @@ class _Explainer:
             moves the status date (and a new registration brings its own day), so the fingerprint changes;
           - the amounts entered at registration: the camper ask (CA-), the adult-weekend ask (WW-) and the legacy
             ask, as the FA mirror holds them now. A new amount changes it;
-          - the row's requests on the session, of any status (owner 2026-12-08, #11): adding a request there clears
+          - the row's requests on the session, of any status (owner 2026-12-08, F11): adding a request there clears
             the mark, so after add-then-remove the gap needs a look again. Requests are never deleted, only closed,
             so a request added since the mark always shows here.
 
@@ -1310,7 +1310,7 @@ def close_intake_row(row: FormIntakeRowOut) -> FormIntakeRowOut:
     Request…, and a request still waiting with no posted round (Session unclear, Duplicate pending) became Closed. CampMinder's
     aid stays on the row at its own amounts. Display only: no request changes.
 
-    "Request left on a session" is an open season's only (owner 2026-12-08, #6, by this same close rule): nothing in a
+    "Request left on a session" is an open season's only (owner 2026-12-08, F6, by this same close rule): nothing in a
     done season can be cancelled, so a session left with a request standing on it is not listed."""
     return row.model_copy(
         update={
@@ -1544,7 +1544,7 @@ class FormIntakeService:
         counts = _counts(rows, responses, pull is not None and pull.refused)
         return FormIntakeSummaryOut(
             year=year,
-            # Owner 2026-12-08 (#5): a CampMinder cancellation is counted once, under "Cancelled: give a reason", so
+            # Owner 2026-12-08 (F5): a CampMinder cancellation is counted once, under "Cancelled: give a reason", so
             # the band counts Today's rows, not the page's Needs a look segment.
             needs_look=len(self.today_rows(rows)),
             registration_only=counts.registration_only,

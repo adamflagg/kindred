@@ -388,7 +388,7 @@ async def test_a_campminder_cancelled_request_is_not_also_a_new_request_to_check
 
 @pytest.mark.asyncio
 async def test_the_requests_band_count_leaves_out_a_row_whose_only_look_is_a_campminder_cancellation() -> None:
-    """Owner 2026-12-08 (#5): the Form intake count on the Requests page counts a CampMinder cancellation once, as
+    """Owner 2026-12-08 (F5): the Form intake count on the Requests page counts a CampMinder cancellation once, as
     Today does: only under "Cancelled: give a reason". The page itself still lists Noah's row under Needs a look."""
     store = await _cancelled_by_campminder()
     noah = await _row(store, NOAH)
@@ -405,7 +405,7 @@ async def test_the_requests_band_count_leaves_out_a_row_whose_only_look_is_a_cam
 async def test_a_request_left_on_a_session_is_listed_only_while_the_season_is_open(
     configured: int, listed: bool
 ) -> None:
-    """Owner 2026-12-08 (#6): "Request left on a session" is limited to seasons still open, by the season close rule
+    """Owner 2026-12-08 (F6): "Request left on a session" is limited to seasons still open, by the season close rule
     (aid_season_state: done once older than the prior season N-1), not a fixed year. In a done season nothing can be
     cancelled, so the session is not listed and the row has no look for it."""
     store = _dropped_backup()

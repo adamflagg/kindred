@@ -164,7 +164,7 @@ def _request_on(store: FakeAidStore, person: int, session: int, status: str) -> 
 
 @pytest.mark.asyncio
 async def test_a_request_added_on_the_session_clears_the_mark_so_add_then_remove_needs_a_look_again() -> None:
-    """Owner 2026-12-08 (#11): adding a request to a reviewed gap's session clears its mark, so when that request is
+    """Owner 2026-12-08 (F11): adding a request to a reviewed gap's session clears its mark, so when that request is
     removed again the gap is back in Needs a look."""
     store = await _gap_store()
     await _review(store, JOHNSON, EMMA, TWR)
