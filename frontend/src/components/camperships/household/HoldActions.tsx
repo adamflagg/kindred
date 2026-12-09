@@ -6,6 +6,7 @@ import { formatShortDate } from '../kit/dates'
 import { codeWords } from '../requests/attention'
 import { isLiveRequest } from '../requests/gridEditor'
 import { cardEdits } from './cardEdits'
+import { camperOf, joinNames } from './householdModel'
 import { fixLink, fixWords, UNRELEASABLE_CODES } from './holds'
 import { whoWords } from './historyWords'
 import { HH_BUTTON, HH_LINK, HH_NOTE } from './householdStyles'
@@ -90,6 +91,98 @@ export function HoldActions({
         </button>
       )}
       {after}
+    </div>
+  )
+}
+
+const FORMS_HOLD = 'household_answer_conflict'
+
+/**
+ * A partial release in words: who was released and who was not, with the first refusal's reason
+ * ("Released for Ada Reyes, not for Ben Reyes: …"; "Not released for Ada Reyes and Ben Reyes: …").
+ */
+function releaseFailureWords(done: readonly string[], failed: readonly string[], why: string) {
+  const unique = (names: readonly string[]) => joinNames([...new Set(names)])
+  return done.length === 0
+    ? `Not released for ${unique(failed)}: ${why}`
+    : `Released for ${unique(done)}, not for ${unique(failed)}: ${why}`
+}
+
+/**
+ * The forms-disagree banner's actions (NOD-FD-1 = B, owner 12-08). It links down to the strip, the
+ * one place a form is chosen (owner feedback on #3387), and draws no form buttons of its own. While
+ * an income answer is open nothing can be released (the income hold clears only when income is
+ * settled), so it says so and offers no Release…. Once income agrees, Release… releases the
+ * forms-disagree hold on every request in the banner that holds it, with the one note.
+ */
+export function FormsHoldActions({
+  requests,
+  incomeOpen,
+}: {
+  requests: readonly ApiAidHouseholdRequest[]
+  incomeOpen: boolean
+}) {
+  const release = useAidHoldRelease()
+  const [open, setOpen] = useState(false)
+  const link = fixLink(FORMS_HOLD, '')
+  // The server's own severity: a note holds nothing, and a request no longer live refuses the write.
+  const holding = requests.filter(
+    (request) =>
+      isLiveRequest(request.row) &&
+      request.row.holds.some((hold) => hold.code === FORMS_HOLD && hold.severity === 'hold')
+  )
+  const releasable = !incomeOpen && holding.length > 0
+
+  const releaseAll = async (note: string) => {
+    const done: string[] = []
+    const failed: string[] = []
+    let why = ''
+    // One at a time, so a refusal names exactly who is still held; a retry finds only those left.
+    for (const request of holding) {
+      try {
+        await release.mutateAsync({
+          requestId: request.row.request_id,
+          body: { code: FORMS_HOLD, released: true, note },
+        })
+        done.push(camperOf(request))
+      } catch (caught) {
+        failed.push(camperOf(request))
+        if (why === '') why = caught instanceof Error ? caught.message : "Couldn't save"
+      }
+    }
+    if (failed.length > 0) throw new Error(releaseFailureWords(done, failed, why))
+    setOpen(false)
+  }
+
+  if (open && releasable) {
+    return (
+      <ReasonForm
+        head="Releasing the hold"
+        label="Release note"
+        submitLabel="Release the Hold"
+        hint={
+          holding.length > 1
+            ? `Releases the hold on all ${String(holding.length)} requests.`
+            : undefined
+        }
+        onSubmit={releaseAll}
+        onCancel={() => setOpen(false)}
+      />
+    )
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+      {incomeOpen && <span className={HH_NOTE}>Income must be settled before the hold clears</span>}
+      {link !== null && (
+        <a href={link.href} className={HH_LINK}>
+          {link.label}
+        </a>
+      )}
+      {releasable && (
+        <button type="button" className={HH_BUTTON} onClick={() => setOpen(true)}>
+          Release…
+        </button>
+      )}
     </div>
   )
 }

@@ -260,14 +260,25 @@ export interface HoldGroup {
   key: string
   hold: RequestHold
   requests: ApiAidHouseholdRequest[]
-  /** What exactly is wrong, beside the server's message (the income conflict's figures); null for none. */
+  /** What exactly is wrong, beside the server's message (the forms' figures); null for none. */
   detail: string | null
+  /** The forms-disagree banner (NOD-FD-1 = B): whether an income answer is still open; null on every other banner. */
+  forms: { incomeOpen: boolean } | null
 }
 
 /** A banner's detail for one request's hold: null for none. */
 export type HoldDetail = (request: ApiAidHouseholdRequest, hold: RequestHold) => string | null
 
 const NO_DETAIL: HoldDetail = () => null
+
+/**
+ * The forms disagreeing (NOD-FD-1 = B, owner 12-08): the income conflict and the other-answer
+ * conflict are one household problem, so every request holding either is one banner per household.
+ */
+const FORMS_CODES: ReadonlySet<string> = new Set([
+  'household_income_conflict',
+  'household_answer_conflict',
+])
 
 /** Never grouped: the manual hold is lifted per request, a revived duplicate links to its own twin. */
 const NEVER_GROUPED = new Set(['manual_hold', 'duplicate_survivor_withdrawn'])
@@ -286,7 +297,8 @@ function isShared(hold: RequestHold): boolean {
 /**
  * The page's hold banners: one per (request × hold), except that a shared problem (`isShared`) with
  * the same code, message, severity and detail on several requests is one banner naming them all (two
- * households' different disagreements stay two). A group sits where its first member would have been.
+ * households' different disagreements stay two), and the forms disagreeing is one banner per
+ * household whatever its codes (`FORMS_CODES`). A group sits where its first member would have been.
  */
 export function groupHolds(
   requests: readonly ApiAidHouseholdRequest[],
@@ -297,8 +309,20 @@ export function groupHolds(
   for (const request of requests) {
     request.row.holds.forEach((hold, at) => {
       const detail = detailOf(request, hold)
-      const shape = JSON.stringify([hold.code, hold.message, hold.severity, detail])
-      const open = isShared(hold) ? byShape.get(shape) : undefined
+      const forms = FORMS_CODES.has(hold.code)
+      const income = hold.code === 'household_income_conflict'
+      // Keyed by household, not by a member: a partial release must not remount the banner's form.
+      const formsKey = `forms:${String(request.row.household_cm_id)}`
+      const shape = forms
+        ? formsKey
+        : JSON.stringify([hold.code, hold.message, hold.severity, detail])
+      const open = forms || isShared(hold) ? byShape.get(shape) : undefined
+      if (open?.forms) {
+        // Both forms codes on one request are the same banner, not a second one.
+        if (!open.requests.includes(request)) open.requests.push(request)
+        if (income) open.forms.incomeOpen = true
+        return
+      }
       // A request already in the group is a second identical hold on it, not another camper.
       if (open && !open.requests.includes(request)) {
         open.requests.push(request)
@@ -307,14 +331,15 @@ export function groupHolds(
       const nth = request.row.holds
         .slice(0, at)
         .filter((earlier) => earlier.code === hold.code).length
-      const group = {
-        key: `${request.row.request_id}:${hold.code}:${String(nth)}`,
+      const group: HoldGroup = {
+        key: forms ? formsKey : `${request.row.request_id}:${hold.code}:${String(nth)}`,
         hold,
         requests: [request],
         detail,
+        forms: forms ? { incomeOpen: income } : null,
       }
       groups.push(group)
-      if (isShared(hold) && !open) byShape.set(shape, group)
+      if ((forms || isShared(hold)) && !open) byShape.set(shape, group)
     })
   }
   return groups

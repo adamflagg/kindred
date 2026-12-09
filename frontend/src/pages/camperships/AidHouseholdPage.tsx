@@ -13,7 +13,7 @@ import {
 } from '../../components/camperships/grants/HouseholdGrantForms'
 import { needsCamperOnPage } from '../../components/camperships/grants/placeModel'
 import { IncomeCorrection } from '../../components/camperships/household/CaseworkForms'
-import { HoldActions } from '../../components/camperships/household/HoldActions'
+import { FormsHoldActions, HoldActions } from '../../components/camperships/household/HoldActions'
 import { HoldBanners } from '../../components/camperships/household/HoldBanners'
 import { RetiredNote } from '../../components/camperships/household/RetiredNote'
 import { WithdrawnRequestLink } from '../../components/camperships/household/OtherRequestLink'
@@ -87,6 +87,13 @@ function HouseholdBody({
                     ) : undefined
                   }
                 />
+              )
+            : undefined
+        }
+        formsActions={
+          canWork
+            ? (requests, incomeOpen) => (
+                <FormsHoldActions requests={requests} incomeOpen={incomeOpen} />
               )
             : undefined
         }

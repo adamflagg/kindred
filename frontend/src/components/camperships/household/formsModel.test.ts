@@ -9,8 +9,7 @@ import {
   formChoices,
   formOutcomeWords,
   formOwner,
-  incomeConflictWords,
-  answerConflictWords,
+  formsDisagreeWords,
   settleWords,
   formHint,
 } from './formsModel'
@@ -58,44 +57,45 @@ const resolved = <F extends { detail: object }>(flag: F): F => ({
   detail: { ...flag.detail, resolved_by_correction: true },
 })
 
-describe('answerConflictWords: what the forms-disagree banner says disagrees (OD-30)', () => {
+// NOD-FD-1 = B (owner 12-08): one banner for the whole disagreement, income included.
+describe('formsDisagreeWords: what the one forms-disagree banner says', () => {
   const page = (flags: ApiAidIncome['flags'], answers = plainAnswers()) =>
     householdPage({ incomes: [income({ flags, answers })] })
 
-  it('names each open answer other than income with every form’s figure, never an income one', () => {
-    expect(answerConflictWords(page([INCOME_FLAG, CHILDREN_FLAG]), 1000001)).toBe(
-      'Children: 3 (Emma) vs 2 (Samuel)'
+  it('counts every open answer, income first, naming the forms once on the first figure', () => {
+    expect(formsDisagreeWords(page([CHILDREN_FLAG, INCOME_FLAG]), 1000001)).toBe(
+      'Their forms disagree on 4 answers: Gross income $84,000 (Emma) vs $88,000 (Samuel) · ' +
+        'Expected gross income $86,500 vs $90,000 · Housing expenses $30,000 vs $36,000 · ' +
+        'Children 3 vs 2'
     )
   })
 
-  it('is null once the answer is corrected', () => {
-    expect(
-      answerConflictWords(page([resolved(CHILDREN_FLAG)], corrected('num_children', '3')), 1000001)
-    ).toBeNull()
+  it('reads naturally with only an income answer open', () => {
+    const answers = plainAnswers().map((a) =>
+      a.field === 'expected_gross_income' || a.field === 'total_housing_expenses'
+        ? { ...a, corrected: true }
+        : a
+    )
+    expect(formsDisagreeWords(page([INCOME_FLAG], answers), 1000001)).toBe(
+      'Their forms disagree on 1 answer: Gross income $84,000 (Emma) vs $88,000 (Samuel)'
+    )
   })
-})
 
-describe('incomeConflictWords: what the income-conflict banner says disagrees', () => {
-  const page = (flags: ApiAidIncome['flags'], answers = plainAnswers()) =>
-    householdPage({ incomes: [income({ flags, answers })] })
-
-  it('names each open income answer with every form’s figure, never an answer conflict', () => {
-    expect(incomeConflictWords(page([INCOME_FLAG, CHILDREN_FLAG]), 1000001)).toBe(
-      'Gross income: $84,000 (Emma) vs $88,000 (Samuel); ' +
-        'Expected gross income: $86,500 (Emma) vs $90,000 (Samuel); ' +
-        'Housing expenses: $30,000 (Emma) vs $36,000 (Samuel)'
+  it('reads naturally with only an answer other than income open', () => {
+    expect(formsDisagreeWords(page([CHILDREN_FLAG]), 1000001)).toBe(
+      'Their forms disagree on 1 answer: Children 3 (Emma) vs 2 (Samuel)'
     )
   })
 
   it('leaves out an answer already corrected', () => {
     const answers = corrected('total_gross_income', '84000.00')
-    expect(incomeConflictWords(page([INCOME_FLAG], answers), 1000001)).toBe(
-      'Expected gross income: $86,500 (Emma) vs $90,000 (Samuel); ' +
-        'Housing expenses: $30,000 (Emma) vs $36,000 (Samuel)'
+    expect(formsDisagreeWords(page([INCOME_FLAG], answers), 1000001)).toBe(
+      'Their forms disagree on 2 answers: Expected gross income $86,500 (Emma) vs $90,000 (Samuel) · ' +
+        'Housing expenses $30,000 vs $36,000'
     )
   })
 
-  it('names forms that give the same figure together', () => {
+  it('names the forms again where a figure is not the first figure’s forms in the same order', () => {
     const flag = {
       code: 'income_conflict',
       detail: {
@@ -104,20 +104,27 @@ describe('incomeConflictWords: what the income-conflict banner says disagrees', 
             { value: 84000, person_cm_ids: [1000002, 1000010] },
             { value: 64000, person_cm_ids: [1000099] },
           ],
+          expected_gross_income: [
+            { value: 86000, person_cm_ids: [1000002] },
+            { value: 66000, person_cm_ids: [1000010, 1000099] },
+          ],
         },
         resolved_by_correction: false,
       },
     }
-    expect(incomeConflictWords(page([flag]), 1000001)).toBe(
-      'Gross income: $84,000 (Emma and Samuel) vs $64,000 (person 1000099)'
+    expect(formsDisagreeWords(page([flag]), 1000001)).toBe(
+      'Their forms disagree on 2 answers: Gross income $84,000 (Emma and Samuel) vs $64,000 (person 1000099) · ' +
+        'Expected gross income $86,000 (Emma) vs $66,000 (Samuel and person 1000099)'
     )
   })
 
   it('says nothing once resolved, with no conflict, or for a household with no income on the page', () => {
-    expect(incomeConflictWords(page([resolved(INCOME_FLAG)]), 1000001)).toBeNull()
-    expect(incomeConflictWords(page([CHILDREN_FLAG]), 1000001)).toBeNull()
-    expect(incomeConflictWords(page([]), 1000001)).toBeNull()
-    expect(incomeConflictWords(page([INCOME_FLAG]), 1000003)).toBeNull()
+    expect(
+      formsDisagreeWords(page([resolved(CHILDREN_FLAG)], corrected('num_children', '3')), 1000001)
+    ).toBeNull()
+    expect(formsDisagreeWords(page([resolved(INCOME_FLAG)]), 1000001)).toBeNull()
+    expect(formsDisagreeWords(page([]), 1000001)).toBeNull()
+    expect(formsDisagreeWords(page([INCOME_FLAG]), 1000003)).toBeNull()
   })
 })
 
