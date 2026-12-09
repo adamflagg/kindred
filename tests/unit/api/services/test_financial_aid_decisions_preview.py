@@ -55,12 +55,13 @@ def _event(store: FakeDecisionsStore, n: int, kind: Any, **fields: Any) -> None:
     )
 
 
-def _posted_round_1(store: FakeDecisionsStore) -> None:
+def _posted_round_1(store: FakeDecisionsStore, n: int = 1, amount: str = "1500") -> None:
+    """Round 1 posted at 1,500, or Round `n` at `amount`."""
     _event(
         store,
-        1,
+        n,
         "post",
-        amount=Decimal(1500),
+        amount=Decimal(amount),
         effective_on=date(2027, 3, 9),
         lock_source="tick",
         rules_version=1,
@@ -100,6 +101,7 @@ async def test_a_registrars_round_3_amount_above_the_limit_previews_as_pending_a
     seed_request(store, EMMA, session=1000102)  # costs 4,000: 1,500 + 300 + 500 stays under it
     _posted_round_1(store)
     _event(store, 2, "ask", amount=Decimal(400))
+    _posted_round_1(store, 2, "300")  # Round 3 waits for Round 2's offer (owner 12-09, 1A)
     _event(store, 3, "ask", amount=Decimal(500), statement_of_need="A parent lost their job")
     rules = FakeRules(approved(with_lever(intake_rules(), "round3.registrar_limit", "400")))
     registrar = await _service(store, rules).preview(EMMA, PreviewIn(round=3, amount=Decimal(500)), can_approve=False)

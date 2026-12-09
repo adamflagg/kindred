@@ -1603,20 +1603,24 @@ def _round3_refusal(rounds: Mapping[int, RoundState]) -> str | None:
     return None
 
 
-def _round2_open_refusal(rounds: Mapping[int, RoundState], priced: PricedRequest | None) -> str | None:
-    """Why Round 3 can't be decided while Round 2 is open (owner 12-08: a Round 3 decision while Round 2 is undecided or
-    on hold never makes sense), or None. Only a keyed appeal counts: with no Round 2 ask the season's rules decide
-    (`_round3_rules_refusal`). Shared with the preview."""
+def _round2_open_refusal(
+    rounds: Mapping[int, RoundState], priced: PricedRequest | None, *, pending: bool = False
+) -> str | None:
+    """Why Round 3 can't be decided before Round 2 is offered, or None. Owner 12-08: a Round 3 decision while Round 2
+    is undecided or on hold never makes sense; owner 12-09 (1A): nor while it only needs an offer. Offered is what the
+    Stage reads as Posted: ticked Posted (whether or not CampMinder holds it yet), or `pending`, a C1 round CampMinder
+    covers in full that tonight's tick posts (row_stage). Only a keyed appeal counts: with no Round 2 ask the season's
+    rules decide (`_round3_rules_refusal`). Shared with the preview."""
     if rounds.get(2, RoundState(round=2)).ask is None or priced is None:
         return None
     view = priced.view(2)
-    if view is None:
+    if view is None or view.status == "posted" or pending:
         return None
     if view.status == "held":
         return "Round 2 is on hold: settle it before deciding Round 3"
     if view.status == "not_decided":
         return "Round 2 isn't decided yet: decide it before Round 3"
-    return None
+    return "Round 2 hasn't been offered yet. Offer Round 2 first."
 
 
 def _round3_unchanged(state: RoundState, amount: Decimal) -> bool:
@@ -2925,8 +2929,7 @@ class FinancialAidDecisionsService:
         _refuse(_round3_rules_refusal(rounds, rules.document, request.year))
         if _round3_unchanged(state, body.amount):  # a retype decides nothing, so Round 2's state can't refuse it
             return self._unchanged(request.year)
-        if rounds.get(2, RoundState(round=2)).ask is not None:
-            _refuse(_round2_open_refusal(rounds, (await self.season(request.year)).priced.get(request.id)))
+        _refuse(await self._round2_open(request, rounds))
         pending = not can_approve and needs_finance(body.amount, rules.document)
         write = self._write(
             request, 3, "award", actor, amount=body.amount, needs_approval=pending, note=body.note or None
@@ -2935,6 +2938,21 @@ class FinancialAidDecisionsService:
         return DecisionWriteOut(
             year=request.year, written=1, unchanged=0, operation_id=result.operation_id, pending_approval=pending
         )
+
+    async def _round2_open(
+        self, request: RequestRecord, rounds: Mapping[int, RoundState], season: Season | None = None
+    ) -> str | None:
+        """`_round2_open_refusal` on the live season: Round 3's key, preview and approval wait for Round 2's offer.
+        The C1 walk (with_unticked) runs only for an appeal that would otherwise be refused as needing an offer."""
+        if rounds.get(2, RoundState(round=2)).ask is None:
+            return None
+        season = season or await self.season(request.year)
+        priced = season.priced.get(request.id)
+        refusal = _round2_open_refusal(rounds, priced)
+        if refusal is None or priced is None or (view := priced.view(2)) is None or view.status != "needs_offer":
+            return refusal
+        pending = (request.id, 2) in (await self.with_unticked(season)).pending
+        return _round2_open_refusal(rounds, priced, pending=pending)
 
     async def decide_round3(self, request_id: str, body: Round3ApprovalIn, actor: str) -> DecisionWriteOut:
         """Finance's answer to a pending Round 3 amount (D79): approved, it joins Needs an offer;
@@ -2945,10 +2963,8 @@ class FinancialAidDecisionsService:
             return self._unchanged(request.year)
         if state.approval != "pending":
             raise DecisionRefusedError("No Round 3 amount is waiting for finance's approval")
-        if (
-            body.approve and rounds.get(2, RoundState(round=2)).ask is not None
-        ):  # approving decides Round 3 (owner 12-08)
-            _refuse(_round2_open_refusal(rounds, (await self.season(request.year)).priced.get(request.id)))
+        if body.approve:  # approving decides Round 3 (owner 12-08)
+            _refuse(await self._round2_open(request, rounds))
         write = self._write(request, 3, "approve" if body.approve else "refuse", actor, note=body.note)
         result = await self._store.commit([write], actor=actor, reason=body.note, require_reason=True)
         return DecisionWriteOut(year=request.year, written=1, unchanged=0, operation_id=result.operation_id)
@@ -2969,7 +2985,7 @@ class FinancialAidDecisionsService:
         # the preview treats a same-amount retype as no change.
         unchanged = current.ask == body.amount if n == 2 else _round3_unchanged(current, body.amount)
         if n == 3 and not unchanged:  # as the write: a retype decides nothing, so Round 2's state can't refuse it
-            _refuse(_round2_open_refusal(rounds, season.priced.get(request.id)))
+            _refuse(await self._round2_open(request, rounds, season))
         pending = not unchanged and n == 3 and not can_approve and needs_finance(body.amount, rules.document)
         item = season.inputs.get(request.id)
         if item is None:
