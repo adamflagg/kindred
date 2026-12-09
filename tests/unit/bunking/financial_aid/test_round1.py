@@ -903,6 +903,14 @@ def test_a_table_round_1_with_a_match_outside_the_offset_is_not_capped() -> None
     assert (result.r1_potential, result.r1, result.r1_match) == (Decimal(1500), Decimal(1500), Decimal(500))
 
 
+def test_with_no_match_the_full_cost_cap_leaves_the_seasons_minimum_alone() -> None:
+    # The cap is only for a match (owner 2026-12-09). A season that does not cap the minimum at the family's share pays
+    # its 108 minimum on a 50 full-cost Round 1; with no match there is nothing to cap, so it stays 108, not 50.
+    rules = with_lever(MATCH_RULES, "grants.minimum_capped_at_share", False)
+    result = _match(rules, **_BMITZVAH_FULL, cost_override={"amount": "50", "reason": "discount"}, match_amount="0")
+    assert (result.cost, result.r1_potential) == (Decimal(50), Decimal(108))
+
+
 # --- the match offsets only where grants offset; the minimum counts it everywhere ---------------------------------
 
 BMITZVAH: dict[str, Any] = {"session_cm_id": 1000301, "program_key": "bmitzvah"}  # 3,000; not an offset program

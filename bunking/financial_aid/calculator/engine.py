@@ -457,7 +457,7 @@ def _potential(
     offset: Decimal,
     match: Decimal,
     *,
-    full_cost: bool = False,
+    full_cost: bool = False,  # pragma: no mutate  # the only caller using the default passes match 0: no cap
 ) -> tuple[Decimal, Decimal, Decimal]:
     """Round 1's potential before the ask, for a known cost: (before the minimum, the potential, the minimum).
 
