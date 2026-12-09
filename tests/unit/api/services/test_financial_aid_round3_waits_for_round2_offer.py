@@ -110,6 +110,26 @@ async def test_a_c1_round_2_campminder_covers_in_full_lets_round_3_through() -> 
 
 
 @pytest.mark.asyncio
+async def test_round_2_money_campminder_holds_but_not_reconciled_points_to_not_reconciled_not_an_offer() -> None:
+    """Review 12-09: CampMinder holds some of Round 2's money but the walk can't tick it (here a short posting), so it
+    sits under Not reconciled. Telling staff to offer Round 2 would invite posting the family twice: the refusal
+    points to Not reconciled instead."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    _round3_ready(store, offered=False)
+    seed_line(store, 9001, str(Decimal(1500) + Decimal(await _decided_r2(store)) - Decimal(100)))
+    service = _service(store)
+    assert (await _round2(service))[:2] == ("needs_offer", False)  # the premise: not C1
+    for call in (
+        service.key_round3_amount(EMMA, Round3AmountIn(amount=Decimal(350)), ACTOR, can_approve=True),
+        service.preview(EMMA, PreviewIn(round=3, amount=Decimal(350)), can_approve=True),
+    ):
+        with pytest.raises(DecisionRefusedError, match="Not reconciled") as refused:
+            await call
+        assert "offer" not in str(refused.value).lower()
+
+
+@pytest.mark.asyncio
 async def test_round_2_posted_in_kindred_and_campminder_lets_round_3_through() -> None:
     store = FakeDecisionsStore()
     seed_request(store, EMMA, session=1000102)  # a session that costs more than the award

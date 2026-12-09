@@ -1620,7 +1620,7 @@ def _round2_open_refusal(
         return "Round 2 is on hold: settle it before deciding Round 3"
     if view.status == "not_decided":
         return "Round 2 isn't decided yet: decide it before Round 3"
-    return "Round 2 hasn't been offered yet. Offer Round 2 first."
+    return "Round 2 hasn't been offered yet: offer it before deciding Round 3"
 
 
 def _round3_unchanged(state: RoundState, amount: Decimal) -> bool:
@@ -2943,7 +2943,9 @@ class FinancialAidDecisionsService:
         self, request: RequestRecord, rounds: Mapping[int, RoundState], season: Season | None = None
     ) -> str | None:
         """`_round2_open_refusal` on the live season: Round 3's key, preview and approval wait for Round 2's offer.
-        The C1 walk (with_unticked) runs only for an appeal that would otherwise be refused as needing an offer."""
+        The ledger walk (with_unticked) runs only for an appeal that would otherwise be refused as needing an offer:
+        a C1 round reads Posted, so it is offered; one CampMinder holds money for that the walk can't tick sits under
+        Not reconciled, and "offer it" there would invite posting the family twice (offer_rounds)."""
         if rounds.get(2, RoundState(round=2)).ask is None:
             return None
         season = season or await self.season(request.year)
@@ -2951,8 +2953,10 @@ class FinancialAidDecisionsService:
         refusal = _round2_open_refusal(rounds, priced)
         if refusal is None or priced is None or (view := priced.view(2)) is None or view.status != "needs_offer":
             return refusal
-        pending = (request.id, 2) in (await self.with_unticked(season)).pending
-        return _round2_open_refusal(rounds, priced, pending=pending)
+        walked = await self.with_unticked(season)
+        if any(u.round == 2 for u in walked.unticked.get(request.id, ())):
+            return "Round 2's money is in CampMinder but not marked posted: settle it under Not reconciled first"
+        return _round2_open_refusal(rounds, priced, pending=(request.id, 2) in walked.pending)
 
     async def decide_round3(self, request_id: str, body: Round3ApprovalIn, actor: str) -> DecisionWriteOut:
         """Finance's answer to a pending Round 3 amount (D79): approved, it joins Needs an offer;
