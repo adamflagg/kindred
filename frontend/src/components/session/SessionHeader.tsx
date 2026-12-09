@@ -206,12 +206,15 @@ export default function SessionHeader({
                 {...(unlockedCount !== undefined && { unlockedCount })}
               />
             )}
-            <ValidateBunkingButton
-              sessionCmId={session.cm_id}
-              year={currentYear}
-              sessionName={session.name}
-              className="px-3 py-2 text-sm"
-            />
+            {/* OD-59 (owner 12-08): validating needs BUNKING_MANAGE on the server, so only a manager sees it. */}
+            {canManage && (
+              <ValidateBunkingButton
+                sessionCmId={session.cm_id}
+                year={currentYear}
+                sessionName={session.name}
+                className="px-3 py-2 text-sm"
+              />
+            )}
             {canManage && !isProductionMode && currentScenario && (
               <button
                 onClick={onShowClearDialog}
