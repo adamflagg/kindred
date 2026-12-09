@@ -1124,7 +1124,8 @@ describe("the adult aid form's responses (adult aid form mock v2, steps 4–20)"
       },
     ])
     renderAt('/aid/requests/intake?year=2027&show=all')
-    const row = rowOf(await screen.findByText('Emma Johnson').then((n) => n.textContent ?? ''))
+    await screen.findByText('Emma Johnson')
+    const row = rowOf('Emma Johnson')
     await userEvent.click(within(row).getAllByRole('cell')[2]!)
     const detail = row.nextElementSibling as HTMLElement
     expect(detail).toHaveTextContent(
