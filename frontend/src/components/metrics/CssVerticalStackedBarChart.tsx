@@ -43,6 +43,8 @@ interface CssVerticalStackedBarChartProps {
   data: DataItem[]
   segments: VerticalStackedSegment[]
   title?: string
+  /** A page-foot note number, set small after the title (PM-6 = A: the long words live at the page foot). */
+  titleNote?: number | undefined
   height?: number
   percentMode?: boolean
   showTotalLabel?: boolean
@@ -62,6 +64,7 @@ export function CssVerticalStackedBarChart({
   data,
   segments,
   title,
+  titleNote,
   height = 300,
   percentMode = false,
   showTotalLabel,
@@ -151,7 +154,12 @@ export function CssVerticalStackedBarChart({
 
   return (
     <div className={`card-lodge flex flex-col px-4 pt-4 pb-4 ${className}`}>
-      {title && <h3 className="text-foreground mb-2 text-base font-semibold">{title}</h3>}
+      {title && (
+        <h3 className="text-foreground mb-2 text-base font-semibold">
+          {title}
+          {titleNote !== undefined && <sup className="ml-0.5 text-[0.6em]">{titleNote}</sup>}
+        </h3>
+      )}
 
       <div className="relative flex-1">
         {/* Chart area with Y-axis */}

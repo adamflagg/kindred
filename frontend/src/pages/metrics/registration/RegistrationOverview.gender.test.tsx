@@ -94,7 +94,7 @@ function setup(compareYear: number | null, primary = y2018) {
 }
 
 function card(title: string): HTMLElement {
-  const heading = screen.getByRole('heading', { name: title })
+  const heading = screen.getByRole('heading', { name: new RegExp(`^${title}\\d*$`) })
   return heading.closest('.card-lodge') as HTMLElement
 }
 
@@ -110,18 +110,37 @@ describe('Registration › gender identity (#2898)', () => {
     ).toContain('12 campers in 2018 with no gender identity answer are counted by the Gender field')
   })
 
-  it('folds the stacked bars into the groups, Another identity listed under them', () => {
+  it('folds the stacked bars into the groups; the Another identity words go to the page foot (owner, 2026-12-08)', () => {
     setup(null)
     const grade = card('Gender by Grade')
     expect(within(grade).getByText('Another identity', { selector: 'span' })).toBeInTheDocument()
     expect(within(grade).getByText('No answer', { selector: 'span' })).toBeInTheDocument()
     expect(within(grade).queryByText('Transgender boy/man', { selector: 'span' })).toBeNull()
-    const groupLine = [...grade.querySelectorAll('p')].find((p) =>
-      p.textContent.startsWith('Another identity =')
+    // PM-6 = A: no long "Another identity = ..." line on the card, so the card stays no taller than its row-mate
+    expect(
+      [...grade.querySelectorAll('p')].some((p) => p.textContent.includes('Another identity ='))
+    ).toBe(false)
+    // one short line, the same one the gender donut carries, and a note number on the title
+    expect(within(grade).getByText(/counted by the Gender field/).textContent).toBe(
+      '12 campers counted by the Gender field.2'
     )
-    expect(groupLine?.textContent).toContain('Another identity = Transgender boy/man 2.')
-    expect(within(grade).getByText(/counted by the Gender field/).textContent).toContain(
-      '12 campers'
+    expect(
+      within(grade)
+        .getByRole('heading', { name: /Gender by Grade/ })
+        .querySelector('sup')?.textContent
+    ).toBe('2')
+    // the page foot holds the words, with the counts
+    const note = screen.getByText(/gender identity from CampMinder/)
+    expect(note.textContent).toContain('Another identity: Transgender boy/man 2')
+    expect(note.textContent).toContain('No answer: Prefer not to answer + Not given')
+  })
+
+  it('still numbers a page-foot note for Another identity when no camper fell back', () => {
+    setup(null, { ...y2018, gender_fallback_count: 0 })
+    const grade = card('Gender by Grade')
+    expect(grade.querySelector('h3 sup')?.textContent).toBe('2')
+    expect(screen.getByText(/gender identity from CampMinder/).textContent).toContain(
+      'Another identity: Transgender boy/man 2'
     )
   })
 

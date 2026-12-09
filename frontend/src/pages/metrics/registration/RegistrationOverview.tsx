@@ -55,7 +55,11 @@ import {
   GenderFallbackLine,
   GenderFallbackPairLine,
 } from '../../../components/metrics/genderIdentityNotes'
-import { genderNote } from '../../../components/metrics/genderNotes'
+import {
+  anotherIdentityList,
+  genderNote,
+  groupedGenderNote,
+} from '../../../components/metrics/genderNotes'
 import { Loader2 } from 'lucide-react'
 import { DefinitionNotes } from '../../../components/camperships/kit/DefinitionNotes'
 import { PRIORITY_DAY_PENDING } from '../../../utils/priorityDay'
@@ -289,9 +293,19 @@ export default function RegistrationOverview() {
       ? [{ season: compareYear, count: compData.gender_fallback_count ?? 0 }]
       : []),
   ]
-  const genderNoteN = fallbackSeasons.some((s) => s.count > 0)
-    ? OVERVIEW_NOTES.length + 1
-    : undefined
+  // PM-6 = A: the Gender by Grade bars carry only a note number; what Another identity holds is said in this
+  // note, so a page with a group but no fallback camper still gets one.
+  const groupedGenderSeasons = [
+    { season: currentYear, counts: (data.by_gender_grade ?? []).map((r) => r.by_gender) },
+    ...(compareYear !== null && compData
+      ? [{ season: compareYear, counts: (compData.by_gender_grade ?? []).map((r) => r.by_gender) }]
+      : []),
+  ]
+  const hasGroupedGender = groupedGenderSeasons.some((s) => anotherIdentityList(s.counts) !== '')
+  const genderNoteN =
+    fallbackSeasons.some((s) => s.count > 0) || hasGroupedGender
+      ? OVERVIEW_NOTES.length + 1
+      : undefined
   const beforeAge = OVERVIEW_NOTES.length + (genderNoteN !== undefined ? 1 : 0)
   const ageNoteN = transformAgeData(data.by_age).length > 0 ? beforeAge + 1 : undefined
   const tenureNoteN =
@@ -308,7 +322,9 @@ export default function RegistrationOverview() {
   )
   const pageNotes = [
     ...OVERVIEW_NOTES,
-    ...(genderNoteN !== undefined ? [genderNote(genderNoteN, fallbackSeasons)] : []),
+    ...(genderNoteN !== undefined
+      ? [genderNote(genderNoteN, fallbackSeasons, groupedGenderNote(groupedGenderSeasons))]
+      : []),
     ...(ageNoteN !== undefined ? [ageNote(ageNoteN)] : []),
     ...(tenureNoteN !== undefined ? [tenureNote(tenureNoteN)] : []),
   ]
@@ -467,12 +483,8 @@ export default function RegistrationOverview() {
                   title={`${currentYear} Gender by Grade`}
                   data={gradeRows}
                   segments={genderGroupSegments(gradeRows)}
-                  footer={
-                    <>
-                      {groupLine(data.by_gender_grade)}
-                      {fallbackLine(data.gender_fallback_count)}
-                    </>
-                  }
+                  titleNote={genderNoteN}
+                  footer={pieFallbackLine(data.gender_fallback_count)}
                   height={250}
                   onBarClick={(item) => {
                     const grade = item['grade']
@@ -485,12 +497,8 @@ export default function RegistrationOverview() {
                   title={`${compareYear} Gender by Grade`}
                   data={compGradeRows}
                   segments={genderGroupSegments(compGradeRows)}
-                  footer={
-                    <>
-                      {groupLine(compData.by_gender_grade)}
-                      {fallbackLine(compData.gender_fallback_count)}
-                    </>
-                  }
+                  titleNote={genderNoteN}
+                  footer={pieFallbackLine(compData.gender_fallback_count)}
                   height={250}
                 />
               </div>
@@ -511,12 +519,8 @@ export default function RegistrationOverview() {
                 title="Gender by Grade"
                 data={gradeRows}
                 segments={genderGroupSegments(gradeRows)}
-                footer={
-                  <>
-                    {groupLine(data.by_gender_grade)}
-                    {fallbackLine(data.gender_fallback_count)}
-                  </>
-                }
+                titleNote={genderNoteN}
+                footer={pieFallbackLine(data.gender_fallback_count)}
                 height={250}
                 onBarClick={(item) => {
                   const grade = item['grade']

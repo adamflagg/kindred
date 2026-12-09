@@ -6,6 +6,13 @@
 
 import { formatCount, formatPercent } from '../../utils/numberFormat'
 
+/**
+ * The layer of the donut's tooltip wrapper. The centre label (`DonutCenter`) is a sibling drawn after the chart, so
+ * a tooltip left on the default layer painted under it (owner, 2026-12-08). Pass it as `<Tooltip wrapperStyle>`.
+ */
+export const SLICE_TOOLTIP_Z = 30
+export const SLICE_TOOLTIP_WRAPPER = { zIndex: SLICE_TOOLTIP_Z } as const
+
 interface SliceTooltipProps {
   active?: boolean
   payload?: Array<{ payload: { name: string; value: number; percentage?: number } }>
