@@ -29,13 +29,8 @@ import {
   addProblem,
   addedStatus,
   amberAid,
-  askedParts,
   askedTitle,
-  askedWords,
-  becameAside,
   becameSession,
-  becameStatus,
-  becameTitle,
   INTAKE_WORDS,
   enrolledWords,
   footerWords,
@@ -56,6 +51,8 @@ import {
   formEvidence,
   noAidFormWords,
   SEGMENTS,
+  askChangedWords,
+  unreviewed,
 } from './intakeModel'
 
 const names = sessionIndex(SESSIONS)
@@ -79,10 +76,6 @@ describe('segments (owner Q3-A: the server decides Needs a look)', () => {
     expect(defaultSegment(false)).toBe('look')
   })
 
-  it('words a closed request Closed, in stone', () => {
-    expect(becameStatus('closed')).toEqual({ words: 'Closed', tone: 'stone' })
-  })
-
   it('puts a row in Needs a look only when the server says so', () => {
     expect(inSegment(RILEY, 'look')).toBe(true)
     // Registration only, no CampMinder aid: not a look row (Q3-A), but in Registration ask only.
@@ -100,27 +93,10 @@ describe('segments (owner Q3-A: the server decides Needs a look)', () => {
 })
 
 describe('cells', () => {
-  it('says what the form asked, in program words and the short session form', () => {
-    expect(askedWords(EMMA, names, programs)).toBe(
-      'At Camp: Teen Leadership Institute · $4,000 · reg. ask $290'
-    )
-    expect(askedWords(OLIVIA, names, programs)).toBe('At Camp: Session 2 or Taste 2 · $3,500')
-    expect(askedWords(RILEY, names, programs)).toBe('Registration ask only · $2,500 (Nov 12)')
-    expect(askedWords(MATEO, names, programs)).toBe('Registration ask only · $300')
-  })
-
   it('lists the enrolled sessions in the tiny form, and says none', () => {
     expect(enrolledWords(EMMA, names).text).toBe('TLI · TWR')
     expect(enrolledWords(EMMA, names).title).toBe('Teen Leadership Institute · Teen Winter Retreat')
     expect(enrolledWords({ ...EMMA, enrolled_session_cm_ids: [] }, names).text).toBe('none')
-  })
-
-  it('maps each status to its pill words and tone', () => {
-    expect(becameStatus('active')).toEqual({ words: 'Active', tone: 'ok' })
-    expect(becameStatus('session_unclear')).toEqual({ words: 'Session unclear', tone: 'amber' })
-    expect(becameStatus('duplicate_pending')).toEqual({ words: 'Duplicate pending', tone: 'red' })
-    expect(becameStatus('withdrawn')).toEqual({ words: 'Withdrawn', tone: 'stone' })
-    expect(becameStatus('cancelled')).toEqual({ words: 'Cancelled', tone: 'stone' })
   })
 
   it('says why a row made no request, short in the cell and whole in the title', () => {
@@ -131,10 +107,20 @@ describe('cells', () => {
   })
 
   it('says why the registration-ask rule made no request (PR 4b)', () => {
+    // OD-19 (owner 2026-12-08): the one ask is shared by summer, B*Mitzvah and Family Camp, and an ask is ambiguous
+    // over the open enrolled registrations whatever the dates, so "that day" is no longer the reason.
     const ambiguous = whyWords({ ...EMMA, why_not: 'registration_ask_ambiguous' }, names)
-    expect(ambiguous?.short).toBe('None for TWR: one ask, two or more sessions that day')
+    expect(ambiguous?.short).toBe('None for TWR: one ask, two or more sessions')
     expect(ambiguous?.long).toBe(
-      "No request for Teen Winter Retreat. They asked $290 for financial assistance when registering, but registered for more than one session that day, so the dashboard can't tell which one the ask was for. Add a Request… if it was for this one."
+      "No request for Teen Winter Retreat. They asked $290 for financial assistance when registering, but summer, B*Mitzvah and Family Camp registrations share that one ask and it could be for more than one of theirs, so the dashboard can't tell which one it was for. Add a Request… if it was for this one."
+    )
+    const differ = whyWords(
+      { ...EMMA, why_not: 'registration_ask_ambiguous', why_not_detail: 'family_asks_differ' },
+      names
+    )
+    expect(differ?.short).toBe("None for TWR: the family's asks differ")
+    expect(differ?.long).toBe(
+      "No request for Teen Winter Retreat. The family's campers asked different amounts for financial assistance when registering for it, so the dashboard can't tell what the family is asking for. Add a Request… with the right amount."
     )
     const predates = whyWords(
       {
@@ -158,6 +144,33 @@ describe('cells', () => {
       whyWords({ ...EMMA, registration_ask: null, why_not: 'registration_ask_ambiguous' }, names)
         ?.long
     ).toContain('They asked for financial assistance when registering, but')
+  })
+
+  it("blames the camper's own form for an enrolment it doesn't name, never the household's (owner 12-09)", () => {
+    // Per-camper filing: an enrolment needs a look only in a kind of program the camper's OWN form covers, so the form
+    // that names no session for it is theirs. A row with no answers of its own (2026's household reading) keeps the
+    // household's words.
+    const own = whyWords({ ...EMMA, registration_ask: null }, names)
+    expect(own?.short).toBe("None for TWR: the form doesn't name it")
+    expect(own?.long).toBe(
+      'No request for Teen Winter Retreat. The camper is enrolled, but their aid form names no program for it.'
+    )
+    const household = whyWords({ ...EMMA, registration_ask: null, answers: [] }, names)
+    expect(household?.long).toBe(
+      "No request for Teen Winter Retreat. The camper is enrolled, but the household's aid form names no program for it."
+    )
+  })
+
+  it('names only the gaps that need a look in the why (owner 12-09)', () => {
+    const row = {
+      ...EMMA,
+      registration_ask: null,
+      gap_sessions: [
+        { session_cm_id: TLI, program_key: 'bmitzvah', campminder_amount: null, needs_look: false },
+        ...(EMMA.gap_sessions ?? []),
+      ],
+    }
+    expect(whyWords(row, names)?.short).toBe("None for TWR: the form doesn't name it")
   })
 
   it('totals the amber CampMinder aid: on no request only', () => {
@@ -235,6 +248,34 @@ describe('Add a Request… (the editor)', () => {
       recordRound1: true,
     })
     expect(startDraft(targetFromRow(MATEO)).ask).toBe('300')
+  })
+
+  // B4 (owner 2026-12-08): a session chip opens Add a Request… for its session; kids' differing amounts are a choice.
+  it("opens with the session a chip asked for, and keeps that session's CampMinder money", () => {
+    expect(startDraft(targetFromRow(OKAFOR_HH, WFC)).session).toBe(WFC)
+    expect(startDraft(targetFromRow(OKAFOR_HH, FC2))).toEqual({
+      session: FC2,
+      ask: '458',
+      reason: '',
+      recordRound1: true,
+    })
+    // A session that is no gap is ignored: the row's own first pick stands.
+    expect(startDraft(targetFromRow(OKAFOR_HH, S3)).session).toBe(FC2)
+  })
+
+  it("offers the kids' different amounts for the session as a choice, with none picked", () => {
+    const sam = {
+      ...OKAFOR_HH,
+      campminder_aid: [],
+      gap_sessions: [{ session_cm_id: WFC, program_key: 'family_camp', campminder_amount: null }],
+      why_not: 'registration_ask_ambiguous' as const,
+      why_not_detail: 'family_asks_differ' as const,
+      family_asks: [{ session_cm_id: WFC, amounts: [800, 1200, 800] }],
+    }
+    const target = targetFromRow(sam)
+    expect(target.askChoices).toEqual([1200, 800])
+    expect(startDraft(target)).toEqual({ session: WFC, ask: '', reason: '', recordRound1: true })
+    expect(targetFromRow(EMMA).askChoices).toEqual([])
   })
 
   it('pre-fills a D170 line: the posting suggests the session, the registration ask leads, Round 1 ticked', () => {
@@ -342,18 +383,6 @@ describe('Remove… (the household card)', () => {
 })
 
 describe('the visual audit (2026-10-15)', () => {
-  it("names an answer by its session's program family, as the Requests grid does (Teen Programs, Quests)", () => {
-    const withFamily = sessionIndex(
-      SESSIONS.map((s) => ({ ...s, program_family: s.session_cm_id === TLI ? 'teen' : 'summer' }))
-    )
-    const words = { summer: 'At Camp', teen: 'Teen Programs', quest: 'Quests' }
-    expect(askedWords(EMMA, withFamily, words)).toMatch(
-      /^Teen Programs: Teen Leadership Institute · \$4,000/
-    )
-    // An answer that names no session keeps its program's word.
-    expect(askedWords(OLIVIA, withFamily, words)).toBe('At Camp: Session 2 or Taste 2 · $3,500')
-  })
-
   it('words a form request whose camper is enrolled in nothing it could be: no empty session, no broken title', () => {
     const notEnrolled = became({
       session_cm_id: 0,
@@ -362,14 +391,6 @@ describe('the visual audit (2026-10-15)', () => {
       why: 'not_enrolled',
     })
     expect(becameSession(notEnrolled, names)).toBe('')
-    expect(becameAside(notEnrolled)).toBe('not enrolled')
-    expect(becameTitle(notEnrolled, names)).toBe(
-      'Session unclear: the camper is enrolled in no session the answer could be (status 2). It settles once they enroll.'
-    )
-    // A request that lost its enrollment still reads "no longer enrolled".
-    expect(becameAside(became({ status: 'active', why: 'not_enrolled' }))).toBe(
-      'no longer enrolled'
-    )
   })
 
   it('names who added a request from their email and the day at camp', () => {
@@ -432,7 +453,9 @@ describe('registration ask only, per kind of program (IN-BUCKETS)', () => {
     const why = whyWords(filedElsewhere, names, words)
     expect(why?.short).toBe('No aid form for Adult weekends: asked $2,500 when registering')
     expect(why?.long).toBe(
-      "No aid form for Adult weekends. They asked $2,500 for financial assistance when registering (Nov 12), but the household's aid form doesn't cover Adult weekends, so the dashboard made no request."
+      // Per-camper filing (owner 2026-12-09): a sibling's form covers nothing for this camper, so the words never
+      // say the household's form is what's missing.
+      'No aid form for Adult weekends. They asked $2,500 for financial assistance when registering (Nov 12), but they have no aid form of their own for Adult weekends, so the dashboard made no request.'
     )
     expect(askedTitle(filedElsewhere, names, words)).toBe(
       'No aid form for Adult weekends. The registration form\'s "financial assistance" ask: $2,500, answered Nov 12.'
@@ -469,10 +492,31 @@ describe('registration ask only, per kind of program (IN-BUCKETS)', () => {
     )
   })
 
+  // Owner 2026-12-09 ("reword the family's form piece"): the title must not say the family's form names nothing for a
+  // Family Camp camper whose household filed Family Camp.
+  it("titles a Family Camp camper on the family's form without saying it names no program for them", () => {
+    const kid = {
+      ...RILEY,
+      registration_only: false,
+      filed: true,
+      answers: [],
+      on_family_form: true,
+    }
+    expect(askedTitle(kid, names, words)).toBe(
+      "Family Camp is on the family's aid form, which the household filed once for everyone"
+    )
+    expect(askedTitle({ ...kid, not_on_form_programs: ['summer'] }, names, words)).toBe(
+      "Family Camp is on the family's aid form, which the household filed once for everyone. No aid form of their own for At Camp"
+    )
+    // Without it (a sibling's summer form), the old words stay.
+    expect(askedTitle({ ...kid, on_family_form: false }, names, words)).toBe(
+      'The household filed the aid form, but it names no program for this camper'
+    )
+  })
+
   it('keeps a filed answer in Form asked beside a registration ask only for another kind', () => {
     // Emma answered the form for one kind; her ask is registration ask only for another. The cell still shows her answer.
     const both = { ...EMMA, registration_only: true, registration_only_programs: ['bmitzvah'] }
-    expect(askedWords(both, names, words)).toBe(askedWords(EMMA, names, words))
     expect(askedTitle(both, names, words)).toBe(askedTitle(EMMA, names, words))
   })
 
@@ -550,22 +594,35 @@ describe('Form asked for the adult aid form (adult aid form mock v2, K1 a and ca
     ],
   }
 
-  it('drops the program prefix (the chip names the form), the weekend in its short form, and marks the source', () => {
-    expect(askedParts(grace, adultNames, words)).toEqual({
-      main: 'Family Camp 4 · $700',
-      reg: null,
-      muted: false,
-      source: 'google_form',
-    })
-  })
-
   it("keeps the prefix in the title, and says it is the adult aid form's", () => {
     expect(askedTitle(grace, adultNames, words)).toBe(
       'Family Camp: Family Camp 4: Labor Day Weekend · $700 · the adult aid form (the Google form)'
     )
   })
+})
 
-  it('a CampMinder row is unmarked, as it always was', () => {
-    expect(askedParts(OLIVIA, names, programs).source).toBe('campminder')
+describe('a rule-made request whose family changed its ask (OD-19 ruling 3)', () => {
+  const change = { amount: 600, changed_on: '2027-10-05', made_at: 290, reviewed: false }
+
+  // B3 (owner 2026-12-08): plain words, as the household card says it.
+  it('says the new amount, the day, and what the request is', () => {
+    expect(askChangedWords(change)).toBe(
+      'The family changed the amount entered at registration to $600 (Oct 5). This request is $290.'
+    )
+  })
+
+  it("ruling 7: says the request's current amount, a correction included", () => {
+    expect(askChangedWords({ ...change, request_ask: 450 })).toBe(
+      'The family changed the amount entered at registration to $600 (Oct 5). This request is $450.'
+    )
+  })
+
+  it('offers Mark Reviewed again on a reviewed request whose ask changed since', () => {
+    const form = AVA.became![0]!
+    const rule = AVA.became![1]!
+    const reviewedChanged = { ...rule, reviewed: true, ask_changed: change }
+    expect(unreviewed({ ...AVA, became: [form, reviewedChanged] })).toBe(reviewedChanged)
+    const seen = { ...reviewedChanged, ask_changed: { ...change, reviewed: true } }
+    expect(unreviewed({ ...AVA, became: [form, seen] })).toBeUndefined()
   })
 })

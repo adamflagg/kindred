@@ -796,8 +796,34 @@ describe('a C1 round on the decision panel', () => {
           addition: { ...added, origin: 'registration_ask', added_reason: '', reviewed: false },
         })
       )
-      expect(screen.getByText('reg. ask · review')).toBeInTheDocument()
+      expect(screen.getByText('from registration · review')).toBeInTheDocument()
       expect(screen.queryByTestId('added-by')).toBeNull()
+    })
+
+    it("says the family's ask changed since a rule-made request was made (OD-19 ruling 3)", () => {
+      renderCard(
+        householdRequest(ROW_EMMA, {
+          addition: {
+            ...added,
+            origin: 'registration_ask',
+            added_reason: '',
+            reviewed: true,
+            ask_changed: { amount: 600, changed_on: '2027-10-05', made_at: 290, reviewed: false },
+          },
+        })
+      )
+      expect(screen.getByTestId('ask-changed')).toHaveTextContent(
+        'The family changed the amount entered at registration to $600 (Oct 5). This request is $290.'
+      )
+    })
+
+    it('says nothing of the ask when it has not changed', () => {
+      renderCard(
+        householdRequest(ROW_EMMA, {
+          addition: { ...added, origin: 'registration_ask', added_reason: '', reviewed: true },
+        })
+      )
+      expect(screen.queryByTestId('ask-changed')).toBeNull()
     })
 
     it('says who removed an added request, when and why, and that its decisions are kept (mock step 17)', () => {

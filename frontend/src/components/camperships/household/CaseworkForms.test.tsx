@@ -1,14 +1,16 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { aidOptions, aidPicker, chooseAid } from '../../../test/aidPicker'
+import { aidOptions, aidPicked, aidPicker, chooseAid } from '../../../test/aidPicker'
+import { CS_EDITOR } from '../kit/csType'
 import { gridRow, ROW_EMMA } from '../requests/gridFixtures'
 import {
   DuplicateForm,
   HeadcountForm,
   IncomeCorrection,
   SessionForm,
+  SettleSessionForm,
   ShareForm,
 } from './CaseworkForms'
 import { createEditorExits } from './editorExits'
@@ -538,6 +540,34 @@ describe('SessionForm, DuplicateForm, HeadcountForm', () => {
     expect(
       screen.getByText('No candidate sessions are recorded for this request.')
     ).toBeInTheDocument()
+  })
+
+  // B4 (owner 2026-12-08): Settle Session… opens on Form intake's row, from the candidates intake recorded there.
+  it('settles a request from candidates it is handed, starting on the session a chip asked for', async () => {
+    const onSaved = vi.fn()
+    render(
+      <SettleSessionForm
+        requestId="reqriley0000001"
+        candidates={[
+          { session_cm_id: 1000101, name: 'Session 2' },
+          { session_cm_id: 1000199, name: 'Session 3' },
+        ]}
+        start={1000199}
+        onSaved={onSaved}
+        onCancel={done}
+        onWhite={false}
+      />
+    )
+    expect(aidPicked('Session')).toBe('Session 3')
+    expect((screen.getByTestId('aid-editor-form').parentElement as HTMLElement).className).toBe(
+      CS_EDITOR
+    )
+    await userEvent.type(screen.getByLabelText('Reason'), 'Registered for Session 3{Enter}')
+    expect(spies.session).toHaveBeenCalledWith({
+      requestId: 'reqriley0000001',
+      body: { session_cm_id: 1000199, reason: 'Registered for Session 3' },
+    })
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(1000199))
   })
 
   it('keeps the other request and marks this one its duplicate', async () => {

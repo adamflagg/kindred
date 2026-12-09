@@ -36,6 +36,13 @@ STAFF_HEADCOUNT_SOURCES: Final = frozenset({HEADCOUNT_DECLARED, HEADCOUNT_OVERRI
 RESOLUTION_STAFF: Final = "staff"
 RESOLUTION_UNMATCHED: Final = "unmatched"
 
+# The registration-ask rule's first season (financial_aid_registration_ask). Deliberately not FIRST_TICKED_SEASON
+# (financial_aid_decisions_service): that one means "the ledger checks Posted from here", and coupling the two would move
+# one with the other. The emergency off is this line. It also gates the resolver's TWR-by-name rule
+# (financial_aid_session_resolver, OD-19): TWR's request comes from the registration ask, so the two start together.
+# Here, not in the rule's module, because the resolver needs it and the rule imports the resolver.
+REGISTRATION_ASK_RULE_FIRST_SEASON: Final = 2027
+
 # The attendee statuses that count as "registered" for an adult weekend, so an
 # adult-weekend request is created from a registration ask (seasons before 2027 only:
 # financial_aid_household.ADULT_WEEKEND_FORM_ONLY_FIRST_SEASON): enrolled (2), applied (4), waitlisted (8),
@@ -330,6 +337,22 @@ class AdditionRecord:
     @property
     def request_key(self) -> RequestKey:
         return (self.household_cm_id, self.person_cm_id, self.program_key, self.option_key)
+
+
+@dataclass(frozen=True)
+class GapReviewRecord:
+    """One aid_intake_gap_reviews row (OD-19): Mark Reviewed on a Form intake gap, an enrolled session no request holds,
+    for a camper (or a Family Camp household, person 0). It counts while `fingerprint` is the gap's current one
+    (financial_aid_form_intake's gap fingerprint); `updated` is when it was last stamped."""
+
+    id: str
+    year: int
+    household_cm_id: int
+    person_cm_id: int  # 0 = a Family Camp household row
+    session_cm_id: int
+    fingerprint: str
+    actor: str
+    updated: str = ""
 
 
 @dataclass(frozen=True)

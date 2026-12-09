@@ -1109,6 +1109,35 @@ export type ApprovedSectionOut = {
 }
 
 /**
+ * AskChangedOut
+ *
+ * OD-19 ruling 3: "Family's ask is now $amount (changed changed_on); this request was made at $made_at". Shown,
+ * never applied. `reviewed`: staff Marked it Reviewed after the change arrived (it then leaves Needs a look).
+ */
+export type AskChangedOut = {
+  /**
+   * Amount
+   */
+  amount: number
+  /**
+   * Changed On
+   */
+  changed_on: string
+  /**
+   * Made At
+   */
+  made_at: number
+  /**
+   * Reviewed
+   */
+  reviewed: boolean
+  /**
+   * Request Ask
+   */
+  request_ask?: number | null
+}
+
+/**
  * AskIn
  *
  * A family's ask for Round 2 (an appeal) or Round 3, keyed when it arrives (D91, D82). Round 3's
@@ -1622,6 +1651,10 @@ export type BecameOut = {
    */
   ask: number
   /**
+   * Current Ask
+   */
+  current_ask?: number | null
+  /**
    * Why
    */
   why?: 'answer_edited' | 'not_enrolled' | 'removed' | null
@@ -1666,6 +1699,7 @@ export type BecameOut = {
    */
   form_source?: 'campminder' | 'google_form' | null
   form_change?: FormChangeOut | null
+  ask_changed?: AskChangedOut | null
   /**
    * Price Missing
    */
@@ -3397,6 +3431,10 @@ export type CorrectionCreate = {
    * Request Id
    */
   request_id?: string
+  /**
+   * Review Addition Id
+   */
+  review_addition_id?: string
 }
 
 /**
@@ -5103,6 +5141,23 @@ export type FaRequested = {
 }
 
 /**
+ * FamilyAsksOut
+ *
+ * B3: a Family Camp household row's campers' registration amounts (above $0) for one weekend they are enrolled in,
+ * newest per camper: "both kids entered $1,200", "the kids entered different amounts ($1,200 and $800)".
+ */
+export type FamilyAsksOut = {
+  /**
+   * Session Cm Id
+   */
+  session_cm_id: number
+  /**
+   * Amounts
+   */
+  amounts: Array<number>
+}
+
+/**
  * FamilyRate
  *
  * Per-person family-camp rates for one session this season: everyone but infants pays the standard rate
@@ -5633,6 +5688,14 @@ export type FormIntakeRowOut = {
    */
   registration_only_programs?: Array<string>
   /**
+   * Not On Form Programs
+   */
+  not_on_form_programs?: Array<string>
+  /**
+   * On Family Form
+   */
+  on_family_form?: boolean
+  /**
    * Answers
    */
   answers?: Array<FormAnswerOut>
@@ -5667,7 +5730,7 @@ export type FormIntakeRowOut = {
   /**
    * Why Not Detail
    */
-  why_not_detail?: 'ask_predates_registration' | null
+  why_not_detail?: 'ask_predates_registration' | 'family_asks_differ' | null
   /**
    * Gap Sessions
    */
@@ -5688,18 +5751,35 @@ export type FormIntakeRowOut = {
     | 'enrolled_no_request'
     | 'session_unclear'
     | 'registration_ask_unreviewed'
+    | 'registration_ask_changed'
+    | 'request_left_session'
+    | 'cancelled_no_reason'
     | 'form_changed_after_decision'
     | 'form_response_deleted'
     | 'form_response_unlinked'
     | 'form_choice_unclear'
     | 'form_pull_refused'
   >
+  /**
+   * Left Sessions
+   */
+  left_sessions?: Array<LeftSessionOut>
+  /**
+   * Family Asks
+   */
+  family_asks?: Array<FamilyAsksOut>
+  /**
+   * Family Request Session Cm Ids
+   */
+  family_request_session_cm_ids?: Array<number>
 }
 
 /**
  * FormIntakeSummaryOut
  *
- * The Requests band link's count (owner Q1-A), the same numbers /forms gives.
+ * The Requests band link's count (owner Q1-A), the same numbers /forms gives, except that needs_look leaves out a
+ * row whose only look is a CampMinder cancellation with no reason (owner 2026-12-08: counted once, under Today's
+ * "Cancelled: give a reason"), as Today's Form intake line does.
  */
 export type FormIntakeSummaryOut = {
   /**
@@ -5999,6 +6079,9 @@ export type FormResponseOut = {
     | 'enrolled_no_request'
     | 'session_unclear'
     | 'registration_ask_unreviewed'
+    | 'registration_ask_changed'
+    | 'request_left_session'
+    | 'cancelled_no_reason'
     | 'form_changed_after_decision'
     | 'form_response_deleted'
     | 'form_response_unlinked'
@@ -6664,6 +6747,22 @@ export type GapSessionOut = {
    * Campminder Amount
    */
   campminder_amount?: number | null
+  /**
+   * Reviewed
+   */
+  reviewed?: boolean
+  /**
+   * Reviewed By
+   */
+  reviewed_by?: string
+  /**
+   * Reviewed At
+   */
+  reviewed_at?: string | null
+  /**
+   * Needs Look
+   */
+  needs_look?: boolean
 }
 
 /**
@@ -9185,6 +9284,60 @@ export type IncrementalUpdateResponse = {
 }
 
 /**
+ * IntakeGapReviewIn
+ *
+ * Mark Reviewed on a row's gaps (OD-19): the row (household, and person 0 for a Family Camp household row) and the
+ * enrolled sessions no request holds that staff checked and need no request for.
+ */
+export type IntakeGapReviewIn = {
+  /**
+   * Household Cm Id
+   */
+  household_cm_id: number
+  /**
+   * Person Cm Id
+   */
+  person_cm_id: number
+  /**
+   * Session Cm Ids
+   */
+  session_cm_ids: Array<number>
+}
+
+/**
+ * IntakeGapReviewOut
+ *
+ * What Mark Reviewed (or its undo) on a row's gaps wrote: `written` marks stored, stamped again or deleted (0 when
+ * nothing changed, with no operation).
+ */
+export type IntakeGapReviewOut = {
+  /**
+   * Year
+   */
+  year: number
+  /**
+   * Household Cm Id
+   */
+  household_cm_id: number
+  /**
+   * Person Cm Id
+   */
+  person_cm_id: number
+  /**
+   * Session Cm Ids
+   */
+  session_cm_ids: Array<number>
+  /**
+   * Written
+   */
+  written: number
+  /**
+   * Operation Id
+   */
+  operation_id?: string
+}
+
+/**
  * IntakeSessionOut
  */
 export type IntakeSessionOut = {
@@ -10077,6 +10230,36 @@ export type LedgerTicksOut = {
    * Skipped
    */
   skipped?: string
+}
+
+/**
+ * LeftSessionOut
+ *
+ * B3 (owner 2026-12-08): a session a live request still stands on, where the camper is no longer enrolled: "Liam
+ * cancelled S3 (Mar 2) but its request is still open". `on` is the day its status last changed, camp time; None when
+ * the season's read has no date (before 2027, or no registration).
+ */
+export type LeftSessionOut = {
+  /**
+   * Session Cm Id
+   */
+  session_cm_id: number
+  /**
+   * Status
+   */
+  status: 'waitlisted' | 'cancelled' | 'withdrawn' | 'dismissed' | 'other' | 'not_registered'
+  /**
+   * On
+   */
+  on?: string | null
+  /**
+   * Request Id
+   */
+  request_id?: string
+  /**
+   * Campminder Cancelled
+   */
+  campminder_cancelled?: boolean
 }
 
 /**
@@ -15356,6 +15539,7 @@ export type RequestAdditionOut = {
    * Retire Reason
    */
   retire_reason?: string
+  ask_changed?: AskChangedOut | null
 }
 
 /**
@@ -27392,6 +27576,83 @@ export type ReviewFormChangeApiFinancialAidRequestsYearFormChangesRequestIdRevie
 
 export type ReviewFormChangeApiFinancialAidRequestsYearFormChangesRequestIdReviewPostResponse =
   ReviewFormChangeApiFinancialAidRequestsYearFormChangesRequestIdReviewPostResponses[keyof ReviewFormChangeApiFinancialAidRequestsYearFormChangesRequestIdReviewPostResponses]
+
+export type ReopenIntakeGapsApiFinancialAidIntakeYearGapsReviewDeleteData = {
+  body?: never
+  path: {
+    /**
+     * Year
+     */
+    year: number
+  }
+  query: {
+    /**
+     * Household Cm Id
+     */
+    household_cm_id: number
+    /**
+     * Person Cm Id
+     */
+    person_cm_id: number
+    /**
+     * Session Cm Id
+     */
+    session_cm_id: Array<number>
+  }
+  url: '/api/financial-aid/intake/{year}/gaps/review'
+}
+
+export type ReopenIntakeGapsApiFinancialAidIntakeYearGapsReviewDeleteErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type ReopenIntakeGapsApiFinancialAidIntakeYearGapsReviewDeleteError =
+  ReopenIntakeGapsApiFinancialAidIntakeYearGapsReviewDeleteErrors[keyof ReopenIntakeGapsApiFinancialAidIntakeYearGapsReviewDeleteErrors]
+
+export type ReopenIntakeGapsApiFinancialAidIntakeYearGapsReviewDeleteResponses = {
+  /**
+   * Successful Response
+   */
+  200: IntakeGapReviewOut
+}
+
+export type ReopenIntakeGapsApiFinancialAidIntakeYearGapsReviewDeleteResponse =
+  ReopenIntakeGapsApiFinancialAidIntakeYearGapsReviewDeleteResponses[keyof ReopenIntakeGapsApiFinancialAidIntakeYearGapsReviewDeleteResponses]
+
+export type ReviewIntakeGapsApiFinancialAidIntakeYearGapsReviewPostData = {
+  body: IntakeGapReviewIn
+  path: {
+    /**
+     * Year
+     */
+    year: number
+  }
+  query?: never
+  url: '/api/financial-aid/intake/{year}/gaps/review'
+}
+
+export type ReviewIntakeGapsApiFinancialAidIntakeYearGapsReviewPostErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type ReviewIntakeGapsApiFinancialAidIntakeYearGapsReviewPostError =
+  ReviewIntakeGapsApiFinancialAidIntakeYearGapsReviewPostErrors[keyof ReviewIntakeGapsApiFinancialAidIntakeYearGapsReviewPostErrors]
+
+export type ReviewIntakeGapsApiFinancialAidIntakeYearGapsReviewPostResponses = {
+  /**
+   * Successful Response
+   */
+  200: IntakeGapReviewOut
+}
+
+export type ReviewIntakeGapsApiFinancialAidIntakeYearGapsReviewPostResponse =
+  ReviewIntakeGapsApiFinancialAidIntakeYearGapsReviewPostResponses[keyof ReviewIntakeGapsApiFinancialAidIntakeYearGapsReviewPostResponses]
 
 export type GetSeasonHistoryApiFinancialAidHistoryYearGetData = {
   body?: never

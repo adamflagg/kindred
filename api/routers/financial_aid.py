@@ -91,6 +91,8 @@ from api.schemas.financial_aid_form_intake import (
     FormResponseActionOut,
     FormResponseIgnore,
     FormResponseLink,
+    IntakeGapReviewIn,
+    IntakeGapReviewOut,
     LinkCandidatesOut,
     UnlistedResponse,
 )
@@ -276,6 +278,7 @@ from api.services.financial_aid_household_page import (
     household_labels,
 )
 from api.services.financial_aid_household_search import HouseholdSearchRepository, HouseholdSearchService
+from api.services.financial_aid_intake_gap_reviews import IntakeGapReviewService
 from api.services.financial_aid_intake_repository import FinancialAidIntakeRepository
 from api.services.financial_aid_intake_service import FinancialAidIntakeService
 from api.services.financial_aid_jump_index import JumpIndexRepository, JumpIndexService
@@ -291,6 +294,7 @@ from api.services.financial_aid_money_ledger_service import MoneyLedgerService
 from api.services.financial_aid_payer_shares import ShareSpec
 from api.services.financial_aid_program_labels import program_labels, section_words
 from api.services.financial_aid_reconciliation import split_placed
+from api.services.financial_aid_registration_ask import AskHistoryRow, AttendeeDates
 from api.services.financial_aid_reported_recipients_service import (
     ReportedRecipientNotFoundError,
     ReportedRecipientsService,
@@ -783,6 +787,7 @@ async def add_aid_correction(
             body.reason,
             user.email,
             body.request_id,
+            review_addition_id=body.review_addition_id,
         )
     except _ERRORS as exc:
         _raise_http(exc)
@@ -1156,6 +1161,46 @@ async def review_form_change(
         _raise_http(exc)
     await _rebuild_intake(year)
     return reviewed
+
+
+def _gap_reviews() -> IntakeGapReviewService:
+    # Reads the season fresh (never form_intake_cache) and commits through commit_aid_writes, whose listener clears the
+    # cache, so the page's refetch reads the mark.
+    return IntakeGapReviewService(FinancialAidDecisionsRepository(pb))
+
+
+@router.post("/intake/{year}/gaps/review", response_model=IntakeGapReviewOut, dependencies=[_OPEN_YEAR])
+async def review_intake_gaps(
+    body: IntakeGapReviewIn,
+    year: _Year,
+    user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_CASEWORK)),
+) -> IntakeGapReviewOut:
+    """Mark Reviewed on a row's gaps (OD-19, owner 2026-12-08): enrolled sessions no request holds that staff checked
+    and need no request for. They leave Needs a look and Today's count until the facts change (the camper drops and
+    re-enrolls, a new amount is entered, or a request is added on the session). A session that is not one of the row's
+    gaps now is refused (422). Logged; a second call writes nothing. No rebuild: it changes no request."""
+    try:
+        return await _gap_reviews().review(
+            year, body.household_cm_id, body.person_cm_id, body.session_cm_ids, user.email
+        )
+    except _ERRORS as exc:
+        _raise_http(exc)
+
+
+@router.delete("/intake/{year}/gaps/review", response_model=IntakeGapReviewOut, dependencies=[_OPEN_YEAR])
+async def reopen_intake_gaps(
+    year: _Year,
+    household_cm_id: Annotated[int, Query(gt=0)],
+    person_cm_id: Annotated[int, Query(ge=0)],
+    session_cm_id: Annotated[list[int], Query(min_length=1, max_length=50)],
+    user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_CASEWORK)),
+) -> IntakeGapReviewOut:
+    """Undo Mark Reviewed on a row's gaps (`session_cm_id` repeated): the marks are deleted and the gaps need a look
+    again. A session with no mark is left alone. Logged."""
+    try:
+        return await _gap_reviews().reopen(year, household_cm_id, person_cm_id, session_cm_id, user.email)
+    except _ERRORS as exc:
+        _raise_http(exc)
 
 
 def _history() -> SeasonHistoryService:
@@ -2447,6 +2492,14 @@ async def get_today_week(year: _Year, user: AuthUser = _CAMPERSHIPS_OPEN) -> Tod
     )
 
 
+async def _registration_ask_reads(year: int) -> tuple[list[AskHistoryRow], list[AttendeeDates]]:
+    repository = FinancialAidDecisionsRepository(pb)
+    history, dated = await asyncio.gather(
+        repository.fetch_registration_ask_history(year), repository.fetch_attendee_dates(year)
+    )
+    return history, dated
+
+
 @router.get("/household-page/{year}/{household_cm_id}", response_model=HouseholdPageResponse)
 async def get_household_page(
     year: _Year, household_cm_id: Annotated[int, Path(gt=0)], user: AuthUser = _VIEW
@@ -2460,6 +2513,7 @@ async def get_household_page(
         ledger=FinancialAidRepository(pb),
         history=EntityLogReads(pb),
         additions=FinancialAidDecisionsRepository(pb).fetch_request_additions,  # PR 3: each added request's card
+        registration_asks=_registration_ask_reads,  # OD-19 ruling 3: a rule-made card's changed ask
         season_cache=aid_season_cache,
         season_done=_season_done_read,  # CLOSED-SEASONS-DONE: the cards draw read-only
     )

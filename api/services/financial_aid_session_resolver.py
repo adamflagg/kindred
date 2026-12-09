@@ -25,6 +25,18 @@ There is never a first-match or a default, and only sessions of the answer's
 own program are candidates, so a summer answer can never land on a
 family-camp weekend. `session_named_by` reports the one session the text
 names on its own, so staff see when registration and answer differ.
+
+TEEN WINTER RETREAT BY NAME (OD-19, owner 2026-12-08), from
+REGISTRATION_ASK_RULE_FIRST_SEASON (2027). TWR (`teen`) is its own session
+group, in December, but the summer form lists it as an option and covers it,
+so it stays a summer session type (the filing bucket, Rules, staff's re-point).
+As a CANDIDATE, though, a TWR session counts for an answer only when the
+answer's text names it (the exact or contains tier above); otherwise it is
+left out. "Specialist and Counselor In-Training" with SCIT and TWR enrolled
+then resolves to SCIT instead of staying unmatched between them, and TWR's
+request comes from the registration ask (financial_aid_registration_ask).
+Before 2027 nothing moves: the ask rule does not run, so TWR stays an ordinary
+candidate.
 """
 
 from __future__ import annotations
@@ -41,6 +53,7 @@ from api.services.financial_aid_intake_types import (
     PROGRAM_BMITZVAH,
     PROGRAM_FAMILY_CAMP,
     PROGRAM_SUMMER,
+    REGISTRATION_ASK_RULE_FIRST_SEASON,
     RESOLUTION_UNMATCHED,
     SessionResolution,
     SessionRow,
@@ -57,6 +70,7 @@ PROGRAM_SESSION_TYPES: Final[Mapping[str, frozenset[str]]] = MappingProxyType(
 )
 
 FAMILY_ADULT: Final = "family_adult"
+TWR_SESSION_TYPE: Final = "teen"
 
 _QUOTES: Final = str.maketrans({"‘": "'", "’": "'", "`": "'", "´": "'", "“": '"', "”": '"'})
 _SPACES: Final = re.compile(r"\s+")
@@ -113,14 +127,26 @@ def counted_enrollments(program_key: str, sessions: Sequence[SessionRow], enroll
     return enrolled | (weekends - {0})
 
 
+def _candidate(option_text: str, session: SessionRow, year: int) -> bool:
+    """TWR by name (module docstring): from 2027 a TWR session is a candidate only when the text names it."""
+    if session.session_type != TWR_SESSION_TYPE or year < REGISTRATION_ASK_RULE_FIRST_SEASON:
+        return True
+    return bool(_named(option_text, (session,)))
+
+
 def resolve_session(
     option_text: str,
     program_key: str,
     sessions: Sequence[SessionRow],
     enrolled_session_ids: frozenset[int],
+    *,
+    year: int,
 ) -> SessionResolution:
+    """The answer's session for season `year` (module docstring); the season decides only TWR by name."""
     counted = counted_enrollments(program_key, sessions, enrolled_session_ids)
-    in_program = [s for s in _in_program(program_key, sessions) if s.cm_id in counted]
+    in_program = [
+        s for s in _in_program(program_key, sessions) if s.cm_id in counted and _candidate(option_text, s, year)
+    ]
     candidates = tuple(sorted(s.cm_id for s in in_program))
     if len(candidates) == 1:
         return SessionResolution(candidates[0], "enrollment", candidates)

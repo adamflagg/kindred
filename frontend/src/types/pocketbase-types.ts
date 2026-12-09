@@ -28,6 +28,7 @@ export const Collections = {
   AidGrants: 'aid_grants',
   AidHoldEvents: 'aid_hold_events',
   AidHouseholdLinks: 'aid_household_links',
+  AidIntakeGapReviews: 'aid_intake_gap_reviews',
   AidPayerShares: 'aid_payer_shares',
   AidPostings: 'aid_postings',
   AidRegistrationAskHistory: 'aid_registration_ask_history',
@@ -673,6 +674,18 @@ export type AidHouseholdLinksRecord = {
   id: string
   note?: string
   source: AidHouseholdLinksSourceOptions
+  updated: IsoAutoDateString
+  year: number
+}
+
+export type AidIntakeGapReviewsRecord = {
+  actor: string
+  created: IsoAutoDateString
+  fingerprint: string
+  household_cm_id: number
+  id: string
+  person_cm_id?: number
+  session_cm_id: number
   updated: IsoAutoDateString
   year: number
 }
@@ -2889,6 +2902,8 @@ export type AidHoldEventsResponse<Tfact = unknown, Texpand = unknown> = Required
   BaseSystemFields<Texpand>
 export type AidHouseholdLinksResponse<Texpand = unknown> = Required<AidHouseholdLinksRecord> &
   BaseSystemFields<Texpand>
+export type AidIntakeGapReviewsResponse<Texpand = unknown> = Required<AidIntakeGapReviewsRecord> &
+  BaseSystemFields<Texpand>
 export type AidPayerSharesResponse<Texpand = unknown> = Required<AidPayerSharesRecord> &
   BaseSystemFields<Texpand>
 export type AidPostingsResponse<
@@ -3185,6 +3200,7 @@ export type CollectionRecords = {
   aid_grants: AidGrantsRecord
   aid_hold_events: AidHoldEventsRecord
   aid_household_links: AidHouseholdLinksRecord
+  aid_intake_gap_reviews: AidIntakeGapReviewsRecord
   aid_payer_shares: AidPayerSharesRecord
   aid_postings: AidPostingsRecord
   aid_registration_ask_history: AidRegistrationAskHistoryRecord
@@ -3300,6 +3316,7 @@ export type CollectionResponses = {
   aid_grants: AidGrantsResponse
   aid_hold_events: AidHoldEventsResponse
   aid_household_links: AidHouseholdLinksResponse
+  aid_intake_gap_reviews: AidIntakeGapReviewsResponse
   aid_payer_shares: AidPayerSharesResponse
   aid_postings: AidPostingsResponse
   aid_registration_ask_history: AidRegistrationAskHistoryResponse

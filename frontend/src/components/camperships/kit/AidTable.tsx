@@ -102,6 +102,11 @@ export interface AidColumn<Row> {
   readonly csvHeader?: string | undefined
   readonly width?: number | undefined
   readonly flex?: boolean | undefined
+  /**
+   * Words that are read, not scanned, wrap inside the column and the row grows (rule 28; Form intake's On the aid
+   * form, Sessions and What to do). Every other column stays one line and cuts with its title (§8).
+   */
+  readonly wrap?: boolean | undefined
   readonly align?: 'left' | 'right' | undefined
   readonly pinned?: boolean | undefined
   /**
@@ -1076,7 +1081,9 @@ export function AidTable<Row>({
                     // A spanning cell cuts its words at the totals (the others let a heading spill over).
                     covers > 1 && index === 0 && 'overflow-hidden',
                     alignClass(c),
-                    c.flex === true && isHighlighted ? 'whitespace-normal' : 'whitespace-nowrap'
+                    c.wrap === true || (c.flex === true && isHighlighted)
+                      ? 'whitespace-normal'
+                      : 'whitespace-nowrap'
                   )}
                 >
                   {content ?? '—'}

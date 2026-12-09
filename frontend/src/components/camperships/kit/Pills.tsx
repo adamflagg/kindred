@@ -28,8 +28,8 @@ export function StatusPill({
 }
 
 /**
- * Where a request came from (design-language rule 9): "added" and "reg. ask" are outlined (`line`); a request the
- * dashboard made from a registration ask that no one has reviewed is amber, "reg. ask · review". Requests, the
+ * Where a request came from (design-language rule 9): "added" and "from registration" are outlined (`line`); a request the
+ * dashboard made from a registration ask that no one has reviewed is amber, "from registration · review". Requests, the
  * household card and Form intake all draw it here. The title says who, when and why.
  */
 export function OriginMark({

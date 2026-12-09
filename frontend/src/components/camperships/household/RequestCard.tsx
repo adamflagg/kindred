@@ -13,7 +13,13 @@ import { AttentionChip } from '../kit/NeedsAttentionCell'
 import { ConfirmationState, HouseholdChip, OriginMark, StatusPill } from '../kit/Pills'
 import { RetiredMark } from '../kit/RetiredMark'
 import { isRetired } from '../../../utils/retired'
-import { addedByWords, originOf, originTitle, type OriginWords } from '../intake/intakeModel'
+import {
+  addedByWords,
+  askChangedWords,
+  originOf,
+  originTitle,
+  type OriginWords,
+} from '../intake/intakeModel'
 import { toPlaceHref } from '../money/moneyTabs'
 import { TO_PLACE_STEP } from '../requests/attention'
 import { requestStage } from '../requests/stage'
@@ -297,6 +303,12 @@ export function RequestCard({
             {addition.added_by ? whoWords(addition.added_by, names) : 'staff'}
           </b>
           {addition.added_at ? `, ${costDay(addition.added_at)}` : ''}: “{addition.added_reason}”
+        </p>
+      )}
+      {addition?.ask_changed && addition.live !== false && (
+        // OD-19 ruling 3: shown, never applied. Staff decide; Mark Reviewed on Form intake clears its look.
+        <p data-testid="ask-changed" className={HH_AMBER_NOTE}>
+          {askChangedWords(addition.ask_changed)}
         </p>
       )}
       {row.cancellation && (

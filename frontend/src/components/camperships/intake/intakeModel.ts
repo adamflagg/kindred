@@ -6,7 +6,7 @@ import type { PillTone } from '../kit/kitStyles'
 import { aidHref, type AidView } from '../kit/asOf'
 import { formatCampDateTime, formatShortDate } from '../kit/dates'
 import { formatMoney } from '../kit/money'
-import { aidCellShortName, aidSessionName, aidTinyName } from '../kit/sessionShort'
+import { aidSessionName, aidTinyName } from '../kit/sessionShort'
 import type { FormSource, RequestOrigin } from '../kit/words'
 import { whoWords } from '../household/historyWords'
 import { programLabel } from '../requests/programLabel'
@@ -193,71 +193,6 @@ export function answerProgram(
 /** An answer's form: CampMinder's own, unless the read marks it the adult aid form (PR 2's `form_source`). */
 export const answerSource = (a: FormAnswerOut): FormSource => a.form_source ?? 'campminder'
 
-/**
- * An adult aid form answer's weekend in the cell (mock v2, callout 2): the short form with no subtitle ("Family Camp
- * 4"), and no program prefix, since the chip before it names the form.
- */
-function adultFormWhat(a: FormAnswerOut, names: SessionIndex): string {
-  const s = names.get(a.named_session_cm_id ?? 0)
-  return s === undefined ? a.option_text : aidCellShortName(s.name, s.session_type)
-}
-
-/**
- * Form asked, in two parts: what the form (or registration form) asked, and a registration ask beside a filed form.
- * `source` is the adult aid form when an answer came from it: the cell draws its mark before the words (K1 a).
- */
-export function askedParts(
-  row: FormIntakeRowOut,
-  names: SessionIndex,
-  programs: Readonly<Record<string, string>>
-): { main: string; reg: string | null; muted: boolean; source: FormSource } {
-  const reg = row.registration_ask ?? null
-  const answers = row.answers ?? []
-  const source: FormSource = answers.some((a) => answerSource(a) === 'google_form')
-    ? 'google_form'
-    : 'campminder'
-  // A row that answered the form for one kind keeps its answers here, the ask beside them (IN-BUCKETS: the ask is
-  // registration ask only for another kind). A registration-only row never has answers before 2027.
-  if (row.registration_only && reg !== null && answers.length === 0)
-    return {
-      main: `Registration ask only · ${formatMoney(reg.amount)}${regDate(reg)}`,
-      reg: null,
-      muted: false,
-      source,
-    }
-  if (answers.length === 0)
-    return {
-      main: row.filed ? 'not on the form' : 'no aid form, no registration ask',
-      reg: reg === null ? null : `reg. ask ${formatMoney(reg.amount)}`,
-      muted: true,
-      source,
-    }
-  const main = answers
-    .map((a) => {
-      if (answerSource(a) === 'google_form')
-        return `${adultFormWhat(a, names)} · ${formatMoney(a.ask)}`
-      const named = a.named_session_cm_id ?? 0
-      const what = named > 0 ? shortName(named, names) : a.option_text
-      return `${answerProgram(a, names, programs)}: ${what} · ${formatMoney(a.ask)}`
-    })
-    .join('; ')
-  return {
-    main,
-    reg: reg === null ? null : `reg. ask ${formatMoney(reg.amount)}`,
-    muted: false,
-    source,
-  }
-}
-
-export function askedWords(
-  row: FormIntakeRowOut,
-  names: SessionIndex,
-  programs: Readonly<Record<string, string>>
-): string {
-  const { main, reg } = askedParts(row, names, programs)
-  return reg === null ? main : `${main} · ${reg}`
-}
-
 /** The cell's title: whole sentences. */
 export function askedTitle(
   row: FormIntakeRowOut,
@@ -269,6 +204,15 @@ export function askedTitle(
   if (row.registration_only && reg !== null && answers.length === 0) {
     const kinds = noFormFor(row, programs)
     return `No aid form${kinds === null ? '' : ` for ${kinds}`}. The registration form's "financial assistance" ask: ${formatMoney(reg.amount)}${reg.on ? `, answered ${formatShortDate(reg.on)}` : ''}.`
+  }
+  if (answers.length === 0 && row.on_family_form === true) {
+    // Owner 2026-12-09: Family Camp is the family's, so its form covers this camper; name only a kind it doesn't.
+    const missing = row.not_on_form_programs ?? []
+    const own =
+      missing.length > 0
+        ? `. No aid form of their own for ${andList(missing.map((k) => programLabel(programs, k)))}`
+        : ''
+    return `Family Camp is on the family's aid form, which the household filed once for everyone${own}`
   }
   if (answers.length === 0)
     return row.filed
@@ -310,44 +254,13 @@ const STATUS: Readonly<Record<BecameStatus, { words: string; tone: PillTone }>> 
   // CLOSED-SEASONS-DONE (CSD-1): still waiting when its season closed; finished and quiet, as the grid draws it.
   closed: { words: 'Closed', tone: 'stone' },
 }
-export const becameStatus = (status: BecameStatus) => STATUS[status]
-
-/** A request's session in the Became cell: tiny, or its candidates while unclear. */
+/** A request's session in the opened row's Requests line: tiny, or its candidates while unclear. */
 export function becameSession(b: BecameOut, names: SessionIndex): string {
   const candidates = b.candidate_session_cm_ids ?? []
   if (b.session_cm_id === 0 && candidates.length > 0)
     return candidates.map((id) => tinyName(id, names)).join(' or ')
   // No candidates: the camper is enrolled in nothing the answer could be; the aside says so ("not enrolled").
   return b.session_cm_id === 0 ? '' : tinyName(b.session_cm_id, names)
-}
-
-/** The muted words after a withdrawn request's session ("no longer enrolled"). */
-export function becameAside(b: BecameOut): string | null {
-  if (b.why === 'not_enrolled')
-    return b.status === 'session_unclear' && b.session_cm_id === 0
-      ? 'not enrolled'
-      : 'no longer enrolled'
-  if (b.why === 'answer_edited') return 'answer changed'
-  if (b.why === 'removed') return 'removed'
-  return null
-}
-
-/** The pill's title: the whole sentence. */
-export function becameTitle(b: BecameOut, names: SessionIndex): string {
-  const candidates = b.candidate_session_cm_ids ?? []
-  if (b.status === 'session_unclear' && candidates.length === 0)
-    return 'Session unclear: the camper is enrolled in no session the answer could be (status 2). It settles once they enroll.'
-  if (b.status === 'session_unclear')
-    return `Session unclear: enrolled in ${candidates.map((id) => fullName(id, names)).join(' and ')}, and the answer could be either. Settle Session… on the household.`
-  const full = b.session_cm_id === 0 ? 'session unclear' : fullName(b.session_cm_id, names)
-  if (b.why === 'not_enrolled')
-    return `Withdrawn: no longer enrolled in ${full}. Its decisions are kept.`
-  if (b.why === 'answer_edited')
-    return `Withdrawn: the family changed the form's answer from ${full}. Its decisions are kept.`
-  if (b.why === 'removed') return 'Withdrawn: removed by staff. Its decisions are kept.'
-  if (b.status === 'duplicate_pending')
-    return `Duplicate pending: another request asks for ${full} too. Keep one on the household.`
-  return `${STATUS[b.status].words} · ${full}`
 }
 
 /** Why a row has no request (or none for a session it is enrolled in): short for the cell, whole for its title. */
@@ -357,7 +270,9 @@ export function whyWords(
   programs: Readonly<Record<string, string>> = {}
 ): { short: string; long: string } | null {
   const reg = row.registration_ask ?? null
-  const gap = row.gap_sessions ?? []
+  // Only the gaps that need a look explain the why: per camper (owner 2026-12-09), one no form of the row's own
+  // covers is only Add a Request…'s.
+  const gap = (row.gap_sessions ?? []).filter((g) => g.needs_look !== false)
   const asked = reg
     ? `They asked ${formatMoney(reg.amount)} for financial assistance when registering${regDate(reg)}`
     : 'They asked for financial assistance when registering'
@@ -368,7 +283,9 @@ export function whyWords(
       if (kinds !== null)
         return {
           short: `No aid form for ${kinds}: asked ${amount} when registering`,
-          long: `No aid form for ${kinds}. They asked ${amount} for financial assistance when registering${reg ? regDate(reg) : ''}, but the household's aid form doesn't cover ${kinds}, so the dashboard made no request.`,
+          // Per camper (owner 2026-12-09): a sibling's form covers nothing for them, so the household's form is not
+          // what's missing.
+          long: `No aid form for ${kinds}. They asked ${amount} for financial assistance when registering${reg ? regDate(reg) : ''}, but they have no aid form of their own for ${kinds}, so the dashboard made no request.`,
         }
       return {
         short: `No aid form: asked ${amount} when registering`,
@@ -414,17 +331,26 @@ export function whyWords(
           }
         : {
             short: `None for ${tiny}: the form doesn't name it`,
-            long: `No request for ${full}. The camper is enrolled, but the household's aid form names no program for it.`,
+            // Per camper (owner 2026-12-09): from 2027 only a kind of program the camper's OWN form covers has a gap
+            // that needs a look, so the form is theirs. A row with no answers of its own reads the household's (2026).
+            long: `No request for ${full}. The camper is enrolled, but ${(row.answers ?? []).length > 0 ? 'their' : "the household's"} aid form names no program for it.`,
           }
     }
     // The registration-ask rule (2027 on) makes a request from an ask typed at one registration; these say why not.
     case 'registration_ask_ambiguous': {
       const tiny = gap.map((g) => tinyName(g.session_cm_id, names)).join(', ')
       const full = gap.map((g) => fullName(g.session_cm_id, names)).join(', ')
+      // OD-19: a Family Camp family request is made only when its campers asked one amount.
+      if (row.why_not_detail === 'family_asks_differ')
+        return {
+          short: `None for ${tiny}: the family's asks differ`,
+          long: `No request for ${full}. The family's campers asked different amounts for financial assistance when registering for it, so the dashboard can't tell what the family is asking for. Add a Request… with the right amount.`,
+        }
       const asked = reg ? `They asked ${formatMoney(reg.amount)}` : 'They asked'
+      // OD-19: the one ask is shared, and ambiguous over every open enrolled registration it could be for, any day.
       return {
-        short: `None for ${tiny}: one ask, two or more sessions that day`,
-        long: `No request for ${full}. ${asked} for financial assistance when registering${reg ? regDate(reg) : ''}, but registered for more than one session that day, so the dashboard can't tell which one the ask was for. Add a Request… if it was for this one.`,
+        short: `None for ${tiny}: one ask, two or more sessions`,
+        long: `No request for ${full}. ${asked} for financial assistance when registering${reg ? regDate(reg) : ''}, but summer, B*Mitzvah and Family Camp registrations share that one ask and it could be for more than one of theirs, so the dashboard can't tell which one it was for. Add a Request… if it was for this one.`,
       }
     }
     case 'registration_ask_unattributed': {
@@ -522,16 +448,33 @@ export function originTitle(b: OriginFacts, words: OriginWords = PLAIN_WORDS): s
   return `${made.replace('From a registration ask:', 'From a registration ask, not yet reviewed:')} Mark Reviewed if it is right; Cancel Request… on the household if it is not.`
 }
 
-/** A rule-made request no one has reviewed: the row's Mark Reviewed (casework). */
+/**
+ * A rule-made request no one has reviewed, or whose family changed its ask since it was reviewed (OD-19): the row's
+ * Mark Reviewed (casework).
+ */
 export const unreviewed = (row: FormIntakeRowOut): BecameOut | undefined =>
   (row.became ?? []).find(
     (b) =>
       b.origin === 'registration_ask' &&
-      b.reviewed !== true &&
+      (b.reviewed !== true || b.ask_changed?.reviewed === false) &&
       (b.addition_id ?? '') !== '' &&
       b.status !== 'withdrawn' &&
       b.status !== 'cancelled'
   )
+
+/**
+ * OD-19 ruling 3, in B3's plain words (owner 2026-12-08): the amount the family entered now, the day it changed, and
+ * what the request is. The household card's note and Mark Reviewed's title.
+ */
+export function askChangedWords(change: {
+  readonly amount: number
+  readonly changed_on: string
+  readonly made_at: number
+  /** Ruling 7: the request's amount now, a correction included; the amount it was made at when not read. */
+  readonly request_ask?: number | null | undefined
+}): string {
+  return `The family changed the amount entered at registration to ${formatMoney(change.amount)} (${campDayOf(change.changed_on)}). This request is ${formatMoney(change.request_ask ?? change.made_at)}.`
+}
 
 // ── Remove… (the household card) ───────────────────────────────────────────────────────────────
 
@@ -575,6 +518,11 @@ export interface AddTarget {
   readonly campminderOn: ReadonlyMap<number, string>
   readonly startSession: number | null
   readonly startAsk: number | null
+  /** B4: the kids' different amounts for the session at registration (a Family Camp family), highest first: Add a
+   * Request… offers them as a choice, none picked. Empty when there is nothing to choose between. */
+  readonly askChoices: readonly number[]
+  /** The same choice for each of the row's weekends, so it follows the Session picker (B4 review). */
+  readonly askChoicesBy: ReadonlyMap<number, readonly number[]>
 }
 
 function cmMap(gap: readonly GapSessionOut[]): Map<number, number> {
@@ -597,12 +545,26 @@ function heldOf(row: FormIntakeRowOut): AddTarget['held'] {
   return out
 }
 
-export function targetFromRow(row: FormIntakeRowOut): AddTarget {
+/**
+ * `sessionCmId` (B4): the session a chip asked for, picked when it is one of the row's gaps; else the row's own first
+ * pick (a session CampMinder paid, else the first gap).
+ */
+export function targetFromRow(row: FormIntakeRowOut, sessionCmId: number | null = null): AddTarget {
   const gap = row.gap_sessions ?? []
   const campminder = cmMap(gap)
-  const start = gap.find((g) => campminder.has(g.session_cm_id)) ?? gap[0]
+  const start =
+    gap.find((g) => g.session_cm_id === sessionCmId) ??
+    gap.find((g) => campminder.has(g.session_cm_id)) ??
+    gap[0]
   const reg = row.registration_ask ?? null
   const startSession = start?.session_cm_id ?? null
+  const askChoicesBy = new Map<number, readonly number[]>()
+  if (row.why_not_detail === 'family_asks_differ')
+    for (const f of row.family_asks ?? []) {
+      const amounts = [...new Set(f.amounts)].sort((x, y) => y - x)
+      if (amounts.length >= 2) askChoicesBy.set(f.session_cm_id, amounts)
+    }
+  const askChoices = (startSession === null ? undefined : askChoicesBy.get(startSession)) ?? []
   return {
     key: row.key,
     household_cm_id: row.household_cm_id,
@@ -621,7 +583,11 @@ export function targetFromRow(row: FormIntakeRowOut): AddTarget {
     ),
     startSession,
     startAsk:
-      reg?.amount ?? (startSession === null ? null : (campminder.get(startSession) ?? null)),
+      askChoices.length >= 2
+        ? null
+        : (reg?.amount ?? (startSession === null ? null : (campminder.get(startSession) ?? null))),
+    askChoices,
+    askChoicesBy,
   }
 }
 
@@ -670,6 +636,8 @@ export function targetFromLine(
       : (base?.campminderOn ?? new Map()),
     startSession,
     startAsk: base?.registration_ask?.amount ?? line.prefill.ask,
+    askChoices: [],
+    askChoicesBy: new Map(),
   }
 }
 

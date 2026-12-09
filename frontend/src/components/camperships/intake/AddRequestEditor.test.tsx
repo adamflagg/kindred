@@ -9,7 +9,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 
 import { AddRequestEditor } from './AddRequestEditor'
-import { EMMA, OKAFOR_HH, RILEY, SESSIONS, S3, TWR } from './intakeFixtures'
+import { EMMA, FC2, OKAFOR_HH, RILEY, SESSIONS, S3, TWR, WFC } from './intakeFixtures'
 import { CS_EDITOR, CS_EDITOR_ON_WHITE } from '../kit/csType'
 import { sessionIndex, targetFromRow } from './intakeModel'
 
@@ -195,6 +195,63 @@ describe('Add a Request…', () => {
     const list = screen.getByRole('listbox')
     expect(within(list).getByText('Family Camp weekends, no request')).toBeInTheDocument()
     expect(within(list).getAllByRole('option')).toHaveLength(2)
+  })
+
+  // B4 (owner 2026-12-08): "FC6 picked; choose $1,200 or $800".
+  it("offers the kids' different amounts as a choice beside Ask, and picking one fills it", async () => {
+    const sam = {
+      ...OKAFOR_HH,
+      campminder_aid: [],
+      gap_sessions: [{ session_cm_id: WFC, program_key: 'family_camp', campminder_amount: null }],
+      why_not: 'registration_ask_ambiguous' as const,
+      why_not_detail: 'family_asks_differ' as const,
+      family_asks: [{ session_cm_id: WFC, amounts: [1200, 800] }],
+    }
+    renderEditor(sam)
+    expect(screen.getByLabelText('Ask')).toHaveValue('')
+    const choice = screen.getByRole('group', { name: 'The kids entered' })
+    expect(
+      within(choice)
+        .getAllByRole('button')
+        .map((b) => b.textContent)
+    ).toEqual(['$1,200', '$800'])
+    await userEvent.click(within(choice).getByRole('button', { name: '$800' }))
+    expect(screen.getByLabelText('Ask')).toHaveValue('800')
+    expect(within(choice).getByRole('button', { name: '$800' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+  })
+
+  it("follows the Session picker: another weekend offers that weekend's amounts (B4 review)", async () => {
+    const two = {
+      ...OKAFOR_HH,
+      campminder_aid: [],
+      gap_sessions: [
+        { session_cm_id: FC2, program_key: 'family_camp', campminder_amount: null },
+        { session_cm_id: WFC, program_key: 'family_camp', campminder_amount: null },
+      ],
+      why_not: 'registration_ask_ambiguous' as const,
+      why_not_detail: 'family_asks_differ' as const,
+      family_asks: [
+        { session_cm_id: FC2, amounts: [300, 500] },
+        { session_cm_id: WFC, amounts: [200, 400] },
+      ],
+    }
+    renderEditor(two)
+    const amounts = () =>
+      within(screen.getByRole('group', { name: 'The kids entered' }))
+        .getAllByRole('button')
+        .map((b) => b.textContent)
+    expect(amounts()).toEqual(['$500', '$300'])
+    await userEvent.click(screen.getByRole('button', { name: /Session/ }))
+    await userEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'WFC' }))
+    expect(amounts()).toEqual(['$400', '$200'])
+  })
+
+  it('shows no choice when there is nothing to choose between', () => {
+    renderEditor()
+    expect(screen.queryByRole('group', { name: 'The kids entered' })).toBeNull()
   })
 
   it('is the white card on a row’s cream, and band-tinted inside a white card (green on white)', () => {

@@ -46,6 +46,7 @@ from api.constants.collections import (
     AID_DECISIONS,
     AID_FORM_RESPONSES,
     AID_GOOGLE_FORMS,
+    AID_INTAKE_GAP_REVIEWS,
     AID_PAYER_SHARES,
     AID_REQUEST_ADDITIONS,
     AID_REQUESTS,
@@ -72,6 +73,7 @@ from api.services.financial_aid_intake_types import (
     CorrectionRecord,
     EquityAnswers,
     FaRow,
+    GapReviewRecord,
     PayerShareRecord,
     RequestRecord,
     SessionRow,
@@ -401,6 +403,19 @@ def _addition(record: Any) -> AdditionRecord:
     )
 
 
+def _gap_review(record: Any) -> GapReviewRecord:
+    return GapReviewRecord(
+        id=record.id,
+        year=_int(record.year),
+        household_cm_id=_int(record.household_cm_id),
+        person_cm_id=_int(getattr(record, "person_cm_id", 0)),
+        session_cm_id=_int(record.session_cm_id),
+        fingerprint=_str(getattr(record, "fingerprint", "")),
+        actor=_str(getattr(record, "actor", "")),
+        updated=_stamp(getattr(record, "updated", "")),
+    )
+
+
 def _correction(record: Any) -> CorrectionRecord:
     return CorrectionRecord(
         id=record.id,
@@ -590,8 +605,9 @@ class FinancialAidIntakeRepository:
 
     async def fetch_attendee_dates(self, year: int) -> list[AttendeeDates]:
         """Every registration of the season, ANY status, with its registration day (effective_date) and status date
-        (enrollment_date): the registration-ask rule's match. A cancelled same-day registration still makes an ask
-        ambiguous, so this is wider than fetch_registered_attendees, which reads registered statuses and no dates."""
+        (enrollment_date): the registration-ask rule's match (which counts only the enrolled ones, OD-19) and a Family
+        Camp request's changed ask. Wider than fetch_registered_attendees, which reads registered statuses and no
+        dates."""
         rows = await self._page(
             ATTENDEES,
             {
@@ -658,6 +674,11 @@ class FinancialAidIntakeRepository:
         slot any addition held."""
         rows = await self._page(AID_REQUEST_ADDITIONS, {"filter": f"year = {int(year)}", "sort": STABLE_SORT})
         return [_addition(r) for r in rows]
+
+    async def fetch_intake_gap_reviews(self, year: int) -> list[GapReviewRecord]:
+        """The season's Mark Reviewed rows on Form intake gaps (OD-19; aid_intake_gap_reviews, no sync writes it)."""
+        rows = await self._page(AID_INTAKE_GAP_REVIEWS, {"filter": f"year = {int(year)}", "sort": STABLE_SORT})
+        return [_gap_review(r) for r in rows]
 
     async def fetch_form_response_rows(self, year: int) -> list[FormResponseRow]:
         """The season's adult aid Google Form responses (aid_form_responses, every status), narrowed to

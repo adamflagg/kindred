@@ -15,6 +15,7 @@ import {
 } from '../kit/EditorLayout'
 import { Effects } from '../kit/Effects'
 import { formatMoney } from '../kit/money'
+import { AidSegmented } from '../kit/Segmented'
 import {
   addBody,
   addedStatus,
@@ -71,6 +72,9 @@ export function AddRequestEditor({
   const poolWords = program === undefined ? null : poolOf(program)
   const cm = draft.session === null ? undefined : target.campminder.get(draft.session)
   const cmOn = draft.session === null ? undefined : target.campminderOn.get(draft.session)
+  // B4: the kids' amounts for the weekend picked now, so the choice follows the Session picker.
+  const choices =
+    (draft.session === null ? undefined : target.askChoicesBy.get(draft.session)) ?? []
   const problem = tried ? addProblem(draft) : null
   const options = sessionOptions(target, names)
   const household = target.person_cm_id === 0
@@ -177,6 +181,23 @@ export function AddRequestEditor({
           </EditorField>
           <EditorField label="Ask" htmlFor={askId}>
             <span className="flex min-w-0 items-center gap-2">
+              {choices.length > 0 && (
+                // B4: the kids entered different amounts for the weekend; one click fills Ask (it stays editable).
+                <AidSegmented
+                  label="The kids entered"
+                  value={
+                    choices.find((x) => String(x) === draft.ask.trim()) === undefined
+                      ? ''
+                      : draft.ask.trim()
+                  }
+                  options={choices.map((x) => ({
+                    value: String(x),
+                    label: formatMoney(x),
+                    title: `One of the kids entered ${formatMoney(x)} at registration`,
+                  }))}
+                  onChange={(value) => set({ ask: value })}
+                />
+              )}
               <input
                 id={askId}
                 aria-label="Ask"

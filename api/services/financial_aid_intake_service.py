@@ -53,12 +53,14 @@ from api.constants.collections import (
     AID_REQUESTS,
 )
 from api.services.financial_aid_billing import AgeRule, BilledHeadcount, billed_headcounts
+from api.services.financial_aid_cancellations import FIRST_REASONED_SEASON
 from api.services.financial_aid_google_form import (
     GOOGLE_FORM_FIRST_SEASON,
     FormResponseRow,
     FormSpecs,
     form_response_specs,
 )
+from api.services.financial_aid_grants_register import CANCELLED_STATUS_IDS
 from api.services.financial_aid_household import build_request_specs, choose_household_answers
 from api.services.financial_aid_intake_plan import (
     HouseholdIntake,
@@ -208,6 +210,9 @@ INTAKE_CLOSED_SEASON: Final = "closed season: its requests are history"
 
 INTAKE_REASON: Final = "intake rebuild"
 _CLOSED_STATUSES = frozenset({STATUS_DUPLICATE, STATUS_WITHDRAWN})
+# The first season a run reads the season's dated registrations (any status): the registration-ask rule's, or a
+# CampMinder cancellation's (FIRST_REASONED_SEASON).
+_DATED_FIRST_SEASON: Final = min(REGISTRATION_ASK_RULE_FIRST_SEASON, FIRST_REASONED_SEASON)
 _DEFAULT_SHARE_REASON = "intake default: one share of 100% for the application's household"
 
 
@@ -603,6 +608,17 @@ class FinancialAidIntakeService:
         for attendee in attendees:
             attendees_by_household[attendee.household_cm_id].append(attendee)
             attendees_by_person[attendee.person_cm_id].append(attendee)
+        # Every registration of the season, any status: the registration-ask rule's match, and (from the first season
+        # cancel reasons exist) the registrations CampMinder cancelled, where a form request with no enrolled session
+        # left keeps its own (owner 2026-12-09, _session_choice). None before either reads them.
+        dated = await store.fetch_attendee_dates(year) if year >= _DATED_FIRST_SEASON else []
+        cancelled_by_household: dict[int, list[AttendeeRow]] = defaultdict(list)
+        cancelled_by_person: dict[int, list[AttendeeRow]] = defaultdict(list)
+        for d in dated if year >= FIRST_REASONED_SEASON else ():
+            if d.status_id in CANCELLED_STATUS_IDS:
+                gone = AttendeeRow(d.person_cm_id, d.household_cm_id, d.session_cm_id, d.status_id)
+                cancelled_by_household[d.household_cm_id].append(gone)
+                cancelled_by_person[d.person_cm_id].append(gone)
 
         def intake_households(live_additions: Sequence[AdditionRecord]) -> tuple[list[HouseholdIntake], int]:
             # Staff's additions are the second spec source. A household with one and no form row (registration only,
@@ -616,10 +632,20 @@ class FinancialAidIntakeService:
                 rows = by_household.get(household_cm_id, [])
                 added = additions_by_household.get(household_cm_id, [])
                 relevant = {id(a): a for a in attendees_by_household[household_cm_id]}
+                gone = {id(a): a for a in cancelled_by_household[household_cm_id]}
                 for person_cm_id in {*(row.person_cm_id for row in rows), *(a.person_cm_id for a in added)}:
                     relevant.update({id(a): a for a in attendees_by_person[person_cm_id]})
+                    gone.update({id(a): a for a in cancelled_by_person[person_cm_id]})
                 specs = (
-                    *build_request_specs(household_cm_id, rows, sessions, list(relevant.values()), added, year=year),
+                    *build_request_specs(
+                        household_cm_id,
+                        rows,
+                        sessions,
+                        list(relevant.values()),
+                        added,
+                        year=year,
+                        cancelled=list(gone.values()),
+                    ),
                     *form.by_household.get(household_cm_id, ()),
                 )
                 if not specs:
@@ -641,7 +667,7 @@ class FinancialAidIntakeService:
             live = [replace(a, household_cm_id=moved[a.id]) if a.id in moved else a for a in live]
             households, without_request = intake_households(live)
         # PR 4b: the registration-ask rule, once the specs are known. Its additions make their requests in this run.
-        asked = await self._registration_ask(year, fa_rows, sessions, households, requests, additions)
+        asked = await self._registration_ask(year, fa_rows, sessions, households, requests, additions, dated)
         if asked.additions:
             households, without_request = intake_households([*live, *asked.additions])
 
@@ -757,14 +783,13 @@ class FinancialAidIntakeService:
         households: Sequence[HouseholdIntake],
         requests: Sequence[RequestRecord],
         additions: Sequence[AdditionRecord],
+        dated: Sequence[AttendeeDates],
     ) -> RegistrationAskResult:
-        """The registration-ask rule over this run's specs (financial_aid_registration_ask). Before its first season it
-        reads nothing and makes nothing."""
+        """The registration-ask rule over this run's specs (financial_aid_registration_ask), with the season's dated
+        registrations `_build` read. Before its first season it reads nothing and makes nothing."""
         if year < REGISTRATION_ASK_RULE_FIRST_SEASON:
             return RegistrationAskResult()
-        history, dated = await asyncio.gather(
-            self._store.fetch_registration_ask_history(year), self._store.fetch_attendee_dates(year)
-        )
+        history = await self._store.fetch_registration_ask_history(year)
         return registration_ask_additions(
             year,
             fa_rows=fa_rows,

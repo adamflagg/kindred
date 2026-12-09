@@ -19,7 +19,7 @@ from __future__ import annotations
 import asyncio
 from collections import Counter, defaultdict
 from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Mapping, Sequence
-from contextlib import asynccontextmanager
+from contextlib import AbstractAsyncContextManager, asynccontextmanager, nullcontext
 from dataclasses import dataclass, replace
 from dataclasses import field as dataclass_field
 from datetime import UTC, datetime
@@ -138,6 +138,7 @@ from api.services.financial_aid_payer_shares import (
     validate_shares,
 )
 from api.services.financial_aid_reconciliation import CampLine
+from api.services.financial_aid_registration_ask import AskHistoryRow, AttendeeDates, ask_changes
 from api.services.financial_aid_request_overrides import DEFAULT_REASON_CODES
 from api.services.financial_aid_session_resolver import PROGRAM_SESSION_TYPES
 from bunking.financial_aid.change_diff import values_equal
@@ -197,6 +198,9 @@ class CaseworkStore(Protocol):
     async def fetch_enrollment_states(
         self, year: int, person_cm_ids: Collection[int], household_cm_ids: Collection[int]
     ) -> list[EnrollmentState]: ...
+    # Mark Reviewed on a rule-made request whose family's ask changed since (OD-19 ruling 3).
+    async def fetch_registration_ask_history(self, year: int) -> list[AskHistoryRow]: ...
+    async def fetch_attendee_dates(self, year: int) -> list[AttendeeDates]: ...
     async def commit(
         self,
         writes: Sequence[AidWrite],
@@ -419,6 +423,21 @@ def _program_for(session: SessionRow) -> str | None:
     return next((p for p, types in PROGRAM_SESSION_TYPES.items() if session.session_type in types), None)
 
 
+def _review_write(addition: AdditionRecord, actor: str) -> tuple[AidWrite, AdditionRecord]:
+    """Mark Reviewed's stamp on an addition, logged `review_added_request`, and the addition as stamped."""
+    stamp = {"reviewed_at": datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S.000Z"), "reviewed_by": actor}
+    write = AidWrite(
+        collection=AID_REQUEST_ADDITIONS,
+        action="update",
+        year=addition.year,
+        record_id=addition.id,
+        before={**_addition_fields(addition), "reviewed_at": addition.reviewed_at, "reviewed_by": addition.reviewed_by},
+        data=stamp,
+        log_action="review_added_request",
+    )
+    return write, replace(addition, reviewed_at=stamp["reviewed_at"], reviewed_by=actor)
+
+
 def _addition_fields(addition: AdditionRecord) -> dict[str, Any]:
     """A stored addition as its log `before` (4a keeps only what changed)."""
     return {
@@ -556,12 +575,43 @@ class FinancialAidCaseworkService:
         reason: str,
         actor: str,
         request_id: str = "",
+        *,
+        review_addition_id: str = "",
+    ) -> CorrectionOut:
+        """One staff correction. `review_addition_id` (Update amount, OD-19 owner 2026-12-08): an ask correction on a
+        request also Marks that rule-made addition Reviewed in the SAME commit; a correction is a review, so the stamp
+        is written even over an earlier one. The addition is checked as Mark Reviewed checks it and must be the
+        request's own."""
+        if review_addition_id and (not request_id or field != "ask"):
+            raise CaseworkValidationError("only a request's ask correction marks its added request reviewed")
+        lock: AbstractAsyncContextManager[object] = season_lock(year) if review_addition_id else nullcontext()
+        async with lock:  # a review writes an addition, which a build may write too (review_addition's lock)
+            return await self._add_correction(
+                year, household_cm_id, field, new_value, reason, actor, request_id, review_addition_id
+            )
+
+    async def _add_correction(
+        self,
+        year: int,
+        household_cm_id: int,
+        field: str,
+        new_value: str | None,
+        reason: str,
+        actor: str,
+        request_id: str,
+        review_addition_id: str,
     ) -> CorrectionOut:
         application = await self._require_application(year, household_cm_id)
+        review: AidWrite | None = None
         if request_id:
             request = await self._store.fetch_request(request_id)
             if request is None or request.application_id != application.id:
                 raise CaseworkNotFoundError("no such request on this application")
+            if review_addition_id:
+                addition = await self._reviewable_addition(year, review_addition_id)
+                if addition.request_key != request.key:
+                    raise CaseworkValidationError("that added request is not this request's")
+                review, _ = _review_write(addition, actor)
             kinds, synced = REQUEST_CORRECTABLE, {"ask": request.ask or None}  # a 0 ask is a blank
             if request.answers_source:
                 # GF-2 = B: a request with its own answer set (the adult aid form's) takes every answer correction
@@ -596,7 +646,8 @@ class FinancialAidCaseworkService:
             after={"field": field, "value": value or current.synced, "previous_value": current.effective},
         )
         # B30 (owner 2026-10-05): the reason is optional, so a blank one is logged as "" rather than refused.
-        result = await self._store.commit([write], actor=actor, reason=reason.strip(), require_reason=False)
+        writes = [write] if review is None else [write, review]
+        result = await self._store.commit(writes, actor=actor, reason=reason.strip(), require_reason=False)
         stored = result.records[0] or {}
         return correction_out(
             CorrectionRecord(
@@ -1388,32 +1439,36 @@ class FinancialAidCaseworkService:
     async def review_addition(self, year: int, addition_id: str, actor: str) -> AddedRequestOut:
         """Mark Reviewed (owner Q2-A): a person checked a request the dashboard made from a registration ask, so it
         leaves Form intake's Needs a look. Stamps reviewed_at / reviewed_by once, logged `review_added_request`; a
-        second call changes nothing (the first stamp stands). Only a live rule-made addition is reviewed."""
+        second call changes nothing (the first stamp stands) UNLESS the family's ask changed after that stamp (OD-19
+        ruling 3): then it stamps again, so the change leaves Needs a look until the next one. The request itself is
+        never changed. Only a live rule-made addition is reviewed."""
         async with season_lock(year):
-            addition = await self._store.fetch_request_addition(addition_id)
-            if addition is None or addition.year != year:
-                raise CaseworkNotFoundError("no such added request in that season")
-            if addition.source != ADDITION_SOURCE_REGISTRATION_ASK:
-                raise CaseworkValidationError("only a request made from a registration ask is reviewed")
-            if not addition.live:
-                raise CaseworkValidationError("that added request is removed")
-            if not addition.reviewed:
-                stamp = {"reviewed_at": datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S.000Z"), "reviewed_by": actor}
-                write = AidWrite(
-                    collection=AID_REQUEST_ADDITIONS,
-                    action="update",
-                    year=year,
-                    record_id=addition.id,
-                    before={**_addition_fields(addition), "reviewed_at": "", "reviewed_by": ""},
-                    data=stamp,
-                    log_action="review_added_request",
-                )
+            addition = await self._reviewable_addition(year, addition_id)
+            if not addition.reviewed or await self._ask_changed_since_review(year, addition):
+                write, addition = _review_write(addition, actor)
                 await self._store.commit([write], actor=actor, reason="Mark Reviewed")
-                addition = replace(addition, reviewed_at=stamp["reviewed_at"], reviewed_by=actor)
             request = next((r for r in await self._store.fetch_requests(year) if r.key == addition.request_key), None)
         if request is None:
             raise CaseworkNotFoundError("the added request's own request is missing")
         return await self._added_out(addition, request.id)
+
+    async def _reviewable_addition(self, year: int, addition_id: str) -> AdditionRecord:
+        """The addition Mark Reviewed (or Update amount) stamps: in this season, made by the rule, live."""
+        addition = await self._store.fetch_request_addition(addition_id)
+        if addition is None or addition.year != year:
+            raise CaseworkNotFoundError("no such added request in that season")
+        if addition.source != ADDITION_SOURCE_REGISTRATION_ASK:
+            raise CaseworkValidationError("only a request made from a registration ask is reviewed")
+        if not addition.live:
+            raise CaseworkValidationError("that added request is removed")
+        return addition
+
+    async def _ask_changed_since_review(self, year: int, addition: AdditionRecord) -> bool:
+        history, dated = await asyncio.gather(
+            self._store.fetch_registration_ask_history(year), self._store.fetch_attendee_dates(year)
+        )
+        change = ask_changes([addition], history, dated).get(addition.id)
+        return change is not None and not change.reviewed
 
     async def retire_addition(self, year: int, addition_id: str, reason: str, actor: str) -> AddedRequestOut:
         """Retire an addition and withdraw its request at once, as one operation. Nothing is deleted: the addition

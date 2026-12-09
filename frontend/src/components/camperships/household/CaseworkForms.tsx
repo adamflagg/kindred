@@ -52,6 +52,7 @@ export function FormShell({
   onCancel,
   side,
   foot,
+  onWhite = true,
   children,
 }: {
   /** The editor's head: what the form does, in sentence case. */
@@ -67,6 +68,8 @@ export function FormShell({
   side?: ReactNode
   /** Another sentence for the buttons' row, before the key hint (Correct…: what saving settles). */
   foot?: string | null | undefined
+  /** False on a row's cream (Form intake B4): the white card. */
+  onWhite?: boolean
   /** The fields: an EditorGrid of EditorFields (conformance #g6). */
   children: ReactNode
 }) {
@@ -93,6 +96,7 @@ export function FormShell({
       foot={foot}
       onSubmit={onSubmit}
       onCancel={onCancel}
+      onWhite={onWhite}
     >
       {children}
     </HouseholdForm>
@@ -489,10 +493,6 @@ export function SessionForm({
   request: ApiAidHouseholdRequest
   onDone: () => void
 }) {
-  const resolve = useAidSessionResolve()
-  const [session, setSession] = useState('')
-  const [reason, setReason] = useState('')
-  const { busy, error, attempt } = useSubmit()
   const candidates = request.row.session_candidates ?? []
   if (candidates.length === 0) {
     return (
@@ -501,17 +501,51 @@ export function SessionForm({
       </Note>
     )
   }
+  return (
+    <SettleSessionForm
+      requestId={request.row.request_id}
+      candidates={candidates}
+      onSaved={onDone}
+      onCancel={onDone}
+    />
+  )
+}
+
+/**
+ * Settle Session…'s form on any request, from the candidates the caller names: the household card's (SessionForm)
+ * and Form intake's row (B4, owner 2026-12-08), which may open it on the session a chip asked for (`start`).
+ */
+export function SettleSessionForm({
+  requestId,
+  candidates,
+  start = null,
+  onSaved,
+  onCancel,
+  onWhite = true,
+}: {
+  requestId: string
+  candidates: ReadonlyArray<{ readonly session_cm_id: number; readonly name: string }>
+  start?: number | null
+  /** After the save, with the session it settled on. */
+  onSaved: (sessionCmId: number) => void
+  onCancel: () => void
+  onWhite?: boolean
+}) {
+  const resolve = useAidSessionResolve()
+  const [session, setSession] = useState(
+    start !== null && candidates.some((c) => c.session_cm_id === start) ? String(start) : ''
+  )
+  const [reason, setReason] = useState('')
+  const { busy, error, attempt } = useSubmit()
   const submit = () =>
     attempt(() => {
       if (session === '') return 'Pick the session'
       if (reason.trim() === '') return REASON_REQUIRED
+      const sessionCmId = Number(session)
       return () =>
         resolve
-          .mutateAsync({
-            requestId: request.row.request_id,
-            body: { session_cm_id: Number(session), reason: reason.trim() },
-          })
-          .then(onDone)
+          .mutateAsync({ requestId, body: { session_cm_id: sessionCmId, reason: reason.trim() } })
+          .then(() => onSaved(sessionCmId))
     })
   return (
     <FormShell
@@ -520,7 +554,8 @@ export function SessionForm({
       busy={busy}
       error={error}
       onSubmit={submit}
-      onCancel={onDone}
+      onCancel={onCancel}
+      onWhite={onWhite}
     >
       <EditorGrid columns={2}>
         <EditorField label="Session">

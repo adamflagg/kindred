@@ -3,7 +3,7 @@ why not, and CampMinder's camp aid on the family. Read-only shapes; the writes a
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -26,14 +26,23 @@ WhyNot = Literal[
     "registration_ask_not_registered",
     "registration_ask_not_enrolled",
 ]
-# More about a why-not: registration_ask_unattributed's ask is older than this registration (design 96 §3.2).
-WhyNotDetail = Literal["ask_predates_registration"]
+# More about a why-not: registration_ask_unattributed's ask is older than this registration (design 96 §3.2);
+# registration_ask_ambiguous on a Family Camp family row: its campers' asks are not one amount (OD-19).
+WhyNotDetail = Literal["ask_predates_registration", "family_asks_differ"]
 # Why a row is in Needs a look (owner Q3-A: a registration-only row only through campminder_aid).
 LookReason = Literal[
     "campminder_aid",
     "enrolled_no_request",
     "session_unclear",
     "registration_ask_unreviewed",
+    # OD-19 ruling 3: the family's registration ask changed after the rule froze its request; Mark Reviewed clears it
+    # until the next change.
+    "registration_ask_changed",
+    # B3 (owner 2026-12-08): a live request still stands on a session the row left (no registration, dismissed, any
+    # status CampMinder did not cancel): staff cancel or move the request. A waitlisted registration is no left session.
+    "request_left_session",
+    # B3: CampMinder cancelled the request's registration and the cancellation still needs its reason (D164, 2027 on).
+    "cancelled_no_reason",
     # The adult aid Google Form (adult-aid form design PR 2), 2027 on. GF-4: a decided request's response changed or
     # was deleted in Google, and the change was not applied (Mark Reviewed clears it until the next different one).
     "form_changed_after_decision",
@@ -79,6 +88,19 @@ class RegistrationAskOut(BaseModel):
     on: str | None = None
 
 
+class AskChangedOut(BaseModel):
+    """OD-19 ruling 3: "Family's ask is now $amount (changed changed_on); this request was made at $made_at". Shown,
+    never applied. `reviewed`: staff Marked it Reviewed after the change arrived (it then leaves Needs a look)."""
+
+    amount: float
+    changed_on: str  # camp time
+    made_at: float
+    reviewed: bool
+    # Ruling 7: the request's CURRENT ask ("This request is $X"): its latest request-scoped ask correction, else the ask
+    # it was made with. None when the caller did not read it (or the ask is blank).
+    request_ask: float | None = None
+
+
 class RequestAdditionOut(BaseModel):
     """The addition behind an added or rule-made request (Form intake's Became and the household request card share
     it): who added it, when and why; a rule-made one's Mark Reviewed; and the rounds posted on its request, so Remove…
@@ -101,6 +123,8 @@ class RequestAdditionOut(BaseModel):
     retired_by: str = ""
     retired_at: str = ""
     retire_reason: str = ""
+    # OD-19 ruling 3 (live rule-made only): the family's ask changed after this request was frozen.
+    ask_changed: AskChangedOut | None = None
 
 
 # Why a decided request's response is no longer live and linked (kind "deleted"): the mirror row reads deleted in
@@ -128,13 +152,15 @@ class BecameOut(BaseModel):
     candidate_session_cm_ids: list[int] = Field(default_factory=list)
     status: BecameStatus
     origin: RequestOrigin
-    ask: float
+    ask: float  # the amount the request was made with
+    # Ruling 7 / B4 review: the request's ask now, its latest ask correction included (Update Amount…); None when blank.
+    current_ask: float | None = None
     why: BecameWhy | None = None
     addition_id: str = ""  # the aid_request_additions row behind an added or rule-made request (Remove…, Mark Reviewed)
     added_by: str = ""
     added_at: str = ""
     added_reason: str = ""
-    reviewed: bool | None = None  # rule-made requests only: False is "reg. ask · review"
+    reviewed: bool | None = None  # rule-made requests only: False is "from registration · review"
     reviewed_by: str = ""
     reviewed_at: str = ""
     # The rounds posted on it (Remove… is refused while any is: "Round N is posted: undo Posted first"), and Round 1's
@@ -146,6 +172,8 @@ class BecameOut(BaseModel):
     # GF-4 (PR 2): the request's adult aid form changed or was deleted after a decision, not applied; Mark Reviewed
     # sets reviewed. Left out of the JSON when there is none.
     form_change: FormChangeOut | None = Field(default=None, exclude_if=lambda v: v is None)
+    # OD-19 ruling 3: a live rule-made request whose family's ask changed since; left out of the JSON when none.
+    ask_changed: AskChangedOut | None = Field(default=None, exclude_if=lambda v: v is None)
     # From 2027 (PR 2): the rules give its session no price yet (no tuition, no family rate): "no price yet". Left
     # out of the JSON before 2027, for a request with no session, and for one that is not live.
     price_missing: bool | None = Field(default=None, exclude_if=lambda v: v is None)
@@ -169,6 +197,45 @@ class GapSessionOut(BaseModel):
     # This row's own CampMinder money on no request in this session (the camper's: d170_person; a household row's
     # household x session): the Round 1 Add a Request… offers to record (Q5-A).
     campminder_amount: float | None = None
+    # OD-19 gap rows: staff marked this gap reviewed (no request needed) and its facts have not changed since, so it is
+    # not in Needs a look or Today's count. Add a Request… still works on it. Who and when stamped it ("" / None if not).
+    reviewed: bool = False
+    reviewed_by: str = ""
+    reviewed_at: str | None = None
+    # From 2027, per camper (owner 2026-12-09): False on a gap in a bucket no aid form of the row's own covers. It needs
+    # no look (its registration amount is only a signal), so What to do, the amber chip and Mark Reviewed leave it be;
+    # Add a Request… still offers it. Left out of the JSON when True, so a 2026 gap serializes exactly as before.
+    needs_look: bool = Field(default=True, exclude_if=lambda v: v)
+
+
+# A session's CampMinder registration status, in words, for one a request still stands on that its camper (or a household
+# row's household) is no longer enrolled in. "other" is any status the words don't name (none, applied, incomplete, a
+# status read with no word), "not_registered" no registration at all: the season read has none for it. "waitlisted" is
+# never sent any more (ruling 2: a waitlisted registration is no left session); kept so the vocabulary stays stable.
+LeftStatus = Literal["waitlisted", "cancelled", "withdrawn", "dismissed", "other", "not_registered"]
+
+
+class LeftSessionOut(BaseModel):
+    """B3 (owner 2026-12-08): a session a live request still stands on, where the camper is no longer enrolled: "Liam
+    cancelled S3 (Mar 2) but its request is still open". `on` is the day its status last changed, camp time; None when
+    the season's read has no date (before 2027, or no registration)."""
+
+    session_cm_id: int
+    status: LeftStatus
+    on: str | None = None
+    # The live request standing on the session (the first, in the row's order, when more than one does).
+    request_id: str = ""
+    # CampMinder cancelled the request's registration (cancellations_by_request, as the household page reads it): it is
+    # listed only while the cancellation still needs a reason, and `on` is the cancellation's day.
+    campminder_cancelled: bool = False
+
+
+class FamilyAsksOut(BaseModel):
+    """B3: a Family Camp household row's campers' registration amounts (above $0) for one weekend they are enrolled in,
+    newest per camper: "both kids entered $1,200", "the kids entered different amounts ($1,200 and $800)"."""
+
+    session_cm_id: int
+    amounts: list[float]
 
 
 class FormIntakeRowOut(BaseModel):
@@ -180,13 +247,22 @@ class FormIntakeRowOut(BaseModel):
     camper_name: str = ""
     filed: bool  # the household filed the aid form (a program answer or income)
     # A registration ask on this row and no aid form for its bucket: the household filed none, or (from 2027,
-    # IN-BUCKETS) the household filed none for a bucket the ask is for, and (PR 2) the person has no matched adult aid
-    # form response for it.
+    # IN-BUCKETS) no form of the person's own files a bucket the ask is for (summer and B*Mitzvah the camper's own row,
+    # Family Camp the household's, owner 2026-12-09), and (PR 2) the person has no matched adult aid form response for it.
     registration_only: bool
     # From 2027 (IN-BUCKETS): the buckets (program keys) the row's ask is registration-ask-only for, so a household
     # that filed for another bucket reads "no aid form for <program>". Left out of the JSON when empty, so a 2026 row
     # serializes exactly as before.
     registration_only_programs: list[str] = Field(default_factory=list, exclude_if=lambda v: not v)
+    # From 2027, "Not on the form" per bucket (owner 2026-12-09, "each child needs their own form"): the buckets
+    # (program keys) the row is enrolled in that no aid form of its own covers. Summer and B*Mitzvah by the camper's own
+    # row, Family Camp by the household (a household row's only bucket), adult weekends by the adult's own adult aid
+    # form. Left out of the JSON when empty, so a 2026 row serializes exactly as before.
+    not_on_form_programs: list[str] = Field(default_factory=list, exclude_if=lambda v: not v)
+    # From 2027, "On the family's form" (owner 2026-12-09, "reword the family's form piece"): a camper row enrolled in a
+    # Family Camp weekend whose household filed the Family Camp form. Family Camp is the family's, so the cell says so
+    # instead of "Not on the form". Left out of the JSON when False, so every other row serializes as before.
+    on_family_form: bool = Field(default=False, exclude_if=lambda v: not v)
     answers: list[FormAnswerOut] = Field(default_factory=list)
     registration_ask: RegistrationAskOut | None = None
     enrolled_session_cm_ids: list[int] = Field(default_factory=list)
@@ -198,6 +274,12 @@ class FormIntakeRowOut(BaseModel):
     can_add: bool = False
     needs_look: bool = False
     look_reasons: list[LookReason] = Field(default_factory=list)
+    # B3 (2027 on in practice): left out of the JSON when empty, so a row serializes exactly as before.
+    left_sessions: list[LeftSessionOut] = Field(default_factory=list, exclude_if=lambda v: not v)
+    family_asks: list[FamilyAsksOut] = Field(default_factory=list, exclude_if=lambda v: not v)
+    # Ruling 6: on a camper row, the sessions it is enrolled in that the household's live Family Camp request (person 0)
+    # stands on. Empty (and left out of the JSON) on a household row.
+    family_request_session_cm_ids: list[int] = Field(default_factory=list, exclude_if=lambda v: not v)
 
 
 class FormIntakeCountsOut(BaseModel):
@@ -352,6 +434,27 @@ class FormChangeReviewedOut(BaseModel):
     reviewed_at: str
 
 
+class IntakeGapReviewIn(BaseModel):
+    """Mark Reviewed on a row's gaps (OD-19): the row (household, and person 0 for a Family Camp household row) and the
+    enrolled sessions no request holds that staff checked and need no request for."""
+
+    household_cm_id: int = Field(gt=0)
+    person_cm_id: int = Field(ge=0)
+    session_cm_ids: list[Annotated[int, Field(gt=0)]] = Field(min_length=1, max_length=50)
+
+
+class IntakeGapReviewOut(BaseModel):
+    """What Mark Reviewed (or its undo) on a row's gaps wrote: `written` marks stored, stamped again or deleted (0 when
+    nothing changed, with no operation)."""
+
+    year: int
+    household_cm_id: int
+    person_cm_id: int
+    session_cm_ids: list[int]
+    written: int
+    operation_id: str = ""
+
+
 class FormResponseLink(BaseModel):
     person_cm_id: int = Field(gt=0)
     reason: str = Field(default="", max_length=2000)
@@ -388,7 +491,9 @@ class FormIntakeResponse(BaseModel):
 
 
 class FormIntakeSummaryOut(BaseModel):
-    """The Requests band link's count (owner Q1-A), the same numbers /forms gives."""
+    """The Requests band link's count (owner Q1-A), the same numbers /forms gives, except that needs_look leaves out a
+    row whose only look is a CampMinder cancellation with no reason (owner 2026-12-08: counted once, under Today's
+    "Cancelled: give a reason"), as Today's Form intake line does."""
 
     year: int
     needs_look: int

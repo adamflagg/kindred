@@ -21,12 +21,15 @@ export function CancelForm({
   onSubmit,
   onCancel,
   head = 'Cancelling the request',
+  onWhite = true,
 }: {
   initial: { readonly reason: CancelReason | null; readonly note: string } | null
   submitLabel: string
   head?: string
   onSubmit: (reason: CancelReason, note: string) => Promise<unknown>
   onCancel: () => void
+  /** False on a row's cream (Form intake B4): the white card. */
+  onWhite?: boolean
 }) {
   const policy = REASON_POLICY.cancel
   const [value, setValue] = useState<string>(initial?.reason ?? '')
@@ -69,6 +72,7 @@ export function CancelForm({
       submitLabel={submitLabel}
       busy={busy}
       refusals={[tried ? problem : null, error]}
+      onWhite={onWhite}
       onSubmit={() => void submit()}
       onCancel={() => {
         if (!inFlight.current) onCancel()

@@ -51,7 +51,7 @@ from api.schemas.financial_aid_household_page import (
     ReceiptOut,
     ShareLineOut,
 )
-from api.schemas.financial_aid_intake import ApplicationDetailResponse
+from api.schemas.financial_aid_intake import AnswerOut, ApplicationDetailResponse
 from api.services.aid_season_cache import AidSeasonCache
 from api.services.aid_season_state import SeasonDoneRead
 from api.services.financial_aid_addition_view import addition_view, additions_by_request_key
@@ -67,6 +67,7 @@ from api.services.financial_aid_decisions_service import (
 from api.services.financial_aid_grants_register import RegisterRow, counts_as_outside, outside_grants_by_request
 from api.services.financial_aid_grants_service import GrantsLoader, OneGrantsLoad
 from api.services.financial_aid_intake_types import (
+    ADDITION_SOURCE_REGISTRATION_ASK,
     STATUS_DUPLICATE_PENDING,
     AdditionRecord,
     PayerShareRecord,
@@ -84,6 +85,13 @@ from api.services.financial_aid_payer_shares import share_status
 from api.services.financial_aid_queues import close_row
 from api.services.financial_aid_reconciliation import (
     page_scope as page_scope,  # re-exported: it lives in the light module
+)
+from api.services.financial_aid_registration_ask import (
+    REGISTRATION_ASK_RULE_FIRST_SEASON,
+    AskChange,
+    AskHistoryRow,
+    AttendeeDates,
+    ask_changes,
 )
 from api.services.financial_aid_request_overrides import DEFAULT_REASON_CODES
 from api.services.financial_aid_requesters import requester_names
@@ -541,6 +549,14 @@ def _household_of(person: Any) -> int:
     return int(getattr(person, "household_id", 0) or 0)
 
 
+def _effective_money(answer: AnswerOut) -> float | None:
+    """An answer's effective amount ("600.00"), or None when blank or not a number."""
+    try:
+        return float(answer.effective) if answer.effective.strip() else None
+    except ValueError:
+        return None
+
+
 def _emails(people: Iterable[Any]) -> list[str]:
     return sorted({str(getattr(p, "primary_email", "") or "").strip() for p in people} - {""})
 
@@ -666,6 +682,10 @@ def _link_row(link: Any, household: Any | None, naming: _Naming) -> HouseholdPag
     )
 
 
+# OD-19 ruling 3: the season's dated camper registration asks and its registrations (any status), as intake reads them.
+RegistrationAskReads = Callable[[int], Awaitable[tuple[Sequence[AskHistoryRow], Sequence[AttendeeDates]]]]
+
+
 class HistoryReads(Protocol):
     async def fetch_entity_log(
         self, year: int, *, exact: Collection[str], containing: Collection[str]
@@ -764,6 +784,7 @@ class HouseholdPageService:
         ledger: HouseholdLedgerReads,
         history: HistoryReads,
         additions: Callable[[int], Awaitable[Sequence[AdditionRecord]]] | None = None,
+        registration_asks: RegistrationAskReads | None = None,
         clock: Callable[[], datetime] | None = None,
         season_cache: AidSeasonCache | None = None,
         season_done: SeasonDoneRead | None = None,
@@ -771,6 +792,8 @@ class HouseholdPageService:
         self._store = store
         self._season_done = season_done  # CLOSED-SEASONS-DONE: a done season's cards read as history (close_row)
         self._additions = additions  # PR 3: the season's aid_request_additions, for each added request's card
+        # OD-19 ruling 3: the season's dated registration asks and registrations, for a rule-made card's changed ask.
+        self._registration_asks = registration_asks
         self._pricing = pricing
         self._grants = grants
         self._casework = casework
@@ -836,7 +859,22 @@ class HouseholdPageService:
         # The household's lines in the Ledger, each with who pays it (who-pays spec §5): a line decided never aid is
         # synced now, but is no aid on this page, as it was never in the ledger before.
         postings = aid_lines(all_postings, payers, year)
-        additions = additions_by_request_key(await self._additions(year) if self._additions is not None else [])
+        season_additions = await self._additions(year) if self._additions is not None else []
+        additions = additions_by_request_key(season_additions)
+        changes: Mapping[str, AskChange] = {}
+        rule_made_here = any(
+            a.live and a.source == ADDITION_SOURCE_REGISTRATION_ASK and a.household_cm_id in households
+            for a in season_additions
+        )
+        # A done season's cards are history (CLOSED-SEASONS-DONE): a changed ask is no to-do there, as on Form intake.
+        if (
+            self._registration_asks is not None
+            and year >= REGISTRATION_ASK_RULE_FIRST_SEASON
+            and rule_made_here
+            and not done
+        ):
+            history, dated = await self._registration_asks(year)
+            changes = ask_changes(season_additions, history, dated)
         requesters = requester_names(contacts, season.requests.values())
         # A done season's Undo Posted is refused (_OPEN_YEAR), so its cards name no undo_to and price nothing again.
         rows = [decisions.row_of(season, names, rid, requesters, with_undo_to=not done) for rid in scope.request_ids]
@@ -980,6 +1018,11 @@ class HouseholdPageService:
                     additions,
                     season.rounds.get(row.request_id, {}),
                     cancelled=_cancelled_in_kindred(season.cancellations.get(row.request_id)),
+                    # Any cancellation, CampMinder's too, takes the request out of play: no changed-ask note.
+                    out_of_play=season.cancellations.get(row.request_id) is not None,
+                    ask_changes=changes,
+                    # Ruling 7: "This request is $X" is the card's own effective ask, a correction included.
+                    current_ask=_effective_money(own.ask) if own is not None else None,
                 ),
             )
 

@@ -293,6 +293,15 @@ describe('who, what kind, and the action words', () => {
     )
   })
 
+  it("words a gap row's Mark Reviewed and its undo in staff words (OD-19)", () => {
+    expect(actionWords('aid_intake_gap_reviews', 'review_intake_gap')).toBe(
+      'Marked reviewed: no request needed'
+    )
+    expect(actionWords('aid_intake_gap_reviews', 'reopen_intake_gap')).toBe('Mark Reviewed undone')
+    expect(recordWords('aid_intake_gap_reviews', 1)).toBe('enrolled session with no request')
+    expect(recordWords('aid_intake_gap_reviews', 2)).toBe('enrolled sessions with no request')
+  })
+
   it('never words a decision "award" or "awarded": a Round 3 amount is Decided (D80)', () => {
     for (const code of [
       'ask',
