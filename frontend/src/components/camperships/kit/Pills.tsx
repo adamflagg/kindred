@@ -5,7 +5,13 @@ import { householdChipClass, ID_CHIP, PILL, type PillTone } from './kitStyles'
 import { formatShortDate } from './dates'
 import { CM_PENDING_WORD } from '../requests/views'
 import { formatGap, formatMoney } from './money'
-import { FORM_SOURCE_WORDS, ORIGIN_WORDS, type FormSource, type RequestOrigin } from './words'
+import {
+  FORM_SOURCE_WORDS,
+  MATCH_ORIGIN_WORD,
+  ORIGIN_WORDS,
+  type FormSource,
+  type MarkOrigin,
+} from './words'
 
 /**
  * A chip (design-language §11): one line, always. In a narrow column it truncates, and `title`
@@ -32,16 +38,10 @@ export function StatusPill({
  * dashboard made from a registration ask that no one has reviewed is amber, "from registration · review". Requests, the
  * household card and Form intake all draw it here. The title says who, when and why.
  */
-export function OriginMark({
-  origin,
-  title,
-}: {
-  origin: RequestOrigin
-  title?: string | undefined
-}) {
+export function OriginMark({ origin, title }: { origin: MarkOrigin; title?: string | undefined }) {
   return (
     <StatusPill tone={origin === 'reg_ask_review' ? 'amber' : 'line'} title={title}>
-      {ORIGIN_WORDS[origin]}
+      {origin === 'match' ? MATCH_ORIGIN_WORD : ORIGIN_WORDS[origin]}
     </StatusPill>
   )
 }

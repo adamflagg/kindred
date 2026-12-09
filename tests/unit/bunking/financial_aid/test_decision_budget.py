@@ -4,6 +4,7 @@ The fixture's budget: 500,000; Camp 80%, Weekends 15%, B'mitzvah 5% (the fixture
 
 from dataclasses import replace
 from decimal import Decimal
+from typing import Any
 
 from bunking.financial_aid.decisions import PricedRequest, RoundLedger, RoundStatus, RoundView
 from bunking.financial_aid.decisions.budget import (
@@ -834,3 +835,164 @@ def test_outside_part_is_the_rounds_money_below_the_line() -> None:
     assert outside_part(view(1, "posted", locked="1800")) == ZERO
     assert outside_part(replace(view(2, "posted", locked="850", counts=False), clawed_back=True)) == ZERO
     assert outside_part(view(1, "held", ask="2000", counts=False)) == ZERO
+
+
+# --- the camp's match recorded after Round 1 posted (spec A v2, Task 7) ---------------------------------------------
+
+
+def _posted_with_late_match(locked: str, due: str) -> RoundView:
+    return replace(view(1, "posted", locked=locked), late_match_due=Decimal(due))
+
+
+def test_a_late_match_is_needs_offer_money_in_round_1s_pool() -> None:
+    plain = pool_of(
+        season_budget([priced("req-a", 1, view(1, "posted", locked="800"))], RULES, outside_grants={}), "camp_pool"
+    )
+    late = pool_of(
+        season_budget([priced("req-a", 1, _posted_with_late_match("800", "500"))], RULES, outside_grants={}),
+        "camp_pool",
+    )
+    assert late.rounds[1].needs_offer - plain.rounds[1].needs_offer == Decimal(500)
+    assert late.total.committed - plain.total.committed == Decimal(500)
+    assert late.rounds[1].posted == plain.rounds[1].posted  # Posted moves only when the match is ticked
+    assert late.rounds[1].needs_offer_count == Count(1, 1)  # one listed row
+    assert late.total.needs_offer_count == Count(1, 1)
+    # After match_post the lock holds both: Posted +500, Needs an offer back to nothing.
+    ticked = pool_of(
+        season_budget([priced("req-a", 1, view(1, "posted", locked="1300"))], RULES, outside_grants={}), "camp_pool"
+    )
+    assert ticked.rounds[1].posted - plain.rounds[1].posted == Decimal(500)
+    assert ticked.rounds[1].needs_offer == 0
+    assert ticked.total.committed == late.total.committed
+
+
+def test_a_late_match_in_campminder_keeps_its_money_in_needs_an_offer_but_leaves_the_count() -> None:
+    """Mirrors every other round CampMinder holds money for (C2): the money stays, the count is the list it opens."""
+    request = priced("req-a", 1, _posted_with_late_match("800", "500"))
+    camp = pool_of(
+        season_budget([request], RULES, outside_grants={}, off_list={("req-a", 1)}),
+        "camp_pool",
+    )
+    assert camp.rounds[1].needs_offer == Decimal(500)
+    assert camp.rounds[1].needs_offer_count == Count(0, 0)
+
+
+def test_a_clawed_back_round_1_owes_no_late_match_money() -> None:
+    gone = replace(_posted_with_late_match("800", "500"), clawed_back=True)
+    camp = pool_of(season_budget([priced("req-a", 1, gone)], RULES, outside_grants={}), "camp_pool")
+    assert camp.rounds[1].needs_offer == 0
+
+
+def test_a_late_match_below_the_line_when_the_round_does_not_count() -> None:
+    off = replace(view(1, "posted", locked="800", counts=False), late_match_due=Decimal(500))
+    camp = pool_of(season_budget([priced("req-a", 1, off)], RULES, outside_grants={}), "camp_pool")
+    assert camp.rounds[1].needs_offer == 0
+    assert camp.below.outside_budget >= Decimal(500)
+
+
+def test_a_past_read_before_the_match_was_recorded_leaves_it_out() -> None:
+    """Review Focus 4: a match recorded after the cut doesn't owe an offer as of then; one recorded before it does."""
+    from datetime import UTC, datetime, timedelta
+
+    from bunking.financial_aid.decisions import DecisionEvent, fold_rounds, price_as_of
+    from bunking.financial_aid.decisions.rounds import EventKind
+
+    t0 = datetime(2031, 3, 9, 17, 0, tzinfo=UTC)
+
+    def event(kind: EventKind, hours: int, **fields: Any) -> DecisionEvent:
+        return DecisionEvent(
+            id=f"ev{hours:03d}{kind}",
+            request_id="req-a",
+            round=1,
+            kind=kind,
+            created=t0 + timedelta(hours=hours),
+            **fields,
+        )
+
+    events = [
+        event("post", 0, amount=Decimal(800), snapshot={"pool": "camp_pool", "counts_toward_budget": True}),
+        event("match", 5, amount=Decimal(500), snapshot={"fund": "fund_a"}),
+    ]
+
+    def needs_offer_as_of(cut: datetime) -> Decimal:
+        rounds = fold_rounds(events, as_of=cut)["req-a"]
+        one = price_as_of("req-a", 1, rounds, RULES, live=True, r1_ask=None, pool="camp_pool")
+        return pool_of(season_budget([one], RULES, outside_grants={}), "camp_pool").rounds[1].needs_offer
+
+    assert needs_offer_as_of(t0 + timedelta(hours=2)) == 0
+    assert needs_offer_as_of(t0 + timedelta(hours=6)) == Decimal(500)
+
+
+def test_a_late_match_on_a_full_cost_after_aid_round_puts_extra_below_the_line_once() -> None:
+    """The late match is camp money, wholly inside; the round's own `extra` is capped once, against the locked part."""
+    rnd = replace(
+        view(1, "posted", locked="800", counts=False, extra="300"),
+        extra_outside=True,
+        late_match_due=Decimal(500),
+    )
+    request = priced("req-a", 1, rnd)
+    camp = pool_of(season_budget([request], RULES, outside_grants={}), "camp_pool")
+    assert outside_part(rnd) == Decimal(300)
+    assert camp.below.outside_budget == Decimal(300)
+    assert camp.rounds[1].needs_offer == Decimal(500)
+
+
+def test_a_converted_round_1_keeps_its_match_in_posted() -> None:
+    """N10 + "CampMinder-posted aid always counts": the converted Round 1's match lock is Posted; only the regular part
+    (the rest of what is decided) needs an offer. Nothing moves between Posted and Needs an offer when it converts."""
+    converted = replace(view(1, "needs_offer", decided="1300"), match=Decimal(500), match_posted=Decimal(500))
+    budget = season_budget([priced("req-a", 1, converted)], RULES, outside_grants={})
+    r1 = pool_of(budget, "camp_pool").rounds[1]
+    assert (r1.posted, r1.needs_offer) == (Decimal(500), Decimal(800))
+    plain = season_budget([priced("req-a", 1, view(1, "needs_offer", decided="1300"))], RULES, outside_grants={})
+    assert pool_of(budget, "camp_pool").total.remaining == pool_of(plain, "camp_pool").total.remaining
+
+
+# --- mutation gate: the converted match lock and the late match, to the cent ---------------------------------------
+
+
+def _camp(*views: RoundView) -> PoolBudget:
+    return pool_of(season_budget([priced("req-a", 1, *views)], RULES, outside_grants={}), "camp_pool")
+
+
+def test_a_posted_round_below_the_line_counts_its_locked_and_late_match_money_both_below() -> None:
+    rnd = replace(view(1, "posted", locked="800", counts=False), late_match_due=Decimal(500))
+    assert outside_part(rnd) == Decimal(1300)
+    camp = _camp(rnd)
+    assert camp.below.outside_budget == Decimal(1300)  # the locked 800 and the late 500, each under its own key
+    assert camp.below.outside_budget_posted == Decimal(800)  # only the locked part is Posted
+
+
+def test_a_converted_match_lock_held_below_the_line_counts_only_while_the_round_stands() -> None:
+    held = replace(view(1, "held", ask="2000", counts=False), match_posted=Decimal("0.50"))
+    assert outside_part(held) == Decimal("0.50")  # cents count: any lock above zero is money
+    assert outside_part(replace(held, clawed_back=True)) == ZERO  # CampMinder took it back
+    needs = replace(view(1, "needs_offer", decided="900", counts=False), match_posted=Decimal(400))
+    assert outside_part(replace(needs, clawed_back=True)) == Decimal(900)  # the offer, never the reversed lock
+
+
+def test_a_converted_match_lock_is_posted_to_the_cent() -> None:
+    rnd = replace(view(1, "needs_offer", decided="900"), match_posted=Decimal("0.50"))
+    assert _camp(rnd).rounds[1].posted == Decimal("0.50")
+
+
+def test_a_converted_match_lock_below_the_line_is_posted_money_outside_the_budget() -> None:
+    rnd = replace(view(1, "needs_offer", decided="900", counts=False), match_posted=Decimal(400))
+    camp = _camp(rnd)
+    assert camp.rounds[1].posted == 0
+    assert camp.below.outside_budget_posted == Decimal(400)
+
+
+def test_a_converted_match_lock_on_a_full_cost_after_aid_round_is_wholly_camp_money() -> None:
+    rnd = replace(
+        view(1, "needs_offer", decided="900", counts=False, extra="300"),
+        extra_outside=True,
+        match_posted=Decimal(400),
+    )
+    camp = _camp(rnd)
+    assert camp.rounds[1].posted == Decimal(400)
+
+
+def test_a_late_match_of_under_a_dollar_is_still_owed_an_offer() -> None:
+    rnd = replace(view(1, "posted", locked="800"), late_match_due=Decimal("0.50"))
+    assert _camp(rnd).rounds[1].needs_offer == Decimal("0.50")

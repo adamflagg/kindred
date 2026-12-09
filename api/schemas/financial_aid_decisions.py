@@ -59,6 +59,19 @@ class NotRebuiltOut(BaseModel):
     requests: list[str] = Field(default_factory=list)
 
 
+class LateMatchOut(BaseModel):
+    """A match recorded after Round 1 was posted: `needs_offer` until staff tick it Posted on its own, then `posted`
+    (with the day). `amount` is the match still owed a tick, or the one ticked."""
+
+    amount: float
+    status: Literal["needs_offer", "posted"]
+    posted_on: date | None = None
+    fund_name: str
+    # CampMinder already holds the match in full and tonight's tick posts it (C1's rule, for a late match): it is
+    # waiting on the family at once and is not Needs an offer's, since offering it again risks posting it twice.
+    cm_pending: bool = False
+
+
 class RoundOut(BaseModel):
     """One round of a request. On a clawed-back round (D54) `posted` still carries the locked amount and
     `accepted` stays True, as the record of what was ticked, but the budget counts that money nowhere:
@@ -103,6 +116,21 @@ class RoundOut(BaseModel):
     # None on a past read, which rebuilds neither (GRID_GAPS).
     cm_pending: bool | None = False
     cm_pending_message: str | None = None
+    # Round 1 only: the camp's match inside `decided` and `posted`, and the fund's name. None on every other round and
+    # when Round 1 carries no match.
+    match: float | None = None
+    match_fund_name: str | None = None
+    # Round 1 only: the match staff recorded and its fund's name, whether or not its money is inside this Round 1 (a
+    # late match, or a held Round 1 that prices none). None when none is recorded.
+    match_recorded: float | None = None
+    match_recorded_fund_name: str | None = None
+    # A match recorded after Round 1's lock, and where it stands. None when there is none.
+    late_match: LateMatchOut | None = None
+    # Round 1 only, not posted: the part of its match CampMinder already holds, which is never offered or sent again
+    # (only the regular part is). `match_posted`: a converted Round 1's match lock (N10), Posted money and in
+    # `total_posted`. `match_in_campminder`: a match CampMinder posted before Round 1's offer, no lock holding it yet.
+    match_posted: float = 0.0
+    match_in_campminder: float = 0.0
 
 
 class ReleasedHoldOut(BaseModel):
@@ -177,6 +205,9 @@ class UntickedMoneyOut(BaseModel):
     message: str
     mark_posted: bool
     label: str
+    # A late match's own reason (Round 1 posted, its match recorded after): Mark posted is the match's own tick
+    # (PostedRow.match), at the late match's amount.
+    match: bool = False
 
 
 # D141's nine cancel reasons (api.services.financial_aid_cancellations.CancelReason; a test pins them equal).
@@ -355,6 +386,14 @@ class GridRowOut(BaseModel):
     # CLOSED-SEASONS-DONE (financial_aid_queues.close_row): the row is a done season's, shown as history. Every screen
     # that words what a row needs (Needs attention, its groups, the opened line, the household card) draws nothing.
     closed: bool = False
+    # A match-only request (spec A v2, R-e): made by the ledger's match job for a camper CampMinder posted the camp's
+    # match for with no request. Nobody offers it or waits on the family for it (Review Focus 3).
+    match_only: bool = False
+    # N12: an approved outside One Happy Camper grant AND a recorded camp match: the match is priced and the grant's
+    # offset is left out of what is still open (never both offset), and staff reverse one of the two.
+    ohc_both: bool = False
+    # N12: Round 1 was posted before the match was recorded, with that grant already taken off in its lock.
+    ohc_grant_in_lock: bool = False
 
 
 class RequestsGridResponse(BaseModel):
@@ -553,6 +592,8 @@ class PostedRow(RoundRef):
     """`amount` is the decided amount the person confirmed; it must still be the decided amount (Decision 9)."""
 
     amount: _Amount
+    # A late match ticked Posted on its own (Round 1 only): `amount` is the match still owed a tick.
+    match: bool = False
 
 
 class PostedIn(BaseModel):
@@ -562,6 +603,17 @@ class PostedIn(BaseModel):
 
 class UnpostIn(RoundRef):
     reason: _Reason
+    # Undo a late match's Posted tick (Round 1 only), leaving Round 1's own tick standing.
+    match: bool = False
+
+
+class MatchIn(BaseModel):
+    """Record the camp's match on a request's Round 1: the match fund's key, the amount (0 removes it) and a note
+    (required, main spec §14.4). The fund is data: a camp-side fund that is not by request this season."""
+
+    fund_key: str = Field(min_length=1, max_length=64)
+    amount: _Amount
+    note: _Reason
 
 
 class HoldReleaseIn(BaseModel):
@@ -694,3 +746,8 @@ class LedgerTicksOut(BaseModel):
     total_locked: float | None = None
     sections_not_locked: list[str] = Field(default_factory=list)
     skipped: str = ""
+    # The match job (spec A v2): matches CampMinder posted first recorded on a request, and match-only requests made.
+    matches_recorded: int = 0
+    match_requests_created: int = 0
+    # The matches the job planned but could not write (its one batch was refused): the next night plans them again.
+    match_writes_failed: int = 0

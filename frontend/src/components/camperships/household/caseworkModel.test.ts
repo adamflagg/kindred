@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { gridRow, ROW_EMMA } from '../requests/gridFixtures'
+import { gridRow, roundOut, ROW_EMMA } from '../requests/gridFixtures'
 import {
   caseworkOffers,
   correctionValue,
@@ -175,6 +175,35 @@ describe('which casework buttons a request takes (the server’s own refusals)',
     expect(
       caseworkOffers({ ...ROW_EMMA, cancellation: campminder }, { rulesApproved: true }).cost
     ).toBe(false)
+  })
+
+  it('offers Set Match… on a live, priced request, never on one made only for a match', () => {
+    const cancelled = { by: 'kindred', on: '2027-06-02', reason: 'medical', note: '' } as const
+    expect(caseworkOffers(ROW_EMMA, { rulesApproved: true }).match).toBe(true)
+    expect(caseworkOffers(ROW_EMMA, { rulesApproved: false }).match).toBe(false)
+    expect(caseworkOffers({ ...ROW_EMMA, match_only: true }, { rulesApproved: true }).match).toBe(
+      false
+    )
+    expect(
+      caseworkOffers({ ...ROW_EMMA, cancellation: cancelled }, { rulesApproved: true }).match
+    ).toBe(false)
+  })
+
+  it('hides Set Match… while the match is locked in Round 1 or ticked Posted, never for a late one waiting', () => {
+    const rounds = (over: Parameters<typeof roundOut>[2]) => [roundOut(1, 'posted', over)]
+    const offered = (r: ReturnType<typeof rounds>) =>
+      caseworkOffers({ ...ROW_EMMA, rounds: r }, { rulesApproved: true }).match
+    expect(offered(rounds({ decided: 1300, posted: 1300, match: 500 }))).toBe(false)
+    expect(offered(rounds({ decided: 800, posted: 800 }))).toBe(true)
+    expect(
+      offered(
+        rounds({
+          decided: 800,
+          posted: 800,
+          late_match: { amount: 500, status: 'needs_offer', fund_name: 'Riverbend Match' },
+        })
+      )
+    ).toBe(true)
   })
 
   it('settle session only while unmatched; keep-the-other only while a duplicate is pending', () => {

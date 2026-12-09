@@ -361,7 +361,7 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
         key="pct_of_ask",
         term="% of ask",
         text=(
-            "% of ask: awarded $ ÷ the live requests' in-budget asks. In-budget asks are capped at the session's cost, as Asked is. Incl. grants adds outside grants and fully funded rounds to both sides (Round 1 and All rounds)."
+            "% of ask: awarded $ ÷ the live requests' in-budget asks. In-budget asks are capped at the session's cost, as Asked is. Round 1 includes the camp's match, so a request can pass 100%. Incl. grants adds outside grants and fully funded rounds to both sides (Round 1 and All rounds)."
         ),
         spec="§5.6",
         rulings=("D80",),
@@ -517,7 +517,7 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
         key="total_awards_granted",
         term="Total Awards Granted",
         text=(
-            "Total Awards Granted: all money, the camp's Posted awards plus every outside grant. Grants/Awards counts each "
+            "Total Awards Granted: all money, the camp's Posted awards plus every outside grant; a camp match fund's part of Round 1 is the camp's own money, shown under the fund's name and counted as incentive when the fund is. Grants/Awards counts each "
             "attendee and session with any aid once; Average award = Total ÷ Grants/Awards."
         ),
         spec="§5.7",

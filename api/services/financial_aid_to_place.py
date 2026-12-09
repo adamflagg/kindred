@@ -946,11 +946,13 @@ def withhold(
     """The one check the placement, its preview, the overnight tick and a person's tick all run (§4.10; D152): the
     ticks to write, and apart the ones D16 withholds, with why (option a). A request's rounds share one posting day
     and the check reads no round, so they are withheld together: a later round is never ticked before the one before
-    it (SP10a)."""
+    it (SP10a). A late match's own tick (`LedgerTick.match`) is never withheld: nothing priced it."""
     kept: list[LedgerTick] = []
     held: list[tuple[LedgerTick, tuple[ChangedReason, ...]]] = []
     for tick in ticks:
-        reasons = changed_since(season, tick, since) if since is not None else ()
+        # A late match's tick is never withheld: its amount is the match recorded on the request, not a price D16 could
+        # have moved since the posting day.
+        reasons = changed_since(season, tick, since) if since is not None and not tick.match else ()
         if reasons:
             held.append((tick, reasons))
         else:

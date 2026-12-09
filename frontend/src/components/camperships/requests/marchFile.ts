@@ -1,6 +1,7 @@
 /**
  * The March file (spec §8.3; D73; S3-7, ruled 2026-10-02; owner ruling E, 10-06): a CSV in the
- * registrar's 2025 layout, sent to CampMinder's staff. Five exact headers; one row per payer share of
+ * registrar's 2025 layout, sent to CampMinder's staff. Five of the registrar's headers, then Fund (the camp's match row is named
+ * by its fund, the regular row's blank); one row per payer share of
  * each Round 1 offer, its Total Award that share's Round 1 decided amount, as the server sends it (it
  * owns the row rule, D21: no $0 row, no Round 1 CampMinder already holds, a Family Camp row naming the
  * oldest child attending). It changes nothing. No link line after the rows: the layout is exact.
@@ -8,14 +9,16 @@
 import type { ApiAidMarchFile } from '../../../types/api-types'
 import { aidCsvFilename } from '../kit/csv'
 import { moneyCsv } from '../kit/money'
+import { matchFundWords } from './matchWords'
 
-/** The registrar's 2025 layout, header for header. */
+/** The registrar's 2025 layout, header for header, then Fund: blank on a regular row, the fund's name on a match row. */
 export const MARCH_HEADERS = [
   'Camper: (First)',
   'Camper: (Last)',
   'Total Award',
   'Primary Childhood ID',
   'Personal Id',
+  'Fund',
 ] as const
 
 /**
@@ -29,6 +32,8 @@ export function marchFileRows(file: ApiAidMarchFile): string[][] {
     moneyCsv(row.total_award),
     String(row.primary_childhood_id),
     row.personal_id === null ? '' : String(row.personal_id),
+    // A regular row has no fund (null); a match row whose fund has no name reads "match", never blank.
+    row.fund_name === null || row.fund_name === undefined ? '' : matchFundWords(row.fund_name),
   ])
 }
 

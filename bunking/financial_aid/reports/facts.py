@@ -70,6 +70,11 @@ class RoundFacts:
     # The decision-type key of a round below the line (the same condition as `outside_posted`): the key Development
     # looks up in `round_funders` to credit the round's money to its funder. None for a round inside the budget.
     outside_funder: str | None = None
+    # Round 1's match, inside `locked` (the lock's plus a late match ticked Posted, or a converted Round 1's match lock,
+    # which counts as its `locked` though the round is not posted; 0 when the round holds none), and the match fund's
+    # key. Read through `ReportRequest.match_awarded`, which nets it against clawback and a request that is not live.
+    match: Decimal = ZERO
+    match_fund: str = ""
 
     @property
     def posted(self) -> Decimal | None:
@@ -127,6 +132,15 @@ class ReportRequest:
             if decided:
                 total += facts.decided or ZERO
         return total
+
+    def match_awarded(self) -> Decimal:
+        """The part of Round 1's Posted money that is the camp's match, net of clawback (N5). It is inside `awarded`
+        (the camp's tally is unchanged); Development splits it out under the match fund. A converted Round 1's match lock
+        is its `locked` and counts here; 0 when Round 1 holds nothing Posted or the request is not live, as `awarded`."""
+        facts = self.round(1)
+        if not self.live or facts is None or facts.posted is None:
+            return ZERO
+        return min(facts.match, facts.posted)
 
     def outside_funded(self, rounds: Iterable[int] = REPORT_ROUNDS, *, decided: bool = False) -> Decimal:
         """An outside funder's money on the rounds named: each outside-budget round's Posted lock net of clawback, plus

@@ -317,6 +317,7 @@ def _read_repo(**kw: Any) -> MagicMock:
         ]
     )
     repo.fetch_grant_answers = AsyncMock(return_value=kw.get("answers", []))
+    repo.fetch_match_events = AsyncMock(return_value=kw.get("match_events", []))
     return repo
 
 
@@ -679,6 +680,56 @@ async def test_read_lists_expected_from_yes_answers() -> None:
         [1002],
         ["Liam Johnson"],
     )
+
+
+def _match_scene(status: str, *, amount: str = "500") -> MagicMock:
+    """Liam answered yes to One Happy Camper; his request holds a recorded match (or a removed one: amount 0)."""
+    from decimal import Decimal
+
+    from bunking.financial_aid.decisions import DecisionEvent
+
+    answer = SimpleNamespace(
+        person_id=1002, one_happy_camper="Yes", synagogue_grant="No", expand={"household": SimpleNamespace(cm_id=100)}
+    )
+    event = DecisionEvent(
+        id="ev0000000000001",
+        request_id="req-liam-1",
+        round=1,
+        kind="match",
+        created=datetime(2031, 3, 1, tzinfo=UTC),
+        amount=Decimal(amount),
+        snapshot={"fund": "riverbend_match"},
+    )
+    repo = _read_repo(answers=[answer], match_events=[event])
+    repo.fetch_request_refs = AsyncMock(
+        return_value=[
+            SimpleNamespace(
+                id="req-liam-1", household_cm_id=100, person_cm_id=1002, session_cm_id=1000101, status=status
+            )
+        ]
+    )
+    return repo
+
+
+@pytest.mark.asyncio
+async def test_read_clears_one_happy_camper_expected_for_a_matched_request() -> None:
+    """N6: the camp's match answers the One Happy Camper item for that camper."""
+    service, _ = _service(_match_scene("active"))
+    assert (await service.read(2031)).expected == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status", ["withdrawn", "duplicate"])
+async def test_a_dead_request_does_not_clear_expected(status: str) -> None:
+    service, _ = _service(_match_scene(status))
+    (expected,) = (await service.read(2031)).expected
+    assert expected.person_cm_ids == [1002]
+
+
+@pytest.mark.asyncio
+async def test_a_removed_match_does_not_clear_expected() -> None:
+    service, _ = _service(_match_scene("active", amount="0"))
+    assert len((await service.read(2031)).expected) == 1
 
 
 @pytest.mark.asyncio

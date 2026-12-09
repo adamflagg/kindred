@@ -11,6 +11,7 @@ import { usePrefetchCardPreviews } from './cardPreviews'
 import { caseworkOffers } from './caseworkModel'
 import { DuplicateForm, HeadcountForm, KeepThisForm, SessionForm, ShareForm } from './CaseworkForms'
 import { ClearCostForm, SetCostForm } from './SetCostForm'
+import { SetMatchForm } from './SetMatchForm'
 import { twinName, useDuplicatePair } from './duplicatePair'
 import { isLiveRequest } from '../requests/gridEditor'
 import { cancelled } from '../requests/ticks'
@@ -26,6 +27,8 @@ import { RequestCard } from './RequestCard'
 import {
   RoundChecklist,
   RoundUndoForm,
+  LateMatchAction,
+  LateMatchUndoForm,
   RoundDecisionForm,
   RoundNextAction,
   type DecisionKind,
@@ -44,6 +47,7 @@ type Open =
   | { readonly kind: 'headcount' }
   | { readonly kind: 'cost' }
   | { readonly kind: 'clear_cost' }
+  | { readonly kind: 'match' }
   | { readonly kind: 'remove' }
   | null
 
@@ -86,6 +90,8 @@ export function WorkingRequestCard({
   const [deciding, setDeciding] = useState<DecisionKind | null>(null)
   // Undo Posted's form is the same kind of row, under the round whose box was unticked.
   const [undoingRound, setUndoingRound] = useState<number | null>(null)
+  // A late match's own Undo Posted form, under its line.
+  const [undoingMatch, setUndoingMatch] = useState(false)
   const editorRef = useRef<CardEditorHandle>(null)
   const requestId = request.row.request_id
   const leaveOwn = useCallback((go: () => void) => {
@@ -103,6 +109,8 @@ export function WorkingRequestCard({
     open?.kind === 'edit' && cardEdits(request.row).includes(open.edit) ? open.edit : null
   const editing = edit !== null
   const offers = caseworkOffers(request.row, { rulesApproved: page.rules_version !== null })
+  // Set Match…: offered while the season has a match fund (its funds come from data, `match_funds`).
+  const offersMatch = offers.match && (page.match_funds ?? []).length > 0
   // Like `edit`: a form shows only while the request still takes it, so a refetch that moves the
   // status (Settle session saved elsewhere, the request withdrawn) cannot leave a form that is refused.
   const form =
@@ -111,6 +119,7 @@ export function WorkingRequestCard({
     (open?.kind === 'duplicate' && offers.duplicate) ||
     (open?.kind === 'headcount' && offers.headcount) ||
     (open?.kind === 'cost' && offers.cost) ||
+    (open?.kind === 'match' && offersMatch) ||
     (open?.kind === 'clear_cost' && offers.cost && request.row.cost_override != null)
       ? open.kind
       : null
@@ -226,6 +235,19 @@ export function WorkingRequestCard({
       </button>
     </>
   ) : undefined
+  const matchAction = offersMatch ? (
+    <button type="button" className={HH_DETAILS_BUTTON} onClick={() => switchTo({ kind: 'match' })}>
+      Set Match…
+    </button>
+  ) : undefined
+  // Both sit after the cost in the card's header.
+  const costAndMatch =
+    costAction === undefined && matchAction === undefined ? undefined : (
+      <>
+        {costAction}
+        {matchAction}
+      </>
+    )
 
   const close = closeIfStill(open)
   // Like the casework forms: shown only while the pair still lets this card keep itself (or the other).
@@ -266,6 +288,8 @@ export function WorkingRequestCard({
     )
   } else if (form === 'cost') {
     editor = <SetCostForm request={request} page={page} onDone={close} />
+  } else if (form === 'match') {
+    editor = <SetMatchForm request={request} page={page} onDone={close} />
   } else if (form === 'clear_cost') {
     editor = <ClearCostForm request={request} page={page} onDone={close} />
   } else if (form === 'headcount') {
@@ -332,7 +356,7 @@ export function WorkingRequestCard({
       page={page}
       view={view}
       actions={actions}
-      costAction={costAction}
+      costAction={costAndMatch}
       editor={editor}
       checklist={(line) => (
         <RoundChecklist
@@ -356,6 +380,20 @@ export function WorkingRequestCard({
           decision={{ open: deciding, set: setDeciding }}
         />
       )}
+      lateMatchAction={(line) => (
+        <LateMatchAction
+          request={request}
+          line={line}
+          year={year}
+          editing={editing}
+          undo={{ open: undoingMatch, set: setUndoingMatch }}
+        />
+      )}
+      lateMatchDetail={(line) =>
+        undoingMatch && line.lateMatch?.state === 'posted' ? (
+          <LateMatchUndoForm request={request} year={year} onDone={() => setUndoingMatch(false)} />
+        ) : null
+      }
       lineDetail={(line) =>
         undoingRound === line.round && line.posted ? (
           <RoundUndoForm

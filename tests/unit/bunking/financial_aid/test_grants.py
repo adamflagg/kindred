@@ -13,6 +13,7 @@ from bunking.financial_aid.calculator.grants import (
     grants_offset,
     grants_since_round1,
     incentive_adjustments,
+    late_match_since_round1,
 )
 from bunking.financial_aid.calculator.inputs import GrantInput
 from tests.unit.bunking.financial_aid.fixtures import fictional_rules, req, with_lever, with_levers
@@ -199,3 +200,54 @@ def test_the_classifier_agrees_with_the_untouched_sums_over_the_whole_grid(
     assert grants_since_round1(request, rules) == (Decimal(0) if recalculating else total("after_round_1"))
     assert step.inputs.get("late_left_out", 0) == (0 if recalculating else count(*late))
     assert len(issues) == (count(*late) if policy == "flag" else 0)
+
+
+# --- a match recorded after Round 1 posted (the late match) -----------------------------------------------------
+
+R2 = datetime(2031, 5, 1, tzinfo=UTC)
+
+
+@pytest.mark.parametrize(
+    ("recorded_at", "r1_decided_at", "r2_decided_at", "counted"),
+    [
+        (LATE, DECIDED, None, True),  # after Round 1, the appeal still open
+        ("2031-03-01T00:00:00Z", DECIDED, None, False),  # recorded with Round 1's decision: Round 1's own
+        ("2031-03-01T00:00:01Z", DECIDED, None, True),
+        ("2031-05-01T00:00:00Z", DECIDED, R2, True),  # recorded with the appeal's decision counts in it
+        ("2031-05-01T00:00:01Z", DECIDED, R2, False),  # after the appeal was decided
+        (LATE, None, None, False),  # Round 1 not decided: a match then is Round 1's, never late
+        (None, DECIDED, None, False),
+    ],
+)
+def test_a_late_match_counts_between_round_1_and_the_appeal(
+    recorded_at: str | None, r1_decided_at: datetime | None, r2_decided_at: datetime | None, counted: bool
+) -> None:
+    request = req(
+        late_match="300",
+        late_match_recorded_at=recorded_at,
+        r1_decided_at=r1_decided_at,
+        r2_decided_at=r2_decided_at,
+    )
+    assert late_match_since_round1(request, fictional_rules()) == (Decimal(300) if counted else Decimal(0))
+
+
+def test_a_late_match_counts_only_in_a_program_grants_offset() -> None:
+    fields: dict[str, Any] = {"late_match": "300", "late_match_recorded_at": LATE, "r1_decided_at": DECIDED}
+    request = req(program_key="bmitzvah", session_cm_id=1000301, **fields)
+    assert late_match_since_round1(request, fictional_rules()) == Decimal(0)
+    rules = with_lever(fictional_rules(), "grants.offset_programs", ["summer", "quest", "bmitzvah"])
+    assert late_match_since_round1(request, rules) == Decimal(300)
+
+
+def test_a_late_match_counts_whatever_the_late_grant_policy() -> None:
+    # Round 1 never re-prices for a late match, so "recalculate" (which re-prices Round 1 for a late grant) still
+    # leaves it to the appeal.
+    request = req(late_match="300", late_match_recorded_at=LATE, r1_decided_at=DECIDED)
+    for policy in ("flag", "ignore", "recalculate"):
+        assert late_match_since_round1(request, with_lever(fictional_rules(), "grants.late_grant_policy", policy)) == (
+            Decimal(300)
+        )
+
+
+def test_no_late_match_counts_nothing() -> None:
+    assert late_match_since_round1(req(r1_decided_at=DECIDED), fictional_rules()) == Decimal(0)

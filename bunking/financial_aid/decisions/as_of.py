@@ -9,7 +9,8 @@ amount, its Accepted tick, its asks and the request's holds fold exactly for any
                snapshot, and the decision type's own money inside it (`extra`), as live reads it;
   not_rebuilt  every other round a live request had: its ask, and nothing decided.
 
-A request that wasn't live then (withdrawn, duplicate) shows only its posted rounds, as live does.
+A request that wasn't live then (withdrawn, duplicate) shows only its posted rounds, as live does, and a converted
+Round 1's match lock as `not_decided` (N10).
 3c-2 prices past dates from the change log; this module keeps the rounds of a request a gap reaches (the
 service's _PRICING_GAPS), and names what each gap leaves empty (PAST_DATE_GAPS).
 
@@ -30,8 +31,10 @@ from bunking.financial_aid.decisions.holds import NO_HOLDS, HoldState
 from bunking.financial_aid.decisions.pricing import (
     PricedRequest,
     RoundView,
+    held_match_lock,
     named_decision,
     named_decision_key,
+    owed_no_late_match,
     posted_view,
     round_exists,
 )
@@ -175,6 +178,8 @@ def _view(
     r1_ask: Decimal | None,
     pool: str | None,
     decision_key: str | None = None,
+    *,
+    live: bool = True,
 ) -> RoundView:
     ask = r1_ask if n == 1 else state.ask
     if state.posted:
@@ -182,7 +187,9 @@ def _view(
     counts = decision.counts_toward_budget if decision is not None and decision.round == n else True
     return RoundView(
         round=n,
-        status="not_rebuilt",
+        # A request no longer live keeps an unposted round only for its converted match lock (held_match_lock): its
+        # state is known, Posted money and no demand, as price_request reads it.
+        status="not_rebuilt" if live else "not_decided",
         ask=ask,
         decided=None,
         locked=None,
@@ -190,7 +197,8 @@ def _view(
         pending=None,
         counts_toward_budget=counts,
         pool=pool,
-        extra=ZERO,
+        # A converted Round 1's match lock stays Posted (N10).
+        match_posted=state.match_in_lock if n == 1 else ZERO,  # pragma: no mutate  # only Round 1 holds a match lock
     )
 
 
@@ -215,10 +223,12 @@ def price_as_of(
     decision = named_decision(rounds, rules) if rules is not None else None
     decision_key = named_decision_key(rounds) if decision is not None else None
     views = tuple(
-        _view(n, states[n], decision, r1_ask, pool, decision_key)
+        _view(n, states[n], decision, r1_ask, pool, decision_key, live=live)
         for n in ROUNDS
-        if round_exists(states[n]) and (states[n].posted or live)
+        if round_exists(states[n]) and (states[n].posted or live or held_match_lock(states[n]))
     )
+    if not live:  # as price_request: a request no longer live keeps its posted money but is owed no further offer
+        views = tuple(owed_no_late_match(v) for v in views)
     manual = hold.manual_issue() if live else None  # live lists a request's holds only while it is live
     return PricedRequest(
         request_id=request_id,

@@ -130,6 +130,11 @@ export function bindingPhrase(step: AidTraceStep): string | null {
     return null
   // Round 3's `cap` is its own share-of-cost limit, not Round 2's cap (engine.py `_round3`).
   if (step.key === 'r3' && bound === 'cap') return 'limited by the Round 3 share of the cost'
+  // A late match is part of what came after Round 1 (the step's `late_match` input, the part of `late_grants` it is).
+  if (step.key === 'r2' && bound === 'late_grants' && Number(step.inputs?.['late_match'] ?? 0) > 0)
+    return Number(step.inputs?.['late_match']) >= Number(step.inputs?.['late_grants'] ?? 0)
+      ? 'lowered by the match counted after Round 1'
+      : 'lowered by grants and the match counted after Round 1'
   return LIMITS[bound] ?? bound.replaceAll('_', ' ')
 }
 
@@ -177,15 +182,20 @@ function incentiveOf(step: AidTraceStep): number {
 const CEILING_HOW = 'adjusted income is above the income ceiling, so there is no award'
 
 /** How a line was worked out, shown when the line is clicked (D33). The engine's note is kept. */
-export function stepHow(step: AidTraceStep, trace: readonly AidTraceStep[]): string {
-  const { base, skipNote } = howBase(step, trace)
+export function stepHow(
+  step: AidTraceStep,
+  trace: readonly AidTraceStep[],
+  matchFund?: string | null
+): string {
+  const { base, skipNote } = howBase(step, trace, matchFund)
   const note = skipNote || isBlank(step.note) ? '' : noteText(String(step.note))
   return [base, note].filter(Boolean).join('; ')
 }
 
 function howBase(
   step: AidTraceStep,
-  trace: readonly AidTraceStep[]
+  trace: readonly AidTraceStep[],
+  matchFund?: string | null
 ): { base: string; skipNote?: boolean } {
   const i = step.inputs ?? {}
   const bound = step.bound ?? ''
@@ -361,6 +371,11 @@ function howBase(
         ? { base: `${base}; reduced by an incentive of ${formatMoney(taken)}`, skipNote: true }
         : { base }
     }
+    case 'r1_match': {
+      // The fund's name is data the page holds (RoundOut.match_fund_name), never in the trace.
+      const fund = matchFund?.trim() ?? ''
+      return { base: fund === '' ? "the camp's match" : `the camp's match ${fund}` }
+    }
     case 'r2_cap': {
       const cap =
         bound === 'original_ask'
@@ -382,7 +397,14 @@ function howBase(
             Number(i['before_late_grants']) === Number(i['appeal'])
               ? `the appeal ${money(i['appeal'])}`
               : `the cap ${money(i['cap'])}`
-          return { base: `${before} less grants counted after Round 1 ${money(i['late_grants'])}` }
+          const lateMatch = Number(i['late_match'] ?? 0)
+          const counted =
+            lateMatch <= 0
+              ? 'grants counted after Round 1'
+              : lateMatch >= Number(i['late_grants'])
+                ? 'the match counted after Round 1'
+                : 'grants and the match counted after Round 1'
+          return { base: `${before} less ${counted} ${money(i['late_grants'])}` }
         }
         case 'appeal':
           return { base: `the appeal ${money(i['appeal'])}, under the cap ${money(i['cap'])}` }
@@ -434,6 +456,7 @@ function howBase(
             .filter((k) => !isBlank(i[k]))
             .map((k) => `Round ${k.slice(1)} ${money(i[k])}`)
             .join(' + ') +
+          (Number(i['r1_match'] ?? 0) !== 0 ? ` + the camp's match ${money(i['r1_match'])}` : '') +
           (Number(i['top_up'] ?? 0) !== 0 ? ` + top-up ${money(i['top_up'])}` : '') +
           (Number(i['discretionary'] ?? 0) !== 0
             ? ` + discretionary ${money(i['discretionary'])}`
@@ -452,7 +475,7 @@ const SECTIONS: ReadonlyArray<{ name: string; keys: readonly string[] }> = [
   { name: 'Income', keys: ['weighted_income', 'income_adjustments', 'adjusted_income'] },
   { name: 'Tier', keys: ['income_tier', 'equity_shift', 'final_tier'] },
   { name: 'Cost', keys: ['cost', 'grants'] },
-  { name: 'Round 1', keys: ['r1_pct', 'r1_potential', 'r1', 'r1_locked'] },
+  { name: 'Round 1', keys: ['r1_pct', 'r1_potential', 'r1', 'r1_match', 'r1_locked'] },
   { name: 'Round 2', keys: ['r2_cap', 'r2', 'r2_locked'] },
   { name: 'Round 3', keys: ['r3', 'r3_locked'] },
   {
@@ -647,6 +670,13 @@ export function receiptSentence(trace: readonly AidTraceStep[]): ReceiptSentence
       figure(stepValue(locked))
       plain('.')
     }
+  }
+  // The match is part of Round 1's money and of the total: say it, so the sentence adds up.
+  const match = find('r1_match')
+  if (match) {
+    plain(" The camp's match ")
+    figure(stepValue(match))
+    plain('.')
   }
   later(2, 'appeal', 'appeal')
   later(3, 'requested', 'requested')

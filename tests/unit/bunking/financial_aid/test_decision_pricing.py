@@ -11,9 +11,24 @@ from typing import Any
 from bunking.financial_aid.calculator import CalcIssue, GrantInput
 from bunking.financial_aid.decisions import RoundState
 from bunking.financial_aid.decisions.budget import season_budget
-from bunking.financial_aid.decisions.pricing import RequestToPrice, lock_snapshot, posted_view, price_request
+from bunking.financial_aid.decisions.pricing import (
+    RequestToPrice,
+    lock_snapshot,
+    posted_view,
+    price_request,
+    request_inputs,
+)
+from bunking.financial_aid.money import ZERO
 from bunking.financial_aid.rules.schema import DecisionType
-from tests.unit.bunking.financial_aid.fixtures import app, fictional_rules, req, with_lever, with_levers
+from tests.unit.bunking.financial_aid.fixtures import (
+    COST_1600,
+    MATCH_RULES,
+    app,
+    fictional_rules,
+    req,
+    with_lever,
+    with_levers,
+)
 from tests.unit.bunking.financial_aid.test_decision_types import _fund_rules
 
 RULES = fictional_rules()
@@ -509,3 +524,302 @@ def test_forms_disagree_as_a_note_stays_on_a_fully_posted_request() -> None:
     note = CalcIssue(code="household_answer_conflict", severity="warn", message="Forms disagree", step="quality")
     priced = price_request(item(issues=(note,), rounds={1: POSTED_R1}), RULES)
     assert [n.code for n in priced.notes] == ["household_answer_conflict"]
+
+
+# --- the camp's match is part of Round 1 (Round 1 = regular aid + match) ------------------------------------------
+
+MATCH_REQ = {"cost_override": COST_1600, "ask": "1000"}
+T_MATCH = datetime(2031, 3, 20, 9, 0, tzinfo=UTC)
+
+
+def test_round_1_decided_is_the_regular_part_plus_the_match() -> None:
+    """Eligible 800, asked 1,000, a 500 match: the regular part is 300 and Round 1 reads 800 (match counted ONCE)."""
+    rounds = {1: RoundState(round=1, match=Decimal(500), match_fund="fund_a", match_recorded_at=T0)}
+    priced = price_request(
+        item(request=req(**MATCH_REQ, match_amount="500"), r1_ask=Decimal(1000), rounds=rounds), MATCH_RULES
+    )
+    r1 = priced.view(1)
+    assert r1 is not None
+    assert (r1.decided, r1.match, r1.match_fund, r1.late_match_due) == (Decimal(800), Decimal(500), "fund_a", ZERO)
+    assert priced.result is not None
+    assert priced.result.r1 == Decimal(300)
+    assert sum(v.decided or ZERO for v in priced.rounds) == priced.result.total  # per-round figures agree with total
+
+
+def test_the_lock_records_the_match_and_its_fund() -> None:
+    rounds = {1: RoundState(round=1, match=Decimal(500), match_fund="fund_a", match_recorded_at=T0)}
+    priced = price_request(
+        item(request=req(**MATCH_REQ, match_amount="500"), r1_ask=Decimal(1000), rounds=rounds), MATCH_RULES
+    )
+    snapshot = lock_snapshot(priced, 1, 1)
+    assert (snapshot["decided"], snapshot["match"], snapshot["match_fund"]) == ("800", "500", "fund_a")
+
+
+def test_a_posted_round_1_feeds_back_its_regular_part_only() -> None:
+    posted = RoundState(
+        round=1,
+        posted=True,
+        locked_amount=Decimal(800),
+        locked_at=T0,
+        match=Decimal(500),
+        match_fund="fund_a",
+        match_recorded_at=T0,
+        match_in_lock=Decimal(500),
+        snapshot={"pool": "camp_pool", "counts_toward_budget": True, "match": "500", "match_fund": "fund_a"},
+    )
+    it = item(request=req(**MATCH_REQ), r1_ask=Decimal(1000), rounds={1: posted})
+    inputs = request_inputs(it, MATCH_RULES)
+    assert (inputs.r1_locked, inputs.match_amount, inputs.late_match) == (Decimal(300), Decimal(500), ZERO)
+    r1 = price_request(it, MATCH_RULES).view(1)
+    assert r1 is not None
+    assert (r1.decided, r1.locked, r1.match, r1.late_match_due) == (Decimal(800), Decimal(800), Decimal(500), ZERO)
+
+
+def test_a_late_match_is_due_beside_a_posted_round_1() -> None:
+    posted = RoundState(
+        round=1,
+        posted=True,
+        locked_amount=Decimal(300),
+        locked_at=T0,
+        match=Decimal(500),
+        match_recorded_at=T_MATCH,
+        snapshot={"pool": "camp_pool", "counts_toward_budget": True},
+    )
+    it = item(request=req(**MATCH_REQ), r1_ask=Decimal(1000), rounds={1: posted})
+    inputs = request_inputs(it, MATCH_RULES)
+    assert (inputs.match_amount, inputs.late_match, inputs.late_match_recorded_at) == (ZERO, Decimal(500), T_MATCH)
+    assert inputs.r1_locked == Decimal(300)
+    r1 = price_request(it, MATCH_RULES).view(1)
+    assert r1 is not None
+    assert (r1.decided, r1.match, r1.late_match_due) == (Decimal(300), ZERO, Decimal(500))
+
+
+def test_after_match_post_round_1_reads_regular_plus_match() -> None:
+    posted = RoundState(
+        round=1,
+        posted=True,
+        locked_amount=Decimal(800),
+        locked_at=T0,
+        match=Decimal(500),
+        match_recorded_at=T_MATCH,
+        late_match_posted=True,
+        late_match_locked=Decimal(500),
+        snapshot={"pool": "camp_pool", "counts_toward_budget": True},
+    )
+    it = item(request=req(**MATCH_REQ), r1_ask=Decimal(1000), rounds={1: posted})
+    inputs = request_inputs(it, MATCH_RULES)
+    assert (inputs.r1_locked, inputs.match_amount, inputs.late_match) == (Decimal(300), ZERO, Decimal(500))
+    r1 = price_request(it, MATCH_RULES).view(1)
+    assert r1 is not None
+    assert (r1.locked, r1.decided, r1.match, r1.late_match_due) == (Decimal(800), Decimal(800), Decimal(500), ZERO)
+
+
+def test_a_match_only_request_is_never_held_and_decides_its_match() -> None:
+    rounds = {1: RoundState(round=1, match=Decimal(500), match_fund="fund_a", match_recorded_at=T0)}
+    blank = item(application=app(), request=None, blocked="no application for this request", rounds=rounds)
+    blank = replace(blank, match_only=True, r1_ask=None)
+    priced = price_request(blank, MATCH_RULES)
+    r1 = priced.view(1)
+    assert r1 is not None
+    assert (priced.holds, priced.notes, priced.result) == ((), (), None)
+    assert (r1.status, r1.decided, r1.match, r1.match_fund) == ("needs_offer", Decimal(500), Decimal(500), "fund_a")
+    assert lock_snapshot(priced, 1, 1)["match"] == "500"
+
+
+def test_a_posted_match_only_request_decides_its_lock() -> None:
+    posted = RoundState(
+        round=1, posted=True, locked_amount=Decimal(500), locked_at=T0, match=Decimal(500), match_in_lock=Decimal(500)
+    )
+    blank = replace(item(application=app(), request=None, rounds={1: posted}), match_only=True, r1_ask=None)
+    r1 = price_request(blank, MATCH_RULES).view(1)
+    assert r1 is not None
+    assert (r1.status, r1.decided, r1.locked, r1.match) == ("posted", Decimal(500), Decimal(500), Decimal(500))
+
+
+def test_a_match_only_request_with_no_recorded_match_is_not_decided() -> None:
+    blank = replace(item(application=app(), request=None, rounds={}), match_only=True, r1_ask=None)
+    priced = price_request(blank, MATCH_RULES)
+    r1 = priced.view(1)
+    assert r1 is not None
+    assert (priced.holds, r1.status, r1.decided) == ((), "not_decided", None)
+
+
+def test_request_origin_reads_a_match_key() -> None:
+    from api.services.financial_aid_intake_types import ADDITION_SOURCE_MATCH, ORIGIN_MATCH, addition_option_key
+    from api.services.financial_aid_intake_types import request_origin as origin
+
+    assert addition_option_key(ADDITION_SOURCE_MATCH, 1000102) == "match:1000102"
+    assert origin("match:1000102") == ORIGIN_MATCH == "match"
+    assert origin("match:summer") == "form"  # a form answer's text is never "match:" and digits alone
+
+
+def _r1_posted_with_match() -> RoundState:
+    return RoundState(
+        round=1,
+        posted=True,
+        locked_amount=Decimal(800),
+        locked_at=T0,
+        match=Decimal(500),
+        match_fund="fund_a",
+        match_recorded_at=T0,
+        match_in_lock=Decimal(500),
+        snapshot={"pool": "camp_pool", "counts_toward_budget": True, "match": "500"},
+    )
+
+
+def test_only_round_1_carries_the_match_in_its_view_and_lock() -> None:
+    appeal = RoundState(round=2, ask=Decimal(400))
+    it = item(request=req(**MATCH_REQ), r1_ask=Decimal(1000), rounds={1: _r1_posted_with_match(), 2: appeal})
+    priced = price_request(it, MATCH_RULES)
+    r2 = priced.view(2)
+    assert r2 is not None
+    assert r2.decided is not None
+    assert (r2.match, r2.match_fund) == (ZERO, "")
+    snapshot = lock_snapshot(priced, 2, 1)
+    assert (snapshot["match"], snapshot["match_fund"]) == ("0", "")
+    posted2 = replace(
+        appeal, posted=True, locked_amount=r2.decided, locked_at=T0, snapshot=snapshot, match_in_lock=ZERO
+    )
+    inputs = request_inputs(replace(it, rounds={1: _r1_posted_with_match(), 2: posted2}), MATCH_RULES)
+    assert inputs.r2_locked == r2.decided
+
+
+def test_a_held_round_1_with_a_recorded_match_reads_held_with_no_match_or_fund() -> None:
+    rounds = {1: RoundState(round=1, match=Decimal(500), match_fund="fund_a", match_recorded_at=T0)}
+    held = item(
+        request=req(**MATCH_REQ, match_amount="500"),
+        r1_ask=Decimal(1000),
+        rounds=rounds,
+        issues=(CalcIssue(code="income_missing", severity="hold", message="no income", step="inputs"),),
+    )
+    r1 = price_request(held, MATCH_RULES).view(1)
+    assert r1 is not None
+    assert (r1.status, r1.decided, r1.match, r1.match_fund) == ("held", None, ZERO, "")
+
+
+def test_staff_first_and_late_match_totals_compare() -> None:
+    """The same family (eligible 800, asked 1,000, a 500 match). Staff-first: Round 1 prices regular(E - match) + match
+    = 300 + 500 = 800. Late (the match recorded after Round 1 posted at its regular part, 800): regular(E) + match =
+    800 + 500 = 1,300. The late total is a windfall of 500 over the staff-first one, and it is stated, not clawed
+    back: Round 1's lock stays 800 and the match is owed its own offer beside it."""
+    request = req(**MATCH_REQ)
+    unposted = {1: RoundState(round=1, match=Decimal(500), match_fund="fund_a", match_recorded_at=T0)}
+    first = price_request(
+        item(request=req(**MATCH_REQ, match_amount="500"), r1_ask=Decimal(1000), rounds=unposted), MATCH_RULES
+    ).view(1)
+    no_match = price_request(item(request=request, r1_ask=Decimal(1000), rounds={}), MATCH_RULES).view(1)
+    assert first is not None
+    assert no_match is not None
+    assert no_match.decided is not None
+    assert (first.decided, no_match.decided) == (Decimal(800), Decimal(800))  # E = 800 either way
+    assert first.decided == (no_match.decided - first.match) + first.match  # regular(E - match) + match
+
+    posted = RoundState(
+        round=1,
+        posted=True,
+        locked_amount=no_match.decided,
+        locked_at=T0,
+        match=Decimal(500),
+        match_fund="fund_a",
+        match_recorded_at=T_MATCH,
+        snapshot={"pool": "camp_pool", "counts_toward_budget": True},
+    )
+    late = price_request(item(request=request, r1_ask=Decimal(1000), rounds={1: posted}), MATCH_RULES).view(1)
+    assert late is not None
+    assert late.locked is not None
+    assert (late.locked, late.late_match_due) == (Decimal(800), Decimal(500))  # never clawed back or re-priced
+    assert late.locked + late.late_match_due == Decimal(1300)
+    assert late.locked + late.late_match_due - first.decided == Decimal(500)  # the windfall
+
+
+def test_a_match_only_request_is_pooled_in_the_pool_of_its_session() -> None:
+    """A match-only request has no program of its own: its money counts in the pool of the session it is on, as a camp
+    fund's line on a camper with no request counts in the session's pool (D170)."""
+    posted = RoundState(
+        round=1, posted=True, locked_amount=Decimal(500), locked_at=T0, match=Decimal(500), match_in_lock=Decimal(500)
+    )
+    blank = replace(
+        item(application=app(), request=None, rounds={1: posted}),
+        match_only=True,
+        r1_ask=None,
+        session_pool="camp_pool",
+    )
+    priced = price_request(blank, MATCH_RULES)
+    r1 = priced.view(1)
+    assert r1 is not None
+    assert (priced.pool, r1.pool) == ("camp_pool", "camp_pool")
+    # A request that is not match-only keeps its program's pool whatever the session says.
+    other = replace(item(request=req(), rounds={}), session_pool="bmitzvah_pool")
+    assert price_request(other, MATCH_RULES).pool == "camp_pool"
+
+
+def test_a_cancelled_request_owes_no_late_match_offer() -> None:
+    posted = RoundState(
+        round=1,
+        posted=True,
+        locked_amount=Decimal(800),
+        locked_at=T0,
+        match=Decimal(500),
+        match_fund="fund_a",
+        match_recorded_at=T_MATCH,
+        snapshot={"pool": "camp_pool", "counts_toward_budget": True},
+    )
+    live = price_request(item(request=req(**MATCH_REQ), r1_ask=Decimal(1000), rounds={1: posted}), MATCH_RULES)
+    gone = price_request(
+        item(request=req(**MATCH_REQ), r1_ask=Decimal(1000), rounds={1: posted}, live=False), MATCH_RULES
+    )
+    r1_live, r1_gone = live.view(1), gone.view(1)
+    assert r1_live is not None
+    assert r1_gone is not None
+    assert (r1_live.late_match_due, r1_gone.late_match_due) == (Decimal(500), ZERO)
+
+
+# --- mutation gate: the match fields a posted round and an unposted one carry ----------------------------------------
+
+
+def test_a_posted_round_carries_the_match_recorded_on_it() -> None:
+    state = RoundState(
+        round=1,
+        posted=True,
+        locked_amount=Decimal(800),
+        locked_at=T0,
+        match=Decimal(500),
+        match_fund="fund_a",
+        match_in_lock=Decimal(500),
+    )
+    assert posted_view(state, None, None, "camp_pool").match_recorded == Decimal(500)
+
+
+def test_a_posted_round_names_the_fund_only_for_a_match_it_holds_or_is_owed() -> None:
+    owed = RoundState(round=1, posted=True, locked_amount=Decimal(300), match=Decimal("0.50"), match_fund="fund_a")
+    assert posted_view(owed, None, None, "camp_pool").match_fund == "fund_a"  # even a late match under a dollar
+    # A match_post with no amount stands: nothing is owed and nothing is locked, so there is no fund to name.
+    settled = RoundState(
+        round=1,
+        posted=True,
+        locked_amount=Decimal(300),
+        match=Decimal(500),
+        match_fund="fund_a",
+        late_match_posted=True,
+    )
+    view = posted_view(settled, None, None, "camp_pool")
+    assert (view.match, view.late_match_due, view.match_fund) == (ZERO, ZERO, "")
+
+
+def test_a_match_lock_of_under_a_dollar_is_still_a_held_match_lock() -> None:
+    from bunking.financial_aid.decisions.pricing import held_match_lock
+
+    assert held_match_lock(RoundState(round=1, match_in_lock=Decimal("0.50"))) is True
+    assert held_match_lock(RoundState(round=1)) is False
+
+
+def test_an_unposted_round_1_feeds_no_late_match_time_to_the_calculator() -> None:
+    rounds = {1: RoundState(round=1, match=Decimal(500), match_recorded_at=T0)}
+    inputs = request_inputs(item(rounds=rounds), RULES)
+    assert (inputs.match_amount, inputs.late_match, inputs.late_match_recorded_at) == (Decimal(500), ZERO, None)
+
+
+def test_a_request_that_cannot_be_priced_has_no_pool_even_when_its_session_has_one() -> None:
+    """Only a match-only request takes its session's pool; a form request the rules do not know has none."""
+    priced = price_request(item(request=None, blocked="the session is unmatched", session_pool="camp_pool"), RULES)
+    assert priced.pool is None

@@ -959,3 +959,120 @@ def test_each_source_line_knows_who_its_money_helped_as_recipients_counts_them()
         ("family incentive", "weekend_pool"): frozenset({-1000006}),
     }
     assert column.total_requests == Decimal(4000 + 900 + 900)  # the groups' need; Olivia's is in no group
+
+
+def _matched(posted: str = "800", match: str = "500", fund: str = "riverbend_match", **change: object) -> Any:
+    return req(
+        "reqemma00000001",
+        rnd(1, ask="1000", posted=posted, match=match, match_fund=fund),
+        person=EMMA,
+        **change,  # type: ignore[arg-type]
+    )
+
+
+def _match_fund(incentive: bool = False) -> dict[str, FundCredit]:
+    return {"riverbend_match": FundCredit("riverbend_match", incentive)}
+
+
+def test_round_1s_match_part_is_the_camps_money_under_its_fund() -> None:
+    """N5: the camp's tally is unchanged (regular 300 + match 500 = 800); the sources name the match fund for its part."""
+    column = development_column(_inputs(requests=(_matched(),), match_funds=_match_fund()))
+    camp = _camp(column)
+    assert (camp.camp_awards, camp.outside_awards, camp.total_awards) == (Decimal(800), ZERO, Decimal(800))
+    assert (camp.camp_award_count, camp.outside_award_count, camp.awards) == (1, 0, 1)
+    assert camp.money_by_recipient == {EMMA: Decimal(800)}
+    assert SourceLine(CAMP_SOURCE, "camp_pool", Decimal(300), 1) in column.by_source
+    assert SourceLine("riverbend_match", "camp_pool", Decimal(500), 1) in column.by_source
+    assert camp.incentive_awards == ZERO
+
+
+def test_an_incentive_match_fund_counts_in_of_which_incentive() -> None:
+    column = development_column(_inputs(requests=(_matched(),), match_funds=_match_fund(incentive=True)))
+    camp = _camp(column)
+    assert (camp.total_awards, camp.incentive_awards) == (Decimal(800), Decimal(500))
+
+
+def test_a_match_alone_leaves_no_camp_source_line() -> None:
+    column = development_column(_inputs(requests=(_matched(posted="500"),), match_funds=_match_fund()))
+    assert not any(line.source_key == CAMP_SOURCE for line in column.by_source)
+    assert SourceLine("riverbend_match", "camp_pool", Decimal(500), 1) in column.by_source
+    assert _camp(column).camp_awards == Decimal(500)
+
+
+def test_a_match_fund_missing_from_the_season_credits_only_the_camp_source() -> None:
+    column = development_column(_inputs(requests=(_matched(),), match_funds={}))
+    assert _camp(column).camp_awards == Decimal(800)
+    assert SourceLine(CAMP_SOURCE, "camp_pool", Decimal(800), 1) in column.by_source
+    assert [line.source_key for line in column.by_source] == [CAMP_SOURCE]
+
+
+def test_a_late_match_counts_once_posted() -> None:
+    """Round 1 posted at 300 holds no match; once the late match is ticked Posted its 500 is the fund's part."""
+    before = development_column(
+        _inputs(requests=(_matched(posted="300", match="0", fund=""),), match_funds=_match_fund(True))
+    )
+    assert [(line.source_key, line.amount) for line in before.by_source] == [(CAMP_SOURCE, Decimal(300))]
+    assert _camp(before).incentive_awards == ZERO
+    after = development_column(_inputs(requests=(_matched(),), match_funds=_match_fund(True)))
+    assert (_camp(after).camp_awards, _camp(after).incentive_awards) == (Decimal(800), Decimal(500))
+
+
+def test_a_clawed_back_round_1_credits_no_match_and_no_money() -> None:
+    clawed = req(
+        "reqemma00000001",
+        rnd(1, ask="1000", posted="800", clawed_back=True, match="500", match_fund="riverbend_match"),
+        person=EMMA,
+    )
+    column = development_column(_inputs(requests=(clawed,), match_funds=_match_fund(True)))
+    assert (_camp(column).camp_awards, _camp(column).incentive_awards, column.by_source) == (ZERO, ZERO, ())
+
+
+def test_a_match_in_no_group_is_the_funds_money_in_no_group_and_its_incentive() -> None:
+    request = _matched(pool=NOT_REPORTED)
+    column = development_column(
+        _inputs(
+            attendance=(_went(EMMA, 1000001, NOT_REPORTED),),
+            requests=(replace(request, rounds=(replace(request.rounds[0], pool=NOT_REPORTED),)),),
+            match_funds=_match_fund(True),
+        )
+    )
+    assert (column.not_in_group.camp, column.not_in_group.incentive) == (Decimal(800), Decimal(500))
+    assert SourceLine("riverbend_match", NOT_REPORTED, Decimal(500), 1) in column.by_source
+    assert SourceLine(CAMP_SOURCE, NOT_REPORTED, Decimal(300), 1) in column.by_source
+
+
+# ---- mutation gate: the match split's guards ----
+
+
+def test_a_recorded_match_fund_with_no_match_posted_leaves_only_the_camp_source() -> None:
+    """The fund is on the round, but the lock holds no match: no zero-dollar line under the fund's name."""
+    request = _matched(posted="300", match="0", fund="riverbend_match")
+    column = development_column(_inputs(requests=(request,), match_funds=_match_fund(True)))
+    assert [(line.source_key, line.amount) for line in column.by_source] == [(CAMP_SOURCE, Decimal(300))]
+    assert _camp(column).incentive_awards == ZERO
+
+
+def test_a_match_under_a_dollar_still_goes_under_its_fund() -> None:
+    column = development_column(
+        _inputs(requests=(_matched(posted="300", match="0.50"),), match_funds=_match_fund(True))
+    )
+    assert SourceLine("riverbend_match", "camp_pool", Decimal("0.50"), 1) in column.by_source
+    assert SourceLine(CAMP_SOURCE, "camp_pool", Decimal("299.50"), 1) in column.by_source
+    assert _camp(column).incentive_awards == Decimal("0.50")
+
+
+def test_incentive_matches_add_up_across_requests() -> None:
+    emma = _matched()
+    liam = req(
+        "reqliam000000001",
+        rnd(1, ask="1000", posted="700", match="400", match_fund="riverbend_match"),
+        person=LIAM,
+        household=1000002,
+    )
+    column = development_column(_inputs(requests=(emma, liam), match_funds=_match_fund(True)))
+    assert _camp(column).incentive_awards == Decimal(900)
+
+
+def test_a_request_not_live_has_no_match_awarded() -> None:
+    assert _matched(standing="cancelled").match_awarded() == ZERO
+    assert _matched().match_awarded() == Decimal(500)

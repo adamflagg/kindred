@@ -51,6 +51,9 @@ export const REGISTRAR_ORDER: readonly TodayKey[] = [
   'duplicates',
   'cancel_reason',
   'late_outside_grant',
+  // The match: recorded after Round 1 posted (needs its own offer), and beside an outside grant for the same camper.
+  'late_match',
+  'ohc_both',
   'to_place',
 ]
 export const FINANCE_ORDER: readonly TodayKey[] = ['pending_approval', 'rules_sections', 'sources']
@@ -95,6 +98,8 @@ export const LINE_WORDS: Readonly<Record<TodayWordKey, string>> = {
   to_place: 'To place',
   grants: 'Grants needing attention',
   late_outside_grant: 'A grant that arrived after the award posted',
+  late_match: 'Late match needs an offer',
+  ohc_both: 'An outside grant and the match on one camper',
   pending_approval: 'Pending approval',
   rules_sections: 'Rules sections awaiting approval',
   would_change: 'Would change',
@@ -495,6 +500,7 @@ export function upkeepItems(lines: readonly ApiAidTodayLine[] | null | undefined
 /** Words for the reason codes Today's lines carry that the server sends without a label. */
 const REASON_WORDS: Readonly<Record<string, string>> = {
   needs_camper: 'needs a camper',
+  late_match: 'late match',
   not_posted: 'not yet in CM',
   posted_then_reversed: 'posted, then reversed',
   possible_match: 'possible match',

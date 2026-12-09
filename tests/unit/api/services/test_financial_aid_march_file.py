@@ -305,6 +305,7 @@ def _season(store: FakeDecisionsStore, priced_by_id: dict[str, Any]) -> SimpleNa
         shares=_shares(store),
         sessions={s.cm_id: s for s in store.sessions},
         in_campminder=frozenset,  # no ledger here: CampMinder holds money for no round (D162)
+        fund_names={},  # no match fund named here
     )
 
 
@@ -497,3 +498,116 @@ async def test_a_summer_camper_row_is_never_counted_as_a_nameless_family_camp_ro
     service = SimpleNamespace(season=season, with_unticked=_as_is)
     out = await MarchFileService(cast("FinancialAidDecisionsService", service), store).read(YEAR)
     assert (len(out.rows), out.no_child_requests) == (1, 0)
+
+
+# --- the camp's match is its own row, named by the fund (spec A v2, Task 7) -----------------------------------------
+
+FUND = "riverbend_match"
+FUND_NAMES = {FUND: "Riverbend Match"}
+
+
+def _with_match(round_view: Any, match: str, *, due: str = "0") -> Any:
+    return replace(round_view, match=Decimal(match), match_fund=FUND, late_match_due=Decimal(due))
+
+
+def test_the_march_file_lists_the_match_as_its_own_row() -> None:
+    """Round 1 of 800 holds a regular 300 and a match of 500: the regular row is unchanged (300) and the match is a row
+    of its own, named by the fund (read from data, never a key in code)."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    priced_by_id = {EMMA: priced(EMMA, 1000001, _with_match(view(1, "needs_offer", decided="800"), "500"))}
+    found = march_shares(store.requests, priced_by_id, _shares(store), fund_names=FUND_NAMES)
+    assert sorted((s.amount, s.fund_name) for s in found) == [(Decimal(300), None), (Decimal(500), "Riverbend Match")]
+    rows = march_rows(found, {1000011: ("Emma", "Johnson")})
+    assert [(r.total_award, r.fund_name) for r in rows] == [(300.0, None), (500.0, "Riverbend Match")]  # regular first
+    assert {r.primary_childhood_id for r in rows} == {1000001}
+
+
+def test_a_late_match_due_beside_a_posted_round_1_gets_its_own_row_alone() -> None:
+    """Round 1 posted at its regular part is never sent again (D73); the match recorded after it is owed its own row."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    posted = _with_match(view(1, "posted", locked="800"), "0", due="500")
+    found = march_shares(store.requests, {EMMA: priced(EMMA, 1000001, posted)}, _shares(store), fund_names=FUND_NAMES)
+    assert [(s.amount, s.fund_name) for s in found] == [(Decimal(500), "Riverbend Match")]
+
+
+def test_a_late_match_campminder_already_holds_is_never_sent() -> None:
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    posted = _with_match(view(1, "posted", locked="800"), "0", due="500")
+    held = march_shares(
+        store.requests,
+        {EMMA: priced(EMMA, 1000001, posted)},
+        _shares(store),
+        in_campminder={(EMMA, 1)},
+        fund_names=FUND_NAMES,
+    )
+    assert held == []
+
+
+def test_a_match_larger_than_eligibility_writes_the_match_row_and_no_zero_regular_row() -> None:
+    """A regular part of $0 writes no row (ruling E), but Round 1 is not a $0 offer: its match is the offer."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    zero_left_out: list[str] = []
+    found = march_shares(
+        store.requests,
+        {EMMA: priced(EMMA, 1000001, _with_match(view(1, "needs_offer", decided="500"), "500"))},
+        _shares(store),
+        zero_left_out=zero_left_out,
+        fund_names=FUND_NAMES,
+    )
+    assert [(s.amount, s.fund_name) for s in found] == [(Decimal(500), "Riverbend Match")]
+    assert zero_left_out == []
+
+
+def test_the_match_splits_across_payers_like_the_rest_of_round_1() -> None:
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    _split_emma(store)
+    found = march_shares(
+        store.requests,
+        {EMMA: priced(EMMA, 1000001, _with_match(view(1, "needs_offer", decided="1000"), "500"))},
+        _shares(store),
+        fund_names=FUND_NAMES,
+    )
+    match_rows = sorted((s.household_cm_id, s.amount) for s in found if s.fund_name)
+    regular_rows = sorted((s.household_cm_id, s.amount) for s in found if not s.fund_name)
+    assert match_rows == [(1000001, Decimal(300)), (1000004, Decimal(200))]  # 60 / 40 of 500
+    assert regular_rows == [(1000001, Decimal(300)), (1000004, Decimal(200))]  # 60 / 40 of 500
+
+
+@pytest.mark.asyncio
+async def test_the_read_names_the_match_row_by_the_funds_name_from_the_season() -> None:
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    store.camper_names = {1000011: ("Emma", "Johnson")}
+    priced_by_id = {EMMA: priced(EMMA, 1000001, _with_match(view(1, "needs_offer", decided="800"), "500"))}
+
+    async def season(year: int) -> SimpleNamespace:
+        return replace_ns(_season(store, priced_by_id), fund_names=FUND_NAMES)
+
+    service = SimpleNamespace(season=season, with_unticked=_as_is)
+    out = await MarchFileService(cast("FinancialAidDecisionsService", service), store).read(YEAR)
+    assert [(r.total_award, r.fund_name) for r in out.rows] == [(300.0, None), (500.0, "Riverbend Match")]
+
+
+def replace_ns(ns: SimpleNamespace, **fields: Any) -> SimpleNamespace:
+    return SimpleNamespace(**{**vars(ns), **fields})
+
+
+def test_a_late_match_on_a_request_no_longer_live_is_never_sent() -> None:
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    posted = _with_match(view(1, "posted", locked="800"), "0", due="500")
+    gone = replace(priced(EMMA, 1000001, posted), live=False)
+    assert march_shares(store.requests, {EMMA: gone}, _shares(store), fund_names=FUND_NAMES) == []
+
+
+def test_a_match_fund_with_no_name_leaves_the_name_blank_never_its_key() -> None:
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    posted = _with_match(view(1, "posted", locked="800"), "0", due="500")
+    found = march_shares(store.requests, {EMMA: priced(EMMA, 1000001, posted)}, _shares(store), fund_names={})
+    assert [(s.amount, s.fund_name) for s in found] == [(Decimal(500), "")]

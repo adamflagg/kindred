@@ -2,13 +2,19 @@
 
 A download-only read: it changes no state, and nothing marks a row posted (D52, D73). The file is SENT to
 CampMinder's staff in the registrar's 2025 layout (S3-7), so the server owns the row rule (D21) and the browser only
-writes the five columns.
+writes the columns (the five of the 2025 layout, and the match fund's name on the match rows).
 
 THE ROWS. Every request whose Round 1 needs an offer: decided and not ticked Posted (pricing's `needs_offer`; the
 Round 1 group of Requests > Needs an offer, §8.3). One row per payer share of it, at that share's whole-dollar part of
 Round 1's decided amount (split_award, the split the grid and the household page show); one payer is one row.
+The camp's match is its own row, named by its fund (`fund_name`, from data; blank when the fund has no name):
+  * regular row: Round 1's decided amount less the match (none when that is $0);
+  * match row: the match, split across the payers like the rest of Round 1;
+  * late match: a match recorded after Round 1 posted is owed a match row beside the posted Round 1, which itself is
+    never sent again.
 Never in the file:
-  * a posted Round 1, whatever its later rounds need: sending it again double-posts (D73's risk);
+  * a posted Round 1, whatever its later rounds need, except a live request's late match: sending Round 1 again
+    double-posts (D73's risk);
   * a held, pending or undecided Round 1: nothing is decided to send (D44);
   * a request that isn't live (withdrawn, duplicate, cancelled in Kindred or CampMinder): pricing gives it no Round 1
     to offer (Decision 14);
@@ -65,6 +71,7 @@ if TYPE_CHECKING:  # annotations only, as To place does: the service module is h
     from api.services.financial_aid_decisions_service import FinancialAidDecisionsService, Season
 
 logger = get_logger(__name__)
+ZERO = Decimal(0)
 
 
 @dataclass(frozen=True)
@@ -76,6 +83,8 @@ class MarchShare:
     household_cm_id: int  # the payer share's household: the file's Primary Childhood ID
     amount: Decimal  # the share's whole-dollar part of Round 1's decided amount
     applicant: bool  # the household that applied: its row comes first
+    # The camp's match is its own row, named by the match fund (its name, read from data); None on a regular row.
+    fund_name: str | None = None
 
 
 def round1_to_offer(priced: PricedRequest) -> Decimal | None:
@@ -86,6 +95,15 @@ def round1_to_offer(priced: PricedRequest) -> Decimal | None:
     return view.decided
 
 
+def priced_late_match_to_offer(priced: PricedRequest) -> tuple[Decimal, str] | None:
+    """A posted Round 1's match that was recorded after its lock and is still owed an offer: (its amount, its fund key).
+    A clawed-back Round 1 owes nothing."""
+    view = next((v for v in priced.rounds if v.round == 1), None)
+    if not priced.live or view is None or view.status != "posted" or view.clawed_back or view.late_match_due <= 0:
+        return None
+    return view.late_match_due, view.match_fund
+
+
 def march_shares(
     requests: Mapping[str, RequestRecord],
     priced: Mapping[str, PricedRequest],
@@ -93,31 +111,57 @@ def march_shares(
     left_out: list[str] | None = None,
     in_campminder: Collection[tuple[str, int]] = frozenset(),
     zero_left_out: list[str] | None = None,
+    fund_names: Mapping[str, str] | None = None,
 ) -> list[MarchShare]:
     """Every payer share of every Round 1 offer still to make, by request. A request whose shares don't split is left
     out; its id is appended to `left_out` when the caller passes one, so the read can count it. `in_campminder`: the
     (request, round)s CampMinder already holds money for (Season.in_campminder), whose Round 1 is never sent. A Round 1
-    decided at $0 is never sent either (ruling E); its id is appended to `zero_left_out` when the caller passes one."""
+    decided at $0 is never sent either (ruling E); its id is appended to `zero_left_out` when the caller passes one.
+
+    The camp's match is its own row, named by its fund (`fund_names`: fund key -> name, from data). A Round 1 that
+    needs its offer is sent as its regular part (decided less the match) plus the match, each split across the payers;
+    a regular part of $0 writes no row, and Round 1 is a $0 offer only when the match is $0 too. A match recorded after
+    Round 1 posted is owed its own row beside the posted Round 1, which is never sent again."""
+    names = fund_names or {}
     out: list[MarchShare] = []
     for request_id, request in sorted(requests.items()):
         item = priced.get(request_id)
-        decided = round1_to_offer(item) if item is not None else None
-        if decided is None or (request_id, 1) in in_campminder:
+        if item is None or (request_id, 1) in in_campminder:
             continue
-        if decided == 0:  # ruling E: no $0 row; the read counts it for the button
-            if zero_left_out is not None:
-                zero_left_out.append(request_id)
+        decided = round1_to_offer(item)
+        view = next((v for v in item.rounds if v.round == 1), None)
+        # C1, C2: what CampMinder already holds of the match (a converted lock, or a match line posted first) is never
+        # sent again; only the regular part and the rest of the match are.
+        already = view.match_posted + view.match_in_campminder if view is not None else ZERO
+        match = max(view.match - already, ZERO) if decided is not None and view is not None else ZERO
+        fund = view.match_fund if view is not None else ""
+        parts: list[tuple[Decimal, str | None]] = []
+        if decided is not None:
+            if decided == 0:  # ruling E: no $0 row; the read counts it for the button
+                if zero_left_out is not None:
+                    zero_left_out.append(request_id)
+                continue
+            if decided - already - match > 0:
+                parts.append((decided - already - match, None))
+        late = priced_late_match_to_offer(item)
+        if late is not None:
+            match, fund = late
+        if match > 0:
+            parts.append((match, names.get(fund, "")))
+        if not parts:
             continue
         applicant = request.household_cm_id
-        parts = split(decided, payers(request_id, applicant, shares.get(request_id, ())), applicant)
-        if not parts:  # incomplete shares hold the request, so this can't happen; never guess a row
+        payer_shares = payers(request_id, applicant, shares.get(request_id, ()))
+        built = [(split(amount, payer_shares, applicant), name) for amount, name in parts]
+        if any(not each for each, _ in built):  # incomplete shares hold the request, so this can't happen; never guess
             logger.warning("March file: request %s needs a Round 1 offer but its payer shares don't split", request_id)
             if left_out is not None:
                 left_out.append(request_id)
             continue
         out.extend(
-            MarchShare(request_id, request.person_cm_id, household, amount, household == applicant)
-            for household, amount in parts.items()
+            MarchShare(request_id, request.person_cm_id, household, amount, household == applicant, name)
+            for each, name in built
+            for household, amount in each.items()
         )
     return out
 
@@ -134,6 +178,7 @@ def march_rows(shares: Sequence[MarchShare], names: Mapping[int, tuple[str, str]
             total_award=money(share.amount),
             primary_childhood_id=share.household_cm_id,
             personal_id=share.person_cm_id if share.person_cm_id > 0 else None,
+            fund_name=share.fund_name,
         )
 
     built = [(share, row(share)) for share in shares]
@@ -143,6 +188,7 @@ def march_rows(shares: Sequence[MarchShare], names: Mapping[int, tuple[str, str]
             pair[1].camper_first.casefold(),
             pair[0].person_cm_id,
             pair[0].request_id,
+            pair[0].fund_name is not None,  # a request's regular row, then its match row
             not pair[0].applicant,
             pair[0].household_cm_id,
         )
@@ -215,7 +261,13 @@ class MarchFileService:
         left_out: list[str] = []
         zero_left_out: list[str] = []
         shares = march_shares(
-            season.requests, season.priced, season.shares, left_out, season.in_campminder(), zero_left_out
+            season.requests,
+            season.priced,
+            season.shares,
+            left_out,
+            season.in_campminder(),
+            zero_left_out,
+            season.fund_names,
         )
         shares, no_child = await self._name_family_camp_children(year, season, shares)
         people = sorted({share.person_cm_id for share in shares if share.person_cm_id > 0})

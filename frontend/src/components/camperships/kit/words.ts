@@ -14,6 +14,10 @@ export const ORIGIN_WORDS: Readonly<Record<RequestOrigin, string>> = {
   reg_ask: 'from registration',
   reg_ask_review: 'from registration · review',
 }
+/** A request the dashboard made only for a match CampMinder posted. Its chip says "match", never a fund's name. */
+export const MATCH_ORIGIN_WORD = 'match'
+/** Every origin a chip can show. */
+export type MarkOrigin = RequestOrigin | 'match'
 
 /**
  * Which aid form an answer came from (adult aid form design §10, mock K1 a): CampMinder's own aid form, or the Google

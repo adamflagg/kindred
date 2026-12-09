@@ -10,7 +10,7 @@ from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Literal
 
 import pytest
 
@@ -1668,6 +1668,45 @@ async def test_the_page_carries_the_seasons_reason_codes() -> None:
         "missing_catalog",
         "typed_household_total",
     ]
+
+
+@pytest.mark.asyncio
+async def test_the_page_names_the_seasons_match_funds_from_data() -> None:
+    """The match form offers the funds that are match funds this season: camp side, not by request. Name from data."""
+    from bunking.financial_aid.payer import Fund, FundTerms
+
+    def terms(key: str, side: Literal["camp", "outside"]) -> FundTerms:
+        return FundTerms(
+            fund_key=key,
+            year=2017,
+            side=side,
+            by_request=False,
+            program_families=frozenset(),
+            incentive=False,
+            pays_last=False,
+            aid_form_question="",
+            changed_at="2026-12-07 00:00:00.000Z",
+        )
+
+    class _MatchLedger(_Ledger):
+        async def fetch_payer_index(self) -> PayerIndex:
+            funds = {
+                "riverbend_match": Fund("riverbend_match", "Riverbend Match", False, ""),
+                "community_fund_a": Fund("community_fund_a", "Community Fund A", False, ""),
+            }
+            return PayerIndex(
+                {},
+                funds,
+                {
+                    ("riverbend_match", 2017): terms("riverbend_match", "camp"),
+                    ("community_fund_a", 2017): terms("community_fund_a", "outside"),
+                },
+            )
+
+    page = await _page_service(_family(), ledger=_MatchLedger()).read(YEAR, JOHNSON)
+    assert [(f.key, f.name) for f in page.match_funds] == [("riverbend_match", "Riverbend Match")]
+    plain = await _page_service(_family()).read(YEAR, JOHNSON)
+    assert plain.match_funds == []
 
 
 @pytest.mark.asyncio

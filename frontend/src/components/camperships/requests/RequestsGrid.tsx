@@ -21,6 +21,7 @@ import { matchedId, type CellValue } from '../kit/table'
 import { attentionFor } from './attention'
 import { camperLabel, camperTitle, householdLabelOf, sessionCell } from './cells'
 import { HouseholdLink, type HouseholdLinks } from './HouseholdLink'
+import { matchPartGridWords } from './matchWords'
 import {
   listOutside,
   outsideOfPosted,
@@ -278,6 +279,21 @@ function renderFor(
           <>
             <Money value={r3?.decided ?? null} />
             <OutsideTag cell={outsideOfRound(row, 3)} />
+          </>
+        )
+      }
+    case 'r1':
+      return (row) => {
+        const part = matchPartGridWords(roundOf(row, 1))
+        return (
+          <>
+            <Money value={asMoney(GRID_COLUMNS.r1.value(row, ctx))} />
+            <OutsideTag cell={outsideOfRound(row, 1)} />
+            {part !== null && (
+              <span className="text-muted-foreground block text-xs" title={part.title}>
+                {part.text}
+              </span>
+            )}
           </>
         )
       }

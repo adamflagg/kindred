@@ -352,6 +352,7 @@ export function RoundNextAction({
           disabled={posted.isPending}
           onClick={() => send(amount)}
         >
+          {/* #2996: the label is the confirmation, so it names what the tick locks, the whole decided amount. */}
           {`Mark Posted · locks ${formatMoney(amount)}`}
         </button>
         {error !== null && <span className={REFUSAL_NOTE}>{error}</span>}
@@ -401,4 +402,116 @@ export function RoundNextAction({
     return <span className={MUTED}>Pending finance approval</span>
   }
   return null
+}
+
+/**
+ * A late match's own line (a match recorded after Round 1 posted): "Mark Posted · locks $500" once it is entered in
+ * CampMinder, then "Undo Posted · match". CampMinder already holding it reads on the line and offers nothing: tonight's
+ * tick posts it. Round 1's own tick and Accepted stand either way.
+ */
+export function LateMatchAction({
+  request,
+  line,
+  year,
+  editing = false,
+  undo,
+}: {
+  request: ApiAidHouseholdRequest
+  line: RoundLine
+  year: number
+  /** This card has a money editor open: the tick waits for it. */
+  editing?: boolean | undefined
+  undo: UndoControl
+}) {
+  const posted = useAidTickPosted()
+  const [error, setError] = useState<string | null>(null)
+  const late = line.lateMatch
+  if (late === null || line.round !== 1) return null
+  const by = request.row.cancellation?.by ?? null
+  if (late.state === 'pending') return null
+  // The late match waits with its own reason where the server says a hand tick is no answer (money to place).
+  if (
+    late.state === 'needs_offer' &&
+    (request.row.unticked ?? []).some((u) => u.round === 1 && u.match === true && !u.mark_posted)
+  ) {
+    return null
+  }
+  if (late.state === 'posted') {
+    return (
+      <button type="button" className={HH_BUTTON} onClick={() => undo.set(true)}>
+        Undo Posted · match
+      </button>
+    )
+  }
+  if (by !== null) {
+    return (
+      <span className={MUTED}>
+        {by === 'kindred'
+          ? 'Cancelled in the dashboard: reopen it first'
+          : 'Cancelled in CampMinder'}
+      </span>
+    )
+  }
+  if (editing) return <span className={MUTED}>save or close the edit first</span>
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <button
+        type="button"
+        className={HH_BUTTON_PRIMARY}
+        disabled={posted.isPending}
+        onClick={() => {
+          setError(null)
+          posted.mutate(
+            {
+              year,
+              body: {
+                rows: [
+                  {
+                    request_id: request.row.request_id,
+                    round: 1,
+                    amount: late.amount,
+                    match: true,
+                  },
+                ],
+              },
+            },
+            { onError: (caught) => setError(messageOf(caught)) }
+          )
+        }}
+      >
+        {`Mark Posted · locks ${formatMoney(late.amount)}`}
+      </button>
+      {error !== null && <span className={REFUSAL_NOTE}>{error}</span>}
+    </div>
+  )
+}
+
+/** The reason a late match's Undo Posted needs: a full-width row under its line. */
+export function LateMatchUndoForm({
+  request,
+  year,
+  onDone,
+}: {
+  request: ApiAidHouseholdRequest
+  year: number
+  onDone: () => void
+}) {
+  const undo = useAidUndoPosted()
+  return (
+    <ReasonForm
+      head="Undoing Posted · match"
+      hint={<span className="block">For a box checked by mistake. Round 1 stays posted.</span>}
+      label="Why undo Posted"
+      submitLabel="Undo Posted"
+      onSubmit={(reason) =>
+        undo
+          .mutateAsync({
+            year,
+            body: { request_id: request.row.request_id, round: 1, reason, match: true },
+          })
+          .then(onDone)
+      }
+      onCancel={onDone}
+    />
+  )
 }

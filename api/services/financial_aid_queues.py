@@ -75,12 +75,35 @@ def offer_rounds(row: GridRowOut) -> list[RoundOut]:
     return [r for r in row.rounds if r.status == "needs_offer" and not r.cm_pending and r.round not in unticked]
 
 
+def row_late_match_to_offer(row: GridRowOut) -> RoundOut | None:
+    """The posted Round 1 whose recorded match is still owed its own offer (Needs an offer, spec A v2): the match came
+    after Round 1's lock and no tick holds it. Left out as every round CampMinder holds money for is: covered in full
+    and posted by tonight's tick (`late_match.cm_pending`, C1), or in Not reconciled (`unticked`). Never a clawed-back
+    round's, which owes nothing."""
+    unticked = {u.round for u in row.unticked or []}
+    for r in row.rounds:
+        late = r.late_match
+        if (
+            r.round == 1
+            and r.status == "posted"
+            and not r.clawed_back
+            and late is not None
+            and late.status == "needs_offer"
+            and not late.cm_pending
+            and r.round not in unticked
+        ):
+            return r
+    return None
+
+
 def _waiting_on_family(row: GridRowOut) -> bool:
     """§6.2: posted rounds not yet ticked Accepted, and a round CampMinder covers in full that tonight's tick posts
     (C1, `cm_pending`: it waits on the family at once). A clawed-back round waits on no one, nor does a request on
-    To reverse (cancelled, or withdrawn with its aid live): that one is To reverse's (Decision 10)."""
+    To reverse (cancelled, or withdrawn with its aid live): that one is To reverse's (Decision 10). Nor does a
+    match-only request: CampMinder posted the camp's match, nobody offered the family anything (Review Focus 3)."""
     return (
-        row.cancellation is None
+        not row.match_only
+        and row.cancellation is None
         and not row.to_reverse
         and any((r.status == "posted" or r.cm_pending) and not r.accepted and not r.clawed_back for r in row.rounds)
     )
@@ -90,7 +113,7 @@ def row_queues(row: GridRowOut) -> list[QueueOut]:
     """The views `row` belongs to, in the views' order (QUEUES)."""
     hold_codes = {issue.code for issue in row.holds}
     member: dict[QueueOut, bool] = {
-        "needs_offer": bool(offer_rounds(row)),
+        "needs_offer": bool(offer_rounds(row)) or row_late_match_to_offer(row) is not None,
         "holds": bool(row.holds),
         "pending_approval": any(r.status == "pending_approval" for r in row.rounds),
         "waiting_on_family": _waiting_on_family(row),
@@ -104,7 +127,14 @@ def row_queues(row: GridRowOut) -> list[QueueOut]:
         # D164: the row's to-do, which grid_row scopes to cancellations with no reason from 2027 (clean spec §5.6).
         "cancel_reason": any(todo.code == TODO_CANCEL_REASON for todo in row.todos or []),
     }
+    if row.match_only:
+        # Review Focus 3: a match-only request raises no nag. Only CampMinder's money disagreeing with it later (a
+        # reversed match line) needs a person: Not reconciled and To reverse.
+        member = {q: on and q in _MATCH_ONLY_QUEUES for q, on in member.items()}
     return [queue for queue in QUEUES if member[queue]]
+
+
+_MATCH_ONLY_QUEUES: Final[frozenset[QueueOut]] = frozenset({"not_reconciled", "to_reverse"})
 
 
 def row_stage(row: GridRowOut) -> RowStageOut | None:

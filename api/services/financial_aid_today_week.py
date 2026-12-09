@@ -96,7 +96,14 @@ def _live_grants(register: Iterable[RegisterRow]) -> list[RegisterRow]:
     return [r for r in register if r.counts and not r.is_reversed and r.recorded_at is not None]
 
 
-_UNDONE_BY: Final = {"post": "unpost", "accept": "unaccept"}
+# A tick -> the undos that take it back. As the fold reads it (rounds._latest_undo): an `unpost` of the round also
+# clears a late match posted on it.
+_UNDONE_BY: Final[dict[str, tuple[str, ...]]] = {
+    "post": ("unpost",),
+    "accept": ("unaccept",),
+    "match_post": ("match_unpost", "unpost"),
+}
+_UNDOS: Final = frozenset(undo for undos in _UNDONE_BY.values() for undo in undos)
 
 
 def _without_undone(events: Sequence[DecisionEvent]) -> list[DecisionEvent]:
@@ -106,10 +113,10 @@ def _without_undone(events: Sequence[DecisionEvent]) -> list[DecisionEvent]:
     undos_later: set[tuple[str, int, str]] = set()  # (request, round, undo kind) seen after the current event
     undone: set[str] = set()
     for event in sorted(events, key=lambda e: (e.created, e.id), reverse=True):  # one pass, newest first
-        undo = _UNDONE_BY.get(event.kind)
-        if undo and (event.request_id, event.round, undo) in undos_later:
+        undos = _UNDONE_BY.get(event.kind, ())
+        if any((event.request_id, event.round, undo) in undos_later for undo in undos):
             undone.add(event.id)
-        elif event.kind in _UNDONE_BY.values():
+        elif event.kind in _UNDOS:
             undos_later.add((event.request_id, event.round, event.kind))
     return [e for e in events if e.id not in undone]
 
@@ -138,9 +145,9 @@ def _registrar(
     def by_kind(*kinds: str) -> tuple[list[DecisionEvent], list[DecisionEvent]]:
         return windows.split((e for e in events if e.kind in kinds), lambda e: _day(e.created))
 
-    posted, posted_before = by_kind("post")
+    posted, posted_before = by_kind("post", "match_post")  # a late match's own tick is an offer posted (spec A v2)
     accepted, accepted_before = by_kind("accept")
-    cleared, cleared_before = by_kind("post", "approve", "refuse")
+    cleared, cleared_before = by_kind("post", "match_post", "approve", "refuse")
     grants, grants_before = windows.split(_live_grants(register), _recorded_day)
 
     def households(items: Sequence[DecisionEvent]) -> int:

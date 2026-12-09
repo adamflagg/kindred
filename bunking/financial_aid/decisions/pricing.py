@@ -9,7 +9,8 @@ locked at (D43). Each round that exists gets one state:
                     approved rules, no session): the amount is unknown (D44);
   pending_approval  a Round 3 amount above the registrar's limit awaiting finance (D79);
   refused           finance refused the Round 3 amount, and nothing else is on the round;
-  not_decided       a Round 3 ask with no amount keyed yet;
+  not_decided       a Round 3 ask with no amount keyed yet, or the Round 1 a request no longer live keeps
+                    only for its converted match lock (N10): Posted money, no offer owed;
   needs_offer       decided and not posted: money spoken for (D44);
   not_rebuilt       a past date's round whose state isn't rebuilt (as_of.py).
 
@@ -19,12 +20,17 @@ There is no "would change by" figure on it (owner 2026-10-05).
 Outside grants reach the calculator only as the grants register's bridge built them
 (`grant_inputs_by_request`). An incentive is never a GrantInput (D88: it stays an outside
 funder), and the rules no longer price incentives at all (culled, §9.9): it posts in CampMinder.
+
+The camp's match is part of Round 1 (Round 1 = the regular aid + the match). It is priced by the season's grant rule
+(Round 1's offset step), the minimum never on top. A match recorded after Round 1 posted is `late_match_due` until
+it is ticked Posted on its own. A match-only request (key "match:<session>") has no application to price: its
+Round 1 is the recorded match.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from typing import Any, Final, Literal
 
@@ -37,7 +43,7 @@ from bunking.financial_aid.calculator import (
     calculate,
 )
 from bunking.financial_aid.calculator.engine import NOT_RUNNING_MESSAGE, session_not_running
-from bunking.financial_aid.decisions.rounds import ROUNDS, RoundState
+from bunking.financial_aid.decisions.rounds import ROUNDS, RoundState, late_match_due
 from bunking.financial_aid.money import ZERO
 from bunking.financial_aid.rules.schema import AidRules, DecisionType
 
@@ -74,6 +80,16 @@ class RequestToPrice:
     grants: tuple[GrantInput, ...] = ()
     released_holds: frozenset[str] = frozenset()
     session_cm_id: int | None = None
+    # A match-only request carries the camp's match and nothing else: no calculator, no issues, no holds.
+    match_only: bool = False
+    # The pool of the session the request is on, under the rules. Only a match-only request reads it: it has no program
+    # of its own, so its money counts in its session's pool (as a camp fund's line on a camper with no request does).
+    session_pool: str | None = None
+    # N12: an outside One Happy Camper grant and the camp's match on this request. The match is priced; the grant's
+    # offset is already left out of `grants` (never both offset). Carried to PricedRequest.ohc_both for the flag.
+    ohc_both: bool = False
+    # N12: Round 1 was posted before the match was recorded, with the outside OHC grant taken off in that lock.
+    ohc_grant_in_lock: bool = False
 
 
 @dataclass(frozen=True)
@@ -104,6 +120,23 @@ class RoundView:
     # A full-cost-after-aid round (owner 10-06): its camp award counts toward the budget as usual and only `extra`,
     # the type's remainder, sits below the line, even though the type doesn't count toward the budget.
     extra_outside: bool = False
+    # Round 1's match, inside `decided` and `locked` (unposted: the calculator's; posted: the lock's plus a late match
+    # ticked Posted), the fund it came from, and a recorded match Round 1's lock did not hold and no tick has posted.
+    match: Decimal = ZERO
+    match_fund: str = ""
+    late_match_due: Decimal = ZERO
+    # The match recorded on Round 1, priced or not: a held Round 1 shows no match money (`match` is 0) yet carries it,
+    # so the ledger walk can tell CampMinder's match line for it from money nobody expects (N11).
+    match_recorded: Decimal = ZERO
+    # N10: the match lock a converted Round 1 holds (a form's request took over a match-only request's lock). Round 1 is
+    # not posted, but this money is CampMinder-posted and always counts: it is Posted wherever Posted is read, and the
+    # open regular part is the rest of `decided`.
+    match_posted: Decimal = ZERO
+    # The rest of an unposted Round 1's match CampMinder already holds (the match fund's live lines placed on the
+    # request beyond `match_posted`, at most the match): a match CampMinder posted before Round 1's offer (R-d, N11).
+    # Not Posted (no lock holds it), but never offered or sent again: only the regular part is. The live season read
+    # fills it from the ledger; 0 elsewhere.
+    match_in_campminder: Decimal = ZERO
 
 
 @dataclass(frozen=True)
@@ -121,6 +154,10 @@ class PricedRequest:
     result: CalcResult | None
     # The round the named decision's money belongs to: a posted lock's record, else the rules'.
     decision_round: int | None = None
+    # N12: an outside One Happy Camper grant and the camp's match on one request (the grant's offset left out).
+    ohc_both: bool = False
+    # N12: Round 1 was posted before the match was recorded, with the outside OHC grant taken off in that lock.
+    ohc_grant_in_lock: bool = False
 
     def view(self, n: int) -> RoundView | None:
         return next((view for view in self.rounds if view.round == n), None)
@@ -199,7 +236,14 @@ def request_inputs(item: RequestToPrice, rules: AidRules) -> RequestInputs:
         if not state.posted or state.locked_amount is None:
             return None
         extras = _locked_extras(state, decision_round)
-        return state.locked_amount - sum(extras, ZERO) if extras is not None else state.locked_amount
+        if extras is None:
+            regular = state.locked_amount
+        else:
+            extras_total = sum(extras, ZERO)  # pragma: no mutate  # an int 0 start sums to the same Decimal
+            regular = state.locked_amount - extras_total
+        if n != 1:
+            return regular
+        return regular - state.match_in_lock - state.late_match_locked  # the match is fed back apart (match_amount)
 
     frozen = next(
         (extras for n in ROUNDS if (extras := _locked_extras(states[n], decision_round)) is not None),
@@ -207,8 +251,14 @@ def request_inputs(item: RequestToPrice, rules: AidRules) -> RequestInputs:
     )
 
     r1, r2, r3 = states[1], states[2], states[3]
+    # The match Round 1 prices with: its lock's, else the recorded one. A recorded match its lock did not hold is late
+    # whether or not a match_post stands: Round 1 never re-prices for it.
+    late = r1.posted and r1.match_in_lock == 0 and r1.match is not None
     return item.request.model_copy(
         update={
+            "match_amount": r1.match_in_lock if r1.posted else (r1.match or ZERO),
+            "late_match": r1.match if late and r1.match is not None else ZERO,
+            "late_match_recorded_at": r1.match_recorded_at if late else None,
             "appeal_amount": r2.ask,
             "round2_decided": r2.ask is not None,
             "round3_amount": r3.award if r3.approval != "refused" else None,
@@ -232,6 +282,8 @@ def _worked_out(result: CalcResult, decision: DecisionType | None, n: int) -> De
     """Round n's amount in `result`: the round itself, plus the named decision's money when it
     belongs to this round (its top-up and any discretionary amount; spec §7.1)."""
     base = (result.r1, result.r2, result.r3)[n - 1]
+    if n == 1 and base is not None:
+        base += result.r1_match or ZERO  # Round 1 is the regular part plus the match, once
     extra = (result.top_up or ZERO) + result.discretionary if decision is not None and decision.round == n else None
     if base is None:
         return extra if n > 1 else None
@@ -251,6 +303,17 @@ def extra_locked(state: RoundState, decision: DecisionType | None) -> Decimal:
     return sum(extras, ZERO) if extras is not None else ZERO
 
 
+def held_match_lock(state: RoundState) -> bool:
+    """A converted Round 1's match lock (N10): CampMinder-posted money that stands like a posted lock, so a request no
+    longer live keeps the round that holds it, as it keeps a posted one (D54)."""
+    return state.round == 1 and not state.posted and state.match_in_lock > 0
+
+
+def owed_no_late_match(view: RoundView) -> RoundView:
+    """A request no longer live keeps its posted money but is owed no further offer: Round 1 owes no late match."""
+    return replace(view, late_match_due=ZERO) if view.round == 1 else view  # pragma: no mutate  # R2/R3 owe none
+
+
 def round_exists(state: RoundState) -> bool:
     if state.round == 1:
         return True
@@ -265,13 +328,13 @@ def price_request(item: RequestToPrice, rules: AidRules | None) -> PricedRequest
     states = _states(item.rounds)
     program_key = item.request.program_key if item.request is not None else None
     program = rules.programs.get(program_key) if rules is not None and program_key is not None else None
-    pool = program.budget_pool if program is not None else None
+    pool = program.budget_pool if program is not None else (item.session_pool if item.match_only else None)
     decision = _decision(states, rules)[1] if rules is not None else None
     decision_key = named_decision_key(item.rounds) if decision is not None else None
     issues: list[CalcIssue] = []
     inputs: RequestInputs | None = None
     result: CalcResult | None = None
-    if item.live:
+    if item.live and not item.match_only:
         issues.extend(item.issues)
         if rules is None:
             issues.append(_stop(NO_APPROVED_RULES, "This season's pricing rules are not approved yet"))
@@ -303,12 +366,14 @@ def price_request(item: RequestToPrice, rules: AidRules | None) -> PricedRequest
         i for i in issues if i.severity in _UNPRICEABLE or (i.severity == "hold" and i.code not in item.released_holds)
     )
     notes = tuple(i for i in issues if i.severity == "warn")
-    stopped = bool(holds) or result is None
+    stopped = bool(holds) or (result is None and not item.match_only)
     views = tuple(
         _view(n, states[n], item, decision, result, stopped=stopped, pool=pool, decision_key=decision_key)
         for n in ROUNDS
-        if round_exists(states[n]) and (states[n].posted or item.live)
+        if round_exists(states[n]) and (states[n].posted or item.live or held_match_lock(states[n]))
     )
+    if not item.live:  # a cancelled or withdrawn request keeps its posted money but is owed no further offer
+        views = tuple(owed_no_late_match(v) for v in views)
     return PricedRequest(
         request_id=item.request_id,
         household_cm_id=item.household_cm_id,
@@ -322,6 +387,8 @@ def price_request(item: RequestToPrice, rules: AidRules | None) -> PricedRequest
         inputs=inputs,
         result=result,
         decision_round=decision.round if decision is not None else None,
+        ohc_both=item.ohc_both,
+        ohc_grant_in_lock=item.ohc_grant_in_lock,
     )
 
 
@@ -348,6 +415,7 @@ def posted_view(
         decision_type = recorded if snapshot.get("decision_round") == n and isinstance(recorded, str) else None
     else:  # an older lock without the record: the rules' type, as its counts_toward_budget already falls back
         decision_type = decision_key if decision is not None and decision.round == n else None
+    posted_match = state.match_in_lock + state.late_match_locked
     return RoundView(
         round=n,
         status="posted",
@@ -361,7 +429,16 @@ def posted_view(
         extra=extra_locked(state, decision),
         decision_type=decision_type,
         extra_outside=bool(snapshot.get("extra_outside", _extra_outside(decision, n))),
+        match=posted_match,
+        match_fund=state.match_fund if posted_match or late_match_due(state) > 0 else "",  # a late match names its fund
+        late_match_due=late_match_due(state),
+        match_recorded=_recorded_match(state),
     )
+
+
+def _recorded_match(state: RoundState) -> Decimal:
+    """The match recorded on this round: Round 1's standing `match` event, else 0."""
+    return state.match if state.round == 1 and state.match is not None else ZERO
 
 
 def _view(
@@ -380,11 +457,22 @@ def _view(
     if state.posted:
         return posted_view(state, decision, ask, pool, decision_key=decision_key)
     decided = _worked_out(result, decision, n) if result is not None else None
+    if item.match_only and n == 1:
+        decided = state.match  # nothing to price: Round 1 is the recorded match
+    match = None  # pragma: no mutate  # any falsy start reads as ZERO below, and only Round 1 sets it
+    if n == 1:  # only Round 1 carries the match
+        priced_match = result.r1_match if result is not None else None
+        # A form's unposted Round 1 is priced with state.match as its match_amount (request_inputs): the same figure.
+        match = state.match if item.match_only else priced_match  # pragma: no mutate  # same as state.match
     pending = state.award if n == 3 and state.approval == "pending" else None
-    if stopped or pending is not None:
-        decided = None  # held: the amount is unknown (D44); pending: it is in `pending`
+    if stopped or pending is not None or not item.live:
+        decided = None  # held: the amount is unknown (D44); pending: it is in `pending`; no longer live: no offer owed
+    match = (match or ZERO) if decided is not None else ZERO
     status: RoundStatus
-    if stopped:
+    if not item.live:
+        # Kept only for its converted match lock (held_match_lock): Posted money, and no demand (nothing Held or asked).
+        status = "not_decided"
+    elif stopped:
         status = "held"
     elif pending is not None:
         status = "pending_approval"
@@ -409,6 +497,10 @@ def _view(
         extra=_extra_now(result, decision, n) if decided is not None else ZERO,
         decision_type=decision_key if decision is not None and decision.round == n else None,
         extra_outside=_extra_outside(decision, n),
+        match=match,
+        match_fund=state.match_fund if match else "",  # no fund name without money
+        match_recorded=_recorded_match(state),
+        match_posted=state.match_in_lock if n == 1 else ZERO,  # pragma: no mutate  # only Round 1 holds a match lock
     )
 
 
@@ -436,6 +528,8 @@ def lock_snapshot(priced: PricedRequest, n: int, rules_version: int) -> dict[str
         "pool": view.pool,
         "counts_toward_budget": view.counts_toward_budget,
         "extra_outside": view.extra_outside,
+        "match": str(view.match),
+        "match_fund": view.match_fund,
         "application": priced.application.model_dump(mode="json"),
         "inputs": priced.inputs.model_dump(mode="json") if priced.inputs is not None else None,
         "result": priced.result.model_dump(mode="json") if priced.result is not None else None,

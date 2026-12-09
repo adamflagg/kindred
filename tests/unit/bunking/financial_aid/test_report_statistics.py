@@ -529,3 +529,15 @@ def test_a_grant_larger_than_the_ask_never_pushes_percent_of_ask_with_grants_pas
     requests = [req("reqemma00000001", rnd(1, ask="1500"), grants="6000")]
     two = _tier(statistics(requests, RULES, table="camp", round_=1).rows, 2)
     assert (two.amount, two.grants, two.pct_of_ask_with_grants) == (Decimal(0), Decimal(6000), Decimal("80.0"))
+
+
+def test_statistics_awarded_counts_round_1s_match() -> None:
+    """N4: Round 1 includes the camp's match, so a tier's Posted amount and % of ask carry it (pins existing behaviour)."""
+    table = statistics(
+        [req("reqemma00000001", rnd(1, ask="600", posted="800", match="500", match_fund="riverbend_match"))],
+        RULES,
+        table="camp",
+        round_=1,
+    )
+    two = _tier(table.rows, 2)
+    assert (two.amount, two.awarded_count, two.pct_of_ask) == (Decimal(800), 1, Decimal("133.3"))

@@ -47,6 +47,7 @@ from api.schemas.financial_aid_household_page import (
     HouseholdRequestOut,
     HouseholdTotalsOut,
     IncomeOut,
+    MatchFundOut,
     ReceiptLabelOut,
     ReceiptOut,
     ShareLineOut,
@@ -1113,6 +1114,7 @@ class HouseholdPageService:
                 if season.rules is not None
                 else list(DEFAULT_REASON_CODES)
             ),
+            match_funds=[MatchFundOut(key=fund.key, name=fund.name) for fund in payers.match_funds(year)],
             season_done=done,
         )
 

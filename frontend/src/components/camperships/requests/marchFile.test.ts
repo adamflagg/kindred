@@ -55,22 +55,23 @@ const FILE: ApiAidMarchFile = {
 }
 
 describe('the March file', () => {
-  it('writes exactly the registrar’s five headers', () => {
+  it('writes the registrar’s five headers, then Fund', () => {
     expect([...MARCH_HEADERS]).toEqual([
       'Camper: (First)',
       'Camper: (Last)',
       'Total Award',
       'Primary Childhood ID',
       'Personal Id',
+      'Fund',
     ])
   })
 
   it('⚠ writes one row per payer share at its Round 1 amount, cents only where they exist, and no link line', () => {
     expect(marchFileRows(FILE)).toEqual([
-      ['Emma', 'Johnson', '1420', '1000001', '1000011'],
-      ['Liam', 'Garcia', '710.50', '1000002', '1000021'],
-      ['Liam', 'Garcia', '709.50', '1000012', '1000021'],
-      ['', '', '800', '1000003', ''],
+      ['Emma', 'Johnson', '1420', '1000001', '1000011', ''],
+      ['Liam', 'Garcia', '710.50', '1000002', '1000021', ''],
+      ['Liam', 'Garcia', '709.50', '1000012', '1000021', ''],
+      ['', '', '800', '1000003', '', ''],
     ])
     const csv = buildCsvContent([...MARCH_HEADERS], marchFileRows(FILE))
     expect(csv).not.toContain('Link')
@@ -125,5 +126,55 @@ describe('the March file', () => {
     expect(marchFileResultLine({ ...FILE, no_child_requests: 2 })).toBe(
       "⚠ 2 Family Camp requests have no child attending to name, so their rows have no name or Personal Id. Check them before you send the file. ✓ March File downloaded. 3 Round 1 offers of $0 aren't in the file; they stay in Needs an offer, for a letter and Mark Posted by hand."
     )
+  })
+})
+
+describe('the March file names the match row (Lead ruling: a sixth header, Fund)', () => {
+  it('marchFileRows names the match row by its fund, and leaves the regular row blank', () => {
+    const rows = marchFileRows({
+      year: 2027,
+      rows: [
+        {
+          request_id: 'reqemma00000001',
+          camper_first: 'Emma',
+          camper_last: 'Johnson',
+          total_award: 300,
+          primary_childhood_id: 1000001,
+          personal_id: 1000011,
+        },
+        {
+          request_id: 'reqemma00000001',
+          camper_first: 'Emma',
+          camper_last: 'Johnson',
+          total_award: 500,
+          primary_childhood_id: 1000001,
+          personal_id: 1000011,
+          fund_name: 'Riverbend Match',
+        },
+      ],
+    })
+    expect(rows).toEqual([
+      ['Emma', 'Johnson', '300', '1000001', '1000011', ''],
+      ['Emma', 'Johnson', '500', '1000001', '1000011', 'Riverbend Match'],
+    ])
+    expect(MARCH_HEADERS[5]).toBe('Fund')
+  })
+
+  it('writes "match" when a match row has no fund name to give', () => {
+    const rows = marchFileRows({
+      year: 2027,
+      rows: [
+        {
+          request_id: 'reqemma00000001',
+          camper_first: 'Emma',
+          camper_last: 'Johnson',
+          total_award: 500,
+          primary_childhood_id: 1000001,
+          personal_id: 1000011,
+          fund_name: '',
+        },
+      ],
+    })
+    expect(rows[0]?.[5]).toBe('match')
   })
 })

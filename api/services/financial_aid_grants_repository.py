@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import Any, Final
 
 from api.constants.collections import (
+    AID_DECISIONS,
     AID_GRANTS,
     AID_POSTINGS,
     AID_REQUESTS,
@@ -17,6 +18,7 @@ from api.services.aid_sync_inputs import aid_sync_inputs
 from api.services.financial_aid_repository import FinancialAidRepository
 from api.services.lodging_repository import STABLE_SORT
 from api.utils.pb_filters import pb_escape
+from bunking.financial_aid.decisions import DecisionEvent
 
 # The columns the register reads off a posting (grants service _line, place). The read spans every line of the season
 # (who pays is read at read time), so it asks for these only.
@@ -75,6 +77,20 @@ class GrantsRepository(FinancialAidRepository):
                 "sort": STABLE_SORT,
             },
         )
+
+    async def fetch_match_events(self, year: int) -> list[DecisionEvent]:
+        """Every `match` event of the season, oldest first: the camp's recorded matches, standing or removed, which
+        the register read folds to say whose One Happy Camper item a match answers (N6). Inside a season build, shared
+        like the request refs."""
+        from api.services.financial_aid_decisions_repository import decision_event  # noqa: PLC0415 - imports this one
+
+        async def read() -> list[Any]:
+            return await self._page(
+                AID_DECISIONS, {"filter": f"year = {int(year)} && event = 'match'", "sort": "created,id"}
+            )
+
+        rows = await shared_read((AID_DECISIONS, "match", int(year), id(self.pb)), read) if in_build() else await read()
+        return [decision_event(row) for row in rows]
 
     async def fetch_grant_answers(self, year: int) -> list[Any]:
         """FA mirror rows whose One Happy Camper or synagogue-grant answer may say yes (D56), in PocketBase-id order.

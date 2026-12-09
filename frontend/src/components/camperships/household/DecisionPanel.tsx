@@ -61,6 +61,8 @@ export function DecisionPanel({
   checklist,
   nextAction,
   lineDetail,
+  lateMatchAction,
+  lateMatchDetail,
 }: {
   lines: readonly RoundLine[]
   /** The rounds not reached yet, drawn muted so every live card has three rows (O2). */
@@ -70,6 +72,10 @@ export function DecisionPanel({
   nextAction?: ((line: RoundLine) => ReactNode) | undefined
   /** A full-width row under a round's line (the opened Approve… / Refuse… form); nothing draws no row. */
   lineDetail?: ((line: RoundLine) => ReactNode) | undefined
+  /** The late match line's button (Mark Posted, Undo Posted), in the line's last cell. */
+  lateMatchAction?: ((line: RoundLine) => ReactNode) | undefined
+  /** A full-width row under the late match line (its Undo form). */
+  lateMatchDetail?: ((line: RoundLine) => ReactNode) | undefined
 }) {
   return (
     <table aria-label="Decision panel" className="w-full border-collapse text-[13px]">
@@ -102,6 +108,16 @@ export function DecisionPanel({
                 ) : (
                   <>
                     <Money value={line.amount} />
+                    {line.matchPart !== null && (
+                      <span className="text-muted-foreground block text-[11px] leading-[1.2]">
+                        {line.matchPart}
+                      </span>
+                    )}
+                    {line.matchInCampminderWords !== null && (
+                      <span className="text-muted-foreground block text-[11px] leading-[1.2]">
+                        {line.matchInCampminderWords}
+                      </span>
+                    )}
                     {line.amount !== null && (
                       <span className="text-muted-foreground block text-[11px] leading-[1.2]">
                         {line.clawedBack ? 'reversed' : BASIS_WORDS[line.basis]}
@@ -151,6 +167,28 @@ export function DecisionPanel({
                   {lineDetail(line)}
                 </td>
               </tr>
+            )}
+            {line.lateMatch !== null && (
+              <>
+                <tr
+                  className={
+                    line.lateMatch.state === 'needs_offer' ? HH_PANEL_ACTIONABLE : undefined
+                  }
+                >
+                  <td colSpan={3} className={`${HH_PANEL_TD} pl-4`}>
+                    {line.lateMatch.words}
+                  </td>
+                  <td className={HH_PANEL_TD} />
+                  <td className={HH_PANEL_TD}>{lateMatchAction?.(line)}</td>
+                </tr>
+                {lateMatchDetail?.(line) != null && (
+                  <tr>
+                    <td colSpan={5} className="px-2 py-1.5">
+                      {lateMatchDetail(line)}
+                    </td>
+                  </tr>
+                )}
+              </>
             )}
             {line.cmPendingMessage !== null && (
               // The server's overnight-sync sentence, as the grid's detail line shows it.

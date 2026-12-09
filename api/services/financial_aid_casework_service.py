@@ -98,6 +98,7 @@ from api.services.financial_aid_intake_plan import (
 )
 from api.services.financial_aid_intake_service import billed_for, rules_check_for, season_lock
 from api.services.financial_aid_intake_types import (
+    ADDITION_SOURCE_MATCH,
     ADDITION_SOURCE_REGISTRATION_ASK,
     ADDITION_SOURCE_STAFF,
     ANSWERS_SOURCE_GOOGLE_FORM,
@@ -129,6 +130,7 @@ from api.services.financial_aid_intake_types import (
     request_origin,
 )
 from api.services.financial_aid_ledger_service import family_household_set
+from api.services.financial_aid_match_intake import MATCH_ONLY_REASON, SOURCE_CAMPMINDER, MatchOnly
 from api.services.financial_aid_payer_shares import (
     PayerShareError,
     ShareSpec,
@@ -145,6 +147,9 @@ from bunking.financial_aid.change_diff import values_equal
 from bunking.financial_aid.change_log import AidOperationResult, AidWrite, new_record_id
 from bunking.financial_aid.decisions.rounds import ADDED_AT_CAMPMINDER, DecisionEvent, fold_rounds
 from bunking.financial_aid.rules.schema import AidRules
+from bunking.logging_config import get_logger
+
+logger = get_logger(__name__)
 
 
 class CaseworkNotFoundError(LookupError):
@@ -517,13 +522,23 @@ class _PlannedAddition:
 
 
 def _campminder_post(
-    year: int, request_id: str, amount: Decimal, lines: Sequence[CampLine], addition_id: str, actor: str, reason: str
+    year: int,
+    request_id: str,
+    amount: Decimal,
+    lines: Sequence[CampLine],
+    addition_id: str,
+    actor: str,
+    reason: str,
+    *,
+    match_fund: str = "",
 ) -> AidWrite:
     """Round 1's Posted row at CampMinder's money (owner Q5-A), through the decisions service's own row writer. A
     posted round's decided amount IS its locked amount (pricing.posted_view), so this one row is the Round 1 decision
-    and its posted mark. Dated the posting's day: the latest of the lines, camp time (today when none has a date)."""
+    and its posted mark. Dated the posting's day: the latest of the lines, camp time (today when none has a date).
+    `match_fund`: a match-only request's Round 1 (R-e), which is the match alone: the lock holds it as its match."""
     days = [line.post_date.astimezone(CAMP_TZ).date() for line in lines if line.post_date is not None]
     posted_on = max(days) if days else datetime.now(UTC).astimezone(CAMP_TZ).date()
+    match = {"match": str(amount), "match_fund": match_fund} if match_fund else {}
     return replace(
         decision_write(
             year,
@@ -542,11 +557,37 @@ def _campminder_post(
                 "inputs": None,
                 "campminder": str(amount),
                 "added": {"addition": addition_id, "transactions": sorted(line.transaction_cm_id for line in lines)},
+                **match,
             },
             note=f"Recorded at CampMinder's posted {_cents(amount)} when the request was added",
         ),
         reason=reason,
     )
+
+
+def _match_only_round1(
+    year: int, request_id: str, match: MatchOnly, addition_id: str, actor: str, reason: str
+) -> list[AidWrite]:
+    """A match-only request's Round 1 (R-e): the match recorded (source campminder), and Posted at CampMinder's money
+    with the lock holding it as the match. It locks no rules section: nothing priced it."""
+    recorded = replace(
+        decision_write(
+            year,
+            request_id,
+            1,
+            "match",
+            actor,
+            record_id=new_record_id(),
+            amount=float(match.amount),
+            snapshot={"fund": match.fund_key, "source": SOURCE_CAMPMINDER},
+            note="CampMinder posted the camp's match before a request existed",
+        ),
+        reason=reason,
+    )
+    post = _campminder_post(
+        year, request_id, match.amount, match.lines, addition_id, actor, reason, match_fund=match.fund_key
+    )
+    return [recorded, post]
 
 
 class FinancialAidCaseworkService:
@@ -1150,11 +1191,18 @@ class FinancialAidCaseworkService:
         )
 
     async def _plan_addition(
-        self, ctx: _AdditionContext, item: AdditionItem, operation_reason: str, actor: str
+        self,
+        ctx: _AdditionContext,
+        item: AdditionItem,
+        operation_reason: str,
+        actor: str,
+        *,
+        match: MatchOnly | None = None,
     ) -> _PlannedAddition:
         """Check one addition and plan its writes: the addition, its request (created, or a retired addition's
         withdrawn request revived on the same key), the application when the household has none, and the default
-        payer share. Raises the casework errors; writes nothing."""
+        payer share. Raises the casework errors; writes nothing. `match` (R-e): a match-only request, its addition's
+        source the match's, its Round 1 the match recorded and Posted at CampMinder's money."""
         year, hh, person, sid = ctx.year, item.household_cm_id, item.person_cm_id, item.session_cm_id
         reason = item.reason.strip() or operation_reason.strip()
         if not reason:
@@ -1203,7 +1251,7 @@ class FinancialAidCaseworkService:
             program_key=program,
             session_cm_id=sid,
             ask=round(float(item.ask), 2),
-            source=ADDITION_SOURCE_STAFF,
+            source=ADDITION_SOURCE_MATCH if match is not None else ADDITION_SOURCE_STAFF,
             reason=reason,
             actor=actor,
         )
@@ -1299,6 +1347,8 @@ class FinancialAidCaseworkService:
             amount, lines, family_key = campminder
             writes.append(_campminder_post(year, request_id, amount, lines, addition.id, actor, reason))
             ctx.recorded.add(family_key)
+        if match is not None:
+            writes.extend(_match_only_round1(year, request_id, match, addition.id, actor, reason))
         ctx.claimed.add(slot)
         return _PlannedAddition(addition, request_id, writes)
 
@@ -1354,6 +1404,37 @@ class FinancialAidCaseworkService:
                 f"CampMinder shows {_cents(amount)} on no request for {whose} and session, not {_cents(given)}"
             )
         return amount, found, key
+
+    async def add_match_only_requests(self, year: int, items: Sequence[MatchOnly], actor: str) -> list[AidWrite]:
+        """R-e (spec A v2): the writes that make a match-only request for each camper CampMinder posted a match for and
+        who has no request on its session: Add a Request…'s own planner, the addition's source the match's and its ask
+        the match, with its Round 1 recorded and Posted at CampMinder's money. Nothing is committed: the ledger's job
+        commits these with its own writes. An item the planner refuses (no enrolled registration, a request already
+        holding the slot) is left out, so its line waits on D170; the rest still plan."""
+        writes: list[AidWrite] = []
+        async with season_lock(year):
+            ctx = await self._addition_context(year)
+            for match in items:
+                item = AdditionItem(
+                    match.household_cm_id,
+                    match.person_cm_id,
+                    match.session_cm_id,
+                    float(match.amount),
+                    MATCH_ONLY_REASON,
+                )
+                try:
+                    planned = await self._plan_addition(ctx, item, MATCH_ONLY_REASON, actor, match=match)
+                except (CaseworkValidationError, CaseworkNotFoundError, DuplicateRequestError) as exc:
+                    logger.info(
+                        "Match-only request not made: household=%s person=%s session=%s: %s",
+                        match.household_cm_id,
+                        match.person_cm_id,
+                        match.session_cm_id,
+                        exc,
+                    )
+                    continue
+                writes.extend(planned.writes)
+        return writes
 
     async def add_request(
         self,

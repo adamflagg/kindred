@@ -95,3 +95,22 @@ def test_there_is_no_include_route() -> None:
     _stub()
     status = _client().post(f"/api/financial-aid/requests/{REQ}/include", json={"included": False, "note": "x"})
     assert status.status_code in (404, 405)
+
+
+def test_record_match_needs_casework() -> None:
+    """The match write sits beside the cost override: casework, the caller as actor, the same error mapping."""
+    from api.schemas.financial_aid_decisions import MatchIn
+
+    service = _stub()
+    service.record_match = AsyncMock(return_value=WRITE)
+    url = f"/api/financial-aid/requests/{REQ}/match"
+    body = {"fund_key": "riverbend_match", "amount": "500", "note": "The camp's match was approved"}
+    for persona in sorted(PERSONAS):
+        expected = 200 if Permission.FINANCIAL_AID_CASEWORK in PERSONAS[persona] else 403
+        assert _client(persona).post(url, json=body).status_code == expected, persona
+    _client().post(url, json=body)
+    email = persona_user(PERSONA_REGISTRAR).email
+    assert service.record_match.call_args.args == (REQ, MatchIn.model_validate(body), email)
+    for error, status in [(DecisionNotFoundError("no such request"), 404), (DecisionRefusedError("no"), 422)]:
+        service.record_match = AsyncMock(side_effect=error)
+        assert _client().post(url, json=body).status_code == status

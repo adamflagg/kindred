@@ -201,3 +201,30 @@ def test_a_not_rebuilt_round_1_ask_adds_nothing_to_round_1_unmet() -> None:
     budget = season_budget([past], RULES, outside_grants={})
     camp = next(p for p in budget.pools if p.pool == "camp_pool")
     assert camp.demand.round1_unmet == Decimal(0)
+
+
+def test_a_past_read_keeps_the_named_decision_on_a_lock_that_predates_decision_round() -> None:
+    """An older lock (no decision_round in its snapshot) takes its decision type and budget treatment from the rules
+    as the read passes them, so the decision must reach the view."""
+    rules = with_lever(RULES, "awards.decision_types.discretionary.counts_toward_budget", False)
+    rules = with_lever(rules, "awards.decision_types.discretionary.round", 1)
+    older = RoundState(
+        round=1,
+        posted=True,
+        locked_amount=Decimal(3000),
+        locked_at=T0,
+        snapshot={"pool": "camp_pool"},
+        discretionary=Decimal(250),
+        discretionary_type="discretionary",
+    )
+    priced = price_as_of("req-emma", 1000001, {1: older}, rules, live=True, r1_ask=None)
+    r1 = priced.view(1)
+    assert r1 is not None
+    assert (r1.decision_type, r1.counts_toward_budget) == ("discretionary", False)
+
+
+def test_a_round_view_is_for_a_live_request_unless_told_otherwise() -> None:
+    from bunking.financial_aid.decisions.as_of import _view
+
+    assert _view(2, RoundState(round=2, ask=Decimal(400)), None, None, None).status == "not_rebuilt"
+    assert _view(2, RoundState(round=2, ask=Decimal(400)), None, None, None, live=False).status == "not_decided"

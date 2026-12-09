@@ -76,7 +76,7 @@ import { useAidKeyAsk, useAidTickPosted } from '../../hooks/camperships/useAidWr
 import { usePermissions } from '../../hooks/usePermissions'
 import { useYear } from '../../hooks/useCurrentYear'
 import { hasStatus } from '../../services/camperships/aidApi'
-import type { ApiAidGridRow, ApiAidWriteOut } from '../../types/api-types'
+import type { ApiAidGridRow, ApiAidPostedIn, ApiAidWriteOut } from '../../types/api-types'
 
 /**
  * `/aid/requests` (§6.1, §6.2): the spine. One read, every view filtered from it in memory (D21,
@@ -236,10 +236,12 @@ export default function AidRequestsPage() {
   // The hand Posted tick (#2996): the existing Posted write, one round at its decided amount.
   const { mutateAsync: tickPosted } = useAidTickPosted()
   const markPosted = useCallback(
-    (r: ApiAidGridRow, round: number, amount: number) => {
+    (r: ApiAidGridRow, round: number, amount: number, match?: boolean) => {
       if (round !== 1 && round !== 2 && round !== 3)
         return Promise.reject(new Error('No such round'))
-      return tickPosted({ year, body: { rows: [{ request_id: r.request_id, round, amount }] } })
+      // A late match's own tick (its reason's `match`): the match, Round 1 only.
+      const row: ApiAidPostedIn['rows'][number] = { request_id: r.request_id, round, amount }
+      return tickPosted({ year, body: { rows: [match === true ? { ...row, match: true } : row] } })
     },
     [tickPosted, year]
   )

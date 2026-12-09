@@ -417,3 +417,27 @@ async def test_pricing_as_if_nothing_is_posted_leaves_the_snapshot_as_it_was() -
     await price_document(frozen, intake_rules(), approved(), as_if_unposted=True)
     regular = await price_document(frozen, intake_rules(), approved())
     assert _rounds(regular.season.priced)[EMMA] == [(1, "posted", Decimal(1400))]
+
+
+@pytest.mark.asyncio
+async def test_a_season_with_a_match_freezes_and_replays() -> None:
+    """A recorded match names its fund, so the season reads the fund names; that read is frozen with the rest."""
+    from bunking.financial_aid.payer import Fund, PayerIndex
+
+    store = _store()
+    store.payer_index = PayerIndex({}, {"riverbend_match": Fund("riverbend_match", "Riverbend Match", False, "")}, {})
+    store.events.append(
+        DecisionEvent(
+            id="ev0000000000009",
+            request_id=EMMA,
+            round=1,
+            kind="match",
+            created=T0,
+            amount=Decimal(500),
+            snapshot={"fund": "riverbend_match", "source": "staff"},
+        )
+    )
+    live = await FinancialAidDecisionsService(store, FakeRules(approved()), _register()).season(YEAR)
+    assert live.fund_names == {"riverbend_match": "Riverbend Match"}
+    priced = await price_document(await _frozen(store), approved().document, approved())
+    assert priced.season.fund_names == {"riverbend_match": "Riverbend Match"}

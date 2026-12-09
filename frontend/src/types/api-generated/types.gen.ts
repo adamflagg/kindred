@@ -1645,7 +1645,7 @@ export type BecameOut = {
   /**
    * Origin
    */
-  origin: 'form' | 'added' | 'registration_ask'
+  origin: 'form' | 'added' | 'registration_ask' | 'match'
   /**
    * Ask
    */
@@ -7609,6 +7609,18 @@ export type GridRowOut = {
    * Closed
    */
   closed?: boolean
+  /**
+   * Match Only
+   */
+  match_only?: boolean
+  /**
+   * Ohc Both
+   */
+  ohc_both?: boolean
+  /**
+   * Ohc Grant In Lock
+   */
+  ohc_grant_in_lock?: boolean
 }
 
 /**
@@ -7779,6 +7791,7 @@ export type HistoryCountsInOut = {
     | 'not_received'
     | 'pays_after_camp_aid'
     | 'not_priced'
+    | 'match_priced'
   /**
    * Round
    */
@@ -8880,6 +8893,10 @@ export type HouseholdPageResponse = {
    * Override Reasons
    */
   override_reasons?: Array<string>
+  /**
+   * Match Funds
+   */
+  match_funds?: Array<MatchFundOut>
   /**
    * Season Done
    */
@@ -10057,6 +10074,35 @@ export type LastSeasonOut = {
 }
 
 /**
+ * LateMatchOut
+ *
+ * A match recorded after Round 1 was posted: `needs_offer` until staff tick it Posted on its own, then `posted`
+ * (with the day). `amount` is the match still owed a tick, or the one ticked.
+ */
+export type LateMatchOut = {
+  /**
+   * Amount
+   */
+  amount: number
+  /**
+   * Status
+   */
+  status: 'needs_offer' | 'posted'
+  /**
+   * Posted On
+   */
+  posted_on?: string | null
+  /**
+   * Fund Name
+   */
+  fund_name: string
+  /**
+   * Cm Pending
+   */
+  cm_pending?: boolean
+}
+
+/**
  * LeaveLineIn
  */
 export type LeaveLineIn = {
@@ -10230,6 +10276,18 @@ export type LedgerTicksOut = {
    * Skipped
    */
   skipped?: string
+  /**
+   * Matches Recorded
+   */
+  matches_recorded?: number
+  /**
+   * Match Requests Created
+   */
+  match_requests_created?: number
+  /**
+   * Match Writes Failed
+   */
+  match_writes_failed?: number
 }
 
 /**
@@ -10754,6 +10812,47 @@ export type MarchFileRowOut = {
    * Personal Id
    */
   personal_id: number | null
+  /**
+   * Fund Name
+   */
+  fund_name?: string | null
+}
+
+/**
+ * MatchFundOut
+ *
+ * A fund staff can record the camp's match against this season: its key and the name staff read.
+ */
+export type MatchFundOut = {
+  /**
+   * Key
+   */
+  key: string
+  /**
+   * Name
+   */
+  name: string
+}
+
+/**
+ * MatchIn
+ *
+ * Record the camp's match on a request's Round 1: the match fund's key, the amount (0 removes it) and a note
+ * (required, main spec §14.4). The fund is data: a camp-side fund that is not by request this season.
+ */
+export type MatchIn = {
+  /**
+   * Fund Key
+   */
+  fund_key: string
+  /**
+   * Amount
+   */
+  amount: number | string
+  /**
+   * Note
+   */
+  note: string
 }
 
 /**
@@ -13611,6 +13710,10 @@ export type PostedRow = {
    * Amount
    */
   amount: number | string
+  /**
+   * Match
+   */
+  match?: boolean
 }
 
 /**
@@ -15490,7 +15593,7 @@ export type RequestAdditionOut = {
   /**
    * Origin
    */
-  origin: 'form' | 'added' | 'registration_ask'
+  origin: 'form' | 'added' | 'registration_ask' | 'match'
   /**
    * Added By
    */
@@ -15621,7 +15724,7 @@ export type RequestOut = {
   /**
    * Origin
    */
-  origin?: 'form' | 'added' | 'registration_ask'
+  origin?: 'form' | 'added' | 'registration_ask' | 'match'
   /**
    * Form Source
    */
@@ -15751,6 +15854,7 @@ export type RequestShareOut = {
     | 'not_received'
     | 'pays_after_camp_aid'
     | 'not_priced'
+    | 'match_priced'
     | null
   /**
    * Round
@@ -17255,6 +17359,31 @@ export type RoundOut = {
    * Cm Pending Message
    */
   cm_pending_message?: string | null
+  /**
+   * Match
+   */
+  match?: number | null
+  /**
+   * Match Fund Name
+   */
+  match_fund_name?: string | null
+  /**
+   * Match Recorded
+   */
+  match_recorded?: number | null
+  /**
+   * Match Recorded Fund Name
+   */
+  match_recorded_fund_name?: string | null
+  late_match?: LateMatchOut | null
+  /**
+   * Match Posted
+   */
+  match_posted?: number
+  /**
+   * Match In Campminder
+   */
+  match_in_campminder?: number
 }
 
 /**
@@ -20241,6 +20370,8 @@ export type TodayLineOut = {
     | 'to_place'
     | 'grants'
     | 'late_outside_grant'
+    | 'late_match'
+    | 'ohc_both'
     | 'pending_approval'
     | 'rules_sections'
     | 'would_change'
@@ -21049,6 +21180,10 @@ export type UnpostIn = {
    * Reason
    */
   reason: string
+  /**
+   * Match
+   */
+  match?: boolean
 }
 
 /**
@@ -21120,6 +21255,10 @@ export type UntickedMoneyOut = {
    * Label
    */
   label: string
+  /**
+   * Match
+   */
+  match?: boolean
 }
 
 /**
@@ -22640,6 +22779,10 @@ export type HouseholdPageResponseWritable = {
    * Override Reasons
    */
   override_reasons?: Array<string>
+  /**
+   * Match Funds
+   */
+  match_funds?: Array<MatchFundOut>
   /**
    * Season Done
    */
@@ -29318,6 +29461,38 @@ export type SetCostOverrideApiFinancialAidRequestsRequestIdCostOverridePostRespo
 
 export type SetCostOverrideApiFinancialAidRequestsRequestIdCostOverridePostResponse =
   SetCostOverrideApiFinancialAidRequestsRequestIdCostOverridePostResponses[keyof SetCostOverrideApiFinancialAidRequestsRequestIdCostOverridePostResponses]
+
+export type RecordMatchApiFinancialAidRequestsRequestIdMatchPostData = {
+  body: MatchIn
+  path: {
+    /**
+     * Request Id
+     */
+    request_id: string
+  }
+  query?: never
+  url: '/api/financial-aid/requests/{request_id}/match'
+}
+
+export type RecordMatchApiFinancialAidRequestsRequestIdMatchPostErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type RecordMatchApiFinancialAidRequestsRequestIdMatchPostError =
+  RecordMatchApiFinancialAidRequestsRequestIdMatchPostErrors[keyof RecordMatchApiFinancialAidRequestsRequestIdMatchPostErrors]
+
+export type RecordMatchApiFinancialAidRequestsRequestIdMatchPostResponses = {
+  /**
+   * Successful Response
+   */
+  200: DecisionWriteOut
+}
+
+export type RecordMatchApiFinancialAidRequestsRequestIdMatchPostResponse =
+  RecordMatchApiFinancialAidRequestsRequestIdMatchPostResponses[keyof RecordMatchApiFinancialAidRequestsRequestIdMatchPostResponses]
 
 export type FreezeScenarioSeasonApiFinancialAidScenariosYearSnapshotPostData = {
   body?: never

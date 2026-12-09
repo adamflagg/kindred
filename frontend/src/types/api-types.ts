@@ -100,8 +100,10 @@ import type {
   LastSeasonOut,
   LeaveLineIn,
   LeftToTickOut,
+  LateMatchOut,
   LeverEffectOut,
   MarchFileOut,
+  MatchIn,
   MarchFileRowOut,
   LoadIn,
   MakeRulesDraftIn,
@@ -312,6 +314,8 @@ export type ApiVersion = ApiVersionResponse
 export type ApiAidGrid = RequestsGridResponse
 export type ApiAidGridRow = GridRowOut
 export type ApiAidRound = RoundOut
+/** A match recorded after Round 1 posted: its own line, owed its own tick. Mirrors Python `LateMatchOut`. */
+export type ApiAidLateMatch = LateMatchOut
 /** A row's Stage, the server's (#2996; one source with the household page). */
 export type ApiAidRowStage = RowStageOut
 /** A round CampMinder holds money for with no Posted tick, and why (#2996, D162). */
@@ -338,6 +342,8 @@ export type ApiAidHoldReleaseIn = HoldReleaseIn
 export type ApiAidManualHoldIn = ManualHoldIn
 /** A cost set by staff, or cleared with a null amount (D22). */
 export type ApiAidCostOverrideIn = CostOverrideIn
+/** The camp's match on a request's Round 1, or its removal with a 0 amount. Mirrors Python `MatchIn`. */
+export type ApiAidMatchIn = MatchIn
 export type ApiAidCancellationIn = CancellationIn
 /** What a decisions write did. Mirrors Python `DecisionWriteOut`. */
 export type ApiAidWriteOut = DecisionWriteOut

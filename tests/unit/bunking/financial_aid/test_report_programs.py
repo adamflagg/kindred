@@ -212,3 +212,11 @@ def test_one_row_sessions_groups_scit_by_type_within_a_pool_first_in_the_session
     assert one_row_sessions(season, pools) == {CIT: CIT, SIT: CIT}
     assert one_row_sessions(season[:2], pools) == {}
     assert one_row_sessions(season, {SESSION_2: "camp_pool", CIT: "camp_pool"}) == {}
+
+
+def test_programs_awarded_counts_round_1s_match() -> None:
+    """N4: Round 1 includes the camp's match, so Awarded follows Round 1 (regular 300 + match 500) and a request can
+    pass 100% of its ask. No code change here: this pins that the match is read through Round 1's posted money."""
+    request = req("reqemma00000001", rnd(1, ask="600", posted="800", match="500", match_fund="riverbend_match"))
+    one = programs([request], SESSIONS).pools[0].sessions[0].round1
+    assert (one.awarded, one.awarded_count, one.pct_awarded) == (Decimal(800), 1, Decimal("133.3"))

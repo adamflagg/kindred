@@ -85,6 +85,20 @@ def grants_since_round1(request: RequestInputs, rules: AidRules) -> Decimal:
     )
 
 
+def late_match_since_round1(request: RequestInputs, rules: AidRules) -> Decimal:
+    """The match recorded after Round 1's decision and not after the appeal's (or while it is still open), in a
+    program grants offset: it counts in the appeal exactly like a grant from grants_since_round1. Round 1 never
+    re-prices for it, so unlike a late grant no late_grant_policy keeps it out."""
+    recorded_at = request.late_match_recorded_at
+    if (
+        request.program_key not in rules.grants.offset_programs
+        or not _after(recorded_at, request.r1_decided_at)
+        or _after(recorded_at, request.r2_decided_at)
+    ):
+        return ZERO
+    return request.late_match
+
+
 GrantRound = Literal["not_offset_program", "not_received", "round_1", "after_round_1", "after_appeal"]
 
 
@@ -145,7 +159,11 @@ def grants_known_at_offer(request: RequestInputs, *, appeal_paid: bool) -> Decim
 
 
 def _recorded_after(grant: GrantInput, decided_at: datetime | None) -> bool:
-    return decided_at is not None and grant.recorded_at is not None and grant.recorded_at > decided_at
+    return _after(grant.recorded_at, decided_at)
+
+
+def _after(recorded_at: datetime | None, decided_at: datetime | None) -> bool:
+    return decided_at is not None and recorded_at is not None and recorded_at > decided_at
 
 
 def incentive_adjustments(request: RequestInputs, rules: AidRules) -> tuple[Decimal, Decimal, list[CalcIssue]]:

@@ -241,12 +241,15 @@ def counted_part(view: RoundView, amount: Decimal) -> tuple[Decimal, Decimal]:
 def _round_money(view: RoundView) -> tuple[Decimal, Decimal] | None:
     """The round's money as _tally_round counts it, and its posted part; None for money it counts nowhere."""
     if view.status == "posted":
-        return None if view.clawed_back else (view.locked or ZERO, view.locked or ZERO)
+        # A match recorded after Round 1's lock is owed its own offer: committed money, not yet Posted.
+        return None if view.clawed_back else ((view.locked or ZERO) + view.late_match_due, view.locked or ZERO)
+    held = ZERO if view.clawed_back else view.match_posted  # a converted Round 1's match lock (N10), until clawed back
     if view.status == "needs_offer":
-        return view.decided or ZERO, ZERO
+        return view.decided or ZERO, held  # the match lock is its Posted part
     if view.status == "pending_approval":
         return view.pending or ZERO, ZERO
-    return None
+    # Held, not decided, not rebuilt, or a request no longer live: a converted match lock is still Posted money.
+    return (held, held) if held > 0 else None
 
 
 def outside_part(view: RoundView) -> Decimal:
@@ -353,6 +356,14 @@ def _tally_round(
     def add(measure: str, amount: Decimal) -> None:
         tallies[(pool, view.round, measure)].add(request, amount)
 
+    match_in = ZERO
+    if view.status != "posted" and view.match_posted > 0 and not view.clawed_back:
+        # N10: a converted Round 1 holds its match lock as CampMinder-posted money, which always counts as Posted; the
+        # round's regular part is what still needs an offer. The match is camp money, wholly inside on an extra_outside round.
+        match_in, match_out = (view.match_posted, ZERO) if view.extra_outside else counted_part(view, view.match_posted)
+        add("posted", match_in)
+        if match_out:
+            add("outside_budget_posted", match_out)
     if view.status == "posted":
         if view.clawed_back:
             return  # D54: its money came back to Remaining when CampMinder's reversal posted
@@ -370,9 +381,22 @@ def _tally_round(
         if outside:
             add("outside_budget", outside)
             add("outside_budget_posted", outside)
+        if view.late_match_due > 0:
+            # The late match is Needs an offer money in Round 1's pool, listed as one row (as any round CampMinder
+            # holds money for keeps its money and leaves the count: `listed`). It follows the round's budget treatment.
+            # On a full-cost-after-aid round the type's `extra` is capped once, against the locked part: the match is
+            # camp money, wholly inside.
+            late_in, late_out = (
+                (view.late_match_due, ZERO) if view.extra_outside else counted_part(view, view.late_match_due)
+            )
+            add("needs_offer", late_in)
+            if listed:
+                add(_LISTED, ZERO)
+            if late_out:
+                add("outside_budget", late_out)
     elif view.status == "needs_offer":
         inside, outside = counted_part(view, view.decided or ZERO)
-        add("needs_offer", inside)
+        add("needs_offer", max(inside - match_in, ZERO))  # the converted match lock is Posted, not offered again
         if listed:
             add(_LISTED, ZERO)
         if outside:

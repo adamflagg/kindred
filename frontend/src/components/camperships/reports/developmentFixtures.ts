@@ -279,3 +279,29 @@ export const DEVELOPMENT_NO_GROUP_REASONS: ApiAidDevelopment = {
     },
   ],
 }
+
+/**
+ * A camp fund's line (a match): the camp's own money under its funder's incentive label. Its source is paid by the
+ * camp and keyed by its description, unlike the camp's own awards, whose key is "".
+ */
+export const DEVELOPMENT_CAMP_FUND: ApiAidDevelopment = {
+  ...DEVELOPMENT_GRANTORS,
+  // The server's order: camp, outside, then incentive (a part of the total across both).
+  rows: [
+    ...DEVELOPMENT_GRANTORS.rows.filter((r) => r.key !== 'incentive_awards'),
+    ...DEVELOPMENT_GRANTORS.rows.filter((r) => r.key === 'incentive_awards'),
+  ],
+  sources: [
+    ...DEVELOPMENT_GRANTORS.sources,
+    {
+      source_key: 'fictional match',
+      name: 'Fictional Match',
+      who_paid: 'the camp',
+      incentive: true,
+      group: 'pool_a',
+      group_label: 'Pool A',
+      amount: 600,
+      awards: 2,
+    },
+  ],
+}

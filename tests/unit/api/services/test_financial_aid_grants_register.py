@@ -1231,3 +1231,16 @@ def test_a_line_posted_on_the_commitments_camp_day_fulfils_it() -> None:
     rows = build_register(_inputs(lines=(line,), commitments=(_commitment(committed_on=date(2031, 12, 31)),)))
     assert [r.kind for r in rows] == ["ledger"]
     assert rows[0].fulfils_commitment_id == "com000000000001"
+
+
+def test_a_recorded_match_answers_the_expected_item() -> None:
+    """N6: a camper whose request holds a recorded match no longer reads as One Happy Camper expected; the rest of the
+    household and the synagogue item stay."""
+    answers = [FormAnswer(EMMA, HOUSEHOLD, True, True), FormAnswer(LIAM, HOUSEHOLD, True, False)]
+    got = expected_grants(answers, [], QUESTIONS, matched={(HOUSEHOLD, EMMA)})
+    assert got == [
+        ExpectedGrant(HOUSEHOLD, "one_happy_camper", (LIAM,)),
+        ExpectedGrant(HOUSEHOLD, "synagogue", (EMMA,)),
+    ]
+    only = expected_grants([FormAnswer(EMMA, HOUSEHOLD, True, False)], [], QUESTIONS, matched=[(HOUSEHOLD, EMMA)])
+    assert only == []

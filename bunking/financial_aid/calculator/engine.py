@@ -28,7 +28,12 @@ from decimal import Decimal
 from typing import Any, Final
 
 from bunking.financial_aid.calculator.cost import CostResolution, resolve_cost
-from bunking.financial_aid.calculator.grants import grants_offset, grants_since_round1, incentive_adjustments
+from bunking.financial_aid.calculator.grants import (
+    grants_offset,
+    grants_since_round1,
+    incentive_adjustments,
+    late_match_since_round1,
+)
 from bunking.financial_aid.calculator.income import describe_missing, household_income, nothing_reported
 from bunking.financial_aid.calculator.inputs import ApplicationInputs, RequestInputs
 from bunking.financial_aid.calculator.quality import run_quality_checks
@@ -67,9 +72,15 @@ class _Work:
     grants_offset: Decimal | None = None
     # Grants Round 1 left out as late that count in the appeal and after it (owner ruling S5).
     grants_since_round1: Decimal = ZERO
+    # A match recorded after Round 1, counted in the appeal exactly like grants_since_round1 (never in Round 1).
+    late_match: Decimal = ZERO
+    # The part of Round 1's match that OFFSETS like an outside grant: all of it in a program grants offset, else 0.
+    # The minimum counts the whole match in every program (it is never paid on top of the match).
+    match_offset: Decimal = ZERO
     r1_potential: Decimal | None = None
     r1: Decimal | None = None
     r1_bound: str | None = None
+    r1_match: Decimal | None = None
     r2_cap: Decimal | None = None
     r2: Decimal | None = None
     r2_bound: str | None = None
@@ -119,6 +130,7 @@ class _Work:
             r1_potential=self.r1_potential,
             r1=self.r1,
             r1_bound=self.r1_bound,
+            r1_match=self.r1_match,
             r2_cap=self.r2_cap,
             r2=self.r2,
             r2_bound=self.r2_bound,
@@ -130,6 +142,17 @@ class _Work:
             trace=list(self.trace),
             issues=list(self.issues),
         )
+
+
+# True: the minimum is never paid on top of the camp's match (a $108 minimum with a $500 match gives $500).
+# False: the minimum is paid on top, like an outside grant under minimum_after_grants ($608).
+# Pending the aid director's answer: flip this one line (and the pinned tests in test_round1.py).
+MINIMUM_COUNTS_THE_MATCH: Final = True
+
+
+def _minimum_less_match(minimum: Decimal, match: Decimal) -> Decimal:
+    """The minimum term after the match, per MINIMUM_COUNTS_THE_MATCH. The one place that decides it."""
+    return minimum - match if MINIMUM_COUNTS_THE_MATCH else minimum
 
 
 NOT_RUNNING_MESSAGE: Final = (
@@ -231,6 +254,8 @@ def calculate(application: ApplicationInputs, request: RequestInputs, rules: Aid
     work.trace.append(grant_step)
     work.grants_offset = grants
     work.grants_since_round1 = grants_since_round1(request, rules)
+    work.late_match = late_match_since_round1(request, rules)
+    work.match_offset = request.match_amount if request.program_key in rules.grants.offset_programs else ZERO
 
     ceiling = rules.tiers.income_ceiling
     above_ceiling = ceiling is not None and adjusted_income > ceiling
@@ -241,7 +266,7 @@ def calculate(application: ApplicationInputs, request: RequestInputs, rules: Aid
     _round3(work, request, rules, decision, above_ceiling=above_ceiling)
     _lock(work, 3, request.r3_locked)
     _total_cap(work, rules, request)
-    _top_up(work, decision, above_ceiling=above_ceiling)
+    _top_up(work, request, decision, above_ceiling=above_ceiling)
     _discretionary(work, request, decision, above_ceiling=above_ceiling)
     _freeze_locked_extras(work, request)
     _total(work)
@@ -319,11 +344,13 @@ def _round1(
     above_ceiling: bool,
 ) -> None:
     awards = rules.awards
+    match = request.match_amount
     if above_ceiling:
         work.r1_potential, work.r1, work.r1_bound = ZERO, ZERO, "income_ceiling"
         work.step(
             "r1", "Round 1 award", ZERO, bound="income_ceiling", note="Adjusted income is above the income ceiling"
         )
+        _record_match(work, match)  # the ceiling withholds regular aid only: the family still gets the match
         return
     table = round1_table(rules, program)
     if decision is not None and decision.kind == "full_cost":
@@ -366,43 +393,34 @@ def _round1(
             work.r1_bound = "cost_unknown"
             return
         work.issue("cost_unknown", "warn", f"{_capitalised(cost.missing or '')}; the minimum award was used", "r1")
-        potential, bound = awards.minimum, "minimum"
+        unmatched, bound = awards.minimum, "minimum"
         minimum = awards.minimum
+        potential = max(_minimum_less_match(minimum, match), ZERO)  # see MINIMUM_COUNTS_THE_MATCH
     else:
-        base = pct_of(pct, work.cost)
-        if rules.grants.offset_mode == "dollar":
-            before_minimum = base - grants
-        else:
-            before_minimum = pct_of(pct, max(work.cost - grants, ZERO))
-        fully_covered = grants > 0 and grants >= work.cost
-        minimum = awards.minimum
-        if fully_covered and not rules.grants.minimum_when_fully_covered:
-            potential = max(before_minimum, ZERO)
-        elif rules.grants.minimum_after_grants:
-            if rules.grants.minimum_capped_at_share:
-                # D140: never more than the family still owes after counted grants.
-                minimum = min(minimum, max(work.cost - grants, ZERO))
-            potential = max(before_minimum, minimum)
-        else:
-            potential = max(before_minimum, awards.minimum - grants, ZERO)
+        # `unmatched` is the potential without the match: what the "match" bound is measured against.
+        before_minimum, unmatched, minimum = _potential(rules, pct, work.cost, grants, ZERO, ZERO)
+        potential = _potential(rules, pct, work.cost, grants, work.match_offset, match)[1]
         bound = source
-        if potential > before_minimum:
-            bound = "grants_cover" if potential == ZERO else "minimum"
+        if unmatched > before_minimum:
+            bound = "grants_cover" if unmatched == ZERO else "minimum"
     work.r1_potential = potential
+    potential_inputs: dict[str, TraceValue] = {
+        "pct": pct,
+        "cost": work.cost,
+        "grants": grants,
+        "minimum": minimum,
+        "minimum_uncapped": awards.minimum,
+    }
+    if match:
+        potential_inputs["match"] = match
     work.step(
         "r1_potential",
         "Round 1 potential",
         potential,
-        inputs={
-            "pct": pct,
-            "cost": work.cost,
-            "grants": grants,
-            "minimum": minimum,
-            "minimum_uncapped": awards.minimum,
-        },
-        bound=bound,
+        inputs=potential_inputs,
+        bound="match" if potential < unmatched else bound,
     )
-    raw = potential
+    raw, unmatched_raw = potential, unmatched
     if awards.ask_cap:
         if request.ask is None:
             work.issue(
@@ -413,15 +431,57 @@ def _round1(
             )
             work.r1_bound = "ask_missing"
             return
-        if request.ask < potential:
-            raw, bound = request.ask, "ask"
+        # The ask caps the regular part only (N1/N2): Round 1 is the regular part plus the match.
+        raw = min(potential, request.ask)
+        if request.ask < unmatched:
+            unmatched_raw, bound = request.ask, "ask"
     r1 = round_dollars(raw)
+    if r1 < round_dollars(unmatched_raw):
+        bound = "match"  # the match took the place of regular aid Round 1 would otherwise pay
     note = None
     if reduce_award > 0:
         r1 = max(r1 - reduce_award, ZERO)
         note = f"Reduced by an incentive of {reduce_award}"
     work.r1, work.r1_bound = r1, bound
     work.step("r1", "Round 1 award", r1, inputs={"ask": request.ask, "potential": potential}, bound=bound, note=note)
+    _record_match(work, match)
+
+
+def _potential(
+    rules: AidRules, pct: Decimal, cost: Decimal, grants: Decimal, offset: Decimal, match: Decimal
+) -> tuple[Decimal, Decimal, Decimal]:
+    """Round 1's potential before the ask, for a known cost: (before the minimum, the potential, the minimum).
+
+    The camp's match (N1/N2) is priced like an outside grant: `offset` (the match in a program grants offset, else 0)
+    offsets beside `grants` under the season's offset_mode. Unlike a grant, while MINIMUM_COUNTS_THE_MATCH is
+    True the minimum counts the whole `match` in every program: every minimum term is lowered by it (through
+    `_minimum_less_match`), floored at 0, so the minimum is never paid on top of it.
+    "Fully covered" reads outside grants only, and the minimum returned is the one before the match (the trace shows
+    the match beside it). A match of 0 is the rule without one."""
+    settings = rules.grants
+    if settings.offset_mode == "dollar":
+        before_minimum = pct_of(pct, cost) - grants - offset
+    else:
+        before_minimum = pct_of(pct, max(cost - grants - offset, ZERO))
+    fully_covered = grants > 0 and grants >= cost
+    minimum = rules.awards.minimum
+    if fully_covered and not settings.minimum_when_fully_covered:
+        potential = max(before_minimum, ZERO)
+    elif settings.minimum_after_grants:
+        if settings.minimum_capped_at_share:
+            # D140: never more than the family still owes after counted grants.
+            minimum = min(minimum, max(cost - grants, ZERO))
+        potential = max(before_minimum, _minimum_less_match(minimum, match), ZERO)
+    else:
+        potential = max(before_minimum, _minimum_less_match(minimum - grants, match), ZERO)
+    return before_minimum, potential, minimum
+
+
+def _record_match(work: _Work, match: Decimal) -> None:
+    """Round 1 computed, so its match is known: the match beside the regular part (0 when there is none)."""
+    work.r1_match = match
+    if match:
+        work.step("r1_match", "Match", match)
 
 
 def _round2(
@@ -482,11 +542,13 @@ def _round2(
     if row is None:
         return
     total_pct = row.total_pct
-    cap = pct_of(total_pct, work.cost) - work.r1
+    cap = pct_of(total_pct, work.cost) - work.r1  # the regular Round 1: the match is a grant here (N3)
+    # A late match counts in the appeal exactly as a late grant does (D-LATEGRANT).
+    late = work.grants_since_round1 + work.late_match
     if rules.round2.cap_subtracts_grants:
         # A late grant comes off the award once, after the cap, when late_grants_lower_appeal is on (below).
         late_after_cap = rules.round2.late_grants_lower_appeal
-        cap -= (work.grants_offset or ZERO) + (ZERO if late_after_cap else work.grants_since_round1)
+        cap -= (work.grants_offset or ZERO) + work.match_offset + (ZERO if late_after_cap else late)
     cap_bound = "cap"
     if rules.round2.cap_by_original_ask:
         if request.ask is None:
@@ -501,19 +563,16 @@ def _round2(
         if request.ask - work.r1 < cap:
             cap, cap_bound = request.ask - work.r1, "original_ask"
     work.r2_cap = cap
-    work.step(
-        "r2_cap",
-        "Round 2 cap",
-        cap,
-        inputs={
-            "total_pct": total_pct,
-            "cost": work.cost,
-            "r1": work.r1,
-            "grants_subtracted": rules.round2.cap_subtracts_grants,
-            "grants_since_round1": work.grants_since_round1,
-        },
-        bound=cap_bound,
-    )
+    cap_inputs: dict[str, TraceValue] = {
+        "total_pct": total_pct,
+        "cost": work.cost,
+        "r1": work.r1,
+        "grants_subtracted": rules.round2.cap_subtracts_grants,
+        "grants_since_round1": work.grants_since_round1,
+    }
+    if work.late_match:
+        cap_inputs["late_match"] = work.late_match
+    work.step("r2_cap", "Round 2 cap", cap, inputs=cap_inputs, bound=cap_bound)
     raw, bound = (appeal, "appeal") if appeal <= cap else (cap, cap_bound)
     r2 = round_dollars(raw)
     if r2 < 0:
@@ -522,9 +581,11 @@ def _round2(
         )
         r2 = ZERO
     inputs: dict[str, Any] = {"appeal": appeal, "cap": cap}
-    if rules.round2.late_grants_lower_appeal and work.grants_since_round1 > ZERO and r2 > ZERO:
-        inputs["late_grants"], inputs["before_late_grants"] = work.grants_since_round1, r2
-        r2, bound = round_dollars(max(r2 - work.grants_since_round1, ZERO)), "late_grants"
+    if rules.round2.late_grants_lower_appeal and late > ZERO and r2 > ZERO:
+        inputs["late_grants"], inputs["before_late_grants"] = late, r2
+        if work.late_match:
+            inputs["late_match"] = work.late_match  # the part of late_grants that is the camp's match
+        r2, bound = round_dollars(max(r2 - late, ZERO)), "late_grants"
     work.r2, work.r2_bound = r2, bound
     work.step("r2", "Round 2 award", r2, inputs=inputs, bound=bound)
 
@@ -613,7 +674,8 @@ def _total_cap(work: _Work, rules: AidRules, request: RequestInputs) -> None:
         return
     if work.r1 is None:
         return  # Round 1 already said why; there is nothing to cap against
-    grants = (work.grants_offset or ZERO) + work.grants_since_round1
+    # The match counts as a grant here (N3): the one known at Round 1 beside grants_offset, a late one beside late grants.
+    grants = (work.grants_offset or ZERO) + work.grants_since_round1 + work.match_offset + work.late_match
     limit = pct_of(cap.pct_of_cost, work.cost) - (grants if cap.include_grants else ZERO)
     r2_before, r3_before = work.r2, work.r3
     room = max(limit - work.r1, ZERO)
@@ -639,7 +701,7 @@ def _total_cap(work: _Work, rules: AidRules, request: RequestInputs) -> None:
     )
 
 
-def _top_up(work: _Work, decision: DecisionType | None, *, above_ceiling: bool) -> None:
+def _top_up(work: _Work, request: RequestInputs, decision: DecisionType | None, *, above_ceiling: bool) -> None:
     if decision is None or decision.kind == "discretionary":
         work.top_up = ZERO  # evaluated: this request has no named top-up
         return
@@ -666,7 +728,10 @@ def _top_up(work: _Work, decision: DecisionType | None, *, above_ceiling: bool) 
         if work.r1 is None:
             return  # Round 1 already said why; the top-up is measured against it
         camp_award = work.r1 + (work.r2 or ZERO) + (work.r3 or ZERO)
-        grants = work.grants_offset or ZERO  # the request's counted outside grants; full_cost nets out the same figure
+        # The request's counted outside grants (full_cost nets out the same figure), and the camp's match, Round 1's
+        # and a late one: money the family already has, so a full-cost type plus a match never passes the cost.
+        # Deliberately UNGATED (every program, the raw late match whenever recorded): never pass cost.
+        grants = (work.grants_offset or ZERO) + request.match_amount + request.late_match
         if decision.kind == "full_cost_after_aid":
             # Owner 10-06 (a): what the camp award and the request's outside grants leave of the cost; never below $0;
             # no extra amount (the schema refuses one). Disagreement 4.
@@ -731,16 +796,16 @@ def _total(work: _Work) -> None:
     # needs_input ever produces a total, only r1/r2/r3 taken individually do.
     if work.r1 is None or work.top_up is None or status_of(work.issues) in ("error", "needs_input"):
         return
-    work.total = work.r1 + (work.r2 or ZERO) + (work.r3 or ZERO) + work.top_up + work.discretionary
-    work.step(
-        "total",
-        "Total award",
-        work.total,
-        inputs={
-            "r1": work.r1,
-            "r2": work.r2,
-            "r3": work.r3,
-            "top_up": work.top_up,
-            "discretionary": work.discretionary,
-        },
-    )
+    # Round 1's match is in the total; a late match is not (pricing carries it beside the award, as late_match_due).
+    match = work.r1_match or ZERO
+    work.total = work.r1 + match + (work.r2 or ZERO) + (work.r3 or ZERO) + work.top_up + work.discretionary
+    inputs: dict[str, TraceValue] = {
+        "r1": work.r1,
+        "r2": work.r2,
+        "r3": work.r3,
+        "top_up": work.top_up,
+        "discretionary": work.discretionary,
+    }
+    if match:
+        inputs["r1_match"] = match
+    work.step("total", "Total award", work.total, inputs=inputs)

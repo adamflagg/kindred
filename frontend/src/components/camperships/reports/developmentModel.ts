@@ -34,6 +34,8 @@ import {
 const BUDGET_KEY = 'budget'
 const OUTSIDE_KEY = 'outside_awards'
 const ANOTHER_FUNDER = 'another funder'
+const THE_CAMP = 'the camp'
+const CAMP_KEY = 'camp_awards'
 
 export const SECTION_WORDS: Readonly<Record<ApiAidDevelopmentRow['section'], string>> = {
   money: 'Money',
@@ -43,7 +45,7 @@ export const SECTION_WORDS: Readonly<Record<ApiAidDevelopmentRow['section'], str
 
 /** The muted words after each section's name, on the same line (the final mock's section rows). */
 export const SECTION_DESCRIPTIONS: Readonly<Record<ApiAidDevelopmentRow['section'], string>> = {
-  money: "all money: the camp's awards and every outside grant",
+  money: "all money: the camp's awards, a camp fund's lines and every outside grant",
   counts:
     'campers who attended and got money from any source, once per program; Weekend counts families',
   appeals: "the camp's own requests",
@@ -201,13 +203,13 @@ const TOTAL_AWARDS_PARTS: ReadonlySet<string> = new Set([
 ])
 
 /**
- * The mock's hierarchy: a sub-line sits under its parent (1), an incentive award under a camp's (2). The
+ * The mock's hierarchy: a sub-line sits under its parent (1); incentive is its own part of the total, since it counts a camp fund's money as well as outside grants, so it is no child of either (the grantor and camp fund lines sit at 2). The
  * gender and cancel-reason lines sit flush (final mock): indented, they'd read as children of the line above.
  */
 export const SUB_LINES: Readonly<Record<string, 1 | 2>> = {
   camp_awards: 1,
   outside_awards: 1,
-  incentive_awards: 2,
+  incentive_awards: 1,
   shared_households: 1,
   shared_campers: 1,
   appeals_in_full: 1,
@@ -347,7 +349,14 @@ export function developmentTable(
         ref: noteFor(every),
         cells: cells(every.label, every),
       })
-      if (first.key === OUTSIDE_KEY) drafted.push(...grantorRows(dev, indent, options.fundersHref))
+      if (first.key === CAMP_KEY) {
+        drafted.push(...sourceRows(dev, indent, options.fundersHref, isCampFund))
+      }
+      if (first.key === OUTSIDE_KEY) {
+        drafted.push(
+          ...sourceRows(dev, indent, options.fundersHref, (s) => s.who_paid === ANOTHER_FUNDER)
+        )
+      }
       if (BROKEN_OUT.has(first.key)) {
         const groups: ReportRow[] = []
         line.forEach((row, offset) => {
@@ -462,6 +471,14 @@ export interface FunderFacts {
   readonly noFunder: boolean
 }
 
+/**
+ * A camp fund's line (a match): paid by the camp but keyed by a fund's description, where the camp's own by-request
+ * aid has no key. It is the camp's money and has no outside funder to find.
+ */
+export function isCampFund(source: ApiAidDevelopment['sources'][number]): boolean {
+  return source.who_paid === THE_CAMP && source.source_key !== ''
+}
+
 function noGroupReason(source: ApiAidDevelopment['sources'][number]): NoGroupReason {
   if (source.needs_group === true) return 'needs a group'
   return source.several_groups === true ? 'several groups' : 'no group'
@@ -478,7 +495,7 @@ export function funderFacts(source: ApiAidDevelopment['sources'][number]): Funde
         }
       : null,
     noGroup: inGroup ? null : noGroupReason(source),
-    noFunder: !source.source_key.startsWith('funder:'),
+    noFunder: !isCampFund(source) && !source.source_key.startsWith('funder:'),
   }
 }
 
@@ -494,44 +511,43 @@ function factsWords(source: ApiAidDevelopment['sources'][number]): string {
 }
 
 /**
- * The grantor lines under Outside grants (D88): one per source another funder paid, ONE line each: the
+ * The source lines under Outside grants (D88) and a camp fund's under this camp's awards: one per source, ONE line each: the
  * name (a link to Money › Funders, cut with an ellipsis) and its facts at the right of the cell. Its
  * amount sits only in the read's own season, the dashboard's column as of the figures day; the other
- * columns have nothing there (D74), so they read "—". The camp's own is no line.
+ * columns have nothing there (D74), so they read "—". The camp's own by-request aid is no line.
  */
-function grantorRows(
+function sourceRows(
   dev: ApiAidDevelopment,
   indent: 0 | 1 | 2,
-  fundersHref: ((params: Readonly<Record<string, string>>) => string) | undefined
+  fundersHref: ((params: Readonly<Record<string, string>>) => string) | undefined,
+  keep: (source: ApiAidDevelopment['sources'][number]) => boolean
 ): ReportRow[] {
   const own = dev.columns.map(
     (c) => c.season === dev.year && c.basis === 'P' && c.as_of === dev.figures_on
   )
-  return dev.sources
-    .filter((source) => source.who_paid === ANOTHER_FUNDER)
-    .map((source, index) => {
-      const words = `${source.name} (${factsWords(source)})`
-      const href = fundersHref?.(fundersParams(source.source_key))
-      return {
-        key: `grantor-${source.source_key}-${source.group}-${String(index)}`,
-        kind: 'body' as const,
-        indent: Math.min(indent + 1, 2) as 1 | 2,
-        // The CSV has no facts column: they ride in the name cell there.
-        cells: [
-          {
-            ...textValue(source.name, words),
-            title: href === undefined ? words : `${words} · opens Money › Funders`,
-            display: createElement(FunderCell, {
-              name: source.name,
-              facts: funderFacts(source),
-              href,
-            }),
-          },
-          ...own.map((is) => moneyValue(is ? source.amount : null)),
-        ],
-        links: href === undefined ? undefined : { 0: href },
-      }
-    })
+  return dev.sources.filter(keep).map((source, index) => {
+    const words = `${source.name} (${factsWords(source)})`
+    const href = fundersHref?.(isCampFund(source) ? {} : fundersParams(source.source_key))
+    return {
+      key: `grantor-${source.source_key}-${source.group}-${String(index)}`,
+      kind: 'body' as const,
+      indent: Math.min(indent + 1, 2) as 1 | 2,
+      // The CSV has no facts column: they ride in the name cell there.
+      cells: [
+        {
+          ...textValue(source.name, words),
+          title: href === undefined ? words : `${words} · opens Money › Funders`,
+          display: createElement(FunderCell, {
+            name: source.name,
+            facts: funderFacts(source),
+            href,
+          }),
+        },
+        ...own.map((is) => moneyValue(is ? source.amount : null)),
+      ],
+      links: href === undefined ? undefined : { 0: href },
+    }
+  })
 }
 
 export function developmentCsvName(view: AidView, table: string): string {

@@ -18,6 +18,7 @@ from api.constants.geo import GeoCategory
 from api.routers.metrics import invalidate_server_caches
 from api.schemas.financial_aid_decisions import LedgerTicksOut
 from api.services.aid_season_state import season_done
+from api.services.financial_aid_casework_service import FinancialAidCaseworkService
 from api.services.financial_aid_decisions_repository import FinancialAidDecisionsRepository
 from api.services.financial_aid_decisions_service import FinancialAidDecisionsService
 from api.services.financial_aid_grant_placements import FIRST_PLACEMENT_SEASON
@@ -291,17 +292,21 @@ async def run_financial_aid_ledger_ticks(body: FinancialAidLedgerTicksRun) -> Le
     """Tick Posted where the CampMinder ledger holds camp aid a request's ticks don't cover yet (D78).
 
     Called by the Go aid-ledger sync (AidPostingsSync) after it writes a season, so the tick sees
-    the fresh ledger. Idempotent: a re-run the same night ticks nothing new. Every tick is one logged
+    the fresh ledger. First the match job (spec A v2): a match CampMinder posted before Kindred knew is recorded on the
+    camper's request, or makes a match-only request. Idempotent: a re-run the same night ticks nothing new. Every tick is one logged
     operation as system:ledger (sub-project 4a). A refusal maps to 422: the Go caller counts any
     failed call as an aid-ledger warning, never a red run."""
     # Never the season cache (layer 2). The Go aid-ledger sync calls this right after writing aid_postings and
     # BEFORE its job-completion cache clear, so a cached season could predate the ledger this tick must see, and
     # the Posted ticks that ledger owes would be missed. It builds fresh; its own ticks commit through
-    # commit_aid_writes, whose listener clears the cached season for staff.
+    # commit_aid_writes, whose listener clears the cached season for staff. The match job before the tick (spec A v2)
+    # makes a match-only request through casework's own Add a Request planner, over the same repository.
+    repository = FinancialAidDecisionsRepository(pb)
     service = FinancialAidDecisionsService(
-        FinancialAidDecisionsRepository(pb),
+        repository,
         FinancialAidRulesService(AidRulesRepository(pb)),
         GrantsService(GrantsRepository(pb)).register_rows,
+        match_intake=FinancialAidCaseworkService(repository),
     )
     try:
         return await service.ledger_ticks(body.year)

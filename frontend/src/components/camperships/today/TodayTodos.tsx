@@ -68,7 +68,7 @@ function viewSlug(key: string): string | undefined {
 /**
  * Where a line's Open › goes. `key` is a string: finance's synthetic 'over_budget' line has no
  * destination and gets no link. The grid has no listed-ids parameter (its `ids=1` only shows an
- * ID column), so `late_outside_grant` and `intake` open Requests unfiltered.
+ * ID column), so `late_outside_grant`, `ohc_both` and `intake` open Requests unfiltered.
  */
 // eslint-disable-next-line react-refresh/only-export-components -- pure helper shared with the Today pages
 export function openHref(key: TodayKey | string, view: AidView): string | undefined {
@@ -81,7 +81,13 @@ export function openHref(key: TodayKey | string, view: AidView): string | undefi
       return aidHref('/aid/money/to-place', view)
     case 'form_intake':
       return aidHref('/aid/requests/intake', view)
+    case 'late_match': {
+      // A late match is a Needs an offer row: open that list.
+      const needsOffer = viewSlug('needs_offer')
+      return aidHref('/aid/requests', view, needsOffer === undefined ? {} : { view: needsOffer })
+    }
     case 'late_outside_grant':
+    case 'ohc_both':
     case 'intake':
       return aidHref('/aid/requests', view)
     case 'rules_sections':

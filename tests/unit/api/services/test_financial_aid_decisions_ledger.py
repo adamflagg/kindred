@@ -1197,3 +1197,196 @@ async def test_a_past_read_keeps_its_ledger_as_placed_that_day_and_still_reconci
     assert [line.transaction_cm_id for line in later.past_ledger.lines(EMMA)] == [9001]
     assert later.ledger.read is False
     assert (await service.season(YEAR)).past_ledger is None
+
+
+# --- the camp's match reconciles as Round 1 money (spec A v2, Task 6) --------------------------------------------------
+
+from bunking.financial_aid.decisions import DecisionEvent
+
+MATCH_FUND = "riverbend_match"  # fictional: a camp-side fund that is not by request
+
+
+def _match_event(store: FakeDecisionsStore, kind: Any, *, at: datetime = T0, n: int = 1, **fields: Any) -> None:
+    store.events.append(
+        DecisionEvent(id=f"ev{len(store.events):013d}", request_id=EMMA, round=n, kind=kind, created=at, **fields)
+    )
+
+
+def _round_1_posted(store: FakeDecisionsStore, amount: str, *, lock_source: str = "tick") -> None:
+    _match_event(
+        store,
+        "post",
+        amount=Decimal(amount),
+        effective_on=date(2027, 3, 9),
+        lock_source=lock_source,
+        rules_version=1,
+        snapshot={"pool": "camp_pool", "counts_toward_budget": True},
+    )
+
+
+def _record_match(store: FakeDecisionsStore, amount: str = "500", *, at: datetime = T0) -> None:
+    _match_event(store, "match", at=at, amount=Decimal(amount), snapshot={"fund": MATCH_FUND, "source": "staff"})
+
+
+def _late_match_store(lock_source: str = "tick") -> FakeDecisionsStore:
+    """Round 1 posted at its regular 1,500 and synced; a match of 500 recorded afterwards (late: its own offer); both
+    lines now in CampMinder."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    _round_1_posted(store, "1500", lock_source=lock_source)
+    _record_match(store, at=T0 + timedelta(hours=1))
+    seed_line(store, 9001, "1500", posted=MAR8)
+    seed_line(store, 9002, "500", posted=datetime(2027, 3, 9, 16, 0, tzinfo=UTC), fund=MATCH_FUND)  # 8am, Mar 9
+    store.synced_at = NIGHT_AFTER
+    return store
+
+
+def test_a_match_fund_line_carries_its_fund_key() -> None:
+    """The repository reads who pays a line once: a line the match fund pays (camp side, not by request) carries the
+    fund's key; the camp's own aid and outside lines carry none."""
+    tables = who_pays_tables({**WHO_PAYS, "riverbend match": MATCH_FUND})
+    tables["aid_grantors"].append(SimpleNamespace(key=MATCH_FUND, name="Riverbend Match", retired_at="", notes=""))
+    terms = dict(vars(tables["aid_fund_terms"][0]))
+    tables["aid_fund_terms"].append(
+        SimpleNamespace(**{**terms, "id": "ftriverbendmat", "fund_key": MATCH_FUND, "by_request": False})
+    )
+    postings = [_posting(9001, "camp fa"), _posting(9008, "riverbend match")]
+    lines = asyncio.run(
+        FinancialAidDecisionsRepository(RecordingPb({"aid_postings": postings, **tables})).fetch_camp_lines(YEAR)
+    )
+    assert [(ln.transaction_cm_id, ln.camp_fund_key) for ln in lines] == [(9001, ""), (9008, MATCH_FUND)]
+
+
+@pytest.mark.asyncio
+async def test_a_late_match_covered_by_campminder_is_pending_not_over() -> None:
+    """Review Focus 1: CampMinder holds 1,500 + 500 against a lock of 1,500 before tonight's tick. The covered late match
+    counts as pending (C1): the request is not over and not in Not reconciled, and Round 1's CampMinder cell reads
+    pending. The night's tick then marks the match Posted on its own (match_post at 500), and it reads confirmed."""
+    store = _late_match_store()
+    row = await _row(store)
+    assert row.confirmation is not None
+    assert (row.confirmation.status, row.confirmation.reconciled) == ("confirmed", True)
+    assert "not_reconciled" not in (row.queues or [])
+    assert row.unticked == []
+    assert row.rounds[0].cm_pending is True
+    rules = FakeRules(approved())
+    out = await _service(store, rules).ledger_ticks(YEAR)
+    assert (out.ticked, out.total_locked) == (1, 500.0)
+    tick = store.events[-1]
+    assert (tick.kind, tick.round, tick.amount, tick.lock_source, tick.effective_on) == (
+        "match_post",
+        1,
+        Decimal(500),
+        "ledger",
+        date(2027, 3, 9),
+    )
+    assert all(not sections for _, _, sections in rules.lock_calls)  # nothing priced: no rules section locks
+    after = await _row(store)
+    assert after.confirmation is not None
+    assert (after.confirmation.status, after.confirmation.locked) == ("confirmed", 2000.0)
+    assert after.rounds[0].late_match is not None
+    assert after.rounds[0].late_match.status == "posted"
+    assert (await _service(store, rules).ledger_ticks(YEAR)).ticked == 0  # idempotent
+
+
+@pytest.mark.asyncio
+async def test_a_late_match_waits_in_needs_an_offer_until_campminder_holds_it() -> None:
+    """Carry-over (a): the match recorded after Round 1 posted is Needs an offer while CampMinder holds nothing for it,
+    and leaves Needs an offer (and the budget's count, though not its money) once CampMinder covers it, as any round
+    pending in CampMinder does."""
+    store = _late_match_store()
+    store.camp_lines = [ln for ln in store.camp_lines if ln.transaction_cm_id != 9002]  # tonight's match line not in
+    waiting = await _row(store)
+    assert waiting.rounds[0].late_match is not None
+    assert (waiting.rounds[0].late_match.status, waiting.rounds[0].late_match.cm_pending) == ("needs_offer", False)
+    assert "needs_offer" in (waiting.queues or [])
+    covered_store = _late_match_store()
+    covered = await _row(covered_store)
+    assert covered.rounds[0].late_match is not None
+    assert covered.rounds[0].late_match.cm_pending is True
+    assert "needs_offer" not in (covered.queues or [])
+    cell = (await _service(covered_store).budget(YEAR)).pools[0].rounds[0]
+    assert (cell.needs_offer, cell.needs_offer_count and cell.needs_offer_count.requests) == (
+        500.0,
+        0,
+    )  # the money stays, the count is the list
+
+
+@pytest.mark.asyncio
+async def test_a_late_match_tick_on_a_round_1_posted_at_campminders_money_locks_no_rules_section() -> None:
+    """§4.10: a Round 1 recorded at CampMinder's money (Add a Request…, or a match-only request) never locked the eight
+    Round 1 sections; its late match's tick doesn't either."""
+    store = _late_match_store(lock_source="campminder_added")
+    rules = FakeRules(approved())
+    assert (await _service(store, rules).ledger_ticks(YEAR)).ticked == 1
+    assert store.events[-1].kind == "match_post"
+    assert all(not sections for _, _, sections in rules.lock_calls)
+
+
+@pytest.mark.asyncio
+async def test_a_late_match_a_person_unticked_is_left_for_a_person() -> None:
+    store = _late_match_store()
+    service = _service(store)
+    assert (await service.ledger_ticks(YEAR)).ticked == 1
+    await service.undo_posted(YEAR, UnpostIn(request_id=EMMA, round=1, reason="Wrong family", match=True), ACTOR)
+    assert (await service.ledger_ticks(YEAR)).ticked == 0
+
+
+@pytest.mark.asyncio
+async def test_a_match_line_on_a_held_round_1_is_pending() -> None:
+    """N11: a held Round 1 carries its recorded match (one offer when it prices). CampMinder's match line for it is
+    expected money: no Not reconciled reason, and the row is not in Not reconciled."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA, session=0, status="unmatched_session")
+    _record_match(store)
+    seed_line(store, 9002, "500", fund=MATCH_FUND)
+    store.synced_at = NIGHT_AFTER
+    row = await _row(store)
+    assert row.holds
+    assert row.unticked == []
+    assert "not_reconciled" not in (row.queues or [])
+    assert (await _service(store).ledger_ticks(YEAR)).ticked == 0
+
+
+def _cancelled_with_both_lines(*, regular_reversed: bool) -> FakeDecisionsStore:
+    """A cancelled request whose Round 1 locked 1,500 = regular 1,000 + match 500; the match line reversed, and the
+    regular one too when `regular_reversed`."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    _match_event(store, "match", amount=Decimal(500), snapshot={"fund": MATCH_FUND, "source": "staff"})
+    _match_event(
+        store,
+        "post",
+        at=T0 + timedelta(seconds=1),
+        amount=Decimal(1500),
+        effective_on=date(2027, 3, 9),
+        lock_source="tick",
+        rules_version=1,
+        snapshot={"pool": "camp_pool", "counts_toward_budget": True, "match": "500"},
+    )
+    seed_line(store, 9001, "1000", posted=MAR8, reversed_at=JUN1 if regular_reversed else None)
+    seed_line(store, 9002, "500", posted=MAR8, reversed_at=JUN1, fund=MATCH_FUND)
+    store.synced_at = NIGHT_AFTER
+    _cancelled(store)
+    return store
+
+
+@pytest.mark.asyncio
+async def test_both_lines_reversed_on_a_cancelled_request_return_all_of_round_1() -> None:
+    """Remaining +1,500: CampMinder took back the regular part and the match, so Round 1 counts nowhere."""
+    store = _cancelled_with_both_lines(regular_reversed=True)
+    after = (await _service(store).remaining(YEAR)).total
+    store.camp_lines = [replace(ln, is_reversed=False, reversal_date=None) for ln in store.camp_lines]
+    before = (await _service(store).remaining(YEAR)).total
+    assert before is not None
+    assert after is not None
+    assert after - before == 1500.0
+
+
+@pytest.mark.asyncio
+async def test_only_the_match_reversed_leaves_round_1_posted_and_on_to_reverse() -> None:
+    store = _cancelled_with_both_lines(regular_reversed=False)
+    row = await _row(store)
+    assert (row.rounds[0].status, row.rounds[0].clawed_back) == ("posted", False)
+    assert row.to_reverse is True
+    assert "to_reverse" in (row.queues or [])

@@ -42,7 +42,12 @@ function Grid({
   rows?: readonly ApiAidGridRow[]
   tickedSeason?: boolean
   onTick?: (row: ApiAidGridRow, action: 'accepted') => void
-  onMarkPosted?: (row: ApiAidGridRow, round: number, amount: number) => Promise<unknown>
+  onMarkPosted?: (
+    row: ApiAidGridRow,
+    round: number,
+    amount: number,
+    match?: boolean
+  ) => Promise<unknown>
   renderEditor?: (row: ApiAidGridRow, nav: AidRowNav) => ReactNode
 }) {
   const view = requestView(slug)
@@ -972,6 +977,40 @@ describe("the detail line's Mark Posted (#2996)", () => {
       expect.objectContaining({ request_id: 'reqrefused00001' }),
       1,
       1500
+    )
+  })
+
+  it('marks a late match posted on its own, at the match, when the reason is the match’s', async () => {
+    const onMarkPosted = vi.fn(() => Promise.resolve())
+    const late = gridRow({
+      request_id: 'reqrefused00001',
+      rounds: [
+        roundOut(1, 'posted', {
+          decided: 1500,
+          posted: 1500,
+          late_match: { amount: 500, status: 'needs_offer', fund_name: 'Riverbend Match' },
+        }),
+      ],
+      unticked: [
+        {
+          round: 1,
+          code: 'short_posting',
+          label: 'Short in CM',
+          message: 'CampMinder shows $300 posted for the match, but the match is $500.',
+          mark_posted: true,
+          match: true,
+        },
+      ],
+      queues: ['not_reconciled'],
+    })
+    render(<Grid slug="not-reconciled" rows={[late]} onMarkPosted={onMarkPosted} />)
+    await openRow()
+    await userEvent.click(detail().getByRole('button', { name: 'Mark Posted · locks $500' }))
+    expect(onMarkPosted).toHaveBeenCalledWith(
+      expect.objectContaining({ request_id: 'reqrefused00001' }),
+      1,
+      500,
+      true
     )
   })
 

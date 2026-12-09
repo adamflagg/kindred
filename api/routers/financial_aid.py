@@ -75,6 +75,7 @@ from api.schemas.financial_aid_decisions import (
     EditorPreviewOut,
     HoldReleaseIn,
     ManualHoldIn,
+    MatchIn,
     PostedIn,
     PreviewIn,
     RemainingResponse,
@@ -1823,6 +1824,15 @@ async def set_cost_override(
     """A cost override with its reason code, or clearing it (D22; app spec §2: casework)."""
     try:
         return await _decisions().set_cost_override(request_id, body, user.email)
+    except FinancialAidError as exc:
+        raise _decisions_http(exc) from exc
+
+
+@router.post("/requests/{request_id}/match", response_model=DecisionWriteOut, dependencies=[_OPEN_REQUEST])
+async def record_match(request_id: _RequestIdPath, body: MatchIn, user: AuthUser = _CASEWORK) -> DecisionWriteOut:
+    """Record the camp's match on a request's Round 1, or remove it with amount 0 (spec A v2; app spec §2: casework)."""
+    try:
+        return await _decisions().record_match(request_id, body, user.email)
     except FinancialAidError as exc:
         raise _decisions_http(exc) from exc
 
