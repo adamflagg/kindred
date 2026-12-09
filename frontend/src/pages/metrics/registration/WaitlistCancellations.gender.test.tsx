@@ -119,9 +119,10 @@ describe.each([
   it('states the Gender field count under the donut, numbered, and defines Gender at the page foot', () => {
     setup(null)
     renderTab()
+    // PM-6 = A: short under the donut, the note number last; the page foot holds the rest
     expect(
-      within(card('Gender Distribution')).getByText(/with no gender identity answer/).textContent
-    ).toBe(`${n} 7 campers with no gender identity answer are counted by the Gender field.`)
+      within(card('Gender Distribution')).getByText(/counted by the Gender field/).textContent
+    ).toBe(`7 campers counted by the Gender field.${n}`)
     expect(footNote()).toContain(
       '7 campers in 2018 with no gender identity answer are counted by the Gender field'
     )
@@ -137,8 +138,7 @@ describe.each([
       `${n} 7 in 2018 and 9 in 2017: campers with no gender identity answer, counted by the Gender field.`
     )
     expect(
-      within(card('2017 Gender Distribution')).getByText(/with no gender identity answer/)
-        .textContent
+      within(card('2017 Gender Distribution')).getByText(/counted by the Gender field/).textContent
     ).toContain('9 campers')
   })
 

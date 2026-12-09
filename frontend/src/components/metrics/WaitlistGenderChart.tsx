@@ -15,7 +15,6 @@ const PARTS: readonly DonutPart[] = [
 interface WaitlistGenderChartProps {
   data: GenderBreakdown[]
   title?: string
-  height?: number
   onSegmentClick?: (filter: DrilldownFilter) => void
   footer?: ReactNode
 }
@@ -25,6 +24,7 @@ export function WaitlistGenderChart(props: WaitlistGenderChartProps) {
     <NestedGenderDonut
       {...props}
       parts={PARTS}
+      outerRing="whether they hold another session"
       drilldown={{
         titleFormat: 'adjective',
         statusOverride: ['waitlisted'],

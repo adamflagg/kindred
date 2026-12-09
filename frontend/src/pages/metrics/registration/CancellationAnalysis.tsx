@@ -171,8 +171,9 @@ export default function CancellationAnalysis() {
     ...CANCELLATIONS_NOTES,
     ...(genderNoteN !== undefined ? [genderNote(genderNoteN, fallbackSeasons)] : []),
   ]
+  // Only the gender donuts carry it: short, the page foot holds the rest (PM-6 = A)
   const fallbackLine = (count: number | undefined) =>
-    genderNoteN !== undefined && <GenderFallbackLine n={genderNoteN} count={count ?? 0} />
+    genderNoteN !== undefined && <GenderFallbackLine n={genderNoteN} count={count ?? 0} short />
 
   // PM-8 A: the compare year is read at the same registration day while this season is live, at its
   // final after (Overview's grammar). The status figures the history can't rebuild come back null and

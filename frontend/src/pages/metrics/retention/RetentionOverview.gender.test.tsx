@@ -103,14 +103,14 @@ describe('Retention › gender identity (#2898)', () => {
     )
   })
 
-  it("states the returning pie's own count under it: the campers who returned (#72 a)", () => {
+  it("states the returning pie's own count under it: the campers who returned (#72 a, PM-6 = A)", () => {
     show(base)
     const pie = screen
       .getByRole('heading', { name: /Returning Campers by Gender/ })
       .closest('.card-lodge') as HTMLElement
-    expect(pie.textContent).toContain(
-      '224 campers with no gender identity answer are counted by the Gender field (2017 campers who returned).'
-    )
+    // Short under the pie; the table above it already says these are the campers who returned
+    expect(pie.textContent).toContain('224 returning campers counted by the Gender field.')
+    expect(pie.textContent).not.toContain('with no gender identity answer')
   })
 
   it('reads with care when more than a quarter of the base season has no answer (#82 a)', () => {

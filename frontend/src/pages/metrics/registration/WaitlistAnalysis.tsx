@@ -166,8 +166,9 @@ export default function WaitlistAnalysis() {
     ...[],
     ...(genderNoteN !== undefined ? [genderNote(genderNoteN, fallbackSeasons)] : []),
   ]
+  // Only the gender donuts carry it: short, the page foot holds the rest (PM-6 = A)
   const fallbackLine = (count: number | undefined) =>
-    genderNoteN !== undefined && <GenderFallbackLine n={genderNoteN} count={count ?? 0} />
+    genderNoteN !== undefined && <GenderFallbackLine n={genderNoteN} count={count ?? 0} short />
 
   const { setFilter, DrilldownModal } = useDrilldown({
     year: currentYear,

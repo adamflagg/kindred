@@ -58,6 +58,30 @@ describe('the ruling-58 note line under a chart (#72 a, #73 a)', () => {
   it('draws nothing when no camper was counted that way', () => {
     const { container } = render(<GenderFallbackLine n={2} count={0} />)
     expect(container.textContent).toBe('')
+    expect(render(<GenderFallbackLine n={2} count={0} short />).container.textContent).toBe('')
+  })
+
+  // PM-6 = A (owner, 2026-12-08): a short line on the card, the long text in the page-foot note it points to.
+  it('reads short under a gender pie, the note number last', () => {
+    const { container } = render(
+      <GenderFallbackLine n={2} count={762} season="2017 campers who returned" short />
+    )
+    expect(container.textContent).toBe('762 campers counted by the Gender field.2')
+    expect(container.querySelector('sup')?.textContent).toBe('2')
+    expect(render(<GenderFallbackLine n={3} count={1} short />).container.textContent).toBe(
+      '1 camper counted by the Gender field.3'
+    )
+  })
+
+  // Retention's pie counts only the campers who returned while its foot note counts the whole base season,
+  // so its short line says which campers it means (code review on #3451)
+  it('names the campers as returning when asked, so the card and the foot note do not read as one number', () => {
+    expect(
+      render(<GenderFallbackLine n={2} count={224} short returning />).container.textContent
+    ).toBe('224 returning campers counted by the Gender field.2')
+    expect(
+      render(<GenderFallbackLine n={2} count={1} short returning />).container.textContent
+    ).toBe('1 returning camper counted by the Gender field.2')
   })
 
   it('pairs two seasons on a comparison table, leaving out a season at 0', () => {

@@ -34,6 +34,8 @@ export function GenderFallbackLine({
   count,
   season,
   className = LINE,
+  short = false,
+  returning = false,
 }: {
   n: number
   count: number
@@ -41,8 +43,24 @@ export function GenderFallbackLine({
   season?: string | undefined
   /** In place of the rule-topped card line (the drill-down's foot already has its rule). */
   className?: string
+  /**
+   * PM-6 = A (owner, 2026-12-08): under a gender pie, only the count, with the note number last; the page-foot
+   * note it points to holds the long text. `season` is left to that note.
+   */
+  short?: boolean
+  /** With `short`: "returning campers", where the chart counts only those (Retention's pie, its foot note the rest). */
+  returning?: boolean
 }) {
   if (count <= 0) return null
+  if (short) {
+    return (
+      <p className={className}>
+        <b className={STRONG}>{formatCount(count)}</b> {returning ? 'returning ' : ''}
+        {campers(count)} counted by the Gender field.
+        <Sup n={n} />
+      </p>
+    )
+  }
   return (
     <p className={className}>
       <Sup n={n} /> <b className={STRONG}>{formatCount(count)}</b> {campers(count)} {WHAT}{' '}

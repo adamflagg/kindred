@@ -2,6 +2,10 @@
  * BreakdownChart - Pie chart for displaying breakdown data.
  *
  * Supports drill-down: click a segment to show matching campers.
+ *
+ * With `sideTable` (the gender pies, PM-5 = A, owner 2026-12-08) it draws a donut with no words on the slices and
+ * a table beside it: the gender identity split has two big groups and many thin ones, and the thin slices' labels
+ * piled into one unreadable smush at the top of the pie.
  */
 
 import type { ReactNode } from 'react'
@@ -10,6 +14,8 @@ import type { PieLabelRenderProps } from 'recharts'
 import type { DrilldownFilter } from '../../types/metrics'
 import { ChartCard } from './ChartCard'
 import { formatCount, formatPercent } from '../../utils/numberFormat'
+import { ChartSideTable, DonutCenter } from './ChartSideTable'
+import { SliceTooltip } from './SliceTooltip'
 
 const COLORS = [
   'hsl(160, 100%, 35%)', // Primary green
@@ -45,7 +51,17 @@ interface BreakdownChartProps {
   colorMap?: Record<string, string>
   /** Under the legend: visible note lines (#2898's Gender field count). */
   footer?: ReactNode
+  /**
+   * PM-5 = A: a donut with no slice labels and a side table in place of the legend, its first column headed by
+   * this (e.g. "Gender"). Each group keeps its own row with its count and percentage.
+   */
+  sideTable?: string
+  /** The side table's count column, and the word under the donut's total (lower-cased). */
+  sideTableValue?: string
 }
+
+/** The side-table donut's size: the PM-5 mock's 190px donut, 56 to 88 radius. */
+const DONUT = { size: 190, inner: 56, outer: 88 }
 
 export function BreakdownChart({
   data,
@@ -57,6 +73,8 @@ export function BreakdownChart({
   onSegmentClick,
   colorMap,
   footer,
+  sideTable,
+  sideTableValue = 'Campers',
 }: BreakdownChartProps) {
   const getColor = (index: number, name?: string) =>
     (name && colorMap?.[name]) ?? COLORS[index % COLORS.length] ?? '#00b36b'
@@ -104,6 +122,54 @@ export function BreakdownChart({
       )
     }
     return null
+  }
+
+  if (sideTable !== undefined) {
+    const total = data.reduce((sum, d) => sum + d.value, 0)
+    return (
+      <ChartCard title={title} className={className} isEmpty={data.length === 0} footer={footer}>
+        <div className="flex flex-wrap items-center justify-center gap-3.5">
+          <div className="relative flex-none" style={{ width: DONUT.size, height: DONUT.size }}>
+            <PieChart width={DONUT.size} height={DONUT.size}>
+              <Pie
+                data={data}
+                dataKey="value"
+                nameKey="name"
+                cx="50%"
+                cy="50%"
+                innerRadius={DONUT.inner}
+                outerRadius={DONUT.outer}
+                startAngle={90}
+                endAngle={-270}
+                stroke="hsl(var(--card))"
+                onClick={(_, index) => {
+                  const item = data[index]
+                  if (item) handleClick(item)
+                }}
+                style={{ cursor: isClickable ? 'pointer' : undefined }}
+              >
+                {data.map((d, index) => (
+                  <Cell key={`cell-${index}`} fill={getColor(index, d.name)} />
+                ))}
+              </Pie>
+              <Tooltip content={<SliceTooltip />} />
+            </PieChart>
+            <DonutCenter total={total} unit={sideTableValue.toLowerCase()} />
+          </div>
+          <ChartSideTable
+            labelHeader={sideTable}
+            valueHeader={sideTableValue}
+            rows={data.map((d, i) => ({
+              label: d.name,
+              color: getColor(i, d.name),
+              value: d.value,
+              percentage: d.percentage,
+              onOpen: isClickable ? () => handleClick(d) : undefined,
+            }))}
+          />
+        </div>
+      </ChartCard>
+    )
   }
 
   const legendItems = data.map((d, i) => ({
