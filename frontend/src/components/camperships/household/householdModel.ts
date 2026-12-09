@@ -786,7 +786,7 @@ export function householdCsvName(page: ApiAidHouseholdPage, part: 'postings' | '
  * lock already, so it is never added twice; a request no longer live or cancelled counts none.
  */
 export function cardDecided(row: ApiAidHouseholdRequest['row']): number | null {
-  if (row.total_decided === null || row.total_decided === undefined) return null
+  if (row.total_decided === null) return null
   if (!isLiveRequest(row) || row.cancellation) return row.total_decided
   const owed = row.rounds.reduce(
     (sum, r) => (r.late_match?.status === 'needs_offer' ? sum + r.late_match.amount : sum),
