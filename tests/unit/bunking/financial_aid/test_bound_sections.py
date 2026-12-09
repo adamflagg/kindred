@@ -14,6 +14,13 @@ from tests.unit.bunking.financial_aid.fixtures import app, fictional_rules, req,
 TIER_6 = {"prior_year_gross": "250000", "current_year_gross": "250000"}
 CEILING = with_lever(fictional_rules(), "tiers.income_ceiling", "220000")
 TOTAL_CAP = with_lever(fictional_rules(), "round2.total_cap", {"pct_of_cost": "80", "include_grants": True})
+LATE_GRANTS = with_lever(fictional_rules(), "round2.late_grants_lower_appeal", True)
+# A 300 grant recorded after Round 1's decision, with the appeal still open: it comes off Round 2.
+A_LATE_GRANT: dict[str, Any] = {
+    "appeal_amount": "1000",
+    "r1_decided_at": "2031-03-01T12:00:00Z",
+    "grants_applicable": [{"amount": "300", "state": "committed", "recorded_at": "2031-04-01T12:00:00Z"}],
+}
 
 
 def _calc(rules: AidRules | None = None, application: ApplicationInputs | None = None, **request: Any) -> CalcResult:
@@ -39,8 +46,9 @@ def _step(result: CalcResult, key: str) -> TraceStep:
         (_calc(appeal_amount="1000"), "r2", "cap", "round2"),
         (_calc(appeal_amount="400"), "r2", "appeal", None),
         (_calc(TOTAL_CAP, appeal_amount="1000"), "r2", "total_cap", "round2"),
+        (_calc(LATE_GRANTS, **A_LATE_GRANT), "r2", "late_grants", "round2"),
     ],
-    ids=["table", "ask", "minimum", "income_ceiling", "r2_cap", "appeal", "total_cap"],
+    ids=["table", "ask", "minimum", "income_ceiling", "r2_cap", "appeal", "total_cap", "late_grants"],
 )
 def test_the_step_names_the_section_whose_setting_bound_it(
     result: CalcResult, key: str, bound: str, section: str | None
@@ -66,6 +74,7 @@ def test_every_limit_the_engine_emits_has_a_section_or_is_named_as_no_setting() 
         _calc(appeal_amount="1000"),
         _calc(appeal_amount="400"),
         _calc(TOTAL_CAP, appeal_amount="1000"),
+        _calc(LATE_GRANTS, **A_LATE_GRANT),
     ]
     for result in runs:
         for step in result.trace:

@@ -89,6 +89,7 @@ def test_the_lever_list_reaches_every_section() -> None:
         "income.floor_applies_after",
         "grants.minimum_after_grants",
         "round2.cap_subtracts_grants",
+        "round2.late_grants_lower_appeal",
         "award_tables.*.tiers.*.r1_pct",
         "programs.*.r1_table",
         "awards.decision_types.*.extra_amount",

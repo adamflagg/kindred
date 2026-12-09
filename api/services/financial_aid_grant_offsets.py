@@ -5,7 +5,8 @@ Each share of a counted grant on an aid request is classified by the calculator'
 fed the share exactly as pricing's bridge feeds it (reaches_calculator, bridge_input), against the request as the
 season priced it. The Register's "R1 $1,420" is `round` 1 with that round's amount now (decided while open, locked once
 posted). A grant known after Round 1 posted offsets Round 2 only where the rules make an appeal subtract grants
-(D139: round2.cap_subtracts_grants or round2.total_cap.include_grants, both off in 2027); otherwise it is "after the
+(D139: round2.cap_subtracts_grants, round2.late_grants_lower_appeal or
+round2.total_cap.include_grants, all off in 2027); otherwise it is "after the
 offer" (D43). share_offset reads it live; offset_as_of replays the same rule at a past instant, with no amount,
 for Season › History's Round column.
 
@@ -57,10 +58,15 @@ class ShareOffset:
 
 
 def _appeal_subtracts_grants(rules: AidRules) -> bool:
-    """D139: an appeal never subtracts outside grants, unless a season's rules turn one of the two levers on (the same
-    two the engine reads before it subtracts grants_since_round1: engine.py:446-447, 570-571). Both are off in 2027."""
+    """D139: an appeal never subtracts outside grants, unless a season's rules turn one of the three levers on (the
+    ones the engine reads before it subtracts grants_since_round1: cap_subtracts_grants, late_grants_lower_appeal,
+    total_cap.include_grants). All are off in 2027."""
     cap = rules.round2.total_cap
-    return rules.round2.cap_subtracts_grants or (cap is not None and cap.include_grants)
+    return (
+        rules.round2.cap_subtracts_grants
+        or rules.round2.late_grants_lower_appeal
+        or (cap is not None and cap.include_grants)
+    )
 
 
 def _offset(row: RegisterRow, share: RequestShare, basis: _Basis | None) -> ShareOffset:

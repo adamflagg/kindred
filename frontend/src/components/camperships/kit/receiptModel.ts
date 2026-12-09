@@ -113,6 +113,7 @@ const LIMITS: Readonly<Record<string, string>> = {
   original_ask: "limited by the family's original ask",
   not_allowed: 'not open this season',
   total_cap: 'cut to fit the total-aid cap',
+  late_grants: 'lowered by grants counted after Round 1',
   request: "limited by the family's Round 3 ask",
   max_amount: 'limited by the Round 3 maximum',
   not_eligible: 'not eligible for Round 3',
@@ -376,6 +377,13 @@ function howBase(
           }
         case 'no_table':
           return { base: 'no Round 2 table, so Round 2 is $0', skipNote: true }
+        case 'late_grants': {
+          const before =
+            Number(i['before_late_grants']) === Number(i['appeal'])
+              ? `the appeal ${money(i['appeal'])}`
+              : `the cap ${money(i['cap'])}`
+          return { base: `${before} less grants counted after Round 1 ${money(i['late_grants'])}` }
+        }
         case 'appeal':
           return { base: `the appeal ${money(i['appeal'])}, under the cap ${money(i['cap'])}` }
         default:

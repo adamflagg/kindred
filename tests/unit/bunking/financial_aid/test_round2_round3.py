@@ -197,6 +197,112 @@ def test_an_appeal_that_adds_nothing_does_not_move_the_offer_for_the_above_cost_
     assert "award_above_cost" not in result.issue_codes()
 
 
+# --- round2.late_grants_lower_appeal: a grant after Round 1 comes off a waiting Round 2 award ---------------------
+
+_LATE = with_lever(fictional_rules(), "round2.late_grants_lower_appeal", True)
+
+
+def test_a_late_grant_comes_off_a_capped_appeal() -> None:
+    # Cap 600 (90% of 4,000 less Round 1's 3,000), appeal 2,000 above it, a 300 grant after Round 1, appeal open.
+    result = _appeal_with_grant(_LATE, BETWEEN, r2_decided_at=None)
+    assert (result.r1, result.r2_cap, result.r2, result.r2_bound) == (
+        Decimal(3000),
+        Decimal(600),
+        Decimal(300),
+        "late_grants",
+    )
+    step = result.step("r2")
+    assert step.inputs["late_grants"] == Decimal(300)
+    assert step.inputs["before_late_grants"] == Decimal(600)
+
+
+def test_a_late_grant_comes_off_an_appeal_under_the_cap() -> None:
+    result = _appeal_with_grant(_LATE, BETWEEN, appeal_amount="500")
+    assert (result.r2, result.r2_bound) == (Decimal(200), "late_grants")
+
+
+@pytest.mark.parametrize(("grant", "r2"), [("599", 1), ("600", 0), ("601", 0), ("5000", 0)])
+def test_late_grants_larger_than_the_award_leave_round_2_at_zero(grant: str, r2: int) -> None:
+    result = _appeal_with_grant(_LATE, BETWEEN, amount=grant)
+    assert (result.r1, result.r2) == (Decimal(3000), Decimal(r2))
+
+
+@pytest.mark.parametrize(("grant", "r2"), [("300.40", 300), ("300.60", 299)])
+def test_a_late_grant_with_cents_leaves_round_2_in_whole_dollars(grant: str, r2: int) -> None:
+    # 600 less a grant with cents rounds like every other award (half away from zero), never posting cents.
+    result = _appeal_with_grant(_LATE, BETWEEN, amount=grant)
+    assert (result.r2, result.r2_bound) == (Decimal(r2), "late_grants")
+
+
+def test_with_no_appeal_a_late_grant_changes_nothing() -> None:
+    fields: dict[str, Any] = {
+        "r1_decided_at": R1_DECIDED,
+        "grants_applicable": [{"amount": "300", "state": "committed", "recorded_at": BETWEEN}],
+    }
+    on, off = _calc(_LATE, **fields), _calc(fictional_rules(), **fields)
+    assert on.r2 is None
+    assert on.model_dump() == off.model_dump()
+
+
+def test_the_setting_off_prices_round_2_as_before() -> None:
+    doc = fictional_rules().model_dump(mode="json")
+    doc["round2"].pop("late_grants_lower_appeal", None)  # a stored 2026-shaped document
+    result = _appeal_with_grant(AidRules.model_validate(doc), BETWEEN)
+    assert (result.r2, result.r2_bound) == (Decimal(600), "cap")
+    assert "late_grants" not in result.step("r2").inputs
+
+
+def test_a_grant_known_at_round_1_does_not_lower_the_appeal() -> None:
+    # Known before Round 1's decision, it already lowered Round 1; Round 2 is priced exactly as with the setting off.
+    early = "2031-02-01T12:00:00Z"
+    on, off = _appeal_with_grant(_LATE, early), _appeal_with_grant(fictional_rules(), early)
+    assert (on.r1, on.r2, on.r2_bound) == (off.r1, off.r2, off.r2_bound)
+    assert on.r2_bound != "late_grants"
+
+
+def test_a_grant_recorded_after_the_appeal_was_decided_does_not_lower_it() -> None:
+    assert _appeal_with_grant(_LATE, AFTER).r2 == Decimal(600)
+
+
+def test_a_grant_not_yet_received_does_not_lower_it_when_grants_count_once_received() -> None:
+    rules = with_lever(_LATE, "grants.count_when", "received")
+    assert _appeal_with_grant(rules, BETWEEN).r2 == Decimal(600)
+
+
+def test_a_program_grants_do_not_offset_is_untouched() -> None:
+    rules = with_lever(_LATE, "grants.offset_programs", [])
+    assert _appeal_with_grant(rules, BETWEEN).r2 == Decimal(600)
+
+
+def test_both_levers_on_count_a_late_grant_once() -> None:
+    # A 100 grant known at Round 1 lowers Round 1 to 2,900 (cap 700) and the cap still subtracts it (600); the 300 late
+    # grant comes off once, after the cap: 300, not 0 (twice) and not 400 (the early grant not subtracted).
+    both = with_lever(_LATE, "round2.cap_subtracts_grants", True)
+    grants = [
+        {"amount": "100", "state": "committed", "recorded_at": "2031-02-01T12:00:00Z"},
+        {"amount": "300", "state": "committed", "recorded_at": BETWEEN},
+    ]
+    result = _appeal_with_grant(both, BETWEEN, grants_applicable=grants)
+    assert (result.r1, result.grants_offset, result.r2_cap, result.r2) == (
+        Decimal(2900),
+        Decimal(100),
+        Decimal(600),
+        Decimal(300),
+    )
+
+
+def test_a_zero_appeal_with_a_late_grant_stays_bound_by_the_appeal() -> None:
+    result = _appeal_with_grant(_LATE, BETWEEN, appeal_amount="0")
+    assert (result.r2, result.r2_bound) == (Decimal(0), "appeal")
+    assert "late_grants" not in result.step("r2").inputs
+
+
+def test_a_document_without_the_setting_validates_and_reads_off() -> None:
+    doc = fictional_rules().model_dump(mode="json")
+    doc["round2"].pop("late_grants_lower_appeal", None)
+    assert AidRules.model_validate(doc).round2.late_grants_lower_appeal is False
+
+
 def test_a_barred_full_cost_appeal_keeps_the_round_1_offer_and_its_award() -> None:
     # A full-cost decision takes no appeal. A grant after the Round 1 offer neither holds the
     # award nor shrinks the full-cost top-up already offered (no clawback).

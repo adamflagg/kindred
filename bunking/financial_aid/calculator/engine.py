@@ -25,7 +25,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from decimal import Decimal
-from typing import Final
+from typing import Any, Final
 
 from bunking.financial_aid.calculator.cost import CostResolution, resolve_cost
 from bunking.financial_aid.calculator.grants import grants_offset, grants_since_round1, incentive_adjustments
@@ -483,7 +483,9 @@ def _round2(
     total_pct = row.total_pct
     cap = pct_of(total_pct, work.cost) - work.r1
     if rules.round2.cap_subtracts_grants:
-        cap -= (work.grants_offset or ZERO) + work.grants_since_round1
+        # A late grant comes off the award once, after the cap, when late_grants_lower_appeal is on (below).
+        late_after_cap = rules.round2.late_grants_lower_appeal
+        cap -= (work.grants_offset or ZERO) + (ZERO if late_after_cap else work.grants_since_round1)
     cap_bound = "cap"
     if rules.round2.cap_by_original_ask:
         if request.ask is None:
@@ -518,8 +520,12 @@ def _round2(
             "r2_cap_negative", "warn", "Round 1 is already above the Round 2 cap; Round 2 is 0, not negative", "r2"
         )
         r2 = ZERO
+    inputs: dict[str, Any] = {"appeal": appeal, "cap": cap}
+    if rules.round2.late_grants_lower_appeal and work.grants_since_round1 > ZERO and r2 > ZERO:
+        inputs["late_grants"], inputs["before_late_grants"] = work.grants_since_round1, r2
+        r2, bound = round_dollars(max(r2 - work.grants_since_round1, ZERO)), "late_grants"
     work.r2, work.r2_bound = r2, bound
-    work.step("r2", "Round 2 award", r2, inputs={"appeal": appeal, "cap": cap}, bound=bound)
+    work.step("r2", "Round 2 award", r2, inputs=inputs, bound=bound)
 
 
 def _round3(

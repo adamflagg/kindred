@@ -15,11 +15,17 @@ def _section(name: str) -> dict[str, Any]:
 
 
 def test_every_hidden_read_only_and_legacy_setting_is_listed() -> None:
-    """§6.4: 21 hidden labels, 16 read-only ones (the current-year weight is the server's to write; the Round 1 and appeal
-    tables' "same as" settings share one label), and the legacy no-table minimum: 38 labels."""
+    """§6.4: 22 hidden labels, 16 read-only ones (the current-year weight is the server's to write; the Round 1 and appeal
+    tables' "same as" settings share one label), and the legacy no-table minimum: 39 labels."""
     labels = [s.label for settings in FIXED_PATHS.values() for s in settings]
-    assert len(set(labels)) == 38
+    assert len(set(labels)) == 39
     assert "Current-year weight" not in labels
+
+
+def test_a_section_save_that_flips_the_late_grant_setting_is_refused() -> None:
+    before = _section("round2")
+    after = {**before, "late_grants_lower_appeal": not before["late_grants_lower_appeal"]}
+    assert changed_fixed("round2", before, after) == ["A grant after Round 1 lowers a waiting appeal"]
 
 
 def test_a_changed_rate_is_named_by_its_label() -> None:

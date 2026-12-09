@@ -212,6 +212,7 @@ export const HIDDEN_PATHS: readonly string[] = [
   'count_when',
   'minimum_when_fully_covered',
   'cap_subtracts_grants',
+  'late_grants_lower_appeal',
   'cap_by_original_ask',
   'total_cap',
   'infant_age_cutoff_months',
