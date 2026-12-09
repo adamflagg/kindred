@@ -39,8 +39,9 @@ resolution the planner keeps (`addition_request_spec`). A session an addition
 holds is not a candidate for the same camper's (or household's) OTHER requests:
 a form answer left "Session unclear" between that session and another resolves
 to the other once the addition exists. A winter retreat is a summer session type,
-so a camper in an in-training session and the retreat has two summer candidates
-until the retreat has its own request. Only an UNMATCHED resolution is retried:
+so before 2027 a camper in an in-training session and the retreat has two summer
+candidates until the retreat has its own request (from 2027 the resolver counts the
+retreat only for an answer that names it). Only an UNMATCHED resolution is retried:
 an answer that already lands somewhere, the added session included, keeps it,
 so a form answer naming the added session becomes duplicate_pending beside it.
 """
@@ -267,14 +268,15 @@ def _resolve_around(
     sessions: Sequence[SessionRow],
     enrolled: frozenset[int],
     held: frozenset[int],
+    year: int,
 ) -> SessionResolution:
     """resolve_session, then once more without the sessions an addition holds when the first try is unmatched
     between candidates that include one. A resolution that already lands is never moved; nor is one that drops to
     no candidates at all."""
-    resolution = resolve_session(text, program_key, sessions, enrolled)
+    resolution = resolve_session(text, program_key, sessions, enrolled, year=year)
     if resolution.session_cm_id or not held.intersection(resolution.candidates):
         return resolution
-    narrowed = resolve_session(text, program_key, sessions, enrolled - held)
+    narrowed = resolve_session(text, program_key, sessions, enrolled - held, year=year)
     return narrowed if narrowed.session_cm_id else resolution
 
 
@@ -312,7 +314,7 @@ def build_request_specs(
                 continue
             filled = True
             ask = _ask(getattr(row, ask_attr))
-            resolution = _resolve_around(text, program_key, sessions, enrolled, held(row.person_cm_id))
+            resolution = _resolve_around(text, program_key, sessions, enrolled, held(row.person_cm_id), year)
             specs.append(
                 RequestSpec(
                     household_cm_id,
@@ -364,7 +366,7 @@ def build_request_specs(
         if len(asks) > 1:
             flags.append(Flag("ask_conflict", {"asks": asks, "person_cm_ids": [p for p, _, _ in entries]}))
         text = entries[0][1]
-        resolution = _resolve_around(text, PROGRAM_FAMILY_CAMP, sessions, household_enrolled, held(0))
+        resolution = _resolve_around(text, PROGRAM_FAMILY_CAMP, sessions, household_enrolled, held(0), year)
         specs.append(
             RequestSpec(
                 household_cm_id,

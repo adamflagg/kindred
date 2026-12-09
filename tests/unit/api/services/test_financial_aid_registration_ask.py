@@ -10,6 +10,7 @@ reads what it wrote; the pure function is also called directly where a shape is 
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
@@ -182,42 +183,50 @@ async def test_row_1_a_twr_registration_ask_beside_a_matched_summer_request_make
     assert report.registration_ask_added == 1
 
 
-# -- row 2: SCIT + TWR, summer request UNMATCHED [SCIT, TWR] --------------------------------------------------------------
-# OD-19 (owner 2026-12-08, ruling 1 = b, "still conservative on the criteria guessing"): a session that is only a
-# CANDIDATE of an unmatched request is not clearly held, so SCIT and TWR are two open enrolled registrations and the one
-# ask is ambiguous for both, whatever the dates. Before OD-19 the TWR exception fired here and made the TWR request;
-# now staff settle the summer request's session and add TWR's by hand.
+# -- row 2: SCIT + TWR, the summer answer names neither -----------------------------------------------------------------
+# OD-19 (owner 2026-12-08): from 2027 a summer answer reaches TWR only when its text names Teen Winter Retreat, so the
+# form's request resolves to SCIT (the one candidate left) and SCIT is clearly held. TWR is then the one open
+# registration, and the ask typed on TWR's registration day makes TWR's request by date. Before this ruling the
+# request was unmatched between SCIT and TWR, both were open, and the ask was ambiguous.
 
 
 @pytest.mark.asyncio
-async def test_row_2_an_unmatched_summer_request_between_scit_and_twr_leaves_the_twr_ask_ambiguous() -> None:
+async def test_row_2_the_summer_request_resolves_to_scit_and_the_twr_ask_makes_twrs_request() -> None:
     store = make_store()
     store.fa_rows = [summer(EMMA, JOHNSON, "Summer 2027 teen programs")]
     register(store, EMMA, JOHNSON, SCIT, day="2026-11-12")
     register(store, EMMA, JOHNSON, TWR, day="2027-10-01")
     ask(store, EMMA, 585.0, "2027-10-01T17:02:11.000+00:00")
     report = await build(store)
-    assert made(store) == []
-    (unclear,) = [r for r in store.requests.values() if r.person_cm_id == EMMA]
-    assert (unclear.status, unclear.session_cm_id) == ("unmatched_session", 0)
-    # TWR is the open target (the TWR exception still keeps it from being held); SCIT is the request's own candidate.
-    assert (report.registration_ask_ambiguous, report.registration_ask_unattributed) == (1, 0)
+    assert request_on(store, EMMA, SCIT) == ["summer 2027 teen programs"]
+    assert made(store) == [(EMMA, TWR, "summer", 585.0)]
+    assert (report.registration_ask_ambiguous, report.registration_ask_unattributed) == (0, 0)
 
 
 @pytest.mark.asyncio
-async def test_row_2_an_existing_unmatched_request_leaves_the_twr_ask_ambiguous_on_the_next_run_too() -> None:
-    """The shape as the 2026 snapshot holds it: the unmatched summer request already exists when the ask lands."""
+async def test_row_2_a_request_left_unmatched_before_the_ruling_resolves_then_twr_follows_on_the_next_run() -> None:
+    """The shape an earlier build left: the summer request unmatched between SCIT and TWR when the ask lands. The run
+    resolves it to SCIT; its stale candidates still hold TWR in that same run (a candidate of a request holds its
+    session), so TWR's request is made on the next run, once nothing holds TWR."""
     store = make_store()
     store.fa_rows = [summer(EMMA, JOHNSON, "Summer 2027 teen programs")]
     register(store, EMMA, JOHNSON, SCIT, day="2026-11-12")
     register(store, EMMA, JOHNSON, TWR, day="2027-10-01")
     await build(store)
-    (unclear,) = [r for r in store.requests.values() if r.person_cm_id == EMMA]
-    assert (unclear.status, unclear.session_cm_id) == ("unmatched_session", 0)
+    (request,) = [r for r in store.requests.values() if r.person_cm_id == EMMA]
+    store.requests[request.id] = replace(
+        request,
+        session_cm_id=0,
+        session_resolution="unmatched",
+        status="unmatched_session",
+        flags=({"code": "unmatched_session", "detail": {"candidates": [SCIT, TWR]}},),
+    )
     ask(store, EMMA, 585.0, "2027-10-01T17:02:11.000+00:00")
     await build(store)
+    assert store.requests[request.id].session_cm_id == SCIT
     assert made(store) == []
-    assert store.requests[unclear.id].session_cm_id == 0
+    await build(store)
+    assert made(store) == [(EMMA, TWR, "summer", 585.0)]
 
 
 # -- row 3: ask 18:35 UTC on registration day, PostDate 27 h later -------------------------------------------------------

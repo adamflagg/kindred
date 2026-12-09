@@ -4,10 +4,11 @@ CampMinder keeps one "financial assistance" ask per camper per season (CA-Financ
 registration form, with no session on it. PR 4a keeps our own dated copy of every value it held
 (aid_registration_ask_history). This module ties each captured ask to the registration it was typed at, by date, and
 for a camper whose household filed the season's aid form for that session's bucket (IN-BUCKETS), makes the request
-the family asked for there: a TWR or a summer session for a sibling the form did not name beside a summer filing, a
-B*Mitzvah beside a B*Mitzvah filing, a second Family Camp session's family request beside a Family Camp filing. Pure: intake's build reads the inputs, calls
-`registration_ask_additions`, and writes what it returns in its own one operation; Form intake calls it to explain
-why a session got no request.
+the family asked for there: a TWR or a summer session for a sibling the form did not name beside a summer filing (a
+summer answer reaches TWR only when it names it: financial_aid_session_resolver), a B*Mitzvah beside a B*Mitzvah
+filing, a second Family Camp session's family request beside a Family Camp filing. Pure: intake's build reads the
+inputs, calls `registration_ask_additions`, and writes what it returns in its own one operation; Form intake calls it
+to explain why a session got no request.
 
 THE MATCH (design §3, reworked by OD-19, owner rulings 2026-12-08). The camper ask is ONE field on the registration
 form shared by summer, B*Mitzvah and Family Camp ("that one 'summer/fc' form that is shared"); the adult-weekend ask
@@ -47,10 +48,9 @@ THE FIRING RULE (design §4.1). A camper's enrollment gets one addition when all
 
 HELD (design §4.2). A session is held for the camper when one of their specs this run resolved to it, when it is a
 candidate of an unmatched spec or request of theirs, or when they have a request on it in any status but withdrawn.
-The one exception: a TWR (`teen`) candidate of an unmatched spec that also has a non-TWR candidate is NOT held. The
-resolver counts TWR as summer, so an in-training camper also in TWR has an unmatched summer request between the two;
-without the exception the rule would never fire for exactly the TWR asks it exists for. Once the TWR addition exists,
-PR 1's drop takes TWR out of that request's candidates and it resolves.
+There is no TWR exception any more (OD-19, owner 2026-12-08): from 2027 the resolver makes TWR a candidate of a summer
+answer only when the answer names Teen Winter Retreat, so an in-training camper also in TWR has their summer request
+resolved to the in-training session, and TWR is left open for its ask.
 
 DURABLE (design §4.3). The addition is a stored input with its ask frozen at the attributed amount. A later amount,
 a $0 or a new registration in CampMinder never touches it; staff Remove it (permanently) or Cancel it. A later amount
@@ -88,12 +88,13 @@ from api.services.financial_aid_intake_types import (
     RequestRecord,
     SessionRow,
 )
+from api.services.financial_aid_intake_types import (
+    # The rule's own gate, re-exported here; intake_types holds it because the resolver reads it too.
+    REGISTRATION_ASK_RULE_FIRST_SEASON as REGISTRATION_ASK_RULE_FIRST_SEASON,
+)
 from api.services.financial_aid_session_resolver import PROGRAM_SESSION_TYPES
 from bunking.financial_aid.change_log import AidWrite, new_record_id
 
-# Its own gate, deliberately not FIRST_TICKED_SEASON (financial_aid_decisions_service): that one means "the ledger
-# checks Posted from here", and coupling the two would move one with the other. The emergency off is this line.
-REGISTRATION_ASK_RULE_FIRST_SEASON: Final = 2027
 REGISTRATION_ASK_ACTOR: Final = "system:registration_ask"
 # CampMinder's custom-field DEFINITION id for CA-FinancialAssistanceAmount (configuration, not a person). PR 4a also
 # records WW-FA Amount (209090), the adult-weekend slot; this rule reads only the camper ask.
@@ -101,7 +102,6 @@ REGISTRATION_ASK_FIELD_CM_ID: Final = 28906
 ASK_HISTORY_COLLECTION: Final = "aid_registration_ask_history"
 
 ENROLLED: Final = 2
-TWR_SESSION_TYPE: Final = "teen"
 _DAY_WINDOW: Final = timedelta(days=1)
 _STATUS_WINDOW: Final = timedelta(hours=24)
 _UNMATCHED_FLAG: Final = "unmatched_session"
@@ -217,13 +217,6 @@ def filed_programs(fa_rows: Iterable[FaRow]) -> dict[int, frozenset[str]]:
     return {household: frozenset(programs) for household, programs in found.items()}
 
 
-def _held_candidates(candidates: Sequence[int], types: Mapping[int, str]) -> set[int]:
-    """The candidates of an unmatched spec or request that hold their sessions: all of them, except a TWR candidate
-    beside a non-TWR one (§4.2's exception)."""
-    non_twr = [c for c in candidates if types.get(c) != TWR_SESSION_TYPE]
-    return set(non_twr or candidates)
-
-
 def _request_candidates(request: RequestRecord) -> list[int]:
     for flag in request.flags:
         if flag.get("code") == _UNMATCHED_FLAG:
@@ -231,12 +224,9 @@ def _request_candidates(request: RequestRecord) -> list[int]:
     return []
 
 
-def held_sessions(
-    specs: Iterable[RequestSpec], requests: Iterable[RequestRecord], sessions: Sequence[SessionRow]
-) -> dict[int, set[int]]:
-    """Per camper, the sessions held this run (§4.2): resolved specs, candidates of unmatched specs and requests
-    (with the TWR exception), and every request in any status but withdrawn."""
-    types = {s.cm_id: s.session_type for s in sessions}
+def held_sessions(specs: Iterable[RequestSpec], requests: Iterable[RequestRecord]) -> dict[int, set[int]]:
+    """Per camper, the sessions held this run (§4.2): resolved specs, candidates of unmatched specs and requests, and
+    every request in any status but withdrawn."""
     held: dict[int, set[int]] = defaultdict(set)
     for spec in specs:
         if spec.person_cm_id <= 0:
@@ -244,21 +234,21 @@ def held_sessions(
         if spec.resolution.session_cm_id:
             held[spec.person_cm_id].add(spec.resolution.session_cm_id)
         else:
-            held[spec.person_cm_id].update(_held_candidates(spec.resolution.candidates, types))
+            held[spec.person_cm_id].update(spec.resolution.candidates)
     for request in requests:
         if request.person_cm_id <= 0 or request.status == STATUS_WITHDRAWN:
             continue
         if request.session_cm_id:
             held[request.person_cm_id].add(request.session_cm_id)
         else:
-            held[request.person_cm_id].update(_held_candidates(_request_candidates(request), types))
+            held[request.person_cm_id].update(_request_candidates(request))
     return held
 
 
 def _family_blocked(specs: Iterable[RequestSpec], requests: Iterable[RequestRecord]) -> dict[int, set[int]]:
     """Per household, the Family Camp sessions a family request (person 0) of ANY kind already stands on or may stand
     on: a spec's session, or every candidate of an unmatched one, and the same of a request in any status but
-    withdrawn. The rule never makes a second family request beside one of these (no TWR-style exception here)."""
+    withdrawn. The rule never makes a second family request beside one of these."""
     blocked: dict[int, set[int]] = defaultdict(set)
     for spec in specs:
         if spec.person_cm_id == 0 and spec.household_cm_id > 0:
@@ -374,7 +364,7 @@ def registration_ask_additions(
     run_specs = list(specs) if specs is not None else None
     by_id = {s.cm_id: s for s in sessions}
     filed = filed_programs(fa_rows)
-    held = held_sessions(run_specs or (), requests, sessions)
+    held = held_sessions(run_specs or (), requests)
     blocked = _family_blocked(run_specs or (), requests)
     clear_camper, clear_family = _clear_holds(run_specs, requests, additions)
     # Any addition, live or retired, of any source: what makes the rule idempotent and Remove permanent.

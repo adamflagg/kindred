@@ -24,6 +24,7 @@ from api.services.financial_aid_casework_service import (
 )
 from api.services.financial_aid_intake_service import FinancialAidIntakeService, IntakeReport
 from api.services.financial_aid_intake_types import (
+    REGISTRATION_ASK_RULE_FIRST_SEASON,
     AdditionRecord,
     AttendeeRow,
     BillingLine,
@@ -218,23 +219,43 @@ async def test_a_later_form_answer_on_the_added_slot_becomes_duplicate_pending()
 
 
 @pytest.mark.asyncio
-async def test_an_added_winter_request_takes_the_retreat_out_of_the_campers_summer_candidates() -> None:
-    # Enrolled in an in-training session AND the retreat: both count as summer, so the summer answer
-    # (which names neither) is "Session unclear" until the retreat has its own request.
+async def test_before_2027_an_added_winter_request_takes_the_retreat_out_of_the_campers_summer_candidates() -> None:
+    # Enrolled in an in-training session AND the retreat: before 2027 both count as summer candidates, so the summer
+    # answer (which names neither) is "Session unclear" until the retreat has its own request. (From 2027 the retreat
+    # is a candidate only for an answer that names it: the next test.)
+    before = REGISTRATION_ASK_RULE_FIRST_SEASON - 1
+    store = make_store(
+        fa_row(EMMA, EMMA_HOUSEHOLD, summer="Summer 2027", summer_ask=900.0),
+        attendees=enrolled(EMMA, EMMA_HOUSEHOLD, SCIT, WINTER),
+    )
+    await FinancialAidIntakeService(store).build(before)
+    summer = store.request_for(person=EMMA, program="summer")
+    assert (summer.status, summer.session_cm_id) == ("unmatched_session", 0)
+    assert {"code": "unmatched_session", "detail": {"candidates": [SCIT, WINTER]}} in [dict(f) for f in summer.flags]
+
+    await FinancialAidCaseworkService(store).add_request(before, EMMA_HOUSEHOLD, EMMA, WINTER, 600.0, "Retreat", ACTOR)
+    await FinancialAidIntakeService(store).build(before)
+
+    summer = store.requests[summer.id]
+    assert (summer.status, summer.session_cm_id, summer.session_resolution) == ("active", SCIT, "enrollment")
+    assert added_request(store).status == "active"
+
+
+@pytest.mark.asyncio
+async def test_from_2027_the_summer_answer_resolves_to_the_in_training_session_and_an_added_retreat_leaves_it() -> None:
+    """OD-19 (owner 2026-12-08): the summer answer does not name the retreat, so the retreat is no candidate of it."""
     store = make_store(
         fa_row(EMMA, EMMA_HOUSEHOLD, summer="Summer 2027", summer_ask=900.0),
         attendees=enrolled(EMMA, EMMA_HOUSEHOLD, SCIT, WINTER),
     )
     await build(store)
     summer = store.request_for(person=EMMA, program="summer")
-    assert (summer.status, summer.session_cm_id) == ("unmatched_session", 0)
-    assert {"code": "unmatched_session", "detail": {"candidates": [SCIT, WINTER]}} in [dict(f) for f in summer.flags]
+    assert (summer.status, summer.session_cm_id, summer.session_resolution) == ("active", SCIT, "enrollment")
 
     await FinancialAidCaseworkService(store).add_request(YEAR, EMMA_HOUSEHOLD, EMMA, WINTER, 600.0, "Retreat", ACTOR)
     await build(store)
 
-    summer = store.requests[summer.id]
-    assert (summer.status, summer.session_cm_id, summer.session_resolution) == ("active", SCIT, "enrollment")
+    assert store.requests[summer.id].session_cm_id == SCIT
     assert added_request(store).status == "active"
 
 
@@ -277,15 +298,17 @@ async def test_a_request_whose_candidates_do_not_include_the_added_session_is_un
 @pytest.mark.asyncio
 async def test_a_form_answer_whose_only_session_is_the_added_one_stays_on_it() -> None:
     # Dropping the added session leaves nothing: the answer keeps it, so staff see the clash as duplicate_pending.
+    # The in-training session, not the retreat: from 2027 a summer answer that does not name the retreat never
+    # reaches it (OD-19), so the retreat no longer shows this shape.
     store = make_store(
         fa_row(EMMA, EMMA_HOUSEHOLD, summer="Session 9", summer_ask=900.0),
-        attendees=enrolled(EMMA, EMMA_HOUSEHOLD, WINTER),
+        attendees=enrolled(EMMA, EMMA_HOUSEHOLD, SCIT),
     )
-    live = addition()
+    live = addition(session=SCIT)
     store.additions[live.id] = live
     await build(store)
     form = store.request_for(person=EMMA, program="summer", status="duplicate_pending")
-    assert form.session_cm_id == WINTER
+    assert form.session_cm_id == SCIT
 
 
 # -- casework: add_request ---------------------------------------------------------------------------------------------
