@@ -97,8 +97,8 @@ def grant_round(grant: GrantInput, request: RequestInputs, rules: AidRules) -> G
     after_round_1: recorded after Round 1's decision and not after the appeal's (an appeal still open, or not asked,
     included). after_appeal: recorded after the appeal's decision. A grant recorded after a posted Round 1 is after it
     whatever `late_grant_policy` says: a posted amount stands (D43). Whether an appeal counts an after_round_1 grant is
-    the rules' call (D139: it does not, unless `round2.cap_subtracts_grants` or `round2.total_cap.include_grants` is
-    on); the Register applies that, not this."""
+    the rules' call (D139: it does not, unless `round2.cap_subtracts_grants`, `round2.late_grants_lower_appeal` or
+    `round2.total_cap.include_grants` is on); the Register applies that, not this."""
     return grant_round_at(
         grant,
         program_key=request.program_key,

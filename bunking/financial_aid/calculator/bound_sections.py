@@ -35,6 +35,7 @@ _BY_CODE: Final[Mapping[str, SectionName]] = {
     "grants_cover": "grants",
     "original_ask": "round2",  # round2.cap_by_original_ask
     "total_cap": "round2",  # round2.total_cap
+    "late_grants": "round2",  # round2.late_grants_lower_appeal
     "not_eligible": "round3",  # round3.require_round2 / require_statement_of_need
     "max_amount": "round3",  # round3.max_amount
 }

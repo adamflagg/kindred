@@ -227,6 +227,13 @@ def test_late_grants_larger_than_the_award_leave_round_2_at_zero(grant: str, r2:
     assert (result.r1, result.r2) == (Decimal(3000), Decimal(r2))
 
 
+@pytest.mark.parametrize(("grant", "r2"), [("300.40", 300), ("300.60", 299)])
+def test_a_late_grant_with_cents_leaves_round_2_in_whole_dollars(grant: str, r2: int) -> None:
+    # 600 less a grant with cents rounds like every other award (half away from zero), never posting cents.
+    result = _appeal_with_grant(_LATE, BETWEEN, amount=grant)
+    assert (result.r2, result.r2_bound) == (Decimal(r2), "late_grants")
+
+
 def test_with_no_appeal_a_late_grant_changes_nothing() -> None:
     fields: dict[str, Any] = {
         "r1_decided_at": R1_DECIDED,
