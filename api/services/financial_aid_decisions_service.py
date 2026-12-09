@@ -1603,6 +1603,22 @@ def _round3_refusal(rounds: Mapping[int, RoundState]) -> str | None:
     return None
 
 
+def _round2_open_refusal(rounds: Mapping[int, RoundState], priced: PricedRequest | None) -> str | None:
+    """Why Round 3 can't be decided while Round 2 is open (owner 12-08: a Round 3 decision while Round 2 is undecided or
+    on hold never makes sense), or None. Only a keyed appeal counts: with no Round 2 ask the season's rules decide
+    (`_round3_rules_refusal`). Shared with the preview."""
+    if rounds.get(2, RoundState(round=2)).ask is None or priced is None:
+        return None
+    view = priced.view(2)
+    if view is None:
+        return None
+    if view.status == "held":
+        return "Round 2 is on hold: settle it before deciding Round 3"
+    if view.status == "not_decided":
+        return "Round 2 isn't decided yet: decide it before Round 3"
+    return None
+
+
 def _round3_unchanged(state: RoundState, amount: Decimal) -> bool:
     """Retyping the Round 3 amount already keyed is the write's no-op (a refused one may be keyed again)."""
     return state.award == amount and state.approval != "refused"
@@ -2907,6 +2923,8 @@ class FinancialAidDecisionsService:
         _refuse(_round3_refusal(rounds))
         rules = await self._approved_rules(request.year)
         _refuse(_round3_rules_refusal(rounds, rules.document, request.year))
+        if rounds.get(2, RoundState(round=2)).ask is not None:
+            _refuse(_round2_open_refusal(rounds, (await self.season(request.year)).priced.get(request.id)))
         if _round3_unchanged(state, body.amount):
             return self._unchanged(request.year)
         pending = not can_approve and needs_finance(body.amount, rules.document)
@@ -2941,12 +2959,14 @@ class FinancialAidDecisionsService:
         if n == 3:
             _refuse(_round3_rules_refusal(rounds, rules.document, request.year))
         current = rounds.get(n, RoundState(round=n))
+        season = await self.season(request.year)
+        if n == 3:
+            _refuse(_round2_open_refusal(rounds, season.priced.get(request.id)))
         # The write's no-op: the amount already keyed stands as it is, so nothing moves and nothing waits.
         # Round 2's write compares ask, asked_on and statement; the preview input carries only the amount, so
         # the preview treats a same-amount retype as no change.
         unchanged = current.ask == body.amount if n == 2 else _round3_unchanged(current, body.amount)
         pending = not unchanged and n == 3 and not can_approve and needs_finance(body.amount, rules.document)
-        season = await self.season(request.year)
         item = season.inputs.get(request.id)
         if item is None:
             raise DecisionNotFoundError("no such request")

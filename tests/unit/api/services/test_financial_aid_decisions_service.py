@@ -23,6 +23,8 @@ from api.schemas.financial_aid_decisions import (
     ChangedRowOut,
     PostedIn,
     PostedRow,
+    PreviewIn,
+    ManualHoldIn,
     Round3AmountIn,
     Round3ApprovalIn,
     RoundCellOut,
@@ -916,3 +918,23 @@ def test_a_round_cell_no_longer_carries_allocated_or_remaining() -> None:
     """Spec §9.4: the Rounds & budget screen stopped reading them, so they leave the schema."""
     assert {"allocated", "remaining"} & set(RoundCellOut.model_fields) == set()
     assert {"allocated", "remaining", "committed"} <= set(CellOut.model_fields)
+
+
+@pytest.mark.asyncio
+async def test_a_round_3_amount_is_refused_while_round_2_is_on_hold() -> None:
+    """Owner 12-08 (Decide walk follow-up): a Round 3 decision while Round 2 is on hold or not decided never makes
+    sense, so the write and the editor's preview refuse it; nothing is written."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    _round3_ready(store)
+    service = _service(store)
+    await service.set_manual_hold(EMMA, ManualHoldIn(held=True, note="Waiting on the tax return"), ACTOR)
+    ops = len(store.operations)
+    with pytest.raises(DecisionRefusedError, match="Round 2 is on hold"):
+        await service.key_round3_amount(EMMA, Round3AmountIn(amount=Decimal(350)), ACTOR, can_approve=True)
+    with pytest.raises(DecisionRefusedError, match="Round 2 is on hold"):
+        await service.preview(EMMA, PreviewIn(round=3, amount=Decimal(350)), can_approve=True)
+    assert len(store.operations) == ops
+    await service.set_manual_hold(EMMA, ManualHoldIn(held=False, note="The return arrived"), ACTOR)
+    out = await service.key_round3_amount(EMMA, Round3AmountIn(amount=Decimal(350)), ACTOR, can_approve=True)
+    assert out.written == 1
