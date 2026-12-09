@@ -221,7 +221,7 @@ describe('Requests › Form intake', () => {
       .getAllByText(/^\s*\$[\d,]+$/)
       .filter((e) => e.closest('[data-session-line]') !== null)
     expect(amounts.length).toBeGreaterThan(0)
-    for (const a of amounts) expect(a.textContent.startsWith(' ')).toBe(true)
+    for (const a of amounts) expect(a.textContent.startsWith('\u00A0')).toBe(true)
     const twr = within(emmaRow).getByText('TWR').closest('[data-session-line]') as HTMLElement
     expect(within(twr).getByText('no request')).toBeInTheDocument()
     expect(within(emmaRow).queryByText('Active')).toBeNull()
