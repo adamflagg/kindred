@@ -828,7 +828,6 @@ class _Explainer:
     def _judged_by_bucket(
         self,
         subject: Subject,
-        filed: bool,
         answers: Sequence[FormAnswerOut],
         became: Sequence[BecameOut],
         live: Sequence[BecameOut],
@@ -840,8 +839,10 @@ class _Explainer:
         unfiled = self.unfiled_buckets(subject)
         asked = bool(person) and household > 0 and self.asked_at_registration(subject)
         buckets = self.ask_buckets(subject) if asked else set()
-        # A household that filed nothing at all keeps today's reading of an ask with no bucket: registration ask only.
-        nowhere = asked and not buckets and not filed
+        # An ask with no bucket (registered for nothing) from someone with no aid form of their OWN is registration ask
+        # only, whatever a sibling filed (owner 2026-12-09, "fix siblings, correct": each child needs their own form).
+        # The household's Family Camp filing is the camper's (filed_for), so it still reads registered for nothing.
+        nowhere = asked and not buckets and not self.filed_for(subject)
         registration_only = asked and (bool(unfiled) or nowhere)
         # Only an enrolment in a bucket the row's OWN aid form covers needs a look (owner 2026-12-09: "each child needs
         # their own form"): in any other its registration amount is only a signal, on Registration ask only, as a
@@ -892,7 +893,7 @@ class _Explainer:
         aid = self.campminder_aid(subject, requests)
         if self.by_bucket:
             unfiled, registration_only, why, detail, look_gaps = self._judged_by_bucket(
-                subject, filed, answers, became, live, gaps
+                subject, answers, became, live, gaps
             )
             not_on_form = self.not_on_form(subject, enrolled)
             looks = {g.session_cm_id for g in look_gaps}

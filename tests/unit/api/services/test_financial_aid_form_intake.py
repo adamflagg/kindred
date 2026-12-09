@@ -252,20 +252,21 @@ async def test_an_adults_weekend_ask_with_no_one_registered_says_so_in_2026() ->
 
 
 @pytest.mark.asyncio
-async def test_from_2027_an_ask_from_someone_registered_for_nothing_says_so_and_promises_nothing() -> None:
+async def test_from_2027_an_ask_from_someone_registered_for_nothing_with_no_form_of_their_own_is_registration_only() -> (
+    None
+):
     # IN-BUCKETS: "It will be made once one registers" is false from 2027 (IN-FORM-ONLY = A), and the ask can be for no
     # bucket while they are registered for nothing ("they can't ask for that aid without being registered").
+    # Spec changed by the owner 2026-12-09 ("fix siblings, correct", review P2): with no aid form of their own, they read
+    # "No aid form" on Registration ask only, whether or not someone else in the household filed (Emma's summer answer
+    # here). It used to read registration_ask_not_registered because she did.
     store = await intake(
         fa_row(EMMA, JOHNSON, summer="Session 2", summer_ask=3000.0),
         fa_row(1000013, JOHNSON, interest=True, registration_ask=450.0, weekend_interest=True, weekend_ask=450.0),
         attendees=enrolled(EMMA, JOHNSON, SESSION_2),
     )
     adult = row(await forms(store), JOHNSON, 1000013)
-    assert (adult.why_not, adult.needs_look, adult.registration_only) == (
-        "registration_ask_not_registered",
-        False,
-        False,
-    )
+    assert (adult.why_not, adult.needs_look, adult.registration_only) == ("registration_only", False, True)
 
 
 @pytest.mark.asyncio

@@ -372,17 +372,20 @@ async def test_a_household_that_filed_nothing_reads_today_s_words() -> None:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("status", "why_2027"),
+    ("status", "unfiled"),
     [
-        pytest.param(None, "registration_ask_not_registered", id="registered-for-nothing"),
+        # Spec changed by the owner 2026-12-09 ("fix siblings, correct", review P2): registered for nothing, with no
+        # summer or B*Mitzvah form of his own, Noah reads "No aid form" on Registration ask only whether or not Emma
+        # filed ("each child needs their own form"). It used to read registration_ask_not_registered because she did.
+        pytest.param(None, [], id="registered-for-nothing"),
         # Per camper (owner 2026-12-09): Emma's summer answer files nothing for Noah, so his ask beside a waitlisted
         # summer registration is Registration ask only, as a family that filed nothing reads it. It used to read
         # registration_ask_not_enrolled; test_an_ask_not_enrolled_in_a_bucket_the_household_filed_... keeps that one.
-        pytest.param(8, "registration_only", id="waitlisted-for-summer"),
+        pytest.param(8, ["summer"], id="waitlisted-for-summer"),
     ],
 )
 async def test_a_siblings_ask_that_is_not_enrolled_gets_a_per_bucket_reason_from_2027(
-    status: int | None, why_2027: str
+    status: int | None, unfiled: list[str]
 ) -> None:
     def store_() -> FakeAidStore:
         store = make_store()
@@ -393,11 +396,39 @@ async def test_a_siblings_ask_that_is_not_enrolled_gets_a_per_bucket_reason_from
         return store
 
     noah_2027 = (await rows_of(store_(), FORM_YEAR))[NOAH]
-    unfiled = ["summer"] if why_2027 == "registration_only" else []
-    assert facts(noah_2027) == (True, bool(unfiled), unfiled, why_2027, False)
+    assert facts(noah_2027) == (True, True, unfiled, "registration_only", False)
     noah_2026 = (await rows_of(store_(), 2026))[NOAH]
     # 2026 keeps its words, "no adult is registered for it", wrong as they are for a camper: it is frozen.
     assert facts(noah_2026) == (True, False, [], "adult_not_registered", False)
+
+
+@pytest.mark.asyncio
+async def test_a_camper_registered_for_nothing_counts_on_registration_ask_only_though_a_sibling_filed() -> None:
+    """Owner 2026-12-09 ("fix siblings, correct"): the sibling's form moves Noah onto Registration ask only, and the
+    counts, the Requests band and Today's line follow the row."""
+    store = make_store()
+    store.fa_rows = [summer(EMMA, JOHNSON, "Session 2"), camper_asker(NOAH)]
+    enrol(store, EMMA, SESSION_2)
+    await FinancialAidIntakeService(store).build(FORM_YEAR)
+    service = FormIntakeService(store)
+    out = await service.forms(FORM_YEAR)
+    summary = await service.summary(FORM_YEAR)
+    assert (out.counts.registration_only, out.counts.needs_look) == (1, 0)
+    assert (summary.registration_only, summary.needs_look) == (1, 0)
+    assert len((await service.needs_a_look(FORM_YEAR)).rows) == 0
+
+
+@pytest.mark.asyncio
+async def test_a_camper_registered_for_nothing_in_a_household_that_filed_family_camp_still_reads_not_registered() -> (
+    None
+):
+    """Family Camp stays filed per household (owner 2026-12-09): the household's Family Camp filing is Noah's, so his
+    ask, registered for nothing, is no Registration ask only."""
+    store = make_store()
+    store.fa_rows = [family_camp_form(EMMA), camper_asker(NOAH)]
+    enrol(store, EMMA, FAMILY_CAMP_2)
+    noah = (await rows_of(store, FORM_YEAR))[NOAH]
+    assert facts(noah) == (True, False, [], "registration_ask_not_registered", False)
 
 
 @pytest.mark.asyncio
