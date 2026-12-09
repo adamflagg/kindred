@@ -186,7 +186,7 @@ metrics_cache = MetricsCache(ttl_seconds=7200, max_size=200)
 # places something. Writes the cache cannot see (a PocketBase dashboard edit)
 # wait out this expiry.
 LODGING_CACHE_BACKSTOP_SECONDS = 6 * 60 * 60
-lodging_cache = LodgingYearCache(ttl_seconds=LODGING_CACHE_BACKSTOP_SECONDS, max_size=128)
+lodging_cache = LodgingYearCache(ttl_seconds=LODGING_CACHE_BACKSTOP_SECONDS, max_size=256)
 
 
 # ========================================

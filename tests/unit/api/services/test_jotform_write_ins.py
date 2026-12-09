@@ -299,7 +299,17 @@ class TestLinkWriteIn:
             0,
             "staff@example.com",
         )
-        cache.invalidate_read.assert_called_once_with("fetch_jotform_bunking_rows", YEAR)
+        # The roster's Jotform read, and the Jotform queue's (kindred#3197): exactly the reads on a Jotform table.
+        assert {c.args for c in cache.invalidate_read.call_args_list} == {
+            (read, YEAR)
+            for read in (
+                "fetch_jotform_bunking_rows",
+                "jotform_queue_forms",
+                "jotform_queue_submissions",
+                "jotform_queue_answers",
+            )
+        }
+        assert cache.invalidate_read.call_count == 4
 
     @pytest.mark.asyncio
     async def test_a_second_filing_reuses_the_write_ins_key(self) -> None:

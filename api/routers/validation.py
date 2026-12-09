@@ -44,6 +44,7 @@ from ..constants.collections import (
 from ..constants.filters import ACTIVE_ENROLLED_FILTER
 from ..dependencies import pb
 from ..schemas import ValidateBunkingRequest
+from ..services.bunking_reads import fetch_prior_year_bunking
 from ..services.data_fetcher import fetch_session_data_v2, prepare_direct_solver_input
 from ..services.session_context import build_session_context
 from ..utils.pb_error import pb_error_to_http
@@ -360,35 +361,13 @@ async def validate_bunking(
 
         # Fetch historical bunking data (prior year) for level regression validation
         # Include session for same-session comparison (CampMinder reuses session IDs across years)
-        historical_bunking = []
+        # Only these campers' rows: the level-regression check looks at no one else.
+        historical_bunking: list[HistoricalBunkingRecord] = []
         prior_year = ctx.year - 1
         try:
-            historical_data = await asyncio.to_thread(
-                pb.collection(BUNK_ASSIGNMENTS).get_full_list,
-                query_params={
-                    "filter": f"year = {prior_year}",
-                    "expand": "bunk,person,session",
-                },
+            historical_bunking = await fetch_prior_year_bunking(
+                pb, {int(a.person_cm_id) for a in assignments}, prior_year
             )
-            for hist in historical_data:
-                expand = getattr(hist, "expand", {}) or {}
-                person_data = get_person_from_expand(hist)
-                bunk_data = expand.get("bunk") if isinstance(expand, dict) else getattr(expand, "bunk", None)
-                session_data = get_session_from_expand(hist)
-
-                person_cm_id = person_data.cm_id if person_data and hasattr(person_data, "cm_id") else None
-                bunk_name = bunk_data.name if bunk_data and hasattr(bunk_data, "name") else None
-                session_cm_id = session_data.cm_id if session_data and hasattr(session_data, "cm_id") else None
-
-                if person_cm_id and bunk_name:
-                    historical_bunking.append(
-                        HistoricalBunkingRecord(
-                            person_cm_id=person_cm_id,
-                            bunk_name=bunk_name,
-                            year=prior_year,
-                            session_cm_id=session_cm_id,
-                        )
-                    )
             logger.info(f"Fetched {len(historical_bunking)} historical bunk assignments from {prior_year}")
         except Exception as e:
             logger.warning(f"Failed to fetch historical bunking data: {e}")

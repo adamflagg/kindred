@@ -161,7 +161,17 @@ class TestForms:
             enabled=True,
             clear_definition=False,
         )
-        cache.invalidate_read.assert_called_once_with("fetch_jotform_bunking_rows", YEAR)
+        # The roster's Jotform read, and the Jotform queue's (kindred#3197): exactly the reads on a Jotform table.
+        assert {c.args for c in cache.invalidate_read.call_args_list} == {
+            (read, YEAR)
+            for read in (
+                "fetch_jotform_bunking_rows",
+                "jotform_queue_forms",
+                "jotform_queue_submissions",
+                "jotform_queue_answers",
+            )
+        }
+        assert cache.invalidate_read.call_count == 4
 
     @pytest.mark.asyncio
     async def test_save_marks_only_the_roles_staff_changed_as_staff(self) -> None:
@@ -440,7 +450,17 @@ class TestQueueAndLinks:
             "staff@example.com",
         )
         assert body["linked_at"], "a staff link stamps when it was made"
-        cache.invalidate_read.assert_called_once_with("fetch_jotform_bunking_rows", YEAR)
+        # The roster's Jotform read, and the Jotform queue's (kindred#3197): exactly the reads on a Jotform table.
+        assert {c.args for c in cache.invalidate_read.call_args_list} == {
+            (read, YEAR)
+            for read in (
+                "fetch_jotform_bunking_rows",
+                "jotform_queue_forms",
+                "jotform_queue_submissions",
+                "jotform_queue_answers",
+            )
+        }
+        assert cache.invalidate_read.call_count == 4
 
     @pytest.mark.asyncio
     async def test_link_refuses_a_guest_enrolled_only_in_another_weekend(self) -> None:

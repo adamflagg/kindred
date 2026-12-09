@@ -48,6 +48,7 @@ from ..constants.collections import (
     SAVED_SCENARIOS,
 )
 from ..dependencies import graph_cache, pb, solver_runs
+from ..services.bunking_reads import fetch_score_persons
 from ..services.session_context import SessionContext, build_session_context
 from ..services.solver_runner import run_solver_task_v2
 from ..utils.pb_error import pb_error_to_http
@@ -421,11 +422,9 @@ async def evaluate_score(
                 if person_cm_id and bunk_cm_id:
                     assignment_map[int(person_cm_id)] = int(bunk_cm_id)
 
-        # Fetch persons with session info (needed for age/grade flow)
-        persons_raw = await asyncio.to_thread(
-            pb.collection(PERSONS).get_full_list,
-            query_params={"filter": f"year = {year}"},
-        )
+        # Fetch persons with session info (needed for age/grade flow): the
+        # assigned campers' rows only, the only ones the evaluator reads.
+        persons_raw = await fetch_score_persons(pb, year, assignment_map)
         persons = [
             {
                 "cm_id": getattr(p, "cm_id", None),
@@ -437,7 +436,9 @@ async def evaluate_score(
             for p in persons_raw
         ]
 
-        # Fetch bunks with session info
+        # Fetch bunks with session info. Every bunk of the year, not just this
+        # session's: `_calculate_age_grade_flow` spreads the campers over every
+        # bunk it is given, so narrowing this read would change the score.
         bunks_raw = await asyncio.to_thread(
             pb.collection(BUNKS).get_full_list,
             query_params={"filter": f"year = {year}"},

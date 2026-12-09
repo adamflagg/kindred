@@ -43,6 +43,7 @@ from api.constants.sync_job_writes import sync_writes_any
 from api.dependencies import LODGING_CACHE_BACKSTOP_SECONDS, lodging_cache
 from api.dependencies import pb as default_pb
 from api.services.camp_calendar import primary_season_year
+from api.services.jotform_repository import JOTFORM_QUEUE_READ_TABLES
 from api.services.lodging_cache import CACHED_TABLES_ATTR
 from api.services.lodging_repository import LodgingRepository
 from api.services.person_housing_rules import LIVE_HOUSING_FROM_YEAR
@@ -67,11 +68,16 @@ _settle = SettleDeadline()
 
 def cached_read_tables() -> dict[str, tuple[str, ...]]:
     """Every `@cached_by_year` read on `LodgingRepository`, with the tables it
-    declared."""
+    declared, and the Jotform queue's reads the same cache holds per weekend
+    (`JOTFORM_QUEUE_READ_TABLES`, kindred#3197). The warm does not fill the
+    queue's reads: the first queue call after a clear does."""
     return {
-        name: getattr(member, CACHED_TABLES_ATTR)
-        for name, member in vars(LodgingRepository).items()
-        if hasattr(member, CACHED_TABLES_ATTR)
+        **{
+            name: getattr(member, CACHED_TABLES_ATTR)
+            for name, member in vars(LodgingRepository).items()
+            if hasattr(member, CACHED_TABLES_ATTR)
+        },
+        **JOTFORM_QUEUE_READ_TABLES,
     }
 
 
