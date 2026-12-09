@@ -261,8 +261,14 @@ def _headcount_target(
 
 def _session_choice(record: RequestRecord | None, spec: RequestSpec) -> tuple[int, str]:
     """The session a request takes this run: a staff resolution is kept, anything else
-    takes the fresh resolution from registration."""
+    takes the fresh resolution from registration. One exception (owner 2026-12-09: "agreed
+    re: the cancel fix"): a request on a session CampMinder cancelled, when no enrolled
+    registration is left for its answer, keeps that session, as a staff-held one does, so it
+    reads as cancelled and asks for a reason instead of turning unmatched with no candidates.
+    A camper who switched to another enrolled session still follows the fresh resolution."""
     if record is not None and record.session_resolution == RESOLUTION_STAFF and record.session_cm_id > 0:
+        return record.session_cm_id, record.session_resolution
+    if record is not None and not spec.resolution.candidates and record.session_cm_id in spec.cancelled_session_ids:
         return record.session_cm_id, record.session_resolution
     return spec.resolution.session_cm_id, spec.resolution.method
 

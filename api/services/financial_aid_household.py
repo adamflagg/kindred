@@ -44,6 +44,12 @@ candidates until the retreat has its own request (from 2027 the resolver counts 
 retreat only for an answer that names it). Only an UNMATCHED resolution is retried:
 an answer that already lands somewhere, the added session included, keeps it,
 so a form answer naming the added session becomes duplicate_pending beside it.
+
+From 2027 a form answer's spec also carries the sessions CampMinder cancelled
+the subject's registration in (`cancelled_session_ids`): when no enrolled
+registration is left for the answer, the planner keeps a request already on one
+of them there (owner 2026-12-09), as a staff-held request keeps its session, so
+it reads as cancelled and asks for a reason instead of turning unmatched.
 """
 
 from __future__ import annotations
@@ -203,6 +209,10 @@ class RequestSpec:
     named_session_cm_id: int = 0
     # The request's own answers (an adult aid form response); None prices it from its household application.
     own: OwnAnswers | None = None
+    # A form answer's, from 2027: the sessions CampMinder cancelled (32) or withdrew (256) the subject's registration in
+    # (the camper's; a Family Camp request's, the household's) and no one of them is enrolled in. With no enrolled
+    # candidate left, a request already on one keeps it (owner 2026-12-09, intake plan's _session_choice).
+    cancelled_session_ids: frozenset[int] = frozenset()
 
     @property
     def key(self) -> RequestKey:
@@ -288,13 +298,18 @@ def build_request_specs(
     additions: Sequence[AdditionRecord] = (),
     *,
     year: int,
+    cancelled: Sequence[AttendeeRow] = (),
 ) -> tuple[RequestSpec, ...]:
     """The household's requests for season `year`: one per form answer, then one per LIVE addition (`additions` may
     name any household's; only this one's are used). Before ADULT_WEEKEND_FORM_ONLY_FIRST_SEASON, a registration ask
-    alone also makes an adult's adult-weekend request."""
+    alone also makes an adult's adult-weekend request. `cancelled` holds the registrations CampMinder cancelled or
+    withdrew (the intake service reads them from 2027; none before): a form answer's `cancelled_session_ids`."""
 
     def sessions_of(match: Any, statuses: frozenset[int]) -> frozenset[int]:
         return frozenset(a.session_cm_id for a in attendees if match(a) and a.status_id in statuses)
+
+    def cancelled_of(match: Any, enrolled: frozenset[int]) -> frozenset[int]:
+        return frozenset(a.session_cm_id for a in cancelled if match(a)) - enrolled
 
     live = [a for a in additions if a.live and a.household_cm_id == household_cm_id]
 
@@ -327,6 +342,7 @@ def build_request_specs(
                     enrolled,
                     tuple(_ask_flags(ask)),
                     session_named_by(text, program_key, sessions),
+                    cancelled_session_ids=cancelled_of(lambda a, p=row.person_cm_id: a.person_cm_id == p, enrolled),
                 )
             )
         if row.fc_program.strip():
@@ -379,6 +395,7 @@ def build_request_specs(
                 household_enrolled,
                 tuple(flags),
                 session_named_by(text, PROGRAM_FAMILY_CAMP, sessions),
+                cancelled_session_ids=cancelled_of(lambda a: a.household_cm_id == household_cm_id, household_enrolled),
             )
         )
     specs.extend(addition_request_spec(a, sessions, attendees) for a in sorted(live, key=lambda a: a.request_key))
