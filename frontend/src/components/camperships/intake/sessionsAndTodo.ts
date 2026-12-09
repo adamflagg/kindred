@@ -65,8 +65,12 @@ export function onFormLines(
     return { text: `${what} · ${formatMoney(a.ask)}`, muted: false }
   })
   const missing = row.not_on_form_programs ?? []
-  if (answers.length === 0) out.push({ text: 'Not on the form', muted: true })
-  else if (missing.length > 0)
+  // Family Camp is the family's (owner 2026-12-09, "reword the family's form piece"): a Family Camp camper whose
+  // household filed it is on the family's form, and only a kind no form of their own covers is "Not on the form".
+  if (answers.length === 0 && row.on_family_form === true)
+    out.push({ text: "On the family's form", muted: true })
+  else if (answers.length === 0) out.push({ text: 'Not on the form', muted: true })
+  if ((answers.length > 0 || row.on_family_form === true) && missing.length > 0)
     out.push({
       text: `Not on the form: ${andList(missing.map((k) => programLabel(programs, k)))}`,
       muted: true,

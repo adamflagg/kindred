@@ -852,7 +852,8 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
         text=(
             "On the aid form: the session and amount the camper's own aid form asks for. Each child needs their own "
             'aid form for summer and B*Mitzvah; Family Camp is the family\'s. "Not on the form": the camper has no aid '
-            'form of their own for that kind of program; a sibling\'s form never counts. "adult aid form" marks the '
+            "form of their own for that kind of program; a sibling's form never counts. \"On the family's form\": the "
+            'camper is at Family Camp and their household filed the Family Camp form. "adult aid form" marks the '
             "Google form adults fill in for Family Camp and Adult Weekends; it prices that adult's own request."
         ),
         spec="§9.1",

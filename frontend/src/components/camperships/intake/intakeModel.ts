@@ -205,6 +205,15 @@ export function askedTitle(
     const kinds = noFormFor(row, programs)
     return `No aid form${kinds === null ? '' : ` for ${kinds}`}. The registration form's "financial assistance" ask: ${formatMoney(reg.amount)}${reg.on ? `, answered ${formatShortDate(reg.on)}` : ''}.`
   }
+  if (answers.length === 0 && row.on_family_form === true) {
+    // Owner 2026-12-09: Family Camp is the family's, so its form covers this camper; name only a kind it doesn't.
+    const missing = row.not_on_form_programs ?? []
+    const own =
+      missing.length > 0
+        ? `. No aid form of their own for ${andList(missing.map((k) => programLabel(programs, k)))}`
+        : ''
+    return `Family Camp is on the family's aid form, which the household filed once for everyone${own}`
+  }
   if (answers.length === 0)
     return row.filed
       ? 'The household filed the aid form, but it names no program for this camper'

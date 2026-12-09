@@ -492,6 +492,28 @@ describe('registration ask only, per kind of program (IN-BUCKETS)', () => {
     )
   })
 
+  // Owner 2026-12-09 ("reword the family's form piece"): the title must not say the family's form names nothing for a
+  // Family Camp camper whose household filed Family Camp.
+  it("titles a Family Camp camper on the family's form without saying it names no program for them", () => {
+    const kid = {
+      ...RILEY,
+      registration_only: false,
+      filed: true,
+      answers: [],
+      on_family_form: true,
+    }
+    expect(askedTitle(kid, names, words)).toBe(
+      "Family Camp is on the family's aid form, which the household filed once for everyone"
+    )
+    expect(askedTitle({ ...kid, not_on_form_programs: ['summer'] }, names, words)).toBe(
+      "Family Camp is on the family's aid form, which the household filed once for everyone. No aid form of their own for At Camp"
+    )
+    // Without it (a sibling's summer form), the old words stay.
+    expect(askedTitle({ ...kid, on_family_form: false }, names, words)).toBe(
+      'The household filed the aid form, but it names no program for this camper'
+    )
+  })
+
   it('keeps a filed answer in Form asked beside a registration ask only for another kind', () => {
     // Emma answered the form for one kind; her ask is registration ask only for another. The cell still shows her answer.
     const both = { ...EMMA, registration_only: true, registration_only_programs: ['bmitzvah'] }

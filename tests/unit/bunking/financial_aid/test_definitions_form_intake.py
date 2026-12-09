@@ -105,3 +105,13 @@ def test_the_notes_say_each_camper_needs_their_own_form() -> None:
     assert "because the camper's own aid form (for Family Camp, the family's) doesn't list the session" in sessions
     look = BY_KEY["intake_needs_a_look"].text
     assert "only in a kind of program they have their own aid form for" in look
+
+
+def test_the_notes_say_a_family_camp_camper_is_on_the_familys_form() -> None:
+    """Owner 2026-12-09 ("reword the family's form piece"): a Family Camp camper whose household filed the Family Camp
+    form reads "On the family's form", not "Not on the form"; "Not on the form" stays for summer and B*Mitzvah."""
+    asked = BY_KEY["intake_form_asked"].text
+    assert (
+        '"On the family\'s form": the camper is at Family Camp and their household filed the Family Camp form.' in asked
+    )
+    assert "the camper has no aid form of their own for that kind of program; a sibling's form never counts" in asked

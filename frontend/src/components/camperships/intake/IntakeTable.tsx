@@ -332,7 +332,9 @@ function IntakeDetail({
         {/* Per camper (owner 2026-12-09): with no answer of their own, the filing is the household's, not theirs. */}
         {answers.length === 0 ? "Household's aid form filed" : 'Aid form filed'}
         {answers.length === 0
-          ? ' · this camper has none of their own'
+          ? row.on_family_form === true
+            ? " · Family Camp is the family's"
+            : ' · this camper has none of their own'
           : answers.map((a) => (
               <span key={`${a.program_key}:${a.option_text}`}>
                 {` · ${answerProgram(a, names, programs)} “${(a.named_session_cm_id ?? 0) > 0 ? fullName(a.named_session_cm_id ?? 0, names) : a.option_text}” `}

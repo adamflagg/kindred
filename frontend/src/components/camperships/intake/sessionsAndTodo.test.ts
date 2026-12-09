@@ -248,6 +248,39 @@ describe('On the aid form (B3)', () => {
     expect(onFormLines(EMMA, names, PROGRAMS).map((l) => l.text)).toEqual(['Session 2 · $3,000'])
   })
 
+  // Owner 2026-12-09 ("reword the family's form piece"): Family Camp is the family's, so a Family Camp camper whose
+  // household filed it reads "On the family's form". A summer or B*Mitzvah kind no form of their own covers is still
+  // "Not on the form"; Noah (a sibling's summer form, no Family Camp filing) keeps "Not on the form".
+  it('a Family Camp camper whose household filed Family Camp is "On the family\'s form"', () => {
+    const kid = intakeRow({
+      key: '3:31',
+      filed: true,
+      answers: [],
+      on_family_form: true,
+      registration_ask: { amount: 1200, on: null },
+      enrolled_session_cm_ids: [FC3],
+    })
+    expect(onFormLines(kid, names, PROGRAMS)).toEqual([
+      { text: "On the family's form", muted: true },
+    ])
+    const alsoSummer = {
+      ...kid,
+      not_on_form_programs: ['summer'],
+      enrolled_session_cm_ids: [FC3, TASTE_1],
+    }
+    expect(onFormLines(alsoSummer, names, PROGRAMS)).toEqual([
+      { text: "On the family's form", muted: true },
+      { text: 'Not on the form: At Camp', muted: true },
+    ])
+    const noah = intakeRow({
+      key: '1:12',
+      filed: true,
+      answers: [],
+      not_on_form_programs: ['summer'],
+    })
+    expect(onFormLines(noah, names, PROGRAMS)).toEqual([{ text: 'Not on the form', muted: true }])
+  })
+
   it("names an adult aid form's weekend in its cell form, as before", () => {
     const adult = intakeRow({
       key: '11:1',

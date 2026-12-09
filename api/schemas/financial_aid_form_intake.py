@@ -259,6 +259,10 @@ class FormIntakeRowOut(BaseModel):
     # row, Family Camp by the household (a household row's only bucket), adult weekends by the adult's own adult aid
     # form. Left out of the JSON when empty, so a 2026 row serializes exactly as before.
     not_on_form_programs: list[str] = Field(default_factory=list, exclude_if=lambda v: not v)
+    # From 2027, "On the family's form" (owner 2026-12-09, "reword the family's form piece"): a camper row enrolled in a
+    # Family Camp weekend whose household filed the Family Camp form. Family Camp is the family's, so the cell says so
+    # instead of "Not on the form". Left out of the JSON when False, so every other row serializes as before.
+    on_family_form: bool = Field(default=False, exclude_if=lambda v: not v)
     answers: list[FormAnswerOut] = Field(default_factory=list)
     registration_ask: RegistrationAskOut | None = None
     enrolled_session_cm_ids: list[int] = Field(default_factory=list)

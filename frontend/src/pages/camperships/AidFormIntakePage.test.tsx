@@ -1134,6 +1134,22 @@ describe("the adult aid form's responses (adult aid form mock v2, steps 4–20)"
     expect(detail).not.toHaveTextContent('names no program for this camper')
   })
 
+  it("opened, a Family Camp camper on the family's form says Family Camp is the family's (owner 12-09)", async () => {
+    forms = formsRead([
+      ...ROWS_2027.filter((r) => r.key !== EMMA.key),
+      { ...EMMA, answers: [], filed: true, on_family_form: true },
+    ])
+    renderAt('/aid/requests/intake?year=2027&show=all')
+    await screen.findByText('Emma Johnson')
+    const row = rowOf('Emma Johnson')
+    expect(row).toHaveTextContent("On the family's form")
+    expect(row).not.toHaveTextContent('Not on the form')
+    await userEvent.click(within(row).getAllByRole('cell')[2]!)
+    const detail = row.nextElementSibling as HTMLElement
+    expect(detail).toHaveTextContent("Household's aid form filed · Family Camp is the family's")
+    expect(detail).not.toHaveTextContent('this camper has none of their own')
+  })
+
   it('a response staff ignored or linked to someone else reads "response no longer linked"', async () => {
     const unlinked = {
       ...ana,

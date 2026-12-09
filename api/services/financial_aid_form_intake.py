@@ -570,6 +570,17 @@ class _Explainer:
         }
         return [b for b in _BUCKET_ORDER if b in kinds and b not in filed]
 
+    def on_family_form(self, subject: Subject, enrolled: Sequence[int]) -> bool:
+        """ "On the family's form" (owner 2026-12-09): a camper row enrolled in a Family Camp weekend whose household
+        filed the Family Camp form. A household row carries the answer itself."""
+        household, person = subject
+        return (
+            person > 0
+            and household > 0
+            and household in self.filings.family
+            and any(self.bucket(sid) == PROGRAM_FAMILY_CAMP for sid in enrolled)
+        )
+
     def interest_only(self, subject: Subject) -> bool:
         household, person = subject
         return any(
@@ -896,10 +907,11 @@ class _Explainer:
                 subject, answers, became, live, gaps
             )
             not_on_form = self.not_on_form(subject, enrolled)
+            on_family_form = self.on_family_form(subject, enrolled)
             looks = {g.session_cm_id for g in look_gaps}
             gaps = [g if g.session_cm_id in looks else g.model_copy(update={"needs_look": False}) for g in gaps]
         else:
-            unfiled, look_gaps, not_on_form = [], gaps, []
+            unfiled, look_gaps, not_on_form, on_family_form = [], gaps, [], False
             registration_only, why, detail = self._judged_by_household(
                 subject, filed, answers, registration, enrolled, became, live, gaps
             )
@@ -955,6 +967,7 @@ class _Explainer:
             registration_only=registration_only,
             registration_only_programs=unfiled,
             not_on_form_programs=not_on_form,
+            on_family_form=on_family_form,
             answers=answers,
             registration_ask=registration,
             enrolled_session_cm_ids=enrolled,

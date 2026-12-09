@@ -407,3 +407,51 @@ async def test_not_on_the_form_names_a_waitlisted_kind_their_amount_is_registrat
     register(store, EMMA, JOHNSON, SESSION_2, day=OTHER_DAY, status=8)
     emma = (await rows_of(store))[EMMA]
     assert (emma.registration_only_programs, emma.not_on_form_programs) == (["summer"], ["summer"])
+
+
+# == "On the family's form" (owner 2026-12-09, "reword the family's form piece") ==========================================
+
+
+def _family_camp_kid_store() -> FakeAidStore:
+    """The 2026 shape (37 people): the household's Family Camp answer sits on Emma's row; Noah, at Family Camp 3 too,
+    answers nothing on his own but typed an amount at registration, so he has a row of his own."""
+    store = make_store()
+    store.fa_rows = [fc_form(EMMA), camper_asker(NOAH, 1200.0)]
+    register(store, EMMA, JOHNSON, FC3, day=OTHER_DAY)
+    register(store, NOAH, JOHNSON, FC3, day=OTHER_DAY)
+    return store
+
+
+@pytest.mark.asyncio
+async def test_a_family_camp_camper_whose_household_filed_family_camp_is_on_the_familys_form() -> None:
+    """Family Camp is the family's, so Noah's row reads "On the family's form", not "Not on the form"."""
+    noah = (await rows_of(_family_camp_kid_store()))[NOAH]
+    assert (noah.answers, noah.on_family_form, noah.not_on_form_programs) == ([], True, [])
+    assert noah.model_dump(mode="json")["on_family_form"] is True
+
+
+@pytest.mark.asyncio
+async def test_a_family_camp_camper_also_in_summer_is_on_the_familys_form_and_not_on_the_form_for_summer() -> None:
+    store = _family_camp_kid_store()
+    register(store, NOAH, JOHNSON, TASTE_1, day=OTHER_DAY)
+    noah = (await rows_of(store))[NOAH]
+    assert (noah.on_family_form, noah.not_on_form_programs) == (True, ["summer"])
+
+
+@pytest.mark.asyncio
+async def test_a_summer_sibling_or_an_unfiled_family_camp_weekend_is_not_on_the_familys_form() -> None:
+    """Noah's preview case: his sister's summer form, and Family Camp 3 that nobody filed. He keeps "Not on the form",
+    and the field stays out of the JSON, so his row serializes as before."""
+    rows = await rows_of(_noah_store())
+    assert rows[NOAH].on_family_form is False
+    assert "on_family_form" not in rows[NOAH].model_dump(mode="json")
+    assert rows[EMMA].on_family_form is False
+
+
+@pytest.mark.asyncio
+async def test_the_family_camp_household_row_is_never_marked_on_the_familys_form() -> None:
+    """The household row carries the Family Camp answer itself."""
+    store = _family_camp_kid_store()
+    await build(store)
+    rows = {(r.household_cm_id, r.person_cm_id): r for r in (await FormIntakeService(store).forms(YEAR)).rows}
+    assert rows[(JOHNSON, 0)].on_family_form is False
