@@ -33,7 +33,7 @@ import {
 import { DELTA_INK } from '../../utils/deltaTokens'
 import { PRIORITY_DAY_PENDING } from '../../utils/priorityDay'
 import { RetentionCompareHeader } from './RetentionChange'
-import { FIFTY_PERCENT_LINE } from './retentionLineData'
+import { FIFTY_PERCENT_LINE, GRID_TICKS, GUTTER_TICKS } from './retentionLineData'
 import { describeRowChange } from '../../utils/retentionCompare'
 
 interface RetentionRateLineChartProps {
@@ -101,7 +101,6 @@ export function RetentionRateLineChart({
 
   // Compute layout for ChartCard
   const { barsHeight, drawingHeight } = calculateVerticalLayout(height)
-  const ticks = [0, 20, 40, 60, 80, 100]
   const axisMax = 100
 
   // Handle activeDot click: map chart item back to original RetentionRateBarItem
@@ -155,7 +154,7 @@ export function RetentionRateLineChart({
       title={title}
       isEmpty={data.length === 0}
       yAxis={{
-        ticks,
+        ticks: GUTTER_TICKS,
         axisMax,
         drawingHeight,
         barsHeight,
@@ -182,7 +181,7 @@ export function RetentionRateLineChart({
         >
           <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
           <XAxis hide height={0} dataKey="name" />
-          <YAxis hide width={0} domain={[0, 100]} ticks={ticks} />
+          <YAxis hide width={0} domain={[0, 100]} ticks={GRID_TICKS} />
           <Tooltip content={<CustomTooltip />} />
           <ReferenceLine y={50} {...FIFTY_PERCENT_LINE} />
           <Line<ChartItem>

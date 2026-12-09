@@ -21,7 +21,13 @@ import type { RetentionTrendYear } from '../../types/metrics'
 import { ChartCard } from './ChartCard'
 import { formatCount, formatPercent } from '../../utils/numberFormat'
 import { calculateVerticalLayout } from './cssChartUtils'
-import { FIFTY_PERCENT_LINE, retentionLineData, type ChartDataItem } from './retentionLineData'
+import {
+  FIFTY_PERCENT_LINE,
+  GRID_TICKS,
+  GUTTER_TICKS,
+  retentionLineData,
+  type ChartDataItem,
+} from './retentionLineData'
 import { DefinitionNotes, DefRef } from '../camperships/kit/DefinitionNotes'
 import { PRIORITY_DAY_NOTE } from '../../utils/priorityDay'
 import { DELTA_INK } from '../../utils/deltaTokens'
@@ -119,7 +125,6 @@ export function RetentionRateLine({
   const change = samePoint ? liveChange(chartData) : null
 
   const { barsHeight, drawingHeight } = calculateVerticalLayout(height)
-  const ticks = [0, 20, 40, 60, 80, 100]
   const axisMax = 100
 
   const CustomTooltip = ({
@@ -163,7 +168,13 @@ export function RetentionRateLine({
       title={title}
       headerRight={headerRight}
       className={className}
-      yAxis={{ ticks, axisMax, drawingHeight, barsHeight, formatTick: (v) => `${v}%` }}
+      yAxis={{
+        ticks: GUTTER_TICKS,
+        axisMax,
+        drawingHeight,
+        barsHeight,
+        formatTick: (v) => `${v}%`,
+      }}
       xLabels={chartData.map((d) => d.name)}
       xAxisEdgeAligned
       xAxisRightPadding={20}
@@ -212,7 +223,7 @@ export function RetentionRateLine({
         >
           <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
           <XAxis hide height={0} dataKey="name" />
-          <YAxis hide width={0} domain={[0, 100]} ticks={ticks} />
+          <YAxis hide width={0} domain={[0, 100]} ticks={GRID_TICKS} />
           <Tooltip content={<CustomTooltip />} />
           <ReferenceLine y={50} {...FIFTY_PERCENT_LINE} />
           <Line

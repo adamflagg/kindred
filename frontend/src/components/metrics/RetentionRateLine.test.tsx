@@ -97,11 +97,13 @@ describe('RetentionRateLine legend and note', () => {
     expect(screen.queryByText(/so far/)).not.toBeInTheDocument()
   })
 
-  it('draws the 50% line solid and labelled', () => {
+  it('draws the 50% line solid and labels it in the axis gutter, clear of the data', () => {
     const { container } = render(<RetentionRateLine data={[t(2024, 0.706), t(2025, 0.712)]} />)
     const fifty = container.querySelector('[data-ref="50"]')!
     expect(fifty.getAttribute('data-dash')).toBe('')
-    expect(fifty.getAttribute('data-label')).toBe('50%')
+    // a label inside the plot sat on a point or the curve near 50%; the gutter never holds data
+    expect(fifty.getAttribute('data-label')).toBe('')
+    expect(screen.getByText('50%')).toBeInTheDocument()
   })
 })
 

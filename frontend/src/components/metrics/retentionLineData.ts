@@ -38,15 +38,17 @@ export function retentionLineData(data: RetentionTrendYear[], live: boolean): Ch
 
 /**
  * The 50% line on Retention's line charts. PM-10 = B (owner, 2026-12-08): a dash means "not this season's
- * final number", so this reference is solid and faint, and says what it is.
+ * final number", so this reference is solid and faint. It is named in the axis gutter (GUTTER_TICKS), not
+ * inside the plot, where a label sat on any point or curve that crossed 50% at the chart's edge.
  */
 export const FIFTY_PERCENT_LINE = {
   stroke: 'hsl(var(--muted-foreground))',
   strokeOpacity: 0.45,
-  label: {
-    value: '50%',
-    position: 'insideBottomRight',
-    fontSize: 10,
-    fill: 'hsl(var(--muted-foreground))',
-  },
 } as const
+
+/**
+ * The gutter steps by 25, as Retention's bar charts do, so 50% is an ordinary tick that names the 50% line.
+ * The grid skips 50 so no dashed gridline runs under the solid one.
+ */
+export const GUTTER_TICKS = [0, 25, 50, 75, 100]
+export const GRID_TICKS = GUTTER_TICKS.filter((t) => t !== 50)
