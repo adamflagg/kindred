@@ -22,6 +22,12 @@ function utilizationClass(utilization: number): string {
 }
 
 /**
+ * The sum row's label (OD-49 = B, owner 2026-12-08). It adds each session's enrolled count, so a camper in two
+ * sessions counts in both; the page's headline Total Enrolled counts each camper once. Same word in the CSV.
+ */
+const TOTAL_LABEL = 'Total placements'
+
+/**
  * The Overview's Session Details table. In compare mode a prior-year session with no current
  * match shows as its own row after the current ones, with a muted "not offered in {year}" pill
  * (decision 43 / K8).
@@ -77,7 +83,7 @@ export function SessionDetailsTable({
       ...(comparing ? [row.priorEnrolled, row.delta] : []),
     ]),
     [
-      'Total',
+      TOTAL_LABEL,
       totals.enrolled,
       totals.capacity,
       totals.utilization === null ? null : Math.round(totals.utilization * 10) / 10,
@@ -181,7 +187,7 @@ export function SessionDetailsTable({
               </tr>
             ))}
             <tr className="border-border bg-muted/30 border-t font-semibold">
-              <td className="text-foreground px-4 py-3">Total</td>
+              <td className="text-foreground px-4 py-3">{TOTAL_LABEL}</td>
               <td className="text-foreground px-4 py-3 text-right">
                 {formatCount(totals.enrolled)}
               </td>

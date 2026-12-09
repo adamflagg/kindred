@@ -60,7 +60,9 @@ describe('SessionDetailsTable', () => {
     expect(screen.queryByText(/not offered/)).not.toBeInTheDocument()
   })
 
-  describe('sort, Total and CSV (#3207 PR 10)', () => {
+  // OD-49 = B (owner, 2026-12-08): the row sums each session's enrolled count, so a camper in two sessions counts
+  // twice; the page's headline Total Enrolled counts each camper once. The owner's word for the row is "placements".
+  describe('sort, Total placements and CSV (#3207 PR 10)', () => {
     const renderTable = () =>
       render(
         <SessionDetailsTable
@@ -86,17 +88,17 @@ describe('SessionDetailsTable', () => {
       expect(names().slice(0, 3)).toEqual(['Session A', 'Session C', 'Session B'])
     })
 
-    it('rows with nothing to sort on stay at the bottom both ways, and Total stays last', () => {
+    it('rows with nothing to sort on stay at the bottom both ways, and Total placements stays last', () => {
       renderTable()
       fireEvent.click(screen.getByRole('button', { name: /^Enrolled/ }))
       expect(names().at(-2)).toMatch(/Session D/)
-      expect(names().at(-1)).toBe('Total')
+      expect(names().at(-1)).toBe('Total placements')
       fireEvent.click(screen.getByRole('button', { name: /^Enrolled/ }))
       expect(names().at(-2)).toMatch(/Session D/)
-      expect(names().at(-1)).toBe('Total')
+      expect(names().at(-1)).toBe('Total placements')
     })
 
-    it("the Total row's Delta is Total Enrolled minus the prior total, a new session included (the mock's total)", () => {
+    it("the Total placements row's Delta is Total Enrolled minus the prior total, a new session included (the mock's total)", () => {
       render(
         <SessionDetailsTable
           current={[s('Session A', 10), s('Session New', 7)]}
@@ -106,7 +108,7 @@ describe('SessionDetailsTable', () => {
           compareYear={2025}
         />
       )
-      const total = screen.getByText('Total').closest('tr')!
+      const total = screen.getByText('Total placements').closest('tr')!
       const cells = within(total).getAllByRole('cell')
       // Enrolled 17, prior 13: +4, not the +2 −5 = −3 the visible row deltas add to.
       expect(cells[1]).toHaveTextContent('17')
