@@ -187,7 +187,7 @@ export function SessionDetailsTable({
               </tr>
             ))}
             <tr className="border-border bg-muted/30 border-t font-semibold">
-              <td className="text-foreground px-4 py-3">{TOTAL_LABEL}</td>
+              <td className="text-foreground px-4 py-3 whitespace-nowrap">{TOTAL_LABEL}</td>
               <td className="text-foreground px-4 py-3 text-right">
                 {formatCount(totals.enrolled)}
               </td>

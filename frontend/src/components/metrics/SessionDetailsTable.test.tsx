@@ -3,7 +3,7 @@
  * shows, so retired sessions are checked without mocking the whole page.
  */
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { SessionBreakdown } from '../../types/metrics'
 import { SessionDetailsTable } from './SessionDetailsTable'
 
@@ -114,6 +114,16 @@ describe('SessionDetailsTable', () => {
       expect(cells[1]).toHaveTextContent('17')
       expect(cells[4]).toHaveTextContent('13')
       expect(cells[5]).toHaveTextContent('+4')
+    })
+
+    it('writes the same Total placements label on the export row, not Total', async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined)
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+      renderTable()
+      fireEvent.click(screen.getByRole('button', { name: /^copy/i }))
+      await vi.waitFor(() => expect(writeText).toHaveBeenCalled())
+      const lastRow = String(writeText.mock.calls[0]?.[0]).split('\n').at(-1)
+      expect(lastRow).toMatch(/^Total placements\t/)
     })
 
     it('offers Copy and Download CSV', () => {
