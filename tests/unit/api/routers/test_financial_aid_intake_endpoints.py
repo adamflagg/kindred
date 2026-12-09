@@ -145,6 +145,7 @@ def _stub() -> MagicMock:
             applied=[],
             skipped_blank=[],
             unchanged=[],
+            kept=[],
             still_disagreeing=[],
         )
     )

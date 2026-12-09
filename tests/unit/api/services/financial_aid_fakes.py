@@ -376,6 +376,15 @@ class FakeAidStore:
             if c.year == year and (application_id is None or c.application_id == application_id)
         ]
 
+    async def fetch_form_written_corrections(self, year: int, correction_ids: Collection[str]) -> set[str]:
+        return {
+            str(row["entity_id"])
+            for row in self.change_log
+            if row["entity"] == AID_APPLICATION_CORRECTIONS
+            and str(row["entity_id"]) in correction_ids
+            and (row.get("after") or {}).get("form_person_cm_id") is not None
+        }
+
     async def fetch_request_events(self, request_id: str) -> list[DecisionEvent]:
         return [e for e in self.decision_events if e.request_id == request_id]
 

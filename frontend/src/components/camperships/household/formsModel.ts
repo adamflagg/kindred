@@ -240,6 +240,9 @@ export function correctionPicks(
   ]
 }
 
+/** Past this many kept hand fixes the message gives the count only. */
+const MAX_KEPT_NAMED = 3
+
 /**
  * What a Use X's Form did, in words (`others`: the other forms' owners when it was clicked). The
  * hold's truth is the refetched flag, not `still_disagreeing`: these say only what was written.
@@ -251,10 +254,21 @@ export function formOutcomeWords(
 ): string[] {
   const words: string[] = []
   if (out.operation_id === '') {
-    words.push(`Nothing to change: every answer already matches ${name}'s form.`)
+    // Hand fixes kept is its own line below; a kept answer is not "matching" the form.
+    if (out.kept.length === 0) {
+      words.push(`Nothing to change: every answer already matches ${name}'s form.`)
+    } else if (out.unchanged.length > 0) {
+      words.push(`Already at ${name}'s form: ${joinNames(out.unchanged.map(answerWords))}.`)
+    }
   } else {
     const n = out.applied.length
     words.push(`Used ${name}'s form for ${String(n)} ${n === 1 ? 'answer' : 'answers'}.`)
+  }
+  if (out.kept.length > 0) {
+    // OD-28: a hand fix is never overwritten by a form; say how many were left alone, naming them while few.
+    const n = out.kept.length
+    const named = n <= MAX_KEPT_NAMED ? `: ${joinNames(out.kept.map(answerWords))}` : ''
+    words.push(`Kept your fix on ${String(n)} ${n === 1 ? 'answer' : 'answers'}${named}.`)
   }
   if (out.skipped_blank.length > 0) {
     const labels = joinNames(out.skipped_blank.map(answerWords))

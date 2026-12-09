@@ -172,6 +172,11 @@ class CaseworkStore(Protocol):
     ) -> RequestRecord | None: ...
     async def fetch_sessions(self, year: int) -> list[SessionRow]: ...
     async def fetch_corrections(self, year: int, application_id: str | None) -> list[CorrectionRecord]: ...
+    async def fetch_form_written_corrections(self, year: int, correction_ids: Collection[str]) -> set[str]:
+        """Which of these corrections a Use X's Form wrote: their aid_change_log row's `after` carries
+        `form_person_cm_id`. The correction record itself does not say (OD-28a)."""
+        ...
+
     async def fetch_request_events(self, request_id: str) -> list[DecisionEvent]: ...
     async def fetch_payer_shares(
         self, year: int, request_ids: Sequence[str] | None = None
@@ -612,8 +617,11 @@ class FinancialAidCaseworkService:
         """Use X's Form (owner-approved, household-v3 section 3): one sibling's form answers every question the
         household's forms disagree on (both conflict flags), as ONE atomic operation of ordinary corrections, so the
         income hold clears once no income answer still disagrees. Each value passes the same validation as a hand
-        correction. The chosen form overwrites a hand correction (its log row keeps the value it replaced); an answer
-        already corrected to this form's value gets no write; one this form left blank is skipped. Each log row is a
+        correction. A hand correction is KEPT (owner OD-28 = B): an answer staff already corrected is never overwritten,
+        and is reported in `kept`. What counts as a hand fix is the answer's LATEST correction (OD-28a = A): one a
+        Use X's Form wrote (its log row carries `form_person_cm_id`) is replaced by this click; anything else,
+        including the Correct… row's picks and typed figures, is kept. One already corrected to this form's value gets
+        no write (`unchanged`); one this form left blank is skipped. Each log row is a
         "correct" with `form_person_cm_id` in its `after`, which is how History groups the operation."""
         application = await self._require_application(year, household_cm_id)
         if person_cm_id not in application.member_person_cm_ids:
@@ -623,11 +631,15 @@ class FinancialAidCaseworkService:
             raise CorrectionError("nothing on this application disagrees")
         existing = await self._store.fetch_corrections(year, application.id)
         current = effective_values(dict(application.answers), APPLICATION_CORRECTABLE, existing)
+        form_written = await self._store.fetch_form_written_corrections(
+            year, {current[f].history[-1].id for f in fields if current[f].corrected}
+        )
         reason = reason.strip()
         writes: list[AidWrite] = []
         planned: list[tuple[str, str, str]] = []  # field, value, synced
         skipped: list[str] = []
         unchanged: list[str] = []
+        kept: list[str] = []
         for field, variants in fields.items():
             raw = next((v.get("value") for v in variants if person_cm_id in v.get("person_cm_ids", ())), None)
             if raw is None:
@@ -637,6 +649,9 @@ class FinancialAidCaseworkService:
             now = current[field]
             if now.corrected and now.effective == value:
                 unchanged.append(field)
+                continue
+            if now.corrected and now.history[-1].id not in form_written:
+                kept.append(field)
                 continue
             planned.append((field, value, now.synced))
             writes.append(
@@ -663,7 +678,7 @@ class FinancialAidCaseworkService:
                     },
                 )
             )
-        if not writes and not unchanged:
+        if not writes and not unchanged and not kept:
             raise CorrectionError("that form leaves every disagreeing answer blank")
         corrected = {f for f in fields if current[f].corrected} | {f for f, _, _ in planned}
         still = [f for f in fields if f not in corrected]
@@ -675,6 +690,7 @@ class FinancialAidCaseworkService:
                 applied=[],
                 skipped_blank=skipped,
                 unchanged=unchanged,
+                kept=kept,
                 still_disagreeing=still,
             )
         result = await self._store.commit(writes, actor=actor, reason=reason, require_reason=False)
@@ -704,6 +720,7 @@ class FinancialAidCaseworkService:
             applied=applied,
             skipped_blank=skipped,
             unchanged=unchanged,
+            kept=kept,
             still_disagreeing=still,
         )
 

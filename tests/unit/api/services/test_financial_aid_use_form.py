@@ -91,7 +91,7 @@ async def test_using_a_form_corrects_every_disagreeing_answer_in_one_operation()
         "num_children": "3",
     }
     assert {c.reason for c in out.applied} == {"Called the family."}
-    assert (out.skipped_blank, out.unchanged, out.still_disagreeing) == ([], [], [])
+    assert (out.skipped_blank, out.unchanged, out.kept, out.still_disagreeing) == ([], [], [], [])
     (operation,) = store.operations  # ONE atomic operation
     assert len(operation["writes"]) == 4
     rows = staff_rows(store)
@@ -128,17 +128,113 @@ async def test_a_form_that_left_an_answer_blank_leaves_that_answer_disagreeing_a
 
 
 @pytest.mark.asyncio
-async def test_the_chosen_form_overwrites_a_hand_correction_and_the_log_keeps_the_old_value() -> None:
+async def test_a_hand_fix_is_kept_and_counted_while_the_rest_is_still_written() -> None:
     store, casework = await three_forms()
     await casework.add_correction(YEAR, HOUSEHOLD, "total_gross_income", "90000", "Tax return.", ACTOR)
     store.change_log.clear()
+    store.operations.clear()
     out = await casework.use_form(YEAR, HOUSEHOLD, LIAM, "", ACTOR)
-    assert {c.field: c.new_value for c in out.applied}["total_gross_income"] == "95000.00"
-    row = next(r for r in staff_rows(store) if r["after"]["field"] == "total_gross_income")
-    assert row["after"]["previous_value"] == "90000.00"
+    assert out.kept == ["total_gross_income"]
+    assert {c.field for c in out.applied} == {"expected_gross_income", "total_rent", "num_children"}
+    (operation,) = store.operations
+    assert len(operation["writes"]) == 3  # nothing written for the kept answer
+    assert "total_gross_income" not in {r["after"]["field"] for r in staff_rows(store)}
+    income = (await answers(casework))["total_gross_income"]
+    assert income == ("90000.00", True)  # the hand fix is still the answer
     detail = await casework.application_detail(YEAR, HOUSEHOLD)
-    income = next(a for a in detail.answers if a.field == "total_gross_income")
-    assert [h.new_value for h in income.history] == ["90000.00", "95000.00"]  # the hand correction stays in history
+    history = next(a for a in detail.answers if a.field == "total_gross_income").history
+    assert [h.new_value for h in history] == ["90000.00"]  # and its history gained nothing
+    assert out.still_disagreeing == []  # a kept fix is a corrected answer
+    assert "household_income_conflict" not in await holds(casework)  # so the hold still clears
+
+
+@pytest.mark.asyncio
+async def test_a_later_use_form_replaces_what_an_earlier_use_form_wrote() -> None:
+    """OD-28a = A: only a real hand fix sticks; an answer the strip's Use X's Form wrote is replaced by the next one."""
+    store, casework = await three_forms()
+    await casework.use_form(YEAR, HOUSEHOLD, EMMA, "", ACTOR)
+    store.operations.clear()
+    out = await casework.use_form(YEAR, HOUSEHOLD, LIAM, "", ACTOR)
+    assert out.kept == []
+    assert {c.field: c.new_value for c in out.applied} == {
+        "total_gross_income": "95000.00",
+        "expected_gross_income": "99000.00",
+        "total_rent": "2000.00",
+        "num_children": "2",
+    }
+    now = await answers(casework)
+    assert now["total_gross_income"] == ("95000.00", True)
+    assert now["num_children"] == ("2", True)
+
+
+@pytest.mark.asyncio
+async def test_a_correct_row_pick_of_a_forms_value_is_a_hand_fix_and_is_kept() -> None:
+    """The Correct... row's quick pick goes through the ordinary correction (no form_person_cm_id), so it sticks."""
+    store, casework = await three_forms()
+    await casework.add_correction(YEAR, HOUSEHOLD, "total_gross_income", "85000", "Picked Emma's.", ACTOR)
+    store.operations.clear()
+    out = await casework.use_form(YEAR, HOUSEHOLD, LIAM, "", ACTOR)
+    assert out.kept == ["total_gross_income"]
+    assert "total_gross_income" not in {c.field for c in out.applied}
+    assert (await answers(casework))["total_gross_income"] == ("85000.00", True)
+
+
+@pytest.mark.asyncio
+async def test_hand_fixes_stick_across_two_form_clicks_while_form_written_answers_are_replaced() -> None:
+    """A hand fix is kept by every form click that follows it. The answers the first click wrote are form-written, so the
+    second click replaces them."""
+    store, casework = await three_forms()
+    await casework.add_correction(YEAR, HOUSEHOLD, "num_children", "5", "", ACTOR)
+    first = await casework.use_form(YEAR, HOUSEHOLD, EMMA, "", ACTOR)
+    assert first.kept == ["num_children"]  # the hand fix stands, so the form wrote nothing there
+    # a hand fix made AFTER the first click wrote total_rent is the latest correction, so the second click keeps it
+    await casework.add_correction(YEAR, HOUSEHOLD, "total_rent", "1700", "", ACTOR)
+    second = await casework.use_form(YEAR, HOUSEHOLD, LIAM, "", ACTOR)
+    assert sorted(second.kept) == ["num_children", "total_rent"]
+    # form-written answers (income) are replaced by the second form
+    assert {c.field for c in second.applied} == {"total_gross_income", "expected_gross_income"}
+    assert (await answers(casework))["total_gross_income"] == ("95000.00", True)
+
+
+@pytest.mark.asyncio
+async def test_form_then_hand_then_form_keeps_the_hand_fix() -> None:
+    store, casework = await three_forms()
+    await casework.use_form(YEAR, HOUSEHOLD, EMMA, "", ACTOR)
+    await casework.add_correction(YEAR, HOUSEHOLD, "total_gross_income", "88000", "", ACTOR)
+    out = await casework.use_form(YEAR, HOUSEHOLD, LIAM, "", ACTOR)
+    assert out.kept == ["total_gross_income"]
+    assert (await answers(casework))["total_gross_income"] == ("88000.00", True)
+
+
+@pytest.mark.asyncio
+async def test_an_uncorrected_disagreeing_answer_is_still_written_and_nothing_is_kept() -> None:
+    _, casework = await three_forms()
+    out = await casework.use_form(YEAR, HOUSEHOLD, LIAM, "", ACTOR)
+    assert out.kept == []
+    assert {c.field for c in out.applied} == {
+        "total_gross_income",
+        "expected_gross_income",
+        "total_rent",
+        "num_children",
+    }
+
+
+@pytest.mark.asyncio
+async def test_when_every_answer_is_a_hand_fix_nothing_is_written_and_all_are_kept() -> None:
+    store, casework = await three_forms()
+    for field, value in [
+        ("total_gross_income", "90000"),
+        ("expected_gross_income", "91000"),
+        ("total_rent", "1800"),
+        ("num_children", "5"),
+    ]:
+        await casework.add_correction(YEAR, HOUSEHOLD, field, value, "", ACTOR)
+    store.operations.clear()
+    out = await casework.use_form(YEAR, HOUSEHOLD, LIAM, "", ACTOR)
+    assert out.kept == ["total_gross_income", "expected_gross_income", "total_rent", "num_children"]
+    assert (out.applied, out.operation_id, out.unchanged, out.still_disagreeing) == ([], "", [], [])
+    assert store.operations == []
+    assert "household_income_conflict" not in await holds(casework)
 
 
 @pytest.mark.asyncio
@@ -148,6 +244,7 @@ async def test_an_answer_already_corrected_to_the_forms_value_gets_no_new_write(
     store.operations.clear()
     out = await casework.use_form(YEAR, HOUSEHOLD, EMMA, "", ACTOR)
     assert out.unchanged == ["total_rent"]
+    assert out.kept == []  # already at this form's value is unchanged, not a kept fix
     assert "total_rent" not in {c.field for c in out.applied}
     (operation,) = store.operations
     assert len(operation["writes"]) == 3

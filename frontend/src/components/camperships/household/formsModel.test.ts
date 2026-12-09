@@ -309,6 +309,7 @@ describe('formOutcomeWords: what a Use X’s Form did', () => {
     applied: [],
     skipped_blank: [],
     unchanged: [],
+    kept: [],
     still_disagreeing: [],
     ...over,
   })
@@ -352,6 +353,45 @@ describe('formOutcomeWords: what a Use X’s Form did', () => {
       "Used Emma's form for 2 answers.",
       "Emma's form left Medical expenses blank: correct it by hand or use Samuel's.",
     ])
+  })
+
+  it('says how many hand fixes were kept, naming them while there are few', () => {
+    expect(
+      formOutcomeWords(
+        'Emma',
+        out({ applied: applied(2), kept: ['total_gross_income', 'total_rent'] }),
+        ['Samuel']
+      )
+    ).toEqual([
+      "Used Emma's form for 2 answers.",
+      'Kept your fix on 2 answers: Gross income and Rent.',
+    ])
+    expect(
+      formOutcomeWords('Emma', out({ applied: applied(1), kept: ['total_rent'] }), ['Samuel'])
+    ).toEqual(["Used Emma's form for 1 answer.", 'Kept your fix on 1 answer: Rent.'])
+  })
+
+  it('gives only the count once there are too many to name', () => {
+    const kept = ['total_gross_income', 'expected_gross_income', 'total_rent', 'num_children']
+    expect(formOutcomeWords('Emma', out({ applied: applied(1), kept }), ['Samuel'])[1]).toBe(
+      'Kept your fix on 4 answers.'
+    )
+  })
+
+  it('does not call a kept fix a match when nothing was written', () => {
+    expect(
+      formOutcomeWords('Emma', out({ operation_id: '', kept: ['total_rent'] }), ['Samuel'])
+    ).toEqual(['Kept your fix on 1 answer: Rent.'])
+  })
+
+  it('still names the answers already at the form when fixes were kept and nothing was written', () => {
+    expect(
+      formOutcomeWords(
+        'Emma',
+        out({ operation_id: '', kept: ['total_rent'], unchanged: ['num_children'] }),
+        ['Samuel']
+      )
+    ).toEqual(["Already at Emma's form: Children.", 'Kept your fix on 1 answer: Rent.'])
   })
 
   it('says "another form" with several others, and "them" for several blanks', () => {
