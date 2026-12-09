@@ -862,8 +862,9 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
         term="Became",
         text=(
             'Became: each request the dashboard made for this camper or adult. "added": staff made it with Add a '
-            'Request…. "reg. ask": the dashboard made it from a registration ask dated within a day of that '
-            "enrollment."
+            'Request…. "reg. ask": the dashboard made it from a registration ask typed within a day of that '
+            "enrollment, when no other summer, B*Mitzvah or Family Camp registration it is enrolled in could share "
+            "the ask."
         ),
         spec="§9.1",
         rulings=("D20",),
@@ -883,7 +884,8 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
         term="Needs a look",
         text=(
             "Needs a look: CampMinder aid on no request, an enrollment no request holds, a session that is unclear, "
-            "a request made from a registration ask that no one has reviewed yet, or an adult aid form response "
+            "a request made from a registration ask that no one has reviewed yet or whose family has changed the "
+            "ask since, or an adult aid form response "
             "deleted in Google or no longer linked, or sent again after a decision (flagged, not applied)."
         ),
         spec="§9.1",

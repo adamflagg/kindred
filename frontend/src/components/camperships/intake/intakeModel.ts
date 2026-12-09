@@ -329,6 +329,9 @@ export function becameAside(b: BecameOut): string | null {
       : 'no longer enrolled'
   if (b.why === 'answer_edited') return 'answer changed'
   if (b.why === 'removed') return 'removed'
+  // OD-19 ruling 3: the family's ask changed since the request was frozen, until staff Mark Reviewed it.
+  if (b.ask_changed && !b.ask_changed.reviewed)
+    return `ask now ${formatMoney(b.ask_changed.amount)}`
   return null
 }
 
@@ -347,7 +350,8 @@ export function becameTitle(b: BecameOut, names: SessionIndex): string {
   if (b.why === 'removed') return 'Withdrawn: removed by staff. Its decisions are kept.'
   if (b.status === 'duplicate_pending')
     return `Duplicate pending: another request asks for ${full} too. Keep one on the household.`
-  return `${STATUS[b.status].words} · ${full}`
+  const changed = b.ask_changed ? ` ${askChangedWords(b.ask_changed)}.` : ''
+  return `${STATUS[b.status].words} · ${full}${changed}`
 }
 
 /** Why a row has no request (or none for a session it is enrolled in): short for the cell, whole for its title. */

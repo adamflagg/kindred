@@ -591,6 +591,15 @@ describe('a rule-made request whose family changed its ask (OD-19 ruling 3)', ()
     )
   })
 
+  it("says the family's new ask beside the request until it is reviewed, the whole sentence in its title", () => {
+    const rule = { ...AVA.became![1]!, reviewed: true, ask_changed: change }
+    expect(becameAside(rule)).toBe('ask now $600')
+    expect(becameTitle(rule, sessionIndex([]))).toContain(
+      "Family's ask is now $600 (changed Oct 5); this request was made at $290"
+    )
+    expect(becameAside({ ...rule, ask_changed: { ...change, reviewed: true } })).toBeNull()
+  })
+
   it('offers Mark Reviewed again on a reviewed request whose ask changed since', () => {
     const form = AVA.became![0]!
     const rule = AVA.became![1]!
