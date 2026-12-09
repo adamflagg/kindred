@@ -3,6 +3,8 @@ package sync
 import (
 	"log/slog"
 	"slices"
+
+	"github.com/pocketbase/pocketbase/core"
 )
 
 // Closed-season create-only (NOD-DB-6 follow-up, owner rulings 2026-12-08).
@@ -111,4 +113,30 @@ func (s *HouseholdCustomFieldValuesSync) setClosedSeasonRun(on bool) { s.setClos
 func logClosedSeasonUpdatesLeft(entity string, year, wouldUpdate int) {
 	slog.Info("Closed season: stored rows kept as they are, no updates",
 		"entity", entity, "year", year, "would_update", wouldUpdate)
+}
+
+// countKeysMissingFrom counts the stored rows (keyed as the write path keys them) whose key this
+// run's computed set does not hold: the rows a closed season's sweep would have deleted and kept.
+func countKeysMissingFrom[V, C any](stored map[string]V, computed map[string]C) int {
+	n := 0
+	for key := range stored {
+		if _, ok := computed[key]; !ok {
+			n++
+		}
+	}
+	return n
+}
+
+// recordDiffersFromStored reports whether any field set on rec since it was loaded now holds a
+// different value than the stored one. For a job that sets every column on the loaded record and
+// keeps no compare list of its own (quest_registrations).
+func recordDiffersFromStored(rec *core.Record) bool {
+	stored := rec.Original()
+	for _, field := range rec.Collection().Fields {
+		name := field.GetName()
+		if !compareFieldEquals(stored.Get(name), rec.Get(name)) {
+			return true
+		}
+	}
+	return false
 }

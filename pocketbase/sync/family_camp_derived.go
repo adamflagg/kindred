@@ -120,7 +120,9 @@ type DryRunDiff struct {
 	WouldCreate int
 	// WouldUpdate counts computed rows whose stored row differs, judged by the
 	// SAME needsUpdate comparison the writing path uses -- not a second opinion
-	// that could drift from it.
+	// that could drift from it. On a closed season the real run leaves those
+	// rows as stored and counts them on Stats.WouldUpdate instead
+	// (closed_season_create_only.go); this field reads the same either way.
 	WouldUpdate int
 	// Unchanged counts rows a real run would leave exactly as they are. It is
 	// the denominator that makes the other three readable: "40 updates" means
@@ -607,6 +609,10 @@ func (s *FamilyCampDerivedSync) Sync(ctx context.Context) error {
 	s.Stats.Updated += updated
 	s.Stats.Skipped += skipped
 	s.Stats.Errors += errCount
+
+	if s.closedSeason {
+		logClosedSeasonUpdatesLeft(serviceNameFamilyCampDerived, year, s.Stats.WouldUpdate)
+	}
 
 	// Mark sync as successful before orphan deletion
 	s.SyncSuccessful = true
@@ -2643,7 +2649,13 @@ func (s *FamilyCampDerivedSync) reportDryRun(
 		}
 
 		s.Stats.Created += t.diff.WouldCreate
-		s.Stats.Updated += t.diff.WouldUpdate
+		if s.closedSeason {
+			// The real run leaves these rows as stored and counts them here
+			// (closed_season_create_only.go), so the forecast reads the same.
+			s.Stats.WouldUpdate += t.diff.WouldUpdate
+		} else {
+			s.Stats.Updated += t.diff.WouldUpdate
+		}
 		s.Stats.Skipped += t.diff.Unchanged
 
 		// Stats.Deleted is deliberately NOT mirrored from WouldDelete.
@@ -2662,6 +2674,10 @@ func (s *FamilyCampDerivedSync) reportDryRun(
 		// lost -- it stays on DryRunDiff.WouldDelete and in the log line above,
 		// which is where a dry run's answer belongs. Whether to record it in
 		// sync_runs now that the row is labeled dry is a separate decision.
+	}
+
+	if s.closedSeason {
+		logClosedSeasonUpdatesLeft(serviceNameFamilyCampDerived, year, s.Stats.WouldUpdate)
 	}
 }
 
@@ -3044,6 +3060,10 @@ func (s *FamilyCampDerivedSync) upsertAdults(
 		if existingRecord, ok := existing[key]; ok {
 			// Record exists - check if update needed
 			if s.adultNeedsUpdate(existingRecord, adult) {
+				if s.closedSeason { // stays as stored (closed_season_create_only.go)
+					s.Stats.WouldUpdate++
+					continue
+				}
 				existingRecord.Set("name", adult.name)
 				existingRecord.Set("first_name", adult.firstName)
 				existingRecord.Set("last_name", adult.lastName)
@@ -3116,6 +3136,10 @@ func (s *FamilyCampDerivedSync) upsertRegistrations(
 		if existingRecord, ok := existing[key]; ok {
 			// Record exists - check if update needed
 			if s.registrationNeedsUpdate(existingRecord, reg) {
+				if s.closedSeason { // stays as stored (closed_season_create_only.go)
+					s.Stats.WouldUpdate++
+					continue
+				}
 				setRegistrationRequestFields(existingRecord, reg)
 
 				if err := s.App.Save(existingRecord); err != nil {
@@ -3169,6 +3193,10 @@ func (s *FamilyCampDerivedSync) upsertMedical(
 		if existingRecord, ok := existing[key]; ok {
 			// Record exists - check if update needed
 			if s.medicalNeedsUpdate(existingRecord, med) {
+				if s.closedSeason { // stays as stored (closed_season_create_only.go)
+					s.Stats.WouldUpdate++
+					continue
+				}
 				setMedicalFields(existingRecord, med)
 
 				if err := s.App.Save(existingRecord); err != nil {

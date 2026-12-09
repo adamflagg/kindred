@@ -54,6 +54,11 @@ type LodgingAssignmentsSync struct {
 	// on a dry run, and reset by every Sync. They exist so a change to
 	// attribution can be previewed against a copy of production before it
 	// ships (kindred#2784's merge gate), which a Stats count cannot do.
+	//
+	// A closed season's dry run leaves out the placements that would update a stored row,
+	// because the real run leaves that row as stored (closed_season_create_only.go): they are
+	// counted on Stats.WouldUpdate instead, and are in neither DryRunPlan nor the household
+	// plan the person grain compares against.
 	DryRunPlan     []PlannedPlacement
 	DryRunClosures []QueueClosure
 
@@ -257,6 +262,9 @@ func (s *LodgingAssignmentsSync) Sync(ctx context.Context) error {
 		}
 		slog.Info("Dry run - computed but not writing", "year", year,
 			"planned_placements", len(s.DryRunPlan), "queue_rows_to_close", len(s.DryRunClosures))
+		if s.closedSeasonRun {
+			logClosedSeasonUpdatesLeft("lodging_assignments", year, s.Stats.WouldUpdate)
+		}
 		s.SyncSuccessful = true
 		return nil
 	}
@@ -356,6 +364,9 @@ func (s *LodgingAssignmentsSync) Sync(ctx context.Context) error {
 		slog.Warn("WAL checkpoint failed", "error", err)
 	}
 
+	if s.closedSeasonRun {
+		logClosedSeasonUpdatesLeft("lodging_assignments", year, s.Stats.WouldUpdate)
+	}
 	slog.Info("Lodging assignment ingest completed",
 		"year", year,
 		"created", s.Stats.Created,
@@ -740,6 +751,14 @@ func (s *LodgingAssignmentsSync) writeAttributed(in *ingestContext, res AliasRes
 	// and miss that one. The work queue is unaffected either way -- Record is
 	// in-memory, and Sync returns before Flush on a dry run.
 	if s.DryRun {
+		// A closed season's run leaves a stored placement that differs as it is, so its dry run
+		// counts what the real run would and plans only what the real run would write.
+		if s.closedSeasonRun && res.Resolved {
+			input := s.assignmentInputFor(in, res, attr, label)
+			if !s.countClosedSeasonDryRunPlacement(&input) {
+				return true
+			}
+		}
 		planned := PlannedPlacement{
 			SessionCMID: attr.SessionCMID(), HouseholdCMID: in.HouseholdCMID, PersonCMID: in.PersonCMID,
 			Resolved: res.Resolved, FromHistory: in.fromHistory,
@@ -781,17 +800,7 @@ func (s *LodgingAssignmentsSync) writeAttributed(in *ingestContext, res AliasRes
 		return false
 	}
 
-	input := assignmentInput{
-		SessionID:     attr.SessionID,
-		SessionCMID:   attr.SessionCMID(),
-		Year:          in.Year,
-		HouseholdCMID: in.HouseholdCMID,
-		PersonCMID:    in.PersonCMID,
-		SourceField:   in.SourceField,
-		NewUnitLabel:  label,
-		UnitIDs:       s.placementFor(res),
-	}
-	input.PartySize = s.partySize(in, attr.SessionID)
+	input := s.assignmentInputFor(in, res, attr, label)
 
 	if err := s.upsertAssignment(&input, in.Now); err != nil {
 		slog.Error("Upserting lodging assignment", "raw", in.Raw, "error", err)
@@ -961,13 +970,16 @@ func (s *LodgingAssignmentsSync) upsertAssignment(in *assignmentInput, now time.
 	//
 	// unitsChanged compares the member SET, not the slice -- see its own comment
 	// for why a position-sensitive comparison is not safe here.
-	changed := isNew ||
-		oldLabel != in.NewUnitLabel ||
-		unitsChanged(oldUnits, in.UnitIDs) ||
-		oldPartySize != in.PartySize ||
-		oldSource != sourceCampMinderSync
+	changed := isNew || storedPlacementDiffers(oldLabel, oldUnits, oldSource, oldPartySize, in)
 	if !changed {
 		s.Stats.Skipped++
+		return nil
+	}
+	// A closed season creates a missing placement but leaves a stored one as it is, however
+	// CampMinder answers it today (closed_season_create_only.go): counted, with no save and no
+	// history row. An old season's first cabin fill depends on the create above.
+	if !isNew && s.closedSeasonRun {
+		s.Stats.WouldUpdate++
 		return nil
 	}
 	if err := s.App.Save(rec); err != nil {
@@ -992,6 +1004,67 @@ func (s *LodgingAssignmentsSync) upsertAssignment(in *assignmentInput, now time.
 		OldUnit: oldLabel, NewUnit: in.NewUnitLabel,
 		SourceField: in.SourceField, Now: now,
 	})
+}
+
+// storedPlacementDiffers reports whether writing in over a stored placement, snapshotted before
+// the write, would change it: the one comparison upsertAssignment and a closed season's dry run
+// both judge by.
+func storedPlacementDiffers(
+	oldLabel string, oldUnits []string, oldSource string, oldPartySize int, in *assignmentInput,
+) bool {
+	return oldLabel != in.NewUnitLabel ||
+		unitsChanged(oldUnits, in.UnitIDs) ||
+		oldPartySize != in.PartySize ||
+		oldSource != sourceCampMinderSync
+}
+
+// assignmentInputFor is the resolved placement writeAttributed would write for one attributed value.
+func (s *LodgingAssignmentsSync) assignmentInputFor(
+	in *ingestContext, res AliasResolution, attr Attribution, label string,
+) assignmentInput {
+	input := assignmentInput{
+		SessionID:     attr.SessionID,
+		SessionCMID:   attr.SessionCMID(),
+		Year:          in.Year,
+		HouseholdCMID: in.HouseholdCMID,
+		PersonCMID:    in.PersonCMID,
+		SourceField:   in.SourceField,
+		NewUnitLabel:  label,
+		UnitIDs:       s.placementFor(res),
+	}
+	input.PartySize = s.partySize(in, attr.SessionID)
+	return input
+}
+
+// countClosedSeasonDryRunPlacement counts, on a closed season's dry run, what the real run's
+// upsertAssignment would do with a resolved placement: create it, skip it (a stored one that
+// matches, or a staff_touched one), or leave a stored one that differs as it is. It reports
+// whether the placement belongs in the plan, which is every one but the last.
+func (s *LodgingAssignmentsSync) countClosedSeasonDryRunPlacement(in *assignmentInput) bool {
+	if err := ValidateAssignmentGrain(AssignmentGrain{
+		HouseholdCMID: in.HouseholdCMID, PersonCMID: in.PersonCMID, UnitIDs: in.UnitIDs,
+	}); err != nil {
+		return true // the real run refuses it and counts an error; there is no row to forecast
+	}
+	existing, err := s.findAssignment(in)
+	if err != nil {
+		slog.Error("Looking up assignment for the dry run", "error", err)
+		s.Stats.Errors++
+		return true
+	}
+	switch {
+	case existing == nil:
+		s.Stats.Created++
+	case existing.GetBool("staff_touched"):
+		s.Stats.Skipped++
+	case storedPlacementDiffers(s.labelOf(existing), existing.GetStringSlice("units"),
+		existing.GetString("source"), existing.GetInt("party_size"), in):
+		s.Stats.WouldUpdate++
+		return false
+	default:
+		s.Stats.Skipped++
+	}
+	return true
 }
 
 // assignmentInput is one resolved placement ready to write.

@@ -183,7 +183,9 @@ func (s *CamperDietarySync) Sync(ctx context.Context) error {
 	// their own sweep and nothing ever read it (kindred#2283).
 	s.SyncSuccessful = len(records) > 0
 
-	if s.DryRun {
+	// A closed season's dry run goes on to the comparison, so its forecast is the diff the real
+	// run would make (closed_season_create_only.go); an open season's stays the crude count.
+	if s.DryRun && !s.closedSeasonRun {
 		slog.Info("Dry run mode - extracted but not writing",
 			"records", len(records),
 		)
@@ -208,12 +210,15 @@ func (s *CamperDietarySync) Sync(ctx context.Context) error {
 	// Step 6: Delete orphans
 	deleted, orphanErr := s.deleteOrphans(ctx, records, existingRecords, year)
 	s.Stats.Deleted = deleted
+	if s.closedSeasonRun {
+		logClosedSeasonUpdatesLeft("camper_dietary", year, s.Stats.WouldUpdate)
+	}
 
 	// WAL checkpoint BEFORE the error return below -- upsertRecords has already
 	// written by this point, and the refusal path can fire on a non-empty
 	// computed set (a PARTIAL collapse), which is exactly the case where writes
 	// already happened.
-	if s.Stats.Created > 0 || s.Stats.Updated > 0 || s.Stats.Deleted > 0 {
+	if !s.DryRun && (s.Stats.Created > 0 || s.Stats.Updated > 0 || s.Stats.Deleted > 0) {
 		if err := s.forceWALCheckpoint(); err != nil {
 			slog.Warn("WAL checkpoint failed", "error", err)
 		}
@@ -591,6 +596,10 @@ func (s *CamperDietarySync) upsertRecords(
 				skipped++
 				continue
 			}
+			if s.closedSeasonRun { // stays as stored (closed_season_create_only.go)
+				s.Stats.WouldUpdate++
+				continue
+			}
 			s.DebugLog("Updating dietary record", "person_id", rec.personID, "year", year)
 		} else {
 			record = core.NewRecord(col)
@@ -599,6 +608,15 @@ func (s *CamperDietarySync) upsertRecords(
 		// Set all fields
 		for field, value := range data {
 			record.Set(field, value)
+		}
+
+		if s.DryRun { // only a closed season's dry run gets here: it counts, it never writes
+			if exists {
+				updated++
+			} else {
+				created++
+			}
+			continue
 		}
 
 		if err := s.App.Save(record); err != nil {
@@ -651,6 +669,15 @@ func (s *CamperDietarySync) deleteOrphans(
 	}
 	if err := guard.Check(len(existingRecords)); err != nil {
 		return 0, err
+	}
+
+	// A closed season keeps every row its re-read no longer computes, and counts them
+	// (closed_season_create_only.go). The guard above still refuses a collapsed computed set.
+	if s.closedSeasonRun {
+		logReplayKeptOrphans("camper_dietary", s.SyncSuccessful, func() (int, error) {
+			return countKeysMissingFrom(existingRecords, records), nil
+		})
+		return 0, nil
 	}
 
 	deleted := 0

@@ -162,7 +162,9 @@ func (s *StaffVehicleInfoSync) Sync(ctx context.Context) error {
 	}
 	slog.Info("Extracted staff vehicle info records", "count", len(records))
 
-	if s.DryRun {
+	// A closed season's dry run goes on to the comparison, so its forecast is the diff the real
+	// run would make (closed_season_create_only.go); an open season's stays the crude count.
+	if s.DryRun && !s.closedSeasonRun {
 		slog.Info("Dry run mode - extracted but not writing",
 			"records", len(records),
 		)
@@ -191,7 +193,10 @@ func (s *StaffVehicleInfoSync) Sync(ctx context.Context) error {
 	// No orphan sweep, deliberately (owner ruling OD-05 = B, PM-7 = A): a row this run did not
 	// find -- a staff member CampMinder stopped returning, fired or not -- keeps its last values,
 	// so Staff Analysis can still look back at them.
-	if s.Stats.Created > 0 || s.Stats.Updated > 0 {
+	if s.closedSeasonRun {
+		logClosedSeasonUpdatesLeft("staff_vehicle_info", year, s.Stats.WouldUpdate)
+	}
+	if !s.DryRun && (s.Stats.Created > 0 || s.Stats.Updated > 0) {
 		if cpErr := s.forceWALCheckpoint(); cpErr != nil {
 			slog.Warn("WAL checkpoint failed", "error", cpErr)
 		}
@@ -677,12 +682,25 @@ func (s *StaffVehicleInfoSync) upsertRecords(
 				skipped++
 				continue
 			}
+			if s.closedSeasonRun { // stays as stored (closed_season_create_only.go)
+				s.Stats.WouldUpdate++
+				continue
+			}
 		} else {
 			record = core.NewRecord(col)
 		}
 
 		for field, value := range data {
 			record.Set(field, value)
+		}
+
+		if s.DryRun { // only a closed season's dry run gets here: it counts, it never writes
+			if exists {
+				updated++
+			} else {
+				created++
+			}
+			continue
 		}
 
 		if err := s.App.Save(record); err != nil {

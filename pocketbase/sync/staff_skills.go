@@ -173,8 +173,10 @@ func (s *StaffSkillsSync) Sync(ctx context.Context) error {
 
 	slog.Info("Loaded staff demographics", "count", len(demographics))
 
-	// Step 4: Write records
-	if s.DryRun {
+	// Step 4: Write records. A closed season's dry run goes on to the comparison, so its forecast
+	// is the diff the real run would make (closed_season_create_only.go); an open season's stays
+	// the crude count.
+	if s.DryRun && !s.closedSeasonRun {
 		slog.Info("Dry run mode - not writing", "records", len(skillValues))
 		s.Stats.Created = len(skillValues)
 		return nil
@@ -237,6 +239,10 @@ func (s *StaffSkillsSync) Sync(ctx context.Context) error {
 
 		if existing != nil {
 			if s.recordNeedsUpdate(existing, recordData, staffSkillsCompareFields) {
+				if s.closedSeasonRun { // stays as stored (closed_season_create_only.go)
+					s.Stats.WouldUpdate++
+					continue
+				}
 				for field, value := range recordData {
 					existing.Set(field, value)
 				}
@@ -257,6 +263,10 @@ func (s *StaffSkillsSync) Sync(ctx context.Context) error {
 			for field, value := range recordData {
 				record.Set(field, value)
 			}
+			if s.DryRun { // only a closed season's dry run gets here: it counts, it never writes
+				s.Stats.Created++
+				continue
+			}
 			if err := s.App.Save(record); err != nil {
 				slog.Error("Error creating staff_skills record",
 					"personCMID", sv.personCMID,
@@ -272,7 +282,10 @@ func (s *StaffSkillsSync) Sync(ctx context.Context) error {
 	// No orphan sweep, deliberately (owner ruling OD-05 = B, PM-7 = A): a row this run did not
 	// find -- a staff member CampMinder stopped returning, fired or not -- keeps its last values,
 	// so Staff Analysis can still look back at them.
-	if s.Stats.Created > 0 || s.Stats.Updated > 0 {
+	if s.closedSeasonRun {
+		logClosedSeasonUpdatesLeft("staff_skills", year, s.Stats.WouldUpdate)
+	}
+	if !s.DryRun && (s.Stats.Created > 0 || s.Stats.Updated > 0) {
 		if err := s.forceWALCheckpoint(); err != nil {
 			slog.Warn("WAL checkpoint failed", "error", err)
 		}
