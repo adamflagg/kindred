@@ -10,6 +10,9 @@ from api.schemas.financial_aid_form_intake import AskChangedOut, RequestAddition
 from api.services.financial_aid_intake_types import (
     ADDITION_SOURCE_REGISTRATION_ASK,
     ORIGIN_FORM,
+    STATUS_ACTIVE,
+    STATUS_DUPLICATE_PENDING,
+    STATUS_UNMATCHED,
     AdditionRecord,
     RequestKey,
     RequestRecord,
@@ -17,6 +20,8 @@ from api.services.financial_aid_intake_types import (
 )
 from api.services.financial_aid_registration_ask import AskChange
 from bunking.financial_aid.decisions.rounds import RoundState
+
+_IN_PLAY = frozenset({STATUS_ACTIVE, STATUS_UNMATCHED, STATUS_DUPLICATE_PENDING})
 
 
 def additions_by_request_key(additions: Iterable[AdditionRecord]) -> dict[RequestKey, AdditionRecord]:
@@ -61,7 +66,10 @@ def addition_view(
         retired_by=addition.retired_by,
         retired_at=addition.retired_at,
         retire_reason=addition.retire_reason,
-        ask_changed=ask_changed_out((ask_changes or {}).get(addition.id)),
+        # Only on a request still in play: a cancelled, duplicate or withdrawn one has nothing for staff to decide.
+        ask_changed=ask_changed_out((ask_changes or {}).get(addition.id))
+        if request.status in _IN_PLAY and not cancelled
+        else None,
     )
 
 

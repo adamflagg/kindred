@@ -2270,6 +2270,26 @@ async def test_a_rule_made_request_whose_familys_ask_changed_says_so_on_its_card
 
 
 @pytest.mark.asyncio
+async def test_a_page_with_no_rule_made_request_reads_no_registration_asks() -> None:
+    """The season-wide ask and registration reads cost a page view; only a rule-made request in scope needs them."""
+
+    async def asks(year: int) -> tuple[list[Any], list[Any]]:
+        raise AssertionError("read the registration asks for a page with no rule-made request")
+
+    service = HouseholdPageService(
+        store=_family(),
+        pricing=FakeRules(approved()),
+        grants=_Grants(),
+        casework=_Casework(_family()),
+        ledger=_Ledger(),
+        history=_History(),
+        registration_asks=asks,
+        clock=lambda: T0,
+    )
+    assert (await service.read(YEAR, JOHNSON)).requests
+
+
+@pytest.mark.asyncio
 async def test_an_added_request_cancelled_in_kindred_says_so_on_its_addition() -> None:
     """Scan row 3 (coordinator ruling): Remove… is refused on a request cancelled in Kindred, so the card's addition
     says so, and the page disables Remove… with the reason up front (as it does for a posted round)."""

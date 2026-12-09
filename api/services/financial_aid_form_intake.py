@@ -499,7 +499,13 @@ class _Explainer:
         origin = request_origin(request.program_option_key)
         rounds = self.rounds.get(request.id, {})
         # The household page's request card builds its addition with the same function, so the two agree.
-        addition = addition_view(request, self.additions_by_key, rounds, ask_changes=self.s.ask_changes)
+        addition = addition_view(
+            request,
+            self.additions_by_key,
+            rounds,
+            cancelled=request.id in self.cancelled,
+            ask_changes=self.s.ask_changes,
+        )
         candidates = _candidates(request) if request.status == STATUS_UNMATCHED else []
         status: BecameStatus = _STATUS_WORDS.get(request.status, "withdrawn")
         if request.status in _LIVE and request.id in self.cancelled:
@@ -533,7 +539,7 @@ class _Explainer:
             else None,
             form_source="google_form" if is_form_request(request) else None,
             form_change=form_change_out(request, self.responses_by_id),
-            ask_changed=addition.ask_changed if addition is not None and request.status in _LIVE else None,
+            ask_changed=addition.ask_changed if addition is not None else None,
             price_missing=self.price_missing(request) if self.s.year >= GOOGLE_FORM_FIRST_SEASON else None,
         )
 

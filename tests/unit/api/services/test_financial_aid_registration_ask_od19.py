@@ -11,7 +11,7 @@ $X (changed <date>); this request was made at $Y", and Form intake's Needs a loo
 `registration_ask_changed` until staff Mark Reviewed it. Nothing changes the request: Remove stays permanent and the
 freeze stays.
 
-Ruling 1 (Adam: "1 - b, but still conservative on the criteria guessing"; "families request for FC"). The camper ask
+Ruling 1 (owner 2026-12-08: "1 - b, but still conservative on the criteria guessing"; "families request for FC"). The camper ask
 (CA-) is shared by summer, B*Mitzvah and Family Camp registrations. A camper ENROLLED in two or more of those that no
 live request or addition CLEARLY holds has an ask that is ambiguous for every one of them, whatever the dates. Any
 doubt about a hold counts the registration as open, so the guess always falls toward "ambiguous", never toward making a
@@ -28,14 +28,17 @@ from typing import Any
 import pytest
 
 from api.schemas.financial_aid_form_intake import BecameOut, FormIntakeRowOut
+from api.services.financial_aid_addition_view import addition_view, additions_by_request_key
 from api.services.financial_aid_casework_service import FinancialAidCaseworkService
 from api.services.financial_aid_form_intake import FormIntakeService
-from api.services.financial_aid_intake_types import AdditionRecord, FaRow, RequestRecord
+from api.services.financial_aid_household import RequestSpec
+from api.services.financial_aid_intake_types import AdditionRecord, FaRow, RequestRecord, SessionResolution
 from api.services.financial_aid_registration_ask import (
     AskFact,
     AskHistoryRow,
     AttendeeDates,
     RegistrationAskResult,
+    ask_changes,
     registration_ask_additions,
 )
 from api.services.financial_aid_today import _form_intake_line
@@ -669,3 +672,115 @@ async def test_a_family_camp_request_shows_a_changed_ask_from_its_campers() -> N
         1200.0,
     )
     assert "registration_ask_changed" in family.look_reasons
+
+
+# == Review findings (code-review xhigh on #3463) ===========================================================================
+
+HEBREW = 1000701
+RULE_ADD = AdditionRecord(
+    id="addrule0000001",
+    year=YEAR,
+    household_cm_id=JOHNSON,
+    person_cm_id=EMMA,
+    program_key="summer",
+    session_cm_id=TWR,
+    ask=290.0,
+    source="registration_ask",
+    reason="CampMinder registration ask $290",
+    actor="system:registration_ask",
+)
+TWR_ROW = dated(EMMA, TWR, day="2027-09-30")
+
+
+def test_a_later_ask_typed_at_another_registration_is_not_a_change_to_this_request() -> None:
+    """Row 12's shape: the $1,500 was typed at a Hebrew-school registration, so it says nothing about the TWR ask."""
+    history = [
+        AskHistoryRow(EMMA, 290.0, "2027-09-30T21:00:00.000+00:00", "2027-10-01 04:00:00.000Z"),
+        AskHistoryRow(EMMA, 1500.0, "2027-10-20T20:00:00.000+00:00", "2027-10-21 04:00:00.000Z"),
+    ]
+    attendees = [TWR_ROW, dated(EMMA, HEBREW, day="2027-10-20")]
+    assert ask_changes([RULE_ADD], history, attendees) == {}
+    # Typed on a day with no registration: the family edited it.
+    assert RULE_ADD.id in ask_changes([RULE_ADD], history, [TWR_ROW])
+
+
+def test_the_same_amount_saved_again_keeps_the_first_change_and_its_review() -> None:
+    history = [
+        AskHistoryRow(EMMA, 290.0, "2027-09-30T21:00:00.000+00:00", "2027-10-01 04:00:00.000Z"),
+        AskHistoryRow(EMMA, 600.0, "2027-10-05T21:00:00.000+00:00", "2027-10-06 04:00:00.000Z"),
+        AskHistoryRow(EMMA, 600.0, "2027-11-01T21:00:00.000+00:00", "2027-11-02 04:00:00.000Z"),
+    ]
+    reviewed = replace(RULE_ADD, reviewed_at="2027-10-10 00:00:00.000Z", reviewed_by=ACTOR)
+    change = ask_changes([reviewed], history, [TWR_ROW])[RULE_ADD.id]
+    assert (change.amount, change.changed_on, change.reviewed) == (600.0, "2027-10-05", True)
+
+
+def test_a_family_change_captured_after_the_review_is_not_reviewed_whichever_camper_changed_last() -> None:
+    family = replace(
+        RULE_ADD,
+        person_cm_id=0,
+        program_key="family_camp",
+        session_cm_id=FC6,
+        ask=1200.0,
+        reviewed_at="2027-04-10 00:00:00.000Z",
+    )
+    history = [
+        AskHistoryRow(EMMA, 1200.0, FC6_DAY, "2027-03-02 04:00:00.000Z"),
+        AskHistoryRow(NOAH, 1200.0, "2027-03-01T18:05:00.000+00:00", "2027-03-02 04:00:00.000Z"),
+        AskHistoryRow(EMMA, 1500.0, "2027-04-05T18:00:00.000+00:00", "2027-04-06 04:00:00.000Z"),
+        AskHistoryRow(NOAH, 900.0, "2027-04-02T18:00:00.000+00:00", "2027-04-15 04:00:00.000Z"),  # captured late
+    ]
+    attendees = [dated(EMMA, FC6, day="2027-03-01"), dated(NOAH, FC6, day="2027-03-01")]
+    change = ask_changes([family], history, attendees)[RULE_ADD.id]
+    assert change.reviewed is False
+
+
+def test_in_a_build_a_request_this_run_moves_off_a_session_does_not_hold_it() -> None:
+    """The form's answer moved Emma's summer request from Session 2 to Quest this run. After the run Session 2 holds
+    nothing, so it is open beside TWR and the TWR ask is ambiguous (as Form intake will read it), not attributed."""
+    old = request(EMMA, SESSION_2)
+    moved = RequestSpec(
+        JOHNSON,
+        EMMA,
+        "summer",
+        "Quest",
+        "quest",
+        3000.0,
+        SessionResolution(QUEST, "enrollment_text", (QUEST,)),
+        frozenset({SESSION_2, QUEST, TWR}),
+        (),
+    )
+    result = registration_ask_additions(
+        YEAR,
+        fa_rows=[summer(EMMA, JOHNSON, "Quest")],
+        sessions=SEASON_SESSIONS,
+        attendees=[dated(EMMA, SESSION_2), dated(EMMA, QUEST), dated(EMMA, TWR, day="2027-09-30")],
+        history=[AskHistoryRow(EMMA, 290.0, "2027-09-30T21:00:00.000+00:00")],
+        additions=[],
+        requests=[old],
+        specs=[moved],
+    )
+    assert result.additions == ()
+    assert (EMMA, TWR) in facts(result.ambiguous)
+
+
+def test_a_cancelled_or_not_live_request_shows_no_changed_ask_on_any_surface() -> None:
+    rule_request = replace(request(EMMA, TWR), program_option_key=f"registration_ask:{TWR}")
+    by_key = additions_by_request_key([RULE_ADD])
+    changes = ask_changes(
+        [RULE_ADD],
+        [
+            AskHistoryRow(EMMA, 290.0, "2027-09-30T21:00:00.000+00:00", "2027-10-01 04:00:00.000Z"),
+            AskHistoryRow(EMMA, 600.0, "2027-10-05T21:00:00.000+00:00", "2027-10-06 04:00:00.000Z"),
+        ],
+        [TWR_ROW],
+    )
+    live = addition_view(rule_request, by_key, {}, ask_changes=changes)
+    assert live is not None
+    assert live.ask_changed is not None
+    cancelled = addition_view(rule_request, by_key, {}, cancelled=True, ask_changes=changes)
+    assert cancelled is not None
+    assert cancelled.ask_changed is None
+    duplicate = addition_view(replace(rule_request, status="duplicate"), by_key, {}, ask_changes=changes)
+    assert duplicate is not None
+    assert duplicate.ask_changed is None

@@ -67,6 +67,7 @@ from api.services.financial_aid_decisions_service import (
 from api.services.financial_aid_grants_register import RegisterRow, counts_as_outside, outside_grants_by_request
 from api.services.financial_aid_grants_service import GrantsLoader, OneGrantsLoad
 from api.services.financial_aid_intake_types import (
+    ADDITION_SOURCE_REGISTRATION_ASK,
     STATUS_DUPLICATE_PENDING,
     AdditionRecord,
     PayerShareRecord,
@@ -853,7 +854,11 @@ class HouseholdPageService:
         season_additions = await self._additions(year) if self._additions is not None else []
         additions = additions_by_request_key(season_additions)
         changes: Mapping[str, AskChange] = {}
-        if self._registration_asks is not None and year >= REGISTRATION_ASK_RULE_FIRST_SEASON:
+        rule_made_here = any(
+            a.live and a.source == ADDITION_SOURCE_REGISTRATION_ASK and a.household_cm_id in households
+            for a in season_additions
+        )
+        if self._registration_asks is not None and year >= REGISTRATION_ASK_RULE_FIRST_SEASON and rule_made_here:
             history, dated = await self._registration_asks(year)
             changes = ask_changes(season_additions, history, dated)
         requesters = requester_names(contacts, season.requests.values())

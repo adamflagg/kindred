@@ -272,11 +272,13 @@ def _family_blocked(specs: Iterable[RequestSpec], requests: Iterable[RequestReco
 
 
 def _clear_holds(
-    specs: Iterable[RequestSpec], requests: Iterable[RequestRecord], additions: Iterable[AdditionRecord]
+    specs: Sequence[RequestSpec] | None, requests: Sequence[RequestRecord], additions: Iterable[AdditionRecord]
 ) -> tuple[dict[int, set[int]], dict[int, set[int]]]:
     """The sessions CLEARLY held (OD-19, owner 2026-12-08 "still conservative on the criteria guessing"), per camper
     and, for Family Camp, per household (person 0): a spec this run resolved to it (a staff-resolved request of the
-    same key keeps its own session instead), an ACTIVE request on it, a LIVE addition of any source on it. Anything
+    same key keeps its own session instead), an ACTIVE request on it, a LIVE addition of any source on it. Inside a
+    build (`specs` given) the requests are the state BEFORE the run, so only this run's specs and the live additions
+    hold: a request the run withdraws or moves holds nothing after it, as Form intake (no specs) then reads. Anything
     less sure (an unmatched candidate, a withdrawn, duplicate or duplicate_pending request, a retired addition) holds
     nothing here, so the registration counts as open and the ask falls toward ambiguous, never toward a request."""
     camper: dict[int, set[int]] = defaultdict(set)
@@ -290,12 +292,14 @@ def _clear_holds(
         elif household > 0:
             family[household].add(sid)
 
-    staff_kept = {r.key: r.session_cm_id for r in requests if r.session_resolution == RESOLUTION_STAFF}
-    for spec in specs:
-        hold(spec.household_cm_id, spec.person_cm_id, staff_kept.get(spec.key) or spec.resolution.session_cm_id)
-    for request in requests:
-        if request.status == STATUS_ACTIVE:
-            hold(request.household_cm_id, request.person_cm_id, request.session_cm_id)
+    if specs is not None:
+        staff_kept = {r.key: r.session_cm_id for r in requests if r.session_resolution == RESOLUTION_STAFF}
+        for spec in specs:
+            hold(spec.household_cm_id, spec.person_cm_id, staff_kept.get(spec.key) or spec.resolution.session_cm_id)
+    else:
+        for request in requests:
+            if request.status == STATUS_ACTIVE:
+                hold(request.household_cm_id, request.person_cm_id, request.session_cm_id)
     for addition in additions:
         if addition.live:
             hold(addition.household_cm_id, addition.person_cm_id, addition.session_cm_id)
@@ -360,19 +364,19 @@ def registration_ask_additions(
     history: Sequence[AskHistoryRow],
     additions: Sequence[AdditionRecord],
     requests: Sequence[RequestRecord],
-    specs: Iterable[RequestSpec] = (),
+    specs: Iterable[RequestSpec] | None = None,
 ) -> RegistrationAskResult:
     """The additions the rule makes this run, and the open enrollments it could not tie to an ask (module docstring).
-    `specs` are intake's for this run (Form intake, reading after the run, passes none and reads the requests);
+    `specs` are intake's for this run (Form intake, reading after the run, passes None and reads the requests);
     `additions` are the season's, retired ones included. Nothing at all before the rule's first season."""
     if year < REGISTRATION_ASK_RULE_FIRST_SEASON:
         return RegistrationAskResult()
-    specs = list(specs)
+    run_specs = list(specs) if specs is not None else None
     by_id = {s.cm_id: s for s in sessions}
     filed = filed_programs(fa_rows)
-    held = held_sessions(specs, requests, sessions)
-    blocked = _family_blocked(specs, requests)
-    clear_camper, clear_family = _clear_holds(specs, requests, additions)
+    held = held_sessions(run_specs or (), requests, sessions)
+    blocked = _family_blocked(run_specs or (), requests)
+    clear_camper, clear_family = _clear_holds(run_specs, requests, additions)
     # Any addition, live or retired, of any source: what makes the rule idempotent and Remove permanent.
     taken_camper = {(a.person_cm_id, a.session_cm_id) for a in additions if a.person_cm_id > 0}
     taken_family = {(a.household_cm_id, a.session_cm_id) for a in additions if a.person_cm_id == 0}
@@ -548,49 +552,75 @@ class AskChange:
 def ask_changes(
     additions: Iterable[AdditionRecord], history: Sequence[AskHistoryRow], attendees: Sequence[AttendeeDates]
 ) -> dict[str, AskChange]:
-    """Per live rule-made addition id, the change since it was frozen (OD-19 ruling 3), or none. A camper's change is
-    their LATEST ask ($0 included) differing from the frozen amount when an earlier ask of theirs was that amount (so
-    an asker who edited, never a sibling whose ask was always for something else). A Family Camp request reads the
-    household's campers enrolled in its session; of several changed, the latest is shown."""
+    """Per live rule-made addition id, the change since it was frozen (OD-19 ruling 3), or none. For each camper the
+    request reads (its own; a Family Camp request, the household's campers enrolled in its weekend) whose asks once
+    held the frozen amount, ignoring an ask typed at ANOTHER of their registrations and not at this one (it was for
+    that one, as the rule's own match reads it): their latest ask ($0 included), when it differs, dated by the first
+    row of its run of that amount (CampMinder re-saving the same value is no new change). Of several changed campers
+    the latest is shown; it counts as reviewed only when Mark Reviewed came after every one of them was captured."""
     rows: dict[int, list[_Ask]] = defaultdict(list)
     for row in history:
         at = parse_instant(row.source_changed_at)
         if row.person_cm_id > 0 and at is not None:
             captured = row.observed_at if parse_instant(row.observed_at) is not None else row.source_changed_at
             rows[row.person_cm_id].append(_Ask(at, (row.created, row.observed_at), float(row.amount), captured))
+    registrations: dict[int, list[AttendeeDates]] = defaultdict(list)
     enrolled: dict[tuple[int, int], set[int]] = defaultdict(set)
     for a in attendees:
+        registrations[a.person_cm_id].append(a)
         if a.status_id == ENROLLED:
             enrolled[(a.household_cm_id, a.session_cm_id)].add(a.person_cm_id)
     out: dict[str, AskChange] = {}
     for addition in additions:
         if not addition.live or addition.source != ADDITION_SOURCE_REGISTRATION_ASK:
             continue
-        frozen = round(addition.ask, 2)
         campers = (
             {addition.person_cm_id}
             if addition.person_cm_id > 0
             else enrolled.get((addition.household_cm_id, addition.session_cm_id), set())
         )
         changed = [
-            latest
-            for person in campers
-            if rows.get(person) and any(round(a.amount, 2) == frozen for a in rows[person])
-            for latest in (max(rows[person], key=lambda a: a.rank),)
-            if round(latest.amount, 2) != frozen
+            found
+            for person in sorted(campers)
+            if (found := _camper_change(addition, rows.get(person, []), registrations.get(person, []))) is not None
         ]
         if not changed:
             continue
-        latest = max(changed, key=lambda a: a.rank)
+        shown = max(changed, key=lambda a: a.rank)
         reviewed_at = parse_instant(addition.reviewed_at)
-        captured_at = parse_instant(latest.captured)
+        seen = [parse_instant(c.captured) for c in changed]
         out[addition.id] = AskChange(
-            amount=latest.amount,
-            changed_at=latest.at,
+            amount=shown.amount,
+            changed_at=shown.at,
             made_at=addition.ask,
-            reviewed=reviewed_at is not None and captured_at is not None and reviewed_at >= captured_at,
+            reviewed=reviewed_at is not None and all(c is not None and reviewed_at >= c for c in seen),
         )
     return out
+
+
+def _camper_change(
+    addition: AdditionRecord, asks: Sequence[_Ask], registrations: Sequence[AttendeeDates]
+) -> _Ask | None:
+    """One camper's change to a frozen request (ask_changes), as the first row of the run of their latest amount."""
+    frozen = round(addition.ask, 2)
+    if not any(round(a.amount, 2) == frozen for a in asks):
+        return None
+    own = [r for r in registrations if r.session_cm_id == addition.session_cm_id]
+    others = [r for r in registrations if r.session_cm_id != addition.session_cm_id]
+
+    def elsewhere(found: _Ask) -> bool:
+        return any(_matches(found.at, r) for r in others) and not any(_matches(found.at, r) for r in own)
+
+    mine = sorted((a for a in asks if not elsewhere(a)), key=lambda a: a.rank)
+    if not mine or round(mine[-1].amount, 2) == frozen:
+        return None
+    latest = round(mine[-1].amount, 2)
+    first = mine[-1]
+    for found in reversed(mine):
+        if round(found.amount, 2) != latest:
+            break
+        first = found
+    return first
 
 
 def addition_writes(year: int, additions: Sequence[AdditionRecord]) -> list[AidWrite]:
