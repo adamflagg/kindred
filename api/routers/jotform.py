@@ -20,14 +20,16 @@ from bunking.auth_middleware import AuthUser
 from bunking.rbac.dependencies import require_permission
 from bunking.rbac.permissions import Permission
 
-from ..dependencies import pb
+from ..dependencies import lodging_cache, pb
 
 router = APIRouter(prefix="/api/jotform", tags=["jotform"])
 _MANAGE = Depends(require_permission(Permission.BUNKING_MANAGE))
 
 
 def _service() -> JotformAdminService:
-    return JotformAdminService(JotformRepository(pb))
+    # The queue's reads are cached in the lodging year cache, which every writer
+    # of them clears (kindred#3197; JotformAdminService._queue_read).
+    return JotformAdminService(JotformRepository(pb), queue_cache=lodging_cache)
 
 
 def _http(exc: Exception) -> HTTPException:

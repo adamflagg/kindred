@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import secrets
 from collections import Counter, defaultdict
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from datetime import UTC, datetime
 from typing import Any
 
@@ -61,6 +61,7 @@ from api.services.jotform_queue import (
     write_in_options,
 )
 from api.services.jotform_repository import JotformRepository
+from api.services.lodging_cache import LodgingYearCache, read_through
 from api.services.lodging_cache_warm import reads_depending_on, schedule_lodging_warm
 from api.utils.retired import is_retired
 
@@ -229,8 +230,30 @@ _Siblings = Callable[[QueueSubmission, Sequence[QueueSubmission]], list[QueueSub
 
 
 class JotformAdminService:
-    def __init__(self, repository: JotformRepository) -> None:
+    def __init__(self, repository: JotformRepository, *, queue_cache: LodgingYearCache | None = None) -> None:
         self.repository = repository
+        # When given, `build_queue`'s forms, submissions, answers and guests
+        # are read once per (read, weekend, year) and kept in this cache
+        # (kindred#3197); see `_queue_read`. Every other read here is live.
+        self.queue_cache = queue_cache
+
+    async def _queue_read(
+        self, read: str, year: int, session_cm_id: int | None, fetch: Callable[[], Awaitable[list[Any]]]
+    ) -> list[Any]:
+        """One of the queue's reads, through `queue_cache` when there is one.
+
+        Cached per weekend: the same repository call, with the same weekend
+        narrowing, as without a cache (kindred#2839 follow-up), memoized. `read`
+        is a `JOTFORM_QUEUE_READ_TABLES` name; the tables declared there are
+        what makes every writer drop it: a sync's clear (`invalidate_all`) and a
+        Jotform staff write (`_roster_changed`). The rows are shared between
+        requests, so nothing here may mutate them.
+        """
+        if self.queue_cache is None:
+            return await fetch()
+        scope = None if session_cm_id is None else str(session_cm_id)
+        rows: list[Any] = await read_through(self.queue_cache, read, year, fetch, scope=scope)
+        return rows
 
     async def build_forms(self, year: int, *, keep_cm_id: int | None = None) -> JotformFormsResponse:
         """The admin's one tab per weekend. A retired weekend (CampMinder stopped returning it: api.utils.retired) has
@@ -405,14 +428,30 @@ class JotformAdminService:
         # One weekend's read asks PocketBase for that weekend's rows alone
         # (kindred#2839 follow-up); `in_scope` still filters what comes back.
         weekend = {"session_cm_id": session_cm_id}
-        forms = await self.repository.fetch_forms(year)
+        forms = await self._queue_read("jotform_queue_forms", year, None, lambda: self.repository.fetch_forms(year))
         submissions = [
-            r for r in await self.repository.fetch_submissions(year, **weekend) if in_scope(int(r.session_cm_id))
+            r
+            for r in await self._queue_read(
+                "jotform_queue_submissions",
+                year,
+                session_cm_id,
+                lambda: self.repository.fetch_submissions(year, **weekend),
+            )
+            if in_scope(int(r.session_cm_id))
         ]
-        answers = await self.repository.fetch_answers(year, **weekend)
+        answers = await self._queue_read(
+            "jotform_queue_answers", year, session_cm_id, lambda: self.repository.fetch_answers(year, **weekend)
+        )
         guests = [
             g
-            for g in _guests(await self.repository.fetch_enrolled_guests(year, **weekend))
+            for g in _guests(
+                await self._queue_read(
+                    "jotform_queue_guests",
+                    year,
+                    session_cm_id,
+                    lambda: self.repository.fetch_enrolled_guests(year, **weekend),
+                )
+            )
             if in_scope(g.session_cm_id)
         ]
         # The live board's write-ins first, so an option and a link name read

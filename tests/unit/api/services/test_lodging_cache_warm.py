@@ -82,6 +82,11 @@ EXPECTED_CACHED_READ_TABLES = {
     "fetch_family_camp_registrations": {"family_camp_registrations"},
     "fetch_request_text_values": {"person_custom_values", "persons", "custom_field_defs", "original_bunk_requests"},
     "fetch_cabin_assignments_by_household_cm_id": {"family_camp_registrations", "households"},
+    # kindred#3197: the Jotform queue's reads, cached per weekend in the same cache.
+    "jotform_queue_forms": {"jotform_forms"},
+    "jotform_queue_submissions": {"jotform_submissions"},
+    "jotform_queue_answers": {"jotform_answers", "jotform_submissions"},
+    "jotform_queue_guests": {"attendees", "persons", "camp_sessions"},
 }
 
 # The syncs that write at least one of those tables. Pinned as a literal so a
@@ -522,7 +527,11 @@ class TestInvalidatingOneRead:
         assert cache.get("fetch_thing", 2026) is None
 
     def test_the_reads_a_table_reaches_are_the_ones_that_declared_it(self) -> None:
-        assert reads_depending_on(frozenset({"jotform_submissions"})) == ("fetch_jotform_bunking_rows",)
+        assert reads_depending_on(frozenset({"jotform_submissions"})) == (
+            "fetch_jotform_bunking_rows",
+            "jotform_queue_submissions",
+            "jotform_queue_answers",
+        )
         assert reads_depending_on(frozenset({"lodging_write_ins"})) == ()
 
 

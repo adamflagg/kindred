@@ -28,6 +28,7 @@ from api.constants.collections import (
     JOTFORM_SUBMISSIONS,
     LODGING_WRITE_INS,
     LODGING_WRITE_INS_DRAFT,
+    PERSONS,
     SAVED_SCENARIOS,
 )
 from api.constants.filters import ACTIVE_ENROLLED_FILTER
@@ -43,6 +44,22 @@ PAGE_SIZE = 1000
 # regular Family Camp weekend takes none: its share requests come from CampMinder.
 FAMILY_ADULT_SESSION_TYPE = "family_adult"
 JOTFORM_SESSION_TYPES = (ADULT_SESSION_TYPE, FAMILY_ADULT_SESSION_TYPE)
+
+
+# The Jotform queue's reads that `JotformAdminService.build_queue` caches in the
+# lodging year cache, per weekend (kindred#3197), with every table each one's
+# answer depends on: the collection it pages, and every table a filter or an
+# expand reaches (`fetch_answers` filters through `submission.*`;
+# `fetch_enrolled_guests` through `session.session_type`, expanding person and
+# session). `lodging_cache_warm.cached_read_tables` adds these to the cached
+# reads, so a sync writing any of the tables clears them, and a Jotform staff
+# write (`_roster_changed`) drops the ones on a Jotform table.
+JOTFORM_QUEUE_READ_TABLES: dict[str, tuple[str, ...]] = {
+    "jotform_queue_forms": (JOTFORM_FORMS,),
+    "jotform_queue_submissions": (JOTFORM_SUBMISSIONS,),
+    "jotform_queue_answers": (JOTFORM_ANSWERS, JOTFORM_SUBMISSIONS),
+    "jotform_queue_guests": (ATTENDEES, PERSONS, CAMP_SESSIONS),
+}
 
 
 def _jotform_types(field: str) -> str:

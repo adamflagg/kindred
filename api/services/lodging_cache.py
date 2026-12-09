@@ -95,7 +95,7 @@ import asyncio
 import functools
 import threading
 import time
-from collections.abc import Callable, Coroutine
+from collections.abc import Awaitable, Callable, Coroutine
 from typing import Any, TypeVar
 
 from bunking.logging_config import get_logger
@@ -108,10 +108,12 @@ T = TypeVar("T")
 class LodgingYearCache:
     """Thread-safe in-memory cache for the roster's year-scoped reads.
 
-    Keyed by (read name, year) -- there is no third axis. None of the cached
-    reads varies by session or scenario, which is exactly why hoisting them
-    into a cache is safe: the same answer is correct for every weekend and
-    every scenario in a year.
+    Keyed by (read name, year). None of the roster's cached reads varies by
+    session or scenario, which is exactly why hoisting them into a cache is
+    safe: the same answer is correct for every weekend and every scenario in a
+    year. The one exception is explicit: the Jotform queue's reads are per
+    weekend, and `read_through` folds the weekend into the read name as a
+    scope (`<read>@<scope>`), which `invalidate_read` drops along with the read.
 
     The year is the read's OWN argument, not "the year on screen":
     `fetch_cabin_assignments_by_household_cm_id` is called at `year - 1`, and
@@ -227,9 +229,16 @@ class LodgingYearCache:
         also drops any OTHER read's in-flight result, which costs a re-read
         and never a stale answer. The per-key lock is kept: it is bound to the
         loop serving this request, the loop any waiter on it is using.
+
+        A read cached per scope (`read_through(scope=...)`, the Jotform queue's
+        per-weekend reads) is dropped for every scope of `year`.
         """
         with self._lock:
             self._evict(self._make_key(read_name, year))
+            # ...and the read's every scope (`read_through(scope=...)`) that year.
+            scoped_prefix, year_suffix = f"{read_name}@", f":{year}"
+            for key in [k for k in self._cache if k.startswith(scoped_prefix) and k.endswith(year_suffix)]:
+                self._evict(key)
             self._generation += 1
 
     def _lock_for(self, read_name: str, year: int) -> asyncio.Lock:
@@ -303,21 +312,50 @@ def cached_by_year(cache: LodgingYearCache, *, tables: tuple[str, ...]) -> Calla
     def decorator(fn: _YearRead[T]) -> _YearRead[T]:
         @functools.wraps(fn)
         async def wrapper(self: Any, year: int) -> T:
-            cached = cache.get(fn.__name__, year)
-            if cached is not None:
-                return cached  # type: ignore[no-any-return]
-            async with cache._lock_for(fn.__name__, year):
-                # Re-check: another coroutine may have already populated this
-                # key while we were waiting for the lock.
-                cached = cache.get(fn.__name__, year)
-                if cached is not None:
-                    return cached  # type: ignore[no-any-return]
-                generation = cache.generation
-                result = await fn(self, year)
-                cache.set(fn.__name__, year, result, generation=generation)
-                return result
+            return await read_through(cache, fn.__name__, year, lambda: fn(self, year))
 
         setattr(wrapper, CACHED_TABLES_ATTR, tuple(tables))
         return wrapper
 
     return decorator
+
+
+async def read_through[R](
+    cache: LodgingYearCache,
+    read_name: str,
+    year: int,
+    fetch: Callable[[], Awaitable[R]],
+    *,
+    scope: str | None = None,
+) -> R:
+    """`fetch()`'s answer for (read, scope, year), from `cache` or fetched once and stored.
+
+    The body of every `@cached_by_year` read, and the Jotform queue's per-weekend
+    reads (kindred#3197), which pass the weekend as `scope`: a scoped read is
+    keyed `<read_name>@<scope>`, and `invalidate_read(read_name, year)` drops
+    every scope of it.
+
+    Single-flight coalesced (kindred#2144): a miss acquires the per-key
+    `asyncio.Lock` and re-checks the cache once inside it, so a caller that lost
+    the race to another concurrent miss on the same key finds the winner's
+    result already written and never calls `fetch` at all. The fast-path check
+    stays lock-free -- only a miss pays for the lock.
+
+    Generation-guarded (kindred#2803): the result is written back only if no
+    clear or drop landed while it was in flight -- see `LodgingYearCache.set`.
+    The caller gets the result either way.
+    """
+    key_name = read_name if scope is None else f"{read_name}@{scope}"
+    cached = cache.get(key_name, year)
+    if cached is not None:
+        return cached  # type: ignore[no-any-return]
+    async with cache._lock_for(key_name, year):
+        # Re-check: another coroutine may have already populated this
+        # key while we were waiting for the lock.
+        cached = cache.get(key_name, year)
+        if cached is not None:
+            return cached  # type: ignore[no-any-return]
+        generation = cache.generation
+        result = await fetch()
+        cache.set(key_name, year, result, generation=generation)
+        return result
