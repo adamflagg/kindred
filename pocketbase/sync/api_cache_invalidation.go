@@ -65,7 +65,8 @@ func InvalidateAPICaches(syncType string) error {
 // For these five that census was done write by write (2026-12-08): the camp_sessions,
 // attendees, persons and bunk_assignments upserts and sweeps; attendee_status_history, which
 // only rides with a counted attendee update; persons' households, household relation re-points,
-// households.aid_adults and attendees.person back-fill, counted through SubStats; and the
+// the Camperships adults list on households and the attendees.person back-fill, counted through
+// SubStats; and the
 // aid_form_responses mirror plus its aid_google_forms season stamp, the stamp through SubStats
 // so it never fires the intake rebuild. No hook, trigger or cascade writes behind them.
 //
