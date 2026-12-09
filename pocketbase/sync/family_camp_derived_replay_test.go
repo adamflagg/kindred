@@ -347,6 +347,7 @@ func TestFamilyCampSyncSurfacesASweepRefusal(t *testing.T) {
 	seedDerivedRows(t, app, "family_camp_registrations", year, 40)
 
 	s := NewFamilyCampDerivedSync(app)
+	s.Season = 2027 // pins 2026 as an open season whatever the date (closed seasons keep, NOD-DB-6)
 	s.Year = year
 
 	err := s.Sync(context.Background())
@@ -492,6 +493,7 @@ func TestFamilyCampDryRunWritesNothing(t *testing.T) {
 	seedDryRunFixture(t, app, year)
 
 	s := NewFamilyCampDerivedSync(app)
+	s.Season = 2027 // pins 2026 as an open season whatever the date (closed seasons keep, NOD-DB-6)
 	s.Year = year
 	// Through the DryRunnable setter the orchestrator actually calls, not the field
 	// directly: this is the only test that pins SetDryRun -> no writes end to end for
@@ -549,6 +551,7 @@ func TestFamilyCampDryRunReportsAPerTableDiff(t *testing.T) {
 	seedDryRunFixture(t, app, year)
 
 	s := NewFamilyCampDerivedSync(app)
+	s.Season = 2027 // pins 2026 as an open season whatever the date (closed seasons keep, NOD-DB-6)
 	s.Year = year
 	s.DryRun = true
 
@@ -625,6 +628,7 @@ func TestFamilyCampDryRunFlagsASweepTheGuardWouldRefuse(t *testing.T) {
 	seedDerivedRows(t, app, "family_camp_registrations", year, 60)
 
 	s := NewFamilyCampDerivedSync(app)
+	s.Season = 2027 // pins 2026 as an open season whatever the date (closed seasons keep, NOD-DB-6)
 	s.Year = year
 	s.DryRun = true
 
@@ -689,6 +693,7 @@ func TestFamilyCampSyncDoesNotSweepAfterACancelledRun(t *testing.T) {
 	app.OnRecordAfterUpdateSuccess("family_camp_adults").BindFunc(cancelOnWrite)
 
 	s := NewFamilyCampDerivedSync(app)
+	s.Season = 2027 // pins 2026 as an open season whatever the date (closed seasons keep, NOD-DB-6)
 	s.Year = year
 
 	err := s.Sync(ctx)
@@ -776,6 +781,7 @@ func TestFamilyCampSyncStopsSweepingWhenCancelledMidStep12(t *testing.T) {
 	})
 
 	s := NewFamilyCampDerivedSync(app)
+	s.Season = 2027 // pins 2026 as an open season whatever the date (closed seasons keep, NOD-DB-6)
 	s.Year = year
 
 	err := s.Sync(ctx)
@@ -1074,6 +1080,7 @@ func TestFamilyCampDryRunDoesNotForecastDeletingProtectedNamelessAdults(t *testi
 	})
 
 	s := NewFamilyCampDerivedSync(app)
+	s.Season = 2027 // pins 2026 as an open season whatever the date (closed seasons keep, NOD-DB-6)
 	s.Year = year
 	s.DryRun = true
 

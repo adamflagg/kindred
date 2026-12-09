@@ -456,20 +456,36 @@ N−1, and returns 400 for any other year (`viewedSeason`, `sync/api.go`); the u
 payload reports the season as `_configured_year` (the primary), `_synced_years` and
 `_season_source` (`rule` or `override`).
 
-A historical replay differs from a synced season's run in two more ways:
+A historical replay differs from a synced season's run in three more ways:
 
 - **It deletes or retires no session groups, sessions, persons or households** (`sync/replay_orphans.go`),
   the same keep set as the all-seasons re-sync below. Those sweeps scan read-only and log how many
-  rows they kept ("Keeping orphans on a historical replay"). CampMinder's answer for an old season
+  rows they kept ("Keeping orphans on a historical or closed-season run"). CampMinder's answer for an old season
   drifts from what Kindred stored (merges, purges, staff-only people the feed no longer returns),
   and a deleted session takes that season's bunk assignments, bunk plans and lodging rows with it,
   a deleted person its bunk assignments, aid applications, demographics, original bunk requests
-  and custom values, a deleted household its `family_camp_*` rows. Every other sweep runs, the
-  attendees sweep included.
+  and custom values, a deleted household its `family_camp_*` rows.
+- **A closed season (older than N−1, `isClosedSeason`) also keeps its custom values and what is
+  derived from them** (owner ruling NOD-DB-6 = A): the `person_custom_values` and
+  `household_custom_values` sweeps (scoped variants included), `family_camp_derived`'s adults,
+  registrations and medical sweeps, and `financial_aid_applications`' sweep keep and count the
+  same way (`closedSeasonKeepOrphanJobs`). CampMinder no longer returns some old answers, and the
+  10-16 replay swept them and then the Family Camp adults rebuilt from them. This holds for a full
+  replay and for a named single job of a closed year (`?service=X&year=<closed>`).
+  `family_camp_derived` and `financial_aid_applications` also decide it from their own year, so
+  their Manage > Sync cards and Run Phase transform keep too. The family-camp dry run reports these
+  rows as `kept`, never `would_delete`. Every other sweep runs, the attendees sweep included.
 - **`skip=<job,job>` leaves jobs out**, on the immediate and the queued path alike (`subtractJobs`).
   Every name must be a registry job, or the request is a 400. The dry-run check judges the
   post-skip list, and the queue's dedupe key includes it. A run of N or N−1 refuses `skip=` with
   400: it is the live data's refresh and keeps its full job list.
+
+**Before any historical or closed-season run (standing rule):** take a PocketBase backup, run it
+first with `dry_run=true`, and go ahead only if the dry run reads zero would-deletes: every
+`Dry run diff` line shows `would_delete=0`, and no `Deleting orphaned record` line appears. A job
+that cannot dry-run makes the request a 400 naming it; leave it out with `skip=`, and leave it out
+of the real run too, since nothing forecast it. `aid_postings`' dry run stops before its sweep, so
+it forecasts no deletes either.
 
 ### Rows CampMinder stops returning: retire, not delete
 

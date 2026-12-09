@@ -51,6 +51,60 @@ type FamilyCampDerivedSync struct {
 	// It is populated only by a dry run and reset at the top of every Sync, so a
 	// writing run never leaves a stale diff behind for a caller to misread.
 	DryRunDiff map[string]DryRunDiff
+
+	// keepOrphans makes the three sweeps keep every row for the run and log how
+	// many they kept: a run of a closed season (keepOrphansForReplay,
+	// replay_orphans.go, NOD-DB-6 = A). Set only on the season instance a
+	// closed-season run builds, never from a request.
+	keepOrphans bool
+	// closedSeason is set by Sync from the year it runs for (isClosedSeason) and
+	// keeps the sweeps the same way. It covers the paths that run an instance no
+	// replay switched: the Manage > Sync card and its dry run
+	// (handleFamilyCampDerivedSync) and Run Phase transform. Reset every Sync, so
+	// the registered instance never carries it into an open season's run.
+	closedSeason bool
+	// Season, when a test pins it, stands in for the primary in the closed-season
+	// check (as AidPostingsSync.Season does); 0 resolves it from the clock.
+	Season int
+}
+
+// keepOrphansForReplay makes a closed-season run keep and count this job's orphans.
+func (s *FamilyCampDerivedSync) keepOrphansForReplay() { s.keepOrphans = true }
+
+// keepsOrphans reports whether this run's sweeps keep their rows: a closed season.
+func (s *FamilyCampDerivedSync) keepsOrphans() bool { return s.keepOrphans || s.closedSeason }
+
+// seasonClosed is isClosedSeason for this run, with Season standing in for the primary when set.
+func (s *FamilyCampDerivedSync) seasonClosed(year int) bool {
+	if s.Season != 0 {
+		return isClosedSeasonFor(year, s.Season)
+	}
+	return isClosedSeason(year, nowFn())
+}
+
+// keptOrphans reports, and logs with its count, a sweep this run keeps
+// (keepsOrphans). The count is the rows the sweep would have deleted: those this
+// run did not compute, less any protected would leave alone anyway. Nothing is
+// deleted, but a computed set the guard would refuse is still a broken input,
+// so its refusal is returned and fails the run, as on any other run.
+func (s *FamilyCampDerivedSync) keptOrphans(
+	entity string, year int, existing map[string]*core.Record, processed map[string]bool,
+	protected func(*core.Record) bool,
+) (bool, error) {
+	if !s.keepsOrphans() {
+		return false, nil
+	}
+	guard := OrphanSweepGuard{Entity: entity, Year: year, Computed: len(processed), Hint: familyCampSweepHint}
+	logReplayKeptOrphans(entity, s.SyncSuccessful, func() (int, error) {
+		n := 0
+		for key, record := range existing {
+			if !processed[key] && (protected == nil || !protected(record)) {
+				n++
+			}
+		}
+		return n, nil
+	})
+	return true, guard.Check(len(existing))
 }
 
 // DryRunDiff is one table's answer to "what would a real run do here", produced
@@ -89,6 +143,10 @@ type DryRunDiff struct {
 	// GuardWouldRefuse reports that the sweep would be refused rather than
 	// performed, so WouldDelete describes an intention, not an outcome.
 	GuardWouldRefuse bool
+	// Kept counts the rows WouldDelete would otherwise hold on a run that keeps
+	// its orphans (a closed season). Such a run deletes nothing, so WouldDelete
+	// is 0; GuardWouldRefuse still reports a collapse, which fails that run too.
+	Kept int
 }
 
 // NewFamilyCampDerivedSync creates a new family camp derived sync service
@@ -421,6 +479,7 @@ func (s *FamilyCampDerivedSync) Sync(ctx context.Context) error {
 	if year < 2017 || year > 2050 {
 		return fmt.Errorf("invalid year %d: must be between 2017 and 2050", year)
 	}
+	s.closedSeason = s.seasonClosed(year)
 
 	slog.Info("Starting family camp derived computation",
 		"year", year,
@@ -1233,7 +1292,11 @@ func coalescedAdultName(a *adultData) string {
 // same path kindred#2335 already uses for rows the computed set no longer
 // accounts for. That is the intended outcome here: the duplicate slot is
 // destroyed, not archived (owner ruling 2026-08-19 -- this trades away the
-// raw-slot evidence deliberately).
+// raw-slot evidence deliberately). On a closed season the sweep keeps every row
+// (NOD-DB-6 = A, replay_orphans.go), the losing slot's included: the newer,
+// season-specific ruling governs, and a kept duplicate can still be removed
+// by hand where a deleted row cannot be rebuilt. No sync path removes it: every
+// later run of that closed season keeps it too.
 //
 // The survivor is the LOWEST adult_number in the group. adult_number is the
 // one deterministic ordering available here (Go map iteration is not), and
@@ -2551,6 +2614,11 @@ func (s *FamilyCampDerivedSync) reportDryRun(
 
 	s.DryRunDiff = make(map[string]DryRunDiff, len(tables))
 	for _, t := range tables {
+		if s.keepsOrphans() {
+			// A closed-season run keeps its orphans, so its sweep deletes nothing.
+			// GuardWouldRefuse stands: the real run still fails on a collapse.
+			t.diff.Kept, t.diff.WouldDelete = t.diff.WouldDelete, 0
+		}
 		s.DryRunDiff[t.name] = t.diff
 
 		slog.Info("Dry run diff",
@@ -2560,6 +2628,7 @@ func (s *FamilyCampDerivedSync) reportDryRun(
 			"would_update", t.diff.WouldUpdate,
 			"unchanged", t.diff.Unchanged,
 			"would_delete", t.diff.WouldDelete,
+			"kept", t.diff.Kept,
 			"protected", t.diff.Protected,
 			"existing", len(t.existing),
 		)
@@ -3186,6 +3255,10 @@ func isNamelessButAttributedAdult(record *core.Record) bool {
 func (s *FamilyCampDerivedSync) deleteOrphanedAdults(
 	existing map[string]*core.Record, year int,
 ) (int, error) {
+	if kept, err := s.keptOrphans("family_camp_adults", year, existing, s.ProcessedAdultKeys,
+		isNamelessButAttributedAdult); kept {
+		return 0, err
+	}
 	if !s.SyncSuccessful {
 		slog.Info("Skipping orphan deletion for adults due to sync failure")
 		return 0, nil
@@ -3243,6 +3316,9 @@ func (s *FamilyCampDerivedSync) deleteOrphanedAdults(
 func (s *FamilyCampDerivedSync) deleteOrphanedRegistrations(
 	existing map[string]*core.Record, year int,
 ) (int, error) {
+	if kept, err := s.keptOrphans("family_camp_registrations", year, existing, s.ProcessedRegKeys, nil); kept {
+		return 0, err
+	}
 	if !s.SyncSuccessful {
 		slog.Info("Skipping orphan deletion for registrations due to sync failure")
 		return 0, nil
@@ -3287,6 +3363,9 @@ func (s *FamilyCampDerivedSync) deleteOrphanedRegistrations(
 func (s *FamilyCampDerivedSync) deleteOrphanedMedical(
 	existing map[string]*core.Record, year int,
 ) (int, error) {
+	if kept, err := s.keptOrphans("family_camp_medical", year, existing, s.ProcessedMedicalKeys, nil); kept {
+		return 0, err
+	}
 	if !s.SyncSuccessful {
 		slog.Info("Skipping orphan deletion for medical due to sync failure")
 		return 0, nil
