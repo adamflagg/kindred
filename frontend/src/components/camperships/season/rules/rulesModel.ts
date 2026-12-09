@@ -264,6 +264,7 @@ const LABELS: Readonly<Record<string, string>> = {
   counts_toward_budget: 'Counts toward the budget',
   ceiling_exempt: 'Pays above the income ceiling',
   cap_subtracts_grants: 'The appeal cap subtracts grants',
+  late_grants_lower_appeal: 'A grant after Round 1 lowers a waiting appeal',
   cap_by_original_ask: 'Capped by the original ask',
   total_pct: 'Total %',
   campminder_description: 'CampMinder description',

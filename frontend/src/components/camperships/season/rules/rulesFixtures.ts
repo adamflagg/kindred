@@ -96,6 +96,7 @@ export const RULES_DOCUMENT: ApiAidRulesDocument = {
   },
   round2: {
     cap_subtracts_grants: false,
+    late_grants_lower_appeal: false,
     cap_by_original_ask: false,
     tables: { general: { inherits: null, tiers: { '1': { total_pct: '95' } }, overrides: {} } },
     program_tables: { summer: 'general', weekend: null },

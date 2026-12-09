@@ -16660,6 +16660,10 @@ export type Round2SectionInput = {
    */
   cap_by_original_ask: boolean
   /**
+   * Late Grants Lower Appeal
+   */
+  late_grants_lower_appeal?: boolean
+  /**
    * Tables
    */
   tables?: {
@@ -16689,6 +16693,10 @@ export type Round2SectionOutput = {
    * Cap By Original Ask
    */
   cap_by_original_ask: boolean
+  /**
+   * Late Grants Lower Appeal
+   */
+  late_grants_lower_appeal?: boolean
   /**
    * Tables
    */

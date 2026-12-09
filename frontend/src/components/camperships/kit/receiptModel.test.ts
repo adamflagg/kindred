@@ -507,6 +507,37 @@ describe('fix round 1: the how-lines agree with the figures beside them', () => 
     )
   })
 
+  it('a late grant reads as taken off Round 2', () => {
+    const appealBound = traceStep(
+      'r2',
+      'R2',
+      '700.00',
+      {
+        appeal: '1000.00',
+        cap: '1570.00',
+        late_grants: '300.00',
+        before_late_grants: '1000.00',
+      },
+      'late_grants'
+    )
+    expect(stepHow(appealBound, [])).toBe(
+      'the appeal $1,000 less grants counted after Round 1 $300'
+    )
+    const capBound = traceStep(
+      'r2',
+      'R2',
+      '1270.00',
+      {
+        appeal: '2000.00',
+        cap: '1570.00',
+        late_grants: '300.00',
+        before_late_grants: '1570.00',
+      },
+      'late_grants'
+    )
+    expect(stepHow(capBound, [])).toBe('the cap $1,570 less grants counted after Round 1 $300')
+  })
+
   it('I5: Round 2 and Round 3 lines read their bound', () => {
     expect(stepHow(find(TRACE_ROUND2_CAPPED, 'r2'), TRACE_ROUND2_CAPPED)).toBe(
       'the cap $1,000, under the appeal $2,500'

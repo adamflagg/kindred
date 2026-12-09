@@ -42,6 +42,7 @@ describe('card content (spec §6.2 E)', () => {
     expect(HIDDEN_PATHS).toEqual(
       expect.arrayContaining(['medical_rate', 'floor', 'floor_tier', 'rounding', 'count_when'])
     )
+    expect(HIDDEN_PATHS).toContain('late_grants_lower_appeal')
   })
 
   it("Who can ask, and how much: the registrar's limit with its one description, the rest bare, two read-only checks", () => {

@@ -376,6 +376,13 @@ function howBase(
           }
         case 'no_table':
           return { base: 'no Round 2 table, so Round 2 is $0', skipNote: true }
+        case 'late_grants': {
+          const before =
+            Number(i['before_late_grants']) === Number(i['appeal'])
+              ? `the appeal ${money(i['appeal'])}`
+              : `the cap ${money(i['cap'])}`
+          return { base: `${before} less grants counted after Round 1 ${money(i['late_grants'])}` }
+        }
         case 'appeal':
           return { base: `the appeal ${money(i['appeal'])}, under the cap ${money(i['cap'])}` }
         default:
