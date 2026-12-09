@@ -75,6 +75,8 @@ export function matchesFigure(row: ApiAidGridRow, figure: SeasonFigure | null): 
  */
 export function movedOnWords(row: ApiAidGridRow, figure: SeasonFigure | null): string | null {
   if (figure === null || figure.round === 'all') return null
+  // A cancelled request is in no round now: its Cancelled pill says so (review 12-09).
+  if (row.stage?.code === 'cancelled') return null
   const now = currentRound(row)
   return now !== null && now > figure.round ? `now in Round ${String(now)}` : null
 }

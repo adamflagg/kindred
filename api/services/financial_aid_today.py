@@ -38,7 +38,7 @@ from api.schemas.financial_aid_surfaces import (
 )
 from api.services.aid_build_reads import build_scoped_reads
 from api.services.aid_season_cache import AidSeasonCache
-from api.services.aid_season_state import SeasonDoneRead, SeasonSetting, closes_on, closing_season
+from api.services.aid_season_state import SeasonDoneRead, SeasonSetting, closes_on, closing_season, in_close_window
 from api.services.camp_calendar import CAMP_TZ
 from api.services.financial_aid_decisions_service import (
     FIRST_TICKED_SEASON,
@@ -1037,17 +1037,18 @@ class TodayService:
         out = build_today(inputs, casework=casework, finance=finance, development=development, view=view)
         # Decide walk #50: the people who work To reverse and Not reconciled hear, from Sept 15, that the prior season
         # closes on Oct 15, on its own Today and on the next season's (the two open seasons).
-        closing = await self._closing_season(inputs.today) if casework else None
+        closing = await self._closing_season(inputs.today, year) if casework else None
         warning = None
         if closing is not None and year in (closing, closing + 1):
             warning = await self._closing_warning(closing, rows if year == closing else None)
         out = out.model_copy(update={"season_done": done, "season_closing": warning})
         return await self._labelled(year, out) if named else out
 
-    async def _closing_season(self, today: date) -> int | None:
+    async def _closing_season(self, today: date, year: int) -> int | None:
         """The season this Oct 15 closes, by the dashboard's season (aid_season_state.closing_season), never the bare
-        calendar: a pinned season never says it closes."""
-        if self._season_setting is None:
+        calendar: a pinned season never says it closes. The status is read only when `year`'s Today could warn: in the
+        window, and the closing season (today's year - 1, under the rule) or the next one."""
+        if self._season_setting is None or not in_close_window(today) or year not in (today.year - 1, today.year):
             return None
         return closing_season(today, await self._season_setting())
 

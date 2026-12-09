@@ -18,7 +18,34 @@ function Probe() {
   )
 }
 
+const seen: unknown[] = []
+
+function FigureProbe() {
+  const { figure, setParam } = useGridParams()
+  seen.push(figure)
+  return (
+    <button type="button" onClick={() => setParam('row', 'req2')}>
+      Next row
+    </button>
+  )
+}
+
 describe('useGridParams', () => {
+  // The grid's columns depend on the figure (its movers' tags, owner 12-09): a new object on every
+  // render rebuilt them on every highlight move (`row=`), so it is held like `view` and `report`.
+  it('keeps the same Season figure object while only the highlighted row moves', async () => {
+    seen.length = 0
+    render(
+      <MemoryRouter initialEntries={['/aid/requests?posted=1&row=req1']}>
+        <FigureProbe />
+      </MemoryRouter>
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Next row' }))
+    expect(seen.length).toBeGreaterThan(1)
+    expect(seen[0]).toEqual({ measure: 'posted', round: 1 })
+    expect(new Set(seen).size).toBe(1)
+  })
+
   // The Checklist chips' `?tick=` is retired (#3000): nothing reads it, so an old link's stays out
   // of the address bar from the first filter change rather than riding along as clutter.
   it('drops a retired ?tick= with the next write, and keeps the rest', async () => {

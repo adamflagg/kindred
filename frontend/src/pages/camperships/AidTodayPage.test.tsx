@@ -383,7 +383,7 @@ describe('AidTodayPage', () => {
     expect(screen.getByTestId('hero-figure')).toHaveTextContent('campers helped')
     // Ruling #61: the folded funders' key is the server's distinct count, not their campers added up.
     const keys = screen.getAllByTestId('hero-key').map((k) => k.textContent)
-    expect(keys.some((k) => k?.includes('2 other funders') && k.includes('6 campers'))).toBe(true)
+    expect(keys.some((k) => k.includes('2 other funders') && k.includes('6 campers'))).toBe(true)
   })
 
   it("the registrar fold's meta counts every live casework line, not just the five shown", async () => {

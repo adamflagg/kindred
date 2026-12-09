@@ -2923,10 +2923,10 @@ class FinancialAidDecisionsService:
         _refuse(_round3_refusal(rounds))
         rules = await self._approved_rules(request.year)
         _refuse(_round3_rules_refusal(rounds, rules.document, request.year))
+        if _round3_unchanged(state, body.amount):  # a retype decides nothing, so Round 2's state can't refuse it
+            return self._unchanged(request.year)
         if rounds.get(2, RoundState(round=2)).ask is not None:
             _refuse(_round2_open_refusal(rounds, (await self.season(request.year)).priced.get(request.id)))
-        if _round3_unchanged(state, body.amount):
-            return self._unchanged(request.year)
         pending = not can_approve and needs_finance(body.amount, rules.document)
         write = self._write(
             request, 3, "award", actor, amount=body.amount, needs_approval=pending, note=body.note or None
@@ -2964,12 +2964,12 @@ class FinancialAidDecisionsService:
             _refuse(_round3_rules_refusal(rounds, rules.document, request.year))
         current = rounds.get(n, RoundState(round=n))
         season = await self.season(request.year)
-        if n == 3:
-            _refuse(_round2_open_refusal(rounds, season.priced.get(request.id)))
         # The write's no-op: the amount already keyed stands as it is, so nothing moves and nothing waits.
         # Round 2's write compares ask, asked_on and statement; the preview input carries only the amount, so
         # the preview treats a same-amount retype as no change.
         unchanged = current.ask == body.amount if n == 2 else _round3_unchanged(current, body.amount)
+        if n == 3 and not unchanged:  # as the write: a retype decides nothing, so Round 2's state can't refuse it
+            _refuse(_round2_open_refusal(rounds, season.priced.get(request.id)))
         pending = not unchanged and n == 3 and not can_approve and needs_finance(body.amount, rules.document)
         item = season.inputs.get(request.id)
         if item is None:

@@ -118,7 +118,14 @@ def closing_season(today: date, setting: SeasonSetting) -> int | None:
     and by the season-state rule, not the calendar: the prior season N-1 of the dashboard's season N, which
     `is_season_done` turns done when N rolls over. Only a season that follows the Oct 15 rule and is today's own (N is
     `today`'s year in the window) rolls then; a pinned season, or one behind or ahead of the rule, closes nothing."""
-    in_window = (
+    if not in_close_window(today) or setting.pinned or setting.year != today.year:
+        return None
+    return setting.year - 1
+
+
+def in_close_window(today: date) -> bool:
+    """Sept 15 through Oct 14: the only days a close warning can show, so the status is read on no other."""
+    return (
         (CLOSE_WARNING_MONTH, CLOSE_WARNING_DAY)
         <= (today.month, today.day)
         < (
@@ -126,9 +133,6 @@ def closing_season(today: date, setting: SeasonSetting) -> int | None:
             SEASON_ROLLOVER_DAY,
         )
     )
-    if not in_window or setting.pinned or setting.year != today.year:
-        return None
-    return setting.year - 1
 
 
 def is_season_done(year: int, configured: int) -> bool:

@@ -99,6 +99,15 @@ describe('matchesFigure: the budget strip counts these rows (budget.py)', () => 
     expect(movedOnWords(moved, null)).toBeNull()
   })
 
+  // Review 12-09: a cancelled request is in no round now; its Cancelled pill says where it is, never "now in Round 2".
+  it('tags no cancelled request, whatever round it reached', () => {
+    const cancelled = gridRow({
+      rounds: moved.rounds,
+      stage: { round: null, code: 'cancelled', label: 'Cancelled' },
+    })
+    expect(movedOnWords(cancelled, { measure: 'posted', round: 1 })).toBeNull()
+  })
+
   it('leaves out a clawed-back posted round', () => {
     expect(ids({ measure: 'posted', round: 1 })).not.toContain('reqclawed000001')
     expect(ids({ measure: 'accepted', round: 'all' })).not.toContain('reqclawed000001')

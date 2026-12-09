@@ -134,6 +134,29 @@ async def test_no_warning_outside_the_window_and_no_closing_season_read() -> Non
     assert service.reads == []
 
 
+@pytest.mark.parametrize(
+    ("now", "year"),
+    [
+        (datetime(2027, 8, 1, 17, 0, tzinfo=UTC), 2027),  # outside the Sept 15 to Oct 14 window
+        (IN_WINDOW, 2024),  # an old season's Today in the window: neither closing nor the next one
+    ],
+)
+@pytest.mark.asyncio
+async def test_today_reads_the_sync_status_only_when_a_warning_could_show(now: datetime, year: int) -> None:
+    """Review 12-09: the close warning's status read is a PocketBase round-trip; most of the year, and on an old
+    season's Today, no warning can show, so it is never made."""
+    calls: list[int] = []
+
+    async def counted() -> SeasonSetting:
+        calls.append(1)
+        return SeasonSetting(2027, pinned=False)
+
+    service = _service(now, ROWS, counted)
+    out = await service.read(year, casework=True, finance=False)
+    assert out.season_closing is None
+    assert calls == []
+
+
 @pytest.mark.asyncio
 async def test_only_the_people_who_work_the_queues_are_warned() -> None:
     """To reverse and Not reconciled are casework queues: development and view-only Today read no closing season."""

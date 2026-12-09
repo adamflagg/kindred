@@ -941,6 +941,25 @@ async def test_a_round_3_amount_is_refused_while_round_2_is_on_hold() -> None:
 
 
 @pytest.mark.asyncio
+async def test_retyping_the_round_3_amount_already_keyed_stays_a_no_op_while_round_2_is_on_hold() -> None:
+    """Review 12-09: the guard refuses deciding Round 3, and a same-amount retype decides nothing, so it answers
+    unchanged (as approving's no-op does) rather than an error; the preview agrees."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    _round3_ready(store)
+    service = _service(store)
+    await service.key_round3_amount(EMMA, Round3AmountIn(amount=Decimal(350)), ACTOR, can_approve=True)
+    await service.set_manual_hold(EMMA, ManualHoldIn(held=True, note="Waiting on the tax return"), ACTOR)
+    ops = len(store.operations)
+    out = await service.key_round3_amount(EMMA, Round3AmountIn(amount=Decimal(350)), ACTOR, can_approve=True)
+    assert (out.written, out.unchanged) == (0, 1)
+    await service.preview(EMMA, PreviewIn(round=3, amount=Decimal(350)), can_approve=True)
+    assert len(store.operations) == ops
+    with pytest.raises(DecisionRefusedError, match="Round 2 is on hold"):
+        await service.key_round3_amount(EMMA, Round3AmountIn(amount=Decimal(400)), ACTOR, can_approve=True)
+
+
+@pytest.mark.asyncio
 async def test_finance_cannot_approve_a_round_3_amount_while_round_2_is_on_hold() -> None:
     """Owner 12-08: approving is a Round 3 decision too, so it waits for Round 2 like keying does. Refusing one
     still goes through: it decides nothing for Round 3."""
