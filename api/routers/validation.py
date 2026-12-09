@@ -6,7 +6,6 @@ against constraints and rules.
 """
 
 import asyncio
-from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from itertools import batched
@@ -45,6 +44,7 @@ from ..constants.collections import (
 from ..constants.filters import ACTIVE_ENROLLED_FILTER
 from ..dependencies import pb
 from ..schemas import ValidateBunkingRequest
+from ..services.bunking_reads import fetch_prior_year_bunking
 from ..services.data_fetcher import fetch_session_data_v2, prepare_direct_solver_input
 from ..services.session_context import build_session_context
 from ..utils.pb_error import pb_error_to_http
@@ -120,87 +120,6 @@ def _build_validator_bunks(bunks_data: list[Any]) -> list[Bunk]:
         )
         for bunk_data in bunks_data
     ]
-
-
-# Ids per read in `fetch_prior_year_bunking`. 100 `person = "<15-char id>"`
-# terms come to about 3,000 characters, under PocketBase's 3,500-character
-# filter limit; `cm_id = N` terms are shorter.
-_PRIOR_YEAR_ID_CHUNK = 100
-_PRIOR_YEAR_BATCH = 1000
-
-
-async def fetch_prior_year_bunking(
-    pb_client: Any, person_cm_ids: Iterable[int], prior_year: int
-) -> list[HistoricalBunkingRecord]:
-    """Last year's bunk assignments of these campers, for the level-regression check.
-
-    kindred#3198: this used to page the WHOLE prior year (23 pages of 100 on
-    the bench) on every Check Bunking click; the check only looks at the
-    session's own campers.
-
-    Persons are year-scoped records, so a prior-year assignment points at the
-    camper's prior-year person row: those ids are resolved first (by CampMinder
-    id and year), and the assignments are read by id, with no relation filter.
-
-    Sorted `person,session,bunk`, the order the year-wide read returned (it
-    walked the (year, person, session, bunk) unique index). That order matters:
-    `_validate_level_progression` keeps a camper's LAST row, so a camper with
-    two rows last year must be compared against the same one as before.
-    """
-    cm_ids = sorted({int(cm_id) for cm_id in person_cm_ids if cm_id})
-    if not cm_ids:
-        return []
-
-    async def read(collection: str, terms: list[str], params: dict[str, Any]) -> list[Any]:
-        rows: list[Any] = await asyncio.to_thread(
-            pb_client.collection(collection).get_full_list,
-            batch=_PRIOR_YEAR_BATCH,
-            query_params={"filter": f"({' || '.join(terms)}) && year = {prior_year}", **params},
-        )
-        return rows
-
-    person_reads = await asyncio.gather(
-        *[
-            read(PERSONS, [f"cm_id = {cm_id}" for cm_id in chunk], {"fields": "id"})
-            for chunk in batched(cm_ids, _PRIOR_YEAR_ID_CHUNK, strict=False)
-        ]
-    )
-    person_ids = sorted({str(person.id) for rows in person_reads for person in rows})
-    if not person_ids:
-        return []
-
-    assignment_reads = await asyncio.gather(
-        *[
-            read(
-                BUNK_ASSIGNMENTS,
-                [f'person = "{pb_escape(person_id)}"' for person_id in chunk],
-                {"expand": "bunk,person,session", "sort": "person,session,bunk"},
-            )
-            for chunk in batched(person_ids, _PRIOR_YEAR_ID_CHUNK, strict=False)
-        ]
-    )
-
-    historical_bunking: list[HistoricalBunkingRecord] = []
-    for hist in (row for rows in assignment_reads for row in rows):
-        expand = getattr(hist, "expand", {}) or {}
-        person_data = get_person_from_expand(hist)
-        bunk_data = expand.get("bunk") if isinstance(expand, dict) else getattr(expand, "bunk", None)
-        session_data = get_session_from_expand(hist)
-
-        person_cm_id = person_data.cm_id if person_data and hasattr(person_data, "cm_id") else None
-        bunk_name = bunk_data.name if bunk_data and hasattr(bunk_data, "name") else None
-        session_cm_id = session_data.cm_id if session_data and hasattr(session_data, "cm_id") else None
-
-        if person_cm_id and bunk_name:
-            historical_bunking.append(
-                HistoricalBunkingRecord(
-                    person_cm_id=person_cm_id,
-                    bunk_name=bunk_name,
-                    year=prior_year,
-                    session_cm_id=session_cm_id,
-                )
-            )
-    return historical_bunking
 
 
 @router.post("/validate-bunking")

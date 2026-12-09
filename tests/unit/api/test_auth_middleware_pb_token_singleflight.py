@@ -307,3 +307,57 @@ class TestADeadTokenIsReplacedOnce:
         middleware._drop_pb_admin_token("new-token")
 
         assert middleware._pb_admin_token is None
+
+
+class TestADenialOfAnOlderTokenChecksTheNewerOne:
+    """Request R0 starts its lookup with T1; meanwhile another request renews T1 to T2;
+    then the superuser's tokenKey changes, killing both. R0 is denied with T1 and finds
+    T2 cached. T2 may be just as dead, so it is checked with `auth-refresh` before the
+    retry rather than trusted for the rest of its minute (code review on #3465)."""
+
+    @staticmethod
+    def _users_after_t2_is_cached(
+        middleware: AuthMiddleware, dead: set[str]
+    ) -> Callable[[httpx.Request], httpx.Response]:
+        def users(request: httpx.Request) -> httpx.Response:
+            token = request.headers.get("Authorization")
+            if token == "t1":
+                # Another request renewed while this lookup was in flight.
+                _seed(middleware, "t2", expires_in=30)
+            if token in dead:
+                return httpx.Response(403, json={"status": 403, "message": "denied"})
+            return httpx.Response(
+                200, json={"items": [{"id": "u000000000001", "cached_permissions": ["bunking.manage"]}]}
+            )
+
+        return users
+
+    @pytest.mark.asyncio
+    async def test_a_dead_newer_token_is_replaced_before_the_retry(self, middleware: AuthMiddleware) -> None:
+        fake = FakePocketBase(refresh=lambda request: httpx.Response(401, json={"message": "no"}))
+        fake.users = self._users_after_t2_is_cached(middleware, dead={"t1", "t2"})
+        _seed(middleware, "t1", expires_in=30)
+        user = _user(1)
+
+        with _install(fake):
+            await middleware._populate_user_permissions(user)
+
+        assert user.permissions == {"bunking.manage"}
+        assert fake.user_lookups == ["t1", "signin-1"]
+        assert fake.refreshes == ["t2"]
+        assert fake.sign_ins == 1
+
+    @pytest.mark.asyncio
+    async def test_a_live_newer_token_costs_a_refresh_not_a_sign_in(self, middleware: AuthMiddleware) -> None:
+        fake = FakePocketBase()
+        fake.users = self._users_after_t2_is_cached(middleware, dead={"t1"})
+        _seed(middleware, "t1", expires_in=30)
+        user = _user(1)
+
+        with _install(fake):
+            await middleware._populate_user_permissions(user)
+
+        assert user.permissions == {"bunking.manage"}
+        assert fake.user_lookups == ["t1", "refreshed-1"]
+        assert fake.refreshes == ["t2"]
+        assert fake.sign_ins == 0

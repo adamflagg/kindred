@@ -18,7 +18,7 @@ from typing import Any
 
 import pytest
 
-from api.routers.validation import fetch_prior_year_bunking
+from api.services.bunking_reads import fetch_prior_year_bunking
 from bunking.bunking_validator import HistoricalBunkingRecord
 
 PRIOR = 2025

@@ -119,6 +119,9 @@ class AuthMiddleware(BaseHTTPMiddleware):
         # The renewal in flight, shared by every caller that finds the token
         # expired while it runs (see `_get_pb_admin_token`).
         self._pb_admin_token_renewal: asyncio.Task[str | None] | None = None
+        # Counts the tokens stored, so a denied request can tell whether the
+        # cached token was renewed after its denial (see `_populate_user_permissions`).
+        self._pb_admin_token_generation = 0
         self._permissions_cache: dict[str, dict[str, Any]] = {}
 
         # Validate auth mode
@@ -218,6 +221,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
         if token:
             self._pb_admin_token = token
             self._pb_admin_token_expires = time.time() + _PB_ADMIN_TOKEN_TTL_SECONDS
+            self._pb_admin_token_generation += 1
         return token
 
     async def _refresh_pb_admin_token(self, pb_url: str, token: str) -> str | None:
@@ -253,6 +257,12 @@ class AuthMiddleware(BaseHTTPMiddleware):
         except Exception:
             logger.debug("Failed to authenticate with PocketBase for permission fetch", exc_info=True)
             return None
+
+    def _expire_pb_admin_token(self, token: str) -> None:
+        """Stop trusting `token` without forgetting it, if it is still the cached one:
+        the next `_get_pb_admin_token` checks it with `auth-refresh`."""
+        if token == self._pb_admin_token:
+            self._pb_admin_token_expires = 0.0
 
     def _drop_pb_admin_token(self, token: str | None = None) -> None:
         """Forget the cached token. Given `token`, only if it is still the cached one:
@@ -341,8 +351,15 @@ class AuthMiddleware(BaseHTTPMiddleware):
                     # The cached token died early (its superuser's tokenKey
                     # changed). Drop it, sign in again, and retry once.
                     logger.warning(f"PB user lookup returned {status}; re-authenticating once")
+                    generation = self._pb_admin_token_generation
                     self._drop_pb_admin_token(admin_token)
                     admin_token = await self._get_pb_admin_token()
+                    if admin_token and self._pb_admin_token_generation == generation:
+                        # No token was stored since the denial: this one is another request's
+                        # renewal from BEFORE it, and whatever killed ours (a tokenKey change)
+                        # may have killed it too. Check it with auth-refresh before the retry.
+                        self._expire_pb_admin_token(admin_token)
+                        admin_token = await self._get_pb_admin_token()
                     if not admin_token:
                         return
                     status, record = await lookup(admin_token)

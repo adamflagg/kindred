@@ -31,10 +31,12 @@ already covered by the paragraph above, and it inherits their safety argument
 -- but note the one thing it does not inherit: an LRU eviction of either
 input would let this derived entry outlive the data it was computed from,
 until its own TTL or the next `invalidate_all()` (both of which it shares
-with them). `max_size` is 128 against a handful of reads times a handful of
+with them). `max_size` is 256 against a handful of reads times a handful of
 years, so that eviction does not happen in practice; if the read set ever
 grows, raise `max_size` rather than reasoning about which entry went first.
-(Raised from 64 by kindred#2767, which took the cached read set from 6 to 10.)
+(Raised from 64 by kindred#2767, which took the cached read set from 6 to 10;
+to 256 by kindred#3197, whose Jotform queue reads add up to 1 + 3 x (weekends
++ 1) entries per year viewed -- about 30 for a nine-weekend season.)
 
 kindred#2767 added four more, each a plain year-scoped read of a sync-written
 table (`attendees`, `person_custom_values`) and so under the same safety

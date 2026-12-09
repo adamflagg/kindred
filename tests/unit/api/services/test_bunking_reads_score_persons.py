@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 
-from api.routers.scenarios import fetch_score_persons
+from api.services.bunking_reads import fetch_score_persons
 from bunking.config import ConfigLoader
 from bunking.solver.objective_evaluator import evaluate_objective
 

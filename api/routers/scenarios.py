@@ -9,9 +9,7 @@ This router handles:
 """
 
 import asyncio
-from collections.abc import Iterable
 from datetime import UTC, datetime
-from itertools import batched
 from typing import Annotated, Any
 from uuid import uuid4
 
@@ -50,6 +48,7 @@ from ..constants.collections import (
     SAVED_SCENARIOS,
 )
 from ..dependencies import graph_cache, pb, solver_runs
+from ..services.bunking_reads import fetch_score_persons
 from ..services.session_context import SessionContext, build_session_context
 from ..services.solver_runner import run_solver_task_v2
 from ..utils.pb_error import pb_error_to_http
@@ -339,35 +338,6 @@ async def list_scenarios(
     except Exception as e:
         logger.error(f"Error listing scenarios: {e}", exc_info=True)
         raise
-
-
-# Up to 100 `cm_id = N` terms per read: about 2,000 characters, under
-# PocketBase's 3,500-character filter limit.
-_SCORE_PERSON_CHUNK = 100
-_SCORE_PERSON_BATCH = 1000
-
-
-async def fetch_score_persons(pb_client: Any, year: int, person_cm_ids: Iterable[int]) -> list[Any]:
-    """The `year` person rows of the campers the score is evaluated for.
-
-    kindred#3198: the score used to page every person of the year (27 pages
-    of 100 on the bench). `evaluate_objective` only reads people who have an
-    assignment (`_calculate_age_grade_flow` keeps `p.cm_id in assignments`),
-    so their rows are all it needs; `test_people_without_an_assignment_do_not_move_the_score`
-    pins that. Their order does not matter: the flow sorts them by grade and age.
-    """
-    cm_ids = sorted({int(cm_id) for cm_id in person_cm_ids if cm_id})
-    reads = await asyncio.gather(
-        *[
-            asyncio.to_thread(
-                pb_client.collection(PERSONS).get_full_list,
-                batch=_SCORE_PERSON_BATCH,
-                query_params={"filter": f"({' || '.join(f'cm_id = {cm_id}' for cm_id in chunk)}) && year = {year}"},
-            )
-            for chunk in batched(cm_ids, _SCORE_PERSON_CHUNK, strict=False)
-        ]
-    )
-    return [row for rows in reads for row in rows]
 
 
 @router.get("/score")
