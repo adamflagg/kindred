@@ -4,7 +4,13 @@
  */
 
 import type { DefinitionNote } from '../camperships/kit/DefinitionNotes'
-import { identityGroup } from '../camperships/kit/genderIdentity'
+import {
+  ANOTHER_IDENTITY,
+  NO_ANSWER,
+  genderDisplayName,
+  identityGroup,
+  sortByIdentityOrder,
+} from '../camperships/kit/genderIdentity'
 import { formatCount } from '../../utils/numberFormat'
 
 export const WHAT = 'with no gender identity answer'
@@ -86,4 +92,51 @@ export const READ_WITH_CARE_SHARE = 0.25
 
 export function needsReadWithCare(fallback: number, base: number): boolean {
   return READ_WITH_CARE_ON && base > 0 && fallback / base > READ_WITH_CARE_SHARE
+}
+
+/** What Another identity holds, with counts: "Non-binary 3, Agender 1". Empty when nobody is in it. */
+/** What the No answer group holds, said once for every note and line that defines it. */
+export const NO_ANSWER_HOLDS = 'Prefer not to answer + Not given'
+
+export function anotherIdentityList(
+  counts: ReadonlyArray<Readonly<Record<string, number>>>
+): string {
+  const totals: Record<string, number> = {}
+  for (const by of counts) {
+    for (const [label, count] of Object.entries(by)) {
+      if (identityGroup(label) === ANOTHER_IDENTITY) totals[label] = (totals[label] ?? 0) + count
+    }
+  }
+  return sortByIdentityOrder(
+    Object.keys(totals).filter((label) => (totals[label] ?? 0) > 0),
+    (label) => label
+  )
+    .map((label) => `${genderDisplayName(label)} ${formatCount(totals[label])}`)
+    .join(', ')
+}
+
+/**
+ * The page-foot words for a Gender by Grade chart's two grouped bars (PM-6 = A: short on the card, long at the foot).
+ * One entry per season shown; a season with nobody in Another identity says so only when it is the only one.
+ */
+export function groupedGenderNote(
+  seasons: ReadonlyArray<{
+    season: number
+    counts: ReadonlyArray<Readonly<Record<string, number>>>
+  }>
+): string {
+  const lists = seasons.map((s) => ({ season: s.season, list: anotherIdentityList(s.counts) }))
+  const shown = lists.filter((l) => l.list)
+  const another =
+    shown.length === 0
+      ? lists.length > 1
+        ? 'none in either season'
+        : 'none this season'
+      : shown.length === 1 && lists.length === 1
+        ? shown[0]?.list
+        : shown.map((l) => `${l.season}: ${l.list}`).join('; ')
+  return (
+    ` ${ANOTHER_IDENTITY}: ${another}. ${NO_ANSWER}: ${NO_ANSWER_HOLDS}. ` +
+    'Every label stays separate in the drill-down and the CSV.'
+  )
 }

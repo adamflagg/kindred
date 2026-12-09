@@ -27,6 +27,8 @@ export interface ChartCardProps {
   emptyMessage?: string
   /** Under the legend: a chart's visible note lines (#2898's Gender field count). */
   footer?: ReactNode
+  /** Centre the content in the card's height: a donut beside a taller card in its row sits mid-card, not at the top. */
+  centerContent?: boolean
   children: ReactNode
 }
 
@@ -44,6 +46,7 @@ export function ChartCard({
   isEmpty,
   emptyMessage = 'No data available',
   footer,
+  centerContent,
   children,
 }: ChartCardProps) {
   if (isEmpty) {
@@ -73,7 +76,7 @@ export function ChartCard({
         </div>
       )}
 
-      <div className="relative flex-1">
+      <div className={`relative flex-1 ${centerContent ? 'flex items-center' : ''}`}>
         {yAxis ? (
           <>
             <div className="flex">

@@ -4,16 +4,12 @@
  * the chart or table (#72 a), never at 0 (#73 a), with the page-foot note defining Gender.
  */
 
-import {
-  ANOTHER_IDENTITY,
-  NO_ANSWER,
-  genderDisplayName,
-  identityGroup,
-  sortByIdentityOrder,
-} from '../camperships/kit/genderIdentity'
+import { ANOTHER_IDENTITY, NO_ANSWER } from '../camperships/kit/genderIdentity'
 import { formatCount } from '../../utils/numberFormat'
 import {
   LINE,
+  NO_ANSWER_HOLDS,
+  anotherIdentityList,
   STRONG,
   WHAT,
   campers,
@@ -124,23 +120,12 @@ export function AnotherIdentityLine({
 }: {
   counts: ReadonlyArray<Readonly<Record<string, number>>>
 }) {
-  const totals: Record<string, number> = {}
-  for (const by of counts) {
-    for (const [label, count] of Object.entries(by)) {
-      if (identityGroup(label) === ANOTHER_IDENTITY) totals[label] = (totals[label] ?? 0) + count
-    }
-  }
-  const list = sortByIdentityOrder(
-    Object.keys(totals).filter((label) => (totals[label] ?? 0) > 0),
-    (label) => label
-  )
-    .map((label) => `${genderDisplayName(label)} ${formatCount(totals[label])}`)
-    .join(', ')
+  const list = anotherIdentityList(counts)
   return (
     <p className={LINE}>
       <b className={STRONG}>{ANOTHER_IDENTITY}</b> = {list || 'none this season'}.{' '}
-      <b className={STRONG}>{NO_ANSWER}</b> = Prefer not to answer + Not given. Every label stays
-      separate in the drill-down and the CSV.
+      <b className={STRONG}>{NO_ANSWER}</b> = {NO_ANSWER_HOLDS}. Every label stays separate in the
+      drill-down and the CSV.
     </p>
   )
 }

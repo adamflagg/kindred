@@ -15,7 +15,7 @@ import type { DrilldownFilter } from '../../types/metrics'
 import { ChartCard } from './ChartCard'
 import { formatCount, formatPercent } from '../../utils/numberFormat'
 import { ChartSideTable, DonutCenter } from './ChartSideTable'
-import { SliceTooltip } from './SliceTooltip'
+import { SliceTooltip, SLICE_TOOLTIP_WRAPPER } from './SliceTooltip'
 
 const COLORS = [
   'hsl(160, 100%, 35%)', // Primary green
@@ -127,8 +127,14 @@ export function BreakdownChart({
   if (sideTable !== undefined) {
     const total = data.reduce((sum, d) => sum + d.value, 0)
     return (
-      <ChartCard title={title} className={className} isEmpty={data.length === 0} footer={footer}>
-        <div className="flex flex-wrap items-center justify-center gap-3.5">
+      <ChartCard
+        title={title}
+        className={className}
+        isEmpty={data.length === 0}
+        footer={footer}
+        centerContent
+      >
+        <div className="flex w-full flex-wrap items-center justify-center gap-3.5">
           <div className="relative flex-none" style={{ width: DONUT.size, height: DONUT.size }}>
             <PieChart width={DONUT.size} height={DONUT.size}>
               <Pie
@@ -152,7 +158,7 @@ export function BreakdownChart({
                   <Cell key={`cell-${index}`} fill={getColor(index, d.name)} />
                 ))}
               </Pie>
-              <Tooltip content={<SliceTooltip />} />
+              <Tooltip content={<SliceTooltip />} wrapperStyle={SLICE_TOOLTIP_WRAPPER} />
             </PieChart>
             <DonutCenter total={total} unit={sideTableValue.toLowerCase()} />
           </div>

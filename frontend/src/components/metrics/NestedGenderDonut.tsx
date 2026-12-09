@@ -14,7 +14,7 @@ import { PieChart, Pie, Cell, Tooltip } from 'recharts'
 import type { GenderBreakdown, DrilldownFilter } from '../../types/metrics'
 import { ChartCard } from './ChartCard'
 import { ChartSideTable } from './ChartSideTable'
-import { SliceTooltip } from './SliceTooltip'
+import { SliceTooltip, SLICE_TOOLTIP_WRAPPER } from './SliceTooltip'
 import { genderDisplayName } from '../camperships/kit/genderIdentity'
 import { nestedGenderRings, type DonutPart, type OuterSlice, type Slice } from './nestedGenderRings'
 
@@ -67,64 +67,69 @@ export function NestedGenderDonut({
     outer.filter((o) => o.gender === gender && o.part === part).reduce((sum, o) => sum + o.value, 0)
 
   return (
-    <ChartCard title={title} isEmpty={data.length === 0} footer={footer}>
-      <div className="flex flex-wrap items-center justify-center gap-3.5">
-        <PieChart width={DONUT.size} height={DONUT.size} className="flex-none">
-          <Pie<Slice>
-            data={inner}
-            dataKey="value"
-            nameKey="name"
-            cx="50%"
-            cy="50%"
-            innerRadius={DONUT.inner[0]}
-            outerRadius={DONUT.inner[1]}
-            stroke="hsl(var(--card))"
-            onClick={(_, i) => open(inner[i])}
-            style={{ cursor: onSegmentClick ? 'pointer' : undefined }}
-          >
-            {inner.map((d, i) => (
-              <Cell key={`inner-${i}`} fill={d.color} />
-            ))}
-          </Pie>
-          <Pie<OuterSlice>
-            data={outer}
-            dataKey="value"
-            nameKey="name"
-            cx="50%"
-            cy="50%"
-            innerRadius={DONUT.outer[0]}
-            outerRadius={DONUT.outer[1]}
-            stroke="hsl(var(--card))"
-            onClick={(_, i) => open(outer[i])}
-            style={{ cursor: onSegmentClick ? 'pointer' : undefined }}
-          >
-            {outer.map((d, i) => (
-              <Cell key={`outer-${i}`} fill={d.color} fillOpacity={d.opacity} />
-            ))}
-          </Pie>
-          <Tooltip content={<SliceTooltip total={total} />} />
-        </PieChart>
-        <ChartSideTable
-          labelHeader="Gender"
-          valueHeader="Total"
-          parts={shownParts.map((p) => ({
-            label: p.short ?? p.label,
-            color: p.color,
-            opacity: p.opacity,
-          }))}
-          rows={inner.map((d) => ({
-            label: d.name,
-            color: d.color,
-            value: d.value,
-            parts: shownParts.map((p) => partCount(d.gender, p.label)),
-            onOpen: onSegmentClick ? () => open(d) : undefined,
-          }))}
-        />
+    <ChartCard title={title} isEmpty={data.length === 0} footer={footer} centerContent>
+      <div className="flex w-full flex-col">
+        <div className="flex flex-wrap items-center justify-center gap-3.5">
+          <PieChart width={DONUT.size} height={DONUT.size} className="flex-none">
+            <Pie<Slice>
+              data={inner}
+              dataKey="value"
+              nameKey="name"
+              cx="50%"
+              cy="50%"
+              innerRadius={DONUT.inner[0]}
+              outerRadius={DONUT.inner[1]}
+              stroke="hsl(var(--card))"
+              onClick={(_, i) => open(inner[i])}
+              style={{ cursor: onSegmentClick ? 'pointer' : undefined }}
+            >
+              {inner.map((d, i) => (
+                <Cell key={`inner-${i}`} fill={d.color} />
+              ))}
+            </Pie>
+            <Pie<OuterSlice>
+              data={outer}
+              dataKey="value"
+              nameKey="name"
+              cx="50%"
+              cy="50%"
+              innerRadius={DONUT.outer[0]}
+              outerRadius={DONUT.outer[1]}
+              stroke="hsl(var(--card))"
+              onClick={(_, i) => open(outer[i])}
+              style={{ cursor: onSegmentClick ? 'pointer' : undefined }}
+            >
+              {outer.map((d, i) => (
+                <Cell key={`outer-${i}`} fill={d.color} fillOpacity={d.opacity} />
+              ))}
+            </Pie>
+            <Tooltip
+              content={<SliceTooltip total={total} />}
+              wrapperStyle={SLICE_TOOLTIP_WRAPPER}
+            />
+          </PieChart>
+          <ChartSideTable
+            labelHeader="Gender"
+            valueHeader="Total"
+            parts={shownParts.map((p) => ({
+              label: p.short ?? p.label,
+              color: p.color,
+              opacity: p.opacity,
+            }))}
+            rows={inner.map((d) => ({
+              label: d.name,
+              color: d.color,
+              value: d.value,
+              parts: shownParts.map((p) => partCount(d.gender, p.label)),
+              onOpen: onSegmentClick ? () => open(d) : undefined,
+            }))}
+          />
+        </div>
+        <p className="text-muted-foreground mt-1.5 text-center text-[11.5px]">
+          Inner ring: gender. Outer ring: {outerRing}, shaded by the gender&apos;s own colour, as
+          the table shows.
+        </p>
       </div>
-      <p className="text-muted-foreground mt-1.5 text-center text-[11.5px]">
-        Inner ring: gender. Outer ring: {outerRing}, shaded by the gender&apos;s own colour, as the
-        table shows.
-      </p>
     </ChartCard>
   )
 }
