@@ -473,6 +473,9 @@ class DevelopmentResponse(BaseModel):
     rows: list[DevelopmentRowOut]
     sources: list[DevelopmentSourceOut]  # this season's P column, by source
     not_built: list[NotBuiltOut]
+    # Today's development headline (CSTATE-CSS-X2, owner 12-08): campers helped, each once across every group and money
+    # in no group (a household whose grant names no camper, or a Family Camp household, as one). 0 with no live column.
+    campers_helped: int = 0
 
 
 # --- Funding sources (§9.4, D88, D100; Part C) --------------------------------------------------------------------

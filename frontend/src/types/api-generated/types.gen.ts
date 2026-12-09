@@ -4277,6 +4277,10 @@ export type DevelopmentResponse = {
    * Not Built
    */
   not_built: Array<NotBuiltOut>
+  /**
+   * Campers Helped
+   */
+  campers_helped?: number
 }
 
 /**

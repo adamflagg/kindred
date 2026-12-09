@@ -143,9 +143,10 @@ class SourceLine:
     group: str
     amount: Decimal
     awards: int
-    # Internal, for the funder's campers helped only (CSTATE-CSS-X2, owner 12-08): NEVER copied into a response (D66,
-    # D90). Who the line's money helped, as Recipients counts them: the camper, or -household in a family group or
-    # for a household-level line. Not compared, so a line still equals its money and count.
+    # Internal, for Today's campers helped only (CSTATE-CSS-X2, owner 12-08): NEVER copied into a response (D66, D90).
+    # Who the line's money helped: the camper, else the household (negated) in a family group or for a line that names
+    # no camper. Unlike Recipients it also holds money in no group. Not compared, so a line still equals its money and
+    # count.
     helped: frozenset[int] = field(default=frozenset(), compare=False)
 
 
@@ -322,8 +323,8 @@ def development_column(inputs: DevelopmentInputs) -> DevelopmentColumn:
         helped_by_source[(key, group)].add(whom)
 
     def helped(group: DevGroup | None, person: int, household: int) -> int:
-        """Who money helped, as Recipients counts: the camper, or the household (negated) in a family group or for a
-        household-level line."""
+        """Who money helped (campers helped, each once): the camper, else the household (negated) in a family group or
+        for a line that names no camper."""
         return person if person > 0 and (group is None or group.kind != "families") else -household
 
     def attended(group: DevGroup, person: int, household: int) -> bool:

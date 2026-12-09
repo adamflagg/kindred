@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 
 import type { ApiAidSeasonClosing } from '../../../types/api-types'
 import { aidHref } from '../kit/asOf'
-import { CS_BAND_WARN, CS_BODY, CS_LINK } from '../kit/csType'
+import { CS_BODY, CS_LINK, CS_WARN_INK, CS_WARN_LINE } from '../kit/csType'
 import { formatLongDate, formatShortDate } from '../kit/dates'
 import { REQUEST_VIEWS } from '../requests/views'
 
@@ -19,7 +19,7 @@ const VIEWS = [
  * docs/plans/2026-12-09-mocks/close-warning/): from Sept 15 until a season closes on Oct 15, Today warns
  * "<year> closes Oct 15: N money rows still not reconciled", N its requests in To reverse or Not reconciled,
  * each once, with a link to each view in that season (a view with nothing in it is left out). A block that
- * needs staff, so the warn band (design language §144). The season still closes on schedule; nothing is deleted.
+ * needs staff, so the warn line (`CS_WARN_LINE`). The season still closes on schedule; nothing is deleted.
  */
 export function SeasonClosingLine({ closing }: { readonly closing: ApiAidSeasonClosing }) {
   const season = String(closing.year)
@@ -33,9 +33,9 @@ export function SeasonClosingLine({ closing }: { readonly closing: ApiAidSeasonC
     <div
       data-testid="season-closing"
       title={`${season} closes on ${formatLongDate(closing.closes_on)}. After that its requests are history and can't change. Nothing is deleted: the rows stay in ${season}.`}
-      className={`${CS_BAND_WARN} ${CS_BODY} rounded-lg border border-amber-300 px-3.5 py-2 dark:border-amber-800`}
+      className={`${CS_WARN_LINE} ${CS_BODY} px-3.5 py-2`}
     >
-      <b className="text-amber-800 dark:text-amber-200">{`${season} closes ${formatShortDate(closing.closes_on)}:`}</b>
+      <b className={CS_WARN_INK}>{`${season} closes ${formatShortDate(closing.closes_on)}:`}</b>
       {` ${rows} still not reconciled`}
       {links.map((link) => (
         <span key={link.key}>

@@ -2945,6 +2945,10 @@ class FinancialAidDecisionsService:
             return self._unchanged(request.year)
         if state.approval != "pending":
             raise DecisionRefusedError("No Round 3 amount is waiting for finance's approval")
+        if (
+            body.approve and rounds.get(2, RoundState(round=2)).ask is not None
+        ):  # approving decides Round 3 (owner 12-08)
+            _refuse(_round2_open_refusal(rounds, (await self.season(request.year)).priced.get(request.id)))
         write = self._write(request, 3, "approve" if body.approve else "refuse", actor, note=body.note)
         result = await self._store.commit([write], actor=actor, reason=body.note, require_reason=True)
         return DecisionWriteOut(year=request.year, written=1, unchanged=0, operation_id=result.operation_id)

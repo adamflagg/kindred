@@ -299,6 +299,15 @@ describe('filterRows', () => {
     expect(NO_FILTERS.figure).toBeNull()
   })
 
+  it('keeps a figure that round only in a queue view too, so one figure line never lists two ways', () => {
+    // Olivia appealed into Round 2: Appeals with "Accepted in Round 1" still leaves her out (owner 12-08).
+    const appeals = filterRows(GRID_ROWS, 'appeals', {
+      ...NO_FILTERS,
+      figure: { measure: 'accepted', round: 1 },
+    })
+    expect(appeals.map((r) => r.camper_name)).toEqual([])
+  })
+
   it('Needs an offer lists a round needing an offer whatever pays for it', () => {
     const outside = gridRow({
       queues: ['needs_offer'],

@@ -21,10 +21,10 @@ from api.schemas.financial_aid_decisions import (
     AskIn,
     CellOut,
     ChangedRowOut,
+    ManualHoldIn,
     PostedIn,
     PostedRow,
     PreviewIn,
-    ManualHoldIn,
     Round3AmountIn,
     Round3ApprovalIn,
     RoundCellOut,
@@ -938,3 +938,19 @@ async def test_a_round_3_amount_is_refused_while_round_2_is_on_hold() -> None:
     await service.set_manual_hold(EMMA, ManualHoldIn(held=False, note="The return arrived"), ACTOR)
     out = await service.key_round3_amount(EMMA, Round3AmountIn(amount=Decimal(350)), ACTOR, can_approve=True)
     assert out.written == 1
+
+
+@pytest.mark.asyncio
+async def test_finance_cannot_approve_a_round_3_amount_while_round_2_is_on_hold() -> None:
+    """Owner 12-08: approving is a Round 3 decision too, so it waits for Round 2 like keying does. Refusing one
+    still goes through: it decides nothing for Round 3."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA, session=1000102)
+    _round3_ready(store)
+    service = _service(store)  # the season sets no limit, so every registrar amount waits
+    await service.key_round3_amount(EMMA, Round3AmountIn(amount=Decimal(500)), ACTOR, can_approve=False)
+    await service.set_manual_hold(EMMA, ManualHoldIn(held=True, note="Waiting on the tax return"), ACTOR)
+    with pytest.raises(DecisionRefusedError, match="Round 2 is on hold"):
+        await service.decide_round3(EMMA, Round3ApprovalIn(approve=True, note="Finance, Jun 2"), "finance@example.com")
+    refused = await service.decide_round3(EMMA, Round3ApprovalIn(approve=False, note="No"), "finance@example.com")
+    assert refused.written == 1

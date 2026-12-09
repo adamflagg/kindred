@@ -1718,3 +1718,14 @@ async def test_a_rounds_credit_never_hides_its_funds_needs_a_group_on_the_funds_
     assert [(s.name, s.group, s.amount, s.needs_group) for s in out.sources] == [
         ("Fictional Fund Foundation", "camp_pool", 1700.0, True)
     ]
+
+
+async def test_campers_helped_counts_everyone_with_aid_once_including_money_in_no_group() -> None:
+    """CSTATE-CSS-X2 (owner 12-08, A): Today's headline counts distinct campers helped, each once, a household whose
+    grant names no camper as one, including money no group holds, unlike Recipients, which adds up the groups."""
+    development = _development(
+        registrations=[went(EMMA, 1000001), went(BMITZVAH_KID, BMITZVAH_HOME, 1000301, session_type="bmitzvah")]
+    )
+    out = await _service(development, register=[_household_line("400", household=BMITZVAH_HOME)]).development(YEAR)
+    assert _row(out, "recipients", None).values == [1.0]  # Emma: the line in no group is no group's recipient
+    assert out.campers_helped == 2  # Emma, and the household the no-group line helped

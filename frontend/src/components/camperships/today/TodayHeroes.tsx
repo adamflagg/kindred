@@ -218,8 +218,8 @@ export function FinanceHero({
 const DEVELOPMENT_HREF = '/aid/reports/development'
 
 /**
- * `campers`: campers helped (CSTATE-CSS-X2, owner 12-08, A: as mock today-v2), the report's live Recipients, the same
- * figure as By program group's Every group Campers helped. Not awards.
+ * `campers`: campers helped (CSTATE-CSS-X2, owner 12-08, A: as mock today-v2), the server's `campers_helped`: everyone
+ * with aid once, money in no group included. Not awards, and not Recipients' sum over the groups.
  */
 export function DevelopmentHero({
   sources,

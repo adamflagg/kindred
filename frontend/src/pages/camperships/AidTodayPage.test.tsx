@@ -84,6 +84,7 @@ const DEVELOPMENT_READ = {
   groups: [],
   not_built: [],
   sources: SOURCES,
+  campers_helped: 470,
   columns: [
     { season: 2026, basis: 'r', as_of: null, label: '2026' },
     { season: 2027, basis: 'P', as_of: '2027-04-10', label: '2027' },
@@ -375,9 +376,9 @@ describe('AidTodayPage', () => {
     expect(heads.join('|')).toMatch(/Total aid/)
     expect(heads.join('|')).toMatch(/From outside funders/)
     expect(heads.some((h) => h.startsWith('Awards'))).toBe(false)
-    // CSTATE-CSS-X2 (owner 12-08, A): the headline is campers helped, the report's Recipients (the By program
-    // group total's Campers helped), not the 521 awards.
-    expect(screen.getByTestId('hero-figure')).toHaveTextContent('463')
+    // CSTATE-CSS-X2 (owner 12-08, A): the headline is campers helped, each once (the server's campers_helped,
+    // money in no group included), not the 521 awards nor Recipients' sum over the groups (463).
+    expect(screen.getByTestId('hero-figure')).toHaveTextContent('470')
     expect(screen.getByTestId('hero-figure')).toHaveTextContent('campers helped')
   })
 

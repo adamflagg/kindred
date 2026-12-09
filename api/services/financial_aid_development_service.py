@@ -1058,7 +1058,16 @@ class FinancialAidDevelopmentService:
                 natives.get(year), latest, sources, {g.key: g for g in await self._development.grantors()}, payers, year
             ),
             not_built=not_built,
+            campers_helped=_campers_helped(natives.get(year)),
         )
+
+
+def _campers_helped(column: DevelopmentColumn | None) -> int:
+    """Today's development headline (CSTATE-CSS-X2, owner 12-08): everyone this season's money helped, each once, money
+    in no group included. Recipients adds up the groups instead, so it leaves out money no group holds."""
+    if column is None:
+        return 0
+    return len(frozenset().union(*(line.helped for line in column.by_source)))
 
 
 ColumnData = DevelopmentColumn | list[ReportedFigure]

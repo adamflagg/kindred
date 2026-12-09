@@ -128,3 +128,46 @@ async def test_an_older_seasons_today_is_not_warned_about_a_later_one() -> None:
     out = await service.read(2025, casework=True, finance=False)
     assert out.season_closing is None
     assert service.reads == []
+
+
+class _BrokenClosingRows(_ClosingRows):
+    async def _closing_rows(self, year: int) -> list[GridRowOut]:
+        raise RuntimeError("the closing season's register could not be read")
+
+
+@pytest.mark.asyncio
+async def test_a_closing_season_that_cannot_be_read_drops_only_the_warning() -> None:
+    service = _BrokenClosingRows(
+        ROWS,
+        store=FakeDecisionsStore(),
+        pricing=FakeRules(approved()),
+        rules=_Drafts(None),
+        grants=_Grants(_grants(year=2027)),
+        ledger=_Ledger(),
+        clock=lambda: IN_WINDOW,
+    )
+    out = await service.read(2027, casework=True, finance=False)
+    assert out.season_closing is None
+    assert out.casework is not None
+
+
+@pytest.mark.asyncio
+async def test_no_warning_for_a_season_the_configured_year_already_closed() -> None:
+    """The dashboard's configured season decides when a season is done; a season already done has nothing to warn of."""
+
+    async def done(year: int) -> bool:
+        return year <= 2026
+
+    service = _ClosingRows(
+        ROWS,
+        store=FakeDecisionsStore(),
+        pricing=FakeRules(approved()),
+        rules=_Drafts(None),
+        grants=_Grants(_grants(year=2027)),
+        ledger=_Ledger(),
+        clock=lambda: IN_WINDOW,
+        season_done=done,
+    )
+    out = await service.read(2027, casework=True, finance=False)
+    assert out.season_closing is None
+    assert service.reads == []

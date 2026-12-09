@@ -59,9 +59,10 @@ export function figureLink(measure: FigureMeasure, round: number | null): Record
 export const FIGURE_PARAMS: readonly FigureMeasure[] = MEASURES
 
 /**
- * `stillInRound`: the Posted and Accepted figures open All, where a round's figure lists that round only
- * (owner 12-08). The amber "not yet confirmed" line opens Not reconciled on the same param, and there a
- * request keeps its Round n money however far it has moved on: that money is what is unreconciled.
+ * `stillInRound`: a round's figure lists that round only (owner 12-08), in All and every view a user switches
+ * to with it. The one exception is the amber "not yet confirmed" line, which opens Not reconciled on the same
+ * param: there a request keeps its Round n money however far it has moved on, since that money is what is
+ * unreconciled.
  */
 export function matchesFigure(
   row: ApiAidGridRow,

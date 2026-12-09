@@ -61,6 +61,9 @@ from api.services.financial_aid_to_place_service import NO_OPEN_LINES, OpenToPla
 from bunking.financial_aid.decisions.pricing import NO_APPROVED_RULES
 from bunking.financial_aid.decisions.rounds import DecisionEvent
 from bunking.financial_aid.rules.schema import AidRules
+from bunking.logging_config import get_logger
+
+logger = get_logger(__name__)
 
 CASEWORK_LINES: Final[tuple[TodayKey, ...]] = (
     "needs_offer",
@@ -1032,10 +1035,19 @@ class TodayService:
         # closes on Oct 15, on its own Today and on the next season's (the two open seasons).
         closing = closing_season(inputs.today) if casework else None
         warning = None
-        if closing is not None and year in (closing, closing + 1):
-            warning = season_closing(closing, rows if year == closing else await self._closing_rows(closing))
+        if closing is not None and year in (closing, closing + 1) and not await decisions.is_done(closing):
+            warning = await self._closing_warning(closing, rows if year == closing else None)
         out = out.model_copy(update={"season_done": done, "season_closing": warning})
         return await self._labelled(year, out) if named else out
+
+    async def _closing_warning(self, year: int, rows: Sequence[GridRowOut] | None) -> SeasonClosingOut | None:
+        """The closing season's warning, from `rows` when they are already read, else read here. A failure to read the
+        closing season drops only the warning: the rest of Today never depends on it."""
+        try:
+            return season_closing(year, rows if rows is not None else await self._closing_rows(year))
+        except Exception as exc:  # the warning is extra: Today still answers without it
+            logger.warning(f"Today: {year}'s closing warning was skipped ({exc})")
+            return None
 
     async def _closing_rows(self, year: int) -> list[GridRowOut]:
         """The closing season's rows as its Requests grid has them (queues included; no family name is needed), priced

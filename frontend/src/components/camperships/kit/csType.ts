@@ -142,6 +142,12 @@ export const CS_LINK = `${LINK_INK} text-[13.5px]`
 export const CS_LINK_SM = `${LINK_INK} text-xs`
 export const CS_LINK_CELL = `${LINK_INK} text-sm`
 export const CS_AMBER_NOTE = HH_AMBER_NOTE
+/**
+ * A block that needs staff, drawn as one line on a page (Today's season-close warning, Decide walk #50): the
+ * warn band (`CS_BAND_WARN`) with its amber border, and `CS_WARN_INK` for the line's bold lead.
+ */
+export const CS_WARN_LINE = `${CS_BAND_WARN} rounded-lg border border-amber-300 dark:border-amber-800`
+export const CS_WARN_INK = 'text-amber-800 dark:text-amber-200'
 
 // ── Pills, badges ──
 export const CS_PILL = PILL

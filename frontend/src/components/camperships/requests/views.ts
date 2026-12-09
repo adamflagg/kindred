@@ -626,8 +626,8 @@ export function filterRows(
       (filters.pool === null || row.pool === filters.pool) &&
       (!filters.live || isLiveRow(row)) &&
       matchesRound(row, view, filters.round) &&
-      // A queue view keeps a figure's moved-on rows (the amber line's Not reconciled); All lists that round only.
-      matchesFigure(row, filters.figure, { stillInRound: view === 'all' }) &&
+      // Not reconciled keeps a figure's moved-on rows (the amber line's money); every other view lists that round only.
+      matchesFigure(row, filters.figure, { stillInRound: view !== 'not_reconciled' }) &&
       (filters.ids === null || filters.ids.has(row.request_id))
   )
 }
