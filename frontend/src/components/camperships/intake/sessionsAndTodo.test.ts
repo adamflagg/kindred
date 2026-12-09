@@ -332,6 +332,17 @@ describe("What to do (B3): the six rows, in the mock's words", () => {
     expect(bold(NOAH)).toEqual(['$1,500'])
     expect(bold(SAM_FAMILY)).toEqual(['$1,200', '$800'])
   })
+
+  it("names every session the amount could be for, though a Family Camp weekend's gap sits on the household row", () => {
+    // The API's shape on the preview: Noah's FC3 gap is the household's, so his row's gaps list Taste 1 alone.
+    const row = {
+      ...NOAH,
+      gap_sessions: [{ session_cm_id: TASTE_1, program_key: 'summer', campminder_amount: null }],
+    }
+    expect(todoText(row, names, programs)).toMatch(
+      /Noah is in (Taste 1 and FC3|FC3 and Taste 1), so/
+    )
+  })
 })
 
 describe('What to do: every other reason in plain words', () => {

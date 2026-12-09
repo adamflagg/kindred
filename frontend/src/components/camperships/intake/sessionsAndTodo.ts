@@ -394,12 +394,22 @@ export function todoParts(
           say(
             `One of the kids entered an amount at registration but is in more than one session, so we can't tell it's for ${where}. Add a request if it is.`
           )
-        else
+        else {
+          // Every enrolled session with no request the amount could be for: a Family Camp weekend's gap sits on the
+          // household row, so the camper's own gaps can name just one ("Noah is in Taste 1, so we can't tell which").
+          const open = new Set([
+            ...gaps,
+            ...lines
+              .filter((l) => l.mark === 'enrolled' && l.request === 'none')
+              .map((l) => l.session_cm_id),
+          ])
+          const could = andList(lines.filter((l) => open.has(l.session_cm_id)).map((l) => l.name))
           say(
             'The family entered ',
             amount === null ? 'an amount' : { bold: amount },
-            ` at registration, but ${who(row, false)} is in ${where}, so we can't tell which it's for. Add the request to the right one.`
+            ` at registration, but ${who(row, false)} is in ${could === '' ? where : could}, so we can't tell which it's for. Add the request to the right one.`
           )
+        }
         break
       }
       case 'registration_ask_unattributed':
@@ -418,7 +428,7 @@ export function todoParts(
         break
       default:
         say(
-          `${who(row, true)} ${isFamily(row) ? 'is' : 'is'} in ${where}, but the aid form doesn't list ${gaps.length === 1 ? 'it' : 'them'}.${amount === null ? '' : ` The family entered ${amount} at registration.`} Add a request if the family wants aid for ${gaps.length === 1 ? 'it' : 'them'}.`
+          `${who(row, true)} is in ${where}, but the aid form doesn't list ${gaps.length === 1 ? 'it' : 'them'}.${amount === null ? '' : ` The family entered ${amount} at registration.`} Add a request if the family wants aid for ${gaps.length === 1 ? 'it' : 'them'}.`
         )
     }
   }

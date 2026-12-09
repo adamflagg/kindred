@@ -148,7 +148,7 @@ function SessionsCell({
           title={l.title}
           className="flex items-baseline gap-[6px]"
         >
-          <span className="self-center">
+          <span className="shrink-0">
             <RegStatusMark status={l.mark} title={l.title} />
           </span>
           <span>
