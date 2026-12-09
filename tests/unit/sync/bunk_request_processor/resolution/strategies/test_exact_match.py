@@ -798,17 +798,17 @@ class TestResolveSessionHandling:
 
     def test_duplicate_person_records_deduplicated_by_cm_id(self, strategy):
         """Multiple person records with same cm_id → treated as single match."""
-        # Emily Shapiro has 8 person records (one per year attended), all cm_id=11444631
-        target1 = Person(cm_id=11444631, first_name="Emily", last_name="Shapiro")
-        target2 = Person(cm_id=11444631, first_name="Emily", last_name="Shapiro")
-        target3 = Person(cm_id=11444631, first_name="Emily", last_name="Shapiro")
+        # Olivia Chen has 8 person records (one per year attended), all cm_id=1000777
+        target1 = Person(cm_id=1000777, first_name="Olivia", last_name="Chen")
+        target2 = Person(cm_id=1000777, first_name="Olivia", last_name="Chen")
+        target3 = Person(cm_id=1000777, first_name="Olivia", last_name="Chen")
         attendee_info = {
             1000001: {"session_cm_id": 1235405},
-            11444631: {"session_cm_id": 1235405, "session_cm_ids": [1235405]},
+            1000777: {"session_cm_id": 1235405, "session_cm_ids": [1235405]},
         }
 
         result = strategy.resolve(
-            name="Emily Shapiro",
+            name="Olivia Chen",
             requester_cm_id=1000001,
             session_cm_id=1235405,
             year=2026,
@@ -819,7 +819,7 @@ class TestResolveSessionHandling:
         # Should be single match (0.95), not multiple-match ambiguous (0.50)
         assert result.confidence == 0.95
         assert result.metadata.get("session_match") == "exact"
-        assert result.person.cm_id == 11444631
+        assert result.person.cm_id == 1000777
 
     def test_multi_session_target_matches_any_session(self, strategy):
         """Target enrolled in multiple sessions → matches if requester's session is ANY of them."""
