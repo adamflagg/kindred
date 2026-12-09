@@ -19,12 +19,12 @@ export type PriorBasis = 'same_point' | 'none'
 export type FillBasis = 'plan' | 'goal'
 
 /**
- * Every change on the page says what it compares with: always the same point, all year. With no
+ * Every change on the page says what it compares with: always the same day, all year. With no
  * same day ('none') it says "no comparison" and the "vs" headers are hidden (owner call 2026-10-26):
  * never another year's date in its place.
  */
 export function basisWords(basis: PriorBasis, priorYear: number): string {
-  return basis === 'same_point' ? `vs same point ${String(priorYear)}` : 'no comparison'
+  return basis === 'same_point' ? `vs same day ${String(priorYear)}` : 'no comparison'
 }
 
 /** The page's basis from a compare answer: the same point, or none when there is no day to read. */
@@ -259,7 +259,7 @@ export function todayNotes(i: NoteInputs): TodayNote[] {
   const fold = `A ${py} embedded session with no ${String(i.priorYear + 1)} match is added to the ${py} figure of the session whose dates contain it (dotted figures show the breakdown); with one session picked, the headline counts each camper in them once.`
   const same =
     i.basis === 'same_point'
-      ? `Same point: the same day of ${String(i.priorYear)}'s registration, counted from priority day${
+      ? `Same day: ${String(i.priorYear)}'s registration on this day, counted from priority day${
           i.dayOffset != null && i.dayOffset >= 0
             ? ` (today is day ${String(i.dayOffset + 1)})`
             : ''

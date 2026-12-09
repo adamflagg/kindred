@@ -54,8 +54,6 @@ interface CssVerticalBarChartProps {
   headerRight?: ReactNode
   /** A second, smaller line under each bar's label (Retention's change, #3207 PR 11). */
   renderSubLabel?: ((item: CssVerticalBarItem) => ReactNode) | undefined
-  /** A value on the bar's axis to mark with a thin line across the bar (last year's rate), or null. */
-  markerValue?: ((item: CssVerticalBarItem) => number | null) | undefined
 }
 
 const DEFAULT_COLOR = 'hsl(200, 70%, 50%)'
@@ -78,7 +76,6 @@ export function CssVerticalBarChart({
   footer,
   headerRight,
   renderSubLabel,
-  markerValue,
 }: CssVerticalBarChartProps) {
   const xAxisHeight = rotateLabels ? X_AXIS_HEIGHT_ROTATED : X_AXIS_HEIGHT_STRAIGHT
   const { barsHeight, drawingHeight } = calculateVerticalLayout(height, { xAxisHeight })
@@ -155,8 +152,6 @@ export function CssVerticalBarChart({
             {data.map((item, index) => {
               const barHeightPx = (item.value / axisMax) * drawingHeight
               const label = labelFormat ? labelFormat(item) : formatCount(item.value)
-              const marker = markerValue ? markerValue(item) : null
-              const markerPx = marker === null ? null : (marker / axisMax) * drawingHeight
 
               const sparseHoverClass =
                 columnSizing.mode === 'sparse'
@@ -189,19 +184,6 @@ export function CssVerticalBarChart({
                       </span>
                     )}
                   </span>
-
-                  {/* Last year's mark: a thin line across the bar's column at its value */}
-                  {markerPx !== null && (
-                    <div
-                      data-prior-tick
-                      className="bg-foreground pointer-events-none absolute z-[2] h-0.5"
-                      style={{
-                        bottom: `${markerPx}px`,
-                        left: `${columnSizing.columnPadding + halfGap}px`,
-                        right: `${columnSizing.columnPadding + halfGap}px`,
-                      }}
-                    />
-                  )}
 
                   {/* Bar */}
                   <div

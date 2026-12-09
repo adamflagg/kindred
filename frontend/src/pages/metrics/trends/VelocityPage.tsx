@@ -68,6 +68,7 @@ import {
 } from '../../../utils/chartFormatters'
 import PartialWeekDot from './PartialWeekDot'
 import {
+  cancelledShade,
   sessionGenderCount,
   velocityFallbackSeasons,
   velocityGenderSeries,
@@ -263,7 +264,7 @@ export default function VelocityPage() {
     <ReferenceLine
       x={x}
       stroke="hsl(var(--muted-foreground))"
-      strokeDasharray="2 3"
+      strokeOpacity={0.7}
       label={{
         value: 'TODAY',
         position: 'top',
@@ -643,7 +644,7 @@ export default function VelocityPage() {
                 <div key={phase.phase} className="flex items-center gap-1.5">
                   {viewMode === 'delta' ? (
                     <span
-                      className="inline-block w-5 border-t-2 border-dashed"
+                      className="inline-block w-5 border-t"
                       style={{
                         borderColor: PHASE_COLORS[phase.phase] ?? 'hsl(var(--muted-foreground))',
                       }}
@@ -881,8 +882,7 @@ export default function VelocityPage() {
                     key={phase.phase}
                     x={phase.weekNumber}
                     stroke={PHASE_COLORS[phase.phase] ?? 'hsl(var(--muted-foreground))'}
-                    strokeDasharray="5 5"
-                    strokeWidth={2}
+                    strokeWidth={1}
                   />
                 ))}
 
@@ -905,9 +905,8 @@ export default function VelocityPage() {
                           type="monotone"
                           dataKey={`weekly_cancelled_${series.key}`}
                           name={`Cancelled ${series.label} ${currentYear}`}
-                          stroke={series.color}
+                          stroke={cancelledShade(series.color)}
                           strokeWidth={2}
-                          strokeDasharray="6 3"
                           dot={<PartialWeekDot />}
                           activeDot={{ r: 5 }}
                           connectNulls={false}
@@ -933,7 +932,7 @@ export default function VelocityPage() {
                             type="monotone"
                             dataKey={`weekly_cancelled_${series.key}_${year}`}
                             name={`Cancelled ${series.label} ${year}`}
-                            stroke={series.color}
+                            stroke={cancelledShade(series.color)}
                             strokeWidth={1}
                             strokeDasharray="6 3"
                             dot={false}
@@ -1113,7 +1112,7 @@ export default function VelocityPage() {
 
                 {controls.splitByGender ? (
                   <>
-                    {/* Gender split: one line per gender (#78); Another identity dashed */}
+                    {/* Gender split: one line per gender (#78); Another identity solid, told apart by colour (PM-10 B) */}
                     {genderSeries.map((series) => (
                       <Line
                         key={series.key}
@@ -1126,7 +1125,6 @@ export default function VelocityPage() {
                         name={`${series.label} ${currentYear}`}
                         stroke={series.color}
                         strokeWidth={3}
-                        {...(series.dashed ? { strokeDasharray: '2 3' } : {})}
                         dot={false}
                         activeDot={{ r: 4 }}
                         connectNulls={false}

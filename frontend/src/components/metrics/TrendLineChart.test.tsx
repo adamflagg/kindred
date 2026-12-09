@@ -6,6 +6,7 @@ import type { YearMetrics } from '../../types/metrics'
 
 let capturedStrokeLinecaps: string[] = []
 let capturedChartData: Array<Record<string, number | null>> = []
+let capturedDashes: Array<[string, string]> = []
 
 vi.mock('recharts', () => ({
   ResponsiveContainer: ({ children }: { children: React.ReactNode }) => (
@@ -21,8 +22,17 @@ vi.mock('recharts', () => ({
     capturedChartData = data ?? []
     return <div data-testid="line-chart">{children}</div>
   },
-  Line: ({ strokeLinecap }: { strokeLinecap?: string }) => {
+  Line: ({
+    strokeLinecap,
+    dataKey,
+    strokeDasharray,
+  }: {
+    strokeLinecap?: string
+    dataKey?: string
+    strokeDasharray?: string
+  }) => {
     if (strokeLinecap) capturedStrokeLinecaps.push(strokeLinecap)
+    capturedDashes.push([String(dataKey), strokeDasharray ?? ''])
     return <div data-testid="line" />
   },
   XAxis: () => null,
@@ -238,5 +248,28 @@ describe('TrendLineChart — cancellation rate axis and years with nobody enroll
     render(<TrendLineChart data={data} title="Cancellation Rate" metric="cancellation_rate" />)
     expect(screen.queryByText('1400%')).not.toBeInTheDocument()
     expect(screen.queryByText('1,400%')).not.toBeInTheDocument()
+  })
+})
+
+// PM-10 = B (owner, 2026-12-08): a dash means "not this season's final number". Another identity is told apart
+// by its colour: a solid line, and a plain swatch to match it.
+describe('TrendLineChart — Another identity is solid (PM-10 B)', () => {
+  beforeEach(() => {
+    capturedDashes = []
+  })
+
+  it('draws every gender line solid and no hatched swatch', () => {
+    const data = sampleData.map((y) => ({
+      ...y,
+      by_gender: [
+        { gender: 'Girl/woman', count: 50, percentage: 50 },
+        { gender: 'Boy/man', count: 45, percentage: 45 },
+        { gender: 'Agender', count: 5, percentage: 5 },
+      ],
+    }))
+    const { container } = render(<TrendLineChart data={data} title="By gender" metric="gender" />)
+    expect(capturedDashes.map(([key]) => key)).toContain('Another identity')
+    expect(capturedDashes.filter(([, dash]) => dash !== '')).toEqual([])
+    expect(container.innerHTML).not.toContain('repeating-linear-gradient')
   })
 })

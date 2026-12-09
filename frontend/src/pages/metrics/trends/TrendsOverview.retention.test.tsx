@@ -1,6 +1,6 @@
 /**
  * Trends compares retention with the same point last year (#3207 PR 11, rulings #86, #87, #89, #90):
- * the dashed same-day line and the Year-by-Year table's Retention columns, while live; finals after.
+ * the live point and its change (PM-9 A replaced the dashed same-day line) and the Year-by-Year table's Retention columns, while live; finals after.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
@@ -219,12 +219,12 @@ describe('while registration is live', () => {
     expect(within(row).getByText('▲ +2.8 pts')).toBeInTheDocument()
   })
 
-  it("draws the dashed same-day line with its note after the table's", () => {
+  // PM-9 = A (owner, 2026-12-08): no dashed same-day line; the live point carries its change and the note
+  it("names the live point's change with its note after the table's", () => {
     const { container } = renderWithClient()
-    expect(container).toHaveTextContent('dashed: each year at Oct 16 of its own registration6')
-    expect(screen.getByText(/Each year as it stood at Oct 16/).closest('li')).toHaveTextContent(
-      /^6\./
-    )
+    expect(container).not.toHaveTextContent('dashed: each year')
+    expect(container).toHaveTextContent(/2026 so far: .+ vs 2025 at Oct 16 of its registration6/)
+    expect(screen.getByText(/2026 so far is today's count/).closest('li')).toHaveTextContent(/^6\./)
   })
 })
 
@@ -236,9 +236,9 @@ describe('after registration', () => {
     } as unknown as ReturnType<typeof useRegistrationMetrics>)
   })
 
-  it('has no dashed line, and reads final to final', () => {
+  it('has no live point, and reads final to final', () => {
     renderWithClient()
-    expect(screen.queryByText(/dashed/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/so far:/)).not.toBeInTheDocument()
     expect(screen.getByText("vs last year's final.")).toBeInTheDocument()
     const row = within(screen.getByRole('table'))
       .getByText('2026', { selector: 'td' })

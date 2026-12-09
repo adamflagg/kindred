@@ -1,9 +1,9 @@
 /**
  * Analytics › Today (#3207 PR 8): summer at a glance. The approved mock (round 4) with the owner's rulings:
  *
- * - Hero: enrolled campers split Returning / New to camp, against the same point last year (decision 7),
+ * - Hero: enrolled campers split Returning / New to camp, against the same day last year (decision 7),
  *   with Waitlisted and Cancelled under it, and Applied and Incomplete only when non-zero (decision 14).
- *   Registration never closes, so every change compares at the same point, all season; no "started" pill.
+ *   Registration never closes, so every change compares on the same day, all season; no "started" pill.
  * - Session fill (SessionFillCard), Pace (PaceCard) and Recent sign-ups (RecentSignupsCard).
  * - Every change in the app-wide delta tokens; Cancelled is red when it rises.
  * - Each card loads and fails on its own, with "Try again" (D-UNCOVERED).
@@ -79,7 +79,10 @@ function StatusRows({
   dashNote: number | undefined
 }) {
   const location = useLocation()
-  const scale = Math.max(1, ...rows.map((r) => Math.max(r.now, r.prior ?? 0)))
+  // PM-9 = A (owner, 2026-12-08, #3455 call 2): no last-year tick; last year is the number beside the bar.
+  // Owner, 2026-12-08: the bars scale to this year's larger row (the longer fills the track), as no tick explains
+  // an empty stretch sized to last year's count.
+  const scale = Math.max(1, ...rows.map((r) => r.now))
   const grid = { gridTemplateColumns: '150px minmax(0,1fr) 90px 190px' }
   return (
     <div className="border-border mt-3 border-t pt-2.5">
@@ -120,12 +123,6 @@ function StatusRows({
                 />
                 <span style={{ flexGrow: 100 - pct, flexShrink: 1, flexBasis: 0 }} />
               </div>
-              {r.prior != null && (
-                <span
-                  className="border-foreground/60 pointer-events-none absolute -top-1 -bottom-1 border-l-2 border-dashed"
-                  style={{ left: `${String((r.prior / scale) * 100)}%` }}
-                />
-              )}
             </div>
             <span className="text-right font-semibold tabular-nums">{formatCount(r.now)}</span>
             <span className="text-right">
@@ -200,17 +197,8 @@ function Hero({
       tone: 'progress',
     },
   ]
-  if (behind > 0) {
-    segments.push({
-      key: 'gap',
-      value: behind,
-      label: `Short of ${point}`,
-      figure: formatCount(behind),
-      inner: `▼ ${formatCount(behind)}`,
-      tone: 'gap',
-      ink: DELTA_INK.bad,
-    })
-  }
+  // PM-9 = A (owner, 2026-12-08, #3455 call 1): the bar draws this year only. Last year and the shortfall
+  // are said in words under it ("Short of same day 2026 ▼ 22", "2026 same day: 902"), not drawn as marks.
   const statusRows: StatusRow[] = [
     {
       label: 'Waitlisted',
@@ -255,13 +243,7 @@ function Hero({
         </>
       }
     >
-      <AidHeroBar
-        segments={segments}
-        reveal
-        {...(priorEnrolled != null
-          ? { marker: { at: priorEnrolled, title: `${point}: ${formatCount(priorEnrolled)}` } }
-          : {})}
-      />
+      <AidHeroBar segments={segments} reveal />
       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] leading-[18px]">
         {(['ret', 'new'] as const).map((key) => {
           const seg = segments.find((s) => s.key === key)
@@ -280,17 +262,17 @@ function Hero({
             </button>
           )
         })}
-        {behind > 0 && (
+        {/* Ruling 9: on the priority date the change waits, so its words do too (as Other statuses' do) */}
+        {behind > 0 && !pending && (
           <span className="text-foreground whitespace-nowrap">
-            <i className="bg-muted mr-1.5 inline-block size-[9px] rounded-[2px]" />
             Short of {point}{' '}
             <b className={`tabular-nums ${DELTA_INK.bad}`}>▼ {formatCount(behind)}</b>
           </span>
         )}
-        {priorEnrolled != null && (
+        {priorEnrolled != null && !pending && (
           <span className="text-muted-foreground whitespace-nowrap">
-            <i className="border-foreground/60 mr-1.5 inline-block h-[11px] border-l-2 border-dashed align-[-1px]" />
-            {point} <b className="text-foreground tabular-nums">{formatCount(priorEnrolled)}</b>
+            {String(priorYear)} same day:{' '}
+            <b className="text-foreground tabular-nums">{formatCount(priorEnrolled)}</b>
           </span>
         )}
       </div>

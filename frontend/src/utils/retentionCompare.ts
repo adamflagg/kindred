@@ -149,8 +149,7 @@ export interface RetentionCompareView {
   noteN: number
   label: RetentionBasis['label']
   pending: boolean
-  /** This year's series ("2026 so far") and last year's ("2025 at this registration day"). */
-  nowLegend: string
+  /** Last year's basis in words ("2025 at this registration day", "2025 final"): the tooltip's change. */
   priorLegend: string
   priorYear: number
 }
@@ -162,7 +161,6 @@ export function retentionCompareView(basis: RetentionBasis, year: number): Reten
     noteN: basis.notes[0]?.n ?? 1,
     label: basis.label,
     pending: basis.pending,
-    nowLegend: basis.live ? `${year} so far` : `${year} final`,
     priorLegend: basis.live ? `${priorYear} at this registration day` : `${priorYear} final`,
     priorYear,
   }

@@ -133,3 +133,36 @@ describe('PaceCard after a missed nightly', () => {
     expect(getByText('951 today')).toBeInTheDocument()
   })
 })
+
+// PM-9 = A (owner, 2026-12-08): numbers only, no second mark, so last year's curve and its point at today go;
+// last year stays as numbers ("2026: N" by today's count, "2026 final N" under the chart (its wording as before)). PM-10 = B: a dash
+// means "not this season's final number", so the today marker is solid and only the live bit stays dashed.
+describe('PaceCard draws this year only (PM-9 A, PM-10 B)', () => {
+  it("draws no last-year curve or point, and says last year's numbers in words", () => {
+    const { container, getByText, queryByText } = render(
+      <PaceCard data={velocity(951, 2900)} year={2027} fold={null} live={null} />
+    )
+    expect(container.querySelector('[data-line="prior"]')).toBeNull()
+    expect(container.querySelectorAll('svg circle')).toHaveLength(1) // this year's point only
+    expect(getByText('2026: 100')).toBeInTheDocument()
+    expect(getByText('2026 final 2,900')).toBeInTheDocument()
+    expect(queryByText(/same registration day/)).toBeNull()
+    // owner, 2026-12-08 (#3455 call 6): the legend names what "2026: N" is
+    expect(getByText('2026 same day (these sessions): 100')).toBeInTheDocument()
+  })
+
+  it('sizes the axis to this year alone', () => {
+    const { container } = render(
+      <PaceCard data={velocity(951, 2900)} year={2027} fold={null} live={null} />
+    )
+    expect(Math.max(...axisTicks(container))).toBeLessThan(2900)
+  })
+
+  it('dashes only the live bit: the today marker is solid', () => {
+    const { container } = render(
+      <PaceCard data={velocity(951, 2900)} year={2027} fold={null} live={live(951, 1000)} />
+    )
+    const dashed = [...container.querySelectorAll('[stroke-dasharray]')]
+    expect(dashed.map((el) => el.getAttribute('data-line'))).toEqual(['live'])
+  })
+})

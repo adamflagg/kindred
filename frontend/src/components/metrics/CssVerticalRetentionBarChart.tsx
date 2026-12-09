@@ -13,7 +13,7 @@ import type { RetentionRateBarItem } from '../../types/metrics'
 import { chartAxisLabels } from '../../utils/chartLabels'
 import { formatCount, formatPercent } from '../../utils/numberFormat'
 import { isSmallBase, type RetentionCompareView } from '../../utils/retentionCompare'
-import { RetentionChange, RetentionCompareHeader, RetentionCompareLegend } from './RetentionChange'
+import { RetentionChange, RetentionCompareHeader } from './RetentionChange'
 import { describeRowChange } from '../../utils/retentionCompare'
 
 interface CssVerticalRetentionBarChartProps {
@@ -33,8 +33,9 @@ interface CssVerticalRetentionBarChartProps {
   shortenLabel?: (name: string) => string
   className?: string
   /**
-   * Compare with last year (#3207 PR 11): each bar carries `priorRate`; the chart marks it on the
-   * bar, writes the change under the rate, and heads and names both series.
+   * Compare with last year (#3207 PR 11): each bar carries `priorRate`; the chart writes the change under
+   * the rate and heads it. PM-9 = A (owner, 2026-12-08): numbers only, so last year is never drawn as a
+   * mark on the bar.
    */
   compare?: RetentionCompareView | undefined
 }
@@ -140,11 +141,6 @@ export function CssVerticalRetentionBarChart({
     [compare]
   )
 
-  const markerValue = useCallback((item: CssVerticalBarItem) => {
-    const prior = item['priorRate'] as number | null | undefined
-    return prior == null ? null : prior * 100
-  }, [])
-
   const handleBarClick = useCallback(
     (item: CssVerticalBarItem) => {
       if (!onBarClick) return
@@ -175,8 +171,6 @@ export function CssVerticalRetentionBarChart({
         ? {
             headerRight: <RetentionCompareHeader compare={compare} />,
             renderSubLabel,
-            markerValue,
-            footer: <RetentionCompareLegend compare={compare} />,
           }
         : {})}
     />

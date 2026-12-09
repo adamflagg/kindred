@@ -21,9 +21,22 @@ import type { RetentionTrendYear } from '../../types/metrics'
 import { ChartCard } from './ChartCard'
 import { formatCount, formatPercent } from '../../utils/numberFormat'
 import { calculateVerticalLayout } from './cssChartUtils'
-import { retentionLineData, type ChartDataItem } from './retentionLineData'
+import {
+  FIFTY_PERCENT_LINE,
+  GRID_TICKS,
+  GUTTER_TICKS,
+  retentionLineData,
+  type ChartDataItem,
+} from './retentionLineData'
 import { DefinitionNotes, DefRef } from '../camperships/kit/DefinitionNotes'
-import { PRIORITY_DAY_NOTE } from '../../utils/priorityDay'
+import { PRIORITY_DAY_NOTE, PRIORITY_DAY_PENDING } from '../../utils/priorityDay'
+import { DELTA_INK } from '../../utils/deltaTokens'
+import {
+  changeArrow,
+  changeInk,
+  formatSignedPointsBare,
+  isSmallBase,
+} from '../../utils/retentionCompare'
 
 interface RetentionRateLineProps {
   data: RetentionTrendYear[]
@@ -32,10 +45,13 @@ interface RetentionRateLineProps {
   height?: number
   className?: string
   /**
-   * While the newest season is live (#3207 PR 11, ruling #89): a dashed line holds each year at
-   * the same day of its own registration, with its numbered note. Absent once registration is over.
+   * While the newest season is live (#3207 PR 11): the live year is one hollow point with its rate and
+   * its change against last year at the same registration day, with its numbered note. PM-9 = A (owner,
+   * 2026-12-08) replaced ruling #89's dashed same-day line with that one point. Absent once registration
+   * is over. `pending` on the priority day: the change reads "updates tomorrow", as the Year-by-Year
+   * table's does.
    */
-  samePoint?: { asOf: string; noteN: number; throughNextDay: boolean } | undefined
+  samePoint?: { asOf: string; noteN: number; throughNextDay: boolean; pending: boolean } | undefined
 }
 
 const MONTH_DAY = new Intl.DateTimeFormat('en-US', {
@@ -44,37 +60,64 @@ const MONTH_DAY = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC',
 })
 const FINAL_STROKE = 'hsl(160, 100%, 35%)'
-const SAME_POINT_STROKE = 'hsl(var(--muted-foreground))'
 
 /**
- * A point's rate label, set above its dot when its line is the higher of the two at that year and
- * below when it is the lower, so the finals' and the same-day line's labels never sit on each other.
+ * The live point's change against the year before it at the same registration day: "▲ +2.8", a small row
+ * muted "+2.8 · 18" (#91), "updates tomorrow" on the priority day. `year` is the row it compared with.
  */
-function PointLabel(props: {
+function liveChange(
+  rows: ChartDataItem[],
+  pending: boolean
+): { text: string; ink: string; year: string } | null {
+  const liveRow = rows.at(-1)
+  const before = rows.at(-2)
+  if (liveRow?.live == null || before?.samePoint == null) return null
+  const year = before.name
+  if (pending) return { text: PRIORITY_DAY_PENDING, ink: DELTA_INK.neutral, year }
+  const points = liveRow.live - before.samePoint
+  const value = formatSignedPointsBare(points)
+  if (isSmallBase(liveRow.baseCount)) {
+    return { text: `${value} · ${formatCount(liveRow.baseCount)}`, ink: DELTA_INK.neutral, year }
+  }
+  return { text: `${changeArrow(points)}${value}`, ink: changeInk(points), year }
+}
+
+/** The live point's rate, and its change under it. */
+function LiveLabel(props: {
   x?: number | string | undefined
   y?: number | string | undefined
-  index?: number | undefined
-  rows: ChartDataItem[]
-  series: 'final' | 'samePoint'
+  value?: unknown
+  change: { text: string; ink: string } | null
 }) {
-  const { index, rows, series } = props
   const x = Number(props.x)
   const y = Number(props.y)
-  const row = index === undefined ? undefined : rows[index]
-  const value = row ? (series === 'final' ? row.retentionRate : row.samePoint) : null
-  if (!row || value === null || Number.isNaN(x) || Number.isNaN(y)) return null
-  const other = series === 'final' ? row.samePoint : row.retentionRate
-  const above = other === null || value >= other
+  if (props.value == null || Number.isNaN(x) || Number.isNaN(y)) return null
   return (
-    <text
-      x={x}
-      y={above ? y - 10 : y + 18}
-      textAnchor="middle"
-      className="text-xs"
-      fill="hsl(var(--muted-foreground))"
-    >
-      {formatPercent(value)}
-    </text>
+    <>
+      <text
+        x={x}
+        y={y - (props.change ? 24 : 12)}
+        textAnchor="middle"
+        fontSize={12}
+        fontWeight={600}
+        fill="hsl(var(--foreground))"
+      >
+        {formatPercent(Number(props.value))}
+      </text>
+      {props.change && (
+        <text
+          x={x}
+          y={y - 11}
+          textAnchor="middle"
+          fontSize={10.5}
+          fontWeight={500}
+          className={props.change.ink}
+          fill="currentColor"
+        >
+          {props.change.text}
+        </text>
+      )}
+    </>
   )
 }
 
@@ -88,9 +131,12 @@ export function RetentionRateLine({
 }: RetentionRateLineProps) {
   const chartData = retentionLineData(data, samePoint !== undefined)
   const day = samePoint ? MONTH_DAY.format(new Date(`${samePoint.asOf}T00:00:00Z`)) : ''
+  const liveYear = Math.max(0, ...data.map((y) => y.to_year))
+  const change = samePoint ? liveChange(chartData, samePoint.pending) : null
+  // no live point to draw (no same-day rate yet): no legend entry or note for it
+  const hasLive = chartData.at(-1)?.live != null
 
   const { barsHeight, drawingHeight } = calculateVerticalLayout(height)
-  const ticks = [0, 20, 40, 60, 80, 100]
   const axisMax = 100
 
   const CustomTooltip = ({
@@ -134,12 +180,18 @@ export function RetentionRateLine({
       title={title}
       headerRight={headerRight}
       className={className}
-      yAxis={{ ticks, axisMax, drawingHeight, barsHeight, formatTick: (v) => `${v}%` }}
+      yAxis={{
+        ticks: GUTTER_TICKS,
+        axisMax,
+        drawingHeight,
+        barsHeight,
+        formatTick: (v) => `${v}%`,
+      }}
       xLabels={chartData.map((d) => d.name)}
       xAxisEdgeAligned
       xAxisRightPadding={20}
       footer={
-        samePoint ? (
+        samePoint && hasLive ? (
           <>
             <div className="text-muted-foreground mt-2 flex flex-wrap justify-center gap-4 text-xs">
               <span className="flex items-center gap-1.5">
@@ -147,9 +199,18 @@ export function RetentionRateLine({
                 <span>Final, end of each season</span>
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="border-muted-foreground inline-block w-4 border-t-2 border-dashed" />
+                <span
+                  className="bg-card inline-block size-2.5 rounded-full border-2"
+                  style={{ borderColor: FINAL_STROKE }}
+                />
                 <span>
-                  dashed: each year at {day} of its own registration
+                  {String(liveYear)} so far
+                  {change && (
+                    <>
+                      : <span className={`font-medium ${change.ink}`}>{change.text}</span> vs{' '}
+                      {change.year} at {day} of its registration
+                    </>
+                  )}
                   <DefRef n={samePoint.noteN} />
                 </span>
               </span>
@@ -158,7 +219,7 @@ export function RetentionRateLine({
               notes={[
                 {
                   n: samePoint.noteN,
-                  text: `Each year as it stood at ${day} of its own registration: registered by then and not cancelled by then. ${String(Math.max(...data.map((y) => y.to_year)))} is today's count.${samePoint.throughNextDay ? ` ${PRIORITY_DAY_NOTE}` : ''}`,
+                  text: `${String(liveYear)} so far is today's count, and registration is open, so it is still rising. Its change compares with ${change?.year ?? String(liveYear - 1)} as it stood at ${day} of its own registration: registered by then and not cancelled by then. Hover any year to see it as it stood at ${day} of its own registration.${samePoint.throughNextDay ? ` ${PRIORITY_DAY_NOTE}` : ''}`,
                 },
               ]}
             />
@@ -174,9 +235,9 @@ export function RetentionRateLine({
         >
           <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
           <XAxis hide height={0} dataKey="name" />
-          <YAxis hide width={0} domain={[0, 100]} ticks={ticks} />
+          <YAxis hide width={0} domain={[0, 100]} ticks={GRID_TICKS} />
           <Tooltip content={<CustomTooltip />} />
-          <ReferenceLine y={50} stroke="hsl(var(--muted-foreground))" strokeDasharray="3 3" />
+          <ReferenceLine y={50} {...FIFTY_PERCENT_LINE} />
           <Line
             type="monotone"
             dataKey="retentionRate"
@@ -185,35 +246,25 @@ export function RetentionRateLine({
             dot={{ fill: FINAL_STROKE, r: 6 }}
             activeDot={{ r: 8 }}
           >
-            {samePoint ? (
-              <LabelList
-                dataKey="retentionRate"
-                content={(props) => <PointLabel {...props} rows={chartData} series="final" />}
-              />
-            ) : (
-              <LabelList
-                dataKey="retentionRate"
-                position="top"
-                className="text-xs"
-                fill="hsl(var(--muted-foreground))"
-                formatter={(value) => (value == null ? '' : formatPercent(Number(value)))}
-              />
-            )}
+            <LabelList
+              dataKey="retentionRate"
+              position="top"
+              className="text-xs"
+              fill="hsl(var(--muted-foreground))"
+              formatter={(value) => (value == null ? '' : formatPercent(Number(value)))}
+            />
           </Line>
           {samePoint && (
             <Line
-              type="monotone"
-              dataKey="samePoint"
-              stroke={SAME_POINT_STROKE}
-              strokeWidth={2}
-              strokeDasharray="5 4"
-              dot={{ fill: 'hsl(var(--card))', stroke: SAME_POINT_STROKE, strokeWidth: 2, r: 4 }}
-              activeDot={{ r: 6 }}
+              dataKey="live"
+              stroke="none"
+              dot={{ fill: 'hsl(var(--card))', stroke: FINAL_STROKE, strokeWidth: 2.5, r: 6 }}
+              activeDot={{ r: 8 }}
               isAnimationActive={false}
             >
               <LabelList
-                dataKey="samePoint"
-                content={(props) => <PointLabel {...props} rows={chartData} series="samePoint" />}
+                dataKey="live"
+                content={(props) => <LiveLabel {...props} change={change} />}
               />
             </Line>
           )}

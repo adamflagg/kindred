@@ -242,7 +242,7 @@ export default function CancellationVelocityPage() {
     <ReferenceLine
       x={x}
       stroke="hsl(var(--muted-foreground))"
-      strokeDasharray="2 3"
+      strokeOpacity={0.7}
       label={{
         value: 'TODAY',
         position: 'top',
@@ -774,7 +774,7 @@ export default function CancellationVelocityPage() {
 
                 {controls.splitByGender ? (
                   <>
-                    {/* One line per gender (#78); Another identity dashed */}
+                    {/* One line per gender (#78); Another identity solid, told apart by colour (PM-10 B) */}
                     {genderSeries.map((series) => (
                       <Line
                         key={series.key}
@@ -783,7 +783,6 @@ export default function CancellationVelocityPage() {
                         name={`${series.label} ${currentYear}`}
                         stroke={series.color}
                         strokeWidth={3}
-                        {...(series.dashed ? { strokeDasharray: '2 3' } : {})}
                         dot={false}
                         activeDot={{ r: 4 }}
                         connectNulls={false}
@@ -939,14 +938,13 @@ export default function CancellationVelocityPage() {
                     key={phase.phase}
                     x={phase.weekNumber}
                     stroke={PHASE_COLORS[phase.phase] ?? 'hsl(var(--muted-foreground))'}
-                    strokeDasharray="5 5"
-                    strokeWidth={2}
+                    strokeWidth={1}
                   />
                 ))}
 
                 {controls.splitByGender ? (
                   <>
-                    {/* One line per gender (#78); Another identity dashed */}
+                    {/* One line per gender (#78); Another identity solid, told apart by colour (PM-10 B) */}
                     {genderSeries.map((series) => (
                       <Line
                         key={series.key}
@@ -955,7 +953,6 @@ export default function CancellationVelocityPage() {
                         name={`${series.label} ${currentYear}`}
                         stroke={series.color}
                         strokeWidth={3}
-                        {...(series.dashed ? { strokeDasharray: '2 3' } : {})}
                         dot={<PartialWeekDot />}
                         activeDot={{ r: 4 }}
                         connectNulls={false}
