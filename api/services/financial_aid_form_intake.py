@@ -132,6 +132,7 @@ from api.services.financial_aid_intake_types import (
     AttendeeRow,
     CorrectionRecord,
     FaRow,
+    GapReviewRecord,
     RequestRecord,
     SessionRow,
     request_origin,
@@ -204,6 +205,8 @@ class FormIntakeStore(Protocol):
     # The adult aid Google Form (PR 2), read from GOOGLE_FORM_FIRST_SEASON only.
     async def fetch_form_response_rows(self, year: int) -> list[FormResponseRow]: ...
     async def fetch_google_form_status(self, year: int) -> dict[str, str] | None: ...
+    # OD-19 gap rows: the season's Mark Reviewed rows on gaps (aid_intake_gap_reviews).
+    async def fetch_intake_gap_reviews(self, year: int) -> list[GapReviewRecord]: ...
 
 
 PeopleSearch = Callable[[int, Sequence[str]], Awaitable[list[Any]]]  # (year, name words) -> persons rows (cm_id)
@@ -244,6 +247,8 @@ class _Season:
     history: list[AskHistoryRow] = field(default_factory=list)
     # The season's staff corrections: a request's current ask, its latest request-scoped ask correction (ruling 7).
     corrections: list[CorrectionRecord] = field(default_factory=list)
+    # OD-19 gap rows: staff's Mark Reviewed on enrolled sessions no request holds (each holds the gap's fingerprint).
+    gap_reviews: list[GapReviewRecord] = field(default_factory=list)
 
 
 def _session_key(sessions: Mapping[int, SessionRow]) -> Callable[[int], tuple[str, int]]:
@@ -344,6 +349,9 @@ class _Explainer:
         for c in season.corrections:
             if c.request_id:
                 self.corrections_by_request[c.request_id].append(c)
+        self.gap_reviews: dict[tuple[int, int, int], GapReviewRecord] = {
+            (r.household_cm_id, r.person_cm_id, r.session_cm_id): r for r in season.gap_reviews
+        }
 
     # -- who a row is for ----------------------------------------------------------------------------------------------
 
@@ -637,10 +645,57 @@ class _Explainer:
                 ),
                 Decimal(0),
             )
+            review = self.gap_reviews.get((subject[0], person, sid))
+            reviewed = review is not None and review.fingerprint == self.gap_fingerprint(subject, sid)
             out.append(
-                GapSessionOut(session_cm_id=sid, program_key=program, campminder_amount=float(money) if money else None)
+                GapSessionOut(
+                    session_cm_id=sid,
+                    program_key=program,
+                    campminder_amount=float(money) if money else None,
+                    reviewed=reviewed,
+                    reviewed_by=review.actor if review is not None and reviewed else "",
+                    reviewed_at=(review.updated or None) if review is not None and reviewed else None,
+                )
             )
         return out
+
+    def gap_fingerprint(self, subject: Subject, sid: int) -> str:
+        """The facts a gap's Mark Reviewed holds (OD-19, owner 2026-12-08: it "re-flags only if the facts change (the
+        camper drops and re-enrolls, or a new amount is entered)"). For each person whose gap it is (the camper; on a
+        Family Camp household row, every household member enrolled in the weekend, by person id):
+
+          - the enrollment: every enrolled registration of theirs in the session, as its registration day
+            (effective_date) and its status date (enrollment_date, CampMinder's PostDate). Dropping and re-enrolling
+            moves the status date (and a new registration brings its own day), so the fingerprint changes;
+          - the amounts entered at registration: the camper ask (CA-), the adult-weekend ask (WW-) and the legacy
+            ask, as the FA mirror holds them now. A new amount changes it.
+
+        Before 2027 the season reads no registration dates (fetch_attendee_dates is 2027 on), so a mark there rests on
+        the amounts alone: an enrollment that never stopped is the same enrollment."""
+        household, person = subject
+        if person:
+            people = [person]
+        else:
+            people = sorted(
+                {
+                    a.person_cm_id
+                    for a in self.s.attendees
+                    if a.household_cm_id == household and a.session_cm_id == sid and a.status_id == _ENROLLED
+                }
+            )
+        parts: list[str] = []
+        for p in people:
+            dates = sorted(
+                f"{d.effective_date}/{d.enrollment_date}"
+                for d in self.dated_by_session.get(sid, [])
+                if d.person_cm_id == p and d.status_id == _ENROLLED
+            )
+            rows = [r for r in self.rows_by_household.get(household, []) if r.person_cm_id == p]
+            camper = max((r.camper_registration_ask for r in rows), default=0.0)
+            weekend = max((r.adult_weekend_registration_ask for r in rows), default=0.0)
+            legacy = max((r.registration_ask for r in rows), default=0.0)
+            parts.append(f"{p}@{','.join(dates)}${camper:.2f}/{weekend:.2f}/{legacy:.2f}")
+        return f"v1|{sid}|{';'.join(parts)}"
 
     def campminder_aid(self, subject: Subject, requests: Sequence[RequestRecord]) -> list[CampMinderAidOut]:
         by_session: dict[int, list[CampLine]] = defaultdict(list)
@@ -789,6 +844,8 @@ class _Explainer:
             )
             if registration_only:
                 look_gaps = []
+        # OD-19 gap rows: a gap staff marked reviewed (its facts unchanged since) needs no look. It stays a gap.
+        look_gaps = [g for g in look_gaps if not g.reviewed]
         left = self.left_sessions(subject, became, enrolled)
         reasons: list[LookReason] = []
         if any(not a.on_request for a in aid):
@@ -1291,12 +1348,13 @@ class FormIntakeService:
             store.fetch_requests(year),
             store.fetch_decision_events(year),
         )
-        cancellations, lines, links, rules, corrections = await asyncio.gather(
+        cancellations, lines, links, rules, corrections, gap_reviews = await asyncio.gather(
             store.fetch_cancellations(year),
             store.fetch_camp_lines(year),
             store.fetch_household_links(year),
             store.load_intake_rules(year),
             store.fetch_corrections(year, None),
+            store.fetch_intake_gap_reviews(year),
         )
         # D170's own read, as Season's figure and Add a Request…'s guard make it: the raw requests and additions (an
         # added request staff removed holds no money), and whose each line is (#49: a request holds only its own).
@@ -1348,7 +1406,18 @@ class FormIntakeService:
             dated=dated_rows,
             history=history_rows,
             corrections=list(corrections),
+            gap_reviews=list(gap_reviews),
         )
+
+    async def gap_fingerprints(self, year: int, household_cm_id: int, person_cm_id: int) -> dict[int, str] | None:
+        """Mark Reviewed's read (OD-19 gap rows): the row's gaps now, each with its fingerprint, read fresh (never the
+        cache); None when Form intake lists no such row."""
+        explainer = _Explainer(await self._season(year))
+        subject = (household_cm_id, person_cm_id)
+        if subject not in set(explainer.subjects()):
+            return None
+        gaps = explainer.gaps(subject, explainer.requests_of(subject), explainer.enrolled(subject))
+        return {g.session_cm_id: explainer.gap_fingerprint(subject, g.session_cm_id) for g in gaps}
 
     async def _named(self, year: int, rows: list[FormIntakeRowOut]) -> list[FormIntakeRowOut]:
         households = {r.household_cm_id for r in rows if r.household_cm_id > 0}

@@ -3,7 +3,7 @@ why not, and CampMinder's camp aid on the family. Read-only shapes; the writes a
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -195,6 +195,11 @@ class GapSessionOut(BaseModel):
     # This row's own CampMinder money on no request in this session (the camper's: d170_person; a household row's
     # household x session): the Round 1 Add a Request… offers to record (Q5-A).
     campminder_amount: float | None = None
+    # OD-19 gap rows: staff marked this gap reviewed (no request needed) and its facts have not changed since, so it is
+    # not in Needs a look or Today's count. Add a Request… still works on it. Who and when stamped it ("" / None if not).
+    reviewed: bool = False
+    reviewed_by: str = ""
+    reviewed_at: str | None = None
 
 
 # A session's CampMinder registration status, in words, for one a request still stands on that its camper (or a household
@@ -412,6 +417,27 @@ class FormChangeReviewedOut(BaseModel):
     request_id: str
     reviewed_by: str
     reviewed_at: str
+
+
+class IntakeGapReviewIn(BaseModel):
+    """Mark Reviewed on a row's gaps (OD-19): the row (household, and person 0 for a Family Camp household row) and the
+    enrolled sessions no request holds that staff checked and need no request for."""
+
+    household_cm_id: int = Field(gt=0)
+    person_cm_id: int = Field(ge=0)
+    session_cm_ids: list[Annotated[int, Field(gt=0)]] = Field(min_length=1, max_length=50)
+
+
+class IntakeGapReviewOut(BaseModel):
+    """What Mark Reviewed (or its undo) on a row's gaps wrote: `written` marks stored, stamped again or deleted (0 when
+    nothing changed, with no operation)."""
+
+    year: int
+    household_cm_id: int
+    person_cm_id: int
+    session_cm_ids: list[int]
+    written: int
+    operation_id: str = ""
 
 
 class FormResponseLink(BaseModel):

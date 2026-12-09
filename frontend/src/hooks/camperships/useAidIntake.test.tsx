@@ -14,7 +14,13 @@ import {
   useAidIntakeSummary,
   useAidIntakeUnlisted,
 } from './useAidIntake'
-import { useAidAddRequest, useAidRetireAddition, useAidReviewAddition } from './useAidIntakeWrites'
+import {
+  useAidAddRequest,
+  useAidReopenGaps,
+  useAidRetireAddition,
+  useAidReviewAddition,
+  useAidReviewGaps,
+} from './useAidIntakeWrites'
 
 vi.mock('../../lib/pocketbase', () => ({
   pb: { authStore: { token: 'test-jwt', clear: vi.fn() } },
@@ -151,6 +157,67 @@ describe('the writes refresh every read they move', () => {
       await expect(
         result.current.mutateAsync({ year: 2027, additionId: 'addchenhh00001', reason: 'x' })
       ).rejects.toThrow('Round 1 is posted: undo Posted first')
+    })
+  })
+})
+
+describe("a gap row's Mark Reviewed and its undo (OD-19)", () => {
+  const MOVED = [
+    ['financial-aid', 'intake'],
+    ['financial-aid', 'today'],
+  ]
+  const ROW = { year: 2027, householdCmId: 1000001, personCmId: 1000011 }
+
+  it("Mark Reviewed posts the row and the gaps' sessions", async () => {
+    const invalidate = vi.spyOn(client, 'invalidateQueries')
+    const { result } = renderHook(() => useAidReviewGaps(), { wrapper })
+    await act(() => result.current.mutateAsync({ ...ROW, sessionCmIds: [1000501] }))
+    expect(lastCall()[0]).toBe('/api/financial-aid/intake/2027/gaps/review')
+    expect(lastCall()[1].method).toBe('POST')
+    expect(JSON.parse(lastCall()[1].body as string)).toEqual({
+      household_cm_id: 1000001,
+      person_cm_id: 1000011,
+      session_cm_ids: [1000501],
+    })
+    for (const queryKey of MOVED) expect(invalidate).toHaveBeenCalledWith({ queryKey })
+  })
+
+  it('a household row is person 0', async () => {
+    const { result } = renderHook(() => useAidReviewGaps(), { wrapper })
+    await act(() => result.current.mutateAsync({ ...ROW, personCmId: 0, sessionCmIds: [1000202] }))
+    expect(JSON.parse(lastCall()[1].body as string)).toMatchObject({ person_cm_id: 0 })
+  })
+
+  it('Undo deletes the marks, every session named in the query', async () => {
+    const invalidate = vi.spyOn(client, 'invalidateQueries')
+    const { result } = renderHook(() => useAidReopenGaps(), { wrapper })
+    await act(() => result.current.mutateAsync({ ...ROW, sessionCmIds: [1000501, 1000202] }))
+    expect(lastCall()[0]).toBe(
+      '/api/financial-aid/intake/2027/gaps/review?household_cm_id=1000001&person_cm_id=1000011' +
+        '&session_cm_id=1000501&session_cm_id=1000202'
+    )
+    expect(lastCall()[1].method).toBe('DELETE')
+    for (const queryKey of MOVED) expect(invalidate).toHaveBeenCalledWith({ queryKey })
+  })
+
+  it("a refusal keeps the server's words", async () => {
+    fetchSpy.mockImplementationOnce(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            detail: 'not an enrolled session with no request on this row: 1000101',
+          }),
+          {
+            status: 422,
+          }
+        )
+      )
+    )
+    const { result } = renderHook(() => useAidReviewGaps(), { wrapper })
+    await act(async () => {
+      await expect(result.current.mutateAsync({ ...ROW, sessionCmIds: [1000101] })).rejects.toThrow(
+        'not an enrolled session with no request on this row: 1000101'
+      )
     })
   })
 })

@@ -174,6 +174,8 @@ AID_APPLICATION_CORRECTIONS = "aid_application_corrections"
 AID_SESSION_CAPACITY = "aid_session_capacity"
 AID_PAYER_SHARES = "aid_payer_shares"
 AID_REQUEST_ADDITIONS = "aid_request_additions"
+# OD-19: Mark Reviewed on a Form intake gap (an enrolled session no request holds), one row per gap; undo deletes it.
+AID_INTAKE_GAP_REVIEWS = "aid_intake_gap_reviews"
 
 # Campership ledger (sub-project 4).
 AID_SOURCES = "aid_sources"

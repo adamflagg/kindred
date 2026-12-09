@@ -21,6 +21,7 @@ from api.constants.collections import (
     AID_APPLICATIONS,
     AID_DECISIONS,
     AID_FORM_RESPONSES,
+    AID_INTAKE_GAP_REVIEWS,
     AID_PAYER_SHARES,
     AID_REQUEST_ADDITIONS,
     AID_REQUESTS,
@@ -36,6 +37,7 @@ from api.services.financial_aid_intake_types import (
     CorrectionRecord,
     EquityAnswers,
     FaRow,
+    GapReviewRecord,
     PayerShareRecord,
     RequestRecord,
     SessionRow,
@@ -162,6 +164,7 @@ _TABLES = (
     "change_log",
     "writes",
     "form_responses",
+    "gap_reviews",
 )
 
 
@@ -240,6 +243,7 @@ class FakeAidStore:
         self.form_years_read: set[int] = set()
         self.searchable_people: list[Any] = []  # persons rows Link…'s search can find (cm_id, household_id, ...)
         self.person_contacts: dict[int, tuple[str, str]] = {}  # person -> (birthdate, primary email)
+        self.gap_reviews: dict[str, GapReviewRecord] = {}  # aid_intake_gap_reviews (OD-19 Mark Reviewed on a gap)
         self.rules: AidRules | None = None
         self.equity_rules: AidRules | None = None
         self.years_read: set[int] = set()
@@ -287,6 +291,10 @@ class FakeAidStore:
         await self._read(year)
         self.form_years_read.add(year)
         return [r for r in self.form_responses if r.year == year]
+
+    async def fetch_intake_gap_reviews(self, year: int) -> list[GapReviewRecord]:
+        await self._read(year)
+        return [r for r in self.gap_reviews.values() if r.year == year]
 
     async def fetch_form_response(self, record_id: str) -> FormResponseRow | None:
         return next((r for r in self.form_responses if r.id == record_id), None)
@@ -570,6 +578,24 @@ class FakeAidStore:
             )
         elif collection == AID_REQUEST_ADDITIONS and method == "PATCH":
             self.additions[rid] = replace(self.additions[rid], **body)
+        elif collection == AID_INTAKE_GAP_REVIEWS and method == "POST":
+            updated = f"2027-03-10 09:00:{len(self.change_log):02d}.000Z"
+            self.gap_reviews[rid] = GapReviewRecord(
+                id=rid,
+                year=body["year"],
+                household_cm_id=body["household_cm_id"],
+                person_cm_id=body.get("person_cm_id", 0),
+                session_cm_id=body["session_cm_id"],
+                fingerprint=body["fingerprint"],
+                actor=body["actor"],
+                updated=updated,
+            )
+        elif collection == AID_INTAKE_GAP_REVIEWS and method == "PATCH":
+            updated = f"2027-03-10 09:00:{len(self.change_log):02d}.000Z"
+            self.gap_reviews[rid] = replace(self.gap_reviews[rid], **body, updated=updated)
+        elif collection == AID_INTAKE_GAP_REVIEWS:
+            del self.gap_reviews[rid]
+            return None
         elif collection == AID_FORM_RESPONSES and method == "PATCH":
             index = next(i for i, r in enumerate(self.form_responses) if r.id == rid)
             self.form_responses[index] = replace(self.form_responses[index], **body)
@@ -658,6 +684,15 @@ class FakeAidStore:
                     raise ValueError(f"aid_request_additions.ask {a.ask} is required and above 0")
                 if not a.reason.strip():
                     raise ValueError("aid_request_additions.reason is required")
+        elif collection == AID_INTAKE_GAP_REVIEWS:
+            reviews = list(self.gap_reviews.values())
+            _unique(
+                "idx_aid_intake_gap_reviews_gap",
+                [(g.year, g.household_cm_id, g.person_cm_id, g.session_cm_id) for g in reviews],
+            )
+            for g in reviews:
+                if g.household_cm_id < 1 or g.session_cm_id < 1 or not g.fingerprint or not g.actor:
+                    raise ValueError("aid_intake_gap_reviews is missing a required value")
         elif collection == AID_APPLICATION_CORRECTIONS:
             for c in self.corrections:
                 if c.application_id not in self.applications or (c.request_id and c.request_id not in self.requests):

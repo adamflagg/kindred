@@ -112,6 +112,7 @@ import type {
   LinkCandidatesOut,
   UnlistedResponse,
 } from '../../components/camperships/intake/intakeTypes'
+import type { IntakeGapReviewIn, IntakeGapReviewOut } from '../../types/api-generated'
 import { ApiError, readErrorDetail, toApiError } from '../apiError'
 import type { FetchWithAuth } from '../lodgingApi'
 
@@ -1544,6 +1545,47 @@ export function reviewAidAddition(
     `${BASE}/requests/${String(year)}/additions/${encodeURIComponent(additionId)}/review`,
     undefined,
     "Couldn't mark it reviewed"
+  )
+}
+
+const intakeGapReview = (year: number) => `${BASE}/intake/${String(year)}/gaps/review`
+
+/**
+ * Mark Reviewed on a Form intake row's gaps (OD-19; casework): enrolled sessions no request holds that need none. They
+ * leave Needs a look and Today's count until the camper re-enrolls or enters a new amount. A household row is
+ * person 0. A session that is not one of the row's gaps now is refused (422).
+ */
+export function reviewAidIntakeGaps(
+  fetchWithAuth: FetchWithAuth,
+  year: number,
+  body: IntakeGapReviewIn
+): Promise<IntakeGapReviewOut> {
+  return send<IntakeGapReviewOut>(
+    fetchWithAuth,
+    'POST',
+    intakeGapReview(year),
+    body,
+    "Couldn't mark it reviewed"
+  )
+}
+
+/** Undo Mark Reviewed on a row's gaps: the route's DELETE, the row and each session in the query. */
+export function reopenAidIntakeGaps(
+  fetchWithAuth: FetchWithAuth,
+  year: number,
+  body: IntakeGapReviewIn
+): Promise<IntakeGapReviewOut> {
+  const query = new URLSearchParams({
+    household_cm_id: String(body.household_cm_id),
+    person_cm_id: String(body.person_cm_id),
+  })
+  for (const sid of body.session_cm_ids) query.append('session_cm_id', String(sid))
+  return send<IntakeGapReviewOut>(
+    fetchWithAuth,
+    'DELETE',
+    `${intakeGapReview(year)}?${query.toString()}`,
+    undefined,
+    "Couldn't undo Mark Reviewed"
   )
 }
 

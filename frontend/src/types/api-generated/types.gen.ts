@@ -6716,6 +6716,18 @@ export type GapSessionOut = {
    * Campminder Amount
    */
   campminder_amount?: number | null
+  /**
+   * Reviewed
+   */
+  reviewed?: boolean
+  /**
+   * Reviewed By
+   */
+  reviewed_by?: string
+  /**
+   * Reviewed At
+   */
+  reviewed_at?: string | null
 }
 
 /**
@@ -9234,6 +9246,60 @@ export type IncrementalUpdateResponse = {
    * Cache Invalidated
    */
   cache_invalidated?: boolean
+}
+
+/**
+ * IntakeGapReviewIn
+ *
+ * Mark Reviewed on a row's gaps (OD-19): the row (household, and person 0 for a Family Camp household row) and the
+ * enrolled sessions no request holds that staff checked and need no request for.
+ */
+export type IntakeGapReviewIn = {
+  /**
+   * Household Cm Id
+   */
+  household_cm_id: number
+  /**
+   * Person Cm Id
+   */
+  person_cm_id: number
+  /**
+   * Session Cm Ids
+   */
+  session_cm_ids: Array<number>
+}
+
+/**
+ * IntakeGapReviewOut
+ *
+ * What Mark Reviewed (or its undo) on a row's gaps wrote: `written` marks stored, stamped again or deleted (0 when
+ * nothing changed, with no operation).
+ */
+export type IntakeGapReviewOut = {
+  /**
+   * Year
+   */
+  year: number
+  /**
+   * Household Cm Id
+   */
+  household_cm_id: number
+  /**
+   * Person Cm Id
+   */
+  person_cm_id: number
+  /**
+   * Session Cm Ids
+   */
+  session_cm_ids: Array<number>
+  /**
+   * Written
+   */
+  written: number
+  /**
+   * Operation Id
+   */
+  operation_id?: string
 }
 
 /**
@@ -27412,6 +27478,83 @@ export type ReviewFormChangeApiFinancialAidRequestsYearFormChangesRequestIdRevie
 
 export type ReviewFormChangeApiFinancialAidRequestsYearFormChangesRequestIdReviewPostResponse =
   ReviewFormChangeApiFinancialAidRequestsYearFormChangesRequestIdReviewPostResponses[keyof ReviewFormChangeApiFinancialAidRequestsYearFormChangesRequestIdReviewPostResponses]
+
+export type ReopenIntakeGapsApiFinancialAidIntakeYearGapsReviewDeleteData = {
+  body?: never
+  path: {
+    /**
+     * Year
+     */
+    year: number
+  }
+  query: {
+    /**
+     * Household Cm Id
+     */
+    household_cm_id: number
+    /**
+     * Person Cm Id
+     */
+    person_cm_id: number
+    /**
+     * Session Cm Id
+     */
+    session_cm_id: Array<number>
+  }
+  url: '/api/financial-aid/intake/{year}/gaps/review'
+}
+
+export type ReopenIntakeGapsApiFinancialAidIntakeYearGapsReviewDeleteErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type ReopenIntakeGapsApiFinancialAidIntakeYearGapsReviewDeleteError =
+  ReopenIntakeGapsApiFinancialAidIntakeYearGapsReviewDeleteErrors[keyof ReopenIntakeGapsApiFinancialAidIntakeYearGapsReviewDeleteErrors]
+
+export type ReopenIntakeGapsApiFinancialAidIntakeYearGapsReviewDeleteResponses = {
+  /**
+   * Successful Response
+   */
+  200: IntakeGapReviewOut
+}
+
+export type ReopenIntakeGapsApiFinancialAidIntakeYearGapsReviewDeleteResponse =
+  ReopenIntakeGapsApiFinancialAidIntakeYearGapsReviewDeleteResponses[keyof ReopenIntakeGapsApiFinancialAidIntakeYearGapsReviewDeleteResponses]
+
+export type ReviewIntakeGapsApiFinancialAidIntakeYearGapsReviewPostData = {
+  body: IntakeGapReviewIn
+  path: {
+    /**
+     * Year
+     */
+    year: number
+  }
+  query?: never
+  url: '/api/financial-aid/intake/{year}/gaps/review'
+}
+
+export type ReviewIntakeGapsApiFinancialAidIntakeYearGapsReviewPostErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type ReviewIntakeGapsApiFinancialAidIntakeYearGapsReviewPostError =
+  ReviewIntakeGapsApiFinancialAidIntakeYearGapsReviewPostErrors[keyof ReviewIntakeGapsApiFinancialAidIntakeYearGapsReviewPostErrors]
+
+export type ReviewIntakeGapsApiFinancialAidIntakeYearGapsReviewPostResponses = {
+  /**
+   * Successful Response
+   */
+  200: IntakeGapReviewOut
+}
+
+export type ReviewIntakeGapsApiFinancialAidIntakeYearGapsReviewPostResponse =
+  ReviewIntakeGapsApiFinancialAidIntakeYearGapsReviewPostResponses[keyof ReviewIntakeGapsApiFinancialAidIntakeYearGapsReviewPostResponses]
 
 export type GetSeasonHistoryApiFinancialAidHistoryYearGetData = {
   body?: never

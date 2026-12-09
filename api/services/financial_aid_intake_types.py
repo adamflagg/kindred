@@ -340,6 +340,22 @@ class AdditionRecord:
 
 
 @dataclass(frozen=True)
+class GapReviewRecord:
+    """One aid_intake_gap_reviews row (OD-19): Mark Reviewed on a Form intake gap, an enrolled session no request holds,
+    for a camper (or a Family Camp household, person 0). It counts while `fingerprint` is the gap's current one
+    (financial_aid_form_intake's gap fingerprint); `updated` is when it was last stamped."""
+
+    id: str
+    year: int
+    household_cm_id: int
+    person_cm_id: int  # 0 = a Family Camp household row
+    session_cm_id: int
+    fingerprint: str
+    actor: str
+    updated: str = ""
+
+
+@dataclass(frozen=True)
 class CorrectionRecord:
     id: str
     year: int

@@ -1,8 +1,10 @@
 import type { AdditionCreateIn } from '../../components/camperships/intake/intakeTypes'
 import {
   addAidRequest,
+  reopenAidIntakeGaps,
   retireAidAddition,
   reviewAidAddition,
+  reviewAidIntakeGaps,
 } from '../../services/camperships/aidApi'
 import { useAidWrite } from './useAidWrite'
 
@@ -39,5 +41,33 @@ export function useAidReviewAddition() {
 export function useAidRetireAddition() {
   return useAidWrite((fetchWithAuth, vars: AdditionVars & { readonly reason: string }) =>
     retireAidAddition(fetchWithAuth, vars.year, vars.additionId, vars.reason)
+  )
+}
+
+/** A Form intake row's gaps (OD-19): the row (`personCmId` 0 for a Family Camp household row) and the sessions. */
+export interface GapReviewVars {
+  readonly year: number
+  readonly householdCmId: number
+  readonly personCmId: number
+  readonly sessionCmIds: readonly number[]
+}
+
+const gapBody = (vars: GapReviewVars) => ({
+  household_cm_id: vars.householdCmId,
+  person_cm_id: vars.personCmId,
+  session_cm_ids: [...vars.sessionCmIds],
+})
+
+/** Mark Reviewed on a row's gaps: enrolled, no request needed (OD-19). Refreshes as Mark Reviewed on an addition. */
+export function useAidReviewGaps() {
+  return useAidWrite((fetchWithAuth, vars: GapReviewVars) =>
+    reviewAidIntakeGaps(fetchWithAuth, vars.year, gapBody(vars))
+  )
+}
+
+/** Undo Mark Reviewed on a row's gaps: they need a look again. */
+export function useAidReopenGaps() {
+  return useAidWrite((fetchWithAuth, vars: GapReviewVars) =>
+    reopenAidIntakeGaps(fetchWithAuth, vars.year, gapBody(vars))
   )
 }

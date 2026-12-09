@@ -48,6 +48,7 @@ _FORM_INTAKE_TABLES: Final = (
     "aid_form_responses",
     "aid_google_forms",
     "aid_registration_ask_history",
+    "aid_intake_gap_reviews",
 )
 
 

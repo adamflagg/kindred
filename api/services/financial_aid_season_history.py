@@ -34,6 +34,7 @@ from api.constants.collections import (
     AID_GRANTS,
     AID_HOLD_EVENTS,
     AID_HOUSEHOLD_LINKS,
+    AID_INTAKE_GAP_REVIEWS,
     AID_PAYER_SHARES,
     AID_POSTINGS,
     AID_REPORT_DEFINITIONS,
@@ -87,6 +88,7 @@ ENTITY_KINDS: Final[Mapping[str, HistoryKind]] = {
     AID_CANCELLATIONS: "offers",
     AID_REQUESTS: "offers",
     AID_REQUEST_ADDITIONS: "offers",  # a staff-added request: written in one operation with the request it makes
+    AID_INTAKE_GAP_REVIEWS: "offers",  # OD-19: Mark Reviewed on an enrolled session no request holds, as an addition's
     AID_HOLD_EVENTS: "holds",
     AID_GRANTS: "grants",
     AID_GRANT_PLACEMENTS: "grants",
@@ -165,6 +167,8 @@ class Subjects:
                 return Subject(found[0], found[1], request_id, found[2])
         if entity == AID_REQUEST_ADDITIONS:
             return self._addition(entity_id)
+        if entity == AID_INTAKE_GAP_REVIEWS:
+            return _gap_subject(entity_id)
         household: int | None
         if entity == AID_APPLICATIONS:
             household = self.applications.get(entity_id)
@@ -189,6 +193,16 @@ class Subjects:
         household, person, session = found
         matches = [rid for rid, subject in self.requests.items() if subject == found]
         return Subject(household, person, matches[0] if len(matches) == 1 else "", session)
+
+
+def _gap_subject(entity_id: str) -> Subject | None:
+    """A gap's Mark Reviewed is logged under the gap itself, "<household>:<person>:<session>"
+    (financial_aid_intake_gap_reviews.gap_entity_id), so its camper and session read from the key, an undone one too."""
+    parts = entity_id.split(":")
+    if len(parts) != 3 or not all(p.isdecimal() for p in parts):
+        return None
+    household, person, session = (int(p) for p in parts)
+    return Subject(household, person, "", session)
 
 
 NO_SUBJECTS: Final = Subjects({}, {}, {}, {}, {})

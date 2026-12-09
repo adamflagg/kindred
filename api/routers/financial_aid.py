@@ -91,6 +91,8 @@ from api.schemas.financial_aid_form_intake import (
     FormResponseActionOut,
     FormResponseIgnore,
     FormResponseLink,
+    IntakeGapReviewIn,
+    IntakeGapReviewOut,
     LinkCandidatesOut,
     UnlistedResponse,
 )
@@ -276,6 +278,7 @@ from api.services.financial_aid_household_page import (
     household_labels,
 )
 from api.services.financial_aid_household_search import HouseholdSearchRepository, HouseholdSearchService
+from api.services.financial_aid_intake_gap_reviews import IntakeGapReviewService
 from api.services.financial_aid_intake_repository import FinancialAidIntakeRepository
 from api.services.financial_aid_intake_service import FinancialAidIntakeService
 from api.services.financial_aid_jump_index import JumpIndexRepository, JumpIndexService
@@ -1158,6 +1161,46 @@ async def review_form_change(
         _raise_http(exc)
     await _rebuild_intake(year)
     return reviewed
+
+
+def _gap_reviews() -> IntakeGapReviewService:
+    # Reads the season fresh (never form_intake_cache) and commits through commit_aid_writes, whose listener clears the
+    # cache, so the page's refetch reads the mark.
+    return IntakeGapReviewService(FinancialAidDecisionsRepository(pb))
+
+
+@router.post("/intake/{year}/gaps/review", response_model=IntakeGapReviewOut, dependencies=[_OPEN_YEAR])
+async def review_intake_gaps(
+    body: IntakeGapReviewIn,
+    year: _Year,
+    user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_CASEWORK)),
+) -> IntakeGapReviewOut:
+    """Mark Reviewed on a row's gaps (OD-19, owner 2026-12-08): enrolled sessions no request holds that staff checked
+    and need no request for. They leave Needs a look and Today's count until the facts change (the camper drops and
+    re-enrolls, or a new amount is entered). A session that is not one of the row's gaps now is refused (422). Logged;
+    a second call writes nothing. No rebuild: it changes no request."""
+    try:
+        return await _gap_reviews().review(
+            year, body.household_cm_id, body.person_cm_id, body.session_cm_ids, user.email
+        )
+    except _ERRORS as exc:
+        _raise_http(exc)
+
+
+@router.delete("/intake/{year}/gaps/review", response_model=IntakeGapReviewOut, dependencies=[_OPEN_YEAR])
+async def reopen_intake_gaps(
+    year: _Year,
+    household_cm_id: Annotated[int, Query(gt=0)],
+    person_cm_id: Annotated[int, Query(ge=0)],
+    session_cm_id: Annotated[list[int], Query(min_length=1, max_length=50)],
+    user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_CASEWORK)),
+) -> IntakeGapReviewOut:
+    """Undo Mark Reviewed on a row's gaps (`session_cm_id` repeated): the marks are deleted and the gaps need a look
+    again. A session with no mark is left alone. Logged."""
+    try:
+        return await _gap_reviews().reopen(year, household_cm_id, person_cm_id, session_cm_id, user.email)
+    except _ERRORS as exc:
+        _raise_http(exc)
 
 
 def _history() -> SeasonHistoryService:

@@ -40,6 +40,7 @@ var sessionCMIDReferences = []sessionCMIDReference{
 	{"aid_form_responses", "registered_session_cm_id"},
 	{"aid_form_responses", "weekend_session_cm_id"},
 	{"aid_grants", "session_cm_id"},
+	{"aid_intake_gap_reviews", "session_cm_id"},
 	{"aid_postings", "attributed_session_cm_id"},
 	{"aid_request_additions", "session_cm_id"},
 	{"aid_requests", "session_cm_id"},

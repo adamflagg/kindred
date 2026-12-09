@@ -23,6 +23,7 @@ var aidIntakeMigrations = []struct {
 	{"pb_migrations/1500000203_aid_session_reference.js", []string{"aid_session_capacity"}},
 	{"pb_migrations/1500000204_aid_payer_shares.js", []string{"aid_payer_shares"}},
 	{"pb_migrations/1500000244_aid_request_additions.js", []string{"aid_request_additions"}},
+	{"pb_migrations/1500000266_aid_intake_gap_reviews.js", []string{"aid_intake_gap_reviews"}},
 }
 
 var aidRuleLine = regexp.MustCompile(`(listRule|viewRule|createRule|updateRule|deleteRule):\s*([^,\n]+)`)
@@ -92,6 +93,12 @@ func TestAidIntakeMigrationsDeclareTheirUniqueKeys(t *testing.T) {
 		"pb_migrations/1500000204_aid_payer_shares.js": {
 			"CREATE UNIQUE INDEX `idx_aid_payer_shares_request_household` ON `aid_payer_shares` " +
 				"(`request`, `household_cm_id`)",
+		},
+		// OD-19 gap rows: one Mark Reviewed per (season, household, camper or 0, session) an enrolled session no
+		// request holds. Undo deletes the row.
+		"pb_migrations/1500000266_aid_intake_gap_reviews.js": {
+			"CREATE UNIQUE INDEX `idx_aid_intake_gap_reviews_gap` ON `aid_intake_gap_reviews` " +
+				"(`year`, `household_cm_id`, `person_cm_id`, `session_cm_id`)",
 		},
 	}
 	for path, indexes := range want {

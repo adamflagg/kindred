@@ -233,6 +233,11 @@ const ACTION_WORDS: Readonly<Record<string, Readonly<Record<string, string>>>> =
     discard: 'Draft discarded',
   },
   aid_session_capacity: { set_capacity: 'Capacity set' },
+  // OD-19 gap rows: Mark Reviewed on an enrolled session no request holds, and its undo.
+  aid_intake_gap_reviews: {
+    review_intake_gap: 'Marked reviewed: no request needed',
+    reopen_intake_gap: 'Mark Reviewed undone',
+  },
 }
 
 /** The generic record writes, past tense like "Placed" and "Corrected" (#18), never "Create". */
@@ -289,6 +294,7 @@ const RECORD_WORDS: Readonly<Record<string, readonly [string, string]>> = {
   aid_reported_history: ['reported figure', 'reported figures'],
   aid_postings: ['posting', 'postings'],
   aid_flag_dispositions: ['flag', 'flags'],
+  aid_intake_gap_reviews: ['enrolled session with no request', 'enrolled sessions with no request'],
 }
 
 export function recordWords(entity: string, n: number): string {
