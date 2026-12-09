@@ -861,10 +861,11 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
         key="intake_became",
         term="Sessions",
         text=(
-            "Sessions: each session the camper or adult is in, marked ✓ enrolled, WL waitlisted or ✕ cancelled, and "
-            'whether it has a request. An amount after "request" was entered at registration: the dashboard made '
-            "that request from it, because the family's aid form doesn't list the session. A waitlisted or "
-            "cancelled session shows only when a request is still open on it."
+            "Sessions: each session the camper or adult is in, marked ✓ enrolled or ✕ cancelled, and whether it has "
+            'a request ("family request" when the family\'s own request is on it). An amount after "request" was '
+            "entered at registration: the dashboard made that request from it, because the family's aid form doesn't "
+            "list the session. A cancelled session shows only while a request is still open on it; a waitlisted one "
+            "doesn't show."
         ),
         spec="§9.1",
         rulings=("D20",),
@@ -884,7 +885,7 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
         term="Needs a look",
         text=(
             "Needs a look: rows with something to do, said in What to do. CampMinder aid with no request behind it, "
-            "a session with no request, a request whose session is unclear, a request still open on a session they "
+            "a session with no request no one has marked reviewed, a request whose session is unclear, a request still open on a session they "
             "left, a request cancelled in CampMinder that still needs a reason, a new request made from the amount "
             "entered at registration or one the family has changed since, or an adult aid form deleted in Google, "
             "unlinked, or sent again after a decision."

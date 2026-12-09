@@ -47,8 +47,27 @@ def test_no_note_uses_the_old_lingo() -> None:
 
 def test_the_sessions_note_says_what_each_mark_and_amount_means() -> None:
     text = BY_KEY["intake_became"].text
-    for words in ("✓ enrolled", "WL waitlisted", "✕ cancelled", "entered at registration", "only when"):
+    # B4 ruling 3 (owner 2026-12-08): a waitlisted session is no longer listed, so "WL waitlisted" left this list.
+    for words in ("✓ enrolled", "✕ cancelled", "entered at registration", "only while"):
         assert words in text
+
+
+def test_the_sessions_note_says_a_waitlisted_session_does_not_show() -> None:
+    """B4 ruling 3 (owner 2026-12-08): the request on a waitlisted session stays and is not flagged, so Sessions no
+    longer lists it; the note must not promise a WL mark. Ruling 6: a weekend the family's request covers reads
+    "family request"."""
+    text = BY_KEY["intake_became"].text
+    assert "WL" not in text
+    assert "A waitlisted or cancelled session shows" not in text
+    assert "a waitlisted one doesn't show" in text
+    assert '"family request"' in text
+
+
+def test_the_needs_a_look_note_says_a_reviewed_session_with_no_request_leaves() -> None:
+    """Owner 2026-12-08 (gap rows): Mark Reviewed applies to a session with no request; it comes back only when the
+    facts change."""
+    look = BY_KEY["intake_needs_a_look"].text
+    assert "a session with no request no one has marked reviewed" in look
 
 
 def test_the_adult_aid_form_reads_in_the_notes() -> None:
