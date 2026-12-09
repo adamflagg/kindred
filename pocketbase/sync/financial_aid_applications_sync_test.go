@@ -93,6 +93,7 @@ func faRun(t *testing.T, app core.App) *FinancialAidApplicationsSync {
 	t.Helper()
 	s := NewFinancialAidApplicationsSync(app)
 	s.Year = faTestYear
+	s.Season = faTestYear + 1 // pins faTestYear as an open season whatever the date (NOD-DB-6)
 	if err := s.Sync(context.Background()); err != nil {
 		t.Fatalf("Sync: %v", err)
 	}

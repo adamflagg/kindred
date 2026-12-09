@@ -32,8 +32,10 @@ import (
 // reach this through RunSyncWithOptions. family_camp_derived and financial_aid_applications also
 // decide it themselves from the year each Sync runs for (closedSeason), because their own
 // Manage > Sync cards and Run Phase transform accept a closed year and run an instance no replay
-// switched. The custom-values jobs need no such check: every other route that runs them refuses a
-// year outside N, N-1. The open seasons still delete.
+// switched. The custom-values jobs need no such check: the only other route that can run them for a
+// closed year is a staff run queued for N-1 that starts after the Oct 15 rollover, and
+// seasonInstance switches its instance the same way. Every other route refuses a year outside
+// N, N-1. The open seasons still delete.
 //
 // Every other sweep runs as normal. The attendees sweep must: a stale enrollment (a person
 // CampMinder merged into another) would otherwise count twice. The other derived jobs' sweeps
@@ -90,31 +92,21 @@ func keepReplayOrphans(overrides map[string]Service, closed bool) {
 	}
 }
 
-// warnKeptCollapse logs, as a warning, a kept sweep whose computed set the guard would refuse.
-// The sweep deletes nothing either way, but a collapsed input (an empty answer load, a lost
-// field-definition map) must not read as an ordinary keep.
-func warnKeptCollapse(guard OrphanSweepGuard, existing int) {
-	if err := guard.Check(existing); err != nil {
-		slog.Warn("Keeping orphans, but this run's computed set looks collapsed",
-			"entity", guard.Entity, "year", guard.Year, "error", err)
-	}
-}
-
 // logReplayKeptOrphans logs a sweep a historical replay kept, with the number of rows it would
 // have deleted. A failed sync's processed set is incomplete, so its count would overstate; that
 // case says it kept the rows without counting them.
 func logReplayKeptOrphans(entityName string, syncSuccessful bool, orphans func() (int, error)) {
 	if !syncSuccessful {
-		slog.Info("Keeping orphans on a historical replay: the sync failed, so they are not counted",
+		slog.Info("Keeping orphans on a historical or closed-season run: the sync failed, so they are not counted",
 			"entity", entityName)
 		return
 	}
 	n, err := orphans()
 	if err != nil {
-		slog.Warn("Keeping orphans on a historical replay: they could not be counted",
+		slog.Warn("Keeping orphans on a historical or closed-season run: they could not be counted",
 			"entity", entityName, "error", err)
 		return
 	}
-	slog.Info("Keeping orphans on a historical replay: deleting none",
+	slog.Info("Keeping orphans on a historical or closed-season run: deleting none",
 		"entity", entityName, "kept", n)
 }

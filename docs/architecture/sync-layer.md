@@ -460,7 +460,7 @@ A historical replay differs from a synced season's run in three more ways:
 
 - **It deletes or retires no session groups, sessions, persons or households** (`sync/replay_orphans.go`),
   the same keep set as the all-seasons re-sync below. Those sweeps scan read-only and log how many
-  rows they kept ("Keeping orphans on a historical replay"). CampMinder's answer for an old season
+  rows they kept ("Keeping orphans on a historical or closed-season run"). CampMinder's answer for an old season
   drifts from what Kindred stored (merges, purges, staff-only people the feed no longer returns),
   and a deleted session takes that season's bunk assignments, bunk plans and lodging rows with it,
   a deleted person its bunk assignments, aid applications, demographics, original bunk requests
@@ -482,7 +482,8 @@ A historical replay differs from a synced season's run in three more ways:
 
 **Before any historical or closed-season run (standing rule):** take a PocketBase backup, run it
 first with `dry_run=true`, and go ahead only if the dry run reads zero would-deletes: every
-`Dry run diff` line shows `would_delete=0`, and no `Deleting orphaned record` line appears.
+`Dry run diff` line shows `would_delete=0`, and no `Deleting orphaned record` line appears. A job
+that cannot dry-run makes the request a 400 naming it; leave it out with `skip=`.
 
 ### Rows CampMinder stops returning: retire, not delete
 

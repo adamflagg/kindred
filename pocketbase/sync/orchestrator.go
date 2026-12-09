@@ -3159,6 +3159,11 @@ func (o *Orchestrator) seasonInstance(job string, year int, debug bool) Service 
 	if svc == nil {
 		return nil
 	}
+	// A staff run queued for N-1 just before the Oct 15 rollover starts after it, when its season
+	// is closed: it keeps orphans as a replay of that season would (replay_orphans.go).
+	if !syncedSeasonsInclude(year) {
+		keepReplayOrphans(map[string]Service{job: svc}, isClosedSeason(year, nowFn()))
+	}
 	if d, ok := svc.(Debuggable); ok && debug {
 		d.SetDebug(true)
 	}

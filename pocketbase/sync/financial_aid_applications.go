@@ -73,6 +73,17 @@ type FinancialAidApplicationsSync struct {
 	// keeps the sweep the same way, on the paths that run an instance no replay
 	// switched (the Manage > Sync card, Run Phase transform). Reset every Sync.
 	closedSeason bool
+	// Season, when a test pins it, stands in for the primary in the closed-season
+	// check (as AidPostingsSync.Season does); 0 resolves it from the clock.
+	Season int
+}
+
+// seasonClosed is isClosedSeason for this run, with Season standing in for the primary when set.
+func (s *FinancialAidApplicationsSync) seasonClosed(year int) bool {
+	if s.Season != 0 {
+		return isClosedSeasonFor(year, s.Season)
+	}
+	return isClosedSeason(year, nowFn())
 }
 
 // keepOrphansForReplay makes a closed-season run keep and count this job's orphans.
@@ -259,7 +270,7 @@ func (s *FinancialAidApplicationsSync) Sync(ctx context.Context) error {
 	if year < 2017 || year > 2050 {
 		return fmt.Errorf("invalid year %d: must be between 2017 and 2050", year)
 	}
-	s.closedSeason = isClosedSeason(year, nowFn())
+	s.closedSeason = s.seasonClosed(year)
 
 	slog.Info("Starting financial aid applications computation",
 		"year", year,
@@ -1143,7 +1154,8 @@ func (s *FinancialAidApplicationsSync) deleteOrphans(
 		Hint:     "check that person_custom_values holds this season's FA- answers (the weekly custom-values sweep)",
 	}
 	if s.keepOrphans || s.closedSeason {
-		warnKeptCollapse(guard, len(existing))
+		// Nothing is deleted, but a collapsed computed set still fails the run (below), so
+		// the intake rebuild never runs on it.
 		logReplayKeptOrphans(serviceNameFinancialAidApplications, s.SyncSuccessful, func() (int, error) {
 			n := 0
 			for personPBID := range existing {
@@ -1153,7 +1165,7 @@ func (s *FinancialAidApplicationsSync) deleteOrphans(
 			}
 			return n, nil
 		})
-		return 0, nil
+		return 0, guard.Check(len(existing))
 	}
 	if err := guard.Check(len(existing)); err != nil {
 		return 0, err

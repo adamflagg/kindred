@@ -180,6 +180,7 @@ func TestFamilyCampClosedSeasonKeepsOrphanedDerivedRows(t *testing.T) {
 			seedFamilyCampOrphans(t, app, year)
 
 			s := NewFamilyCampDerivedSync(app)
+			s.Season = 2027 // pins 2026 as an open season whatever the date (closed seasons keep, NOD-DB-6)
 			s.Year = year
 			if keep {
 				s.keepOrphansForReplay()
@@ -351,6 +352,7 @@ var closedSeasonClock = time.Date(2028, time.November, 1, 10, 0, 0, 0, time.UTC)
 // (handleFamilyCampDerivedSync), and Run Phase transform, which run instances no replay switched --
 // not only RunSyncWithOptions. Serial: withNow and captureSweepLogs swap package globals.
 func TestFamilyCampSyncKeepsAClosedSeasonsOrphansWithoutTheSwitch(t *testing.T) {
+	t.Setenv("CAMPMINDER_SEASON_ID", "") // an override would bypass withNow
 	const year = 2026
 	for _, closed := range []bool{true, false} {
 		t.Run(fmt.Sprintf("closed=%v", closed), func(t *testing.T) {
@@ -400,6 +402,7 @@ func TestFamilyCampSyncKeepsAClosedSeasonsOrphansWithoutTheSwitch(t *testing.T) 
 // whose Manage > Sync card and Run Phase transform also run an unswitched instance.
 // Serial: withNow swaps nowFn.
 func TestFASyncKeepsAClosedSeasonsOrphansWithoutTheSwitch(t *testing.T) {
+	t.Setenv("CAMPMINDER_SEASON_ID", "") // an override would bypass withNow
 	for _, closed := range []bool{true, false} {
 		t.Run(fmt.Sprintf("closed=%v", closed), func(t *testing.T) {
 			if closed {
@@ -413,7 +416,16 @@ func TestFASyncKeepsAClosedSeasonsOrphansWithoutTheSwitch(t *testing.T) {
 			gone := faAddPerson(t, app, 9200072)
 			faAddValue(t, app, stays, interest, "Yes", faSeasonalAt)
 			faAddValue(t, app, gone, interest, "Yes", faSeasonalAt)
-			faRun(t, app)
+			// Not faRun: it pins Season, and this test is about the clock deciding.
+			run := func() *FinancialAidApplicationsSync {
+				s := NewFinancialAidApplicationsSync(app)
+				s.Year = faTestYear
+				if err := s.Sync(context.Background()); err != nil {
+					t.Fatalf("Sync: %v", err)
+				}
+				return s
+			}
+			run()
 
 			rows, err := app.FindRecordsByFilter("person_custom_values", "person = {:p}", "", 0, 0,
 				map[string]any{"p": gone})
@@ -424,7 +436,7 @@ func TestFASyncKeepsAClosedSeasonsOrphansWithoutTheSwitch(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			s := faRun(t, app)
+			s := run()
 			_, findErr := app.FindFirstRecordByFilter("financial_aid_applications", "person = {:p}",
 				map[string]any{"p": gone})
 			if kept := findErr == nil; kept != closed {
@@ -457,8 +469,12 @@ func TestKeptSweepsStillReportACollapse(t *testing.T) {
 	fa := NewFinancialAidApplicationsSync(app)
 	fa.SyncSuccessful = true
 	fa.keepOrphansForReplay()
-	if _, err := fa.deleteOrphans(existing, map[string]bool{}, year); err != nil {
-		t.Fatalf("a kept sweep must not fail the run: %v", err)
+	if _, err := fa.deleteOrphans(existing, map[string]bool{}, year); err == nil ||
+		!strings.Contains(err.Error(), "refusing to sweep") {
+		t.Errorf("a kept sweep over a collapsed computed set must still fail the run, got %v", err)
+	}
+	if n := countRows(t, app, serviceNameFinancialAidApplications, fmt.Sprintf("year = %d", year)); n != 2 {
+		t.Errorf("%d application rows left, want both kept", n)
 	}
 
 	fcApp := newFamilyCampReplayTestApp(t)
@@ -470,20 +486,121 @@ func TestKeptSweepsStillReportACollapse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := fc.deleteOrphanedRegistrations(regs, year); err != nil {
-		t.Fatalf("a kept sweep must not fail the run: %v", err)
+	if _, err := fc.deleteOrphanedRegistrations(regs, year); err == nil ||
+		!strings.Contains(err.Error(), "refusing to sweep") {
+		t.Errorf("a kept sweep over a collapsed computed set must still fail the run, got %v", err)
 	}
+	if n := countCollection(t, fcApp, "family_camp_registrations", year); n != 3 {
+		t.Errorf("%d registration rows left, want all 3 kept", n)
+	}
+	// The count is still logged: the rows were kept, and the operator sees how many.
+	if !strings.Contains(logs.String(), "entity=family_camp_registrations kept=3") {
+		t.Errorf("log lacks the kept count; log:\n%s", logs.String())
+	}
+}
 
-	for _, entity := range []string{serviceNameFinancialAidApplications, "family_camp_registrations"} {
-		found := false
-		for _, line := range strings.Split(logs.String(), "\n") {
-			if strings.Contains(line, "level=WARN") && strings.Contains(line, "refusing to sweep") &&
-				strings.Contains(line, entity) {
-				found = true
-			}
+// TestFamilyCampKeptDryRunStillFlagsACollapse: the dry run before a closed-season run must show a
+// collapsed computed set, because the real run fails on it.
+func TestFamilyCampKeptDryRunStillFlagsACollapse(t *testing.T) {
+	t.Parallel()
+	const year = 2019
+	app := newFamilyCampReplayTestApp(t)
+	seedRow(t, app, "camp_sessions", map[string]any{
+		"cm_id": 9001, "name": "Family Camp 1", "session_type": sessionTypeFamily,
+		"year": year, "start_date": "2019-06-05 07:00:00.000Z", "end_date": "2019-06-07 07:00:00.000Z",
+	})
+	seedDerivedRows(t, app, "family_camp_registrations", year, 40)
+	s := NewFamilyCampDerivedSync(app)
+	s.Year, s.DryRun, s.Season = year, true, 2027
+	if err := s.Sync(context.Background()); err != nil {
+		t.Fatalf("dry run: %v", err)
+	}
+	want := DryRunDiff{Kept: 40, GuardWouldRefuse: true}
+	if got := s.DryRunDiff["family_camp_registrations"]; got != want {
+		t.Errorf("registrations diff = %+v, want %+v", got, want)
+	}
+}
+
+// TestDerivedSeasonPinsTheClosedSeasonCheck: Season, when set, stands in for the primary in the
+// closed-season check (as AidPostingsSync.Season does), so a test of year 2026 does not change
+// meaning when the clock passes the 2027 rollover.
+func TestDerivedSeasonPinsTheClosedSeasonCheck(t *testing.T) {
+	t.Parallel()
+	const year = 2026
+	for _, tc := range []struct {
+		primary int
+		closed  bool
+	}{{2027, false}, {2029, true}} {
+		app := newFamilyCampReplayTestApp(t)
+		seedDryRunFixture(t, app, year)
+		fc := NewFamilyCampDerivedSync(app)
+		fc.Year, fc.Season = year, tc.primary
+		if err := fc.Sync(context.Background()); err != nil {
+			t.Fatalf("primary %d: Sync: %v", tc.primary, err)
 		}
-		if !found {
-			t.Errorf("no warning for %s's collapsed computed set; log:\n%s", entity, logs.String())
+		rows, err := app.FindRecordsByFilter("family_camp_adults",
+			"year = 2026 && household = 'hhc000000000003'", "", 0, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if kept := len(rows) == 1; kept != tc.closed {
+			t.Errorf("primary %d: family_camp_adults orphan kept = %v, want %v", tc.primary, kept, tc.closed)
+		}
+
+		faApp := newFAApplicationsTestApp(t)
+		interest := faAddDef(t, faApp, 1, "CA-FinancialAssistanceInterest", true)
+		stays := faAddPerson(t, faApp, 9200081)
+		faAddValue(t, faApp, stays, interest, "Yes", faSeasonalAt)
+		saveRecord(t, faApp, serviceNameFinancialAidApplications,
+			map[string]any{"person": "gone", "person_id": 9200082, "year": faTestYear})
+		fa := NewFinancialAidApplicationsSync(faApp)
+		fa.Year, fa.Season = faTestYear, tc.primary
+		if err := fa.Sync(context.Background()); err != nil {
+			t.Fatalf("primary %d: FA Sync: %v", tc.primary, err)
+		}
+		_, findErr := faApp.FindFirstRecordByFilter(serviceNameFinancialAidApplications, "person = 'gone'")
+		if kept := findErr == nil; kept != tc.closed {
+			t.Errorf("primary %d: application orphan kept = %v, want %v", tc.primary, kept, tc.closed)
+		}
+	}
+}
+
+// TestSeasonInstanceKeepsASeasonThatClosedWhileQueued: a staff run queued for N-1 just before the
+// Oct 15 rollover runs after it, when that season is closed, through seasonInstance. Its instance
+// keeps as a replay's would. A synced season's instance still sweeps.
+// Serial: withNow swaps nowFn.
+func TestSeasonInstanceKeepsASeasonThatClosedWhileQueued(t *testing.T) {
+	t.Setenv("CAMPMINDER_SEASON_ID", "")
+	withNow(t, afterRollover) // primary 2027: 2026 synced, 2025 closed
+	client := newTestCampMinderClient(t, 2027)
+	jobs := []string{serviceNamePersonCustomValues, "persons", "attendees"}
+	o, rec := newRecordingOrchestrator(t, nil, client, jobs...)
+	o.yearServicesFn = func(year int, _ bool) map[string]Service {
+		out := map[string]Service{}
+		for _, id := range jobs {
+			out[id] = &replayKeeperRecorder{clientRecorder: clientRecorder{
+				id: id, client: o.BaseClient().CloneWithYear(year), rec: rec,
+			}}
+		}
+		return out
+	}
+	for _, tc := range []struct {
+		job  string
+		year int
+		keep bool
+	}{
+		{serviceNamePersonCustomValues, 2025, true},
+		{"persons", 2025, true},
+		{"attendees", 2025, false},
+		{serviceNamePersonCustomValues, 2026, false},
+		{"persons", 2026, false},
+	} {
+		svc, ok := o.seasonInstance(tc.job, tc.year, false).(*replayKeeperRecorder)
+		if !ok {
+			t.Fatalf("%s %d: no recorder instance", tc.job, tc.year)
+		}
+		if svc.keep != tc.keep {
+			t.Errorf("%s %d: keeps orphans = %v, want %v", tc.job, tc.year, svc.keep, tc.keep)
 		}
 	}
 }
