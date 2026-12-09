@@ -70,6 +70,7 @@ async def test_check_bunking_reads_last_years_bunks_of_its_assigned_campers() ->
         await validate_bunking(ValidateBunkingRequest(session_cm_id=SESSION, year=YEAR), user=MagicMock())
 
     history.assert_awaited_once()
+    assert history.await_args is not None
     client, person_cm_ids, prior_year = history.await_args.args
     assert client is pb
     assert set(person_cm_ids) == {1000001, 1000002}
@@ -102,6 +103,7 @@ async def test_the_score_reads_the_person_rows_of_its_assigned_campers() -> None
         await evaluate_score(session_id=SESSION, year=YEAR, scenario_id=None, user=MagicMock())
 
     persons.assert_awaited_once()
+    assert persons.await_args is not None
     client, year, person_cm_ids = persons.await_args.args
     assert client is pb
     assert year == YEAR
