@@ -57,7 +57,9 @@ func TestACompletedRunTellsTheAPIWhichJobFinished(t *testing.T) {
 	o := NewOrchestrator(nil)
 	rec := &recordedNotifications{}
 	o.runCompletedNotifier = rec.notify
-	o.RegisterService("attendees", &MockService{name: "attendees"})
+	// A run that wrote: since kindred#3197 a successful attendees run that wrote nothing skips
+	// the call (noop_notify_test.go).
+	o.RegisterService("attendees", &MockService{name: "attendees", stats: Stats{Updated: 1}})
 
 	if err := o.runSyncAndWait(context.Background(), "attendees", newBatch(triggerManual)); err != nil {
 		t.Fatalf("runSyncAndWait: %v", err)

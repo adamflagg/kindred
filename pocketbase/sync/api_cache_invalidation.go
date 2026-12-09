@@ -3,6 +3,7 @@ package sync
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/camp/kindred/pocketbase/fastapi"
@@ -22,7 +23,8 @@ const defaultRunCompletedNotifyTimeout = fastapi.InvalidateTimeout + time.Second
 //
 // Before kindred#2803, only a browser tab that watched a sync finish made that call, so the
 // hourly and nightly scheduled syncs -- which nobody watches -- left all three stale until
-// their TTLs. The browser still makes it too; a second clear is harmless.
+// their TTLs. The browser still makes it too; a second clear is harmless. A successful run of an
+// audited hourly job that wrote nothing is not reported at all (skipsNotifyAsNoOp).
 //
 // SYNCHRONOUS ON PURPOSE. It used to fire and forget, and the orchestrator published the run
 // first -- so a browser that refetches the moment end_time appears could beat the invalidate,
@@ -51,6 +53,34 @@ func InvalidateAPICaches(syncType string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), defaultRunCompletedNotifyTimeout)
 	defer cancel()
 	return fastapi.InvalidateCaches(ctx, fastapi.BaseURL(), syncType)
+}
+
+// noOpSkipNotifyJobs are the jobs whose successful no-op runs leave FastAPI's caches alone
+// (kindred#3197, fix 2). Each clear starts a background re-warm, and these five run every hour
+// for two seasons, mostly finding nothing new; skipping the clear on a quiet hour saves about
+// eight re-warms an hour.
+//
+// The skip is only safe for a job whose EVERY write is counted in Stats.Created, Updated,
+// Deleted or Errors, on the service or one of its SubStats, because IsNoOp reads nothing else.
+// For these five that census was done write by write (2026-12-08): the camp_sessions,
+// attendees, persons and bunk_assignments upserts and sweeps; attendee_status_history, which
+// only rides with a counted attendee update; persons' households, household relation re-points,
+// households.aid_adults and attendees.person back-fill, counted through SubStats; and the
+// aid_form_responses mirror plus its aid_google_forms season stamp, the stamp through SubStats
+// so it never fires the intake rebuild. No hook, trigger or cascade writes behind them.
+//
+// ADDING A JOB HERE NEEDS ITS OWN WRITE AUDIT. Two jobs outside the list are known to write
+// something IsNoOp cannot see: aid_postings and financial_transactions date the Camperships
+// ledger through their sync_runs rows, and the Jotform pull stamps jotform_forms uncounted.
+var noOpSkipNotifyJobs = []string{"sessions", "attendees", "persons", "bunk_assignments", "aid_google_form_responses"}
+
+// skipsNotifyAsNoOp reports whether a finished run may skip telling FastAPI: a successful run of
+// one of noOpSkipNotifyJobs that wrote nothing. A failed or panicked run always tells, since it
+// may have written before it stopped, and so does a run of any other job.
+func skipsNotifyAsNoOp(completed *Status) bool {
+	return completed.Status == statusSuccess &&
+		slices.Contains(noOpSkipNotifyJobs, completed.Type) &&
+		completed.Summary.IsNoOp()
 }
 
 // notifyRunCompleted calls runCompletedNotifier and waits for it to return, or for the

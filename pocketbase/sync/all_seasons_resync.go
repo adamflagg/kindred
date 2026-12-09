@@ -49,6 +49,8 @@ import (
 // sync run does (notifyRunCompleted). That clear is scoped by job, not by season, so each of the
 // pass's jobs clears the metrics, lodging, Camperships and social-graph caches of the live seasons
 // too, and the coalesced background warms follow: four jobs a season, up to 36 clears a Saturday.
+// A sessions, attendees or persons run that wrote nothing skips its clear (skipsNotifyAsNoOp,
+// kindred#3197), which on a closed season is most of them.
 
 // allSeasonsResyncSchedule is Saturday 05:00. The nightly starts 03:00 and runs about an hour
 // for two seasons; Sunday holds the weekly globals (02:00) and the long custom-values pass

@@ -90,8 +90,20 @@ func (s *PersonsSync) runAidAdults(ctx context.Context, year int, batch *personB
 		slog.Info("Aid adults skipped: not the configured season", "year", year)
 		return
 	}
-	if _, err := s.syncAidAdults(year, batch.relatives, batch.personHouseholdMap,
-		func(ids []int) ([]map[string]any, error) { return s.Client.GetPersons(ctx, ids) }); err != nil {
+	s.recordAidAdults(year, batch,
+		func(ids []int) ([]map[string]any, error) { return s.Client.GetPersons(ctx, ids) })
+}
+
+// recordAidAdults runs the aid step and counts it: the households it rewrote or cleared as
+// SubStats["aid_adults"] (kindred#3197; they are households rows, not persons), and a failure as
+// an error. The count is kept on a failure too, since syncAidAdults returns what it wrote before
+// the save that failed.
+func (s *PersonsSync) recordAidAdults(
+	year int, batch *personBatchResult, fetch func([]int) ([]map[string]any, error),
+) {
+	stats, err := s.syncAidAdults(year, batch.relatives, batch.personHouseholdMap, fetch)
+	s.aidAdultsStats = Stats{Updated: stats.Updated}
+	if err != nil {
 		slog.Error("Failed to sync aid adults", "year", year, "error", err)
 		s.Stats.Errors++
 	}
@@ -234,8 +246,8 @@ func (s *PersonsSync) writeAidAdults(year int, placed map[int][]aidAdult) (int, 
 		if aidAdultsStored(record, want) {
 			continue
 		}
-		updated++
 		if s.DryRun {
+			updated++
 			continue
 		}
 		if len(want) == 0 {
@@ -244,8 +256,10 @@ func (s *PersonsSync) writeAidAdults(year int, placed map[int][]aidAdult) (int, 
 			record.Set(aidAdultsField, want)
 		}
 		if err := s.App.Save(record); err != nil {
+			// Counted after the save, so a failure returns only the households really written.
 			return updated, fmt.Errorf("aid adults: saving household %d: %w", cmID, err)
 		}
+		updated++
 	}
 	return updated, nil
 }

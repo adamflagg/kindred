@@ -783,9 +783,28 @@ type Stats struct {
 }
 
 // IsNoOp returns true if the sync made no changes to the database.
-// A sync is a no-op when Created, Updated, Deleted, and Errors are all zero.
-// Skipped records don't affect the data, so they're not considered changes.
+// A sync is a no-op when Created, Updated, Deleted, and Errors are all zero, on the service and
+// on every sub-entity it reports. Skipped records don't affect the data, so they're not
+// considered changes.
+//
+// The sub-entities count (kindred#3197): persons reports its household writes only through
+// SubStats, so a run that changed a household and no person read as a no-op. One level deep,
+// as totalInfrastructureErrors: SubStats is never nested further.
 func (s *Stats) IsNoOp() bool {
+	if !s.ownCountsAreZero() {
+		return false
+	}
+	for i := range s.SubStats {
+		sub := s.SubStats[i]
+		if !sub.ownCountsAreZero() {
+			return false
+		}
+	}
+	return true
+}
+
+// ownCountsAreZero is IsNoOp for this level alone, ignoring SubStats.
+func (s *Stats) ownCountsAreZero() bool {
 	return s.Created == 0 && s.Updated == 0 && s.Deleted == 0 && s.Errors == 0
 }
 
@@ -1118,7 +1137,9 @@ func (o *Orchestrator) isFinishingLocked(syncType string) bool {
 // reading `running` until the process restarts.
 //
 // The notification covers a FAILED run too, as the browser's sync-completion toast always
-// has: a run that failed part-way may still have written.
+// has: a run that failed part-way may still have written. The one run it skips is a
+// successful run of an audited hourly job that wrote nothing (skipsNotifyAsNoOp,
+// kindred#3197); that run is still recorded in step 1 and published in step 3.
 func (o *Orchestrator) finishCompletedRun(completed *Status) {
 	defer func() {
 		o.mu.Lock()
@@ -1128,6 +1149,10 @@ func (o *Orchestrator) finishCompletedRun(completed *Status) {
 
 	snapshot := snapshotStatus(completed)
 	o.recordSyncRun(&snapshot)
+	if skipsNotifyAsNoOp(&snapshot) {
+		slog.Debug("Sync wrote nothing; FastAPI's caches left as they are", "syncType", snapshot.Type)
+		return
+	}
 	o.notifyRunCompleted(snapshot.Type)
 }
 
@@ -1773,6 +1798,9 @@ func (o *Orchestrator) startSingleSync(
 				panicStatus.Status = statusFailed
 				panicStatus.Error = fmt.Sprintf("panic: %v", r)
 				panicStatus.EndTime = &endTime
+				// The Summary is still the empty Stats the run started with, which would read as a
+				// no-op though the service may have saved rows before it panicked (kindred#3197).
+				panicStatus.Summary.Errors = 1
 
 				o.storeCompletedRun(&panicStatus)
 			}
@@ -1901,6 +1929,8 @@ func (o *Orchestrator) RunSingleSyncWithService(
 				panicStatus.Status = statusFailed
 				panicStatus.Error = fmt.Sprintf("panic: %v", r)
 				panicStatus.EndTime = &endTime
+				// As in runSingleSyncInternal: an empty Summary would read as a no-op.
+				panicStatus.Summary.Errors = 1
 
 				o.storeCompletedRun(&panicStatus)
 			}

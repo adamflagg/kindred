@@ -428,6 +428,20 @@ social-graph caches as well as metrics, and bunk_assignments clears metrics and 
 #3280 the background warms those clears start settle until 30 s after the last one, which keeps the hour's
 cost to about one warm; without it each clear restarts the warm, about 3.6× the cost (#3199 bench).
 
+**A run that wrote nothing skips its clear** (#3197). The skip covers only the five hourly jobs
+(sessions, attendees, persons, bunk_assignments, aid_google_form_responses, named once in
+`noOpSkipNotifyJobs`, `sync/api_cache_invalidation.go`), under any trigger, and only a run that
+succeeded with `Stats.IsNoOp()`. A failed or panicked run, any run that wrote, and every other job
+still clear. It rests on a write census of those five jobs: every write they make is counted in
+`Created`, `Updated`, `Deleted` or `Errors`, on the service or one of its `SubStats`, and `IsNoOp` reads
+both. Persons reports its households, the household relations it re-points, the attendees.person
+back-fill and `households.aid_adults` as `SubStats`; the adult aid form pull reports its
+`aid_google_forms` stamp there too, so it never fires the intake rebuild yet always clears. The run is
+still recorded in `sync_runs` and published as before. **Adding a job to the list needs its own write
+audit**: `aid_postings` and `financial_transactions` date the Camperships ledger through their
+`sync_runs` rows, and the Jotform pull stamps `jotform_forms` uncounted, so neither is a no-op when
+`IsNoOp` says so.
+
 **Seasons older than N−1** get one more cron: **Saturday 05:00 (`0 5 * * 6`), the all-seasons re-sync**
 (`sync/all_seasons_resync.go`). For each season from N−2 back to 2017, newest first, it re-runs
 `session_groups → sessions → attendees → persons` (persons writes households) through `runSeasonPass`,
@@ -447,7 +461,8 @@ the scheduler starts when the pass ends. So a staff run can no longer land betwe
 a job id, and a season no longer finishes half-refreshed (PM-7 = A). Its runs
 are filed as `historical`, under their own year. Each job it finishes clears FastAPI's caches as any sync
 does, scoped by job rather than season, so the live seasons' metrics, lodging and Camperships caches are
-cleared and re-warmed once per job, four a season and up to 36 each Saturday.
+cleared and re-warmed once per job that wrote, at most four a season and 36 each Saturday (a run that
+wrote nothing skips its clear, above).
 
 `financial_transactions` and `aid_postings` run once, from the primary pass, over their own
 N−1..N+1 window. A staff-triggered run (`?year=`) runs the season being viewed when it is N or
