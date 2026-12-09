@@ -454,7 +454,9 @@ def test_a_filed_open_family_camp_registration_still_makes_a_summer_ask_ambiguou
         requests=[request(EMMA, SESSION_2)],
     )
     assert result.additions == ()
-    assert (NOAH, TASTE_1) in facts(result.ambiguous)
+    # Both open registrations: Noah's Taste of Camp 1, and Family Camp 3's family request (person 0).
+    assert facts(result.ambiguous) == [(0, FC3), (NOAH, TASTE_1)]
+    assert result.unattributed == ()
 
 
 def test_a_family_camp_session_the_familys_own_request_holds_does_not_count() -> None:

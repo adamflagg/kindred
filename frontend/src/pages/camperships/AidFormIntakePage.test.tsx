@@ -20,6 +20,7 @@ import {
   intakeRow,
   S1,
   became,
+  TLI,
   TWR,
 } from '../../components/camperships/intake/intakeFixtures'
 import {
@@ -823,6 +824,32 @@ describe('Mark Reviewed on a session with no request', () => {
     expect(add('Riley Sam').className).toBe(CS_ROW_BTN_MAIN)
   })
 
+  it("Mark Reviewed stamps only the gaps that need a look, never one no form of the camper's own covers (owner 12-09)", async () => {
+    forms = formsRead([
+      ...ROWS_2027.filter((r) => r.key !== EMMA.key),
+      {
+        ...EMMA,
+        gap_sessions: [
+          {
+            session_cm_id: TLI,
+            program_key: 'bmitzvah',
+            campminder_amount: null,
+            needs_look: false,
+          },
+          ...(EMMA.gap_sessions ?? []),
+        ],
+      },
+      REVIEWED,
+    ])
+    renderAt()
+    await screen.findByText('Emma Johnson')
+    await userEvent.click(
+      within(rowOf('Emma Johnson')).getByRole('button', { name: 'Mark Reviewed' })
+    )
+    await waitFor(() => expect(posts()[0]![0]).toBe('/api/financial-aid/intake/2027/gaps/review'))
+    expect(JSON.parse(posts()[0]![1]!.body as string)).toMatchObject({ session_cm_ids: [TWR] })
+  })
+
   it('no Mark Reviewed where CampMinder aid sits on the gap: that money still needs its request', async () => {
     renderAt()
     await screen.findByText('Riley Sam')
@@ -1082,6 +1109,28 @@ describe("the adult aid form's responses (adult aid form mock v2, steps 4–20)"
     expect(detail).toHaveTextContent('Adult aid form filed Nov 4')
     expect(detail).toHaveTextContent('⚠ response deleted in Google')
     expect(detail).not.toHaveTextContent('No aid form and no registration ask')
+  })
+
+  it("opened, a camper on a sibling's form reads the household's filing, never that they filed (owner 12-09)", async () => {
+    forms = formsRead([
+      ...ROWS_2027.filter((r) => r.key !== EMMA.key),
+      {
+        ...EMMA,
+        answers: [],
+        filed: true,
+        registration_only: true,
+        registration_only_programs: ['summer'],
+        why_not: 'registration_only',
+      },
+    ])
+    renderAt('/aid/requests/intake?year=2027&show=all')
+    const row = rowOf(await screen.findByText('Emma Johnson').then((n) => n.textContent ?? ''))
+    await userEvent.click(within(row).getAllByRole('cell')[2]!)
+    const detail = row.nextElementSibling as HTMLElement
+    expect(detail).toHaveTextContent(
+      "Household's aid form filed · this camper has none of their own"
+    )
+    expect(detail).not.toHaveTextContent('names no program for this camper')
   })
 
   it('a response staff ignored or linked to someone else reads "response no longer linked"', async () => {

@@ -423,9 +423,10 @@ export function todoParts(
       ? (row.campminder_aid ?? []).filter((a) => !a.on_request).map((a) => a.session_cm_id)
       : []
   )
-  // A gap someone marked reviewed (owner 2026-12-08) is not said again until its facts change.
+  // A gap someone marked reviewed (owner 2026-12-08) is not said again until its facts change, and one no form of the
+  // row's own covers needs no look (per camper, owner 2026-12-09).
   const gaps = (row.gap_sessions ?? [])
-    .filter((g) => g.reviewed !== true)
+    .filter((g) => g.reviewed !== true && g.needs_look !== false)
     .map((g) => g.session_cm_id)
     .filter((sid) => !aidOn.has(sid))
   if (reasons.has('enrolled_no_request') && gaps.length > 0) {

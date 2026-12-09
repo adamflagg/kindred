@@ -469,6 +469,21 @@ describe('What to do: every other reason in plain words', () => {
     )
   })
 
+  it("names only the gaps that need a look: one no form of the camper's own covers is left out (owner 12-09)", () => {
+    const row = look({
+      enrolled_session_cm_ids: [S3, S4],
+      gap_sessions: [
+        { session_cm_id: S3, program_key: 'bmitzvah', campminder_amount: null, needs_look: false },
+        { session_cm_id: S4, program_key: 'summer', campminder_amount: null },
+      ],
+      why_not: 'enrolled_no_request',
+      look_reasons: ['enrolled_no_request'],
+    })
+    expect(todoText(row, names, programs)).toBe(
+      "Riley is in S4, but the aid form doesn't list it. Add a request if the family wants aid for it."
+    )
+  })
+
   it('a session someone marked reviewed (owner 2026-12-08, gap rows) leaves the sentence and reads "reviewed"', () => {
     const row = look({
       enrolled_session_cm_ids: [S3, S4],

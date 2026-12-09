@@ -261,7 +261,9 @@ export function whyWords(
   programs: Readonly<Record<string, string>> = {}
 ): { short: string; long: string } | null {
   const reg = row.registration_ask ?? null
-  const gap = row.gap_sessions ?? []
+  // Only the gaps that need a look explain the why: per camper (owner 2026-12-09), one no form of the row's own
+  // covers is only Add a Request…'s.
+  const gap = (row.gap_sessions ?? []).filter((g) => g.needs_look !== false)
   const asked = reg
     ? `They asked ${formatMoney(reg.amount)} for financial assistance when registering${regDate(reg)}`
     : 'They asked for financial assistance when registering'
@@ -320,7 +322,9 @@ export function whyWords(
           }
         : {
             short: `None for ${tiny}: the form doesn't name it`,
-            long: `No request for ${full}. The camper is enrolled, but the household's aid form names no program for it.`,
+            // Per camper (owner 2026-12-09): from 2027 only a kind of program the camper's OWN form covers has a gap
+            // that needs a look, so the form is theirs. A row with no answers of its own reads the household's (2026).
+            long: `No request for ${full}. The camper is enrolled, but ${(row.answers ?? []).length > 0 ? 'their' : "the household's"} aid form names no program for it.`,
           }
     }
     // The registration-ask rule (2027 on) makes a request from an ask typed at one registration; these say why not.

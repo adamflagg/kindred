@@ -202,6 +202,10 @@ class GapSessionOut(BaseModel):
     reviewed: bool = False
     reviewed_by: str = ""
     reviewed_at: str | None = None
+    # From 2027, per camper (owner 2026-12-09): False on a gap in a bucket no aid form of the row's own covers. It needs
+    # no look (its registration amount is only a signal), so What to do, the amber chip and Mark Reviewed leave it be;
+    # Add a Request… still offers it. Left out of the JSON when True, so a 2026 gap serializes exactly as before.
+    needs_look: bool = Field(default=True, exclude_if=lambda v: v)
 
 
 # A session's CampMinder registration status, in words, for one a request still stands on that its camper (or a household
@@ -243,8 +247,8 @@ class FormIntakeRowOut(BaseModel):
     camper_name: str = ""
     filed: bool  # the household filed the aid form (a program answer or income)
     # A registration ask on this row and no aid form for its bucket: the household filed none, or (from 2027,
-    # IN-BUCKETS) the household filed none for a bucket the ask is for, and (PR 2) the person has no matched adult aid
-    # form response for it.
+    # IN-BUCKETS) no form of the person's own files a bucket the ask is for (summer and B*Mitzvah the camper's own row,
+    # Family Camp the household's, owner 2026-12-09), and (PR 2) the person has no matched adult aid form response for it.
     registration_only: bool
     # From 2027 (IN-BUCKETS): the buckets (program keys) the row's ask is registration-ask-only for, so a household
     # that filed for another bucket reads "no aid form for <program>". Left out of the JSON when empty, so a 2026 row

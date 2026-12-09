@@ -123,11 +123,12 @@ export function chipFix(
     case 'none': {
       const add = fixes.find((f) => f.kind === 'add')
       const gap = (row.gap_sessions ?? []).find((g) => g.session_cm_id === sid)
-      // A gap someone marked reviewed (owner 2026-12-08) needs nothing done: a plain chip, still Add a Request….
+      // A gap someone marked reviewed (owner 2026-12-08), or one no form of the row's own covers (per camper, owner
+      // 2026-12-09: it needs no look), needs nothing done: a plain chip, still Add a Request….
       return add !== undefined && gap !== undefined
         ? {
             fix: { ...add, sessionCmId: sid, tag: undefined },
-            tint: gap.reviewed === true ? null : 'amber',
+            tint: gap.reviewed === true || gap.needs_look === false ? null : 'amber',
           }
         : null
     }

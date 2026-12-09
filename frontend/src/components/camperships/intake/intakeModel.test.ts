@@ -146,6 +146,33 @@ describe('cells', () => {
     ).toContain('They asked for financial assistance when registering, but')
   })
 
+  it("blames the camper's own form for an enrolment it doesn't name, never the household's (owner 12-09)", () => {
+    // Per-camper filing: an enrolment needs a look only in a kind of program the camper's OWN form covers, so the form
+    // that names no session for it is theirs. A row with no answers of its own (2026's household reading) keeps the
+    // household's words.
+    const own = whyWords({ ...EMMA, registration_ask: null }, names)
+    expect(own?.short).toBe("None for TWR: the form doesn't name it")
+    expect(own?.long).toBe(
+      'No request for Teen Winter Retreat. The camper is enrolled, but their aid form names no program for it.'
+    )
+    const household = whyWords({ ...EMMA, registration_ask: null, answers: [] }, names)
+    expect(household?.long).toBe(
+      "No request for Teen Winter Retreat. The camper is enrolled, but the household's aid form names no program for it."
+    )
+  })
+
+  it('names only the gaps that need a look in the why (owner 12-09)', () => {
+    const row = {
+      ...EMMA,
+      registration_ask: null,
+      gap_sessions: [
+        { session_cm_id: TLI, program_key: 'bmitzvah', campminder_amount: null, needs_look: false },
+        ...(EMMA.gap_sessions ?? []),
+      ],
+    }
+    expect(whyWords(row, names)?.short).toBe("None for TWR: the form doesn't name it")
+  })
+
   it('totals the amber CampMinder aid: on no request only', () => {
     expect(amberAid(RILEY)).toBe(2258)
     expect(amberAid(LIAM)).toBe(0)

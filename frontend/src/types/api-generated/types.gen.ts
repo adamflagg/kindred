@@ -6738,6 +6738,10 @@ export type GapSessionOut = {
    * Reviewed At
    */
   reviewed_at?: string | null
+  /**
+   * Needs Look
+   */
+  needs_look?: boolean
 }
 
 /**

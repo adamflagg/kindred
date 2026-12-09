@@ -213,6 +213,25 @@ describe('chipFix: what a session chip opens, and its tint', () => {
     expect(chips(MATEO)).toEqual([['ok', 'check', 'r3', TWR]])
   })
 
+  it("a gap no form of the camper's own covers needs no look: a plain chip, still Add a Request… (owner 12-09)", () => {
+    const row = {
+      ...NOAH,
+      gap_sessions: [
+        { session_cm_id: TASTE_1, program_key: 'summer', campminder_amount: null },
+        {
+          session_cm_id: FC3,
+          program_key: 'family_camp',
+          campminder_amount: null,
+          needs_look: false,
+        },
+      ],
+    }
+    expect(chips(row)).toEqual([
+      ['amber', 'add', '', TASTE_1],
+      [null, 'add', '', FC3],
+    ])
+  })
+
   it('a session with no request opens Add a Request… for that session, in amber', () => {
     expect(chips(OLIVIA)).toEqual([
       [null, 'view', 'r12', S2],

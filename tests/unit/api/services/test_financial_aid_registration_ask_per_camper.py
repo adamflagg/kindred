@@ -24,6 +24,7 @@ import pytest
 
 from api.schemas.financial_aid_form_intake import FormIntakeRowOut
 from api.services.financial_aid_form_intake import FormIntakeService
+from api.services.financial_aid_intake_gap_reviews import IntakeGapReviewService
 from api.services.financial_aid_intake_types import ADDITION_SOURCE_REGISTRATION_ASK, AdditionRecord, FaRow
 from api.services.financial_aid_registration_ask import (
     REGISTRATION_ASK_ACTOR,
@@ -100,13 +101,13 @@ def nothing(result: RegistrationAskResult) -> bool:
 @pytest.mark.parametrize(
     "session",
     [
-        pytest.param(QUEST, id="mateo-quest"),
-        pytest.param(TWR, id="mia-twr"),
-        pytest.param(TASTE_1, id="noah-taste-1"),
+        pytest.param(QUEST, id="quest"),
+        pytest.param(TWR, id="twr"),
+        pytest.param(TASTE_1, id="taste-1"),
     ],
 )
 def test_a_siblings_summer_form_makes_no_request_from_a_campers_own_amount(session: int) -> None:
-    """Mateo's and Mia's preview cases: their own registration amount plus a SIBLING's summer form made a request. Now
+    """Two preview cases: a camper's own registration amount plus a SIBLING's summer form made a request. Now
     the camper has no summer form of their own, so the amount is only a signal: no request, and nothing to explain."""
     result = run(
         [summer(EMMA, JOHNSON, "Session 2")],
@@ -139,7 +140,7 @@ def test_a_siblings_bmitzvah_form_makes_no_bmitzvah_request() -> None:
 
 
 def test_the_campers_own_summer_row_files_summer_for_them() -> None:
-    """The same shape as Mateo's, with Noah's own row answering the summer question: his amount makes the request."""
+    """The same shape as the preview's Quest case, with Noah's own row answering the summer question: his amount makes the request."""
     result = run(
         [summer(EMMA, JOHNSON, "Session 2"), summer(NOAH, JOHNSON, "Session 2")],
         [dated(EMMA, SESSION_2, OTHER_DAY), dated(NOAH, SESSION_2, OTHER_DAY), dated(NOAH, QUEST)],
@@ -199,9 +200,9 @@ def test_an_unfiled_registration_the_same_day_still_leaves_the_ask_unclear() -> 
 
 
 @pytest.mark.asyncio
-async def test_avas_own_summer_form_still_makes_the_request_from_registration_on_another_summer_session() -> None:
-    """Ava's case: her own form names Session 2, and the amount she entered at Taste of Camp 1's registration makes
-    that session's request "from registration"."""
+async def test_a_campers_own_summer_form_still_makes_the_request_from_registration_on_another_summer_session() -> None:
+    """A preview case: the camper's own form names Session 2, and the amount entered at Taste of Camp 1's registration
+    makes that session's request "from registration"."""
     store = make_store()
     store.fa_rows = [summer(EMMA, JOHNSON, "Session 2")]
     register(store, EMMA, JOHNSON, SESSION_2, day="2026-10-01")
@@ -212,7 +213,7 @@ async def test_avas_own_summer_form_still_makes_the_request_from_registration_on
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("session", [pytest.param(QUEST, id="mateo"), pytest.param(TWR, id="mia")])
+@pytest.mark.parametrize("session", [pytest.param(QUEST, id="quest"), pytest.param(TWR, id="twr")])
 async def test_intake_makes_no_request_from_a_campers_amount_beside_a_siblings_form(session: int) -> None:
     store = make_store()
     store.fa_rows = [summer(EMMA, JOHNSON, "Session 2"), camper_asker(NOAH, 900.0)]
@@ -316,3 +317,93 @@ async def test_a_camper_whose_own_form_covers_every_bucket_they_are_in_has_nothi
     emma = (await rows_of(store))[EMMA]
     assert emma.not_on_form_programs == []
     assert "not_on_form_programs" not in emma.model_dump(mode="json")
+
+
+# == Review (xhigh, per-camper diff) =======================================================================================
+
+LIAM = 1000051  # Liam Garcia: a camper CampMinder links to no household
+
+
+@pytest.mark.asyncio
+async def test_a_camper_with_no_household_still_needs_a_look_for_their_own_forms_session() -> None:
+    """The no-household row is staff's cue to fix the household in CampMinder (why no_household). Filings are keyed by
+    household, so per-camper filing must not quietly drop its gap from Needs a look, as 2026 never did."""
+    store = make_store()
+    store.fa_rows = [fa_row(LIAM, 0, summer="Session 2", summer_ask=3000.0, total_gross_income=85000.0)]
+    register(store, LIAM, 0, SESSION_2, day=OTHER_DAY)
+    await build(store)
+    liam = next(r for r in (await FormIntakeService(store).forms(YEAR)).rows if r.person_cm_id == LIAM)
+    assert (liam.why_not, liam.needs_look) == ("no_household", True)
+    assert liam.look_reasons == ["enrolled_no_request"]
+
+
+@pytest.mark.asyncio
+async def test_only_a_gap_in_a_bucket_the_campers_own_form_covers_is_marked_as_needing_a_look() -> None:
+    """Noah's own row answers summer (Session 2); Emma's answers B*Mitzvah. His Taste of Camp 1 needs a look, his
+    B*Mitzvah does not (no form of his own covers it): What to do, the amber chip and Mark Reviewed read the flag."""
+    store = make_store()
+    store.fa_rows = [summer(NOAH, JOHNSON, "Session 2"), bmitzvah_form(EMMA)]
+    register(store, EMMA, JOHNSON, BMITZVAH, day=OTHER_DAY)
+    register(store, NOAH, JOHNSON, SESSION_2, day=OTHER_DAY)
+    register(store, NOAH, JOHNSON, TASTE_1, day=OTHER_DAY)
+    register(store, NOAH, JOHNSON, BMITZVAH, day=OTHER_DAY)
+    noah = (await rows_of(store))[NOAH]
+    assert {g.session_cm_id: g.needs_look for g in noah.gap_sessions} == {TASTE_1: True, BMITZVAH: False}
+    assert noah.look_reasons == ["enrolled_no_request"]
+    dumped = {g["session_cm_id"]: g for g in noah.model_dump(mode="json")["gap_sessions"]}
+    # A look gap serializes as before (the flag left out); only a gap that needs no look carries it.
+    assert ("needs_look" in dumped[TASTE_1], dumped[BMITZVAH].get("needs_look")) == (False, False)
+
+
+@pytest.mark.asyncio
+async def test_a_family_camp_household_row_never_reads_another_households_registration_ask_reason() -> None:
+    """Pre-existing: the registration-ask facts for a Family Camp weekend were matched on person 0 alone, so the
+    Johnsons' differing asks for Family Camp 6 explained the Chens' gap there too."""
+    chen, olivia = 1000002, 1000021
+    store = make_store()
+    store.fa_rows = [fc_form(EMMA), fa_row(olivia, chen, fc="Family Camp 3", fc_ask=900.0, total_gross_income=85000.0)]
+    for person in (EMMA, NOAH):
+        register(store, person, JOHNSON, FC3, day="2026-10-01")
+        register(store, person, JOHNSON, FC6, day=OTHER_DAY)
+    register(store, olivia, chen, FC3, day="2026-10-01")
+    register(store, olivia, chen, FC6, day=OTHER_DAY)
+    ask(store, EMMA, 1200.0, "2027-03-01T18:00:00.000+00:00")
+    ask(store, NOAH, 800.0, "2027-03-01T18:05:00.000+00:00")
+    await build(store)
+    rows = {(r.household_cm_id, r.person_cm_id): r for r in (await FormIntakeService(store).forms(YEAR)).rows}
+    assert (rows[(JOHNSON, 0)].why_not, rows[(JOHNSON, 0)].why_not_detail) == (
+        "registration_ask_ambiguous",
+        "family_asks_differ",
+    )
+    assert (rows[(chen, 0)].why_not, rows[(chen, 0)].why_not_detail) == ("enrolled_no_request", None)
+
+
+@pytest.mark.asyncio
+async def test_a_gap_marked_while_no_form_of_theirs_covered_it_needs_a_look_once_their_own_form_does() -> None:
+    """A Mark Reviewed stamped on a gap that needed no look (no form of the camper's own covered its bucket) must not
+    hide it once their own form covers the bucket: the filing is one of the facts the mark holds."""
+    store = make_store()
+    store.fa_rows = [bmitzvah_form(NOAH)]
+    register(store, NOAH, JOHNSON, BMITZVAH, day=OTHER_DAY)
+    register(store, NOAH, JOHNSON, TASTE_1, day=OTHER_DAY)
+    register(store, NOAH, JOHNSON, QUEST, day=OTHER_DAY)
+    await build(store)
+    await IntakeGapReviewService(store).review(YEAR, JOHNSON, NOAH, [TASTE_1], "registrar@example.com")
+    before = (await rows_of(store))[NOAH]
+    assert {g.session_cm_id: (g.reviewed, g.needs_look) for g in before.gap_sessions}[TASTE_1] == (True, False)
+    store.fa_rows = [fa_row(NOAH, JOHNSON, tbm="B*Mitzvah", tbm_ask=2000.0, summer="Quest", summer_ask=3000.0)]
+    after = (await rows_of(store))[NOAH]
+    assert {g.session_cm_id: (g.reviewed, g.needs_look) for g in after.gap_sessions}[TASTE_1] == (False, True)
+    assert "enrolled_no_request" in after.look_reasons
+
+
+@pytest.mark.asyncio
+async def test_not_on_the_form_names_a_waitlisted_kind_their_amount_is_registration_ask_only_for() -> None:
+    """Emma's own row answers B*Mitzvah; she is waitlisted for Session 2 and entered an amount at registration. The
+    amount shows on the cell, so the cell names the kind it has no form for."""
+    store = make_store()
+    store.fa_rows = [camper_asker(EMMA, tbm="B*Mitzvah", tbm_ask=2000.0, total_gross_income=85000.0)]
+    register(store, EMMA, JOHNSON, BMITZVAH, day=OTHER_DAY)
+    register(store, EMMA, JOHNSON, SESSION_2, day=OTHER_DAY, status=8)
+    emma = (await rows_of(store))[EMMA]
+    assert (emma.registration_only_programs, emma.not_on_form_programs) == (["summer"], ["summer"])

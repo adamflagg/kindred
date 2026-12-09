@@ -865,8 +865,8 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
             "Sessions: each session the camper or adult is in, marked ✓ enrolled or ✕ cancelled, and whether it has "
             'a request ("family request" when the family\'s own request is on it). An amount after "request" was '
             "entered at registration: the dashboard made that request from it, because the camper's own aid form "
-            "doesn't list the session. A cancelled session shows only while a request is still open on it; a waitlisted one "
-            "doesn't show."
+            "(for Family Camp, the family's) doesn't list the session. A cancelled session shows only while a request "
+            "is still open on it; a waitlisted one doesn't show."
         ),
         spec="§9.1",
         rulings=("D20",),

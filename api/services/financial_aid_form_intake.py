@@ -21,12 +21,13 @@ between enrolled candidates; a rule-made request nobody has marked reviewed (Q2-
 Registration ask only is judged per person and per bucket from 2027 (IN-BUCKETS, owner 2026-10-28; IB-1 the buckets
 are summer, Quest and the teen programs included, B*Mitzvah, Family Camp and adult weekends; IB-2 2027 on). A person
 row's camper registration ask (CA-) is for the buckets they are registered in, their adult-weekend ask (WW-) for
-adult weekends, each read from its own column pair. A bucket the household filed no aid form for makes the ask
-Registration ask only for it (`registration_only_programs`), whatever else the household filed. From 2027 a
-person's matched, live adult aid Google Form response is the aid form for its bucket, for that person (PR 2,
-IN-FORM-ONLY), so it files Family Camp or adult weekends for them alone. A registration-ask-only bucket's enrolled
-sessions need no look, as a registration-only family's never did. 2026, the tie-off season, reads every row exactly as
-before: by the household's filing, from the legacy ask pair.
+adult weekends, each read from its own column pair. A bucket no aid form of the person's OWN files makes the ask
+Registration ask only for it (`registration_only_programs`), whatever else the household filed: summer and B*Mitzvah
+by the camper's own row, Family Camp by the household (per camper, owner 2026-12-09: "each child needs their own
+form"). From 2027 a person's matched, live adult aid Google Form response is the aid form for its bucket, for that
+person (PR 2, IN-FORM-ONLY), so it files Family Camp or adult weekends for them alone. Only an enrolment in a bucket
+the row's own form files needs a look (`_Explainer.filed_for`); in any other the registration amount is only a signal.
+2026, the tie-off season, reads every row exactly as before: by the household's filing, from the legacy ask pair.
 
 From 2027 the registration-ask rule's own facts explain an enrolled session it made no request for (PR 4b,
 financial_aid_registration_ask, run here over the requests intake made): `registration_ask_ambiguous` when the one
@@ -555,14 +556,17 @@ class _Explainer:
         return [b for b in _BUCKET_ORDER if b in asked and b not in filed]
 
     def not_on_form(self, subject: Subject, enrolled: Sequence[int]) -> list[str]:
-        """ "Not on the form", per bucket (owner 2026-12-09): the kinds of program the row is enrolled in that no aid form
-        of its own covers (filed_for), in bucket order. A camper's Family Camp weekend is the family row's, as gaps
+        """ "Not on the form", per bucket (owner 2026-12-09): the kinds of program the row is enrolled in, or its
+        registration amount is Registration ask only for, that no aid form of its own covers (filed_for), in bucket order. A camper's Family Camp weekend is the family row's, as gaps
         reads it, so a camper row never lists Family Camp and a household row lists only it."""
         filed = self.filed_for(subject)
+        # The kinds they are enrolled in, and those their registration amount is Registration ask only for (a waitlisted
+        # summer, say): the cell shows that amount, so it names the kind it has no form for.
+        enrolled_kinds = {self.program(sid) for sid in enrolled}
         kinds = {
             program
-            for sid in enrolled
-            if (program := self.program(sid)) is not None and (program == PROGRAM_FAMILY_CAMP) == (subject[1] == 0)
+            for program in enrolled_kinds | set(self.unfiled_buckets(subject))
+            if program is not None and (program == PROGRAM_FAMILY_CAMP) == (subject[1] == 0)
         }
         return [b for b in _BUCKET_ORDER if b in kinds and b not in filed]
 
@@ -699,7 +703,9 @@ class _Explainer:
             ask, as the FA mirror holds them now. A new amount changes it;
           - the row's requests on the session, of any status (owner 2026-12-08, F11): adding a request there clears
             the mark, so after add-then-remove the gap needs a look again. Requests are never deleted, only closed,
-            so a request added since the mark always shows here.
+            so a request added since the mark always shows here;
+          - from 2027, whether an aid form of the row's own covers the session's bucket (per camper, owner 2026-12-09),
+            marked only when none does, so a gap reviewed while it needed no look re-flags once their own form arrives.
 
         Before 2027 the season reads no registration dates (fetch_attendee_dates is 2027 on), so a mark there rests on
         the amounts alone: an enrollment that never stopped is the same enrollment."""
@@ -727,7 +733,15 @@ class _Explainer:
             legacy = max((r.registration_ask for r in rows), default=0.0)
             parts.append(f"{p}@{','.join(dates)}${camper:.2f}/{weekend:.2f}/{legacy:.2f}")
         on_session = sorted(r.id for r in requests if r.session_cm_id == sid or sid in _candidates(r))
-        return f"v1|{sid}|{';'.join(parts)}|requests:{','.join(on_session)}"
+        fingerprint = f"v1|{sid}|{';'.join(parts)}|requests:{','.join(on_session)}"
+        # Per camper (owner 2026-12-09): whether an aid form of the row's own covers the session's bucket decides
+        # whether the gap needs a look, so it is a fact the mark holds. Only a gap no own form covers carries it, so a
+        # mark on a gap that needs a look keeps its v1 fingerprint, and one made while it needed none re-flags once the
+        # row's own form covers it.
+        program = self.program(sid)
+        if self.by_bucket and household > 0 and program is not None and program not in self.filed_for(subject):
+            fingerprint += "|not-on-own-form"
+        return fingerprint
 
     def campminder_aid(self, subject: Subject, requests: Sequence[RequestRecord]) -> list[CampMinderAidOut]:
         by_session: dict[int, list[CampLine]] = defaultdict(list)
@@ -756,11 +770,17 @@ class _Explainer:
                     out.append(CampMinderAidOut(session_cm_id=r.session_cm_id, amount=float(money), on_request=True))
         return out
 
-    def ask_why(self, person: int, gaps: Sequence[GapSessionOut]) -> tuple[WhyNot, WhyNotDetail | None]:
+    def ask_why(self, subject: Subject, gaps: Sequence[GapSessionOut]) -> tuple[WhyNot, WhyNotDetail | None]:
         """An enrolled session no request holds: the registration-ask rule's reason when it could not decide for one
-        of them (ambiguous before unattributed), else plain enrolled_no_request."""
+        of them (ambiguous before unattributed), else plain enrolled_no_request. A household row reads only its own
+        household's family facts (every household row is person 0)."""
+        household, person = subject
         sids = {g.session_cm_id for g in gaps}
-        facts = [f for f in self.ask_facts if f.person_cm_id == person and f.session_cm_id in sids]
+        facts = [
+            f
+            for f in self.ask_facts
+            if f.person_cm_id == person and (person or f.household_cm_id == household) and f.session_cm_id in sids
+        ]
         unclear = [f for f in facts if f in self.s.asked.ambiguous]
         if unclear:
             return "registration_ask_ambiguous", "family_asks_differ" if any(f.asks_differ for f in unclear) else None
@@ -796,7 +816,7 @@ class _Explainer:
         elif person and not answers and self.interest_only(subject) and not enrolled and not live:
             why = "adult_not_registered"
         elif gaps:
-            why, detail = self.ask_why(person, gaps)
+            why, detail = self.ask_why(subject, gaps)
         elif not any(b.status == "active" for b in live) and (
             any(b.why == "not_enrolled" for b in became) or (answers and not enrolled)
         ):
@@ -826,8 +846,10 @@ class _Explainer:
         # Only an enrolment in a bucket the row's OWN aid form covers needs a look (owner 2026-12-09: "each child needs
         # their own form"): in any other its registration amount is only a signal, on Registration ask only, as a
         # registration-only family's never needed one. Add a Request… still offers every gap.
+        # A row CampMinder links to no household files nothing (filings are by household), yet its gaps are staff's cue
+        # to fix the household (why no_household): every one still needs a look, as 2026 reads it.
         own = self.filed_for(subject)
-        look_gaps = [g for g in gaps if g.program_key in own]
+        look_gaps = list(gaps) if household <= 0 else [g for g in gaps if g.program_key in own]
         why: WhyNot | None = None
         detail: WhyNotDetail | None = None
         if household <= 0:
@@ -840,7 +862,7 @@ class _Explainer:
         elif asked and not answers and not live and not look_gaps and not self.enrolled_in(person, buckets):
             why = "registration_ask_not_enrolled"
         elif look_gaps:
-            why, detail = self.ask_why(person, look_gaps)
+            why, detail = self.ask_why(subject, look_gaps)
         elif not any(b.status == "active" for b in live) and (
             any(b.why == "not_enrolled" for b in became)
             or any(not self.enrolled_in(person, {a.program_key}) for a in answers)
@@ -873,6 +895,8 @@ class _Explainer:
                 subject, filed, answers, became, live, gaps
             )
             not_on_form = self.not_on_form(subject, enrolled)
+            looks = {g.session_cm_id for g in look_gaps}
+            gaps = [g if g.session_cm_id in looks else g.model_copy(update={"needs_look": False}) for g in gaps]
         else:
             unfiled, look_gaps, not_on_form = [], gaps, []
             registration_only, why, detail = self._judged_by_household(

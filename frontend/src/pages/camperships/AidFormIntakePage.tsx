@@ -311,7 +311,10 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
      */
     function gapReviewOf(r: FormIntakeRowOut): AidRowActionSpec | null {
       if (r.can_add !== true) return null
-      const gaps = (r.gap_sessions ?? []).filter((g) => g.campminder_amount == null)
+      // Per camper (owner 2026-12-09): a gap no form of the row's own covers needs no look, so there is nothing to mark.
+      const gaps = (r.gap_sessions ?? []).filter(
+        (g) => g.campminder_amount == null && g.needs_look !== false
+      )
       const open = gaps.filter((g) => g.reviewed !== true)
       const done = gaps.filter((g) => g.reviewed === true)
       const who = camperLabel(r)
