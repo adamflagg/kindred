@@ -384,6 +384,16 @@ describe('formOutcomeWords: what a Use X’s Form did', () => {
     ).toEqual(['Kept your fix on 1 answer: Rent.'])
   })
 
+  it('still names the answers already at the form when fixes were kept and nothing was written', () => {
+    expect(
+      formOutcomeWords(
+        'Emma',
+        out({ operation_id: '', kept: ['total_rent'], unchanged: ['num_children'] }),
+        ['Samuel']
+      )
+    ).toEqual(["Already at Emma's form: Children.", 'Kept your fix on 1 answer: Rent.'])
+  })
+
   it('says "another form" with several others, and "them" for several blanks', () => {
     expect(
       formOutcomeWords(

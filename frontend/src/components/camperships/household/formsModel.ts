@@ -257,6 +257,8 @@ export function formOutcomeWords(
     // Hand fixes kept is its own line below; a kept answer is not "matching" the form.
     if (out.kept.length === 0) {
       words.push(`Nothing to change: every answer already matches ${name}'s form.`)
+    } else if (out.unchanged.length > 0) {
+      words.push(`Already at ${name}'s form: ${joinNames(out.unchanged.map(answerWords))}.`)
     }
   } else {
     const n = out.applied.length
