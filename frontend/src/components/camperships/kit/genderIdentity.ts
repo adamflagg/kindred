@@ -117,7 +117,10 @@ export function sortByIdentityOrder<T>(items: readonly T[], labelOf: (item: T) =
   return [...items].sort((a, b) => identityOrderIndex(labelOf(a)) - identityOrderIndex(labelOf(b)))
 }
 
-/** Another identity folds several identities, so its segment, swatch and line are hatched (dashed on a line). */
+/**
+ * Another identity folds several identities, so its bar segment and swatch are hatched. On a line it is solid,
+ * told apart by colour: PM-10 = B (owner, 2026-12-08) keeps a dash for "not this season's final number".
+ */
 export const GENDER_HATCH_IMAGE =
   'repeating-linear-gradient(45deg, rgba(255,255,255,0.38) 0 2px, transparent 2px 6px)'
 

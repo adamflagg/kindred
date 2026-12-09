@@ -29,7 +29,7 @@ import {
   type ChartDataItem,
 } from './retentionLineData'
 import { DefinitionNotes, DefRef } from '../camperships/kit/DefinitionNotes'
-import { PRIORITY_DAY_NOTE } from '../../utils/priorityDay'
+import { PRIORITY_DAY_NOTE, PRIORITY_DAY_PENDING } from '../../utils/priorityDay'
 import { DELTA_INK } from '../../utils/deltaTokens'
 import {
   changeArrow,
@@ -48,9 +48,10 @@ interface RetentionRateLineProps {
    * While the newest season is live (#3207 PR 11): the live year is one hollow point with its rate and
    * its change against last year at the same registration day, with its numbered note. PM-9 = A (owner,
    * 2026-12-08) replaced ruling #89's dashed same-day line with that one point. Absent once registration
-   * is over.
+   * is over. `pending` on the priority day: the change reads "updates tomorrow", as the Year-by-Year
+   * table's does.
    */
-  samePoint?: { asOf: string; noteN: number; throughNextDay: boolean } | undefined
+  samePoint?: { asOf: string; noteN: number; throughNextDay: boolean; pending: boolean } | undefined
 }
 
 const MONTH_DAY = new Intl.DateTimeFormat('en-US', {
@@ -60,16 +61,25 @@ const MONTH_DAY = new Intl.DateTimeFormat('en-US', {
 })
 const FINAL_STROKE = 'hsl(160, 100%, 35%)'
 
-/** The live point's change against last year at the same registration day: "▲ +2.8", muted when small. */
-function liveChange(rows: ChartDataItem[]): { text: string; ink: string } | null {
+/**
+ * The live point's change against the year before it at the same registration day: "▲ +2.8", a small row
+ * muted "+2.8 · 18" (#91), "updates tomorrow" on the priority day. `year` is the row it compared with.
+ */
+function liveChange(
+  rows: ChartDataItem[],
+  pending: boolean
+): { text: string; ink: string; year: string } | null {
   const liveRow = rows.at(-1)
   const before = rows.at(-2)
   if (liveRow?.live == null || before?.samePoint == null) return null
+  const year = before.name
+  if (pending) return { text: PRIORITY_DAY_PENDING, ink: DELTA_INK.neutral, year }
   const points = liveRow.live - before.samePoint
   const value = formatSignedPointsBare(points)
-  // #91: a small row keeps its change, muted and without the arrow
-  if (isSmallBase(liveRow.baseCount)) return { text: value, ink: DELTA_INK.neutral }
-  return { text: `${changeArrow(points)}${value}`, ink: changeInk(points) }
+  if (isSmallBase(liveRow.baseCount)) {
+    return { text: `${value} · ${formatCount(liveRow.baseCount)}`, ink: DELTA_INK.neutral, year }
+  }
+  return { text: `${changeArrow(points)}${value}`, ink: changeInk(points), year }
 }
 
 /** The live point's rate, and its change under it. */
@@ -122,7 +132,9 @@ export function RetentionRateLine({
   const chartData = retentionLineData(data, samePoint !== undefined)
   const day = samePoint ? MONTH_DAY.format(new Date(`${samePoint.asOf}T00:00:00Z`)) : ''
   const liveYear = Math.max(0, ...data.map((y) => y.to_year))
-  const change = samePoint ? liveChange(chartData) : null
+  const change = samePoint ? liveChange(chartData, samePoint.pending) : null
+  // no live point to draw (no same-day rate yet): no legend entry or note for it
+  const hasLive = chartData.at(-1)?.live != null
 
   const { barsHeight, drawingHeight } = calculateVerticalLayout(height)
   const axisMax = 100
@@ -179,7 +191,7 @@ export function RetentionRateLine({
       xAxisEdgeAligned
       xAxisRightPadding={20}
       footer={
-        samePoint ? (
+        samePoint && hasLive ? (
           <>
             <div className="text-muted-foreground mt-2 flex flex-wrap justify-center gap-4 text-xs">
               <span className="flex items-center gap-1.5">
@@ -196,7 +208,7 @@ export function RetentionRateLine({
                   {change && (
                     <>
                       : <span className={`font-medium ${change.ink}`}>{change.text}</span> vs{' '}
-                      {String(liveYear - 1)} at {day} of its registration
+                      {change.year} at {day} of its registration
                     </>
                   )}
                   <DefRef n={samePoint.noteN} />
@@ -207,7 +219,7 @@ export function RetentionRateLine({
               notes={[
                 {
                   n: samePoint.noteN,
-                  text: `${String(liveYear)} so far is today's count, and registration is open, so it is still rising. Its change compares with ${String(liveYear - 1)} as it stood at ${day} of its own registration: registered by then and not cancelled by then.${samePoint.throughNextDay ? ` ${PRIORITY_DAY_NOTE}` : ''}`,
+                  text: `${String(liveYear)} so far is today's count, and registration is open, so it is still rising. Its change compares with ${change?.year ?? String(liveYear - 1)} as it stood at ${day} of its own registration: registered by then and not cancelled by then. Hover any year to see it as it stood at ${day} of its own registration.${samePoint.throughNextDay ? ` ${PRIORITY_DAY_NOTE}` : ''}`,
                 },
               ]}
             />

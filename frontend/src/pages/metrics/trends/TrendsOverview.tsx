@@ -278,13 +278,15 @@ export default function TrendsOverview() {
     samePointUnavailableLine(currentYear, samePointData)
   const tableNotes = yearNoteCount(live, retention !== undefined)
   const genderNoteN = fallbackSeasons.some((s) => s.count > 0) ? tableNotes + 1 : undefined
-  // #89: while the newest season is live, the retention line's dashed same-day series takes the next note
+  // While the newest season is live, the retention line's live point and its change take the next note
+  // (PM-9 A replaced #89's dashed same-day series); on the priority day the change waits, as the table's does
   const samePoint =
     retention?.prior_basis === 'same_point' && retention.as_of_date
       ? {
           asOf: retention.as_of_date,
           noteN: (genderNoteN ?? tableNotes) + 1,
           throughNextDay: readsThroughNextDay(retention.day_offset, retention.prior_day_offset),
+          pending: retention.day_offset === 0,
         }
       : undefined
   // Each card's line lists only the seasons it draws (#72 a: the chart's own count)
