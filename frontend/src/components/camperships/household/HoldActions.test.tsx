@@ -312,6 +312,17 @@ describe('FormsHoldActions (NOD-FD-1 = B)', () => {
     expect(screen.queryAllByRole('button')).toHaveLength(0)
   })
 
+  // Owner feedback on #3460 (12-08): when the banner's words need the room, the actions give way by
+  // stacking at the right (the note over the link), never by breaking the note mid-sentence.
+  it('stacks at the right when squeezed, the note kept whole', () => {
+    render(
+      <FormsHoldActions requests={[camper('r1', 'Ada Reyes', [income, answers])]} incomeOpen />
+    )
+    const note = screen.getByText('Income must be settled before the hold clears')
+    expect(note).toHaveClass('whitespace-nowrap')
+    expect(note.parentElement).toHaveClass('flex-wrap', 'justify-end')
+  })
+
   it('once income agrees: Release… releases every request in the banner with the one note', async () => {
     const requests = ['r1', 'r2', 'r3', 'r4'].map((id) => camper(id, `${id} Reyes`, [answers]))
     render(<FormsHoldActions requests={requests} incomeOpen={false} />)

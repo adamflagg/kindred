@@ -9,7 +9,7 @@ import { cardEdits } from './cardEdits'
 import { camperOf, joinNames } from './householdModel'
 import { fixLink, fixWords, UNRELEASABLE_CODES } from './holds'
 import { whoWords } from './historyWords'
-import { HH_BUTTON, HH_LINK, HH_NOTE } from './householdStyles'
+import { HH_BUTTON, HH_HOLD_ACTIONS, HH_LINK, HH_NOTE_WHOLE } from './householdStyles'
 import { ReasonForm } from './ReasonForm'
 
 const NO_NAMES: ReadonlyMap<string, string> = new Map()
@@ -73,8 +73,8 @@ export function HoldActions({
     )
   }
   return (
-    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-      {words !== null && <span className={HH_NOTE}>{words}</span>}
+    <div className={HH_HOLD_ACTIONS}>
+      {words !== null && <span className={HH_NOTE_WHOLE}>{words}</span>}
       {fix !== null && (
         <a href={fix.href} className={HH_LINK}>
           {fix.label}
@@ -174,8 +174,10 @@ export function FormsHoldActions({
     )
   }
   return (
-    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-      {incomeOpen && <span className={HH_NOTE}>Income must be settled before the hold clears</span>}
+    <div className={HH_HOLD_ACTIONS}>
+      {incomeOpen && (
+        <span className={HH_NOTE_WHOLE}>Income must be settled before the hold clears</span>
+      )}
       {link !== null && (
         <a href={link.href} className={HH_LINK}>
           {link.label}

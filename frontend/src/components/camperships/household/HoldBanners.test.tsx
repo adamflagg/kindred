@@ -85,6 +85,30 @@ describe('HoldBanners (§6.3 item 3)', () => {
         ],
       })
 
+    // Owner feedback on #3460 (12-08): a long message must get the room, not the names or the fix.
+    // The banner stays one row and its words take their natural width, so the names and the actions
+    // give way first: the names stack, a whole name to a line, and the actions stack at the right.
+    // A short message leaves the row as it was. A reason form still takes its own line.
+    it('gives a long message the room: whole names stack, the pill keeps its width', () => {
+      const awaiting: ApiAidGridRow['holds'][number] = {
+        code: 'awaiting_approved_rules',
+        severity: 'hold',
+        message: 'Clears when finance approves',
+      }
+      render(<HoldBanners page={two(awaiting)} />)
+      const names = screen.getByText('Ada Reyes and Ben Reyes')
+      // A camper's name never breaks inside itself, and "and" goes with the last name rather than
+      // standing on a line of its own: the lines break between names only.
+      expect(names.textContent).toBe('Ada\u00a0Reyes and\u00a0Ben\u00a0Reyes')
+      const banner = names.parentElement as HTMLElement
+      expect(banner).toHaveClass('flex-nowrap', 'has-[form]:flex-wrap', 'group')
+      expect(screen.getByText('Awaiting rules').parentElement).toHaveClass('shrink-0')
+      expect(screen.getByText('Clears when finance approves')).toHaveClass(
+        'flex-auto',
+        'group-has-[form]:flex-1'
+      )
+    })
+
     it('draws one banner naming both campers, with its actions once', () => {
       const awaiting: ApiAidGridRow['holds'][number] = {
         code: 'awaiting_approved_rules',

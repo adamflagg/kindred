@@ -21,6 +21,14 @@ const detailOf =
   (request, hold) =>
     FORMS_CODES.has(hold.code) ? formsDisagreeWords(page, request.row.household_cm_id) : null
 
+/**
+ * The campers' names for a banner that may stack them (owner feedback on #3460): no-break spaces keep
+ * each name in one piece, and the last "and" goes with the name after it, so a line breaks only
+ * between names and never strands an "and". The names hold no plain space, so the one left is the "and"'s.
+ */
+const stackableNames = (names: readonly string[]): string =>
+  joinNames(names.map((name) => name.replaceAll(' ', '\u00a0'))).replace(' and ', ' and\u00a0')
+
 /** With no figures to show, the forms banner says every merged hold's own message, once each. */
 const formsMessages = (requests: readonly ApiAidHouseholdRequest[]): string =>
   [
@@ -61,18 +69,25 @@ export function HoldBanners({
             ? actions?.(requests[0] as ApiAidHouseholdRequest, hold.code)
             : formsActions?.(requests, forms.incomeOpen)
         return (
-          // D25: the mock's .holdb grammar, one line with its fix at the right.
+          // D25: the mock's .holdb grammar, one line with its fix at the right. The line never wraps
+          // (owner feedback on #3460): the words keep their natural width, so a long message squeezes
+          // the names and the actions, which stack, before it wraps itself; a short one leaves the line
+          // as it was. Only an open reason form wraps the line, to take a line of its own.
           <div
             key={key}
-            className="flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-[10px] border border-red-200 bg-red-50 px-3 py-2 text-[13px] dark:border-red-900/50 dark:bg-red-900/20"
+            className="group flex flex-nowrap items-center gap-x-2.5 gap-y-2 rounded-[10px] border border-red-200 bg-red-50 px-3 py-2 text-[13px] has-[form]:flex-wrap dark:border-red-900/50 dark:bg-red-900/20"
           >
-            <StatusPill tone="red">
-              {holdWords(forms === null ? hold.code : 'household_answer_conflict')}
-            </StatusPill>
-            {/* A camper at two sessions is two requests but one name (owner ruling on #3387). */}
-            <b>{joinNames([...new Set(requests.map(camperOf))])}</b>
-            {/* The words take the room left and wrap inside it, so the fix stays at the right of the first line. */}
-            <span className="min-w-0 flex-1">
+            <span className="shrink-0">
+              <StatusPill tone="red">
+                {holdWords(forms === null ? hold.code : 'household_answer_conflict')}
+              </StatusPill>
+            </span>
+            {/* A camper at two sessions is two requests but one name (owner ruling on #3387). Squeezed,
+                the names stack, a whole name to a line. */}
+            <b>{stackableNames([...new Set(requests.map(camperOf))])}</b>
+            {/* The words take their natural width and wrap inside what is left, so the fix stays at the
+                right. With a form open the line wraps, and the words go back to taking only the room left. */}
+            <span className="min-w-0 flex-auto group-has-[form]:flex-1">
               {forms !== null ? (
                 (detail ?? formsMessages(requests))
               ) : (
