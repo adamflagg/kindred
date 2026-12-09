@@ -141,12 +141,12 @@ func TestEachHourlyJobTellsTheAPIAboutEveryKindOfWriteAndNothingElse(t *testing.
 				sub("households", Stats{Skipped: 120}), false},
 			{"a person created", Stats{Created: 1}, true},
 			{"a person updated or un-retired", Stats{Updated: 1}, true},
-			{"a household retired by the sweep", Stats{Updated: 1}, true},
+			{"a household retired by the sweep", sub("households_retired", Stats{Updated: 1}), true},
 			{"G1: a household created", sub("households", Stats{Created: 1}), true},
 			{"G1: a household updated or un-retired", sub("households", Stats{Updated: 1}), true},
 			{"G2: a person's household relation re-pointed or filled",
 				sub("person_household_relations", Stats{Updated: 1}), true},
-			{"G3: a household's aid adults rewritten or cleared", sub("aid_adults", Stats{Updated: 1}), true},
+			{"G3: a household's aid adults rewritten or cleared", sub("aid_household_adults", Stats{Updated: 1}), true},
 			{"G4: an attendee's person relation back-filled",
 				sub("attendee_person_relations", Stats{Updated: 1}), true},
 		},
@@ -464,6 +464,7 @@ func TestAPersonsRunReportsOnlyItsOwnSubEntityCounts(t *testing.T) {
 	app := newMinimalPersonsTestApp(t) // no attendees collection: the run fails at its first read
 	s := NewPersonsSync(app, &campminder.Client{})
 	s.householdStats = &Stats{Created: 3}
+	s.householdsRetiredStats = Stats{Updated: 2}
 
 	if err := s.Sync(context.Background()); err == nil {
 		t.Fatal("want the attendees read to fail")
@@ -490,8 +491,8 @@ func TestAPersonsRunThatOnlyRewritesAidAdultsTellsTheAPI(t *testing.T) {
 	}
 
 	assertTold(t, notifiedAfter(t, "persons", svc, newBatch(triggerHourly)), "persons", true)
-	if got := s.GetStats().SubStats["aid_adults"].Updated; got != 2 {
-		t.Errorf("aid_adults.Updated = %d, want 2 (9410001 and 9410002 named)", got)
+	if got := s.GetStats().SubStats["aid_household_adults"].Updated; got != 2 {
+		t.Errorf("aid_household_adults.Updated = %d, want 2 (9410001 and 9410002 named)", got)
 	}
 	// The same relatives again: every household already holds its adults.
 	assertTold(t, notifiedAfter(t, "persons", svc, newBatch(triggerHourly)), "persons", false)

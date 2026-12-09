@@ -1,12 +1,8 @@
 import { useEffect, useRef } from 'react'
 import toast from 'react-hot-toast'
-import {
-  useSyncStatusAPI,
-  type SyncStatus,
-  type SyncStatusResponse,
-  type SubStats,
-} from './useSyncStatusAPI'
+import { useSyncStatusAPI, type SyncStatus, type SyncStatusResponse } from './useSyncStatusAPI'
 import { invalidateSyncData } from '../utils/queryClient'
+import { formatStatsText, personsSubEntityLines } from '../utils/syncStatsText'
 
 // Map sync type IDs to display names. Exported so kindred#2593's coverage guard
 // (useSyncCompletionToasts.test.ts) can compare its keys against the backend's own
@@ -65,31 +61,9 @@ export const SYNC_DISPLAY_NAMES: Record<string, string> = {
   household_custom_values: 'Household Custom Values',
 }
 
-// Helper to format stats for a single entity. Exported so kindred#2356's fix can be
-// pinned against the real production function rather than a test-local reimplementation.
-//
-// `skipped` and `skipped_values` are deliberately separate segments, never merged: `skipped`
-// is a RECORD count (matches `created`/`updated`/`errors`' unit), while `skipped_values`
-// counts discarded custom-field VALUES. Usually those values belong to a record that WAS
-// still created (an unmapped field, camper_transportation/staff_applications/
-// staff_vehicle_info); staff_applications also has one gate (kindred#2277) where the
-// record was NEVER created and the person's dropped answers still land here, alongside
-// their own single `skipped` increment for the record. Only those three services ever
-// set `skipped_values` -- collapsing the two made "274 created, 557 skipped" read as 557
-// dropped applications when it was really 557 dropped field answers across a smaller set
-// of rows, some created and some not.
-export function formatStatsText(stats: SubStats, label: string): string {
-  const parts: string[] = []
-  if (stats.created > 0) parts.push(`${stats.created} created`)
-  if (stats.updated > 0) parts.push(`${stats.updated} updated`)
-  if (stats.skipped > 0) parts.push(`${stats.skipped} skipped`)
-  if (stats.skipped_values && stats.skipped_values > 0) {
-    parts.push(`${stats.skipped_values} values skipped`)
-  }
-  if (stats.errors > 0) parts.push(`${stats.errors} errors`)
-  if (parts.length === 0) return ''
-  return label ? `${label}: ${parts.join(', ')}` : parts.join(', ')
-}
+// formatStatsText moved to utils/syncStatsText.ts so the Sync card can share it without
+// importing this hook; re-exported here for its existing callers and tests.
+export { formatStatsText }
 
 // Track previous statuses to detect transitions
 type PreviousStatuses = Record<string, string>
@@ -166,21 +140,14 @@ export function useSyncCompletionToasts(
           // Success toast with stats
           let statsText: string
 
-          // For persons sync with sub_stats, show combined stats (persons + households)
-          // Note: Tags are now stored as multi-select relation on persons, not as separate sub-stats
+          // A persons run reports its other writes as sub-entities (households, retired
+          // households, household links, attendee links, aid adults): one line each, after
+          // the persons' own counts, so a run that changed only links still says so (#3197).
           if (syncType === 'persons' && summary.sub_stats) {
             const statsParts: string[] = []
-
-            // Main persons stats
             const personsText = formatStatsText(summary, 'Persons')
             if (personsText) statsParts.push(personsText)
-
-            // Households sub-stats
-            const householdsStats = summary.sub_stats['households']
-            if (householdsStats) {
-              const householdsText = formatStatsText(householdsStats, 'Households')
-              if (householdsText) statsParts.push(householdsText)
-            }
+            statsParts.push(...personsSubEntityLines(summary.sub_stats, { includeSkipped: true }))
 
             statsText = statsParts.length > 0 ? statsParts.join('\n') : 'no changes'
           } else {

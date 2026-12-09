@@ -16,6 +16,7 @@ import { useYear } from '../../hooks/useCurrentYear'
 import { EARLIEST_AVAILABLE_YEAR } from '../../contexts/CurrentYearContext'
 import { totalRejected, type SyncStatus, type QueuedSyncItem } from '../../hooks/useSyncStatusAPI'
 import { useSyncCompletionToasts } from '../../hooks/useSyncCompletionToasts'
+import { personsSubEntityLines } from '../../utils/syncStatsText'
 import { useRunIndividualSync } from '../../hooks/useRunIndividualSync'
 import { useRunOnDemandSync } from '../../hooks/useRunOnDemandSync'
 import { useUnifiedSync } from '../../hooks/useUnifiedSync'
@@ -417,6 +418,17 @@ export function SyncTab() {
                   </span>
                 )}
               </div>
+              {/* A persons run's other writes (households, retired households, links, aid
+                  adults), named as the toast names them (#3197). Skipped rows stay off the card. */}
+              {syncType.id === 'persons' &&
+                status.summary.sub_stats &&
+                personsSubEntityLines(status.summary.sub_stats, { includeSkipped: false }).map(
+                  (line) => (
+                    <div key={line} className="text-muted-foreground truncate text-xs">
+                      {line}
+                    </div>
+                  )
+                )}
               <div className="text-muted-foreground truncate text-xs sm:text-sm">
                 {status.summary.duration !== undefined && formatDuration(status.summary.duration)}
                 {status.summary.duration !== undefined && status.end_time && ' · '}

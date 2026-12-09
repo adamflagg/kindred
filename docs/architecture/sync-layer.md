@@ -434,8 +434,10 @@ cost to about one warm; without it each clear restarts the warm, about 3.6× the
 succeeded with `Stats.IsNoOp()`. A failed or panicked run, any run that wrote, and every other job
 still clear. It rests on a write census of those five jobs: every write they make is counted in
 `Created`, `Updated`, `Deleted` or `Errors`, on the service or one of its `SubStats`, and `IsNoOp` reads
-both. Persons reports its households, the household relations it re-points, the attendees.person
-back-fill and `households.aid_adults` as `SubStats`; the adult aid form pull reports its
+both. Persons reports its households, the households its orphan sweep retires
+(`households_retired`, never in the persons `updated_count`), the household relations it
+re-points, the attendees.person back-fill and `households.aid_adults` as `SubStats`, and the
+persons toast and Sync card name each one; the adult aid form pull reports its
 `aid_google_forms` stamp there too, so it never fires the intake rebuild yet always clears. The run is
 still recorded in `sync_runs` and published as before. **Adding a job to the list needs its own write
 audit**: `aid_postings` and `financial_transactions` date the Camperships ledger through their

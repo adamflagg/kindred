@@ -95,7 +95,7 @@ func (s *PersonsSync) runAidAdults(ctx context.Context, year int, batch *personB
 }
 
 // recordAidAdults runs the aid step and counts it: the households it rewrote or cleared as
-// SubStats["aid_adults"] (kindred#3197; they are households rows, not persons), and a failure as
+// SubStats["aid_household_adults"] (kindred#3197; they are households rows, not persons), and a failure as
 // an error. The count is kept on a failure too, since syncAidAdults returns what it wrote before
 // the save that failed.
 func (s *PersonsSync) recordAidAdults(

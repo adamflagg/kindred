@@ -61,6 +61,9 @@ type PersonsSync struct {
 	householdRelationStats Stats
 	attendeeRelationStats  Stats
 	aidAdultsWriteStats    Stats
+	// The households the orphan sweep retired. Not in the persons Updated count, which the toast
+	// and Sync card read as persons (owner ruling 2026-12-09); Updated here is the retire count.
+	householdsRetiredStats Stats
 
 	freeze *closedSeasonFreeze
 }
@@ -70,7 +73,8 @@ const (
 	subStatsHouseholds               = "households"
 	subStatsPersonHouseholdRelations = "person_household_relations"
 	subStatsAttendeePersonRelations  = "attendee_person_relations"
-	subStatsAidAdults                = "aid_adults"
+	subStatsAidAdults                = "aid_household_adults"
+	subStatsHouseholdsRetired        = "households_retired"
 )
 
 // personHouseholdIDs holds the CampMinder IDs for a person's households
@@ -107,7 +111,7 @@ func (s *PersonsSync) SetDryRun(dryRun bool) {
 
 // GetStats returns stats for this sync, including sub-entity stats for combined sync.
 //
-// households is reported whenever the run reached it, as before. The other three entries appear
+// households is reported whenever the run reached it, as before. The other four entries appear
 // only when they wrote or failed something, so a quiet run records the same sub_stats it always
 // has. None of them is folded into the top-level counts: those are what the persons toast and
 // sync_runs' updated_count show, and a household or attendee row is not a person.
@@ -124,6 +128,7 @@ func (s *PersonsSync) GetStats() Stats {
 		{subStatsPersonHouseholdRelations, &s.householdRelationStats},
 		{subStatsAttendeePersonRelations, &s.attendeeRelationStats},
 		{subStatsAidAdults, &s.aidAdultsWriteStats},
+		{subStatsHouseholdsRetired, &s.householdsRetiredStats},
 	} {
 		if !sub.stats.IsNoOp() {
 			subs[sub.name] = *sub.stats
@@ -175,6 +180,7 @@ func (s *PersonsSync) Sync(ctx context.Context) error {
 	s.householdRelationStats = Stats{}
 	s.attendeeRelationStats = Stats{}
 	s.aidAdultsWriteStats = Stats{}
+	s.householdsRetiredStats = Stats{}
 	s.SyncSuccessful = false
 	s.staffFetchFailed = false
 	s.freeze = nil
@@ -1991,15 +1997,17 @@ func (s *PersonsSync) deleteHouseholdOrphans(year int, processedIDs map[int]bool
 				retired++
 				continue
 			}
-			// A save, not a delete, so every link to the household survives. Counted as an update,
-			// as base_sync's retire is.
+			// A save, not a delete, so every link to the household survives. Counted as its own
+			// sub-entity, not in the persons Updated count: a household is not a person, and the
+			// persons toast and Sync card read Updated as persons (owner ruling 2026-12-09,
+			// kindred#3197). A failed save stays a persons-run error, as before.
 			record.Set(retiredAtField, types.NowDateTime())
 			if err := s.App.Save(record); err != nil {
 				slog.Error("Error retiring orphaned household", "cm_id", int(cmID), "error", err)
 				s.Stats.Errors++
 			} else {
 				retired++
-				s.Stats.Updated++
+				s.householdsRetiredStats.Updated++
 			}
 		}
 	}
