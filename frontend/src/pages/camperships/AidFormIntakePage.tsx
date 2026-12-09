@@ -21,8 +21,10 @@ import {
 import { FindUnlistedPanel } from '../../components/camperships/intake/FindUnlistedPanel'
 import { IgnoreResponseEditor } from '../../components/camperships/intake/IgnoreResponseEditor'
 import { LinkResponsePanel } from '../../components/camperships/intake/LinkResponsePanel'
+import { CheckRequestEditor } from '../../components/camperships/intake/CheckRequestEditor'
 import {
   IntakeTable,
+  type ChipOf,
   type IntakeMarks,
   type RowActionOf,
 } from '../../components/camperships/intake/IntakeTable'
@@ -32,13 +34,19 @@ import {
   fullName,
   sessionIndex,
   targetFromRow,
+  tinyName,
   unreviewed,
   askChangedWords,
+  type SessionIndex,
 } from '../../components/camperships/intake/intakeModel'
 import type {
   FormIntakeResponse,
   FormIntakeRowOut,
 } from '../../components/camperships/intake/intakeTypes'
+import { rowFixes, type FixKind, type RowFix } from '../../components/camperships/intake/rowFixes'
+import { CancelForm } from '../../components/camperships/household/CancelForm'
+import { SettleSessionForm } from '../../components/camperships/household/CaseworkForms'
+import type { AidRowActionSpec } from '../../components/camperships/kit/RowAction'
 import { aidHref, type AidAsOf, type AidView } from '../../components/camperships/kit/asOf'
 import {
   CS_BTN2,
@@ -66,6 +74,7 @@ import {
 } from '../../hooks/camperships/useAidFormResponses'
 import { useAidIntakeForms } from '../../hooks/camperships/useAidIntake'
 import { useAidReviewAddition } from '../../hooks/camperships/useAidIntakeWrites'
+import { useAidCancellation } from '../../hooks/camperships/useAidWrites'
 import { useAidProgramNames } from '../../hooks/camperships/useAidProgramNames'
 import { usePermissions } from '../../hooks/usePermissions'
 import { useYear } from '../../hooks/useCurrentYear'
@@ -76,10 +85,40 @@ export const SURFACE = 'requests-form-intake'
 const CHIP_TITLE =
   'You came from Season\'s "CampMinder aid on no request" line: this list shows only the families it counts. ✕ shows every row.'
 
-/** The editor a row's action opened, by the grid row's key. */
+/**
+ * The editor a row's action (or a session chip) opened, by the grid row's key. B4: a fix names the request it works on
+ * and the session it opened for (Add a Request… opens with that session picked; Settle Session… on it).
+ */
 interface Editing {
   readonly key: string
-  readonly kind: 'add' | 'link' | 'ignore'
+  readonly kind: 'link' | 'ignore' | FixKind
+  readonly requestId?: string | undefined
+  readonly sessionCmId?: number | null | undefined
+}
+
+/** A fix button's title: what it opens, in the row's words. */
+function fixTitle(fix: RowFix, row: FormIntakeRowOut, names: SessionIndex): string {
+  const who = camperLabel(row)
+  const on = (sid: number | null) => (sid === null ? '' : fullName(sid, names))
+  const request = (row.became ?? []).find((b) => b.request_id === fix.requestId)
+  switch (fix.kind) {
+    case 'check':
+      return `Open ${who}'s ${on(fix.sessionCmId)} request, made from the amount entered at registration: Looks Right, or Correct…`
+    case 'update':
+      return request?.ask_changed
+        ? `${askChangedWords(request.ask_changed)} Opens the request on the new amount: saving updates it and takes the row off Needs a look`
+        : `Update ${who}'s ${on(fix.sessionCmId)} request to the amount the family entered`
+    case 'cancel':
+      return `${who} is no longer registered for ${on(fix.sessionCmId)}: cancel the request still open on it`
+    case 'reason':
+      return `CampMinder cancelled ${who}'s ${on(fix.sessionCmId)}: give its request the reason`
+    case 'session':
+      return `Pick which session ${who}'s request is for`
+    case 'add':
+      return `Add a request for ${who}: ${(row.gap_sessions ?? []).map((s) => fullName(s.session_cm_id, names)).join(' or ')}`
+    default:
+      return `Open ${who}'s request`
+  }
 }
 const CSV_NAMES: Readonly<Record<GridSegment, string>> = {
   look: 'needs-a-look',
@@ -198,11 +237,28 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
     [keep]
   )
   const onCancelEdit = useCallback(() => setEditing(null), [])
-  const open = useCallback((key: string, kind: Editing['kind']) => {
+  const open = useCallback((key: string, kind: Editing['kind'], fix?: RowFix) => {
     setStatus(null)
     setFinding(false)
-    setEditing({ key, kind })
+    setEditing({ key, kind, requestId: fix?.requestId, sessionCmId: fix?.sessionCmId })
   }, [])
+  // B4: a session chip opens the same fix for its session. Its click reaches the grid row, which opens the row and
+  // keeps an editing on the same key (onHighlight).
+  const onChip = useMemo(
+    (): ChipOf => (canWork ? (row, fix) => open(row.key, fix.kind, fix) : null),
+    [canWork, open]
+  )
+  const cancellation = useAidCancellation()
+  /** After a fix saved in place: the row stays in view, opened, with the toolbar's words. */
+  const onFixed = useCallback(
+    (row: FormIntakeRowOut, words: string) => {
+      keep(row.key)
+      setHighlighted(row.key)
+      setEditing(null)
+      setStatus(ok(words))
+    },
+    [keep]
+  )
 
   const actionOf = useMemo((): RowActionOf | null => {
     if (!canWork) return null
@@ -227,16 +283,24 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
         ]
       }
       const r = g.row
-      if (r.can_add === true && (r.gap_sessions ?? []).length > 0)
-        return {
-          label: 'Add a Request…',
-          title: `Add a request for ${camperLabel(r)}: ${(r.gap_sessions ?? []).map((s) => fullName(s.session_cm_id, names)).join(' or ')}`,
-          onClick: () => open(g.key, 'add'),
-        }
+      // B4: the row's fixes are its main buttons (rule 29), Mark Reviewed the quiet one under them.
+      const specs: AidRowActionSpec[] = rowFixes(r, names).map((f) => ({
+        label: f.label,
+        tone: 'main',
+        tag: f.tag,
+        title: fixTitle(f, r, names),
+        onClick: () => open(g.key, f.kind, f),
+      }))
+      const quiet = markReviewedOf(r)
+      if (quiet !== null) specs.push(quiet)
+      return specs.length === 0 ? null : specs
+    }
+    function markReviewedOf(r: FormIntakeRowOut): AidRowActionSpec | null {
       const changed = formChangeToReview(r)
       if (changed !== undefined)
         return {
           label: 'Mark Reviewed',
+          tone: 'quiet',
           title:
             changed.form_change?.kind !== 'deleted'
               ? 'A second response came after a decision: the request stays as it is, and it leaves Needs a look'
@@ -260,10 +324,17 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
           },
         }
       const rule = unreviewed(r)
-      if (rule === undefined) return null
+      // Nothing to review on a request whose session is unsettled or that was left on a session: its fix is the work.
+      if (
+        rule === undefined ||
+        rule.status === 'session_unclear' ||
+        (r.left_sessions ?? []).some((l) => l.session_cm_id === rule.session_cm_id)
+      )
+        return null
       const askNow = rule.ask_changed ?? null
       return {
         label: 'Mark Reviewed',
+        tone: 'quiet',
         title:
           askNow !== null && !askNow.reviewed
             ? `${askChangedWords(askNow)} Nothing changes the request on its own: update it if needed, then Mark Reviewed. It leaves Needs a look until the amount changes again`
@@ -291,18 +362,90 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
     }
   }, [canWork, review, reviewChange, view.year, keep, names, open])
 
+  /** B4: the fix a row's button (or chip) opened, in place under the row. */
+  const rowEditor = useCallback(
+    (row: FormIntakeRowOut, edit: Editing): ReactNode => {
+      const who = camperLabel(row)
+      const request = (row.became ?? []).find((b) => b.request_id === edit.requestId)
+      const sid = edit.sessionCmId ?? null
+      switch (edit.kind) {
+        case 'add':
+          return (
+            <AddRequestEditor
+              target={targetFromRow(row, sid)}
+              names={names}
+              onSaved={(words) => onAdded(row, words)}
+              onCancel={onCancelEdit}
+            />
+          )
+        case 'check':
+        case 'update':
+        case 'view':
+          return request === undefined ? null : (
+            <CheckRequestEditor
+              row={row}
+              request={request}
+              names={names}
+              view={view}
+              mode={edit.kind}
+              onSaved={(words) => onFixed(row, words)}
+              onCancel={onCancelEdit}
+            />
+          )
+        case 'cancel':
+        case 'reason': {
+          const requestId = edit.requestId ?? ''
+          const session = sid === null ? '' : `${tinyName(sid, names)} `
+          const cancelling = edit.kind === 'cancel'
+          return (
+            <CancelForm
+              initial={null}
+              head={cancelling ? 'Cancelling the request' : 'Giving a reason'}
+              submitLabel={cancelling ? 'Cancel the Request' : 'Save the Reason'}
+              onWhite={false}
+              onCancel={onCancelEdit}
+              onSubmit={(reason, note) =>
+                cancellation
+                  .mutateAsync({ requestId, body: { cancelled: true, reason, note } })
+                  .then(() =>
+                    onFixed(
+                      row,
+                      cancelling
+                        ? `✓ Cancelled ${who}'s ${session}request`
+                        : `✓ Reason given: ${who}'s ${session}request`
+                    )
+                  )
+              }
+            />
+          )
+        }
+        case 'session':
+          return request === undefined ? null : (
+            <SettleSessionForm
+              requestId={request.request_id}
+              candidates={(request.candidate_session_cm_ids ?? []).map((c) => ({
+                session_cm_id: c,
+                name: fullName(c, names),
+              }))}
+              start={sid}
+              onWhite={false}
+              onCancel={onCancelEdit}
+              onSaved={(settled) =>
+                onFixed(row, `✓ Settled: ${who}'s request is on ${fullName(settled, names)}`)
+              }
+            />
+          )
+        default:
+          return null
+      }
+    },
+    [names, view, onAdded, onFixed, onCancelEdit, cancellation]
+  )
+
   const editorOf = useCallback(
     (g: IntakeGridRow): ReactNode => {
       if (editing?.key !== g.key || !canWork) return null
-      if (g.kind === 'row')
-        return editing.kind === 'add' ? (
-          <AddRequestEditor
-            target={targetFromRow(g.row)}
-            names={names}
-            onSaved={(words) => onAdded(g.row, words)}
-            onCancel={onCancelEdit}
-          />
-        ) : null
+      if (g.kind === 'row') return rowEditor(g.row, editing)
       const r = g.response
       const typed = `“${r.name_typed ?? ''}”`
       if (editing.kind === 'link')
@@ -352,7 +495,7 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
         )
       return null
     },
-    [editing, canWork, names, onAdded, onCancelEdit, linkWrite, ignoreWrite, view.year, keep]
+    [editing, canWork, names, rowEditor, onCancelEdit, linkWrite, ignoreWrite, view.year, keep]
   )
 
   const lead = (
@@ -423,6 +566,7 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
         view={view}
         marks={marks}
         actionOf={actionOf}
+        onChip={onChip}
         highlighted={highlighted}
         onHighlight={onHighlight}
         editorOf={editorOf}

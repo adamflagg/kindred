@@ -38,6 +38,7 @@ import {
   WW,
 } from '../../components/camperships/intake/adultFormFixtures'
 import type { FormIntakeRowOut } from '../../components/camperships/intake/intakeTypes'
+import { aidPicked, chooseAid } from '../../test/aidPicker'
 import AidFormIntakePage from './AidFormIntakePage'
 
 vi.mock('../../lib/pocketbase', () => ({
@@ -506,6 +507,224 @@ describe('Requests › Form intake', () => {
 
 // CLOSED-SEASONS-DONE (owner ruling NG-01): a closed season's Form intake is history. The server sends no look
 // reason, no Add a Request… and a waiting request as Closed (close_intake_row), and says `season_done`.
+// B4 (owner 2026-12-08: "i agree with the eight recs, yes"): each row's main button is the fix, opened in place; each
+// session chip opens the same fix for its session; Mark Reviewed is the small quiet button under it.
+describe('B4: a button that does it, right here', () => {
+  const S2_ = S1 + 1
+  const S3_ = S1 + 2
+  const EMMA_CHANGED = intakeRow({
+    key: '1000021:1000211',
+    household_cm_id: 1000021,
+    household_label: 'Rosa Garcia',
+    person_cm_id: 1000211,
+    camper_name: 'Emma Garcia',
+    enrolled_session_cm_ids: [TWR],
+    became: [
+      became({
+        request_id: 'reqemmag000001',
+        program_key: 'twr',
+        session_cm_id: TWR,
+        origin: 'registration_ask',
+        ask: 290,
+        addition_id: 'addemmag00001',
+        reviewed: true,
+        ask_changed: { amount: 600, changed_on: '2027-10-05', made_at: 290, reviewed: false },
+      }),
+    ],
+    needs_look: true,
+    look_reasons: ['registration_ask_changed'],
+  })
+  const LIAM_LEFT = intakeRow({
+    key: '1000022:1000221',
+    household_cm_id: 1000022,
+    household_label: 'Kim Lee',
+    person_cm_id: 1000221,
+    camper_name: 'Liam Lee',
+    enrolled_session_cm_ids: [],
+    became: [
+      became({ request_id: 'reqliams300001', session_cm_id: S3_, ask: 2000 }),
+      became({ request_id: 'reqliamtwr0001', program_key: 'twr', session_cm_id: TWR, ask: 585 }),
+    ],
+    left_sessions: [
+      { session_cm_id: S3_, status: 'not_registered', on: null, request_id: 'reqliams300001' },
+      {
+        session_cm_id: TWR,
+        status: 'cancelled',
+        on: '2027-11-02',
+        request_id: 'reqliamtwr0001',
+        campminder_cancelled: true,
+      },
+    ],
+    needs_look: true,
+    look_reasons: ['request_left_session', 'cancelled_no_reason'],
+  })
+  const RILEY_UNCLEAR = intakeRow({
+    key: '1000023:1000231',
+    household_cm_id: 1000023,
+    household_label: 'Pat Sam',
+    person_cm_id: 1000231,
+    // The shared fixtures already hold a Riley Sam (household 1000004): a name of its own keeps the queries single.
+    camper_name: 'Jordan Sam',
+    enrolled_session_cm_ids: [S2_, S3_],
+    became: [
+      became({
+        request_id: 'reqrileyuncl01',
+        session_cm_id: 0,
+        status: 'session_unclear',
+        candidate_session_cm_ids: [S2_, S3_],
+      }),
+    ],
+    needs_look: true,
+    look_reasons: ['session_unclear'],
+  })
+
+  beforeEach(() => {
+    forms = formsRead([...ROWS_2027, EMMA_CHANGED, LIAM_LEFT, RILEY_UNCLEAR])
+  })
+
+  const buttons = (name: string) =>
+    within(rowOf(name))
+      .getAllByRole('button')
+      .map((b) => b.textContent)
+
+  it('a new request from registration: Check Request…, then the quiet Mark Reviewed', async () => {
+    renderAt()
+    await screen.findByText('Ava Chen-Okafor')
+    const row = rowOf('Ava Chen-Okafor')
+    expect(within(row).getByRole('button', { name: 'Check Request…' })).toBeInTheDocument()
+    expect(within(row).getByRole('button', { name: 'Mark Reviewed' })).toBeInTheDocument()
+    const all = buttons('Ava Chen-Okafor')
+    expect(all.indexOf('Check Request…')).toBeLessThan(all.indexOf('Mark Reviewed'))
+  })
+
+  it('Check Request… opens the request under the row; Looks Right clears it and keeps the row in view', async () => {
+    renderAt()
+    await screen.findByText('Ava Chen-Okafor')
+    await userEvent.click(
+      within(rowOf('Ava Chen-Okafor')).getByRole('button', { name: 'Check Request…' })
+    )
+    expect(screen.getByText(/^Check Request · Ava Chen-Okafor · /)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Looks Right' }))
+    await waitFor(() =>
+      expect(posts()[0]![0]).toBe(
+        '/api/financial-aid/requests/2027/additions/addava00000001/review'
+      )
+    )
+    expect(await screen.findByText(/^✓ Looks right: Ava Chen-Okafor's /)).toBeInTheDocument()
+    expect(rowOf('Ava Chen-Okafor')).toHaveAttribute('data-kept', 'true')
+  })
+
+  it("Update Amount… opens on the family's new amount; Save corrects it and clears the row in one write", async () => {
+    renderAt()
+    await screen.findByText('Emma Garcia')
+    await userEvent.click(
+      within(rowOf('Emma Garcia')).getByRole('button', { name: 'Update Amount…' })
+    )
+    expect(screen.getByText('Update Amount · Emma Garcia · TWR')).toBeInTheDocument()
+    expect(screen.getByLabelText('Amount')).toHaveValue('600')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(posts()[0]![0]).toBe('/api/financial-aid/applications/2027/1000021/corrections')
+    )
+    expect(JSON.parse(posts()[0]![1]!.body as string)).toEqual({
+      field: 'ask',
+      new_value: '600',
+      reason: '',
+      request_id: 'reqemmag000001',
+      review_addition_id: 'addemmag00001',
+    })
+    expect(
+      await screen.findByText("✓ Updated: Emma Garcia's TWR request is now $600")
+    ).toBeInTheDocument()
+    expect(rowOf('Emma Garcia')).toHaveAttribute('data-kept', 'true')
+  })
+
+  it('a session chip with no request opens Add a Request… with that session picked', async () => {
+    renderAt()
+    await screen.findByText('Emma Johnson')
+    const line = within(rowOf('Emma Johnson'))
+      .getByText('TWR')
+      .closest('[data-session-line]') as HTMLElement
+    await userEvent.click(within(line).getByRole('button'))
+    expect(screen.getByText('Add a Request · Emma Johnson')).toBeInTheDocument()
+    // The Session picker (other rows' Settle Session… buttons also say "Session").
+    expect(screen.getByRole('button', { name: /^Session:/ })).toHaveTextContent(
+      'Teen Winter Retreat'
+    )
+  })
+
+  it('two left sessions: Cancel Request… and Give a Reason…, each tagged; the sentence links the household', async () => {
+    renderAt()
+    await screen.findByText('Liam Lee')
+    const row = rowOf('Liam Lee')
+    expect(within(row).getByRole('button', { name: 'Cancel Request…' })).toBeInTheDocument()
+    expect(within(row).getByRole('button', { name: 'Give a Reason…' })).toBeInTheDocument()
+    // CampMinder's cancellation has nothing to review: no Mark Reviewed.
+    expect(within(row).queryByRole('button', { name: 'Mark Reviewed' })).toBeNull()
+    expect(within(row).getByRole('link', { name: 'Open household ›' })).toHaveAttribute(
+      'href',
+      '/aid/households/1000022?year=2027'
+    )
+    await userEvent.click(within(row).getByRole('button', { name: 'Give a Reason…' }))
+    expect(screen.getByText('Giving a reason')).toBeInTheDocument()
+    await chooseAid('Cancel reason', 'schedule')
+    await userEvent.click(screen.getByRole('button', { name: 'Save the Reason' }))
+    await waitFor(() =>
+      expect(posts()[0]![0]).toBe('/api/financial-aid/requests/reqliamtwr0001/cancellation')
+    )
+    expect(JSON.parse(posts()[0]![1]!.body as string)).toEqual({
+      cancelled: true,
+      reason: 'schedule',
+      note: '',
+    })
+    expect(await screen.findByText("✓ Reason given: Liam Lee's TWR request")).toBeInTheDocument()
+  })
+
+  it('Cancel Request… cancels the request left on a session the camper is no longer registered for', async () => {
+    renderAt()
+    await screen.findByText('Liam Lee')
+    await userEvent.click(
+      within(rowOf('Liam Lee')).getByRole('button', { name: 'Cancel Request…' })
+    )
+    expect(screen.getByText('Cancelling the request')).toBeInTheDocument()
+    await chooseAid('Cancel reason', 'schedule')
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel the Request' }))
+    await waitFor(() =>
+      expect(posts()[0]![0]).toBe('/api/financial-aid/requests/reqliams300001/cancellation')
+    )
+    expect(await screen.findByText("✓ Cancelled Liam Lee's S3 request")).toBeInTheDocument()
+  })
+
+  it('Settle Session… opens on the row; a session chip opens it on that session', async () => {
+    renderAt()
+    await screen.findByText('Jordan Sam')
+    expect(buttons('Jordan Sam')).not.toContain('Mark Reviewed')
+    const line = within(rowOf('Jordan Sam'))
+      .getByText('S3')
+      .closest('[data-session-line]') as HTMLElement
+    await userEvent.click(within(line).getByRole('button'))
+    expect(screen.getByText('Settling the session')).toBeInTheDocument()
+    expect(aidPicked('Session')).toBe('Session 3')
+    await userEvent.type(screen.getByLabelText('Reason'), 'Registered for Session 3{Enter}')
+    await waitFor(() =>
+      expect(posts()[0]![0]).toBe('/api/financial-aid/requests/reqrileyuncl01/session')
+    )
+    expect(
+      await screen.findByText("✓ Settled: Jordan Sam's request is on Session 3")
+    ).toBeInTheDocument()
+  })
+
+  it('a view-only person gets plain session words, no chips', async () => {
+    granted = ['financial_aid.view']
+    renderAt()
+    await screen.findByText('Emma Johnson')
+    const line = within(rowOf('Emma Johnson'))
+      .getByText('TWR')
+      .closest('[data-session-line]') as HTMLElement
+    expect(within(line).queryByRole('button')).toBeNull()
+  })
+})
+
 describe('a closed season (CLOSED-SEASONS-DONE)', () => {
   const closedForms = () => {
     const rows = ROWS_2027.map((r): FormIntakeRowOut => ({

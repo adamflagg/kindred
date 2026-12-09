@@ -19,6 +19,7 @@ import { AidHouseholdChip, AidNameWithChip } from '../kit/NameChips'
 import { FormSourceMark, StatusPill } from '../kit/Pills'
 import { RegStatusMark } from '../kit/RegStatusMark'
 import { aidActionColumn, type AidRowActionSpec } from '../kit/RowAction'
+import { SessionChip } from '../kit/SessionChip'
 import { formatMoney } from '../kit/money'
 import { AdultFormPanels } from './AdultFormPanels'
 import {
@@ -53,9 +54,11 @@ import {
   sessionLines,
   todoParts,
   todoText,
+  type SessionLine,
   type TodoPart,
 } from './sessionsAndTodo'
 import type { FormIntakeRowOut, FormResponseOut } from './intakeTypes'
+import { chipFix, type RowFix } from './rowFixes'
 
 const MUTED = 'text-muted-foreground'
 const AMBER = POOL_NEGATIVE_INK
@@ -72,12 +75,16 @@ export interface IntakeMarks {
 }
 
 /**
- * What one row's action column offers (casework only): Add a Request… on a gap row, else Mark Reviewed; on a response
- * no person holds, Link… · Ignore… (Link… alone on an ignored one).
+ * What one row's action column offers (casework only). B4: a camper row's fixes as main buttons (Check Request…,
+ * Update Amount…, Add a Request…, Cancel Request…, Give a Reason…, Settle Session…), then the quiet Mark Reviewed; on a
+ * response no person holds, Link… · Ignore… (Link… alone on an ignored one).
  */
 export type RowActionOf = (
   row: IntakeGridRow
 ) => AidRowActionSpec | readonly AidRowActionSpec[] | null
+
+/** B4: a session chip's click, with the fix it opens (rowFixes.chipFix); null draws plain words (no casework). */
+export type ChipOf = ((row: FormIntakeRowOut, fix: RowFix) => void) | null
 
 function camperTitle(row: FormIntakeRowOut): string {
   if (row.person_cm_id === 0) return `Household request: ${row.household_label ?? ''}`
@@ -117,15 +124,29 @@ function CamperCell({ row, view }: { row: FormIntakeRowOut; view: AidView }) {
   )
 }
 
-/** Sessions (B3): one line per session, its CampMinder mark, its tiny name, then request or no request. */
+/** A session line's request word (B4: a family request in forest ink, ruling 6; CampMinder's cancellation muted). */
+const REQUEST_WORD: Readonly<Record<SessionLine['request'], { words: string; ink: string }>> = {
+  request: { words: 'request', ink: CS_OK_INK },
+  family: { words: 'family request', ink: CS_OK_INK },
+  unclear: { words: 'unclear', ink: AMBER },
+  none: { words: 'no request', ink: AMBER },
+  cancelled: { words: 'cancelled', ink: MUTED },
+}
+
+/**
+ * Sessions (B3): one line per session, its CampMinder mark, its tiny name, then request or no request. B4 (rule 30):
+ * for casework the words are a chip that opens the session's fix (tinted) or its request (plain).
+ */
 function SessionsCell({
   row,
   names,
   programs,
+  onChip,
 }: {
   row: FormIntakeRowOut
   names: SessionIndex
   programs: Readonly<Record<string, string>>
+  onChip: ChipOf
 }) {
   const lines = sessionLines(row, names)
   if (lines.length === 0) {
@@ -141,52 +162,73 @@ function SessionsCell({
   }
   return (
     <span className="flex flex-col gap-[3px]">
-      {lines.map((l) => (
-        <span
-          key={l.session_cm_id}
-          data-session-line=""
-          title={l.title}
-          className="flex items-baseline gap-[6px]"
-        >
-          <span className="shrink-0">
-            <RegStatusMark status={l.mark} title={l.title} />
+      {lines.map((l) => {
+        const word = REQUEST_WORD[l.request]
+        const chip = onChip === null ? null : chipFix(row, l, names)
+        return (
+          <span
+            key={l.session_cm_id}
+            data-session-line=""
+            title={l.title}
+            className="flex items-baseline gap-[6px]"
+          >
+            <span className="shrink-0">
+              <RegStatusMark status={l.mark} title={l.title} />
+            </span>
+            <span>
+              <SessionChip
+                title={l.title}
+                fix={chip?.tint ?? undefined}
+                onClick={chip === null || onChip === null ? undefined : () => onChip(row, chip.fix)}
+              >
+                <span className="mr-[6px] font-semibold">{l.name}</span>
+                <span className={`font-semibold ${word.ink}`}>{word.words}</span>
+                {l.amount !== null && <span className={MUTED}>{` ${formatMoney(l.amount)}`}</span>}
+              </SessionChip>
+              {l.note !== null && (
+                <>
+                  <span className={MUTED}> · </span>
+                  <span className={l.noteAmber ? `${AMBER} cursor-help` : MUTED} title={l.title}>
+                    {l.note}
+                  </span>
+                </>
+              )}
+            </span>
           </span>
-          <span>
-            <span className="mr-[6px] font-semibold">{l.name}</span>
-            {l.request === 'request' ? (
-              <span className={`font-semibold ${CS_OK_INK}`}>request</span>
-            ) : (
-              <span className={`font-semibold ${AMBER}`}>
-                {l.request === 'unclear' ? 'unclear' : 'no request'}
-              </span>
-            )}
-            {l.amount !== null && <span className={MUTED}>{` ${formatMoney(l.amount)}`}</span>}
-            {l.note !== null && (
-              <>
-                <span className={MUTED}> · </span>
-                <span className={l.noteAmber ? `${AMBER} cursor-help` : MUTED} title={l.title}>
-                  {l.note}
-                </span>
-              </>
-            )}
-          </span>
-        </span>
-      ))}
+        )
+      })}
     </span>
   )
 }
 
-/** What to do (B3): one plain sentence per thing to do, the amounts staff act on in bold. Empty when nothing is. */
-function TodoCell({ parts }: { parts: readonly TodoPart[] }) {
+/**
+ * What to do (B3): one plain sentence per thing to do, the amounts staff act on in bold. Empty when nothing is. B4: a
+ * sentence that sends staff to the household ends with its "Open household ›" link.
+ */
+function TodoCell({
+  parts,
+  row,
+  view,
+}: {
+  parts: readonly TodoPart[]
+  row: FormIntakeRowOut
+  view: AidView
+}) {
   return (
     <span>
-      {parts.map(
-        (p, i) =>
-          typeof p === 'string' ? (
-            <span key={i}>{p}</span>
-          ) : 'bold' in p ? (
-            <b key={i}>{p.bold}</b>
-          ) : null // B4 TODO (lead #6): the Open household › link part
+      {parts.map((p, i) =>
+        typeof p === 'string' ? (
+          <span key={i}>{p}</span>
+        ) : 'bold' in p ? (
+          <b key={i}>{p.bold}</b>
+        ) : row.household_cm_id > 0 ? (
+          <span key={i}>
+            {' '}
+            <Link to={householdHref(view, row.household_cm_id)} className={CS_LINK_SM}>
+              {p.household}
+            </Link>
+          </span>
+        ) : null
       )}
     </span>
   )
@@ -196,7 +238,7 @@ const sessionsText = (row: FormIntakeRowOut, names: SessionIndex): string =>
   sessionLines(row, names)
     .map(
       (l) =>
-        `${l.name} ${l.request === 'request' ? 'request' : l.request === 'unclear' ? 'unclear' : 'no request'}${l.amount === null ? '' : ` ${formatMoney(l.amount)}`}${l.note === null ? '' : ` · ${l.note}`}`
+        `${l.name} ${REQUEST_WORD[l.request].words}${l.amount === null ? '' : ` ${formatMoney(l.amount)}`}${l.note === null ? '' : ` · ${l.note}`}`
     )
     .join(' · ')
 
@@ -467,7 +509,7 @@ const onRow =
 /**
  * Form intake's one grid (spec 71 §2.4; the mock's `grid`): Camper · On the aid form · Sessions · What to do · CampMinder aid,
  * and for casework the row's own action (design rule 20). A row opens onto its evidence; the editor `editorOf` gives
- * it (Add a Request…, Link…, Ignore…) sits in its detail line. Kept rows (rule 22) are drawn but never counted.
+ * it (a B4 fix, Link…, Ignore…) sits in its detail line. Kept rows (rule 22) are drawn but never counted.
  */
 export function IntakeTable({
   rows,
@@ -477,6 +519,7 @@ export function IntakeTable({
   view,
   marks,
   actionOf,
+  onChip = null,
   highlighted,
   onHighlight,
   editorOf,
@@ -497,9 +540,11 @@ export function IntakeTable({
   marks: IntakeMarks
   /** Null: no action column (no casework). */
   actionOf: RowActionOf | null
+  /** B4: a session chip's click (casework only); null draws the sessions as plain words. */
+  onChip?: ChipOf
   highlighted: string | null
   onHighlight: (key: string | null) => void
-  /** The editor a row's action opened (Add a Request…, Link…, Ignore…), drawn in its detail line; null for none. */
+  /** The editor a row's action or session chip opened, drawn in its detail line; null for none. */
   editorOf: (row: IntakeGridRow) => ReactNode
   csvFilename: string
   emptyText: (searching: boolean) => string
@@ -602,7 +647,7 @@ export function IntakeTable({
           (r) => responseBecame(r, names).title
         ),
         render: onRow(
-          (r) => <SessionsCell row={r} names={names} programs={programs} />,
+          (r) => <SessionsCell row={r} names={names} programs={programs} onChip={onChip} />,
           (r) => {
             const b = responseBecame(r, names)
             return (
@@ -626,7 +671,7 @@ export function IntakeTable({
           (r) => responseTodo(r, names)
         ),
         render: onRow(
-          (r) => <TodoCell parts={todoParts(r, names, programs, closed)} />,
+          (r) => <TodoCell parts={todoParts(r, names, programs, closed)} row={r} view={view} />,
           (r) => <span>{responseTodo(r, names)}</span>
         ),
       },
@@ -678,7 +723,7 @@ export function IntakeTable({
     if (actionOf !== null)
       cols.push(aidActionColumn<IntakeGridRow>({ width: 132, action: actionOf }))
     return cols
-  }, [view, marks, names, programs, actionOf, closed])
+  }, [view, marks, names, programs, actionOf, onChip, closed])
 
   const searchExtra = useCallback(
     (r: IntakeGridRow) =>
