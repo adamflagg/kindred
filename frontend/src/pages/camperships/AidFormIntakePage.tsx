@@ -33,6 +33,7 @@ import {
   sessionIndex,
   targetFromRow,
   unreviewed,
+  askChangedWords,
 } from '../../components/camperships/intake/intakeModel'
 import type {
   FormIntakeResponse,
@@ -260,9 +261,13 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
         }
       const rule = unreviewed(r)
       if (rule === undefined) return null
+      const askNow = rule.ask_changed ?? null
       return {
         label: 'Mark Reviewed',
-        title: 'The request from the registration ask is right: it leaves Needs a look',
+        title:
+          askNow !== null && !askNow.reviewed
+            ? `${askChangedWords(askNow)}. Nothing changes the request: Mark Reviewed once you have decided, and it leaves Needs a look until the next change`
+            : 'The request from the registration ask is right: it leaves Needs a look',
         disabled: review.isPending,
         onClick: () => {
           setEditing(null)

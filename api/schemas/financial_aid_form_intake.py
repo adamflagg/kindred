@@ -26,14 +26,18 @@ WhyNot = Literal[
     "registration_ask_not_registered",
     "registration_ask_not_enrolled",
 ]
-# More about a why-not: registration_ask_unattributed's ask is older than this registration (design 96 §3.2).
-WhyNotDetail = Literal["ask_predates_registration"]
+# More about a why-not: registration_ask_unattributed's ask is older than this registration (design 96 §3.2);
+# registration_ask_ambiguous on a Family Camp family row: its campers' asks are not one amount (OD-19).
+WhyNotDetail = Literal["ask_predates_registration", "family_asks_differ"]
 # Why a row is in Needs a look (owner Q3-A: a registration-only row only through campminder_aid).
 LookReason = Literal[
     "campminder_aid",
     "enrolled_no_request",
     "session_unclear",
     "registration_ask_unreviewed",
+    # OD-19 ruling 3: the family's registration ask changed after the rule froze its request; Mark Reviewed clears it
+    # until the next change.
+    "registration_ask_changed",
     # The adult aid Google Form (adult-aid form design PR 2), 2027 on. GF-4: a decided request's response changed or
     # was deleted in Google, and the change was not applied (Mark Reviewed clears it until the next different one).
     "form_changed_after_decision",
@@ -79,6 +83,16 @@ class RegistrationAskOut(BaseModel):
     on: str | None = None
 
 
+class AskChangedOut(BaseModel):
+    """OD-19 ruling 3: "Family's ask is now $amount (changed changed_on); this request was made at $made_at". Shown,
+    never applied. `reviewed`: staff Marked it Reviewed after the change arrived (it then leaves Needs a look)."""
+
+    amount: float
+    changed_on: str  # camp time
+    made_at: float
+    reviewed: bool
+
+
 class RequestAdditionOut(BaseModel):
     """The addition behind an added or rule-made request (Form intake's Became and the household request card share
     it): who added it, when and why; a rule-made one's Mark Reviewed; and the rounds posted on its request, so Remove…
@@ -101,6 +115,8 @@ class RequestAdditionOut(BaseModel):
     retired_by: str = ""
     retired_at: str = ""
     retire_reason: str = ""
+    # OD-19 ruling 3 (live rule-made only): the family's ask changed after this request was frozen.
+    ask_changed: AskChangedOut | None = None
 
 
 # Why a decided request's response is no longer live and linked (kind "deleted"): the mirror row reads deleted in
@@ -146,6 +162,8 @@ class BecameOut(BaseModel):
     # GF-4 (PR 2): the request's adult aid form changed or was deleted after a decision, not applied; Mark Reviewed
     # sets reviewed. Left out of the JSON when there is none.
     form_change: FormChangeOut | None = Field(default=None, exclude_if=lambda v: v is None)
+    # OD-19 ruling 3: a live rule-made request whose family's ask changed since; left out of the JSON when none.
+    ask_changed: AskChangedOut | None = Field(default=None, exclude_if=lambda v: v is None)
     # From 2027 (PR 2): the rules give its session no price yet (no tuition, no family rate): "no price yet". Left
     # out of the JSON before 2027, for a request with no session, and for one that is not live.
     price_missing: bool | None = Field(default=None, exclude_if=lambda v: v is None)

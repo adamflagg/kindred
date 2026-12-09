@@ -1109,6 +1109,31 @@ export type ApprovedSectionOut = {
 }
 
 /**
+ * AskChangedOut
+ *
+ * OD-19 ruling 3: "Family's ask is now $amount (changed changed_on); this request was made at $made_at". Shown,
+ * never applied. `reviewed`: staff Marked it Reviewed after the change arrived (it then leaves Needs a look).
+ */
+export type AskChangedOut = {
+  /**
+   * Amount
+   */
+  amount: number
+  /**
+   * Changed On
+   */
+  changed_on: string
+  /**
+   * Made At
+   */
+  made_at: number
+  /**
+   * Reviewed
+   */
+  reviewed: boolean
+}
+
+/**
  * AskIn
  *
  * A family's ask for Round 2 (an appeal) or Round 3, keyed when it arrives (D91, D82). Round 3's
@@ -1666,6 +1691,7 @@ export type BecameOut = {
    */
   form_source?: 'campminder' | 'google_form' | null
   form_change?: FormChangeOut | null
+  ask_changed?: AskChangedOut | null
   /**
    * Price Missing
    */
@@ -5650,7 +5676,7 @@ export type FormIntakeRowOut = {
   /**
    * Why Not Detail
    */
-  why_not_detail?: 'ask_predates_registration' | null
+  why_not_detail?: 'ask_predates_registration' | 'family_asks_differ' | null
   /**
    * Gap Sessions
    */
@@ -5671,6 +5697,7 @@ export type FormIntakeRowOut = {
     | 'enrolled_no_request'
     | 'session_unclear'
     | 'registration_ask_unreviewed'
+    | 'registration_ask_changed'
     | 'form_changed_after_decision'
     | 'form_response_deleted'
     | 'form_response_unlinked'
@@ -5982,6 +6009,7 @@ export type FormResponseOut = {
     | 'enrolled_no_request'
     | 'session_unclear'
     | 'registration_ask_unreviewed'
+    | 'registration_ask_changed'
     | 'form_changed_after_decision'
     | 'form_response_deleted'
     | 'form_response_unlinked'
@@ -15316,6 +15344,7 @@ export type RequestAdditionOut = {
    * Retire Reason
    */
   retire_reason?: string
+  ask_changed?: AskChangedOut | null
 }
 
 /**

@@ -291,6 +291,7 @@ from api.services.financial_aid_money_ledger_service import MoneyLedgerService
 from api.services.financial_aid_payer_shares import ShareSpec
 from api.services.financial_aid_program_labels import program_labels, section_words
 from api.services.financial_aid_reconciliation import split_placed
+from api.services.financial_aid_registration_ask import AskHistoryRow, AttendeeDates
 from api.services.financial_aid_reported_recipients_service import (
     ReportedRecipientNotFoundError,
     ReportedRecipientsService,
@@ -2445,6 +2446,14 @@ async def get_today_week(year: _Year, user: AuthUser = _CAMPERSHIPS_OPEN) -> Tod
     )
 
 
+async def _registration_ask_reads(year: int) -> tuple[list[AskHistoryRow], list[AttendeeDates]]:
+    repository = FinancialAidDecisionsRepository(pb)
+    history, dated = await asyncio.gather(
+        repository.fetch_registration_ask_history(year), repository.fetch_attendee_dates(year)
+    )
+    return history, dated
+
+
 @router.get("/household-page/{year}/{household_cm_id}", response_model=HouseholdPageResponse)
 async def get_household_page(
     year: _Year, household_cm_id: Annotated[int, Path(gt=0)], user: AuthUser = _VIEW
@@ -2458,6 +2467,7 @@ async def get_household_page(
         ledger=FinancialAidRepository(pb),
         history=EntityLogReads(pb),
         additions=FinancialAidDecisionsRepository(pb).fetch_request_additions,  # PR 3: each added request's card
+        registration_asks=_registration_ask_reads,  # OD-19 ruling 3: a rule-made card's changed ask
         season_cache=aid_season_cache,
         season_done=_season_done_read,  # CLOSED-SEASONS-DONE: the cards draw read-only
     )

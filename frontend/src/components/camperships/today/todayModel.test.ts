@@ -407,6 +407,7 @@ describe('reasonWords: staff text never shows a snake_case code', () => {
     ['enrolled_no_request', 'Enrolled, no request'],
     ['session_unclear', 'Session unclear'],
     ['registration_ask_unreviewed', 'Reg. ask to review'],
+    ['registration_ask_changed', 'Reg. ask changed'],
   ])("words Form intake's Needs a look reason %s (the visual audit)", (code, words) => {
     expect(reasonWords('form_intake', reason(code))).toBe(words)
   })

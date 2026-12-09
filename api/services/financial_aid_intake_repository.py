@@ -590,8 +590,9 @@ class FinancialAidIntakeRepository:
 
     async def fetch_attendee_dates(self, year: int) -> list[AttendeeDates]:
         """Every registration of the season, ANY status, with its registration day (effective_date) and status date
-        (enrollment_date): the registration-ask rule's match. A cancelled same-day registration still makes an ask
-        ambiguous, so this is wider than fetch_registered_attendees, which reads registered statuses and no dates."""
+        (enrollment_date): the registration-ask rule's match (which counts only the enrolled ones, OD-19) and a Family
+        Camp request's changed ask. Wider than fetch_registered_attendees, which reads registered statuses and no
+        dates."""
         rows = await self._page(
             ATTENDEES,
             {

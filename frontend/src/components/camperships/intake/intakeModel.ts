@@ -421,10 +421,17 @@ export function whyWords(
     case 'registration_ask_ambiguous': {
       const tiny = gap.map((g) => tinyName(g.session_cm_id, names)).join(', ')
       const full = gap.map((g) => fullName(g.session_cm_id, names)).join(', ')
+      // OD-19: a Family Camp family request is made only when its campers asked one amount.
+      if (row.why_not_detail === 'family_asks_differ')
+        return {
+          short: `None for ${tiny}: the family's asks differ`,
+          long: `No request for ${full}. The family's campers asked different amounts for financial assistance when registering for it, so the dashboard can't tell what the family is asking for. Add a Request… with the right amount.`,
+        }
       const asked = reg ? `They asked ${formatMoney(reg.amount)}` : 'They asked'
+      // OD-19: the one ask is shared, and ambiguous over every open enrolled registration it could be for, any day.
       return {
-        short: `None for ${tiny}: one ask, two or more sessions that day`,
-        long: `No request for ${full}. ${asked} for financial assistance when registering${reg ? regDate(reg) : ''}, but registered for more than one session that day, so the dashboard can't tell which one the ask was for. Add a Request… if it was for this one.`,
+        short: `None for ${tiny}: one ask, two or more sessions`,
+        long: `No request for ${full}. ${asked} for financial assistance when registering${reg ? regDate(reg) : ''}, but summer, B*Mitzvah and Family Camp registrations share that one ask and it could be for more than one of theirs, so the dashboard can't tell which one it was for. Add a Request… if it was for this one.`,
       }
     }
     case 'registration_ask_unattributed': {
@@ -522,16 +529,28 @@ export function originTitle(b: OriginFacts, words: OriginWords = PLAIN_WORDS): s
   return `${made.replace('From a registration ask:', 'From a registration ask, not yet reviewed:')} Mark Reviewed if it is right; Cancel Request… on the household if it is not.`
 }
 
-/** A rule-made request no one has reviewed: the row's Mark Reviewed (casework). */
+/**
+ * A rule-made request no one has reviewed, or whose family changed its ask since it was reviewed (OD-19): the row's
+ * Mark Reviewed (casework).
+ */
 export const unreviewed = (row: FormIntakeRowOut): BecameOut | undefined =>
   (row.became ?? []).find(
     (b) =>
       b.origin === 'registration_ask' &&
-      b.reviewed !== true &&
+      (b.reviewed !== true || b.ask_changed?.reviewed === false) &&
       (b.addition_id ?? '') !== '' &&
       b.status !== 'withdrawn' &&
       b.status !== 'cancelled'
   )
+
+/** OD-19 ruling 3, verbatim: the family's ask now, the day it changed, and what the request was made at. */
+export function askChangedWords(change: {
+  readonly amount: number
+  readonly changed_on: string
+  readonly made_at: number
+}): string {
+  return `Family's ask is now ${formatMoney(change.amount)} (changed ${campDayOf(change.changed_on)}); this request was made at ${formatMoney(change.made_at)}`
+}
 
 // ── Remove… (the household card) ───────────────────────────────────────────────────────────────
 

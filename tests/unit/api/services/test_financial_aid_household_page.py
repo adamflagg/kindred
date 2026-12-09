@@ -2210,6 +2210,66 @@ async def test_an_added_request_card_carries_its_addition_and_a_form_request_non
 
 
 @pytest.mark.asyncio
+async def test_a_rule_made_request_whose_familys_ask_changed_says_so_on_its_card() -> None:
+    """OD-19 ruling 3: "Family's ask is now $X (changed <date>); this request was made at $Y". The card reads the
+    season's dated asks through its own read; the request itself is never changed."""
+    from dataclasses import replace as _replace
+
+    from api.services.financial_aid_intake_types import AdditionRecord
+    from api.services.financial_aid_registration_ask import AskHistoryRow, AttendeeDates
+
+    store = _family()
+    added = store.requests[EMMA] = _replace(store.requests[EMMA], program_option_key="registration_ask:1000101")
+    person = added.person_cm_id
+    addition = AdditionRecord(
+        id="addemma00000003",
+        year=YEAR,
+        household_cm_id=added.household_cm_id,
+        person_cm_id=person,
+        program_key=added.program_key,
+        session_cm_id=1000101,
+        ask=290.0,
+        source="registration_ask",
+        reason="CampMinder registration ask $290, typed 2027-09-30 at this session's registration",
+        actor="system:registration_ask",
+    )
+
+    async def additions(year: int) -> list[AdditionRecord]:
+        return [addition]
+
+    async def asks(year: int) -> tuple[list[AskHistoryRow], list[AttendeeDates]]:
+        return (
+            [
+                AskHistoryRow(person, 290.0, "2027-09-30T21:00:00.000+00:00", "2027-10-01 04:00:00.000Z"),
+                AskHistoryRow(person, 600.0, "2027-10-05T21:00:00.000+00:00", "2027-10-06 04:00:00.000Z"),
+            ],
+            [],
+        )
+
+    service = HouseholdPageService(
+        store=store,
+        pricing=FakeRules(approved()),
+        grants=_Grants(),
+        casework=_Casework(store),
+        ledger=_Ledger(),
+        history=_History(),
+        additions=additions,
+        registration_asks=asks,  # the router passes the repository's two reads
+        clock=lambda: T0,
+    )
+    cards = {card.row.request_id: card for card in (await service.read(YEAR, JOHNSON)).requests}
+    found = cards[EMMA].addition
+    assert found is not None
+    assert found.ask_changed is not None
+    assert (found.ask_changed.amount, found.ask_changed.changed_on, found.ask_changed.made_at) == (
+        600.0,
+        "2027-10-05",
+        290.0,
+    )
+    assert found.ask_changed.reviewed is False
+
+
+@pytest.mark.asyncio
 async def test_an_added_request_cancelled_in_kindred_says_so_on_its_addition() -> None:
     """Scan row 3 (coordinator ruling): Remove… is refused on a request cancelled in Kindred, so the card's addition
     says so, and the page disables Remove… with the reason up front (as it does for a posted round)."""

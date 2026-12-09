@@ -75,6 +75,7 @@ export type {
   ArchiveFundApiFinancialAidFundsKeyArchivePostErrors,
   ArchiveFundApiFinancialAidFundsKeyArchivePostResponse,
   ArchiveFundApiFinancialAidFundsKeyArchivePostResponses,
+  AskChangedOut,
   AskIn,
   AttributionCandidate,
   AttributionOccupant,

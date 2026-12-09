@@ -140,26 +140,32 @@ async def test_a_bmitzvah_filing_makes_a_siblings_bmitzvah_request_from_their_as
     assert made(store) == [(NOAH, BMITZVAH, "bmitzvah", 5000.0)]
 
 
-# -- item 3: only registrations in the target's bucket make an ask ambiguous ----------------------------------------------
+# -- item 3: which registrations the same day make an ask ambiguous -------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    "other",
-    [
-        pytest.param(FAMILY_CAMP_2, id="family-camp-same-day"),
-        pytest.param(ADULT_WEEKEND_A, id="adult-weekend-same-day"),
-    ],
-)
-def test_another_buckets_registration_the_same_day_does_not_make_a_summer_ask_ambiguous(other: int) -> None:
+def test_an_adult_weekend_registration_the_same_day_does_not_make_a_summer_ask_ambiguous() -> None:
     result = rule(
         [summer(EMMA, JOHNSON, "Session 2")],
-        [dated(EMMA, SESSION_2, "2026-11-12"), dated(NOAH, TASTE_1), dated(NOAH, other)],
+        [dated(EMMA, SESSION_2, "2026-11-12"), dated(NOAH, TASTE_1), dated(NOAH, ADULT_WEEKEND_A)],
         [AskHistoryRow(NOAH, 1500.0, ASK_AT)],
     )
     assert [(a.person_cm_id, a.session_cm_id, a.program_key, a.ask) for a in result.additions] == [
         (NOAH, TASTE_1, "summer", 1500.0)
     ]
     assert result.ambiguous == ()
+
+
+def test_a_family_camp_registration_the_same_day_makes_a_summer_ask_ambiguous() -> None:
+    # OD-19 (owner 2026-12-08, ruling 1): the camper ask is one field shared by the summer, B*Mitzvah and Family Camp
+    # registrations, so an enrolled Family Camp registration no family request holds counts, as a B*Mitzvah one does.
+    # This reverses the 10-28 per-bucket reading for Family Camp; the adult-weekend ask (WW-) is its own field.
+    result = rule(
+        [summer(EMMA, JOHNSON, "Session 2")],
+        [dated(EMMA, SESSION_2, "2026-11-12"), dated(NOAH, TASTE_1), dated(NOAH, FAMILY_CAMP_2)],
+        [AskHistoryRow(NOAH, 1500.0, ASK_AT)],
+    )
+    assert result.additions == ()
+    assert [(f.person_cm_id, f.session_cm_id) for f in result.ambiguous] == [(NOAH, TASTE_1)]
 
 
 def test_two_summer_registrations_the_same_day_are_still_ambiguous() -> None:

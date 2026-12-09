@@ -56,6 +56,8 @@ import {
   formEvidence,
   noAidFormWords,
   SEGMENTS,
+  askChangedWords,
+  unreviewed,
 } from './intakeModel'
 
 const names = sessionIndex(SESSIONS)
@@ -131,10 +133,20 @@ describe('cells', () => {
   })
 
   it('says why the registration-ask rule made no request (PR 4b)', () => {
+    // OD-19 (owner 2026-12-08): the one ask is shared by summer, B*Mitzvah and Family Camp, and an ask is ambiguous
+    // over the open enrolled registrations whatever the dates, so "that day" is no longer the reason.
     const ambiguous = whyWords({ ...EMMA, why_not: 'registration_ask_ambiguous' }, names)
-    expect(ambiguous?.short).toBe('None for TWR: one ask, two or more sessions that day')
+    expect(ambiguous?.short).toBe('None for TWR: one ask, two or more sessions')
     expect(ambiguous?.long).toBe(
-      "No request for Teen Winter Retreat. They asked $290 for financial assistance when registering, but registered for more than one session that day, so the dashboard can't tell which one the ask was for. Add a Request… if it was for this one."
+      "No request for Teen Winter Retreat. They asked $290 for financial assistance when registering, but summer, B*Mitzvah and Family Camp registrations share that one ask and it could be for more than one of theirs, so the dashboard can't tell which one it was for. Add a Request… if it was for this one."
+    )
+    const differ = whyWords(
+      { ...EMMA, why_not: 'registration_ask_ambiguous', why_not_detail: 'family_asks_differ' },
+      names
+    )
+    expect(differ?.short).toBe("None for TWR: the family's asks differ")
+    expect(differ?.long).toBe(
+      "No request for Teen Winter Retreat. The family's campers asked different amounts for financial assistance when registering for it, so the dashboard can't tell what the family is asking for. Add a Request… with the right amount."
     )
     const predates = whyWords(
       {
@@ -567,5 +579,24 @@ describe('Form asked for the adult aid form (adult aid form mock v2, K1 a and ca
 
   it('a CampMinder row is unmarked, as it always was', () => {
     expect(askedParts(OLIVIA, names, programs).source).toBe('campminder')
+  })
+})
+
+describe('a rule-made request whose family changed its ask (OD-19 ruling 3)', () => {
+  const change = { amount: 600, changed_on: '2027-10-05', made_at: 290, reviewed: false }
+
+  it('says the new ask, the day, and what the request was made at', () => {
+    expect(askChangedWords(change)).toBe(
+      "Family's ask is now $600 (changed Oct 5); this request was made at $290"
+    )
+  })
+
+  it('offers Mark Reviewed again on a reviewed request whose ask changed since', () => {
+    const form = AVA.became![0]!
+    const rule = AVA.became![1]!
+    const reviewedChanged = { ...rule, reviewed: true, ask_changed: change }
+    expect(unreviewed({ ...AVA, became: [form, reviewedChanged] })).toBe(reviewedChanged)
+    const seen = { ...reviewedChanged, ask_changed: { ...change, reviewed: true } }
+    expect(unreviewed({ ...AVA, became: [form, seen] })).toBeUndefined()
   })
 })

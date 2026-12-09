@@ -5,32 +5,45 @@ registration form, with no session on it. PR 4a keeps our own dated copy of ever
 (aid_registration_ask_history). This module ties each captured ask to the registration it was typed at, by date, and
 for a camper whose household filed the season's aid form for that session's bucket (IN-BUCKETS), makes the request
 the family asked for there: a TWR or a summer session for a sibling the form did not name beside a summer filing, a
-B*Mitzvah beside a B*Mitzvah filing. Pure: intake's build reads the inputs, calls
+B*Mitzvah beside a B*Mitzvah filing, a second Family Camp session's family request beside a Family Camp filing. Pure: intake's build reads the inputs, calls
 `registration_ask_additions`, and writes what it returns in its own one operation; Form intake calls it to explain
 why a session got no request.
 
-THE MATCH (design §3). For each history row H of the camper with an ask above $0 and a time that parses, S(H) is the
-camper's registrations this season, ANY status, whose registration day (`effective_date`, kept by a status change) is
-within one day of H's UTC date, or whose status date (`enrollment_date`) is within 24 hours of H. An AG or embedded
-session and the main session it sits under (`parent_cm_id`) count as one registration. S(H) counts only the two kinds the rule can target, summer and B*Mitzvah, TOGETHER (owner 2026-10-29: asks are per session; one amount over two kinds is
-ambiguous): a Family Camp, adult-weekend, Hebrew school or other registration the same day counts for neither. The
-rule still never attributes one bucket's money to another (IN-BUCKETS, owner 2026-10-28). Then:
-  - S(H) is one registration: H is ATTRIBUTED to it; of several rows attributed to one session, the latest wins;
-  - S(H) is two or more, in one bucket or across summer and B*Mitzvah: H is AMBIGUOUS for every one of them (one ask,
-    several sessions that day; it never makes two requests at one amount);
-  - S(H) is empty: H belongs to no registration of the target kinds.
+THE MATCH (design §3, reworked by OD-19, owner rulings 2026-12-08). The camper ask is ONE field on the registration
+form shared by summer, B*Mitzvah and Family Camp ("that one 'summer/fc' form that is shared"); the adult-weekend ask
+(WW-) is its own field and is not read here. Only ENROLLED (status 2) registrations count (ruling 2: "if they aren't
+enrolled, they can't fill out the actual aid form, only the indicator they may ask for aid"). An AG or embedded
+session and the main session it sits under (`parent_cm_id`) count as one registration. Then, per camper:
+  - ALWAYS AMBIGUOUS (ruling 1 = b, "still conservative on the criteria guessing"): two or more of their enrolled
+    registrations in those buckets that nothing CLEARLY holds (`_clear_holds`: a spec resolved to it this run, an
+    active request on it, a live addition on it; for Family Camp, the FAMILY's own) make every ask of theirs ambiguous
+    for every one of them, whatever the dates. Any doubt about a hold counts the registration open: the guess always
+    falls toward ambiguous, never toward a request.
+  - otherwise each history row H with an ask above $0 and a time that parses is matched by date over ALL their
+    enrolled registrations in those buckets, held or not: S(H) is those whose registration day (`effective_date`) is
+    within one day of H's UTC date, or whose status date (`enrollment_date`) is within 24 hours of H. One registration:
+    H is ATTRIBUTED to it (of several rows, the latest wins). Two or more: H is AMBIGUOUS for every one. None: H belongs
+    to no registration of those kinds.
+The rule still never attributes one bucket's money to another (IN-BUCKETS, owner 2026-10-28).
+
+FAMILY CAMP (ruling 1, "families request for FC"): a Family Camp request is the family's (person 0, household x
+session), as a form-made one is, and intake prices it the same way (billed headcount). It is made from the asks of the
+household's campers enrolled in that session: any of them ambiguous makes it ambiguous; the attributable asks must all
+be ONE amount (never summed, never the largest), else it is ambiguous with `asks_differ`.
 
 THE FIRING RULE (design §4.1). A camper's enrollment gets one addition when all hold:
   1. year >= REGISTRATION_ASK_RULE_FIRST_SEASON (2027);
   2. the household filed this season's aid form FOR THE SESSION'S BUCKET (IN-BUCKETS; IB-1): some form row in it
      answers the summer question for a summer session, the B*Mitzvah question for a B*Mitzvah. A Family Camp or
      B*Mitzvah filing alone makes no summer request, and a summer filing makes no B*Mitzvah one;
-  3. the enrollment is status 2, in a session the summer program can name (TWR's `teen` included) or a B*Mitzvah;
-     never Hebrew school, school or other;
-  4. the session is not HELD for the camper (below);
-  5. an ask above $0 is attributed to it;
-  6. NO aid_request_additions row of any source, live or retired, exists for (year, camper, session). This is what
-     makes the rule idempotent and makes Remove permanent: a removed rule-made request is never made again.
+  3. the enrollment is status 2, in a session the summer program can name (TWR's `teen` included), a B*Mitzvah or a
+     Family Camp; never Hebrew school, school or other;
+  4. the session is not HELD for the camper (below); a Family Camp session is not held by any family request of the
+     household in any status but withdrawn, on it or with it among its candidates;
+  5. an ask above $0 is attributed to it (Family Camp: every attributable ask is the same amount);
+  6. NO aid_request_additions row of any source, live or retired, exists for (year, camper, session), or for Family
+     Camp (year, household, person 0, session). This is what makes the rule idempotent and makes Remove permanent: a
+     removed rule-made request is never made again.
 
 HELD (design §4.2). A session is held for the camper when one of their specs this run resolved to it, when it is a
 candidate of an unmatched spec or request of theirs, or when they have a request on it in any status but withdrawn.
@@ -40,7 +53,11 @@ without the exception the rule would never fire for exactly the TWR asks it exis
 PR 1's drop takes TWR out of that request's candidates and it resolves.
 
 DURABLE (design §4.3). The addition is a stored input with its ask frozen at the attributed amount. A later amount,
-a $0 or a new registration in CampMinder never touches it; staff Remove it (permanently) or Cancel it.
+a $0 or a new registration in CampMinder never touches it; staff Remove it (permanently) or Cancel it. A later amount
+is SHOWN (OD-19 ruling 3, `ask_changes`): "Family's ask is now $X (changed <date>); this request was made at $Y", and
+Form intake's Needs a look carries it until staff Mark Reviewed it. A camper who leaves the session keeps the request
+with `not_enrolled` for staff (it is staff-resolved), and the next run can make the request on the session they are
+now enrolled in.
 
 The facts it returns beside the additions are the open enrollments the rule could NOT tie to an ask: AMBIGUOUS (the
 ask's day registered more than one session) and UNATTRIBUTED (the camper has an ask, but none typed at this
@@ -51,7 +68,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Final
 
@@ -63,6 +80,8 @@ from api.services.financial_aid_intake_types import (
     PROGRAM_BMITZVAH,
     PROGRAM_FAMILY_CAMP,
     PROGRAM_SUMMER,
+    RESOLUTION_STAFF,
+    STATUS_ACTIVE,
     STATUS_WITHDRAWN,
     AdditionRecord,
     FaRow,
@@ -86,8 +105,9 @@ TWR_SESSION_TYPE: Final = "teen"
 _DAY_WINDOW: Final = timedelta(days=1)
 _STATUS_WINDOW: Final = timedelta(hours=24)
 _UNMATCHED_FLAG: Final = "unmatched_session"
-# The buckets the rule can make a request in (target_program), each matched on its own registrations (IN-BUCKETS).
-_TARGET_BUCKETS: Final = (PROGRAM_SUMMER, PROGRAM_BMITZVAH)
+# The buckets the rule can make a request in (target_program), each only for a household that filed that bucket
+# (IN-BUCKETS). Family Camp's request is the FAMILY's (person 0, household x session; OD-19, owner 2026-12-08).
+_TARGET_BUCKETS: Final = (PROGRAM_SUMMER, PROGRAM_BMITZVAH, PROGRAM_FAMILY_CAMP)
 
 
 @dataclass(frozen=True)
@@ -120,13 +140,15 @@ class AttendeeDates:
 @dataclass(frozen=True)
 class AskFact:
     """An open enrollment the rule could not tie to an ask (ambiguous or unattributed). `amount` is the camper's
-    newest ask above $0; `predates` (unattributed only): every ask is older than this registration."""
+    newest ask above $0; `predates` (unattributed only): every ask is older than this registration. A Family Camp fact
+    is the FAMILY's (person 0); `asks_differ` (ambiguous only): its campers' attributable asks are not one amount."""
 
     household_cm_id: int
     person_cm_id: int
     session_cm_id: int
     amount: float
     predates: bool = False
+    asks_differ: bool = False
 
 
 @dataclass(frozen=True)
@@ -157,16 +179,22 @@ def _day(text: str) -> date | None:
     return at.date() if at is not None else None
 
 
-def target_program(session: SessionRow | None) -> str | None:
-    """The program a rule-made request names for this session: summer (TWR's `teen` and the in-training types
-    included) or B*Mitzvah. None for everything else: Family Camp, adult weekends, Hebrew school, school, other."""
+def ask_program(session: SessionRow | None) -> str | None:
+    """The bucket of a session whose registration shares the camper ask: summer (TWR's `teen` and the in-training
+    types included), B*Mitzvah or Family Camp. None for adult weekends (their own ask, WW-), Hebrew school, school,
+    other."""
     if session is None:
         return None
-    if session.session_type in PROGRAM_SESSION_TYPES[PROGRAM_BMITZVAH]:
-        return PROGRAM_BMITZVAH
-    if session.session_type in PROGRAM_SESSION_TYPES[PROGRAM_SUMMER]:
-        return PROGRAM_SUMMER
+    for program in (PROGRAM_BMITZVAH, PROGRAM_SUMMER, PROGRAM_FAMILY_CAMP):
+        if session.session_type in PROGRAM_SESSION_TYPES[program]:
+            return program
     return None
+
+
+def target_program(session: SessionRow | None) -> str | None:
+    """The program a rule-made request names for this session (_TARGET_BUCKETS), else None."""
+    program = ask_program(session)
+    return program if program in _TARGET_BUCKETS else None
 
 
 def filed_programs(fa_rows: Iterable[FaRow]) -> dict[int, frozenset[str]]:
@@ -227,6 +255,53 @@ def held_sessions(
     return held
 
 
+def _family_blocked(specs: Iterable[RequestSpec], requests: Iterable[RequestRecord]) -> dict[int, set[int]]:
+    """Per household, the Family Camp sessions a family request (person 0) of ANY kind already stands on or may stand
+    on: a spec's session, or every candidate of an unmatched one, and the same of a request in any status but
+    withdrawn. The rule never makes a second family request beside one of these (no TWR-style exception here)."""
+    blocked: dict[int, set[int]] = defaultdict(set)
+    for spec in specs:
+        if spec.person_cm_id == 0 and spec.household_cm_id > 0:
+            found = spec.resolution.session_cm_id
+            blocked[spec.household_cm_id].update({found} if found else set(spec.resolution.candidates))
+    for request in requests:
+        if request.person_cm_id == 0 and request.household_cm_id > 0 and request.status != STATUS_WITHDRAWN:
+            found = request.session_cm_id
+            blocked[request.household_cm_id].update({found} if found else set(_request_candidates(request)))
+    return blocked
+
+
+def _clear_holds(
+    specs: Iterable[RequestSpec], requests: Iterable[RequestRecord], additions: Iterable[AdditionRecord]
+) -> tuple[dict[int, set[int]], dict[int, set[int]]]:
+    """The sessions CLEARLY held (OD-19, owner 2026-12-08 "still conservative on the criteria guessing"), per camper
+    and, for Family Camp, per household (person 0): a spec this run resolved to it (a staff-resolved request of the
+    same key keeps its own session instead), an ACTIVE request on it, a LIVE addition of any source on it. Anything
+    less sure (an unmatched candidate, a withdrawn, duplicate or duplicate_pending request, a retired addition) holds
+    nothing here, so the registration counts as open and the ask falls toward ambiguous, never toward a request."""
+    camper: dict[int, set[int]] = defaultdict(set)
+    family: dict[int, set[int]] = defaultdict(set)
+
+    def hold(household: int, person: int, sid: int) -> None:
+        if sid <= 0:
+            return
+        if person > 0:
+            camper[person].add(sid)
+        elif household > 0:
+            family[household].add(sid)
+
+    staff_kept = {r.key: r.session_cm_id for r in requests if r.session_resolution == RESOLUTION_STAFF}
+    for spec in specs:
+        hold(spec.household_cm_id, spec.person_cm_id, staff_kept.get(spec.key) or spec.resolution.session_cm_id)
+    for request in requests:
+        if request.status == STATUS_ACTIVE:
+            hold(request.household_cm_id, request.person_cm_id, request.session_cm_id)
+    for addition in additions:
+        if addition.live:
+            hold(addition.household_cm_id, addition.person_cm_id, addition.session_cm_id)
+    return camper, family
+
+
 def _matches(ask_at: datetime, row: AttendeeDates) -> bool:
     registered = _day(row.effective_date)
     if registered is not None and abs(ask_at.date() - registered) <= _DAY_WINDOW:
@@ -260,6 +335,20 @@ class _Ask:
     at: datetime
     order: tuple[str, str]
     amount: float
+    captured: str = ""
+
+    @property
+    def rank(self) -> tuple[datetime, tuple[str, str]]:
+        return (self.at, self.order)
+
+
+@dataclass
+class _FamilyOutcome:
+    """One Family Camp session of one household: what each enrolled asker's ask said about it."""
+
+    attributed: list[_Ask] = field(default_factory=list)
+    unclear: list[_Ask] = field(default_factory=list)  # each unclear camper's newest ask
+    unattributed: list[tuple[_Ask, bool]] = field(default_factory=list)  # (newest ask, predates)
 
 
 def registration_ask_additions(
@@ -278,106 +367,153 @@ def registration_ask_additions(
     `additions` are the season's, retired ones included. Nothing at all before the rule's first season."""
     if year < REGISTRATION_ASK_RULE_FIRST_SEASON:
         return RegistrationAskResult()
+    specs = list(specs)
     by_id = {s.cm_id: s for s in sessions}
     filed = filed_programs(fa_rows)
     held = held_sessions(specs, requests, sessions)
-    taken = {(a.person_cm_id, a.session_cm_id) for a in additions if a.person_cm_id > 0}
+    blocked = _family_blocked(specs, requests)
+    clear_camper, clear_family = _clear_holds(specs, requests, additions)
+    # Any addition, live or retired, of any source: what makes the rule idempotent and Remove permanent.
+    taken_camper = {(a.person_cm_id, a.session_cm_id) for a in additions if a.person_cm_id > 0}
+    taken_family = {(a.household_cm_id, a.session_cm_id) for a in additions if a.person_cm_id == 0}
 
     asks: dict[int, list[_Ask]] = defaultdict(list)
     for row in history:
         at = parse_instant(row.source_changed_at)
         if row.person_cm_id > 0 and row.amount > 0 and at is not None:
             asks[row.person_cm_id].append(_Ask(at, (row.created, row.observed_at), float(row.amount)))
-    rows_by_person: dict[int, list[AttendeeDates]] = defaultdict(list)
+    # Ruling 2 (OD-19): only an ENROLLED registration counts. "If they aren't enrolled, they can't fill out the actual
+    # aid form, only the indicator they may ask for aid."
+    enrolled_by_person: dict[int, list[AttendeeDates]] = defaultdict(list)
     for a in attendees:
-        rows_by_person[a.person_cm_id].append(a)
+        if a.status_id == ENROLLED and ask_program(by_id.get(a.session_cm_id)) is not None:
+            enrolled_by_person[a.person_cm_id].append(a)
 
     made: list[AdditionRecord] = []
     ambiguous: list[AskFact] = []
     unattributed: list[AskFact] = []
+    families: dict[tuple[int, int], _FamilyOutcome] = defaultdict(_FamilyOutcome)
     for person in sorted(asks):
-        rows = rows_by_person.get(person, [])
-        open_targets = _open_targets(person, rows, by_id, filed, held, taken)
-        if not open_targets:
+        rows = enrolled_by_person.get(person, [])
+        home = {r.session_cm_id: r.household_cm_id for r in rows}
+        programs = {sid: ask_program(by_id.get(sid)) for sid in home}
+
+        clear = {
+            sid: sid in (clear_family.get(home[sid], set()) if family else clear_camper.get(person, set()))
+            for sid, family in ((sid, programs[sid] == PROGRAM_FAMILY_CAMP) for sid in home)
+        }
+        closed = {
+            sid: (
+                sid in blocked.get(home[sid], set()) or (home[sid], sid) in taken_family
+                if family
+                else sid in held.get(person, set()) or (person, sid) in taken_camper
+            )
+            for sid, family in ((sid, programs[sid] == PROGRAM_FAMILY_CAMP) for sid in home)
+        }
+        targets = {
+            sid: (home[sid], program)
+            for sid, program in programs.items()
+            if program in _TARGET_BUCKETS and program in filed.get(home[sid], frozenset()) and not closed[sid]
+        }
+        if not targets:
             continue
+        units = _registrations(set(home), by_id)
         attributed: dict[int, _Ask] = {}
         unclear: set[int] = set()
-        # Sessions of a registration an ask was tied to: one registration is one request, so an AG (or embedded)
-        # session and its parent are one slot. Held or taken on either side closes both (else run 2 would make the
-        # parent's request beside the AG's), and the member that is not the target is no "unattributed" gap.
+        # Sessions of a registration an ask was tied to (one registration is one request), or that is clearly held:
+        # no "unattributed" gap on them.
         covered: set[int] = set()
-        closed = held.get(person, set()) | {sid for p, sid in taken if p == person}
-        for found in asks[person]:
-            matched = {r.session_cm_id for r in rows if _matches(found.at, r)}
-            # Counted ACROSS the target buckets (owner 2026-10-29: asks are per session; one amount over two kinds is
-            # ambiguous): the one ask carries no session, so two registrations in summer and B*Mitzvah together are as
-            # unclear as two in one bucket, and it must never make two requests. Other kinds do not count.
-            units = _registrations({sid for sid in matched if target_program(by_id.get(sid)) in _TARGET_BUCKETS}, by_id)
-            if len(units) > 1:
-                unclear.update(sid for unit in units.values() for sid in unit)
-                continue
-            for unit in units.values():
-                covered.update(unit)
-                target = 0 if unit & closed else _unit_target(unit, open_targets, by_id)
-                best = attributed.get(target) if target else None
-                if target and (best is None or (found.at, found.order) > (best.at, best.order)):
-                    attributed[target] = found
-        newest = max(asks[person], key=lambda a: (a.at, a.order))
-        for sid, (household, program) in sorted(open_targets.items()):
+        open_units = [unit for unit in units.values() if not any(clear[sid] for sid in unit)]
+        if len(open_units) > 1:
+            # OD-19 ruling 1 (b): two or more enrolled registrations no request clearly holds share one ask field, so
+            # the ask cannot be split between them, whatever its dates.
+            unclear.update(sid for unit in open_units for sid in unit)
+            covered.update(sid for unit in units.values() if unit not in open_units for sid in unit)
+        else:
+            for found in asks[person]:
+                # Matched over EVERY enrolled registration, held or not (conservative: a held one the same day still
+                # leaves which registration the ask was for a guess).
+                matched = _registrations({r.session_cm_id for r in rows if _matches(found.at, r)}, by_id)
+                if len(matched) > 1:
+                    unclear.update(sid for unit in matched.values() for sid in unit)
+                    continue
+                for unit in matched.values():
+                    covered.update(unit)
+                    target = 0 if any(closed[sid] for sid in unit) else _unit_target(unit, targets, by_id)
+                    best = attributed.get(target) if target else None
+                    if target and (best is None or found.rank > best.rank):
+                        attributed[target] = found
+        newest = max(asks[person], key=lambda a: a.rank)
+        for sid, (household, program) in sorted(targets.items()):
             chosen = attributed.get(sid)
-            if chosen is not None:
-                made.append(
-                    AdditionRecord(
-                        id=new_record_id(),
-                        year=year,
-                        household_cm_id=household,
-                        person_cm_id=person,
-                        program_key=program,
-                        session_cm_id=sid,
-                        ask=round(chosen.amount, 2),
-                        source=ADDITION_SOURCE_REGISTRATION_ASK,
-                        reason=ask_reason(chosen.amount, chosen.at),
-                        actor=REGISTRATION_ASK_ACTOR,
-                    )
-                )
-            elif sid in covered:
+            if chosen is None and sid in covered and sid not in unclear:
                 continue
-            elif sid in unclear:
-                ambiguous.append(AskFact(household, person, sid, newest.amount))
-            else:
+            predates = False
+            if chosen is None and sid not in unclear:
                 registered = min(
                     (d for d in (_day(r.effective_date) for r in rows if r.session_cm_id == sid) if d is not None),
                     default=None,
                 )
                 predates = registered is not None and all(a.at.date() < registered - _DAY_WINDOW for a in asks[person])
+            if program == PROGRAM_FAMILY_CAMP:
+                outcome = families[(household, sid)]
+                if chosen is not None:
+                    outcome.attributed.append(chosen)
+                elif sid in unclear:
+                    outcome.unclear.append(newest)
+                else:
+                    outcome.unattributed.append((newest, predates))
+            elif chosen is not None:
+                made.append(_addition(year, household, person, program, sid, chosen))
+            elif sid in unclear:
+                ambiguous.append(AskFact(household, person, sid, newest.amount))
+            else:
                 unattributed.append(AskFact(household, person, sid, newest.amount, predates))
+    for (household, sid), outcome in sorted(families.items()):
+        _family_request(year, household, sid, outcome, made, ambiguous, unattributed)
     return RegistrationAskResult(tuple(made), tuple(ambiguous), tuple(unattributed))
 
 
-def _open_targets(
-    person: int,
-    rows: Sequence[AttendeeDates],
-    sessions: Mapping[int, SessionRow],
-    filed: Mapping[int, frozenset[str]],
-    held: Mapping[int, set[int]],
-    taken: set[tuple[int, int]],
-) -> dict[int, tuple[int, str]]:
-    """The camper's enrollments the rule may still make a request for, session -> (household, program): status 2 and
-    a program the rule names (condition 3), a household that filed for that program's bucket (2), not held (4), no
-    addition of any kind (6)."""
-    out: dict[int, tuple[int, str]] = {}
-    for r in rows:
-        sid = r.session_cm_id
-        program = target_program(sessions.get(sid))
-        if (
-            program is not None
-            and r.status_id == ENROLLED
-            and program in filed.get(r.household_cm_id, frozenset())
-            and sid not in held.get(person, set())
-            and (person, sid) not in taken
-        ):
-            out[sid] = (r.household_cm_id, program)
-    return out
+def _addition(year: int, household: int, person: int, program: str, sid: int, chosen: _Ask) -> AdditionRecord:
+    return AdditionRecord(
+        id=new_record_id(),
+        year=year,
+        household_cm_id=household,
+        person_cm_id=person,
+        program_key=program,
+        session_cm_id=sid,
+        ask=round(chosen.amount, 2),
+        source=ADDITION_SOURCE_REGISTRATION_ASK,
+        reason=ask_reason(chosen.amount, chosen.at),
+        actor=REGISTRATION_ASK_ACTOR,
+    )
+
+
+def _family_request(
+    year: int,
+    household: int,
+    sid: int,
+    outcome: _FamilyOutcome,
+    made: list[AdditionRecord],
+    ambiguous: list[AskFact],
+    unattributed: list[AskFact],
+) -> None:
+    """A Family Camp session's FAMILY request (person 0; owner 2026-12-08 "families request for FC"), conservative on
+    the amount: any asker whose ask is unclear makes it ambiguous; the attributable asks must all be ONE amount (never
+    summed, never the largest), else it is ambiguous with `asks_differ`; with none attributable it is unattributed."""
+    if outcome.unclear:
+        newest = max(outcome.unclear, key=lambda a: a.rank)
+        ambiguous.append(AskFact(household, 0, sid, newest.amount))
+    elif outcome.attributed:
+        newest = max(outcome.attributed, key=lambda a: a.rank)
+        if len({round(a.amount, 2) for a in outcome.attributed}) > 1:
+            ambiguous.append(AskFact(household, 0, sid, newest.amount, asks_differ=True))
+        else:
+            made.append(_addition(year, household, 0, PROGRAM_FAMILY_CAMP, sid, newest))
+    elif outcome.unattributed:
+        newest = max((a for a, _ in outcome.unattributed), key=lambda a: a.rank)
+        predates = all(p for _, p in outcome.unattributed)
+        unattributed.append(AskFact(household, 0, sid, newest.amount, predates))
 
 
 def _unit_target(unit: set[int], open_targets: Mapping[int, object], sessions: Mapping[int, SessionRow]) -> int:
@@ -388,6 +524,73 @@ def _unit_target(unit: set[int], open_targets: Mapping[int, object], sessions: M
         under = [sid for sid in found if sessions[sid].parent_cm_id in unit]
         found = under or found
     return found[0] if found else 0
+
+
+# -- OD-19 ruling 3: the family's ask changed after the rule froze a request --------------------------------------------
+
+
+@dataclass(frozen=True)
+class AskChange:
+    """A live rule-made request whose family has since asked for a different amount. Shown, never applied: Remove stays
+    permanent and the freeze stays. `reviewed`: staff Marked it Reviewed after Kindred captured the change."""
+
+    amount: float
+    changed_at: datetime
+    made_at: float
+    reviewed: bool
+
+    @property
+    def changed_on(self) -> str:
+        """The day the family changed it, in camp time."""
+        return self.changed_at.astimezone(CAMP_TZ).date().isoformat()
+
+
+def ask_changes(
+    additions: Iterable[AdditionRecord], history: Sequence[AskHistoryRow], attendees: Sequence[AttendeeDates]
+) -> dict[str, AskChange]:
+    """Per live rule-made addition id, the change since it was frozen (OD-19 ruling 3), or none. A camper's change is
+    their LATEST ask ($0 included) differing from the frozen amount when an earlier ask of theirs was that amount (so
+    an asker who edited, never a sibling whose ask was always for something else). A Family Camp request reads the
+    household's campers enrolled in its session; of several changed, the latest is shown."""
+    rows: dict[int, list[_Ask]] = defaultdict(list)
+    for row in history:
+        at = parse_instant(row.source_changed_at)
+        if row.person_cm_id > 0 and at is not None:
+            captured = row.observed_at if parse_instant(row.observed_at) is not None else row.source_changed_at
+            rows[row.person_cm_id].append(_Ask(at, (row.created, row.observed_at), float(row.amount), captured))
+    enrolled: dict[tuple[int, int], set[int]] = defaultdict(set)
+    for a in attendees:
+        if a.status_id == ENROLLED:
+            enrolled[(a.household_cm_id, a.session_cm_id)].add(a.person_cm_id)
+    out: dict[str, AskChange] = {}
+    for addition in additions:
+        if not addition.live or addition.source != ADDITION_SOURCE_REGISTRATION_ASK:
+            continue
+        frozen = round(addition.ask, 2)
+        campers = (
+            {addition.person_cm_id}
+            if addition.person_cm_id > 0
+            else enrolled.get((addition.household_cm_id, addition.session_cm_id), set())
+        )
+        changed = [
+            latest
+            for person in campers
+            if rows.get(person) and any(round(a.amount, 2) == frozen for a in rows[person])
+            for latest in (max(rows[person], key=lambda a: a.rank),)
+            if round(latest.amount, 2) != frozen
+        ]
+        if not changed:
+            continue
+        latest = max(changed, key=lambda a: a.rank)
+        reviewed_at = parse_instant(addition.reviewed_at)
+        captured_at = parse_instant(latest.captured)
+        out[addition.id] = AskChange(
+            amount=latest.amount,
+            changed_at=latest.at,
+            made_at=addition.ask,
+            reviewed=reviewed_at is not None and captured_at is not None and reviewed_at >= captured_at,
+        )
+    return out
 
 
 def addition_writes(year: int, additions: Sequence[AdditionRecord]) -> list[AidWrite]:

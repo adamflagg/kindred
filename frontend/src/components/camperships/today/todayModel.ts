@@ -486,6 +486,7 @@ const REASON_WORDS: Readonly<Record<string, string>> = {
   enrolled_no_request: 'enrolled, no request',
   session_unclear: 'session unclear',
   registration_ask_unreviewed: 'reg. ask to review',
+  registration_ask_changed: 'reg. ask changed',
   // The adult aid form's (adult aid form design §10)
   form_response_to_link: 'responses to link',
   form_response_deleted: 'response deleted in Google',

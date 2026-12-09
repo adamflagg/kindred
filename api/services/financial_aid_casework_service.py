@@ -138,6 +138,7 @@ from api.services.financial_aid_payer_shares import (
     validate_shares,
 )
 from api.services.financial_aid_reconciliation import CampLine
+from api.services.financial_aid_registration_ask import AskHistoryRow, AttendeeDates, ask_changes
 from api.services.financial_aid_request_overrides import DEFAULT_REASON_CODES
 from api.services.financial_aid_session_resolver import PROGRAM_SESSION_TYPES
 from bunking.financial_aid.change_diff import values_equal
@@ -197,6 +198,9 @@ class CaseworkStore(Protocol):
     async def fetch_enrollment_states(
         self, year: int, person_cm_ids: Collection[int], household_cm_ids: Collection[int]
     ) -> list[EnrollmentState]: ...
+    # Mark Reviewed on a rule-made request whose family's ask changed since (OD-19 ruling 3).
+    async def fetch_registration_ask_history(self, year: int) -> list[AskHistoryRow]: ...
+    async def fetch_attendee_dates(self, year: int) -> list[AttendeeDates]: ...
     async def commit(
         self,
         writes: Sequence[AidWrite],
@@ -1388,7 +1392,9 @@ class FinancialAidCaseworkService:
     async def review_addition(self, year: int, addition_id: str, actor: str) -> AddedRequestOut:
         """Mark Reviewed (owner Q2-A): a person checked a request the dashboard made from a registration ask, so it
         leaves Form intake's Needs a look. Stamps reviewed_at / reviewed_by once, logged `review_added_request`; a
-        second call changes nothing (the first stamp stands). Only a live rule-made addition is reviewed."""
+        second call changes nothing (the first stamp stands) UNLESS the family's ask changed after that stamp (OD-19
+        ruling 3): then it stamps again, so the change leaves Needs a look until the next one. The request itself is
+        never changed. Only a live rule-made addition is reviewed."""
         async with season_lock(year):
             addition = await self._store.fetch_request_addition(addition_id)
             if addition is None or addition.year != year:
@@ -1397,14 +1403,18 @@ class FinancialAidCaseworkService:
                 raise CaseworkValidationError("only a request made from a registration ask is reviewed")
             if not addition.live:
                 raise CaseworkValidationError("that added request is removed")
-            if not addition.reviewed:
+            if not addition.reviewed or await self._ask_changed_since_review(year, addition):
                 stamp = {"reviewed_at": datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S.000Z"), "reviewed_by": actor}
                 write = AidWrite(
                     collection=AID_REQUEST_ADDITIONS,
                     action="update",
                     year=year,
                     record_id=addition.id,
-                    before={**_addition_fields(addition), "reviewed_at": "", "reviewed_by": ""},
+                    before={
+                        **_addition_fields(addition),
+                        "reviewed_at": addition.reviewed_at,
+                        "reviewed_by": addition.reviewed_by,
+                    },
                     data=stamp,
                     log_action="review_added_request",
                 )
@@ -1414,6 +1424,13 @@ class FinancialAidCaseworkService:
         if request is None:
             raise CaseworkNotFoundError("the added request's own request is missing")
         return await self._added_out(addition, request.id)
+
+    async def _ask_changed_since_review(self, year: int, addition: AdditionRecord) -> bool:
+        history, dated = await asyncio.gather(
+            self._store.fetch_registration_ask_history(year), self._store.fetch_attendee_dates(year)
+        )
+        change = ask_changes([addition], history, dated).get(addition.id)
+        return change is not None and not change.reviewed
 
     async def retire_addition(self, year: int, addition_id: str, reason: str, actor: str) -> AddedRequestOut:
         """Retire an addition and withdraw its request at once, as one operation. Nothing is deleted: the addition

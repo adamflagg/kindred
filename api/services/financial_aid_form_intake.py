@@ -29,9 +29,11 @@ sessions need no look, as a registration-only family's never did. 2026, the tie-
 before: by the household's filing, from the legacy ask pair.
 
 From 2027 the registration-ask rule's own facts explain an enrolled session it made no request for (PR 4b,
-financial_aid_registration_ask, run here over the requests intake made): `registration_ask_ambiguous` when the ask's
-day also registered another session, `registration_ask_unattributed` when no ask was typed at this registration
-(detail `ask_predates_registration` when every ask is older than it). A camper the rule could not decide for gets a
+financial_aid_registration_ask, run here over the requests intake made): `registration_ask_ambiguous` when the one
+shared ask could be for another open enrolled registration too (detail `family_asks_differ` on a Family Camp family
+row whose campers asked different amounts), `registration_ask_unattributed` when no ask was typed at this registration
+(detail `ask_predates_registration` when every ask is older than it). A rule-made request whose family's ask changed
+since it was frozen is in Needs a look (`registration_ask_changed`) until Mark Reviewed (OD-19). A camper the rule could not decide for gets a
 row even when the form never named them.
 """
 
@@ -124,10 +126,12 @@ from api.services.financial_aid_ledger_service import family_household_set
 from api.services.financial_aid_reconciliation import CampLine
 from api.services.financial_aid_registration_ask import (
     REGISTRATION_ASK_RULE_FIRST_SEASON,
+    AskChange,
     AskFact,
     AskHistoryRow,
     AttendeeDates,
     RegistrationAskResult,
+    ask_changes,
     filed_programs,
     registration_ask_additions,
 )
@@ -212,6 +216,8 @@ class _Season:
     on_request: dict[tuple[int, int, int], Decimal] = field(default_factory=dict)
     # The registration-ask rule's open enrollments it could not tie to an ask (PR 4b; empty before 2027).
     asked: RegistrationAskResult = field(default_factory=RegistrationAskResult)
+    # OD-19 ruling 3: live rule-made additions whose family's ask changed since, by addition id.
+    ask_changes: Mapping[str, AskChange] = field(default_factory=dict)
     # The adult aid Google Form's responses and its last pull (PR 2; empty / None before 2027).
     form_responses: list[FormResponseRow] = field(default_factory=list)
     google_form: Mapping[str, str] | None = None
@@ -493,7 +499,7 @@ class _Explainer:
         origin = request_origin(request.program_option_key)
         rounds = self.rounds.get(request.id, {})
         # The household page's request card builds its addition with the same function, so the two agree.
-        addition = addition_view(request, self.additions_by_key, rounds)
+        addition = addition_view(request, self.additions_by_key, rounds, ask_changes=self.s.ask_changes)
         candidates = _candidates(request) if request.status == STATUS_UNMATCHED else []
         status: BecameStatus = _STATUS_WORDS.get(request.status, "withdrawn")
         if request.status in _LIVE and request.id in self.cancelled:
@@ -527,6 +533,7 @@ class _Explainer:
             else None,
             form_source="google_form" if is_form_request(request) else None,
             form_change=form_change_out(request, self.responses_by_id),
+            ask_changed=addition.ask_changed if addition is not None and request.status in _LIVE else None,
             price_missing=self.price_missing(request) if self.s.year >= GOOGLE_FORM_FIRST_SEASON else None,
         )
 
@@ -609,8 +616,9 @@ class _Explainer:
         of them (ambiguous before unattributed), else plain enrolled_no_request."""
         sids = {g.session_cm_id for g in gaps}
         facts = [f for f in self.ask_facts if f.person_cm_id == person and f.session_cm_id in sids]
-        if any(f in self.s.asked.ambiguous for f in facts):
-            return "registration_ask_ambiguous", None
+        unclear = [f for f in facts if f in self.s.asked.ambiguous]
+        if unclear:
+            return "registration_ask_ambiguous", "family_asks_differ" if any(f.asks_differ for f in unclear) else None
         if facts:
             return "registration_ask_unattributed", (
                 "ask_predates_registration" if all(f.predates for f in facts) else None
@@ -730,8 +738,11 @@ class _Explainer:
             reasons.append("enrolled_no_request")
         if any(b.status == "session_unclear" and b.candidate_session_cm_ids for b in became):
             reasons.append("session_unclear")
-        if any(b.reviewed is False and b.status in ("active", "session_unclear", "duplicate_pending") for b in became):
+        waiting = ("active", "session_unclear", "duplicate_pending")
+        if any(b.reviewed is False and b.status in waiting for b in became):
             reasons.append("registration_ask_unreviewed")
+        if any(b.ask_changed is not None and not b.ask_changed.reviewed and b.status in waiting for b in became):
+            reasons.append("registration_ask_changed")
         # GF-4 (PR 2): a decided request's response changed, or is no longer live and linked, not applied. A vanished
         # one reads why: deleted in Google, or unlinked by staff.
         codes = {str(f.get("code")) for r in requests if r.status in _LIVE for f in r.flags}
@@ -1098,6 +1109,7 @@ class FormIntakeService:
             )
         d170 = D170Reads(requests, additions, list(links), family_camp_sessions(sessions), attendees)
         asked = RegistrationAskResult()
+        changes: dict[str, AskChange] = {}
         if year >= REGISTRATION_ASK_RULE_FIRST_SEASON:
             history, dated = await asyncio.gather(
                 store.fetch_registration_ask_history(year), store.fetch_attendee_dates(year)
@@ -1111,6 +1123,7 @@ class FormIntakeService:
                 additions=additions,
                 requests=requests,
             )
+            changes = ask_changes(additions, history, dated)
         return _Season(
             year=year,
             fa_rows=fa_rows,
@@ -1127,6 +1140,7 @@ class FormIntakeService:
             no_request=aid_on_no_request_lines(lines, d170),
             on_request=aid_on_request(lines, d170),
             asked=asked,
+            ask_changes=changes,
             form_responses=responses,
             google_form=google_form,
         )

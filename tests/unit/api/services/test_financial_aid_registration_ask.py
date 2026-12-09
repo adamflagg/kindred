@@ -183,24 +183,29 @@ async def test_row_1_a_twr_registration_ask_beside_a_matched_summer_request_make
 
 
 # -- row 2: SCIT + TWR, summer request UNMATCHED [SCIT, TWR] --------------------------------------------------------------
+# OD-19 (owner 2026-12-08, ruling 1 = b, "still conservative on the criteria guessing"): a session that is only a
+# CANDIDATE of an unmatched request is not clearly held, so SCIT and TWR are two open enrolled registrations and the one
+# ask is ambiguous for both, whatever the dates. Before OD-19 the TWR exception fired here and made the TWR request;
+# now staff settle the summer request's session and add TWR's by hand.
 
 
 @pytest.mark.asyncio
-async def test_row_2_the_twr_exception_fires_and_pr1s_drop_then_resolves_the_summer_request_to_scit() -> None:
+async def test_row_2_an_unmatched_summer_request_between_scit_and_twr_leaves_the_twr_ask_ambiguous() -> None:
     store = make_store()
     store.fa_rows = [summer(EMMA, JOHNSON, "Summer 2027 teen programs")]
     register(store, EMMA, JOHNSON, SCIT, day="2026-11-12")
     register(store, EMMA, JOHNSON, TWR, day="2027-10-01")
     ask(store, EMMA, 585.0, "2027-10-01T17:02:11.000+00:00")
-    await build(store)
-    assert made(store) == [(EMMA, TWR, "summer", 585.0)]
-    # The same run: the rule's addition holds TWR, so the form's request is no longer unclear between the two.
-    assert request_on(store, EMMA, SCIT) == ["summer 2027 teen programs"]
-    assert request_on(store, EMMA, TWR) == [f"registration_ask:{TWR}"]
+    report = await build(store)
+    assert made(store) == []
+    (unclear,) = [r for r in store.requests.values() if r.person_cm_id == EMMA]
+    assert (unclear.status, unclear.session_cm_id) == ("unmatched_session", 0)
+    # TWR is the open target (the TWR exception still keeps it from being held); SCIT is the request's own candidate.
+    assert (report.registration_ask_ambiguous, report.registration_ask_unattributed) == (1, 0)
 
 
 @pytest.mark.asyncio
-async def test_row_2_an_existing_unmatched_request_still_lets_the_twr_ask_fire() -> None:
+async def test_row_2_an_existing_unmatched_request_leaves_the_twr_ask_ambiguous_on_the_next_run_too() -> None:
     """The shape as the 2026 snapshot holds it: the unmatched summer request already exists when the ask lands."""
     store = make_store()
     store.fa_rows = [summer(EMMA, JOHNSON, "Summer 2027 teen programs")]
@@ -211,8 +216,8 @@ async def test_row_2_an_existing_unmatched_request_still_lets_the_twr_ask_fire()
     assert (unclear.status, unclear.session_cm_id) == ("unmatched_session", 0)
     ask(store, EMMA, 585.0, "2027-10-01T17:02:11.000+00:00")
     await build(store)
-    assert made(store) == [(EMMA, TWR, "summer", 585.0)]
-    assert store.requests[unclear.id].session_cm_id == SCIT
+    assert made(store) == []
+    assert store.requests[unclear.id].session_cm_id == 0
 
 
 # -- row 3: ask 18:35 UTC on registration day, PostDate 27 h later -------------------------------------------------------
@@ -230,7 +235,9 @@ async def test_row_3_an_ask_on_registration_day_fires_though_the_status_date_is_
 
 
 def test_row_3_the_status_date_alone_also_matches_a_back_dated_registration_day() -> None:
-    """§3.1's second test: the status date within 24 hours of the ask, whatever the registration day says."""
+    """§3.1's second test: the status date within 24 hours of the ask, whatever the registration day says. OD-19
+    (ruling 1 = b): Session 2 is the form's, so its request is passed in; without it Session 2 would be a second open
+    enrolled registration and the ask ambiguous whatever its dates."""
     result = registration_ask_additions(
         YEAR,
         fa_rows=[summer(EMMA, JOHNSON, "Session 2")],
@@ -241,7 +248,7 @@ def test_row_3_the_status_date_alone_also_matches_a_back_dated_registration_day(
         ],
         history=[AskHistoryRow(EMMA, 500.0, "2027-08-02T18:35:00.000+00:00")],
         additions=[],
-        requests=[],
+        requests=[_request(EMMA, SESSION_2, "active")],
     )
     assert [(a.person_cm_id, a.session_cm_id, a.ask) for a in result.additions] == [(EMMA, TWR, 500.0)]
 
@@ -310,9 +317,8 @@ async def test_row_6_a_candidate_of_an_unmatched_request_is_held_when_no_candida
 
 
 # -- row 7: one ask, TOC1 and TWR registered the same day -----------------------------------------------------------------
-# The design's shape was TOC1 and Family Camp 2. IN-BUCKETS (owner 2026-10-28) counts only the target's own bucket, so
-# a Family Camp registration that day no longer makes a summer ask unclear (test_financial_aid_in_buckets); two summer
-# registrations still do.
+# The design's shape was TOC1 and Family Camp 2; OD-19 (ruling 1) counts an open Family Camp registration again
+# (test_financial_aid_registration_ask_od19). Two summer registrations still do.
 
 
 def _row_7_store() -> FakeAidStore:
@@ -483,10 +489,13 @@ async def test_row_11_a_twr_ask_in_october_fires_on_the_run_after_it_is_captured
 
 
 # -- row 12: the slot overwritten before the form --------------------------------------------------------------------------
+# OD-19 (ruling 1 = b): Emma is enrolled in B*Mitzvah and Family Camp 2, and no request holds either (the household filed
+# no Family Camp), so the one shared CA- ask is ambiguous for her B*Mitzvah whatever its history says. Before OD-19
+# Family Camp did not count and the history's $5,000 made the B*Mitzvah request.
 
 
 @pytest.mark.asyncio
-async def test_row_12_an_ask_overwritten_before_the_form_still_fires_from_history() -> None:
+async def test_row_12_an_ask_overwritten_by_an_open_family_camp_registration_is_ambiguous() -> None:
     store = make_store()
     register(store, EMMA, JOHNSON, SESSION_2, day="2026-11-12")
     register(store, EMMA, JOHNSON, BMITZVAH, day="2027-06-03")
@@ -494,6 +503,22 @@ async def test_row_12_an_ask_overwritten_before_the_form_still_fires_from_histor
     register(store, EMMA, JOHNSON, FAMILY_CAMP_2, day="2027-07-10")
     ask(store, EMMA, 1500.0, "2027-07-10T20:00:00.000+00:00")  # the Family Camp registration overwrote the slot
     store.fa_rows = [summer(EMMA, JOHNSON, "Session 2"), bmitzvah_filed(NOAH, JOHNSON)]  # the form lands in August
+    report = await build(store)
+    assert made(store) == []
+    assert report.registration_ask_ambiguous == 1  # her B*Mitzvah, the one open target
+
+
+@pytest.mark.asyncio
+async def test_row_12_an_ask_overwritten_before_the_form_still_fires_from_history() -> None:
+    """The history half of row 12 without the open Family Camp registration: the B*Mitzvah ask, overwritten later by
+    a non-target registration's, still makes the request from history."""
+    store = make_store()
+    register(store, EMMA, JOHNSON, SESSION_2, day="2026-11-12")
+    register(store, EMMA, JOHNSON, BMITZVAH, day="2027-06-03")
+    ask(store, EMMA, 5000.0, "2027-06-03T20:00:00.000+00:00")
+    register(store, EMMA, JOHNSON, HEBREW, day="2027-07-10")
+    ask(store, EMMA, 1500.0, "2027-07-10T20:00:00.000+00:00")
+    store.fa_rows = [summer(EMMA, JOHNSON, "Session 2"), bmitzvah_filed(NOAH, JOHNSON)]
     await build(store)
     assert made(store) == [(EMMA, BMITZVAH, "bmitzvah", 5000.0)]
 
