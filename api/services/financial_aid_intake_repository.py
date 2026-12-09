@@ -35,7 +35,7 @@ from __future__ import annotations
 import asyncio
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any, Final
@@ -56,6 +56,7 @@ from api.constants.collections import (
 )
 from api.services.aid_build_reads import shared_read
 from api.services.aid_sync_inputs import aid_sync_inputs
+from api.services.financial_aid_change_log_reads import fetch_entity_log, log_detail
 from api.services.financial_aid_google_form import FormResponseRow
 from api.services.financial_aid_household import HOUSEHOLD_ANSWER_FIELDS
 from api.services.financial_aid_household_search import person_name_filter
@@ -795,6 +796,20 @@ class FinancialAidIntakeRepository:
             AID_APPLICATION_CORRECTIONS, {"filter": f"year = {year}{scope}", "sort": f"created,{STABLE_SORT}"}
         )
         return [_correction(r) for r in rows]
+
+    async def fetch_form_written_corrections(self, year: int, correction_ids: Collection[str]) -> set[str]:
+        """The corrections a Use X's Form wrote, read from their aid_change_log rows (`after.form_person_cm_id`);
+        the correction record does not carry it (OD-28a)."""
+        ids = {i for i in correction_ids if i}
+        if not ids:
+            return set()
+        rows = await fetch_entity_log(self.pb, year, exact=ids, containing=())
+        return {
+            str(r.entity_id)
+            for r in rows
+            if str(r.entity) == AID_APPLICATION_CORRECTIONS
+            and (log_detail(getattr(r, "after", None)) or {}).get("form_person_cm_id") is not None
+        }
 
     # -- equity (ALLOWLIST) -----------------------------------------------
 

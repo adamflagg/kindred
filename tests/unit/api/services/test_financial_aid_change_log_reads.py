@@ -223,3 +223,29 @@ async def test_names_are_read_once_for_the_season_and_named_as_the_grid_names_th
     # Answered from layer 1 (aid_sync_inputs): each table read once for the season, however many are named.
     assert households.get_full_list.call_count == 1
     assert persons.get_full_list.call_count == 1
+
+
+@pytest.mark.asyncio
+async def test_the_form_written_corrections_are_the_ones_whose_log_row_names_a_form() -> None:
+    """OD-28a: a Use X's Form's log row carries after.form_person_cm_id; a hand correction's does not."""
+    from api.services.financial_aid_intake_repository import FinancialAidIntakeRepository
+
+    def row(entity_id: str, after: object, entity: str = "aid_application_corrections") -> SimpleNamespace:
+        return SimpleNamespace(
+            id=f"log{entity_id}", entity=entity, entity_id=entity_id, before=None, after=after,
+            created="2027-03-01 17:00:00.000Z",
+        )  # fmt: skip
+
+    pb, calls = _log_pb(
+        [
+            row("cor000000000001", {"field": "total_rent", "form_person_cm_id": 1000011}),
+            row("cor000000000002", {"field": "total_rent", "previous_value": "1"}),
+            row("cor000000000003", '{"field": "num_children", "form_person_cm_id": 1000012}'),
+        ]
+    )
+    found = await FinancialAidIntakeRepository(pb).fetch_form_written_corrections(
+        2027, ["cor000000000001", "cor000000000002", "cor000000000003", ""]
+    )
+    assert found == {"cor000000000001", "cor000000000003"}
+    assert "entity_id = 'cor000000000002'" in str(calls[0]["filter"])
+    assert await FinancialAidIntakeRepository(pb).fetch_form_written_corrections(2027, []) == set()

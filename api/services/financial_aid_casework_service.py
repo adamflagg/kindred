@@ -172,6 +172,11 @@ class CaseworkStore(Protocol):
     ) -> RequestRecord | None: ...
     async def fetch_sessions(self, year: int) -> list[SessionRow]: ...
     async def fetch_corrections(self, year: int, application_id: str | None) -> list[CorrectionRecord]: ...
+    async def fetch_form_written_corrections(self, year: int, correction_ids: Collection[str]) -> set[str]:
+        """Which of these corrections a Use X's Form wrote: their aid_change_log row's `after` carries
+        `form_person_cm_id`. The correction record itself does not say (OD-28a)."""
+        ...
+
     async def fetch_request_events(self, request_id: str) -> list[DecisionEvent]: ...
     async def fetch_payer_shares(
         self, year: int, request_ids: Sequence[str] | None = None
@@ -613,8 +618,10 @@ class FinancialAidCaseworkService:
         household's forms disagree on (both conflict flags), as ONE atomic operation of ordinary corrections, so the
         income hold clears once no income answer still disagrees. Each value passes the same validation as a hand
         correction. A hand correction is KEPT (owner OD-28 = B): an answer staff already corrected is never overwritten,
-        and is reported in `kept`; one already corrected to this form's value gets no write (`unchanged`); one this
-        form left blank is skipped. Each log row is a
+        and is reported in `kept`. What counts as a hand fix is the answer's LATEST correction (OD-28a = A): one a
+        Use X's Form wrote (its log row carries `form_person_cm_id`) is replaced by this click; anything else,
+        including the Correct… row's picks and typed figures, is kept. One already corrected to this form's value gets
+        no write (`unchanged`); one this form left blank is skipped. Each log row is a
         "correct" with `form_person_cm_id` in its `after`, which is how History groups the operation."""
         application = await self._require_application(year, household_cm_id)
         if person_cm_id not in application.member_person_cm_ids:
@@ -624,6 +631,9 @@ class FinancialAidCaseworkService:
             raise CorrectionError("nothing on this application disagrees")
         existing = await self._store.fetch_corrections(year, application.id)
         current = effective_values(dict(application.answers), APPLICATION_CORRECTABLE, existing)
+        form_written = await self._store.fetch_form_written_corrections(
+            year, {current[f].history[-1].id for f in fields if current[f].corrected}
+        )
         reason = reason.strip()
         writes: list[AidWrite] = []
         planned: list[tuple[str, str, str]] = []  # field, value, synced
@@ -637,8 +647,11 @@ class FinancialAidCaseworkService:
                 continue
             value = parse_new_value(APPLICATION_CORRECTABLE[field], _form_text(APPLICATION_CORRECTABLE[field], raw))
             now = current[field]
-            if now.corrected:
-                (unchanged if now.effective == value else kept).append(field)
+            if now.corrected and now.effective == value:
+                unchanged.append(field)
+                continue
+            if now.corrected and now.history[-1].id not in form_written:
+                kept.append(field)
                 continue
             planned.append((field, value, now.synced))
             writes.append(
