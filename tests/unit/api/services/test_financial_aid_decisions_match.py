@@ -344,3 +344,21 @@ async def test_round_1_names_the_recorded_match_even_when_its_money_is_not_insid
     _posted(bare, "1000")
     bare_row = _service(bare).row_of(await _service(bare).season(2027), ({}, {}), EMMA)
     assert (bare_row.rounds[0].match_recorded, bare_row.rounds[0].match_recorded_fund_name) == (None, None)
+
+
+@pytest.mark.asyncio
+async def test_round_1_carries_the_recorded_match_fund_key_even_when_the_fund_is_gone() -> None:
+    """The form finds the standing fund by its key, never its name: the key is exposed, and it survives the fund
+    leaving the season (no name known). With nothing recorded it is None."""
+    store = _store()
+    _match(store)
+    service = _service(store)
+    assert service.row_of(await service.season(2027), ({}, {}), EMMA).rounds[0].match_fund_key == "riverbend_match"
+
+    store.payer_index = PayerIndex({}, {}, {})  # the fund is gone from the season
+    gone = service.row_of(await service.season(2027), ({}, {}), EMMA).rounds[0]
+    assert (gone.match_fund_key, gone.match_fund_name) == ("riverbend_match", None)
+
+    bare = _store()
+    bare_service = _service(bare)
+    assert bare_service.row_of(await bare_service.season(2027), ({}, {}), EMMA).rounds[0].match_fund_key is None

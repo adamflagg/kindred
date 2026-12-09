@@ -41,6 +41,56 @@ function renderForm(
   )
 }
 
+describe('SetMatchForm with the standing fund', () => {
+  const standing = (over: Parameters<typeof roundOut>[2] = {}) => ({
+    rounds: [
+      roundOut(1, 'needs_offer', {
+        match_recorded: 500,
+        match_fund_key: 'retired_match',
+        match_recorded_fund_name: null,
+        ...over,
+      }),
+    ],
+  })
+
+  it('removes a recorded match whose fund is no longer a match fund, labelled by its key', async () => {
+    renderForm([], standing())
+    expect(screen.getByLabelText('Match amount')).toHaveValue('500')
+    await userEvent.clear(screen.getByLabelText('Match amount'))
+    await userEvent.type(screen.getByLabelText('Match amount'), '0')
+    expect(screen.getByTestId('set-match-lead')).toHaveTextContent(
+      'Removes the match from retired_match'
+    )
+    await userEvent.type(screen.getByLabelText('Note'), 'Fund retired')
+    await userEvent.click(screen.getByRole('button', { name: 'Set the Match' }))
+    expect(send).toHaveBeenCalledWith({
+      requestId: 'reqemma00000001',
+      body: { fund_key: 'retired_match', amount: 0, note: 'Fund retired' },
+    })
+  })
+
+  it('labels the removal by the fund name when it is known', async () => {
+    renderForm([], standing({ match_recorded_fund_name: 'Retired Match' }))
+    await userEvent.clear(screen.getByLabelText('Match amount'))
+    await userEvent.type(screen.getByLabelText('Match amount'), '0')
+    expect(screen.getByTestId('set-match-lead')).toHaveTextContent(
+      'Removes the match from Retired Match'
+    )
+  })
+
+  it('finds the standing fund by its key, never its display name', () => {
+    // Another fund now carries the standing fund's old name; the key still picks the right one.
+    renderForm(
+      [
+        { key: 'other_match', name: 'Riverbend Match' },
+        { key: 'riverbend_match', name: 'Renamed Match' },
+      ],
+      standing({ match_fund_key: 'riverbend_match', match_recorded_fund_name: 'Riverbend Match' })
+    )
+    expect(aidPicked('Fund')).toBe('Renamed Match')
+  })
+})
+
 describe('SetMatchForm', () => {
   it('SetMatchForm records the fund and amount', async () => {
     renderForm([RIVERBEND])
@@ -141,7 +191,11 @@ describe('SetMatchForm', () => {
   it('opens on a match recorded on a held Round 1, which prices none', () => {
     renderForm([RIVERBEND, LAKESIDE], {
       rounds: [
-        roundOut(1, 'held', { match_recorded: 250, match_recorded_fund_name: 'Lakeside Match' }),
+        roundOut(1, 'held', {
+          match_recorded: 250,
+          match_recorded_fund_name: 'Lakeside Match',
+          match_fund_key: 'lakeside_match',
+        }),
       ],
     })
     expect(screen.getByLabelText('Match amount')).toHaveValue('250')

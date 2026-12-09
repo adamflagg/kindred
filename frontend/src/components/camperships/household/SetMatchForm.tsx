@@ -30,8 +30,8 @@ interface FormProps {
  */
 export function SetMatchForm({ request, page, onDone }: FormProps) {
   const write = useAidRecordMatch()
-  const funds = page.match_funds ?? []
   const round1 = request.row.rounds.find((r) => r.round === 1)
+  const standingKey = round1?.match_fund_key ?? null
   // The match staff recorded, wherever its money sits: inside Round 1, a late match waiting for its offer, or one a held
   // Round 1 prices none of.
   const inside = round1?.match ?? null
@@ -41,7 +41,14 @@ export function SetMatchForm({ request, page, onDone }: FormProps) {
     round1?.match_recorded_fund_name ??
     round1?.late_match?.fund_name ??
     ''
-  const standingFund = funds.find((fund) => fund.name === standingName) ?? null
+  // The funds staff can pick, plus the standing one when it has stopped being a match fund (so its match can be
+  // removed): found by key, never by display name, and labelled by its name if known, else its key.
+  const seasonFunds = page.match_funds ?? []
+  const funds =
+    standingKey !== null && !seasonFunds.some((f) => f.key === standingKey)
+      ? [...seasonFunds, { key: standingKey, name: standingName || standingKey }]
+      : seasonFunds
+  const standingFund = funds.find((fund) => fund.key === standingKey) ?? null
   const [amount, setAmount] = useState(standing === null ? '' : String(standing))
   const [fundKey, setFundKey] = useState(
     funds.length === 1 ? (funds[0]?.key ?? '') : (standingFund?.key ?? '')

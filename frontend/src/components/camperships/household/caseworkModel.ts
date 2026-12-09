@@ -122,6 +122,11 @@ function matchLocked(row: ApiAidGridRow): boolean {
   return (round1?.status === 'posted' && (round1.match ?? 0) > 0) || (round1?.match_posted ?? 0) > 0
 }
 
+/** The fund key of the match staff recorded on Round 1, or null: the handle that lets a match be removed after its fund stops being a match fund. */
+export function recordedMatchFundKey(row: ApiAidGridRow): string | null {
+  return row.rounds.find((r) => r.round === 1)?.match_fund_key ?? null
+}
+
 export interface CaseworkOffers {
   readonly shares: boolean
   readonly session: boolean

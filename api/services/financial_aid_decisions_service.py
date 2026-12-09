@@ -829,6 +829,12 @@ def _recorded_fund(v: Any, rounds: Mapping[int, RoundState], names: Mapping[str,
     return names.get(state.match_fund) if v.round == 1 and state is not None and state.match else None
 
 
+def _recorded_fund_key(v: Any, rounds: Mapping[int, RoundState]) -> str | None:
+    """The recorded match's fund key (the form's handle on it; the name is for display only)."""
+    state = rounds.get(v.round)
+    return (state.match_fund or None) if v.round == 1 and state is not None and state.match else None
+
+
 def _money(value: Decimal | None) -> float | None:
     return money(value) if value is not None else None
 
@@ -1088,6 +1094,7 @@ def grid_row(
             late_match=late_match(v),
             match_recorded=_recorded_amount(v, rounds),
             match_recorded_fund_name=_recorded_fund(v, rounds, names),
+            match_fund_key=_recorded_fund_key(v, rounds),
             match_posted=money(_held_match(v)),
             match_in_campminder=money(v.match_in_campminder if v.status != "posted" else ZERO),
         )

@@ -124,6 +124,9 @@ class RoundOut(BaseModel):
     # late match, or a held Round 1 that prices none). None when none is recorded.
     match_recorded: float | None = None
     match_recorded_fund_name: str | None = None
+    # Round 1 only: the recorded match's fund KEY (None when none is recorded). The match form finds the standing fund
+    # by it, never by display name, so a match can still be removed once its fund stops being a match fund.
+    match_fund_key: str | None = None
     # A match recorded after Round 1's lock, and where it stands. None when there is none.
     late_match: LateMatchOut | None = None
     # Round 1 only, not posted: the part of its match CampMinder already holds, which is never offered or sent again

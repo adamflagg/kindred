@@ -8,7 +8,7 @@ import { CancelForm } from './CancelForm'
 import { CardEditor, type CardEditorHandle } from './CardEditor'
 import { CARD_EDIT_LABEL, cardEdits, type CardEditKind } from './cardEdits'
 import { usePrefetchCardPreviews } from './cardPreviews'
-import { caseworkOffers } from './caseworkModel'
+import { caseworkOffers, recordedMatchFundKey } from './caseworkModel'
 import { DuplicateForm, HeadcountForm, KeepThisForm, SessionForm, ShareForm } from './CaseworkForms'
 import { ClearCostForm, SetCostForm } from './SetCostForm'
 import { SetMatchForm } from './SetMatchForm'
@@ -109,8 +109,11 @@ export function WorkingRequestCard({
     open?.kind === 'edit' && cardEdits(request.row).includes(open.edit) ? open.edit : null
   const editing = edit !== null
   const offers = caseworkOffers(request.row, { rulesApproved: page.rules_version !== null })
-  // Set Match…: offered while the season has a match fund (its funds come from data, `match_funds`).
-  const offersMatch = offers.match && (page.match_funds ?? []).length > 0
+  // Set Match…: offered while the season has a match fund (its funds come from data, `match_funds`), or, to remove it,
+  // while a match is recorded even though its fund has stopped being one.
+  const offersMatch =
+    offers.match &&
+    ((page.match_funds ?? []).length > 0 || recordedMatchFundKey(request.row) !== null)
   // Like `edit`: a form shows only while the request still takes it, so a refetch that moves the
   // status (Settle session saved elsewhere, the request withdrawn) cannot leave a form that is refused.
   const form =

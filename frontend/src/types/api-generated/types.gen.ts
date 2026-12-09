@@ -17371,6 +17371,10 @@ export type RoundOut = {
    * Match Recorded Fund Name
    */
   match_recorded_fund_name?: string | null
+  /**
+   * Match Fund Key
+   */
+  match_fund_key?: string | null
   late_match?: LateMatchOut | null
   /**
    * Match Posted

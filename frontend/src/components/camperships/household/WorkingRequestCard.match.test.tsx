@@ -99,6 +99,36 @@ describe('Set Match… on the request card', () => {
   })
 })
 
+describe('Set Match… to remove a recorded match whose fund is no longer a match fund', () => {
+  const recorded = (over: Parameters<typeof roundOut>[2] = {}) =>
+    gridRow({
+      rounds: [
+        roundOut(1, 'needs_offer', {
+          match_recorded: 500,
+          match_fund_key: 'retired_match',
+          match_recorded_fund_name: null,
+          ...over,
+        }),
+      ],
+    })
+
+  it('is offered with no match fund in the season, and the form removes the match', async () => {
+    renderCard([], recorded())
+    await userEvent.click(screen.getByRole('button', { name: 'Set Match…' }))
+    expect(screen.getByLabelText('Match amount')).toBeInTheDocument()
+  })
+
+  it('stays hidden with no match fund and no recorded match', () => {
+    renderCard([], gridRow({ rounds: [roundOut(1, 'needs_offer')] }))
+    expect(screen.queryByRole('button', { name: 'Set Match…' })).toBeNull()
+  })
+
+  it('stays hidden when the recorded match is locked (posted or converted)', () => {
+    renderCard([], recorded({ match_posted: 500 }))
+    expect(screen.queryByRole('button', { name: 'Set Match…' })).toBeNull()
+  })
+})
+
 describe('a request made only for a match', () => {
   it('offers no appeal, Round 3 or hold, and keeps Cancel Request…', () => {
     renderCard(
