@@ -5,6 +5,7 @@ import type {
   ApiAidBudget,
   ApiAidBudgetPool,
   ApiAidDevelopmentSource,
+  ApiAidOtherFunders,
   ApiAidTodayStages,
 } from '../../../types/api-types'
 import { POOL_NEGATIVE_INK } from '../kit/aidStyles'
@@ -224,14 +225,17 @@ const DEVELOPMENT_HREF = '/aid/reports/development'
 export function DevelopmentHero({
   sources,
   campers,
+  fold,
   view,
 }: {
   readonly sources: readonly ApiAidDevelopmentSource[]
   readonly campers: number | null
+  /** The server's "N other funders" fold, its campers counted once (ruling #61); null: nothing folds. */
+  readonly fold: ApiAidOtherFunders | null
   readonly view: AidView
 }) {
   const reveal = useRevealOnce()
-  const built = developmentSegments(sources)
+  const built = developmentSegments(sources, fold)
   const href = aidHref(DEVELOPMENT_HREF, view)
   const withDoor = (list: HeroSegment[]): HeroSegment[] => list.map((s) => ({ ...s, href }))
   const main = withDoor(built.main)

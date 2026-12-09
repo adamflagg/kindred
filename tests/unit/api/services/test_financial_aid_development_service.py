@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 
-from api.schemas.financial_aid_reports import DatedColumn
+from api.schemas.financial_aid_reports import DatedColumn, DevelopmentSourceOut
 from api.services.financial_aid_cancellations import CANCEL_REASONS, CancelEvent
 from api.services.financial_aid_development_repository import (
     GrantorRecord,
@@ -29,6 +29,7 @@ from api.services.financial_aid_development_service import (
     FinancialAidDevelopmentService,
     grant_money,
     grouping,
+    other_funders,
 )
 from api.services.financial_aid_grants_register import RegisterRow
 from api.services.financial_aid_intake_types import SessionRow
@@ -1729,3 +1730,54 @@ async def test_campers_helped_counts_everyone_with_aid_once_including_money_in_n
     out = await _service(development, register=[_household_line("400", household=BMITZVAH_HOME)]).development(YEAR)
     assert _row(out, "recipients", None).values == [1.0]  # Emma: the line in no group is no group's recipient
     assert out.campers_helped == 2  # Emma, and the household the no-group line helped
+
+
+def _funder_line(name: str, amount: float, group: str = "camp_pool") -> DevelopmentSourceOut:
+    return DevelopmentSourceOut(
+        source_key=f"funder:{name}",
+        name=name,
+        who_paid="another funder",
+        incentive=False,
+        group=group,
+        group_label=group,
+        amount=amount,
+        awards=1,
+    )
+
+
+def test_the_other_funders_fold_counts_each_camper_once_across_its_funders() -> None:
+    """CSTATE-CSS-X2 (owner 12-08, ruling #61: campers helped, each camper once): Today's bar folds every outside
+    funder past the top six into one "N other funders" key when there are more than seven, and that key counts the
+    DISTINCT campers the folded funders helped. A camper two folded funders helped is one camper, never two."""
+    funders = [_funder_line(f"Funder {i + 1}", 900 - i * 50) for i in range(9)]
+    camp = DevelopmentSourceOut(
+        source_key="",
+        name="The camp's awards",
+        who_paid="the camp",
+        incentive=False,
+        group="camp_pool",
+        group_label="camp_pool",
+        amount=5000,
+        awards=40,
+    )
+    helped = {"Funder 7": {1, 2}, "Funder 8": {2, 3}, "Funder 9": {3}, "The camp's awards": {1, 2, 3, 4}}
+    fold = other_funders([camp, *funders], helped)
+    assert fold is not None
+    assert fold.names == ["Funder 7", "Funder 8", "Funder 9"]
+    assert fold.campers == 3  # 1, 2 and 3: the funders' own counts would add up to 5
+
+
+def test_the_other_funders_fold_ranks_a_funder_by_all_its_lines_then_by_name() -> None:
+    """A funder paying in two groups is ranked by its whole amount, as the bar names it once; equal amounts go by name,
+    so the fold never depends on the order the lines arrive in."""
+    lines = [_funder_line(f"F{i}", 100) for i in range(8)] + [_funder_line("F7", 50, group="weekend_pool")]
+    fold = other_funders(list(reversed(lines)), {})
+    assert fold is not None
+    # F7 has 150 in all, so it ranks first; F0..F6 tie at 100 and go by name; the last two fold.
+    assert fold.names == ["F5", "F6"]
+    assert fold.campers == 0
+
+
+def test_seven_or_fewer_outside_funders_fold_nothing() -> None:
+    lines = [_funder_line(f"F{i}", 100) for i in range(7)]
+    assert other_funders(lines, {"F0": {1}}) is None

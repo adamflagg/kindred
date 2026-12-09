@@ -281,12 +281,14 @@ describe('development hero (ruling 9: outside money gets its own bar)', () => {
     const funders = Array.from({ length: 9 }, (_, i) =>
       src(`Funder ${String(i + 1)}`, 900 - i * 50, 'another funder', 2)
     )
+    // The server names the folded funders and counts their campers helped, each camper once across the group.
+    const fold = { names: ['Funder 7', 'Funder 8', 'Funder 9'], campers: 4 }
     const {
       main,
       funders: bar,
       own,
       outside,
-    } = developmentSegments([src('Camp', 5000, 'the camp', 40), ...funders])
+    } = developmentSegments([src('Camp', 5000, 'the camp', 40), ...funders], fold)
     expect(main.map((s) => s.key)).toEqual(['own', 'outside'])
     expect(own).toBe(5000)
     expect(outside).toBe(funders.reduce((a, f) => a + f.amount, 0))
@@ -303,20 +305,38 @@ describe('development hero (ruling 9: outside money gets its own bar)', () => {
     // CSTATE-CSS-X2 (owner 12-08, A): a funder's key says campers helped, as mock today-v2 does.
     expect(at(bar, 0).figure).toBe('$900 · 2 campers')
     expect(at(bar, 0).title).toBe('Funder 1: $900 · 2 campers helped')
-    // The folded tail adds its funders' campers (the mock's "others"): 3 funders x 2.
-    expect(at(bar, 6).figure).toBe('$1,650 · 6 campers')
+    // Ruling #61 (coordinator 12-08): the folded key counts DISTINCT campers (the server's 4), never 3 funders x 2.
+    expect(at(bar, 6).figure).toBe('$1,650 · 4 campers')
+  })
+  it('folds exactly the funders the server names, whatever order the lines arrive in', () => {
+    const funders = Array.from({ length: 8 }, (_, i) =>
+      src(`F${String(i)}`, 100, 'another funder', 1)
+    )
+    const { funders: bar } = developmentSegments([...funders].reverse(), {
+      names: ['F5', 'F6', 'F7'],
+      campers: 2,
+    })
+    expect(bar.map((s) => s.label)).toEqual(['F0', 'F1', 'F2', 'F3', 'F4', '3 other funders'])
+    expect(at(bar, 5).figure).toBe('$300 · 2 campers')
+  })
+  it('has no "others" when the server folds nothing', () => {
+    const nine = Array.from({ length: 9 }, (_, i) => src(`F${String(i)}`, 100, 'another funder'))
+    expect(developmentSegments(nine, null).funders.map((s) => s.key)).not.toContain('others')
   })
   it('names each funder once, adding up the sources it pays through (audit D3)', () => {
     // The server sends a funder's campers helped on each of its lines, each camper once: taken once, never summed.
-    const { funders } = developmentSegments([
-      { ...src('Community Foundation A', 950, 'another funder', 2, 2), source_key: 'cfa grant' },
-      {
-        ...src('Community Foundation A', 800, 'another funder', 1, 2),
-        source_key: 'cfa award',
-        group: '',
-      },
-      src('Lakeside', 1000, 'another funder', 1, 1),
-    ])
+    const { funders } = developmentSegments(
+      [
+        { ...src('Community Foundation A', 950, 'another funder', 2, 2), source_key: 'cfa grant' },
+        {
+          ...src('Community Foundation A', 800, 'another funder', 1, 2),
+          source_key: 'cfa award',
+          group: '',
+        },
+        src('Lakeside', 1000, 'another funder', 1, 1),
+      ],
+      null
+    )
     expect(funders.map((s) => [s.label, s.value])).toEqual([
       ['Community Foundation A', 1750],
       ['Lakeside', 1000],
@@ -326,7 +346,7 @@ describe('development hero (ruling 9: outside money gets its own bar)', () => {
   })
   it('has no "others" with seven or fewer funders', () => {
     const seven = Array.from({ length: 7 }, (_, i) => src(`F${String(i)}`, 100, 'another funder'))
-    expect(developmentSegments(seven).funders).toHaveLength(7)
+    expect(developmentSegments(seven, null).funders).toHaveLength(7)
   })
 })
 

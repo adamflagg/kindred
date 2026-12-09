@@ -5,6 +5,7 @@ import type {
   ApiAidBudgetPool,
   ApiAidDevelopment,
   ApiAidDevelopmentSource,
+  ApiAidOtherFunders,
   ApiAidToday,
   ApiAidTodayLine,
   ApiAidTodayStages,
@@ -345,7 +346,14 @@ export function overPools(budget: ApiAidBudget): Array<{ label: string; over: nu
 
 const SKY: readonly HeroTone[] = ['sky0', 'sky1', 'sky2', 'sky3', 'sky4', 'sky5']
 
-export function developmentSegments(sources: readonly ApiAidDevelopmentSource[]): {
+/**
+ * `fold`: the server's "N other funders" (CSTATE-CSS-X2, ruling #61): which funders fold into one key, and their campers
+ * helped, each camper once across the group. The server folds because the ids behind that count never leave it.
+ */
+export function developmentSegments(
+  sources: readonly ApiAidDevelopmentSource[],
+  fold: ApiAidOtherFunders | null | undefined
+): {
   main: HeroSegment[]
   funders: HeroSegment[]
   own: number
@@ -359,7 +367,10 @@ export function developmentSegments(sources: readonly ApiAidDevelopmentSource[])
     const held = byName.get(s.name)
     byName.set(s.name, held ? { ...held, amount: held.amount + s.amount } : s)
   }
-  const outsideList = [...byName.values()].sort((a, b) => b.amount - a.amount)
+  // By amount, then by name, as the server ranks them for the fold.
+  const outsideList = [...byName.values()].sort(
+    (a, b) => b.amount - a.amount || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
+  )
   const outside = outsideList.reduce((a, s) => a + s.amount, 0)
   const main: HeroSegment[] = [
     {
@@ -379,9 +390,9 @@ export function developmentSegments(sources: readonly ApiAidDevelopmentSource[])
       tone: 'sky0',
     },
   ]
-  const split = outsideList.length > 7
-  const shown = split ? outsideList.slice(0, 6) : outsideList
-  const others = split ? outsideList.slice(6) : []
+  const folded = new Set(fold?.names ?? [])
+  const shown = outsideList.filter((s) => !folded.has(s.name))
+  const others = outsideList.filter((s) => folded.has(s.name))
   const funders: HeroSegment[] = shown.map((s, i) => ({
     key: s.source_key || s.name,
     value: s.amount,
@@ -391,10 +402,9 @@ export function developmentSegments(sources: readonly ApiAidDevelopmentSource[])
     tone: SKY[i % SKY.length] ?? 'sky0',
     title: `${s.name}: ${money(s.amount)} · ${campersWord(funderCampers(s))} helped`,
   }))
-  if (others.length > 0) {
+  if (fold && others.length > 0) {
     const value = others.reduce((a, s) => a + s.amount, 0)
-    // The mock's "others": its funders' campers added up, so a camper two of them helped counts under each.
-    const campers = others.reduce((a, s) => a + funderCampers(s), 0)
+    const campers = fold.campers
     funders.push({
       key: 'others',
       value,

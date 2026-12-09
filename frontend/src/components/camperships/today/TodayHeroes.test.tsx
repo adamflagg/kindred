@@ -113,14 +113,16 @@ describe('the Today heroes', () => {
   })
 
   it('development hero: two bars and a caption, no family words', () => {
-    const { container } = wrap(<DevelopmentHero sources={SOURCES} campers={521} view={VIEW} />)
+    const { container } = wrap(
+      <DevelopmentHero sources={SOURCES} campers={521} fold={null} view={VIEW} />
+    )
     expect(screen.getByText(/Outside \$\d[\d,]*, by funder/)).toBeInTheDocument()
     expect(container.textContent).not.toMatch(/household|Johnson|Garcia/)
   })
 
   // CSTATE-CSS-X2 (owner 12-08, A): the headline counts campers helped, as mock today-v2 does, not awards.
   it('development hero: the campers-helped figure, the outside share and the funder bar that folds the tail', () => {
-    wrap(<DevelopmentHero sources={SOURCES} campers={521} view={VIEW} />)
+    wrap(<DevelopmentHero sources={SOURCES} campers={521} fold={null} view={VIEW} />)
     // outside 185,000 of 946,200 given = 20%
     expect(screen.getByTestId('hero-figure')).toHaveTextContent(
       'campers helped · 20% of the money from outside funders521'
@@ -130,6 +132,14 @@ describe('the Today heroes', () => {
     const doors = screen.getAllByTestId('hero-seg').map((s) => s.getAttribute('href'))
     expect(doors.length).toBeGreaterThan(0)
     expect(doors.every((h) => h === '/aid/reports/development?year=2027')).toBe(true)
+  })
+
+  // Ruling #61 (coordinator 12-08): the folded key shows the server's distinct campers, never its funders' sum.
+  it('development hero: the "others" key is the server fold with its campers helped counted once', () => {
+    const fold = { names: ['Cedar Grove Society', 'Willow Bend Grant'], campers: 6 }
+    wrap(<DevelopmentHero sources={SOURCES} campers={521} fold={fold} view={VIEW} />)
+    const keys = screen.getAllByTestId('hero-key').map((k) => k.textContent)
+    expect(keys).toContainEqual(expect.stringMatching(/2 other funders \$10k · 6 campers/))
   })
 })
 
@@ -151,7 +161,9 @@ describe('the one reveal (spec §3)', () => {
 
   it('plays on the development hero on first load', async () => {
     const { DevelopmentHero } = await fresh()
-    const { container } = wrap(<DevelopmentHero sources={SOURCES} campers={521} view={VIEW} />)
+    const { container } = wrap(
+      <DevelopmentHero sources={SOURCES} campers={521} fold={null} view={VIEW} />
+    )
     expect(container.querySelector('[data-reveal="true"]')).not.toBeNull()
   })
 

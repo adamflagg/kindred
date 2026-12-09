@@ -1151,6 +1151,7 @@ export type {
   OriginalRequestsWithParseResponse,
   OriginalRequestWithStatus,
   OrphanReversal,
+  OtherFundersOut,
   OutcomeRowOut,
   OverrideBulkLoad,
   OverrideCreate,

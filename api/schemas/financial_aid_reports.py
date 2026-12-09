@@ -465,6 +465,15 @@ class DevelopmentSourceOut(BaseModel):
     funder_campers: int = 0
 
 
+class OtherFundersOut(BaseModel):
+    """Today's folded funder key (CSTATE-CSS-X2, owner 12-08, ruling #61): with more than seven outside funders, every
+    one past the top six by amount is one "N other funders" key. `campers` is the campers they helped, each camper once
+    across the whole group, so a camper two of them helped counts once."""
+
+    names: list[str]  # the folded funders, in rank order: by amount over all their lines, then by name
+    campers: int
+
+
 class DevelopmentResponse(BaseModel):
     year: int
     figures_on: date
@@ -476,6 +485,8 @@ class DevelopmentResponse(BaseModel):
     # Today's development headline (CSTATE-CSS-X2, owner 12-08): campers helped, each once across every group and money
     # in no group (a household whose grant names no camper, or a Family Camp household, as one). 0 with no live column.
     campers_helped: int = 0
+    # The funders Today's bar folds into one key, and their campers helped (each once); None: seven or fewer funders.
+    other_funders: OtherFundersOut | None = None
 
 
 # --- Funding sources (§9.4, D88, D100; Part C) --------------------------------------------------------------------

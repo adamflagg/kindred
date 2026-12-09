@@ -496,6 +496,7 @@ function DevelopmentBody({
           <DevelopmentHero
             sources={data.sources}
             campers={liveColumnIndex(data) < 0 ? null : (data.campers_helped ?? null)}
+            fold={data.other_funders ?? null}
             view={view}
           />
         )}
@@ -590,7 +591,9 @@ function FinancePersona({ view }: { view: AidView }) {
 function DevelopmentPersona({ view }: { view: AidView }) {
   const today = useAidToday()
   const dev = useAidDevelopment()
-  const outside = dev.data ? developmentSegments(dev.data.sources).outside : null
+  const outside = dev.data
+    ? developmentSegments(dev.data.sources, dev.data.other_funders).outside
+    : null
   return (
     <TodayShell
       today={today}

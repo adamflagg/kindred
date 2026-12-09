@@ -246,6 +246,7 @@ import type {
   DevelopmentResponse,
   DevelopmentRowOut,
   DevelopmentSourceOut,
+  OtherFundersOut,
   ZipGroupOut,
   ZipResponse,
   ZipRowOut,
@@ -652,6 +653,7 @@ export type ApiAidDevelopmentGroup = DevelopmentGroupOut
 export type ApiAidDevelopmentColumn = DevelopmentColumnOut
 export type ApiAidDevelopmentRow = DevelopmentRowOut
 export type ApiAidDevelopmentSource = DevelopmentSourceOut
+export type ApiAidOtherFunders = OtherFundersOut
 
 /**
  * Reports › Development › ZIP codes (spec §9.4; D90; owner ruling C): every camper and every camper
