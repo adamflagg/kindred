@@ -1310,14 +1310,15 @@ def close_intake_row(row: FormIntakeRowOut) -> FormIntakeRowOut:
     Request…, and a request still waiting with no posted round (Session unclear, Duplicate pending) became Closed. CampMinder's
     aid stays on the row at its own amounts. Display only: no request changes.
 
-    "Request left on a session" is an open season's only (owner 2026-12-08, F6, by this same close rule): nothing in a
-    done season can be cancelled, so a session left with a request standing on it is not listed."""
+    Left sessions are an open season's only (owner 2026-12-08, F6, by this same close rule): nothing in a done season
+    can be cancelled, so "Request left on a session" is not listed; and (owner 2026-12-09) a CampMinder cancellation
+    still waiting for its reason is hidden too, since no reason can be saved there."""
     return row.model_copy(
         update={
             "needs_look": False,
             "look_reasons": [],
             "can_add": False,
-            "left_sessions": [s for s in row.left_sessions if s.campminder_cancelled],
+            "left_sessions": [],
             "became": [
                 # A request with a posted round keeps Posted in the grid (close_row), so its entry stays as it is.
                 b.model_copy(update={"status": "closed"}) if b.status in _WAITING_BECAME and not b.posted_rounds else b

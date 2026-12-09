@@ -424,3 +424,29 @@ async def test_a_request_left_on_a_session_is_listed_only_while_the_season_is_op
     noah = next(r for r in rows if (r.household_cm_id, r.person_cm_id) == (JOHNSON, NOAH))
     assert [s.session_cm_id for s in noah.left_sessions] == ([TASTE_1] if listed else [])
     assert ("request_left_session" in noah.look_reasons) is listed
+
+
+@pytest.mark.parametrize(("configured", "listed"), [(YEAR, True), (YEAR + 1, True), (YEAR + 2, False)])
+@pytest.mark.asyncio
+async def test_a_campminder_cancellation_waiting_for_a_reason_is_hidden_in_a_closed_season(
+    configured: int, listed: bool
+) -> None:
+    """Owner 2026-12-09: "hide the cancel without reasons in closed seasons". Nothing can be saved in a done season,
+    so a CampMinder cancellation still waiting for its reason is not listed on Form intake, and Requests' band count
+    and Today's queue do not count it (by the season close rule, aid_season_state)."""
+    store = await _cancelled_by_campminder()
+
+    async def configured_year() -> int:
+        return configured
+
+    async def done(year: int) -> bool:
+        return await season_done(year, configured_year)
+
+    service = FormIntakeService(store, season_done=done)
+    rows = (await service.forms(YEAR)).rows
+    noah = next(r for r in rows if (r.household_cm_id, r.person_cm_id) == (JOHNSON, NOAH))
+    assert [s.session_cm_id for s in noah.left_sessions] == ([TASTE_1] if listed else [])
+    assert ("cancelled_no_reason" in noah.look_reasons) is listed
+    keys = {f"{r.household_cm_id}:{r.person_cm_id}" for r in (await service.needs_a_look(YEAR)).rows}
+    assert (f"{JOHNSON}:{NOAH}" in keys) is False  # Today's queue counts it as its own line, never as Form intake
+    assert (await service.summary(YEAR)).needs_look == len((await service.needs_a_look(YEAR)).rows)
