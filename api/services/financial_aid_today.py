@@ -38,7 +38,7 @@ from api.schemas.financial_aid_surfaces import (
 )
 from api.services.aid_build_reads import build_scoped_reads
 from api.services.aid_season_cache import AidSeasonCache
-from api.services.aid_season_state import SeasonDoneRead, closes_on, closing_season
+from api.services.aid_season_state import SeasonDoneRead, SeasonSetting, closes_on, closing_season
 from api.services.camp_calendar import CAMP_TZ
 from api.services.financial_aid_decisions_service import (
     FIRST_TICKED_SEASON,
@@ -928,11 +928,15 @@ class TodayService:
         clock: Callable[[], datetime] | None = None,
         season_cache: AidSeasonCache | None = None,
         season_done: SeasonDoneRead | None = None,
+        season_setting: Callable[[], Awaitable[SeasonSetting]] | None = None,
     ) -> None:
         """`labels`: the household page's label helper (household_labels), naming every next-up household as the grid
         names a household-level row. None: the family name. `season_cache`: the live-season cache staff reads share
-        (layer 2). `season_done` (CLOSED-SEASONS-DONE): a done season's Today has nothing waiting (`_closed_inputs`)."""
+        (layer 2). `season_done` (CLOSED-SEASONS-DONE): a done season's Today has nothing waiting (`_closed_inputs`).
+        `season_setting`: the dashboard's season and whether it is pinned, for the close warning (Decide walk #50);
+        None: no warning, as `season_done=None` closes nothing."""
         self._season_cache = season_cache
+        self._season_setting = season_setting
         self._season_done = season_done
         self._store = store
         self._pricing = pricing
@@ -1033,12 +1037,19 @@ class TodayService:
         out = build_today(inputs, casework=casework, finance=finance, development=development, view=view)
         # Decide walk #50: the people who work To reverse and Not reconciled hear, from Sept 15, that the prior season
         # closes on Oct 15, on its own Today and on the next season's (the two open seasons).
-        closing = closing_season(inputs.today) if casework else None
+        closing = await self._closing_season(inputs.today) if casework else None
         warning = None
-        if closing is not None and year in (closing, closing + 1) and not await decisions.is_done(closing):
+        if closing is not None and year in (closing, closing + 1):
             warning = await self._closing_warning(closing, rows if year == closing else None)
         out = out.model_copy(update={"season_done": done, "season_closing": warning})
         return await self._labelled(year, out) if named else out
+
+    async def _closing_season(self, today: date) -> int | None:
+        """The season this Oct 15 closes, by the dashboard's season (aid_season_state.closing_season), never the bare
+        calendar: a pinned season never says it closes."""
+        if self._season_setting is None:
+            return None
+        return closing_season(today, await self._season_setting())
 
     async def _closing_warning(self, year: int, rows: Sequence[GridRowOut] | None) -> SeasonClosingOut | None:
         """The closing season's warning, from `rows` when they are already read, else read here. A failure to read the

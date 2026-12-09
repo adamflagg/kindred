@@ -20,10 +20,15 @@ from __future__ import annotations
 
 import os
 from collections.abc import Awaitable, Callable
-from datetime import date
-from typing import Any
+from datetime import date, datetime
+from typing import Any, NamedTuple
 
-from api.services.camp_calendar import SEASON_ROLLOVER_DAY, SEASON_ROLLOVER_MONTH, default_season_year
+from api.services.camp_calendar import (
+    SEASON_ROLLOVER_DAY,
+    SEASON_ROLLOVER_MONTH,
+    default_season_year,
+    primary_season_year,
+)
 from api.services.pb_read import pb_read
 from bunking.financial_aid.errors import FinancialAidError
 from bunking.logging_config import get_logger
@@ -71,6 +76,32 @@ async def configured_season_year(pb: Any) -> int:
     raise SeasonYearUnknownError("The dashboard's season couldn't be read, so no change is accepted; try again shortly")
 
 
+class SeasonSetting(NamedTuple):
+    """The dashboard's season and whether it is pinned (CAMPMINDER_SEASON_ID): a pinned season never rolls over on
+    Oct 15, so it never closes the prior season on schedule (Decide walk #50, coordinator 12-08)."""
+
+    year: int
+    pinned: bool
+
+
+async def read_season_setting(pb: Any, now: datetime) -> SeasonSetting:
+    """For a READ: the sync status's season and its source (pocketbase/sync/year.go `SeasonSource`). A status that
+    does not say "rule" is treated as pinned, so nothing is promised to close. An unreadable status falls back as
+    `season_done` does: the env override (a pin), else the Oct 15 rule for `now`."""
+    try:
+        status = await pb_read(pb.send, "/api/custom/sync/status", {"method": "GET"}) or {}
+        year = int(status.get("_configured_year") or 0)
+    except Exception as exc:  # a read never fails for want of the status
+        logger.warning(f"Camperships: sync status unreadable ({exc})")
+        status, year = {}, 0
+    if year:
+        return SeasonSetting(year, pinned=status.get("_season_source") != "rule")
+    season = os.environ.get("CAMPMINDER_SEASON_ID", "")
+    if season.isdigit():
+        return SeasonSetting(int(season), pinned=True)
+    return SeasonSetting(primary_season_year(now), pinned=False)
+
+
 # Today warns from this day until the season closes (Decide walk #50, PA-3319-4; owner ruling 2026-12-08, "B, and each
 # year thereafter"): a month's notice before the Oct 15 rollover makes last season done.
 CLOSE_WARNING_MONTH = 9
@@ -82,19 +113,22 @@ def closes_on(year: int) -> date:
     return date(year + 1, SEASON_ROLLOVER_MONTH, SEASON_ROLLOVER_DAY)
 
 
-def closing_season(today: date) -> int | None:
-    """The season that closes this Oct 15 while Today warns about it (Sept 15 through Oct 14), else None. Every year
-    alike: last calendar year's season, the prior season N-1 that `is_season_done` turns done at the rollover."""
-    if (
+def closing_season(today: date, setting: SeasonSetting) -> int | None:
+    """The season this Oct 15 closes while Today warns about it (Sept 15 through Oct 14), else None. Every year alike,
+    and by the season-state rule, not the calendar: the prior season N-1 of the dashboard's season N, which
+    `is_season_done` turns done when N rolls over. Only a season that follows the Oct 15 rule and is today's own (N is
+    `today`'s year in the window) rolls then; a pinned season, or one behind or ahead of the rule, closes nothing."""
+    in_window = (
         (CLOSE_WARNING_MONTH, CLOSE_WARNING_DAY)
         <= (today.month, today.day)
         < (
             SEASON_ROLLOVER_MONTH,
             SEASON_ROLLOVER_DAY,
         )
-    ):
-        return today.year - 1
-    return None
+    )
+    if not in_window or setting.pinned or setting.year != today.year:
+        return None
+    return setting.year - 1
 
 
 def is_season_done(year: int, configured: int) -> bool:
