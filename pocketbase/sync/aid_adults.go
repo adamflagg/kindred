@@ -102,7 +102,7 @@ func (s *PersonsSync) recordAidAdults(
 	year int, batch *personBatchResult, fetch func([]int) ([]map[string]any, error),
 ) {
 	stats, err := s.syncAidAdults(year, batch.relatives, batch.personHouseholdMap, fetch)
-	s.aidAdultsStats = Stats{Updated: stats.Updated}
+	s.aidAdultsWriteStats = Stats{Updated: stats.Updated}
 	if err != nil {
 		slog.Error("Failed to sync aid adults", "year", year, "error", err)
 		s.Stats.Errors++

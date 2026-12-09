@@ -833,7 +833,8 @@ def invalidate_server_caches(sync_type: str | None) -> dict[str, int]:
       registration config changes; neither carries a user
     - `POST /api/metrics/cache/invalidate` below, `registration.manage`, admin passes (whoever can edit a screen that
       triggers the clear): the browser, on sync completion (redundant with the orchestrator's call, kept
-      because a second clear is harmless) and after admin config saves
+      because a second clear is harmless; it still fires after a no-op run the orchestrator skips, but
+      only while an admin has the Sync tab open) and after admin config saves
 
     This used to be one unauthenticated route on the middleware's skip list,
     which let anyone who could reach the API clear every cache and trigger a

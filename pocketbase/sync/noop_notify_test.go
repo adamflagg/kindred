@@ -3,7 +3,9 @@ package sync
 import (
 	"context"
 	"errors"
+	gosync "sync"
 	"testing"
+	"time"
 
 	"github.com/pocketbase/pocketbase/core"
 
@@ -509,5 +511,151 @@ func TestAFailedAidAdultsStepFailsThePersonsRun(t *testing.T) {
 	stats := s.GetStats()
 	if totalInfrastructureErrors(&stats) != 1 {
 		t.Errorf("a failed aid step must fail the run; stats = %+v", stats)
+	}
+}
+
+// ---------------------------------------------------------------------------------------------
+// Review round: a clear that did not land is owed, and a panic still reaches the export
+// ---------------------------------------------------------------------------------------------
+
+// scriptedService reports the next Stats of its script on each run, so one orchestrator can run
+// the same job several times with different results.
+type scriptedService struct {
+	mu     gosync.Mutex
+	script []Stats
+	runs   int
+}
+
+func (s *scriptedService) Sync(context.Context) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.runs++
+	return nil
+}
+
+func (s *scriptedService) GetStats() Stats {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.script[s.runs-1]
+}
+
+// flakyNotifier records every call, fails the first `failures` of them as an API answering 5xx
+// would, and sleeps `delay` on the first call as a wedged API would.
+type flakyNotifier struct {
+	recordedNotifications
+	failures int
+	delay    time.Duration
+	calls    int
+}
+
+func (f *flakyNotifier) notify(syncType string) error {
+	_ = f.recordedNotifications.notify(syncType)
+	f.mu.Lock()
+	f.calls++
+	first, delay := f.calls == 1, f.delay
+	fail := f.failures > 0
+	if fail {
+		f.failures--
+	}
+	f.mu.Unlock()
+	if first && delay > 0 {
+		time.Sleep(delay)
+	}
+	if fail {
+		return errors.New("FastAPI answered 503")
+	}
+	return nil
+}
+
+// runPersonsScript runs persons once per Stats in script, hourly, on one orchestrator.
+func runPersonsScript(t *testing.T, o *Orchestrator, script ...Stats) {
+	t.Helper()
+	svc := &scriptedService{script: script}
+	o.RegisterService("persons", svc)
+	for range script {
+		if err := o.runSyncAndWait(context.Background(), "persons", newBatch(triggerHourly)); err != nil {
+			t.Fatalf("runSyncAndWait: %v", err)
+		}
+	}
+}
+
+// A run that wrote but whose clear failed (a 5xx, a refused connection) leaves FastAPI stale.
+// Before #3197 the next hourly run cleared again regardless, so that lasted at most an hour. The
+// next quiet run must still clear, and only a confirmed clear lets the one after it skip.
+func TestAClearThatFailedIsRetriedByTheNextQuietRun(t *testing.T) {
+	t.Parallel()
+	o := NewOrchestrator(nil)
+	api := &flakyNotifier{failures: 1}
+	o.runCompletedNotifier = api.notify
+
+	runPersonsScript(t, o, Stats{Updated: 3}, Stats{Skipped: 300}, Stats{Skipped: 300})
+
+	assertNotified(t, &api.recordedNotifications, "persons", "persons")
+}
+
+// The same for a clear FastAPI did not confirm before the notify timeout: the run published
+// without knowing the caches were cleared, so the next quiet run clears again.
+func TestAClearThatTimedOutIsRetriedByTheNextQuietRun(t *testing.T) {
+	t.Parallel()
+	o := NewOrchestrator(nil)
+	o.runCompletedNotifyTimeout = 20 * time.Millisecond
+	api := &flakyNotifier{delay: 200 * time.Millisecond}
+	o.runCompletedNotifier = api.notify
+
+	runPersonsScript(t, o, Stats{Updated: 3}, Stats{Skipped: 300}, Stats{Skipped: 300})
+
+	assertNotified(t, &api.recordedNotifications, "persons", "persons")
+}
+
+// A clear owed by one job is not paid by, and does not hold up, another job's quiet run.
+func TestAnOwedClearIsOwedByItsOwnJobOnly(t *testing.T) {
+	t.Parallel()
+	o := NewOrchestrator(nil)
+	api := &flakyNotifier{failures: 1}
+	o.runCompletedNotifier = api.notify
+
+	runPersonsScript(t, o, Stats{Updated: 3})
+	o.RegisterService("sessions", &MockService{name: "sessions", stats: Stats{Skipped: 40}})
+	if err := o.runSyncAndWait(context.Background(), "sessions", newBatch(triggerHourly)); err != nil {
+		t.Fatalf("runSyncAndWait: %v", err)
+	}
+
+	assertNotified(t, &api.recordedNotifications, "persons")
+}
+
+// A panicked run now counts Errors = 1 because it may have saved rows before it stopped. The
+// nightly export's changed-collections filter must hear the same, or the sheets of a job that
+// wrote and then panicked keep last night's data.
+func TestAPanickedRunMarksItsCollectionsForExport(t *testing.T) {
+	t.Parallel()
+	o := NewOrchestrator(nil)
+	origin := newBatch(triggerDaily)
+	o.registerBatch(origin.batchID)
+	o.RegisterService("persons", panickingService{})
+
+	_ = o.runSyncAndWait(context.Background(), "persons", origin)
+
+	got := o.batchChangedCollections(origin.batchID)
+	for _, c := range []string{"persons", "households"} {
+		if !got[c] {
+			t.Errorf("%s not marked changed after a panicked persons run; the export skips it", c)
+		}
+	}
+}
+
+func TestAPanickedCallerSuppliedRunMarksItsCollectionsForExport(t *testing.T) {
+	t.Parallel()
+	o := NewOrchestrator(nil)
+	origin := newBatch(triggerDaily)
+	o.registerBatch(origin.batchID)
+
+	if err := o.RunSingleSyncWithService(context.Background(), "attendees", panickingService{},
+		origin); err != nil {
+		t.Fatalf("RunSingleSyncWithService: %v", err)
+	}
+	awaitPublished(t, o, "attendees")
+
+	if !o.batchChangedCollections(origin.batchID)["attendees"] {
+		t.Error("attendees not marked changed after a panicked attendees run; the export skips it")
 	}
 }

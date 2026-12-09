@@ -58,8 +58,9 @@ async def invalidate_caches(
     ),
 ) -> dict[str, int]:
     """Clear the server caches. Called by PocketBase after every sync job that may have written
-    (a no-op run of an hourly job skips it, kindred#3197) and on registration-config changes. The browser uses the authenticated
-    `POST /api/metrics/cache/invalidate` instead (this prefix is blocked at the edge)."""
+    (a no-op run of an hourly job skips it, kindred#3197) and on registration-config changes.
+    The browser uses the authenticated `POST /api/metrics/cache/invalidate` instead (this
+    prefix is blocked at the edge)."""
     return invalidate_server_caches(sync_type)
 
 

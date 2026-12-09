@@ -60,7 +60,7 @@ type PersonsSync struct {
 	// the Camperships households.aid_adults rewrite.
 	householdRelationStats Stats
 	attendeeRelationStats  Stats
-	aidAdultsStats         Stats
+	aidAdultsWriteStats    Stats
 
 	freeze *closedSeasonFreeze
 }
@@ -123,7 +123,7 @@ func (s *PersonsSync) GetStats() Stats {
 	}{
 		{subStatsPersonHouseholdRelations, &s.householdRelationStats},
 		{subStatsAttendeePersonRelations, &s.attendeeRelationStats},
-		{subStatsAidAdults, &s.aidAdultsStats},
+		{subStatsAidAdults, &s.aidAdultsWriteStats},
 	} {
 		if !sub.stats.IsNoOp() {
 			subs[sub.name] = *sub.stats
@@ -174,7 +174,7 @@ func (s *PersonsSync) Sync(ctx context.Context) error {
 	s.householdStats = nil
 	s.householdRelationStats = Stats{}
 	s.attendeeRelationStats = Stats{}
-	s.aidAdultsStats = Stats{}
+	s.aidAdultsWriteStats = Stats{}
 	s.SyncSuccessful = false
 	s.staffFetchFailed = false
 	s.freeze = nil
