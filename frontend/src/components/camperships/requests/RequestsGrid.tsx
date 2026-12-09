@@ -244,7 +244,14 @@ function renderFor(
         const moved = movedOnWords(row, figure)
         if (!stage) return '—'
         return (
-          <span className="flex min-w-0 items-center gap-1">
+          // A mover's tag goes under its stage chip: beside it, the 158px column cut the stage to "R2…".
+          <span
+            className={
+              moved === null
+                ? 'flex min-w-0 items-center gap-1'
+                : 'flex min-w-0 flex-col items-start gap-0.5'
+            }
+          >
             <StatusPill tone={stage.tone} title={stage.text}>
               {stage.text}
             </StatusPill>

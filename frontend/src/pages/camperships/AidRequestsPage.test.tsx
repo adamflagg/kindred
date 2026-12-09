@@ -518,6 +518,9 @@ describe('AidRequestsPage (§6.1, §6.2)', () => {
     // shows her, tagged with where she is now (owner 12-09, CSTATE-CSS-G9, A).
     expect(screen.getByText('Olivia Chen')).toBeInTheDocument()
     expect(screen.getByText('now in Round 2')).toBeInTheDocument()
+    // The tag sits under the stage chip, not beside it: side by side in the 158px Stage column the stage chip
+    // truncated to "R2…" (preview, 12-09).
+    expect(screen.getByText('now in Round 2').closest('.flex-col')).not.toBeNull()
     expect(screen.queryByText('Samuel Johnson')).toBeNull()
     expect(screen.queryByText('Emma Johnson')).toBeNull()
     expect(screen.queryByText(/tick/i)).toBeNull()
