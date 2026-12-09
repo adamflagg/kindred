@@ -31,6 +31,9 @@ const sourceFieldOrphanSweep = "orphan_sweep"
 // household_custom_values / person_custom_values / attendees / persons /
 // camp_sessions and the lodging registry, all from PocketBase.
 type LodgingAssignmentsSync struct {
+	// closedSeasonMode: a run of a closed season creates but never updates (closed_season_create_only.go).
+	closedSeasonMode
+
 	App    core.App
 	Year   int  // 0 = current year from env
 	DryRun bool // compute but do not write

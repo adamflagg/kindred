@@ -636,8 +636,15 @@ const MaxQueueSize = 0
 type Stats struct {
 	Created int `json:"created"`
 	Updated int `json:"updated"`
-	Deleted int `json:"deleted,omitempty"` // For tracking deletions (e.g., removed bunk requests)
-	Skipped int `json:"skipped"`
+	// WouldUpdate counts stored rows a run of a CLOSED season left as they are although this run
+	// computed them, or CampMinder returned them, differently: the updates it would have made
+	// (closed_season_create_only.go). Only the custom-values jobs and the jobs built from them
+	// set it, and only on a closed season, where Updated stays 0; a dry run reports the same
+	// count. On an open season's dry run, Updated is the would-be count, as before. Not persisted
+	// to sync_runs; it reaches the run's status through this JSON field and the job's log line.
+	WouldUpdate int `json:"would_update,omitempty"`
+	Deleted     int `json:"deleted,omitempty"` // For tracking deletions (e.g., removed bunk requests)
+	Skipped     int `json:"skipped"`
 	// SkippedValues counts discarded custom-field VALUES, not records (kindred#2356).
 	// camper_transportation.go, staff_applications.go, staff_vehicle_info.go,
 	// quest_registrations.go, and household_demographics.go all discard individual
@@ -1758,6 +1765,12 @@ func (o *Orchestrator) startSingleSync(
 	if keeper != nil {
 		keeper.setKeepOrphans(true)
 	}
+	// A run filed under a closed season creates but never updates (closed_season_create_only.go),
+	// switched on and off the same way, for the same reason.
+	closedRun := closedSeasonRunnerFor(syncType, origin, service)
+	if closedRun != nil {
+		closedRun.setClosedSeasonRun(true)
+	}
 
 	// Run sync with panic recovery
 	// G118 is a false positive here: detaching from the request context is the point.
@@ -1801,6 +1814,9 @@ func (o *Orchestrator) startSingleSync(
 		err := func() error {
 			if keeper != nil {
 				defer keeper.setKeepOrphans(false)
+			}
+			if closedRun != nil {
+				defer closedRun.setClosedSeasonRun(false)
 			}
 			return service.Sync(syncCtx)
 		}()
@@ -1886,6 +1902,13 @@ func (o *Orchestrator) RunSingleSyncWithService(
 	o.runningJobs[syncType] = status
 	o.mu.Unlock()
 
+	// A run filed under a closed season creates but never updates (closed_season_create_only.go):
+	// switched on now that the run holds the slot, and off inside the run, as startSingleSync does.
+	closedRun := closedSeasonRunnerFor(syncType, origin, service)
+	if closedRun != nil {
+		closedRun.setClosedSeasonRun(true)
+	}
+
 	// Run sync with panic recovery — mirrors runSingleSyncInternal's goroutine below, but
 	// against the caller-supplied `service` rather than a registry lookup.
 	// G118 is a false positive here: detaching from the request context is the point.
@@ -1916,7 +1939,12 @@ func (o *Orchestrator) RunSingleSyncWithService(
 		syncCtx, cancel := context.WithTimeout(context.Background(), timeout)
 		defer cancel()
 
-		err := service.Sync(syncCtx)
+		err := func() error {
+			if closedRun != nil {
+				defer closedRun.setClosedSeasonRun(false)
+			}
+			return service.Sync(syncCtx)
+		}()
 
 		// Build completed status as a copy — never mutate the shared pointer
 		endTime := time.Now()

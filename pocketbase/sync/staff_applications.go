@@ -22,6 +22,9 @@ const serviceNameStaffApplications = "staff_applications"
 // Field mapping: 44 App-* prefixed fields covering work availability, qualifications,
 // position preferences, essays, references, and reflection prompts.
 type StaffApplicationsSync struct {
+	// closedSeasonMode: a run of a closed season creates but never updates (closed_season_create_only.go).
+	closedSeasonMode
+
 	App    core.App
 	Year   int
 	DryRun bool

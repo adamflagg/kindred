@@ -480,6 +480,7 @@ var serialGroups = []struct {
 			"TestFamilyCampSyncKeepsAClosedSeasonsOrphansWithoutTheSwitch",
 			"TestFASyncKeepsAClosedSeasonsOrphansWithoutTheSwitch",
 			"TestSeasonInstanceKeepsAClosedSeason",
+			"TestRunWrappersSwitchAClosedSeasonsCreateOnlyJobs",
 		},
 	},
 	{

@@ -34,6 +34,9 @@ const partitionStaff = "Staff"
 //   - Teach = Can teach
 //   - Cert. = Certified
 type StaffSkillsSync struct {
+	// closedSeasonMode: a run of a closed season creates but never updates (closed_season_create_only.go).
+	closedSeasonMode
+
 	App           core.App
 	Year          int
 	DryRun        bool

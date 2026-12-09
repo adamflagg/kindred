@@ -103,6 +103,11 @@ type BaseSyncService struct {
 	// many rows it kept. A historical replay sets both (keepOrphansForReplay); the hourly run and
 	// the all-seasons pass skip the scan.
 	countKeptOrphans bool
+	// createOnly, set for a run of a closed season (setClosedSeasonCreateOnly,
+	// closed_season_create_only.go), makes a service's upsert create a missing row but leave a
+	// stored one as it is, counting it on Stats.WouldUpdate. Only the custom-values services
+	// read it; set through their setClosedSeasonRun, never from a request.
+	createOnly bool
 }
 
 // NewBaseSyncService creates a new base sync service

@@ -29,6 +29,9 @@ const (
 // Field mapping: 10 SVI-* prefixed fields covering driving plans, vehicle details
 // and transport logistics.
 type StaffVehicleInfoSync struct {
+	// closedSeasonMode: a run of a closed season creates but never updates (closed_season_create_only.go).
+	closedSeasonMode
+
 	App    core.App
 	Year   int
 	DryRun bool

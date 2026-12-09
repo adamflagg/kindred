@@ -38,6 +38,9 @@ const customFieldNameSynagogue = "Synagogue"
 //     land on a person-less row (person_id 0) rather than being copied onto
 //     every camper.
 type HouseholdDemographicsSync struct {
+	// closedSeasonMode: a run of a closed season creates but never updates (closed_season_create_only.go).
+	closedSeasonMode
+
 	App    core.App
 	Year   int  // Year to compute for (0 = current year from env)
 	DryRun bool // Dry run mode (compute but don't write)

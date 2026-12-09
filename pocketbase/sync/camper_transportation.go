@@ -85,6 +85,9 @@ const (
 // status_id = 2 for that person and year -- and must not filter across years. See "Reading
 // Derived Informational Tables (Active-Enrollment Filtering)" in docs/architecture/sync-layer.md.
 type CamperTransportationSync struct {
+	// closedSeasonMode: a run of a closed season creates but never updates (closed_season_create_only.go).
+	closedSeasonMode
+
 	App    core.App
 	Year   int
 	DryRun bool
