@@ -37,8 +37,7 @@ import {
   sortPriorSessionDataByDate,
 } from '../../../utils/sessionUtils'
 import { OutlierSection } from '../../../components/metrics/RetentionNotableOutliers'
-import { schoolChartName, synagogueChartName } from '../../../utils/chartLabels'
-import { sessionName } from '../../../utils/sessionName'
+import { schoolChartName, sessionChartName, synagogueChartName } from '../../../utils/chartLabels'
 import type { DrilldownFilter } from '../../../types/metrics'
 import { Loader2 } from 'lucide-react'
 import { formatCount, formatPercent, formatRate } from '../../../utils/numberFormat'
@@ -65,7 +64,7 @@ import {
 
 // P-20 option B (owner, 2026-10-15): the session, school and synagogue charts write
 // shorter names on the axis. City and region names are left as they are.
-const shortSessionName = (name: string) => sessionName(name, undefined, 'short')
+const shortSessionName = sessionChartName
 
 export default function RetentionOverview() {
   const { currentYear } = useCurrentYear()

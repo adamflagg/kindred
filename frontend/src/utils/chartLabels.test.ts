@@ -4,7 +4,13 @@
  * rule the approved mock states on its page.
  */
 import { describe, it, expect } from 'vitest'
-import { chartAxisLabels, schoolChartName, synagogueChartName } from './chartLabels'
+import {
+  AXIS_LABEL_CHAR_BUDGET,
+  chartAxisLabels,
+  schoolChartName,
+  sessionChartName,
+  synagogueChartName,
+} from './chartLabels'
 
 describe('schoolChartName', () => {
   it.each([
@@ -90,5 +96,37 @@ describe('chartAxisLabels', () => {
 
   it('returns an empty list for no names', () => {
     expect(chartAxisLabels([], schoolChartName)).toEqual([])
+  })
+})
+
+describe('sessionChartName (OD-51 = A)', () => {
+  it('states a 12-character budget for the 80px axis label', () => {
+    expect(AXIS_LABEL_CHAR_BUDGET).toBe(12)
+  })
+
+  it.each([
+    ['Session 2', 'Session 2'],
+    ['All-Gender Cabin-Session 2 (7th & 8th grades)', 'AG 2 (7-8)'],
+    ['Session B (All-Gender Cabins)', 'AG B'],
+  ])('keeps the short form of %s, which fits', (name, short) => {
+    expect(sessionChartName(name)).toBe(short)
+  })
+
+  it('keeps a short form exactly at the budget', () => {
+    // "Session 2a" is 10 chars; "Taste of Camp" is 13 and measures 81px against the 80px cap.
+    expect(sessionChartName('Session 2a')).toBe('Session 2a')
+  })
+
+  it.each([
+    ['Taste of Camp 2', 'Taste 2'],
+    ['Taste of Camp', 'Taste'],
+    ['Rock and River Quest', 'Rock & River'],
+  ])('writes %s as the tiny form %s, since its short form would clip', (name, tiny) => {
+    expect(sessionChartName(name)).toBe(tiny)
+  })
+
+  it('leaves a name whose tiny form is no shorter alone', () => {
+    // An unmapped quest has no tiny abbreviation: tiny reads as the identity whole.
+    expect(sessionChartName('Unmapped Test Quest')).toBe('Unmapped Test Quest')
   })
 })
