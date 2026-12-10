@@ -739,90 +739,9 @@ func GetReadableYearExports() []ExportConfig {
 				{Field: "bunk", Header: "Bunk", Type: FieldTypeRelation, RelatedCol: "bunks", RelatedField: "name"},
 			},
 		},
-		// Financial Transactions - comprehensive export
-		{
-			Collection: "financial_transactions",
-			SheetName:  "Financial Transactions",
-			IsGlobal:   false,
-			Columns: []ColumnConfig{
-				{Field: "cm_id", Header: "Transaction ID", Type: FieldTypeNumber},
-				{Field: "transaction_number", Header: "Transaction Number", Type: FieldTypeNumber},
-				{Field: "post_date", Header: "Post Date", Type: FieldTypeMountainInstant},
-				{Field: "effective_date", Header: "Effective Date", Type: FieldTypeDate},
-				{Field: "service_start_date", Header: "Service Start", Type: FieldTypeDate},
-				{Field: "service_end_date", Header: "Service End", Type: FieldTypeDate},
-				{Field: "is_reversed", Header: "Is Reversed", Type: FieldTypeBool},
-				{Field: "reversal_date", Header: "Reversal Date", Type: FieldTypeMountainInstant},
-				{
-					Field: "financial_category", Header: "Category ID",
-					Type: FieldTypeForeignKeyID, RelatedCol: "financial_categories",
-				},
-				{
-					Field: "financial_category", Header: "Category", Type: FieldTypeRelation,
-					RelatedCol: "financial_categories", RelatedField: "name",
-				},
-				{Field: "description", Header: "Description", Type: FieldTypeText},
-				{Field: "transaction_note", Header: "Transaction Note", Type: FieldTypeText},
-				{Field: "gl_account_note", Header: "GL Account Note", Type: FieldTypeText},
-				{Field: "quantity", Header: "Quantity", Type: FieldTypeNumber},
-				{Field: "unit_amount", Header: "Unit Amount", Type: FieldTypeNumber},
-				{Field: "amount", Header: "Amount", Type: FieldTypeNumber},
-				{Field: "recognition_gl_account_id", Header: "Recognition GL Account", Type: FieldTypeText},
-				{Field: "deferral_gl_account_id", Header: "Deferral GL Account", Type: FieldTypeText},
-				{
-					Field: "payment_method", Header: "Payment Method ID",
-					Type: FieldTypeForeignKeyID, RelatedCol: "payment_methods",
-				},
-				{
-					Field: "payment_method", Header: "Payment Method", Type: FieldTypeRelation,
-					RelatedCol: "payment_methods", RelatedField: "name",
-				},
-				{
-					Field: "session", Header: "Session ID",
-					Type: FieldTypeForeignKeyID, RelatedCol: "camp_sessions",
-				},
-				{
-					Field: "session", Header: "Session", Type: FieldTypeRelation,
-					RelatedCol: "camp_sessions", RelatedField: "name",
-				},
-				{
-					Field: "session_group", Header: "Session Group ID",
-					Type: FieldTypeForeignKeyID, RelatedCol: "session_groups",
-				},
-				{
-					Field: "session_group", Header: "Session Group", Type: FieldTypeRelation,
-					RelatedCol: "session_groups", RelatedField: "name",
-				},
-				{
-					Field: "division", Header: "Division ID",
-					Type: FieldTypeForeignKeyID, RelatedCol: "divisions",
-				},
-				{
-					Field: "division", Header: "Division", Type: FieldTypeRelation,
-					RelatedCol: "divisions", RelatedField: "name",
-				},
-				{
-					Field: "person", Header: "Person ID",
-					Type: FieldTypeForeignKeyID, RelatedCol: "persons",
-				},
-				{
-					Field: "person", Header: "Person First Name", Type: FieldTypeNestedField,
-					RelatedCol: "persons", NestedField: "first_name",
-				},
-				{
-					Field: "person", Header: "Person Last Name", Type: FieldTypeNestedField,
-					RelatedCol: "persons", NestedField: "last_name",
-				},
-				{
-					Field: "household", Header: "Household ID",
-					Type: FieldTypeForeignKeyID, RelatedCol: "households",
-				},
-				{
-					Field: "household", Header: "Household", Type: FieldTypeRelation,
-					RelatedCol: "households", RelatedField: "mailing_title",
-				},
-			},
-		},
+		// financial_transactions is deliberately NOT exported: it holds every aid credit by
+		// household and person, and the Exports folder is wider than the aid roles
+		// (aid_export_exclusion_test.go; owner ruling 2026-12-10).
 		// Bunks - cabin definitions
 		{
 			Collection: "bunks",
