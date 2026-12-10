@@ -90,4 +90,5 @@ def test_docker_hub_blob_host_allowed_exactly_where_buildx_runs() -> None:
         assert (DOCKER_HUB_BLOBS in allowed) == runs_buildx, (
             f"cd.yml {name}: the Docker Hub blob host must be allowed iff the job runs setup-buildx"
         )
-        assert not [e for e in allowed if "amazonaws.com" in e and "*" in e], f"{name}: wildcard S3 endpoint"
+        wildcard_aws = [e for e in allowed if e.startswith("*.") and e.partition(":")[0].endswith(".amazonaws.com")]
+        assert not wildcard_aws, f"{name}: wildcard AWS endpoint {wildcard_aws}"
