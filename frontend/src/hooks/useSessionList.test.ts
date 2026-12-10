@@ -173,7 +173,7 @@ describe('useSessionList', () => {
   })
 
   it('fails the query when the counts read fails, as the attendees read did', async () => {
-    mockFetchWithAuth.mockResolvedValue({ ok: false, status: 500 } as Response)
+    mockFetchWithAuth.mockResolvedValue({ ok: false, status: 500 })
     const { result } = renderHook(() => useSessionList(), { wrapper: createWrapper() })
     await waitFor(() => expect(result.current.isError).toBe(true))
   })
