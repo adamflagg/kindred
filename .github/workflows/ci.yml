@@ -2204,6 +2204,12 @@ jobs:
             exit 1
           fi
         done
+        # The base-baseline read is PR-only, so `skipped` is right on a push.
+        # On a PR, skipped or empty means the shrink-only ratchet never ran.
+        if [ "$EVENT_NAME" = "pull_request" ] && [ "$PRIVATE_NAMES_BASELINE" != "success" ]; then
+          echo "::error::The Guards job reported no verdict for PRIVATE_NAMES_BASELINE on a PR (got '$PRIVATE_NAMES_BASELINE') -- the baseline ratchet did not run."
+          exit 1
+        fi
         if [ "$GUARD_SELF_TESTS" != "success" ] && [ "$GUARD_SELF_TESTS" != "skipped" ]; then
           echo "::error::A scripts/dev/ guard self-test failed! See the guard-self-tests job."
           exit 1

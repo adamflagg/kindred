@@ -258,6 +258,14 @@ def test_ci_gate_accepts_the_skipped_base_baseline_on_a_push():
     assert proc.returncode == 0, proc.stdout + proc.stderr
 
 
+@pytest.mark.parametrize("outcome", ["", "skipped"])
+def test_ci_gate_fails_closed_on_a_missing_base_baseline_on_a_pr(outcome):
+    """On a PR the base-branch read must run: skipped or empty there means the
+    ratchet was silently off (an edited `if:` or a renamed step id)."""
+    proc = _run_gate({_env_reading("needs.guards.outputs.private_names_baseline"): outcome})
+    assert proc.returncode != 0, proc.stdout + proc.stderr
+
+
 def test_ci_gate_names_a_failed_private_config_clone():
     proc = _run_gate(
         {
