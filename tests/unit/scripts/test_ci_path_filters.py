@@ -16,6 +16,7 @@ workflow -- notably `config/*.json` matches `config/a.json` but not
 """
 
 import json
+import posixpath
 import re
 import subprocess
 from pathlib import Path, PurePosixPath
@@ -1054,3 +1055,172 @@ def test_mutation_aid_runs_only_on_pull_requests():
 def test_mutation_aid_checks_out_full_history_for_the_merge_base_diff():
     checkout = _ci()["jobs"]["mutation-aid"]["steps"][0]
     assert checkout["with"]["fetch-depth"] == 0
+
+
+# ---------------------------------------------------------------------------
+# Files that tests READ but that are not the test runner's own language.
+#
+# `go` watched only `pocketbase/**/*.go`, yet the -race suite reads migrations,
+# testdata, two Caddyfiles, a Python module and two frontend files; `frontend`
+# watched only `frontend/**`, yet vitest reads fixtures and Python modules under
+# tests/ and bunking/. A PR touching only such a file ran none of the tests that
+# police it and merged green (a skipped job counts as OK in `ci-summary`).
+#
+# These guards DERIVE the read set from the test sources, so a new read cannot
+# drift. Static limits, deliberately accepted:
+#   * a bare single-segment literal (no `/`) is not seen, nor is a path whose
+#     first argument is a variable (`filepath.Join(root, "x")`);
+#   * only string LITERALS are seen. A path built from a variable
+#     (`filepath.Join(dir, name)`) contributes its leading literal segments as a
+#     directory, and nothing at all when it has none;
+#   * Go literals resolve against the test file's own directory (go test's cwd);
+#     frontend literals must contain `..` (the `__dirname`-relative idiom) and
+#     resolve against the test file's directory;
+#   * only paths that resolve to TRACKED files count, so untracked private
+#     config symlinks (config/*.local.json) are not demanded of the filter.
+# ---------------------------------------------------------------------------
+
+_GO_STRING = re.compile(r'"((?:[^"\\\n]|\\.)*)"|`([^`]*)`')
+_GLOB_CHARS = re.compile(r"[*?\[]")
+
+
+def _all_tracked() -> list[str]:
+    out = subprocess.run(
+        ["git", "ls-files"], cwd=REPO_ROOT, capture_output=True, text=True, check=True
+    ).stdout.splitlines()
+    assert out
+    return out
+
+
+def _tracked_matches(resolved: str, tracked: list[str], *, test_dir: str) -> list[str]:
+    """Tracked files a resolved path (file, glob or directory prefix) denotes."""
+    if resolved.startswith("..") or resolved in ("", "."):
+        return []
+    if _GLOB_CHARS.search(resolved):
+        return [t for t in tracked if PurePosixPath(t).full_match(resolved)]
+    if resolved in tracked:
+        return [resolved]
+    # A directory read. An ancestor of the test itself (e.g. a walk of ".." that
+    # parses every .go file) is the test's own language, not a data read.
+    if test_dir == resolved or test_dir.startswith(resolved + "/"):
+        return []
+    prefix = resolved.rstrip("/") + "/"
+    return [t for t in tracked if t.startswith(prefix)]
+
+
+def _go_literals(source: str) -> list[str]:
+    """Path-like literals from one Go test file, whole-file.
+
+    Joins every `filepath.Join(...)` / `path.Join(...)` call (balanced
+    parentheses, so multi-line calls work) into one path from its leading
+    literal arguments, and also takes every plain literal containing a `/`.
+    """
+    found: list[str] = []
+    for m in re.finditer(r"\b(?:filepath|path)\.Join\(", source):
+        depth, i, args, cur = 1, m.end(), [], ""
+        while i < len(source) and depth:
+            ch = source[i]
+            if ch in '"`':
+                s = _GO_STRING.match(source, i)
+                if not s:
+                    break
+                cur += source[i : s.end()]
+                i = s.end()
+                continue
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if not depth:
+                    break
+            if ch == "," and depth == 1:
+                args.append(cur.strip())
+                cur = ""
+            else:
+                cur += ch
+            i += 1
+        args.append(cur.strip())
+        parts: list[str] = []
+        for a in args:
+            s = _GO_STRING.fullmatch(a)
+            if not s:
+                break  # first non-literal argument ends the static prefix
+            parts.append(s.group(1) if s.group(1) is not None else s.group(2))
+        if parts:
+            found.append("/".join(parts))
+    for s in _GO_STRING.finditer(source):
+        lit = s.group(1) if s.group(1) is not None else s.group(2)
+        if "/" in lit and " " not in lit and "://" not in lit and not lit.startswith("/"):
+            found.append(lit)
+    return found
+
+
+def _go_test_reads() -> dict[str, set[str]]:
+    """{tracked non-.go file a Go test reads: {test files that read it}}."""
+
+    tracked = _all_tracked()
+    reads: dict[str, set[str]] = {}
+    for test in (t for t in tracked if t.startswith("pocketbase/") and t.endswith("_test.go")):
+        test_dir = posixpath.dirname(test)
+        source = (REPO_ROOT / test).read_text()
+        for lit in _go_literals(source):
+            resolved = posixpath.normpath(posixpath.join(test_dir, lit))
+            for hit in _tracked_matches(resolved, tracked, test_dir=test_dir):
+                if not (hit.startswith("pocketbase/") and hit.endswith(".go")):
+                    reads.setdefault(hit, set()).add(test)
+    return reads
+
+
+def test_go_gate_covers_every_non_go_file_a_go_test_reads():
+    """Migrations, testdata, Caddyfiles and cross-surface files read by -race tests."""
+    reads = _go_test_reads()
+    # Prove the scanner sees the idioms, so an empty result cannot pass vacuously.
+    assert any(p.startswith("pocketbase/pb_migrations/") for p in reads), "scanner missed every migration read"
+    assert "pocketbase/rbac/testdata/view_as_vectors.json" in reads, "scanner missed a Join-less testdata read"
+    assert "pocketbase/sync/testdata/svi_field_names.txt" in reads, "scanner missed a filepath.Join testdata read"
+    assert "docker/Caddyfile" in reads, "scanner missed a literal-keyed map read"
+    assert "frontend/Caddyfile" in reads, "scanner missed a literal-keyed map read"
+    patterns = _patterns_gating("tests-go")
+    uncovered = {p: sorted(t) for p, t in reads.items() if not _matches(p, patterns)}
+    assert not uncovered, f"{len(uncovered)} files read by Go tests cannot trigger tests-go: " + "; ".join(
+        f"{p} (read by {ts[0]})" for p, ts in sorted(uncovered.items())[:8]
+    )
+
+
+_TS_STRING = re.compile(r"""'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"|`([^`$]*)`""")
+
+
+def _frontend_test_reads() -> dict[str, set[str]]:
+    """{tracked file outside frontend/ that a vitest file reaches by a `..` literal}.
+
+    Whole-file, so `resolve(\\n __dirname,\\n '../../x'\\n)` is seen as well as
+    one-liners. Import specifiers also contain `..` but resolve inside frontend/
+    (or to nothing tracked outside it), so they drop out on their own.
+    """
+
+    tracked = _all_tracked()
+    reads: dict[str, set[str]] = {}
+    tests = [t for t in tracked if t.startswith("frontend/src/") and re.search(r"\.test\.tsx?$", t)]
+    for test in tests:
+        test_dir = posixpath.dirname(test)
+        for s in _TS_STRING.finditer((REPO_ROOT / test).read_text()):
+            lit = next(g for g in s.groups() if g is not None)
+            if "../" not in lit or " " in lit:
+                continue
+            resolved = posixpath.normpath(posixpath.join(test_dir, lit))
+            if resolved.startswith("frontend/"):
+                continue
+            for hit in _tracked_matches(resolved, tracked, test_dir=test_dir):
+                reads.setdefault(hit, set()).add(test)
+    return reads
+
+
+def test_frontend_gate_covers_every_file_outside_frontend_a_vitest_file_reads():
+    reads = _frontend_test_reads()
+    assert "tests/fixtures/session_order_cases.json" in reads, "scanner missed a one-line resolve()"
+    assert "bunking/satisfaction/test_fixtures/predicate_cases.json" in reads, "scanner missed a multi-line resolve()"
+    patterns = _patterns_gating("tests-frontend")
+    uncovered = {p: sorted(t) for p, t in reads.items() if not _matches(p, patterns)}
+    assert not uncovered, f"{len(uncovered)} files read by vitest cannot trigger tests-frontend: " + "; ".join(
+        f"{p} (read by {ts[0]})" for p, ts in sorted(uncovered.items())
+    )
