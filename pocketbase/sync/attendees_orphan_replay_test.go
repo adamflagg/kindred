@@ -123,12 +123,8 @@ func attendeesExistingForReplay(t replayT, s *AttendeesSync, filter string) map[
 func TestAttendeesOrphanSweep_SurvivesReplay(t *testing.T) {
 	// Not t.Parallel(): t.Setenv below panics under Parallel (matches
 	// attendees_dryrun_test.go's TestAttendeesLogStatusChangeDryRunWritesNothing).
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("NewTestApp: %v", err)
-	}
+	app := testapp.FromTemplate(t, "setupAttendeesReplayCollections", setupAttendeesReplayCollections)
 	t.Cleanup(app.Cleanup)
-	setupAttendeesReplayCollections(t, app)
 
 	const year = 2026
 	const personCMID = 9100001

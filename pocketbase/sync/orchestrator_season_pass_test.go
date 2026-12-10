@@ -529,12 +529,8 @@ func TestJotformIsANoOpForASeasonWithNoForms(t *testing.T) {
 
 func TestReconcileIsANoOpForASeasonWithNoRequests(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupReconcileCollections", setupReconcileCollections)
 	t.Cleanup(app.Cleanup)
-	setupReconcileCollections(t, app)
 
 	// A 2025 requester who moved sessions: a 2025 pass would mark this request unprocessed.
 	_ = saveSession(t, app, 100)
@@ -546,7 +542,7 @@ func TestReconcileIsANoOpForASeasonWithNoRequests(t *testing.T) {
 
 	s := NewReconcileLifecycleSync(app)
 	s.Year = 2024
-	if err = s.Sync(context.Background()); err != nil {
+	if err := s.Sync(context.Background()); err != nil {
 		t.Fatalf("a season with no requests must not fail: %v", err)
 	}
 	if !s.Stats.IsNoOp() {

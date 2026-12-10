@@ -93,12 +93,8 @@ func setupBunkAssignmentProtectionCollections(t *testing.T, app core.App) {
 func TestProtectNonActiveStaffAssignments_ProtectsDismissedStaff(t *testing.T) {
 	t.Parallel()
 
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupBunkAssignmentProtectionCollections", setupBunkAssignmentProtectionCollections)
 	defer app.Cleanup()
-	setupBunkAssignmentProtectionCollections(t, app)
 
 	const year = 2025
 	const personCMID = 3000001
@@ -188,12 +184,8 @@ func newTestCampMinderClient(t *testing.T, year int) *campminder.Client {
 // failure. That reports the damage instead of preventing it. The fix is that a
 // protection failure must abort the sweep, not just get logged next to it.
 func TestProtectThenSweepOrphans_ProtectionFailureAbortsSweep(t *testing.T) {
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupBunkAssignmentSweepCollections", setupBunkAssignmentSweepCollections)
 	defer app.Cleanup()
-	setupBunkAssignmentSweepCollections(t, app)
 
 	const year = 2025
 
@@ -285,12 +277,8 @@ func TestProtectThenSweepOrphans_ProtectionSuccessStillSweeps(t *testing.T) {
 func TestProtectNonActiveStaffAssignments_ActiveStaffUntouched(t *testing.T) {
 	t.Parallel()
 
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupBunkAssignmentProtectionCollections", setupBunkAssignmentProtectionCollections)
 	defer app.Cleanup()
-	setupBunkAssignmentProtectionCollections(t, app)
 
 	const year = 2025
 	const personCMID = 3000002
@@ -331,12 +319,8 @@ func TestProtectNonActiveStaffAssignments_ActiveStaffUntouched(t *testing.T) {
 // TrackProcessedCompositeKey and deleteOrphans rebuilds them from stored
 // records, and nothing but this test fails if the two formats drift apart.
 func TestProtectThenSweepOrphans_DismissedStaffAssignmentSurvivesSweep(t *testing.T) {
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupBunkAssignmentProtectionCollections", setupBunkAssignmentProtectionCollections)
 	defer app.Cleanup()
-	setupBunkAssignmentProtectionCollections(t, app)
 
 	const year = 2025
 	const dismissedCMID = 3000004
@@ -410,12 +394,8 @@ func TestProtectThenSweepOrphans_DismissedStaffAssignmentSurvivesSweep(t *testin
 // state, not an error, and the sweep cannot derive a composite key for such a
 // record anyway.
 func TestProtectThenSweepOrphans_SessionLookupFailureAbortsSweep(t *testing.T) {
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupBunkAssignmentProtectionCollections", setupBunkAssignmentProtectionCollections)
 	defer app.Cleanup()
-	setupBunkAssignmentProtectionCollections(t, app)
 
 	const year = 2025
 	const dismissedCMID = 3000005
@@ -455,7 +435,7 @@ func TestProtectThenSweepOrphans_SessionLookupFailureAbortsSweep(t *testing.T) {
 	s.SyncSuccessful = true
 	s.TrackProcessedCompositeKey(fmt.Sprintf("%d:%d:%d", 4000006, 6006, 7007), year)
 
-	err = s.protectThenSweepOrphans(year)
+	err := s.protectThenSweepOrphans(year)
 	if err == nil {
 		t.Error("protectThenSweepOrphans returned nil -- a failed session lookup must be reported, not swallowed")
 	}
@@ -542,12 +522,8 @@ func TestProtectThenSweepOrphans_SweepRefusalIsCountedAndReturned(t *testing.T) 
 func TestProtectNonActiveStaffAssignments_MissingBunkIsNonDestructiveSkip(t *testing.T) {
 	t.Parallel()
 
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupBunkAssignmentProtectionCollections", setupBunkAssignmentProtectionCollections)
 	defer app.Cleanup()
-	setupBunkAssignmentProtectionCollections(t, app)
 
 	const year = 2025
 	const dismissedCMID = 3000007
@@ -584,12 +560,8 @@ func TestProtectNonActiveStaffAssignments_MissingBunkIsNonDestructiveSkip(t *tes
 func TestProtectNonActiveStaffAssignments_MissingSessionIsNonDestructiveSkip(t *testing.T) {
 	t.Parallel()
 
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupBunkAssignmentProtectionCollections", setupBunkAssignmentProtectionCollections)
 	defer app.Cleanup()
-	setupBunkAssignmentProtectionCollections(t, app)
 
 	const year = 2025
 	const dismissedCMID = 3000006

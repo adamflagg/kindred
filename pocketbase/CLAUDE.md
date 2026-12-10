@@ -121,6 +121,20 @@ every collection save (newSyncTestApp: 3.7s vs 0.9s under `-race`), and
 uses the helper needs `func TestMain(m *testing.M) { testapp.Main(m) }`.
 `internal/testapp/guard_test.go` fails on all three.
 
+**A fixture that builds the same schema for every test uses `testapp.FromTemplate(t, key,
+buildSchema)`.** `buildSchema` runs ONCE per test binary, on a clone of the empty base, and every
+call returns a private clone of the result. It must do DB work only: collections, fields, indexes,
+rules, seed rows. Hooks, routes and cron jobs live on the app object, not in the data dir, so a
+clone never inherits one. Wire them on the clone after `FromTemplate` returns (`RegisterHooks`,
+`wireHooks`, `audit.Register`), in the same place the old builder did. `FromTemplate` fails a
+`buildSchema` that binds a hook or adds a cron job, and fails a template whose applied migrations
+differ from the base's, which is what a build during `newMigratedTestApp`'s swap of
+`core.AppMigrations` would produce. Converting a builder that registered hooks BEFORE or BETWEEN its
+saves is not mechanical: those hooks fired during the build, so prove the result with
+`testapp.RequireSameDB` (old per-test build vs clone) before converting it. Each converted fixture
+has such a test (`*/fixture_templates_test.go`). One key is one fixture, so a fixture that takes
+per-test parameters cannot be templated as-is.
+
 CI does run `-race` over everything, split across a three-way matrix (`tests-go` in
 `.github/workflows/ci.yml`). One file is excluded: `main_anonymous_access_test.go` carries
 `//go:build !race` (applying every JS migration under the race detector cost ~200s, and its

@@ -40,13 +40,20 @@ func newApp(t testing.TB) *tests.TestApp {
 }
 
 // newAppWith is newApp with an explicit audit Config.
+//
+// The schema is built once per test binary (testapp.FromTemplate); the audit
+// log is registered per test, on the clone, after every collection save, as it
+// always was.
 func newAppWith(t testing.TB, cfg audit.Config) *tests.TestApp {
 	t.Helper()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("new test app: %v", err)
-	}
+	app := testapp.FromTemplate(t, "newAppWith", buildAppSchema)
+	audit.Register(app, cfg)
+	return app
+}
 
+// buildAppSchema is newAppWith's schema: DB work only.
+func buildAppSchema(t testing.TB, app core.App) {
+	t.Helper()
 	users, err := app.FindCollectionByNameOrId("users")
 	if err != nil {
 		t.Fatalf("find users: %v", err)
@@ -97,8 +104,6 @@ func newAppWith(t testing.TB, cfg audit.Config) *tests.TestApp {
 	mustSave(t, app, bunkRequests)
 
 	audittest.CreateCollection(t, app)
-	audit.Register(app, cfg)
-	return app
 }
 
 func rule(r string) *string { return types.Pointer(r) }

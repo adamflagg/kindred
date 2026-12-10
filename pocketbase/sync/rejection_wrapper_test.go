@@ -302,12 +302,15 @@ func TestProcessRow_SaveFailure_IsInfraError(t *testing.T) {
 
 func newPersonsTestApp(t *testing.T) core.App {
 	t.Helper()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("NewTestApp: %v", err)
-	}
+	app := testapp.FromTemplate(t, "newPersonsTestApp", buildPersonsTestAppSchema)
 	t.Cleanup(app.Cleanup)
+	return app
+}
 
+// buildPersonsTestAppSchema is newPersonsTestApp's schema, built once per test binary
+// (testapp.FromTemplate).
+func buildPersonsTestAppSchema(t *testing.T, app core.App) {
+	t.Helper()
 	col := core.NewBaseCollection("persons")
 	col.Fields.Add(&core.NumberField{Name: "cm_id"})
 	col.Fields.Add(&core.TextField{Name: "first_name"})
@@ -318,8 +321,6 @@ func newPersonsTestApp(t *testing.T) core.App {
 	if saveErr := app.Save(col); saveErr != nil {
 		t.Fatalf("save persons: %v", saveErr)
 	}
-
-	return app
 }
 
 func validPersonData(id float64) map[string]any {

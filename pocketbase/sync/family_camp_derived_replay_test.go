@@ -30,13 +30,15 @@ import (
 // FamilyCampDerivedSync.Sync touches.
 func newFamilyCampReplayTestApp(t *testing.T) core.App {
 	t.Helper()
-
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("NewTestApp: %v", err)
-	}
+	app := testapp.FromTemplate(t, "newFamilyCampReplayTestApp", buildFamilyCampReplayTestAppSchema)
 	t.Cleanup(app.Cleanup)
+	return app
+}
 
+// buildFamilyCampReplayTestAppSchema is newFamilyCampReplayTestApp's schema, built once per test binary
+// (testapp.FromTemplate).
+func buildFamilyCampReplayTestAppSchema(t *testing.T, app core.App) {
+	t.Helper()
 	save := func(col *core.Collection) {
 		if saveErr := app.Save(col); saveErr != nil {
 			t.Fatalf("save %s: %v", col.Name, saveErr)
@@ -124,8 +126,6 @@ func newFamilyCampReplayTestApp(t *testing.T) core.App {
 		"allergy_info", "dietary_info", "additional_info", "bathroom_explain",
 		"accommodation_explain", enrollmentStatusColumn)
 	save(medical)
-
-	return app
 }
 
 // seedRow writes one record into collection with the given field values.

@@ -57,13 +57,15 @@ func registerHourlyMocks(o *Orchestrator, except ...string) int {
 // sqlite_master. If you change one, change the other.
 func newSyncRunsApp(t *testing.T) *tests.TestApp {
 	t.Helper()
-
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("NewTestApp: %v", err)
-	}
+	app := testapp.FromTemplate(t, "newSyncRunsApp", buildSyncRunsAppSchema)
 	t.Cleanup(app.Cleanup)
+	return app
+}
 
+// buildSyncRunsAppSchema is newSyncRunsApp's schema, built once per test binary
+// (testapp.FromTemplate).
+func buildSyncRunsAppSchema(t *testing.T, app core.App) {
+	t.Helper()
 	col := core.NewBaseCollection(syncRunsCollection)
 	col.Fields.Add(&core.TextField{Name: "service", Required: true, Max: 100})
 	col.Fields.Add(&core.NumberField{
@@ -101,8 +103,6 @@ func newSyncRunsApp(t *testing.T) *tests.TestApp {
 	if err := app.Save(col); err != nil {
 		t.Fatalf("save sync_runs collection: %v", err)
 	}
-
-	return app
 }
 
 // waitForSyncRuns polls until at least want rows exist, then returns everything it found.

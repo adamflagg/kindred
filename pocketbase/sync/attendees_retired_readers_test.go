@@ -459,12 +459,8 @@ func TestRetiredEnrollmentSkipped_AidAttribution(t *testing.T) {
 
 func TestRetiredEnrollmentSkipped_BunkAssignmentsEnrollments(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("NewTestApp: %v", err)
-	}
+	app := testapp.FromTemplate(t, "setupBunkAssignmentGrainCollections", setupBunkAssignmentGrainCollections)
 	t.Cleanup(app.Cleanup)
-	setupBunkAssignmentGrainCollections(t, app)
 	ensureFields(t, app, "attendees", &core.DateField{Name: retiredAtField})
 	session := saveRecord(t, app, "camp_sessions",
 		map[string]any{"cm_id": retiredReadersSessionCM, "year": retiredReadersYear})

@@ -75,18 +75,26 @@ func useMockIDP(t testing.TB, user *auth.AuthUser) {
 // rule and all) and is then shaped like production: the RBAC fields, the
 // hardened rules, password auth off, OAuth2 on. It registers the real
 // RegisterHooks wiring, with ADMIN_GROUP_NAME set to adminGroup.
+//
+// The schema is built once per test binary (testapp.FromTemplate); the env, the
+// mock IdP and RegisterHooks are per test, and RegisterHooks still runs after
+// every collection save, as it always did.
 func newAuthTestApp(t testing.TB, adminGroup string) *tests.TestApp {
 	t.Helper()
 	t.Setenv("ADMIN_GROUP_NAME", adminGroup)
 
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("new test app: %v", err)
-	}
-
-	// The provider must exist before the collection referencing it is saved.
+	// The provider must exist before the collection referencing it is saved
+	// (by the template build, in whichever test runs it first).
 	useMockIDP(t, &auth.AuthUser{Id: "unused"})
 
+	app := testapp.FromTemplate(t, "newAuthTestApp", buildAuthTestAppSchema)
+	RegisterHooks(app)
+	return app
+}
+
+// buildAuthTestAppSchema is newAuthTestApp's schema: DB work only.
+func buildAuthTestAppSchema(t testing.TB, app core.App) {
+	t.Helper()
 	users, err := app.FindCollectionByNameOrId("users")
 	if err != nil {
 		t.Fatalf("find users collection: %v", err)
@@ -128,9 +136,6 @@ func newAuthTestApp(t testing.TB, adminGroup string) *tests.TestApp {
 	userRoles.Fields.Add(&core.RelationField{Name: "user", CollectionId: users.Id, MaxSelect: 1})
 	userRoles.Fields.Add(&core.RelationField{Name: "role", CollectionId: roles.Id, MaxSelect: 1})
 	mustSave(t, app, userRoles)
-
-	RegisterHooks(app)
-	return app
 }
 
 func mustSave(t testing.TB, app core.App, m core.Model) {

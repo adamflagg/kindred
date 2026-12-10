@@ -39,13 +39,8 @@ import (
 // false-positive on an id that happens to be a substring of another stored
 // id. Not used, for that reason.)
 func TestMultiRelationAnyMatchFilter(t *testing.T) {
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("NewTestApp: %v", err)
-	}
+	app := testapp.FromTemplate(t, "setupCollections", setupCollections)
 	defer app.Cleanup()
-
-	setupCollections(t, app)
 
 	alpha := newUnit(t, app, "ALPHA", "Alpha")
 	bravo := newUnit(t, app, "BRAVO", "Bravo")

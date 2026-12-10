@@ -17,12 +17,8 @@ import (
 // 1500000141.
 func newRollForwardTestApp(t *testing.T) core.App {
 	t.Helper()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("NewTestApp: %v", err)
-	}
+	app := testapp.FromTemplate(t, "setupRegistryCollections", setupRegistryCollections)
 	t.Cleanup(app.Cleanup)
-	setupRegistryCollections(t, app)
 	return app
 }
 

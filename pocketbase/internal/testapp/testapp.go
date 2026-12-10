@@ -22,6 +22,12 @@
 // its own record's tokenKey too, and records are created per test, so a token
 // minted in one test's app is never valid in another's.
 //
+// A fixture that builds the same collections for every test can go one step
+// further with FromTemplate (template.go): its schema is built once per test
+// binary on a clone of the base, and each test gets a clone of that. Only the
+// DB contents are shared that way. Hooks live on the app object, so each clone
+// is wired by its caller, after FromTemplate returns.
+//
 // A package that uses this helper must remove the base when its tests finish:
 //
 //	func TestMain(m *testing.M) { testapp.Main(m) }
@@ -45,6 +51,9 @@ var (
 	baseOnce sync.Once
 	baseDir  string
 	baseErr  error
+	// baseMigrations is the base's _migrations, in order: what every
+	// template must have applied too, and nothing more.
+	baseMigrations []string
 )
 
 // NewTestApp is tests.NewTestApp() on the shared empty base instead of
@@ -84,6 +93,7 @@ func NewTestAppWithConfig(config core.BaseAppConfig) (*tests.TestApp, error) {
 func Main(m *testing.M) {
 	_, _ = base()
 	code := m.Run()
+	removeTemplates()
 	if baseDir != "" {
 		_ = os.RemoveAll(baseDir)
 	}
@@ -124,11 +134,21 @@ func build() (dir string, err error) {
 	// collections at all. Closing the last connection normally checkpoints as
 	// well, but only when nothing else holds the file, so do it explicitly and
 	// fail loudly if it cannot complete.
-	checkpointErr := errors.Join(checkpoint(app.DB()), checkpoint(app.AuxDB()))
+	migrations, migErr := appliedMigrations(app)
+	baseMigrations = migrations
+	checkpointErr := errors.Join(migErr, checkpoint(app.DB()), checkpoint(app.AuxDB()))
 	if err := errors.Join(checkpointErr, app.ClearBootstrap()); err != nil {
 		return "", fmt.Errorf("testapp: close base: %w", err)
 	}
 	return dir, nil
+}
+
+func appliedMigrations(app core.App) ([]string, error) {
+	var files []string
+	if err := app.DB().NewQuery("SELECT file FROM _migrations ORDER BY file").Column(&files); err != nil {
+		return nil, fmt.Errorf("read _migrations: %w", err)
+	}
+	return files, nil
 }
 
 func checkpoint(db dbx.Builder) error {
