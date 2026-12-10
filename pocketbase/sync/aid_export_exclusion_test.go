@@ -1,6 +1,10 @@
 package sync
 
 import (
+	"context"
+	"errors"
+	"reflect"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -39,16 +43,30 @@ func TestAidCollectionsAreNeverExportedToSheets(t *testing.T) {
 // Neither a tab of its own nor a lookup a column resolves through.
 func TestFinancialTransactionsAreNeverExportedToSheets(t *testing.T) {
 	t.Parallel()
+	assertNeverExported(t, "financial_transactions", "Financial Transactions")
+}
+
+// TestFinancialAidApplicationsAreNeverExportedToSheets: the per-household aid
+// applications (income, requested amounts, contact details) must not reach the
+// Exports folder either (owner ruling 2026-12-10, completing kindred#2836's
+// first half). Neither a tab nor a lookup a column resolves through.
+func TestFinancialAidApplicationsAreNeverExportedToSheets(t *testing.T) {
+	t.Parallel()
+	assertNeverExported(t, "financial_aid_applications", "FA Applications")
+}
+
+func assertNeverExported(t *testing.T, banned, bannedSheet string) {
+	t.Helper()
 	configs := append(GetReadableYearExports(), GetReadableGlobalExports()...)
 	if len(configs) == 0 {
 		t.Fatal("no export configs found; this test would prove nothing")
 	}
-	const banned = "financial_transactions"
 	for _, cfg := range configs {
 		if cfg.Collection == banned {
 			t.Errorf("sheet %q exports %s; it must never reach Sheets", cfg.SheetName, banned)
 		}
-		for _, col := range cfg.Columns {
+		for i := range cfg.Columns {
+			col := &cfg.Columns[i]
 			for _, ref := range []string{col.RelatedCol, col.IntermediateCol} {
 				if ref == banned {
 					t.Errorf("sheet %q column %q resolves through %s; it must never reach Sheets",
@@ -61,8 +79,86 @@ func TestFinancialTransactionsAreNeverExportedToSheets(t *testing.T) {
 		t.Errorf("GenerateDefaultConfig still lists %s; it must never reach Sheets", banned)
 	}
 	for _, name := range GetReadableYearExportSheetNames() {
-		if name == "Financial Transactions" {
+		if name == bannedSheet {
 			t.Errorf("year export sheet names still list %q", name)
+		}
+	}
+}
+
+// TestRetiredExportTabs pins the explicit list of tabs removed from existing
+// workbooks. Exact names only: the delete must never be a pattern.
+func TestRetiredExportTabs(t *testing.T) {
+	t.Parallel()
+	want := []string{"Financial Transactions", "FA Applications"}
+	if len(retiredExportTabs) != len(want) {
+		t.Fatalf("retiredExportTabs = %v, want %v", retiredExportTabs, want)
+	}
+	for i, name := range want {
+		if retiredExportTabs[i] != name {
+			t.Errorf("retiredExportTabs[%d] = %q, want %q", i, retiredExportTabs[i], name)
+		}
+	}
+}
+
+func TestDeleteRetiredTabs_DeletesOnlyListedTabs(t *testing.T) {
+	t.Parallel()
+	w := NewMockSheetsWriter()
+	w.ExistingTabs = map[string]bool{
+		"Financial Transactions": true, "FA Applications": true,
+		"Attendees": true, "Financial Categories": true, "FA Applications 2": true, "Sheet1": true,
+	}
+	deleteRetiredTabs(context.Background(), w, "wb-1")
+	got := append([]string(nil), w.DeletedSheets...)
+	sort.Strings(got)
+	want := []string{"FA Applications", "Financial Transactions"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("deleted %v, want exactly %v", got, want)
+	}
+	for _, keep := range []string{"Attendees", "Financial Categories", "FA Applications 2", "Sheet1"} {
+		if !w.ExistingTabs[keep] {
+			t.Errorf("tab %q was removed; only the retired list may be", keep)
+		}
+	}
+}
+
+func TestDeleteRetiredTabs_AbsentTabsAreANoOp(t *testing.T) {
+	t.Parallel()
+	w := NewMockSheetsWriter()
+	w.ExistingTabs = map[string]bool{"Attendees": true}
+	deleteRetiredTabs(context.Background(), w, "wb-1")
+	if !w.ExistingTabs["Attendees"] || len(w.ExistingTabs) != 1 {
+		t.Errorf("existing tabs changed: %v", w.ExistingTabs)
+	}
+}
+
+func TestDeleteRetiredTabs_ErrorDoesNotAbortTheRest(t *testing.T) {
+	t.Parallel()
+	w := &failFirstDeleteWriter{MockSheetsWriter: NewMockSheetsWriter()}
+	deleteRetiredTabs(context.Background(), w, "wb-1")
+	if !reflect.DeepEqual(w.attempted, retiredExportTabs) {
+		t.Fatalf("attempted %v after the first delete failed, want every retired tab %v", w.attempted, retiredExportTabs)
+	}
+}
+
+// failFirstDeleteWriter records every delete it is asked for and fails the first.
+type failFirstDeleteWriter struct {
+	*MockSheetsWriter
+	attempted []string
+}
+
+func (f *failFirstDeleteWriter) DeleteSheet(_ context.Context, _, tab string) error {
+	f.attempted = append(f.attempted, tab)
+	if len(f.attempted) == 1 {
+		return errors.New("boom")
+	}
+	return nil
+}
+
+func TestDeleteRetiredTabs_NeverTouchesTheDefaultTab(t *testing.T) {
+	t.Parallel()
+	for _, name := range retiredExportTabs {
+		if name == "Sheet1" {
+			t.Fatal("the default Sheet1 is handled by its own deletion, not the retired list")
 		}
 	}
 }
