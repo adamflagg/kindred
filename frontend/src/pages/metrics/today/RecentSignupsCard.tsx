@@ -1,7 +1,7 @@
 /**
  * Analytics › Today › Recent sign-ups (#3207 PR 8; decisions 37, 40): the last 7 days by Enrolled on, one
  * line per camper per day ("+N more" opens the rest on click), at most 6 lines, newest first. The footer's
- * "+N joined waitlists" counts campers whose waitlisted record is dated in the same window (OQ-122). "View all"
+ * "+N joined waitlists" counts campers who became waitlisted in the same window (OQ-122). "View all"
  * opens the drill-down at Rows: Enrollments for the same window. The card folds away when it is empty.
  */
 import { useState } from 'react'
@@ -119,17 +119,20 @@ export function RecentSignupsCard({
       >
         {data.waitlist_joins > 0 && (
           <span className={`${CS_SMALL} tabular-nums`}>
-            +{formatCount(data.waitlist_joins)} joined waitlists
+            +{formatCount(data.waitlist_joins)} joined{' '}
+            {data.waitlist_joins === 1 ? 'a waitlist' : 'waitlists'}
           </span>
         )}
-        <button
-          type="button"
-          className={`${CS_LINK_SM} ml-auto cursor-pointer whitespace-nowrap`}
-          onClick={onViewAll}
-        >
-          View all {formatCount(data.enrollments)}{' '}
-          {data.enrollments === 1 ? 'enrollment' : 'enrollments'} ›
-        </button>
+        {data.enrollments > 0 && (
+          <button
+            type="button"
+            className={`${CS_LINK_SM} ml-auto cursor-pointer whitespace-nowrap`}
+            onClick={onViewAll}
+          >
+            View all {formatCount(data.enrollments)}{' '}
+            {data.enrollments === 1 ? 'enrollment' : 'enrollments'} ›
+          </button>
+        )}
       </div>
     </section>
   )

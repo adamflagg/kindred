@@ -358,7 +358,7 @@ export default function TodayPage() {
   const incompleteCount = incomplete.data?.total_enrolled ?? 0
   const recentData = recent.data
   const recentError = recent.error
-  const recentShown = (recentData?.lines.length ?? 0) > 0
+  const recentShown = (recentData?.lines.length ?? 0) > 0 || (recentData?.waitlist_joins ?? 0) > 0
   const notes = todayNotes({
     basis,
     dayOffset: prior?.day_offset,

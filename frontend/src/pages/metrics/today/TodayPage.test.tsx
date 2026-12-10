@@ -544,6 +544,26 @@ describe('Today › Recent sign-ups', () => {
     expect(line.compareDocumentPosition(viewAll) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
+  it('says "+1 joined a waitlist" for one camper', () => {
+    vi.mocked(useTodayRecent).mockReturnValue(
+      q({ ...RECENT, waitlist_joins: 1 }) as unknown as ReturnType<typeof useTodayRecent>
+    )
+    renderPage()
+    expect(within(recent()).getByText('+1 joined a waitlist')).toBeInTheDocument()
+  })
+
+  it('stays when only waitlist joins happened: the line shows, View all does not', () => {
+    vi.mocked(useTodayRecent).mockReturnValue(
+      q({ ...RECENT, lines: [], enrollments: 0, waitlist_joins: 2 }) as unknown as ReturnType<
+        typeof useTodayRecent
+      >
+    )
+    renderPage()
+    expect(within(recent()).getByText('+2 joined waitlists')).toBeInTheDocument()
+    expect(within(recent()).queryByRole('button', { name: /View all/ })).toBeNull()
+    expect(screen.getByText(/Waitlist joins are counted on the last line/)).toBeInTheDocument()
+  })
+
   it('hides the waitlist line when nobody joined one', () => {
     vi.mocked(useTodayRecent).mockReturnValue(
       q({ ...RECENT, waitlist_joins: 0 }) as unknown as ReturnType<typeof useTodayRecent>
@@ -554,7 +574,9 @@ describe('Today › Recent sign-ups', () => {
 
   it('folds away when nobody enrolled in the last 7 days', () => {
     vi.mocked(useTodayRecent).mockReturnValue(
-      q({ ...RECENT, lines: [], enrollments: 0 }) as unknown as ReturnType<typeof useTodayRecent>
+      q({ ...RECENT, lines: [], enrollments: 0, waitlist_joins: 0 }) as unknown as ReturnType<
+        typeof useTodayRecent
+      >
     )
     renderPage()
     expect(screen.queryByTestId('today-recent')).toBeNull()

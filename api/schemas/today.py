@@ -110,5 +110,5 @@ class RecentSignupsResponse(BaseModel):
     lines: list[RecentSignupLine] = Field(description="At most 6, newest first")
     enrollments: int = Field(description="Enrollments in scope whose Enrolled on day is in the window")
     waitlist_joins: int = Field(
-        description="Campers in scope whose waitlisted record is dated (camp-time day) in the same window"
+        description="Campers in scope who became waitlisted (status history, camp-time day) in the same window, wherever they are now"
     )

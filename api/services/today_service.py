@@ -18,8 +18,8 @@ registration day all year (decision 7; PM-8 A: Today never switches to finals, `
 
 Recent sign-ups (decisions 37, 40): enrollments whose Enrolled on day (``enrollment_date`` as a camp-time
 day) falls in the last 7 days, one line per camper per day, newest first, at most 6 lines. A last footer line
-counts the campers who joined a waitlist in the same window (OQ-122): their waitlisted record's dated day
-(``enrollment_date``, the status's PostDate) read the same camp-time way. Waitlist joins are counted, not listed.
+counts the campers who joined a waitlist in the same window (OQ-122): the day they joined
+the waitlist, from status history (``detected_at``), read the same camp-time way. Waitlist joins are counted, not listed.
 """
 
 from __future__ import annotations
@@ -552,21 +552,27 @@ def build_recent_lines(
 
 
 def count_waitlist_joins(
-    attendees: Iterable[Any],
+    history: Iterable[Any],
     today: date,
     *,
     in_scope: set[int] | None = None,
 ) -> int:
-    """Distinct campers whose waitlisted record is dated in the last 7 camp days (the enrollment lines' window)."""
+    """Distinct campers who became waitlisted in the last 7 camp days (the enrollment lines' window).
+
+    Read from status history (``attendee_status_history`` rows whose ``new_status`` is waitlisted, dated by
+    ``detected_at`` as a camp-time day), so a camper promoted, cancelled or withdrawn since still counts.
+    History starts Feb 2026 and, like the waitlist service, which reads it the same way, this does not fall
+    back to current waitlisted rows: before the history began nothing is counted.
+    """
     since = today - timedelta(days=RECENT_DAYS - 1)
     joined: set[int] = set()
-    for att in attendees:
-        if getattr(att, "status", "") != "waitlisted":
+    for row in history:
+        if getattr(row, "new_status", "") != "waitlisted":
             continue
-        at = _parse_instant(str(getattr(att, "enrollment_date", "") or ""))
-        session = get_session_from_expand(att)
+        at = _parse_instant(str(getattr(row, "detected_at", "") or ""))
+        session = get_session_from_expand(row)
         sid = _as_int(getattr(session, "cm_id", None)) if session is not None else None
-        pid = _as_int(getattr(att, "person_id", None))
+        pid = _as_int(getattr(row, "person_id", None))
         if at is None or sid is None or pid is None:
             continue
         if not since <= _camp_day(at) <= today or (in_scope is not None and sid not in in_scope):
@@ -676,10 +682,10 @@ class TodayService:
         today: date | None = None,
     ) -> RecentSignupsResponse:
         camp_today = today if today is not None else get_camp_today()
-        sessions, attendees, waitlisted = await asyncio.gather(
+        sessions, attendees, waitlist_history = await asyncio.gather(
             self.repo.fetch_sessions(year, None),
             self.repo.fetch_attendees_with_persons(year, status_filter="enrolled"),
-            self.repo.fetch_attendees_with_persons(year, status_filter="waitlisted"),
+            self.repo.fetch_status_history(year, new_statuses=["waitlisted"]),
         )
         reference_name = getattr(sessions.get(session_cm_id), "name", None) if session_cm_id is not None else None
         scope = resolve_scope_ids(sessions, session_types, session_cm_id, duration, reference_name)
@@ -694,5 +700,5 @@ class TodayService:
             today=camp_today.isoformat(),
             lines=lines,
             enrollments=enrollments,
-            waitlist_joins=count_waitlist_joins(waitlisted, camp_today, in_scope=scope),
+            waitlist_joins=count_waitlist_joins(waitlist_history, camp_today, in_scope=scope),
         )
