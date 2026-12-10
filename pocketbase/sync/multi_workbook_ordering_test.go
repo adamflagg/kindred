@@ -132,7 +132,7 @@ func TestGetMultiWorkbookTabColor_CMSourcedTables(t *testing.T) {
 	cmTabs := []string{
 		testTabNameAttendees, "Persons", "Households",
 		"Bunk Assignments", "Staff", "Bunks",
-		"Financial Transactions", "Sessions", "Session Groups",
+		"Sessions", "Session Groups",
 		"Person Custom Values", "Household Custom Values",
 	}
 

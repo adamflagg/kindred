@@ -177,7 +177,6 @@ func TestReadableYearExportSheetNames(t *testing.T) {
 		"Sessions",
 		"Staff",
 		"Bunk Assignments",
-		"Financial Transactions",
 		"Bunks",
 		"Households",
 		"Session Groups",

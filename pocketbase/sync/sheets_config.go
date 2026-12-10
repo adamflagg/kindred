@@ -143,11 +143,6 @@ func GenerateDefaultConfig() *SheetsConfig {
 				SheetName: "bunk-assignments",
 				IsGlobal:  false,
 			},
-			"financial_transactions": {
-				Enabled:   true,
-				SheetName: "financial-transactions",
-				IsGlobal:  false,
-			},
 			"person_custom_values": {
 				Enabled:   true,
 				SheetName: "custom-fields-persons",

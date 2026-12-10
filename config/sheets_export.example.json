@@ -25,11 +25,6 @@
       "sheet_name": "bunk-assignments",
       "is_global": false
     },
-    "financial_transactions": {
-      "enabled": true,
-      "sheet_name": "financial-transactions",
-      "is_global": false
-    },
     "person_custom_values": {
       "enabled": true,
       "sheet_name": "custom-fields-persons",

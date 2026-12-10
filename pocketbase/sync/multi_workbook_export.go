@@ -574,13 +574,6 @@ func (m *MultiWorkbookExport) preloadLookups(resolver *FieldResolver, year int) 
 		resolver.SetCMIDLookupData("financial_categories", categoryCMIDs)
 	}
 
-	// Load payment methods (names and CM IDs)
-	paymentMethodLookup, paymentMethodCMIDs, err := m.loadLookupWithCMID("payment_methods", "name", "")
-	if err == nil {
-		resolver.SetLookupData("payment_methods", paymentMethodLookup)
-		resolver.SetCMIDLookupData("payment_methods", paymentMethodCMIDs)
-	}
-
 	// Load households (mailing_title and CM IDs, year-scoped)
 	householdFilter := fmt.Sprintf("year = %d", year)
 	householdLookup, householdCMIDs, err := m.loadLookupWithCMID("households", "mailing_title", householdFilter)
