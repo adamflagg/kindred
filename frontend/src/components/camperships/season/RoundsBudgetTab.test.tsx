@@ -708,6 +708,75 @@ describe('the fold lines carry what the table, strip and notes did (spec §5.2 F
     expect(screen.getByText(/past date: exact figures only/)).toBeInTheDocument()
   })
 
+  // Owner ruling 2026-12-10 (G7-04 d): a past date's Needs an offer count is the earlier one, and says so, in note 4's
+  // words rather than a second header line (owner: it pushed the tables down).
+  const NOTE_SENTENCE = 'On a past date, Needs an offer is not rebuilt for that date.'
+  const sixNotes = () =>
+    [1, 2, 3, 4, 5, 6].map((n) => ({
+      n,
+      text: n === 4 ? 'Needs an offer: still to be offered.' : `Note ${n}.`,
+    }))
+
+  it('adds no header line under Needs an offer; note 4 carries the sentence on a past date', () => {
+    notes = sixNotes()
+    read = { data: pastBudgetUnmasked(), isLoading: false, error: null }
+    renderAt('/aid/season/rounds-budget?as_of=2027-03-15')
+    const head = within(screen.getByTestId('rounds-table')).getByText(/^Needs an offer/)
+    expect(head.closest('th')).toHaveTextContent(/^Needs an offer\s*\d*$/)
+    expect(screen.getByText(new RegExp(NOTE_SENTENCE.replace(/\./g, '\\.')))).toBeInTheDocument()
+    notes = []
+  })
+
+  it('adds no header line to Where each round stands either; its summary keeps the inline words', () => {
+    read = { data: pastBudgetUnmasked(), isLoading: false, error: null }
+    renderAt('/aid/season/rounds-budget?as_of=2027-03-15')
+    const lines = screen.getByTestId('fold-lines')
+    const table = within(lines).getAllByRole('table')[0]!
+    const head = within(table)
+      .getByText(/^Needs an offer/)
+      .closest('th') as HTMLElement
+    expect(head).toHaveTextContent(/^Needs an offer$/)
+    expect(within(table).queryByText('not rebuilt for that date')).toBeNull()
+    expect(
+      within(lines).getByText(/needs an offer \d+ req, not rebuilt for that date ·/)
+    ).toBeInTheDocument()
+  })
+
+  it("puts the label in the CSV's heading block on a past read that names it, and only there", async () => {
+    vi.useRealTimers()
+    read = { data: pastBudgetUnmasked(), isLoading: false, error: null }
+    const csv = async (path: string) => {
+      download.mockReset()
+      render(
+        <MemoryRouter initialEntries={[path]}>
+          <RoundsBudgetCsv />
+        </MemoryRouter>
+      )
+      await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }))
+      cleanup()
+      return (download.mock.calls[0]?.[0] ?? '').split('\n')
+    }
+    const past = await csv('/aid/season/rounds-budget?as_of=2027-03-15')
+    // the note follows the season line, before the blank line and the header
+    expect(past.slice(2, 4)).toEqual(['Needs an offer requests: not rebuilt for that date', ''])
+    read = { data: BUDGET, isLoading: false, error: null }
+    expect(await csv('/aid/season/rounds-budget')).not.toContain(
+      'Needs an offer requests: not rebuilt for that date'
+    )
+  })
+
+  it('does not add the sentence on a past read that does not name that figure, nor on a live read', () => {
+    notes = sixNotes()
+    read = { data: { ...pastBudgetUnmasked(), not_rebuilt: [] }, isLoading: false, error: null }
+    renderAt('/aid/season/rounds-budget?as_of=2027-03-15')
+    expect(screen.queryByText(/not rebuilt for that date/)).toBeNull()
+    cleanup()
+    read = { data: BUDGET, isLoading: false, error: null }
+    renderAt('/aid/season/rounds-budget')
+    expect(screen.queryByText(/not rebuilt for that date/)).toBeNull()
+    notes = []
+  })
+
   it('keeps a past date on "All Pools ›", from an unknown pool', () => {
     renderAt('/aid/season/rounds-budget?pool=pool_zz&as_of=2027-03-15')
     expect(screen.getByRole('link', { name: 'All Pools ›' })).toHaveAttribute(

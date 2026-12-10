@@ -679,7 +679,7 @@ describe('a done season on Rules (spec §11.3)', () => {
     expect(screen.queryByRole('button', { name: 'Approve…' })).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Unlock…' }))
     await userEvent.type(
-      screen.getByLabelText('Why correct a done season?'),
+      screen.getByLabelText('Why correct a completed season?'),
       'A typo in the minimum'
     )
     await userEvent.click(screen.getByRole('button', { name: 'Unlock' }))
@@ -699,7 +699,7 @@ describe('a done season on Rules (spec §11.3)', () => {
     }
     renderAt('/aid/season/rules')
     await userEvent.click(screen.getByRole('button', { name: 'Unlock…' }))
-    await userEvent.type(screen.getByLabelText('Why correct a done season?'), 'Late fix')
+    await userEvent.type(screen.getByLabelText('Why correct a completed season?'), 'Late fix')
     await userEvent.click(screen.getByRole('button', { name: 'Unlock' }))
     await userEvent.click(screen.getAllByRole('button', { name: 'Edit…' })[0] as HTMLElement)
     expect(screen.getByText('Save or cancel the edit first.')).toBeInTheDocument()
@@ -707,7 +707,7 @@ describe('a done season on Rules (spec §11.3)', () => {
     expect(screen.queryByText('Save or cancel the edit first.')).toBeNull()
   })
 
-  it('says "Done season" in the lead line, for finance and the registrar both', () => {
+  it('says "Completed season" in the lead line, for finance and the registrar both', () => {
     granted = FINANCE
     draft = {
       data: { ...rulesDraft(), season_done: true, configured_year: 2028 },
@@ -715,7 +715,7 @@ describe('a done season on Rules (spec §11.3)', () => {
       error: null,
     }
     renderAt('/aid/season/rules')
-    expect(screen.getByText('Done season')).toBeInTheDocument()
+    expect(screen.getByText('Completed season')).toBeInTheDocument()
     cleanup()
     granted = REGISTRAR
     approved = {
@@ -724,13 +724,13 @@ describe('a done season on Rules (spec §11.3)', () => {
       error: null,
     }
     renderAt('/aid/season/rules')
-    expect(screen.getByText('Done season')).toBeInTheDocument()
+    expect(screen.getByText('Completed season')).toBeInTheDocument()
   })
 
   it('says nothing of it on an open season', () => {
     granted = FINANCE
     renderAt('/aid/season/rules')
-    expect(screen.queryByText('Done season')).toBeNull()
+    expect(screen.queryByText('Completed season')).toBeNull()
   })
 })
 

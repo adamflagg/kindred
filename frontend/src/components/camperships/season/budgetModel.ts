@@ -45,6 +45,16 @@ const requests = (view: AidView, extra: Record<string, string>) =>
  */
 export const opensQueueViews = (view: AidView) => view.asOf.kind !== 'past'
 
+/**
+ * Owner ruling 2026-12-10 (G7-04 d): a past date of a ticked season reads Needs an offer's counts the earlier way (the
+ * server names `needs_offer` in `not_rebuilt`), so every such count on the page says so in these words.
+ */
+export const NOT_REBUILT_WORDS = 'not rebuilt for that date'
+/** The sentence added to Needs an offer's footnote on a past date (owner, 2026-12-10: no second header line). */
+export const NOT_REBUILT_NOTE = `On a past date, Needs an offer is ${NOT_REBUILT_WORDS}.`
+export const needsOfferNotRebuilt = (budget: ApiAidBudget): boolean =>
+  budget.not_rebuilt?.some((gap) => gap.figure === 'needs_offer') === true
+
 // ── The strip (§7.2; D153) ────────────────────────────────────────────────────
 
 export type StripMeasure = 'needs_offer' | 'posted' | 'accepted' | 'held' | 'pending_approval'

@@ -275,7 +275,7 @@ async def test_the_budget_on_a_past_date() -> None:
     strip = next(s for s in out.strip if s.round == 1)
     assert strip.posted is not None
     assert (strip.posted.requests, strip.needs_offer, strip.held) == (1, None, None)
-    assert [g.figure for g in out.not_rebuilt] == [*BUDGET_GAPS, "equity_not_recorded"]
+    assert [g.figure for g in out.not_rebuilt] == [*BUDGET_GAPS, "needs_offer", "equity_not_recorded"]
     grid = await service.grid(YEAR, as_of=MAR_9)
     assert sum(row.total_posted or 0 for row in grid.rows) == camp.total.posted  # every total opens its rows
 

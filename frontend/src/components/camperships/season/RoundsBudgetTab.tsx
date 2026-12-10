@@ -18,7 +18,13 @@ import { AidCsvButton } from '../kit/CsvButton'
 import { AidCards } from '../kit/Cards'
 import { CS_LINK, CS_PANEL } from '../kit/csType'
 import { AidDefinitionNotes } from '../shell/AidDefinitionNotes'
-import { scopePool, budgetCsvName } from './budgetModel'
+import {
+  budgetCsvName,
+  needsOfferNotRebuilt,
+  NOT_REBUILT_NOTE,
+  NOT_REBUILT_WORDS,
+  scopePool,
+} from './budgetModel'
 import {
   BUDGET_CSV_HEADERS,
   budgetCsvRows,
@@ -55,6 +61,7 @@ export function RoundsBudgetCsv() {
       figuresOn: budget.as_of ?? (asOf.kind === 'past' ? asOf.date : campToday()),
       live: asOf.kind !== 'past',
       basis: null,
+      notes: needsOfferNotRebuilt(budget) ? [`Needs an offer requests: ${NOT_REBUILT_WORDS}`] : [],
     }
     const [first = [], ...rest] = [
       ...headingLines(heading).map((line) => [line]),
@@ -94,7 +101,7 @@ function RoundsBudgetBody({ budget, view }: { budget: ApiAidBudget; view: AidVie
   const canPlan = finance && live && draft.data !== undefined && !approving && !locked
   const [editing, setEditing] = useState(false)
   const [typed, setTyped] = useState<TypedPlan | null>(null)
-  // Lock Again closes Edit Plan… (its Save would only meet the server's refusal); expiry leaves it open.
+  // Lock Again closes Edit Plan… (its Save would only meet the server's refusal); so does the unlock's 60 minutes running out.
   const [seenRelocks, setSeenRelocks] = useState(relocks)
   if (seenRelocks !== relocks) {
     setSeenRelocks(relocks)
@@ -233,7 +240,13 @@ function RoundsBudgetBody({ budget, view }: { budget: ApiAidBudget; view: AidVie
         onToggle={toggle}
         numberOf={numberOf}
       />
-      <AidDefinitionNotes surface={SURFACE} alsoBold={ROUNDS_NOTE_ALSO_BOLD} />
+      <AidDefinitionNotes
+        surface={SURFACE}
+        alsoBold={ROUNDS_NOTE_ALSO_BOLD}
+        {...(needsOfferNotRebuilt(budget)
+          ? { appendToNote: { n: roundsNote(numberOf, 'needs_offer'), text: NOT_REBUILT_NOTE } }
+          : {})}
+      />
     </div>
   )
 }

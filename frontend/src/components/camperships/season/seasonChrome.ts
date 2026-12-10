@@ -28,7 +28,7 @@ export interface SeasonChrome {
   readonly locked: boolean
   /** The server's words when the rules read answered 503 (the configured season couldn't be read), else null. */
   readonly unreadable: string | null
-  /** The unlock, for this year only and for one sitting (30 minutes); null while locked. */
+  /** The unlock, for this year only and for one sitting (60 minutes); null while locked. */
   readonly unlocked: { readonly year: number; readonly reason: string; readonly at: number } | null
   /** The Unlock panel is open (spec §11.3): it takes the Approve panel's place. */
   readonly unlocking: boolean
@@ -37,8 +37,8 @@ export interface SeasonChrome {
   readonly unlock: (reason: string) => void
   readonly lockAgain: () => void
   /**
-   * Counts each Lock Again: an open editor closes when it moves (coordinator ruling: Lock Again is deliberate). The
-   * 30 minutes running out moves nothing, so the typing survives an Unlock… again.
+   * Counts each close of the unlock, Lock Again or the 60 minutes running out (owner ruling 12-10: expiry closes
+   * the editors and the Approve panel exactly as Lock Again does). An open editor closes when it moves.
    */
   readonly relocks: number
   /** The reason while unlocked, else null: every rules write sends it as `past_season_reason`. */
@@ -46,7 +46,7 @@ export interface SeasonChrome {
 }
 
 /** One sitting: an unlock ends this long after it begins. */
-export const UNLOCK_MS = 30 * 60 * 1000
+export const UNLOCK_MS = 60 * 60 * 1000
 
 const NONE: SeasonChrome = {
   notice: null,

@@ -124,6 +124,10 @@ PAST_DATE_GAPS: Final[Mapping[str, str]] = {
         + _POOL_EMPTY
         + ", and so does money on no request. A grant line CampMinder deleted before the log began can't be seen"
     ),
+    "needs_offer": (
+        "Needs an offer's count is the earlier one: today's counts follow the overnight sync's walk of the ledger, "
+        "which a past date doesn't rebuild"
+    ),
     "appeal_refusal": "Whether an appeal can be keyed now; nothing is keyed into a past date",
     "ledger_classification": (
         "Which CampMinder lines count as the camp's own aid (a line's funder-type reclassification) and Go's "
@@ -166,6 +170,8 @@ GRID_GAPS: Final[tuple[str, ...]] = (
 )
 # A past budget never rebuilds the ledger figures either (no ledger is read for a past day).
 BUDGET_GAPS: Final[tuple[str, ...]] = ("cancellation", "unconfirmed", "awaiting_sync", "not_reconciled")
+# Named on a past budget from the first ticked season only: that is when the live count began to read the ledger.
+BUDGET_TICKED_GAPS: Final[tuple[str, ...]] = ("needs_offer",)
 REMAINING_GAPS: Final[tuple[str, ...]] = ("cancellation",)
 # Named only when a past read empties them (a request's posted money can't be replayed): not always-on.
 POSTED_GAPS: Final[tuple[str, ...]] = ("posted", "accepted", "outside_budget_posted")

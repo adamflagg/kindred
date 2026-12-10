@@ -2,7 +2,7 @@
 import type { ApiAidBudget, ApiAidBudgetPool, ApiAidRoundCounts } from '../../../types/api-types'
 import { formatMoney } from '../kit/money'
 import { demandMoney } from './demandModel'
-import { scopePool } from './budgetModel'
+import { NOT_REBUILT_WORDS, scopePool } from './budgetModel'
 
 export type FoldLineKey = 'stands' | 'below' | 'demand' | 'types'
 export const lineKey = (key: FoldLineKey) => `lines:${key}`
@@ -39,13 +39,13 @@ const sum = (
   key: 'needs_offer' | 'pending_approval' | 'held'
 ) => rows.reduce((acc, r) => acc + (r[key]?.requests ?? 0), 0)
 
-export function standsSummary(strip: readonly ApiAidRoundCounts[]): string {
+export function standsSummary(strip: readonly ApiAidRoundCounts[], notRebuilt = false): string {
   const rounds = [...strip].sort((a, b) => a.round - b.round)
   const posted = rounds
     .map((r) => `Round ${String(r.round)} ${String(r.posted?.requests ?? 0)}`)
     .join(', ')
   return [
-    `needs an offer ${req(sum(rounds, 'needs_offer'))}`,
+    `needs an offer ${req(sum(rounds, 'needs_offer'))}${notRebuilt ? `, ${NOT_REBUILT_WORDS}` : ''}`,
     `pending approval ${req(sum(rounds, 'pending_approval'))}`,
     `held ${req(sum(rounds, 'held'))}`,
     `posted ${posted} req`,

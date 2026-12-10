@@ -331,13 +331,13 @@ describe('SeasonChrome: a done season (spec §11.3)', () => {
     expect([chrome().done, chrome().locked]).toEqual([true, true])
   })
 
-  it('an unlock lasts one sitting: 30 minutes', () => {
+  it('an unlock lasts one sitting: 60 minutes', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2027-04-10T18:00:00Z'))
     const { chrome } = renderProbe({ seasonDone: true })
     act(() => chrome().unlock('Late fix'))
     act(() => {
-      vi.advanceTimersByTime(29 * 60 * 1000)
+      vi.advanceTimersByTime(59 * 60 * 1000)
     })
     expect(chrome().locked).toBe(false)
     act(() => {
@@ -362,7 +362,7 @@ describe('SeasonChrome: a done season (spec §11.3)', () => {
   })
 
   // Coordinator ruling: Lock Again is a deliberate click, so it closes the Approve panel and tells every editor to
-  // close (`relocks`); the 30 minutes running out leaves them open, so staff can Unlock… again and Save the typing.
+  // close (`relocks`). Owner ruling 12-10: the 60 minutes running out does exactly the same.
   it('Lock Again closes the Approve panel and counts a relock', () => {
     const { chrome } = renderProbe({ seasonDone: true })
     act(() => chrome().unlock('Late fix'))
@@ -372,15 +372,28 @@ describe('SeasonChrome: a done season (spec §11.3)', () => {
     expect([chrome().approving, chrome().relocks]).toEqual([false, 1])
   })
 
-  it('the 30 minutes running out leaves the Approve panel open and counts no relock', () => {
+  it('the 60 minutes running out closes the Approve panel and counts a relock, as Lock Again does', () => {
     vi.useFakeTimers()
     const { chrome } = renderProbe({ seasonDone: true })
     act(() => chrome().unlock('Late fix'))
     act(() => chrome().openApprove())
     act(() => {
-      vi.advanceTimersByTime(30 * 60 * 1000)
+      vi.advanceTimersByTime(60 * 60 * 1000)
     })
-    expect([chrome().locked, chrome().approving, chrome().relocks]).toEqual([true, true, 0])
+    expect([chrome().locked, chrome().approving, chrome().relocks]).toEqual([true, false, 1])
+  })
+
+  // As leaving a tab does: closing the panel under a submit in flight would unmount it before it reports what it did.
+  it('the 60 minutes running out mid-submit leaves the Approve panel to close on its own Done', () => {
+    vi.useFakeTimers()
+    const { chrome } = renderProbe({ seasonDone: true })
+    act(() => chrome().unlock('Late fix'))
+    act(() => chrome().openApprove())
+    act(() => chrome().setApproveBusy(true))
+    act(() => {
+      vi.advanceTimersByTime(60 * 60 * 1000)
+    })
+    expect([chrome().locked, chrome().approving, chrome().relocks]).toEqual([true, true, 1])
   })
 
   it('Approve… waits on a locked season', () => {
@@ -445,7 +458,7 @@ describe('Unlock… on a done season (spec §11.3)', () => {
     renderUnlock()
     await userEvent.click(screen.getByRole('button', { name: 'Unlock…' }))
     expect(screen.getByText('Unlock 2027')).toBeInTheDocument()
-    expect(screen.getByLabelText('Why correct a done season?')).toBeInTheDocument()
+    expect(screen.getByLabelText('Why correct a completed season?')).toBeInTheDocument()
     expect(
       screen.getByText(
         'If you unlock: Edit… and Approve… come back for this visit. Every save and approval is logged with this reason.'
@@ -468,7 +481,7 @@ describe('Unlock… on a done season (spec §11.3)', () => {
     renderUnlock()
     await userEvent.click(screen.getByRole('button', { name: 'Unlock…' }))
     await userEvent.type(
-      screen.getByLabelText('Why correct a done season?'),
+      screen.getByLabelText('Why correct a completed season?'),
       'A typo in the minimum'
     )
     await userEvent.click(screen.getByRole('button', { name: 'Unlock' }))
@@ -494,19 +507,19 @@ describe('Unlock… on a done season (spec §11.3)', () => {
     )
     const view = renderUnlock()
     await userEvent.click(screen.getByRole('button', { name: 'Unlock…' }))
-    await userEvent.type(screen.getByLabelText('Why correct a done season?'), 'Late fix')
+    await userEvent.type(screen.getByLabelText('Why correct a completed season?'), 'Late fix')
     yearNow = 2026
     view.rerender(tree())
     await userEvent.click(screen.getByRole('button', { name: 'Unlock…' }))
     expect(screen.getByText('Unlock 2026')).toBeInTheDocument()
-    expect(screen.getByLabelText('Why correct a done season?')).toHaveValue('')
+    expect(screen.getByLabelText('Why correct a completed season?')).toHaveValue('')
   })
 
   it('truncates a long reason in the pill, and a click opens the whole of it', async () => {
     renderUnlock()
     const long = 'The minimum for the second program was keyed in as 5000 instead of 500 by mistake'
     await userEvent.click(screen.getByRole('button', { name: 'Unlock…' }))
-    await userEvent.type(screen.getByLabelText('Why correct a done season?'), long)
+    await userEvent.type(screen.getByLabelText('Why correct a completed season?'), long)
     await userEvent.click(screen.getByRole('button', { name: 'Unlock' }))
     const pill = screen.getByRole('button', { name: /^Unlocked: / })
     expect(pill.textContent).not.toContain(long)

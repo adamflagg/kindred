@@ -14,6 +14,7 @@ import { noteMark } from './BudgetCard'
 import {
   belowTheLine,
   budgetTypeLines,
+  needsOfferNotRebuilt,
   scopePool,
   stripRounds,
   type StripMeasure,
@@ -242,7 +243,7 @@ export function BudgetFoldLines({
       <Section
         id="stands"
         title="Where each round stands"
-        description={`${pool === null ? '' : `${STANDS_SCOPE} · `}${standsSummary(budget.strip)}`}
+        description={`${pool === null ? '' : `${STANDS_SCOPE} · `}${standsSummary(budget.strip, needsOfferNotRebuilt(budget))}`}
         open={is('stands')}
         onToggle={toggle('stands')}
       >

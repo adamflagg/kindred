@@ -57,7 +57,7 @@ export function LeadLine({
 }) {
   const { done } = useSeasonChrome()
   // A done season says so to finance and the registrar both (spec §11.3).
-  const doneSeason = done && <span className={CS_PILL.muted}>Done season</span>
+  const doneSeason = done && <span className={CS_PILL.muted}>Completed season</span>
   const folds = asking ? null : (
     <span className="ml-auto flex shrink-0 gap-2">
       <button type="button" className={CS_BTN2} onClick={() => onAll(true)}>
