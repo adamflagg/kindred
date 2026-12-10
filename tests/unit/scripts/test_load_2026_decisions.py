@@ -598,6 +598,22 @@ def test_campminder_below_the_top_up_cuts_it_last_and_the_report_says_so() -> No
     assert "top-up" in row.note
 
 
+def test_a_cut_top_up_note_names_the_request_whose_money_ran_out_not_the_whole_family() -> None:
+    # The cut is per camper: Emma's money runs out under her top-up while Liam's covers his round, so the family x
+    # session's note names Emma's request rather than claiming the family's CampMinder money is below the top-up.
+    requests = [_request(), _request(LIAM, person=1000003)]
+    emma = _award(stage="1 Accepted + $300", extra=Decimal(250))
+    liam = _award(row=3, person_cm_id=1000003, request=req(person_cm_id=1000003))
+    lines = [_line("100"), _line("3000", txn=1000901, person=1000003)]
+    plan = _plan([emma, liam], requests, lines, rules=ROUND3_TOP_UP)
+    assert (_posts(plan, EMMA), _posts(plan, LIAM)) == ({1: Decimal(0), 3: Decimal(100)}, {1: Decimal(3000)})
+    (row,) = plan.report
+    assert row.kind == "campminder_differs"
+    assert EMMA in row.note
+    assert LIAM not in row.note
+    assert "CampMinder holds less than" not in row.note
+
+
 def test_a_top_up_that_is_not_cut_leaves_the_report_note_alone() -> None:
     award = _award(stage="2 Accepted + $300", appeal=Decimal(1000), r2=Decimal(600), extra=Decimal(250))
     plan = _plan([award], lines=[_line("3700")], rules=ROUND3_TOP_UP)

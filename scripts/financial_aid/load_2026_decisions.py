@@ -402,10 +402,14 @@ def _group(request: LoadRequest) -> Group:
 
 Slot = tuple[str, int]  # (request id, round)
 
-_TOP_UP_CUT = (
-    "CampMinder holds less than the Round 3 +$300 top-up after every other round reached $0: the top-up was cut "
-    "to the rest"
-)
+
+def _top_up_cut(rids: Iterable[str]) -> str:
+    """The report note for top-ups cut below their amount. The cut is per camper (or per pool of household money),
+    so it names the requests whose money ran out rather than claiming the family x session's is below the top-up."""
+    return (
+        f"Round 3 +$300 top-up cut on {', '.join(sorted(rids))}: that camper's CampMinder money ran out after every "
+        "other round of theirs reached $0"
+    )
 
 
 def _order(slots: Mapping[Slot, Decimal], last: frozenset[Slot]) -> list[Slot]:
@@ -911,14 +915,14 @@ def plan_load(
             "engine_amount": sum(engine.values(), ZERO),
             "posted_amount": posted_total,
         }
-        cut = cm is not None and any(posted[slot] < engine[slot] for slot in top_ups)
+        cut = {rid for rid, n in top_ups if cm is not None and posted[(rid, n)] < engine[(rid, n)]}
         if cm is None:
             report(None, "campminder_unmatched", _UNPLACED, **fields,
                    note="CampMinder's money in this household could not be placed by session: the sheet's stands")  # fmt: skip
         elif posted_total != sheet_total or cut:
             notes = [] if one else [f"{len(rids)} requests in this family x session"]
             if cut:
-                notes.append(_TOP_UP_CUT)
+                notes.append(_top_up_cut(cut))
             report(None, "campminder_differs", tracker, campminder_amount=cm, **fields, note="; ".join(notes))  # fmt: skip
         if cm is not None:
             plan.campminder_on_loaded += cm
