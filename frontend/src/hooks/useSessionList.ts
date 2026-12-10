@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 
 import { pb } from '../lib/pocketbase'
 import { queryKeys } from '../utils/queryKeys'
+import { useApiWithAuth, type FetchOptions } from './useApiWithAuth'
 import { useYear } from './useCurrentYear'
 
 interface RawSession {
@@ -12,8 +13,22 @@ interface RawSession {
   retired_at?: string
 }
 
-interface RawAttendee {
-  session: string // PB record id of camp_sessions, NOT cm_id
+/** Enrolled, live attendees per camp_sessions RECORD id (not cm_id). */
+type EnrolledCounts = Record<string, number>
+
+/**
+ * One GROUP BY on the server (pocketbase/enrolledcounts) instead of paging every enrolled
+ * attendee of the year into the browser to count them (#3198 fix 5). Same definition:
+ * `year = N && status_id = 2 && retired_at = ""`, under the attendees list rule.
+ */
+async function fetchEnrolledCounts(
+  fetchWithAuth: (url: string, options?: FetchOptions) => Promise<Response>,
+  year: number
+): Promise<EnrolledCounts> {
+  const res = await fetchWithAuth(`/api/custom/attendees/enrolled-counts?year=${year}`)
+  if (!res.ok) throw new Error(`enrolled counts: ${res.status}`)
+  const body = (await res.json()) as { counts: EnrolledCounts }
+  return body.counts
 }
 
 export interface SessionListItem {
@@ -34,25 +49,17 @@ export interface SessionListItem {
 // its stamp; the solver debug pickers hide it where they draw options (PERSON-RETIRE, OD-08 "the mix").
 export function useSessionList() {
   const year = useYear()
+  const { fetchWithAuth } = useApiWithAuth()
   return useQuery<SessionListItem[]>({
     queryKey: queryKeys.allSessionsList(year),
     queryFn: async () => {
-      const [sessions, attendees] = await Promise.all([
+      const [sessions, countsBySession] = await Promise.all([
         pb.collection('camp_sessions').getFullList({
           filter: `year = ${year} && (session_type = "main" || session_type = "embedded")`,
           sort: 'start_date,cm_id',
         }),
-        pb.collection('attendees').getFullList({
-          filter: `year = ${year} && status_id = 2 && retired_at = ""`,
-          fields: 'session', // minimize payload
-        }),
+        fetchEnrolledCounts(fetchWithAuth, year),
       ])
-      const countsBySession = (attendees as unknown as RawAttendee[]).reduce<
-        Record<string, number>
-      >((acc, a) => {
-        acc[a.session] = (acc[a.session] ?? 0) + 1
-        return acc
-      }, {})
       return (sessions as unknown as RawSession[]).map((r) => ({
         id: r.id,
         cm_id: r.cm_id,

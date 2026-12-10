@@ -2,13 +2,24 @@ import { createContext } from 'react'
 import type { BunkRequest } from '../types/app-types'
 import type { CamperSatisfaction } from '../types/satisfaction'
 
-interface BunkRequestContextValue {
+/**
+ * The only `bunk_requests` columns the board's provider reads, and the `fields:` it asks
+ * PocketBase for. Rows are typed from this list, so a reader that touches any other column
+ * fails `tsc`: a column a reader needs goes in here, never behind a cast.
+ *
+ * - `requester_id`: `hasRequests` (BunkCard, UnassignedCampers, FloatingUnassignedBadge).
+ */
+export const BOARD_BUNK_REQUEST_FIELDS = ['requester_id'] as const
+
+export type BoardBunkRequest = Pick<BunkRequest, (typeof BOARD_BUNK_REQUEST_FIELDS)[number]>
+
+export interface BunkRequestContextValue {
   // All requests for the session
-  allRequests: BunkRequest[]
+  allRequests: BoardBunkRequest[]
   // Lookup if a camper has any requests
   hasRequests: (personCmId: number) => boolean
   // Get all requests for a specific camper
-  getRequestsForCamper: (personCmId: number) => BunkRequest[]
+  getRequestsForCamper: (personCmId: number) => BoardBunkRequest[]
   // Get satisfied request info for a camper (fetched from /api/satisfaction)
   getSatisfiedRequestInfo: (personCmId: number) => CamperSatisfaction
   // Loading state

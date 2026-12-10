@@ -1,3 +1,5 @@
+import type { SyncStatusResponse } from '../hooks/useSyncStatusAPI'
+
 export interface SyncJobStatus {
   name: string
   status: 'running' | 'completed' | 'failed' | 'queued'
@@ -171,7 +173,8 @@ interface RawSyncEntry {
   error?: string
 }
 
-type RawSyncStatusResponse = Record<string, RawSyncEntry | boolean | string | number>
+/** The status payload as the shared cache entry holds it (useSyncStatusAPI's `SyncStatusResponse`). */
+export type SyncStatusPayload = SyncStatusResponse
 
 function normalizeStatus(raw: string | undefined): SyncJobStatus['status'] | null {
   if (raw === 'running') return 'running'
@@ -183,13 +186,33 @@ function normalizeStatus(raw: string | undefined): SyncJobStatus['status'] | nul
   return null
 }
 
-export async function fetchSyncStatus(fetchWithAuth: FetchWithAuth): Promise<SyncJobStatus | null> {
+/**
+ * GET /api/custom/sync/status, whole payload. It fills the same cache entry as
+ * useSyncStatusAPI (`queryKeys.syncStatus()`, the unqualified read), so it keeps that hook's
+ * contract: a 401 is `null` (fetchWithAuth has already cleared auth and sent the page to
+ * /login), any other failure throws.
+ */
+export async function fetchSyncStatusPayload(
+  fetchWithAuth: FetchWithAuth
+): Promise<SyncStatusPayload | null> {
   const res = await fetchWithAuth('/api/custom/sync/status')
+  if (res.status === 401) return null
   if (!res.ok) throw new Error(`sync status: ${res.status}`)
-  const data = (await res.json()) as RawSyncStatusResponse
-  const entry = data['bunk_requests']
+  return (await res.json()) as SyncStatusPayload
+}
+
+/**
+ * The `bunk_requests` job out of a sync-status payload, normalized. A `null` payload is the
+ * 401 above and throws, as the CSV pipeline's own read always did.
+ */
+export function bunkRequestsSyncFromPayload(
+  payload: SyncStatusPayload | null
+): SyncJobStatus | null {
+  if (payload === null) throw new Error('sync status: 401')
+  // The type says the entry is there; the wire does not promise it.
+  const entry: unknown = payload.bunk_requests
   if (!entry || typeof entry !== 'object' || !('status' in entry)) return null
-  const sync = entry
+  const sync = entry as RawSyncEntry
   const normalized = normalizeStatus(sync.status)
   if (normalized === null) return null
   if (!sync.start_time) {
@@ -206,6 +229,11 @@ export async function fetchSyncStatus(fetchWithAuth: FetchWithAuth): Promise<Syn
   if (sync.end_time) result.finishedAt = sync.end_time
   if (sync.error) result.error = sync.error
   return result
+}
+
+/** One uncached read of the `bunk_requests` job. The hook reads through the shared cache instead. */
+export async function fetchSyncStatus(fetchWithAuth: FetchWithAuth): Promise<SyncJobStatus | null> {
+  return bunkRequestsSyncFromPayload(await fetchSyncStatusPayload(fetchWithAuth))
 }
 
 interface RawDebugListResponse {

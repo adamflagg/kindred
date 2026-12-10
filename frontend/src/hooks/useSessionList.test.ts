@@ -29,10 +29,23 @@ vi.mock('./useCurrentYear', () => ({
   useYear: () => 2026,
 }))
 
+const mockFetchWithAuth = vi.fn()
+vi.mock('./useApiWithAuth', () => ({
+  useApiWithAuth: () => ({ fetchWithAuth: mockFetchWithAuth }),
+}))
+
+function countsResponse(counts: Record<string, number>) {
+  return { ok: true, status: 200, json: async () => ({ counts }) } as Response
+}
+
 beforeEach(() => {
   mockGetFullList.mockReset()
   mockCollection.mockClear()
+  // Several tests swap the implementation; restore it so order never matters.
+  mockCollection.mockImplementation((_name: string) => ({ getFullList: mockGetFullList }))
   mockGetFullList.mockResolvedValue([])
+  mockFetchWithAuth.mockReset()
+  mockFetchWithAuth.mockResolvedValue(countsResponse({}))
 })
 
 describe('useSessionList', () => {
@@ -90,70 +103,6 @@ describe('useSessionList', () => {
     ])
   })
 
-  it('returns sessions with attendee_count populated from attendees collection', async () => {
-    // Sessions: sess1 and sess2.
-    // Attendees: 2 belong to sess1 (status_id=2), 1 belongs to sess2 (status_id=2).
-    // Expected: sess1.attendee_count === 2, sess2.attendee_count === 1.
-    const sessionsGetFullList = vi.fn().mockResolvedValue([
-      { id: 'sess1', cm_id: 1000001, name: 'Session 1', year: 2026 },
-      { id: 'sess2', cm_id: 1000002, name: 'Session 2', year: 2026 },
-    ])
-    const attendeesGetFullList = vi
-      .fn()
-      .mockResolvedValue([{ session: 'sess1' }, { session: 'sess1' }, { session: 'sess2' }])
-    mockCollection.mockImplementation((name: string) => ({
-      getFullList: name === 'camp_sessions' ? sessionsGetFullList : attendeesGetFullList,
-    }))
-    const { result } = renderHook(() => useSessionList(), { wrapper: createWrapper() })
-    await waitFor(() => expect(result.current.isSuccess).toBe(true))
-    expect(result.current.data).toEqual([
-      {
-        id: 'sess1',
-        cm_id: 1000001,
-        name: 'Session 1',
-        year: 2026,
-        attendee_count: 2,
-        retired_at: '',
-      },
-      {
-        id: 'sess2',
-        cm_id: 1000002,
-        name: 'Session 2',
-        year: 2026,
-        attendee_count: 1,
-        retired_at: '',
-      },
-    ])
-  })
-
-  it('fetches attendees with year and status_id=2 filter from the attendees collection', async () => {
-    // Verifies the query contract: year-scoped, active-enrolled-only filter.
-    const sessionsGetFullList = vi.fn().mockResolvedValue([])
-    const attendeesGetFullList = vi.fn().mockResolvedValue([])
-    mockCollection.mockImplementation((name: string) => ({
-      getFullList: name === 'camp_sessions' ? sessionsGetFullList : attendeesGetFullList,
-    }))
-    const { result } = renderHook(() => useSessionList(), { wrapper: createWrapper() })
-    await waitFor(() => expect(result.current.isSuccess).toBe(true))
-    expect(mockCollection).toHaveBeenCalledWith('attendees')
-    const attendeesCallArg = attendeesGetFullList.mock.calls[0]?.[0] as
-      { filter?: string; fields?: string } | undefined
-    expect(attendeesCallArg?.filter).toContain('year = 2026')
-    expect(attendeesCallArg?.filter).toContain('status_id = 2')
-  })
-
-  it('skips retired attendee rows (NG-02): the enrolment count never includes them', async () => {
-    const sessionsGetFullList = vi.fn().mockResolvedValue([])
-    const attendeesGetFullList = vi.fn().mockResolvedValue([])
-    mockCollection.mockImplementation((name: string) => ({
-      getFullList: name === 'camp_sessions' ? sessionsGetFullList : attendeesGetFullList,
-    }))
-    const { result } = renderHook(() => useSessionList(), { wrapper: createWrapper() })
-    await waitFor(() => expect(result.current.isSuccess).toBe(true))
-    const arg = attendeesGetFullList.mock.calls[0]?.[0] as { filter?: string } | undefined
-    expect(arg?.filter).toContain('retired_at = ""')
-  })
-
   it('assigns 0 attendee_count to sessions with no matching attendees', async () => {
     const sessionsGetFullList = vi
       .fn()
@@ -191,5 +140,41 @@ describe('useSessionList', () => {
       [1000001, ''],
       [1000002, '2026-11-30 00:00:00.000Z'],
     ])
+  })
+
+  // #3198 fix 5: the counts come from one server-side GROUP BY
+  // (pocketbase/enrolledcounts), whose Go test pins the definition this hook used to
+  // filter with: year, status_id = 2, retired_at = "".
+  it('reads enrollment counts from the aggregate route, not the attendees collection', async () => {
+    const { result } = renderHook(() => useSessionList(), { wrapper: createWrapper() })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(mockFetchWithAuth).toHaveBeenCalledTimes(1)
+    expect(mockFetchWithAuth).toHaveBeenCalledWith(
+      '/api/custom/attendees/enrolled-counts?year=2026'
+    )
+    expect(mockCollection).not.toHaveBeenCalledWith('attendees')
+  })
+
+  it('maps the aggregate counts onto sessions by record id', async () => {
+    const sessionsGetFullList = vi.fn().mockResolvedValue([
+      { id: 'sess1', cm_id: 1000001, name: 'Session 1', year: 2026 },
+      { id: 'sess2', cm_id: 1000002, name: 'Session 2', year: 2026 },
+      { id: 'sess3', cm_id: 1000003, name: 'Session 3', year: 2026 },
+    ])
+    mockCollection.mockImplementation(() => ({ getFullList: sessionsGetFullList }))
+    mockFetchWithAuth.mockResolvedValue(countsResponse({ sess1: 2, sess2: 1, other: 7 }))
+    const { result } = renderHook(() => useSessionList(), { wrapper: createWrapper() })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(result.current.data?.map((s) => [s.id, s.attendee_count])).toEqual([
+      ['sess1', 2],
+      ['sess2', 1],
+      ['sess3', 0],
+    ])
+  })
+
+  it('fails the query when the counts read fails, as the attendees read did', async () => {
+    mockFetchWithAuth.mockResolvedValue({ ok: false, status: 500 } as Response)
+    const { result } = renderHook(() => useSessionList(), { wrapper: createWrapper() })
+    await waitFor(() => expect(result.current.isError).toBe(true))
   })
 })

@@ -1,10 +1,11 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApiWithAuth } from './useApiWithAuth'
 import {
   CSV_UPLOAD_PROXIMITY_MS,
+  bunkRequestsSyncFromPayload,
   derivePhase,
   fetchLatestDebugRun,
-  fetchSyncStatus,
+  fetchSyncStatusPayload,
   readCsvUploadMarker,
   type PipelinePhase,
 } from '../services/csvPipelineStatus'
@@ -34,12 +35,24 @@ export function pollIntervalForPhase(phase: PipelinePhase['phase'] | undefined):
 
 export function useCsvPipelineStatus() {
   const { fetchWithAuth } = useApiWithAuth()
+  const queryClient = useQueryClient()
 
   return useQuery<PipelinePhase>({
     queryKey: queryKeys.csvPipelineStatus(),
     queryFn: async () => {
       const [syncResult, debugResult] = await Promise.allSettled([
-        fetchSyncStatus(fetchWithAuth),
+        // The header's useSyncStatusAPI reads the same endpoint, so read through its cache
+        // entry rather than fetching a second copy (#3198 fix 5). A payload younger than
+        // STALE_TIME_MS is reused; an older one is refetched and lands in the shared entry,
+        // where useSyncStatusAPI's observers see it too. fetchQuery joins a fetch already in
+        // flight, so the two pollers never send two requests at once.
+        queryClient
+          .fetchQuery({
+            queryKey: queryKeys.syncStatus(),
+            queryFn: () => fetchSyncStatusPayload(fetchWithAuth),
+            staleTime: STALE_TIME_MS,
+          })
+          .then(bunkRequestsSyncFromPayload),
         fetchLatestDebugRun(fetchWithAuth),
       ])
       if (syncResult.status === 'rejected') throw syncResult.reason
