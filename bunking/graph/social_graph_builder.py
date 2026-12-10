@@ -4,6 +4,7 @@ Social Graph Builder using NetworkX for advanced friend group detection
 
 from collections import defaultdict
 from dataclasses import dataclass
+from itertools import batched
 from typing import Any, cast
 
 import networkx as nx
@@ -17,6 +18,7 @@ from api.constants.collections import (
     CAMP_SESSIONS,
     PERSONS,
 )
+from api.constants.paging import PB_PAGE_SIZE
 from api.services.camp_calendar import default_season_year
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
@@ -54,6 +56,10 @@ def filter_to_enrolled(member_cm_ids: list[int], enrolled_cm_ids: set[int]) -> l
 # scopes a different check (staff-enrollment rescue, #1791) with different
 # requirements. Keep these in sync only if a future change means they should
 # actually mean the same thing; today they don't.
+# Ids per read: 100 `person = "<15-char id>"` terms come to about 3,000 characters,
+# under PocketBase's 3,500-character filter limit (see api/services/bunking_reads.py).
+_MEMBER_ID_CHUNK = 100
+
 LAST_YEAR_HISTORY_SESSION_TYPES = ("main", "taste", "embedded", "ag")
 
 
@@ -226,9 +232,10 @@ class SocialGraphBuilder:
                 f'session.session_type = "{pb_escape(t)}"' for t in sorted(VALID_BUNKING_SESSION_TYPES)
             )
             attendees = self.pb.collection(ATTENDEES).get_full_list(
+                batch=PB_PAGE_SIZE,
                 query_params={
                     "filter": f"({clauses}) && year = {year} && status_id = 2 && ({type_clause}) && {LIVE_FILTER}"
-                }
+                },
             )
         except Exception as e:
             logger.error(f"Error fetching enrolled attendees for staff exclusion: {e}")
@@ -239,6 +246,97 @@ class SocialGraphBuilder:
         # graph — same fail-open posture as the on-error path above. Real bunks
         # always have enrolled campers, so staff still get excluded there.
         return enrolled_ids or None
+
+    def _read_member_persons(self, member_cm_ids: list[int], year: int) -> dict[int, Any]:
+        """The ``year`` person row of each member, in one read per 100 members.
+
+        A chunk whose read fails leaves its members out, so they get the minimal
+        node a failed per-camper lookup used to give them.
+        """
+        by_cm_id: dict[int, Any] = {}
+        for chunk in batched(sorted(set(member_cm_ids)), _MEMBER_ID_CHUNK, strict=False):
+            cm_id_filter = " || ".join(f"cm_id = {cm_id}" for cm_id in chunk)
+            try:
+                rows = self.pb.collection(PERSONS).get_full_list(
+                    batch=PB_PAGE_SIZE,
+                    query_params={"filter": f"({cm_id_filter}) && year = {year}"},
+                )
+            except Exception as e:
+                logger.warning(f"Could not get person details for {len(chunk)} bunk member(s): {e}")
+                continue
+            for row in rows:
+                cm_id = getattr(row, "cm_id", None)
+                if cm_id is not None:
+                    by_cm_id[int(cm_id)] = row
+        return by_cm_id
+
+    def _read_last_year_history(
+        self, member_cm_ids: list[int], last_year: int
+    ) -> dict[int, tuple[str | None, str | None]]:
+        """Each member's ``(session name, bunk name)`` for ``last_year``.
+
+        The session-type filter is INSIDE the query, so the database returns only
+        eligible rows rather than an arbitrary row that then gets a post-hoc type
+        check in Python. The old code fetched whichever row ``get_first_list_item``
+        returned first and only THEN checked its type, so a person who held BOTH a
+        family-camp row AND a main-session row last year could have the family row
+        win the pick, fail the check, and silently lose their real main-session
+        history (#2350 widened bunk_assignments' write key so a person can hold
+        more rows per year; see #2259, #2358). Dot-notation into
+        ``session.session_type`` works because ``session`` is a single-select
+        relation.
+
+        Persons are year-scoped, so last year's assignments point at last year's
+        person rows: those record ids are resolved first (by CampMinder id), and
+        the assignments are read by ``person = "<id>"``, the shape #3465 gave
+        the camper history. When a person has several eligible rows the lowest
+        record id wins (``sort: "id"``, the same STABLE_SORT convention as
+        ``api/routers/scenarios.py``), so repeated builds agree. A person with no
+        eligible row, or a chunk whose read fails, is left out: no history.
+        """
+        history: dict[int, tuple[str | None, str | None]] = {}
+        type_clause = " || ".join(f'session.session_type = "{pb_escape(t)}"' for t in LAST_YEAR_HISTORY_SESSION_TYPES)
+        for cm_chunk in batched(sorted(set(member_cm_ids)), _MEMBER_ID_CHUNK, strict=False):
+            cm_id_filter = " || ".join(f"cm_id = {cm_id}" for cm_id in cm_chunk)
+            try:
+                person_rows = self.pb.collection(PERSONS).get_full_list(
+                    batch=PB_PAGE_SIZE,
+                    query_params={
+                        "filter": f"({cm_id_filter}) && year = {last_year}",
+                        "fields": "id,cm_id",
+                    },
+                )
+                cm_id_by_record_id = {
+                    str(row.id): int(cm_id) for row in person_rows if (cm_id := getattr(row, "cm_id", None)) is not None
+                }
+                for id_chunk in batched(sorted(cm_id_by_record_id), _MEMBER_ID_CHUNK, strict=False):
+                    person_clause = " || ".join(f'person = "{pb_escape(record_id)}"' for record_id in id_chunk)
+                    rows = self.pb.collection(BUNK_ASSIGNMENTS).get_full_list(
+                        batch=PB_PAGE_SIZE,
+                        query_params={
+                            "filter": f"({person_clause}) && year = {last_year} && ({type_clause})",
+                            "expand": "session,bunk",
+                            "sort": "id",
+                        },
+                    )
+                    # Rows come back by ascending id: the first one per person is the lowest.
+                    for row in rows:
+                        cm_id = cm_id_by_record_id.get(str(getattr(row, "person", "")))
+                        if cm_id is None or cm_id in history:
+                            continue
+                        expand = getattr(row, "expand", {}) or {}
+                        session_data = get_session_from_expand(row)
+                        bunk_data = expand.get("bunk")
+                        history[cm_id] = (
+                            getattr(session_data, "name", None) if session_data else None,
+                            getattr(bunk_data, "name", None) if bunk_data else None,
+                        )
+            except Exception as e:
+                # A camper with no row is not an error (the read returns nothing); an
+                # exception is a failed read that drops a whole chunk's history, so it
+                # warns. It still must not blank the graph.
+                logger.warning(f"Could not read {last_year} history for {len(cm_chunk)} bunk member(s): {e}")
+        return history
 
     def build_bunk_graph(
         self,
@@ -282,10 +380,11 @@ class SocialGraphBuilder:
         bunk_members = []
         try:
             assignments = self.pb.collection(assignment_collection).get_full_list(
+                batch=PB_PAGE_SIZE,
                 query_params={
                     "filter": primary_filter,
                     "expand": "person,bunk,session",
-                }
+                },
             )
             # Extract person cm_ids from expanded relation
             for a in assignments:
@@ -320,10 +419,11 @@ class SocialGraphBuilder:
                     else:
                         ag_filter = f"bunk.cm_id = {bunk_cm_id} && year = {year}"
                     all_assignments = self.pb.collection(assignment_collection).get_full_list(
+                        batch=PB_PAGE_SIZE,
                         query_params={
                             "filter": ag_filter,
                             "expand": "person,session",
-                        }
+                        },
                     )
 
                     # Group by session to find which session has assignments
@@ -363,77 +463,24 @@ class SocialGraphBuilder:
             logger.warning(f"No members found for bunk {bunk_cm_id} after AG check")
             return bunk_graph
 
+        # Read every member's person row and last year's history up front, in a
+        # fixed number of requests (kindred#3198): this used to be two lookups
+        # per camper.
+        persons_by_cm_id = self._read_member_persons(bunk_members, year)
+        last_year = year - 1
+        history_by_cm_id = self._read_last_year_history(bunk_members, last_year)
+
         # Add nodes for each bunk member
         for person_cm_id in bunk_members:
-            # Get person details
+            person_rec = persons_by_cm_id.get(person_cm_id)
+            if person_rec is None:
+                logger.warning(f"Could not get person details for {person_cm_id}: no person row for year {year}")
+                # Add minimal node
+                bunk_graph.add_node(person_cm_id, bunk_cm_id=bunk_cm_id)
+                continue
             try:
-                _person_rec = self.pb.collection(PERSONS).get_first_list_item(f"cm_id = {person_cm_id}")
-                person = cast_person(_person_rec)
-
-                # Get last year's historical data from bunk_assignments
-                last_year_session = None
-                last_year_bunk = None
-                last_year = year - 1  # bind before inner try so except handler can reference it
-                try:
-                    # Push the session-type filter INTO the query, so the
-                    # database returns only eligible rows for (person, year)
-                    # rather than an ARBITRARY row that then gets a post-hoc
-                    # type check in Python. The old code fetched whichever row
-                    # get_first_list_item happened to return first and only
-                    # THEN checked its type -- so a person who held BOTH a
-                    # family-camp row AND a main-session row last year could
-                    # have the family row win the pick, fail the type check,
-                    # and silently lose their real main-session history
-                    # (indistinguishable from "no history at all", since both
-                    # land in this file's `except`/no-op path). #2350 widened
-                    # bunk_assignments' write key so a person can hold MORE
-                    # rows per year than before, raising the odds an arbitrary
-                    # pick returns the wrong one (see #2259, #2358).
-                    #
-                    # `session` is a single-select relation (maxSelect=1), so
-                    # dot-notation into `session.session_type` reaches the
-                    # related row's field directly -- same pattern already
-                    # used by `_enrolled_member_cm_ids` above against
-                    # `attendees`. Verified against the local dev DB: with the
-                    # unfiltered (old) query, a real person/year pair returned
-                    # a "family" row first; with this filter added, the same
-                    # pair returns only the "main" row.
-                    #
-                    # `sort: "id"` breaks ties deterministically for the rarer
-                    # case where more than one ELIGIBLE row exists for the
-                    # year (e.g. two main-session assignments) -- same
-                    # STABLE_SORT convention as `api/routers/scenarios.py` /
-                    # `api/services/lodging_repository.py`: the PocketBase
-                    # record id is stable and indexed, so repeated queries
-                    # return the same row instead of depending on SQLite's
-                    # unordered LIMIT/OFFSET result order.
-                    type_clause = " || ".join(
-                        f'session.session_type = "{pb_escape(t)}"' for t in LAST_YEAR_HISTORY_SESSION_TYPES
-                    )
-                    historical = self.pb.collection(BUNK_ASSIGNMENTS).get_first_list_item(
-                        f"person.cm_id = {person_cm_id} && year = {last_year} && ({type_clause})",
-                        query_params={"expand": "session,bunk", "sort": "id"},
-                    )
-                    # Access expanded data safely
-                    expand = getattr(historical, "expand", {}) or {}
-                    session_data = get_session_from_expand(historical)
-                    bunk_data = expand.get("bunk")
-
-                    # The query already scoped this to an eligible session
-                    # type, so the returned row (if any) is always usable.
-                    last_year_session = getattr(session_data, "name", None) if session_data else None
-                    last_year_bunk = getattr(bunk_data, "name", None) if bunk_data else None
-                    logger.debug(
-                        f"Found {last_year} history for {person_cm_id}: {last_year_session} - {last_year_bunk}"
-                    )
-                except Exception as e:
-                    # No eligible historical data is fine -- either no row at
-                    # all for (person, year), or the person's only row(s) that
-                    # year were a non-eligible type (e.g. family camp), which
-                    # the query above already excluded.
-                    logger.debug(f"No historical data for {person_cm_id} in {last_year}: {e}")
-
-                # Add node with attributes
+                person = cast_person(person_rec)
+                last_year_session, last_year_bunk = history_by_cm_id.get(person_cm_id, (None, None))
                 bunk_graph.add_node(
                     person_cm_id,
                     name=f"{person['first_name']} {person['last_name']}",
@@ -460,11 +507,12 @@ class SocialGraphBuilder:
             # the same year would otherwise leak cross-session rows into this
             # bunk's graph. Keep parity with _add_request_edges.
             requests = self.pb.collection(BUNK_REQUESTS).get_full_list(
+                batch=PB_PAGE_SIZE,
                 query_params={
                     "filter": f"year = {year} && session_id = {session_cm_id} && "
                     f'(request_type = "bunk_with" || request_type = "not_bunk_with") && '
                     f'status = "resolved"'
-                }
+                },
             )
 
             logger.info(f"Processing {len(requests)} total resolved requests for year {year}")
@@ -644,7 +692,8 @@ class SocialGraphBuilder:
         """Add all campers as nodes with attributes"""
         # Attendees uses session relation and person_id field
         attendees = self.pb.collection(ATTENDEES).get_full_list(
-            query_params={"filter": f"year = {year} && session.cm_id = {session_cm_id} && {LIVE_FILTER}"}
+            batch=PB_PAGE_SIZE,
+            query_params={"filter": f"year = {year} && session.cm_id = {session_cm_id} && {LIVE_FILTER}"},
         )
 
         logger.info(f"Found {len(attendees)} attendees for session {session_cm_id}")
@@ -719,11 +768,12 @@ class SocialGraphBuilder:
         age_preference rows have no paired requestee and don't produce edges.
         """
         requests = self.pb.collection(BUNK_REQUESTS).get_full_list(
+            batch=PB_PAGE_SIZE,
             query_params={
                 "filter": f"year = {year} && session_id = {session_cm_id} && "
                 f'(request_type = "bunk_with" || request_type = "not_bunk_with") && '
                 f'status = "resolved"'
-            }
+            },
         )
 
         for request in requests:

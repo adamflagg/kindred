@@ -23443,53 +23443,6 @@ export type DeleteScenarioApiScenariosScenarioIdDeleteResponses = {
 export type DeleteScenarioApiScenariosScenarioIdDeleteResponse =
   DeleteScenarioApiScenariosScenarioIdDeleteResponses[keyof DeleteScenarioApiScenariosScenarioIdDeleteResponses]
 
-export type GetScenarioApiScenariosScenarioIdGetData = {
-  body?: never
-  path: {
-    /**
-     * Scenario Id
-     *
-     * Scenario ID
-     */
-    scenario_id: string
-  }
-  query?: {
-    /**
-     * Include Assignments
-     *
-     * Include bunk assignments
-     */
-    include_assignments?: boolean
-  }
-  url: '/api/scenarios/{scenario_id}'
-}
-
-export type GetScenarioApiScenariosScenarioIdGetErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError
-}
-
-export type GetScenarioApiScenariosScenarioIdGetError =
-  GetScenarioApiScenariosScenarioIdGetErrors[keyof GetScenarioApiScenariosScenarioIdGetErrors]
-
-export type GetScenarioApiScenariosScenarioIdGetResponses = {
-  /**
-   * Response Get Scenario Api Scenarios  Scenario Id  Get
-   *
-   * Successful Response
-   */
-  200:
-    | SavedScenario
-    | {
-        [key: string]: unknown
-      }
-}
-
-export type GetScenarioApiScenariosScenarioIdGetResponse =
-  GetScenarioApiScenariosScenarioIdGetResponses[keyof GetScenarioApiScenariosScenarioIdGetResponses]
-
 export type UpdateScenarioApiScenariosScenarioIdPutData = {
   body: UpdateScenarioRequest
   path: {

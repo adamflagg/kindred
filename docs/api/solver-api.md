@@ -269,19 +269,6 @@ List scenarios for a session and its related sessions.
 
 ---
 
-#### GET /api/scenarios/{scenario_id}
-Get scenario details with optional assignments.
-
-**Path Parameters:**
-- `scenario_id`: Scenario identifier
-
-**Query Parameters:**
-- `include_assignments` (optional, default=true): Include assignment details
-
-**Response:** the scenario object (`id`, `name`, `session_cm_id`, `year`, `description`, `is_active`), and with `include_assignments` its draft assignments.
-
----
-
 #### PUT /api/scenarios/{scenario_id}
 Update scenario metadata (400 if no field is given).
 
@@ -585,7 +572,6 @@ PUT /api/scenarios/{id}/assignments
 POST /api/scenarios/{id}/solve
 
 # 4. Review and compare results
-GET /api/scenarios/{id}?include_assignments=true
 GET /api/scenarios/score?session_id=1000001&year=2025&scenario_id={id}
 ```
 

@@ -281,17 +281,6 @@ class TestLoadTraceRecordHelper:
 # ===========================================================================
 
 
-class TestGetScenarioGenericExceptionNoLeak:
-    """GET /api/scenarios/{id} — generic Exception must surface generic 500."""
-
-    def test_no_leak(self) -> None:
-        mock_pb = MagicMock()
-        mock_pb.collection.return_value.get_one.side_effect = _generic_boom()
-        with _scenarios_client_with_pb(mock_pb) as client:
-            resp = client.get("/api/scenarios/abc000000000000")
-        _assert_generic_500_no_leak(resp)
-
-
 class TestSolveScenarioGenericExceptionNoLeak:
     """POST /api/scenarios/{id}/solve — generic Exception must surface generic 500."""
 

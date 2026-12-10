@@ -13,9 +13,10 @@ from datetime import UTC, datetime
 from typing import Annotated, Any
 from uuid import uuid4
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
 
+from api.constants.paging import PB_PAGE_SIZE
 from api.schemas.lodging import PlacementCopyRequest
 from api.services.lodging_repository import WEEKEND_SESSION_TYPES, LodgingRepository
 from api.services.lodging_roster_service import SessionNotFoundError as LodgingSessionNotFoundError
@@ -316,6 +317,7 @@ async def list_scenarios(
 
         scenarios = await asyncio.to_thread(
             pb.collection(SAVED_SCENARIOS).get_full_list,
+            batch=PB_PAGE_SIZE,
             query_params={"filter": filter_str, "expand": "session"},
         )
 
@@ -371,6 +373,7 @@ async def evaluate_score(
         # solver's objective (Stream 4 / #1382).
         requests_raw = await asyncio.to_thread(
             pb.collection(BUNK_REQUESTS).get_full_list,
+            batch=PB_PAGE_SIZE,
             query_params={
                 "filter": f'({session_id_filter}) && year = {year} && status = "resolved"',
             },
@@ -395,6 +398,7 @@ async def evaluate_score(
         if scenario_id:
             assignments_raw = await asyncio.to_thread(
                 pb.collection(BUNK_ASSIGNMENTS_DRAFT).get_full_list,
+                batch=PB_PAGE_SIZE,
                 query_params={
                     "filter": f'scenario = "{pb_escape(scenario_id)}" && ({session_filter}) && year = {year}',
                     "expand": "person,bunk",
@@ -403,6 +407,7 @@ async def evaluate_score(
         else:
             assignments_raw = await asyncio.to_thread(
                 pb.collection(BUNK_ASSIGNMENTS).get_full_list,
+                batch=PB_PAGE_SIZE,
                 query_params={
                     "filter": f"({session_filter}) && year = {year}",
                     "expand": "person,bunk",
@@ -441,6 +446,7 @@ async def evaluate_score(
         # bunk it is given, so narrowing this read would change the score.
         bunks_raw = await asyncio.to_thread(
             pb.collection(BUNKS).get_full_list,
+            batch=PB_PAGE_SIZE,
             query_params={"filter": f"year = {year}"},
         )
         bunks = [
@@ -482,61 +488,6 @@ async def evaluate_score(
         raise pb_error_to_http(e)
     except Exception as e:
         logger.error(f"Error evaluating score: {e}", exc_info=True)
-        raise
-
-
-@router.get("/{scenario_id}")
-async def get_scenario(
-    scenario_id: Annotated[PBRecordId, Path(description="Scenario ID")],
-    include_assignments: Annotated[bool, Query(description="Include bunk assignments")] = True,
-    user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE)),
-) -> SavedScenario | dict[str, Any]:
-    """Get a specific scenario with optional assignments."""
-    try:
-        scenario = await asyncio.to_thread(pb.collection(SAVED_SCENARIOS).get_one, scenario_id, {"expand": "session"})
-        session_type = str(getattr(_expanded_session(scenario), "session_type", "") or "")
-
-        # Include year in response (required field now)
-        scenario_result = SavedScenario(
-            id=scenario.id,
-            name=str(getattr(scenario, "name", "")),
-            session_cm_id=_session_cm_id(scenario),
-            year=int(getattr(scenario, "year", 0)),
-            is_active=bool(getattr(scenario, "is_active", True)),
-            description=str(getattr(scenario, "description", "")),
-        )
-
-        if include_assignments:
-            # Filter assignments by scenario and year for safety
-            scenario_year = getattr(scenario, "year", None)
-            filter_str = f'scenario = "{pb_escape(scenario_id)}"'
-            if scenario_year:
-                filter_str += f" && year = {scenario_year}"
-
-            # Program-aware (kindred#2021): this endpoint has no frontend
-            # caller today, but it is public API surface this same PR made
-            # program-aware everywhere else -- unconditionally reading
-            # bunk_assignments_draft would silently return an empty
-            # assignment list for every weekend scenario.
-            if _is_weekend_session_type(session_type):
-                assignments = await asyncio.to_thread(
-                    pb.collection(LODGING_ASSIGNMENTS_DRAFT).get_full_list,
-                    query_params={"filter": filter_str, "expand": "units"},
-                )
-            else:
-                assignments = await asyncio.to_thread(
-                    pb.collection(BUNK_ASSIGNMENTS_DRAFT).get_full_list,
-                    query_params={"filter": filter_str, "expand": "person,session,bunk,bunk_plan"},
-                )
-
-            return {"scenario": scenario_result, "assignments": assignments}
-
-        return scenario_result
-
-    except ClientResponseError as e:
-        raise pb_error_to_http(e)
-    except Exception as e:
-        logger.error(f"Error getting scenario: {e}", exc_info=True)
         raise
 
 
@@ -599,6 +550,7 @@ async def delete_scenario(
         # Delete all related draft assignments first
         draft_assignments = await asyncio.to_thread(
             pb.collection(BUNK_ASSIGNMENTS_DRAFT).get_full_list,
+            batch=PB_PAGE_SIZE,
             query_params={"filter": f'scenario = "{pb_escape(scenario_id)}"'},
         )
 
@@ -654,6 +606,7 @@ async def update_scenario_assignment(
         # Look up person PocketBase ID from CampMinder ID (with year filter)
         persons = await asyncio.to_thread(
             pb.collection(PERSONS).get_full_list,
+            batch=PB_PAGE_SIZE,
             query_params={"filter": f"cm_id = {int(update.person_id)} && year = {ctx.year}"},
         )
         if not persons:
@@ -665,6 +618,7 @@ async def update_scenario_assignment(
         # Check if assignment exists
         existing = await asyncio.to_thread(
             pb.collection(BUNK_ASSIGNMENTS_DRAFT).get_full_list,
+            batch=PB_PAGE_SIZE,
             query_params={
                 "filter": f'scenario = "{pb_escape(scenario_id)}" && person = "{pb_escape(person_pb_id)}" && year = {ctx.year}'
             },
@@ -690,6 +644,7 @@ async def update_scenario_assignment(
             # Look up bunk PocketBase ID from CampMinder ID (with year filter)
             bunks = await asyncio.to_thread(
                 pb.collection(BUNKS).get_full_list,
+                batch=PB_PAGE_SIZE,
                 query_params={"filter": f"cm_id = {int(update.bunk_id)} && year = {ctx.year}"},
             )
             if not bunks:
@@ -725,7 +680,9 @@ async def update_scenario_assignment(
                 )
                 logger.debug(f"Looking up bunk_plan with filter: {bunk_plan_filter}")
                 bunk_plans = await asyncio.to_thread(
-                    pb.collection(BUNK_PLANS).get_full_list, query_params={"filter": bunk_plan_filter}
+                    pb.collection(BUNK_PLANS).get_full_list,
+                    batch=PB_PAGE_SIZE,
+                    query_params={"filter": bunk_plan_filter},
                 )
 
                 if not bunk_plans:
@@ -978,6 +935,7 @@ async def clear_scenario(
             )
         assignments = await asyncio.to_thread(
             pb.collection(target_collection).get_full_list,
+            batch=PB_PAGE_SIZE,
             query_params={"filter": filter_str, "sort": STABLE_SORT},
         )
 

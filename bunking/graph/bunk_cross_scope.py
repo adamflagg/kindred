@@ -14,6 +14,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from api.constants.collections import BUNKS
+from api.constants.paging import PB_PAGE_SIZE
 from bunking.graph.graph_cache_manager import GraphCacheManager
 from bunking.graph.optimized_graph_builder import OptimizedSocialGraphBuilder
 from bunking.graph.scope_filter import CrossScopeEdge, apply_scope
@@ -89,6 +90,7 @@ async def collect_bunk_cross_scope(
     if cross_scope_node_ids:
         bunks_resp = await asyncio.to_thread(
             pb.collection(BUNKS).get_full_list,
+            batch=PB_PAGE_SIZE,
             query_params={"filter": f"year = {year}"},
         )
         bunk_name_by_cm_id = {b.cm_id: b.name for b in bunks_resp}  # type: ignore[attr-defined]

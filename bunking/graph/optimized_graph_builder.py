@@ -69,9 +69,10 @@ class OptimizedSocialGraphBuilder(SocialGraphBuilder):
         # Get all attendees for the session (attendees uses session relation)
         try:
             attendees = self.pb.collection(ATTENDEES).get_full_list(
+                batch=PB_PAGE_SIZE,
                 query_params={
                     "filter": f"session.cm_id = {session_cm_id} && year = {year} && status_id = 2 && {LIVE_FILTER}"
-                }
+                },
             )
             logger.info(f"Found {len(attendees)} active attendees for session {session_cm_id}")
         except Exception as e:
@@ -247,7 +248,9 @@ class OptimizedSocialGraphBuilder(SocialGraphBuilder):
             filter_str = " || ".join([f"cm_id = {int(pid)}" for pid in batch_ids])
 
             try:
-                persons = self.pb.collection(PERSONS).get_full_list(query_params={"filter": filter_str})
+                persons = self.pb.collection(PERSONS).get_full_list(
+                    batch=PB_PAGE_SIZE, query_params={"filter": filter_str}
+                )
                 for person in persons:
                     cm_id = getattr(person, "cm_id", None)
                     if cm_id is not None:
@@ -271,7 +274,9 @@ class OptimizedSocialGraphBuilder(SocialGraphBuilder):
             filter_str = f"({person_filter}) && session_id = {session_cm_id} && year = {year} && status = \"resolved\" && (merged_into = '' || merged_into = null)"
 
             try:
-                requests = self.pb.collection(BUNK_REQUESTS).get_full_list(query_params={"filter": filter_str})
+                requests = self.pb.collection(BUNK_REQUESTS).get_full_list(
+                    batch=PB_PAGE_SIZE, query_params={"filter": filter_str}
+                )
                 all_requests.extend(requests)
             except Exception as e:
                 logger.error(f"Error fetching requests batch: {e}")

@@ -23,6 +23,7 @@ from uuid import uuid4
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
 
+from api.constants.paging import PB_PAGE_SIZE
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
 from bunking.auth_middleware import AuthUser
@@ -543,6 +544,7 @@ async def pre_validate_solver(
         if ctx.related_session_ids:
             all_sessions = await asyncio.to_thread(
                 pb.collection(CAMP_SESSIONS).get_full_list,
+                batch=PB_PAGE_SIZE,
                 query_params={
                     "filter": (
                         f"({' || '.join([f'cm_id = {int(sid)}' for sid in ctx.related_session_ids])}) && year = {ctx.year}"
@@ -668,6 +670,7 @@ async def apply_solver_results(
 
             bunks = await asyncio.to_thread(
                 pb.collection(BUNKS).get_full_list,
+                batch=PB_PAGE_SIZE,
                 query_params={"filter": f'name = "{pb_escape(bunk_name)}" && year = {run_year}'},
             )
 
@@ -689,6 +692,7 @@ async def apply_solver_results(
 
             existing = await asyncio.to_thread(
                 pb.collection(collection_name).get_full_list,
+                batch=PB_PAGE_SIZE,
                 query_params={
                     "filter": (
                         f'person = "{pb_escape(person_pb_id)}" && scenario = "{pb_escape(scenario)}" && year = {run_year}'
@@ -699,6 +703,7 @@ async def apply_solver_results(
             # Use session_filter to get correct attendee for multi-enrolled campers
             attendees = await asyncio.to_thread(
                 pb.collection(ATTENDEES).get_full_list,
+                batch=PB_PAGE_SIZE,
                 query_params={
                     "filter": (
                         f'person_id = {person_cm_id} && year = {run_year} && status = "enrolled" && ({session_filter})'
@@ -818,12 +823,14 @@ async def run_multi_session_solver(
     try:
         child_sessions = await asyncio.to_thread(
             pb.collection(CAMP_SESSIONS).get_full_list,
+            batch=PB_PAGE_SIZE,
             query_params={"filter": f"parent_id = {request.parent_session_cm_id} && year = {request.year}"},
         )
 
         if not child_sessions:
             child_sessions = await asyncio.to_thread(
                 pb.collection(CAMP_SESSIONS).get_full_list,
+                batch=PB_PAGE_SIZE,
                 query_params={"filter": f"cm_id = {request.parent_session_cm_id} && year = {request.year}"},
             )
 
@@ -939,7 +946,7 @@ async def clear_session_assignments(
             filter_str = f"{base_filter} && session.cm_id = {int(sid)} && year = {ctx.year}"
 
             assignments = await asyncio.to_thread(
-                pb.collection(collection_name).get_full_list, query_params={"filter": filter_str}
+                pb.collection(collection_name).get_full_list, batch=PB_PAGE_SIZE, query_params={"filter": filter_str}
             )
 
             for assignment in assignments:
@@ -950,6 +957,7 @@ async def clear_session_assignments(
         session_names = {}
         all_sessions = await asyncio.to_thread(
             pb.collection(CAMP_SESSIONS).get_full_list,
+            batch=PB_PAGE_SIZE,
             query_params={
                 "filter": f"({' || '.join([f'cm_id = {int(sid)}' for sid in ctx.related_session_ids])}) && year = {ctx.year}"
             },
