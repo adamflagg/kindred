@@ -27,10 +27,15 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Every job sets timeout-minutes, at roughly two to three times its longest
+# run in 14 days (never under 5). The default is 360 minutes: one hung job
+# would hold CI Gate (and a runner) for six hours. A timeout fails the job and
+# CI Gate counts that as red, so a cap can only fail closed. tests/unit/scripts/test_ci_job_consolidation.py.
 jobs:
   detect-changes:
     name: Detect Changed Files
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       goLint: ${{ steps.filter.outputs.goLint }}
       python: ${{ steps.filter.outputs.python }}
@@ -486,18 +491,55 @@ jobs:
         fi
         echo "go_minor=$go_minor" >> "$GITHUB_OUTPUT"
 
-  # Secret scanning (runs unconditionally on all pushes/PRs)
-  secret-scan:
-    name: Secret Scanning
+  # The three tripwires that run on every push and PR, in one job: secret
+  # scanning, the lodging-name guard and the private-names guard. They were
+  # three jobs, each paying a runner set-up, a checkout and post steps for a
+  # few seconds of real work. Tests: tests/unit/scripts/test_ci_job_consolidation.py.
+  #
+  # One job, three verdicts. Every step after the checkout carries
+  # `if: !cancelled()`, so one guard failing never stops the others from
+  # running and reporting. Each guard step has an id and a job output, and CI
+  # Gate reads the outputs to say WHICH guard failed, with the messages it
+  # printed when these were separate jobs. CI Gate also fails on the job's own
+  # result, so a job that died before any step set an output still goes red.
+  #
+  # Unconditional, not gated behind detect-changes: gitleaks scans history,
+  # the lodging guard six fixed roots and the private-names guard every
+  # tracked file, none of them the PR diff. Do not fold this into
+  # detect-changes or CI Gate: both are on the critical path.
+  #
+  # Least privilege (kindred#2575). Each guard job used to receive only the
+  # one private file it read; this job receives both (the lodging registry and
+  # branding.local.json), via one clone of kindred-local. gitleaks runs FIRST,
+  # before the clone, so it never sees a private file -- and it scans git
+  # history, not the working tree, in any case. Only the two guard scripts run
+  # after the clone, and neither prints config/. The guide jobs, which run the
+  # guide repo's own code, stay out of this job on purpose.
+  guards:
+    name: Guards
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      secret_scan: ${{ steps.gitleaks.outcome }}
+      private_config: ${{ steps.private_config.outcome }}
+      lodging: ${{ steps.lodging.outcome }}
+      lodging_self_test: ${{ steps.lodging_self_test.outcome }}
+      private_names_baseline: ${{ steps.private_names_baseline.outcome }}
+      private_names: ${{ steps.private_names.outcome }}
+      private_names_self_test: ${{ steps.private_names_self_test.outcome }}
+      pr_text_self_test: ${{ steps.pr_text_self_test.outcome }}
     steps:
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
-        fetch-depth: 0  # Full history for better scanning
+        # gitleaks scans the full history. It also fetches every branch, so
+        # the private-names guard reads origin/<base> with no second fetch.
+        fetch-depth: 0
         persist-credentials: false
 
+    # ── Secret scanning ─────────────────────────────────────────────────────
     - name: Install gitleaks
+      if: ${{ !cancelled() }}
       # Pinned and verified before extraction, never `curl | tar` -- a pipe
       # leaves nothing to check. Renovate manages GITLEAKS_VERSION (under the
       # needs-review rule in renovate.json) but CANNOT update the hash, so a
@@ -520,66 +562,55 @@ jobs:
         fi
         sudo tar xzf "${archive}" -C /usr/local/bin gitleaks
 
+    # Before the private config is cloned, so no private file is ever in the
+    # workspace while it runs. A failed install fails this step too.
     - name: Run Gitleaks
+      id: gitleaks
+      if: ${{ !cancelled() }}
       run: gitleaks detect --source . --config .gitleaks.toml --verbose
 
-  # Lodging-name guard (spec 3.8) -- the tripwire that fails the build if a
-  # real camp unit name lands in source. Unconditional like secret-scan
-  # above, not gated behind detect-changes: it scans six fixed roots
-  # (pocketbase/ api/ bunking/ frontend/src/ scripts/ tests/) rather than the
-  # PR diff, so a leak added under any of them must fail regardless of which
-  # detect-changes filter the touched files happen to match. It also needs a
-  # real git checkout -- `git rev-parse --show-toplevel` inside the script
-  # exits 128 without one -- so actions/checkout below is load-bearing, not
-  # boilerplate. kindred#2181: this was entirely unwired before, so nothing
-  # ran it and nothing failed when it would have caught something.
-  #
-  # kindred#2551, Option B: the "Clone private config" step below gives this
-  # job read access to config/lodging_registry.json via the same
-  # KINDRED_LOCAL_DEPLOY_KEY secret CD already uses for branding assets --
-  # this job needed no secrets before. The guard reads the registry to build
-  # its own needle list (scripts/dev/lib/build_lodging_needles.py) rather
-  # than a hand-maintained sample; nothing here writes to kindred-local, and
-  # the key is scoped to that one repo. A fork's PR run has no access to this
-  # secret and gets the guard's committed FALLBACK_NEEDLES sample instead --
-  # the guard announces which mode it ran in either way (see the script's own
-  # header). persist-credentials: false on the main checkout is unrelated and
-  # stays: it stops the checked-out repo's own token from persisting, not
-  # this action's ssh key, which the composite action removes itself when
-  # done.
-  #
-  # DEPENDABOT PRs ALSO RUN THIS IN FALLBACK MODE, and they are not the rare
-  # case forks are (kindred#2573). A Dependabot-triggered `pull_request` run
-  # receives DEPENDABOT secrets, not Actions secrets, so
-  # KINDRED_LOCAL_DEPLOY_KEY is empty there even though the branch is
-  # in-repo -- and this workflow does run on Dependabot PRs (see the
-  # permissions comment at the top of this file). On a repo where most of the
-  # commit traffic is dependency bumps, "fallback sample" is therefore the
-  # MAJORITY announcement, which is exactly why the step below asserts the
-  # mode rather than leaving a reader to eyeball it: routine fallback traffic
-  # would otherwise make a real regression indistinguishable from a Tuesday.
-  lodging-guard:
-    name: Lodging Name Guard
-    runs-on: ubuntu-latest
-    steps:
-    - name: Checkout code
-      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      with:
-        persist-credentials: false
-
+    # ── Private config, cloned once for both name guards ────────────────────
+    # kindred#2551, Option B: the lodging guard reads the registry to build its
+    # own needle list (scripts/dev/lib/build_lodging_needles.py) rather than a
+    # hand-maintained sample, and the private-names guard reads the camp's
+    # names from branding.local.json. The KINDRED_LOCAL_DEPLOY_KEY secret is
+    # the one CD already uses; nothing here writes to kindred-local, and the
+    # key is scoped to that one repo. persist-credentials: false on the
+    # checkout is unrelated and stays: it stops the repo's own token from
+    # persisting, not this action's ssh key, which the action removes itself.
+    #
+    # kindred#2575: exactly these two files, nothing else. The guards used to
+    # receive the whole private config/ and local/ trees -- staff names,
+    # branding, camp logos -- in a PUBLIC repo's workspace. The action fails
+    # on a missing requested path; GATE 1 below still checks the registry is
+    # readable here, and only the guard's own output shows it was USED.
+    #
+    # Fork PRs and DEPENDABOT PRs get no Actions secrets, so the key is empty
+    # and nothing is cloned (kindred#2573). On a repo where most commit traffic
+    # is dependency bumps, that is the MAJORITY case: the lodging guard runs on
+    # its committed FALLBACK_NEEDLES sample and says so, and the private-names
+    # guard skips with a notice. `!cancelled()`: a failed gitleaks must not
+    # skip this, or both guards below would fail for the wrong reason.
     - name: Clone private config
+      id: private_config
+      if: ${{ !cancelled() }}
       uses: ./.github/actions/clone-kindred-local
       with:
         deploy-key: ${{ secrets.KINDRED_LOCAL_DEPLOY_KEY }}
-        # kindred#2575: the registry and nothing else. This job used to
-        # receive the whole private config/ and local/ trees -- staff names,
-        # branding, camp logos -- to read this one file, in a PUBLIC repo's
-        # workspace. GATE 1 below still runs: this input makes a MISSING
-        # registry a hard failure, but only the guard's own output can show
-        # that the registry was actually USED.
-        paths: config/lodging_registry.json
+        paths: |
+          config/lodging_registry.json
+          config/branding.local.json
 
+    # ── Lodging-name guard (spec 3.8) ───────────────────────────────────────
+    # The tripwire that fails the build if a real camp unit name lands in
+    # source. It scans six fixed roots (pocketbase/ api/ bunking/
+    # frontend/src/ scripts/ tests/), so a leak under any of them must fail
+    # whichever detect-changes filter the touched files match. It needs a real
+    # git checkout -- `git rev-parse --show-toplevel` inside the script exits
+    # 128 without one. kindred#2181: this was entirely unwired before.
     - name: No hardcoded lodging unit names
+      id: lodging
+      if: ${{ !cancelled() }}
       env:
         # NOT the secret -- a boolean DERIVED from it. `!= ''` is evaluated by
         # the runner and expands to the literal string "true" or "false"; the
@@ -625,43 +656,46 @@ jobs:
           echo "::notice::no private registry on this run - expected on fork PRs and on Dependabot PRs, neither of which receives Actions secrets. The guard ran on its FALLBACK sample, which covers a fraction of the registry."
         fi
 
-    - name: Guard self-test
+    - name: Lodging guard self-test
+      id: lodging_self_test
+      if: ${{ !cancelled() }}
       run: ./scripts/dev/test-verify-no-hardcoded-lodging.sh
 
-  # No private name in tracked files. Two term groups, both built at runtime
-  # and never printed: the full camp name and the guide repo's name (GUIDE_REPO
-  # secret) are STRICT -- any hit fails -- while the camp's short name is
-  # RATCHETED against scripts/ci/private-names-baseline.txt, a shrink-only list
-  # of its known load-bearing occurrences. The guard prints file:line and
-  # path/count only; the terms and matched lines never reach this public log.
-  # Fork and Dependabot PRs have no deploy key, so the guard skips with a
-  # notice; with the key present but either term group empty it fails (exit 2).
-  private-names-guard:
-    name: Private Names Guard
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      with:
-        persist-credentials: false
-    - name: Clone private config
-      uses: ./.github/actions/clone-kindred-local
-      with:
-        deploy-key: ${{ secrets.KINDRED_LOCAL_DEPLOY_KEY }}
-        paths: config/branding.local.json
-    # Shrink-only: the baseline may not add a path or raise a count relative to
-    # the base branch. A public repo fetches over https with no credentials;
-    # no base copy (the PR introducing the file) means the check skips.
-    - name: Fetch the base branch's baseline
-      if: github.event_name == 'pull_request'
+    # ── Private-names guard ─────────────────────────────────────────────────
+    # No private name in tracked files. Two term groups, both built at runtime
+    # and never printed: the full camp name and the guide repo's name
+    # (GUIDE_REPO secret) are STRICT -- any hit fails -- while the camp's short
+    # name is RATCHETED against scripts/ci/private-names-baseline.txt, a
+    # shrink-only list of its known load-bearing occurrences. The guard prints
+    # file:line and path/count only; the terms and matched lines never reach
+    # this public log. Fork and Dependabot PRs have no deploy key, so the guard
+    # skips with a notice; with the key present but either term group empty it
+    # fails (exit 2).
+    #
+    # Shrink-only: the baseline may not add a path or raise a count relative
+    # to the base branch. The full-history checkout above already fetched
+    # origin/<base>, so this reads it directly. A `git fetch --depth=1` here
+    # would rewrite that full clone as shallow. A missing origin/<base> fails
+    # rather than skipping the ratchet; no baseline file on the base branch
+    # (the PR introducing it) means the check skips, as before.
+    - name: Read the base branch's baseline
+      id: private_names_baseline
+      if: ${{ !cancelled() && github.event_name == 'pull_request' }}
       env:
         BASE_REF: ${{ github.base_ref }}
       run: |
-        git fetch --no-tags --depth=1 origin "$BASE_REF"
-        git show FETCH_HEAD:scripts/ci/private-names-baseline.txt > "$RUNNER_TEMP/base-baseline.txt" 2>/dev/null || rm -f "$RUNNER_TEMP/base-baseline.txt"
+        if ! git rev-parse --verify --quiet "refs/remotes/origin/$BASE_REF" >/dev/null; then
+          echo "::error::origin/$BASE_REF is not in the full-history checkout, so the baseline ratchet cannot be checked."
+          exit 1
+        fi
+        git show "origin/$BASE_REF:scripts/ci/private-names-baseline.txt" > "$RUNNER_TEMP/base-baseline.txt" 2>/dev/null || rm -f "$RUNNER_TEMP/base-baseline.txt"
+
     - name: No private names in tracked files
+      id: private_names
+      if: ${{ !cancelled() }}
       env:
         GUIDE_REPO: ${{ secrets.GUIDE_REPO }}
-        # NOT the secret -- a boolean derived from it, as in lodging-guard.
+        # NOT the secret -- a boolean derived from it, as in the lodging guard.
         HAVE_DEPLOY_KEY: ${{ secrets.KINDRED_LOCAL_DEPLOY_KEY != '' }}
       run: |
         strict="$RUNNER_TEMP/private-names-strict"
@@ -680,11 +714,17 @@ jobs:
           PRIVATE_NAMES_BASE_BASELINE="$base_baseline" \
           PRIVATE_NAMES_REQUIRED="$([ "$HAVE_DEPLOY_KEY" = true ] && echo 1 || echo 0)" \
           bash scripts/ci/check-private-names.sh
-    - name: Guard self-test
+
+    - name: Private-names guard self-test
+      id: private_names_self_test
+      if: ${{ !cancelled() }}
       run: bash scripts/ci/test-check-private-names.sh
+
     # The PR-text twin of the guard above runs in semantic-pr.yml (it must re-run
     # on a body edit); its self-test runs here with the other private-names guard.
     - name: PR-text guard self-test
+      id: pr_text_self_test
+      if: ${{ !cancelled() }}
       run: bash scripts/ci/test-check-pr-text-private-names.sh
 
   # kindred#2370: scripts/dev/verify-migration-history.sh gates local
@@ -714,6 +754,7 @@ jobs:
     needs: detect-changes
     if: needs.detect-changes.outputs.guardSelfTests == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -782,6 +823,7 @@ jobs:
     needs: detect-changes
     if: needs.detect-changes.outputs.pythonLint == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -798,8 +840,9 @@ jobs:
       with:
         enable-cache: true
         # v9 flipped this default to false. Unpruned, the uv cache grows from
-        # ~11 MB to hundreds of MB per entry, and this repo already sits at the
-        # 10 GB Actions cache ceiling (CodeQL takes ~9.5 GB of it).
+        # ~11 MB to hundreds of MB per entry, and this repo sits at the 10 GB
+        # Actions cache ceiling. Measured 2026-12-09, 10.64 GB in all: npm
+        # (setup-node) 3.74 GB, CodeQL 2.95 GB, setup-go 2.91 GB, uv 0.98 GB.
         prune-cache: true
 
     - name: Install Python dependencies
@@ -837,6 +880,7 @@ jobs:
     needs: detect-changes
     if: needs.detect-changes.outputs.goLint == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -940,6 +984,7 @@ jobs:
       needs.detect-changes.outputs.goLint == 'true' ||
       needs.detect-changes.outputs.docker == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -962,6 +1007,7 @@ jobs:
     needs: detect-changes
     if: needs.detect-changes.outputs.frontendLint == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1040,6 +1086,7 @@ jobs:
     needs: detect-changes
     if: needs.detect-changes.outputs.dockerLint == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1104,32 +1151,55 @@ jobs:
   # which were passing -- the js-yaml advisory blocked seven Dependabot PRs
   # that way before anyone read a log. A job named for what it does makes the
   # cause legible from the check list alone.
-  security-audit-python:
-    name: Security Audit (Python)
+  #
+  # One job for all three ecosystems (it was three, each paying a runner
+  # set-up and a checkout for a few seconds of auditing). Each ecosystem's
+  # steps run only when its own filter fired -- the same trigger its old job
+  # had -- and every step carries `!cancelled()`, so one audit failing never
+  # skips another. Each audit step's outcome is a job output, and CI Gate
+  # reads them to name the ecosystem; it also fails on the job's own result,
+  # so a failure outside an audit step still goes red.
+  # Tests: tests/unit/scripts/test_ci_job_consolidation.py.
+  security-audit:
+    name: Security Audit
     needs: detect-changes
-    if: needs.detect-changes.outputs.pythonLint == 'true'
+    if: |
+      needs.detect-changes.outputs.pythonLint == 'true' ||
+      needs.detect-changes.outputs.goLint == 'true' ||
+      needs.detect-changes.outputs.frontendLint == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      python: ${{ steps.pip_audit.outcome }}
+      go: ${{ steps.govulncheck.outcome }}
+      npm: ${{ steps.npm_audit.outcome }}
     steps:
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         persist-credentials: false
 
+    # ── Python (pip-audit), on pythonLint ───────────────────────────────────
     - name: Setup Python
+      if: ${{ !cancelled() && needs.detect-changes.outputs.pythonLint == 'true' }}
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       with:
         python-version-file: '.python-version'
 
     - name: Install uv
+      if: ${{ !cancelled() && needs.detect-changes.outputs.pythonLint == 'true' }}
       uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
         enable-cache: true
         prune-cache: true
 
     - name: Install Python dependencies
+      if: ${{ !cancelled() && needs.detect-changes.outputs.pythonLint == 'true' }}
       run: uv sync --frozen
 
     - name: Security audit (pip-audit)
+      id: pip_audit
+      if: ${{ !cancelled() && needs.detect-changes.outputs.pythonLint == 'true' }}
       run: |
         ARGS="--desc"
         while IFS= read -r line; do
@@ -1139,19 +1209,10 @@ jobs:
         done < .pip-audit-ignore
         uv run pip-audit $ARGS
 
-  security-audit-go:
-    name: Security Audit (Go)
-    needs: detect-changes
-    if: needs.detect-changes.outputs.goLint == 'true'
-    runs-on: ubuntu-latest
-    steps:
-    - name: Checkout code
-      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      with:
-        persist-credentials: false
-
+    # ── Go (govulncheck), on goLint ─────────────────────────────────────────
     - name: Setup Go
       id: setup-go
+      if: ${{ !cancelled() && needs.detect-changes.outputs.goLint == 'true' }}
       uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
       with:
         # go_minor, not a literal -- see the Go Lint job for why.
@@ -1162,6 +1223,7 @@ jobs:
     # Restore only: Go Lint alone saves the go-mod- entry (see its job for why).
     - name: Restore Go cache
       id: go-cache
+      if: ${{ !cancelled() && needs.detect-changes.outputs.goLint == 'true' }}
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
@@ -1172,29 +1234,25 @@ jobs:
           go-mod-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-
 
     - name: Install govulncheck
+      if: ${{ !cancelled() && needs.detect-changes.outputs.goLint == 'true' }}
       run: go install golang.org/x/vuln/cmd/govulncheck@latest
 
     - name: Security audit (govulncheck)
+      id: govulncheck
+      if: ${{ !cancelled() && needs.detect-changes.outputs.goLint == 'true' }}
       working-directory: ./pocketbase
       run: govulncheck ./...
 
-  security-audit-frontend:
-    name: Security Audit (npm)
-    needs: detect-changes
-    if: needs.detect-changes.outputs.frontendLint == 'true'
-    runs-on: ubuntu-latest
-    steps:
-    - name: Checkout code
-      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      with:
-        persist-credentials: false
-
+    # ── npm (npm audit), on frontendLint ────────────────────────────────────
     - name: Setup Node.js
+      if: ${{ !cancelled() && needs.detect-changes.outputs.frontendLint == 'true' }}
       uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
       with:
         node-version-file: '.nvmrc'
 
     - name: Security audit (npm)
+      id: npm_audit
+      if: ${{ !cancelled() && needs.detect-changes.outputs.frontendLint == 'true' }}
       working-directory: ./frontend
       run: npm audit --package-lock-only --audit-level=high
 
@@ -1204,6 +1262,7 @@ jobs:
     needs: detect-changes
     if: needs.detect-changes.outputs.actions == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1272,6 +1331,7 @@ jobs:
     name: Dependency Review
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: read
     steps:
@@ -1302,6 +1362,7 @@ jobs:
     needs: detect-changes
     if: needs.detect-changes.outputs.python == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1318,8 +1379,9 @@ jobs:
       with:
         enable-cache: true
         # v9 flipped this default to false. Unpruned, the uv cache grows from
-        # ~11 MB to hundreds of MB per entry, and this repo already sits at the
-        # 10 GB Actions cache ceiling (CodeQL takes ~9.5 GB of it).
+        # ~11 MB to hundreds of MB per entry, and this repo sits at the 10 GB
+        # Actions cache ceiling. Measured 2026-12-09, 10.64 GB in all: npm
+        # (setup-node) 3.74 GB, CodeQL 2.95 GB, setup-go 2.91 GB, uv 0.98 GB.
         prune-cache: true
 
     - name: Install Python dependencies
@@ -1424,6 +1486,7 @@ jobs:
     needs: detect-changes
     if: needs.detect-changes.outputs.go == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -1530,6 +1593,7 @@ jobs:
       needs.detect-changes.outputs.migrations == 'true' ||
       needs.detect-changes.outputs.go == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1960,6 +2024,7 @@ jobs:
     needs: detect-changes
     if: needs.detect-changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -1999,10 +2064,16 @@ jobs:
     name: Guide build
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
+    # Sparse: the build reads scripts/guide/ (build_guide.sh, facts.json) and
+    # the root .nvmrc, which cone mode always includes. Nothing else of this
+    # tree is opened. A new input outside scripts/guide/ must be added here;
+    # tests/unit/scripts/test_ci_job_consolidation.py checks the scripts.
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         persist-credentials: false
+        sparse-checkout: scripts/guide
     - name: Setup Node.js
       uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
       with:
@@ -2041,25 +2112,38 @@ jobs:
   # Summary job - gate for PR merges
   summary:
     name: CI Gate
-    needs: [detect-changes, secret-scan, lodging-guard, private-names-guard, guard-self-tests, python-lint, go-lint, shell-lint, frontend-lint, docker-lint, security-audit-python, security-audit-go, security-audit-frontend, security-lint, dependency-review, tests-python, tests-go, tests-migrations, tests-frontend, guide-build, mutation-aid]
+    needs: [detect-changes, guards, guard-self-tests, python-lint, go-lint, shell-lint, frontend-lint, docker-lint, security-audit, security-lint, dependency-review, tests-python, tests-go, tests-migrations, tests-frontend, guide-build, mutation-aid]
     if: always()
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
     - name: Check status
       env:
         DETECT_CHANGES: ${{ needs.detect-changes.result }}
-        SECRET_SCAN: ${{ needs.secret-scan.result }}
-        LODGING_GUARD: ${{ needs.lodging-guard.result }}
-        PRIVATE_NAMES_GUARD: ${{ needs.private-names-guard.result }}
+        # The guards job's own result, and each guard step's outcome (empty
+        # when the step never ran, `skipped` for the PR-only baseline read on
+        # a push).
+        GUARDS: ${{ needs.guards.result }}
+        SECRET_SCAN: ${{ needs.guards.outputs.secret_scan }}
+        PRIVATE_CONFIG: ${{ needs.guards.outputs.private_config }}
+        LODGING_GUARD: ${{ needs.guards.outputs.lodging }}
+        LODGING_SELF_TEST: ${{ needs.guards.outputs.lodging_self_test }}
+        PRIVATE_NAMES_BASELINE: ${{ needs.guards.outputs.private_names_baseline }}
+        PRIVATE_NAMES_GUARD: ${{ needs.guards.outputs.private_names }}
+        PRIVATE_NAMES_SELF_TEST: ${{ needs.guards.outputs.private_names_self_test }}
+        PR_TEXT_SELF_TEST: ${{ needs.guards.outputs.pr_text_self_test }}
         GUARD_SELF_TESTS: ${{ needs.guard-self-tests.result }}
         PYTHON_LINT: ${{ needs.python-lint.result }}
         GO_LINT: ${{ needs.go-lint.result }}
         SHELL_LINT: ${{ needs.shell-lint.result }}
         FRONTEND_LINT: ${{ needs.frontend-lint.result }}
         DOCKER_LINT: ${{ needs.docker-lint.result }}
-        SECURITY_AUDIT_PYTHON: ${{ needs.security-audit-python.result }}
-        SECURITY_AUDIT_GO: ${{ needs.security-audit-go.result }}
-        SECURITY_AUDIT_FRONTEND: ${{ needs.security-audit-frontend.result }}
+        # Same shape: the job's result, then one outcome per ecosystem
+        # (`skipped` when that ecosystem's filter did not fire).
+        SECURITY_AUDIT: ${{ needs.security-audit.result }}
+        SECURITY_AUDIT_PYTHON: ${{ needs.security-audit.outputs.python }}
+        SECURITY_AUDIT_GO: ${{ needs.security-audit.outputs.go }}
+        SECURITY_AUDIT_FRONTEND: ${{ needs.security-audit.outputs.npm }}
         SECURITY_LINT: ${{ needs.security-lint.result }}
         DEPENDENCY_REVIEW: ${{ needs.dependency-review.result }}
         EVENT_NAME: ${{ github.event_name }}
@@ -2070,6 +2154,11 @@ jobs:
         TESTS_FRONTEND: ${{ needs.tests-frontend.result }}
         GUIDE_BUILD: ${{ needs.guide-build.result }}
       run: |
+        # failed <outcome>...: true when any step outcome is a failure. An empty
+        # outcome (the step never ran), `skipped` and `cancelled` (a job timeout
+        # stops the running step) are not failures here: a timed-out guard is
+        # not a leak. The job-result and missing-verdict checks below catch them.
+        failed() { for o in "$@"; do case "$o" in success|skipped|cancelled|'') ;; *) return 0 ;; esac; done; return 1; }
         # detect-changes: blocking — if this fails, all conditional jobs are skipped
         # and CI passes with zero validation (the paths-filter incident of March 2026)
         if [ "$DETECT_CHANGES" != "success" ]; then
@@ -2081,17 +2170,44 @@ jobs:
         # enforced there -- and it re-runs on title EDITS, which this workflow
         # does not. The duplicate job that used to live here was the weaker of
         # the two (subjectPattern ^.+$ vs ^[A-Za-z].+$). See kindred#2729.
-        if [ "$SECRET_SCAN" != "success" ]; then
+        # Guards: one job, one message per guard. Each guard step runs even
+        # when another failed, so every failing guard is named in its step;
+        # this names the first.
+        if failed "$SECRET_SCAN"; then
           echo "Secret scanning failed! Check for leaked credentials."
           echo "   If these are intentional dev/test values, add them to .gitleaks.toml"
           exit 1
         fi
-        if [ "$LODGING_GUARD" != "success" ]; then
+        if failed "$PRIVATE_CONFIG"; then
+          echo "::error::Cloning the private config from kindred-local failed, so neither name guard had its terms. See the Guards job's 'Clone private config' step."
+          exit 1
+        fi
+        if failed "$LODGING_GUARD" "$LODGING_SELF_TEST"; then
           echo "::error::Lodging name guard failed! A camp unit name may have landed in source -- see docs/reference/lodging-registry.md."
           exit 1
         fi
-        if [ "$PRIVATE_NAMES_GUARD" != "success" ]; then
+        if failed "$PRIVATE_NAMES_BASELINE" "$PRIVATE_NAMES_GUARD" "$PRIVATE_NAMES_SELF_TEST" "$PR_TEXT_SELF_TEST"; then
           echo "::error::Private names guard failed: a private name is in a tracked file (term withheld)."
+          exit 1
+        fi
+        # The job failed, was cancelled or never ran, and no guard step says
+        # why: it died in checkout or set-up, before any step set an output.
+        if [ "$GUARDS" != "success" ]; then
+          echo "::error::The Guards job did not succeed ($GUARDS) and no guard reported a failure -- it stopped before the guards ran. See the Guards job."
+          exit 1
+        fi
+        # Fail closed: a guard step renamed or removed leaves its output empty
+        # while the job still succeeds.
+        for v in SECRET_SCAN PRIVATE_CONFIG LODGING_GUARD LODGING_SELF_TEST PRIVATE_NAMES_GUARD PRIVATE_NAMES_SELF_TEST PR_TEXT_SELF_TEST; do
+          if [ "${!v}" != "success" ]; then
+            echo "::error::The Guards job reported no verdict for $v (got '${!v}') -- a guard step's id no longer matches the job outputs."
+            exit 1
+          fi
+        done
+        # The base-baseline read is PR-only, so `skipped` is right on a push.
+        # On a PR, skipped or empty means the shrink-only ratchet never ran.
+        if [ "$EVENT_NAME" = "pull_request" ] && [ "$PRIVATE_NAMES_BASELINE" != "success" ]; then
+          echo "::error::The Guards job reported no verdict for PRIVATE_NAMES_BASELINE on a PR (got '$PRIVATE_NAMES_BASELINE') -- the baseline ratchet did not run."
           exit 1
         fi
         if [ "$GUARD_SELF_TESTS" != "success" ] && [ "$GUARD_SELF_TESTS" != "skipped" ]; then
@@ -2120,17 +2236,33 @@ jobs:
           exit 1
         fi
         # Security audits fail on newly published advisories, not on this diff.
-        if [ "$SECURITY_AUDIT_PYTHON" != "success" ] && [ "$SECURITY_AUDIT_PYTHON" != "skipped" ]; then
+        if failed "$SECURITY_AUDIT_PYTHON"; then
           echo "::error::Python security audit (pip-audit) failed -- a dependency advisory, not a lint error."
           exit 1
         fi
-        if [ "$SECURITY_AUDIT_GO" != "success" ] && [ "$SECURITY_AUDIT_GO" != "skipped" ]; then
+        if failed "$SECURITY_AUDIT_GO"; then
           echo "::error::Go security audit (govulncheck) failed -- a dependency advisory, not a lint error."
           exit 1
         fi
-        if [ "$SECURITY_AUDIT_FRONTEND" != "success" ] && [ "$SECURITY_AUDIT_FRONTEND" != "skipped" ]; then
+        if failed "$SECURITY_AUDIT_FRONTEND"; then
           echo "::error::Frontend security audit (npm audit) failed -- a dependency advisory, not a lint error."
           exit 1
+        fi
+        # Skipped is fine (no ecosystem changed); anything else with no failing
+        # audit means the job died outside an audit step.
+        if [ "$SECURITY_AUDIT" != "success" ] && [ "$SECURITY_AUDIT" != "skipped" ]; then
+          echo "::error::The Security Audit job did not succeed ($SECURITY_AUDIT) and no audit reported a failure -- it stopped outside the audit steps. See the Security Audit job."
+          exit 1
+        fi
+        # Fail closed: when the job ran, every ecosystem reports success or
+        # skipped. Empty means an audit step's id no longer matches the outputs.
+        if [ "$SECURITY_AUDIT" = "success" ]; then
+          for v in SECURITY_AUDIT_PYTHON SECURITY_AUDIT_GO SECURITY_AUDIT_FRONTEND; do
+            if [ -z "${!v}" ]; then
+              echo "::error::The Security Audit job reported no verdict for $v -- an audit step's id no longer matches the job outputs."
+              exit 1
+            fi
+          done
         fi
         if [ "$SECURITY_LINT" != "success" ] && [ "$SECURITY_LINT" != "skipped" ]; then
           echo "Actions security lint failed!"

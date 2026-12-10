@@ -27,7 +27,7 @@ import yaml
 REPO_ROOT = Path(__file__).parents[3]
 CI_WORKFLOW = REPO_ROOT / ".github/workflows/ci.yml"
 
-GO_JOBS = ["guard-self-tests", "go-lint", "security-audit-go", "tests-migrations", "tests-go"]
+GO_JOBS = ["guard-self-tests", "go-lint", "security-audit", "tests-migrations", "tests-go"]
 # One writer per key family: go-lint for `go-mod-`, tests-go for `go-race-`.
 SAVING_JOBS = ["go-lint", "tests-go"]
 RESTORE_ONLY_JOBS = [j for j in GO_JOBS if j not in SAVING_JOBS]

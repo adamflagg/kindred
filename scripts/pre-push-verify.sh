@@ -169,7 +169,7 @@ else
     if grep -qE '\.sh$' <<< "$CHANGED_FILES"; then
         HAS_SHELL=true
     fi
-    # kindred#2778: mirrors CI's lodging-guard job, which scans six fixed
+    # kindred#2778: mirrors the lodging guard in CI's guards job, which scans six fixed
     # roots (pocketbase/ api/ bunking/ frontend/src/ scripts/ tests/) rather
     # than reacting to any one filetype. Keep this pattern's root list and
     # extensions in sync with scripts/dev/verify-no-hardcoded-lodging.sh's

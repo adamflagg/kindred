@@ -1063,17 +1063,29 @@ echo "=== TEST 31: CI must ASSERT registry mode, not merely let the guard announ
 # kindred#1867 silent-clean class one level up.
 #
 # ⚠️ These are SOURCE-GREP anchors: the literals below must stay byte-identical
-# in .github/workflows/ci.yml. If you reword that step, update this test.
+# in the `guards` job of .github/workflows/ci.yml, which runs this guard. If you
+# reword that step or move the guard to another job, update this test. Scoped
+# to that job's block: the registry path is also named in comments elsewhere in
+# ci.yml, so an unscoped grep would stay green after the assertion is deleted.
 CI_WORKFLOW="$REPO_ROOT/.github/workflows/ci.yml"
 if [[ ! -f "$CI_WORKFLOW" ]]; then
   echo "FAIL: $CI_WORKFLOW not found" >&2
   exit 1
 fi
-if ! grep -q 'needle source = registry' "$CI_WORKFLOW"; then
+GUARDS_JOB=$(awk '/^  guards:$/{f=1;print;next} /^  [a-z][a-z0-9_-]*:$/{f=0} f' "$CI_WORKFLOW")
+if [[ -z "$GUARDS_JOB" ]]; then
+  echo "FAIL: ci.yml has no 'guards' job -- where does the lodging guard run?" >&2
+  exit 1
+fi
+if ! grep -q 'run: ./scripts/dev/verify-no-hardcoded-lodging.sh\|OUT=$(./scripts/dev/verify-no-hardcoded-lodging.sh' <<< "$GUARDS_JOB"; then
+  echo "FAIL: ci.yml's guards job does not run the lodging guard" >&2
+  exit 1
+fi
+if ! grep -q 'needle source = registry' <<< "$GUARDS_JOB"; then
   echo "FAIL: ci.yml never asserts the guard ran in registry mode -- a silent downgrade to the fallback sample would pass CI forever" >&2
   exit 1
 fi
-if ! grep -q 'config/lodging_registry.json' "$CI_WORKFLOW"; then
+if ! grep -q '! -r config/lodging_registry.json' <<< "$GUARDS_JOB"; then
   echo "FAIL: ci.yml never asserts the registry file actually arrived from kindred-local" >&2
   exit 1
 fi

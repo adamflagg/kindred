@@ -81,13 +81,33 @@ def test_eslint_concurrency_is_gated_on_visibility_not_runner_environment():
     assert "repository.private" in text or "visibility" in text
 
 
+def _npm_audit_steps() -> list[dict[str, Any]]:
+    """The npm steps of the merged Security Audit job: those gated on frontendLint.
+
+    npm audit used to have a job of its own; it is now one ecosystem section of
+    `security-audit`. Reading the section by its filter, not by job name, keeps
+    this pin on the npm steps wherever the job is folded.
+    """
+    steps = [s for s in _steps("security-audit") if "outputs.frontendLint" in str(s.get("if", ""))]
+    assert steps, "security-audit has no frontendLint-gated steps"
+    return steps
+
+
 def test_npm_audit_job_reads_the_lockfile_only_with_no_install():
-    steps = _steps("security-audit-frontend")
+    steps = _npm_audit_steps()
     runs = " ".join(s.get("run", "") for s in steps)
     assert "npm audit --package-lock-only --audit-level=high" in runs
     assert "npm ci" not in runs
+    assert "npm install" not in runs
     setup = next(s for s in steps if "setup-node" in s.get("uses", ""))
+    # No install means nothing to cache; a cache step would restore ~0 bytes.
     assert "cache" not in setup.get("with", {})
+
+
+def test_the_whole_security_audit_job_installs_no_frontend_dependencies():
+    """FE-4 survives the job merge: no step of the merged job runs `npm ci`."""
+    runs = " ".join(s.get("run", "") for s in _steps("security-audit"))
+    assert not re.search(r"\bnpm (ci|install)\b", runs)
 
 
 def test_every_npm_ci_skips_the_registry_audit_and_fund_calls():

@@ -25,7 +25,7 @@
 # and unit names the sample never sampled at all, which no widening of a hand
 # list closes for the NEXT unit either.
 #
-# The cost, taken deliberately: the `lodging-guard` CI job now clones the
+# The cost, taken deliberately: CI's `guards` job (this guard's step) clones the
 # private kindred-local repo via the `KINDRED_LOCAL_DEPLOY_KEY` secret
 # (.github/workflows/ci.yml) -- the same one CD already uses for branding
 # assets -- so a job that needed no secrets before now reads one, purely to

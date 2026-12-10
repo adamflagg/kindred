@@ -45,7 +45,7 @@ runs:
         if [ -z "$DEPLOY_KEY" ]; then
           # Expected on fork PRs and Dependabot PRs: neither receives Actions
           # secrets. Consumers must degrade gracefully or assert for
-          # themselves, as ci.yml's lodging-guard does.
+          # themselves, as the lodging guard in ci.yml's guards job does.
           echo "Deploy key not provided - using default branding"
           exit 0
         fi

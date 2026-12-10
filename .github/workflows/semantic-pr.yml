@@ -41,10 +41,20 @@ jobs:
     name: Validate PR title
     runs-on: ubuntu-latest
     steps:
+    # Sparse: this job reads commitlint.config.js, package.json,
+    # package-lock.json and .nvmrc (root files, which cone mode always
+    # includes), two scripts under scripts/ci/, and the Docs impact step's
+    # scripts/guide/impact_check.py (stdlib only; `python -m` also needs
+    # scripts/__init__.py, a parent's file cone mode includes). A new input
+    # elsewhere must be added here; tests/unit/scripts/test_ci_job_consolidation.py
+    # checks the scripts each step runs.
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         persist-credentials: false
+        sparse-checkout: |
+          scripts/ci
+          scripts/guide
 
     - name: Setup Node.js
       uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
