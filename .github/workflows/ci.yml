@@ -508,9 +508,9 @@ jobs:
         echo "go_minor=$go_minor" >> "$GITHUB_OUTPUT"
 
     # goJobDef: did this change edit a section of ci.yml a Go job depends on --
-    # a job gated on `go` or `migrations` (derived from the file, so a new Go
-    # job is covered by writing its gate), the go_minor step above, this step,
-    # or a workflow-wide key? Compared after YAML-parsing, so a comment is not
+    # a job gated on `go` or `migrations` or a job one of those needs (derived
+    # from the file, so a new Go job is covered by writing its gate), the
+    # go_minor step above, this step, or a workflow-wide key? Compared after YAML-parsing, so a comment is not
     # a change. Fails OPEN: no base commit, a workflow_dispatch, an unreadable
     # or unparseable base all print true. The base is read from the local
     # checkout (fetch-depth: 2 above): no token, no network. On a PR, HEAD must

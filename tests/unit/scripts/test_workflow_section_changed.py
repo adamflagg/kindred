@@ -23,7 +23,7 @@ import importlib.util
 import re
 import subprocess
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from types import ModuleType
 from typing import Any
 
@@ -225,6 +225,43 @@ def test_a_go_output_rewiring_runs_the_go_jobs():
     assert _decide(head) is True
 
 
+def test_a_job_a_go_job_needs_counts():
+    """tests-go running on another job's output or artifact depends on that job's definition."""
+    base = copy.deepcopy(BASE)
+    base["jobs"]["build-pb"] = {"needs": "prep", "steps": [{"run": "go build ./..."}]}
+    base["jobs"]["prep"] = {"steps": [{"run": "echo prep"}]}
+    base["jobs"]["tests-go"]["needs"] = ["detect-changes", "build-pb"]
+    assert _decide(_edited(["jobs", "build-pb", "steps", 0, "run"], "go build -tags x ./...", wf=base), base=base)
+    # and transitively: build-pb needs prep
+    assert _decide(_edited(["jobs", "prep", "steps", 0, "run"], "echo changed", wf=base), base=base)
+
+
+def test_bracket_syntax_gate_counts():
+    """`needs['detect-changes'].outputs['go']` is the same gate as the dotted form."""
+    base = _edited(["jobs", "tests-go", "if"], "needs['detect-changes'].outputs['go'] == 'true'")
+    head = _edited(["jobs", "tests-go", "strategy", "matrix", "shard"], [0, 1], wf=base)
+    assert _decide(head, base=base) is True
+
+
+def test_bracket_syntax_output_read_brings_its_step_in():
+    base = _edited(
+        ["jobs", "tests-go", "steps", 0, "with", "go-version"],
+        "${{ needs['detect-changes'].outputs['go_minor'] }}",
+    )
+    head = _edited(["jobs", "detect-changes", "steps", 2, "run"], "echo go_minor=1.28", wf=base)
+    assert _decide(head, base=base) is True
+
+
+def test_a_step_feeding_the_go_minor_step_counts():
+    """The go_minor step reading another step's output depends on that step too."""
+    base = copy.deepcopy(BASE)
+    steps = base["jobs"]["detect-changes"]["steps"]
+    steps.insert(2, {"id": "mod", "run": "echo file=pocketbase/go.mod"})
+    steps[3]["run"] = "sed -n p ${{ steps.mod.outputs.file }}"
+    head = _edited(["jobs", "detect-changes", "steps", 2, "run"], "echo file=go.work", wf=base)
+    assert _decide(head, base=base) is True
+
+
 # --- fail open ------------------------------------------------------------------
 
 
@@ -272,6 +309,22 @@ def test_an_unreadable_base_fails_open():
 @pytest.mark.parametrize("text", ["jobs: [unclosed", "", "just a string", "- a list\n", "name: no jobs\n"])
 def test_an_unparseable_or_shapeless_base_fails_open(text):
     assert _fail_open(base_text=text)[0] is True
+
+
+@pytest.mark.parametrize(
+    ("path", "value"),
+    [
+        (["jobs", "detect-changes"], "a string, not a job"),
+        (["jobs", "detect-changes", "steps", 2, "id"], ["a", "list"]),
+        (["jobs", "detect-changes", "outputs"], ["not", "a", "map"]),
+        (["jobs", "tests-go", "needs"], {"not": "a list"}),
+    ],
+)
+def test_an_odd_but_parseable_workflow_fails_open(path, value):
+    """Every error the comparison did not plan for is `true`, never a crash that reddens all of CI."""
+    odd = _dump(_edited(path, value))
+    assert _fail_open(head_text=odd)[0] is True
+    assert _fail_open(base_text=odd)[0] is True
 
 
 def test_no_yaml_library_fails_open(monkeypatch):
@@ -343,13 +396,36 @@ def _real() -> dict[str, Any]:
     return wf
 
 
-_GATE_READ = re.compile(r"needs\.detect-changes\.outputs\.(?:go|migrations)(?![A-Za-z0-9_-])")
+# Dotted or bracketed (`needs['detect-changes'].outputs['go']`): both are the gate.
+_GATE_READ = re.compile(
+    r"needs(?:\.detect-changes|\[\s*['\"]detect-changes['\"]\s*\])\s*"
+    r"(?:\.outputs\.(?:go|migrations)(?![A-Za-z0-9_-])|\.outputs\s*\[\s*['\"](?:go|migrations)['\"]\s*\])"
+)
 
 
 def _reads_a_go_gate(job: dict[str, Any]) -> bool:
     """A raw scan of the job's own `if:` and its steps' `if:`s."""
     ifs = [str(job.get("if") or "")] + [str(st.get("if") or "") for st in job.get("steps") or []]
     return any(_GATE_READ.search(expr) for expr in ifs)
+
+
+def _needs(job: dict[str, Any]) -> list[str]:
+    needs = job.get("needs") or []
+    return [needs] if isinstance(needs, str) else list(needs)
+
+
+def _go_relevant_jobs(wf: dict[str, Any]) -> set[str]:
+    """Go-gated jobs plus every job they need, transitively -- detect-changes aside."""
+    jobs = wf["jobs"]
+    todo = [jid for jid, job in jobs.items() if _reads_a_go_gate(job)]
+    seen: set[str] = set()
+    while todo:
+        jid = todo.pop()
+        if jid in seen or jid == "detect-changes":
+            continue
+        seen.add(jid)
+        todo.extend(_needs(jobs[jid]))
+    return seen
 
 
 def _real_decide(head: dict[str, Any]) -> bool:
@@ -384,10 +460,10 @@ def test_an_edit_to_a_real_job_runs_the_go_jobs_iff_it_is_go_gated(job_id):
     """
     head = _real()
     head["jobs"][job_id]["timeout-minutes"] = 999
-    expected = _reads_a_go_gate(_real()["jobs"][job_id])
+    expected = job_id in _go_relevant_jobs(_real())
     assert _real_decide(head) is expected, (
-        f"editing {job_id} gives goJobDef={not expected}, but its gate "
-        f"{'reads' if expected else 'does not read'} go or migrations"
+        f"editing {job_id} gives goJobDef={not expected}, but it "
+        f"{'is' if expected else 'is not'} gated on go or migrations, or needed by a job that is"
     )
 
 
@@ -435,6 +511,31 @@ def test_every_go_gated_job_also_reads_the_self_diff_output():
             if _GATE_READ.search(text) and f"needs.detect-changes.outputs.{OUTPUT}" not in text:
                 missing.append(f"{jid} ({where})")
     assert not missing, f"gated on go/migrations without `|| {OUTPUT} == 'true'`: {missing}"
+
+
+def test_no_go_gated_job_uses_a_local_action_or_workflow_outside_the_go_filter():
+    """A local composite action or reusable workflow is part of a Go job's definition.
+
+    Its file is not ci.yml, so the self-diff cannot see an edit to it, and the
+    job would skip on the PR that changes it -- kindred#2680's class again. If a
+    Go job starts using one, its directory must be a `go` or `migrations` input.
+    """
+    wf = _real()
+    step = next(st for st in wf["jobs"]["detect-changes"]["steps"] if st.get("id") == "filter")
+    filters = yaml.safe_load(step["with"]["filters"])
+    patterns = [*filters.get("go", []), *filters.get("migrations", [])]
+    uncovered = []
+    for jid in sorted(_go_relevant_jobs(wf)):
+        job = wf["jobs"][jid]
+        uses = [job.get("uses")] + [st.get("uses") for st in job.get("steps") or [] if isinstance(st, dict)]
+        for ref in uses:
+            if not isinstance(ref, str) or not ref.startswith("./"):
+                continue
+            path = ref[2:].split("@", 1)[0].rstrip("/")
+            probe = path if path.endswith((".yml", ".yaml")) else f"{path}/action.yml"
+            if not any(PurePosixPath(probe).full_match(pat) for pat in patterns):
+                uncovered.append(f"{jid}: {ref}")
+    assert not uncovered, f"Go jobs use local actions/workflows no go/migrations filter lists: {uncovered}"
 
 
 def test_the_self_diff_step_passes_values_through_env_not_interpolation():

@@ -14,17 +14,19 @@ layout are not changes) and prints `<output>=true` when any of these differ:
 
 - a top-level key other than `jobs` (on, permissions, concurrency, env, ...);
 - any job whose job-level or step-level `if:` reads one of the `--gates`
-  detect-changes outputs (or `--output` itself). The list is DERIVED from each
-  side's file, never hand-kept: a Go job added later is covered the moment its
-  gate is written, and a job gaining or losing such a gate is a change;
+  detect-changes outputs (or `--output` itself), dotted or bracketed, and every
+  job such a job `needs`, transitively. The list is DERIVED from each side's
+  file, never hand-kept: a Go job added later is covered the moment its gate is
+  written, and a job gaining or losing such a gate is a change;
 - the detect-changes outputs those jobs read, and the steps computing them
-  (the go_minor step, this script's own step), but not the paths-filter step:
+  (the go_minor step, this script's own step) and the steps those read, but not
+  the paths-filter step:
   the filter strings are policed by tests/unit/scripts/test_ci_path_filters.py.
 
 It fails OPEN -- prints true -- whenever it cannot compare: a workflow_dispatch
 or unknown event, a missing or all-zero base SHA, an unreadable or unparseable
-base file, or no YAML library. A wrong `true` costs one Go run; a wrong `false`
-ships an untested Go job.
+base file, a workflow shape the comparison raises on, or no YAML library. A
+wrong `true` costs one Go run; a wrong `false` ships an untested Go job.
 
 Tests: tests/unit/scripts/test_workflow_section_changed.py.
 """
@@ -46,12 +48,25 @@ except ImportError:  # pragma: no cover - exercised by monkeypatching `yaml` to 
 COMPARED_EVENTS = ("pull_request", "push")
 PATHS_FILTER_ACTION = "dorny/paths-filter@"
 _STEP_OUTPUT = re.compile(r"steps\.([A-Za-z0-9_-]+)\.outputs\.")
+# `needs.detect-changes.outputs.X` or the bracket form `needs['detect-changes'].outputs['X']`.
+_DETECT = r"needs(?:\.detect-changes|\[\s*['\"]detect-changes['\"]\s*\])\s*"
+
+
+def _output_pattern(alt: str) -> re.Pattern[str]:
+    # Right-hand boundary: `go` is a strict prefix of `goLint`.
+    return re.compile(rf"{_DETECT}(?:\.outputs\.({alt})(?![A-Za-z0-9_-])|\.outputs\s*\[\s*['\"]({alt})['\"]\s*\])")
 
 
 def _gate_pattern(names: Iterable[str]) -> re.Pattern[str]:
-    # Right-hand boundary: `go` is a strict prefix of `goLint`.
-    alt = "|".join(re.escape(n) for n in names)
-    return re.compile(rf"needs\.detect-changes\.outputs\.({alt})(?![A-Za-z0-9_-])")
+    return _output_pattern("|".join(re.escape(n) for n in names))
+
+
+_ANY_OUTPUT = _output_pattern(r"[A-Za-z0-9_-]+")
+
+
+def _needs(job: dict[str, Any]) -> list[str]:
+    needs = job.get("needs") or []
+    return [needs] if isinstance(needs, str) else [str(n) for n in needs]
 
 
 def _ifs(job: dict[str, Any]) -> list[str]:
@@ -72,25 +87,37 @@ def sections(wf: dict[str, Any], gates: Iterable[str], output: str) -> dict[str,
     out: dict[str, Any] = {f"top-level:{key}": value for key, value in wf.items() if key != "jobs"}
     jobs = wf.get("jobs") or {}
     gated = gated_jobs(wf, gates, output)
-    for jid in gated:
+    # Plus every job a gated job needs, transitively: its outputs or artifacts
+    # are the gated job's inputs. detect-changes is handled below, piece by piece.
+    todo, seen = list(gated), set()
+    while todo:
+        jid = todo.pop()
+        if jid in seen or jid == "detect-changes" or not isinstance(jobs.get(jid), dict):
+            continue
+        seen.add(jid)
         out[f"jobs.{jid}"] = jobs[jid]
+        todo.extend(_needs(jobs[jid]))
 
     detect = jobs.get("detect-changes") or {}
     outputs = detect.get("outputs") or {}
     steps = {st.get("id"): st for st in detect.get("steps") or [] if isinstance(st, dict) and st.get("id")}
-    any_output = re.compile(r"needs\.detect-changes\.outputs\.([A-Za-z0-9_-]+)")
     read = {output}
     for jid in gated:
-        read.update(any_output.findall(str(jobs[jid])))
+        read.update(a or b for a, b in _ANY_OUTPUT.findall(str(jobs[jid])))
     for name in sorted(read):
         if name not in outputs:
             continue
         out[f"detect-changes.outputs.{name}"] = outputs[name]
-        for step_id in _STEP_OUTPUT.findall(str(outputs[name])):
+        # The steps computing it, and the steps THEY read, transitively.
+        pending = _STEP_OUTPUT.findall(str(outputs[name]))
+        while pending:
+            step_id = pending.pop()
             step = steps.get(step_id)
-            if step is None or str(step.get("uses") or "").startswith(PATHS_FILTER_ACTION):
+            key = f"detect-changes.steps.{step_id}"
+            if step is None or key in out or str(step.get("uses") or "").startswith(PATHS_FILTER_ACTION):
                 continue
-            out[f"detect-changes.steps.{step_id}"] = step
+            out[key] = step
+            pending.extend(_STEP_OUTPUT.findall(str(step)))
     return out
 
 
@@ -131,7 +158,13 @@ def decide(
         return True, "the head ci.yml did not parse as a workflow"
 
     gates = tuple(gates)
-    before, after = sections(base, gates, output), sections(head, gates, output)
+    try:
+        before, after = sections(base, gates, output), sections(head, gates, output)
+    # A workflow that parses but has a shape this did not plan for (a string
+    # where a job belongs, a list as a step id) is one it cannot compare.
+    # Crashing would fail detect-changes and with it all of CI.
+    except Exception as exc:
+        return True, f"could not compare the base and head ci.yml: {exc!r}"
     missing = object()
     changed = sorted(k for k in before.keys() | after.keys() if before.get(k, missing) != after.get(k, missing))
     if changed:
