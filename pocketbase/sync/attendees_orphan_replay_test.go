@@ -126,7 +126,9 @@ func TestAttendeesOrphanSweep_SurvivesReplay(t *testing.T) {
 	app := testapp.FromTemplate(t, "setupAttendeesReplayCollections", setupAttendeesReplayCollections)
 	t.Cleanup(app.Cleanup)
 
-	const year = 2026
+	// Derived, not fixed: the sweep takes the closed-season rule by the calendar, so a fixed
+	// year turns closed at an Oct 15 rollover and this test fails with no code change.
+	year := liveYear
 	const personCMID = 9100001
 	const sessionCMID = 5501
 	// A second person CM id, used only by the SeedOrphan control below --
@@ -146,7 +148,7 @@ func TestAttendeesOrphanSweep_SurvivesReplay(t *testing.T) {
 	enrollment := map[string]any{
 		"SessionID": float64(sessionCMID),
 		"StatusID":  float64(2), // enrolled
-		"PostDate":  "2026-01-05T00:00:00Z",
+		"PostDate":  fmt.Sprintf("%d-01-05T00:00:00Z", year),
 	}
 
 	// Shared across WriteFixture and Sweep within one run -- deleteOrphans
