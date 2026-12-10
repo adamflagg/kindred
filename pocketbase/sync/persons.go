@@ -218,6 +218,9 @@ func (s *PersonsSync) Sync(ctx context.Context) error {
 
 	// Process households. A closed season may create only the households its new persons name.
 	s.freeze.allowHouseholdsOfNewPersons(processResult.personHouseholdMap)
+	// ...and leaves a stored household CampMinder names only as today's household to the sweep.
+	s.freeze.leaveTodayOnlyHouseholdsToTheSweep(processResult.extractedHouseholds,
+		processResult.processedHouseholdIDs, existingHouseholds)
 	householdStats := s.processHouseholds(processResult.extractedHouseholds, existingHouseholds, year)
 
 	// Reload households for relation updates
@@ -1398,6 +1401,11 @@ func (s *PersonsSync) skipSweepForStaffFetchFailure(entity, consequence string, 
 // CampMinder sends again. Nothing in this sync hides or marks a retired person for staff; the reads
 // that do (pickers and search hide them, pages staff read mark them) are PR 2 of the OD-08 stack.
 //
+// A CLOSED season (isClosedSeason) retires only a person nothing references -- staff, an
+// enrollment, a bunk assignment, the ledger, a Camperships table (findPersonReference) -- and keeps a
+// referenced one live, logging what keeps it (owner rulings 12-08 walk #64 = A, 12-10 "173 A").
+// It never deletes, as the live seasons never delete a person either.
+//
 // The guards are unchanged: a kept run, a failed sync, a rejection, a collapse and a failed staff
 // fetch all leave every row as it is.
 func (s *PersonsSync) deleteOrphans(year int) error {
@@ -1423,28 +1431,29 @@ func (s *PersonsSync) deleteOrphans(year int) error {
 	}
 
 	filter := fmt.Sprintf("year = %d", year)
+	keyOf := func(record *core.Record) (string, bool) {
+		cmID, ok := record.Get("cm_id").(float64)
+		if !ok || cmID == 0 {
+			return "", false
+		}
 
-	return s.RetireOrphansGuarded(
-		"persons",
-		func(record *core.Record) (string, bool) {
-			cmID, ok := record.Get("cm_id").(float64)
-			if !ok || cmID == 0 {
-				return "", false
-			}
+		// Use CompositeKey to match how we track processed persons
+		return CompositeKey(int(cmID), year), true
+	}
+	guard := OrphanSweepGuard{
+		Entity:   "persons",
+		Year:     year,
+		Computed: len(s.ProcessedKeys),
+		Hint:     "check that the CampMinder person feed returned this season",
+	}
 
-			// Use CompositeKey to match how we track processed persons
-			return CompositeKey(int(cmID), year), true
-		},
-		"person",
-		filter,
-		OrphanSweepGuard{
-			Entity:   "persons",
-			Year:     year,
-			Computed: len(s.ProcessedKeys),
-			Hint:     "check that the CampMinder person feed returned this season",
-		},
-		func(*core.Record) bool { return true },
-	)
+	// A closed season, which the all-seasons re-sync reads every Saturday, retires only a person
+	// nothing references, and keeps a referenced one live (retireUnreferencedOrphans).
+	if isClosedSeason(year, nowFn()) {
+		return s.retireUnreferencedOrphans("persons", keyOf, "person", filter, &guard, findPersonReference)
+	}
+	return s.RetireOrphansGuarded("persons", keyOf, "person", filter, guard,
+		func(*core.Record) bool { return true })
 }
 
 // updateAttendeeRelations updates attendee records to populate the person relation field
@@ -1935,7 +1944,8 @@ func (s *PersonsSync) updatePersonHouseholdRelations(
 // returned: retired_at is stamped with the night Kindred first noticed them missing and the row is
 // kept, never deleted (owner ruling OD-08 = (a), 2026-12-08). Only live rows are read, so a
 // household already retired keeps its first date. processHouseholds un-retires a household
-// CampMinder sends again.
+// CampMinder sends again. A CLOSED season retires only a household nothing references and keeps a
+// referenced one live (owner rulings 12-08 walk #64 = A, 12-10 "173 A").
 //
 // This sweep takes NO rejection guard, and that is the deliberate exception to
 // kindred#2295 rather than an omission.
@@ -1995,7 +2005,17 @@ func (s *PersonsSync) deleteHouseholdOrphans(year int, processedIDs map[int]bool
 		return fmt.Errorf("querying households for orphan check: %w", err)
 	}
 
-	retired := 0
+	// A closed season retires only a household nothing references (a persons row's pointer, the
+	// ledger, a Camperships link, a Family Camp row...) and keeps a referenced one live, logging
+	// what keeps it, as the persons sweep does (retireUnreferencedOrphans). Its dry run counts the
+	// would-retire rows too.
+	closed := isClosedSeason(year, nowFn())
+	var decide func(*core.Record) orphanFate
+	if closed {
+		decide = closedSeasonFate(s.App, "household", findHouseholdReference)
+	}
+
+	retired, kept := 0, 0
 	for _, record := range records {
 		cmID, ok := record.Get("cm_id").(float64)
 		if !ok || cmID == 0 {
@@ -2003,9 +2023,17 @@ func (s *PersonsSync) deleteHouseholdOrphans(year int, processedIDs map[int]bool
 		}
 
 		if !processedIDs[int(cmID)] {
-			slog.Info("Retiring orphaned record", "entity", "household", "id", int(cmID))
+			if decide != nil && decide(record) == orphanKeep {
+				kept++
+				continue
+			}
+			slog.Info("Retiring orphaned record", "entity", "household", "id", int(cmID),
+				"cm_id", int(cmID), "year", year)
 			if s.DryRun {
 				retired++
+				if closed {
+					s.householdsRetiredStats.Updated++
+				}
 				continue
 			}
 			// A save, not a delete, so every link to the household survives. Counted as its own
@@ -2023,8 +2051,8 @@ func (s *PersonsSync) deleteHouseholdOrphans(year int, processedIDs map[int]bool
 		}
 	}
 
-	if retired > 0 {
-		slog.Info("Retired orphaned households", "count", retired)
+	if retired > 0 || kept > 0 {
+		slog.Info("Retired orphaned households", "count", retired, "kept_referenced", kept)
 	}
 	return nil
 }

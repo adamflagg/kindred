@@ -183,7 +183,8 @@ func newAllSeasonsOrchestrator(t *testing.T) (*Orchestrator, *seasonRecorder, ma
 
 // TestAllSeasonsResyncRunsTheSourceJobsForEveryOlderSeason: each older season, newest first,
 // runs session_groups, sessions, attendees and persons with its own season's client, and nothing
-// runs for N or N-1. Every job but attendees keeps its orphans.
+// runs for N or N-1. Only session_groups keeps its orphans: sessions, attendees and persons sweep,
+// and a closed season's sweep retires, never deletes (owner rulings 12-08 #64 = A, 12-10 173 A).
 func TestAllSeasonsResyncRunsTheSourceJobsForEveryOlderSeason(t *testing.T) {
 	runInBubble(t, func(t *testing.T) {
 		o, rec, built := newAllSeasonsOrchestrator(t)
@@ -203,7 +204,7 @@ func TestAllSeasonsResyncRunsTheSourceJobsForEveryOlderSeason(t *testing.T) {
 			if !slices.Contains(want, run) {
 				continue
 			}
-			if wantKeep := run.ID != "attendees"; k.keep != wantKeep {
+			if wantKeep := run.ID == "session_groups"; k.keep != wantKeep {
 				t.Errorf("%s %d: keep orphans = %v, want %v", run.ID, run.Year, k.keep, wantKeep)
 			}
 		}

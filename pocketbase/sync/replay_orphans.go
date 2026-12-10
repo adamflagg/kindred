@@ -6,9 +6,10 @@ import (
 )
 
 // A historical replay (POST /api/custom/sync/run for a year outside the synced pair N, N-1)
-// keeps every session group, session, person and household it would otherwise sweep: the same
-// rule the weekly all-seasons re-sync applies to an older season (all_seasons_resync.go),
-// applied to a replay's full job list.
+// keeps every session group, session, person and household it would otherwise sweep -- except in
+// a CLOSED season, where sessions, persons and households follow the rule the weekly all-seasons
+// re-sync applies (all_seasons_resync.go): an orphan nothing references is retired, a referenced
+// one kept, nothing deleted. Only session groups are kept there.
 //
 // A replay re-fetches one old season from CampMinder, and CampMinder's answer for an old season
 // is not what Kindred stored when that season was live: people merged since, records purged,
@@ -55,11 +56,18 @@ import (
 // (replayOverrides), which are never registered and are dropped when the run ends, so the
 // registered instances the nightly and the hourly run use are never touched.
 
-// replayKeepOrphanJobs are the jobs whose sweeps keep every row on a historical replay: the
-// all-seasons re-sync's jobs except its one sweeping job (allSeasonsResyncJobs minus
-// allSeasonsSweepingJob, pinned by TestReplayKeepSetMatchesTheAllSeasonsResync). persons owns two
-// sweeps: the persons one (BaseSyncService) and the households one (deleteHouseholdOrphans).
+// replayKeepOrphanJobs are the jobs whose sweeps keep every row on a historical replay of a season
+// that is not closed (one past the primary). persons owns two sweeps: the persons one
+// (BaseSyncService) and the households one (deleteHouseholdOrphans).
 var replayKeepOrphanJobs = []string{"session_groups", "sessions", "persons"}
+
+// closedReplayKeepOrphanJobs are the jobs whose sweeps keep every row on a replay of a CLOSED
+// season: exactly the all-seasons re-sync's keep set (allSeasonsResyncJobs minus
+// allSeasonsSweepingJobs, pinned by TestReplayKeepSetMatchesTheAllSeasonsResync). sessions and
+// persons sweep by the closed-season rule -- retire what nothing references, keep the rest, delete
+// nothing -- so a dry-run replay of a closed season lists, with ids, what Saturday's pass would
+// retire.
+var closedReplayKeepOrphanJobs = []string{"session_groups"}
 
 // closedSeasonKeepOrphanJobs are the jobs whose sweeps ALSO keep every row on a run of a closed
 // season (NOD-DB-6 = A, above), matched by JobBase so the scoped custom-values variants are
@@ -90,7 +98,11 @@ func (b *BaseSyncService) keepOrphansForReplay() {
 // for this run; a job with no instance there runs its registered one, which is left alone.
 func keepReplayOrphans(overrides map[string]Service, closed bool) {
 	for job, svc := range overrides {
-		keep := slices.Contains(replayKeepOrphanJobs, job) ||
+		keepSet := replayKeepOrphanJobs
+		if closed {
+			keepSet = closedReplayKeepOrphanJobs
+		}
+		keep := slices.Contains(keepSet, job) ||
 			(closed && slices.Contains(closedSeasonKeepOrphanJobs, JobBase(job)))
 		if !keep {
 			continue

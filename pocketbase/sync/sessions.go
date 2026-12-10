@@ -275,8 +275,9 @@ func (s *SessionsSync) Sync(ctx context.Context) error {
 		slog.Info("Closed season: stored session names kept", "year", year, "names_kept", namesKept)
 	}
 
-	// Sweep orphans: a referenced session is retired, an unreferenced draft deleted
-	if err := s.sweepOrphans(filter); err != nil {
+	// Sweep orphans: in a live season a referenced session is retired and an unreferenced draft
+	// deleted; in a closed one an unreferenced session is retired and a referenced one kept.
+	if err := s.sweepSeasonOrphans(year, filter); err != nil {
 		slog.Error("Error sweeping orphaned sessions", "error", err)
 	}
 
@@ -918,6 +919,31 @@ func (s *SessionsSync) sweepOrphans(filter string) error {
 		"session",
 		filter,
 		func(record *core.Record) bool { return sessionReferenced(s.App, record) },
+	)
+}
+
+// sweepSeasonOrphans sweeps year's orphans. A CLOSED season, which the all-seasons re-sync reads
+// every Saturday, never deletes: a session nothing references is retired, and one something still
+// references (findSessionReference) is kept live and logged with what keeps it (owner rulings
+// 12-08 walk #64 = A, 12-10 "173 A"). A live season sweeps as sweepOrphans says.
+func (s *SessionsSync) sweepSeasonOrphans(year int, filter string) error {
+	if !s.seasonClosed(year) {
+		return s.sweepOrphans(filter)
+	}
+	return s.retireUnreferencedOrphans(
+		"camp_sessions",
+		func(record *core.Record) (string, bool) {
+			cmID, cmOK := record.Get("cm_id").(float64)
+			yr, yearOK := record.Get("year").(float64)
+			if cmOK && yearOK {
+				return CompositeKey(int(cmID), int(yr)), true
+			}
+			return "", false
+		},
+		"session",
+		filter,
+		nil,
+		findSessionReference,
 	)
 }
 

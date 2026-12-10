@@ -217,7 +217,7 @@ func (b *BaseSyncService) DeleteOrphans(
 	entityName string,
 	filter string,
 ) error {
-	return b.deleteOrphans(collection, getIDFunc, entityName, filter, nil, nil)
+	return b.deleteOrphans(collection, getIDFunc, entityName, filter, nil, nil, false)
 }
 
 // retiredAtField is the marker a sweep stamps on a row CampMinder stopped returning, instead of
@@ -237,7 +237,7 @@ func (b *BaseSyncService) RetireOrphans(
 	filter string,
 	retireIf func(record *core.Record) bool,
 ) error {
-	return b.deleteOrphans(collection, getIDFunc, entityName, filter, nil, retireIf)
+	return b.deleteOrphans(collection, getIDFunc, entityName, filter, nil, retireOrDelete(retireIf), false)
 }
 
 // RetireOrphansGuarded is DeleteOrphansGuarded for a collection some of whose orphans are retired
@@ -255,7 +255,81 @@ func (b *BaseSyncService) RetireOrphansGuarded(
 	guard OrphanSweepGuard,
 	retireIf func(record *core.Record) bool,
 ) error {
-	return b.deleteOrphans(collection, getIDFunc, entityName, filter, &guard, retireIf)
+	return b.deleteOrphans(collection, getIDFunc, entityName, filter, &guard, retireOrDelete(retireIf), false)
+}
+
+// orphanFate is what a sweep does with one orphan.
+type orphanFate int
+
+const (
+	orphanDelete orphanFate = iota
+	orphanRetire
+	// orphanKeep leaves the row live and unwritten: a closed season's orphan something still
+	// references (retireUnreferencedOrphans).
+	orphanKeep
+)
+
+// retireOrDelete is RetireOrphans' retireIf as a fate: retire what it picks, delete the rest.
+func retireOrDelete(retireIf func(record *core.Record) bool) func(*core.Record) orphanFate {
+	return func(record *core.Record) orphanFate {
+		if retireIf(record) {
+			return orphanRetire
+		}
+		return orphanDelete
+	}
+}
+
+// retireUnreferencedOrphans is a CLOSED season's sweep, for persons and camp_sessions (owner
+// rulings 12-08 walk #64 = A, narrowed 12-10 "173 A"): it never deletes. An orphan something
+// still references (referencedBy, closedSeasonFate) is kept live and the log names the reference;
+// every other orphan is retired, logged with its entity, year and CampMinder id, and counted on
+// Stats.Updated, a dry run's would-retire rows included. guard may be nil; every other guard
+// (a kept run, a failed sync, a rejection, a collapse) applies as in RetireOrphansGuarded. The
+// collection must carry a retiredAtField date field.
+func (b *BaseSyncService) retireUnreferencedOrphans(
+	collection string,
+	getIDFunc func(record *core.Record) (string, bool),
+	entityName string,
+	filter string,
+	guard *OrphanSweepGuard,
+	referencedBy func(app core.App, record *core.Record) (string, error),
+) error {
+	return b.deleteOrphans(collection, getIDFunc, entityName, filter, guard,
+		closedSeasonFate(b.App, entityName, referencedBy), true)
+}
+
+// closedSeasonFate decides a closed-season orphan: kept when referencedBy finds a reference, or
+// cannot tell (a retire hides the row from readers that skip retired rows, so an unverified one
+// stays live), and retired otherwise. Each kept orphan is logged with what keeps it.
+func closedSeasonFate(app core.App, entityName string,
+	referencedBy func(app core.App, record *core.Record) (string, error),
+) func(*core.Record) orphanFate {
+	return func(record *core.Record) orphanFate {
+		where, err := referencedBy(app, record)
+		attrs := append([]any{"entity", entityName}, cmIDYearAttrs(record)...)
+		if err != nil {
+			slog.Warn("Orphan kept: could not tell whether it is still referenced, so it is not retired",
+				append(attrs, "error", err)...)
+			return orphanKeep
+		}
+		if where != "" {
+			slog.Info("Orphan kept: referenced by "+where, append(attrs, "referenced_by", where)...)
+			return orphanKeep
+		}
+		return orphanRetire
+	}
+}
+
+// cmIDYearAttrs are a record's CampMinder id and year as log attributes, for the collections that
+// carry them.
+func cmIDYearAttrs(record *core.Record) []any {
+	var attrs []any
+	for _, field := range []string{"cm_id", "year"} {
+		if record.Collection().Fields.GetByName(field) != nil {
+			attrs = append(attrs, field, record.GetInt(field))
+		}
+	}
+	return attrs
 }
 
 // DeleteOrphansGuarded is DeleteOrphans with a collapse guard in front of the
@@ -276,7 +350,7 @@ func (b *BaseSyncService) DeleteOrphansGuarded(
 	filter string,
 	guard OrphanSweepGuard,
 ) error {
-	return b.deleteOrphans(collection, getIDFunc, entityName, filter, &guard, nil)
+	return b.deleteOrphans(collection, getIDFunc, entityName, filter, &guard, nil, false)
 }
 
 // skipSweepForRejections reports whether this run rejected a record, which makes
@@ -354,18 +428,21 @@ type orphanCandidate struct {
 // such boundary, and it keeps the sweep correct if anyone ever moves a delete
 // back inside the scan.
 //
-// retireIf, when set (RetireOrphans, RetireOrphansGuarded), turns the delete into a retirement for the orphans it
-// picks: the scan reads only live rows, and a picked orphan is stamped retired_at and saved
-// instead of deleted. Nil deletes every orphan.
+// decide, when set (RetireOrphans, RetireOrphansGuarded, retireUnreferencedOrphans), picks each
+// orphan's fate: the scan reads only live rows, a retired orphan is stamped retired_at and saved
+// instead of deleted, and a kept one is left as it is. Nil deletes every orphan. countDryRunRetires
+// counts a dry run's would-retire rows on Stats.Updated, as a wet run counts its retires; only the
+// closed-season sweep sets it, so the live seasons' dry runs count as they always have.
 func (b *BaseSyncService) deleteOrphans(
 	collection string,
 	getIDFunc func(record *core.Record) (string, bool),
 	entityName string,
 	filter string,
 	guard *OrphanSweepGuard,
-	retireIf func(record *core.Record) bool,
+	decide func(record *core.Record) orphanFate,
+	countDryRunRetires bool,
 ) error {
-	if retireIf != nil {
+	if decide != nil {
 		filter = liveRowsFilter(filter)
 	}
 	if b.keptOrphans(entityName, func() (int, error) {
@@ -433,7 +510,7 @@ func (b *BaseSyncService) deleteOrphans(
 		return nil
 	}
 
-	orphanCount, retiredCount := 0, 0
+	orphanCount, retiredCount, keptCount := 0, 0, 0
 	for _, candidate := range orphans {
 		record, findErr := b.App.FindRecordById(collection, candidate.id)
 		if findErr != nil {
@@ -442,9 +519,18 @@ func (b *BaseSyncService) deleteOrphans(
 			continue
 		}
 
-		retire := retireIf != nil && retireIf(record)
+		fate := orphanDelete
+		if decide != nil {
+			fate = decide(record)
+		}
+		if fate == orphanKeep {
+			keptCount++
+			continue
+		}
+		retire := fate == orphanRetire
 		if retire {
-			slog.Info("Retiring orphaned record", "entity", entityName, "name", candidate.name, "id", candidate.key)
+			slog.Info("Retiring orphaned record", append([]any{"entity", entityName, "name", candidate.name,
+				"id", candidate.key}, cmIDYearAttrs(record)...)...)
 		} else {
 			slog.Info("Deleting orphaned record", "entity", entityName, "name", candidate.name, "id", candidate.key)
 		}
@@ -453,6 +539,9 @@ func (b *BaseSyncService) deleteOrphans(
 			orphanCount++
 			if retire {
 				retiredCount++
+				if countDryRunRetires {
+					b.Stats.Updated++
+				}
 			}
 			continue
 		}
@@ -486,9 +575,9 @@ func (b *BaseSyncService) deleteOrphans(
 	}
 
 	switch {
-	case retiredCount > 0:
+	case retiredCount > 0 || keptCount > 0:
 		slog.Info("Swept orphaned records", "entity", entityName,
-			"deleted", orphanCount-retiredCount, "retired", retiredCount)
+			"deleted", orphanCount-retiredCount, "retired", retiredCount, "kept_referenced", keptCount)
 	case orphanCount > 0:
 		slog.Info("Deleted orphaned records", "entity", entityName, "count", orphanCount)
 	default:

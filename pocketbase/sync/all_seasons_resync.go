@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 )
@@ -21,17 +22,19 @@ import (
 // own year-scoped instances, so the registry is never swapped. Nothing derived runs: the derived
 // tables of an older season are left as they are.
 //
-// What it deletes: nothing. Its one sweep, attendees, RETIRES a stale row of these closed seasons
-// (owner ruling NG-02 = D: retired_at stamped, every link kept, every enrollment count skips it;
-// AttendeesSync.deleteOrphans). Every other job keeps its orphans
-// (setKeepOrphans), because their deletes cascade into history an older season never rebuilds:
-// a camp_sessions row takes that season's bunk_assignments, bunk_plans and lodging rows with it,
-// a persons row its bunk_assignments, original_bunk_requests and aid applications, and a
-// household its family_camp_registrations (the only pre-2026 placement history) and
-// household_demographics. A stale attendees row must stop counting, or a person CampMinder merged
-// into another would count twice; retiring it does that without cascading into that enrollment's
-// transportation and solver-lock rows. The sweep keeps every guard it has (sync failure,
-// rejections, collapse).
+// What it deletes: nothing. Its sweeps RETIRE instead. A stale attendees row of these closed
+// seasons is retired (owner ruling NG-02 = D: retired_at stamped, every link kept, every
+// enrollment count skips it; AttendeesSync.deleteOrphans): it must stop counting, or a person
+// CampMinder merged into another would count twice. A person, household or camp_sessions row
+// CampMinder stopped returning is retired when nothing references it, and kept live, with the
+// reference logged, when something does (owner rulings 12-08 walk #64 = A and 12-10 "173 A";
+// retireUnreferencedOrphans). Each retired row is logged with its entity, year and CampMinder id
+// and counted on the run's stats. A retire is a save, so nothing cascades: before retired_at
+// existed these jobs kept their orphans, because a delete would take a camp_sessions row's
+// bunk_assignments, bunk_plans and lodging rows, a persons row's bunk_assignments and aid
+// applications, and a household's family_camp_registrations with it. session_groups, which has no
+// retired_at, still keeps its orphans (setKeepOrphans). Every sweep keeps every guard it has (sync
+// failure, rejections, collapse).
 //
 // When: Saturday 05:00 in the container's zone (scheduler.go). It first waits while any other
 // queue or job runs (the nightly, the weekly globals, a staff full run or replay, the hourly
@@ -64,8 +67,11 @@ const allSeasonsQuietPoll = 30 * time.Second
 // group mapping, and persons gathers its people from attendees.
 var allSeasonsResyncJobs = []string{"session_groups", "sessions", "attendees", "persons"}
 
-// allSeasonsSweepingJob is the one job whose orphan sweep runs in this pass.
-const allSeasonsSweepingJob = "attendees"
+// allSeasonsSweepingJobs are the jobs whose orphan sweeps run in this pass. In a closed season
+// every one of them retires and never deletes. session_groups is not among them: it has no
+// retired_at column, so its only sweep is a delete, and it keeps its orphans (no closed season
+// had kept a session-group orphan when this was decided).
+var allSeasonsSweepingJobs = []string{"sessions", "attendees", "persons"}
 
 // errAllSeasonsResyncRunning refuses a second pass while one is in flight.
 var errAllSeasonsResyncRunning = errors.New("all-seasons re-sync already running")
@@ -137,7 +143,7 @@ func (o *Orchestrator) RunAllSeasonsResync(ctx context.Context) error {
 
 	keepOrphans := func(job string, svc Service) {
 		if k, ok := svc.(orphanKeeper); ok {
-			k.setKeepOrphans(job != allSeasonsSweepingJob)
+			k.setKeepOrphans(!slices.Contains(allSeasonsSweepingJobs, job))
 		}
 	}
 	release, err := o.holdQueuesForAllSeasons(ctx)

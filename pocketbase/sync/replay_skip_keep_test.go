@@ -307,19 +307,30 @@ type replayKeeperRecorder struct {
 
 func (k *replayKeeperRecorder) keepOrphansForReplay() { k.keep = true }
 
-// TestReplayKeepSetMatchesTheAllSeasonsResync: a replay keeps the orphans of exactly the jobs the
-// weekly all-seasons re-sync keeps them for, its jobs except the one that sweeps (attendees).
+// TestReplayKeepSetMatchesTheAllSeasonsResync: a replay of a CLOSED season keeps the orphans of
+// exactly the jobs the weekly all-seasons re-sync keeps them for, its jobs except the ones that
+// sweep, so a dry-run replay of a closed season previews what Saturday will retire. A replay of a
+// season that is neither synced nor closed (one past the primary) keeps sessions and persons too,
+// as before.
 func TestReplayKeepSetMatchesTheAllSeasonsResync(t *testing.T) {
 	t.Parallel()
-	want := subtractJobs(allSeasonsResyncJobs, []string{allSeasonsSweepingJob})
-	if !slices.Equal(replayKeepOrphanJobs, want) {
-		t.Errorf("replay keep set %v, all-seasons keep set %v", replayKeepOrphanJobs, want)
+	want := subtractJobs(allSeasonsResyncJobs, allSeasonsSweepingJobs)
+	if !slices.Equal(closedReplayKeepOrphanJobs, want) {
+		t.Errorf("closed-season replay keep set %v, all-seasons keep set %v", closedReplayKeepOrphanJobs, want)
+	}
+	if !slices.Equal(want, []string{"session_groups"}) {
+		t.Errorf("all-seasons keep set %v, want only session_groups (it has no retired_at)", want)
+	}
+	if !slices.Equal(replayKeepOrphanJobs, []string{"session_groups", "sessions", "persons"}) {
+		t.Errorf("open-season replay keep set %v changed", replayKeepOrphanJobs)
 	}
 }
 
-// TestHistoricalReplayKeepsSessionAndPersonOrphans: a replay switches the session_groups, sessions
-// and persons instances it runs (the season's own, never the registered ones) to keep their
-// orphans, and leaves attendees sweeping. A run of N-1 is not a replay and sweeps as before.
+// TestHistoricalReplayKeepsSessionAndPersonOrphans: a replay switches the instances it runs (the
+// season's own, never the registered ones) to keep their orphans: session_groups always, and
+// sessions and persons too unless the season is closed, where they sweep by the closed-season
+// retire rule as the all-seasons re-sync does. attendees always sweeps. A run of N-1 is not a
+// replay and sweeps as before.
 func TestHistoricalReplayKeepsSessionAndPersonOrphans(t *testing.T) {
 	t.Setenv("CAMPMINDER_SEASON_ID", "")
 	withNow(t, afterRollover)
@@ -329,7 +340,7 @@ func TestHistoricalReplayKeepsSessionAndPersonOrphans(t *testing.T) {
 	for _, tc := range []struct {
 		year   int
 		replay bool
-	}{{2025, true}, {2019, true}, {2026, false}} {
+	}{{2025, true}, {2019, true}, {2028, true}, {2026, false}} {
 		runInBubble(t, func(t *testing.T) {
 			o, rec := newRecordingOrchestrator(t, nil, client, jobs...)
 			built := map[string]*replayKeeperRecorder{}
@@ -351,7 +362,8 @@ func TestHistoricalReplayKeepsSessionAndPersonOrphans(t *testing.T) {
 				if !rec.Ran(id, tc.year) {
 					t.Fatalf("%d: %s never ran: %v", tc.year, id, rec.Runs())
 				}
-				want := tc.replay && id != "attendees"
+				closed := tc.year < 2026
+				want := tc.replay && (id == "session_groups" || (!closed && id != "attendees"))
 				if got := built[id].keep; got != want {
 					t.Errorf("%d: %s keeps orphans = %v, want %v", tc.year, id, got, want)
 				}
