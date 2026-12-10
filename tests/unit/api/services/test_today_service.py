@@ -794,7 +794,7 @@ class TestCountWaitlistJoins:
             _waitlisted(1000001, 1000401, "2027-02-08T18:00:00Z"),  # same camper, second session
             _waitlisted(1000003, 1000200, "2027-02-07T18:00:00Z"),
         ]
-        assert count_waitlist_joins(attendees, _current_2027(), TODAY) == 2
+        assert count_waitlist_joins(attendees, TODAY) == 2
 
     def test_window_edges_match_the_enrollment_lines(self) -> None:
         attendees = [
@@ -802,23 +802,21 @@ class TestCountWaitlistJoins:
             _waitlisted(1000003, 1000200, "2027-02-02T20:00:00Z"),  # Feb 2: out
             _waitlisted(1000004, 1000200, "2027-02-10T20:00:00Z"),  # after today: out
         ]
-        assert count_waitlist_joins(attendees, _current_2027(), TODAY) == 1
+        assert count_waitlist_joins(attendees, TODAY) == 1
 
     def test_the_day_is_camp_time(self) -> None:
         """03:30 UTC on Feb 3 is still Feb 2 in camp time (Pacific): outside the window."""
-        assert (
-            count_waitlist_joins([_waitlisted(1000001, 1000200, "2027-02-03T03:30:00Z")], _current_2027(), TODAY) == 0
-        )
+        assert count_waitlist_joins([_waitlisted(1000001, 1000200, "2027-02-03T03:30:00Z")], TODAY) == 0
 
     def test_out_of_scope_sessions_and_undated_records_do_not_count(self) -> None:
         attendees = [
             _waitlisted(1000001, 1000401, "2027-02-09T18:00:00Z"),
             _waitlisted(1000003, 1000200, ""),
         ]
-        assert count_waitlist_joins(attendees, _current_2027(), TODAY, in_scope={1000200}) == 0
+        assert count_waitlist_joins(attendees, TODAY, in_scope={1000200}) == 0
 
     def test_only_waitlisted_records_count(self) -> None:
-        assert count_waitlist_joins([_enrolled(1000001, 1000200, "2027-02-09T18:00:00Z")], _current_2027(), TODAY) == 0
+        assert count_waitlist_joins([_enrolled(1000001, 1000200, "2027-02-09T18:00:00Z")], TODAY) == 0
 
     @pytest.mark.asyncio
     async def test_the_service_reports_it_within_scope(self) -> None:

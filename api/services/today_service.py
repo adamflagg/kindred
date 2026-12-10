@@ -553,7 +553,6 @@ def build_recent_lines(
 
 def count_waitlist_joins(
     attendees: Iterable[Any],
-    sessions: Mapping[int, Any],
     today: date,
     *,
     in_scope: set[int] | None = None,
@@ -695,5 +694,5 @@ class TodayService:
             today=camp_today.isoformat(),
             lines=lines,
             enrollments=enrollments,
-            waitlist_joins=count_waitlist_joins(waitlisted, sessions, camp_today, in_scope=scope),
+            waitlist_joins=count_waitlist_joins(waitlisted, camp_today, in_scope=scope),
         )
