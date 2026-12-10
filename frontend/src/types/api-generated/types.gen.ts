@@ -14863,7 +14863,7 @@ export type RecentSignupsResponse = {
   /**
    * Waitlist Joins
    *
-   * Campers in scope whose waitlisted record is dated (camp-time day) in the same window
+   * Campers in scope who became waitlisted (status history, camp-time day) in the same window, wherever they are now
    */
   waitlist_joins: number
 }
