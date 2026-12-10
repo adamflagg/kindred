@@ -2,6 +2,7 @@
 
 from bunking.financial_aid.decisions.as_of import (
     BUDGET_GAPS,
+    BUDGET_TICKED_GAPS,
     GRID_GAPS,
     PAST_DATE_GAPS,
     POSTED_GAPS,
@@ -67,6 +68,7 @@ from bunking.financial_aid.decisions.rounds import (
 
 __all__ = [
     "BUDGET_GAPS",
+    "BUDGET_TICKED_GAPS",
     "EVENT_KINDS",
     "GRID_GAPS",
     "HOLD_EVENT_KINDS",

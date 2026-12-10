@@ -94,7 +94,7 @@ function RoundsBudgetBody({ budget, view }: { budget: ApiAidBudget; view: AidVie
   const canPlan = finance && live && draft.data !== undefined && !approving && !locked
   const [editing, setEditing] = useState(false)
   const [typed, setTyped] = useState<TypedPlan | null>(null)
-  // Lock Again closes Edit Plan… (its Save would only meet the server's refusal); expiry leaves it open.
+  // Lock Again closes Edit Plan… (its Save would only meet the server's refusal); so does the unlock's 60 minutes running out.
   const [seenRelocks, setSeenRelocks] = useState(relocks)
   if (seenRelocks !== relocks) {
     setSeenRelocks(relocks)
@@ -223,7 +223,15 @@ function RoundsBudgetBody({ budget, view }: { budget: ApiAidBudget; view: AidVie
         </AidCards>
       )}
       <div className="mt-2">
-        <RoundsTable rows={ledger} open={open} onToggle={toggle} numberOf={numberOf} />
+        <RoundsTable
+          rows={ledger}
+          open={open}
+          onToggle={toggle}
+          numberOf={numberOf}
+          needsOfferNotRebuilt={
+            budget.not_rebuilt?.some((gap) => gap.figure === 'needs_offer') === true
+          }
+        />
       </div>
       <BudgetFoldLines
         budget={budget}

@@ -839,7 +839,7 @@ export function RulesTab() {
   const setNotice = chrome.setNotice
   // The cards being edited live here so they survive the switch from the version in effect to the draft.
   const [editing, setEditing] = useState<Editing>(NONE)
-  // Lock Again closes the open editor (its Save would only meet the server's refusal); expiry leaves it open.
+  // Lock Again closes the open editor (its Save would only meet the server's refusal); so does the unlock's 60 minutes running out.
   const [seenRelocks, setSeenRelocks] = useState(chrome.relocks)
   if (seenRelocks !== chrome.relocks) {
     setSeenRelocks(chrome.relocks)

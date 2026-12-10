@@ -708,6 +708,26 @@ describe('the fold lines carry what the table, strip and notes did (spec §5.2 F
     expect(screen.getByText(/past date: exact figures only/)).toBeInTheDocument()
   })
 
+  // Owner ruling 2026-12-10 (G7-04 d): a past date's Needs an offer count is the earlier one, and says so.
+  it('labels Needs an offer "not rebuilt for that date" when the read names that figure', () => {
+    read = { data: pastBudgetUnmasked(), isLoading: false, error: null }
+    renderAt('/aid/season/rounds-budget?as_of=2027-03-15')
+    const head = within(screen.getByTestId('rounds-table')).getByText(/^Needs an offer/)
+    expect(
+      within(head.closest('th') as HTMLElement).getByText('not rebuilt for that date')
+    ).toBeInTheDocument()
+  })
+
+  it('does not label it on a past read that does not name that figure, nor on a live read', () => {
+    read = { data: { ...pastBudgetUnmasked(), not_rebuilt: [] }, isLoading: false, error: null }
+    renderAt('/aid/season/rounds-budget?as_of=2027-03-15')
+    expect(screen.queryByText('not rebuilt for that date')).toBeNull()
+    cleanup()
+    read = { data: BUDGET, isLoading: false, error: null }
+    renderAt('/aid/season/rounds-budget')
+    expect(screen.queryByText('not rebuilt for that date')).toBeNull()
+  })
+
   it('keeps a past date on "All Pools ›", from an unknown pool', () => {
     renderAt('/aid/season/rounds-budget?pool=pool_zz&as_of=2027-03-15')
     expect(screen.getByRole('link', { name: 'All Pools ›' })).toHaveAttribute(

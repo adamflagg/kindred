@@ -331,13 +331,13 @@ describe('SeasonChrome: a done season (spec §11.3)', () => {
     expect([chrome().done, chrome().locked]).toEqual([true, true])
   })
 
-  it('an unlock lasts one sitting: 30 minutes', () => {
+  it('an unlock lasts one sitting: 60 minutes', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2027-04-10T18:00:00Z'))
     const { chrome } = renderProbe({ seasonDone: true })
     act(() => chrome().unlock('Late fix'))
     act(() => {
-      vi.advanceTimersByTime(29 * 60 * 1000)
+      vi.advanceTimersByTime(59 * 60 * 1000)
     })
     expect(chrome().locked).toBe(false)
     act(() => {
@@ -362,7 +362,7 @@ describe('SeasonChrome: a done season (spec §11.3)', () => {
   })
 
   // Coordinator ruling: Lock Again is a deliberate click, so it closes the Approve panel and tells every editor to
-  // close (`relocks`); the 30 minutes running out leaves them open, so staff can Unlock… again and Save the typing.
+  // close (`relocks`). Owner ruling 12-10: the 60 minutes running out does exactly the same.
   it('Lock Again closes the Approve panel and counts a relock', () => {
     const { chrome } = renderProbe({ seasonDone: true })
     act(() => chrome().unlock('Late fix'))
@@ -372,15 +372,15 @@ describe('SeasonChrome: a done season (spec §11.3)', () => {
     expect([chrome().approving, chrome().relocks]).toEqual([false, 1])
   })
 
-  it('the 30 minutes running out leaves the Approve panel open and counts no relock', () => {
+  it('the 60 minutes running out closes the Approve panel and counts a relock, as Lock Again does', () => {
     vi.useFakeTimers()
     const { chrome } = renderProbe({ seasonDone: true })
     act(() => chrome().unlock('Late fix'))
     act(() => chrome().openApprove())
     act(() => {
-      vi.advanceTimersByTime(30 * 60 * 1000)
+      vi.advanceTimersByTime(60 * 60 * 1000)
     })
-    expect([chrome().locked, chrome().approving, chrome().relocks]).toEqual([true, true, 0])
+    expect([chrome().locked, chrome().approving, chrome().relocks]).toEqual([true, false, 1])
   })
 
   it('Approve… waits on a locked season', () => {

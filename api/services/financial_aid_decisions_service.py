@@ -253,6 +253,7 @@ from bunking.financial_aid.change_log import AidOperationResult, AidWrite, AidWr
 from bunking.financial_aid.change_replay import LogRow, Replayed, replay
 from bunking.financial_aid.decisions import (
     BUDGET_GAPS,
+    BUDGET_TICKED_GAPS,
     GRID_GAPS,
     MANUAL_HOLD,
     NEVER_A_HOLD,
@@ -1722,7 +1723,13 @@ def past_budget(out: BudgetResponse, season: Season) -> BudgetResponse:
             "outside_grants_off_requests": None if season.grants_unplaced else out.outside_grants_off_requests,
             "as_of": season.as_of,
             "as_of_axis": season.axis,
-            "not_rebuilt": [*_past_gaps(BUDGET_GAPS, season), *emptied, *posted_gaps, *season.gaps],
+            "not_rebuilt": [
+                *_past_gaps(BUDGET_GAPS, season),
+                *(_gaps(BUDGET_TICKED_GAPS) if season.year >= FIRST_TICKED_SEASON else []),
+                *emptied,
+                *posted_gaps,
+                *season.gaps,
+            ],
         }
     )
 

@@ -125,7 +125,7 @@ async def test_a_past_date_prices_the_answers_as_they_stood_then() -> None:
     budget = await service.budget(YEAR, as_of=MAR_9)
     camp = _pool(budget, "camp_pool")
     assert (camp.total.needs_offer, camp.total.remaining, budget.outside_grants_off_requests) == (3000.0, 397000.0, 0.0)
-    assert [g.figure for g in budget.not_rebuilt] == list(BUDGET_GAPS)
+    assert [g.figure for g in budget.not_rebuilt] == [*BUDGET_GAPS, "needs_offer"]
     remaining = await service.remaining(YEAR, as_of=MAR_9)
     assert (remaining.total, [g.figure for g in remaining.not_rebuilt]) == (497000.0, list(REMAINING_GAPS))
 
@@ -505,3 +505,22 @@ async def test_a_split_row_whose_posted_money_is_unknown_hides_each_payers_poste
     assert row.payer_count == 2
     assert [(s.posted, s.needs_offer) for s in row.payer_shares] == [(None, None), (None, None)]
     assert [s.decided for s in row.payer_shares] == [750.0, 750.0]
+
+
+@pytest.mark.asyncio
+async def test_a_past_budget_of_a_ticked_season_names_its_needs_an_offer_count_as_not_rebuilt() -> None:
+    """Owner ruling 2026-12-10 (G7-04 d): from the first ticked season the live Needs an offer counts are the
+    grid's list (C2), which walks the ledger; a past date doesn't, so its count is the earlier one, and says so."""
+    service = _service(_two_families())
+    past = await service.budget(YEAR, as_of=MAR_9)
+    assert [g.figure for g in past.not_rebuilt].count("needs_offer") == 1
+    live = await service.budget(YEAR)
+    assert "needs_offer" not in [g.figure for g in live.not_rebuilt]
+
+
+@pytest.mark.asyncio
+async def test_a_past_budget_of_a_season_that_never_ticked_does_not_name_it() -> None:
+    """2026's count was never the ledger-walk count, so a past read of it has nothing to say it isn't."""
+    service = _service(_two_families())
+    past = await service.budget(YEAR - 1, as_of=date(2026, 3, 9))
+    assert "needs_offer" not in [g.figure for g in past.not_rebuilt]

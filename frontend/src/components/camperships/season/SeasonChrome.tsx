@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 
 import { Permission } from '../../../constants/permissions'
 import { useAidAsOf } from '../../../hooks/camperships/useAidAsOf'
@@ -55,26 +55,29 @@ export function SeasonChromeProvider({
   const unreadable =
     read.error !== null && hasStatus(read.error, 503) && !read.data ? read.error.message : null
   const [unlockedRaw, setUnlockedRaw] = useState<SeasonChrome['unlocked']>(null)
-  // The unlock ends on a change of year and 30 minutes after it began, checked on every render as well as by timer.
+  const [unlockingFor, setUnlockingFor] = useState<number | null>(null)
+  const [relocks, setRelocks] = useState(0)
+  const [approvingFor, setApprovingFor] = useState<number | null>(null)
+  // Lock Again and the unlock running out close the same things: the unlock, the Approve panel, every open editor.
+  const relock = useCallback(() => {
+    setUnlockedRaw(null)
+    setApprovingFor(null)
+    setRelocks((n) => n + 1)
+  }, [])
+  // The unlock ends on a change of year and 60 minutes after it began, checked on every render as well as by timer.
   // eslint-disable-next-line react-hooks/purity -- the clock is the point: an expired unlock must not outlive a late timer
   const expired = unlockedRaw !== null && Date.now() - unlockedRaw.at >= UNLOCK_MS
   const unlocked =
     unlockedRaw !== null && unlockedRaw.year === year && !expired ? unlockedRaw : null
-  // A change of year ends it for good: coming back to the year within the 30 minutes finds it locked.
+  // A change of year ends it for good: coming back to the year within the 60 minutes finds it locked.
   if (unlockedRaw !== null && unlockedRaw.year !== year) setUnlockedRaw(null)
   useEffect(() => {
     if (unlockedRaw === null) return
-    const timer = setTimeout(
-      () => setUnlockedRaw(null),
-      Math.max(0, unlockedRaw.at + UNLOCK_MS - Date.now())
-    )
+    const timer = setTimeout(relock, Math.max(0, unlockedRaw.at + UNLOCK_MS - Date.now()))
     return () => clearTimeout(timer)
-  }, [unlockedRaw])
-  const [unlockingFor, setUnlockingFor] = useState<number | null>(null)
-  const [relocks, setRelocks] = useState(0)
+  }, [unlockedRaw, relock])
   const locked = unreadable !== null || (done && unlocked === null)
   const [noticeFor, setNoticeFor] = useState<{ year: number; text: string } | null>(null)
-  const [approvingFor, setApprovingFor] = useState<number | null>(null)
   const [editing, setEditing] = useState(false)
   const [approveBusy, setApproveBusy] = useState(false)
   // Leaving a tab closes approve mode (the panel would be rebuilt, losing its ticks and text), except mid-submit.
@@ -114,12 +117,8 @@ export function SeasonChromeProvider({
         setUnlockedRaw({ year, reason, at: Date.now() })
         setUnlockingFor(null)
       },
-      // Lock Again closes the Approve panel here and every editor through `relocks`; expiry closes neither.
-      lockAgain: () => {
-        setUnlockedRaw(null)
-        setApprovingFor(null)
-        setRelocks((n) => n + 1)
-      },
+      // Lock Again closes the Approve panel here and every editor through `relocks`; expiry does the same.
+      lockAgain: relock,
       relocks,
       pastSeasonReason: unlocked?.reason ?? null,
     }),
@@ -137,6 +136,7 @@ export function SeasonChromeProvider({
       unlocked,
       unlockingFor,
       relocks,
+      relock,
     ]
   )
   return <SeasonChromeContext.Provider value={value}>{children}</SeasonChromeContext.Provider>
