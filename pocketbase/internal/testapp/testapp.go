@@ -22,6 +22,15 @@
 // its own record's tokenKey too, and records are created per test, so a token
 // minted in one test's app is never valid in another's.
 //
+// The base also differs from a fresh bootstrap in one deliberate way: every
+// auth collection's password field has bcrypt.MinCost, so the seed users and
+// superusers tests create are hashed in well under a millisecond instead of
+// tens of milliseconds (far more under -race). Hashing was the largest cost
+// left in the rbac and audit suites. Each test still creates its own records;
+// only the hashing is cheaper. Production never sees this: pb_migrations set
+// no cost, and only _test.go files may import this package
+// (password_cost_guard_test.go, guard_test.go).
+//
 // A fixture that builds the same collections for every test can go one step
 // further with FromTemplate (template.go): its schema is built once per test
 // binary on a clone of the base, and each test gets a clone of that. Only the
@@ -45,6 +54,7 @@ import (
 	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tests"
+	"golang.org/x/crypto/bcrypt"
 )
 
 var (
@@ -127,6 +137,10 @@ func build() (dir string, err error) {
 		_ = app.ClearBootstrap()
 		return "", fmt.Errorf("testapp: migrate base: %w", err)
 	}
+	if err := lowerPasswordCost(app); err != nil {
+		_ = app.ClearBootstrap()
+		return "", fmt.Errorf("testapp: base: %w", err)
+	}
 
 	// tests.NewTestAppWithConfig copies the dir's files, so everything must be
 	// in data.db and auxiliary.db themselves, not in a -wal beside them: a
@@ -141,6 +155,27 @@ func build() (dir string, err error) {
 		return "", fmt.Errorf("testapp: close base: %w", err)
 	}
 	return dir, nil
+}
+
+// lowerPasswordCost gives every auth collection's password field
+// bcrypt.MinCost. It runs on the base, before any record exists, so every hash
+// a clone or template makes is made at that cost.
+func lowerPasswordCost(app core.App) error {
+	auths, err := app.FindAllCollections(core.CollectionTypeAuth)
+	if err != nil {
+		return fmt.Errorf("list auth collections: %w", err)
+	}
+	for _, col := range auths {
+		pw, ok := col.Fields.GetByName(core.FieldNamePassword).(*core.PasswordField)
+		if !ok {
+			return fmt.Errorf("%s has no password field", col.Name)
+		}
+		pw.Cost = bcrypt.MinCost
+		if err := app.Save(col); err != nil {
+			return fmt.Errorf("lower %s password cost: %w", col.Name, err)
+		}
+	}
+	return nil
 }
 
 func appliedMigrations(app core.App) ([]string, error) {

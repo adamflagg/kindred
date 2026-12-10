@@ -386,3 +386,24 @@ func TestATemplateBuiltWithExtraMigrationsIsRefused(t *testing.T) {
 		t.Fatalf("a template built with an extra migration was accepted; reported %q", rec.text())
 	}
 }
+
+// buildReshapedUsers reshapes "users" the way the rbac and audit fixtures do:
+// fields added, rules and auth options changed, then saved.
+func buildReshapedUsers(t *testing.T, app core.App) {
+	t.Helper()
+	users, err := app.FindCollectionByNameOrId("users")
+	if err != nil {
+		t.Fatalf("find users: %v", err)
+	}
+	users.Fields.Add(&core.BoolField{Name: "is_admin"})
+	users.PasswordAuth.Enabled = false
+	users.OAuth2.Enabled = true
+	mustSave(t, app, users)
+}
+
+// A template that reshapes an auth collection keeps the base's bcrypt cost, so
+// its clones' seed users hash at bcrypt.MinCost too.
+func TestATemplateKeepsTheMinimumPasswordCost(t *testing.T) {
+	t.Parallel()
+	requireMinCostHashing(t, fromTemplate(t, "reshaped-users", buildReshapedUsers))
+}

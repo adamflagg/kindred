@@ -369,7 +369,7 @@ func TestAPanicWhileRecordingTheRunStillFreesTheSlot(t *testing.T) {
 func TestTheSyncRunsRowIsWrittenBeforeTheAPIIsTold(t *testing.T) {
 	t.Parallel()
 	app := newSyncRunsApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	rowsWhenTold := make(chan int, 1)
 	o.runCompletedNotifier = func(string) error {
 		recs, err := app.FindAllRecords(syncRunsCollection)

@@ -1755,7 +1755,7 @@ func newDryRunTestApp(t *testing.T) *pbtests.TestApp {
 func TestRunSyncWithOptionsCurrentYearRecordsManualTrigger(t *testing.T) {
 	t.Parallel()
 	app := newDryRunTestApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 
 	probe := &dryRunAwareService{name: "probe"}
 	o.RegisterService("probe", probe)
@@ -1779,7 +1779,7 @@ func TestRunSyncWithOptionsCurrentYearRecordsManualTrigger(t *testing.T) {
 func TestRunSyncWithOptionsHonorsDryRun(t *testing.T) {
 	t.Parallel()
 	app := newDryRunTestApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 
 	dry := &dryRunAwareService{name: "family_camp_derived"}
 	o.RegisterService("family_camp_derived", dry)
@@ -1831,7 +1831,7 @@ func TestRunSyncWithOptionsHonorsDryRun(t *testing.T) {
 func TestRunSyncWithOptionsRejectsUnsupportedDryRun(t *testing.T) {
 	t.Parallel()
 	app := newDryRunTestApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 
 	svc := &notDryRunnableService{name: "session_groups"}
 	o.RegisterService("session_groups", svc)
@@ -1865,7 +1865,7 @@ func TestProcessQueuedSyncsUnifiedHonorsDryRun(t *testing.T) {
 	t.Setenv("CAMPMINDER_SEASON_ID", "2025")
 
 	app := newDryRunTestApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 
 	dry := &dryRunAwareService{name: "family_camp_derived"}
 	o.RegisterService("family_camp_derived", dry)
@@ -2104,7 +2104,7 @@ func TestRunSyncWithOptionsDryRunSkipsTheWeeklyBootstrap(t *testing.T) {
 	}
 	t.Cleanup(app.Cleanup)
 
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	o.SetJobSpacing(0)
 
 	// person_tag_defs is the first job of the weekly bootstrap and is not part of the
@@ -4587,7 +4587,7 @@ func TestHistoricalReplayRunsYearScopedFamilyCampVariants(t *testing.T) {
 	t.Setenv("CAMPMINDER_PRIMARY_KEY", "test-key")
 
 	app := newDryRunTestApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	o.SetJobSpacing(0)
 
 	bootClient, err := campminder.NewClient(&campminder.Config{APIKey: "boot-key", ClientID: "c", SeasonID: 2025})
@@ -4659,7 +4659,7 @@ func TestHistoricalReplayRunsYearScopedFamilyCampVariants(t *testing.T) {
 func TestHistoricalReplayTransactionsAreSingleSeason(t *testing.T) {
 	t.Setenv("CAMPMINDER_PRIMARY_KEY", "test-key")
 	app := newDryRunTestApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	o.SetJobSpacing(0)
 	bootClient, err := campminder.NewClient(&campminder.Config{APIKey: "boot-key", ClientID: "c", SeasonID: 2026})
 	if err != nil {

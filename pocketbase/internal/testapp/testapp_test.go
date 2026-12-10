@@ -5,6 +5,7 @@ import (
 
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tests"
+	"golang.org/x/crypto/bcrypt"
 
 	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
@@ -116,5 +117,61 @@ func TestNewTestAppWithConfigRefusesADataDir(t *testing.T) {
 	if err == nil {
 		app.Cleanup()
 		t.Fatal("a caller-supplied DataDir was accepted")
+	}
+}
+
+// Seed users are hashed at bcrypt's minimum cost. At PocketBase's default cost
+// (10) each SetPassword spends tens of milliseconds, and far more under -race,
+// which made seed-user hashing the largest cost left in the rbac and audit
+// suites. Every auth collection in the base carries the lower cost, so every
+// clone and every template built on one hashes at it from the first record.
+// Production is untouched: pb_migrations never set a cost
+// (password_cost_guard_test.go), and this package is test-only.
+func TestCloneAuthCollectionsHashAtBcryptMinCost(t *testing.T) {
+	t.Parallel()
+	app := newApp(t)
+	requireMinCostHashing(t, app)
+}
+
+// requireMinCostHashing checks that every auth collection's password field has
+// Cost bcrypt.MinCost and that a record saved in it is hashed at that cost.
+func requireMinCostHashing(t *testing.T, app core.App) {
+	t.Helper()
+	auths, err := app.FindAllCollections(core.CollectionTypeAuth)
+	if err != nil {
+		t.Fatalf("list auth collections: %v", err)
+	}
+	if len(auths) == 0 {
+		t.Fatal("no auth collections in the clone")
+	}
+	for _, col := range auths {
+		pw, ok := col.Fields.GetByName(core.FieldNamePassword).(*core.PasswordField)
+		if !ok {
+			t.Errorf("%s: no password field", col.Name)
+			continue
+		}
+		if pw.Cost != bcrypt.MinCost {
+			t.Errorf("%s: password Cost = %d, want bcrypt.MinCost (%d)", col.Name, pw.Cost, bcrypt.MinCost)
+		}
+		rec := core.NewRecord(col)
+		rec.SetEmail("cost-check@example.com")
+		rec.SetPassword("correct-horse-battery-staple")
+		if err := app.Save(rec); err != nil {
+			t.Errorf("%s: save: %v", col.Name, err)
+			continue
+		}
+		fresh, err := app.FindRecordById(col, rec.Id)
+		if err != nil {
+			t.Errorf("%s: reload: %v", col.Name, err)
+			continue
+		}
+		cost, err := bcrypt.Cost([]byte(fresh.GetString(core.FieldNamePassword + ":hash")))
+		if err != nil {
+			t.Errorf("%s: read hash cost: %v", col.Name, err)
+			continue
+		}
+		if cost != bcrypt.MinCost {
+			t.Errorf("%s: stored hash cost = %d, want %d", col.Name, cost, bcrypt.MinCost)
+		}
 	}
 }
