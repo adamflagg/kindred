@@ -217,14 +217,20 @@ function Hero({
   ]
   // Decision 14: two rows, each only when non-zero, never added into Enrolled. Last year's can't be rebuilt.
   if (applied > 0)
-    statusRows.push({ label: 'Applied', now: applied, prior: null, kind: 'neutral', href: null })
+    statusRows.push({
+      label: 'Applied',
+      now: applied,
+      prior: null,
+      kind: 'neutral',
+      href: '/analytics/registration/overview',
+    })
   if (incomplete > 0)
     statusRows.push({
       label: 'Incomplete',
       now: incomplete,
       prior: null,
       kind: 'neutral',
-      href: null,
+      href: '/analytics/registration/overview',
     })
 
   const changes = basis === 'none' ? vs : `changes ${vs}`

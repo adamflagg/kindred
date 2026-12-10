@@ -751,7 +751,7 @@ async def get_today_recent(
     user: AuthUser = Depends(get_current_user),
 ) -> RecentSignupsResponse:
     """Today's Recent sign-ups: the last 7 days by Enrolled on, one line per camper per day, newest first, at
-    most 6 lines, and the window's enrollment count (decisions 37, 40)."""
+    most 6 lines, the window's enrollment count (decisions 37, 40) and the campers who joined a waitlist in it (OQ-122)."""
     check_duration_session_exclusive(duration, session_cm_id)
     camp_today = get_camp_today()
     cache_params = {

@@ -169,6 +169,7 @@ const RECENT: ApiRecentSignups = {
   since: '2027-02-03',
   today: '2027-02-09',
   enrollments: 9,
+  waitlist_joins: 3,
   lines: [
     {
       person_id: 1000002,
@@ -315,6 +316,16 @@ describe('Today › other statuses', () => {
     renderPage()
     expect(within(hero()).queryByTestId('status-Applied')).toBeNull()
     expect(within(hero()).queryByTestId('status-Incomplete')).toBeNull()
+  })
+
+  it('Applied and Incomplete link to Overview like Waitlisted and Cancelled (OQ-122)', () => {
+    withHero({ applied: 3, incomplete: 2 })
+    renderPage()
+    for (const label of ['Applied', 'Incomplete']) {
+      expect(
+        within(within(hero()).getByTestId(`status-${label}`)).getByRole('link')
+      ).toHaveAttribute('href', '/analytics/registration/overview')
+    }
   })
 
   it('shows Applied as its own row, never added into Enrolled', () => {
@@ -523,6 +534,22 @@ describe('Today › Recent sign-ups', () => {
         enrolledSince: '2027-02-03',
       })
     )
+  })
+
+  it('says how many campers joined waitlists, left of "View all" (OQ-122)', () => {
+    renderPage()
+    const line = within(recent()).getByText('+3 joined waitlists')
+    const viewAll = within(recent()).getByRole('button', { name: /View all 9 enrollments/ })
+    expect(line.parentElement).toBe(viewAll.parentElement)
+    expect(line.compareDocumentPosition(viewAll) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('hides the waitlist line when nobody joined one', () => {
+    vi.mocked(useTodayRecent).mockReturnValue(
+      q({ ...RECENT, waitlist_joins: 0 }) as unknown as ReturnType<typeof useTodayRecent>
+    )
+    renderPage()
+    expect(within(recent()).queryByText(/joined waitlist/)).toBeNull()
   })
 
   it('folds away when nobody enrolled in the last 7 days', () => {

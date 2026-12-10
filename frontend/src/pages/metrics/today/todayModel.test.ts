@@ -403,3 +403,20 @@ describe('todayNotes (PR 8b)', () => {
     )
   })
 })
+
+describe('Today notes: Recent sign-ups', () => {
+  it('says waitlist joins are counted on the last line, not listed (OQ-122)', () => {
+    const notes = todayNotes({
+      basis: 'same_point',
+      dayOffset: 90,
+      priorYear: 2026,
+      throughNextDay: false,
+      dash: false,
+      fill: 'plan',
+      recent: true,
+    })
+    expect(notes.find((n) => n.key === 'recent')?.text).toContain(
+      'Waitlist joins are counted on the last line, not listed.'
+    )
+  })
+})

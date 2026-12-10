@@ -289,7 +289,7 @@ export function todayNotes(i: NoteInputs): TodayNote[] {
     ['fill', fill, true],
     [
       'recent',
-      'Recent sign-ups: enrollments whose Enrolled on day (the camp-time day the camper became enrolled) falls in the last 7 days, newest first. One line per camper per day: a camper who joined several sessions that day shows the first and "+N more". The six newest lines are listed; View all opens every one.',
+      'Recent sign-ups: enrollments whose Enrolled on day (the camp-time day the camper became enrolled) falls in the last 7 days, newest first. One line per camper per day: a camper who joined several sessions that day shows the first and "+N more". The six newest lines are listed; View all opens every one. Waitlist joins are counted on the last line, not listed.',
       i.recent,
     ],
     ['nextDay', PRIORITY_DAY_NOTE, i.throughNextDay],

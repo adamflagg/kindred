@@ -32,6 +32,7 @@ from api.services.today_service import (
     TodayService,
     build_pace_prior,
     build_recent_lines,
+    count_waitlist_joins,
     build_session_fill_rows,
     count_prior_by_session,
     fold_embedded_sessions,
@@ -775,6 +776,67 @@ class TestRecentSignupsScope:
         assert result.enrollments == 1
         assert result.since == "2027-02-03"
         assert result.today == "2027-02-09"
+
+
+def _waitlisted(pid: int, sid: int, joined_at: str) -> Any:
+    a = _enrolled(pid, sid, joined_at)
+    a.status = "waitlisted"
+    a.status_id = 4
+    return a
+
+
+class TestCountWaitlistJoins:
+    """Recent sign-ups' last line: campers whose waitlisted record is dated in the same 7-day window."""
+
+    def test_counts_distinct_campers_not_records(self) -> None:
+        attendees = [
+            _waitlisted(1000001, 1000200, "2027-02-09T18:00:00Z"),
+            _waitlisted(1000001, 1000401, "2027-02-08T18:00:00Z"),  # same camper, second session
+            _waitlisted(1000003, 1000200, "2027-02-07T18:00:00Z"),
+        ]
+        assert count_waitlist_joins(attendees, _current_2027(), TODAY) == 2
+
+    def test_window_edges_match_the_enrollment_lines(self) -> None:
+        attendees = [
+            _waitlisted(1000001, 1000200, "2027-02-03T20:00:00Z"),  # Feb 3: in (today - 6)
+            _waitlisted(1000003, 1000200, "2027-02-02T20:00:00Z"),  # Feb 2: out
+            _waitlisted(1000004, 1000200, "2027-02-10T20:00:00Z"),  # after today: out
+        ]
+        assert count_waitlist_joins(attendees, _current_2027(), TODAY) == 1
+
+    def test_the_day_is_camp_time(self) -> None:
+        """03:30 UTC on Feb 3 is still Feb 2 in camp time (Pacific): outside the window."""
+        assert (
+            count_waitlist_joins([_waitlisted(1000001, 1000200, "2027-02-03T03:30:00Z")], _current_2027(), TODAY) == 0
+        )
+
+    def test_out_of_scope_sessions_and_undated_records_do_not_count(self) -> None:
+        attendees = [
+            _waitlisted(1000001, 1000401, "2027-02-09T18:00:00Z"),
+            _waitlisted(1000003, 1000200, ""),
+        ]
+        assert count_waitlist_joins(attendees, _current_2027(), TODAY, in_scope={1000200}) == 0
+
+    def test_only_waitlisted_records_count(self) -> None:
+        assert count_waitlist_joins([_enrolled(1000001, 1000200, "2027-02-09T18:00:00Z")], _current_2027(), TODAY) == 0
+
+    @pytest.mark.asyncio
+    async def test_the_service_reports_it_within_scope(self) -> None:
+        repo = MagicMock()
+        current = _current_2027()
+        repo.fetch_sessions = AsyncMock(return_value=dict(current))
+
+        async def fetch(year: int, status_filter: Any = None, **_kw: Any) -> list[Any]:
+            if status_filter == "waitlisted":
+                return [
+                    _waitlisted(1000001, 1000200, "2027-02-09T18:00:00Z"),
+                    _waitlisted(1000003, 1000401, "2027-02-09T19:00:00Z"),
+                ]
+            return []
+
+        repo.fetch_attendees_with_persons = AsyncMock(side_effect=fetch)
+        result = await TodayService(repo).recent_signups(2027, ["main", "embedded", "ag"], today=TODAY)
+        assert result.waitlist_joins == 1
 
 
 # ---------------------------------------------------------------------------

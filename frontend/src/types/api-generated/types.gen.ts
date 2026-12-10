@@ -14860,6 +14860,12 @@ export type RecentSignupsResponse = {
    * Enrollments in scope whose Enrolled on day is in the window
    */
   enrollments: number
+  /**
+   * Waitlist Joins
+   *
+   * Campers in scope whose waitlisted record is dated (camp-time day) in the same window
+   */
+  waitlist_joins: number
 }
 
 /**
