@@ -151,11 +151,13 @@ func processThreeCampers(t *testing.T, s *PersonsSync, year int) {
 
 // TestPersonsSweepRetiresEveryOrphan: every person CampMinder no longer returns is retired, not
 // deleted -- a staff-linked one (as #3303 did) and one with no staff record alike. Both rows stay,
-// the staff row keeps its person, and the people this run processed are untouched.
+// the staff row keeps its person, and the people this run processed are untouched. A live season
+// (liveYear, derived from the clock): a closed one keeps the staff-linked orphan
+// (closed_season_retire_orphans_test.go).
 func TestPersonsSweepRetiresEveryOrphan(t *testing.T) {
 	t.Parallel()
 	app := newRetireTestApp(t)
-	const year = 2026
+	year := liveYear
 
 	staffLinked := saveRecord(t, app, "persons", map[string]any{"cm_id": 9300101, "first_name": "Ava", "year": year})
 	staffID := saveRecord(t, app, "staff", map[string]any{"person": staffLinked, "year": year, "status": "dismissed"})

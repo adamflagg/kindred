@@ -21,7 +21,8 @@ import (
 //     bunk_assignments.person, persons.household, family_camp_registrations.household...);
 //   - a number field holding the row's CampMinder id, named <kind>_id, <kind>_cm_id or
 //     *_<kind>_cm_id (attendees.person_id, financial_transactions.person_cm_id,
-//     aid_household_links.household_cm_id, persons.household_id...). In a collection with a year
+//     aid_household_links.household_cm_id, persons.household_id...), plus the few listed in
+//     personCMIDFields under other names, a JSON array of ids among them. In a collection with a year
 //     field only a row of the same season counts, since a person or household holds one row per
 //     season; in one without, any row counts.
 //
@@ -40,6 +41,22 @@ func findHouseholdReference(app core.App, household *core.Record) (string, error
 // holdsCMIDOf reports whether a number field named name holds the CampMinder id of a kind row.
 func holdsCMIDOf(kind, name string) bool {
 	return name == kind+"_id" || name == kind+"_cm_id" || strings.HasSuffix(name, "_"+kind+"_cm_id")
+}
+
+// personCMIDFields are the fields ("collection.field") that hold a person's CampMinder id under a
+// name holdsCMIDOf does not reach: a bunk request's two people, and the members an aid
+// application lists (a JSON array of ids). The request-pipeline debug traces' requester_cm_id is
+// left out on purpose, as the sessions check leaves its debug_* traces out: a trace is not
+// anything staff did.
+var personCMIDFields = map[string]bool{
+	"bunk_requests.requester_id":            true,
+	"bunk_requests.requestee_id":            true,
+	"aid_applications.member_person_cm_ids": true,
+}
+
+// holdsCMIDFor reports whether field f of collection c holds the CampMinder id of a kind row.
+func holdsCMIDFor(kind, c, f string) bool {
+	return holdsCMIDOf(kind, f) || (kind == "person" && personCMIDFields[c+"."+f])
 }
 
 func findCMRecordReference(app core.App, rec *core.Record, kind string) (string, error) {
@@ -69,7 +86,7 @@ func findCMRecordReference(app core.App, rec *core.Record, kind string) (string,
 						field.Name + "]]) AS j WHERE j.value = {:id} LIMIT 1"
 				}
 			case *core.NumberField:
-				if cmID <= 0 || !holdsCMIDOf(kind, field.Name) {
+				if cmID <= 0 || !holdsCMIDFor(kind, c.Name, field.Name) {
 					continue
 				}
 				params["cm"] = cmID
@@ -77,6 +94,19 @@ func findCMRecordReference(app core.App, rec *core.Record, kind string) (string,
 				if yearScoped {
 					params["year"] = year
 					query += " AND [[year]] = {:year}"
+				}
+				query += " LIMIT 1"
+			case *core.JSONField:
+				// A JSON array of CampMinder ids (aid_applications.member_person_cm_ids).
+				if cmID <= 0 || !holdsCMIDFor(kind, c.Name, field.Name) {
+					continue
+				}
+				params["cm"] = cmID
+				query = "SELECT 1 AS one FROM {{" + c.Name + "}}, json_each({{" + c.Name + "}}.[[" +
+					field.Name + "]]) AS j WHERE j.value = {:cm}"
+				if yearScoped {
+					params["year"] = year
+					query += " AND {{" + c.Name + "}}.[[year]] = {:year}"
 				}
 				query += " LIMIT 1"
 			default:

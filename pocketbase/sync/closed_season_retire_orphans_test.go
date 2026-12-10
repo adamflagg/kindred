@@ -28,12 +28,19 @@ import (
 // is neither refreshed nor un-retired: it is left to the sweep above, which retires it when
 // nothing points at it.
 
-// closedYear is closed for every primary since the Oct 2021 rollover; liveYear is N or N-1 for the
-// real clock (primary 2027 after Oct 15 2026), so neither test needs to pin the clock.
-const (
-	closedYear = 2019
-	liveYear   = 2026
-)
+// closedYear is closed for every primary since the Oct 2021 rollover. liveYear is N-1 on the real
+// clock, derived rather than fixed: since the persons, households and sessions sweeps take the
+// closed-season rule by the calendar, a fixed live year would turn closed at the next Oct 15
+// rollover and its tests would fail with no code change. Neither needs the clock pinned.
+const closedYear = 2019
+
+var liveYear = func() int {
+	primary, err := PrimarySeason(nowFn())
+	if err != nil {
+		panic("liveYear: " + err.Error())
+	}
+	return primary - 1
+}()
 
 // newClosedRetireTestApp is newRetireTestApp plus the references the closed-season guard reads:
 // persons' household pointers (three relations and the legacy household_id), attendees.person and
@@ -88,6 +95,23 @@ func buildClosedRetireTestAppSchema(t *testing.T, app core.App) {
 	links.Fields.Add(&core.NumberField{Name: "year"})
 	if err := app.Save(links); err != nil {
 		t.Fatalf("save aid_household_links: %v", err)
+	}
+
+	// Person CampMinder ids under names the <kind>_id pattern does not reach (personCMIDFields).
+	bunkRequests, findErr := app.FindCollectionByNameOrId("bunk_requests")
+	if findErr != nil {
+		t.Fatal(findErr)
+	}
+	bunkRequests.Fields.Add(&core.NumberField{Name: "requester_id"})
+	bunkRequests.Fields.Add(&core.NumberField{Name: "requestee_id"})
+	if err := app.Save(bunkRequests); err != nil {
+		t.Fatalf("save bunk_requests: %v", err)
+	}
+	aidApplications := core.NewBaseCollection("aid_applications")
+	aidApplications.Fields.Add(&core.JSONField{Name: "member_person_cm_ids"})
+	aidApplications.Fields.Add(&core.NumberField{Name: "year"})
+	if err := app.Save(aidApplications); err != nil {
+		t.Fatalf("save aid_applications: %v", err)
 	}
 
 	ledger := core.NewBaseCollection("financial_transactions")
@@ -224,6 +248,22 @@ func TestClosedSeasonSweepKeepsAReferencedOrphanAndSaysWhy(t *testing.T) {
 		}, "financial_transactions.person_cm_id"},
 		{"person", func(t *testing.T, app core.App, _ string) {
 			saveRecord(t, app, "financial_transactions", map[string]any{"person_cm_id": orphan, "year": closedYear + 1})
+		}, ""},
+		{"person", func(t *testing.T, app core.App, _ string) {
+			saveRecord(t, app, "bunk_requests", map[string]any{"requester_id": orphan, "year": closedYear})
+		}, "bunk_requests.requester_id"},
+		{"person", func(t *testing.T, app core.App, _ string) {
+			saveRecord(t, app, "bunk_requests", map[string]any{"requestee_id": orphan, "year": closedYear})
+		}, "bunk_requests.requestee_id"},
+		{"person", func(t *testing.T, app core.App, _ string) {
+			saveRecord(t, app, "aid_applications", map[string]any{
+				"member_person_cm_ids": []int{9300001, orphan}, "year": closedYear,
+			})
+		}, "aid_applications.member_person_cm_ids"},
+		{"person", func(t *testing.T, app core.App, _ string) {
+			saveRecord(t, app, "aid_applications", map[string]any{
+				"member_person_cm_ids": []int{orphan}, "year": closedYear + 1,
+			})
 		}, ""},
 		{"household", func(t *testing.T, app core.App, id string) {
 			saveRecord(t, app, "persons", map[string]any{"cm_id": 9300001, "household": id, "year": closedYear})
