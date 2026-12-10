@@ -7,10 +7,9 @@ on:
   # Allow manual triggering
   workflow_dispatch:
   push:
+    # Main only: every PR SHA is already linted by the pull_request trigger.
     branches:
-      - '**'
-    tags-ignore:
-      - '**'  # Skip on tag pushes (already tested on branch)
+      - main
     paths:
       - 'docs/**'
       - '*.md'
