@@ -19,6 +19,7 @@ import type {
   ApiAidDuplicateIn,
   ApiAidGrid,
   ApiAidCostOverrideIn,
+  ApiAidMatchIn,
   ApiAidHeadcountIn,
   ApiAidHoldReleaseIn,
   ApiAidHouseholdPage,
@@ -433,6 +434,21 @@ export function setAidCostOverride(
     `${BASE}/requests/${requestId}/cost-override`,
     body,
     "Couldn't change the cost"
+  )
+}
+
+/** Record the camp's match on a request's Round 1 (a fund, an amount and a note), or remove it with a 0 amount. */
+export function recordAidMatch(
+  fetchWithAuth: FetchWithAuth,
+  requestId: string,
+  body: ApiAidMatchIn
+): Promise<ApiAidWriteOut> {
+  return send<ApiAidWriteOut>(
+    fetchWithAuth,
+    'POST',
+    `${BASE}/requests/${requestId}/match`,
+    body,
+    "Couldn't save the match"
   )
 }
 

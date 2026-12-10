@@ -128,9 +128,17 @@ def _round(
     # is the outside funder's money (owner A1). The split is the budget's own (budget.counted_part).
     below = view is not None and not view.counts_toward_budget
     outside = below and view is not None and not view.extra_outside
-    counts = posted and not outside
-    locked_in, locked_out = _split(view, view.locked if posted and view is not None else None)
+    # N10: a converted Round 1 is not posted, but its match lock is CampMinder-posted money and always counts: it is the
+    # round's `locked` (so Awarded and Development keep it, wholly the camp's), and the regular part still open is what
+    # is decided.
+    kept = view.match_posted if view is not None and not posted and not outside else ZERO
+    counts = (posted or kept > 0) and not outside
+    locked_in, locked_out = (
+        (kept, ZERO) if kept > 0 else _split(view, view.locked if posted and view is not None else None)
+    )
     decided_in, decided_out = _split(view, view.decided if waiting and view is not None else None)
+    if kept > 0:
+        decided_in = max((decided_in or ZERO) - kept, ZERO)
     ask: Decimal | None
     if view is not None:
         ask = view.ask
@@ -158,6 +166,11 @@ def _round(
         outside_posted=locked_out if posted and below else None,
         outside_decided=decided_out if waiting and below else None,
         outside_funder=view.decision_type if view is not None and below else None,
+        # N5: Round 1's match is inside its Posted lock (the lock's plus a late match ticked Posted), wholly in the
+        # camp's part. A converted Round 1's match lock counts as its `locked` (`kept`); a round outside the budget carries
+        # none, so the match is never more than `posted`.
+        match=min(view.match, locked_in or ZERO) if counts and view is not None and n == 1 else ZERO,
+        match_fund=view.match_fund if counts and view is not None and n == 1 and view.match > 0 else "",
     )
 
 

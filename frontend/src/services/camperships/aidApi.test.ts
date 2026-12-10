@@ -5,6 +5,7 @@ import {
   fitAidScenario,
   hasStatus,
   keyAidAsk,
+  recordAidMatch,
   saveAidRulesSections,
   saveAidScenarioDraft,
   writeMessage,
@@ -104,5 +105,26 @@ describe('saveAidRulesSections (spec §15.6)', () => {
     await expect(saveAidRulesSections(fetchWithAuth, 2027, BODY)).rejects.toThrow(
       'The cost section changed'
     )
+  })
+})
+
+describe('recordAidMatch', () => {
+  it("posts the match to the request's own match route", async () => {
+    const fetchWithAuth = vi.fn(() =>
+      Promise.resolve(new Response(JSON.stringify({ year: 2027, written: 1 }), { status: 200 }))
+    )
+    await recordAidMatch(fetchWithAuth, 'reqemma00000001', {
+      fund_key: 'riverbend_match',
+      amount: 500,
+      note: 'Matches the donor gift',
+    })
+    const calls = fetchWithAuth.mock.calls as unknown as Array<[string, RequestInit]>
+    expect(calls[0]?.[0]).toBe('/api/financial-aid/requests/reqemma00000001/match')
+    expect(calls[0]?.[1].method).toBe('POST')
+    expect(JSON.parse(calls[0]?.[1].body as string)).toEqual({
+      fund_key: 'riverbend_match',
+      amount: 500,
+      note: 'Matches the donor gift',
+    })
   })
 })

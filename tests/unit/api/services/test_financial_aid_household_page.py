@@ -10,7 +10,7 @@ from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Literal
 
 import pytest
 
@@ -19,6 +19,7 @@ from api.schemas.financial_aid_decisions import (
     CancellationOut,
     ConfirmationOut,
     GridRowOut,
+    LateMatchOut,
     PostedIn,
     PostedRow,
     RoundOut,
@@ -1622,6 +1623,67 @@ def test_an_undecided_round_outside_the_band_leaves_it_whole() -> None:
     assert totals(rows, {}).decided_partial is False
 
 
+# --- an owed late match is decided money the band counts ----------------------------------------------------------
+
+
+def _late_row(late: LateMatchOut | None, *, decided: float = 800.0, **over: Any) -> GridRowOut:
+    """Round 1 posted at the regular $800, with a match recorded after its lock."""
+    rnd = _round(1, "posted", decided=decided, posted=800.0, late_match=late)
+    return _row(EMMA, JOHNSON, rounds=[rnd], total_decided=decided, total_posted=800.0, **over)
+
+
+_OWED = LateMatchOut(amount=500.0, status="needs_offer", fund_name="Riverbend Match")
+
+
+def test_an_owed_late_match_counts_in_the_decided_band() -> None:
+    """Round 1 posted 800 plus a $500 late match still needing its offer: the camp has committed $1,300."""
+    t = totals([_late_row(_OWED)], {})
+    assert t.decided == 1300.0
+    assert t.posted == 800.0
+
+
+def test_an_owed_late_match_waiting_on_campminder_counts_too() -> None:
+    pending = _OWED.model_copy(update={"cm_pending": True})
+    assert totals([_late_row(pending)], {}).decided == 1300.0
+
+
+def test_a_posted_late_match_is_not_counted_twice() -> None:
+    """Once ticked the match is inside the lock: the row's own decided is already 1,300."""
+    posted = LateMatchOut(amount=500.0, status="posted", posted_on=date(2031, 3, 12), fund_name="Riverbend Match")
+    row = _row(
+        EMMA,
+        JOHNSON,
+        rounds=[_round(1, "posted", decided=1300.0, posted=1300.0, late_match=posted)],
+        total_decided=1300.0,
+        total_posted=1300.0,
+    )
+    assert totals([row], {}).decided == 1300.0
+
+
+@pytest.mark.parametrize("status", ["withdrawn", "duplicate"])
+def test_an_owed_late_match_on_a_request_no_longer_live_is_not_counted(status: str) -> None:
+    rows = [_row(LIAM, GARCIA), _late_row(_OWED, request_status=status)]
+    assert totals(rows, {}).decided == 1500.0
+
+
+def test_an_owed_late_match_on_a_cancelled_request_is_not_counted() -> None:
+    cancelled = _late_row(_OWED, cancellation=CancellationOut(by="kindred", reason=None, on=date(2031, 3, 1), note=""))
+    assert totals([cancelled, _row(LIAM, GARCIA)], {}).decided == 1500.0
+
+
+def test_an_owed_late_match_comes_out_of_the_family_share_like_any_decided_aid() -> None:
+    t = totals([_late_row(_OWED)], {})
+    assert t.cost == 2000.0
+    assert t.family_share == 700.0  # 2000 - 800 - 500
+
+
+def test_a_round_that_carries_its_match_inside_is_counted_once() -> None:
+    """A converted Round 1 or a match-only request holds its match in `decided`; no late match is owed."""
+    inside = _round(1, "posted", decided=1550.0, posted=1550.0, match=350.0, match_posted=350.0)
+    row = _row(EMMA, JOHNSON, rounds=[inside], total_decided=1550.0, total_posted=1550.0)
+    assert totals([row], {}).decided == 1550.0
+
+
 def test_a_mixed_household_adds_up_per_request_not_across_the_household() -> None:
     """Emma's 2,000 grant owes 500 of it, Liam's 300 applies whole: applied 800, beyond 1,500, and cost − aid − applied
     is the share (200) request by request. A household-level floor would read 0 (4,000 − 3,000 − 2,300)."""
@@ -1668,6 +1730,45 @@ async def test_the_page_carries_the_seasons_reason_codes() -> None:
         "missing_catalog",
         "typed_household_total",
     ]
+
+
+@pytest.mark.asyncio
+async def test_the_page_names_the_seasons_match_funds_from_data() -> None:
+    """The match form offers the funds that are match funds this season: camp side, not by request. Name from data."""
+    from bunking.financial_aid.payer import Fund, FundTerms
+
+    def terms(key: str, side: Literal["camp", "outside"]) -> FundTerms:
+        return FundTerms(
+            fund_key=key,
+            year=2017,
+            side=side,
+            by_request=False,
+            program_families=frozenset(),
+            incentive=False,
+            pays_last=False,
+            aid_form_question="",
+            changed_at="2026-12-07 00:00:00.000Z",
+        )
+
+    class _MatchLedger(_Ledger):
+        async def fetch_payer_index(self) -> PayerIndex:
+            funds = {
+                "riverbend_match": Fund("riverbend_match", "Riverbend Match", False, ""),
+                "community_fund_a": Fund("community_fund_a", "Community Fund A", False, ""),
+            }
+            return PayerIndex(
+                {},
+                funds,
+                {
+                    ("riverbend_match", 2017): terms("riverbend_match", "camp"),
+                    ("community_fund_a", 2017): terms("community_fund_a", "outside"),
+                },
+            )
+
+    page = await _page_service(_family(), ledger=_MatchLedger()).read(YEAR, JOHNSON)
+    assert [(f.key, f.name) for f in page.match_funds] == [("riverbend_match", "Riverbend Match")]
+    plain = await _page_service(_family()).read(YEAR, JOHNSON)
+    assert plain.match_funds == []
 
 
 @pytest.mark.asyncio

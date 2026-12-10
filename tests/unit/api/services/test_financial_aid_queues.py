@@ -13,6 +13,7 @@ from api.schemas.financial_aid_decisions import (
     CancellationOut,
     ConfirmationOut,
     GridRowOut,
+    LateMatchOut,
     QueueOut,
     RoundOut,
     RoundStatusOut,
@@ -232,3 +233,41 @@ def test_every_round_state_has_one_display_label() -> None:
     assert set(ROUND_STATUS_LABELS) == set(get_args(RoundStatusOut))
     assert ROUND_STATUS_LABELS["needs_offer"] == "Needs an offer"
     assert ROUND_STATUS_LABELS["pending_approval"] == "Pending approval"
+
+
+# --- the camp's match recorded after Round 1 posted (spec A v2, Task 7) ----------------------------------------------
+
+
+def _late(status: str = "needs_offer", **over: Any) -> LateMatchOut:
+    return LateMatchOut(**{"amount": 500.0, "status": status, "fund_name": "Riverbend Match", **over})
+
+
+def test_a_row_with_a_late_match_needs_an_offer() -> None:
+    """A posted Round 1 whose match is still owed its own offer is Needs an offer, though no round is."""
+    row = _row(_round(1, "posted", decided=800.0, posted=800.0, late_match=_late()))
+    assert "needs_offer" in row_queues(row)
+    assert "waiting_on_family" in row_queues(row)  # its posted Round 1 still waits on the family, as before
+
+
+def test_a_ticked_late_match_needs_no_offer() -> None:
+    row = _row(_round(1, "posted", decided=1300.0, posted=1300.0, late_match=_late("posted")))
+    assert "needs_offer" not in row_queues(row)
+
+
+def test_a_late_match_campminder_already_covers_is_not_needs_an_offer() -> None:
+    """As every round pending in CampMinder is left out (C1): posting it again risks posting the family twice."""
+    covered = _round(1, "posted", decided=800.0, posted=800.0, late_match=_late(cm_pending=True))
+    assert "needs_offer" not in row_queues(_row(covered))
+
+
+def test_a_late_match_in_not_reconciled_is_not_needs_an_offer() -> None:
+    from api.schemas.financial_aid_decisions import UntickedMoneyOut
+
+    stopped = UntickedMoneyOut(round=1, code="family_level", message="m", mark_posted=False, label="Money to place")
+    row = _row(_round(1, "posted", decided=800.0, posted=800.0, late_match=_late()), unticked=[stopped])
+    assert "needs_offer" not in row_queues(row)
+
+
+def test_a_clawed_back_round_1_owes_no_late_match_offer() -> None:
+    row = _row(_round(1, "posted", decided=800.0, posted=800.0, clawed_back=True, late_match=_late()))
+    assert "needs_offer" not in row_queues(row)

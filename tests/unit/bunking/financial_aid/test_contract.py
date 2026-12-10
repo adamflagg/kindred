@@ -60,6 +60,10 @@ def test_request_inputs_are_per_request() -> None:
         "r3_locked",
         "locked_top_up",
         "locked_discretionary",
+        # The camp's match: Round 1's own, and one recorded after Round 1 posted (with when).
+        "match_amount",
+        "late_match",
+        "late_match_recorded_at",
     } == set(RequestInputs.model_fields)
 
 
@@ -85,6 +89,7 @@ def test_the_result_field_set_is_pinned() -> None:
         "r1_potential",
         "r1",
         "r1_bound",
+        "r1_match",  # the camp's match paid in Round 1 beside the regular r1
         "r2_cap",
         "r2",
         "r2_bound",

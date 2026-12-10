@@ -88,6 +88,7 @@ class LineMeaning:
     counts_as_aid: bool
     counts_toward_budget: bool
     pays_last: bool
+    camp_fund: bool  # camp side and not by request: see `is_camp_fund`
     offsets_award: bool  # an outside grant whose fund doesn't pay last
     incentive: bool
     by_request: bool
@@ -107,6 +108,7 @@ def line_meaning(payer: str, side: Side, fund: Fund | None, terms: FundTerms | N
         counts_as_aid=_counts_as_aid(side),
         counts_toward_budget=_counts_toward_budget(side),
         pays_last=_pays_last(terms),
+        camp_fund=is_camp_fund(side, terms),
         offsets_award=_offsets_award(side, terms),
         incentive=_incentive(terms),
         by_request=_by_request(terms),
@@ -131,6 +133,12 @@ def _pays_last(terms: FundTerms | None) -> bool:
 
 def _offsets_award(side: Side, terms: FundTerms | None) -> bool:
     return side == "outside" and not _pays_last(terms)
+
+
+def is_camp_fund(side: Side, terms: FundTerms | None) -> bool:
+    """The one test of a camp fund: camp-side money that is not by request (a match fund). It is the camp's own money
+    everywhere, never outside money. Every reader asks this, or the `camp_fund` field it fills; none re-implements it."""
+    return side == "camp" and not _by_request(terms)
 
 
 def _incentive(terms: FundTerms | None) -> bool:
@@ -181,6 +189,15 @@ class PayerIndex:
 
     def funds(self) -> Mapping[str, Fund]:
         return self._funds
+
+    def match_funds(self, year: int) -> tuple[Fund, ...]:
+        """The live funds that are match funds in ``year``: camp side and not by request (``is_camp_fund``), by key."""
+        out: list[Fund] = []
+        for key in sorted(self._funds):
+            fund, terms = self._funds[key], self.fund_terms(key, year)
+            if not fund.archived and terms is not None and is_camp_fund(terms.side, terms):
+                out.append(fund)
+        return tuple(out)
 
     def fund_terms(self, fund_key: str, year: int) -> FundTerms | None:
         """``terms_for`` over the rows, with each fund's years sorted once instead of scanned per call."""

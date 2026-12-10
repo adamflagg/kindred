@@ -133,6 +133,8 @@ EXPECTED_LIMITS: dict[str, dict[str, Any]] = {
     "RequestInputs.r3_locked": MONEY,
     "RequestInputs.locked_top_up": MONEY,
     "RequestInputs.locked_discretionary": MONEY,
+    "RequestInputs.match_amount": MONEY,
+    "RequestInputs.late_match": MONEY,
 }  # fmt: skip
 
 # Pattern limits need hand-picked samples: what the pattern accepts, and what it must refuse.

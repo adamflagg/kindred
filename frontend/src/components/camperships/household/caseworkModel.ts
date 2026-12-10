@@ -113,6 +113,20 @@ export function headcountOf(
     : null
 }
 
+/**
+ * The match is locked: Round 1 is posted with a match inside its amount (in its lock, or a late match ticked Posted),
+ * or it is converted (N10) and its match lock stands (`match_posted`), which the server refuses to change.
+ */
+function matchLocked(row: ApiAidGridRow): boolean {
+  const round1 = row.rounds.find((r) => r.round === 1)
+  return (round1?.status === 'posted' && (round1.match ?? 0) > 0) || (round1?.match_posted ?? 0) > 0
+}
+
+/** The fund key of the match staff recorded on Round 1, or null: the handle that lets a match be removed after its fund stops being a match fund. */
+export function recordedMatchFundKey(row: ApiAidGridRow): string | null {
+  return row.rounds.find((r) => r.round === 1)?.match_fund_key ?? null
+}
+
 export interface CaseworkOffers {
   readonly shares: boolean
   readonly session: boolean
@@ -120,6 +134,8 @@ export interface CaseworkOffers {
   readonly headcount: boolean
   /** Set Cost…: a live request on a season whose rules are approved (the server's own gate). */
   readonly cost: boolean
+  /** Set Match…: a live request, not one made only for CampMinder's match, and not while the match is locked or ticked Posted (the server refuses both). */
+  readonly match: boolean
 }
 
 /**
@@ -155,5 +171,11 @@ export function caseworkOffers(
     duplicate: row.request_status === 'duplicate_pending',
     headcount: !closed && !cancelled && row.person_cm_id === 0 && row.program_key === 'family_camp',
     cost: row.request_status === 'active' && !cancelled && rulesApproved,
+    match:
+      row.request_status === 'active' &&
+      !cancelled &&
+      rulesApproved &&
+      row.match_only !== true &&
+      !matchLocked(row),
   }
 }

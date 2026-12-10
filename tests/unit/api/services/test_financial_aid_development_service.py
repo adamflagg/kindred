@@ -16,6 +16,7 @@ import pytest
 
 from api.schemas.financial_aid_reports import DatedColumn, DevelopmentSourceOut
 from api.services.financial_aid_cancellations import CANCEL_REASONS, CancelEvent
+from api.services.financial_aid_decisions_service import FinancialAidDecisionsService
 from api.services.financial_aid_development_repository import (
     GrantorRecord,
     OutsideCreditRecord,
@@ -31,10 +32,12 @@ from api.services.financial_aid_development_service import (
     grouping,
     other_funders,
 )
+from api.services.financial_aid_fund_terms import fund_terms_record
 from api.services.financial_aid_grants_register import RegisterRow
 from api.services.financial_aid_intake_types import SessionRow
 from api.services.financial_aid_reported_recipients_repository import StoredRecipient
 from bunking.financial_aid.decisions import DecisionEvent
+from bunking.financial_aid.payer import FundTerms
 from bunking.financial_aid.reports.development import NOT_REPORTED
 from bunking.financial_aid.reports.history import ReportedFigure
 from bunking.financial_aid.reports.recipients import ReportedRecipient
@@ -1172,7 +1175,7 @@ async def test_the_money_lines_follow_the_approved_mock_in_order_and_words() -> 
         ("total_awards", "Total Awards Granted (all money)"),
         ("camp_awards", "this camp's awards (awarded = Posted)"),
         ("outside_awards", "outside grants, every funder"),
-        ("incentive_awards", "of which incentive grants"),
+        ("incentive_awards", "of which incentive, any source"),
         # Owner ruling 2026-12-08: an unplaced line takes its funder's group, so what stays is the money no group can
         # claim: a funder with no group or several, a family outside its funder's group, a session in no pool.
         (
@@ -1797,3 +1800,124 @@ def test_the_other_funders_fold_ranks_a_funder_by_all_its_lines_then_by_name() -
 def test_seven_or_fewer_outside_funders_fold_nothing() -> None:
     lines = [_funder_line(f"F{i}", 100) for i in range(7)]
     assert other_funders(lines, {"F0": {1}}) is None
+
+
+# A camp match fund is data: a camp-side fund not by request, in the season's terms (fictional).
+MATCH_FUND = "riverbend_match"
+
+
+def _match_development(*, incentive: bool, extra_funds: Sequence[GrantorRecord] = ()) -> FakeDevelopmentStore:
+    terms = FundTerms(MATCH_FUND, 2017, "camp", False, frozenset(), incentive, False, "", "2026-12-07 00:00:00.000Z")
+    record = SimpleNamespace(id="aftmatch00000001", **fund_terms_record(terms))
+    return _development(
+        grantor_rows=[GrantorRecord(MATCH_FUND, "Riverbend Match", retired=False), *extra_funds], terms_rows=[record]
+    )
+
+
+def _match_season(fund: str = MATCH_FUND) -> Any:
+    """Emma's posted Round 1 of 800: regular 300 plus a 500 match from `fund`."""
+    store = report_season()
+    store.events = [e for e in store.events if e.request_id != "reqemma00000001"]
+    event = posted("ev0000000000001", "reqemma00000001", 1, "800", 2)
+    recorded = DecisionEvent(
+        id="ev0000000000000",
+        request_id="reqemma00000001",
+        round=1,
+        kind="match",
+        created=event.created - timedelta(days=1),
+        amount=Decimal(500),
+        snapshot={"fund": fund, "source": "staff"},
+    )
+    store.events += [recorded, replace(event, snapshot={**(event.snapshot or {}), "match": "500"})]
+    return store
+
+
+async def test_sources_name_the_match_fund_from_data() -> None:
+    """N5: Round 1's match part is the camp's money under the fund's name from the data, the rest stays the camp's;
+    the camp's total is unchanged, and the fund counts as incentive only because its terms say so."""
+    out = await _service(_match_development(incentive=True), store=_match_season()).development(YEAR)
+    assert [(s.name, s.who_paid, s.incentive, s.group, s.amount, s.awards) for s in out.sources] == [
+        ("The camp's awards", "the camp", False, "camp_pool", 300.0, 1),
+        ("Riverbend Match", "the camp", True, "camp_pool", 500.0, 1),
+    ]
+    assert _row(out, "total_awards", "camp_pool").values == [800.0]
+    assert _row(out, "incentive_awards", "camp_pool").values == [500.0]
+    plain = await _service(_match_development(incentive=False), store=_match_season()).development(YEAR)
+    assert _row(plain, "incentive_awards", "camp_pool").values == [0.0]
+    assert [(s.name, s.incentive) for s in plain.sources] == [("The camp's awards", False), ("Riverbend Match", False)]
+
+
+async def test_a_match_naming_a_fund_that_is_no_match_fund_credits_the_camp_alone_and_warns_once(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level("WARNING"):
+        out = await _service(_match_development(incentive=True), store=_match_season("not_a_fund")).development(YEAR)
+    assert [(s.name, s.amount) for s in out.sources] == [("The camp's awards", 800.0)]
+    assert _row(out, "incentive_awards", "camp_pool").values == [0.0]
+    assert sum("not_a_fund" in r.getMessage() for r in caplog.records) == 1
+
+
+async def test_a_retired_match_fund_still_names_its_posted_match() -> None:
+    """A fund retired after its match posted still names that money; it never slides back onto the camp line."""
+    development = _match_development(incentive=True)
+    development.grantor_rows = [GrantorRecord(MATCH_FUND, "Riverbend Match", retired=True)]
+    out = await _service(development, store=_match_season()).development(YEAR)
+    assert [(s.name, s.amount) for s in out.sources] == [("The camp's awards", 300.0), ("Riverbend Match", 500.0)]
+    assert _row(out, "incentive_awards", "camp_pool").values == [500.0]
+
+
+async def test_a_converted_round_1_keeps_its_match_under_the_fund_in_development() -> None:
+    """N10: the converted Round 1 holds only a match lock (not posted); its 500 is still the fund's money, Posted."""
+    store = report_season()
+    store.events = [e for e in store.events if e.request_id != "reqemma00000001"]
+    event = posted("ev0000000000001", "reqemma00000001", 1, "500", 2)
+    recorded = DecisionEvent(
+        id="ev0000000000000",
+        request_id="reqemma00000001",
+        round=1,
+        kind="match",
+        created=event.created - timedelta(days=1),
+        amount=Decimal(500),
+        snapshot={"fund": MATCH_FUND, "source": "staff"},
+    )
+    lock = {**(event.snapshot or {}), "match": "500", "match_fund": MATCH_FUND, "regular_open": True}
+    store.events += [recorded, replace(event, snapshot=lock)]
+    out = await _service(_match_development(incentive=True), store=store).development(YEAR)
+    assert [(s.name, s.amount) for s in out.sources] == [("Riverbend Match", 500.0)]
+    assert _row(out, "total_awards", "camp_pool").values == [500.0]
+    assert _row(out, "incentive_awards", "camp_pool").values == [500.0]
+
+
+async def test_a_late_match_the_nightly_tick_posts_from_a_regular_line_is_named_from_kindreds_record() -> None:
+    """Owner 12-09: the match reaches CampMinder as regular camp aid. Emma's Round 1 posted 1,500, then a 500 match
+    recorded; CampMinder holds a regular 500 beside it, no match fund line. The nightly tick marks the match Posted, and
+    Development names it from Kindred's own record (the match event's fund), never from the CampMinder line."""
+    store = report_season()
+    # Round 1 posted March 1 and the match recorded March 2, both before the nightly tick writes (the fake's clock).
+    first = posted("ev0000000000001", "reqemma00000001", 1, "1500", 2, on=date(2027, 3, 1))
+    store.events = [e for e in store.events if e.request_id != "reqemma00000001"] + [first]
+    store.events.append(
+        DecisionEvent(
+            id="ev0000000000m01",
+            request_id="reqemma00000001",
+            round=1,
+            kind="match",
+            created=first.created + timedelta(days=1),
+            amount=Decimal(500),
+            snapshot={"fund": MATCH_FUND, "source": "staff"},
+        )
+    )
+    seed_line(store, 9000, "1500", posted=datetime(2027, 3, 1, 18, 0, tzinfo=UTC))
+    seed_line(store, 9001, "500", posted=datetime(2027, 3, 5, 18, 0, tzinfo=UTC))
+    store.synced_at = datetime(2027, 3, 6, 9, 0, tzinfo=UTC)
+
+    async def no_rows(year: int) -> list[Any]:
+        return []
+
+    decisions = FinancialAidDecisionsService(store, FakeRules(approved(intake_rules())), no_rows, clock=lambda: NOW)
+    assert (await decisions.ledger_ticks(YEAR)).ticked == 1
+    assert [(e.kind, e.amount) for e in store.events[-1:]] == [("match_post", Decimal(500))]
+    out = await _service(_match_development(incentive=True), store=store).development(YEAR)
+    assert [(s.name, s.amount) for s in out.sources] == [("The camp's awards", 1500.0), ("Riverbend Match", 500.0)]
+    assert _row(out, "total_awards", "camp_pool").values == [2000.0]
+    assert _row(out, "incentive_awards", "camp_pool").values == [500.0]

@@ -27,9 +27,10 @@ from api.services.financial_aid_reports_service import (
     season_closed,
     table_chips,
 )
-from bunking.financial_aid.decisions import RoundView
+from bunking.financial_aid.decisions import DecisionEvent, RoundView
+from bunking.financial_aid.money import ZERO
 from bunking.financial_aid.reports.committee import NO_DEADLINE_CUT_GAP, PHASE_BOUNDARY_GAP
-from bunking.financial_aid.reports.facts import RoundFacts
+from bunking.financial_aid.reports.facts import ReportRequest, RoundFacts
 from bunking.financial_aid.reports.history import ReportedFigure
 from tests.unit.api.services.decisions_fakes import (
     ACTOR,
@@ -1146,3 +1147,129 @@ async def test_an_outside_budget_round_carries_its_decision_type_as_its_funder()
     assert (outside.outside_funder, outside.locked, outside.outside_posted) == ("full_cost", None, Decimal(6770))
     inside = _round(1, replace(view, counts_toward_budget=True), None, r1_ask=None, tier_now=2, home_pool="camp_pool")
     assert inside.outside_funder is None
+
+
+async def test_round_facts_carry_round_1s_match_part() -> None:
+    """N5: the match inside a posted Round 1 (the lock's plus a late match ticked Posted) rides on the round's facts with
+    its fund; a late match not yet ticked, a converted Round 1 (not posted, holds only a match lock) and a round
+    outside the budget carry none."""
+    view = RoundView(
+        round=1,
+        status="posted",
+        ask=Decimal(1000),
+        decided=Decimal(800),
+        locked=Decimal(800),
+        accepted=True,
+        pending=None,
+        counts_toward_budget=True,
+        pool="camp_pool",
+        match=Decimal(500),
+        match_fund="riverbend_match",
+    )
+    posted = _round(1, view, None, r1_ask=None, tier_now=2, home_pool="camp_pool")
+    assert (posted.locked, posted.match, posted.match_fund) == (Decimal(800), Decimal(500), "riverbend_match")
+    late_due = replace(view, match=ZERO, match_fund="riverbend_match", locked=Decimal(300), late_match_due=Decimal(500))
+    due = _round(1, late_due, None, r1_ask=None, tier_now=2, home_pool="camp_pool")
+    assert (due.locked, due.match) == (Decimal(300), ZERO)
+    converted = replace(view, status="needs_offer", locked=None, decided=Decimal(1300))
+    waiting = _round(1, converted, None, r1_ask=None, tier_now=2, home_pool="camp_pool")
+    assert (waiting.locked, waiting.match, waiting.match_fund) == (None, ZERO, "")
+    below = replace(view, counts_toward_budget=False, decision_type="full_cost")
+    outside = _round(1, below, None, r1_ask=None, tier_now=2, home_pool="camp_pool")
+    assert (outside.locked, outside.match, outside.match_fund) == (None, ZERO, "")
+
+
+async def test_a_converted_round_1_keeps_its_match_in_awarded() -> None:
+    """N10 + "CampMinder-posted aid always counts": a converted Round 1 is not posted, but its match lock is Awarded
+    (Programs, Statistics, Committee, Development all read `awarded`); the open regular part is decided, never awarded."""
+    converted = RoundView(
+        round=1,
+        status="needs_offer",
+        ask=Decimal(1000),
+        decided=Decimal(1300),
+        locked=None,
+        accepted=False,
+        pending=None,
+        counts_toward_budget=True,
+        pool="camp_pool",
+        match=Decimal(500),
+        match_fund="riverbend_match",
+        match_posted=Decimal(500),
+    )
+    facts = _round(1, converted, None, r1_ask=None, tier_now=2, home_pool="camp_pool")
+    assert (facts.locked, facts.match, facts.match_fund, facts.decided) == (
+        Decimal(500),
+        Decimal(500),
+        "riverbend_match",
+        Decimal(800),
+    )
+    request = ReportRequest(
+        request_id="reqemma00000001",
+        household_cm_id=1000001,
+        person_cm_id=1000011,
+        program_key="summer",
+        session_cm_id=1000101,
+        pool="camp_pool",
+        table="camp",
+        round2_table="camp",
+        standing="live",
+        cancel_reason=None,
+        received_at=None,
+        rounds=(facts,),
+    )
+    assert (request.awarded(), request.match_awarded(), request.awarded(decided=True)) == (
+        Decimal(500),
+        Decimal(500),
+        Decimal(1300),
+    )
+
+
+def _match_events(store: Any, *kinds: tuple[str, str, dict[str, Any]]) -> None:
+    """Emma's Round 1 events after the seeded ones: (kind, amount, snapshot), one day apart from March 1."""
+    store.events = [e for e in store.events if e.request_id != EMMA]
+    for i, (kind, amount, snapshot) in enumerate(kinds):
+        store.events.append(
+            DecisionEvent(
+                id=f"evmatch{i:08d}",
+                request_id=EMMA,
+                round=1,
+                kind=kind,  # type: ignore[arg-type]
+                created=datetime(2027, 3, 1 + i, 18, 0, tzinfo=UTC),
+                amount=Decimal(amount),
+                effective_on=date(2027, 3, 1 + i) if kind in {"post", "match_post"} else None,
+                lock_source="tick" if kind in {"post", "match_post"} else "",
+                rules_version=1 if kind == "post" else None,
+                snapshot=snapshot,
+            )
+        )
+
+
+async def test_a_ticked_late_match_is_in_round_1s_posted_money() -> None:
+    """A $300 regular Round 1 posted, then a $500 match recorded and ticked Posted on its own: Round 1 reads 800."""
+    store = report_season()
+    base = {"pool": "camp_pool", "counts_toward_budget": True, "result": {"final_tier": 2}}
+    _match_events(
+        store,
+        ("post", "300", base),
+        ("match", "500", {"fund": "riverbend_match", "source": "staff"}),
+        ("match_post", "500", {}),
+    )
+    out = await _service(store).programs(YEAR)
+    camp = next(group for group in out.pools if group.pool == "camp_pool")
+    session2 = next(row for row in camp.sessions if row.session_cm_id == 1000101)
+    assert session2.round1.awarded == 800.0
+
+
+async def test_a_converted_round_1_keeps_its_match_in_programs_awarded() -> None:
+    """N10: the match lock a form's request took over is Awarded while the regular part is still open."""
+    store = report_season()
+    base = {"pool": "camp_pool", "counts_toward_budget": True, "result": {"final_tier": 2}}
+    _match_events(
+        store,
+        ("match", "500", {"fund": "riverbend_match", "source": "staff"}),
+        ("post", "500", {**base, "match": "500", "match_fund": "riverbend_match", "regular_open": True}),
+    )
+    out = await _service(store).programs(YEAR)
+    camp = next(group for group in out.pools if group.pool == "camp_pool")
+    session2 = next(row for row in camp.sessions if row.session_cm_id == 1000101)
+    assert session2.round1.awarded == 500.0

@@ -152,3 +152,11 @@ class RequestInputs(_Input):
     # as in 2026, outside every cap: the caps measure the base rounds only. None: not locked.
     locked_top_up: Money | None = None
     locked_discretionary: Money | None = None
+    # The camp's match that belongs to Round 1 (in Round 1's lock, or recorded while Round 1 is unposted). Round 1 is
+    # regular aid plus this: it is priced like an outside grant in Round 1's offset step, except that the minimum
+    # counts it (never paid on top of it). It is never part of `cost` or `grants_applicable`.
+    match_amount: Money = Decimal(0)
+    # A match recorded after Round 1 posted, and when: Round 1 never re-prices for it. It comes off a pending
+    # appeal exactly like a late grant (grants.late_match_since_round1, round2.late_grants_lower_appeal).
+    late_match: Money = Decimal(0)
+    late_match_recorded_at: AwareDatetime | None = None

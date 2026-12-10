@@ -12,6 +12,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
+import api.services.financial_aid_march_file as march_file
+from api.schemas.financial_aid_march_file import MarchFileRowOut
 from api.services.financial_aid_decisions_repository import FinancialAidDecisionsRepository, camper_name
 from api.services.financial_aid_intake_types import PayerShareRecord
 from api.services.financial_aid_march_file import MarchFileService, march_rows, march_shares
@@ -497,3 +499,177 @@ async def test_a_summer_camper_row_is_never_counted_as_a_nameless_family_camp_ro
     service = SimpleNamespace(season=season, with_unticked=_as_is)
     out = await MarchFileService(cast("FinancialAidDecisionsService", service), store).read(YEAR)
     assert (len(out.rows), out.no_child_requests) == (1, 0)
+
+
+# --- the camp's match: the registrar's five columns, and one switch for how the match goes out (owner, 12-09) --------
+# CampMinder's import has no fund column, so the match reaches CampMinder as regular camp aid. The switch
+# (MATCH_ON_ITS_OWN_ROW) picks (a) a separate five-column row for the match or (b) the match summed into the camper's
+# regular row; (b) is the default, the 2025 file exactly.
+
+FUND = "riverbend_match"
+
+
+def _with_match(round_view: Any, match: str, *, due: str = "0", posted: str = "0") -> Any:
+    return replace(
+        round_view,
+        match=Decimal(match),
+        match_fund=FUND,
+        late_match_due=Decimal(due),
+        match_posted=Decimal(posted),
+    )
+
+
+def _own_row(monkeypatch: pytest.MonkeyPatch, on: bool) -> None:
+    monkeypatch.setattr(march_file, "MATCH_ON_ITS_OWN_ROW", on)
+
+
+def test_the_march_row_has_the_registrars_five_columns_and_no_fund() -> None:
+    assert "fund_name" not in MarchFileRowOut.model_fields
+    assert not hasattr(march_file.MarchShare, "fund_name")
+
+
+def test_by_default_the_match_is_summed_into_the_campers_regular_row() -> None:
+    """(b), the default: Round 1 of 800 (a regular 300 and a match of 500) is one row of 800, as in 2025."""
+    assert march_file.MATCH_ON_ITS_OWN_ROW is False
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    found = march_shares(
+        store.requests,
+        {EMMA: priced(EMMA, 1000001, _with_match(view(1, "needs_offer", decided="800"), "500"))},
+        _shares(store),
+    )
+    assert [(s.household_cm_id, s.amount) for s in found] == [(1000001, Decimal(800))]
+    assert [r.total_award for r in march_rows(found, {1000011: ("Emma", "Johnson")})] == [800.0]
+
+
+def test_flipped_the_match_is_a_five_column_row_of_its_own(monkeypatch: pytest.MonkeyPatch) -> None:
+    """(a): the regular 300 and the match 500 are two rows of the same five columns, the regular row first."""
+    _own_row(monkeypatch, True)
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    found = march_shares(
+        store.requests,
+        {EMMA: priced(EMMA, 1000001, _with_match(view(1, "needs_offer", decided="800"), "500"))},
+        _shares(store),
+    )
+    assert sorted((s.amount, s.match) for s in found) == [(Decimal(300), False), (Decimal(500), True)]
+    rows = march_rows(list(reversed(found)), {1000011: ("Emma", "Johnson")})
+    assert [(r.camper_first, r.total_award, r.primary_childhood_id, r.personal_id) for r in rows] == [
+        ("Emma", 300.0, 1000001, 1000011),
+        ("Emma", 500.0, 1000001, 1000011),
+    ]
+
+
+def test_by_default_the_summed_round_1_splits_across_the_payers_as_one_amount() -> None:
+    """The match follows Round 1's split: under (b) the whole 1,000 splits 60/40, as any Round 1 does."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    _split_emma(store)
+    found = march_shares(
+        store.requests,
+        {EMMA: priced(EMMA, 1000001, _with_match(view(1, "needs_offer", decided="1000"), "500"))},
+        _shares(store),
+    )
+    assert sorted((s.household_cm_id, s.amount) for s in found) == [(1000001, Decimal(600)), (1000004, Decimal(400))]
+
+
+def test_flipped_the_match_splits_across_the_payers_like_the_rest_of_round_1(monkeypatch: pytest.MonkeyPatch) -> None:
+    _own_row(monkeypatch, True)
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    _split_emma(store)
+    found = march_shares(
+        store.requests,
+        {EMMA: priced(EMMA, 1000001, _with_match(view(1, "needs_offer", decided="1000"), "500"))},
+        _shares(store),
+    )
+    assert sorted((s.match, s.household_cm_id, s.amount) for s in found) == [
+        (False, 1000001, Decimal(300)),
+        (False, 1000004, Decimal(200)),
+        (True, 1000001, Decimal(300)),
+        (True, 1000004, Decimal(200)),
+    ]
+
+
+@pytest.mark.parametrize("own_row", [False, True])
+def test_a_late_match_is_one_regular_row_of_what_is_owed_under_either_setting(
+    monkeypatch: pytest.MonkeyPatch, own_row: bool
+) -> None:
+    """Round 1 posted at its regular part is never sent again (D73); the match recorded after it is owed a row of its
+    own, five columns like any other, at the amount owed."""
+    _own_row(monkeypatch, own_row)
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    posted = _with_match(view(1, "posted", locked="800"), "0", due="500")
+    found = march_shares(store.requests, {EMMA: priced(EMMA, 1000001, posted)}, _shares(store))
+    assert [(s.household_cm_id, s.amount) for s in found] == [(1000001, Decimal(500))]
+
+
+@pytest.mark.parametrize("own_row", [False, True])
+def test_a_late_match_campminder_already_holds_is_never_sent(monkeypatch: pytest.MonkeyPatch, own_row: bool) -> None:
+    _own_row(monkeypatch, own_row)
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    posted = _with_match(view(1, "posted", locked="800"), "0", due="500")
+    held = march_shares(
+        store.requests, {EMMA: priced(EMMA, 1000001, posted)}, _shares(store), in_campminder={(EMMA, 1)}
+    )
+    assert held == []
+
+
+@pytest.mark.parametrize("own_row", [False, True])
+def test_a_late_match_on_a_request_no_longer_live_is_never_sent(monkeypatch: pytest.MonkeyPatch, own_row: bool) -> None:
+    _own_row(monkeypatch, own_row)
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    posted = _with_match(view(1, "posted", locked="800"), "0", due="500")
+    gone = replace(priced(EMMA, 1000001, posted), live=False)
+    assert march_shares(store.requests, {EMMA: gone}, _shares(store)) == []
+
+
+@pytest.mark.parametrize("own_row", [False, True])
+def test_a_match_larger_than_eligibility_writes_one_row_of_the_match_and_no_zero_row(
+    monkeypatch: pytest.MonkeyPatch, own_row: bool
+) -> None:
+    """A regular part of $0 writes no row of its own (ruling E), but Round 1 is not a $0 offer: its match is."""
+    _own_row(monkeypatch, own_row)
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    zero_left_out: list[str] = []
+    found = march_shares(
+        store.requests,
+        {EMMA: priced(EMMA, 1000001, _with_match(view(1, "needs_offer", decided="500"), "500"))},
+        _shares(store),
+        zero_left_out=zero_left_out,
+    )
+    assert [s.amount for s in found] == [Decimal(500)]
+    assert zero_left_out == []
+
+
+@pytest.mark.parametrize(("own_row", "amounts"), [(False, [Decimal(1100)]), (True, [Decimal(1000), Decimal(100)])])
+def test_what_campminder_already_holds_of_the_match_is_never_sent_again(
+    monkeypatch: pytest.MonkeyPatch, own_row: bool, amounts: list[Decimal]
+) -> None:
+    """A converted Round 1 of 1,500 whose 500 match is 400 posted already: only the 1,100 CampMinder lacks goes out,
+    as one row by default, or the regular 1,000 and the rest of the match (100) apart."""
+    _own_row(monkeypatch, own_row)
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    converted = _with_match(view(1, "needs_offer", decided="1500"), "500", posted="400")
+    found = march_shares(store.requests, {EMMA: priced(EMMA, 1000001, converted)}, _shares(store))
+    assert sorted(s.amount for s in found) == sorted(amounts)
+
+
+@pytest.mark.asyncio
+async def test_the_read_sends_round_1_and_its_match_as_one_row_by_default() -> None:
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    store.camper_names = {1000011: ("Emma", "Johnson")}
+    priced_by_id = {EMMA: priced(EMMA, 1000001, _with_match(view(1, "needs_offer", decided="800"), "500"))}
+
+    async def season(year: int) -> SimpleNamespace:
+        return _season(store, priced_by_id)
+
+    service = SimpleNamespace(season=season, with_unticked=_as_is)
+    out = await MarchFileService(cast("FinancialAidDecisionsService", service), store).read(YEAR)
+    assert [(r.camper_first, r.camper_last, r.total_award) for r in out.rows] == [("Emma", "Johnson", 800.0)]

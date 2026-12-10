@@ -733,3 +733,31 @@ async def test_families_helped_drops_a_household_whose_money_campminder_took_bac
     week = await _service(store, _Grants([])).read(2031, casework=True, finance=True, development=False)
     helped = _helped(week)
     assert (helped.value, helped.previous) == (1, 2)
+
+
+@pytest.mark.asyncio
+async def test_a_late_matchs_posted_tick_counts_as_an_offer_posted_unless_undone(
+    store_with_posts: tuple[_Store, _Grants],
+) -> None:
+    """Spec A v2: a late match ticked Posted is an offer posted this week, as a Round's tick is; one undone is not."""
+    store, grants = store_with_posts
+    _event(store, "reqjohnson00001", "match_post", _at(4, 16, 18), amount="500")
+    week = await _service(store, grants).read(2031, casework=True, finance=False, development=False)
+    assert next(f for f in week.registrar or [] if f.key == "posted").value == 4
+    _event(store, "reqjohnson00001", "match_unpost", _at(4, 16, 19), amount=None)
+    week = await _service(store, grants).read(2031, casework=True, finance=False, development=False)
+    assert next(f for f in week.registrar or [] if f.key == "posted").value == 3
+
+
+@pytest.mark.asyncio
+async def test_an_unpost_of_round_1_takes_back_its_late_matchs_tick_too(
+    store_with_posts: tuple[_Store, _Grants],
+) -> None:
+    """As the fold reads it (rounds._latest_undo): undoing Round 1's Posted tick clears a late match posted on it, so
+    the match's tick is no offer posted either. The unpost takes back Johnson's Round 1 ticks and the match with them;
+    Garcia's alone stands."""
+    store, grants = store_with_posts
+    _event(store, "reqjohnson00001", "match_post", _at(4, 16, 18), amount="500")
+    _event(store, "reqjohnson00001", "unpost", _at(4, 16, 19), amount=None)
+    week = await _service(store, grants).read(2031, casework=True, finance=False, development=False)
+    assert next(f for f in week.registrar or [] if f.key == "posted").value == 1

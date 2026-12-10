@@ -25,6 +25,8 @@ def rnd(
     outside_posted: str | None = None,
     outside_decided: str | None = None,
     outside_funder: str | None = None,
+    match: str = "0",
+    match_fund: str = "",
 ) -> RoundFacts:
     return RoundFacts(
         round=n,
@@ -40,6 +42,8 @@ def rnd(
         outside_posted=Decimal(outside_posted) if outside_posted is not None else None,
         outside_decided=Decimal(outside_decided) if outside_decided is not None else None,
         outside_funder=outside_funder,
+        match=Decimal(match),
+        match_fund=match_fund,
     )
 
 

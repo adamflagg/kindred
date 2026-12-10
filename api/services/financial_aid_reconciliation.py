@@ -30,6 +30,11 @@ The rules, in order:
      that it ignores Go's program on a REVERSED line: a reversal follows the person's closed request,
      so the clawback fires (D54) even though Go re-tagged the line after the cancel (below).
 
+The camp's match line (`CampLine.camp_fund_key`) is the one exception to rule 2 (spec A v2, N9): a match goes on ONE
+request, the one on the line's session, as outside grants are placed. Naming a session, it takes the person's request
+on that session and no other (none: it is on no request, where the match job makes a match-only request for it);
+naming none, rule 2 applies (one request, else family level).
+
 Several candidates and no staff placement leave the line at family level. Go's attribution is NEVER
 used to choose among candidates: Go re-attributes every row nightly from active enrollments, so after
 a cancellation a reversed line could move requests and the clawback return would break. A choice
@@ -119,6 +124,10 @@ class CampLine:
     # past read, for the recorded as-of axis (as_recorded); None on the live read.
     recorded_at: datetime | None = None
     updated_at: datetime | None = None
+    # The match fund that pays it (its payer, when who pays reads it as a camp fund: camp side and not by request,
+    # `LineMeaning.camp_fund`); "" for every other camp line. A match line is Round 1 money like the rest: it places on
+    # one request by its session (N9) and reconciles against Round 1 (spec A v2).
+    camp_fund_key: str = ""
 
     def live(self, at: datetime | None = None) -> bool:
         """Live now (at None), or at `at`: posted by then and not reversed by then. A line with no
@@ -440,6 +449,9 @@ def _place(
         mine = by_person.get(line.person_cm_id, ())
         if not mine:
             return _household_request(line, by_household, own_closed)
+        if line.camp_fund_key and line.attributed_session_cm_id and not ignore_program:
+            # N9 places a live match by its session; a reversal's closed pass never narrows by Go's re-tag (D54).
+            return _one([r for r in mine if r.session_cm_id == line.attributed_session_cm_id])
         only = _one(mine)
         if isinstance(only, _Miss):
             return only  # several candidates: never narrowed by Go's attribution
@@ -584,12 +596,15 @@ def build_ledger(
 
 def _posted_day(state: RoundState | None) -> date:
     """The day a posted round was posted in CampMinder (its tick's effective_on), else the day it
-    locked; date.min when neither is known, so any reversal counts."""
+    locked, else a converted Round 1's match lock's posting day (N10); date.min when none is known, so any
+    reversal counts."""
     if state is None:
         return date.min
     if state.posted_on is not None:
         return state.posted_on
-    return camp_date(state.locked_at) if state.locked_at is not None else date.min
+    if state.locked_at is not None:
+        return camp_date(state.locked_at)
+    return state.match_lock_on or date.min
 
 
 def clawed_back_on(
@@ -628,6 +643,11 @@ def clawed_back_on(
     return max(days)
 
 
+def _holds_posted_money(view: RoundView) -> bool:
+    """A posted round, or a converted Round 1's match lock (N10), which CampMinder posted and is clawed back alike."""
+    return view.status == "posted" or view.match_posted > 0
+
+
 def clawback_eligible(status: str, *, cancelled: bool) -> bool:
     """Owner ruling 2026-10-02 (option B, a change to D54): only a request that is cancelled (in CampMinder or in
     Kindred) or closed (withdrawn, or a confirmed duplicate) is clawed back when CampMinder reverses its money,
@@ -652,15 +672,32 @@ def apply_clawback(
     together, because reconciliation is by the request's net total (main spec §11). `family_lines`
     is `SeasonLedger.family_lines` over the request's D26 households (`request_scope`). `eligible` is
     `clawback_eligible`'s answer; False returns the request unchanged."""
-    posted = [view for view in priced.rounds if view.status == "posted"]
+    posted = [view for view in priced.rounds if _holds_posted_money(view)]
     if not eligible or not posted:
         return priced, None
     first_posted_on = min(_posted_day(rounds.get(view.round)) for view in posted)
     day = clawed_back_on(lines, first_posted_on, at, family_lines=family_lines)
     if day is None:
         return priced, None
-    views = tuple(replace(view, clawed_back=True) if view.status == "posted" else view for view in priced.rounds)
+    views = tuple(replace(view, clawed_back=True) if _holds_posted_money(view) else view for view in priced.rounds)
     return replace(priced, rounds=views), day
+
+
+def with_match_in_campminder(priced: PricedRequest, lines: Sequence[CampLine]) -> PricedRequest:
+    """C2 (final fix round): an unposted Round 1 whose match CampMinder already holds, from the match fund's live lines
+    placed on the request: beyond a converted match lock (`match_posted`), and at most the match. That part is never
+    offered or sent again; only the regular part is. Nothing else changes: Round 1 still needs its offer, and ticks
+    whole once CampMinder holds the regular part too."""
+    held = sum((line.amount for line in lines if line.live() and line.camp_fund_key), ZERO)
+    if held <= 0:
+        return priced
+    views = tuple(
+        replace(view, match_in_campminder=min(held - view.match_posted, view.match - view.match_posted))
+        if view.round == 1 and view.status != "posted" and min(held, view.match) > view.match_posted
+        else view
+        for view in priced.rounds
+    )
+    return replace(priced, rounds=views)
 
 
 # --- the confirmation state (D59) and the Note (D81) -------------------------------------------
@@ -910,7 +947,14 @@ def ledger_note(
     (3c-2), when only the lines live then count, as `family_unplaced` was built."""
     if not priced.live or all(view.status == "posted" for view in priced.rounds):
         return None
-    extra = max(ZERO, _live_net(lines, at) - _locked(priced)) + family_unplaced
+    # A converted Round 1's match lock (N10) holds CampMinder's match line as a lock does: that money is marked posted.
+    # A match CampMinder posted before Round 1's offer (`match_in_campminder`) is shown on the card as posted in
+    # CampMinder and is never offered again, so it is no money to mark either.
+    held = sum(
+        (v.match_posted + v.match_in_campminder for v in priced.rounds if v.status != "posted" and not v.clawed_back),
+        ZERO,
+    )
+    extra = max(ZERO, _live_net(lines, at) - _locked(priced) - held) + family_unplaced
     if extra <= 0:
         return None
     return CalcIssue(
@@ -926,13 +970,16 @@ def ledger_note(
 
 @dataclass(frozen=True)
 class LedgerTick:
-    """One round the ledger ticks: locked at its decided amount (D78), dated the posting's day."""
+    """One round the ledger ticks: locked at its decided amount (D78), dated the posting's day. `match`: the tick is a
+    late match's own (Round 1 posted without it, the match recorded since): `amount` is the match, written as
+    `match_post`, and it locks no rules section (nothing is priced)."""
 
     request_id: str
     round: int
     amount: Decimal
     posted_on: date
     in_campminder: Decimal
+    match: bool = False
 
 
 def ledger_ticks(
@@ -941,6 +988,7 @@ def ledger_ticks(
     *,
     today: date,
     undone: Collection[tuple[str, int]] = frozenset(),
+    undone_matches: Collection[str] = frozenset(),
 ) -> list[LedgerTick]:
     """D78: where the live camp aid placed on a live request is more than its posted rounds lock,
     tick the oldest round that needs an offer, at its decided amount, and go on to the next while the
@@ -958,7 +1006,7 @@ def ledger_ticks(
     person ticks it by hand (Mark posted). On a later round the request also reads over (direction a).
 
     The walk itself is `ledger_walk`, which also says where it stopped (D162); these are its ticks."""
-    return list(ledger_walk(priced, ledger, today=today, undone=undone).ticks)
+    return list(ledger_walk(priced, ledger, today=today, undone=undone, undone_matches=undone_matches).ticks)
 
 
 # --- D162: why CampMinder's money is not ticked (Requests > Not reconciled, direction b) ---------------
@@ -1007,6 +1055,9 @@ class TickStop:
     status: RoundStatus
     held: Decimal
     decided: Decimal | None
+    # A late match's own stop (Round 1 posted, its match recorded after): `held` is the match fund's money in
+    # CampMinder and `decided` the match. Its Mark Posted is the match's own tick.
+    match: bool = False
 
 
 @dataclass(frozen=True)
@@ -1062,12 +1113,24 @@ def ledger_walk(
     undone: Collection[tuple[str, int]] = frozenset(),
     family_unplaced: Mapping[str, Decimal] | None = None,
     split: Collection[str] = frozenset(),
+    undone_matches: Collection[str] = frozenset(),
 ) -> LedgerWalk:
     """ledger_ticks' walk (its rule is there), reporting where it stopped while CampMinder holds money beyond the
     request's locks (D162). `family_unplaced`: each request's D81 family-level money (SeasonLedger.family_unplaced
     over its request_scope); a request with none placed beyond its locks stops at its first unticked round as
     `family_level`, exactly the rows D81's Note marks (ledger_note). `split`: requests two or more households pay,
-    whose short round waits for the payer shares (D81). Neither changes what ticks."""
+    whose short round waits for the payer shares (D81). Neither changes what ticks.
+
+    The camp's match (spec A v2). A match recorded after Round 1 posted (`late_match_due`) is walked right after
+    Round 1, and ticks on its own (`LedgerTick.match`) when CampMinder holds it; the walk goes on with it locked
+    (Review Focus 1). The March file sends the match as the camp's regular aid (CampMinder's import has no fund column;
+    owner 12-09), so the camp aid beyond the locks covering the match is its posting, as the match fund's own lines
+    covering it are; regular aid short of the match is no posting of it (it may be a later round's), so the match still
+    needs its own offer and later rounds walk on. Held short on the match fund's lines, or un-ticked by a person
+    (`undone_matches`, request ids), it stops with that reason, as a round would. A Round 1 not posted carries its
+    recorded match (`match_recorded`) even while it can't be priced (N11): CampMinder's match line for it is expected
+    money, so where that is all CampMinder holds beyond the locks (the match fund's lines, no more than the match), the
+    walk stops with no reason instead of naming the round's state."""
     families = family_unplaced or {}
     ticks: list[LedgerTick] = []
     stops: list[TickStop] = []
@@ -1076,6 +1139,7 @@ def ledger_walk(
             continue
         live = [line for line in ledger.lines(request.request_id) if line.live()]
         in_campminder = sum((line.amount for line in live), ZERO)
+        matched = sum((line.amount for line in live if line.camp_fund_key), ZERO)
         locked = _locked(request)
         family = families.get(request.request_id, ZERO)
         if in_campminder <= locked and family <= 0:
@@ -1084,7 +1148,30 @@ def ledger_walk(
         posted_on = min(max(days), today) if days else today
         for view in sorted(request.rounds, key=lambda v: v.round):
             if view.status == "posted":
-                continue
+                due = view.late_match_due if not view.clawed_back else ZERO
+                if due <= 0:
+                    continue
+                stop = _late_match_stop(
+                    request.request_id,
+                    view,
+                    due,
+                    matched,
+                    in_campminder - locked,
+                    family,
+                    request.request_id in undone_matches,
+                )
+                if stop == "no_money":
+                    continue  # nothing of the match in CampMinder: it needs its own offer, and later rounds walk on
+                if stop is None:
+                    # CampMinder holds the match: the camp aid beyond the locks covers it (owner 12-09), or the match
+                    # fund's own lines do (ruling 3), whatever Round 1's regular part holds; a regular part CampMinder
+                    # holds short then reads short in reconciliation, as it would with no match.
+                    ticks.append(LedgerTick(request.request_id, view.round, due, posted_on, in_campminder, match=True))
+                    locked += due
+                    continue
+                if isinstance(stop, TickStop):
+                    stops.append(stop)
+                break
             if in_campminder <= locked and family <= 0:
                 break  # nothing in CampMinder is left for it: it needs an offer (or the net fell, direction a's)
             code = _stop_code(
@@ -1094,11 +1181,57 @@ def ledger_walk(
                 ticks.append(LedgerTick(request.request_id, view.round, view.decided, posted_on, in_campminder))
                 locked += view.decided
                 continue
+            if code != "no_reason" and _match_waits(view, in_campminder - matched, matched, locked, family):
+                break  # N11: CampMinder holds only the match this Round 1 will offer with its regular part
             if code != "ticks" and code != "no_reason":
                 held = family if code == "family_level" else in_campminder - locked
                 stops.append(TickStop(request.request_id, view.round, code, view.status, held, view.decided))
             break
     return LedgerWalk(tuple(ticks), tuple(stops))
+
+
+def _late_match_stop(
+    request_id: str,
+    view: RoundView,
+    due: Decimal,
+    matched: Decimal,
+    beyond: Decimal,
+    family: Decimal,
+    undone: bool,
+) -> TickStop | Literal["no_money"] | None:
+    """A late match's place in the walk. CampMinder holds the match (`covered`) when the camp aid placed on the request
+    beyond what the locks account for (`beyond`) is at least the match: the March file sends the match as regular camp
+    aid (owner 12-09, reversing the final fix round's "only the match fund's lines"). The match fund's own lines
+    (`matched`) covering it still do. Regular aid short of the match is never its money: it may be a later round's.
+    None: covered, so it ticks. "no_money": none of it is in CampMinder, so it needs its own offer. Else the reason it
+    waits, as a round's would: a person un-ticked it (`undone`), the family holds money no request takes
+    (`family_level`), or the match fund's lines hold it short."""
+    covered = matched >= due or beyond >= due
+    if undone:
+        return (
+            TickStop(request_id, view.round, "undone", view.status, due if covered else matched, due, match=True)
+            if covered or matched > 0
+            else "no_money"
+        )
+    if covered:
+        return None
+    if family > 0:  # placing comes first: the family's line may be the match
+        return TickStop(request_id, view.round, "family_level", view.status, family, due, match=True)
+    if matched > 0:
+        return TickStop(request_id, view.round, "short_posting", view.status, matched, due, match=True)
+    return "no_money"
+
+
+def _match_waits(view: RoundView, other: Decimal, matched: Decimal, locked: Decimal, family: Decimal) -> bool:
+    """N11: an unposted Round 1 with a recorded match, where all CampMinder holds beyond the locks is the match fund's
+    money (`matched`), no more than that match, and the family holds nothing no request takes."""
+    return (
+        view.round == 1
+        and view.match_recorded > 0
+        and family <= 0
+        and other <= locked
+        and 0 < matched <= view.match_recorded
+    )
 
 
 # The undecided round's state, as its sentence says it (owner 10-03).
@@ -1115,6 +1248,16 @@ def stop_text(stop: TickStop) -> str:
     owner's words (10-03), verbatim: `held` is what CampMinder holds, `decided` the round's decided amount."""
     n, held = stop.round, dollars(stop.held)
     decided = dollars(stop.decided) if stop.decided is not None else ""
+    if stop.match and stop.code == "short_posting":
+        return (
+            f"CampMinder shows {held} posted for the match, but the match is {decided}. "
+            "Check the posting in CampMinder, then click Mark Posted."
+        )
+    if stop.match and stop.code == "undone":
+        return (
+            "Someone unmarked the match as posted, so the overnight sync won't re-mark it. "
+            "Click Mark Posted once it's right."
+        )
     match stop.code:
         case "short_posting":
             return (
@@ -1165,10 +1308,22 @@ class Unticked:
     message: str
     # H3: tick_posted takes a request's first unposted round alone, so a later round's reason can't offer it yet.
     first: bool = True
+    # A late match's reason: its Mark Posted is the match's own tick (tick_posted with match).
+    match: bool = False
 
     @property
     def mark_posted(self) -> bool:
         return self.first and self.code in MARK_POSTED
+
+
+def undone_late_matches(events: Iterable[DecisionEvent]) -> frozenset[str]:
+    """The requests whose late match a person un-ticked (`match_unpost`) that nobody has ticked since. The ledger leaves
+    them for a person, as `undone_rounds` leaves a round."""
+    last: dict[str, str] = {}
+    for event in sorted(events, key=lambda e: (e.created, e.id)):
+        if event.kind in ("match_post", "match_unpost"):
+            last[event.request_id] = event.kind
+    return frozenset(rid for rid, kind in last.items() if kind == "match_unpost")
 
 
 def undone_rounds(events: Iterable[DecisionEvent]) -> frozenset[tuple[str, int]]:

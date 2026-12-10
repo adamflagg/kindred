@@ -389,6 +389,9 @@ export const AidDecisionsEventOptions = {
   unpost: 'unpost',
   accept: 'accept',
   unaccept: 'unaccept',
+  match: 'match',
+  match_post: 'match_post',
+  match_unpost: 'match_unpost',
 } as const
 export type AidDecisionsEventOptions =
   (typeof AidDecisionsEventOptions)[keyof typeof AidDecisionsEventOptions]
@@ -881,6 +884,7 @@ export type AidRequestAdditionsProgramKeyOptions =
 export const AidRequestAdditionsSourceOptions = {
   staff: 'staff',
   registration_ask: 'registration_ask',
+  campminder_match: 'campminder_match',
 } as const
 export type AidRequestAdditionsSourceOptions =
   (typeof AidRequestAdditionsSourceOptions)[keyof typeof AidRequestAdditionsSourceOptions]

@@ -7,6 +7,7 @@ Fictional data only (tests/CLAUDE.md)."""
 from __future__ import annotations
 
 from collections.abc import Collection, Sequence
+from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from types import SimpleNamespace
@@ -932,3 +933,50 @@ def test_closing_a_season_leaves_a_became_entry_with_a_posted_round_alone() -> N
         ("req0000000000b3", "closed"),
         ("req0000000000b4", "active"),
     ]
+
+
+# -- a match-only request raises no nag (spec A v2, Review Focus 3) -----------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_a_match_only_request_is_in_no_needs_a_look() -> None:
+    """CampMinder posted Riley's camp match on Taste 1 and the Sams never filed a form. Before the match job it is
+    CampMinder aid on no request (Needs a look); once the job makes Riley's match-only request, its line is on that
+    request and Form intake asks nothing more of anyone: no look reason, not D170."""
+    from api.services.financial_aid_match_intake import MatchOnly
+
+    match_line = replace(camp(59000003, SAM, "400", session=TASTE_1, person=RILEY), camp_fund_key="riverbend_match")
+    store = await intake(attendees=enrolled(RILEY, SAM, TASTE_1), lines=[match_line])
+    assert "campminder_aid" in row(await forms(store), SAM, RILEY).look_reasons
+    item = MatchOnly(SAM, RILEY, TASTE_1, "riverbend_match", Decimal(400), (match_line,))
+    writes = await FinancialAidCaseworkService(store).add_match_only_requests(YEAR, [item], "system:ledger")
+    await store.commit(writes, actor="system:ledger")
+    await FinancialAidIntakeService(store).build(YEAR)
+    out = await forms(store)
+    riley = row(out, SAM, RILEY)
+    assert [b.origin for b in riley.became] == ["match"]
+    assert (riley.needs_look, riley.look_reasons) == (False, [])
+    assert out.campminder_aid_on_no_request == 0.0
+
+
+@pytest.mark.asyncio
+async def test_a_converted_round_1_shows_nothing_posted() -> None:
+    """N10 (Task 6 fix round 1): the match lock Emma's form request took over from a match-only request posts nothing
+    of Round 1 (its regular part is still to offer), so Form intake shows no Round 1 posted."""
+    store = await intake(
+        fa_row(EMMA, JOHNSON, summer="Session 2", summer_ask=3000.0), attendees=enrolled(EMMA, JOHNSON, SESSION_2)
+    )
+    (request,) = store.requests.values()
+    store.decision_events.append(
+        DecisionEvent(
+            id="evt000000000001",
+            request_id=request.id,
+            round=1,
+            kind="post",
+            created=datetime(YEAR, 3, 2, tzinfo=UTC),
+            amount=Decimal(400),
+            snapshot={"match": "400", "match_fund": "riverbend_match", "regular_open": True},
+        )
+    )
+    (became,) = row(await forms(store), JOHNSON, EMMA).became
+    assert (became.posted_rounds, became.round1_posted) == ([], None)

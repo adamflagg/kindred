@@ -5,6 +5,7 @@ import { csvLines, reportText } from '../kit/report'
 import {
   BUDGET_ROW,
   DEVELOPMENT,
+  DEVELOPMENT_CAMP_FUND,
   DEVELOPMENT_GRANTORS,
   DEVELOPMENT_LIVE,
   DEVELOPMENT_NO_GROUP_REASONS,
@@ -191,7 +192,7 @@ describe('the report', () => {
 
   it('describes each section after its name, as the mock does', () => {
     expect(SECTION_DESCRIPTIONS).toEqual({
-      money: "all money: the camp's awards and every outside grant",
+      money: "all money: the camp's awards (its match included) and every outside grant",
       counts:
         'campers who attended and got money from any source, once per program; Weekend counts families',
       appeals: "the camp's own requests",
@@ -266,11 +267,11 @@ describe('the report', () => {
 
   it('indents the sub-lines as the mock does (SUB_LINES); gender and cancel-reason rows sit flush', () => {
     expect(SUB_LINES['camp_awards']).toBe(1)
-    expect(SUB_LINES['incentive_awards']).toBe(2)
+    expect(SUB_LINES['incentive_awards']).toBe(1)
     const rows = developmentRows(DEVELOPMENT)
     const indentOf = (label: string) => rows.find((r) => texts(r)[0] === label)?.indent
     expect(indentOf('Camp awards')).toBe(1)
-    expect(indentOf('Incentive awards')).toBe(2)
+    expect(indentOf('Incentive awards')).toBe(1)
     expect(indentOf('Total Awards Granted')).toBe(0)
     // final mock critic pass: flush, so they no longer read as children of the row above
     expect(indentOf('Cancelled after an award')).toBe(0)
@@ -621,5 +622,44 @@ describe('the groups-from line (#53: a report year with no approved rules follow
 
   it('is null when the report year has its own approved groups', () => {
     expect(groupsFromWords(DEVELOPMENT)).toBeNull()
+  })
+})
+
+describe("a camp fund's line and the incentive part of the total", () => {
+  const rows = developmentRows(DEVELOPMENT_CAMP_FUND)
+  const at = (label: string) => rows.findIndex((r) => texts(r)[0] === label)
+  const href = (params: Readonly<Record<string, string>>) =>
+    `/aid/money/funders?${new URLSearchParams(params).toString()}`
+
+  it('draws incentive as a direct part of the total, after the camp and outside parts and their lines', () => {
+    const incentive = at('Incentive awards')
+    expect(rows[incentive]?.indent).toBe(1)
+    expect(incentive).toBeGreaterThan(at('Grantor B'))
+    expect(incentive).toBeGreaterThan(at('Fictional Match'))
+    expect(at('Camp awards')).toBeLessThan(at('Fictional Match'))
+    expect(at('Fictional Match')).toBeLessThan(at('Outside grants'))
+  })
+
+  it("puts the camp fund's line right under the camp's awards, one level deeper, in the read's own column", () => {
+    const camp = at('Camp awards')
+    expect(texts(rows[camp + 1])).toEqual(['Fictional Match', '—', '—', '$600'])
+    expect(rows[camp + 1]?.indent).toBe((rows[camp]?.indent ?? 0) + 1)
+  })
+
+  it('titles it with its facts, links it to Money › Funders, and never says "no funder yet"', () => {
+    const linked = developmentRows(DEVELOPMENT_CAMP_FUND, href)
+    const line = linked[at('Camp awards') + 1]
+    expect(line?.cells[0]).toMatchObject({
+      title: 'Fictional Match (the camp · incentive · Pool A) · opens Money › Funders',
+    })
+    expect(line?.links).toEqual({ 0: '/aid/money/funders?' })
+  })
+
+  it("draws no line for the camp's own awards", () => {
+    const labels = rows.map((r) => texts(r)[0])
+    expect(labels).not.toContain("The camp's awards")
+    expect(developmentRows(DEVELOPMENT_GRANTORS).map((r) => texts(r)[0])).not.toContain(
+      'Fictional Match'
+    )
   })
 })

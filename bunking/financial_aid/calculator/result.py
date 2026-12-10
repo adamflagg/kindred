@@ -77,6 +77,9 @@ class CalcResult(BaseModel):
     r1_potential: Decimal | None
     r1: Decimal | None
     r1_bound: str | None
+    # The camp's match paid in Round 1 beside the regular `r1`: None when Round 1 did not compute, the match
+    # (0 when there is none) whenever it did, above the income ceiling included. `total` counts it.
+    r1_match: Decimal | None
     r2_cap: Decimal | None
     r2: Decimal | None
     r2_bound: str | None

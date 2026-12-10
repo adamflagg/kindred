@@ -103,7 +103,7 @@ AID_FILTER_FIELDS: Final[dict[str, frozenset[str]]] = {
     "aid_requests": frozenset({"year"}),
     "aid_application_corrections": frozenset({"year"}),
     "aid_payer_shares": frozenset({"year"}),
-    "aid_decisions": frozenset({"year"}),
+    "aid_decisions": frozenset({"year", "event"}),
     "aid_hold_events": frozenset({"year"}),
     "aid_cancellations": frozenset({"year"}),
     "aid_grant_placements": frozenset({"year"}),

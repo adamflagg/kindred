@@ -83,3 +83,13 @@ def test_as_reported_says_its_age_lines_come_from_that_seasons_campership_sheet(
     blank until it is loaded; the note under the table is the one place staff read why."""
     text = BY_KEY["basis_unconfirmed"].text
     assert "age lines count that season's Campership sheet, blank until it is loaded" in text
+
+
+def test_total_awards_granted_says_a_match_fund_is_the_camps_own_money_under_the_funds_name() -> None:
+    """N5: the match fund's part of Round 1 is the camp's money, shown under the fund's name, and counted as incentive
+    when the fund is."""
+    text = BY_KEY["total_awards_granted"].text
+    assert (
+        "a camp match fund's part of Round 1 is the camp's own money, shown under the fund's name and counted as "
+        "incentive when the fund is"
+    ) in text

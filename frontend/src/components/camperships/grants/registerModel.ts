@@ -133,6 +133,7 @@ export const OFFSET_WORDS = {
   not_received: 'counted once received',
   pays_after_camp_aid: 'pays after camp aid',
   not_priced: "can't be priced now",
+  match_priced: 'the match is priced instead',
 } as const satisfies Record<Exclude<NonNullable<ApiAidRequestShare['offsets']>, 'round'>, string>
 
 /** One share: "R1 $1,420" (that round's amount now, A10), or why no round counts it. */

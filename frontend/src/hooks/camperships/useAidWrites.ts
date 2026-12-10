@@ -3,6 +3,7 @@ import {
   decideAidRound3,
   keyAidAsk,
   keyAidRound3Amount,
+  recordAidMatch,
   markAidDuplicate,
   resolveAidSession,
   setAidCancellation,
@@ -27,6 +28,7 @@ import type {
   ApiAidHoldReleaseIn,
   ApiAidHouseholdShareIn,
   ApiAidManualHoldIn,
+  ApiAidMatchIn,
   ApiAidPostedIn,
   ApiAidRound3AmountIn,
   ApiAidRound3ApprovalIn,
@@ -118,6 +120,13 @@ export function useAidHoldRelease() {
 export function useAidManualHold() {
   return useAidWrite((fetchWithAuth, vars: RequestVars<ApiAidManualHoldIn>) =>
     setAidManualHold(fetchWithAuth, vars.requestId, vars.body)
+  )
+}
+
+/** Record the camp's match on a request's Round 1, or remove it (amount 0). */
+export function useAidRecordMatch() {
+  return useAidWrite((fetchWithAuth, vars: RequestVars<ApiAidMatchIn>) =>
+    recordAidMatch(fetchWithAuth, vars.requestId, vars.body)
   )
 }
 

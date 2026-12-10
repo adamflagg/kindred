@@ -80,7 +80,7 @@ from api.services.financial_aid_reports_service import ReportsRefusedError, Repo
 from api.services.financial_aid_rules_service import RulesVersion
 from bunking.financial_aid.change_log import AidOperationResult, AidWrite
 from bunking.financial_aid.money import ZERO
-from bunking.financial_aid.payer import LineMeaning, PayerIndex, Side
+from bunking.financial_aid.payer import LineMeaning, PayerIndex, Side, is_camp_fund
 from bunking.financial_aid.reports.development import (
     ADULT,
     AGE_UNKNOWN,
@@ -474,7 +474,7 @@ _ROWS: Final[tuple[_RowSpec, ...]] = (
     _RowSpec("total_awards", "money", "Total Awards Granted (all money)", "dollars", True, None, "total_awards"),
     _RowSpec("camp_awards", "money", "this camp's awards (awarded = Posted)", "dollars", True, None, None),
     _RowSpec("outside_awards", "money", "outside grants, every funder", "dollars", True, None, None),
-    _RowSpec("incentive_awards", "money", "of which incentive grants", "dollars", True, None, None),
+    _RowSpec("incentive_awards", "money", "of which incentive, any source", "dollars", True, None, None),
     # Money no group holds: a funder with no group (D100's "needs a group") or several, a funder-grouped line whose
     # household attended only another group, a session in no pool (Family School, "other"). In the totals, its own line.
     _RowSpec(
@@ -901,6 +901,7 @@ class FinancialAidDevelopmentService:
                 key for key in {row.source_key for row in lines} if payers.meaning(key, season.year).incentive
             ),
             round_funders=_round_funders(requests, payers, season.year),
+            match_funds=_match_funds(requests, payers, season.year),
         )
         built = development_column(inputs)
         if budget is not None:  # the Budget row: this camp's first approved budget total (D96)
@@ -1563,7 +1564,7 @@ def _sources(
         merged[key] = DevelopmentSourceOut(
             source_key=source_key,
             name=name,
-            who_paid="the camp" if camp else "another funder",
+            who_paid="the camp" if camp or meaning.side == "camp" else "another funder",
             incentive=incentive,
             group=line.group,
             group_label=labels.get(line.group, line.group),
@@ -1583,6 +1584,26 @@ def _sources(
         for key, out in merged.items()
     ]
     return listed, helped
+
+
+def _match_funds(requests: Iterable[ReportRequest], payers: PayerIndex, year: int) -> dict[str, FundCredit]:
+    """The season's camp match funds, from data (the terms' `is_camp_fund`), for the funds Round 1's match part names.
+    A match whose fund is not one of them credits the camp's own source alone, with one warning per key (N5)."""
+    named = {
+        round_1.match_fund
+        for request in requests
+        if request.match_awarded() > 0 and (round_1 := request.round(1)) is not None and round_1.match_fund
+    }
+    # A fund retired since its match posted still names that money, so `archived` is ignored: the test is the terms'.
+    funders: dict[str, FundCredit] = {}
+    known = payers.funds()
+    for key in sorted(named):
+        terms = payers.fund_terms(key, year)
+        if key in known and terms is not None and is_camp_fund(terms.side, terms):
+            funders[key] = FundCredit(key, terms.incentive)
+    for key in sorted(named - set(funders)):
+        payers.warn_once(key, year, "match fund %r is no camp match fund in season %s; its money counts as the camp's")
+    return funders
 
 
 def _round_funders(requests: Iterable[ReportRequest], payers: PayerIndex, year: int) -> dict[str, FundCredit]:

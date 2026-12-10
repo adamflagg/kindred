@@ -98,7 +98,13 @@ export type NextStep =
   | { readonly kind: 'link'; readonly label: string; readonly at: 'income' | 'request' }
   | { readonly kind: 'text'; readonly text: string }
   | { readonly kind: 'tick'; readonly label: string }
-  | { readonly kind: 'markPosted'; readonly label: string; readonly round: number }
+  | {
+      readonly kind: 'markPosted'
+      readonly label: string
+      readonly round: number
+      /** A late match's reason: the tick is the match's own, at the late match's amount. */
+      readonly match?: true
+    }
   | { readonly kind: 'toPlace'; readonly label: string }
 
 const toRequest = (label: string): NextStep => ({ kind: 'link', label, at: 'request' })
@@ -341,7 +347,9 @@ export function attentionItems(
         money.message,
         'not_reconciled',
         money.mark_posted
-          ? { kind: 'markPosted', label: 'Mark Posted', round: money.round }
+          ? money.match === true
+            ? { kind: 'markPosted', label: 'Mark Posted', round: money.round, match: true }
+            : { kind: 'markPosted', label: 'Mark Posted', round: money.round }
           : money.code === 'family_level'
             ? TO_PLACE_STEP
             : null

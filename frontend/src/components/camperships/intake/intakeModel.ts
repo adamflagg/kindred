@@ -7,7 +7,7 @@ import { aidHref, type AidView } from '../kit/asOf'
 import { formatCampDateTime, formatShortDate } from '../kit/dates'
 import { formatMoney } from '../kit/money'
 import { aidSessionName, aidTinyName } from '../kit/sessionShort'
-import type { FormSource, RequestOrigin } from '../kit/words'
+import type { FormSource, MarkOrigin } from '../kit/words'
 import { whoWords } from '../household/historyWords'
 import { programLabel } from '../requests/programLabel'
 import type {
@@ -404,8 +404,9 @@ export interface OriginFacts {
   readonly reviewed_at?: string | undefined
 }
 
-export function originOf(b: OriginFacts): RequestOrigin | null {
+export function originOf(b: OriginFacts): MarkOrigin | null {
   if (b.origin === 'added') return 'added'
+  if (b.origin === 'match') return 'match'
   if (b.origin === 'registration_ask') return b.reviewed === true ? 'reg_ask' : 'reg_ask_review'
   return null
 }
@@ -439,6 +440,8 @@ export function addedByWords(b: OriginFacts, words: OriginWords = PLAIN_WORDS): 
 
 export function originTitle(b: OriginFacts, words: OriginWords = PLAIN_WORDS): string {
   if (b.origin === 'added') return addedByWords(b, words)
+  if (b.origin === 'match')
+    return "From CampMinder's match: the dashboard made this request for a match CampMinder posted. The match changes in CampMinder, not here."
   const made =
     "From a registration ask: the dashboard made this request from the registration form's aid ask, dated within a day of the enrollment."
   if (b.reviewed === true) {

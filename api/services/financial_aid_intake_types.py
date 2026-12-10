@@ -91,14 +91,18 @@ RequestKey = tuple[int, int, str, str]
 # same session must become a second, duplicate_pending request, not the same one).
 ADDITION_SOURCE_STAFF: Final = "staff"
 ADDITION_SOURCE_REGISTRATION_ASK: Final = "registration_ask"
+# The camp's match for a camper with no aid request of their own: a match-only request, keyed "match:<session_cm_id>".
+ADDITION_SOURCE_MATCH: Final = "campminder_match"
 ADDITION_KEY_PREFIXES: Final[Mapping[str, str]] = {
     ADDITION_SOURCE_STAFF: "added",
     ADDITION_SOURCE_REGISTRATION_ASK: "registration_ask",
+    ADDITION_SOURCE_MATCH: "match",
 }
 # RequestOut.origin: where a request came from, read from its key's prefix.
 ORIGIN_FORM: Final = "form"
 ORIGIN_ADDED: Final = "added"
 ORIGIN_REGISTRATION_ASK: Final = "registration_ask"
+ORIGIN_MATCH: Final = "match"
 
 
 def addition_option_key(source: str, session_cm_id: int) -> str:
@@ -106,7 +110,7 @@ def addition_option_key(source: str, session_cm_id: int) -> str:
 
 
 def request_origin(program_option_key: str) -> str:
-    """form | added | registration_ask, from a request's intake key. A form answer's key is its normalised option
+    """form | added | registration_ask | match, from a request's intake key. A form answer's key is its normalised option
     text, which never holds a colon followed by digits alone after one of these prefixes."""
     prefix, sep, rest = program_option_key.partition(":")
     if sep and rest.isdigit():
@@ -114,6 +118,8 @@ def request_origin(program_option_key: str) -> str:
             return ORIGIN_ADDED
         if prefix == ADDITION_KEY_PREFIXES[ADDITION_SOURCE_REGISTRATION_ASK]:
             return ORIGIN_REGISTRATION_ASK
+        if prefix == ADDITION_KEY_PREFIXES[ADDITION_SOURCE_MATCH]:
+            return ORIGIN_MATCH
     return ORIGIN_FORM
 
 

@@ -12,7 +12,7 @@ from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
-from typing import Any, cast
+from typing import Any, Final, cast
 
 import httpx
 
@@ -25,6 +25,7 @@ from api.constants.collections import (
     AID_GRANT_PLACEMENTS,
     AID_HOLD_EVENTS,
     AID_PAYER_SHARES,
+    AID_REQUEST_ADDITIONS,
     AID_REQUESTS,
     AID_RULES,
 )
@@ -35,15 +36,18 @@ from api.services.financial_aid_fund_terms import payer_index_from_records
 from api.services.financial_aid_grant_placements import PlacementRecord, placement_record
 from api.services.financial_aid_grants_register import Placement, RegisterRow, RequestShare
 from api.services.financial_aid_intake_plan import application_fields, request_fields
+from api.services.financial_aid_intake_repository import _exact_pct
 from api.services.financial_aid_intake_types import (
     AdditionRecord,
     ApplicationRecord,
     AttendeeRow,
     CorrectionRecord,
     EquityAnswers,
+    FaRow,
     PayerShareRecord,
     RequestRecord,
     SessionRow,
+    equity_from_json,
 )
 from api.services.financial_aid_ledger_service import parse_pb_datetime
 from api.services.financial_aid_reconciliation import CampLine, LineOverride, SplitPart
@@ -62,6 +66,7 @@ from tests.unit.api.services.financial_aid_fakes import (
     SESSIONS,
     YEAR,
     _BatchTwin,
+    _request_changes,
     intake_rules,
     precondition_failed,
 )
@@ -113,7 +118,47 @@ class FakeDecisionsStore:
         self.household_attendee_reads: list[frozenset[int]] = []  # each read's households
         self.fa_contacts: list[FaContact] = []  # the aid form's contact names (the grid's Requested by)
         self.fa_contact_reads = 0
+        self.payer_index: PayerIndex | None = None  # who pays; None reads as who_pays_index()
+        # The match job (spec A v2, Task 6) makes a match-only request through casework's own planner, over this
+        # store: it then writes applications, requests, additions and payer shares too. Off by default, so every other
+        # decisions test still refuses those writes.
+        self.accepts_intake_writes = False
+        self.fa_rows: list[FaRow] = []
         self._clock = T0
+
+    async def fetch_fund_names(self) -> dict[str, str]:
+        index = self.payer_index if self.payer_index is not None else who_pays_index()
+        return {key: fund.name for key, fund in index.funds().items()}
+
+    async def fetch_payer_index(self) -> PayerIndex:
+        return self.payer_index if self.payer_index is not None else who_pays_index()
+
+    async def fetch_fa_rows(self, year: int) -> list[FaRow]:
+        return list(self.fa_rows)
+
+    async def load_intake_rules(self, year: int) -> AidRules | None:
+        return None
+
+    async def fetch_family_camp_billing(self, year: int) -> list[Any]:
+        return []
+
+    async def find_active_request(
+        self, year: int, household_cm_id: int, person_cm_id: int, session_cm_id: int
+    ) -> RequestRecord | None:
+        """As the repository finds it: the one active request on the camper's (or the household's) session."""
+        for r in self.requests.values():
+            same = (
+                r.person_cm_id == person_cm_id
+                if person_cm_id
+                else (r.household_cm_id, r.person_cm_id)
+                == (
+                    household_cm_id,
+                    0,
+                )
+            )
+            if r.year == year and same and r.session_cm_id == session_cm_id and r.status == "active":
+                return r
+        return None
 
     async def fetch_fa_contacts(self, year: int) -> list[FaContact]:
         self.fa_contact_reads += 1
@@ -336,10 +381,85 @@ class FakeDecisionsStore:
                 )
             elif collection == AID_RULES:
                 self.rules_writes.append(body)
+            elif self.accepts_intake_writes and collection in _INTAKE_COLLECTIONS:
+                self._apply_intake(item["method"], collection, item["url"].strip("/").split("/"), body)
             else:
                 raise AssertionError(f"the decisions service must not write {collection}")
             results.append({"status": 200, "body": {**body, "id": body.get("id", "x" * 15)}})
         return httpx.Response(200, json=results)
+
+    def _apply_intake(self, method: str, collection: str, parts: list[str], body: dict[str, Any]) -> None:
+        """A create or update of an application, a request, an addition or a payer share (the match job's)."""
+        rid = parts[4] if len(parts) > 4 else str(body.get("id", ""))
+        if collection == AID_APPLICATIONS:
+            self.applications.append(
+                ApplicationRecord(
+                    id=rid,
+                    year=body["year"],
+                    household_cm_id=body["household_cm_id"],
+                    status=body["status"],
+                    answers=dict(body["answers"]),
+                    member_person_cm_ids=tuple(body["member_person_cm_ids"]),
+                    flags=tuple(body["flags"]),
+                )
+            )
+        elif collection == AID_REQUESTS and method == "POST":
+            self.requests[rid] = RequestRecord(
+                id=rid,
+                year=body["year"],
+                application_id=body["application"],
+                household_cm_id=body["household_cm_id"],
+                person_cm_id=body["person_cm_id"],
+                session_cm_id=body["session_cm_id"],
+                program_key=body["program_key"],
+                program_option_text=body["program_option_text"],
+                program_option_key=body["program_option_key"],
+                session_resolution=body["session_resolution"],
+                ask=body["ask"],
+                headcount_non_infant=body.get("headcount_non_infant", 0),
+                headcount_infant=body.get("headcount_infant", 0),
+                headcount_source=body.get("headcount_source", ""),
+                status=body["status"],
+                duplicate_of=body.get("duplicate_of", ""),
+                flags=tuple(body["flags"]),
+                equity=equity_from_json(body.get("equity")),
+            )
+        elif collection == AID_REQUESTS:
+            self.requests[rid] = replace(self.requests[rid], **_request_changes(body))
+        elif collection == AID_PAYER_SHARES:
+            self.shares.append(
+                PayerShareRecord(
+                    id=rid or f"shr{len(self.shares):012d}",
+                    year=body["year"],
+                    request_id=body["request"],
+                    household_cm_id=body["household_cm_id"],
+                    share_pct=_exact_pct(body["share_pct"]),
+                    source=body["source"],
+                    actor=body["actor"],
+                    note=body.get("note", ""),
+                )
+            )
+        elif method == "PATCH":  # an addition retired (the match job's N10 conversion)
+            index = next(i for i, a in enumerate(self.additions) if a.id == rid)
+            self.additions[index] = replace(self.additions[index], **body)
+        else:
+            self.additions.append(
+                AdditionRecord(
+                    id=rid,
+                    year=body["year"],
+                    household_cm_id=body["household_cm_id"],
+                    person_cm_id=body.get("person_cm_id", 0),
+                    program_key=body["program_key"],
+                    session_cm_id=body["session_cm_id"],
+                    ask=body["ask"],
+                    source=body["source"],
+                    reason=body["reason"],
+                    actor=body["actor"],
+                )
+            )
+
+
+_INTAKE_COLLECTIONS: Final = frozenset({AID_APPLICATIONS, AID_REQUESTS, AID_PAYER_SHARES, AID_REQUEST_ADDITIONS})
 
 
 def approved(rules: AidRules | None = None, version: int = 1) -> RulesVersion:
@@ -601,10 +721,12 @@ def seed_line(
     rewritten: datetime | None = None,
     description_key: str = "",
     session: int = 0,
+    fund: str = "",
 ) -> CampLine:
     """One camp-aid line in the ledger: CampMinder posted it to `person` (0 = the household). Kindred
     recorded it (the aid_postings row's created) when it posted unless `recorded` says otherwise, and
-    last wrote it (updated) when it was reversed, never before it recorded it, unless `rewritten` says otherwise."""
+    last wrote it (updated) when it was reversed, never before it recorded it, unless `rewritten` says otherwise.
+    `fund`: a match fund's key when the line is the camp's match (CampLine.camp_fund_key)."""
     recorded = recorded or posted
     written = [t for t in (recorded, reversed_at) if t is not None]
     line = CampLine(
@@ -619,6 +741,7 @@ def seed_line(
         updated_at=rewritten or (max(written) if written else None),
         description_key=description_key,
         attributed_session_cm_id=session,
+        camp_fund_key=fund,
     )
     store.camp_lines.append(line)
     return line

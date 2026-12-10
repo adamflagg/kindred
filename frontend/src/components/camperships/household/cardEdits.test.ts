@@ -55,4 +55,13 @@ describe('cardEdits (§4.6; Decisions 13, 23)', () => {
       expect(cardEdits(dead)).toEqual([])
     }
   })
+
+  it('offers nothing on a request made only for a match, even with Round 1 posted', () => {
+    const matchOnly = gridRow({
+      match_only: true,
+      rounds: [roundOut(1, 'posted'), roundOut(3, 'not_decided', { ask: 450 })],
+      appeal_refusal: null,
+    })
+    expect(cardEdits(matchOnly)).toEqual([])
+  })
 })

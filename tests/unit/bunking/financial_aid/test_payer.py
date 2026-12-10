@@ -13,6 +13,7 @@ OWN = "own_aid"
 NEED = "community_fund_a"
 INCENTIVE = "community_fund_b"
 RETIRED = "community_fund_retired"
+MATCH = "camp_match_fund"
 YEAR = 2026
 
 
@@ -37,9 +38,13 @@ def _index(extra_terms: list[FundTerms] | None = None) -> PayerIndex:
         _terms(NEED, program_families=frozenset({"overnight"}), aid_form_question="fund_a_ask"),
         _terms(INCENTIVE, incentive=True, pays_last=True),
         _terms(RETIRED),
+        _terms(MATCH, side="camp", by_request=False, incentive=True, program_families=frozenset({"summer"})),
         *(extra_terms or []),
     ]
-    funds = {k: Fund(key=k, name=f"Fund {k}", archived=k == RETIRED, notes="") for k in (OWN, NEED, INCENTIVE, RETIRED)}
+    funds = {
+        k: Fund(key=k, name=f"Fund {k}", archived=k == RETIRED, notes="")
+        for k in (OWN, NEED, INCENTIVE, RETIRED, MATCH)
+    }
     payers = {
         "own line": OWN,
         "need line": NEED,
@@ -48,6 +53,7 @@ def _index(extra_terms: list[FundTerms] | None = None) -> PayerIndex:
         "undecided line": "",
         "orphan line": "community_fund_missing",
         "retired line": RETIRED,
+        "match line": MATCH,
     }
     return PayerIndex(payers, funds, {(t.fund_key, t.year): t for t in terms})
 
@@ -62,6 +68,25 @@ def test_a_camp_fund_by_request_counts_toward_the_budget_and_has_no_families() -
     assert not m.needs_group
     assert not m.offsets_award
     assert m.grantor_key == ""
+
+
+def test_a_camp_fund_that_is_not_by_request_is_a_camp_fund() -> None:
+    m = _index().meaning("match line", YEAR)
+    assert m.side == "camp"
+    assert not m.by_request
+    assert m.camp_fund
+    assert m.counts_toward_budget
+
+
+def test_the_camps_own_by_request_aid_is_no_camp_fund() -> None:
+    m = _index().meaning("own line", YEAR)
+    assert m.side == "camp"
+    assert m.by_request
+    assert not m.camp_fund
+
+
+def test_an_outside_fund_is_no_camp_fund() -> None:
+    assert not _index().meaning("need line", YEAR).camp_fund
 
 
 def test_an_outside_need_fund_offsets_the_award_and_names_its_families() -> None:
@@ -143,7 +168,7 @@ def test_meaning_uses_the_postings_season_terms() -> None:
 
 def test_the_index_exposes_funds_and_terms() -> None:
     index = _index()
-    assert set(index.funds()) == {OWN, NEED, INCENTIVE, RETIRED}
+    assert set(index.funds()) == {OWN, NEED, INCENTIVE, RETIRED, MATCH}
     terms = index.fund_terms(NEED, 2030)
     assert terms is not None
     assert terms.year == YEAR

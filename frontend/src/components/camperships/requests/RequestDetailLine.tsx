@@ -21,7 +21,12 @@ const hashOf = (step: Extract<NextStep, { kind: 'link' }>, row: ApiAidGridRow) =
   step.at === 'income' ? 'income' : `request-${row.request_id}`
 
 /** The hand Posted write (#2996): resolves once written, rejects with the server's refusal. */
-export type MarkPosted = (row: ApiAidGridRow, round: number, amount: number) => Promise<unknown>
+export type MarkPosted = (
+  row: ApiAidGridRow,
+  round: number,
+  amount: number,
+  match?: boolean
+) => Promise<unknown>
 
 /**
  * "Mark Posted · locks $X" (#2996 hand tick, the existing Posted write): the label is the
@@ -35,12 +40,15 @@ function MarkPostedStep({
   round,
   amount,
   label,
+  match = false,
   onMarkPosted,
 }: {
   row: ApiAidGridRow
   round: number
   amount: number
   label: string
+  /** A late match's own tick (its reason's `match`): at the match, never Round 1's amount. */
+  match?: boolean
   onMarkPosted: MarkPosted
 }) {
   const [busy, setBusy] = useState(false)
@@ -58,7 +66,7 @@ function MarkPostedStep({
     setBusy(true)
     setRefusal(null)
     setOffer(null)
-    onMarkPosted(row, round, at).then(
+    ;(match ? onMarkPosted(row, round, at, true) : onMarkPosted(row, round, at)).then(
       () => setBusy(false),
       (error: unknown) => {
         setBusy(false)
@@ -113,8 +121,10 @@ function stepOf(
 ): ReactNode {
   if (next === null) return null
   if (next.kind === 'markPosted') {
-    // Only for someone who can tick, and a round with a decided amount to lock.
-    const amount = roundOf(row, next.round)?.decided ?? null
+    // Only for someone who can tick, and a round with a decided amount to lock (a late match: the match).
+    const round = roundOf(row, next.round)
+    const amount =
+      next.match === true ? (round?.late_match?.amount ?? null) : (round?.decided ?? null)
     if (onMarkPosted === undefined || amount === null) return null
     return (
       <MarkPostedStep
@@ -122,6 +132,7 @@ function stepOf(
         round={next.round}
         amount={amount}
         label={next.label}
+        match={next.match === true}
         onMarkPosted={onMarkPosted}
       />
     )

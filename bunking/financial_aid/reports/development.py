@@ -34,6 +34,9 @@ reporting groups). The service resolves every input to a group first; this modul
                   group (`GrantMoney.from_fund`). It is in Total Awards Granted, its incentive money in "of which
                   incentive grants", and the families, shown as its own line, and in no camper cut; its people
                   attended anything at all.
+  match fund      Round 1's match part (`ReportRequest.match_awarded`, Posted, net of clawback) is the camp's own money: inside
+                  the camp's tally unchanged, shown in the sources under its match fund (`match_funds`, data) and in "of which
+                  incentive grants" when that fund is incentive. A fund no season lists as a match fund stays the camp's source.
   TLI + SCIT      (§5.11, D89: "stays a program line") the summer group's recipients who attended a teen-program
                   session (SCIT, TLI).
   appeals (D101)  requests with an ask in Round 2 or later, for a camper (or household) who attended, once per
@@ -135,6 +138,10 @@ class DevelopmentInputs:
     # Decision-type key -> the fund whose outside money a round of that type is (`RoundFacts.outside_funder`). Only the
     # keys named here are credited; a round below the line with an unknown funder counts nowhere, as before.
     round_funders: Mapping[str, FundCredit] = field(default_factory=dict)
+    # The season's camp match funds by key (N5): where Round 1's match part shows (`FundCredit.source_key` is the fund's
+    # key) and whether that fund carries the incentive label. A fund named by a round and absent here credits only the
+    # camp source (the service warns once).
+    match_funds: Mapping[str, FundCredit] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -380,6 +387,25 @@ def development_column(inputs: DevelopmentInputs) -> DevelopmentColumn:
             credited.append((line, placed))
     line_keys = {(line.fund_key, line.person_cm_id, line.session_cm_id) for line, _ in credited if line.fund_key}
 
+    def camp_money(
+        request: ReportRequest, group: DevGroup | None, group_key: str, tally: _Tally, money: Decimal
+    ) -> None:
+        """The camp's awarded `money` on the sources (N5): Round 1's match part is the camp's money under its match
+        fund's name, and `of which incentive` when the fund is; the rest is the camp's own source. The camp tally
+        itself is the caller's and is unchanged by the split."""
+        whom = helped(group, request.person_cm_id, request.household_cm_id)
+        match = request.match_awarded()
+        round_1 = request.round(1)
+        credit = inputs.match_funds.get(round_1.match_fund) if match > 0 and round_1 is not None else None
+        if credit is None:
+            source(CAMP_SOURCE, group_key, money, whom)
+            return
+        if money > match:
+            source(CAMP_SOURCE, group_key, money - match, whom)
+        source(credit.source_key, group_key, match, whom)
+        if credit.incentive:
+            tally.incentive += match
+
     def round_credits(request: ReportRequest) -> list[tuple[FundCredit, Decimal]]:
         credits: list[tuple[FundCredit, Decimal]] = []
         for n in REPORT_ROUNDS:
@@ -403,7 +429,7 @@ def development_column(inputs: DevelopmentInputs) -> DevelopmentColumn:
                 outside_groups.camp_count += 1
                 outside_groups.awards.add(None, request.person_cm_id, request.household_cm_id, request.session_cm_id)
                 outside_groups.households.add(request.household_cm_id)
-                source(CAMP_SOURCE, NOT_REPORTED, money, helped(None, request.person_cm_id, request.household_cm_id))
+                camp_money(request, None, NOT_REPORTED, outside_groups, money)
             if attended_anything(request.person_cm_id, request.household_cm_id):
                 for credit, amount in round_credits(request):
                     credit_outside(
@@ -441,7 +467,7 @@ def development_column(inputs: DevelopmentInputs) -> DevelopmentColumn:
             tally.recipients.add(whom)
             tally.households.add(request.household_cm_id)
             tally.camper_money[whom] += money
-            source(CAMP_SOURCE, group.key, money, helped(group, request.person_cm_id, request.household_cm_id))
+            camp_money(request, group, group.key, tally, money)
         for credit, amount in round_credits(request):
             credit_outside(
                 group,

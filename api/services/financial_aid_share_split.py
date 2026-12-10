@@ -56,6 +56,10 @@ def _open_rounds(row: GridRowOut) -> list[RoundOut]:
     return [r for r in offer_rounds(row) if r.decided is not None]
 
 
+def _held_match(r: RoundOut) -> Decimal:
+    return Decimal(str(r.match_posted)) + Decimal(str(r.match_in_campminder))
+
+
 def grid_shares(row: GridRowOut, shares: Sequence[PayerShareRecord], families: Mapping[int, str]) -> list[GridShareOut]:
     """One line per payer when two or more households pay the request, the applicant first, then by household; []
     for one payer. A payer's Needs an offer part is its share of the posted total plus the open rounds, less its share
@@ -66,7 +70,9 @@ def grid_shares(row: GridRowOut, shares: Sequence[PayerShareRecord], families: M
     applicant = row.household_cm_id
     total = dollars(row.total_decided)
     open_rounds = _open_rounds(row)  # a question about rounds, not money: a $0 round still needs its offer (D74)
-    open_money = sum((Decimal(str(r.decided)) for r in open_rounds), _ZERO)
+    # What CampMinder already holds of Round 1's match (a converted lock, or a line posted before the offer) is no
+    # payer's offer, as the budget and the March file leave it out.
+    open_money = sum((Decimal(str(r.decided)) - _held_match(r) for r in open_rounds), _ZERO)
     after = split(total, shares, applicant)
     # Decision 3 (re-ruled): a payer's move is measured from the POSTED total, which leaves a clawed-back round out
     # as reconciliation does, to the posted total plus the rounds that need an offer.

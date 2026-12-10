@@ -14,6 +14,7 @@ import type {
   ApiAidReceipt,
   ApiAidRound,
   ApiAidShareLine,
+  ApiAidUnticked,
 } from '../../../types/api-types'
 import { aidCsvFilename } from '../kit/csv'
 import { formatShortDate } from '../kit/dates'
@@ -22,8 +23,9 @@ import { CANCEL_REASON_OPTIONS } from '../kit/editor'
 import type { PillTone } from '../kit/kitStyles'
 import { formatMoney, moneyCsv, toCents } from '../kit/money'
 import { codeWords } from '../requests/attention'
-import { LIVE_REQUEST_STATUSES } from '../requests/gridEditor'
+import { isLiveRequest, LIVE_REQUEST_STATUSES } from '../requests/gridEditor'
 import { ROUND_STATUS_WORDS } from '../requests/stage'
+import { matchFundWords, matchInCampminder, matchPartWords } from '../requests/matchWords'
 import { CM_PENDING_WORD } from '../requests/views'
 import { fixLink, UNRELEASABLE_CODES } from './holds'
 
@@ -398,6 +400,63 @@ export interface RoundLine {
   readonly undoTo: number | null
   /** CLOSED-SEASONS-DONE (CSD-1): a closed season's round that was still waiting; it reads Closed, nothing to do. */
   readonly closed: boolean
+  /** "incl. Riverbend Match $500": the camp's match inside this round's amount; null when none is (Round 1 only). */
+  readonly matchPart: string | null
+  /** A match recorded after Round 1 posted, as its own line under the round; null when there is none. */
+  readonly lateMatch: LateMatchLine | null
+  /**
+   * "Riverbend Match $350 · posted in CampMinder": what CampMinder already holds of an unposted Round 1's match (a
+   * converted match lock, or a match posted before the offer), never offered again; null when none.
+   */
+  readonly matchInCampminderWords: string | null
+}
+
+/** A late match's line: "Riverbend Match $500 · needs an offer", and what staff can do about it. */
+export interface LateMatchLine {
+  readonly amount: number
+  /** `pending`: CampMinder already holds it and tonight's tick posts it, so there is no offer to make. */
+  readonly state: 'needs_offer' | 'pending' | 'posted'
+  readonly postedOn: string | null
+  readonly words: string
+}
+
+/** A match recorded on a held Round 1, which prices none (the match waits with the hold); null otherwise. */
+export function heldMatchWords(request: ApiAidHouseholdRequest): string | null {
+  const round1 = request.row.rounds.find((r) => r.round === 1)
+  const recorded = round1?.match_recorded ?? 0
+  if (round1?.status !== 'held' || recorded <= 0) return null
+  return `A match of ${formatMoney(recorded)} from ${matchFundWords(round1.match_recorded_fund_name)} is recorded. It is offered with Round 1, once the hold is lifted.`
+}
+
+/** The reason the walk stopped on a late match (short, undone, money to place), lowercased to follow the "·". */
+const reasonWords = (label: string): string => label.charAt(0).toLowerCase() + label.slice(1)
+
+function lateMatchLine(
+  round: ApiAidRound,
+  unticked: readonly ApiAidUnticked[]
+): LateMatchLine | null {
+  const late = round.late_match
+  if (late === null || late === undefined) return null
+  const state =
+    late.status === 'posted' ? 'posted' : late.cm_pending === true ? 'pending' : 'needs_offer'
+  const day = late.posted_on ? ` ${formatShortDate(late.posted_on)}` : ''
+  // A match waiting with its own reason (the request is in Not reconciled) says that reason, in the grid's words.
+  const reason = unticked.find((u) => u.round === round.round && u.match === true)
+  const tail =
+    state === 'posted'
+      ? `posted${day}`
+      : state === 'pending'
+        ? 'pending in CampMinder'
+        : reason !== undefined
+          ? reasonWords(reason.label)
+          : 'needs an offer'
+  const inside = state === 'posted' ? ' · counted in Round 1' : ''
+  return {
+    amount: late.amount,
+    state,
+    postedOn: late.posted_on ?? null,
+    words: `${matchFundWords(late.fund_name)} ${formatMoney(late.amount)} · ${tail}${inside}`,
+  }
 }
 
 /** The round states still waiting on someone: on a closed season's request they read Closed (the server's Stage). */
@@ -487,6 +546,12 @@ export function roundLines(request: ApiAidHouseholdRequest): RoundLine[] {
         clawedBack,
         undoTo: r.undo_to ?? null,
         closed,
+        matchPart: matchPartWords(r),
+        lateMatch: lateMatchLine(r, request.row.unticked ?? []),
+        matchInCampminderWords:
+          matchInCampminder(r) > 0
+            ? `${matchFundWords(r.match_fund_name)} ${formatMoney(matchInCampminder(r))} · posted in CampMinder`
+            : null,
       }
     })
 }
@@ -713,4 +778,19 @@ export function householdCsvName(page: ApiAidHouseholdPage, part: 'postings' | '
     filters: [part],
     season: page.year,
   })
+}
+
+/**
+ * The card's decided figure: the server's `total_decided` plus a late match still owed its tick (needs an offer,
+ * or waiting on CampMinder), as the household band counts it (`band_decided`). A ticked late match is inside the
+ * lock already, so it is never added twice; a request no longer live or cancelled counts none.
+ */
+export function cardDecided(row: ApiAidHouseholdRequest['row']): number | null {
+  if (row.total_decided === null) return null
+  if (!isLiveRequest(row) || row.cancellation) return row.total_decided
+  const owed = row.rounds.reduce(
+    (sum, r) => (r.late_match?.status === 'needs_offer' ? sum + r.late_match.amount : sum),
+    0
+  )
+  return Math.round((row.total_decided + owed) * 100) / 100
 }

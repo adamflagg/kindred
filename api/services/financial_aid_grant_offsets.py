@@ -31,7 +31,13 @@ from api.services.financial_aid_decisions_service import (
     PricingRules,
     Season,
 )
-from api.services.financial_aid_grants_register import RegisterRow, RequestShare, bridge_input, reaches_calculator
+from api.services.financial_aid_grants_register import (
+    OHC_QUESTION,
+    RegisterRow,
+    RequestShare,
+    bridge_input,
+    reaches_calculator,
+)
 from api.services.financial_aid_grants_service import GrantsLoader, OneGrantsLoad
 from api.services.financial_aid_ledger_service import money
 from bunking.financial_aid.calculator.grants import GrantRound, grant_round_at
@@ -95,6 +101,8 @@ def share_offset(row: RegisterRow, share: RequestShare, season: Season) -> Share
     """The round of `share`'s request the rules count this share in, and that round's amount now. A share known after
     Round 1 posted offsets Round 2 only where an appeal subtracts grants (D139); else the offer stands (D43)."""
     priced = season.priced.get(share.request_id)
+    if priced is not None and priced.ohc_both and row.aid_form_question == OHC_QUESTION and reaches_calculator(row):
+        return ShareOffset("match_priced")  # N12: the camp's match is priced instead; the bridge left this share out
     inputs = priced.inputs if priced is not None else None
     basis = (
         None

@@ -529,3 +529,19 @@ def test_a_pools_budget_is_its_allocation_to_the_cent() -> None:
     rows = native_budget(SEASON, None)
     by_pool = {row.pool: row for row in rows}
     assert by_pool["camp_pool"].budget == Decimal("400000.00")
+
+
+def test_committee_awarded_counts_round_1s_match() -> None:
+    """N4: the phase row's Round 1 money includes the camp's match (pins existing behaviour)."""
+    season = replace(
+        _season(
+            req(
+                "reqemma00000001",
+                rnd(1, ask="600", posted="800", match="500", match_fund="riverbend_match"),
+                received_at=EARLY,
+            )
+        ),
+        deadline_instant=CUTOFF,
+    )
+    row = next(r for r in committee_tables([season], []).phases if r.basis == "P")
+    assert (row.phases[0], row.total) == (Decimal(800), Decimal(800))

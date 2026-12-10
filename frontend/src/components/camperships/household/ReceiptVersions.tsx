@@ -77,11 +77,13 @@ function Line({
   diff,
   trace,
   total = false,
+  matchFund,
 }: {
   step: AidTraceStep
   diff: LineDiff
   trace: readonly AidTraceStep[]
   total?: boolean
+  matchFund?: string | null | undefined
 }) {
   const [how, setHow] = useState(false)
   const limit = diff.mark === 'gone' ? null : bindingPhrase(step)
@@ -111,7 +113,7 @@ function Line({
       )}
       {how && (
         <span className="text-muted-foreground col-span-2 text-xs font-normal">
-          {stepHow(step, trace)}
+          {stepHow(step, trace, matchFund)}
         </span>
       )}
     </button>
@@ -132,10 +134,12 @@ function ReceiptColumns({
   trace,
   prev,
   marks,
+  matchFund,
 }: {
   trace: readonly AidTraceStep[]
   prev: readonly AidTraceStep[] | null
   marks: ReadonlyMap<string, LineDiff>
+  matchFund?: string | null | undefined
 }) {
   const gone = (prev ?? []).filter((step) => marks.get(step.key)?.mark === 'gone')
   const sections = receiptSections([...trace, ...gone])
@@ -166,11 +170,20 @@ function ReceiptColumns({
                         step={step}
                         diff={diffOf(step)}
                         trace={contextOf(step)}
+                        matchFund={matchFund}
                       />
                     ))}
                   </>
                 )}
-                {total && <Line step={total} diff={diffOf(total)} trace={contextOf(total)} total />}
+                {total && (
+                  <Line
+                    step={total}
+                    diff={diffOf(total)}
+                    trace={contextOf(total)}
+                    matchFund={matchFund}
+                    total
+                  />
+                )}
               </div>
             )
           })}
@@ -305,6 +318,7 @@ export function ReceiptVersions({
             trace={selected.receipt.trace}
             prev={prev?.receipt.trace ?? null}
             marks={marks}
+            matchFund={request.row.rounds.find((r) => r.round === 1)?.match_fund_name}
           />
         </>
       )}

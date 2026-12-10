@@ -5,6 +5,7 @@ from decimal import Decimal
 from typing import Any
 
 from bunking.financial_aid.decisions import DecisionEvent, EventKind, RoundState, fold_rounds, needs_finance
+from bunking.financial_aid.decisions.rounds import late_match_due
 from tests.unit.bunking.financial_aid.fixtures import fictional_rules, with_lever
 
 T0 = datetime(2031, 3, 1, 17, 0, tzinfo=UTC)
@@ -238,3 +239,395 @@ def test_a_round_3_amount_names_who_decided_it_finance_once_it_approves() -> Non
         ]
     )
     assert approved["req-emma"][3].decided_by == "finance@example.com"
+
+
+# ---- the camp's match is part of Round 1 (One Happy Camper) ----
+
+
+def _match(hour: int, amount: str, *, round_: int = 1, fund: str = "ohc") -> DecisionEvent:
+    return ev("match", round_, hour=hour, amount=Decimal(amount), snapshot={"fund": fund, "source": "staff"})
+
+
+def _post1(hour: int = 5, *, snapshot: dict[str, Any] | None = None, amount: str = "300") -> DecisionEvent:
+    return ev("post", 1, hour=hour, amount=Decimal(amount), effective_on=D, lock_source="tick", snapshot=snapshot or {})
+
+
+def test_a_recorded_match_sits_on_round_1() -> None:
+    state = fold_rounds([_match(1, "500")])["req-emma"][1]
+    assert state.match == Decimal(500)
+    assert state.match_fund == "ohc"
+    assert state.match_recorded_at == T0 + timedelta(hours=1)
+    assert not state.posted  # recording a match does not post the round
+
+
+def test_the_latest_match_wins_and_stamps_its_own_recorded_time() -> None:
+    state = fold_rounds([_match(1, "500"), _match(3, "250", fund="other")])["req-emma"][1]
+    assert (state.match, state.match_fund, state.match_recorded_at) == (Decimal(250), "other", T0 + timedelta(hours=3))
+
+
+def test_a_round_with_no_match_event_has_no_match() -> None:
+    state = fold_rounds([ev("ask", 1, amount=Decimal(100))])["req-emma"][1]
+    assert (state.match, state.match_fund, state.match_recorded_at) == (None, "", None)
+    assert (state.match_in_lock, state.late_match_posted, state.late_match_locked) == (Decimal(0), False, Decimal(0))
+    assert (state.late_match_posted_on, state.late_match_lock_source) == (None, "")
+
+
+def test_a_zero_match_event_removes_the_match() -> None:
+    state = fold_rounds([_match(1, "500"), _match(2, "0")])["req-emma"][1]
+    assert (state.match, state.match_fund, state.match_recorded_at) == (None, "", None)
+
+
+def test_a_match_with_no_fund_in_its_snapshot_keeps_no_fund() -> None:
+    bare = ev("match", 1, hour=1, amount=Decimal(500))
+    assert fold_rounds([bare])["req-emma"][1].match_fund == ""
+
+
+def test_a_match_event_on_any_other_round_is_ignored() -> None:
+    """The match belongs to Round 1: the fold leaves rounds 2 and 3 exactly as they were."""
+    rounds = fold_rounds([_match(1, "500", round_=2), _match(2, "700", round_=3)])["req-emma"]
+    for n in (2, 3):
+        assert rounds[n] == RoundState(round=n)
+
+
+def test_a_match_post_or_unpost_on_another_round_is_ignored() -> None:
+    events = [
+        ev("post", 2, hour=1, amount=Decimal(300), effective_on=D),
+        ev("match_post", 2, hour=2, amount=Decimal(500), effective_on=D, lock_source="tick"),
+    ]
+    state = fold_rounds(events)["req-emma"][2]
+    assert (state.locked_amount, state.late_match_posted) == (Decimal(300), False)
+    after = fold_rounds([*events, ev("match_unpost", 2, hour=3)])["req-emma"][2]
+    assert after.locked_amount == Decimal(300)
+
+
+def test_a_post_records_the_match_its_lock_held() -> None:
+    state = fold_rounds([_match(1, "500"), _post1(snapshot={"match": "500"}, amount="800")])["req-emma"][1]
+    assert state.match_in_lock == Decimal(500)
+    assert state.locked_amount == Decimal(800)
+
+
+def test_a_post_whose_snapshot_has_no_match_key_holds_no_match() -> None:
+    state = fold_rounds([_post1(snapshot={"pool": "camp_pool"})])["req-emma"][1]
+    assert state.match_in_lock == Decimal(0)
+    assert fold_rounds([_post1(snapshot=None)])["req-emma"][1].match_in_lock == Decimal(0)
+
+
+def test_a_match_recorded_after_round_1_posted_is_due() -> None:
+    state = fold_rounds([_post1(5), _match(9, "500")])["req-emma"][1]
+    assert state.posted
+    assert state.match_recorded_at is not None
+    assert state.locked_at is not None
+    assert state.match_recorded_at > state.locked_at
+    assert late_match_due(state) == Decimal(500)
+
+
+def test_no_late_match_is_due_while_round_1_is_not_posted() -> None:
+    assert late_match_due(fold_rounds([_match(1, "500")])["req-emma"][1]) == Decimal(0)
+
+
+def test_no_late_match_is_due_when_the_lock_held_a_match() -> None:
+    state = fold_rounds([_match(1, "500"), _post1(snapshot={"match": "500"}, amount="800")])["req-emma"][1]
+    assert late_match_due(state) == Decimal(0)
+
+
+def test_no_late_match_is_due_when_there_is_no_match_or_it_was_removed() -> None:
+    assert late_match_due(fold_rounds([_post1()])["req-emma"][1]) == Decimal(0)
+    removed = fold_rounds([_post1(5), _match(6, "500"), _match(7, "0")])["req-emma"][1]
+    assert late_match_due(removed) == Decimal(0)
+
+
+def _late(extra: list[DecisionEvent] | None = None) -> RoundState:
+    events = [
+        _post1(5),
+        _match(6, "500"),
+        ev("match_post", 1, hour=7, amount=Decimal(500), effective_on=date(2031, 3, 12), lock_source="ledger"),
+        *(extra or []),
+    ]
+    return fold_rounds(events)["req-emma"][1]
+
+
+def test_match_post_adds_the_late_match_to_round_1s_locked_amount() -> None:
+    state = _late()
+    assert state.locked_amount == Decimal(800)  # 300 + 500
+    assert state.late_match_posted
+    assert state.late_match_locked == Decimal(500)
+    assert state.late_match_posted_on == date(2031, 3, 12)
+    assert state.late_match_lock_source == "ledger"
+    assert state.posted_on == D  # Round 1's own post day is untouched
+    assert state.lock_source == "tick"
+    assert late_match_due(state) == Decimal(0)  # a match_post stands
+
+
+def test_match_unpost_takes_it_back_off() -> None:
+    state = _late([ev("match_unpost", 1, hour=8, note="mis-tick")])
+    assert state.locked_amount == Decimal(300)
+    assert not state.late_match_posted
+    assert state.late_match_locked == Decimal(0)
+    assert (state.late_match_posted_on, state.late_match_lock_source) == (None, "")
+    assert state.match == Decimal(500)  # the match itself still stands
+    assert late_match_due(state) == Decimal(500)  # and is due again
+
+
+def test_unposting_round_1_clears_the_match_in_lock_and_the_late_match() -> None:
+    held = fold_rounds([_match(1, "500"), _post1(snapshot={"match": "500"}, amount="800")])["req-emma"][1]
+    assert held.match_in_lock == Decimal(500)
+    state = _late([ev("unpost", 1, hour=8)])
+    assert (state.posted, state.locked_amount) == (False, None)
+    assert (state.match_in_lock, state.late_match_posted, state.late_match_locked) == (Decimal(0), False, Decimal(0))
+    assert (state.late_match_posted_on, state.late_match_lock_source) == (None, "")
+    cleared = fold_rounds([_match(1, "500"), _post1(snapshot={"match": "500"}, amount="800"), ev("unpost", 1, hour=8)])[
+        "req-emma"
+    ][1]
+    assert cleared.match_in_lock == Decimal(0)
+    assert cleared.match == Decimal(500)
+
+
+def _backdated_match_post(hour: int, on: date | None = D) -> DecisionEvent:
+    return ev("match_post", 1, hour=hour, amount=Decimal(500), effective_on=on, lock_source="ledger")
+
+
+def test_a_backdated_match_post_counts_on_the_campminder_axis() -> None:
+    events = [_post1(0), _match(0, "500"), _backdated_match_post(48)]
+    cm = fold_rounds(events, as_of=CUT, posted_by=D)["req-emma"][1]
+    assert (cm.late_match_posted, cm.locked_amount) == (True, Decimal(800))
+    recorded = fold_rounds(events, as_of=CUT)["req-emma"][1]
+    assert (recorded.late_match_posted, recorded.locked_amount) == (False, Decimal(300))
+
+
+def test_a_match_post_posted_in_campminder_after_the_day_does_not_count() -> None:
+    events = [_post1(0), _backdated_match_post(48, on=D + timedelta(days=1))]
+    assert not fold_rounds(events, as_of=CUT, posted_by=D)["req-emma"][1].late_match_posted
+
+
+def test_a_match_post_with_no_campminder_day_keeps_the_recorded_cut() -> None:
+    events = [_post1(0), _backdated_match_post(48, on=None)]
+    assert not fold_rounds(events, as_of=CUT, posted_by=D)["req-emma"][1].late_match_posted
+
+
+def test_a_backdated_match_post_later_unposted_does_not_count() -> None:
+    events = [_post1(0), _backdated_match_post(48), ev("match_unpost", 1, hour=72)]
+    state = fold_rounds(events, as_of=CUT, posted_by=D)["req-emma"][1]
+    assert (state.late_match_posted, state.locked_amount) == (False, Decimal(300))
+
+
+def test_a_backdated_match_post_unposted_before_a_second_one_counts_the_second() -> None:
+    events = [
+        _post1(0),
+        _backdated_match_post(48),
+        ev("match_unpost", 1, hour=50),
+        ev("match_post", 1, hour=52, amount=Decimal(400), effective_on=D, lock_source="tick"),
+    ]
+    state = fold_rounds(events, as_of=CUT, posted_by=D)["req-emma"][1]
+    assert (state.late_match_locked, state.locked_amount) == (Decimal(400), Decimal(700))
+
+
+def test_an_unpost_of_round_1_after_a_backdated_match_post_drops_it() -> None:
+    events = [_post1(0), _backdated_match_post(48), ev("unpost", 1, hour=72)]
+    state = fold_rounds(events, as_of=CUT, posted_by=D)["req-emma"][1]
+    assert (state.late_match_posted, state.locked_amount) == (False, Decimal(300))
+
+
+def test_a_plain_unpost_does_not_undo_a_backdated_match_post_recorded_after_it() -> None:
+    events = [_post1(0), ev("unpost", 1, hour=10), _post1(11), _backdated_match_post(48)]
+    state = fold_rounds(events, as_of=CUT, posted_by=D)["req-emma"][1]
+    assert state.late_match_posted
+
+
+def test_a_match_unpost_does_not_undo_a_backdated_round_post() -> None:
+    events = [_backdated_post(hour=48), ev("match_unpost", 1, hour=72)]
+    assert fold_rounds(events, as_of=CUT, posted_by=D)["req-emma"][1].posted
+
+
+def test_a_backdated_match_post_does_not_reset_the_accepted_offer() -> None:
+    events = [_post1(0), ev("accept", 1, hour=1), _backdated_match_post(48)]
+    assert fold_rounds(events, as_of=CUT, posted_by=D)["req-emma"][1].accepted
+
+
+# ---- review round 1: a late match stays consistent across re-ticks ----
+
+
+def test_a_post_over_a_standing_late_match_resets_the_late_match_fields() -> None:
+    """Reachable on the CampMinder axis: the first lock and its late match stand at the cut, their undos
+    are recorded after it, and a back-dated post that already holds the match arrives after them."""
+    events = [
+        _post1(0),
+        _match(0, "500"),
+        ev("match_post", 1, hour=0, amount=Decimal(500), effective_on=D, lock_source="ledger"),
+        ev("match_unpost", 1, hour=48),
+        ev("unpost", 1, hour=49),
+        ev("post", 1, hour=50, amount=Decimal(800), effective_on=D, snapshot={"match": "500"}),
+    ]
+    state = fold_rounds(events, as_of=CUT, posted_by=D)["req-emma"][1]
+    assert (state.locked_amount, state.match_in_lock) == (Decimal(800), Decimal(500))
+    assert (state.late_match_posted, state.late_match_locked) == (False, Decimal(0))
+    assert (state.late_match_posted_on, state.late_match_lock_source) == (None, "")
+
+
+def test_a_second_post_over_a_late_match_resets_it_on_the_recorded_axis() -> None:
+    state = fold_rounds(
+        [_post1(0), ev("match_post", 1, hour=1, amount=Decimal(500), effective_on=D, lock_source="tick"), _post1(2)]
+    )["req-emma"][1]
+    assert (state.late_match_posted, state.late_match_locked, state.locked_amount) == (False, Decimal(0), Decimal(300))
+    assert (state.late_match_posted_on, state.late_match_lock_source) == (None, "")
+
+
+def test_a_match_post_or_unpost_on_an_unposted_round_1_changes_nothing() -> None:
+    bare = fold_rounds([_match(0, "500"), ev("match_unpost", 1, hour=1)])["req-emma"][1]
+    assert bare.locked_amount is None
+    assert bare.late_match_posted is False
+    stray = fold_rounds([_match(0, "500"), _backdated_match_post(1)])["req-emma"][1]
+    assert (stray.posted, stray.locked_amount, stray.late_match_posted) == (False, None, False)
+    assert (stray.late_match_locked, stray.late_match_posted_on, stray.late_match_lock_source) == (Decimal(0), None, "")
+
+
+def test_a_backdated_match_post_whose_post_does_not_count_by_the_cut_is_dropped() -> None:
+    events = [
+        _backdated_post(hour=48, on=D + timedelta(days=1)),
+        _backdated_match_post(49),
+    ]
+    state = fold_rounds(events, as_of=CUT, posted_by=D)["req-emma"][1]
+    assert (state.posted, state.locked_amount, state.late_match_posted) == (False, None, False)
+
+
+def test_a_match_post_over_a_post_with_no_amount_locks_just_the_match() -> None:
+    events = [ev("post", 1, hour=0, effective_on=D), _backdated_match_post(1)]
+    state = fold_rounds(events)["req-emma"][1]
+    assert (state.locked_amount, state.late_match_locked) == (Decimal(500), Decimal(500))
+    gone = fold_rounds([*events, ev("match_unpost", 1, hour=2)])["req-emma"][1]
+    assert gone.locked_amount == Decimal(0)
+
+
+def test_a_match_post_with_no_amount_locks_nothing() -> None:
+    state = fold_rounds([_post1(0), ev("match_post", 1, hour=1, effective_on=D, lock_source="tick")])["req-emma"][1]
+    assert (state.locked_amount, state.late_match_locked, state.late_match_posted) == (Decimal(300), Decimal(0), True)
+
+
+def test_a_backdated_match_post_is_dropped_by_the_later_of_its_two_undos() -> None:
+    """A match_unpost and a round unpost both follow it: whichever is later, it does not count."""
+    for first, second in (("match_unpost", "unpost"), ("unpost", "match_unpost")):
+        events = [_post1(0), _backdated_match_post(48), ev(first, 1, hour=50), ev(second, 1, hour=51)]  # type: ignore[arg-type]
+        state = fold_rounds(events, as_of=CUT, posted_by=D)["req-emma"][1]
+        assert state.late_match_posted is False, (first, second)
+
+
+def test_a_backdated_match_post_after_both_undos_counts() -> None:
+    events = [
+        _post1(0),
+        ev("match_unpost", 1, hour=40),
+        ev("unpost", 1, hour=41),
+        ev("post", 1, hour=42, amount=Decimal(300), effective_on=D),
+        _backdated_match_post(48),
+    ]
+    assert fold_rounds(events, as_of=CUT, posted_by=D)["req-emma"][1].late_match_posted
+
+
+def test_a_falsy_match_in_a_post_snapshot_is_no_match() -> None:
+    for held in (None, "", 0):
+        state = fold_rounds([_post1(snapshot={"match": held})])["req-emma"][1]
+        assert state.match_in_lock == Decimal(0), held
+
+
+def test_a_repeated_match_post_replaces_the_last_one_instead_of_stacking() -> None:
+    events = [
+        _post1(0),
+        ev("match_post", 1, hour=1, amount=Decimal(500), effective_on=D, lock_source="tick"),
+        ev("match_post", 1, hour=2, amount=Decimal(400), effective_on=D, lock_source="ledger"),
+    ]
+    state = fold_rounds(events)["req-emma"][1]
+    assert (state.locked_amount, state.late_match_locked) == (Decimal(700), Decimal(400))
+    assert state.late_match_lock_source == "ledger"
+    undone = fold_rounds([*events, ev("match_unpost", 1, hour=3)])["req-emma"][1]
+    assert undone.locked_amount == Decimal(300)
+
+
+def test_only_round_1_holds_a_match_in_its_lock() -> None:
+    posted = ev("post", 2, hour=1, amount=Decimal(400), effective_on=D, snapshot={"match": "500"})
+    assert fold_rounds([posted])["req-emma"][2].match_in_lock == Decimal(0)
+
+
+def test_a_converted_match_lock_holds_the_match_but_posts_nothing() -> None:
+    """N10 (Task 6 fix round 1): the match lock a form's request takes over from a match-only request is held as Round
+    1's match lock, but Round 1 is not posted: its regular part was never offered. Every reader of `posted` (the
+    grant offsets' decided time, the appeal's refusal, past reads, Form intake's Round 1) then sees an open Round 1.
+    The next Posted tick locks the whole of it."""
+    converted = ev(
+        "post",
+        hour=1,
+        amount=Decimal(400),
+        snapshot={"match": "400", "match_fund": "riverbend_match", "regular_open": True},
+    )
+    state = fold_rounds([ev("match", amount=Decimal(400), snapshot={"fund": "riverbend_match"}), converted])[
+        "req-emma"
+    ][1]
+    assert (state.posted, state.locked_amount, state.locked_at, state.match_in_lock) == (
+        False,
+        None,
+        None,
+        Decimal(400),
+    )
+    assert late_match_due(state) == Decimal(0)
+    whole = ev("post", hour=2, amount=Decimal(1500), snapshot={"match": "400"})
+    after = fold_rounds([ev("match", amount=Decimal(400)), converted, whole])["req-emma"][1]
+    assert (after.posted, after.locked_amount, after.match_in_lock) == (True, Decimal(1500), Decimal(400))
+
+
+# ---- mutation gate: the match fold's remaining branches ----
+
+
+def test_a_match_whose_snapshot_names_no_fund_keeps_no_fund() -> None:
+    state = fold_rounds([ev("match", 1, hour=1, amount=Decimal(500), snapshot={"source": "staff"})])["req-emma"][1]
+    assert (state.match, state.match_fund) == (Decimal(500), "")
+
+
+def test_a_match_unpost_on_a_post_with_no_amount_leaves_zero_not_a_residue() -> None:
+    events = [ev("post", 1, hour=0, effective_on=D), ev("match_unpost", 1, hour=1)]
+    assert fold_rounds(events)["req-emma"][1].locked_amount == Decimal(0)
+
+
+def test_a_converted_match_lock_over_a_standing_late_match_resets_the_late_match() -> None:
+    converted = ev(
+        "post", 1, hour=9, amount=Decimal(400), effective_on=D, snapshot={"match": "400", "regular_open": True}
+    )
+    before = [_post1(5), _match(6, "500"), _backdated_match_post(7)]
+    assert fold_rounds(before)["req-emma"][1].late_match_posted is True  # control: it stood before the converted lock
+    after = fold_rounds([*before, converted])["req-emma"][1]
+    assert (after.match_in_lock, after.late_match_posted, after.late_match_locked) == (Decimal(400), False, Decimal(0))
+    assert (after.late_match_posted_on, after.late_match_lock_source) == (None, "")
+
+
+def test_unposting_forgets_every_field_the_lock_set() -> None:
+    events = [
+        ev(
+            "post",
+            1,
+            hour=0,
+            amount=Decimal(800),
+            effective_on=D,
+            lock_source="tick",
+            rules_version=3,
+            snapshot={"pool": "camp_pool", "match": "500"},
+            actor="registrar",
+        ),
+        ev("accept", 1, hour=1),
+        ev("unpost", 1, hour=2),
+    ]
+    assert fold_rounds(events)["req-emma"][1] == RoundState(round=1)
+
+
+def test_a_late_undo_before_a_back_dated_tick_does_not_hide_the_other_kind_of_undo_after_it() -> None:
+    """The match_unpost came before the tick; the round's unpost came after it: the later of the two cancels it."""
+    events = [
+        _post1(0),
+        ev("match_unpost", 1, hour=40),
+        _backdated_match_post(48),
+        ev("unpost", 1, hour=72),
+    ]
+    state = fold_rounds(events, as_of=CUT, posted_by=D)["req-emma"][1]
+    assert state.late_match_posted is False
+
+
+def test_a_post_recorded_exactly_at_the_cut_is_not_a_back_dated_tick() -> None:
+    """It is inside the recorded cut, so it re-ticks as recorded and the family's acceptance is not reset."""
+    events = [_post1(0), ev("accept", 1, hour=0), ev("post", 1, hour=1, amount=Decimal(300), effective_on=D)]
+    state = fold_rounds(events, as_of=CUT, posted_by=D)["req-emma"][1]
+    assert state.accepted is True

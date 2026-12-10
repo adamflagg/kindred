@@ -46,6 +46,7 @@ from api.constants.collections import (
     AID_GRANTS,
     AID_HOLD_EVENTS,
     AID_PAYER_SHARES,
+    AID_REQUEST_ADDITIONS,
     AID_REQUESTS,
 )
 from api.schemas.financial_aid_decisions import (
@@ -69,8 +70,10 @@ from api.schemas.financial_aid_decisions import (
     ForwardDemandOut,
     GridRowOut,
     HoldReleaseIn,
+    LateMatchOut,
     LedgerTicksOut,
     ManualHoldIn,
+    MatchIn,
     NotRebuiltOut,
     PoolBudgetOut,
     PostedIn,
@@ -108,7 +111,13 @@ from api.services.financial_aid_calc_inputs import (
     request_issues,
     to_application_inputs,
 )
-from api.services.financial_aid_campminder_money import D170Reads, aid_on_no_request, family_camp_sessions
+from api.services.financial_aid_campminder_money import (
+    D170Reads,
+    NoRequestAid,
+    aid_on_no_request,
+    aid_on_no_request_lines,
+    family_camp_sessions,
+)
 from api.services.financial_aid_cancellations import (
     CANCEL_REASON_LABELS,
     TODO_CANCEL_REASON,
@@ -136,18 +145,27 @@ from api.services.financial_aid_grant_placements import (
     recorded_counts,
 )
 from api.services.financial_aid_grants_register import (
+    OHC_QUESTION,
     Placement,
     RegisterRow,
     counts_as_outside,
     grant_inputs_by_request,
+    ohc_grant_requests,
     outside_grants_by_request,
     program_family_for_session_type,
+    reaches_calculator,
+    without_ohc_offsets,
 )
 from api.services.financial_aid_intake_plan import application_fields, request_fields, share_entity_id
 from api.services.financial_aid_intake_repository import application_record, request_record
+from api.services.financial_aid_intake_service import season_lock
 from api.services.financial_aid_intake_types import (
+    INTAKE_ACTOR,
+    ORIGIN_MATCH,
+    SHARE_SOURCE_INTAKE,
     STATUS_ACTIVE,
     STATUS_DUPLICATE,
+    STATUS_DUPLICATE_PENDING,
     STATUS_UNMATCHED,
     STATUS_WITHDRAWN,
     AdditionRecord,
@@ -158,8 +176,10 @@ from api.services.financial_aid_intake_types import (
     PayerShareRecord,
     RequestRecord,
     SessionRow,
+    request_origin,
 )
 from api.services.financial_aid_ledger_service import as_of_cutoff, money, parse_pb_datetime
+from api.services.financial_aid_match_intake import SOURCE_CAMPMINDER, MatchOnly, MatchPlan, plan_campminder_matches
 from api.services.financial_aid_payer_shares import PayerShareError, split_award
 from api.services.financial_aid_program_labels import program_labels
 from api.services.financial_aid_queues import ROUND_STATUS_LABELS, UNTICKED_LABELS, close_row, row_queues, row_stage
@@ -189,7 +209,9 @@ from api.services.financial_aid_reconciliation import (
     request_scope,
     round_ledger,
     stop_text,
+    undone_late_matches,
     undone_rounds,
+    with_match_in_campminder,
 )
 from api.services.financial_aid_request_overrides import (
     COST_OVERRIDE,
@@ -268,13 +290,17 @@ from bunking.financial_aid.decisions import (
     with_holds,
 )
 from bunking.financial_aid.decisions.budget import OffRequestAid, outside_part
-from bunking.financial_aid.decisions.rounds import LOADED
+from bunking.financial_aid.decisions.rounds import ADDED_AT_CAMPMINDER, LOADED, REGULAR_OPEN
 from bunking.financial_aid.errors import FinancialAidError
 from bunking.financial_aid.money import ZERO, dollars
+from bunking.financial_aid.payer import PayerIndex
 from bunking.financial_aid.rules import resolve_program
 from bunking.financial_aid.rules.schema import AidRules, SectionName
+from bunking.logging_config import get_logger
 from bunking.pocketbase_batch import BatchError, BatchLimitError
 from bunking.session_order import session_order
+
+logger = get_logger(__name__)
 
 if TYPE_CHECKING:  # the household page imports this module, so the labeler type is only named for the checker
     from api.services.financial_aid_household_page import HouseholdLabeler
@@ -356,6 +382,117 @@ def decision_write(
     )
 
 
+def _ohc_both(register: Iterable[RegisterRow], rounds: Mapping[str, Mapping[int, RoundState]]) -> frozenset[str]:
+    """N12 (the plan's Settlements): the requests an outside One Happy Camper grant offsets that also carry the camp's
+    match (recorded, held in a lock, or a late match posted). On them the match is priced and the grant's offset left
+    out, so the two are never both offset; the grant is still shown everywhere grants are."""
+    rows = list(register)
+    return frozenset(
+        rid
+        for rid in ohc_grant_requests(rows)
+        if (r1 := rounds.get(rid, {}).get(1)) is not None
+        and (r1.match is not None or r1.match_in_lock > 0 or r1.late_match_posted)
+    )
+
+
+def _ohc_grant_in_lock(
+    register: Iterable[RegisterRow], rounds: Mapping[str, Mapping[int, RoundState]], both: Collection[str]
+) -> frozenset[str]:
+    """N12: of the requests with both, those whose Round 1 was posted before the match was recorded (its lock holds no
+    match) with the outside OHC grant already known then, so that lock took the grant off. Pricing leaves the grant's
+    offset out of what is still open, but it is inside that lock: the household page says so."""
+    out: set[str] = set()
+    for row in register:
+        if not reaches_calculator(row) or row.aid_form_question != OHC_QUESTION or row.recorded_at is None:
+            continue
+        for share in row.requests:
+            r1 = rounds.get(share.request_id, {}).get(1)
+            if (
+                share.request_id in both
+                and r1 is not None
+                and r1.posted
+                and r1.match_in_lock == 0
+                and r1.locked_at is not None
+                and row.recorded_at <= r1.locked_at
+            ):
+                out.add(share.request_id)
+    return frozenset(out)
+
+
+def _conversion_pairs(season: Season) -> list[tuple[RequestRecord, RequestRecord]]:
+    """N10: each form's request intake made duplicate_pending on a live match-only request, with that request."""
+    out: list[tuple[RequestRecord, RequestRecord]] = []
+    for request in season.requests.values():
+        holder = season.requests.get(request.duplicate_of)
+        if (
+            request.status == STATUS_DUPLICATE_PENDING
+            and request_origin(request.program_option_key) != ORIGIN_MATCH
+            and holder is not None
+            and request_origin(holder.program_option_key) == ORIGIN_MATCH
+            and holder.status in _LIVE
+            and holder.id not in season.cancellations
+        ):
+            out.append((request, holder))
+    return out
+
+
+def _retired_addition(addition: AdditionRecord, now: datetime) -> AidWrite:
+    """N10: the match-only request's addition, retired as its request is replaced, so intake stops building it."""
+    return AidWrite(
+        collection=AID_REQUEST_ADDITIONS,
+        action="update",
+        year=addition.year,
+        record_id=addition.id,
+        before={"retired_at": "", "retired_by": "", "retire_reason": ""},
+        data={
+            "retired_at": now.strftime("%Y-%m-%d %H:%M:%S.000Z"),
+            "retired_by": LEDGER_ACTOR,
+            "retire_reason": REPLACED_BY_THE_FORM,
+        },
+        log_action="convert_match_only",
+    )
+
+
+def _intake_share(request: RequestRecord) -> AidWrite:
+    """The default payer share intake gives a live request (100% its own household)."""
+    return AidWrite(
+        collection=AID_PAYER_SHARES,
+        action="create",
+        year=request.year,
+        data={
+            "year": request.year,
+            "request": request.id,
+            "household_cm_id": request.household_cm_id,
+            "share_pct": 100,
+            "source": SHARE_SOURCE_INTAKE,
+            "actor": INTAKE_ACTOR,
+            "note": "",
+        },
+        log_action="convert_match_only",
+        entity_id=share_entity_id(request.id, request.household_cm_id),
+    )
+
+
+class MatchIntake(Protocol):
+    """Casework's planner for a match-only request (R-e): the writes that make one per item, nothing committed."""
+
+    async def add_match_only_requests(self, year: int, items: Sequence[MatchOnly], actor: str) -> list[AidWrite]: ...
+
+
+@dataclass(frozen=True)
+class _MatchWrites:
+    """The match job's writes (spec A v2, Task 6), and what they do: matches recorded, match-only requests made."""
+
+    writes: list[AidWrite]
+    recorded: int
+    created: int
+    converted: int = 0
+
+
+# N10: the note on the match-only request's undone lock when the form's request takes it over.
+REPLACED_BY_THE_FORM: Final = "Replaced by the form's request"
+
+
 class DecisionNotFoundError(FinancialAidError, LookupError):
     """No such request, or none in the season named."""
 
@@ -381,6 +518,8 @@ class DecisionsStore(Protocol):
     async def fetch_request(self, record_id: str) -> RequestRecord | None: ...
     async def fetch_corrections(self, year: int, application_id: str | None) -> list[CorrectionRecord]: ...
     async def fetch_sessions(self, year: int) -> list[SessionRow]: ...
+    async def fetch_payer_index(self) -> PayerIndex: ...
+    async def fetch_fund_names(self) -> dict[str, str]: ...
     async def fetch_payer_shares(
         self, year: int, request_ids: Sequence[str] | None = None
     ) -> list[PayerShareRecord]: ...
@@ -461,6 +600,7 @@ class Season:
     reversed_on: Mapping[str, date] = field(default_factory=dict)  # request -> the day its money came back (D54)
     shares: Mapping[str, tuple[PayerShareRecord, ...]] = field(default_factory=dict)
     undone: frozenset[tuple[str, int]] = frozenset()  # rounds a person un-ticked: the ledger leaves them
+    undone_matches: frozenset[str] = frozenset()  # requests whose late match a person un-ticked: left for a person
     posted_unknown: frozenset[str] = frozenset()  # past read: posted money whose clawback can't be replayed
     # Slice 3 ask 1 (Money > Ledger's family rows): a past read's camp-aid lines placed as of the day, as
     # _ledger_as_of built them. None on the live read (`ledger` is that) and on a past read with no camp-aid line.
@@ -510,6 +650,9 @@ class Season:
     # decided amount. No Not reconciled reason: they wait on the family at once, CampMinder "pending". Filled with
     # `unticked`, by the same walk.
     pending: Mapping[tuple[str, int], Decimal] = field(default_factory=dict)
+    # The names of the match funds Round 1s name (fund key -> aid_grantors.name), read only when a round names one.
+    # Empty on a past read, whose match line then reads without a fund name.
+    fund_names: Mapping[str, str] = field(default_factory=dict)
 
     def in_campminder(self) -> frozenset[tuple[str, int]]:
         """The (request, round)s with no Posted tick that CampMinder already holds money for (D162, Q1): Not
@@ -564,11 +707,17 @@ def _to_price(
     rules: AidRules | None,
     cancelled: bool = False,
     family: Mapping[str, AnswerValue] | None = None,
+    ohc_both: bool = False,
+    ohc_grant_in_lock: bool = False,
 ) -> RequestToPrice:
-    """`family`: the request's pooled FAMILY answers (family_answers_by_request, D165)."""
+    """`family`: the request's pooled FAMILY answers (family_answers_by_request, D165). `ohc_both` (N12): the request
+    has an outside One Happy Camper grant and the camp's match both; `grants` already leaves that grant out."""
     ask = effective_ask(request, corrections)
     answers = pricing_answers(request, application, corrections)  # GF-2 = B: a request's own answers, if any
     live = request.status in _LIVE and not cancelled  # a cancelled request is not live (10b-2 Decision 14)
+    match_only = request_origin(request.program_option_key) == ORIGIN_MATCH
+    # A match-only request has no program: its money counts in the pool of the session it is on (as D170's line does).
+    session_pool = _session_pools(sessions, rules).get(request.session_cm_id) if match_only else None
 
     def build(
         app_inputs: ApplicationInputs, inputs: RequestInputs | None, blocked: str, issues: tuple[CalcIssue, ...]
@@ -585,6 +734,10 @@ def _to_price(
             r1_ask=Decimal(ask.effective) if ask.effective != "" else None,
             grants=grants,
             session_cm_id=request.session_cm_id,
+            match_only=match_only,
+            session_pool=session_pool,
+            ohc_both=ohc_both,
+            ohc_grant_in_lock=ohc_grant_in_lock,
         )
 
     if not live or application is None:
@@ -662,6 +815,24 @@ def _cost_only(
     answers = pricing_answers(request, application, corrections)
     converted = calculator_inputs(request, application, answers, corrections, sessions, shares, equity, rules)
     return resolve_cost(converted.request, rules).amount if converted.request is not None else None
+
+
+def _recorded_amount(v: Any, rounds: Mapping[int, RoundState]) -> float | None:
+    """Round 1's standing match as staff recorded it (0 and none read None), wherever its money sits."""
+    state = rounds.get(v.round)
+    return _money(state.match) if v.round == 1 and state is not None and state.match else None
+
+
+def _recorded_fund(v: Any, rounds: Mapping[int, RoundState], names: Mapping[str, str]) -> str | None:
+    """The recorded match's fund by name; never the key."""
+    state = rounds.get(v.round)
+    return names.get(state.match_fund) if v.round == 1 and state is not None and state.match else None
+
+
+def _recorded_fund_key(v: Any, rounds: Mapping[int, RoundState]) -> str | None:
+    """The recorded match's fund key (the form's handle on it; the name is for display only)."""
+    state = rounds.get(v.round)
+    return (state.match_fund or None) if v.round == 1 and state is not None and state.match else None
 
 
 def _money(value: Decimal | None) -> float | None:
@@ -865,11 +1036,31 @@ def grid_row(
     appeal: str | None = None,
     type_labels: Mapping[str, str] | None = None,
     family_labels: Mapping[str, str] | None = None,
+    fund_names: Mapping[str, str] | None = None,
 ) -> GridRowOut:
     session = sessions.get(request.session_cm_id)
     result = priced.result
     labels = type_labels or {}
     family = program_family_for_session_type(session.session_type if session is not None else "")
+
+    names = fund_names or {}
+
+    def late_match(v: RoundView) -> LateMatchOut | None:
+        """A match recorded after Round 1's lock: owed its own tick (needs_offer), or ticked (posted)."""
+        state = rounds.get(v.round)
+        if v.round != 1 or state is None:
+            return None
+        fund = names.get(state.match_fund, "")
+        if state.late_match_posted:
+            return LateMatchOut(
+                amount=money(state.late_match_locked),
+                status="posted",
+                posted_on=state.late_match_posted_on,
+                fund_name=fund,
+            )
+        if v.late_match_due > 0:
+            return LateMatchOut(amount=money(v.late_match_due), status="needs_offer", fund_name=fund)
+        return None
 
     def outside(v: RoundView) -> tuple[float | None, str | None]:
         part = outside_part(v)
@@ -898,12 +1089,24 @@ def grid_row(
             lock_source=(rounds[v.round].lock_source or None) if v.status == "posted" and v.round in rounds else None,
             clawed_back=v.clawed_back,
             status_label=ROUND_STATUS_LABELS[v.status],
+            match=_money(v.match) if v.round == 1 and v.match else None,
+            match_fund_name=names.get(v.match_fund) if v.round == 1 and v.match else None,
+            late_match=late_match(v),
+            match_recorded=_recorded_amount(v, rounds),
+            match_recorded_fund_name=_recorded_fund(v, rounds, names),
+            match_fund_key=_recorded_fund_key(v, rounds),
+            match_posted=money(_held_match(v)),
+            match_in_campminder=money(v.match_in_campminder if v.status != "posted" else ZERO),
         )
         for v in priced.rounds
         for outside_amount, outside_label in [outside(v)]
     ]
     posted = [v.locked for v in priced.rounds if v.status == "posted" and v.locked is not None and not v.clawed_back]
+    posted += [held for v in priced.rounds if (held := _held_match(v)) > 0]  # a converted match lock is Posted (N10)
     return GridRowOut(
+        match_only=request_origin(request.program_option_key) == ORIGIN_MATCH,
+        ohc_both=priced.ohc_both,
+        ohc_grant_in_lock=priced.ohc_grant_in_lock,
         request_id=request.id,
         household_cm_id=request.household_cm_id,
         family_name=families.get(request.household_cm_id, f"Household {request.household_cm_id}"),
@@ -942,6 +1145,12 @@ def grid_row(
     )
 
 
+def _held_match(view: RoundView) -> Decimal:
+    """A converted Round 1's match lock (N10) as Posted money: never on a posted round (its lock holds it) and nothing
+    once CampMinder took it back."""
+    return view.match_posted if view.status != "posted" and not view.clawed_back else ZERO
+
+
 def _pending_round(view: RoundOut, decided: Decimal | None) -> RoundOut:
     """C1 (owner 10-03): a round CampMinder covers in full with nothing blocking tonight's tick reads "Posted" and
     waits on the family at once, its CampMinder cell "pending". Its status and Posted figure still follow the tick
@@ -949,13 +1158,15 @@ def _pending_round(view: RoundOut, decided: Decimal | None) -> RoundOut:
     amount while it is pending (Season.pending); None leaves the round as it is."""
     if decided is None:
         return view
-    return view.model_copy(
-        update={
-            "cm_pending": True,
-            "cm_pending_message": pending_text(decided),
-            "status_label": ROUND_STATUS_LABELS["posted"],
-        }
-    )
+    update: dict[str, Any] = {
+        "cm_pending": True,
+        "cm_pending_message": pending_text(decided),
+        "status_label": ROUND_STATUS_LABELS["posted"],
+    }
+    if view.status == "posted" and view.late_match is not None and view.late_match.status == "needs_offer":
+        # Only a late match ticks on a posted round: CampMinder covers it, so it is no Needs an offer's (C1).
+        update["late_match"] = view.late_match.model_copy(update={"cm_pending": True})
+    return view.model_copy(update=update)
 
 
 def _awaiting_round(view: RoundOut, awaiting: Collection[int]) -> RoundOut:
@@ -1652,6 +1863,7 @@ class FinancialAidDecisionsService:
         labels: HouseholdLabeler | None = None,
         season_cache: AidSeasonCache | None = None,
         season_done: SeasonDoneRead | None = None,
+        match_intake: MatchIntake | None = None,
     ) -> None:
         """`season_done`: whether a season is done (aid_season_state; CLOSED-SEASONS-DONE). The grid then reads as
         history (close_row) and says so. None: no season is ever done (internal routes, candidate pricing, tests).
@@ -1663,7 +1875,10 @@ class FinancialAidDecisionsService:
 
         `season_cache`: the process's live-season cache (api.dependencies.aid_season_cache), which every staff read
         passes. None: every read builds. Never with log_placements False: that pricing runs on candidate rules or a
-        frozen snapshot, and caching it would show staff a season priced on rules nobody approved."""
+        frozen snapshot, and caching it would show staff a season priced on rules nobody approved.
+
+        `match_intake`: casework's match-only planner (R-e), which only the ledger's nightly job uses. None: the job
+        records matches on requests but makes no match-only request."""
         if season_cache is not None and not log_placements:
             raise ValueError("a season priced with candidate rules must never be cached")
         self._season_cache = season_cache
@@ -1676,6 +1891,7 @@ class FinancialAidDecisionsService:
         # row falls back to its family name.
         self._labels = labels
         self._season_done = season_done
+        self._match_intake = match_intake
 
     async def is_done(self, year: int) -> bool:
         """Whether `year` is a done season, for a read (aid_season_state.season_done); False with no reader."""
@@ -1779,7 +1995,9 @@ class FinancialAidDecisionsService:
         rules = side.rules
         rounds = fold_rounds(events)
         holds = fold_holds(hold_events)
-        grants = grant_inputs_by_request(register)
+        ohc = _ohc_both(register, rounds)  # N12: the match priced, the outside OHC grant's offset left out
+        ohc_in_lock = _ohc_grant_in_lock(register, rounds, ohc)
+        grants = grant_inputs_by_request(without_ohc_offsets(register, ohc))
         by_id = {a.id: a for a in side.applications}
         own: dict[str, list[CorrectionRecord]] = defaultdict(list)
         for correction in side.corrections:
@@ -1804,6 +2022,8 @@ class FinancialAidDecisionsService:
                     document,
                     cancelled=r.id in cancellations,
                     family=family.get(r.id),
+                    ohc_both=r.id in ohc,
+                    ohc_grant_in_lock=r.id in ohc_in_lock,
                 ),
                 holds.get(r.id, NO_HOLDS),
             )
@@ -1859,6 +2079,8 @@ class FinancialAidDecisionsService:
             )
             if day is not None:
                 reversed_on[request.id] = day
+            if live:
+                item = with_match_in_campminder(item, lines)  # C2: the match CampMinder posted before Round 1's offer
             note = ledger_note(item, lines, unplaced) if year >= FIRST_TICKED_SEASON else None
             priced[request.id] = replace(item, notes=(*item.notes, note)) if note is not None else item
         # Owner ruling (a), 2026-10-02: a withdrawn or confirmed-duplicate request whose camp aid is still live in
@@ -1876,6 +2098,7 @@ class FinancialAidDecisionsService:
             requests={r.id: r for r in side.requests},
             priced=priced,
             rounds=rounds,
+            fund_names=await self._match_fund_names(rounds),
             register=tuple(register),
             sessions=session_map,
             holds=holds,
@@ -1883,6 +2106,7 @@ class FinancialAidDecisionsService:
             reversed_on=reversed_on,
             shares=shares_of,
             undone=undone_rounds(events),
+            undone_matches=undone_late_matches(events),
             cancellations=cancellations,
             cancelled_in_campminder=frozenset(rid for rid, c in cancellations.items() if c.by == "campminder"),
             to_reverse=to_reverse,
@@ -1896,6 +2120,15 @@ class FinancialAidDecisionsService:
             cost_overrides=cost_overrides,
         )
         return season, side.names
+
+    async def _match_fund_names(self, rounds: Mapping[str, Mapping[int, RoundState]]) -> dict[str, str]:
+        """The names of the funds the season's Round 1s name as their match fund. One read of who pays, and only when a
+        round names a fund: a season with no match reads nothing more."""
+        keys = {state.match_fund for by_round in rounds.values() for state in by_round.values() if state.match_fund}
+        if not keys:
+            return {}
+        names = await self._store.fetch_fund_names()  # plain data: a scenario's snapshot freezes it with the season
+        return {key: names[key] for key in keys if key in names}
 
     async def record_placements(self, year: int) -> PlacementsRecorded:
         """3c-2 (owner rulings 2026-09-30, 2026-10-01, 2026-10-16): record where the grants register places each
@@ -1995,6 +2228,7 @@ class FinancialAidDecisionsService:
                 for rid, request in season.requests.items()
             },
             split=frozenset(rid for rid, shares in season.shares.items() if len(shares) > 1),
+            undone_matches=season.undone_matches,
         )
         held = {(tick.request_id, tick.round): reasons for tick, reasons in await self._withheld(season, walk.ticks)}
 
@@ -2014,7 +2248,7 @@ class FinancialAidDecisionsService:
             found[tick.request_id].append(Unticked(tick.round, "withheld", why, first(tick.request_id, tick.round)))
         for stop in walk.stops:
             found[stop.request_id].append(
-                Unticked(stop.round, stop.code, stop_text(stop), first(stop.request_id, stop.round))
+                Unticked(stop.round, stop.code, stop_text(stop), first(stop.request_id, stop.round), match=stop.match)
             )
         return replace(season, unticked={rid: tuple(items) for rid, items in found.items()}, pending=pending)
 
@@ -2130,8 +2364,10 @@ class FinancialAidDecisionsService:
         shares_of, bad_shares, bad_share_households = _shares_as_of(shares_now, share_log, at)
         shares = [share for group in shares_of.values() for share in group]
         placed = placements_as_of(logged, register, grant_log, at, posted_by=posted_by)
-        grants = grant_inputs_by_request(placed.rows)
         rounds = fold_rounds(events, as_of=at, posted_by=posted_by)
+        ohc = _ohc_both(placed.rows, rounds)
+        ohc_in_lock = _ohc_grant_in_lock(placed.rows, rounds, ohc)
+        grants = grant_inputs_by_request(without_ohc_offsets(placed.rows, ohc))
         holds = fold_holds(hold_events, as_of=at)
         # Decision 21: a cancellation in Kindred is dated, so it applies as of the date (on created, on
         # both axes). CampMinder's is read from today's registrations, dated by their current status: a request
@@ -2184,6 +2420,8 @@ class FinancialAidDecisionsService:
                             document,
                             cancelled=cancelled,
                             family=family.get(request_id),
+                            ohc_both=gap is None and request_id in ohc,
+                            ohc_grant_in_lock=gap is None and request_id in ohc_in_lock,
                         ),
                         hold,
                     ),
@@ -2613,6 +2851,7 @@ class FinancialAidDecisionsService:
             ),
             type_labels={k: t.label for k, t in rules.awards.decision_types.items()} if rules is not None else None,
             family_labels=program_labels(rules),
+            fund_names=season.fund_names,
         )
         request = season.requests[request_id]
         program = rules.programs.get(row.program_key) if rules is not None and row.program_key else None
@@ -2651,6 +2890,7 @@ class FinancialAidDecisionsService:
                         message=u.message,
                         mark_posted=u.mark_posted,
                         label=UNTICKED_LABELS[u.code],
+                        match=u.match,
                     )
                     for u in season.unticked.get(request_id, ())
                 ],
@@ -3050,7 +3290,14 @@ class FinancialAidDecisionsService:
         if season.rules is None:
             raise DecisionRefusedError(f"{year}'s pricing rules are not approved yet")
         confirmed: dict[tuple[str, int], Decimal] = {}
+        match_rows: dict[str, Decimal] = {}
         for row in body.rows:
+            if row.match:  # a late match's own tick: Round 1 only, one amount per request
+                if row.round != 1:
+                    raise DecisionRefusedError(f"{row.request_id}: only Round 1 carries a match to mark posted")
+                if match_rows.setdefault(row.request_id, row.amount) != row.amount:
+                    raise DecisionRefusedError(f"{row.request_id}: the match appears twice with different amounts")
+                continue
             key = (row.request_id, row.round)
             if confirmed.setdefault(key, row.amount) != row.amount:
                 raise DecisionRefusedError(f"{row.request_id}: Round {row.round} appears twice with different amounts")
@@ -3095,34 +3342,135 @@ class FinancialAidDecisionsService:
                 )
                 continue
             to_post.append((then.season, then.priced, n, lock) if then is not None else (season, priced, n, lock))
+        posted_on = body.posted_on or self._today()
+        match_writes: list[AidWrite] = []
+        matched_requests: list[str] = []  # the requests whose late match this call ticks
+        for request_id, amount in match_rows.items():
+            match_write, match_unchanged = self._match_tick(
+                season, request_id, amount, actor, posted_on, problems, changed
+            )
+            unchanged += match_unchanged
+            if match_write is not None:
+                match_writes.append(match_write)
+                matched_requests.append(request_id)
         if problems:
             raise DecisionRefusedError("; ".join(problems))
         if changed:
             raise DecisionChangedError(changed)
-        if not to_post:
+        if not to_post and not match_writes:
             return self._unchanged(year, unchanged)
         version = season.rules.version
-        posted_on = body.posted_on or self._today()
         writes = [
             self._post_write(priced_on, priced, n, amount, actor, posted_on=posted_on, lock_source="tick")
             for priced_on, priced, n, amount in to_post
         ]
         sections = sorted({section for _, _, n, _ in to_post for section in ROUND_SECTIONS[n]})
-        locks, not_locked = await self._rules.lock_writes(year, version, sections)
+        locks, not_locked = await self._rules.lock_writes(year, version, sections) if sections else ([], ())
         try:
-            result = await self._store.commit([*writes, *locks], actor=actor)
+            result = await self._store.commit([*writes, *match_writes, *locks], actor=actor)
         except BatchLimitError as exc:
             raise DecisionRefusedError(
-                f"{len(writes)} rounds are too many to mark posted at once; mark them posted in smaller groups"
+                f"{len(writes) + len(match_writes)} rounds are too many to mark posted at once; "
+                "mark them posted in smaller groups"
             ) from exc
         return DecisionWriteOut(
             year=year,
-            written=len(writes),
+            written=len(writes) + len(match_writes),
             unchanged=unchanged,
             operation_id=result.operation_id,
-            total_locked=money(sum((amount for _, _, _, amount in to_post), ZERO)),
+            total_locked=money(
+                sum((amount for _, _, _, amount in to_post), ZERO)
+                + sum((match_rows[request_id] for request_id in matched_requests), ZERO)
+            ),
             sections_not_locked=list(not_locked),
         )
+
+    def _match_tick(
+        self,
+        season: Season,
+        request_id: str,
+        amount: Decimal,
+        actor: str,
+        posted_on: date,
+        problems: list[str],
+        changed: list[ChangedRowOut],
+    ) -> tuple[AidWrite | None, int]:
+        """One late match's Posted tick: the write (None when nothing is to be written) and how many rows it leaves
+        unchanged. The match must still be the amount staff confirmed (Decision 9) and Round 1 must be posted
+        without it; a match already ticked at this amount is a no-op."""
+        priced = season.priced.get(request_id)
+        request = season.requests.get(request_id)
+        if priced is None or request is None:
+            raise DecisionNotFoundError(f"request {request_id} is not in {season.year}")
+        state = season.rounds.get(request_id, {}).get(1, RoundState(round=1))
+        if state.late_match_posted and state.late_match_locked == amount:
+            return None, 1
+        if (why_cancelled := _cancelled_refusal(season.cancellations.get(request_id))) is not None:
+            problems.append(f"{request_id}: {why_cancelled}")
+            return None, 0
+        view = priced.view(1)
+        due = view.late_match_due if view is not None else ZERO
+        if due <= 0:
+            problems.append(f"{request_id}: Round 1 has no late match waiting to be marked posted")
+            return None, 0
+        if due != amount:
+            changed.append(
+                ChangedRowOut(request_id=request_id, round=1, confirmed=money(amount), decided_now=money(due))
+            )
+            return None, 0
+        return (
+            self._write(
+                request,
+                1,
+                "match_post",
+                actor,
+                amount=amount,
+                effective_on=posted_on,
+                lock_source="tick",
+                snapshot={"fund": state.match_fund},
+            ),
+            0,
+        )
+
+    async def record_match(self, request_id: str, body: MatchIn, actor: str) -> DecisionWriteOut:
+        """Record the camp's match on a request's Round 1, or remove it (amount 0). The fund must be a match fund this
+        season (camp side, not by request: the fund terms say, never a key here). A match Round 1's lock holds, or a late
+        match already ticked Posted, is undone before it changes; one still unlocked is replaced or removed and Round 1
+        prices again without it. A request that exists only for CampMinder's match is changed there, not here."""
+        request, rounds = await self._live(request_id)
+        if request_origin(request.program_option_key) == ORIGIN_MATCH:
+            raise DecisionRefusedError(
+                "This request exists only for a match that comes from CampMinder: the match changes there, not here"
+            )
+        state = rounds.get(1, RoundState(round=1))
+        # Removing the match standing needs no match fund (the fund may have changed since); recording one does.
+        removing = body.amount == 0 and state.match is not None and body.fund_key == state.match_fund
+        if not removing:
+            index = await self._store.fetch_payer_index()
+            if body.fund_key not in {fund.key for fund in index.match_funds(request.year)}:
+                raise DecisionRefusedError(f"That fund is not a match fund in {request.year}.")
+        if (state.match or ZERO) == body.amount and (body.amount == 0 or state.match_fund == body.fund_key):
+            return self._unchanged(request.year)
+        if state.late_match_posted:
+            raise DecisionRefusedError("Undo the match's Posted first, then change the match")
+        if state.posted and state.match_in_lock > 0:
+            raise DecisionRefusedError("Round 1's Posted holds the match: Undo Round 1's Posted first, then change it")
+        if state.match_in_lock > 0:  # N10: the match moved here with its CampMinder posting (a converted lock)
+            raise DecisionRefusedError(
+                "This match is already posted in CampMinder and came with the request this one replaced: "
+                "it changes in CampMinder, not here"
+            )
+        write = self._write(
+            request,
+            1,
+            "match",
+            actor,
+            amount=body.amount,
+            snapshot={"fund": body.fund_key, "source": "staff"},
+            note=body.note,
+        )
+        result = await self._store.commit([write], actor=actor, reason=body.note, require_reason=True)
+        return DecisionWriteOut(year=request.year, written=1, unchanged=0, operation_id=result.operation_id)
 
     async def undo_posted(self, year: int, body: UnpostIn, actor: str) -> DecisionWriteOut:
         """Undo a mistaken Posted tick (Decision 10): refused while Accepted is ticked or a later round
@@ -3135,9 +3483,19 @@ class FinancialAidDecisionsService:
         rounds = fold_rounds(await self._store.fetch_request_events(request.id)).get(request.id, {})
         n = body.round
         state = rounds.get(n, RoundState(round=n))
+        if body.match:  # a late match's own tick: undone alone, Round 1's tick and Accepted stand
+            if n != 1:
+                raise DecisionRefusedError("Only Round 1 carries a match")
+            if not state.late_match_posted:
+                return self._unchanged(year)
+            write = self._write(request, 1, "match_unpost", actor, note=body.reason)
+            result = await self._store.commit([write], actor=actor, reason=body.reason, require_reason=True)
+            return DecisionWriteOut(year=year, written=1, unchanged=0, operation_id=result.operation_id)
         if not state.posted:
             return self._unchanged(year)
         _refuse(_reproduced_refusal(rounds, n))
+        if state.late_match_posted:
+            raise DecisionRefusedError("Undo the match's Posted first, then undo Round 1's Posted")
         if state.accepted:
             raise DecisionRefusedError(f"Uncheck Accepted on Round {n} first")
         for m in range(n + 1, 4):
@@ -3173,11 +3531,14 @@ class FinancialAidDecisionsService:
         registrar's placement, D81): each locks its round at the decided amount with its receipt, dated
         the posting's day. Also the rules-section locks a first lock reads (SP10a Decision 11), and the
         sections that could not be locked. The caller commits them as one operation. (The ledger sync builds
-        its rows here too.)"""
+        its rows here too.) A late match's tick (`LedgerTick.match`) is its own `match_post` at the match: nothing is
+        priced, so it locks no rules section, whatever locked (or didn't lock) Round 1."""
         if season.rules is None:
             raise DecisionRefusedError(f"{season.year}'s pricing rules are not approved yet")
         writes = [
-            self._post_write(
+            self._late_match_write(season, tick, actor, lock_source=lock_source, note=note(tick))
+            if tick.match
+            else self._post_write(
                 season,
                 season.priced[tick.request_id],
                 tick.round,
@@ -3189,9 +3550,28 @@ class FinancialAidDecisionsService:
             )
             for tick in ticks
         ]
-        sections = sorted({section for tick in ticks for section in ROUND_SECTIONS[tick.round]})
+        sections = sorted({section for tick in ticks if not tick.match for section in ROUND_SECTIONS[tick.round]})
+        if not sections:
+            return writes, [], []
         locks, not_locked = await self._rules.lock_writes(season.year, season.rules.version, sections)
         return writes, locks, list(not_locked)
+
+    def _late_match_write(
+        self, season: Season, tick: LedgerTick, actor: str, *, lock_source: str, note: str
+    ) -> AidWrite:
+        """A late match's Posted tick from CampMinder's money: `match_post` at the match, dated the posting's day."""
+        state = season.rounds.get(tick.request_id, {}).get(1, RoundState(round=1))
+        return self._write(
+            season.requests[tick.request_id],
+            1,
+            "match_post",
+            actor,
+            amount=tick.amount,
+            effective_on=tick.posted_on,
+            lock_source=lock_source,
+            snapshot={"fund": state.match_fund},
+            note=note,
+        )
 
     async def ledger_ticks(self, year: int) -> LedgerTicksOut:
         """`_ledger_ticks_once`, re-run ONCE when a person changed the rules between its read and its write (G6).
@@ -3229,15 +3609,49 @@ class FinancialAidDecisionsService:
                 operation_id="",
                 skipped=f"{year} predates the ledger checking Posted, which starts in {FIRST_TICKED_SEASON}",
             )
-        season = await self.season(year)
-        if season.rules is None:
-            return LedgerTicksOut(
-                year=year, ticked=0, operation_id="", skipped=f"{year}'s pricing rules are not approved yet"
-            )
-        ticks = ledger_ticks(season.priced.values(), season.ledger, today=self._today(), undone=season.undone)
+        # The match job reads, plans and commits under intake's season_lock (scan #3462): it makes requests and additions
+        # and moves request statuses, which a staff Add a Request… or an intake build landing in between would
+        # collide with or be written over. The walk's ticks are decisions events, outside it as before.
+        async with season_lock(year):
+            season = await self.season(year)
+            if season.rules is None:
+                return LedgerTicksOut(
+                    year=year, ticked=0, operation_id="", skipped=f"{year}'s pricing rules are not approved yet"
+                )
+            # The match job first (spec A v2, R-d, R-e, N10): what it records reprices Round 1, so the walk reads the
+            # season again after it. Idempotent: a match recorded or a request made is there the next night.
+            matched = await self._match_writes(season)
+            match_operation = ""
+            counts = {"matches_recorded": matched.recorded, "match_requests_created": matched.created}
+            if matched.writes:
+                # One batch, all or nothing: a refused batch wrote none of it, and the next night plans it again. A
+                # refusal never stops the night's ticks (fix round 1): it is logged and counted, and the walk runs as
+                # before.
+                try:
+                    done = await self._store.commit(matched.writes, actor=LEDGER_ACTOR)
+                except BatchError as exc:
+                    failed = matched.recorded + matched.created + matched.converted
+                    logger.warning(
+                        "Aid ledger match job not written year=%s planned=%s writes=%s error=%s",
+                        year,
+                        failed,
+                        len(matched.writes),
+                        exc,
+                    )
+                    counts = {"match_writes_failed": failed}
+                else:
+                    match_operation = done.operation_id
+                    season = await self.season(year)
+        ticks = ledger_ticks(
+            season.priced.values(),
+            season.ledger,
+            today=self._today(),
+            undone=season.undone,
+            undone_matches=season.undone_matches,
+        )
         ticks = await self._without_withheld(season, ticks)
         if not ticks:
-            return LedgerTicksOut(year=year, ticked=0, operation_id="")
+            return LedgerTicksOut(year=year, ticked=0, operation_id=match_operation, **counts)
         writes, locks, not_locked = await self.tick_writes(
             season,
             ticks,
@@ -3264,6 +3678,152 @@ class FinancialAidDecisionsService:
             operation_id=result.operation_id,
             total_locked=money(sum((tick.amount for tick in ticks), ZERO)),
             sections_not_locked=list(not_locked),
+            **counts,
+        )
+
+    async def _match_writes(self, season: Season) -> _MatchWrites:
+        """The match job's writes (spec A v2): each match CampMinder posted first recorded on its camper's request (R-d;
+        a late one ticked Posted at once from CampMinder's money), each one on no request made a match-only request
+        (R-e, through casework's planner), and each match-only request a later form's request takes over (N10). D170's
+        reads are made only when the season holds a live match line."""
+        pairs = _conversion_pairs(season)
+        additions: list[AdditionRecord] = []
+        if not any(line.camp_fund_key and line.live() for line in season.camp_lines):
+            no_request: list[NoRequestAid] = []
+            if pairs:
+                additions = await self._store.fetch_request_additions(season.year)
+        else:
+            links, additions, attendees = await asyncio.gather(
+                self._store.fetch_household_links(season.year),
+                self._store.fetch_request_additions(season.year),
+                self._store.fetch_registered_attendees(season.year),
+            )
+            reads = D170Reads(
+                list(season.requests.values()),
+                additions,
+                links,
+                family_camp_sessions(season.sessions.values()),
+                attendees,
+            )
+            no_request = aid_on_no_request_lines(season.camp_lines, reads)
+        plan = plan_campminder_matches(season, no_request, season.camp_lines, today=self._today())
+        writes = [*self._recorded_matches(season, plan), *self._conversions(season, pairs, additions)]
+        created: list[AidWrite] = []
+        if plan.create and self._match_intake is not None:
+            created = await self._match_intake.add_match_only_requests(season.year, plan.create, LEDGER_ACTOR)
+        made = sum(1 for w in created if w.collection == AID_REQUEST_ADDITIONS)
+        converted = sum(
+            1 for w in writes if w.collection == AID_REQUESTS and (w.data or {}).get("status") == STATUS_ACTIVE
+        )
+        return _MatchWrites([*writes, *created], len(plan.record), made, converted)
+
+    def _recorded_matches(self, season: Season, plan: MatchPlan) -> list[AidWrite]:
+        """R-d: the `match` each MatchRecord records (actor system:ledger, source campminder), and a late one's
+        `match_post` at once, dated the posting's day."""
+        out: list[AidWrite] = []
+        for found in plan.record:
+            request = season.requests[found.request_id]
+            snapshot = {"fund": found.fund_key, "source": SOURCE_CAMPMINDER}
+            out.append(
+                self._write(
+                    request,
+                    1,
+                    "match",
+                    LEDGER_ACTOR,
+                    amount=found.amount,
+                    snapshot=snapshot,
+                    note="CampMinder posted the camp's match before it was recorded here",
+                )
+            )
+            if found.late:
+                out.append(
+                    self._write(
+                        request,
+                        1,
+                        "match_post",
+                        LEDGER_ACTOR,
+                        amount=found.amount,
+                        effective_on=found.posted_on,
+                        lock_source="ledger",
+                        snapshot={"fund": found.fund_key},
+                        note="The ledger sync checked the match Posted: CampMinder posted it first",
+                    )
+                )
+        return out
+
+    def _conversions(
+        self, season: Season, pairs: Sequence[tuple[RequestRecord, RequestRecord]], additions: Sequence[AdditionRecord]
+    ) -> list[AidWrite]:
+        """N10: a form's request intake made after a match-only request (duplicate_pending on it) takes it over. The
+        match-only request closes as a duplicate of the form's (written first: one active request per camper and
+        session), its Round 1 lock undone and its match removed; the form's request goes active with the default
+        payer share, and gets the match (the same amount and fund) and, when the match-only Round 1 was Posted, that
+        lock as its own Round 1's match lock. Its regular part prices against that match and is offered as Round 1 in
+        Needs an offer, never as Round 2: the lock's snapshot says `regular_open`, so the fold holds it as Round 1's
+        match lock without posting Round 1. The match-only request's addition retires in the same batch, so intake
+        stops building that request."""
+        out: list[AidWrite] = []
+        live_additions = {a.request_key: a for a in additions if a.live}
+        for request, holder in pairs:
+            state = season.rounds.get(holder.id, {}).get(1, RoundState(round=1))
+            amount = state.match if state.match is not None else state.match_in_lock
+            if not amount:
+                continue
+            fund = state.match_fund or str((state.snapshot or {}).get("match_fund", ""))
+            out.append(self._status_write(holder, STATUS_DUPLICATE, request.id))
+            out.append(self._status_write(request, STATUS_ACTIVE, ""))
+            if (addition := live_additions.get(holder.key)) is not None:
+                out.append(_retired_addition(addition, self._clock()))
+            if not season.shares.get(request.id):
+                out.append(_intake_share(request))
+            if state.posted:
+                out.append(self._write(holder, 1, "unpost", LEDGER_ACTOR, note=REPLACED_BY_THE_FORM))
+            if state.match is not None:
+                out.append(self._write(holder, 1, "match", LEDGER_ACTOR, amount=ZERO, note=REPLACED_BY_THE_FORM))
+            out.append(
+                self._write(
+                    request,
+                    1,
+                    "match",
+                    LEDGER_ACTOR,
+                    amount=amount,
+                    snapshot={"fund": fund, "source": SOURCE_CAMPMINDER},
+                    note="The match moved here from the match-only request this form's request replaces",
+                )
+            )
+            if state.posted:
+                out.append(
+                    self._write(
+                        request,
+                        1,
+                        "post",
+                        LEDGER_ACTOR,
+                        amount=state.locked_amount,
+                        effective_on=state.posted_on,
+                        lock_source=ADDED_AT_CAMPMINDER,
+                        snapshot={
+                            "round": 1,
+                            "match": str(amount),
+                            "match_fund": fund,
+                            REGULAR_OPEN: True,
+                            "converted_from": holder.id,
+                        },
+                        note="The match's Posted moved here from the match-only request; the regular part needs an offer",
+                    )
+                )
+        return out
+
+    @staticmethod
+    def _status_write(request: RequestRecord, status: str, duplicate_of: str) -> AidWrite:
+        """A request's status move (N10's conversion), logged as one."""
+        return AidWrite(
+            collection=AID_REQUESTS,
+            action="update",
+            year=request.year,
+            record_id=request.id,
+            before=request_fields(request),
+            data={"status": status, "duplicate_of": duplicate_of},
+            log_action="convert_match_only",
         )
 
     async def set_cancellation(self, request_id: str, body: CancellationIn, actor: str) -> DecisionWriteOut:

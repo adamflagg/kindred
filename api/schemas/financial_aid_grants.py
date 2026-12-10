@@ -162,8 +162,10 @@ WaitingReason = Literal["not_posted", "posted_then_reversed", "possible_match", 
 
 
 # Slice 3 ask 10: why a share lowers a round of its request, or why it lowers none.
+# "match_priced" (N12): an outside One Happy Camper grant on a request that also carries the camp's match, whose offset
+# is left out because the match is priced instead.
 ShareOffsetOut = Literal[
-    "round", "after_offer", "not_offset_program", "not_received", "pays_after_camp_aid", "not_priced"
+    "round", "after_offer", "not_offset_program", "not_received", "pays_after_camp_aid", "not_priced", "match_priced"
 ]
 
 

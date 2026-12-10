@@ -87,10 +87,10 @@ from api.utils.pb_filters import pb_escape
 from bunking.financial_aid.change_log import COLLECTION as AID_CHANGE_LOG
 from bunking.financial_aid.change_replay import LogRow
 from bunking.financial_aid.decisions import EVENT_KINDS, HOLD_EVENT_KINDS, DecisionEvent, HoldEvent
-from bunking.financial_aid.payer import LineMeaning
+from bunking.financial_aid.payer import LineMeaning, PayerIndex
 
 # Events that carry no amount: PocketBase stores 0 for an unset number, which must not read as $0.
-_NO_AMOUNT: Final = frozenset({"approve", "refuse", "unpost", "accept", "unaccept"})
+_NO_AMOUNT: Final = frozenset({"approve", "refuse", "unpost", "accept", "unaccept", "match_unpost"})
 _PB_ID: Final = re.compile(r"^[a-z0-9]{15}$")
 
 
@@ -148,8 +148,9 @@ def ledger_run_covers(trigger: str, recorded_year: int, season: int) -> bool:
     return recorded_year == season
 
 
-def camp_line(record: Any) -> CampLine:
-    """One camp-aid aid_postings record as a line, in aid dollars (CampMinder's sign flipped)."""
+def camp_line(record: Any, meaning: LineMeaning | None = None) -> CampLine:
+    """One camp-aid aid_postings record as a line, in aid dollars (CampMinder's sign flipped). `meaning` (who pays it,
+    by the who-pays rule) names the match fund when a camp fund pays it (`CampLine.camp_fund_key`)."""
     return CampLine(
         transaction_cm_id=int(record.transaction_cm_id),
         household_cm_id=int(record.household_cm_id or 0),
@@ -165,6 +166,7 @@ def camp_line(record: Any) -> CampLine:
         description_key=str(getattr(record, "effective_source_key", "") or ""),
         recorded_at=parse_pb_datetime(getattr(record, "created", None)),
         updated_at=parse_pb_datetime(getattr(record, "updated", None)),
+        camp_fund_key=meaning.payer if meaning is not None and meaning.camp_fund else "",
     )
 
 
@@ -187,7 +189,7 @@ def ledger_line(record: Any, meaning: LineMeaning) -> LedgerLine:
     """Any aid_postings record the Ledger holds, as Money > Ledger reads it: its money and dates as a line (camp_line),
     and who pays it (`meaning`, the who-pays rule over its effective description: its side and fund)."""
     return LedgerLine(
-        line=camp_line(record),
+        line=camp_line(record, meaning),
         side=meaning.side,
         source_key=effective_source_key(record),  # the description who pays is read from (its own when none moved it)
         flags=tuple(sorted({str(flag) for flag in _json_list(getattr(record, "flags", None))})),
@@ -330,6 +332,14 @@ def _terms_changed_since(rows: Iterable[Any], year: int, floor: datetime) -> lis
 
 
 class FinancialAidDecisionsRepository(FinancialAidIntakeRepository):
+    async def fetch_fund_names(self) -> dict[str, str]:
+        """Each fund's name by key (aid_grantors): what a scenario's frozen season keeps of who pays."""
+        return {str(row.key): str(row.name) for row in await FinancialAidRepository(self.pb).fetch_grantors()}
+
+    async def fetch_payer_index(self) -> PayerIndex:
+        """Who pays, as every reader folds it: record_match asks it which funds are match funds this season."""
+        return await FinancialAidRepository(self.pb).fetch_payer_index()
+
     async def fetch_change_log(self, year: int, entity: str) -> list[LogRow]:
         return await fetch_change_log(self.pb, year, entity)
 
@@ -485,14 +495,16 @@ class FinancialAidDecisionsRepository(FinancialAidIntakeRepository):
         `recorded_times` also reads when Kindred recorded and last wrote each row, which only a past read needs
         (as_recorded)."""
         fields = f"{_LINE_FIELDS},created,updated" if recorded_times else _LINE_FIELDS
-        return [camp_line(row) for row, meaning in await self._season_lines(year, fields) if meaning.side == "camp"]
+        return [
+            camp_line(row, meaning) for row, meaning in await self._season_lines(year, fields) if meaning.side == "camp"
+        ]
 
     async def fetch_season_lines(self, year: int) -> tuple[list[CampLine], list[SeasonLine]]:
         """The season build's lines from one season load (fix round 1, I2, #3436): its camp lines, as fetch_camp_lines
         picks them, and every line of the season, camp or not, slim (who it is on, its description, who pays it, on
         which side), which To place's changed-since check looks a family's lines up in. No read of its own."""
         rows = await self._season_lines(year, _LINE_FIELDS)
-        camp = [camp_line(row) for row, meaning in rows if meaning.side == "camp"]
+        camp = [camp_line(row, meaning) for row, meaning in rows if meaning.side == "camp"]
         lines = [
             SeasonLine(
                 int(row.transaction_cm_id),

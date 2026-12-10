@@ -1835,3 +1835,43 @@ def test_r20_only_finance_is_told() -> None:
     rows = [_row("a", 1, _undated(1, 1000.0))]
     for kw in ({"casework": True, "finance": False}, {"casework": False, "finance": False, "development": True}):
         assert build_today(_inputs(rows), **kw).posts_undated is None
+
+
+def test_today_flags_a_camper_with_both() -> None:
+    """N12: a camper with an approved outside One Happy Camper grant AND a recorded camp match is a listed casework
+    line (`ohc_both`): the pricing holds the match out, and staff reverse one of the two."""
+    both = _row("reqemma00000001", 1000001, _round(1, "needs_offer", decided=1000.0), ohc_both=True)
+    plain = _row("reqliam00000001", 1000002, _round(1, "needs_offer", decided=1500.0))
+    out = build_today(_inputs([both, plain]), casework=True, finance=False)
+    line = _line(out.casework, "ohc_both")
+    assert (line.families, line.items, line.request_ids) == (1, 1, ["reqemma00000001"])
+
+
+def _late_match_round() -> Any:
+    from api.schemas.financial_aid_decisions import LateMatchOut
+
+    late = LateMatchOut(amount=500.0, status="needs_offer", fund_name="Riverbend Match")
+    return _round(1, "posted", decided=800.0, posted=800.0, late_match=late)
+
+
+def test_today_flags_a_late_match() -> None:
+    """A match recorded after Round 1 posted is a listed casework line (`late_match`), and its household is in Needs an
+    offer with the reason `late_match`."""
+    late = _row("reqemma00000001", 1000001, _late_match_round())
+    plain = _row("reqliam00000002", 1000002, _round(1, "posted", decided=1500.0, posted=1500.0))
+    out = build_today(_inputs([late, plain]), casework=True, finance=False)
+    line = _line(out.casework, "late_match")
+    assert (line.families, line.items, line.request_ids) == (1, 1, ["reqemma00000001"])
+    needs = _line(out.casework, "needs_offer")
+    assert (needs.families, needs.items) == (1, 1)
+    assert [(r.code, r.families) for r in needs.reasons] == [("late_match", 1)]
+
+
+def test_today_leaves_out_a_late_match_campminder_already_covers() -> None:
+    from api.schemas.financial_aid_decisions import LateMatchOut
+
+    late = LateMatchOut(amount=500.0, status="needs_offer", fund_name="Riverbend Match", cm_pending=True)
+    covered = _row("reqemma00000001", 1000001, _round(1, "posted", decided=800.0, posted=800.0, late_match=late))
+    out = build_today(_inputs([covered]), casework=True, finance=False)
+    assert _line(out.casework, "late_match").items == 0
+    assert _line(out.casework, "needs_offer").items == 0

@@ -14,8 +14,9 @@ RequestStatus = Literal["active", "unmatched_session", "duplicate_pending", "dup
 PayerShareStatus = Literal["", "complete", "incomplete"]
 # Request flags the queue can narrow to (Task 12): the rules-dependent states of owner ruling Q4.
 RequestFlagFilter = Literal["awaiting_approved_rules", "no_program_for_session"]
-# Where a request came from: the aid form, a staff addition, or (2027 on) a dated registration ask.
-RequestOrigin = Literal["form", "added", "registration_ask"]
+# Where a request came from: the aid form, a staff addition, (2027 on) a dated registration ask, or the camp's match
+# CampMinder posted for a camper with no request (a match-only request, spec A v2).
+RequestOrigin = Literal["form", "added", "registration_ask", "match"]
 # Which aid form made a form-origin request (adult-aid form design PR 2): CampMinder's, or the adult aid Google Form.
 FormSource = Literal["campminder", "google_form"]
 

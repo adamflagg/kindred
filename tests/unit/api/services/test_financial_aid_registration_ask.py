@@ -905,3 +905,88 @@ async def test_history_shows_the_rule_made_add_as_request_added_about_the_camper
     assert subject is not None
     assert (subject.household_cm_id, subject.person_cm_id, subject.session_cm_id) == (JOHNSON, EMMA, TWR)
     assert subject.request_id == next(r.id for r in store.requests.values() if r.session_cm_id == TWR)
+
+
+# -- N10 (spec A v2): a request carrying the camp's match is never the registration-ask rule's ---------------------------
+# CampMinder posted the camp's match (Riverbend Match, fictional) on a session the camper has no request for, so the
+# match job made a match-only request: an aid_request_additions row of source campminder_match. Firing rule 6 (no
+# addition of ANY source for year x camper x session) and HELD (any request but withdrawn on the session) both keep the
+# rule off that session: no registration-ask request beside it, and no ambiguous, unattributed or gap fact about it.
+
+
+async def _match_only_on_taste_1(store: FakeAidStore) -> None:
+    from decimal import Decimal
+
+    from api.services.financial_aid_match_intake import MatchOnly
+
+    item = MatchOnly(JOHNSON, EMMA, TASTE_1, "riverbend_match", Decimal(400), ())
+    writes = await FinancialAidCaseworkService(store).add_match_only_requests(YEAR, [item], "system:ledger")
+    assert writes  # the planner made it: Emma is enrolled in Taste 1 and has no request there
+    await store.commit(writes, actor="system:ledger")
+
+
+def _emma_asked_at_taste_1() -> FakeAidStore:
+    """Emma's form names Session 2; she is also enrolled in Taste 1, and the ask was typed on Taste 1's registration
+    day. With nothing on Taste 1 the rule would make Taste 1's request at 700."""
+    store = make_store()
+    store.fa_rows = [summer(EMMA, JOHNSON, "Session 2")]
+    register(store, EMMA, JOHNSON, SESSION_2, day="2026-11-12")
+    register(store, EMMA, JOHNSON, TASTE_1, day="2027-08-20")
+    ask(store, EMMA, 700.0, "2027-08-20T18:00:00.000+00:00")
+    return store
+
+
+@pytest.mark.asyncio
+async def test_without_the_match_the_taste_1_ask_makes_its_request() -> None:
+    """The control for the pin below: the same shape with no match makes Taste 1's request."""
+    store = _emma_asked_at_taste_1()
+    await build(store)
+    assert made(store) == [(EMMA, TASTE_1, "summer", 700.0)]
+
+
+@pytest.mark.asyncio
+async def test_a_match_only_request_keeps_the_registration_ask_rule_off_its_session() -> None:
+    store = _emma_asked_at_taste_1()
+    await _match_only_on_taste_1(store)
+    for _ in range(2):  # and on every later run
+        report = await build(store)
+        assert made(store) == []
+        assert (report.registration_ask_added, report.registration_ask_ambiguous) == (0, 0)
+        assert report.registration_ask_unattributed == 0
+    assert [a.source for a in store.additions.values()] == ["campminder_match"]
+    (emma,) = [r for r in (await FormIntakeService(store).forms(YEAR)).rows if r.person_cm_id == EMMA]
+    assert emma.why_not is None
+    assert [g.session_cm_id for g in emma.gap_sessions] == []
+    assert not [reason for reason in emma.look_reasons if reason.startswith("registration_ask")]
+    assert sorted((b.origin, b.session_cm_id) for b in emma.became) == [("form", SESSION_2), ("match", TASTE_1)]
+
+
+def test_a_retired_match_only_addition_still_keeps_the_rule_off_its_session() -> None:
+    """N10 retires the match-only request's addition when a form's request takes it over. Retired, it still counts for
+    rule 6 (any addition, live or retired), so the rule never makes a second request there; nor does it call the
+    session ambiguous or unattributed."""
+    retired = AdditionRecord(
+        id="addmatch0000001",
+        year=YEAR,
+        household_cm_id=JOHNSON,
+        person_cm_id=EMMA,
+        program_key="summer",
+        session_cm_id=TASTE_1,
+        ask=400.0,
+        source="campminder_match",
+        reason="CampMinder posted the camp's match",
+        actor="system:ledger",
+        retired_at="2027-08-21 00:00:00.000Z",
+    )
+    result = registration_ask_additions(
+        YEAR,
+        fa_rows=[summer(EMMA, JOHNSON, "Taste 1")],
+        sessions=SEASON_SESSIONS,
+        attendees=[
+            AttendeeDates(EMMA, JOHNSON, TASTE_1, 2, "2027-08-20 00:00:00.000Z", "2027-08-20 19:00:00.000Z"),
+        ],
+        history=[AskHistoryRow(EMMA, 700.0, "2027-08-20T18:00:00.000+00:00", observed_at="", created="0001")],
+        additions=[retired],
+        requests=[],
+    )
+    assert result == RegistrationAskResult()

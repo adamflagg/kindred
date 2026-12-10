@@ -68,7 +68,7 @@ from api.services.financial_aid_grants_register import (
     program_family_for_session_type,
 )
 from api.services.financial_aid_grants_repository import GrantsRepository
-from api.services.financial_aid_intake_types import SessionRow
+from api.services.financial_aid_intake_types import STATUS_ACTIVE, STATUS_UNMATCHED, SessionRow
 from api.services.financial_aid_ledger_service import (
     FinancialAidNotFoundError,
     FinancialAidValidationError,
@@ -90,6 +90,7 @@ from bunking.financial_aid.change_log import (
     new_record_id,
     race_conflict,
 )
+from bunking.financial_aid.decisions import DecisionEvent, RoundState, fold_rounds
 from bunking.financial_aid.payer import NOT_AID, OWN_AID_KEY, FundTerms, PayerIndex
 from bunking.pocketbase_batch import BatchRequestFailedError
 from bunking.session_order import session_order
@@ -305,6 +306,17 @@ def _program_family(enrolled: Sequence[Enrollment], session_cm_id: int | None) -
     return families.pop() if len(families) == 1 else ""
 
 
+def _matched(requests: Sequence[RequestRef], events: Sequence[DecisionEvent]) -> frozenset[tuple[int, int]]:
+    """The (household, person) pairs whose live request holds a recorded camp match on Round 1. A request that is
+    withdrawn or a duplicate answers nothing; a removed match (amount 0) is no match."""
+    standing = fold_rounds(events)
+    return frozenset(
+        (r.household_cm_id, r.person_cm_id)
+        for r in requests
+        if r.status in (STATUS_ACTIVE, STATUS_UNMATCHED) and standing.get(r.id, {}).get(1, RoundState(round=1)).match
+    )
+
+
 @dataclass(frozen=True)
 class _Loaded:
     """Everything the register read loads, and the register built from it (register_rows reuses it)."""
@@ -323,6 +335,7 @@ class _Loaded:
     session_types: dict[int, str]
     session_rows: dict[int, SessionRow]  # with dates and parent, for the Q8 session order
     household_rows: list[Any]
+    matched: frozenset[tuple[int, int]] = frozenset()  # (household, person) whose live request holds a match
 
 
 class GrantsService:
@@ -463,6 +476,8 @@ class GrantsService:
             )
             for a in answers_raw
         ]
+        # The match events answer only a One Happy Camper yes (N6), so a season with none reads nothing more.
+        match_events = await self.repo.fetch_match_events(year) if any(a.one_happy_camper for a in answers) else []
         households = (
             {ln.household_cm_id for ln in lines}
             | {c.household_cm_id for c in commitments}
@@ -564,6 +579,7 @@ class GrantsService:
             session_types=session_types,
             session_rows=session_rows,
             household_rows=household_rows,
+            matched=_matched(requests, match_events),
         )
 
     async def register_rows(self, year: int) -> list[RegisterRow]:
@@ -600,7 +616,7 @@ class GrantsService:
         attention = needs_attention(rows, inputs, candidates=candidates, today=self._today())
         # Expected keys on the aid form question each fund answers this season (who-pays spec §5).
         questions = {key: terms.aid_form_question for key, terms in inputs.fund_terms.items()}
-        expected = expected_grants(answers, rows, questions)
+        expected = expected_grants(answers, rows, questions, loaded.matched)
         active_names = {str(g.key): str(g.name) for g in grantors_raw if not grantor_retired_at(g)}
         display = expected_display_names(questions, active_names)
         line_families = {ln.transaction_cm_id: ln.meaning.program_families for ln in inputs.lines}

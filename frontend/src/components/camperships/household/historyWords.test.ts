@@ -423,3 +423,31 @@ describe('historyMeta: the History tab', () => {
     expect(historyMeta([])).toBe('none recorded')
   })
 })
+
+describe('historyLines: the camp match', () => {
+  const at = {
+    entity: 'aid_decisions',
+    entity_id: 'reqsamuel000005:1',
+    request_id: 'reqsamuel000005',
+    actor: 'system:intake',
+  }
+
+  it('words a recorded, removed, ticked and unticked match, and never shows the fund key', () => {
+    expect(
+      one({
+        ...at,
+        action: 'match',
+        after: { amount: '500.00', round: 1, snapshot: { fund: 'riverbend_match' } },
+      })
+    ).toBe("Intake set Samuel's match to $500")
+    expect(one({ ...at, action: 'match', after: { amount: '0.00', round: 1 } })).toBe(
+      "Intake removed Samuel's match"
+    )
+    expect(one({ ...at, action: 'match_post', after: { amount: '500.00', round: 1 } })).toBe(
+      "Intake marked Samuel's match posted at $500"
+    )
+    expect(one({ ...at, action: 'match_unpost', after: { round: 1 } })).toBe(
+      "Intake unchecked Posted on Samuel's match"
+    )
+  })
+})

@@ -219,6 +219,9 @@ class RegisterRow:
     # row the register could log then was an outside or incentive line or a commitment, all outside money now.
     side: Side = "outside"
     incentive: bool = False  # its fund's Development label this season; it never decides an offset (spec §8)
+    # The aid form question its fund answers this season ("one_happy_camper", "synagogue", ""): N12 reads it, so a
+    # camper's outside One Happy Camper grant and the camp's match are never both offset. "" for an older logged row.
+    aid_form_question: str = ""
 
 
 @dataclass(frozen=True)
@@ -434,13 +437,14 @@ def _grants_only(inputs: RegisterInputs) -> RegisterInputs:
     return replace(inputs, lines=tuple(ln for ln in inputs.lines if ln.meaning.side == "outside"))
 
 
-def _commitment_terms(c: Commitment, inputs: RegisterInputs) -> tuple[Side, bool, bool]:
-    """A commitment's side, incentive label and pays-last: its fund's terms this season. A fund with no terms by
-    the season reads as undecided, as the who-pays rule reads a line paid by it (so it lowers nothing)."""
+def _commitment_terms(c: Commitment, inputs: RegisterInputs) -> tuple[Side, bool, bool, str]:
+    """A commitment's side, incentive label, pays-last and aid form question: its fund's terms this season. A fund
+    with no terms by the season reads as undecided, as the who-pays rule reads a line paid by it (so it lowers
+    nothing)."""
     terms = inputs.fund_terms.get(c.grantor_key)
     if terms is None:
-        return "undecided", False, False
-    return terms.side, terms.incentive, terms.pays_last
+        return "undecided", False, False, ""
+    return terms.side, terms.incentive, terms.pays_last, terms.aid_form_question
 
 
 def build_register(inputs: RegisterInputs) -> list[RegisterRow]:
@@ -539,6 +543,7 @@ def build_register(inputs: RegisterInputs) -> list[RegisterRow]:
                 pays_after_camp_aid=line.meaning.pays_last,
                 posted_at=parse_pb_datetime(line.post_date),
                 incentive=line.meaning.incentive,
+                aid_form_question=line.meaning.aid_form_question,
             )
         )
     fulfilled_ids = {c.id for c in fulfilled.values()}
@@ -550,7 +555,7 @@ def build_register(inputs: RegisterInputs) -> list[RegisterRow]:
         # stops counting while every enrollment it covers is cancelled, as CampMinder reverses a
         # posted grant; it waits for staff to withdraw it, and counts again on re-enrolment.
         cancelled = _cancelled(c.person_cm_id, c.session_cm_id, family, by_person)
-        side, incentive, pays_last = _commitment_terms(c, inputs)
+        side, incentive, pays_last, question = _commitment_terms(c, inputs)
         # A commitment is an outside grant not yet posted (D55): one whose fund isn't outside this season counts
         # nowhere, as the who-pays rule reads a line that fund pays.
         counts = not cancelled and side == "outside"
@@ -588,9 +593,36 @@ def build_register(inputs: RegisterInputs) -> list[RegisterRow]:
                 ),
                 pays_after_camp_aid=pays_last,
                 incentive=incentive,
+                aid_form_question=question,
             )
         )
     return rows
+
+
+OHC_QUESTION: Final = "one_happy_camper"  # the aid form question an outside One Happy Camper fund answers (D56)
+
+
+def ohc_grant_requests(rows: Iterable[RegisterRow]) -> frozenset[str]:
+    """N12: the requests an outside One Happy Camper grant offsets (it reaches the calculator). Where such a request
+    also carries the camp's match, the match is priced and the grant's offset is left out (`without_ohc_offsets`), so
+    the two are never both offset."""
+    return frozenset(
+        share.request_id
+        for row in rows
+        if reaches_calculator(row) and row.aid_form_question == OHC_QUESTION
+        for share in row.requests
+    )
+
+
+def without_ohc_offsets(rows: Iterable[RegisterRow], requests: Collection[str]) -> list[RegisterRow]:
+    """The rows pricing reads (the bridge), with an outside One Happy Camper grant's share on each of `requests` left out
+    (N12). Only the offset: the register itself, Money › Grants and the household page keep the row as it is."""
+    out: list[RegisterRow] = []
+    for row in rows:
+        if requests and reaches_calculator(row) and row.aid_form_question == OHC_QUESTION:
+            row = replace(row, requests=tuple(s for s in row.requests if s.request_id not in requests))
+        out.append(row)
+    return out
 
 
 def reaches_calculator(row: RegisterRow) -> bool:
@@ -935,19 +967,24 @@ class ExpectedGrant:
 
 
 def expected_grants(
-    answers: Iterable[FormAnswer], rows: Iterable[RegisterRow], fund_questions: Mapping[str, str]
+    answers: Iterable[FormAnswer],
+    rows: Iterable[RegisterRow],
+    fund_questions: Mapping[str, str],
+    matched: Collection[tuple[int, int]] = (),
 ) -> list[ExpectedGrant]:
     """D56: the aid form says the family applied, or plans to apply, for One Happy Camper or a
     synagogue campership, and no grant of that kind is in the household yet: no grant line or open commitment
     from a fund whose season terms answer that question (a reversed line too: either way the application was
     answered). `fund_questions` is each fund's aid form question this season. Never a grant: it clears itself
-    when one arrives, and the calculator never reads it."""
+    when one arrives, and the calculator never reads it. `matched` is the (household, person) pairs whose request holds a
+    recorded camp match: that answers the One Happy Camper item for that camper (the match is the camp's own money, so
+    it never shows in `rows`)."""
     arrived = {(row.household_cm_id, question) for row in rows if (question := fund_questions.get(row.grantor_key, ""))}
     people: dict[tuple[int, ExpectedKind], set[int]] = defaultdict(set)
     for a in answers:
         if a.household_cm_id <= 0:
             continue
-        if a.one_happy_camper:
+        if a.one_happy_camper and (a.household_cm_id, a.person_cm_id) not in matched:
             people[(a.household_cm_id, "one_happy_camper")].add(a.person_cm_id)
         if a.synagogue:
             people[(a.household_cm_id, "synagogue")].add(a.person_cm_id)

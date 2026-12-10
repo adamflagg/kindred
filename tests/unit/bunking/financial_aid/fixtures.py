@@ -327,3 +327,19 @@ def req(**fields: Any) -> RequestInputs:
     """A fictional request. Default: Emma Johnson (1000002), summer session 1000102 (4,000), asking 4,000."""
     base: dict[str, Any] = {"person_cm_id": 1000002, "session_cm_id": 1000102, "program_key": "summer", "ask": "4000"}
     return RequestInputs.model_validate({**base, **fields})
+
+
+# The camp's match rules (Round 1 = regular aid + match): 2027-shaped dollar rules, a $108 minimum paid on top of outside
+# grants but capped at the family's share. Tier 2 reads 50% so $1,600 gives 800 eligible.
+MATCH_RULES = with_levers(
+    fictional_rules(),
+    {
+        "awards.minimum": "108",
+        "grants.offset_mode": "dollar",
+        "grants.minimum_after_grants": True,
+        "grants.minimum_when_fully_covered": False,
+        "grants.minimum_capped_at_share": True,
+        "award_tables.camp.tiers.2.r1_pct": "50",
+    },
+)
+COST_1600 = {"amount": "1600", "reason": "discount"}

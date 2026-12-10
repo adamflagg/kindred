@@ -374,15 +374,17 @@ function IntakeDetail({
     const source =
       b.origin === 'added'
         ? `added by ${b.added_by ? INTAKE_WORDS.who(b.added_by) : 'staff'}${b.added_at ? `, ${INTAKE_WORDS.day(b.added_at)}` : ''}${b.round1_posted != null ? `; Round 1 ${formatMoney(b.round1_posted)} posted` : ''}`
-        : b.origin === 'registration_ask'
-          ? 'from the registration ask'
-          : b.status === 'withdrawn'
-            ? 'withdrawn'
-            : b.status === 'cancelled'
-              ? 'cancelled'
-              : b.form_source === 'google_form'
-                ? 'from the adult aid form'
-                : 'from the form'
+        : b.origin === 'match'
+          ? "from CampMinder's match"
+          : b.origin === 'registration_ask'
+            ? 'from the registration ask'
+            : b.status === 'withdrawn'
+              ? 'withdrawn'
+              : b.status === 'cancelled'
+                ? 'cancelled'
+                : b.form_source === 'google_form'
+                  ? 'from the adult aid form'
+                  : 'from the form'
     return `${becameSession(b, names)} (${source})`
   })
   return (

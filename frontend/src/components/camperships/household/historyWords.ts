@@ -175,6 +175,20 @@ function decisionParts(page: ApiAidHouseholdPage, entry: ApiAidHistoryEntry): Li
         : [plain(`marked ${roundWords} posted at `), amount]
     case 'unpost':
       return [plain(`unchecked Posted on ${roundWords}`)]
+    // The camp's match (its fund is a key in the log, never shown): Round 1's match, and a late match's own tick.
+    case 'match': {
+      const sum = money(field(entry.after, 'amount'))
+      const matchWords = `${camper} match`
+      return sum === null || Number(field(entry.after, 'amount')) === 0
+        ? [plain(`removed ${matchWords}`)]
+        : [plain(`set ${matchWords} to `), sum]
+    }
+    case 'match_post':
+      return amount === null
+        ? [plain(`marked ${camper} match posted`)]
+        : [plain(`marked ${camper} match posted at `), amount]
+    case 'match_unpost':
+      return [plain(`unchecked Posted on ${camper} match`)]
     case 'accept':
       return [plain(`checked Accepted on ${roundWords}`)]
     case 'unaccept':

@@ -30,9 +30,11 @@ import {
   camperOf,
   cancellationWords,
   cardCost,
+  cardDecided,
   householdChipName,
   requestStatusWords,
   roundLines,
+  heldMatchWords,
   shareConfirmation,
   unreachedRounds,
   type RoundLine,
@@ -114,7 +116,7 @@ function MoneyLine({
       )}
       {/* D13: the mock's "Decided $X · Posted $Y". */}
       <span>
-        Decided <Money value={row.total_decided} className="font-bold" /> · Posted{' '}
+        Decided <Money value={cardDecided(row)} className="font-bold" /> · Posted{' '}
         <Money value={row.total_posted} className="font-bold" />
       </span>
       {row.confirmation && <ConfirmationState confirmation={row.confirmation} />}
@@ -187,6 +189,9 @@ interface RequestCardProps {
   readonly nextAction?: ((line: RoundLine) => ReactNode) | undefined
   /** A full-width row under a round's line in the decision panel. */
   readonly lineDetail?: ((line: RoundLine) => ReactNode) | undefined
+  /** The late match line's button, and the form under it (Mark Posted, Undo Posted). */
+  readonly lateMatchAction?: ((line: RoundLine) => ReactNode) | undefined
+  readonly lateMatchDetail?: ((line: RoundLine) => ReactNode) | undefined
   /** The card's own actions (PR 8): Edit…, Round 3…, Put on Hold…, Cancel… */
   readonly actions?: ReactNode | undefined
   /** The shared editor, opened in place on the card (§4.6). */
@@ -213,6 +218,8 @@ export function RequestCard({
   checklist,
   nextAction,
   lineDetail,
+  lateMatchAction,
+  lateMatchDetail,
   actions,
   editor,
   costAction,
@@ -221,6 +228,7 @@ export function RequestCard({
   const stage = requestStage(row)
   const applied = appliedBy(request, page)
   const lines = roundLines(request)
+  const heldMatch = heldMatchWords(request)
   const statusWords = requestStatusWords(row.request_status)
   const cost = cardCost(request)
   const details = useReceiptDetails(request)
@@ -338,6 +346,19 @@ export function RequestCard({
             {issue.message}
           </p>
         ))}
+      {/* N12: an outside grant and the match on one camper: the match is priced, the grant is left out of the offset. */}
+      {row.ohc_both === true && (
+        <p data-testid="ohc-both" className={HH_AMBER_NOTE}>
+          {row.ohc_grant_in_lock === true
+            ? 'An outside grant and the match are both on this camper. Round 1 was posted with the grant taken off, before the match was recorded: reverse one of the two.'
+            : 'An outside grant and the match are both on this camper. The match is priced; the grant is not taken off this award.'}
+        </p>
+      )}
+      {heldMatch !== null && (
+        <p data-testid="match-held" className={HH_NOTE}>
+          {heldMatch}
+        </p>
+      )}
       {/* B21 (ruled 10-04 late): a round the overnight tick passed over carries the grid's Not
           reconciled reason pill beside the server's own sentence for it. */}
       {(row.unticked ?? []).map((money) => (
@@ -360,10 +381,12 @@ export function RequestCard({
           <DecisionPanel
             lines={lines}
             unreached={unreachedRounds(request)}
-            total={row.total_decided}
+            total={cardDecided(row)}
             checklist={checklist}
             nextAction={nextAction}
             lineDetail={lineDetail}
+            lateMatchAction={lateMatchAction}
+            lateMatchDetail={lateMatchDetail}
           />
         </div>
       )}

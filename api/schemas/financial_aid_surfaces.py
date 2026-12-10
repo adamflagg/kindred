@@ -76,6 +76,11 @@ TodayKey = Literal[
     "to_place",
     "grants",
     "late_outside_grant",
+    # Spec A v2: a match recorded after Round 1 posted, still owed its own offer (listed; also a Needs an offer reason)
+    "late_match",
+    # N12 (spec A v2): a camper with an outside One Happy Camper grant and the camp's match both (the match priced, the
+    # grant's offset left out)
+    "ohc_both",
     # finance (financial_aid.rules)
     "pending_approval",
     "rules_sections",

@@ -55,7 +55,13 @@ from api.services.financial_aid_household_page import HouseholdLabeler
 from api.services.financial_aid_intake_service import never_true_labels
 from api.services.financial_aid_intake_types import FLAG_AWAITING_RULES, FaRow
 from api.services.financial_aid_ledger_service import NamedSource, money
-from api.services.financial_aid_queues import UNRECONCILED, UNTICKED_LABELS, close_row, offer_rounds
+from api.services.financial_aid_queues import (
+    UNRECONCILED,
+    UNTICKED_LABELS,
+    close_row,
+    offer_rounds,
+    row_late_match_to_offer,
+)
 from api.services.financial_aid_rules_service import RulesNotFoundError, RulesVersion
 from api.services.financial_aid_to_place_service import NO_OPEN_LINES, OpenToPlace, ToPlaceCounts, open_to_place
 from bunking.financial_aid.decisions.pricing import NO_APPROVED_RULES
@@ -78,6 +84,8 @@ CASEWORK_LINES: Final[tuple[TodayKey, ...]] = (
     "to_place",
     "grants",
     "late_outside_grant",
+    "late_match",
+    "ohc_both",
 )
 FINANCE_LINES: Final[tuple[TodayKey, ...]] = (
     "pending_approval",
@@ -447,7 +455,14 @@ def _casework(inputs: TodayInputs) -> list[TodayLineOut]:
         "needs_offer": _line(
             "needs_offer",
             needs_offer,
-            reasons=_reasons((f"r{r.round}", row.household_cm_id) for row in needs_offer for r in offer_rounds(row)),
+            reasons=_reasons(
+                [(f"r{r.round}", row.household_cm_id) for row in needs_offer for r in offer_rounds(row)]
+                + [
+                    ("late_match", row.household_cm_id)
+                    for row in needs_offer
+                    if row_late_match_to_offer(row) is not None
+                ]
+            ),
             oldest_days=offer_oldest,
             overdue=_overdue("needs_offer", offer_oldest),
             next_up=_next_up(needs_offer, inputs.today, _asked_clock),
@@ -502,6 +517,12 @@ def _casework(inputs: TodayInputs) -> list[TodayLineOut]:
             next_up=_grant_next_up(inputs),
         ),
         "late_outside_grant": _line("late_outside_grant", _late_outside_grant(inputs), listed=True),
+        "late_match": _line(
+            "late_match", [row for row in rows if row_late_match_to_offer(row) is not None], listed=True
+        ),
+        # N12: an outside One Happy Camper grant and the camp's match on one request; the match is priced and the grant's
+        # offset is left out, so staff reverse one of the two.
+        "ohc_both": _line("ohc_both", [row for row in rows if row.ohc_both], listed=True),
         "to_place": _to_place_line(inputs.to_place),
     }
     return [lines[key] for key in CASEWORK_LINES]

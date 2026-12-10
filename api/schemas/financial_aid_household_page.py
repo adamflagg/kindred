@@ -286,6 +286,13 @@ class HouseholdPageLinkOut(HouseholdLinkRow):
     retired_at: str = ""
 
 
+class MatchFundOut(BaseModel):
+    """A fund staff can record the camp's match against this season: its key and the name staff read."""
+
+    key: str
+    name: str
+
+
 class HouseholdPageResponse(BaseModel):
     year: int
     household_cm_id: int
@@ -302,5 +309,7 @@ class HouseholdPageResponse(BaseModel):
     override_reasons: list[str] = Field(
         default_factory=list
     )  # Decision 6: what the cost-override and headcount forms offer
+    # The season's match funds (camp side, not by request), from data: what the match form offers. Empty: no form.
+    match_funds: list[MatchFundOut] = Field(default_factory=list)
     # CLOSED-SEASONS-DONE: the season is done, so the request cards draw read-only and the server refuses writes.
     season_done: bool = False

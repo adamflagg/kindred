@@ -213,3 +213,8 @@ def test_year_over_year_wording_leaves_statistics_alone() -> None:
     for key in ("committee_awarded", "committee_apps", "committee_appeals"):
         assert key not in SURFACES["reports-statistics"]
         assert key in SURFACES["reports-committee"]
+
+
+def test_percent_of_ask_says_round_1_includes_the_match_so_a_request_can_pass_100() -> None:
+    """N4: the camp's match is part of Round 1, so % of ask can read above 100."""
+    assert "Round 1 includes the camp's match, so a request can pass 100%" in BY_KEY["pct_of_ask"].text
