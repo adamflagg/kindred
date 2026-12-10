@@ -7,10 +7,19 @@ on a line the PR adds or edits must be killed by a test, or the line must carry
 problem; touching a line makes it the PR's problem. String mutations are off in
 `[tool.mutmut]` (they only reword messages), so this is about logic.
 
-Running every aid mutant takes ~45 min on a CI runner, so this mutates only the
-functions that contain changed lines (mutmut accepts fnmatch patterns), then
-reads mutmut's own per-file `.meta` verdicts and fails on any mutant whose source
-span overlaps a changed line and whose verdict is not "killed".
+The whole aid package is over 11,000 mutants, far more than a CI job can run, so the gate
+runs only the mutants that can decide its verdict:
+
+1. find the functions that contain changed lines (none: nothing to check, pass);
+2. generate the mutants with mutmut's own code and config (`--generate-only`, run as a
+   child process), which writes each mutant's source span to `mutants/<file>.meta`
+   before any test runs;
+3. pick the mutants whose span overlaps a changed line (none: pass without calling
+   mutmut, because `mutmut run` given no names runs every mutant);
+4. `mutmut run` exactly those names, streaming its output;
+5. read mutmut's verdicts back from the same `.meta` files and fail on any mutant whose
+   span overlaps a changed line and whose verdict is not "killed", or on any chosen
+   name mutmut no longer knows.
 
     python scripts/ci/mutation_gate.py --base origin/main
 
@@ -25,11 +34,18 @@ from __future__ import annotations
 
 import argparse
 import ast
+import codecs
+import contextlib
+import io
 import json
+import math
 import os
 import re
 import subprocess
 import sys
+import time
+from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -167,21 +183,31 @@ def unmutated_functions(source: str, lines: set[int]) -> list[tuple[int, str]]:
     )
 
 
-def mutant_patterns(module: str, functions: set[str]) -> list[str]:
-    return [f"{module}.{name}__mutmut_*" for name in sorted(functions)]
+def _on_changed_lines(meta: dict[str, dict[str, object]], lines: set[int]) -> list[tuple[str, int]]:
+    """(key, first line) of each mutant whose source span overlaps `lines`. The one
+    overlap rule: what the gate runs (`select_mutants`) and what it judges (`failures`)."""
+    found: list[tuple[str, int]] = []
+    for key, span in meta.get("source_span_by_key", {}).items():
+        if not isinstance(span, list) or len(span) != 4:
+            continue
+        start, end = int(span[0]), int(span[2])
+        if lines & set(range(start, end + 1)):
+            found.append((key, start))
+    return found
+
+
+def select_mutants(meta: dict[str, dict[str, object]], lines: set[int]) -> list[str]:
+    """The mutants worth running: those on a changed line. A mutant elsewhere in a
+    touched function cannot change the verdict, and a survivor there costs a full
+    run of every test linked to the function (~11 s on the calculator hubs)."""
+    return sorted(key for key, _line in _on_changed_lines(meta, lines))
 
 
 def failures(meta: dict[str, dict[str, object]], lines: set[int]) -> list[Failure]:
     """Mutants whose source span overlaps `lines` and whose verdict is not a kill."""
     exit_codes = meta.get("exit_code_by_key", {})
-    spans = meta.get("source_span_by_key", {})
     found: list[Failure] = []
-    for key, span in spans.items():
-        if not isinstance(span, list) or len(span) != 4:
-            continue
-        start, end = int(span[0]), int(span[2])
-        if not lines & set(range(start, end + 1)):
-            continue
+    for key, start in _on_changed_lines(meta, lines):
         raw = exit_codes.get(key)
         code = raw if isinstance(raw, int) else None
         if code in KILLED_EXIT_CODES:
@@ -197,6 +223,19 @@ def annotation(path: str, failure: Failure) -> str:
         f"See it with `uv run mutmut show {failure.key}`. Add a test that kills it, or mark the line "
         "`# pragma: no mutate  # <why no test can tell>` if the mutant cannot change behaviour."
     )
+
+
+def _mutmut_can_parse(source: str) -> bool:
+    """Whether mutmut can mutate this file at all. mutmut parses with libcst, and a file
+    libcst rejects is copied unmutated with an empty `.meta` and only a warning, so every
+    changed line in it would land on no mutant and pass unchecked."""
+    import libcst  # noqa: PLC0415  (mutmut's own parser; only needed when a file changed)
+
+    try:
+        libcst.parse_module(source)
+    except libcst.ParserSyntaxError:
+        return False
+    return True
 
 
 def _fail_unchecked(unchecked: list[tuple[str, int, str]]) -> None:
@@ -242,59 +281,288 @@ def _git_diff(base: str) -> str:
     ).stdout
 
 
+# --------------------------- cores ---------------------------
+
+_CGROUP_CPU_MAX = Path("/sys/fs/cgroup/cpu.max")
+
+
+def worker_count(*, affinity: int, cpu_max: str | None, cap: str | None) -> int:
+    """The workers this process can really keep busy.
+
+    `os.cpu_count()` (mutmut's own default) is the host's count: 28 inside this repo's
+    LXC, or inside a container given 8 of them. Start from the CPUs the process may be
+    scheduled on, lower that to a cgroup v2 CPU quota (`cpu.max`, "<quota> <period>" or
+    "max <period>"), then to `PYTEST_XDIST_AUTO_NUM_WORKERS`, which kheavy sets to cap a
+    heavy run's workers on a shared box.
+    """
+    count = affinity
+    parts = (cpu_max or "").split()
+    if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit() and int(parts[1]) > 0:
+        count = min(count, math.ceil(int(parts[0]) / int(parts[1])))
+    if cap is not None and cap.strip().isdigit():
+        count = min(count, int(cap))
+    return max(count, 1)
+
+
+def available_cpus() -> int:
+    try:
+        affinity = len(os.sched_getaffinity(0))
+    except AttributeError:  # not Linux
+        affinity = os.cpu_count() or 2
+    try:
+        cpu_max: str | None = _CGROUP_CPU_MAX.read_text(encoding="utf-8")
+    except OSError:
+        cpu_max = None
+    return worker_count(affinity=affinity, cpu_max=cpu_max, cap=os.environ.get("PYTEST_XDIST_AUTO_NUM_WORKERS"))
+
+
+# --------------------------- streaming mutmut ---------------------------
+
+_SPINNER = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
+
+
+def _status_text(segment: str) -> str:
+    return segment.strip().lstrip(_SPINNER).strip()
+
+
+class ProgressFilter:
+    """Turns a child's raw output into log lines.
+
+    mutmut redraws one status line with `\r` up to ten times a second (the spinner while
+    tests run, then "done/total killed survived ..." for the mutants). Streamed raw, a
+    long run adds 1-2 MB of log; hidden, a cancelled run shows nothing. Keep each whole
+    line as the terminal would show it (its last redraw), and report a redraw still in
+    progress at most once per `interval` seconds, and only when it changed.
+    """
+
+    def __init__(self, *, clock: Callable[[], float] = time.monotonic, interval: float = 30.0) -> None:
+        self._clock = clock
+        self._interval = interval
+        self._pending = ""
+        self._status = ""  # the last complete redraw of the unfinished line
+        self._last_emitted = ""
+        self._last_emit_at = clock()
+
+    def feed(self, text: str) -> list[str]:
+        out: list[str] = []
+        *lines, self._pending = (self._pending + text).split("\n")
+        for line in lines:
+            if "\r" in line:
+                # The last non-empty redraw: a line ending "\r\n" (CRLF, or a redraw then a
+                # newline) ends with an empty segment, which is not what the terminal shows.
+                redraws = [_status_text(segment) for segment in line.split("\r")]
+                final = next((text for text in reversed(redraws) if text), self._status)
+                self._status = ""
+                if final and final != self._last_emitted:
+                    out.append(self._emit(final))
+            else:
+                self._status = ""
+                out.append(line)
+        if "\r" in self._pending:
+            *done, self._pending = self._pending.split("\r")
+            self._pending = "\r" + self._pending
+            for segment in reversed(done):
+                if _status_text(segment):
+                    self._status = _status_text(segment)
+                    break
+            now = self._clock()
+            if self._status and self._status != self._last_emitted and now - self._last_emit_at >= self._interval:
+                out.append(self._emit(self._status))
+        return out
+
+    def close(self) -> list[str]:
+        rest, self._pending = self._pending, ""
+        if not rest:
+            return []
+        if "\r" not in rest:
+            return [rest]
+        # Output that ends mid-redraw (a child that died): its last redraw is how far it got.
+        final = _status_text(rest.rsplit("\r", 1)[1]) or self._status
+        return [final] if final and final != self._last_emitted else []
+
+    def _emit(self, status: str) -> str:
+        self._last_emitted = status
+        self._last_emit_at = self._clock()
+        return status
+
+
+_STARTED = time.monotonic()
+
+
+def stream(cmd: list[str]) -> tuple[int, str]:
+    """Run `cmd` with stderr merged into stdout, printing its output as it comes, each
+    line stamped with the time since the gate started. The child runs unbuffered, or its
+    prints would wait in a pipe buffer until it exits. Returns the exit code and the
+    last 200 lines."""
+    tail: deque[str] = deque(maxlen=200)
+    progress = ProgressFilter()
+    decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
+
+    def emit(lines: list[str]) -> None:
+        stamp = time.monotonic() - _STARTED
+        for line in lines:
+            tail.append(line)
+            print(f"[{int(stamp // 60):2d}:{int(stamp % 60):02d}] {line}", flush=True)
+
+    env = os.environ | {"PYTHONUNBUFFERED": "1"}
+    with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env) as child:
+        assert child.stdout is not None
+        while chunk := os.read(child.stdout.fileno(), 65536):
+            emit(progress.feed(decoder.decode(chunk)))
+        emit(progress.feed(decoder.decode(b"", final=True)) + progress.close())
+    return child.returncode, "\n".join(tail)
+
+
+def generate_mutants(max_children: int) -> int:
+    """Generate every mutant with mutmut's own code and config, in a child process (mutmut
+    keeps global state and edits sys.path). Returns the child's exit code."""
+    return stream(
+        [sys.executable, str(Path(__file__).resolve()), "--generate-only", "--max-children", str(max_children)]
+    )[0]
+
+
+def run_mutmut(names: list[str], max_children: int) -> tuple[int, str]:
+    # The mutmut installed beside this Python, the one `generate_mutants` used: a different
+    # mutmut first on PATH could name the mutants differently. Not `python -m mutmut`, which
+    # mutmut warns re-executes its __main__ module.
+    mutmut = str(Path(sys.executable).parent / "mutmut")
+    return stream([mutmut, "run", "--max-children", str(max_children), *names])
+
+
+def _generate_here(max_children: int) -> int:
+    """Mutant generation exactly as `mutmut run` does it (mutmut 3.10 `_run`), and nothing
+    else: no stats pass, no tests. `mutmut run` afterwards finds every mutated file newer
+    than its source, keeps it and its `.meta`, so both see the same mutants."""
+    # Imported here: only this child needs mutmut. mutmut.__main__ also picks the fork
+    # start method that mutmut's generation workers expect.
+    from mutmut.__main__ import create_mutants, store_lines_covered_by_tests  # noqa: PLC0415
+    from mutmut.configuration import config, get_mutants_dir  # noqa: PLC0415
+    from mutmut.mutation.trampoline import set_mutant_under_test  # noqa: PLC0415
+    from mutmut.utils.file_utils import copy_also_copy_files, copy_src_dir, setup_source_paths  # noqa: PLC0415
+
+    set_mutant_under_test("mutant_generation")
+    config()
+    os.makedirs(get_mutants_dir(), exist_ok=True)
+    copy_src_dir()
+    copy_also_copy_files()
+    setup_source_paths()
+    store_lines_covered_by_tests()
+    with contextlib.redirect_stdout(io.StringIO()):  # one line per source file; errors raise
+        stats = create_mutants(max_children)
+    print(f"mutation gate: generated mutants ({stats.mutated} files mutated, {stats.unmodified} unchanged).")
+    return 0
+
+
+# --------------------------- the gate ---------------------------
+
+
+def _load_meta(path: str) -> dict[str, dict[str, object]] | None:
+    meta_path = MUTANTS_DIR / f"{path}.meta"
+    if not meta_path.exists():
+        return None
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    assert isinstance(meta, dict)
+    return meta
+
+
+def _say(message: str) -> None:
+    print(message, flush=True)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--base", default="origin/main", help="ref the PR is compared against")
-    parser.add_argument("--max-children", type=int, default=os.cpu_count() or 2)
+    parser.add_argument(
+        "--max-children", type=int, default=None, help="mutmut workers (default: the CPUs this process may use)"
+    )
+    parser.add_argument("--generate-only", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    max_children: int = args.max_children or available_cpus()
+    if args.generate_only:
+        return _generate_here(max_children)
 
     changed = {path: lines for path, lines in changed_lines(_git_diff(args.base)).items() if in_scope(path)}
     targets: dict[str, set[int]] = {}
-    patterns: list[str] = []
+    functions_by_path: dict[str, set[str]] = {}
     unchecked: list[tuple[str, int, str]] = []
+    unparsed = False
     for path, lines in sorted(changed.items()):
         source = Path(path).read_text(encoding="utf-8")
         functions = touched_functions(source, lines)
+        if functions and not _mutmut_can_parse(source):
+            _say(
+                f"::error file={path}::mutmut's parser (libcst) cannot read this file, so mutmut makes no "
+                "mutant in it and the gate cannot check its changed lines."
+            )
+            unparsed = True
+            continue
         if functions:
             targets[path] = lines
-            patterns.extend(mutant_patterns(module_name(path), functions))
+            functions_by_path[path] = functions
         unchecked.extend((path, line, name) for line, name in unmutated_functions(source, lines))
     _fail_unchecked(unchecked)
-    blocked = 1 if unchecked else 0
+    blocked = 1 if unchecked or unparsed else 0
 
-    if not patterns:
-        print("mutation gate: no changed aid function bodies; nothing to mutate.")
+    if not targets:
+        _say("mutation gate: no changed aid function bodies; nothing to mutate.")
         return blocked
-    print(f"mutation gate: {len(patterns)} function(s) in {len(targets)} file(s):")
-    for pattern in patterns:
-        print(f"  {pattern}")
-
-    run = subprocess.run(
-        ["mutmut", "run", "--max-children", str(args.max_children), *patterns],
-        capture_output=True,
-        text=True,
+    _say(
+        f"mutation gate: {sum(map(len, functions_by_path.values()))} function(s) in {len(targets)} file(s); "
+        f"{max_children} worker(s) (os.cpu_count() says {os.cpu_count()})."
     )
-    output = run.stdout + run.stderr
-    if "Filtered for specific mutants, but nothing matches" in output:
-        # Every touched function produced no mutant (all pragma'd, or nothing to mutate).
-        print("mutation gate: the changed functions have no mutants; nothing to check.")
+
+    if generate_mutants(max_children) != 0:
+        _say("::error::mutmut could not generate the mutants (see above), so no verdict was reached.")
+        return 1
+    names_by_path: dict[str, list[str]] = {}
+    for path, lines in targets.items():
+        meta = _load_meta(path)
+        if meta is None:
+            _say(
+                f"::error file={path}::mutmut generated no mutants file for this changed file, so nothing here was checked."
+            )
+            return 1
+        module = module_name(path)
+        prefixes = tuple(f"{module}.{function}__mutmut_" for function in functions_by_path[path])
+        in_functions = sum(1 for key in meta.get("source_span_by_key", {}) if key.startswith(prefixes))
+        names_by_path[path] = select_mutants(meta, lines)
+        _say(
+            f"  {path}: {len(names_by_path[path])} of the {in_functions} mutants in its changed functions are on changed lines"
+        )
+        for function in sorted(functions_by_path[path]):
+            _say(f"    {module}.{function}")
+
+    names = [name for path in targets for name in names_by_path[path]]
+    if not names:
+        _say("mutation gate: no mutant lands on a changed line; nothing to check.")
         return blocked
-    if run.returncode != 0:
-        print(output[-4000:])
-        print("::error::mutmut itself failed (see above), so no verdict was reached.")
+    _say(f"mutation gate: running {len(names)} mutant(s).")
+
+    returncode, output = run_mutmut(names, max_children)
+    if "Filtered for specific mutants, but nothing matches" in output:
+        _say("::error::mutmut matched none of the mutants it had just generated, so nothing was checked.")
+        return 1
+    if returncode != 0:
+        _say("::error::mutmut itself failed (see above), so no verdict was reached.")
         return 1
 
     all_failures: list[tuple[str, Failure]] = []
     for path, lines in targets.items():
-        meta_path = MUTANTS_DIR / f"{path}.meta"
-        if not meta_path.exists():
-            print(f"::error file={path}::mutmut wrote no verdicts for this file, so nothing here was checked.")
+        meta = _load_meta(path)
+        if meta is None:
+            _say(f"::error file={path}::mutmut wrote no verdicts for this file, so nothing here was checked.")
             return 1
-        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        missing = sorted(set(names_by_path[path]) - set(meta.get("exit_code_by_key", {})))
+        if missing:
+            _say(
+                f"::error file={path}::{len(missing)} mutant(s) the gate ran are missing from mutmut's verdicts, "
+                f"so they were never checked: {', '.join(missing[:10])}"
+            )
+            return 1
         all_failures.extend((path, f) for f in failures(meta, lines))
 
     for path, failure in all_failures:
-        print(annotation(path, failure))
+        _say(annotation(path, failure))
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         with open(summary, "a", encoding="utf-8") as fh:
@@ -302,9 +570,9 @@ def main(argv: list[str] | None = None) -> int:
             for path, failure in all_failures:
                 fh.write(f"- `{path}:{failure.line}` {failure.status}: `mutmut show {failure.key}`\n")
     if all_failures:
-        print(f"mutation gate: {len(all_failures)} mutant(s) on changed lines were not killed.")
+        _say(f"mutation gate: {len(all_failures)} mutant(s) on changed lines were not killed.")
         return 1
-    print("mutation gate: every mutant on a changed line was killed.")
+    _say("mutation gate: every mutant on a changed line was killed.")
     return blocked
 
 

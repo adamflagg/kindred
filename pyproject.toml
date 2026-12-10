@@ -205,10 +205,11 @@ disallow_untyped_defs = false
 disallow_untyped_calls = false
 
 
-# Mutation testing for aid code. CI runs scripts/ci/mutation_gate.py, which mutates
-# only the functions a PR changed and fails on any mutant left alive on a changed
-# line (owner, 2026-12-07). `uv run mutmut run` here mutates the whole aid package:
-# ~6,800 mutants, ~20 min on 12 workers. See tests/CLAUDE.md "Mutation gate".
+# Mutation testing for aid code. CI runs scripts/ci/mutation_gate.py, which runs
+# only the mutants on lines a PR changed and fails on any mutant left alive there
+# (owner, 2026-12-07). `uv run mutmut run` here mutates the whole aid package:
+# 11,588 mutants on 2026-12-09 (at ~6,800 it took ~20 min on 12 workers).
+# See tests/CLAUDE.md "Mutation gate".
 [tool.mutmut]
 source_paths = ["bunking/"]
 only_mutate = ["bunking/financial_aid/*"]
@@ -237,6 +238,16 @@ pytest_add_cli_args = [
     "--deselect", "tests/unit/api/services/test_camper_journey_service.py::TestAdultAgeMatchesTheClient::test_adult_age_is_the_same_cutoff_the_client_formats_ages_with",
     "--deselect", "tests/unit/api/services/test_camper_journey_service.py::TestJourneyTypesMatchTheClient::test_the_journey_session_types_are_the_clients_camper_journey_types",
     "--deselect", "tests/unit/api/services/test_financial_aid_says_the_dashboard.py::test_no_camperships_server_string_says_headcount",
+    # These read mutmut's inflated copy of the aid code (a file grows ~100x), which made
+    # them ~53 s of every stats pass. No aid function is linked to them, so no mutant runs them.
+    "--deselect", "tests/unit/api/services/test_aid_writes_single_path.py::test_no_aid_write_bypasses_commit_aid_writes",
+    "--deselect", "tests/unit/api/services/test_financial_aid_says_the_dashboard.py::test_no_camperships_server_string_names_kindred",
+    "--deselect", "tests/unit/api/services/test_financial_aid_says_the_dashboard.py::test_no_camperships_server_string_says_tick",
 ]
+# The stats pass runs every selected test once to learn which tests reach which function.
+# Under xdist it measured ~1.6x faster on 4 threads. `auto`, not a number, so it follows
+# the cores the run is given (and kheavy's PYTEST_XDIST_AUTO_NUM_WORKERS cap). The clean
+# run stays serial: ~10 s of tests, which xdist's start-up would eat.
+pytest_add_cli_args_stats_run = ["-n", "auto"]
 # The calculator's tests live mostly under api/services (44 files), not beside it.
 pytest_add_cli_args_test_selection = ["tests/unit/bunking/financial_aid/", "tests/unit/api/services/"]
