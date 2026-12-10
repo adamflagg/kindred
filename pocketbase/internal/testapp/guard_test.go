@@ -8,9 +8,11 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -70,33 +72,61 @@ type parsedFile struct {
 }
 
 // moduleRoot is pocketbase/, two levels up from this package.
-func moduleRoot(t *testing.T) string {
-	t.Helper()
+func moduleRoot() (string, error) {
 	root, err := filepath.Abs(filepath.Join("..", ".."))
 	if err != nil {
-		t.Fatalf("abs: %v", err)
+		return "", fmt.Errorf("abs: %w", err)
 	}
 	if _, err := os.Stat(filepath.Join(root, "go.mod")); err != nil {
-		t.Fatalf("%s is not the pocketbase module root: %v", root, err)
+		return "", fmt.Errorf("%s is not the pocketbase module root: %w", root, err)
 	}
-	return root
+	return root, nil
 }
 
-// parseModule parses every .go file in the module except this package's own.
+var (
+	moduleOnce  sync.Once
+	moduleFiles []parsedFile
+	moduleErr   error
+)
+
+// parseModule parses every .go file in the module except this package's own,
+// once per test binary: three guards read it.
 func parseModule(t *testing.T) []parsedFile {
 	t.Helper()
-	root := moduleRoot(t)
+	moduleOnce.Do(func() { moduleFiles, moduleErr = walkModule() })
+	if moduleErr != nil {
+		t.Fatal(moduleErr)
+	}
+	if len(moduleFiles) == 0 {
+		t.Fatal("parsed no Go files -- the walk is broken, and this guard would pass vacuously")
+	}
+	return moduleFiles
+}
+
+func walkModule() ([]parsedFile, error) {
+	root, err := moduleRoot()
+	if err != nil {
+		return nil, err
+	}
 	var files []parsedFile
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	walkErr := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		rel, _ := filepath.Rel(root, path)
 		rel = filepath.ToSlash(rel)
 		if d.IsDir() {
+			if rel == "." {
+				return nil
+			}
 			name := d.Name()
-			if rel != "." && (strings.HasPrefix(name, ".") || name == "node_modules" ||
-				name == "pb_data" || name == "pb_migrations" || name == "pb_hooks" || rel == helperDir) {
+			// testdata and nested modules are not this module's code; the go
+			// tool ignores them too, and they may hold Go that does not parse.
+			if strings.HasPrefix(name, ".") || name == "node_modules" || name == "testdata" ||
+				name == "pb_data" || name == "pb_migrations" || name == "pb_hooks" || rel == helperDir {
+				return filepath.SkipDir
+			}
+			if _, statErr := os.Stat(filepath.Join(path, "go.mod")); statErr == nil {
 				return filepath.SkipDir
 			}
 			return nil
@@ -112,13 +142,10 @@ func parseModule(t *testing.T) []parsedFile {
 		files = append(files, parsedFile{rel: rel, file: f, fset: fset})
 		return nil
 	})
-	if err != nil {
-		t.Fatalf("walk %s: %v", root, err)
+	if walkErr != nil {
+		return nil, fmt.Errorf("walk %s: %w", root, walkErr)
 	}
-	if len(files) == 0 {
-		t.Fatal("parsed no Go files -- the walk is broken, and this guard would pass vacuously")
-	}
-	return files
+	return files, nil
 }
 
 // importName is the local name a file uses for path, or "" if it does not
@@ -146,30 +173,102 @@ func isSel(expr ast.Expr, pkg, name string) bool {
 	return ok && id.Name == pkg && sel.Sel.Name == name
 }
 
+// importNames is every local name a file gives path -- a file may import the
+// same package twice under two names -- with "." for a dot import.
+func importNames(f *ast.File, path string) []string {
+	var names []string
+	for _, spec := range f.Imports {
+		p, err := strconv.Unquote(spec.Path.Value)
+		if err != nil || p != path {
+			continue
+		}
+		if spec.Name != nil {
+			names = append(names, spec.Name.Name)
+		} else {
+			names = append(names, path[strings.LastIndex(path, "/")+1:])
+		}
+	}
+	return names
+}
+
+func isNil(e ast.Expr) bool {
+	id, ok := e.(*ast.Ident)
+	return ok && id.Name == "nil"
+}
+
+// isBranch matches the statements whose bodies run only sometimes. The one
+// exception is `if s.TestAppFactory == nil { s.TestAppFactory = f }`: either
+// way the scenario ends up with a factory.
+func isBranch(n ast.Node) bool {
+	switch x := n.(type) {
+	case *ast.IfStmt:
+		return !isFactoryNilCheck(x.Cond)
+	case *ast.SwitchStmt, *ast.TypeSwitchStmt, *ast.SelectStmt, *ast.CaseClause, *ast.CommClause:
+		return true
+	}
+	return false
+}
+
+// isFactoryNilCheck matches `<x>.TestAppFactory == nil`, either way round.
+func isFactoryNilCheck(cond ast.Expr) bool {
+	bin, ok := cond.(*ast.BinaryExpr)
+	if !ok || bin.Op != token.EQL {
+		return false
+	}
+	isFactory := func(e ast.Expr) bool {
+		sel, ok := e.(*ast.SelectorExpr)
+		return ok && sel.Sel.Name == "TestAppFactory"
+	}
+	return (isFactory(bin.X) && isNil(bin.Y)) || (isNil(bin.X) && isFactory(bin.Y))
+}
+
+// setsFactory reports whether as assigns a non-nil value to some
+// `<x>.TestAppFactory`.
+func setsFactory(as *ast.AssignStmt) bool {
+	for i, lhs := range as.Lhs {
+		sel, ok := lhs.(*ast.SelectorExpr)
+		if !ok || sel.Sel.Name != "TestAppFactory" {
+			continue
+		}
+		if len(as.Rhs) == len(as.Lhs) && !isNil(as.Rhs[i]) {
+			return true
+		}
+	}
+	return false
+}
+
 // assignsTestAppFactory reports whether body sets `<x>.TestAppFactory = ...`
-// anywhere -- the loop pattern `for _, s := range scenarios { s.TestAppFactory
-// = factory; s.Test(t) }` that fills the field after the literal.
+// UNCONDITIONALLY somewhere -- the loop pattern `for _, s := range scenarios {
+// s.TestAppFactory = factory; s.Test(t) }` that fills the field after the
+// literal. An assignment under an if, switch or select does not count: on the
+// path that skips it, the scenario falls back to the demo data.
 func assignsTestAppFactory(body ast.Node) bool {
+	var stack []ast.Node
 	found := false
 	ast.Inspect(body, func(n ast.Node) bool {
-		as, ok := n.(*ast.AssignStmt)
-		if !ok {
-			return !found
+		if found {
+			return false
 		}
-		for _, lhs := range as.Lhs {
-			if sel, ok := lhs.(*ast.SelectorExpr); ok && sel.Sel.Name == "TestAppFactory" {
-				found = true
-			}
+		if n == nil {
+			stack = stack[:len(stack)-1]
+			return false
 		}
-		return !found
+		if as, ok := n.(*ast.AssignStmt); ok && setsFactory(as) && !slices.ContainsFunc(stack, isBranch) {
+			found = true
+			return false
+		}
+		stack = append(stack, n)
+		return true
 	})
 	return found
 }
 
-func hasKey(lit *ast.CompositeLit, key string) bool {
+// keysFactory reports whether lit sets TestAppFactory to something other than
+// nil.
+func keysFactory(lit *ast.CompositeLit) bool {
 	for _, elt := range lit.Elts {
 		if kv, ok := elt.(*ast.KeyValueExpr); ok {
-			if id, ok := kv.Key.(*ast.Ident); ok && id.Name == key {
+			if id, ok := kv.Key.(*ast.Ident); ok && id.Name == "TestAppFactory" && !isNil(kv.Value) {
 				return true
 			}
 		}
@@ -185,47 +284,134 @@ func isScenarioType(expr ast.Expr, pkg string) bool {
 	return isSel(expr, pkg, "ApiScenario")
 }
 
-// scenarioLiterals returns every ApiScenario composite literal in n, including
-// the type-elided elements of a []tests.ApiScenario{...} or a
-// map[...]tests.ApiScenario{...}.
-func scenarioLiterals(n ast.Node, pkg string) []*ast.CompositeLit {
-	var lits []*ast.CompositeLit
+// scenarioSite is one place that makes an ApiScenario. table is the
+// []tests.ApiScenario{...} or map[...]tests.ApiScenario{...} literal it is an
+// element of, or nil.
+type scenarioSite struct {
+	node  ast.Node
+	table *ast.CompositeLit
+}
+
+// scenarioSites returns every place in n that makes an ApiScenario: a
+// composite literal (including the type-elided elements of a scenario slice or
+// map literal), a new(tests.ApiScenario), and a zero-value
+// `var s tests.ApiScenario`.
+func scenarioSites(n ast.Node, pkg string) []scenarioSite {
+	var sites []scenarioSite
 	ast.Inspect(n, func(node ast.Node) bool {
-		lit, ok := node.(*ast.CompositeLit)
-		if !ok {
-			return true
-		}
-		if lit.Type != nil && isScenarioType(lit.Type, pkg) {
-			lits = append(lits, lit)
-			return true
-		}
-		var elem ast.Expr
-		switch typ := lit.Type.(type) {
-		case *ast.ArrayType:
-			elem = typ.Elt
-		case *ast.MapType:
-			elem = typ.Value
-		}
-		if elem == nil || !isScenarioType(elem, pkg) {
-			return true
-		}
-		for _, e := range lit.Elts {
-			if kv, ok := e.(*ast.KeyValueExpr); ok {
-				e = kv.Value
+		switch x := node.(type) {
+		case *ast.CallExpr:
+			if id, ok := x.Fun.(*ast.Ident); ok && id.Name == "new" && len(x.Args) == 1 && isScenarioType(x.Args[0], pkg) {
+				sites = append(sites, scenarioSite{node: x})
 			}
-			if u, ok := e.(*ast.UnaryExpr); ok && u.Op == token.AND {
-				e = u.X
+		case *ast.ValueSpec:
+			if x.Type != nil && len(x.Values) == 0 && isScenarioType(x.Type, pkg) {
+				sites = append(sites, scenarioSite{node: x})
 			}
-			if inner, ok := e.(*ast.CompositeLit); ok && inner.Type == nil {
-				lits = append(lits, inner)
+		case *ast.CompositeLit:
+			if x.Type != nil && isScenarioType(x.Type, pkg) {
+				sites = append(sites, scenarioSite{node: x})
+				return true
+			}
+			var elem ast.Expr
+			switch typ := x.Type.(type) {
+			case *ast.ArrayType:
+				elem = typ.Elt
+			case *ast.MapType:
+				elem = typ.Value
+			}
+			if elem == nil || !isScenarioType(elem, pkg) {
+				return true
+			}
+			for _, e := range x.Elts {
+				if kv, ok := e.(*ast.KeyValueExpr); ok {
+					e = kv.Value
+				}
+				if u, ok := e.(*ast.UnaryExpr); ok && u.Op == token.AND {
+					e = u.X
+				}
+				if inner, ok := e.(*ast.CompositeLit); ok && inner.Type == nil {
+					sites = append(sites, scenarioSite{node: inner, table: x})
+				}
 			}
 		}
 		return true
 	})
-	return lits
+	return sites
 }
 
-// enclosingFuncs maps each top-level declaration to its name, so a violation
+// filledTables returns the scenario tables in f that some range loop fills:
+// `for _, s := range <table> { s.TestAppFactory = factory; ... }`, where
+// <table> is the literal itself or a variable assigned it anywhere in the file
+// (a package-level table is usually filled by the test function that ranges
+// it). A fill in one loop covers only the table that loop ranges.
+func filledTables(f *ast.File) map[*ast.CompositeLit]bool {
+	filledNames := map[string]bool{}
+	filledLits := map[*ast.CompositeLit]bool{}
+	names := map[*ast.CompositeLit]string{}
+	bind := func(lhs []ast.Expr, rhs []ast.Expr) {
+		if len(lhs) != len(rhs) {
+			return
+		}
+		for i := range lhs {
+			id, ok := lhs[i].(*ast.Ident)
+			lit, isLit := rhs[i].(*ast.CompositeLit)
+			if ok && isLit {
+				names[lit] = id.Name
+			}
+		}
+	}
+	ast.Inspect(f, func(n ast.Node) bool {
+		switch x := n.(type) {
+		case *ast.RangeStmt:
+			if assignsTestAppFactory(x.Body) {
+				switch r := x.X.(type) {
+				case *ast.Ident:
+					filledNames[r.Name] = true
+				case *ast.CompositeLit:
+					filledLits[r] = true
+				}
+			}
+		case *ast.AssignStmt:
+			bind(x.Lhs, x.Rhs)
+		case *ast.ValueSpec:
+			lhs := make([]ast.Expr, len(x.Names))
+			for i, id := range x.Names {
+				lhs[i] = id
+			}
+			bind(lhs, x.Values)
+		}
+		return true
+	})
+	filled := map[*ast.CompositeLit]bool{}
+	for lit := range filledLits {
+		filled[lit] = true
+	}
+	for lit, name := range names {
+		if filledNames[name] {
+			filled[lit] = true
+		}
+	}
+	return filled
+}
+
+// helperImportsOutsideTests lists the non-test files that import this
+// package. Only _test.go files may: the TestMain census reads _test.go files,
+// so a support package handing the helper to other packages' tests would let
+// their binaries build a base nothing removes.
+func helperImportsOutsideTests(files []parsedFile) []string {
+	var bad []string
+	for _, pf := range files {
+		if strings.HasSuffix(pf.rel, "_test.go") || len(importNames(pf.file, helperImport)) == 0 {
+			continue
+		}
+		bad = append(bad, pf.rel)
+	}
+	sort.Strings(bad)
+	return bad
+}
+
+// eachTopLevel visits each top-level declaration with its name, so a violation
 // can be matched against allowedDirectApps.
 func eachTopLevel(f *ast.File, visit func(name string, node ast.Node)) {
 	for _, decl := range f.Decls {
@@ -240,21 +426,40 @@ func eachTopLevel(f *ast.File, visit func(name string, node ast.Node)) {
 
 func directAppViolations(t *testing.T) (found []violation, allowedSeen map[string]bool) {
 	t.Helper()
+	return violationsIn(parseModule(t))
+}
+
+// violationsIn is the guard itself, over already-parsed files, so
+// guard_fixture_test.go can hold it to every escape form.
+func violationsIn(files []parsedFile) (found []violation, allowedSeen map[string]bool) {
 	allowedSeen = map[string]bool{}
-	for _, pf := range parseModule(t) {
-		pkg := importName(pf.file, pbTestsImport)
-		if pkg == "" {
-			continue
+	for _, pf := range files {
+		for _, pkg := range importNames(pf.file, pbTestsImport) {
+			if pkg == "." {
+				found = append(found, violation{
+					pos: pf.fset.Position(pf.file.Package).String(),
+					what: "dot-imports " + pbTestsImport + ", which hides its NewTestApp and ApiScenario " +
+						"from this guard -- import it by name",
+				})
+				continue
+			}
+			found = append(found, fileViolations(pf, pkg, allowedSeen)...)
 		}
-		eachTopLevel(pf.file, func(fn string, node ast.Node) {
-			key := pf.rel + ":" + fn
-			ast.Inspect(node, func(n ast.Node) bool {
-				call, ok := n.(*ast.CallExpr)
-				if !ok {
-					return true
-				}
+	}
+	return found, allowedSeen
+}
+
+func fileViolations(pf parsedFile, pkg string, allowedSeen map[string]bool) (found []violation) {
+	tables := filledTables(pf.file)
+	eachTopLevel(pf.file, func(fn string, node ast.Node) {
+		key := pf.rel + ":" + fn
+		ast.Inspect(node, func(n ast.Node) bool {
+			switch x := n.(type) {
+			case *ast.SelectorExpr:
+				// Calls and method values alike: `mk := tests.NewTestApp` is
+				// the same app once it is called.
 				for _, name := range []string{"NewTestApp", "NewTestAppWithConfig"} {
-					if !isSel(call.Fun, pkg, name) {
+					if !isSel(x, pkg, name) {
 						continue
 					}
 					if _, ok := allowedDirectApps[key]; ok {
@@ -262,27 +467,40 @@ func directAppViolations(t *testing.T) (found []violation, allowedSeen map[strin
 						continue
 					}
 					found = append(found, violation{
-						pos:  pf.fset.Position(call.Pos()).String(),
+						pos:  pf.fset.Position(x.Pos()).String(),
 						what: fmt.Sprintf("%s.%s in %s -- use testapp.%s", pkg, name, fnLabel(fn), name),
 					})
 				}
-				return true
-			})
-
-			fills := assignsTestAppFactory(node)
-			for _, lit := range scenarioLiterals(node, pkg) {
-				if hasKey(lit, "TestAppFactory") || fills {
-					continue
+			case *ast.TypeSpec:
+				if isScenarioType(x.Type, pkg) {
+					found = append(found, violation{
+						pos: pf.fset.Position(x.Pos()).String(),
+						what: fmt.Sprintf("type %s renames %s.ApiScenario, which hides its literals from this "+
+							"guard -- use %s.ApiScenario directly", x.Name.Name, pkg, pkg),
+					})
 				}
-				found = append(found, violation{
-					pos: pf.fset.Position(lit.Pos()).String(),
-					what: fmt.Sprintf("%s.ApiScenario with no TestAppFactory in %s -- it falls back to "+
-						"PocketBase's demo data; set TestAppFactory to a testapp-built app", pkg, fnLabel(fn)),
-				})
 			}
+			return true
 		})
-	}
-	return found, allowedSeen
+
+		fills := assignsTestAppFactory(node)
+		for _, site := range scenarioSites(node, pkg) {
+			if lit, ok := site.node.(*ast.CompositeLit); ok && keysFactory(lit) {
+				continue
+			}
+			// An element of a table needs a loop that fills THAT table; a lone
+			// scenario needs an unconditional fill somewhere in its function.
+			if site.table != nil && tables[site.table] || site.table == nil && fills {
+				continue
+			}
+			found = append(found, violation{
+				pos: pf.fset.Position(site.node.Pos()).String(),
+				what: fmt.Sprintf("%s.ApiScenario with no TestAppFactory in %s -- it falls back to "+
+					"PocketBase's demo data; set TestAppFactory to a testapp-built app", pkg, fnLabel(fn)),
+			})
+		}
+	})
+	return found
 }
 
 func fnLabel(fn string) string {
@@ -334,6 +552,11 @@ func TestDirectAppAllowancesAreAllStillUsed(t *testing.T) {
 // helper without testapp.Main leaves one data dir behind per `go test` run.
 func TestEveryPackageUsingTheHelperRemovesItsBase(t *testing.T) {
 	t.Parallel()
+
+	if bad := helperImportsOutsideTests(parseModule(t)); len(bad) > 0 {
+		t.Errorf("%d non-test file(s) import internal/testapp; only _test.go files may, or the TestMain "+
+			"census below cannot see which test binaries build a base:\n  %s", len(bad), strings.Join(bad, "\n  "))
+	}
 
 	users := map[string]string{} // dir -> first file importing the helper
 	mains := map[string]bool{}   // dir -> has a TestMain that calls testapp.Main
