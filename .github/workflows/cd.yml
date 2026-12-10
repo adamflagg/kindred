@@ -61,12 +61,17 @@ jobs:
       # The git-describe version every rebuilt image bakes in, computed once so
       # the build arg and integration-test's check read the same string.
       version: ${{ steps.build-version.outputs.version }}
-      # Per-image rebuild decisions — matrix entries read these to choose
-      # between full rebuild and a fast retag from :latest.
+      # Per-image rebuild decisions. integration-test's revision-label check
+      # reads them; the build/retag split itself is build_matrix / retag_list.
       build_caddy: ${{ steps.decide-builds.outputs.build_caddy }}
       build_pocketbase: ${{ steps.decide-builds.outputs.build_pocketbase }}
       build_api: ${{ steps.decide-builds.outputs.build_api }}
       build_init: ${{ steps.decide-builds.outputs.build_init }}
+      # The images to rebuild, as build-and-scan's matrix (JSON; '[]' when
+      # none), and the ones to retag from :latest, for retag-unchanged
+      # (space-separated; '' when none). Every image is in exactly one.
+      build_matrix: ${{ steps.decide-builds.outputs.build_matrix }}
+      retag_list: ${{ steps.decide-builds.outputs.retag_list }}
       # Global gate — true if any image rebuild OR deployment-metadata changes
       # warrant running the matrix + integration-test + promote pipeline at all.
       should_build: ${{ steps.decide-builds.outputs.should_build }}
@@ -167,8 +172,8 @@ jobs:
       with:
         base: ${{ steps.get-base-sha.outputs.base_sha }}
         filters: |
-          # Per-image triggers — used to decide whether each matrix runner
-          # does a full rebuild or just retags :latest -> :test-<sha>.
+          # Per-image triggers — decide whether each image is rebuilt (a
+          # build-and-scan leg) or retagged :latest -> :test-<sha> (retag-unchanged).
           # Be conservative: anything COPY'd into the Dockerfile triggers a rebuild.
           # .dockerignore controls what gets COPY'd into every image, so an
           # edit (especially one that excludes a previously-included file) must
@@ -257,6 +262,48 @@ jobs:
         CHANGES_DEPLOYMENT: ${{ steps.filter.outputs.deployment }}
         CHANGES_INITIAL: ${{ steps.get-base-sha.outputs.initial_commit }}
         EVENT_NAME: ${{ github.event_name }}
+        # The build matrix for every image. Only the entries being rebuilt are
+        # handed to build-and-scan.
+        #
+        # kindred#2575: `private_paths` is each image's allowlist -- what its
+        # Dockerfile actually reads out of kindred-local, and nothing more.
+        # Every runner used to receive the whole private tree regardless of
+        # which image it was building. An empty list skips the clone step
+        # entirely, which is the honest answer for init. The lists are joined
+        # with newlines for the clone-kindred-local `paths` input.
+        #
+        # caddy: Dockerfile.caddy does `COPY config/branding*.json` (Vite
+        #   injects it) and `COPY local/ /pb_public/local/` (logos served to the
+        #   browser). Both are REQUIRED on purpose: the action fails if a listed
+        #   path is missing from kindred-local, and that is the point -- a
+        #   release that quietly ships generic branding because the assets
+        #   moved is the silent degrade #2575 set out to remove. The "Prepare
+        #   local assets" step still has a no-assets branch, but it fires only
+        #   when there is no deploy key at all (fork PRs) and nothing is copied.
+        # pocketbase: Dockerfile.pocketbase does `COPY config/branding*.json` --
+        #   the Google Sheets export names its workbooks from the camp name that
+        #   pocketbase/google/branding.go reads out of branding.local.json.
+        #   REQUIRED for the same reason as caddy's. Nothing else under config/
+        #   is copied; the lodging registry this binary reads arrives at runtime
+        #   on the /config volume, not in the image.
+        # api: bunking/branding.py, staff_name_detector.py and
+        #   nickname_groups.py are the only readers PACKAGED INTO THIS IMAGE --
+        #   scripts/ has several more, but Dockerfile.api never copies scripts/.
+        #   The lodging registry has no reader here at all; it was reaching
+        #   this image only because both this action and Dockerfile.api were
+        #   copying by directory rather than by name.
+        # init: reads nothing from kindred-local.
+        IMAGES_JSON: |
+          [
+            {"key": "caddy", "image": "kindred-caddy", "dockerfile": "docker/Dockerfile.caddy",
+             "private_paths": ["config/branding.local.json", "local/assets"]},
+            {"key": "pocketbase", "image": "kindred-pocketbase", "dockerfile": "docker/Dockerfile.pocketbase",
+             "private_paths": ["config/branding.local.json"]},
+            {"key": "api", "image": "kindred-api", "dockerfile": "docker/Dockerfile.api",
+             "private_paths": ["config/branding.local.json", "config/staff_list.json", "config/nicknames_override.json"]},
+            {"key": "init", "image": "kindred-init", "dockerfile": "docker/Dockerfile.init",
+             "private_paths": []}
+          ]
       run: |
         # Safety fallback: empty filter outputs mean detection failed.
         DETECT_FAILED=false
@@ -275,18 +322,32 @@ jobs:
         fi
 
         ANY_REBUILD=false
+        BUILD_KEYS=()
+        RETAG_IMAGES=()
         for IMG in caddy pocketbase api init; do
           UPPER=$(echo "$IMG" | tr a-z A-Z)
           VAR="CHANGES_${UPPER}"
           if [ "$REBUILD_ALL" == "true" ] || [ "${!VAR}" == "true" ]; then
             echo "build_${IMG}=true" >> $GITHUB_OUTPUT
             ANY_REBUILD=true
+            BUILD_KEYS+=("$IMG")
             echo "  ${IMG}: REBUILD"
           else
             echo "build_${IMG}=false" >> $GITHUB_OUTPUT
+            RETAG_IMAGES+=("kindred-${IMG}")
             echo "  ${IMG}: retag from :latest"
           fi
         done
+
+        # build-and-scan's matrix: one leg per rebuilt image. Unchanged images
+        # are retagged together by retag-unchanged instead of a leg each.
+        BUILD_MATRIX=$(jq -c '[.[] | select(.key as $k | any($ARGS.positional[]; . == $k))
+                               | {image, dockerfile, private_paths: (.private_paths | join("\n"))}]' \
+                          --args "${BUILD_KEYS[@]}" <<< "$IMAGES_JSON")
+        echo "build_matrix=${BUILD_MATRIX}" >> $GITHUB_OUTPUT
+        echo "retag_list=${RETAG_IMAGES[*]}" >> $GITHUB_OUTPUT
+        echo "Build matrix: ${BUILD_MATRIX}"
+        echo "Retag from :latest: ${RETAG_IMAGES[*]:-<none>}"
 
         # should_build (global gate): run the matrix pipeline if any image needs
         # a rebuild OR deployment metadata (compose/dockerignore) changed
@@ -298,176 +359,6 @@ jobs:
           echo "should_build=false" >> $GITHUB_OUTPUT
           echo "No relevant changes — entire matrix pipeline skips"
         fi
-
-  # Verify CI passed before building/pushing images
-  # CI runs concurrently with CD on main pushes; this polls until it completes.
-  # No `needs:` — verify-ci reads no detect-changes outputs, so it can start
-  # polling in parallel with detect-changes (saves ~15s of slop).
-  verify-ci:
-    name: Verify CI Passed
-    if: github.event_name != 'workflow_dispatch' && github.event_name != 'schedule'
-    runs-on: ubuntu-latest
-    permissions:
-      checks: read
-    steps:
-    - name: Harden runner
-      uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
-      with:
-        egress-policy: block
-        allowed-endpoints: >
-          *.githubapp.com:443
-          9236a389bd48b984df91adc1bc924620.r2.cloudflarestorage.com:443
-          agent.api.stepsecurity.io:443
-          api.github.com:443
-          apk.cgr.dev:443
-          auth.docker.io:443
-          check.trivy.dev:443
-          customer-transient-data-277233109775.s3.us-west-2.amazonaws.com:443
-          d-gj2h7tnxlh.execute-api.us-west-2.amazonaws.com:443
-          deb.debian.org:443
-          dhi.io:443
-          files.pythonhosted.org:443
-          get.trivy.dev:443
-          ghcr.io:443
-          github.com:22
-          github.com:443
-          mirror.gcr.io:443
-          pkg-containers.githubusercontent.com:443
-          prod.app-api.stepsecurity.io:443
-          production.cloudflare.docker.com:443
-          production.cloudfront.docker.com:443
-          productionresultssa*.blob.core.windows.net:443
-          proxy.golang.org:443
-          pypi.org:443
-          raw.githubusercontent.com:443
-          registry-1.docker.io:443
-          registry.npmjs.org:443
-          release-assets.githubusercontent.com:443
-          releases.astral.sh:443
-          results-receiver.actions.githubusercontent.com:443
-          storage.googleapis.com:443
-          sum.golang.org:443
-
-    - name: Check CI and docs status for this commit
-      env:
-        GH_TOKEN: ${{ github.token }}
-        EVENT_NAME: ${{ github.event_name }}
-        PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        GH_SHA: ${{ github.sha }}
-        GH_REPO: ${{ github.repository }}
-      run: |
-        # For PRs, github.sha is the merge commit (virtual), not the PR head commit
-        # CI runs on the PR head commit, so we need to check that instead
-        if [ "$EVENT_NAME" = "pull_request" ]; then
-          CHECK_SHA="$PR_HEAD_SHA"
-          echo "PR event: checking PR head commit $CHECK_SHA"
-        else
-          CHECK_SHA="$GH_SHA"
-          echo "Checking check runs for $CHECK_SHA..."
-        fi
-
-        # Helper: returns a JSON summary for a named check
-        # Always returns valid JSON: {"total":N, "success":N, "failed":N, "pending":N}
-        get_check_summary() {
-          local check_name="$1"
-          gh api "repos/${GH_REPO}/commits/${CHECK_SHA}/check-runs" \
-            --jq "
-              [.check_runs[] | select(.name == \"$check_name\")] |
-              {
-                total: length,
-                success: [.[] | select(.status == \"completed\" and .conclusion == \"success\")] | length,
-                failed: [.[] | select(.status == \"completed\" and .conclusion != \"success\")] | length,
-                pending: [.[] | select(.status != \"completed\")] | length
-              }
-            "
-        }
-
-        # Wait for CI Gate (required). Adaptive backoff: tight early polls
-        # (CI on main reliably finishes in 90-150s), looser after.
-        # Schedule: 6x5s, 4x15s, 30s thereafter -> covers up to ~10 min total.
-        echo "=== Verifying CI Gate ==="
-        CI_PASSED=false
-        for i in {1..30}; do
-          SUMMARY=$(get_check_summary "CI Gate")
-          TOTAL=$(echo "$SUMMARY" | jq -r '.total')
-          SUCCESS=$(echo "$SUMMARY" | jq -r '.success')
-          FAILED=$(echo "$SUMMARY" | jq -r '.failed')
-          PENDING=$(echo "$SUMMARY" | jq -r '.pending')
-
-          echo "  Attempt $i/30: CI runs: $TOTAL (Success: $SUCCESS, Failed: $FAILED, Pending: $PENDING)"
-
-          if [ "$SUCCESS" -gt 0 ]; then
-            echo "CI Gate passed"
-            CI_PASSED=true
-            break
-          fi
-
-          if [ "$FAILED" -gt 0 ]; then
-            echo "CI Gate failed"
-            exit 1
-          fi
-
-          # Adaptive sleep: short for first 30s, medium for next 60s, long after.
-          # Skip on final iteration — no point sleeping before the timeout exit.
-          if [ "$i" -lt 30 ]; then
-            if [ "$i" -le 6 ]; then
-              sleep 5
-            elif [ "$i" -le 10 ]; then
-              sleep 15
-            else
-              sleep 30
-            fi
-          fi
-        done
-
-        if [ "$CI_PASSED" != "true" ]; then
-          echo "CI timed out (max ~10 min wait)"
-          exit 1
-        fi
-
-        # Check docs if Documentation Linting check exists (means docs were changed)
-        echo ""
-        echo "=== Checking Documentation Linting (if applicable) ==="
-        DOCS_SUMMARY=$(get_check_summary "Documentation Linting")
-        DOCS_TOTAL=$(echo "$DOCS_SUMMARY" | jq -r '.total')
-
-        if [ "$DOCS_TOTAL" -eq 0 ]; then
-          echo "No docs check found (no doc changes in this commit)"
-        else
-          DOCS_SUCCESS=$(echo "$DOCS_SUMMARY" | jq -r '.success')
-          DOCS_FAILED=$(echo "$DOCS_SUMMARY" | jq -r '.failed')
-
-          if [ "$DOCS_SUCCESS" -gt 0 ]; then
-            echo "Documentation Linting passed"
-          elif [ "$DOCS_FAILED" -gt 0 ]; then
-            echo "Documentation Linting failed"
-            exit 1
-          else
-            echo "Documentation Linting still running, waiting..."
-            for j in {1..15}; do
-              # Adaptive: 5s for first 5 polls, 15s after
-              if [ "$j" -le 5 ]; then sleep 5; else sleep 15; fi
-              DOCS_SUMMARY=$(get_check_summary "Documentation Linting")
-              DOCS_SUCCESS=$(echo "$DOCS_SUMMARY" | jq -r '.success')
-              DOCS_FAILED=$(echo "$DOCS_SUMMARY" | jq -r '.failed')
-              if [ "$DOCS_SUCCESS" -gt 0 ]; then
-                echo "Documentation Linting passed"
-                break
-              fi
-              if [ "$DOCS_FAILED" -gt 0 ]; then
-                echo "Documentation Linting failed"
-                exit 1
-              fi
-            done
-            if [ "$DOCS_SUCCESS" -eq 0 ]; then
-              echo "Documentation Linting did not complete successfully"
-              exit 1
-            fi
-          fi
-        fi
-
-        echo ""
-        echo "All required checks passed for this commit"
 
   # Smoke test for manual triggers
   smoke-test:
@@ -556,21 +447,27 @@ jobs:
 
 
   # Build, scan, and push to per-SHA staging tag.
-  # Four matrix runners build in parallel. Each pushes :test-<short-sha> to ghcr
-  # so the downstream integration-test job can pull all four. The :latest and
-  # :sha-NNN tags are NOT pushed here — that happens in the promote job after
-  # integration tests pass.
+  # One matrix leg per image whose files changed (detect-changes' build_matrix),
+  # in parallel. Each pushes :test-<short-sha> to ghcr; retag-unchanged gives
+  # the other images the same tag from :latest, so integration-test can pull
+  # all four. The :latest and :sha-NNN tags are NOT pushed here -- that happens
+  # in the promote job after integration tests pass.
   build-and-scan:
     name: Build & Scan (${{ matrix.image }})
-    # SPECULATIVE: runs in parallel with verify-ci. CI on main almost always
-    # passes (PR CI gated the merge; squash-merge produces a tree-equal commit),
-    # so the EV strongly favors building now. The push gate (promote) still
-    # requires verify-ci, so a CI failure here just wastes runner-minutes on
-    # a build that won't ship.
+    # SPECULATIVE: runs before CI on this commit has finished. CI on main
+    # almost always passes (PR CI gated the merge; squash-merge produces a
+    # tree-equal commit), so the EV strongly favors building now. Promote
+    # checks CI Gate before it moves any tag, so a CI failure here just wastes
+    # runner-minutes on a build that won't ship.
+    #
+    # A job-level `if:` is evaluated before the matrix expands, so the
+    # build_matrix != '[]' guard keeps fromJSON from ever seeing an empty list.
     needs: [detect-changes, smoke-test]
     if: |
       always() &&
       needs.detect-changes.outputs.should_build == 'true' &&
+      needs.detect-changes.outputs.build_matrix != '[]' &&
+      needs.detect-changes.outputs.build_matrix != '' &&
       (needs.smoke-test.result == 'success' || needs.smoke-test.result == 'skipped') &&
       !(needs.smoke-test.result == 'failure')
     runs-on: ubuntu-latest
@@ -580,59 +477,19 @@ jobs:
       security-events: write
     strategy:
       fail-fast: false
+      # Entries: image, dockerfile, private_paths (kindred#2575's per-image
+      # allowlists, defined and explained in detect-changes' IMAGES_JSON).
+      # `include:` because a matrix must be a mapping; a bare list fails
+      # strategy evaluation and the job silently never starts.
       matrix:
-        include:
-          # kindred#2575: `private_paths` is each image's allowlist -- what its
-          # Dockerfile actually reads out of kindred-local, and nothing more.
-          # Every runner used to receive the whole private tree regardless of
-          # which image it was building. An empty value skips the clone step
-          # entirely, which is the honest answer for one of the four.
-          - image: kindred-caddy
-            dockerfile: docker/Dockerfile.caddy
-            should_build: ${{ needs.detect-changes.outputs.build_caddy }}
-            # Dockerfile.caddy: `COPY config/branding*.json` (Vite injects it)
-            # and `COPY local/ /pb_public/local/` (logos served to the browser).
-            #
-            # Both are REQUIRED on purpose: the action fails if a listed path
-            # is missing from kindred-local, and that is the point -- a release
-            # that quietly ships generic branding because the assets moved is
-            # the silent degrade #2575 set out to remove. The "Prepare local
-            # assets" step below still has a no-assets branch, and it still
-            # fires, but only in the case it was always really for: no deploy
-            # key at all (fork PRs), where nothing is copied.
-            private_paths: |
-              config/branding.local.json
-              local/assets
-          - image: kindred-pocketbase
-            dockerfile: docker/Dockerfile.pocketbase
-            should_build: ${{ needs.detect-changes.outputs.build_pocketbase }}
-            # Dockerfile.pocketbase: `COPY config/branding*.json` -- the Google
-            # Sheets export names its workbooks from the camp name that
-            # pocketbase/google/branding.go reads out of branding.local.json.
-            # REQUIRED for the same reason as caddy's: without it prod would
-            # quietly name workbooks with the generic fallback. Nothing else
-            # under config/ is copied; the lodging registry this binary reads
-            # arrives at runtime on the /config volume, not in the image.
-            private_paths: |
-              config/branding.local.json
-          - image: kindred-api
-            dockerfile: docker/Dockerfile.api
-            should_build: ${{ needs.detect-changes.outputs.build_api }}
-            # bunking/branding.py, staff_name_detector.py and nickname_groups.py
-            # are the only readers PACKAGED INTO THIS IMAGE -- scripts/ has
-            # several more, but Dockerfile.api never copies scripts/. The
-            # lodging registry has no reader here at all; it was reaching this
-            # image only because both this action and Dockerfile.api were
-            # copying by directory rather than by name.
-            private_paths: |
-              config/branding.local.json
-              config/staff_list.json
-              config/nicknames_override.json
-          - image: kindred-init
-            dockerfile: docker/Dockerfile.init
-            should_build: ${{ needs.detect-changes.outputs.build_init }}
-            private_paths: ''
+        include: ${{ fromJSON(needs.detect-changes.outputs.build_matrix) }}
     steps:
+    # One endpoint here that the other jobs do not have:
+    # docker-images-prod.s3.dualstack.us-east-1.amazonaws.com is Docker Hub's
+    # own blob bucket. registry-1.docker.io sometimes redirects a blob pull to
+    # it instead of its CDN, and setup-buildx pulls the BuildKit image from
+    # Docker Hub; blocked, that failed 'Set up Docker Buildx' intermittently.
+    # Only jobs that run setup-buildx get it (test_ci_egress_allowlist.py).
     - name: Harden runner
       uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
       with:
@@ -649,6 +506,7 @@ jobs:
           d-gj2h7tnxlh.execute-api.us-west-2.amazonaws.com:443
           deb.debian.org:443
           dhi.io:443
+          docker-images-prod.s3.dualstack.us-east-1.amazonaws.com:443
           files.pythonhosted.org:443
           get.trivy.dev:443
           ghcr.io:443
@@ -671,7 +529,6 @@ jobs:
           storage.googleapis.com:443
           sum.golang.org:443
 
-    # Always needed: GHCR login for both build-push and imagetools-create.
     - name: Log in to GitHub Container Registry
       uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
       with:
@@ -679,46 +536,23 @@ jobs:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
 
-    # === Fast path: source unchanged, retag :latest -> :test-<sha> ===
-    # Skips checkout, kindred-local clone, DHI login, buildx setup, full build.
-    # Assumes :latest is single-platform linux/amd64 (see build step --platform);
-    # imagetools create copies the manifest reference verbatim, so a multi-arch
-    # :latest would carry through unchanged.
-    # Errors loudly if :latest doesn't exist (e.g. brand-new image) — workflow_dispatch
-    # forces should_build=true via REBUILD_ALL, so this only hits when an existing
-    # image had its :latest deleted manually.
-    - name: Retag ${{ matrix.image }} from :latest
-      if: matrix.should_build == 'false'
-      env:
-        SHORT_SHA: ${{ needs.detect-changes.outputs.short_sha }}
-        IMAGE: ${{ matrix.image }}
-      run: |
-        STAGING_TAG="${REGISTRY}/${USERNAME}/${IMAGE}:test-${SHORT_SHA}"
-        LATEST_TAG="${REGISTRY}/${USERNAME}/${IMAGE}:latest"
-        echo "Source unchanged — retagging $LATEST_TAG -> $STAGING_TAG"
-        if ! docker buildx imagetools create -t "$STAGING_TAG" "$LATEST_TAG"; then
-          echo "::error::Retag failed. :latest may not exist for ${IMAGE}. Rerun with workflow_dispatch to force a full build."
-          exit 1
-        fi
-        echo "Retagged"
-
-    # === Slow path: source changed, full build ===
+    # Shallow: nothing here reads history. The version comes from
+    # detect-changes (which keeps fetch-depth: 0 for git describe and the diff
+    # base), BUILD_DATE from the clock, GIT_SHA from the event, and .git is
+    # dockerignored, so the build context never sees it.
     - name: Checkout code
-      if: matrix.should_build == 'true'
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
-        fetch-depth: 0
         persist-credentials: false
 
     - name: Clone private config for branding assets
-      if: matrix.should_build == 'true' && matrix.private_paths != ''
+      if: matrix.private_paths != ''
       uses: ./.github/actions/clone-kindred-local
       with:
         deploy-key: ${{ secrets.KINDRED_LOCAL_DEPLOY_KEY }}
         paths: ${{ matrix.private_paths }}
 
     - name: Prepare local assets for Docker build
-      if: matrix.should_build == 'true'
       run: |
         mkdir -p local/assets
         if [ -f local/assets/camp-logo.png ]; then
@@ -728,7 +562,6 @@ jobs:
         fi
 
     - name: Log in to Docker Hardened Images registry
-      if: matrix.should_build == 'true'
       uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
       with:
         registry: dhi.io
@@ -736,18 +569,20 @@ jobs:
         password: ${{ secrets.DHI_TOKEN }}
 
     - name: Get build date
-      if: matrix.should_build == 'true'
       id: version
       run: |
         BUILD_DATE=$(date -u +'%Y-%m-%dT%H:%M:%SZ')
         echo "build_date=$BUILD_DATE" >> $GITHUB_OUTPUT
 
     - name: Set up Docker Buildx
-      if: matrix.should_build == 'true'
       uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      with:
+        # A hosted VM is discarded after the job, so removing the builder
+        # (~11 s) buys nothing there. Self-hosted runners that share a Docker
+        # daemon keep the cleanup, or buildx_buildkit_* containers would leak.
+        cleanup: ${{ runner.environment != 'github-hosted' }}
 
     - name: Build and push ${{ matrix.image }} to staging tag
-      if: matrix.should_build == 'true'
       env:
         INPUT_NO_CACHE: ${{ github.event.inputs.no_cache }}
         # detect-changes computes it once; integration-test checks it against
@@ -802,21 +637,17 @@ jobs:
           .
         echo "Pushed $STAGING_TAG"
 
-    # Trivy gated on full-build path only. Retag path reuses an already-scanned
-    # :latest digest; the weekly cron-triggered REBUILD_ALL re-scans against the
-    # current CVE DB. Also: .trivyignore lives at the repo root, so without the
-    # checkout from the build path, --ignorefile would silently no-op and the
-    # currently-suppressed CRITICAL CVEs would block every retag run.
-    # SARIF upload step below auto-skips via `steps.trivy-scan.outcome != 'skipped'`.
+    # Trivy runs on every rebuilt image. Unchanged images (retag-unchanged)
+    # reuse an already-scanned :latest digest; the weekly cron-triggered
+    # REBUILD_ALL re-scans them against the current CVE DB. The SARIF upload
+    # step below skips if the scan never ran (`steps.trivy-scan.outcome`).
     - name: Install Trivy
-      if: matrix.should_build == 'true'
       uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
       with:
         # renovate: datasource=github-releases depName=aquasecurity/trivy
         version: v0.77.0
 
     - name: Scan ${{ matrix.image }} with Trivy
-      if: matrix.should_build == 'true'
       id: trivy-scan
       env:
         SHORT_SHA: ${{ needs.detect-changes.outputs.short_sha }}
@@ -847,14 +678,101 @@ jobs:
         ref: ${{ github.ref }}
         sha: ${{ github.sha }}
 
+  # Give every image that did not change its :test-<short-sha> tag, copied from
+  # :latest, so integration-test (and then promote) can treat all four alike.
+  # One job for all of them, where each used to cost a whole matrix leg for a
+  # ~5 s manifest copy. imagetools create needs only registry auth: no
+  # checkout, no builder. Unchanged images skip Trivy, as they always did:
+  # :latest was scanned when it was built, and the weekly REBUILD_ALL rescans.
+  retag-unchanged:
+    name: Retag unchanged images
+    needs: [detect-changes]
+    if: |
+      needs.detect-changes.outputs.should_build == 'true' &&
+      needs.detect-changes.outputs.retag_list != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+    - name: Harden runner
+      uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+      with:
+        egress-policy: block
+        allowed-endpoints: >
+          *.githubapp.com:443
+          9236a389bd48b984df91adc1bc924620.r2.cloudflarestorage.com:443
+          agent.api.stepsecurity.io:443
+          api.github.com:443
+          apk.cgr.dev:443
+          auth.docker.io:443
+          check.trivy.dev:443
+          customer-transient-data-277233109775.s3.us-west-2.amazonaws.com:443
+          d-gj2h7tnxlh.execute-api.us-west-2.amazonaws.com:443
+          deb.debian.org:443
+          dhi.io:443
+          files.pythonhosted.org:443
+          get.trivy.dev:443
+          ghcr.io:443
+          github.com:22
+          github.com:443
+          mirror.gcr.io:443
+          pkg-containers.githubusercontent.com:443
+          prod.app-api.stepsecurity.io:443
+          production.cloudflare.docker.com:443
+          production.cloudfront.docker.com:443
+          productionresultssa*.blob.core.windows.net:443
+          proxy.golang.org:443
+          pypi.org:443
+          raw.githubusercontent.com:443
+          registry-1.docker.io:443
+          registry.npmjs.org:443
+          release-assets.githubusercontent.com:443
+          releases.astral.sh:443
+          results-receiver.actions.githubusercontent.com:443
+          storage.googleapis.com:443
+          sum.golang.org:443
+
+    - name: Log in to GitHub Container Registry
+      uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+      with:
+        registry: ${{ env.REGISTRY }}
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+
+    # Assumes :latest is single-platform linux/amd64 (see the build step's
+    # --platform); imagetools create copies the manifest reference verbatim, so
+    # a multi-arch :latest would carry through unchanged. Fails loudly if
+    # :latest doesn't exist (e.g. it was deleted by hand); workflow_dispatch
+    # rebuilds every image, so it never retags.
+    - name: Retag from :latest
+      env:
+        SHORT_SHA: ${{ needs.detect-changes.outputs.short_sha }}
+        RETAG_LIST: ${{ needs.detect-changes.outputs.retag_list }}
+      run: |
+        FAILED=0
+        for IMAGE in $RETAG_LIST; do
+          STAGING_TAG="${REGISTRY}/${USERNAME}/${IMAGE}:test-${SHORT_SHA}"
+          LATEST_TAG="${REGISTRY}/${USERNAME}/${IMAGE}:latest"
+          echo "Source unchanged: retagging $LATEST_TAG -> $STAGING_TAG"
+          if ! docker buildx imagetools create -t "$STAGING_TAG" "$LATEST_TAG"; then
+            echo "::error::Retag failed for ${IMAGE}. :latest may not exist for it. Rerun with workflow_dispatch to force a full build."
+            FAILED=1
+          fi
+        done
+        exit "$FAILED"
+
   # Pull all 4 staging-tagged images and run the multi-container compose stack.
   integration-test:
     name: Integration Test
-    needs: [detect-changes, build-and-scan]
+    # Each of the two paths may be skipped only when it had nothing to do, so
+    # a skip can never stand in for a failure or leave an image untagged.
+    needs: [detect-changes, build-and-scan, retag-unchanged]
     if: |
       always() &&
       needs.detect-changes.outputs.should_build == 'true' &&
-      needs.build-and-scan.result == 'success'
+      (needs.build-and-scan.result == 'success' || (needs.build-and-scan.result == 'skipped' && needs.detect-changes.outputs.build_matrix == '[]')) &&
+      (needs.retag-unchanged.result == 'success' || (needs.retag-unchanged.result == 'skipped' && needs.detect-changes.outputs.retag_list == ''))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -1130,18 +1048,18 @@ jobs:
   # layers, just manifest copies). Skipped on PR validation and dry-run.
   promote:
     name: Promote staging tags
-    # SAFETY GATE: build-and-scan now runs speculatively (no verify-ci dep),
-    # so promote MUST explicitly require verify-ci to succeed before shipping.
-    # The `|| skipped` is intentional and load-bearing — verify-ci is skipped
-    # on workflow_dispatch and schedule events, which are legitimate non-PR
-    # triggers where we trust the operator/scheduler. On `push` to main,
-    # verify-ci runs and must succeed.
-    needs: [detect-changes, verify-ci, build-and-scan, integration-test]
+    # SAFETY GATE: build-and-scan runs speculatively, before CI on this commit
+    # has finished, so promote's first step checks CI Gate itself and fails
+    # the job before any tag moves. That step runs on push only; dispatch and
+    # schedule are operator/scheduler triggers that never waited on CI.
+    # build-and-scan and retag-unchanged may each be skipped only when they had
+    # nothing to do (an empty build matrix / retag list).
+    needs: [detect-changes, build-and-scan, retag-unchanged, integration-test]
     if: |
       always() &&
       needs.detect-changes.outputs.should_build == 'true' &&
-      (needs.verify-ci.result == 'success' || needs.verify-ci.result == 'skipped') &&
-      needs.build-and-scan.result == 'success' &&
+      (needs.build-and-scan.result == 'success' || (needs.build-and-scan.result == 'skipped' && needs.detect-changes.outputs.build_matrix == '[]')) &&
+      (needs.retag-unchanged.result == 'success' || (needs.retag-unchanged.result == 'skipped' && needs.detect-changes.outputs.retag_list == '')) &&
       needs.integration-test.result == 'success' &&
       github.event_name != 'pull_request' &&
       github.event.inputs.dry_run != 'true'
@@ -1149,6 +1067,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+      # The CI check reads this commit's check runs.
+      checks: read
     steps:
     - name: Harden runner
       uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -1188,15 +1108,140 @@ jobs:
           storage.googleapis.com:443
           sum.golang.org:443
 
+    # CI runs concurrently with CD on main pushes; this polls until CI Gate
+    # (and Documentation Linting, if the commit has one) completes, and fails
+    # the job before any tag moves unless both passed on this exact commit.
+    # It used to be its own job (verify-ci), started alongside the builds and
+    # polling ~6 min on every run, PR and no-build runs included, where nothing
+    # is ever promoted. Here it starts only once the images have passed
+    # integration-test, when CI has usually finished. Push only: dispatch and
+    # schedule skipped verify-ci as well, and PR runs never reach promote.
+    - name: Check CI and docs status for this commit
+      if: github.event_name == 'push'
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_SHA: ${{ github.sha }}
+        GH_REPO: ${{ github.repository }}
+      run: |
+        # Push only (see the step's `if:`), so github.sha is the commit CI ran on.
+        CHECK_SHA="$GH_SHA"
+        echo "Checking check runs for $CHECK_SHA..."
+
+        # Helper: returns a JSON summary for a named check
+        # Always returns valid JSON: {"total":N, "success":N, "failed":N, "pending":N}
+        #
+        # Filtered by name server-side: the endpoint pages at 30, newest first,
+        # and a commit on main carries ~40 check runs (CI, CD, CodeQL, docs,
+        # guide). Unfiltered, Documentation Linting -- created first -- fell off
+        # page one, so a failed docs lint read as "no docs check".
+        get_check_summary() {
+          local check_name="$1"
+          gh api --method GET "repos/${GH_REPO}/commits/${CHECK_SHA}/check-runs" \
+            -f check_name="$check_name" -f per_page=100 \
+            --jq "
+              [.check_runs[] | select(.name == \"$check_name\")] |
+              {
+                total: length,
+                success: [.[] | select(.status == \"completed\" and .conclusion == \"success\")] | length,
+                failed: [.[] | select(.status == \"completed\" and .conclusion != \"success\")] | length,
+                pending: [.[] | select(.status != \"completed\")] | length
+              }
+            "
+        }
+
+        # Wait for CI Gate (required). Adaptive backoff: tight early polls
+        # (CI on main reliably finishes in 90-150s), looser after.
+        # Schedule: 6x5s, 4x15s, 30s thereafter -> covers up to ~10 min total.
+        echo "=== Verifying CI Gate ==="
+        CI_PASSED=false
+        for i in {1..30}; do
+          SUMMARY=$(get_check_summary "CI Gate")
+          TOTAL=$(echo "$SUMMARY" | jq -r '.total')
+          SUCCESS=$(echo "$SUMMARY" | jq -r '.success')
+          FAILED=$(echo "$SUMMARY" | jq -r '.failed')
+          PENDING=$(echo "$SUMMARY" | jq -r '.pending')
+
+          echo "  Attempt $i/30: CI runs: $TOTAL (Success: $SUCCESS, Failed: $FAILED, Pending: $PENDING)"
+
+          if [ "$SUCCESS" -gt 0 ]; then
+            echo "CI Gate passed"
+            CI_PASSED=true
+            break
+          fi
+
+          if [ "$FAILED" -gt 0 ]; then
+            echo "CI Gate failed"
+            exit 1
+          fi
+
+          # Adaptive sleep: short for first 30s, medium for next 60s, long after.
+          # Skip on final iteration — no point sleeping before the timeout exit.
+          if [ "$i" -lt 30 ]; then
+            if [ "$i" -le 6 ]; then
+              sleep 5
+            elif [ "$i" -le 10 ]; then
+              sleep 15
+            else
+              sleep 30
+            fi
+          fi
+        done
+
+        if [ "$CI_PASSED" != "true" ]; then
+          echo "CI timed out (max ~10 min wait)"
+          exit 1
+        fi
+
+        # Check docs if Documentation Linting check exists (means docs were changed)
+        echo ""
+        echo "=== Checking Documentation Linting (if applicable) ==="
+        DOCS_SUMMARY=$(get_check_summary "Documentation Linting")
+        DOCS_TOTAL=$(echo "$DOCS_SUMMARY" | jq -r '.total')
+
+        if [ "$DOCS_TOTAL" -eq 0 ]; then
+          echo "No docs check found (no doc changes in this commit)"
+        else
+          DOCS_SUCCESS=$(echo "$DOCS_SUMMARY" | jq -r '.success')
+          DOCS_FAILED=$(echo "$DOCS_SUMMARY" | jq -r '.failed')
+
+          if [ "$DOCS_SUCCESS" -gt 0 ]; then
+            echo "Documentation Linting passed"
+          elif [ "$DOCS_FAILED" -gt 0 ]; then
+            echo "Documentation Linting failed"
+            exit 1
+          else
+            echo "Documentation Linting still running, waiting..."
+            for j in {1..15}; do
+              # Adaptive: 5s for first 5 polls, 15s after
+              if [ "$j" -le 5 ]; then sleep 5; else sleep 15; fi
+              DOCS_SUMMARY=$(get_check_summary "Documentation Linting")
+              DOCS_SUCCESS=$(echo "$DOCS_SUMMARY" | jq -r '.success')
+              DOCS_FAILED=$(echo "$DOCS_SUMMARY" | jq -r '.failed')
+              if [ "$DOCS_SUCCESS" -gt 0 ]; then
+                echo "Documentation Linting passed"
+                break
+              fi
+              if [ "$DOCS_FAILED" -gt 0 ]; then
+                echo "Documentation Linting failed"
+                exit 1
+              fi
+            done
+            if [ "$DOCS_SUCCESS" -eq 0 ]; then
+              echo "Documentation Linting did not complete successfully"
+              exit 1
+            fi
+          fi
+        fi
+
+        echo ""
+        echo "All required checks passed for this commit"
+
     - name: Log in to GitHub Container Registry
       uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
       with:
         registry: ${{ env.REGISTRY }}
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
-
-    - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
     - name: Retag staging -> release tags
       env:
@@ -1208,98 +1253,32 @@ jobs:
           TARGETS+=("$INPUT_TAG")
         fi
 
+        # The manifest copies run in parallel. Each one is waited on by its
+        # own PID: a bare `wait` returns 0 even when a copy failed, which
+        # would leave :latest half-moved behind a green run.
+        PIDS=()
+        LABELS=()
         for IMAGE in kindred-caddy kindred-pocketbase kindred-api kindred-init; do
           SOURCE="${REGISTRY}/${USERNAME}/${IMAGE}:test-${SHORT_SHA}"
           for TARGET in "${TARGETS[@]}"; do
             DEST="${REGISTRY}/${USERNAME}/${IMAGE}:${TARGET}"
             echo "Retagging ${SOURCE} -> ${DEST}"
-            docker buildx imagetools create -t "$DEST" "$SOURCE"
+            docker buildx imagetools create -t "$DEST" "$SOURCE" &
+            PIDS+=("$!")
+            LABELS+=("${SOURCE} -> ${DEST}")
           done
         done
 
-        echo "All images promoted"
-
-  # Summary job
-  summary:
-    name: Build Summary
-    # verify-ci is in needs so a CI failure (which would skip promote via the
-    # gate above) surfaces here as a workflow failure instead of being masked
-    # by the promote=skipped branch below logging "passed".
-    needs: [verify-ci, build-and-scan, integration-test, promote]
-    runs-on: ubuntu-latest
-    if: always()
-    steps:
-    - name: Harden runner
-      uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
-      with:
-        egress-policy: block
-        allowed-endpoints: >
-          *.githubapp.com:443
-          9236a389bd48b984df91adc1bc924620.r2.cloudflarestorage.com:443
-          agent.api.stepsecurity.io:443
-          api.github.com:443
-          apk.cgr.dev:443
-          auth.docker.io:443
-          check.trivy.dev:443
-          customer-transient-data-277233109775.s3.us-west-2.amazonaws.com:443
-          d-gj2h7tnxlh.execute-api.us-west-2.amazonaws.com:443
-          deb.debian.org:443
-          dhi.io:443
-          files.pythonhosted.org:443
-          get.trivy.dev:443
-          ghcr.io:443
-          github.com:22
-          github.com:443
-          mirror.gcr.io:443
-          pkg-containers.githubusercontent.com:443
-          prod.app-api.stepsecurity.io:443
-          production.cloudflare.docker.com:443
-          production.cloudfront.docker.com:443
-          productionresultssa*.blob.core.windows.net:443
-          proxy.golang.org:443
-          pypi.org:443
-          raw.githubusercontent.com:443
-          registry-1.docker.io:443
-          registry.npmjs.org:443
-          release-assets.githubusercontent.com:443
-          releases.astral.sh:443
-          results-receiver.actions.githubusercontent.com:443
-          storage.googleapis.com:443
-          sum.golang.org:443
-
-    - name: Check build status
-      env:
-        VERIFY_CI_RESULT: ${{ needs.verify-ci.result }}
-        BUILD_RESULT: ${{ needs.build-and-scan.result }}
-        TEST_RESULT: ${{ needs.integration-test.result }}
-        PROMOTE_RESULT: ${{ needs.promote.result }}
-        EVENT_NAME: ${{ github.event_name }}
-        DRY_RUN: ${{ github.event.inputs.dry_run }}
-        GH_USERNAME: ${{ env.USERNAME }}
-      run: |
-        # Treat skipped as OK (no-changes path, PR/dry-run for promote, or
-        # workflow_dispatch/schedule for verify-ci).
-        for RES_NAME in VERIFY_CI_RESULT BUILD_RESULT TEST_RESULT PROMOTE_RESULT; do
-          RES="${!RES_NAME}"
-          if [ "$RES" != "success" ] && [ "$RES" != "skipped" ]; then
-            echo "$RES_NAME failed: $RES"
-            exit 1
+        FAILED=0
+        for i in "${!PIDS[@]}"; do
+          if ! wait "${PIDS[$i]}"; then
+            echo "::error::Retag failed: ${LABELS[$i]}"
+            FAILED=1
           fi
         done
-
-        if [ "$BUILD_RESULT" == "skipped" ]; then
-          echo "Docker build skipped (no relevant file changes)"
-        elif [ "$EVENT_NAME" == "pull_request" ]; then
-          echo "CD validation passed (PR mode - staging tags pushed, no promote)"
-        elif [ "$DRY_RUN" == "true" ]; then
-          echo "CD dry-run passed (staging tags pushed, no promote)"
-        elif [ "$PROMOTE_RESULT" == "success" ]; then
-          echo "All CD checks passed; images promoted to :latest and :sha-NNN"
-          for IMG in kindred-caddy kindred-pocketbase kindred-api kindred-init; do
-            echo "  - ghcr.io/${GH_USERNAME}/${IMG}"
-          done
-        else
-          # build/test succeeded but promote was skipped — most commonly because
-          # verify-ci failed (its gate on promote). Surface this clearly.
-          echo "Build + integration-test succeeded but promote was skipped (verify_ci=$VERIFY_CI_RESULT, promote=$PROMOTE_RESULT). Images NOT promoted to :latest."
+        if [ "$FAILED" -ne 0 ]; then
+          echo "::error::Promotion incomplete; some release tags may still point at the previous images. Re-run this job only if no newer CD run on main has promoted since; otherwise it would move :latest back to this commit. Push or dispatch again instead."
+          exit 1
         fi
+
+        echo "All images promoted"
