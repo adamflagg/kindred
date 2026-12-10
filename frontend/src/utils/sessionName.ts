@@ -281,6 +281,7 @@ const questTiny = mapped({
   sierraslamquest: 'Sierra Slam',
   surfnturfquest: 'Surf n Turf',
   tasteofquest: 'Taste Quest',
+  womenofthewildquest: 'WotW',
 })
 
 /**

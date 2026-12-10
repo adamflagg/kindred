@@ -561,6 +561,7 @@ describe('sessionName — #2790 tiny vocabulary', () => {
     ['Sierra Slam Quest', 'Sierra Slam'],
     ['Surf `n` Turf Quest', 'Surf n Turf'],
     ['Taste of Quest', 'Taste Quest'],
+    ['Women of the Wild Quest', 'WotW'],
   ])('quest %j → %s', (name, expected) => {
     expect(sessionName(name, 'quest', 'tiny')).toBe(expected)
     expect(sessionName(name, undefined, 'tiny')).toBe(expected)
@@ -572,12 +573,12 @@ describe('sessionName — #2790 tiny vocabulary', () => {
     ['Quest H20', 'Quest H2O'],
     ['Surf `n` Turf Quest', 'Surf n Turf Quest'],
     ['Rock and River Quest', 'Rock and River Quest'],
+    ['Women of the Wild Quest', 'Women of the Wild Quest'],
   ])('quest %j reads %s in the short form', (name, expected) => {
     expect(sessionName(name, 'quest', 'short')).toBe(expected)
   })
 
   it.each([
-    ['Women of the Wild Quest', 'Women of the Wild Quest'],
     ['Magical Mystery Tour', 'Magical Mystery Tour'],
     ['Sierra Slam Quest 2', 'Sierra Slam Quest 2'],
     ['Quest Session 2: Backpacking the High Sierra', 'Quest Session 2'],
