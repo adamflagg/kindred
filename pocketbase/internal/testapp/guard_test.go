@@ -42,18 +42,20 @@ const (
 // directly, keyed "<file relative to pocketbase/>:<func>", with the reason.
 // Same bar as serialGroups in main_test_parallelism_test.go: a line here is a
 // real cost and needs a real reason.
+const bootedDB = "clones the migration-booted database (KINDRED_PROD_SCHEMA_DB)"
+
 var allowedDirectApps = map[string]string{
 	// The !race migrated-schema harness: it bootstraps an empty dir and then
 	// replays every pb_migrations/*.js through jsvm, so it is testing the real
 	// migrations rather than a fixture. It runs only in the Migrations & Schema
 	// Agreement job, without the race detector, and stays as it is.
-	"main_anonymous_access_test.go:newMigratedTestApp": "applies the real pb_migrations to an empty dir (!race, Migrations job)",
+	"main_anonymous_access_test.go:newMigratedTestApp": "replays pb_migrations on an empty dir (!race)",
 
 	// These clone the database the Migrations job's smoke test booted with the
 	// real pb_migrations (KINDRED_PROD_SCHEMA_DB), so the schema under test is
 	// production's. They skip everywhere else.
-	"rbac/batch_booted_test.go:newBootedTestApp":              "clones the migration-booted database (KINDRED_PROD_SCHEMA_DB)",
-	"sync/sweep_delete_unique_blank_test.go:newBootedSyncApp": "clones the migration-booted database (KINDRED_PROD_SCHEMA_DB)",
+	"rbac/batch_booted_test.go:newBootedTestApp":              bootedDB,
+	"sync/sweep_delete_unique_blank_test.go:newBootedSyncApp": bootedDB,
 }
 
 type violation struct {

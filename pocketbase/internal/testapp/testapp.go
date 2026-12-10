@@ -55,6 +55,8 @@ func NewTestApp() (*tests.TestApp, error) {
 
 // NewTestAppWithConfig is tests.NewTestAppWithConfig on the shared empty base.
 // config.DataDir must be empty: the helper owns it.
+//
+//nolint:gocritic // hugeParam: by value, as tests.NewTestAppWithConfig takes it, so call sites read the same
 func NewTestAppWithConfig(config core.BaseAppConfig) (*tests.TestApp, error) {
 	if config.DataDir != "" {
 		return nil, fmt.Errorf("testapp: DataDir %q is set; the helper supplies the data dir", config.DataDir)
@@ -64,7 +66,11 @@ func NewTestAppWithConfig(config core.BaseAppConfig) (*tests.TestApp, error) {
 		return nil, err
 	}
 	config.DataDir = dir
-	return tests.NewTestAppWithConfig(config)
+	app, err := tests.NewTestAppWithConfig(config)
+	if err != nil {
+		return nil, fmt.Errorf("testapp: clone base: %w", err)
+	}
+	return app, nil
 }
 
 // Main builds the base, runs the package's tests, then removes the base.
@@ -108,7 +114,7 @@ func build() (dir string, err error) {
 		return "", fmt.Errorf("testapp: bootstrap base: %w", err)
 	}
 	if err := app.RunAllMigrations(); err != nil {
-		_ = app.ResetBootstrapState()
+		_ = app.ClearBootstrap()
 		return "", fmt.Errorf("testapp: migrate base: %w", err)
 	}
 
@@ -119,7 +125,7 @@ func build() (dir string, err error) {
 	// well, but only when nothing else holds the file, so do it explicitly and
 	// fail loudly if it cannot complete.
 	checkpointErr := errors.Join(checkpoint(app.DB()), checkpoint(app.AuxDB()))
-	if err := errors.Join(checkpointErr, app.ResetBootstrapState()); err != nil {
+	if err := errors.Join(checkpointErr, app.ClearBootstrap()); err != nil {
 		return "", fmt.Errorf("testapp: close base: %w", err)
 	}
 	return dir, nil
