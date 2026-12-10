@@ -79,7 +79,7 @@ def test_cli_reads_one_changed_path_per_line(tmp_path, monkeypatch, capsys):
     assert capsys.readouterr().out.startswith("docs impact: FAIL")
 
 
-# --- the CI job: gates CI, body read at run time, silent about the guide -----
+# --- the Docs impact step: gates merge, body read at run time, silent about the guide
 
 _CI = yaml.safe_load((REPO / ".github/workflows/ci.yml").read_text())
 _TITLE = yaml.safe_load((REPO / ".github/workflows/semantic-pr.yml").read_text())
@@ -201,7 +201,7 @@ _FILES_CALL = 'gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/file
 def _run_impact(
     tmp_path: Path, *, secrets: bool, body: str = "", files: str = "", fail: str = ""
 ) -> tuple[subprocess.CompletedProcess[str], list[str]]:
-    """Run guide-impact's run script with a fake gh. `fail` names the gh call
+    """Run the Docs impact step's run script with a fake gh. `fail` names the gh call
     ("view", "files") that exits non-zero; every call is logged."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
@@ -272,3 +272,19 @@ def test_a_staff_visible_change_with_no_answer_fails(tmp_path):
     proc, _ = _run_impact(tmp_path, secrets=True, body="no line\n", files="frontend/src/App.tsx\n")
     assert proc.returncode == 1
     assert "docs impact: FAIL" in proc.stdout
+
+
+def test_a_docs_failure_annotates_how_to_fix_it(tmp_path):
+    """The failing required check is now `Validate PR title`, so the step must
+    say plainly that the docs answer, not the title, is what is missing. It
+    replaces the annotation CI Gate printed before the move."""
+    proc, _ = _run_impact(tmp_path, secrets=True, body="no line\n", files="frontend/src/App.tsx\n")
+    assert proc.returncode == 1
+    assert "::error::Docs impact failed" in proc.stdout
+    assert "Docs: none — <reason>" in proc.stdout
+
+
+def test_a_docs_pass_prints_no_error_annotation(tmp_path):
+    proc, _ = _run_impact(tmp_path, secrets=True, body="Docs: none — refactor only\n", files="frontend/src/App.tsx\n")
+    assert proc.returncode == 0, proc.stdout
+    assert "::error::" not in proc.stdout

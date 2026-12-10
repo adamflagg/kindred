@@ -26,7 +26,9 @@ permissions:
 # One run per PR: a newer event (title edit, push, label) cancels the older
 # one. The newest event always runs to completion and its check run is the
 # latest `Validate PR title` on the SHA; a cancelled run is not a pass, so a
-# superseded run can never leave a bad title green.
+# superseded run can never leave a bad title green. The one way around that is
+# a manual re-run of an OLDER run: it replays its old title and body and
+# cancels any newer run in progress, so re-run only the latest.
 concurrency:
   group: semantic-pr-${{ github.event.pull_request.number }}
   cancel-in-progress: true
@@ -48,6 +50,8 @@ jobs:
       uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
       with:
         node-version-file: '.nvmrc'
+        # No `cache: 'npm'`: this workflow never runs on main, so the cache was
+        # never saved where PRs could restore it, and every PR wrote a dead entry.
 
     - name: Install commitlint
       run: npm ci --ignore-scripts --no-audit --no-fund
@@ -107,7 +111,8 @@ jobs:
     # (scripts/guide/impact_check.py). `!cancelled()` keeps an earlier failing
     # step from hiding it: either failure fails this job, under its own step
     # name. A guide branch pushed LATER does not trigger this workflow, so
-    # re-run it (`gh run rerun <id>`) after pushing the guide branch.
+    # re-run the LATEST run (`gh run rerun <id>`) after pushing the guide
+    # branch; an older run replays its old title and body.
     - name: Docs impact
       if: ${{ !cancelled() && github.event.pull_request.head.repo.full_name == github.repository }}
       env:
@@ -140,4 +145,9 @@ jobs:
         ahead=$(GH_TOKEN="$GUIDE_READ_TOKEN" gh api "repos/${GUIDE_REPO}/compare/main...${enc}" --jq .ahead_by 2>/dev/null) || ahead=0
         case "$ahead" in ''|*[!0-9]*) ahead=0 ;; esac
         if [ "$ahead" -gt 0 ]; then paired=true; fi
-        env -u GUIDE_READ_TOKEN -u GUIDE_REPO python3 -m scripts.guide.impact_check --changed-file "$RUNNER_TEMP/changed.txt" --body-file "$RUNNER_TEMP/body.md" --paired-has-commits "$paired"
+        # The failing check is named `Validate PR title`; say that the docs
+        # answer, not the title, is what is missing.
+        if ! env -u GUIDE_READ_TOKEN -u GUIDE_REPO python3 -m scripts.guide.impact_check --changed-file "$RUNNER_TEMP/changed.txt" --body-file "$RUNNER_TEMP/body.md" --paired-has-commits "$paired"; then
+          echo "::error::Docs impact failed -- a staff-visible change needs a guide branch of the same name, or a 'Docs: none — <reason>' line in the PR body. A body edit re-runs this check; after pushing a guide branch, re-run the latest run."
+          exit 1
+        fi
