@@ -913,7 +913,7 @@ jobs:
     # PocketBase JS linting (migrations and hooks)
     - name: Install PocketBase JS linting dependencies
       working-directory: ./pocketbase
-      run: npm ci
+      run: npm ci --no-audit --no-fund
 
     - name: PocketBase JS linting
       working-directory: ./pocketbase
@@ -977,19 +977,62 @@ jobs:
 
     - name: Install frontend dependencies
       working-directory: ./frontend
-      run: npm ci
+      run: npm ci --no-audit --no-fund
 
-    - name: TypeScript type check
+    # Type check and prettier run in the background while eslint (the long
+    # pole) runs in the foreground; each has its own result step below so a
+    # failure still names the tool. The rc is written from a wrapping subshell
+    # so a tool killed by OOM still records 137. `npm run type-check` (never a
+    # hardcoded tsc) so the native-tsc switch in #3386 carries through.
+    - name: Start type check and prettier in the background
+      id: bg
       working-directory: ./frontend
-      run: npm run type-check
+      run: |
+        ( rc=0; npm run type-check >"$RUNNER_TEMP/typecheck.log" 2>&1 || rc=$?; echo "$rc" >"$RUNNER_TEMP/typecheck.rc.tmp"; mv "$RUNNER_TEMP/typecheck.rc.tmp" "$RUNNER_TEMP/typecheck.rc" ) &
+        ( rc=0; npm run format:check >"$RUNNER_TEMP/prettier.log" 2>&1 || rc=$?; echo "$rc" >"$RUNNER_TEMP/prettier.rc.tmp"; mv "$RUNNER_TEMP/prettier.rc.tmp" "$RUNNER_TEMP/prettier.rc" ) &
 
-    - name: Prettier formatting check
-      working-directory: ./frontend
-      run: npm run format:check
-
+    # --concurrency=2 only on public repos (4 vCPU / 16 GB hosted runners):
+    # peak memory is ~6 GiB for eslint alone, too much for the private
+    # 2-vCPU runner. Not gated on runner.environment, which matches both.
     - name: TypeScript linting
       working-directory: ./frontend
-      run: npm run lint
+      env:
+        ESLINT_ARGS: ${{ github.event.repository.private == false && '--concurrency=2' || '' }}
+      run: npm run lint -- $ESLINT_ARGS
+
+    - name: TypeScript type check
+      if: ${{ !cancelled() && steps.bg.outcome == 'success' }}
+      run: |
+        timeout_s=900
+        waited=0
+        while [ ! -f "$RUNNER_TEMP/typecheck.rc" ] && [ "$waited" -lt "$timeout_s" ]; do
+          sleep 1
+          waited=$((waited + 1))
+        done
+        cat "$RUNNER_TEMP/typecheck.log" || true
+        if [ ! -f "$RUNNER_TEMP/typecheck.rc" ]; then
+          echo "::error::type check never finished within ${timeout_s}s"
+          exit 1
+        fi
+        rc=$(cat "$RUNNER_TEMP/typecheck.rc")
+        exit "$rc"
+
+    - name: Prettier formatting check
+      if: ${{ !cancelled() && steps.bg.outcome == 'success' }}
+      run: |
+        timeout_s=900
+        waited=0
+        while [ ! -f "$RUNNER_TEMP/prettier.rc" ] && [ "$waited" -lt "$timeout_s" ]; do
+          sleep 1
+          waited=$((waited + 1))
+        done
+        cat "$RUNNER_TEMP/prettier.log" || true
+        if [ ! -f "$RUNNER_TEMP/prettier.rc" ]; then
+          echo "::error::prettier check never finished within ${timeout_s}s"
+          exit 1
+        fi
+        rc=$(cat "$RUNNER_TEMP/prettier.rc")
+        exit "$rc"
 
   # Docker linting (parallel with other lint jobs)
   docker-lint:
@@ -1150,16 +1193,10 @@ jobs:
       uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
       with:
         node-version-file: '.nvmrc'
-        cache: 'npm'
-        cache-dependency-path: frontend/package-lock.json
-
-    - name: Install frontend dependencies
-      working-directory: ./frontend
-      run: npm ci
 
     - name: Security audit (npm)
       working-directory: ./frontend
-      run: npm audit --audit-level=high
+      run: npm audit --package-lock-only --audit-level=high
 
   # GitHub Actions security and correctness linting
   security-lint:
@@ -1870,7 +1907,7 @@ jobs:
 
     - name: Install frontend dependencies
       working-directory: ./frontend
-      run: npm ci
+      run: npm ci --no-audit --no-fund
 
     - name: PocketBase types freshness (kindred#2278)
       run: |
@@ -1942,7 +1979,7 @@ jobs:
 
     - name: Install frontend dependencies
       working-directory: ./frontend
-      run: npm ci
+      run: npm ci --no-audit --no-fund
 
     - name: Run frontend tests (shard ${{ matrix.shard }}/2)
       working-directory: ./frontend

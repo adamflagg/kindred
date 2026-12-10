@@ -550,7 +550,7 @@ jobs:
     - name: Verify TypeScript compiles
       working-directory: ./frontend
       run: |
-        npm ci
+        npm ci --no-audit --no-fund
         npm run type-check
         echo "TypeScript OK"
 
