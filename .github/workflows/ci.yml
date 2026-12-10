@@ -54,11 +54,18 @@ jobs:
       # Every Go job already needs this job for its gate, so computing it here
       # costs no extra job and no extra checkout.
       go_minor: ${{ steps.go.outputs.go_minor }}
+      # Not a paths-filter result either: whether a Go job's own definition
+      # changed in ci.yml. See the `jobdef` step.
+      goJobDef: ${{ steps.jobdef.outputs.goJobDef }}
     steps:
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         persist-credentials: false
+        # Two, not one: the `jobdef` step reads the base ci.yml from HEAD^1.
+        # On a PR that is the merge commit's first parent, the base the PR
+        # merges into; on a push to main, the previous commit.
+        fetch-depth: 2
 
     - name: Check for file changes
       uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
@@ -105,8 +112,11 @@ jobs:
             - '.golangci.yml'
             # And the job's own definition: the gate, the eight step-level
             # `if:`s, the pinned golangci-lint version and the shellcheck
-            # invocation all live here. Same reasoning and the same accepted
-            # cost as the `go` filter below.
+            # invocation all live here. Without it a PR editing only go-lint
+            # ships it never having run (kindred#2680). Listed whole: the `go`
+            # filter below narrows this to a section diff (`goJobDef`), but
+            # goLint also gates shell-lint and security-audit's Go steps, so the
+            # same narrowing here is a separate change.
             - '.github/workflows/ci.yml'
           python:
             - 'api/**/*.py'
@@ -123,7 +133,7 @@ jobs:
             # are what stops a job's gate from drifting away from its own
             # inputs. Without this line, editing only ci.yml -- exactly the
             # change they police -- runs none of them. Same reasoning, and the
-            # same accepted cost, as the `go` filter below. kindred#2653.
+            # same accepted cost, as `goLint` above. kindred#2653.
             - '.github/workflows/ci.yml'
             # And the Go lint config, for the same reason. `test_golangci_config.py`
             # (kindred#2671) asserts goconst is not disabled tree-wide and that its
@@ -220,18 +230,24 @@ jobs:
             # in pocketbase/go.mod or every Go command fails to even load the
             # workspace. That is a Go-toolchain input like the module files.
             - 'go.work'
-            - '.golangci.yml'
+            # Not '.golangci.yml': no Go test and no tests-migrations step reads
+            # it (the only mentions under pocketbase/ are comments). goLint and
+            # python still list it, for go-lint and test_golangci_config.py.
+            #
             # The sharder decides which tests run at all, so a change to it must
             # run them -- otherwise it ships without ever executing a Go test.
             # Same reasoning as validate_migrations.py under `migrations` below.
             - 'scripts/ci/go_test_shard.py'
-            # And the same again for this file, which holds the shard count, the
-            # shard args and the go flags. Without it, a PR that only widens the
-            # matrix or edits `-race` leaves tests-go *skipped* -- and the summary
-            # gate counts skipped as OK, so the new config ships having run zero
-            # Go tests. Costs ~22 extra runs a quarter (measured over 90 days:
-            # 24 commits touched ci.yml, only 2 of them alongside a .go change).
-            - '.github/workflows/ci.yml'
+            # And ci.yml, which holds the shard count, the shard args and the go
+            # flags -- but not as a path. Without SOME trigger, a PR that only
+            # widens the matrix or edits `-race` leaves tests-go *skipped*, and
+            # the summary gate counts skipped as OK, so the new config ships
+            # having run zero Go tests. Listing ci.yml whole did that, and also
+            # ran all three -race shards for every hadolint bump, zizmor pin
+            # and unrelated job edit. The Go jobs now read `goJobDef` too, which
+            # the `jobdef` step sets only when a Go job's own section changed;
+            # the script that decides it is the input listed here.
+            - 'scripts/ci/workflow_section_changed.py'
           migrations:
             - 'pocketbase/pb_migrations/**'
             - 'pocketbase/main.go'
@@ -354,7 +370,7 @@ jobs:
           # `*.sh`) also covers scripts/dev/lib/pb-harness.sh, the shared
           # lib every guard here delegates its tool-absence contract to.
           # `.github/workflows/ci.yml` is included for the same reason the
-          # `go` filter above includes it: the guard-self-tests job's own
+          # `goLint` filter above includes it: the guard-self-tests job's own
           # shape (which scripts it runs, how) lives in this file, so a PR
           # that only edits the job -- like the one that first added it --
           # must still be able to trigger it. Without this line, that PR
@@ -490,6 +506,41 @@ jobs:
           exit 1
         fi
         echo "go_minor=$go_minor" >> "$GITHUB_OUTPUT"
+
+    # goJobDef: did this change edit a section of ci.yml a Go job depends on --
+    # a job gated on `go` or `migrations` or a job one of those needs (derived
+    # from the file, so a new Go job is covered by writing its gate), the
+    # go_minor step above, this step, or a workflow-wide key? Compared after YAML-parsing, so a comment is not
+    # a change. Fails OPEN: no base commit, a workflow_dispatch, an unreadable
+    # or unparseable base all print true. The base is read from the local
+    # checkout (fetch-depth: 2 above): no token, no network. On a PR, HEAD must
+    # be the merge commit; if it is not (a second parent is missing), the base
+    # is left empty and the script fails open rather than diff against the
+    # PR's own previous commit. scripts/ci/workflow_section_changed.py;
+    # tests/unit/scripts/test_workflow_section_changed.py.
+    - name: Did a Go job's own definition change?
+      id: jobdef
+      env:
+        EVENT_NAME: ${{ github.event_name }}
+        PUSH_BEFORE: ${{ github.event.before }}
+      run: |
+        base=""
+        if [ "$EVENT_NAME" = "pull_request" ]; then
+          if git rev-parse -q --verify 'HEAD^2' >/dev/null; then
+            base=$(git rev-parse -q --verify 'HEAD^1' || true)
+          fi
+        elif [ "$EVENT_NAME" = "push" ]; then
+          base="$PUSH_BEFORE"
+        fi
+        base_file="$RUNNER_TEMP/ci-base.yml"
+        rm -f "$base_file"
+        if [ -n "$base" ]; then
+          git show "$base:.github/workflows/ci.yml" > "$base_file" 2>/dev/null || rm -f "$base_file"
+        fi
+        python3 scripts/ci/workflow_section_changed.py \
+          --event "$EVENT_NAME" --base-sha "$base" --base-file "$base_file" \
+          --head-file .github/workflows/ci.yml --gates go,migrations --output goJobDef \
+          >> "$GITHUB_OUTPUT"
 
   # The three tripwires that run on every push and PR, in one job: secret
   # scanning, the lodging-name guard and the private-names guard. They were
@@ -1484,7 +1535,9 @@ jobs:
   tests-go:
     name: Go Tests
     needs: detect-changes
-    if: needs.detect-changes.outputs.go == 'true'
+    if: |
+      needs.detect-changes.outputs.go == 'true' ||
+      needs.detect-changes.outputs.goJobDef == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -1591,7 +1644,8 @@ jobs:
     needs: detect-changes
     if: |
       needs.detect-changes.outputs.migrations == 'true' ||
-      needs.detect-changes.outputs.go == 'true'
+      needs.detect-changes.outputs.go == 'true' ||
+      needs.detect-changes.outputs.goJobDef == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
