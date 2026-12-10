@@ -73,7 +73,11 @@ export function useCohortRequestRelations(
         `&& (requester_id = ${selfCmId} || requestee_id = ${selfCmId}) ` +
         `&& (request_type = "bunk_with" || request_type = "not_bunk_with")`
 
-      const requests = await pb.collection('bunk_requests').getFullList<BunkRequestSlim>({ filter })
+      const requests = await pb.collection('bunk_requests').getFullList<BunkRequestSlim>({
+        filter,
+        // Exactly BunkRequestSlim: the two passes below read nothing else.
+        fields: 'id,requester_id,requestee_id,request_type,status',
+      })
 
       // Pass 1: collect outgoing pairs (self → other) by type, so we can
       // mark mutual when an incoming request matches.
