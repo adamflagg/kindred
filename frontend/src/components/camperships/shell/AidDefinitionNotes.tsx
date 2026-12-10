@@ -8,6 +8,7 @@ export function AidDefinitionNotes({
   boldTerm = false,
   alsoBold,
   appendToLast,
+  appendToNote,
 }: {
   surface: string
   /** Notes only this page's rows call for, numbered after the registry's. */
@@ -18,6 +19,8 @@ export function AidDefinitionNotes({
   alsoBold?: readonly string[]
   /** Words joined onto the LAST registry note (not a note of their own): a persona's one-line caveat. */
   appendToLast?: string
+  /** Words joined onto one registry note by its number (a figure's caveat that must not add a header line). */
+  appendToNote?: { n: number | null; text: string }
 }) {
   const { notes, isPending, error } = useAidDefinitions(surface)
   // A failed refetch keeps the notes already loaded; the message is for when there are none.
@@ -35,6 +38,11 @@ export function AidDefinitionNotes({
       : notes.map((note, i) =>
           i === notes.length - 1 ? { ...note, text: `${note.text} ${appendToLast}` } : note
         )
-  const all = [...registry, ...extra.map((text, i) => ({ n: notes.length + i + 1, text }))]
+  const withNote = appendToNote
+    ? registry.map((note) =>
+        note.n === appendToNote.n ? { ...note, text: `${note.text} ${appendToNote.text}` } : note
+      )
+    : registry
+  const all = [...withNote, ...extra.map((text, i) => ({ n: notes.length + i + 1, text }))]
   return <DefinitionNotes notes={all} boldTerm={boldTerm} {...(alsoBold ? { alsoBold } : {})} />
 }

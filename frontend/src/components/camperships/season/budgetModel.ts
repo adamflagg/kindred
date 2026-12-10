@@ -50,6 +50,8 @@ export const opensQueueViews = (view: AidView) => view.asOf.kind !== 'past'
  * server names `needs_offer` in `not_rebuilt`), so every such count on the page says so in these words.
  */
 export const NOT_REBUILT_WORDS = 'not rebuilt for that date'
+/** The sentence added to Needs an offer's footnote on a past date (owner, 2026-12-10: no second header line). */
+export const NOT_REBUILT_NOTE = `On a past date, Needs an offer is ${NOT_REBUILT_WORDS}.`
 export const needsOfferNotRebuilt = (budget: ApiAidBudget): boolean =>
   budget.not_rebuilt?.some((gap) => gap.figure === 'needs_offer') === true
 

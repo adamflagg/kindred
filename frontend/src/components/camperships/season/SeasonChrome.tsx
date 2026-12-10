@@ -225,7 +225,7 @@ function UnlockForm() {
       <h3 className={CS_CARD_HEADING}>{`Unlock ${String(year)}`}</h3>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <label className={CS_FLABEL} htmlFor="unlock-reason">
-          Why correct a done season?
+          Why correct a completed season?
         </label>
         <input
           id="unlock-reason"

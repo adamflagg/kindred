@@ -708,18 +708,26 @@ describe('the fold lines carry what the table, strip and notes did (spec §5.2 F
     expect(screen.getByText(/past date: exact figures only/)).toBeInTheDocument()
   })
 
-  // Owner ruling 2026-12-10 (G7-04 d): a past date's Needs an offer count is the earlier one, and says so.
-  it('labels Needs an offer "not rebuilt for that date" when the read names that figure', () => {
+  // Owner ruling 2026-12-10 (G7-04 d): a past date's Needs an offer count is the earlier one, and says so, in note 4's
+  // words rather than a second header line (owner: it pushed the tables down).
+  const NOTE_SENTENCE = 'On a past date, Needs an offer is not rebuilt for that date.'
+  const sixNotes = () =>
+    [1, 2, 3, 4, 5, 6].map((n) => ({
+      n,
+      text: n === 4 ? 'Needs an offer: still to be offered.' : `Note ${n}.`,
+    }))
+
+  it('adds no header line under Needs an offer; note 4 carries the sentence on a past date', () => {
+    notes = sixNotes()
     read = { data: pastBudgetUnmasked(), isLoading: false, error: null }
     renderAt('/aid/season/rounds-budget?as_of=2027-03-15')
     const head = within(screen.getByTestId('rounds-table')).getByText(/^Needs an offer/)
-    expect(
-      within(head.closest('th') as HTMLElement).getByText('not rebuilt for that date')
-    ).toBeInTheDocument()
+    expect(head.closest('th')).toHaveTextContent(/^Needs an offer\s*\d*$/)
+    expect(screen.getByText(new RegExp(NOTE_SENTENCE.replace(/\./g, '\\.')))).toBeInTheDocument()
+    notes = []
   })
 
-  // Every Needs an offer count on the screen is the same earlier count, so each says so (scan #3499).
-  it("labels Where each round stands' Needs an offer too: its column heading and its summary", () => {
+  it('adds no header line to Where each round stands either; its summary keeps the inline words', () => {
     read = { data: pastBudgetUnmasked(), isLoading: false, error: null }
     renderAt('/aid/season/rounds-budget?as_of=2027-03-15')
     const lines = screen.getByTestId('fold-lines')
@@ -727,7 +735,8 @@ describe('the fold lines carry what the table, strip and notes did (spec §5.2 F
     const head = within(table)
       .getByText(/^Needs an offer/)
       .closest('th') as HTMLElement
-    expect(within(head).getByText('not rebuilt for that date')).toBeInTheDocument()
+    expect(head).toHaveTextContent(/^Needs an offer$/)
+    expect(within(table).queryByText('not rebuilt for that date')).toBeNull()
     expect(
       within(lines).getByText(/needs an offer \d+ req, not rebuilt for that date ·/)
     ).toBeInTheDocument()
@@ -756,14 +765,16 @@ describe('the fold lines carry what the table, strip and notes did (spec §5.2 F
     )
   })
 
-  it('does not label it on a past read that does not name that figure, nor on a live read', () => {
+  it('does not add the sentence on a past read that does not name that figure, nor on a live read', () => {
+    notes = sixNotes()
     read = { data: { ...pastBudgetUnmasked(), not_rebuilt: [] }, isLoading: false, error: null }
     renderAt('/aid/season/rounds-budget?as_of=2027-03-15')
-    expect(screen.queryByText('not rebuilt for that date')).toBeNull()
+    expect(screen.queryByText(/not rebuilt for that date/)).toBeNull()
     cleanup()
     read = { data: BUDGET, isLoading: false, error: null }
     renderAt('/aid/season/rounds-budget')
-    expect(screen.queryByText('not rebuilt for that date')).toBeNull()
+    expect(screen.queryByText(/not rebuilt for that date/)).toBeNull()
+    notes = []
   })
 
   it('keeps a past date on "All Pools ›", from an unknown pool', () => {

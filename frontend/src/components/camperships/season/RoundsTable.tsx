@@ -2,11 +2,10 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import { POOL_NEGATIVE_INK } from '../kit/aidStyles'
-import { CS_LINK_CELL, CS_PMETA, CS_RULE, CS_RULE_GROUP } from '../kit/csType'
+import { CS_LINK_CELL, CS_RULE, CS_RULE_GROUP } from '../kit/csType'
 import { TABLE_CARD, TFOOT_CELL } from '../kit/kitStyles'
 import { formatMoney } from '../kit/money'
 import { noteMark } from './BudgetCard'
-import { NOT_REBUILT_WORDS } from './budgetModel'
 import type { LedgerFigure, LedgerRow } from './budgetCards'
 import type { RoundsFigure } from './roundsNotes'
 import {
@@ -57,10 +56,7 @@ export function RoundsTable({
   open,
   onToggle,
   numberOf,
-  needsOfferNotRebuilt = false,
 }: {
-  /** The read names Needs an offer in its not_rebuilt: a past date whose count is the earlier one (G7-04 d). */
-  needsOfferNotRebuilt?: boolean
   rows: readonly LedgerRow[]
   open: ReadonlySet<string>
   onToggle: (key: string) => void
@@ -96,12 +92,7 @@ export function RoundsTable({
             >
               Accepted
             </th>
-            <th className={RG_TH_NUM}>
-              Needs an offer{n('needs_offer')}
-              {needsOfferNotRebuilt && (
-                <span className={`block font-normal ${CS_PMETA}`}>{NOT_REBUILT_WORDS}</span>
-              )}
-            </th>
+            <th className={RG_TH_NUM}>Needs an offer{n('needs_offer')}</th>
             <th
               className={RG_TH_NUM}
               title="Round 3 only. On approval it moves to Needs an offer; on refusal it leaves."

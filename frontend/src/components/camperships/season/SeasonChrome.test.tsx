@@ -458,7 +458,7 @@ describe('Unlock… on a done season (spec §11.3)', () => {
     renderUnlock()
     await userEvent.click(screen.getByRole('button', { name: 'Unlock…' }))
     expect(screen.getByText('Unlock 2027')).toBeInTheDocument()
-    expect(screen.getByLabelText('Why correct a done season?')).toBeInTheDocument()
+    expect(screen.getByLabelText('Why correct a completed season?')).toBeInTheDocument()
     expect(
       screen.getByText(
         'If you unlock: Edit… and Approve… come back for this visit. Every save and approval is logged with this reason.'
@@ -481,7 +481,7 @@ describe('Unlock… on a done season (spec §11.3)', () => {
     renderUnlock()
     await userEvent.click(screen.getByRole('button', { name: 'Unlock…' }))
     await userEvent.type(
-      screen.getByLabelText('Why correct a done season?'),
+      screen.getByLabelText('Why correct a completed season?'),
       'A typo in the minimum'
     )
     await userEvent.click(screen.getByRole('button', { name: 'Unlock' }))
@@ -507,19 +507,19 @@ describe('Unlock… on a done season (spec §11.3)', () => {
     )
     const view = renderUnlock()
     await userEvent.click(screen.getByRole('button', { name: 'Unlock…' }))
-    await userEvent.type(screen.getByLabelText('Why correct a done season?'), 'Late fix')
+    await userEvent.type(screen.getByLabelText('Why correct a completed season?'), 'Late fix')
     yearNow = 2026
     view.rerender(tree())
     await userEvent.click(screen.getByRole('button', { name: 'Unlock…' }))
     expect(screen.getByText('Unlock 2026')).toBeInTheDocument()
-    expect(screen.getByLabelText('Why correct a done season?')).toHaveValue('')
+    expect(screen.getByLabelText('Why correct a completed season?')).toHaveValue('')
   })
 
   it('truncates a long reason in the pill, and a click opens the whole of it', async () => {
     renderUnlock()
     const long = 'The minimum for the second program was keyed in as 5000 instead of 500 by mistake'
     await userEvent.click(screen.getByRole('button', { name: 'Unlock…' }))
-    await userEvent.type(screen.getByLabelText('Why correct a done season?'), long)
+    await userEvent.type(screen.getByLabelText('Why correct a completed season?'), long)
     await userEvent.click(screen.getByRole('button', { name: 'Unlock' }))
     const pill = screen.getByRole('button', { name: /^Unlocked: / })
     expect(pill.textContent).not.toContain(long)

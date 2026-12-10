@@ -18,7 +18,13 @@ import { AidCsvButton } from '../kit/CsvButton'
 import { AidCards } from '../kit/Cards'
 import { CS_LINK, CS_PANEL } from '../kit/csType'
 import { AidDefinitionNotes } from '../shell/AidDefinitionNotes'
-import { budgetCsvName, needsOfferNotRebuilt, NOT_REBUILT_WORDS, scopePool } from './budgetModel'
+import {
+  budgetCsvName,
+  needsOfferNotRebuilt,
+  NOT_REBUILT_NOTE,
+  NOT_REBUILT_WORDS,
+  scopePool,
+} from './budgetModel'
 import {
   BUDGET_CSV_HEADERS,
   budgetCsvRows,
@@ -224,13 +230,7 @@ function RoundsBudgetBody({ budget, view }: { budget: ApiAidBudget; view: AidVie
         </AidCards>
       )}
       <div className="mt-2">
-        <RoundsTable
-          rows={ledger}
-          open={open}
-          onToggle={toggle}
-          numberOf={numberOf}
-          needsOfferNotRebuilt={needsOfferNotRebuilt(budget)}
-        />
+        <RoundsTable rows={ledger} open={open} onToggle={toggle} numberOf={numberOf} />
       </div>
       <BudgetFoldLines
         budget={budget}
@@ -240,7 +240,13 @@ function RoundsBudgetBody({ budget, view }: { budget: ApiAidBudget; view: AidVie
         onToggle={toggle}
         numberOf={numberOf}
       />
-      <AidDefinitionNotes surface={SURFACE} alsoBold={ROUNDS_NOTE_ALSO_BOLD} />
+      <AidDefinitionNotes
+        surface={SURFACE}
+        alsoBold={ROUNDS_NOTE_ALSO_BOLD}
+        {...(needsOfferNotRebuilt(budget)
+          ? { appendToNote: { n: roundsNote(numberOf, 'needs_offer'), text: NOT_REBUILT_NOTE } }
+          : {})}
+      />
     </div>
   )
 }

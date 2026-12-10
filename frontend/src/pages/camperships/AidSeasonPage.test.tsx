@@ -357,7 +357,7 @@ describe('a done season on the tab bar (spec §11.3)', () => {
     renderAt('/aid/season/history')
     await userEvent.click(screen.getByRole('button', { name: 'Unlock…' }))
     expect(screen.getByText('Unlock 2027')).toBeInTheDocument()
-    await userEvent.type(screen.getByLabelText('Why correct a done season?'), 'Late fix')
+    await userEvent.type(screen.getByLabelText('Why correct a completed season?'), 'Late fix')
     await userEvent.click(screen.getByRole('button', { name: 'Unlock' }))
     expect(screen.getByRole('button', { name: 'Unlocked: Late fix' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Approve…' })).toBeInTheDocument()

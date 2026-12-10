@@ -6,7 +6,7 @@ import { countWords } from '../requests/views'
 import { aidHref, type AidView } from '../kit/asOf'
 import { AidFoldPanel, AidFoldToggle } from '../kit/FoldRow'
 import { AidOnNoRequestPanel } from '../intake/AidOnNoRequestPanel'
-import { CS_LINK_CELL, CS_PMETA } from '../kit/csType'
+import { CS_LINK_CELL } from '../kit/csType'
 import { TABLE_CARD } from '../kit/kitStyles'
 import { formatMoney } from '../kit/money'
 import { AidSectionHead } from '../kit/SectionHead'
@@ -15,7 +15,6 @@ import {
   belowTheLine,
   budgetTypeLines,
   needsOfferNotRebuilt,
-  NOT_REBUILT_WORDS,
   scopePool,
   stripRounds,
   type StripMeasure,
@@ -78,7 +77,6 @@ const STAGES: ReadonlyArray<{ measure: StripMeasure; label: string }> = [
 ]
 
 function StandsTable({ budget, view }: { budget: ApiAidBudget; view: AidView }) {
-  const notRebuilt = needsOfferNotRebuilt(budget)
   return (
     <div className={TABLE_CARD}>
       <table className={RG_TABLE}>
@@ -88,9 +86,6 @@ function StandsTable({ budget, view }: { budget: ApiAidBudget; view: AidView }) 
             {STAGES.map((stage) => (
               <th key={stage.measure} className={RG_TH_NUM}>
                 {stage.label}
-                {notRebuilt && stage.measure === 'needs_offer' && (
-                  <span className={`block font-normal ${CS_PMETA}`}>{NOT_REBUILT_WORDS}</span>
-                )}
               </th>
             ))}
           </tr>
