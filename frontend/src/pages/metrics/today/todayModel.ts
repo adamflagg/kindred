@@ -251,6 +251,8 @@ interface NoteInputs {
   readonly fill: FillBasis
   /** Recent sign-ups is showing (it folds away when empty). */
   readonly recent: boolean
+  /** Recent sign-ups' "+N joined waitlists" line is showing (the note explains it only then). */
+  readonly recentWaitlist: boolean
 }
 
 /** The page's numbered notes (decision 11), in page order, only the ones that show; never on hover. */
@@ -289,7 +291,11 @@ export function todayNotes(i: NoteInputs): TodayNote[] {
     ['fill', fill, true],
     [
       'recent',
-      'Recent sign-ups: enrollments whose Enrolled on day (the camp-time day the camper became enrolled) falls in the last 7 days, newest first. One line per camper per day: a camper who joined several sessions that day shows the first and "+N more". The six newest lines are listed; View all opens every one.',
+      `Recent sign-ups: enrollments whose Enrolled on day (the camp-time day the camper became enrolled) falls in the last 7 days, newest first. One line per camper per day: a camper who joined several sessions that day shows the first and "+N more". The six newest lines are listed; View all opens every one.${
+        i.recentWaitlist
+          ? ' Waitlist joins are counted on the last line, not listed: a join is the day the sync first saw them waitlisted, or their registration day when they were waitlisted before the first sync saw them.'
+          : ''
+      }`,
       i.recent,
     ],
     ['nextDay', PRIORITY_DAY_NOTE, i.throughNextDay],

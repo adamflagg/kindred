@@ -217,14 +217,20 @@ function Hero({
   ]
   // Decision 14: two rows, each only when non-zero, never added into Enrolled. Last year's can't be rebuilt.
   if (applied > 0)
-    statusRows.push({ label: 'Applied', now: applied, prior: null, kind: 'neutral', href: null })
+    statusRows.push({
+      label: 'Applied',
+      now: applied,
+      prior: null,
+      kind: 'neutral',
+      href: '/analytics/registration/overview',
+    })
   if (incomplete > 0)
     statusRows.push({
       label: 'Incomplete',
       now: incomplete,
       prior: null,
       kind: 'neutral',
-      href: null,
+      href: '/analytics/registration/overview',
     })
 
   const changes = basis === 'none' ? vs : `changes ${vs}`
@@ -352,7 +358,7 @@ export default function TodayPage() {
   const incompleteCount = incomplete.data?.total_enrolled ?? 0
   const recentData = recent.data
   const recentError = recent.error
-  const recentShown = (recentData?.lines.length ?? 0) > 0
+  const recentShown = (recentData?.lines.length ?? 0) > 0 || (recentData?.waitlist_joins ?? 0) > 0
   const notes = todayNotes({
     basis,
     dayOffset: prior?.day_offset,
@@ -363,6 +369,7 @@ export default function TodayPage() {
       (prior?.total_waitlisted == null || appliedCount > 0 || incompleteCount > 0),
     fill,
     recent: recentShown,
+    recentWaitlist: (recentData?.waitlist_joins ?? 0) > 0,
   })
   const n = {
     enrolled: noteNumber(notes, 'enrolled'),

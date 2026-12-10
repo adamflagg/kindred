@@ -1,6 +1,7 @@
 /**
  * Analytics › Today › Recent sign-ups (#3207 PR 8; decisions 37, 40): the last 7 days by Enrolled on, one
- * line per camper per day ("+N more" opens the rest on click), at most 6 lines, newest first. "View all"
+ * line per camper per day ("+N more" opens the rest on click), at most 6 lines, newest first. The footer's
+ * "+N joined waitlists" counts campers who joined a waitlist in the same window: the day the sync first saw them waitlisted, or their registration day when they were waitlisted before the first sync saw them (OQ-122). With no enrollment lines, a one-line empty state stands in for the list and the Enrolled on header. "View all"
  * opens the drill-down at Rows: Enrollments for the same window. The card folds away when it is empty.
  */
 import { useState } from 'react'
@@ -37,6 +38,8 @@ export function RecentSignupsCard({
       return next
     })
 
+  const hasLines = data.lines.length > 0
+
   return (
     <section
       data-testid="today-recent"
@@ -48,82 +51,95 @@ export function RecentSignupsCard({
           {note !== undefined && <DefRef n={note} />}
         </h2>
         <span className={CS_SMALL}>last 7 days</span>
-        <span className={`${CS_SMALL} ml-auto whitespace-nowrap`}>Enrolled on</span>
+        {hasLines && <span className={`${CS_SMALL} ml-auto whitespace-nowrap`}>Enrolled on</span>}
       </div>
-      <ul className="flex flex-col px-3.5 pt-0.5 pb-1">
-        {data.lines.map((line) => {
-          const key = `${String(line.person_id)}-${line.day}`
-          const isOpen = open.has(key)
-          const more = line.sessions.length - 1
-          const name = (
-            <Link
-              to={`/camper/${String(line.person_id)}`}
-              className="text-foreground font-semibold hover:underline"
-            >
-              {displayName(line)}
-            </Link>
-          )
-          return (
-            <li
-              key={key}
-              className="border-border grid items-baseline gap-x-2 border-b border-dashed py-1 text-[13.5px] leading-[17px] last:border-b-0"
-              style={{ gridTemplateColumns: '18px minmax(0,1fr) auto 44px' }}
-            >
-              <span className={`text-center font-bold ${DELTA_INK.good}`}>＋</span>
-              {isOpen ? (
-                <span className="min-w-0">
-                  {name} · {line.sessions.join(', ')}{' '}
-                  <button
-                    type="button"
-                    data-app-chrome
-                    className={`${CS_LINK_SM} cursor-pointer`}
-                    onClick={() => toggle(key)}
-                  >
-                    less
-                  </button>
-                </span>
-              ) : (
-                <span className="flex min-w-0 items-baseline gap-1">
-                  <span className="min-w-0 truncate">
-                    {name} · {line.sessions[0]}
-                  </span>
-                  {more > 0 && (
+      {!hasLines && (
+        <p className={`${CS_SMALL} px-3.5 pt-1 pb-1.5`}>No new enrollments in the last 7 days</p>
+      )}
+      {hasLines && (
+        <ul className="flex flex-col px-3.5 pt-0.5 pb-1">
+          {data.lines.map((line) => {
+            const key = `${String(line.person_id)}-${line.day}`
+            const isOpen = open.has(key)
+            const more = line.sessions.length - 1
+            const name = (
+              <Link
+                to={`/camper/${String(line.person_id)}`}
+                className="text-foreground font-semibold hover:underline"
+              >
+                {displayName(line)}
+              </Link>
+            )
+            return (
+              <li
+                key={key}
+                className="border-border grid items-baseline gap-x-2 border-b border-dashed py-1 text-[13.5px] leading-[17px] last:border-b-0"
+                style={{ gridTemplateColumns: '18px minmax(0,1fr) auto 44px' }}
+              >
+                <span className={`text-center font-bold ${DELTA_INK.good}`}>＋</span>
+                {isOpen ? (
+                  <span className="min-w-0">
+                    {name} · {line.sessions.join(', ')}{' '}
                     <button
                       type="button"
-                      className={`${CS_LINK_SM} flex-none cursor-pointer whitespace-nowrap`}
+                      data-app-chrome
+                      className={`${CS_LINK_SM} cursor-pointer`}
                       onClick={() => toggle(key)}
                     >
-                      +{more} more
+                      less
                     </button>
-                  )}
+                  </span>
+                ) : (
+                  <span className="flex min-w-0 items-baseline gap-1">
+                    <span className="min-w-0 truncate">
+                      {name} · {line.sessions[0]}
+                    </span>
+                    {more > 0 && (
+                      <button
+                        type="button"
+                        className={`${CS_LINK_SM} flex-none cursor-pointer whitespace-nowrap`}
+                        onClick={() => toggle(key)}
+                      >
+                        +{more} more
+                      </button>
+                    )}
+                  </span>
+                )}
+                <span>
+                  {line.is_new ? (
+                    <span className={PILL.sky}>new</span>
+                  ) : line.is_second ? (
+                    <span className={PILL.muted}>2nd</span>
+                  ) : null}
                 </span>
-              )}
-              <span>
-                {line.is_new ? (
-                  <span className={PILL.sky}>new</span>
-                ) : line.is_second ? (
-                  <span className={PILL.muted}>2nd</span>
-                ) : null}
-              </span>
-              <span className={`${CS_SMALL} text-right whitespace-nowrap tabular-nums`}>
-                {line.day === data.today ? 'today' : formatShortDate(line.day)}
-              </span>
-            </li>
-          )
-        })}
-      </ul>
+                <span className={`${CS_SMALL} text-right whitespace-nowrap tabular-nums`}>
+                  {line.day === data.today ? 'today' : formatShortDate(line.day)}
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
       <div
         data-app-chrome
         className="border-border flex items-baseline gap-2 border-t px-3.5 py-1.5"
       >
-        <button
-          type="button"
-          className={`${CS_LINK_SM} ml-auto cursor-pointer whitespace-nowrap`}
-          onClick={onViewAll}
-        >
-          View all {formatCount(data.enrollments)}{' '}
-          {data.enrollments === 1 ? 'enrollment' : 'enrollments'} ›
-        </button>
+        {data.waitlist_joins > 0 && (
+          <span className={`${CS_SMALL} tabular-nums`}>
+            +{formatCount(data.waitlist_joins)} joined{' '}
+            {data.waitlist_joins === 1 ? 'a waitlist' : 'waitlists'}
+          </span>
+        )}
+        {data.enrollments > 0 && (
+          <button
+            type="button"
+            className={`${CS_LINK_SM} ml-auto cursor-pointer whitespace-nowrap`}
+            onClick={onViewAll}
+          >
+            View all {formatCount(data.enrollments)}{' '}
+            {data.enrollments === 1 ? 'enrollment' : 'enrollments'} ›
+          </button>
+        )}
       </div>
     </section>
   )

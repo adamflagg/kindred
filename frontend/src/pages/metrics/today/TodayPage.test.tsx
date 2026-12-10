@@ -169,6 +169,7 @@ const RECENT: ApiRecentSignups = {
   since: '2027-02-03',
   today: '2027-02-09',
   enrollments: 9,
+  waitlist_joins: 3,
   lines: [
     {
       person_id: 1000002,
@@ -315,6 +316,16 @@ describe('Today › other statuses', () => {
     renderPage()
     expect(within(hero()).queryByTestId('status-Applied')).toBeNull()
     expect(within(hero()).queryByTestId('status-Incomplete')).toBeNull()
+  })
+
+  it('Applied and Incomplete link to Overview like Waitlisted and Cancelled (OQ-122)', () => {
+    withHero({ applied: 3, incomplete: 2 })
+    renderPage()
+    for (const label of ['Applied', 'Incomplete']) {
+      expect(
+        within(within(hero()).getByTestId(`status-${label}`)).getByRole('link')
+      ).toHaveAttribute('href', '/analytics/registration/overview')
+    }
   })
 
   it('shows Applied as its own row, never added into Enrolled', () => {
@@ -525,9 +536,66 @@ describe('Today › Recent sign-ups', () => {
     )
   })
 
+  it('says how many campers joined waitlists, left of "View all" (OQ-122)', () => {
+    renderPage()
+    const line = within(recent()).getByText('+3 joined waitlists')
+    const viewAll = within(recent()).getByRole('button', { name: /View all 9 enrollments/ })
+    expect(line.parentElement).toBe(viewAll.parentElement)
+    expect(line.compareDocumentPosition(viewAll) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('says "+1 joined a waitlist" for one camper', () => {
+    vi.mocked(useTodayRecent).mockReturnValue(
+      q({ ...RECENT, waitlist_joins: 1 }) as unknown as ReturnType<typeof useTodayRecent>
+    )
+    renderPage()
+    expect(within(recent()).getByText('+1 joined a waitlist')).toBeInTheDocument()
+  })
+
+  it('stays when only waitlist joins happened: the line shows, View all does not', () => {
+    vi.mocked(useTodayRecent).mockReturnValue(
+      q({ ...RECENT, lines: [], enrollments: 0, waitlist_joins: 2 }) as unknown as ReturnType<
+        typeof useTodayRecent
+      >
+    )
+    renderPage()
+    expect(within(recent()).getByText('+2 joined waitlists')).toBeInTheDocument()
+    expect(within(recent()).queryByRole('button', { name: /View all/ })).toBeNull()
+    expect(screen.getByText(/Waitlist joins are counted on the last line/)).toBeInTheDocument()
+  })
+
+  it('says so when waitlist joins are the only news: no empty list, no Enrolled on header', () => {
+    vi.mocked(useTodayRecent).mockReturnValue(
+      q({ ...RECENT, lines: [], enrollments: 0, waitlist_joins: 2 }) as unknown as ReturnType<
+        typeof useTodayRecent
+      >
+    )
+    renderPage()
+    expect(within(recent()).getByText('No new enrollments in the last 7 days')).toBeInTheDocument()
+    expect(within(recent()).queryByText('Enrolled on')).toBeNull()
+    expect(within(recent()).queryByRole('list')).toBeNull()
+  })
+
+  it('keeps the list and the Enrolled on header when there are enrollments', () => {
+    renderPage()
+    expect(within(recent()).queryByText(/No new enrollments/)).toBeNull()
+    expect(within(recent()).getByText('Enrolled on')).toBeInTheDocument()
+  })
+
+  it('hides the waitlist line when nobody joined one', () => {
+    vi.mocked(useTodayRecent).mockReturnValue(
+      q({ ...RECENT, waitlist_joins: 0 }) as unknown as ReturnType<typeof useTodayRecent>
+    )
+    renderPage()
+    expect(within(recent()).queryByText(/joined waitlist/)).toBeNull()
+    expect(screen.queryByText(/Waitlist joins are counted on the last line/)).toBeNull()
+  })
+
   it('folds away when nobody enrolled in the last 7 days', () => {
     vi.mocked(useTodayRecent).mockReturnValue(
-      q({ ...RECENT, lines: [], enrollments: 0 }) as unknown as ReturnType<typeof useTodayRecent>
+      q({ ...RECENT, lines: [], enrollments: 0, waitlist_joins: 0 }) as unknown as ReturnType<
+        typeof useTodayRecent
+      >
     )
     renderPage()
     expect(screen.queryByTestId('today-recent')).toBeNull()

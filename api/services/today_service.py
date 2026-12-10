@@ -17,7 +17,9 @@ registration day all year (decision 7; PM-8 A: Today never switches to finals, `
   prior curve covers the same sessions the fill total compares (``build_pace_prior``).
 
 Recent sign-ups (decisions 37, 40): enrollments whose Enrolled on day (``enrollment_date`` as a camp-time
-day) falls in the last 7 days, one line per camper per day, newest first, at most 6 lines.
+day) falls in the last 7 days, one line per camper per day, newest first, at most 6 lines. A last footer line
+counts the campers who joined a waitlist in the same window (OQ-122): the day they joined
+the waitlist, from status history (``detected_at``), read the same camp-time way. Waitlist joins are counted, not listed.
 """
 
 from __future__ import annotations
@@ -40,9 +42,15 @@ from api.schemas.today import (
 )
 from api.services.camp_calendar import CAMP_TZ, SEASON_WEEKS, get_camp_today
 from api.services.extractors import is_new_camper
-from api.services.reconstruction import attendees_at_cutoff, reconstruct_daily_multi, registered_day
+from api.services.reconstruction import (
+    attendees_at_cutoff,
+    parse_date_only,
+    reconstruct_daily_multi,
+    registered_day,
+)
 from api.services.same_point import registration_anchor, same_day_point
 from api.services.session_availability_service import SessionAvailabilityService
+from api.utils.retired import is_retired
 from api.utils.session_metrics import (
     DISPLAY_SESSION_TYPES,
     SUMMER_TEEN_TYPES,
@@ -62,6 +70,20 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 RECENT_DAYS = 7
+# Every status an attendee can hold after a waitlist (the enrolled ones are read separately): all the
+# attendees.status values but "enrolled", so a camper who has since left early is still read.
+NOT_ENROLLED_STATUSES = [
+    "waitlisted",
+    "cancelled",
+    "withdrawn",
+    "dismissed",
+    "applied",
+    "none",
+    "left_early",
+    "inquiry",
+    "incomplete",
+    "unknown",
+]
 RECENT_LINES = 6
 
 # A prior count's gender key: the two cabin genders, or "" for anyone else.
@@ -549,6 +571,83 @@ def build_recent_lines(
     return [line for _at, _name, line in lines[:RECENT_LINES]], enrollments
 
 
+def count_waitlist_joins(
+    history: Iterable[Any],
+    today: date,
+    *,
+    attendees: Iterable[Any] = (),
+    in_scope: set[int] | None = None,
+) -> int:
+    """Distinct campers who joined a waitlist in the last 7 camp days (the enrollment lines' window).
+
+    A join is the day the sync first saw them waitlisted, or their registration day when they were waitlisted
+    before the first sync saw them. Two kinds of evidence, either of which counts a camper once:
+
+    (a) a ``attendee_status_history`` row whose ``new_status`` is waitlisted, dated by ``detected_at`` as a
+        camp-time day, so a camper promoted, cancelled or withdrawn since still counts;
+    (b) a camper first seen as waitlisted for that session: no history row into waitlisted for the
+        (person, session), and either the attendee is waitlisted now (dated by ``enrollment_date``, the
+        status date) or the earliest history row for the session has ``old_status`` waitlisted (promoted,
+        cancelled or withdrawn since; dated by ``effective_date``, the registration day). The sync writes a
+        history row only for an attendee it already knows, so a camper registered and waitlisted between two
+        syncs has no row into waitlisted.
+
+    ``history`` is every status-history row of the year; ``attendees`` are the year's live attendee records of
+    any status (a retired record never counts as first seen; history rows are not tied to retirement). History starts Feb 2026 and, like the waitlist service, this does
+    not fall back to current waitlisted rows beyond (b): before the history began nothing is counted.
+    """
+    since = today - timedelta(days=RECENT_DAYS - 1)
+
+    def in_window(at: datetime | None, sid: int | None) -> bool:
+        return (
+            at is not None
+            and sid is not None
+            and since <= _camp_day(at) <= today
+            and (in_scope is None or sid in in_scope)
+        )
+
+    joined: set[int] = set()
+    into_waitlist: set[tuple[int, int]] = set()
+    earliest: dict[tuple[int, int], tuple[datetime, str]] = {}
+    for row in history:
+        session = get_session_from_expand(row)
+        sid = _as_int(getattr(session, "cm_id", None)) if session is not None else None
+        pid = _as_int(getattr(row, "person_id", None))
+        at = _parse_instant(str(getattr(row, "detected_at", "") or ""))
+        if sid is None or pid is None:
+            continue
+        old = str(getattr(row, "old_status", "") or "")
+        if at is not None and ((pid, sid) not in earliest or at < earliest[(pid, sid)][0]):
+            earliest[(pid, sid)] = (at, old)
+        if getattr(row, "new_status", "") != "waitlisted":
+            continue
+        into_waitlist.add((pid, sid))
+        if in_window(at, sid):
+            joined.add(pid)
+
+    for att in attendees:
+        if is_retired(att):
+            continue
+        session = get_session_from_expand(att)
+        sid = _as_int(getattr(session, "cm_id", None)) if session is not None else None
+        pid = _as_int(getattr(att, "person_id", None))
+        if sid is None or pid is None or (pid, sid) in into_waitlist:
+            continue
+        if getattr(att, "status", "") == "waitlisted":
+            if in_window(_parse_instant(str(getattr(att, "enrollment_date", "") or "")), sid):
+                joined.add(pid)
+        elif (pid, sid) in earliest and earliest[(pid, sid)][1] == "waitlisted":
+            # effective_date is a calendar date (stored as midnight UTC), not an instant: no camp-time shift.
+            raw = parse_date_only(str(getattr(att, "effective_date", "") or ""))
+            try:
+                day = date.fromisoformat(raw)
+            except ValueError:
+                continue
+            if since <= day <= today and (in_scope is None or sid in in_scope):
+                joined.add(pid)
+    return len(joined)
+
+
 # ---------------------------------------------------------------------------
 # The service
 # ---------------------------------------------------------------------------
@@ -650,9 +749,11 @@ class TodayService:
         today: date | None = None,
     ) -> RecentSignupsResponse:
         camp_today = today if today is not None else get_camp_today()
-        sessions, attendees = await asyncio.gather(
+        sessions, attendees, other_attendees, status_history = await asyncio.gather(
             self.repo.fetch_sessions(year, None),
             self.repo.fetch_attendees_with_persons(year, status_filter="enrolled"),
+            self.repo.fetch_attendees_with_persons(year, status_filter=NOT_ENROLLED_STATUSES),
+            self.repo.fetch_status_history(year),
         )
         reference_name = getattr(sessions.get(session_cm_id), "name", None) if session_cm_id is not None else None
         scope = resolve_scope_ids(sessions, session_types, session_cm_id, duration, reference_name)
@@ -667,4 +768,7 @@ class TodayService:
             today=camp_today.isoformat(),
             lines=lines,
             enrollments=enrollments,
+            waitlist_joins=count_waitlist_joins(
+                status_history, camp_today, attendees=[*attendees, *other_attendees], in_scope=scope
+            ),
         )

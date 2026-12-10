@@ -197,6 +197,7 @@ describe('todayNotes', () => {
       dash: true,
       fill: 'plan',
       recent: true,
+      recentWaitlist: true,
     })
     expect(notes.map((n) => [n.key, n.n])).toEqual([
       ['enrolled', 1],
@@ -217,8 +218,28 @@ describe('todayNotes', () => {
       dash: false,
       fill: 'goal',
       recent: false,
+      recentWaitlist: false,
     })
     expect(notes.map((n) => n.key)).toEqual(['enrolled', 'same', 'sessions', 'fill'])
+  })
+
+  it('says what a waitlist join is only when the waitlist-joins line shows', () => {
+    const base = {
+      basis: 'same_point' as const,
+      dayOffset: 90,
+      priorYear: 2026,
+      throughNextDay: false,
+      dash: false,
+      fill: 'plan' as const,
+      recent: true,
+    }
+    const shown = todayNotes({ ...base, recentWaitlist: true }).find((n) => n.key === 'recent')
+    const hidden = todayNotes({ ...base, recentWaitlist: false }).find((n) => n.key === 'recent')
+    expect(shown?.text).toContain(
+      'the day the sync first saw them waitlisted, or their registration day when they were waitlisted before the first sync saw them'
+    )
+    expect(hidden?.text).not.toMatch(/waitlist/i)
+    expect(hidden?.text).toContain('View all opens every one.')
   })
 
   it('adds the opening-day note when last year is read through the next day', () => {
@@ -230,6 +251,7 @@ describe('todayNotes', () => {
       dash: true,
       fill: 'plan',
       recent: true,
+      recentWaitlist: true,
     })
     expect(notes.at(-1)?.key).toBe('nextDay')
   })
@@ -243,6 +265,7 @@ describe('todayNotes', () => {
       dash: false,
       fill: 'plan',
       recent: false,
+      recentWaitlist: false,
     }).find((n) => n.key === 'same')
     expect(same?.text).toMatch(/all year/)
     expect(same?.text).not.toMatch(/final/)
@@ -257,6 +280,7 @@ describe('todayNotes', () => {
       dash: false,
       fill: 'plan',
       recent: false,
+      recentWaitlist: false,
     }).find((n) => n.key === 'same')
     expect(same?.text).toMatch(/^No comparison: /)
     expect(same?.text).toMatch(/registration dates/)
@@ -272,6 +296,7 @@ describe('todayNotes', () => {
       dash: false,
       fill: 'plan',
       recent: false,
+      recentWaitlist: false,
     }).find((n) => n.key === 'same')
     expect(same?.text).toMatch(/today is day 91/)
     expect(same?.text).toMatch(/not offered this year is not counted/)
@@ -397,9 +422,28 @@ describe('todayNotes (PR 8b)', () => {
       dash: false,
       fill: 'plan',
       recent: false,
+      recentWaitlist: false,
     }).find((n) => n.key === 'same')
     expect(same?.text).toMatch(
       /A 2026 embedded session with no 2027 match is added to the 2026 figure of the session whose dates contain it/
+    )
+  })
+})
+
+describe('Today notes: Recent sign-ups', () => {
+  it('says waitlist joins are counted on the last line, not listed (OQ-122)', () => {
+    const notes = todayNotes({
+      basis: 'same_point',
+      dayOffset: 90,
+      priorYear: 2026,
+      throughNextDay: false,
+      dash: false,
+      fill: 'plan',
+      recent: true,
+      recentWaitlist: true,
+    })
+    expect(notes.find((n) => n.key === 'recent')?.text).toContain(
+      'Waitlist joins are counted on the last line, not listed: a join is the day the sync first saw them waitlisted, or their registration day when they were waitlisted before the first sync saw them.'
     )
   })
 })
