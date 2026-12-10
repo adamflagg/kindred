@@ -159,3 +159,21 @@ describe('useCohortRequestRelations', () => {
     expect(result.current.relations.size).toBe(0)
   })
 })
+
+describe('useCohortRequestRelations read shape', () => {
+  it('asks PocketBase only for the columns it uses', async () => {
+    mockGetFullList.mockResolvedValue([])
+    renderHook(() => useCohortRequestRelations(1000001, 201, 2025), {
+      wrapper: createWrapper(),
+    })
+    await waitFor(() => expect(mockGetFullList).toHaveBeenCalled())
+    const opts = mockGetFullList.mock.calls[0]?.[0] as { fields?: string }
+    expect(opts.fields?.split(',').sort()).toEqual([
+      'id',
+      'request_type',
+      'requestee_id',
+      'requester_id',
+      'status',
+    ])
+  })
+})

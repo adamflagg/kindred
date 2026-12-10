@@ -4,8 +4,11 @@ import { pb } from '../lib/pocketbase'
 import { useAuth } from '../contexts/AuthContext'
 import { useYear } from '../hooks/useCurrentYear'
 import { useSessionSatisfaction } from '../hooks/useSessionSatisfaction'
-import type { BunkRequest } from '../types/app-types'
-import { BunkRequestContext } from '../contexts/BunkRequestContext'
+import {
+  BOARD_BUNK_REQUEST_FIELDS,
+  BunkRequestContext,
+  type BoardBunkRequest,
+} from '../contexts/BunkRequestContext'
 import { type CamperSatisfaction, emptyCamperSatisfaction } from '../types/satisfaction'
 import { queryKeys } from '../utils/queryKeys'
 
@@ -18,19 +21,20 @@ export function BunkRequestProvider({ sessionCmId, children }: BunkRequestProvid
   const currentYear = useYear()
   const { user, isLoading: isAuthLoading } = useAuth()
 
-  // Fetch ALL bunk requests for the session (for the modal/per-request rows that
-  // still need raw rows: bunk-request grid, expanded row details, etc.).
+  // Fetch every live bunk request of the session, but only the columns the board
+  // reads (BOARD_BUNK_REQUEST_FIELDS): hasRequests needs nothing else.
   const {
     data: allRequests = [],
     isLoading: requestsLoading,
     error: requestsError,
-  } = useQuery<BunkRequest[]>({
+  } = useQuery<BoardBunkRequest[]>({
     queryKey: queryKeys.allBunkRequests(sessionCmId, currentYear),
     queryFn: async () => {
       try {
         const filter = `session_id = ${sessionCmId} && year = ${currentYear} && (merged_into = "" || merged_into = null)`
-        return await pb.collection<BunkRequest>('bunk_requests').getFullList({
+        return await pb.collection<BoardBunkRequest>('bunk_requests').getFullList({
           filter,
+          fields: BOARD_BUNK_REQUEST_FIELDS.join(','),
           sort: '-is_first_requested,requester_id',
           requestKey: `bunk-requests-${sessionCmId}-${currentYear}`,
         })
@@ -54,7 +58,7 @@ export function BunkRequestProvider({ sessionCmId, children }: BunkRequestProvid
 
   // Pre-compute request lookups for hasRequests / getRequestsForCamper
   const requestsByPerson = useMemo(() => {
-    const map = new Map<number, BunkRequest[]>()
+    const map = new Map<number, BoardBunkRequest[]>()
     allRequests.forEach((request) => {
       const list = map.get(request.requester_id)
       if (list) list.push(request)

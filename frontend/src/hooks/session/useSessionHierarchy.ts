@@ -7,6 +7,7 @@ import { useState, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useLocation } from 'react-router'
 import { pb } from '../../lib/pocketbase'
+import { boardYearSessionsQuery } from './boardYearSessions'
 import { useAuth } from '../../contexts/AuthContext'
 import { useYear } from '../useCurrentYear'
 import {
@@ -154,17 +155,10 @@ export function useSessionHierarchy(
   const [selectedSession, setSelectedSession] = useState<string>('')
   const [prevResolvedSessionId, setPrevResolvedSessionId] = useState<number | null>(null)
 
-  // Fetch all sessions to resolve friendly URLs
+  // The year's sessions: resolves friendly URLs and feeds the hierarchy lookup below. One read,
+  // shared with the bunks and campers queries (see boardYearSessions.ts).
   const { data: allSessionsForLookup = [], isLoading: sessionsLoading } = useQuery({
-    queryKey: ['all-sessions-lookup', currentYear],
-    queryFn: async () => {
-      const filter = `year = ${currentYear}`
-      const sessions = await pb.collection<Session>('camp_sessions').getFullList({
-        filter,
-        sort: 'cm_id',
-      })
-      return sessions
-    },
+    ...boardYearSessionsQuery(currentYear),
     enabled: !isLoading,
   })
 
@@ -184,18 +178,8 @@ export function useSessionHierarchy(
     enabled: !!resolvedSession,
   })
 
-  // Fetch all sessions for hierarchy lookup
-  const { data: allSessions = [] } = useQuery({
-    queryKey: ['all-sessions', currentYear],
-    queryFn: async () => {
-      const filter = `year = ${currentYear}`
-      const sessions = await pb.collection<Session>('camp_sessions').getFullList({
-        filter,
-        sort: 'cm_id',
-      })
-      return sessions
-    },
-  })
+  // Same list as allSessionsForLookup: the hierarchy lookup needs no separate read.
+  const allSessions = allSessionsForLookup
 
   // Fetch bunk_plan counts for child sessions to filter out empty ones
   const { data: sessionBunkPlanCounts = {}, isSuccess: bunkPlanCountsLoaded } = useQuery({

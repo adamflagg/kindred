@@ -1,7 +1,9 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, expectTypeOf, vi, beforeEach } from 'vitest'
 import { render, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BunkRequestProvider } from './BunkRequestProvider'
+import { useBunkRequestContext } from '../hooks/useBunkRequests'
+import type { BoardBunkRequest, BunkRequestContextValue } from '../contexts/BunkRequestContext'
 
 // --- hoisted mutable state ---
 const mockAuth = vi.hoisted(() => ({
@@ -86,5 +88,51 @@ describe('BunkRequestProvider query gating', () => {
       expect(satisfactionCalled).toBe(true)
       expect(getFullListSpy).toHaveBeenCalled()
     })
+  })
+})
+
+describe('BunkRequestProvider read shape', () => {
+  it('asks PocketBase only for the columns its readers use', async () => {
+    mockAuth.user = { id: '1' }
+    mockAuth.isLoading = false
+
+    renderProvider(5)
+
+    await waitFor(() => expect(getFullListSpy).toHaveBeenCalled())
+    const opts = getFullListSpy.mock.calls[0]?.[0] as { fields?: string }
+    // hasRequests (BunkCard, UnassignedCampers, FloatingUnassignedBadge) keys on
+    // requester_id; nothing on the board reads any other request column.
+    expect(opts.fields?.split(',').sort()).toEqual(['requester_id'])
+  })
+
+  it('answers hasRequests from the fielded rows', async () => {
+    mockAuth.user = { id: '1' }
+    mockAuth.isLoading = false
+    getFullListSpy.mockResolvedValueOnce([{ requester_id: 1000001 }])
+
+    let hasRequests: ((id: number) => boolean) | undefined
+    function Probe() {
+      hasRequests = useBunkRequestContext().hasRequests
+      return null
+    }
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={qc}>
+        <BunkRequestProvider sessionCmId={5}>
+          <Probe />
+        </BunkRequestProvider>
+      </QueryClientProvider>
+    )
+
+    await waitFor(() => expect(hasRequests?.(1000001)).toBe(true))
+    expect(hasRequests?.(1000002)).toBe(false)
+  })
+
+  it('types its rows as the fielded shape, so tsc rejects a reader of a dropped column', () => {
+    expectTypeOf<BunkRequestContextValue['allRequests']>().toEqualTypeOf<BoardBunkRequest[]>()
+    expectTypeOf<ReturnType<BunkRequestContextValue['getRequestsForCamper']>>().toEqualTypeOf<
+      BoardBunkRequest[]
+    >()
+    expectTypeOf<keyof BoardBunkRequest>().toEqualTypeOf<'requester_id'>()
   })
 })

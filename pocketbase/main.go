@@ -24,6 +24,7 @@ import (
 	"github.com/camp/kindred/pocketbase/aidguard"
 	"github.com/camp/kindred/pocketbase/audit"
 	bunkrequests "github.com/camp/kindred/pocketbase/bunk_requests"
+	"github.com/camp/kindred/pocketbase/enrolledcounts"
 	"github.com/camp/kindred/pocketbase/feedback"
 	"github.com/camp/kindred/pocketbase/fileperm"
 	"github.com/camp/kindred/pocketbase/lodging"
@@ -301,6 +302,13 @@ func main() {
 	// only the images whose files changed, so each component reports its own.
 	app.OnServe().BindFunc(func(e *core.ServeEvent) error {
 		version.RegisterRoutes(e)
+		return e.Next()
+	})
+
+	// The bunking session switcher's per-session enrollment counts as one GROUP BY
+	// (pocketbase/enrolledcounts), under the attendees list rule.
+	app.OnServe().BindFunc(func(e *core.ServeEvent) error {
+		enrolledcounts.RegisterRoutes(e)
 		return e.Next()
 	})
 

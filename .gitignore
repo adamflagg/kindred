@@ -107,6 +107,7 @@ pocketbase/pb_migrations/*_updated_users.js
 !pocketbase/aidform/
 !pocketbase/feedback/
 !pocketbase/version/
+!pocketbase/enrolledcounts/
 !pocketbase/config/
 !pocketbase/bunk_requests/
 !pocketbase/jotform/

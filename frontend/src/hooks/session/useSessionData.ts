@@ -3,11 +3,12 @@
  * Extracted from SessionView.tsx for better separation of concerns
  */
 
-import { useQuery } from '@tanstack/react-query'
-import type { Session, Camper, BunkRequest, Bunk } from '../../types/app-types'
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import type { Camper, BunkRequest, Bunk } from '../../types/app-types'
 import { pb } from '../../lib/pocketbase'
 import { fetchCampersForSession } from '../../utils/pocketbaseDataFetchers'
 import { queryKeys } from '../../utils/queryKeys'
+import { findBoardSession } from './boardYearSessions'
 
 // Exported so tests can assert this key shares a prefix with ['bunk-requests']
 // mutations, ensuring React Query prefix-match invalidation covers the count.
@@ -101,18 +102,19 @@ export function buildBunkRequestsFilter(
 // Helper: Fetch bunks for a session
 // ============================================================================
 
-async function fetchBunksForSession(sessionCmId: number, currentYear: number): Promise<Bunk[]> {
-  // Get session by CampMinder ID
-  const sessionResp = await pb.collection<Session>('camp_sessions').getList(1, 1, {
-    filter: `cm_id = ${sessionCmId} && year = ${currentYear}`,
-  })
+async function fetchBunksForSession(
+  queryClient: QueryClient,
+  sessionCmId: number,
+  currentYear: number
+): Promise<Bunk[]> {
+  // Get session by CampMinder ID, from the board's shared year list
+  const session = await findBoardSession(queryClient, currentYear, sessionCmId)
 
-  if (sessionResp.items.length === 0) {
+  if (!session) {
     throw new Error(`Session with CampMinder ID ${sessionCmId} not found`)
   }
 
-  const session = sessionResp.items[0]
-  if (!session?.cm_id) {
+  if (!session.cm_id) {
     return []
   }
 
@@ -149,6 +151,7 @@ export function useSessionBunks({
   agSessions,
   currentYear,
 }: UseSessionBunksOptions) {
+  const queryClient = useQueryClient()
   return useQuery({
     queryKey: ['bunks', selectedSession, sessionCmId, agSessions.map((s) => s.id).sort()],
     queryFn: async (): Promise<Bunk[]> => {
@@ -162,18 +165,18 @@ export function useSessionBunks({
 
       // For sub-sessions and AG sessions (not the main session), just return their bunks
       if (selectedSession !== sessionCmId?.toString()) {
-        return fetchBunksForSession(actualSessionCmId, currentYear)
+        return fetchBunksForSession(queryClient, actualSessionCmId, currentYear)
       }
 
       // For main sessions, we need to handle AG bunks specially
-      const allBunks = await fetchBunksForSession(actualSessionCmId, currentYear)
+      const allBunks = await fetchBunksForSession(queryClient, actualSessionCmId, currentYear)
       const mainSessionBunks = filterAgBunks(allBunks, false)
       const mainSessionAgBunks = filterAgBunks(allBunks, true)
 
       // Fetch AG bunks from AG sessions if they exist
       if (agSessions.length > 0) {
         const agBunkPromises = agSessions.map((agSession) =>
-          fetchBunksForSession(agSession.cm_id, currentYear).catch(() => [])
+          fetchBunksForSession(queryClient, agSession.cm_id, currentYear).catch(() => [])
         )
         const agBunksArrays = await Promise.all(agBunkPromises)
         const agBunks = agBunksArrays.flat()
@@ -206,6 +209,7 @@ export function useSessionCampers({
   currentYear,
   scenarioId,
 }: UseSessionCampersOptions) {
+  const queryClient = useQueryClient()
   return useQuery({
     queryKey: ['campers', selectedSession, agSessions.map((s) => s.id).sort(), scenarioId],
     queryFn: async (): Promise<Camper[]> => {
@@ -213,25 +217,21 @@ export function useSessionCampers({
 
       const getCampersForSession = async (sessionCmId: string | number): Promise<Camper[]> => {
         try {
-          const sessionResp = await pb.collection<Session>('camp_sessions').getList(1, 1, {
-            filter: `cm_id = ${sessionCmId} && year = ${currentYear}`,
-          })
+          const targetSession = await findBoardSession(
+            queryClient,
+            currentYear,
+            Number(sessionCmId)
+          )
 
-          if (sessionResp.items.length === 0) {
+          if (!targetSession) {
             throw new Error(`Session with CampMinder ID ${sessionCmId} not found`)
           }
 
-          const targetSession = sessionResp.items[0]
-          if (!targetSession?.cm_id) {
+          if (!targetSession.cm_id) {
             return []
           }
 
-          return fetchCampersForSession(
-            targetSession.id,
-            Number(sessionCmId),
-            currentYear,
-            scenarioId
-          )
+          return fetchCampersForSession(targetSession.id, currentYear, scenarioId)
         } catch (error) {
           console.error('Error fetching campers:', error)
           return []

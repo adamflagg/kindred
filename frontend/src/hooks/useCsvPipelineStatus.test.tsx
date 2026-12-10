@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { useCsvPipelineStatus, pollIntervalForPhase } from './useCsvPipelineStatus'
 import { CSV_UPLOAD_STORAGE_KEY } from '../services/csvPipelineStatus'
+import { queryKeys } from '../utils/queryKeys'
 
 vi.mock('./useApiWithAuth', () => ({
   useApiWithAuth: () => ({
@@ -200,5 +201,91 @@ describe('useCsvPipelineStatus', () => {
       localStorage.setItem(CSV_UPLOAD_STORAGE_KEY, new Date().toISOString())
       expect(pollIntervalForPhase('error')).toBe(false)
     })
+  })
+})
+
+// fix 5 (#3198): the page's two /api/custom/sync/status pollers share one cache entry,
+// the unqualified queryKeys.syncStatus() that useSyncStatusAPI reads.
+describe('useCsvPipelineStatus shares the sync-status read', () => {
+  function makeClientWrapper() {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    function Wrapper({ children }: { children: ReactNode }) {
+      return <QueryClientProvider client={qc}>{children}</QueryClientProvider>
+    }
+    return { qc, Wrapper }
+  }
+
+  it('derives the phase from a fresh shared sync-status payload without fetching its own', async () => {
+    const startedAt = new Date().toISOString()
+    localStorage.setItem(CSV_UPLOAD_STORAGE_KEY, startedAt)
+    const mockFetch = vi.fn(async (url: string) => {
+      if (url.includes('sync/status')) throw new Error('second sync/status request')
+      return { ok: true, json: async () => ({ items: [] }) } as Response
+    })
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    ;(globalThis as any).__mockFetch = mockFetch
+    const { qc, Wrapper } = makeClientWrapper()
+    qc.setQueryData(queryKeys.syncStatus(), {
+      bunk_requests: { status: 'running', start_time: startedAt },
+    })
+
+    const { result } = renderHook(() => useCsvPipelineStatus(), { wrapper: Wrapper })
+
+    await waitFor(() => expect(result.current.data?.phase).toBe('importing'))
+    expect(mockFetch.mock.calls.some(([url]) => String(url).includes('sync/status'))).toBe(false)
+  })
+
+  it('puts the payload it fetches into the shared entry', async () => {
+    const payload = { _daily_sync_running: false }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    ;(globalThis as any).__mockFetch = vi.fn(async (url: string) => {
+      if (url.includes('sync/status')) return { ok: true, json: async () => payload } as Response
+      return { ok: true, json: async () => ({ items: [] }) } as Response
+    })
+    const { qc, Wrapper } = makeClientWrapper()
+
+    const { result } = renderHook(() => useCsvPipelineStatus(), { wrapper: Wrapper })
+
+    await waitFor(() => expect(result.current.data?.phase).toBe('idle'))
+    expect(qc.getQueryData(queryKeys.syncStatus())).toEqual(payload)
+  })
+
+  it('refetches a stale shared payload rather than reading it forever', async () => {
+    const startedAt = new Date().toISOString()
+    localStorage.setItem(CSV_UPLOAD_STORAGE_KEY, startedAt)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    ;(globalThis as any).__mockFetch = vi.fn(async (url: string) => {
+      if (url.includes('sync/status')) {
+        return {
+          ok: true,
+          json: async () => ({ bunk_requests: { status: 'running', start_time: startedAt } }),
+        } as Response
+      }
+      return { ok: true, json: async () => ({ items: [] }) } as Response
+    })
+    const { qc, Wrapper } = makeClientWrapper()
+    // An idle payload from well before the upload: the poll must not be satisfied by it.
+    qc.setQueryData(
+      queryKeys.syncStatus(),
+      { _daily_sync_running: false },
+      {
+        updatedAt: Date.now() - 60_000,
+      }
+    )
+
+    const { result } = renderHook(() => useCsvPipelineStatus(), { wrapper: Wrapper })
+
+    await waitFor(() => expect(result.current.data?.phase).toBe('importing'))
+  })
+
+  it('still surfaces an unauthorized sync-status read as an error', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    ;(globalThis as any).__mockFetch = vi.fn(async (url: string) => {
+      if (url.includes('sync/status')) return { ok: false, status: 401 } as Response
+      return { ok: true, json: async () => ({ items: [] }) } as Response
+    })
+    const { Wrapper } = makeClientWrapper()
+    const { result } = renderHook(() => useCsvPipelineStatus(), { wrapper: Wrapper })
+    await waitFor(() => expect(result.current.isError).toBe(true))
   })
 })

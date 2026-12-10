@@ -27,6 +27,13 @@ export const queryKeys = {
   // Sessions (Tier 1 - sync data)
   sessions: (year: number) => ['sessions', year] as const,
   allSessions: (year: number) => ['all-sessions', year] as const,
+  /**
+   * The bunking board's one read of the year's camp_sessions: the hierarchy hook, the bunks query
+   * and the campers query all find their session in it. Under the `all-sessions` prefix so the
+   * solver's `invalidateQueries({ queryKey: ['all-sessions'] })` still refreshes it; kept apart
+   * from `allSessions(year)`, which AllCampersView fills with a differently filtered list.
+   */
+  boardYearSessions: (year: number) => ['all-sessions', year, 'board'] as const,
   /** The season's session names (Camperships' Season tabs; Decision 28). Not under the aid prefix: aid writes don't move it. */
   campSessionNames: (year: number) => ['camp-sessions', 'names', year] as const,
   /** The Rules card's session catalog (type, parent, date, order): `camp-sessions`, so a completed sync refreshes it. */

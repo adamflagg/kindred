@@ -146,7 +146,6 @@ export async function fetchBunksWithPlansForYear(year: number): Promise<{
  */
 export async function fetchCampersForSession(
   sessionId: string,
-  sessionCmId: number,
   year: number,
   scenarioId?: string
 ): Promise<Camper[]> {
@@ -177,13 +176,8 @@ export async function fetchCampersForSession(
     .map((a) => a.expand.bunk)
     .filter((b): b is BunksResponse => b !== undefined)
 
-  // Get session from cache or fetch
-  const sessions = await pb.collection<CampSessionsResponse>('camp_sessions').getList(1, 1, {
-    filter: `cm_id = ${sessionCmId}`,
-  })
-  const session = sessions.items[0]
-
-  if (!session) return []
+  // No session lookup here: the caller already resolved `sessionId` from the board's shared
+  // year-sessions read (#3198), so reading it again only added a request per session.
 
   // Create lookup maps - cast assignments since draft assignments are compatible for lookup purposes
   const maps = createLookupMaps({
