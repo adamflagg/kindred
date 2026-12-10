@@ -329,6 +329,7 @@ async def test_after_undo_posted_and_remove_the_campminder_money_is_back_on_d170
 ) -> None:
     import api.services.financial_aid_decisions_service as decisions_module
     from api.schemas.financial_aid_decisions import BudgetResponse, PoolBudgetOut, UnpostIn
+    from api.services.financial_aid_decisions_service import DecisionRefusedError
     from api.services.financial_aid_form_intake import FormIntakeService
     from tests.unit.api.services.decisions_fakes import EMMA as EMMA_REQUEST
     from tests.unit.api.services.decisions_fakes import FakeDecisionsStore, seed_request
@@ -381,12 +382,22 @@ async def test_after_undo_posted_and_remove_the_campminder_money_is_back_on_d170
     assert (d170(camp_pool(added)), d170(added.total)) == (0.0, 0.0)
     assert await form_intake() == (0.0, [], [])
 
-    # 2. Undo Posted, then 3. Remove…: the request is withdrawn and its addition retired.
-    await _service(season).undo_posted(YEAR, UnpostIn(request_id=out.request.id, round=1, reason="Wrong family"), ACTOR)
+    # 2. Undo Posted is refused while CampMinder still holds the money (G21-B2); staff reverse it in CampMinder, and
+    # then Undo works. 3. Remove…: the request is withdrawn and its addition retired.
+    wrong_family = UnpostIn(request_id=out.request.id, round=1, reason="Wrong family")
+    with pytest.raises(DecisionRefusedError, match="reverse it in CampMinder first"):
+        await _service(season).undo_posted(YEAR, wrong_family, ACTOR)
+    posted_lines = list(casework_store.camp_lines)
+    reversed_lines = [
+        replace(ln, is_reversed=True, reversal_date=datetime(YEAR, 3, 1, 17, 0, tzinfo=UTC)) for ln in posted_lines
+    ]
+    season.camp_lines = casework_store.camp_lines = reversed_lines
+    await _service(season).undo_posted(YEAR, wrong_family, ACTOR)
     casework_store.decision_events.extend(e for e in season.events if e not in casework_store.decision_events)
     await casework.retire_addition(YEAR, out.addition.id, "Entered in error", ACTOR)
     assert casework_store.requests[out.request.id].status == "withdrawn"
     mirror()
+    season.camp_lines = casework_store.camp_lines = posted_lines  # CampMinder holds the money again (reposted)
 
     removed = await _service(season).budget(YEAR)
     assert camp_pool(removed).total.posted == pytest.approx(camp_pool(before).total.posted or 0)

@@ -1742,13 +1742,32 @@ def _reproduced_refusal(rounds: Mapping[int, RoundState], n: int | None = None) 
     return REPRODUCED_READ_ONLY if any(state.lock_source in LOADED for state in states) else None
 
 
+# G21-B2 (owner 2026-12-10): a round Add a Request… recorded from CampMinder's posted money stays Posted while CampMinder
+# still holds that money; staff reverse it there first. Once CampMinder has reversed it, Undo works as for any round.
+CAMPMINDER_STILL_HOLDS: Final = (
+    "CampMinder still holds this money: reverse it in CampMinder first, then undo Posted here"
+)
+
+
+def campminder_holds(ledger: SeasonLedger, request_id: str) -> bool:
+    """Whether CampMinder holds any unreversed camp aid on this request (its placed lines, live or closed)."""
+    lines = (*ledger.lines(request_id), *ledger.closed_lines(request_id))
+    return sum((line.amount for line in lines if line.live()), Decimal(0)) > 0
+
+
 def undo_to(
-    item: RequestToPrice | None, rules: AidRules | None, rounds: Mapping[int, RoundState], n: int, at: datetime
+    item: RequestToPrice | None,
+    rules: AidRules | None,
+    rounds: Mapping[int, RoundState],
+    n: int,
+    at: datetime,
+    *,
+    campminder_holds_it: bool = False,
 ) -> Decimal | None:
     """What posted round n works out to on `rules` once its Posted tick is undone (UB-3020-0): the request priced again
     with round n unposted. None when there is nothing to name: no inputs or rules, a round Undo Posted refuses (a
-    loaded read-only one, one with Accepted ticked, or a later round posted), or one that would not price to an amount
-    (a hold)."""
+    loaded read-only one, one with Accepted ticked, or a later round posted, or one CampMinder added and still holds
+    (`campminder_holds_it`)), or one that would not price to an amount (a hold)."""
     state = rounds.get(n, RoundState(round=n))
     if (
         item is None
@@ -1756,6 +1775,7 @@ def undo_to(
         or not state.posted
         or state.accepted
         or _reproduced_refusal(rounds, n) is not None
+        or (campminder_holds_it and state.lock_source == ADDED_AT_CAMPMINDER)
     ):
         return None
     if any(rounds.get(m, RoundState(round=m)).posted for m in range(n + 1, 4)):
@@ -2904,6 +2924,7 @@ class FinancialAidDecisionsService:
                                     season.rounds.get(request_id, {}),
                                     r.round,
                                     self._clock(),
+                                    campminder_holds_it=campminder_holds(season.ledger, request_id),
                                 )
                                 if with_undo_to and r.status == "posted"
                                 else None
@@ -3474,7 +3495,8 @@ class FinancialAidDecisionsService:
 
     async def undo_posted(self, year: int, body: UnpostIn, actor: str) -> DecisionWriteOut:
         """Undo a mistaken Posted tick (Decision 10): refused while Accepted is ticked or a later round
-        is posted. The history keeps both rows. When no request in the season is left with this round posted, the
+        is posted, or while CampMinder still holds the money of a round Add a Request… recorded from it (G21-B2). The history
+        keeps both rows. When no request in the season is left with this round posted, the
         rules sections its first tick locked (ROUND_SECTIONS) go back to approved, on every version holding them,
         in the same operation (CS-18): nothing has read them since. Any other posted request keeps them locked."""
         request = await self._store.fetch_request(body.request_id)
@@ -3502,6 +3524,8 @@ class FinancialAidDecisionsService:
             later = rounds.get(m)
             if later is not None and later.posted:
                 raise DecisionRefusedError(f"Round {m} is posted and builds on Round {n}: undo it first")
+        if state.lock_source == ADDED_AT_CAMPMINDER and campminder_holds((await self.season(year)).ledger, request.id):
+            raise DecisionRefusedError(CAMPMINDER_STILL_HOLDS)
         write = self._write(request, n, "unpost", actor, note=body.reason)
         unlocks = (
             []
