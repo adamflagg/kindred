@@ -562,11 +562,76 @@ def test_an_offered_300_stage_posts_its_round_3_top_up_unaccepted() -> None:
     assert [e for e in plan.creates if e.kind == "accept"] == []
 
 
-def test_a_campminder_shortfall_on_a_300_stage_comes_off_round_3_first() -> None:
-    # The difference goes on the latest posted round: with the top-up on Round 3, that is the top-up.
+def test_a_campminder_shortfall_on_a_300_stage_comes_off_the_round_before_the_top_up() -> None:
+    # Owner 2026-12-10: the Round 3 +$300 top-up stays exactly its amount; the difference goes on the latest OTHER round.
     award = _award(stage="2 Accepted + $300", appeal=Decimal(1000), r2=Decimal(600), extra=Decimal(250))
     plan = _plan([award], lines=[_line("3700")], rules=ROUND3_TOP_UP)
-    assert _posts(plan) == {1: Decimal(3000), 2: Decimal(600), 3: Decimal(100)}
+    assert _posts(plan) == {1: Decimal(3000), 2: Decimal(450), 3: Decimal(250)}
+
+
+def test_campminder_above_the_sheet_on_a_300_stage_raises_round_1_not_the_top_up() -> None:
+    award = _award(stage="1 Accepted + $300", extra=Decimal(250))
+    base = _posts(_plan([award], lines=[_line("3250")], rules=ROUND3_TOP_UP))
+    assert base == {1: Decimal(3000), 3: Decimal(250)}  # CampMinder agrees with the sheet
+    plan = _plan([award], lines=[_line("3500")], rules=ROUND3_TOP_UP)
+    assert _posts(plan) == {1: Decimal(3250), 3: Decimal(250)}
+
+
+def test_campminder_below_the_sheet_on_a_300_stage_lowers_round_1_not_the_top_up() -> None:
+    award = _award(stage="1 Accepted + $300", extra=Decimal(250))
+    plan = _plan([award], lines=[_line("3000")], rules=ROUND3_TOP_UP)
+    assert _posts(plan) == {1: Decimal(2750), 3: Decimal(250)}
+
+
+def test_an_appeal_and_a_top_up_put_the_difference_on_round_2_not_round_3() -> None:
+    award = _award(stage="2 Accepted + $300", appeal=Decimal(1000), r2=Decimal(600), extra=Decimal(250))
+    plan = _plan([award], lines=[_line("4000")], rules=ROUND3_TOP_UP)  # sheet 3,850: +150
+    assert _posts(plan) == {1: Decimal(3000), 2: Decimal(750), 3: Decimal(250)}
+
+
+def test_campminder_below_the_top_up_cuts_it_last_and_the_report_says_so() -> None:
+    award = _award(stage="2 Accepted + $300", appeal=Decimal(1000), r2=Decimal(600), extra=Decimal(250))
+    plan = _plan([award], lines=[_line("100")], rules=ROUND3_TOP_UP)
+    assert _posts(plan) == {1: Decimal(0), 2: Decimal(0), 3: Decimal(100)}
+    (row,) = plan.report
+    assert row.kind == "campminder_differs"
+    assert "top-up" in row.note
+
+
+def test_a_cut_top_up_note_names_the_request_whose_money_ran_out_not_the_whole_family() -> None:
+    # The cut is per camper: Emma's money runs out under her top-up while Liam's covers his round, so the family x
+    # session's note names Emma's request rather than claiming the family's CampMinder money is below the top-up.
+    requests = [_request(), _request(LIAM, person=1000003)]
+    emma = _award(stage="1 Accepted + $300", extra=Decimal(250))
+    liam = _award(row=3, person_cm_id=1000003, request=req(person_cm_id=1000003))
+    lines = [_line("100"), _line("3000", txn=1000901, person=1000003)]
+    plan = _plan([emma, liam], requests, lines, rules=ROUND3_TOP_UP)
+    assert (_posts(plan, EMMA), _posts(plan, LIAM)) == ({1: Decimal(0), 3: Decimal(100)}, {1: Decimal(3000)})
+    (row,) = plan.report
+    assert row.kind == "campminder_differs"
+    assert EMMA in row.note
+    assert LIAM not in row.note
+    assert "CampMinder holds less than" not in row.note
+
+
+def test_a_top_up_that_is_not_cut_leaves_the_report_note_alone() -> None:
+    award = _award(stage="2 Accepted + $300", appeal=Decimal(1000), r2=Decimal(600), extra=Decimal(250))
+    plan = _plan([award], lines=[_line("3700")], rules=ROUND3_TOP_UP)
+    (row,) = plan.report
+    assert "top-up" not in row.note
+
+
+def test_allocate_moves_the_last_slots_only_after_every_other_slot() -> None:
+    slots = {("a", 1): Decimal(100), ("a", 3): Decimal(300)}
+    assert loader.allocate(slots, Decimal(450), last=frozenset({("a", 3)})) == {
+        ("a", 1): Decimal(150),
+        ("a", 3): Decimal(300),
+    }
+    assert loader.allocate(slots, Decimal(50), last=frozenset({("a", 3)})) == {
+        ("a", 1): Decimal(0),
+        ("a", 3): Decimal(50),
+    }
+    assert loader._latest(slots, last=frozenset({("a", 3)})) == ("a", 1)
 
 
 def test_rules_that_hold_the_top_up_on_round_2_are_refused_and_nothing_is_planned() -> None:
