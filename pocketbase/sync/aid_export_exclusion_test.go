@@ -57,6 +57,9 @@ func TestFinancialTransactionsAreNeverExportedToSheets(t *testing.T) {
 			}
 		}
 	}
+	if _, ok := GenerateDefaultConfig().Tables[banned]; ok {
+		t.Errorf("GenerateDefaultConfig still lists %s; it must never reach Sheets", banned)
+	}
 	for _, name := range GetReadableYearExportSheetNames() {
 		if name == "Financial Transactions" {
 			t.Errorf("year export sheet names still list %q", name)
