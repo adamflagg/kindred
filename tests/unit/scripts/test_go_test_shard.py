@@ -296,7 +296,9 @@ def test_tests_go_job_shards_and_derives_total_from_the_matrix():
     shards = job["strategy"]["matrix"]["shard"]
     assert shards == list(range(len(shards))), "shard indices must be 0-based and contiguous"
 
-    run = job["steps"][-1]["run"]
+    run = next(
+        s["run"] for s in job["steps"] if "go_test_shard.py" in s.get("run", "")
+    )  # the cache save step now follows it
     assert "strategy.job-total" in run, "--total must come from the matrix, not a literal"
     assert "-race" in run
 

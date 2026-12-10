@@ -725,13 +725,25 @@ jobs:
     # scratch pocketbase binary via pb_harness_build_binary, so Go is a real
     # dependency of this job, not an unused setup step.
     - name: Setup Go
+      id: setup-go
       uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
       with:
         # go_minor, not a literal -- see the Go Lint job for why.
         go-version: ${{ needs.detect-changes.outputs.go_minor }}
         check-latest: true
-        cache: true
-        cache-dependency-path: pocketbase/go.sum
+        cache: false
+
+    # Restore only: Go Lint alone saves the go-mod- entry (see its job for why).
+    - name: Restore Go cache
+      id: go-cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/go/pkg/mod
+          ~/.cache/go-build
+        key: go-mod-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('pocketbase/go.sum') }}
+        restore-keys: |
+          go-mod-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-
 
     - name: Migration history guard self-test
       run: ./scripts/dev/test-verify-migration-history.sh
@@ -839,6 +851,7 @@ jobs:
         cache-dependency-path: pocketbase/package-lock.json
 
     - name: Setup Go
+      id: setup-go
       uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
       with:
         # The minor from pocketbase/go.mod (detect-changes' `go` step), never a
@@ -852,8 +865,23 @@ jobs:
         # a future bump is a one-line change in go.mod.
         go-version: ${{ needs.detect-changes.outputs.go_minor }}
         check-latest: true
-        cache: true
-        cache-dependency-path: pocketbase/go.sum
+        cache: false
+
+    # Explicit restore, main-only save (see the Go Tests job for why). This job
+    # is the ONLY writer of the go-mod- family: go vet + go build compile every
+    # package. Entries are immutable, so a second writer racing it on main (the
+    # audit finishes first and compiles almost nothing) would own a near-empty
+    # GOCACHE that every Go job then hits exactly and never replaces.
+    - name: Restore Go cache
+      id: go-cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/go/pkg/mod
+          ~/.cache/go-build
+        key: go-mod-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('pocketbase/go.sum') }}
+        restore-keys: |
+          go-mod-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-
 
     - name: Go formatting check
       run: |
@@ -890,6 +918,15 @@ jobs:
     - name: PocketBase JS linting
       working-directory: ./pocketbase
       run: npm run lint
+
+    - name: Save Go cache (main only)
+      if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.go-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/go/pkg/mod
+          ~/.cache/go-build
+        key: go-mod-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('pocketbase/go.sum') }}
 
   # Shell script linting. Split out of Go Lint (kindred#2729): shellcheck
   # findings have nothing to do with Go, and burying them in a job named
@@ -1071,13 +1108,25 @@ jobs:
         persist-credentials: false
 
     - name: Setup Go
+      id: setup-go
       uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
       with:
         # go_minor, not a literal -- see the Go Lint job for why.
         go-version: ${{ needs.detect-changes.outputs.go_minor }}
         check-latest: true
-        cache: true
-        cache-dependency-path: pocketbase/go.sum
+        cache: false
+
+    # Restore only: Go Lint alone saves the go-mod- entry (see its job for why).
+    - name: Restore Go cache
+      id: go-cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/go/pkg/mod
+          ~/.cache/go-build
+        key: go-mod-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('pocketbase/go.sum') }}
+        restore-keys: |
+          go-mod-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-
 
     - name: Install govulncheck
       run: go install golang.org/x/vuln/cmd/govulncheck@latest
@@ -1345,12 +1394,12 @@ jobs:
         # test_tests_go_job_shards_and_derives_total_from_the_matrix catches it
         # before CI does.
         #
-        # Three. Every shard pays the same ~88s `-race` compile plus ~12s of
-        # checkout and setup-go, and none of that shards -- the setup-go cache
-        # key derives from go.sum alone, so it holds whichever build variant
-        # saved it first (a non-race one), Actions cache entries are immutable,
-        # and the race objects are therefore recompiled every run. That ~100s
-        # is a floor under every job in the matrix.
+        # Three. Every shard pays the same `-race` compile plus ~12s of
+        # checkout and setup-go, and none of that shards. The compile was ~88s
+        # while setup-go's go.sum-keyed cache held a non-race build; the
+        # `go-race-` cache below, saved from main only, removes most of it
+        # once main has seeded an entry. Until then that is a floor under
+        # every job in the matrix.
         #
         # With the suite parallelised (kindred#2281) the execution either side
         # of that floor is small, so returns collapse. Measured on this repo,
@@ -1378,6 +1427,7 @@ jobs:
         persist-credentials: false
 
     - name: Setup Go
+      id: setup-go
       uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
       with:
         # The minor from pocketbase/go.mod (detect-changes' `go` step), never a
@@ -1391,15 +1441,45 @@ jobs:
         # a future bump is a one-line change in go.mod.
         go-version: ${{ needs.detect-changes.outputs.go_minor }}
         check-latest: true
-        cache: true
-        cache-dependency-path: pocketbase/go.sum
+        cache: false
 
+    # Explicit restore instead of setup-go's own cache: that one saves from
+    # whichever run first misses the key, and check-latest moves the key on
+    # every Go patch release, so each PR saved its own ~300 MB PR-scoped copy
+    # until a main run seeded one. Here only a push to main saves, and only on
+    # a miss; PRs restore main's entry (or a same-patch partial hit).
+    # The race shards keep their own `go-race-` family: setup-go's go.sum-keyed
+    # entry held a non-race build, so -race recompiled every dependency each
+    # run. Keyed on the full patch (setup-go's output), not go_minor.
+    - name: Restore Go cache
+      id: go-cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/go/pkg/mod
+          ~/.cache/go-build
+        key: go-race-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('pocketbase/go.sum') }}
+        restore-keys: |
+          go-race-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-
+
+    # -count=1: the restored GOCACHE must never serve cached test RESULTS.
+    # These tests read pb_migrations, Caddyfiles and frontend files outside go
+    # test's input tracking, and season logic depends on the clock.
     - name: Run Go tests (shard ${{ matrix.shard }}/${{ strategy.job-total }})
       run: |
         python3 scripts/ci/go_test_shard.py \
           --shard ${{ matrix.shard }} \
           --total ${{ strategy.job-total }} \
-          -- -race
+          -- -race -count=1
+
+    - name: Save Go cache (main only)
+      if: github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.shard == 0 && steps.go-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/go/pkg/mod
+          ~/.cache/go-build
+        key: go-race-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('pocketbase/go.sum') }}
 
   # Migration smoke test — catches schema/binary issues against a fresh DB
   tests-migrations:
@@ -1416,6 +1496,7 @@ jobs:
         persist-credentials: false
 
     - name: Setup Go
+      id: setup-go
       uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
       with:
         # The minor from pocketbase/go.mod (detect-changes' `go` step), never a
@@ -1429,8 +1510,19 @@ jobs:
         # a future bump is a one-line change in go.mod.
         go-version: ${{ needs.detect-changes.outputs.go_minor }}
         check-latest: true
-        cache: true
-        cache-dependency-path: pocketbase/go.sum
+        cache: false
+
+    # Restore only: Go Lint alone saves the go-mod- entry (see its job for why).
+    - name: Restore Go cache
+      id: go-cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/go/pkg/mod
+          ~/.cache/go-build
+        key: go-mod-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('pocketbase/go.sum') }}
+        restore-keys: |
+          go-mod-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-
 
     - name: Setup Python
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -1562,7 +1654,7 @@ jobs:
     # tracks files opened from within the package's own module tree, and
     # /tmp/collections.json lives outside it, so the cache can't see it
     # change between runs. KINDRED_PROD_SCHEMA_JSON is the same literal path
-    # every time, and actions/setup-go's cache:true (keyed on
+    # every time, and the Go cache restore (keyed on the Go patch and
     # pocketbase/go.sum, which most PRs don't touch) restores GOCACHE across
     # separate CI runs. Without -count=1, once this test passes once with
     # unchanged Go source, a later PR that drops/renames a field in
