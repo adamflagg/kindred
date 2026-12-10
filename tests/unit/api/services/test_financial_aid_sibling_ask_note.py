@@ -1,14 +1,18 @@
 """G0-02 (owner 2026-12-10): merged Family Camp sibling asks keep the larger ask, and their disagreement is a NOTE on
 the request, "Siblings asked $X and $Y; using $Y", never a hold. Fictional only."""
 
+from collections.abc import Mapping
 from dataclasses import replace
+from typing import Any
 
+from api.schemas.financial_aid_decisions import GridRowOut
 from api.services.financial_aid_decisions_service import grid_row
-from api.services.financial_aid_household import Flag, build_request_specs
+from api.services.financial_aid_household import RequestSpec, build_request_specs
 from api.services.financial_aid_intake_types import RequestRecord
 from bunking.financial_aid.decisions.holds import HoldState
 from bunking.financial_aid.decisions.pricing import price_request
-from tests.unit.api.services.test_financial_aid_household import SESSIONS, YEAR, _attendees, fa_row
+from tests.unit.api.services.financial_aid_fakes import SESSIONS, YEAR, fa_row
+from tests.unit.api.services.test_financial_aid_household import _attendees
 from tests.unit.bunking.financial_aid.fixtures import fictional_rules, req
 from tests.unit.bunking.financial_aid.test_decision_pricing import item
 
@@ -32,19 +36,19 @@ RECORD = RequestRecord(
 )
 
 
-def _specs(*asks: float):
+def _specs(*asks: float) -> tuple[RequestSpec, ...]:
     rows = [fa_row(1000011 + i, fc="Family Camp 6", fc_ask=ask) for i, ask in enumerate(asks)]
     return build_request_specs(1000001, rows, SESSIONS, _attendees(), year=YEAR)
 
 
-def _row(flags: tuple[dict, ...]):
+def _row(flags: tuple[Mapping[str, Any], ...]) -> GridRowOut:
     priced = price_request(item(request=req(ask="1200")), fictional_rules())
     return grid_row(replace(RECORD, flags=flags), priced, {}, {}, {}, {}, HoldState())
 
 
-def _flags_of(*asks: float) -> tuple[dict, ...]:
+def _flags_of(*asks: float) -> tuple[Mapping[str, Any], ...]:
     (spec,) = _specs(*asks)
-    return tuple({"code": f.code, "detail": f.detail} for f in spec.flags if isinstance(f, Flag))
+    return tuple({"code": f.code, "detail": f.detail} for f in spec.flags)
 
 
 def test_two_siblings_keep_the_larger_ask_and_one_request() -> None:
