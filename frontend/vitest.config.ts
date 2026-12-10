@@ -12,6 +12,10 @@ import { fileURLToPath } from 'node:url'
 // It must be exact (/^pdfkit$/): @react-pdf/font also imports
 // 'pdfkit/standard-fonts/*', and a bare string alias rewrites those subpaths too
 // and breaks the import.
+const pdfkitBrowserBuild = fileURLToPath(
+  new URL('./node_modules/pdfkit/js/pdfkit.browser.mjs', import.meta.url)
+)
+
 // Files that cannot run in a vm context (see frontend/CLAUDE.md "Vitest pools").
 // Keep this list short, and give each entry a reason.
 const vmIncompatible = [
@@ -23,10 +27,6 @@ const vmIncompatible = [
   // Runs rolldown inside the test, which fails to bind in a vm context.
   'src/pages/WeekendRosterPage.chunkGraph.test.ts',
 ]
-
-const pdfkitBrowserBuild = fileURLToPath(
-  new URL('./node_modules/pdfkit/js/pdfkit.browser.mjs', import.meta.url),
-)
 
 export default defineConfig({
   plugins: [react()],
@@ -44,9 +44,10 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'unit',
-          // vmForks, NOT vmThreads: each file keeps its own jsdom/module graph but the
-          // jsdom is built once per worker, which roughly halves the suite. Workers are
-          // real child processes, so assigning process.env.TZ in a test still works.
+          // vmForks, NOT vmThreads: each file still gets a fresh jsdom, vm context and
+          // module graph, but a worker process (and its loaded jsdom/node_modules code)
+          // is reused across files instead of spawned per file, which roughly halves the
+          // suite. Workers are real child processes, so assigning process.env.TZ works.
           // worker_threads (threads, vmThreads) ignore that assignment and silently
           // void the DrillDownModal date regressions; src/test/processEnvTz.test.ts guards it.
           pool: 'vmForks',
