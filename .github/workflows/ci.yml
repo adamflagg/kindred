@@ -186,6 +186,20 @@ jobs:
             - '.github/workflows/ci.yml'
           go:
             - 'pocketbase/**/*.go'
+            # Non-Go files the -race suite READS. A PR touching only one of
+            # these ran no Go test, and a skipped job counts as OK, so a
+            # migration edit merged green past the tests that assert on it.
+            # Not widened to `pocketbase/**`: that would add package-lock and
+            # CLAUDE.md runs no test reads. The guard in
+            # tests/unit/scripts/test_ci_path_filters.py derives this set from
+            # the test sources, so a new read fails there instead of drifting.
+            - 'pocketbase/pb_migrations/**'
+            - 'pocketbase/**/testdata/**'
+            - 'docker/Caddyfile'
+            - 'frontend/Caddyfile'
+            - 'api/services/lodging_repository.py'
+            - 'frontend/src/utils/enrollmentFilter.ts'
+            - 'frontend/src/components/admin/syncTypes.ts'
             # The module files, at their real path. These used to read 'go.mod'
             # and 'go.sum' -- the repo root, where no Go module has ever lived.
             # Only go.work sits there; the module is pocketbase/go.mod. So the
@@ -281,6 +295,18 @@ jobs:
           # above, kept separate for the same one-filter-per-job reason.
           frontend:
             - 'frontend/**'
+            # Files OUTSIDE frontend/ that vitest reads: JSON fixtures shared
+            # with the Python tests, and two Python modules whose constants the
+            # frontend mirrors. Without them a fixture-only PR ran no vitest
+            # and the parity test it feeds never went red. Guarded by
+            # tests/unit/scripts/test_ci_path_filters.py.
+            - 'tests/fixtures/camperships_frontend_mirrors.json'
+            - 'tests/fixtures/session_order_cases.json'
+            - 'tests/fixtures/unit_mapping_cases.json'
+            - 'tests/fixtures/jotform_filer_match_cases.json'
+            - 'bunking/satisfaction/test_fixtures/predicate_cases.json'
+            - 'bunking/gender_identity.py'
+            - 'bunking/financial_aid/definitions.py'
             # The runtime pin for tsc, eslint, vitest and the vite build -- the
             # toolchain .nvmrc actually governs, constrained by
             # frontend/package.json's engines.node. See the note in `goLint`.
