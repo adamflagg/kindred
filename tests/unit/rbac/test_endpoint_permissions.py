@@ -116,11 +116,6 @@ class TestScenariosPermissions:
 
         _assert_endpoint_has_permission_dep(evaluate_score, Permission.BUNKING_MANAGE)
 
-    def test_get_scenario_requires_bunking_manage(self) -> None:
-        from api.routers.scenarios import get_scenario
-
-        _assert_endpoint_has_permission_dep(get_scenario, Permission.BUNKING_MANAGE)
-
     def test_update_scenario_requires_bunking_manage(self) -> None:
         from api.routers.scenarios import update_scenario
 

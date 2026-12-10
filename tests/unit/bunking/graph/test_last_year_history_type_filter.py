@@ -16,9 +16,8 @@ per year than before, raising the odds an arbitrary, unfiltered pick returns
 the wrong one.
 """
 
-import re
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from typing import Any
 
 from bunking.graph.social_graph_builder import SocialGraphBuilder
 
@@ -70,67 +69,24 @@ def _historical_row(
     )
 
 
-def _pb_with_last_year_rows(rows: list[SimpleNamespace]) -> MagicMock:
-    """Build a mock PB whose BUNK_ASSIGNMENTS historical lookup behaves like a
-    real database for EVERY predicate the production query sends, not just the
-    session-type clause.
+def _pb_with_last_year_rows(rows: list[SimpleNamespace]) -> Any:
+    """A PB fake that behaves like the database for EVERY predicate the
+    production history query sends (person id, year, session type, ``sort``),
+    not just the session-type clause, so dropping any one of them fails a test.
 
-    A mock that reads only one predicate silently blesses the other three: with
-    an earlier version of this helper, dropping ``sort``, widening
-    ``year = {last_year}`` to the current year, and deleting the
-    ``person.cm_id`` scoping each left all three tests GREEN. So this one
-    parses ``person.cm_id`` and ``year`` out of the filter and applies
-    ``query_params["sort"]``, exactly as PocketBase would:
-
-    * a predicate the filter OMITS stops narrowing anything, so a decoy row
-      that only that predicate excludes will win the pick and fail the test;
-    * with no ``sort``, ties resolve to the caller's row order -- standing in
-      for whatever order SQLite returns from an unordered ``LIMIT 1``.
+    The history read is batched (kindred#3198): last year's person record ids
+    are resolved first and the assignments are read by ``person = "<id>"``.
+    The fake lives in ``bunk_graph_fake_pb``; this adapts this file's rows.
     """
+    from tests.unit.bunking.graph.bunk_graph_fake_pb import make_pb, person_row
 
-    def _matches(row: SimpleNamespace, filt: str) -> bool:
-        person = re.search(r"person\.cm_id = (\d+)", filt)
-        if person and row.person_cm_id != int(person.group(1)):
-            return False
-        year = re.search(r"(?<!\.)\byear = (\d+)", filt)
-        if year and row.year != int(year.group(1)):
-            return False
-        if "session.session_type" in filt:
-            clause = f'session.session_type = "{row.expand["session"].session_type}"'
-            if clause not in filt:
-                return False
-        return True
-
-    def _collection_side_effect(name: str) -> MagicMock:
-        col = MagicMock()
-        if name == "bunk_assignments":
-            col.get_full_list.side_effect = lambda *_a, **_kw: [_assignment(CAMPER_ID)]
-
-            def _get_first(filt: str, query_params: dict[str, object] | None = None) -> SimpleNamespace:
-                matched = [row for row in rows if _matches(row, filt)]
-                sort = (query_params or {}).get("sort")
-                if sort:
-                    key = str(sort)
-                    matched.sort(key=lambda r: r.id, reverse=key.startswith("-"))
-                if not matched:
-                    raise Exception("404 not found")
-                return matched[0]
-
-            col.get_first_list_item.side_effect = _get_first
-        elif name == "attendees":
-            col.get_full_list.return_value = [SimpleNamespace(person_id=CAMPER_ID)]
-        elif name == "bunk_requests":
-            col.get_full_list.return_value = []
-        elif name == "persons":
-            col.get_first_list_item.return_value = _person(CAMPER_ID, "Emma")
-        else:
-            col.get_full_list.return_value = []
-            col.get_first_list_item.side_effect = RuntimeError("no record")
-        return col
-
-    pb = MagicMock()
-    pb.collection.side_effect = _collection_side_effect
-    return pb
+    for row in rows:
+        row.person = person_row(row.person_cm_id, row.year).id
+    return make_pb(
+        [CAMPER_ID],
+        rows,
+        persons=[person_row(cm_id, year) for cm_id in (CAMPER_ID, OTHER_CAMPER_ID) for year in (YEAR, LAST_YEAR)],
+    )
 
 
 def _last_year_attrs(rows: list[SimpleNamespace]) -> tuple[str | None, str | None]:

@@ -32,6 +32,7 @@ from api.constants.collections import (
     LOCKED_GROUP_MEMBERS,
     LOCKED_GROUPS,
 )
+from api.constants.paging import PB_PAGE_SIZE
 from api.utils.pb_filters import pb_escape
 from api.utils.session_metrics import get_person_from_expand, get_session_from_expand
 from bunking.logging_config import get_logger
@@ -81,6 +82,7 @@ class SummerScenarioWriteService:
             logger.info(f"Copying assignments from scenario: {request.copy_from_scenario}")
             copy_source_assignments = await asyncio.to_thread(
                 self.pb.collection(BUNK_ASSIGNMENTS_DRAFT).get_full_list,
+                batch=PB_PAGE_SIZE,
                 query_params={
                     "filter": f'scenario = "{pb_escape(request.copy_from_scenario)}" && ({session_filter_relation}) && year = {ctx.year}',
                     "expand": "person,session,bunk,bunk_plan",
@@ -91,6 +93,7 @@ class SummerScenarioWriteService:
             logger.info("Copying assignments from production for all related sessions")
             copy_source_assignments = await asyncio.to_thread(
                 self.pb.collection(BUNK_ASSIGNMENTS).get_full_list,
+                batch=PB_PAGE_SIZE,
                 query_params={
                     "filter": f"({session_filter_relation}) && year = {ctx.year}",
                     "expand": "person,session,bunk",
@@ -196,6 +199,7 @@ class SummerScenarioWriteService:
         """
         groups = await asyncio.to_thread(
             self.pb.collection(LOCKED_GROUPS).get_full_list,
+            batch=PB_PAGE_SIZE,
             query_params={
                 "filter": f'scenario = "{pb_escape(from_scenario)}" && year = {year}',
                 "sort": STABLE_SORT,
@@ -221,6 +225,7 @@ class SummerScenarioWriteService:
         member_filter = " || ".join(f'group = "{pb_escape(gid)}"' for gid in group_id_map)
         members = await asyncio.to_thread(
             self.pb.collection(LOCKED_GROUP_MEMBERS).get_full_list,
+            batch=PB_PAGE_SIZE,
             query_params={"filter": member_filter, "sort": STABLE_SORT},
         )
         for member in members:

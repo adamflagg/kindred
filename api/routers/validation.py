@@ -14,6 +14,7 @@ from typing import Any
 from fastapi import APIRouter, Depends
 from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
 
+from api.constants.paging import PB_PAGE_SIZE
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
 from bunking.auth_middleware import AuthUser
@@ -151,6 +152,7 @@ async def validate_bunking(
         # Fetch bunk plans for all related sessions (expand bunk relation)
         bunk_plans_data = await asyncio.to_thread(
             pb.collection(BUNK_PLANS).get_full_list,
+            batch=PB_PAGE_SIZE,
             query_params={"filter": f"({session_relation_filter}) && year = {ctx.year}", "expand": "bunk"},
         )
 
@@ -169,6 +171,7 @@ async def validate_bunking(
             bunk_filter = " || ".join(f"cm_id = {cm_id}" for cm_id in bunk_cm_ids)
             bunks_data = await asyncio.to_thread(
                 pb.collection(BUNKS).get_full_list,
+                batch=PB_PAGE_SIZE,
                 query_params={"filter": f"({bunk_filter}) && year = {ctx.year}"},
             )
 
@@ -179,6 +182,7 @@ async def validate_bunking(
         # Fetch active enrolled attendees for all related sessions
         attendees_data = await asyncio.to_thread(
             pb.collection(ATTENDEES).get_full_list,
+            batch=PB_PAGE_SIZE,
             query_params={
                 "filter": f"({session_relation_filter}) && year = {ctx.year} && {ACTIVE_ENROLLED_FILTER} && {LIVE_FILTER}",
                 "expand": "session",
@@ -204,6 +208,7 @@ async def validate_bunking(
                 person_filter = " || ".join(f"cm_id = {cm_id}" for cm_id in chunk_ids)
                 return await asyncio.to_thread(
                     pb.collection(PERSONS).get_full_list,
+                    batch=PB_PAGE_SIZE,
                     query_params={"filter": f"({person_filter}) && year = {ctx.year}"},
                 )
 
@@ -251,6 +256,7 @@ async def validate_bunking(
             )
             assignments_data = await asyncio.to_thread(
                 pb.collection(BUNK_ASSIGNMENTS_DRAFT).get_full_list,
+                batch=PB_PAGE_SIZE,
                 query_params={"filter": filter_str, "expand": "person,session,bunk"},
             )
         else:
@@ -258,6 +264,7 @@ async def validate_bunking(
             filter_str = f"({session_relation_filter}) && year = {ctx.year}"
             assignments_data = await asyncio.to_thread(
                 pb.collection(BUNK_ASSIGNMENTS).get_full_list,
+                batch=PB_PAGE_SIZE,
                 query_params={"filter": filter_str, "expand": "person,session,bunk"},
             )
 
@@ -292,6 +299,7 @@ async def validate_bunking(
         # Fetch bunk requests for all related sessions (use pre-built filter from ctx)
         requests_data = await asyncio.to_thread(
             pb.collection(BUNK_REQUESTS).get_full_list,
+            batch=PB_PAGE_SIZE,
             query_params={"filter": f'({ctx.session_id_filter}) && year = {ctx.year} && status != "declined"'},
         )
 
@@ -320,6 +328,7 @@ async def validate_bunking(
         # Get all related sessions for breakdown (filter by year to avoid cross-year contamination)
         all_sessions_data = await asyncio.to_thread(
             pb.collection(CAMP_SESSIONS).get_full_list,
+            batch=PB_PAGE_SIZE,
             query_params={
                 "filter": f"({' || '.join([f'cm_id = {int(sid)}' for sid in ctx.related_session_ids])}) && year = {ctx.year}"
             },

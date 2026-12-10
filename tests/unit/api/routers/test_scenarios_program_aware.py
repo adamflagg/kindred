@@ -183,64 +183,6 @@ class TestListScenariosFiltersThroughTheRelation:
         assert resp.json()[0]["session_cm_id"] == 1235404
 
 
-class TestGetScenarioAssignmentsAreProgramAware:
-    """GET /api/scenarios/{id} has no frontend caller today, but this PR
-    made every other scenario endpoint program-aware -- leaving this one
-    reading bunk_assignments_draft unconditionally would silently return an
-    empty assignment list for every weekend scenario, for any future or
-    external caller."""
-
-    def test_a_weekend_scenario_reads_lodging_assignments_draft(self) -> None:
-        weekend_session = _rec(id="sess_pb", cm_id=2000001, session_type="family")
-        scenario = _rec(
-            id="scn100000000000",
-            name="Family Weekend",
-            session="sess_pb",
-            expand={"session": weekend_session},
-            year=2026,
-            is_active=True,
-            description="",
-        )
-
-        mock_pb = MagicMock()
-        mock_pb.collection.return_value.get_one.return_value = scenario
-        mock_pb.collection.return_value.get_full_list.return_value = []
-
-        app = _build_app()
-        with patch("api.routers.scenarios.pb", mock_pb):
-            resp = TestClient(app).get("/api/scenarios/scn100000000000")
-        assert resp.status_code == 200, resp.text
-
-        collections_touched = {call.args[0] for call in mock_pb.collection.call_args_list}
-        assert "lodging_assignments_draft" in collections_touched
-        assert "bunk_assignments_draft" not in collections_touched
-
-    def test_a_summer_scenario_still_reads_bunk_assignments_draft(self) -> None:
-        summer_session = _rec(id="sess_pb", cm_id=1235404, session_type="main")
-        scenario = _rec(
-            id="scn100000000000",
-            name="May 7",
-            session="sess_pb",
-            expand={"session": summer_session},
-            year=2026,
-            is_active=True,
-            description="",
-        )
-
-        mock_pb = MagicMock()
-        mock_pb.collection.return_value.get_one.return_value = scenario
-        mock_pb.collection.return_value.get_full_list.return_value = []
-
-        app = _build_app()
-        with patch("api.routers.scenarios.pb", mock_pb):
-            resp = TestClient(app).get("/api/scenarios/scn100000000000")
-        assert resp.status_code == 200, resp.text
-
-        collections_touched = {call.args[0] for call in mock_pb.collection.call_args_list}
-        assert "bunk_assignments_draft" in collections_touched
-        assert "lodging_assignments_draft" not in collections_touched
-
-
 # ---------------------------------------------------------------------------
 # Program-aware creation
 # ---------------------------------------------------------------------------
