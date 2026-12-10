@@ -36,12 +36,20 @@ def _step() -> dict[str, Any]:
     raise AssertionError(f"release.yml has no step {STEP_NAME!r}")
 
 
-def _fake_bin(tmp_path: Path, check_runs: list[dict[str, Any]]) -> tuple[Path, Path]:
-    """gh that pages like GitHub (30 unless per_page, filtered only on check_name); git; sleep."""
+def _fake_bin(
+    tmp_path: Path, check_runs: list[dict[str, Any]], then: list[dict[str, Any]] | None = None
+) -> tuple[Path, Path]:
+    """gh that pages like GitHub (30 unless per_page, filtered only on check_name); git; sleep.
+
+    With `then`, the 3rd and later check-runs reads see `then` instead: CI Gate changing mid-step.
+    """
     bindir = tmp_path / "bin"
     bindir.mkdir()
     data = tmp_path / "check-runs.json"
     data.write_text(json.dumps(check_runs))
+    later = tmp_path / "check-runs-later.json"
+    later.write_text(json.dumps(then if then is not None else check_runs))
+    count = tmp_path / "reads"
     log = tmp_path / "gh.log"
     gh = bindir / "gh"
     gh.write_text(
@@ -59,7 +67,9 @@ def _fake_bin(tmp_path: Path, check_runs: list[dict[str, Any]]) -> tuple[Path, P
         "    *) shift ;;\n"
         "  esac\n"
         "done\n"
-        f'jq --arg n "$name" --argjson p "$per" \'{{check_runs: ([.[] | select($n == "" or .name == $n)][:$p])}}\' "{data}" \\\n'
+        f'echo x >> "{count}"\n'
+        f'src="{data}"; [ "$(wc -l < "{count}")" -gt 2 ] && src="{later}"\n'
+        f'jq --arg n "$name" --argjson p "$per" \'{{check_runs: ([.[] | select($n == "" or .name == $n)][:$p])}}\' "$src" \\\n'
         '  | jq -r "$jqf"\n'
     )
     git = bindir / "git"
@@ -71,8 +81,10 @@ def _fake_bin(tmp_path: Path, check_runs: list[dict[str, Any]]) -> tuple[Path, P
     return bindir, log
 
 
-def _run(tmp_path: Path, check_runs: list[dict[str, Any]]) -> tuple[subprocess.CompletedProcess[str], str]:
-    bindir, log = _fake_bin(tmp_path, check_runs)
+def _run(
+    tmp_path: Path, check_runs: list[dict[str, Any]], then: list[dict[str, Any]] | None = None
+) -> tuple[subprocess.CompletedProcess[str], str]:
+    bindir, log = _fake_bin(tmp_path, check_runs, then)
     env = {
         "PATH": f"{bindir}:{os.environ['PATH']}",
         "GH_TOKEN": "x",
@@ -135,3 +147,13 @@ def test_every_check_runs_read_is_filtered_and_paged(tmp_path: Path) -> None:
         assert "check_name=CI Gate" in line, line
         assert "per_page=100" in line, line
         assert "--method GET" in line, line
+
+
+def test_a_ci_gate_that_finishes_green_mid_poll_passes(tmp_path: Path) -> None:
+    # One read per poll round: success, pending and total all come from the same
+    # snapshot. Read separately, success saw "running" and pending saw "done".
+    running = _others(5) + [_check("CI Gate", "", status="in_progress")]
+    done = _others(5) + [_check("CI Gate", "success")]
+    result, _ = _run(tmp_path, running, then=done)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "CI Gate passed" in result.stdout
