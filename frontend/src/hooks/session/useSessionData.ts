@@ -231,12 +231,7 @@ export function useSessionCampers({
             return []
           }
 
-          return fetchCampersForSession(
-            targetSession.id,
-            Number(sessionCmId),
-            currentYear,
-            scenarioId
-          )
+          return fetchCampersForSession(targetSession.id, currentYear, scenarioId)
         } catch (error) {
           console.error('Error fetching campers:', error)
           return []
