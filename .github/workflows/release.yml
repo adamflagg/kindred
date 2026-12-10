@@ -165,13 +165,22 @@ jobs:
     - name: Ensure CI passed on HEAD
       env:
         GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
       run: |
         HEAD_SHA=$(git rev-parse HEAD)
         echo "Checking CI Gate for $HEAD_SHA..."
 
+        # Ask for CI Gate by name, 100 per page. The endpoint returns 30 per page,
+        # newest first, and a commit on main carries ~40 check runs (CI, CD,
+        # CodeQL, docs, guide), so an unfiltered first page can miss CI Gate.
+        # Same fix as promote in cd.yml (#3482).
+        ci_gate_runs() {
+          gh api --method GET "repos/${GH_REPO}/commits/${HEAD_SHA}/check-runs" \
+            -f check_name="CI Gate" -f per_page=100 --jq "$1"
+        }
+
         # Check if CI Gate already passed
-        EXISTING=$(gh api "repos/${{ github.repository }}/commits/${HEAD_SHA}/check-runs" \
-          --jq '[.check_runs[] | select(.name == "CI Gate" and .conclusion == "success")] | sort_by(.started_at) | last | .id' 2>/dev/null || echo "")
+        EXISTING=$(ci_gate_runs '[.check_runs[] | select(.name == "CI Gate" and .conclusion == "success")] | sort_by(.started_at) | last | .id // empty' 2>/dev/null || echo "")
 
         if [ -n "$EXISTING" ]; then
           echo "CI Gate already passed"
@@ -200,8 +209,7 @@ jobs:
           sleep 15
 
           # Check for any successful CI Gate
-          SUCCESS=$(gh api "repos/${{ github.repository }}/commits/${HEAD_SHA}/check-runs" \
-            --jq '[.check_runs[] | select(.name == "CI Gate" and .conclusion == "success")] | length' 2>/dev/null || echo "0")
+          SUCCESS=$(ci_gate_runs '[.check_runs[] | select(.name == "CI Gate" and .conclusion == "success")] | length' 2>/dev/null || echo "0")
 
           if [ "$SUCCESS" != "0" ]; then
             echo "CI Gate passed"
@@ -209,11 +217,9 @@ jobs:
           fi
 
           # Check if any CI Gate is still pending/in-progress
-          PENDING=$(gh api "repos/${{ github.repository }}/commits/${HEAD_SHA}/check-runs" \
-            --jq '[.check_runs[] | select(.name == "CI Gate" and .status != "completed")] | length' 2>/dev/null || echo "0")
+          PENDING=$(ci_gate_runs '[.check_runs[] | select(.name == "CI Gate" and .status != "completed")] | length' 2>/dev/null || echo "0")
 
-          TOTAL=$(gh api "repos/${{ github.repository }}/commits/${HEAD_SHA}/check-runs" \
-            --jq '[.check_runs[] | select(.name == "CI Gate")] | length' 2>/dev/null || echo "0")
+          TOTAL=$(ci_gate_runs '[.check_runs[] | select(.name == "CI Gate")] | length' 2>/dev/null || echo "0")
 
           if [ "$TOTAL" != "0" ] && [ "$PENDING" = "0" ]; then
             # All CI Gate checks completed, none succeeded
