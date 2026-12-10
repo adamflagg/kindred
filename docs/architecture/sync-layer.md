@@ -447,13 +447,17 @@ audit**: `aid_postings` and `financial_transactions` date the Camperships ledger
 **Seasons older than N−1** get one more cron: **Saturday 05:00 (`0 5 * * 6`), the all-seasons re-sync**
 (`sync/all_seasons_resync.go`). For each season from N−2 back to 2017, newest first, it re-runs
 `session_groups → sessions → attendees → persons` (persons writes households) through `runSeasonPass`,
-with that season's own instances. It runs nothing derived. It deletes nothing: its one sweep, `attendees`,
-retires a stale enrollment (owner ruling NG-02 = D), for example that of a person CampMinder merged into
-another, which would otherwise count twice. Every other job in the pass keeps its orphans
-(`setKeepOrphans`), because those deletes cascade into
-history an older season never rebuilds. A `camp_sessions` row takes that season's `bunk_assignments`,
-`bunk_plans` and lodging rows with it, a `persons` row its `bunk_assignments` and aid applications, and a
-household its `family_camp_registrations` and `household_demographics`. It waits while any other queue
+with that season's own instances. It runs nothing derived. It deletes nothing; its sweeps retire instead.
+`attendees` retires a stale enrollment (owner ruling NG-02 = D), for example that of a person CampMinder
+merged into another, which would otherwise count twice. `sessions` and `persons` (and persons'
+households) retire a row CampMinder stopped returning **only when nothing references it**, and keep a
+referenced one live, logging `Orphan kept: referenced by <collection.field>` (owner rulings 12-08 walk
+#64 = A, 12-10 "173 A"; `retireUnreferencedOrphans`, `sync/record_references.go`). Each retired row is
+logged with its entity, year and CampMinder id and counted on the run's stats, a dry run's would-retire
+rows included. A retire is a save, so nothing cascades. `session_groups` has no `retired_at`, so it still
+keeps its orphans (`setKeepOrphans`). The closed-season freeze also leaves to this sweep a stored
+household CampMinder names only as a person's today's household after the freeze refused that re-point:
+it is neither refreshed nor un-retired. A replay of a closed season follows the same rule. It waits while any other queue
 or job runs (the nightly, the weekly globals, a staff full run or a replay, the hourly run), then **holds
 the queues** until its last season is done (`holdQueuesForAllSeasons`): the quiet check and the hold are
 one critical section, every queue that claims a running flag waits in `claimQueue` while the hold is
@@ -565,8 +569,12 @@ nightly sync stops deleting what CampMinder stops returning.
   reference list agreement" step) fails a new session-id field the list does not classify.
 - **Un-retire is automatic.** A run that sees the row again clears `retired_at`, in an open season
   and a closed one alike (the closed-season freeze passes `retired_at` through).
-- The runs that keep their orphans (hourly, a replay, the all-seasons re-sync) neither delete nor
-  retire persons, households or sessions.
+- The runs that keep their orphans (hourly, a replay of a season that is not closed) neither delete
+  nor retire persons, households or sessions.
+- **A CLOSED season (the all-seasons re-sync, a replay of a closed season) never deletes** a person,
+  household or session: an orphan nothing references is retired, and a referenced one (any relation
+  to the row, or a `<kind>_id` / `<kind>_cm_id` / `*_<kind>_cm_id` field of the same season) is kept
+  live with the reference logged.
 - **`attendees` (NG-02 = D):** a stale enrollment of a CLOSED season (older than N−1: the all-seasons
   re-sync and a replay) is retired; one of N or N−1 is still deleted. Every Go reader that counts or
   lists enrollments reads only live rows, so a retired enrollment counts nowhere, exactly as a

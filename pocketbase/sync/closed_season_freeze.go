@@ -70,7 +70,10 @@ type closedSeasonFreeze struct {
 	householdBlanksFilled      int
 	householdOverwritesRefused int
 
-	householdsCreatedForNewPersons     int // households created because a new person needs them
+	householdsCreatedForNewPersons int // households created because a new person needs them
+	// todayHouseholdsLeftToSweep counts stored households CampMinder named only as today's household
+	// of persons whose re-point was refused: not refreshed, left to the sweep.
+	todayHouseholdsLeftToSweep         int
 	newPersonLinksToExistingHouseholds int // a new row's relation linked to a household the season had
 
 	// newPersonHouseholds is every household a NEW person's payload names this run: the only
@@ -98,6 +101,48 @@ func (f *closedSeasonFreeze) allowHouseholdsOfNewPersons(personHouseholds map[in
 				f.newPersonHouseholds[id] = true
 			}
 		}
+	}
+}
+
+// leaveTodayOnlyHouseholdsToTheSweep drops, from this run's households (payload, and the processed
+// set the household sweep reads), every household the season already stores that CampMinder named
+// only as TODAY's household: no new person names it and no stored persons row of the season points
+// at it (a relation or the legacy household_id), so every person who carried it had that re-point
+// refused (holds). Such a row is neither refreshed nor un-retired, and the sweep decides it like
+// any household CampMinder did not return: retired when nothing references it, kept when something
+// does. A household the season lacks is already never created (refusesNewHousehold). Call after
+// allowHouseholdsOfNewPersons. A nil freeze drops nothing.
+func (f *closedSeasonFreeze) leaveTodayOnlyHouseholdsToTheSweep(payload map[int]map[string]any,
+	processed map[int]bool, existingHouseholds map[int]*core.Record,
+) {
+	if f == nil {
+		return
+	}
+	linkedIDs, linkedCMIDs := map[string]bool{}, map[int]bool{}
+	for _, person := range f.existingPersons {
+		if person == nil {
+			continue
+		}
+		for _, rel := range []string{"household", "primary_childhood_household", "alternate_childhood_household"} {
+			if id := person.GetString(rel); id != "" {
+				linkedIDs[id] = true
+			}
+		}
+		if legacy := person.GetInt("household_id"); legacy > 0 {
+			linkedCMIDs[legacy] = true
+		}
+	}
+	for householdCMID := range payload {
+		stored := existingHouseholds[householdCMID]
+		if stored == nil || f.newPersonHouseholds[householdCMID] ||
+			linkedIDs[stored.Id] || linkedCMIDs[householdCMID] {
+			continue
+		}
+		delete(payload, householdCMID)
+		delete(processed, householdCMID)
+		f.todayHouseholdsLeftToSweep++
+		slog.Info("Closed season: a stored household CampMinder names only as today's household "+
+			"is not refreshed; the orphan sweep decides it", "year", f.year, "household_cm_id", householdCMID)
 	}
 }
 
@@ -320,6 +365,7 @@ func (f *closedSeasonFreeze) log() {
 		"household_id_changes_refused", f.householdIDsKept,
 		"households_not_created", f.householdsNotCreated,
 		"households_created_for_new_persons", f.householdsCreatedForNewPersons,
+		"today_households_left_to_sweep", f.todayHouseholdsLeftToSweep,
 		"new_person_links_to_existing_households", f.newPersonLinksToExistingHouseholds,
 		"new_person_relations_left_blank", f.newRelationsLeftBlank,
 		"person_corrections_applied", f.correctionsApplied,

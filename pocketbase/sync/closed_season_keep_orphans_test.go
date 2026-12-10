@@ -150,8 +150,11 @@ func TestClosedSeasonKeepReachesTheRealInstances(t *testing.T) {
 		if checked != 6 {
 			t.Errorf("closed=%v: checked %d instances, want 6", closed, checked)
 		}
-		if p, ok := svcs["persons"].(*PersonsSync); !ok || !p.keepOrphans {
-			t.Errorf("closed=%v: persons must keep its orphans on any replay", closed)
+		// persons keeps its orphans on a replay of a season that is not closed; on a closed one it
+		// sweeps by the closed-season retire rule, as the all-seasons re-sync does (owner rulings
+		// 12-08 walk #64 = A, 12-10 "173 A"; replay_orphans.go).
+		if p, ok := svcs["persons"].(*PersonsSync); !ok || p.keepOrphans == closed {
+			t.Errorf("closed=%v: persons keeps orphans = %v, want %v", closed, ok && p.keepOrphans, !closed)
 		}
 	}
 }
@@ -591,7 +594,8 @@ func TestSeasonInstanceKeepsAClosedSeason(t *testing.T) {
 		keep bool
 	}{
 		{serviceNamePersonCustomValues, 2025, true},
-		{"persons", 2025, true},
+		// A closed season's persons sweeps by the closed-season retire rule, as a replay's does.
+		{"persons", 2025, false},
 		{"attendees", 2025, false},
 		{serviceNamePersonCustomValues, 2026, false},
 		{"persons", 2026, false},
