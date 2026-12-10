@@ -907,6 +907,11 @@ type Orchestrator struct {
 	// flight. A waiter that read the job's single last completion instead could miss its own run
 	// when another run of the job finished inside one poll gap, and wait forever.
 	awaitedRuns map[string]*Status
+	// runs counts the run goroutines RunSingleSync and RunSingleSyncWithService start, until
+	// each has published. Nothing in production waits on it: the app outlives every run. Tests
+	// wait on it before closing their app (newAppOrchestrator in sync_runs_test.go), because a
+	// run keeps using the app after the sync_runs row they wait for appears.
+	runs sync.WaitGroup
 	// finishingJobs holds, per job, the runningJobs entry of a run that has finished but is
 	// not yet published: its sync_runs row and FastAPI notification are in flight. The entry
 	// stays in runningJobs meanwhile, so the run still reads as running and its slot stays
@@ -1827,8 +1832,10 @@ func (o *Orchestrator) startSingleSync(
 	// G118 is a false positive here: detaching from the request context is the point.
 	// A handler-scoped ctx is cancelled when the handler returns, which would kill the
 	// sync mid-run -- the cascade the comment inside this goroutine describes.
+	o.runs.Add(1)
 	//nolint:gosec // G118: context.Background() is deliberate, see above
 	go func() {
+		defer o.runs.Done() // first in, so it runs last: after the recover below has stored the run
 		defer func() {
 			if r := recover(); r != nil {
 				slog.Error("Sync panicked", "syncType", syncType, "panic", r)
@@ -1970,8 +1977,10 @@ func (o *Orchestrator) RunSingleSyncWithService(
 	// G118 is a false positive here: detaching from the request context is the point.
 	// A handler-scoped ctx is cancelled when the handler returns, which would kill the
 	// sync mid-run -- the cascade the comment inside this goroutine describes.
+	o.runs.Add(1)
 	//nolint:gosec // G118: context.Background() is deliberate, see above
 	go func() {
+		defer o.runs.Done() // first in, so it runs last: after the recover below has stored the run
 		defer func() {
 			if r := recover(); r != nil {
 				slog.Error("Sync panicked", "syncType", syncType, "panic", r)

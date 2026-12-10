@@ -62,6 +62,20 @@ func newSyncRunsApp(t *testing.T) *tests.TestApp {
 	return app
 }
 
+// newAppOrchestrator is NewOrchestrator for a test that owns app. It waits, at cleanup, for
+// every run goroutine the orchestrator started to finish. RunSingleSync returns as soon as its
+// goroutine starts, and that goroutine keeps using the app after the sync_runs row a test
+// waits for appears: it prunes old rows (pruneSyncRuns), tells FastAPI, then publishes. A test
+// that returned on the row closed its app under that tail, and the prune hit a closed app
+// (a nil-pointer panic in TestSyncRunPersistsPanickedRun on CI). Cleanups run last-in
+// first-out, so this wait runs before the app's own Cleanup, which was registered first.
+func newAppOrchestrator(t testing.TB, app core.App) *Orchestrator {
+	t.Helper()
+	o := NewOrchestrator(app)
+	t.Cleanup(o.runs.Wait)
+	return o
+}
+
 // buildSyncRunsAppSchema is newSyncRunsApp's schema, built once per test binary
 // (testapp.FromTemplate).
 func buildSyncRunsAppSchema(t *testing.T, app core.App) {
@@ -137,7 +151,7 @@ func TestSyncRunIsPersisted(t *testing.T) {
 	for _, path := range completionPaths() {
 		t.Run(path.name, func(t *testing.T) {
 			app := newSyncRunsApp(t)
-			o := NewOrchestrator(app)
+			o := newAppOrchestrator(t, app)
 			svc := &MockService{name: "svc", stats: Stats{
 				Created: 7, Updated: 5, Deleted: 3, Skipped: 2, Rejected: 11,
 			}}
@@ -186,7 +200,7 @@ func TestSyncRunPersistsRejectedCount(t *testing.T) {
 	t.Parallel()
 
 	app := newSyncRunsApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	o.RegisterService("svc", &MockService{name: "svc", stats: Stats{Created: 1, Rejected: 4321}})
 
 	if err := o.RunSingleSync(context.Background(), "svc"); err != nil {
@@ -210,7 +224,7 @@ func TestSyncRunPersistsOptionalCounters(t *testing.T) {
 	t.Parallel()
 
 	app := newSyncRunsApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	o.RegisterService("svc", &MockService{name: "svc", stats: Stats{
 		Expanded:                 12,
 		AlreadyProcessed:         34,
@@ -242,7 +256,7 @@ func TestSyncRunPersistsSubStats(t *testing.T) {
 	t.Parallel()
 
 	app := newSyncRunsApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	o.RegisterService("persons", &MockService{name: "persons", stats: Stats{
 		Created:  3,
 		SubStats: map[string]Stats{"households": {Created: 9, Rejected: 2}},
@@ -268,7 +282,7 @@ func TestSyncRunPersistsFailure(t *testing.T) {
 	t.Parallel()
 
 	app := newSyncRunsApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	// Errors are infrastructure failures — zero tolerance, so this run fails without the
 	// service returning an error at all.
 	o.RegisterService("svc", &MockService{name: "svc", stats: Stats{Created: 1, Errors: 3}})
@@ -301,7 +315,7 @@ func TestSyncRunPersistsPanickedRun(t *testing.T) {
 	t.Parallel()
 
 	app := newSyncRunsApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	o.RegisterService("svc", &panicService{name: "svc"})
 
 	if err := o.RunSingleSync(context.Background(), "svc"); err != nil {
@@ -317,6 +331,30 @@ func TestSyncRunPersistsPanickedRun(t *testing.T) {
 	}
 }
 
+// A test's cleanup must not close its app while a run it started is still using it. The run
+// here is still in its service when the subtest body returns, so only a cleanup that waits for
+// the run goroutine sees it published; one that does not closes the app under the goroutine.
+func TestNewAppOrchestratorWaitsForItsRuns(t *testing.T) {
+	t.Parallel()
+
+	var o *Orchestrator
+	t.Run("run", func(t *testing.T) {
+		app := newSyncRunsApp(t)
+		o = newAppOrchestrator(t, app)
+		o.RegisterService("svc", &MockService{name: "svc", delay: 200 * time.Millisecond})
+		if err := o.RunSingleSync(context.Background(), "svc"); err != nil {
+			t.Fatalf("RunSingleSync: %v", err)
+		}
+	})
+
+	o.mu.RLock()
+	_, running := o.runningJobs["svc"]
+	o.mu.RUnlock()
+	if running {
+		t.Fatal("the test's cleanup returned while its run was still in flight; the app was closed under it")
+	}
+}
+
 // TestSyncRunDefaultTriggerIsManual pins the fallback. A single service run with no queue
 // around it was started by an operator, and recording it as anything else would corrupt the
 // only field on this table that cannot be reconstructed afterwards.
@@ -324,7 +362,7 @@ func TestSyncRunDefaultTriggerIsManual(t *testing.T) {
 	t.Parallel()
 
 	app := newSyncRunsApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	o.RegisterService("svc", &MockService{name: "svc"})
 
 	if err := o.RunSingleSync(context.Background(), "svc"); err != nil {
@@ -348,7 +386,7 @@ func TestWeeklySyncRunsShareOneBatch(t *testing.T) {
 	t.Parallel()
 
 	app := newSyncRunsApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	o.SetJobSpacing(0)
 
 	weekly := GetWeeklySyncJobs()
@@ -388,7 +426,7 @@ func TestHourlySyncRecordsHourlyTrigger(t *testing.T) {
 	t.Parallel()
 
 	app := newSyncRunsApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	n := registerHourlyMocks(o)
 
 	if err := o.RunHourlySync(context.Background()); err != nil {
@@ -418,7 +456,7 @@ func TestBatchesAreSequentialNotNested(t *testing.T) {
 	t.Parallel()
 
 	app := newSyncRunsApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	o.SetJobSpacing(0)
 
 	weekly := GetWeeklySyncJobs()
@@ -487,7 +525,7 @@ func TestSyncRunPruneDropsRowsPastRetention(t *testing.T) {
 	seed("ancient", now.AddDate(0, 0, -(SyncRunRetentionDays+5)))
 	seed("recent", now.AddDate(0, 0, -(SyncRunRetentionDays-5)))
 
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	o.RegisterService("svc", &MockService{name: "svc"})
 	if err := o.RunSingleSync(context.Background(), "svc"); err != nil {
 		t.Fatalf("RunSingleSync: %v", err)
@@ -554,7 +592,7 @@ func TestSyncRunTruncatesLongError(t *testing.T) {
 	t.Parallel()
 
 	app := newSyncRunsApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	o.RegisterService("svc", &MockService{name: "svc"})
 	if err := o.MarkSyncRunning("svc"); err != nil {
 		t.Fatalf("MarkSyncRunning: %v", err)
@@ -584,7 +622,7 @@ func TestSyncRunPersistenceFailureDoesNotFailTheSync(t *testing.T) {
 	}
 	t.Cleanup(app.Cleanup)
 
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	o.RegisterService("svc", &MockService{name: "svc", stats: Stats{Created: 5}})
 	if err := o.RunSingleSync(context.Background(), "svc"); err != nil {
 		t.Fatalf("RunSingleSync: %v", err)
@@ -676,7 +714,7 @@ func TestConcurrentBatchesKeepTheirOwnOrigin(t *testing.T) {
 	t.Parallel()
 
 	app := newSyncRunsApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	o.SetJobSpacing(0)
 
 	hourlyGate := newGateService(hourlySyncJob)
@@ -792,7 +830,7 @@ func TestOperatorRunDuringABatchIsStillManual(t *testing.T) {
 	t.Parallel()
 
 	app := newSyncRunsApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	o.SetJobSpacing(0)
 
 	weekly := GetWeeklySyncJobs()
@@ -908,7 +946,7 @@ func TestSyncRunYearComesFromTheRunNotTheProcess(t *testing.T) {
 	t.Parallel()
 
 	app := newSyncRunsApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	registerHourlyMocks(o)
 
 	// Stand in for a historical backfill holding the process-global year.
@@ -951,7 +989,7 @@ func TestSyncRunPruneKeepsRowsWithNoStartTime(t *testing.T) {
 		t.Fatalf("seed row without started: %v", err)
 	}
 
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	o.RegisterService("svc", &MockService{name: "svc"})
 	if err := o.RunSingleSync(context.Background(), "svc"); err != nil {
 		t.Fatalf("RunSingleSync: %v", err)
@@ -1224,7 +1262,7 @@ func TestLastRecordedRunsSurvivesRestart(t *testing.T) {
 	t.Parallel()
 
 	app := newSyncRunsApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	o.RegisterService("lodging_assignments", &MockService{
 		name: "lodging_assignments", stats: Stats{Created: 4, Updated: 2},
 	})
@@ -1236,7 +1274,7 @@ func TestLastRecordedRunsSurvivesRestart(t *testing.T) {
 
 	// The restart: a brand-new Orchestrator over the same app. Its in-memory maps are empty,
 	// exactly as they are the moment the container comes back up.
-	restarted := NewOrchestrator(app)
+	restarted := newAppOrchestrator(t, app)
 	if got := restarted.GetStatus("lodging_assignments"); got != nil {
 		t.Fatalf("GetStatus after restart = %+v, want nil — this test's premise is that memory is empty", got)
 	}
@@ -1264,7 +1302,7 @@ func TestLastRecordedRunsRestoresSubStats(t *testing.T) {
 	t.Parallel()
 
 	app := newSyncRunsApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	o.RegisterService("persons", &MockService{name: "persons", stats: Stats{
 		Created:  3,
 		SubStats: map[string]Stats{"households": {Created: 9, Rejected: 2}},
@@ -1345,7 +1383,7 @@ func TestLastRecordedRunsTakesTheMostRecentRow(t *testing.T) {
 	t.Parallel()
 
 	app := newSyncRunsApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	o.RegisterService("bunk_assignments", &MockService{name: "bunk_assignments", stats: Stats{Created: 1}})
 	if err := o.RunSingleSync(context.Background(), "bunk_assignments"); err != nil {
 		t.Fatalf("first run: %v", err)
@@ -1416,7 +1454,7 @@ func TestResolveServiceStatusesPrefersLiveState(t *testing.T) {
 	t.Parallel()
 
 	app := newSyncRunsApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	o.RegisterService("persons", &MockService{name: "persons", stats: Stats{Created: 3}})
 	if err := o.RunSingleSync(context.Background(), "persons"); err != nil {
 		t.Fatalf("RunSingleSync: %v", err)
@@ -1426,7 +1464,7 @@ func TestResolveServiceStatusesPrefersLiveState(t *testing.T) {
 	// The restart, with `persons` now RUNNING again. Live and recorded must be
 	// distinguishable or this pins nothing: the table can only ever hold the completed run,
 	// so `running` is the one state that proves which source won.
-	restarted := NewOrchestrator(app)
+	restarted := newAppOrchestrator(t, app)
 	restarted.RegisterService("persons", &MockService{name: "persons"})
 	if err := restarted.MarkSyncRunning("persons"); err != nil {
 		t.Fatalf("MarkSyncRunning: %v", err)
@@ -1458,7 +1496,7 @@ func TestResolveServiceStatusesUsesHistoryAfterRestart(t *testing.T) {
 	t.Parallel()
 
 	app := newSyncRunsApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	o.RegisterService("lodging_assignments", &MockService{name: "lodging_assignments"})
 	if err := o.RunSingleSync(context.Background(), "lodging_assignments"); err != nil {
 		t.Fatalf("RunSingleSync: %v", err)
@@ -1496,7 +1534,7 @@ func TestSyncRunPersistsTheSessionItWasStartedFor(t *testing.T) {
 
 	const jobID = "household_custom_values_family_camp"
 	app := newSyncRunsApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	o.RegisterService(jobID, &MockService{name: jobID})
 
 	if err := o.RunSyncSequenceWithServices(
@@ -1521,7 +1559,7 @@ func TestSyncRunLeavesSessionEmptyForAnUnscopedRun(t *testing.T) {
 	t.Parallel()
 
 	app := newSyncRunsApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	o.RegisterService("lodging_assignments", &MockService{name: "lodging_assignments"})
 
 	if err := o.RunSingleSync(context.Background(), "lodging_assignments"); err != nil {
@@ -1545,7 +1583,7 @@ func TestLastRecordedRunsRehydratesTheSession(t *testing.T) {
 
 	const jobID = "household_custom_values_family_camp"
 	app := newSyncRunsApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	o.RegisterService(jobID, &MockService{name: jobID})
 
 	if err := o.RunSyncSequenceWithServices(
@@ -1579,7 +1617,7 @@ func TestSyncRunStoresAllAsUnscoped(t *testing.T) {
 
 	const jobID = "household_custom_values_family_camp"
 	app := newSyncRunsApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	o.RegisterService(jobID, &MockService{name: jobID})
 
 	if err := o.RunSyncSequenceWithServices(
@@ -1615,7 +1653,7 @@ func TestSyncRunStoresACanonicalSessionID(t *testing.T) {
 
 	const jobID = "household_custom_values_family_camp"
 	app := newSyncRunsApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	o.RegisterService(jobID, &MockService{name: jobID})
 
 	if err := o.RunSyncSequenceWithServices(
@@ -1651,7 +1689,7 @@ func TestSyncRunRecordsWhetherItWasADryRun(t *testing.T) {
 
 	for _, dry := range []bool{true, false} {
 		app := newSyncRunsApp(t)
-		o := NewOrchestrator(app)
+		o := newAppOrchestrator(t, app)
 		svc := &MockService{name: "svc", stats: Stats{Created: 1}}
 		origin := newBatch(triggerManual).forDryRun(dry)
 		if err := o.RunSingleSyncWithService(context.Background(), "svc", svc, origin); err != nil {
@@ -1744,7 +1782,7 @@ func TestTheStatusPayloadDatesFreshnessByTheLastRealRunNotADryRun(t *testing.T) 
 	t.Parallel()
 
 	app := newSyncRunsApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	runAndPublish(t, app, o, &MockService{name: "svc", stats: Stats{Created: 1}},
 		newBatch(triggerManual).forYear(2025), 1)
 	runAndPublish(t, app, o, &MockService{name: "svc", stats: Stats{Created: 99}},
@@ -1780,7 +1818,7 @@ func TestTheStatusPayloadCarriesTheLastSuccessWhateverTheLatestRunDid(t *testing
 	t.Parallel()
 
 	app := newSyncRunsApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	runAndPublish(t, app, o, &MockService{name: "svc", stats: Stats{Created: 1}},
 		newBatch(triggerManual).forYear(2025), 1)
 	success := resolveServiceStatuses(o, []string{"svc"})["svc"].(*Status)
@@ -1819,7 +1857,7 @@ func TestARecordedRunFallbackDatesItselfAsTheLastSuccess(t *testing.T) {
 	t.Parallel()
 
 	app := newSyncRunsApp(t)
-	runAndPublish(t, app, NewOrchestrator(app), &MockService{name: "svc", stats: Stats{Created: 1}},
+	runAndPublish(t, app, newAppOrchestrator(t, app), &MockService{name: "svc", stats: Stats{Created: 1}},
 		newBatch(triggerManual).forYear(2025), 1)
 
 	got := resolveServiceStatuses(NewOrchestrator(app), []string{"svc"})["svc"].(*Status)
@@ -1833,7 +1871,7 @@ func TestAJobThatNeverSucceededCarriesNoLastSuccess(t *testing.T) {
 	t.Parallel()
 
 	app := newSyncRunsApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	failing := &MockService{name: "svc", shouldFail: true}
 	_ = o.RunSingleSyncWithService(context.Background(), failing.name, failing,
 		newBatch(triggerManual).forYear(2025))
@@ -1867,7 +1905,7 @@ func TestARealRunCarriesNoLastRealRun(t *testing.T) {
 	t.Parallel()
 
 	app := newSyncRunsApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	runAndPublish(t, app, o, &MockService{name: "svc", stats: Stats{Created: 1}},
 		newBatch(triggerManual).forYear(2025), 1)
 
@@ -1958,7 +1996,7 @@ func TestAFailedRunIsRememberedThroughTheDryRunAfterIt(t *testing.T) {
 	t.Parallel()
 
 	app := newSyncRunsApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	runAndPublish(t, app, o, &MockService{name: "svc", stats: Stats{Created: 1}},
 		newBatch(triggerManual).forYear(2025), 1)
 	failRun(t, app, o, newBatch(triggerManual).forYear(2025), 2)
@@ -1986,7 +2024,7 @@ func TestASuccessAfterAFailedRunClearsLastRunFailed(t *testing.T) {
 	t.Parallel()
 
 	app := newSyncRunsApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	failRun(t, app, o, newBatch(triggerManual).forYear(2025), 1)
 	runAndPublish(t, app, o, &MockService{name: "svc", stats: Stats{Created: 1}},
 		newBatch(triggerManual).forYear(2025), 2)
@@ -2007,7 +2045,7 @@ func TestAFailedDryRunDoesNotSetLastRunFailed(t *testing.T) {
 	t.Parallel()
 
 	app := newSyncRunsApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	runAndPublish(t, app, o, &MockService{name: "svc", stats: Stats{Created: 1}},
 		newBatch(triggerManual).forYear(2025), 1)
 	failRun(t, app, o, newBatch(triggerManual).forYear(2025).forDryRun(true), 2)
@@ -2024,13 +2062,13 @@ func TestARunGoingAfterAFailedRunStillReadsFailed(t *testing.T) {
 	t.Parallel()
 
 	app := newSyncRunsApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	o.RegisterService("svc", &MockService{name: "svc"})
 	runAndPublish(t, app, o, &MockService{name: "svc", stats: Stats{Created: 1}},
 		newBatch(triggerManual).forYear(2025), 1)
 	failRun(t, app, o, newBatch(triggerManual).forYear(2025), 2)
 
-	restarted := NewOrchestrator(app)
+	restarted := newAppOrchestrator(t, app)
 	restarted.RegisterService("svc", &MockService{name: "svc"})
 	for name, orch := range map[string]*Orchestrator{"same process": o, "after a restart": restarted} {
 		if err := orch.markSyncRunningForYear("svc", 2025); err != nil {
@@ -2053,7 +2091,7 @@ func TestLastRunFailedIsScopedToTheViewedSeason(t *testing.T) {
 	t.Parallel()
 
 	app := newSyncRunsApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	runAndPublish(t, app, o, &MockService{name: "svc", stats: Stats{Created: 1}},
 		newBatch(triggerManual).forYear(2025), 1)
 	failRun(t, app, o, newBatch(triggerManual).forYear(2024), 2)

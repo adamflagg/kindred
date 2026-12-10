@@ -282,7 +282,7 @@ func TestLastRecordedRunsForASeasonReadsOnlyThatSeason(t *testing.T) {
 			t.Fatalf("save %d row: %v", row.year, err)
 		}
 	}
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	for _, year := range []int{2027, 2026} {
 		got := o.LastRecordedRunsForSeason(year)["attendees"]
 		if got == nil || got.Year != year {

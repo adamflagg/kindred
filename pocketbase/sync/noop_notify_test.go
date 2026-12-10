@@ -267,7 +267,7 @@ func TestAPanickedRunOfACallerSuppliedServiceTellsTheAPIAndCountsTheFailure(t *t
 func TestASkippedNoOpRunIsStillRecordedAndPublished(t *testing.T) {
 	t.Parallel()
 	app := newSyncRunsApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	rec := &recordedNotifications{}
 	o.runCompletedNotifier = rec.notify
 	o.RegisterService("bunk_assignments", &MockService{name: "bunk_assignments", stats: Stats{Skipped: 700}})

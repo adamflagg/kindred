@@ -173,7 +173,7 @@ func newRecordingOrchestrator(
 ) (*Orchestrator, *seasonRecorder) {
 	t.Helper()
 	rec := newSeasonRecorder()
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	o.SetJobSpacing(0)
 	o.baseClient = client
 

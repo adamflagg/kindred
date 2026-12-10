@@ -1021,7 +1021,7 @@ func TestWeeklySyncResetsAStaleExportYear(t *testing.T) {
 	t.Setenv("GOOGLE_SHEETS_ENABLED", "true")
 
 	app := newDryRunTestApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	o.SetJobSpacing(0)
 
 	exp := newExportWithFakeWriter(t) // constructed at year 2025 (CAMPMINDER_SEASON_ID)
@@ -1167,7 +1167,7 @@ func TestBatchChangedEntryDeletedWhenQueueCompletes(t *testing.T) {
 		// newDryRunTestApp seeds person_tag_defs so checkGlobalTablesEmpty's weekly-sync
 		// bootstrap doesn't also fire and complicate the assertion.
 		app := newDryRunTestApp(t)
-		o := NewOrchestrator(app)
+		o := newAppOrchestrator(t, app)
 		o.SetJobSpacing(0)
 		o.RegisterService("sessions", &MockService{name: "sessions", stats: Stats{Created: 1}})
 
@@ -1180,7 +1180,7 @@ func TestBatchChangedEntryDeletedWhenQueueCompletes(t *testing.T) {
 	t.Run("RunSyncWithOptions current-year mode", func(t *testing.T) {
 		t.Parallel()
 		app := newDryRunTestApp(t)
-		o := NewOrchestrator(app)
+		o := newAppOrchestrator(t, app)
 		o.SetJobSpacing(0)
 		o.RegisterService("sessions", &MockService{name: "sessions", stats: Stats{Created: 1}})
 
@@ -1330,7 +1330,7 @@ func TestExportRunsExactlyOnceInAFullRun(t *testing.T) {
 	}
 	t.Cleanup(app.Cleanup)
 
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	o.SetJobSpacing(0)
 
 	spy := &MockService{name: "multi_workbook_export"}
@@ -1364,7 +1364,7 @@ func TestExportRunsExactlyOnceInADailyRun(t *testing.T) {
 	}
 	t.Cleanup(app.Cleanup)
 
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	o.SetJobSpacing(0)
 
 	spy := &MockService{name: "multi_workbook_export"}
@@ -1393,7 +1393,7 @@ func TestExportRunsExactlyOnceInADailyRun(t *testing.T) {
 // Registered in serialGroups: newExportWithFakeWriter's CAMPMINDER_SEASON_ID is t.Setenv.
 func TestSingleServiceUnifiedRunExportsEverything(t *testing.T) {
 	app := newDryRunTestApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	o.SetJobSpacing(0)
 
 	exp := newExportWithFakeWriter(t)
@@ -1427,7 +1427,7 @@ func TestDryRunFullRunSkipsExportVisibly(t *testing.T) {
 	t.Setenv("GOOGLE_SHEETS_ENABLED", "true")
 
 	app := newDryRunTestApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	o.SetJobSpacing(0)
 
 	exp := newExportWithFakeWriter(t)
@@ -1502,7 +1502,7 @@ func TestHistoricalRunSetsTheExportsYear(t *testing.T) {
 	t.Setenv("CAMPMINDER_PRIMARY_KEY", "test-key")
 
 	app := newDryRunTestApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	o.SetJobSpacing(0)
 
 	client, err := campminder.NewClient(&campminder.Config{APIKey: "k", ClientID: "c", SeasonID: 2025})
@@ -1550,7 +1550,7 @@ func TestCurrentYearRunResetsAStaleExportYear(t *testing.T) {
 	t.Setenv("CAMPMINDER_PRIMARY_KEY", "test-key")
 
 	app := newDryRunTestApp(t)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	o.SetJobSpacing(0)
 
 	client, err := campminder.NewClient(&campminder.Config{APIKey: "k", ClientID: "c", SeasonID: 2025})
