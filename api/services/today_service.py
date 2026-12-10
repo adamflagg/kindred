@@ -42,7 +42,12 @@ from api.schemas.today import (
 )
 from api.services.camp_calendar import CAMP_TZ, SEASON_WEEKS, get_camp_today
 from api.services.extractors import is_new_camper
-from api.services.reconstruction import attendees_at_cutoff, reconstruct_daily_multi, registered_day
+from api.services.reconstruction import (
+    attendees_at_cutoff,
+    parse_date_only,
+    reconstruct_daily_multi,
+    registered_day,
+)
 from api.services.same_point import registration_anchor, same_day_point
 from api.services.session_availability_service import SessionAvailabilityService
 from api.utils.retired import is_retired
@@ -65,8 +70,20 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 RECENT_DAYS = 7
-# Every status an attendee can hold after a waitlist (the enrolled ones are read separately).
-NOT_ENROLLED_STATUSES = ["waitlisted", "cancelled", "withdrawn", "dismissed", "applied", "none"]
+# Every status an attendee can hold after a waitlist (the enrolled ones are read separately): all the
+# attendees.status values but "enrolled", so a camper who has since left early is still read.
+NOT_ENROLLED_STATUSES = [
+    "waitlisted",
+    "cancelled",
+    "withdrawn",
+    "dismissed",
+    "applied",
+    "none",
+    "left_early",
+    "inquiry",
+    "incomplete",
+    "unknown",
+]
 RECENT_LINES = 6
 
 # A prior count's gender key: the two cabin genders, or "" for anyone else.
@@ -576,7 +593,7 @@ def count_waitlist_joins(
         syncs has no row into waitlisted.
 
     ``history`` is every status-history row of the year; ``attendees`` are the year's live attendee records of
-    any status (retired ones never count). History starts Feb 2026 and, like the waitlist service, this does
+    any status (a retired record never counts as first seen; history rows are not tied to retirement). History starts Feb 2026 and, like the waitlist service, this does
     not fall back to current waitlisted rows beyond (b): before the history began nothing is counted.
     """
     since = today - timedelta(days=RECENT_DAYS - 1)
@@ -617,13 +634,17 @@ def count_waitlist_joins(
         if sid is None or pid is None or (pid, sid) in into_waitlist:
             continue
         if getattr(att, "status", "") == "waitlisted":
-            raw = getattr(att, "enrollment_date", "")
+            if in_window(_parse_instant(str(getattr(att, "enrollment_date", "") or "")), sid):
+                joined.add(pid)
         elif (pid, sid) in earliest and earliest[(pid, sid)][1] == "waitlisted":
-            raw = getattr(att, "effective_date", "")
-        else:
-            continue
-        if in_window(_parse_instant(str(raw or "")), sid):
-            joined.add(pid)
+            # effective_date is a calendar date (stored as midnight UTC), not an instant: no camp-time shift.
+            raw = parse_date_only(str(getattr(att, "effective_date", "") or ""))
+            try:
+                day = date.fromisoformat(raw)
+            except ValueError:
+                continue
+            if since <= day <= today and (in_scope is None or sid in in_scope):
+                joined.add(pid)
     return len(joined)
 
 

@@ -875,6 +875,17 @@ class TestCountWaitlistJoins:
         history = [_became_waitlisted(1000003, 1000200, "2027-02-09 18:00:00.000Z", old="waitlisted", new="enrolled")]
         assert count_waitlist_joins(history, TODAY, attendees=[old, promoted_old]) == 0
 
+    def test_the_registration_day_is_a_calendar_date_not_an_instant(self) -> None:
+        """effective_date is stored as midnight UTC of a calendar day: it must not slip back a day in camp time."""
+        first_day = _first_seen(1000001, 1000200, status="enrolled", effective_date="2027-02-03 00:00:00Z")
+        tomorrow = _first_seen(1000003, 1000200, status="enrolled", effective_date="2027-02-10 00:00:00Z")
+        history = [
+            _became_waitlisted(1000001, 1000200, "2027-02-09 18:00:00.000Z", old="waitlisted", new="enrolled"),
+            _became_waitlisted(1000003, 1000200, "2027-02-09 18:00:00.000Z", old="waitlisted", new="enrolled"),
+        ]
+        assert count_waitlist_joins(history[:1], TODAY, attendees=[first_day]) == 1
+        assert count_waitlist_joins(history[1:], TODAY, attendees=[tomorrow]) == 0
+
     def test_first_seen_waitlisted_out_of_scope_does_not_count(self) -> None:
         att = _first_seen(1000001, 1000401, status="waitlisted", enrollment_date="2027-02-09T18:00:00Z")
         assert count_waitlist_joins([], TODAY, attendees=[att], in_scope={1000200}) == 0
@@ -903,6 +914,26 @@ class TestCountWaitlistJoins:
         result = await TodayService(repo).recent_signups(2027, ["main", "embedded", "ag"], today=TODAY)
         assert result.waitlist_joins == 1
         repo.fetch_status_history.assert_awaited_once_with(2027)
+
+    @pytest.mark.asyncio
+    async def test_every_status_a_waitlisted_camper_can_move_to_is_read(self) -> None:
+        """A camper first seen waitlisted who has since left early, or become incomplete or an inquiry, still counts."""
+        for status in ["left_early", "incomplete", "inquiry", "unknown", "none"]:
+            att = _first_seen(1000001, 1000200, status=status, effective_date="2027-02-09T18:00:00Z")
+            history = [
+                _became_waitlisted(1000001, 1000200, "2027-02-09 19:00:00.000Z", old="waitlisted", new="enrolled")
+            ]
+
+            async def fetch(year: int, status_filter: Any = None, att: Any = att) -> list[Any]:
+                wanted = [status_filter] if isinstance(status_filter, str) else status_filter
+                return [att] if att.status in wanted and status_filter != "enrolled" else []
+
+            repo = MagicMock()
+            repo.fetch_sessions = AsyncMock(return_value=dict(_current_2027()))
+            repo.fetch_attendees_with_persons = AsyncMock(side_effect=fetch)
+            repo.fetch_status_history = AsyncMock(return_value=history)
+            result = await TodayService(repo).recent_signups(2027, ["main", "embedded", "ag"], today=TODAY)
+            assert result.waitlist_joins == 1, status
 
 
 # ---------------------------------------------------------------------------
