@@ -142,7 +142,11 @@ def decide(
 def _read(path: str) -> str | None:
     try:
         return Path(path).read_text()
-    except OSError, UnicodeDecodeError:
+    # Two clauses, not `except (A, B):`, which ruff (formatting for 3.14)
+    # would rewrite to a form the runner's older system python3 cannot parse.
+    except OSError:
+        return None
+    except UnicodeDecodeError:
         return None
 
 

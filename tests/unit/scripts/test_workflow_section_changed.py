@@ -453,3 +453,15 @@ def test_detect_changes_checks_out_the_base_commit_for_the_self_diff():
     assert checkout["uses"].startswith("actions/checkout@")
     assert checkout["with"].get("fetch-depth") == 2
     assert checkout["with"].get("persist-credentials") is False
+
+
+def test_the_script_parses_on_the_oldest_python_a_runner_may_have():
+    """detect-changes runs it with the runner's system `python3`, not the repo's 3.14.
+
+    Every job waits on detect-changes, so a SyntaxError there fails all of CI.
+    ruff formats for 3.14 and rewrites `except (A, B):` to the bare PEP 758 form,
+    which 3.13 and older reject. Ubuntu 24.04 ships 3.12.
+    """
+    import ast
+
+    ast.parse(SCRIPT_PATH.read_text(), feature_version=(3, 12))
