@@ -166,6 +166,8 @@ Worktree mechanics (ports, isolation, cleanup): `docs/reference/git-workflow.md`
 
 **Never use real personal information** in code, tests, comments, docs, commits, issues, or PRs — real camper/family/staff names, schools, or CampMinder IDs. Use the fictional set (list and examples in `tests/CLAUDE.md`), `{camp_name}` placeholders instead of hardcoded camp names, and generic session IDs. This applies to public artifacts most of all: a name that reaches a GitHub issue or PR body is a real privacy leak.
 
+**Never put production figures on GitHub** either: no number measured from real camp data (a production DB copy, prod itself, real season sheets, CampMinder's real data) in a PR body, commit message, PR comment or issue. That covers budget, Remaining/Posted/Committed totals, counts of real families or campers, and any real household's amounts. The PR body becomes the public squash commit on main. A number-meaning table in a PR describes the movement in words or uses the synthetic preview DB; the real before/after goes to the owner in the hand-back and in `docs/plans/` only. Editing a body afterwards leaves the old text in GitHub's edit history, which only the owner can delete in the web UI.
+
 OAuth2 / OIDC setup: `docs/reference/oauth2-setup.md`
 
 ### Family Camp Models Summer
