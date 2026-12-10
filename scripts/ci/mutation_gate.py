@@ -7,7 +7,7 @@ on a line the PR adds or edits must be killed by a test, or the line must carry
 problem; touching a line makes it the PR's problem. String mutations are off in
 `[tool.mutmut]` (they only reword messages), so this is about logic.
 
-Every aid mutant together is over 12,000, far more than a CI job can run, so the gate
+The whole aid package is over 11,000 mutants, far more than a CI job can run, so the gate
 runs only the mutants that can decide its verdict:
 
 1. find the functions that contain changed lines (none: nothing to check, pass);
@@ -366,22 +366,26 @@ class ProgressFilter:
         return status
 
 
+_STARTED = time.monotonic()
+
+
 def stream(cmd: list[str]) -> tuple[int, str]:
     """Run `cmd` with stderr merged into stdout, printing its output as it comes, each
-    line stamped with the minutes since the gate started. Returns the exit code and the
+    line stamped with the time since the gate started. The child runs unbuffered, or its
+    prints would wait in a pipe buffer until it exits. Returns the exit code and the
     last 200 lines."""
-    started = time.monotonic()
     tail: deque[str] = deque(maxlen=200)
     progress = ProgressFilter()
     decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
 
     def emit(lines: list[str]) -> None:
-        stamp = time.monotonic() - started
+        stamp = time.monotonic() - _STARTED
         for line in lines:
             tail.append(line)
             print(f"[{int(stamp // 60):2d}:{int(stamp % 60):02d}] {line}", flush=True)
 
-    with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as child:
+    env = os.environ | {"PYTHONUNBUFFERED": "1"}
+    with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env) as child:
         assert child.stdout is not None
         while chunk := os.read(child.stdout.fileno(), 65536):
             emit(progress.feed(decoder.decode(chunk)))

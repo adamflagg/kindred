@@ -510,7 +510,7 @@ def test_main_runs_the_exact_mutants_on_changed_lines_not_wildcards(
 def test_main_passes_without_calling_mutmut_when_no_mutant_is_on_a_changed_line(
     fake: FakeMutmut, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """`mutmut run` with no names runs every mutant in the package (~12,000), which
+    """`mutmut run` with no names runs every mutant in the package (11,588 on 2026-12-09), which
     would time the job out. A change that lands on no mutant has nothing to check."""
     _change(monkeypatch, 4)  # the comment line inside price()
     assert gate.main([]) == 0
@@ -719,6 +719,27 @@ def test_stream_prints_a_childs_output_as_it_runs_and_returns_its_exit_code(
     assert "to stdout" in out
     assert "to stderr" in out  # stderr is merged, not lost
     assert "to stderr" in tail
+
+
+def test_stream_makes_the_child_unbuffered(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    """A child writing to a pipe buffers its prints until it exits, so a local run
+    showed the generation step's lines only when it ended. CI sets this on the step;
+    the gate sets it for its children so a local run streams too."""
+    monkeypatch.delenv("PYTHONUNBUFFERED", raising=False)
+    code = "import os; print(os.environ.get('PYTHONUNBUFFERED'))"
+    returncode, tail = gate.stream([sys.executable, "-c", code])
+    assert returncode == 0
+    assert tail.strip() == "1"
+
+
+def test_stream_stamps_lines_with_the_time_since_the_gate_started(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """One clock for the whole gate, so the stamps of the generation step and of the
+    mutmut run read as one timeline."""
+    monkeypatch.setattr(gate, "_STARTED", gate.time.monotonic() - 125)
+    gate.stream([sys.executable, "-c", "print('hello')"])
+    assert "[ 2:05] hello" in capsys.readouterr().out
 
 
 # --------------------------- [tool.mutmut] (F2, F3) ---------------------------

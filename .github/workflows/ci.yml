@@ -1225,7 +1225,7 @@ jobs:
   #
   # Every mutant mutmut makes on a line this PR changed in bunking/financial_aid/
   # must be killed by a test, or the line must carry `# pragma: no mutate  # why`.
-  # The whole aid package is over 12,000 mutants, far past this job's timeout, so the
+  # The whole aid package is over 11,000 mutants, far past this job's timeout, so the
   # script generates them, picks the ones on changed lines, and runs only those.
   # PR-only: it diffs against the base. It uses every CPU the runner gives it (not
   # os.cpu_count(), which is the host's count inside a container) and prints the count.

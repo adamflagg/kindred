@@ -207,8 +207,8 @@ disallow_untyped_calls = false
 
 # Mutation testing for aid code. CI runs scripts/ci/mutation_gate.py, which runs
 # only the mutants on lines a PR changed and fails on any mutant left alive there
-# (owner, 2026-12-07). `uv run mutmut run` here mutates the whole aid package: over
-# 12,000 mutants, well past an hour even on 12 workers, so it is not a pre-push check.
+# (owner, 2026-12-07). `uv run mutmut run` here mutates the whole aid package:
+# 11,588 mutants on 2026-12-09 (at ~6,800 it took ~20 min on 12 workers).
 # See tests/CLAUDE.md "Mutation gate".
 [tool.mutmut]
 source_paths = ["bunking/"]
@@ -245,7 +245,7 @@ pytest_add_cli_args = [
     "--deselect", "tests/unit/api/services/test_financial_aid_says_the_dashboard.py::test_no_camperships_server_string_says_tick",
 ]
 # The stats pass runs every selected test once to learn which tests reach which function.
-# Under xdist it is ~1.6x faster on a 4-vCPU runner. `auto`, not a number, so it follows
+# Under xdist it measured ~1.6x faster on 4 threads. `auto`, not a number, so it follows
 # the cores the run is given (and kheavy's PYTEST_XDIST_AUTO_NUM_WORKERS cap). The clean
 # run stays serial: ~10 s of tests, which xdist's start-up would eat.
 pytest_add_cli_args_stats_run = ["-n", "auto"]
