@@ -18,7 +18,7 @@ import { AidCsvButton } from '../kit/CsvButton'
 import { AidCards } from '../kit/Cards'
 import { CS_LINK, CS_PANEL } from '../kit/csType'
 import { AidDefinitionNotes } from '../shell/AidDefinitionNotes'
-import { scopePool, budgetCsvName } from './budgetModel'
+import { budgetCsvName, needsOfferNotRebuilt, NOT_REBUILT_WORDS, scopePool } from './budgetModel'
 import {
   BUDGET_CSV_HEADERS,
   budgetCsvRows,
@@ -55,6 +55,7 @@ export function RoundsBudgetCsv() {
       figuresOn: budget.as_of ?? (asOf.kind === 'past' ? asOf.date : campToday()),
       live: asOf.kind !== 'past',
       basis: null,
+      notes: needsOfferNotRebuilt(budget) ? [`Needs an offer requests: ${NOT_REBUILT_WORDS}`] : [],
     }
     const [first = [], ...rest] = [
       ...headingLines(heading).map((line) => [line]),
@@ -228,9 +229,7 @@ function RoundsBudgetBody({ budget, view }: { budget: ApiAidBudget; view: AidVie
           open={open}
           onToggle={toggle}
           numberOf={numberOf}
-          needsOfferNotRebuilt={
-            budget.not_rebuilt?.some((gap) => gap.figure === 'needs_offer') === true
-          }
+          needsOfferNotRebuilt={needsOfferNotRebuilt(budget)}
         />
       </div>
       <BudgetFoldLines

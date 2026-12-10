@@ -6,6 +6,7 @@ import { CS_LINK_CELL, CS_PMETA, CS_RULE, CS_RULE_GROUP } from '../kit/csType'
 import { TABLE_CARD, TFOOT_CELL } from '../kit/kitStyles'
 import { formatMoney } from '../kit/money'
 import { noteMark } from './BudgetCard'
+import { NOT_REBUILT_WORDS } from './budgetModel'
 import type { LedgerFigure, LedgerRow } from './budgetCards'
 import type { RoundsFigure } from './roundsNotes'
 import {
@@ -98,7 +99,7 @@ export function RoundsTable({
             <th className={RG_TH_NUM}>
               Needs an offer{n('needs_offer')}
               {needsOfferNotRebuilt && (
-                <span className={`block font-normal ${CS_PMETA}`}>not rebuilt for that date</span>
+                <span className={`block font-normal ${CS_PMETA}`}>{NOT_REBUILT_WORDS}</span>
               )}
             </th>
             <th

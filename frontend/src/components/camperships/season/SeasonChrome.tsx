@@ -58,12 +58,14 @@ export function SeasonChromeProvider({
   const [unlockingFor, setUnlockingFor] = useState<number | null>(null)
   const [relocks, setRelocks] = useState(0)
   const [approvingFor, setApprovingFor] = useState<number | null>(null)
+  const [approveBusy, setApproveBusy] = useState(false)
   // Lock Again and the unlock running out close the same things: the unlock, the Approve panel, every open editor.
+  // Mid-submit the panel stays, as on leaving a tab, so it can report what it did; its own Done closes it.
   const relock = useCallback(() => {
     setUnlockedRaw(null)
-    setApprovingFor(null)
+    if (!approveBusy) setApprovingFor(null)
     setRelocks((n) => n + 1)
-  }, [])
+  }, [approveBusy])
   // The unlock ends on a change of year and 60 minutes after it began, checked on every render as well as by timer.
   // eslint-disable-next-line react-hooks/purity -- the clock is the point: an expired unlock must not outlive a late timer
   const expired = unlockedRaw !== null && Date.now() - unlockedRaw.at >= UNLOCK_MS
@@ -79,7 +81,6 @@ export function SeasonChromeProvider({
   const locked = unreadable !== null || (done && unlocked === null)
   const [noticeFor, setNoticeFor] = useState<{ year: number; text: string } | null>(null)
   const [editing, setEditing] = useState(false)
-  const [approveBusy, setApproveBusy] = useState(false)
   // Leaving a tab closes approve mode (the panel would be rebuilt, losing its ticks and text), except mid-submit.
   const [lastTab, setLastTab] = useState(tab)
   if (lastTab !== tab) {

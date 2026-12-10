@@ -383,6 +383,19 @@ describe('SeasonChrome: a done season (spec §11.3)', () => {
     expect([chrome().locked, chrome().approving, chrome().relocks]).toEqual([true, false, 1])
   })
 
+  // As leaving a tab does: closing the panel under a submit in flight would unmount it before it reports what it did.
+  it('the 60 minutes running out mid-submit leaves the Approve panel to close on its own Done', () => {
+    vi.useFakeTimers()
+    const { chrome } = renderProbe({ seasonDone: true })
+    act(() => chrome().unlock('Late fix'))
+    act(() => chrome().openApprove())
+    act(() => chrome().setApproveBusy(true))
+    act(() => {
+      vi.advanceTimersByTime(60 * 60 * 1000)
+    })
+    expect([chrome().locked, chrome().approving, chrome().relocks]).toEqual([true, true, 1])
+  })
+
   it('Approve… waits on a locked season', () => {
     const { chrome } = renderProbe({ seasonDone: true })
     expect(chrome().canApprove).toBe(false)

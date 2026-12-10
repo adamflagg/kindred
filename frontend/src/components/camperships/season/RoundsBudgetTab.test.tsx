@@ -718,6 +718,44 @@ describe('the fold lines carry what the table, strip and notes did (spec §5.2 F
     ).toBeInTheDocument()
   })
 
+  // Every Needs an offer count on the screen is the same earlier count, so each says so (scan #3499).
+  it("labels Where each round stands' Needs an offer too: its column heading and its summary", () => {
+    read = { data: pastBudgetUnmasked(), isLoading: false, error: null }
+    renderAt('/aid/season/rounds-budget?as_of=2027-03-15')
+    const lines = screen.getByTestId('fold-lines')
+    const table = within(lines).getAllByRole('table')[0]!
+    const head = within(table)
+      .getByText(/^Needs an offer/)
+      .closest('th') as HTMLElement
+    expect(within(head).getByText('not rebuilt for that date')).toBeInTheDocument()
+    expect(
+      within(lines).getByText(/needs an offer \d+ req, not rebuilt for that date ·/)
+    ).toBeInTheDocument()
+  })
+
+  it("puts the label in the CSV's heading block on a past read that names it, and only there", async () => {
+    vi.useRealTimers()
+    read = { data: pastBudgetUnmasked(), isLoading: false, error: null }
+    const csv = async (path: string) => {
+      download.mockReset()
+      render(
+        <MemoryRouter initialEntries={[path]}>
+          <RoundsBudgetCsv />
+        </MemoryRouter>
+      )
+      await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }))
+      cleanup()
+      return (download.mock.calls[0]?.[0] ?? '').split('\n')
+    }
+    const past = await csv('/aid/season/rounds-budget?as_of=2027-03-15')
+    // the note follows the season line, before the blank line and the header
+    expect(past.slice(2, 4)).toEqual(['Needs an offer requests: not rebuilt for that date', ''])
+    read = { data: BUDGET, isLoading: false, error: null }
+    expect(await csv('/aid/season/rounds-budget')).not.toContain(
+      'Needs an offer requests: not rebuilt for that date'
+    )
+  })
+
   it('does not label it on a past read that does not name that figure, nor on a live read', () => {
     read = { data: { ...pastBudgetUnmasked(), not_rebuilt: [] }, isLoading: false, error: null }
     renderAt('/aid/season/rounds-budget?as_of=2027-03-15')
