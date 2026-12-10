@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -332,26 +333,26 @@ func TestSyncRunPersistsPanickedRun(t *testing.T) {
 }
 
 // A test's cleanup must not close its app while a run it started is still using it. The run
-// here is still in its service when the subtest body returns, so only a cleanup that waits for
-// the run goroutine sees it published; one that does not closes the app under the goroutine.
+// here is still in its service when the test body returns. The probe is registered after the
+// app's Cleanup and before newAppOrchestrator's wait, so cleanups run it between the two: after
+// the wait, just before the app closes. It finds the run published only if the wait came first.
 func TestNewAppOrchestratorWaitsForItsRuns(t *testing.T) {
 	t.Parallel()
 
+	app := newSyncRunsApp(t)
 	var o *Orchestrator
-	t.Run("run", func(t *testing.T) {
-		app := newSyncRunsApp(t)
-		o = newAppOrchestrator(t, app)
-		o.RegisterService("svc", &MockService{name: "svc", delay: 200 * time.Millisecond})
-		if err := o.RunSingleSync(context.Background(), "svc"); err != nil {
-			t.Fatalf("RunSingleSync: %v", err)
+	t.Cleanup(func() {
+		o.mu.RLock()
+		_, running := o.runningJobs["svc"]
+		o.mu.RUnlock()
+		if running {
+			t.Error("the app was about to close while its run was still in flight")
 		}
 	})
-
-	o.mu.RLock()
-	_, running := o.runningJobs["svc"]
-	o.mu.RUnlock()
-	if running {
-		t.Fatal("the test's cleanup returned while its run was still in flight; the app was closed under it")
+	o = newAppOrchestrator(t, app)
+	o.RegisterService("svc", &MockService{name: "svc", delay: 200 * time.Millisecond})
+	if err := o.RunSingleSync(context.Background(), "svc"); err != nil {
+		t.Fatalf("RunSingleSync: %v", err)
 	}
 }
 
@@ -679,16 +680,26 @@ func TestResolveRunYear(t *testing.T) {
 type gateService struct {
 	name    string
 	entered chan struct{} // closed once Sync is running
-	release chan struct{} // closed by the test to let Sync return
+	release chan struct{} // closed by open to let Sync return
+	once    sync.Once
 }
 
-func newGateService(name string) *gateService {
-	return &gateService{
+// newGateService also opens the gate at cleanup. Make it after newAppOrchestrator: cleanups run
+// last-in first-out, so the gate then opens before the orchestrator waits for its runs. A test
+// that fails before opening its gate would otherwise leave a run blocked in Sync, and the wait
+// would hang the package until the test timeout instead of reporting the failure.
+func newGateService(t testing.TB, name string) *gateService {
+	g := &gateService{
 		name:    name,
 		entered: make(chan struct{}),
 		release: make(chan struct{}),
 	}
+	t.Cleanup(g.open)
+	return g
 }
+
+// open lets Sync return. It is safe to call more than once.
+func (g *gateService) open() { g.once.Do(func() { close(g.release) }) }
 
 func (g *gateService) Sync(context.Context) error {
 	close(g.entered)
@@ -717,12 +728,12 @@ func TestConcurrentBatchesKeepTheirOwnOrigin(t *testing.T) {
 	o := newAppOrchestrator(t, app)
 	o.SetJobSpacing(0)
 
-	hourlyGate := newGateService(hourlySyncJob)
+	hourlyGate := newGateService(t, hourlySyncJob)
 	o.RegisterService(hourlySyncJob, hourlyGate)
 	hourly := 1 + registerHourlyMocks(o, hourlySyncJob)
 
 	weekly := GetWeeklySyncJobs()
-	weeklyGate := newGateService(weekly[0])
+	weeklyGate := newGateService(t, weekly[0])
 	o.RegisterService(weekly[0], weeklyGate)
 	for _, name := range weekly[1:] {
 		o.RegisterService(name, &MockService{name: name})
@@ -737,11 +748,11 @@ func TestConcurrentBatchesKeepTheirOwnOrigin(t *testing.T) {
 	<-weeklyGate.entered
 
 	// The hourly finishes while the weekly is still working through its queue.
-	close(hourlyGate.release)
+	hourlyGate.open()
 	if err := <-hourlyDone; err != nil {
 		t.Fatalf("RunHourlySync: %v", err)
 	}
-	close(weeklyGate.release)
+	weeklyGate.open()
 	if err := <-weeklyDone; err != nil {
 		t.Fatalf("RunWeeklySync: %v", err)
 	}
@@ -834,7 +845,7 @@ func TestOperatorRunDuringABatchIsStillManual(t *testing.T) {
 	o.SetJobSpacing(0)
 
 	weekly := GetWeeklySyncJobs()
-	weeklyGate := newGateService(weekly[0])
+	weeklyGate := newGateService(t, weekly[0])
 	o.RegisterService(weekly[0], weeklyGate)
 	for _, name := range weekly[1:] {
 		o.RegisterService(name, &MockService{name: name})
@@ -855,7 +866,7 @@ func TestOperatorRunDuringABatchIsStillManual(t *testing.T) {
 			got, triggerManual)
 	}
 
-	close(weeklyGate.release)
+	weeklyGate.open()
 	if err := <-weeklyDone; err != nil {
 		t.Fatalf("RunWeeklySync: %v", err)
 	}
@@ -1933,6 +1944,9 @@ func TestTheDedicatedDryRunEndpointsRecordTheirRunsAsDryRuns(t *testing.T) {
 			t.Parallel()
 			app := newSyncRunsApp(t)
 			scheduler := NewScheduler(app)
+			// The handler starts its run on the scheduler's own orchestrator, so wait for it
+			// as newAppOrchestrator does: the run keeps using app after the row below appears.
+			t.Cleanup(scheduler.orchestrator.runs.Wait)
 
 			re := &core.RequestEvent{}
 			re.App = app

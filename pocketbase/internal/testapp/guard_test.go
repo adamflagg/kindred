@@ -90,7 +90,7 @@ var (
 )
 
 // parseModule parses every .go file in the module except this package's own,
-// once per test binary: three guards read it.
+// once per test binary: several guards read it.
 func parseModule(t *testing.T) []parsedFile {
 	t.Helper()
 	moduleOnce.Do(func() { moduleFiles, moduleErr = walkModule() })
