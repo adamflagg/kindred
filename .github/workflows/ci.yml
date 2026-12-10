@@ -1294,8 +1294,10 @@ jobs:
     - name: Run Python unit tests (no external deps)
       env:
         SKIP_POCKETBASE_TESTS: true
-      # `-n logical`, not `auto`: xdist's auto counts PHYSICAL cores via psutil
-      # (2 on a hosted 4-vCPU runner). -v and --tb=short already come from addopts.
+      # Two workers = the physical cores of a hosted 4-vCPU runner (xdist's `auto` counts
+      # physical cores via psutil). Measured on this runner: 2 workers 2m46s job / 147 s
+      # tests, 4 workers 2m59s / 164 s, so the extra SMT threads buy nothing. -v and
+      # --tb=short already come from addopts.
       run: uv run pytest tests/ -n 2 --dist worksteal
 
   # Aid mutation gate (owner, 2026-12-07)
