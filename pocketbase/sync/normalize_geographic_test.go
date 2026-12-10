@@ -14,7 +14,8 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	pbtests "github.com/pocketbase/pocketbase/tests"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // ============================================================================
@@ -2291,7 +2292,7 @@ func TestNormalizeGeographicDeleteOrphansStillSweepsGenuineOrphans(t *testing.T)
 // Sync() expands them; the rest only have to exist.
 func newNormalizeGeographicSyncTestApp(t *testing.T) core.App {
 	t.Helper()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

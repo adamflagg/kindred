@@ -6,6 +6,8 @@ import (
 
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tests"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 const versionURL = "/api/custom/version"
@@ -14,7 +16,7 @@ const versionURL = "/api/custom/version"
 // through the same RegisterRoutes main.go calls.
 func newVersionTestApp(t testing.TB) *tests.TestApp {
 	t.Helper()
-	app, err := tests.NewTestAppWithConfig(core.BaseAppConfig{DataDir: t.TempDir()})
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("new test app: %v", err)
 	}

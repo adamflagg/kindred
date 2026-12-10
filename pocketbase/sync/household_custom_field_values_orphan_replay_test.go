@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"testing"
 
-	pbtests "github.com/pocketbase/pocketbase/tests"
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // TestHouseholdCustomFieldValuesOrphanSweep_SurvivesReplay applies the shared
@@ -29,7 +29,7 @@ func TestHouseholdCustomFieldValuesOrphanSweep_SurvivesReplay(t *testing.T) {
 
 	grain := declaredFullGrain(t, "household_custom_values", "household_custom_values")
 
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

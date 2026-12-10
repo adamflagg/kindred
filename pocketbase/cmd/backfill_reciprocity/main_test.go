@@ -4,9 +4,9 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	"github.com/pocketbase/pocketbase/tests"
 
 	bunkrequests "github.com/camp/kindred/pocketbase/bunk_requests"
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 func setupBunkRequestsCollection(t *testing.T, app core.App) {
@@ -31,7 +31,7 @@ func setupBunkRequestsCollection(t *testing.T, app core.App) {
 }
 
 func TestBackfill_FixesStaleRow(t *testing.T) {
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}

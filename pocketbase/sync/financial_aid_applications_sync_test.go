@@ -7,7 +7,8 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	pbtests "github.com/pocketbase/pocketbase/tests"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 const faTestYear = 2026
@@ -18,7 +19,7 @@ const faTestYear = 2026
 // idempotency test exercises the production comparison.
 func newFAApplicationsTestApp(t *testing.T) core.App {
 	t.Helper()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

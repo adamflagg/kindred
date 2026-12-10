@@ -5,7 +5,8 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	pbtests "github.com/pocketbase/pocketbase/tests"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // The tests in this file pin kindred#2347's persons.go correction: the two
@@ -23,7 +24,7 @@ import (
 func newMinimalPersonsTestApp(t *testing.T) core.App {
 	t.Helper()
 
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/pocketbase/pocketbase/tests"
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 func TestWorkbookManager_GetOrCreateGlobalsWorkbook_NewWorkbook(t *testing.T) {
@@ -14,7 +14,7 @@ func TestWorkbookManager_GetOrCreateGlobalsWorkbook_NewWorkbook(t *testing.T) {
 	// This tests the database interaction and workbook creation flow
 
 	// Create test app
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("Failed to create test app: %v", err)
 	}
@@ -40,7 +40,7 @@ func TestWorkbookManager_GetOrCreateYearWorkbook_NewWorkbook(t *testing.T) {
 	t.Parallel()
 	// Test that GetOrCreateYearWorkbook creates a new workbook when none exists
 
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("Failed to create test app: %v", err)
 	}
@@ -64,7 +64,7 @@ func TestWorkbookManager_SaveWorkbookRecord(t *testing.T) {
 	// Test saving a workbook record to the database
 	// This is an integration test that requires the sheets_workbooks collection
 
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("Failed to create test app: %v", err)
 	}
@@ -118,7 +118,7 @@ func TestWorkbookManager_SaveWorkbookRecord_YearWorkbook(t *testing.T) {
 	// Test saving a year-specific workbook record
 	// This is an integration test that requires the sheets_workbooks collection
 
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("Failed to create test app: %v", err)
 	}
@@ -167,7 +167,7 @@ func TestWorkbookManager_UpdateWorkbookStats(t *testing.T) {
 	// Test updating stats for an existing workbook
 	// This is an integration test that requires the sheets_workbooks collection
 
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("Failed to create test app: %v", err)
 	}
@@ -223,7 +223,7 @@ func TestWorkbookManager_ListAllWorkbooks(t *testing.T) {
 	// Test listing all workbooks
 	// This is an integration test that requires the sheets_workbooks collection
 
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("Failed to create test app: %v", err)
 	}
@@ -388,7 +388,7 @@ func TestGetOrCreateGlobalsWorkbook_RecoverFromDrive(t *testing.T) {
 	// Test that when DB is empty but Drive has the workbook,
 	// we recover by linking the existing Drive workbook to the DB
 
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("Failed to create test app: %v", err)
 	}
@@ -455,7 +455,7 @@ func TestGetOrCreateGlobalsWorkbook_DriveSearchFails_ContinuesToCreate(t *testin
 	// Test that when Drive search fails, we log a warning and continue to create new
 	// This ensures resilience - Drive API failures don't block the sync
 
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("Failed to create test app: %v", err)
 	}
@@ -496,7 +496,7 @@ func TestGetOrCreateGlobalsWorkbook_DriveSearcherNil_SkipsSearch(t *testing.T) {
 	t.Parallel()
 	// Test backward compatibility - when driveSearcher is nil, skip Drive search entirely
 
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("Failed to create test app: %v", err)
 	}
@@ -530,7 +530,7 @@ func TestGetOrCreateYearWorkbook_RecoverFromDrive(t *testing.T) {
 	t.Parallel()
 	// Same pattern for year workbook recovery
 
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("Failed to create test app: %v", err)
 	}
@@ -587,7 +587,7 @@ func TestGetOrCreateGlobalsWorkbook_NotInDrive_CreatesNew(t *testing.T) {
 	t.Parallel()
 	// Test that when neither DB nor Drive has the workbook, we create new
 
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("Failed to create test app: %v", err)
 	}

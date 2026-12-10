@@ -5,7 +5,8 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	pbtests "github.com/pocketbase/pocketbase/tests"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // setupCustomValuesReplayCollection builds one custom-values collection --
@@ -62,7 +63,7 @@ func TestPersonCustomFieldValuesOrphanSweep_SurvivesReplay(t *testing.T) {
 
 	grain := declaredFullGrain(t, "person_custom_values", "person_custom_values")
 
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

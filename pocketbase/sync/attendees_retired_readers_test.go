@@ -7,8 +7,9 @@ import (
 	"time"
 
 	"github.com/pocketbase/pocketbase/core"
-	"github.com/pocketbase/pocketbase/tests"
 	"github.com/pocketbase/pocketbase/tools/types"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // NG-02 = D (owner, 2026-12-08): a closed season's stale enrollment is RETIRED, not deleted, and
@@ -158,7 +159,7 @@ func TestRetiredEnrollmentSkipped_StrandedCleanupEnrolledSets(t *testing.T) {
 // both are how a short CampMinder feed looks.
 func TestRetiredEnrollmentHoldsStrandedDeletes(t *testing.T) {
 	t.Parallel()
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -458,7 +459,7 @@ func TestRetiredEnrollmentSkipped_AidAttribution(t *testing.T) {
 
 func TestRetiredEnrollmentSkipped_BunkAssignmentsEnrollments(t *testing.T) {
 	t.Parallel()
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

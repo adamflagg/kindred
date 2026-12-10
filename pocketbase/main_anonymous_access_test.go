@@ -118,8 +118,9 @@ var nonPersonalCollections = map[string]string{
 // the jsvm plugin, which main() wires up and a test does not. So this registers
 // jsvm itself, against pb_migrations, and runs them. core.AppMigrations is a
 // package global, so it is swapped out for the duration and restored after:
-// otherwise every later tests.NewTestApp() in this package would replay the
-// Kindred migrations over PocketBase's demo data dir.
+// otherwise every later test app in this package would replay the Kindred
+// migrations over its data dir (internal/testapp builds its shared base in
+// TestMain, before any test can swap it).
 func newMigratedTestApp(t *testing.T) *tests.TestApp {
 	t.Helper()
 	app, err := tests.NewTestApp(t.TempDir())

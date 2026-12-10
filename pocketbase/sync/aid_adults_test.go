@@ -5,9 +5,9 @@ import (
 	"slices"
 	"testing"
 
-	pbtests "github.com/pocketbase/pocketbase/tests"
-
 	"github.com/pocketbase/pocketbase/core"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 const aidAdultsYear = 2026
@@ -16,7 +16,7 @@ const aidAdultsYear = 2026
 // the minimal tables loadAidCohort reads.
 func aidAdultsTestApp(t *testing.T) core.App {
 	t.Helper()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/camp/kindred/pocketbase/campminder"
-	pbtests "github.com/pocketbase/pocketbase/tests"
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // TestRegistryIntegrity pins the structural rules every row must satisfy. It is the guard
@@ -1324,7 +1324,7 @@ func TestExportRunsExactlyOnceInAFullRun(t *testing.T) {
 	// fires) and count executions directly, via a spy registered under the export's name
 	// rather than the real *MultiWorkbookExport -- the derivation functions only care about
 	// the registered NAME, not the concrete type.
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -1358,7 +1358,7 @@ func TestExportRunsExactlyOnceInAFullRun(t *testing.T) {
 func TestExportRunsExactlyOnceInADailyRun(t *testing.T) {
 	t.Setenv("GOOGLE_SHEETS_ENABLED", "true")
 
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

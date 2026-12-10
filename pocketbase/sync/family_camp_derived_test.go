@@ -15,7 +15,8 @@ import (
 	"github.com/pocketbase/pocketbase/core"
 	// Aliased: this file has several local table-driven `tests` variables that
 	// would shadow the package name (gocritic importShadow).
-	pbtests "github.com/pocketbase/pocketbase/tests"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // Test data constants
@@ -1689,7 +1690,7 @@ func simulateUpsertMedical(medical []*testMedical, existing map[string]*testMedR
 // leading and trailing whitespace in text fields.
 func newFieldDefsTestApp(t *testing.T, defs map[int]string) core.App {
 	t.Helper()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

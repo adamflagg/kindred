@@ -7,7 +7,8 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	pbtests "github.com/pocketbase/pocketbase/tests"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // Closed-season create-only (closed_season_create_only.go), one test family per service: a run of
@@ -56,7 +57,7 @@ const (
 func newPersonCustomValuesCreateOnlyApp(t *testing.T) (core.App, *core.Record) {
 	t.Helper()
 	grain := declaredFullGrain(t, "person_custom_values", "person_custom_values")
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -181,7 +182,7 @@ func TestPersonCustomValuesClosedSeasonSweepKeepsAnOrphan(t *testing.T) {
 func newHouseholdCustomValuesCreateOnlyApp(t *testing.T) (core.App, *core.Record) {
 	t.Helper()
 	grain := declaredFullGrain(t, "household_custom_values", "household_custom_values")
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

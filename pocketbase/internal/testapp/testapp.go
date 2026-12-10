@@ -1,0 +1,141 @@
+// Package testapp gives tests a PocketBase app cloned from an EMPTY data dir
+// that is bootstrapped once per test binary.
+//
+// It replaces two older ways of getting a test app, both slow:
+//
+//   - tests.NewTestApp() clones PocketBase's bundled DEMO data dir. That dir
+//     holds three VIEW collections, and PocketBase re-derives every view on
+//     every collection save, so each fixture collection a Kindred test saved
+//     paid for views no Kindred test reads. Under -race, newSyncTestApp took
+//     3.7s on the demo data and 0.9s on an empty dir.
+//   - tests.NewTestAppWithConfig(core.BaseAppConfig{DataDir: t.TempDir()})
+//     re-ran PocketBase's system migrations for every test (~0.67s under -race
+//     against ~0.17s for a clone).
+//
+// The base is what that second pattern produced: PocketBase's system
+// collections ("_superusers", "users", "_externalAuths", ...) and nothing else.
+// Every call still gets its own private copy of it -- tests.NewTestAppWithConfig
+// clones the dir it is given -- so tests share no state through it.
+//
+// The one thing clones do share is the base's auth-collection token secrets,
+// where a per-test bootstrap generated fresh ones. A token is still signed with
+// its own record's tokenKey too, and records are created per test, so a token
+// minted in one test's app is never valid in another's.
+//
+// A package that uses this helper must remove the base when its tests finish:
+//
+//	func TestMain(m *testing.M) { testapp.Main(m) }
+//
+// internal/testapp/guard_test.go holds the module to all of this.
+package testapp
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"sync"
+	"testing"
+
+	"github.com/pocketbase/dbx"
+	"github.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/pocketbase/tests"
+)
+
+var (
+	baseOnce sync.Once
+	baseDir  string
+	baseErr  error
+)
+
+// NewTestApp is tests.NewTestApp() on the shared empty base instead of
+// PocketBase's demo data. The caller owns the app and must Cleanup() it.
+func NewTestApp() (*tests.TestApp, error) {
+	return NewTestAppWithConfig(core.BaseAppConfig{EncryptionEnv: "pb_test_env"})
+}
+
+// NewTestAppWithConfig is tests.NewTestAppWithConfig on the shared empty base.
+// config.DataDir must be empty: the helper owns it.
+func NewTestAppWithConfig(config core.BaseAppConfig) (*tests.TestApp, error) {
+	if config.DataDir != "" {
+		return nil, fmt.Errorf("testapp: DataDir %q is set; the helper supplies the data dir", config.DataDir)
+	}
+	dir, err := base()
+	if err != nil {
+		return nil, err
+	}
+	config.DataDir = dir
+	return tests.NewTestAppWithConfig(config)
+}
+
+// Main builds the base, runs the package's tests, then removes the base.
+//
+// The base is built here, before any test starts, rather than by whichever
+// test asks first. Building it runs core.AppMigrations, a package global that
+// the root package's migrated-schema harness (newMigratedTestApp) swaps out for
+// the duration of a test; a base built during that window would carry every
+// Kindred migration into every clone. A build error is not fatal here: each
+// NewTestApp call returns it to its test.
+func Main(m *testing.M) {
+	_, _ = base()
+	code := m.Run()
+	if baseDir != "" {
+		_ = os.RemoveAll(baseDir)
+	}
+	os.Exit(code)
+}
+
+func base() (string, error) {
+	baseOnce.Do(func() { baseDir, baseErr = build() })
+	return baseDir, baseErr
+}
+
+// build bootstraps a fresh PocketBase on an empty dir, applies its system
+// migrations, and closes it, leaving a data dir every later call clones.
+func build() (dir string, err error) {
+	dir, err = os.MkdirTemp("", "kindred_testapp_base_*")
+	if err != nil {
+		return "", fmt.Errorf("testapp: base dir: %w", err)
+	}
+	defer func() {
+		if err != nil {
+			_ = os.RemoveAll(dir)
+			dir = ""
+		}
+	}()
+
+	app := core.NewBaseApp(core.BaseAppConfig{DataDir: dir})
+	if err := app.Bootstrap(); err != nil {
+		return "", fmt.Errorf("testapp: bootstrap base: %w", err)
+	}
+	if err := app.RunAllMigrations(); err != nil {
+		_ = app.ResetBootstrapState()
+		return "", fmt.Errorf("testapp: migrate base: %w", err)
+	}
+
+	// tests.NewTestAppWithConfig copies the dir's files, so everything must be
+	// in data.db and auxiliary.db themselves, not in a -wal beside them: a
+	// prototype that copied a base with its WAL pending got clones with no
+	// collections at all. Closing the last connection normally checkpoints as
+	// well, but only when nothing else holds the file, so do it explicitly and
+	// fail loudly if it cannot complete.
+	checkpointErr := errors.Join(checkpoint(app.DB()), checkpoint(app.AuxDB()))
+	if err := errors.Join(checkpointErr, app.ResetBootstrapState()); err != nil {
+		return "", fmt.Errorf("testapp: close base: %w", err)
+	}
+	return dir, nil
+}
+
+func checkpoint(db dbx.Builder) error {
+	var res struct {
+		Busy         int `db:"busy"`
+		Log          int `db:"log"`
+		Checkpointed int `db:"checkpointed"`
+	}
+	if err := db.NewQuery("PRAGMA wal_checkpoint(TRUNCATE)").One(&res); err != nil {
+		return fmt.Errorf("wal_checkpoint: %w", err)
+	}
+	if res.Busy != 0 {
+		return errors.New("wal_checkpoint: database busy, WAL not fully checkpointed")
+	}
+	return nil
+}

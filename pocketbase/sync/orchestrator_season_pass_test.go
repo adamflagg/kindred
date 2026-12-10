@@ -11,9 +11,9 @@ import (
 	"time"
 
 	"github.com/camp/kindred/pocketbase/campminder"
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 	"github.com/camp/kindred/pocketbase/jotform"
 	"github.com/pocketbase/pocketbase/core"
-	pbtests "github.com/pocketbase/pocketbase/tests"
 )
 
 // The tests in this file pin the scheduled runs over two seasons (spec §5): the primary season
@@ -529,7 +529,7 @@ func TestJotformIsANoOpForASeasonWithNoForms(t *testing.T) {
 
 func TestReconcileIsANoOpForASeasonWithNoRequests(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -562,7 +562,7 @@ func TestReconcileIsANoOpForASeasonWithNoRequests(t *testing.T) {
 }
 
 func TestBunkRequestsIsANoOpForASeasonWithNoUpload(t *testing.T) {
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -578,7 +578,7 @@ func TestBunkRequestsIsANoOpForASeasonWithNoUpload(t *testing.T) {
 }
 
 func TestScopedCustomValuesAreANoOpForASeasonWithNoWeekends(t *testing.T) {
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -12,6 +12,8 @@ import (
 	"github.com/pocketbase/pocketbase/tools/auth"
 	"github.com/pocketbase/pocketbase/tools/types"
 	"golang.org/x/oauth2"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // The hardened access rules, exactly as migration
@@ -67,9 +69,9 @@ func useMockIDP(t testing.TB, user *auth.AuthUser) {
 	t.Cleanup(func() { delete(auth.Providers, testOAuth2Provider) })
 }
 
-// newAuthTestApp builds a PocketBase app from an EMPTY data dir -- not
-// tests.NewTestApp()'s bundled demo data, whose "users" collection is unrelated
-// to Kindred's -- so "users" starts as PocketBase's own default (public create
+// newAuthTestApp builds a PocketBase app from an EMPTY data dir (via
+// internal/testapp) -- not PocketBase's bundled demo data, whose "users"
+// collection is unrelated to Kindred's -- so "users" starts as PocketBase's own default (public create
 // rule and all) and is then shaped like production: the RBAC fields, the
 // hardened rules, password auth off, OAuth2 on. It registers the real
 // RegisterHooks wiring, with ADMIN_GROUP_NAME set to adminGroup.
@@ -77,7 +79,7 @@ func newAuthTestApp(t testing.TB, adminGroup string) *tests.TestApp {
 	t.Helper()
 	t.Setenv("ADMIN_GROUP_NAME", adminGroup)
 
-	app, err := tests.NewTestAppWithConfig(core.BaseAppConfig{DataDir: t.TempDir()})
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("new test app: %v", err)
 	}

@@ -4,7 +4,8 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	pbtests "github.com/pocketbase/pocketbase/tests"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // newCascadeProbeApp builds camp_sessions plus one placement table whose session
@@ -12,7 +13,7 @@ import (
 // with cascadeDelete off.
 func newCascadeProbeApp(t *testing.T, cascade bool) (app core.App, sessionID, assignmentID string) {
 	t.Helper()
-	created, err := pbtests.NewTestApp()
+	created, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

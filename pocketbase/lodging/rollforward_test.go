@@ -7,7 +7,8 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	"github.com/pocketbase/pocketbase/tests"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // newRollForwardTestApp reuses setupRegistryCollections (registry_test.go) so
@@ -16,7 +17,7 @@ import (
 // 1500000141.
 func newRollForwardTestApp(t *testing.T) core.App {
 	t.Helper()
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

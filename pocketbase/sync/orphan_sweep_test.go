@@ -9,7 +9,8 @@ import (
 	"github.com/pocketbase/dbx"
 
 	"github.com/pocketbase/pocketbase/core"
-	pbtests "github.com/pocketbase/pocketbase/tests"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // ---------------------------------------------------------------------------
@@ -21,7 +22,7 @@ import (
 func newOrphanSweepTestApp(t *testing.T, collection string, fields ...string) core.App {
 	t.Helper()
 
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

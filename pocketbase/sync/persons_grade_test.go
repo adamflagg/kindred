@@ -4,7 +4,8 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	pbtests "github.com/pocketbase/pocketbase/tests"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // kindred#2779: grades below kindergarten, and "no grade" stored explicitly.
@@ -143,7 +144,7 @@ func TestTransformPersonToPB_NoGradeWritesZeroAndEmptyName(t *testing.T) {
 // grade was written, so the update loop never compared the field.
 func TestProcessPerson_GradeCorrectionToPreKOverwrites(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

@@ -10,7 +10,8 @@ import (
 	"time"
 
 	"github.com/pocketbase/pocketbase/core"
-	pbtests "github.com/pocketbase/pocketbase/tests"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // newTransactionsTestApp builds camp_sessions and a financial_transactions collection
@@ -18,7 +19,7 @@ import (
 // unique index. Dates and relations are text: the sync compares them as strings.
 func newTransactionsTestApp(t *testing.T) core.App {
 	t.Helper()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

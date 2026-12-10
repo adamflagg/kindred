@@ -9,8 +9,9 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	pbtests "github.com/pocketbase/pocketbase/tests"
 	"github.com/pocketbase/pocketbase/tools/types"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // The tests in this file pin PERSON-RETIRE, owner ruling OD-08 = (a), 2026-12-08: the N/N-1
@@ -33,7 +34,7 @@ import (
 // aid_requests.session_cm_id and bunk_requests.session_id (a CampMinder id plus year).
 func newRetireTestApp(t *testing.T) core.App {
 	t.Helper()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

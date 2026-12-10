@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"github.com/camp/kindred/pocketbase/campminder"
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 	"github.com/pocketbase/pocketbase/core"
-	pbtests "github.com/pocketbase/pocketbase/tests"
 )
 
 // newParallelTestCampMinderClient is newTestCampMinderClient
@@ -145,7 +145,7 @@ func assignmentCMIDsForYear(t *testing.T, app core.App, year int) map[int]bool {
 func TestProcessAssignment_MultiSessionPlanDisambiguatedByBunk(t *testing.T) {
 	t.Parallel()
 
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -266,7 +266,7 @@ func TestProcessAssignment_MultiSessionPlanDisambiguatedByBunk(t *testing.T) {
 func TestProcessAssignment_FamilyStylePlanPreservesBothRowsImprecisely(t *testing.T) {
 	t.Parallel()
 
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -371,7 +371,7 @@ func TestProcessAssignment_FamilyStylePlanPreservesBothRowsImprecisely(t *testin
 func TestBunkAssignmentGrain_SecondSyncRunNeitherLosesNorDuplicates(t *testing.T) {
 	t.Parallel()
 
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -488,7 +488,7 @@ func TestBunkAssignmentGrain_SecondSyncRunNeitherLosesNorDuplicates(t *testing.T
 func TestLoadMappings_KeepsEveryCandidateSessionForASharedBunk(t *testing.T) {
 	t.Parallel()
 
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -587,7 +587,7 @@ func TestLoadMappings_KeepsEveryCandidateSessionForASharedBunk(t *testing.T) {
 func TestBunkAssignment_StaffRowSurvivesASecondRunOnTheSameInstance(t *testing.T) {
 	t.Parallel()
 
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -892,7 +892,7 @@ func TestResolveStaffSession_DecidesOnDISTINCTSessions(t *testing.T) {
 func TestBunkAssignment_UnresolvedAssignmentIsCountedAndKeptFromTheSweep(t *testing.T) {
 	t.Parallel()
 
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1123,7 +1123,7 @@ func TestProcessResultGroup_PlanWithNoSessionsStillTracksItsAssignments(t *testi
 func TestProcessAssignment_AttendeeWithoutPersonsRowIsRejectedNotAnError(t *testing.T) {
 	t.Parallel()
 
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1174,7 +1174,7 @@ func TestProcessAssignment_AttendeeWithoutPersonsRowIsRejectedNotAnError(t *test
 func TestProcessAssignment_PersonLookupDatabaseErrorIsNotARejection(t *testing.T) {
 	t.Parallel()
 
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}

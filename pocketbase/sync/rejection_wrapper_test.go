@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	pbtests "github.com/pocketbase/pocketbase/tests"
 
 	"github.com/camp/kindred/pocketbase/campminder"
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // The tests in this file pin kindred#2292: the five wrapper functions whose
@@ -79,7 +79,7 @@ func assertInfraError(t *testing.T, err error) {
 
 func newAttendeesTestApp(t *testing.T) core.App {
 	t.Helper()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -166,7 +166,7 @@ func TestProcessEnrollment_SaveFailure_IsInfraError(t *testing.T) {
 
 func newBunkAssignmentsTestApp(t *testing.T) core.App {
 	t.Helper()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -244,7 +244,7 @@ func TestProcessAssignment_SaveFailure_IsInfraError(t *testing.T) {
 
 func newBunkRequestsTestApp(t *testing.T) core.App {
 	t.Helper()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -302,7 +302,7 @@ func TestProcessRow_SaveFailure_IsInfraError(t *testing.T) {
 
 func newPersonsTestApp(t *testing.T) core.App {
 	t.Helper()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -360,7 +360,7 @@ func TestProcessPerson_SaveFailure_IsInfraError(t *testing.T) {
 
 func newSimpleRecordTestApp(t *testing.T) core.App {
 	t.Helper()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

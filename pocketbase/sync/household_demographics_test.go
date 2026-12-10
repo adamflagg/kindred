@@ -7,7 +7,8 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	pbtests "github.com/pocketbase/pocketbase/tests"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // Test constants for fictional data
@@ -280,7 +281,7 @@ func TestIsHHField(t *testing.T) {
 // write key save two colliding rows and look correct doing it.
 func newHouseholdDemographicsTestApp(t *testing.T) (app core.App, households, persons *core.Collection) {
 	t.Helper()
-	testApp, err := pbtests.NewTestApp()
+	testApp, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

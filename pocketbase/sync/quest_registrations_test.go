@@ -7,7 +7,8 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	pbtests "github.com/pocketbase/pocketbase/tests"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // TestQuestRegistrationsLoadFieldDefinitionsTrimsNames is a regression test
@@ -691,7 +692,7 @@ func TestIsCountableQuestEnrollment(t *testing.T) {
 // session is excluded.
 func TestLoadQuestSessionIDsPinsTheSchemaIdentifiers(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 		return

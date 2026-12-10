@@ -4,7 +4,8 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	"github.com/pocketbase/pocketbase/tests"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // TestMultiRelationAnyMatchFilter is the evidence behind the one filter string
@@ -38,7 +39,7 @@ import (
 // false-positive on an id that happens to be a substring of another stored
 // id. Not used, for that reason.)
 func TestMultiRelationAnyMatchFilter(t *testing.T) {
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

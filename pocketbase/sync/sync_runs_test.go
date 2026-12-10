@@ -16,6 +16,8 @@ import (
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tests"
 	"github.com/pocketbase/pocketbase/tools/types"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // The tests in this file pin the persistence half of kindred#2284.
@@ -56,7 +58,7 @@ func registerHourlyMocks(o *Orchestrator, except ...string) int {
 func newSyncRunsApp(t *testing.T) *tests.TestApp {
 	t.Helper()
 
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -576,7 +578,7 @@ func (e *longError) Error() string { return strings.Repeat("é", e.n) }
 func TestSyncRunPersistenceFailureDoesNotFailTheSync(t *testing.T) {
 	t.Parallel()
 
-	app, err := tests.NewTestApp() // deliberately without the sync_runs collection
+	app, err := testapp.NewTestApp() // deliberately without the sync_runs collection
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

@@ -13,6 +13,8 @@ import (
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tests"
 	"github.com/pocketbase/pocketbase/tools/hook"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 const (
@@ -26,7 +28,7 @@ const (
 // starts at revision 0. headers receives the superuser's token.
 func newGuardApp(t testing.TB, headers map[string]string) *tests.TestApp {
 	t.Helper()
-	app, err := tests.NewTestAppWithConfig(core.BaseAppConfig{DataDir: t.TempDir()})
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("new test app: %v", err)
 	}

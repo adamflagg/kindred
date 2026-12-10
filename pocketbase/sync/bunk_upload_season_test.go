@@ -10,7 +10,8 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	pbtests "github.com/pocketbase/pocketbase/tests"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // Audit Fix B: the bunk-request CSV upload files, imports and processes the season it was
@@ -51,7 +52,7 @@ func TestBunkRequestsUploadForThePriorSeasonSyncsThatSeason(t *testing.T) {
 	capture := &processorCapture{}
 	capture.serve(t)
 
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}

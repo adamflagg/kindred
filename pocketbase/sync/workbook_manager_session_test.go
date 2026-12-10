@@ -5,12 +5,13 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	"github.com/pocketbase/pocketbase/tests"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // The workbook registry's SESSION dimension. kindred#2433.
 //
-// Every other test in workbook_manager_test.go skips, because tests.NewTestApp()
+// Every other test in workbook_manager_test.go skips, because a bare test app
 // carries no sheets_workbooks collection -- which is why the collapse this file
 // pins was reachable in the first place. The fixture below mirrors migration
 // 1500000165, unique index included, so a save that the database would reject
@@ -20,7 +21,7 @@ import (
 // 1500000165 leaves it.
 func newWorkbookTestApp(t *testing.T) core.App {
 	t.Helper()
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

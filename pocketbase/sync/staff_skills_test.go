@@ -7,7 +7,8 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	pbtests "github.com/pocketbase/pocketbase/tests"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // testLastName is a standard test last name (testFirstName is defined in persons_test.go)
@@ -20,7 +21,7 @@ const testLastName = "Johnson"
 // leading and trailing whitespace in text fields.
 func newSkillDefsTestApp(t *testing.T, defs map[int]string) core.App {
 	t.Helper()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

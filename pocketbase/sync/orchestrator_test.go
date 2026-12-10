@@ -19,6 +19,7 @@ import (
 	pbtests "github.com/pocketbase/pocketbase/tests"
 
 	"github.com/camp/kindred/pocketbase/campminder"
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // MockService implements Service interface for testing
@@ -1729,7 +1730,7 @@ func (s *notDryRunnableService) GetStats() Stats { return Stats{} }
 // of kicking off a full weekly-sync bootstrap that these tests have no interest in.
 func newDryRunTestApp(t *testing.T) *pbtests.TestApp {
 	t.Helper()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -2097,7 +2098,7 @@ func TestRunSyncWithOptionsDryRunSkipsTheWeeklyBootstrap(t *testing.T) {
 
 	// Deliberately NOT newDryRunTestApp: this test needs the empty-globals branch that
 	// helper's person_tag_defs seed exists to avoid.
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

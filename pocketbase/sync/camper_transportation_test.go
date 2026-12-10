@@ -7,7 +7,8 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	pbtests "github.com/pocketbase/pocketbase/tests"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // TestCamperTransportationLoadFieldDefinitionsTrimsNames is a regression test
@@ -729,7 +730,7 @@ func TestCamperTransportationDeleteOrphansStillSweepsGenuineOrphans(t *testing.T
 // attendees collection would test plumbing this function does not use.
 func newTransportValuesTestApp(t *testing.T) core.App {
 	t.Helper()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
