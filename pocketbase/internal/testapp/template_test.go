@@ -51,7 +51,7 @@ func buildNotes(t *testing.T, app core.App) {
 
 	a := core.NewRecord(authors)
 	a.Id = "author000000001"
-	a.Set("name", "Robin Chen")
+	a.Set("name", "Olivia Chen")
 	mustSave(t, app, a)
 	n := core.NewRecord(notes)
 	n.Set("title", "seeded")
@@ -103,7 +103,7 @@ func TestRequireSameDBSeesEveryKindOfDifference(t *testing.T) {
 		"a row": func(t *testing.T, app core.App) {
 			c, _ := app.FindCollectionByNameOrId("authors")
 			r := core.NewRecord(c)
-			r.Set("name", "Avery Brooks")
+			r.Set("name", "Emma Johnson")
 			mustSave(t, app, r)
 		},
 		"a row's value": func(t *testing.T, app core.App) {
@@ -111,7 +111,7 @@ func TestRequireSameDBSeesEveryKindOfDifference(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			r.Set("name", "Someone Else")
+			r.Set("name", "Samuel Johnson")
 			mustSave(t, app, r)
 		},
 	}
@@ -151,12 +151,12 @@ func TestHooksBoundOnOneCloneNeverFireOnAnother(t *testing.T) {
 		return e.Next()
 	})
 
-	saveAuthor(t, second, "Avery Brooks")
+	saveAuthor(t, second, "Emma Johnson")
 	if onFirst.Load() != 0 || onSecond.Load() != 1 {
 		t.Fatalf("after a save in the second clone: first's hook ran %d time(s), second's %d; want 0 and 1",
 			onFirst.Load(), onSecond.Load())
 	}
-	saveAuthor(t, first, "Riley Park")
+	saveAuthor(t, first, "Liam Garcia")
 	if onFirst.Load() != 1 || onSecond.Load() != 1 {
 		t.Fatalf("after a save in the first clone: first's hook ran %d time(s), second's %d; want 1 and 1",
 			onFirst.Load(), onSecond.Load())
@@ -194,7 +194,7 @@ func TestCloneWritesStayInTheClone(t *testing.T) {
 	first := fromTemplate(t, "writes", buildNotes)
 	before := testapp.TemplateFingerprint(t, "writes")
 
-	saveAuthor(t, first, "Avery Brooks")
+	saveAuthor(t, first, "Emma Johnson")
 	notes, err := first.FindCollectionByNameOrId("notes")
 	if err != nil {
 		t.Fatal(err)
@@ -284,6 +284,27 @@ func TestAFailedBuildFailsEveryCaller(t *testing.T) {
 	}
 }
 
+// A build that reports a failure without stopping (tb.Errorf from a helper that
+// carries on) is still a failed build: its half-built dir must not become the
+// template every later caller of the key clones.
+func TestABuildThatReportsAnErrorIsRefused(t *testing.T) {
+	t.Parallel()
+	build := func(tb *recordingTB, app core.App) {
+		tb.Errorf("save an index: boom")
+		mustSave(t, app, core.NewBaseCollection("half_built"))
+	}
+	for i := range 2 {
+		rec := &recordingTB{TB: t}
+		func() {
+			defer func() { _ = recover() }()
+			testapp.FromTemplate(rec, "reports-an-error", build)
+		}()
+		if !rec.fatal {
+			t.Fatalf("caller %d was handed a clone of a template whose build reported a failure", i)
+		}
+	}
+}
+
 func saveAuthor(t *testing.T, app core.App, name string) {
 	t.Helper()
 	c, err := app.FindCollectionByNameOrId("authors")
@@ -312,6 +333,13 @@ func (r *recordingTB) Errorf(format string, args ...any) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.msgs = append(r.msgs, fmt.Sprintf(format, args...))
+}
+
+// Failed reports what this recorder saw, not the real test's state.
+func (r *recordingTB) Failed() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return len(r.msgs) > 0
 }
 
 func (r *recordingTB) Error(args ...any) { r.Errorf("%s", fmt.Sprint(args...)) }

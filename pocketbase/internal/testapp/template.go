@@ -46,14 +46,22 @@ var (
 // app fails the test, because that hook would fire during the build and then be
 // missing from every clone. Converting a builder that registered hooks BEFORE
 // or BETWEEN its saves is not a mechanical change; see pocketbase/CLAUDE.md.
+// It cannot see the rest, so buildSchema must not do it either: in-memory
+// app.Store() or unsaved app.Settings() changes reach no clone, and tb.Cleanup,
+// tb.TempDir and tb.Setenv belong to whichever test ran the build and are undone
+// when THAT test ends, while its clones live on.
 //
 // The build starts from a NewTestApp() clone of the base, the same app a
 // per-test builder starts from, so it runs the same (system-only) migrations.
 // It runs lazily, in the first test that asks for key, and t.Parallel callers of
 // one key wait for that build. If the build fails, the test that ran it fails
-// and so does every later caller of key.
+// and so does every later caller of key. A build that calls tb.Errorf and
+// carries on counts as failed too.
 //
-// A key names one fixture: reusing it with a different buildSchema fails.
+// A key names one fixture: reusing it with a different buildSchema fails. The
+// check compares code pointers, so it cannot tell two instances of one closure
+// literal apart: a closure capturing a per-test parameter under one key hands
+// every caller the first caller's schema. Pass a named function.
 func FromTemplate[T testing.TB](tb T, key string, buildSchema func(T, core.App)) *tests.TestApp {
 	tb.Helper()
 	fn := reflect.ValueOf(buildSchema).Pointer()
@@ -72,7 +80,8 @@ func FromTemplate[T testing.TB](tb T, key string, buildSchema func(T, core.App))
 	tpl.once.Do(func() {
 		// Set before the build: a buildSchema that calls tb.Fatal exits this
 		// func through runtime.Goexit, and once.Do still counts it as done.
-		tpl.err = fmt.Errorf("testapp: template %q: its build failed in another test", key)
+		tpl.err = fmt.Errorf("testapp: template %q: its build did not finish in another test "+
+			"(it failed or was skipped there)", key)
 		tpl.dir, tpl.err = buildTemplate(tb, key, buildSchema)
 	})
 	if tpl.err != nil {
@@ -110,8 +119,13 @@ func buildTemplate[T testing.TB](tb T, key string, buildSchema func(T, core.App)
 			"(was core.AppMigrations swapped while it was built?)", key, applied, baseMigrations)
 	}
 
+	failedBefore := tb.Failed()
 	before := instanceState(app)
 	buildSchema(tb, app)
+	if !failedBefore && tb.Failed() {
+		return "", fmt.Errorf("testapp: template %q: buildSchema reported a failure, so its half-built schema "+
+			"is not used as the template", key)
+	}
 	if changed := instanceState(app).diff(before); len(changed) > 0 {
 		return "", fmt.Errorf("testapp: template %q: buildSchema changed the app instance, not just its DB (%s). "+
 			"That wiring would not reach any clone: bind it on the clone, after FromTemplate returns",

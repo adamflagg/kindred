@@ -133,7 +133,10 @@ differ from the base's, which is what a build during `newMigratedTestApp`'s swap
 saves is not mechanical: those hooks fired during the build, so prove the result with
 `testapp.RequireSameDB` (old per-test build vs clone) before converting it. Each converted fixture
 has such a test (`*/fixture_templates_test.go`). One key is one fixture, so a fixture that takes
-per-test parameters cannot be templated as-is.
+per-test parameters cannot be templated as-is; pass a named function, since the key check cannot
+tell two instances of one closure apart. `buildSchema` runs under the first caller's `t`, so
+`t.Cleanup`, `t.TempDir` and `t.Setenv` inside it are undone when that test ends, and in-memory
+`app.Store()` or unsaved `app.Settings()` changes reach no clone: keep all of those out of it.
 
 CI does run `-race` over everything, split across a three-way matrix (`tests-go` in
 `.github/workflows/ci.yml`). One file is excluded: `main_anonymous_access_test.go` carries
