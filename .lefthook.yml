@@ -119,8 +119,10 @@ pre-push:
 
     # Full mockable Python suite, parallelized (~37s on 12 cores via xdist
     # worksteal). SKIP_POCKETBASE_TESTS gates the server/DB-dependent suites;
-    # runs in parallel with the checks below. CI runs the same suite serially
-    # (deterministic merge gate); pre-push optimizes for local speed.
+    # runs in parallel with the checks below. CI runs the same suite under xdist
+    # worksteal too (owner ruling 2026-12-10): any order-dependence between tests can
+    # only show up as an intermittent red, never as a false green, so a serial run
+    # was not a stronger gate, only a slower one.
     pytest:
       glob:
         - "**/*.py"

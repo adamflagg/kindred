@@ -136,6 +136,27 @@ class TestStartStopMonitoring:
 
         assert monitor._monitoring is False
 
+    def test_stop_monitoring_returns_promptly_and_ends_thread(self):
+        """stop wakes the loop out of its interval wait instead of timing out the join.
+
+        With a long log_interval the loop is parked in its wait; a stop that only
+        flips a flag waits the full join timeout and leaves the thread alive.
+        """
+        mock_cm = _create_mock_cache_manager()
+        monitor = CacheMonitor(cache_manager=mock_cm, log_interval=300)
+
+        monitor.start_monitoring()
+        thread = monitor._monitor_thread
+        assert thread is not None
+        time.sleep(0.05)  # let the loop reach its interval wait
+
+        started = time.monotonic()
+        monitor.stop_monitoring()
+        elapsed = time.monotonic() - started
+
+        assert not thread.is_alive()
+        assert elapsed < 0.5
+
 
 class TestLogStatistics:
     """Tests for log_statistics method."""

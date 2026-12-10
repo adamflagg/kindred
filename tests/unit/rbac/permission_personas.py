@@ -92,16 +92,36 @@ def persona_user(persona: str) -> AuthUser:
     return user
 
 
+# (id(router), persona) -> (app, router). The router is held so its id() cannot
+# be reused by a different router after garbage collection.
+_PERSONA_APPS: dict[tuple[int, str], tuple[FastAPI, APIRouter]] = {}
+
+
 def persona_client(router: APIRouter, persona: str) -> TestClient:
     """A TestClient over a bare app holding only ``router``, authenticated as ``persona``.
 
     ``raise_server_exceptions=False``: a handler that fails after the gate
     opened answers 500 rather than raising, so access checks stay about the gate.
+
+    WARNING: the bare app is CACHED per (router, persona) and shared by every
+    test in the process, because FastAPI builds each route's dependant lazily on
+    the first request to a new app (about 65 ms for a 121-route router). Never
+    mutate ``client.app`` -- no ``dependency_overrides``, ``app.state``,
+    middleware or extra routes. The cached app's only override is
+    ``get_current_user``, and each request gets a fresh ``AuthUser``; the
+    ``TestClient`` is new on every call, so cookies are not shared either. A
+    test that needs a customised app builds its own ``FastAPI()``.
     """
-    user = persona_user(persona)
-    app = FastAPI()
-    app.include_router(router)
-    app.dependency_overrides[get_current_user] = lambda: user
+    key = (id(router), persona)
+    cached = _PERSONA_APPS.get(key)
+    if cached is None:
+        persona_user(persona)  # an unknown persona still raises KeyError
+        app = FastAPI()
+        app.include_router(router)
+        app.dependency_overrides[get_current_user] = lambda: persona_user(persona)
+        _PERSONA_APPS[key] = (app, router)
+    else:
+        app = cached[0]
     return TestClient(app, raise_server_exceptions=False)
 
 

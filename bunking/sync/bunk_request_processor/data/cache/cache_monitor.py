@@ -35,6 +35,8 @@ class CacheMonitor:
         self.enable_detailed_logs = enable_detailed_logs
         self._monitoring = False
         self._monitor_thread: threading.Thread | None = None
+        # Set by stop_monitoring so the loop wakes from its interval wait at once.
+        self._stop_event = threading.Event()
         self._start_time = time.time()
         self._last_stats: dict[str, Any] | None = None
 
@@ -45,6 +47,7 @@ class CacheMonitor:
             return
 
         self._monitoring = True
+        self._stop_event.clear()
         self._monitor_thread = threading.Thread(target=self._monitor_loop, daemon=True, name="CacheMonitor")
         self._monitor_thread.start()
         logger.info("Cache monitoring started")
@@ -52,6 +55,7 @@ class CacheMonitor:
     def stop_monitoring(self) -> None:
         """Stop monitoring thread"""
         self._monitoring = False
+        self._stop_event.set()
         if self._monitor_thread:
             self._monitor_thread.join(timeout=1.0)
         logger.info("Cache monitoring stopped")
@@ -61,9 +65,11 @@ class CacheMonitor:
         while self._monitoring:
             try:
                 self.log_statistics()
-                time.sleep(self.log_interval)
             except Exception as e:
                 logger.error(f"Error in cache monitor: {e}")
+            # Event.wait returns True as soon as stop_monitoring sets it.
+            if self._stop_event.wait(self.log_interval):
+                break
 
     def log_statistics(self) -> None:
         """Log current cache statistics"""

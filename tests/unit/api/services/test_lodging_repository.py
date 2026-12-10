@@ -2372,15 +2372,20 @@ class TestLodgingYearCache:
         assert cache.get("fetch_households", 2027) == "households-2027"
         assert cache.get("fetch_family_camp_adults", 2026) == "adults-2026"
 
-    def test_entry_expires_after_ttl(self) -> None:
+    def test_entry_expires_after_ttl(self, monkeypatch: pytest.MonkeyPatch) -> None:
         import time
 
         from api.services.lodging_cache import LodgingYearCache
 
+        now = [time.time()]
+        monkeypatch.setattr(
+            "api.services.lodging_cache.time", SimpleNamespace(time=lambda: now[0])
+        )  # module-local; leaves time.time alone
+
         cache = LodgingYearCache(ttl_seconds=1, max_size=10)
         cache.set("fetch_households", 2026, "value")
         assert cache.get("fetch_households", 2026) is not None
-        time.sleep(1.1)
+        now[0] += 1.1
         assert cache.get("fetch_households", 2026) is None
 
     def test_invalidate_all_clears_every_entry(self) -> None:

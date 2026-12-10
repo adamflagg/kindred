@@ -1294,7 +1294,9 @@ jobs:
     - name: Run Python unit tests (no external deps)
       env:
         SKIP_POCKETBASE_TESTS: true
-      run: uv run pytest tests/ -v --tb=short
+      # `-n logical`, not `auto`: xdist's auto counts PHYSICAL cores via psutil
+      # (2 on a hosted 4-vCPU runner). -v and --tb=short already come from addopts.
+      run: uv run pytest tests/ -n logical --dist worksteal
 
   # Aid mutation gate (owner, 2026-12-07)
   #
