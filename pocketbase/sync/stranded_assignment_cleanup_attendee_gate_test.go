@@ -173,12 +173,8 @@ func TestStrandedAssignmentCleanup_IncompleteAttendeeSyncHoldsEnrollmentDeletes(
 		for _, dryRun := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/dry=%v", tc.name, dryRun), func(t *testing.T) {
 				t.Parallel()
-				app, err := testapp.NewTestApp()
-				if err != nil {
-					t.Fatal(err)
-				}
+				app := testapp.FromTemplate(t, "setupStrandedCollections", setupStrandedCollections)
 				defer app.Cleanup()
-				setupStrandedCollections(t, app)
 				g := newGateFixture(t, app)
 				tc.setup(t, app)
 
@@ -214,12 +210,8 @@ func TestStrandedAssignmentCleanup_IncompleteAttendeeSyncHoldsEnrollmentDeletes(
 // deletes again, and an older failure does not hold a clean night's deletes forever.
 func TestStrandedAssignmentCleanup_CleanAttendeeSyncAfterAFailureDeletes(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupStrandedCollections", setupStrandedCollections)
 	defer app.Cleanup()
-	setupStrandedCollections(t, app)
 	g := newGateFixture(t, app)
 	addAttendeeSyncRun(t, app, attendeeSyncRunSeed{Year: 2026, Started: laterNight, Status: statusFailed, Errors: 2})
 	addAttendeeSyncRun(t, app, attendeeSyncRunSeed{Year: 2026, Started: "2026-12-03 03:00:00.000Z"})
@@ -249,12 +241,8 @@ func TestStrandedAssignmentCleanup_CleanAttendeeSyncAfterAFailureDeletes(t *test
 // exactly as a still-enrolled camper's would be.
 func TestStrandedAssignmentCleanup_HeldOrphanInPlanlessBunkIsUnassigned(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupStrandedCollections", setupStrandedCollections)
 	defer app.Cleanup()
-	setupStrandedCollections(t, app)
 	f := newStrandedFixture(t, app)
 	draft := f.draft(t, app, f.camper(t, app, 9001, 32), f.planlessBunk)
 	addAttendeeSyncRun(t, app, attendeeSyncRunSeed{Year: 2026, Started: laterNight, Errors: 1})

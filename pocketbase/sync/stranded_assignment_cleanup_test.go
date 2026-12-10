@@ -279,12 +279,8 @@ func saveRec(t *testing.T, app core.App, collection string, data map[string]any)
 
 func TestStrandedAssignmentCleanup_SweepsStrandedDraft(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupStrandedCollections", setupStrandedCollections)
 	defer app.Cleanup()
-	setupStrandedCollections(t, app)
 
 	sess := saveRec(t, app, "camp_sessions", map[string]any{"cm_id": 100, "year": 2026})
 	keptBunk := saveRec(t, app, "bunks", map[string]any{"cm_id": 1, "name": "B-1", "year": 2026})
@@ -301,7 +297,7 @@ func TestStrandedAssignmentCleanup_SweepsStrandedDraft(t *testing.T) {
 
 	svc := NewStrandedAssignmentCleanupSync(app)
 	svc.SetYear(2026)
-	if err = svc.Sync(context.Background()); err != nil {
+	if err := svc.Sync(context.Background()); err != nil {
 		t.Fatalf("Sync: %v", err)
 	}
 
@@ -319,12 +315,8 @@ func TestStrandedAssignmentCleanup_SweepsStrandedDraft(t *testing.T) {
 
 func TestStrandedAssignmentCleanup_GateSkipsWhenNoBunkPlans(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupStrandedCollections", setupStrandedCollections)
 	defer app.Cleanup()
-	setupStrandedCollections(t, app)
 
 	sess := saveRec(t, app, "camp_sessions", map[string]any{"cm_id": 100, "year": 2026})
 	bunk := saveRec(t, app, "bunks", map[string]any{"cm_id": 1, "name": "B-1", "year": 2026})
@@ -338,7 +330,7 @@ func TestStrandedAssignmentCleanup_GateSkipsWhenNoBunkPlans(t *testing.T) {
 
 	svc := NewStrandedAssignmentCleanupSync(app)
 	svc.SetYear(2026)
-	if err = svc.Sync(context.Background()); err != nil {
+	if err := svc.Sync(context.Background()); err != nil {
 		t.Fatalf("Sync: %v", err)
 	}
 
@@ -354,12 +346,8 @@ func TestStrandedAssignmentCleanup_GateSkipsWhenNoBunkPlans(t *testing.T) {
 
 func TestStrandedAssignmentCleanup_GateSkipsPerSession(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupStrandedCollections", setupStrandedCollections)
 	defer app.Cleanup()
-	setupStrandedCollections(t, app)
 
 	// Session A has a bunk_plan; session B has none (its plans failed to sync).
 	// The global gate passes because plans exist overall — only the per-session
@@ -380,7 +368,7 @@ func TestStrandedAssignmentCleanup_GateSkipsPerSession(t *testing.T) {
 
 	svc := NewStrandedAssignmentCleanupSync(app)
 	svc.SetYear(2026)
-	if err = svc.Sync(context.Background()); err != nil {
+	if err := svc.Sync(context.Background()); err != nil {
 		t.Fatalf("Sync: %v", err)
 	}
 
@@ -396,12 +384,8 @@ func TestStrandedAssignmentCleanup_GateSkipsPerSession(t *testing.T) {
 
 func TestStrandedAssignmentCleanup_LeavesValidDraftUntouched(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupStrandedCollections", setupStrandedCollections)
 	defer app.Cleanup()
-	setupStrandedCollections(t, app)
 
 	sess := saveRec(t, app, "camp_sessions", map[string]any{"cm_id": 100, "year": 2026})
 	bunk := saveRec(t, app, "bunks", map[string]any{"cm_id": 1, "name": "B-1", "year": 2026})
@@ -415,7 +399,7 @@ func TestStrandedAssignmentCleanup_LeavesValidDraftUntouched(t *testing.T) {
 
 	svc := NewStrandedAssignmentCleanupSync(app)
 	svc.SetYear(2026)
-	if err = svc.Sync(context.Background()); err != nil {
+	if err := svc.Sync(context.Background()); err != nil {
 		t.Fatalf("Sync: %v", err)
 	}
 
@@ -433,12 +417,8 @@ func TestStrandedAssignmentCleanup_LeavesValidDraftUntouched(t *testing.T) {
 
 func TestStrandedAssignmentCleanup_ProdAuditDoesNotDelete(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupStrandedCollections", setupStrandedCollections)
 	defer app.Cleanup()
-	setupStrandedCollections(t, app)
 
 	sess := saveRec(t, app, "camp_sessions", map[string]any{"cm_id": 100, "year": 2026})
 	keptBunk := saveRec(t, app, "bunks", map[string]any{"cm_id": 1, "name": "B-1", "year": 2026})
@@ -452,7 +432,7 @@ func TestStrandedAssignmentCleanup_ProdAuditDoesNotDelete(t *testing.T) {
 
 	svc := NewStrandedAssignmentCleanupSync(app)
 	svc.SetYear(2026)
-	if err = svc.Sync(context.Background()); err != nil {
+	if err := svc.Sync(context.Background()); err != nil {
 		t.Fatalf("Sync: %v", err)
 	}
 
@@ -468,12 +448,8 @@ func TestStrandedAssignmentCleanup_ProdAuditDoesNotDelete(t *testing.T) {
 
 func TestStrandedAssignmentCleanup_Idempotent(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupStrandedCollections", setupStrandedCollections)
 	defer app.Cleanup()
-	setupStrandedCollections(t, app)
 
 	sess := saveRec(t, app, "camp_sessions", map[string]any{"cm_id": 100, "year": 2026})
 	keptBunk := saveRec(t, app, "bunks", map[string]any{"cm_id": 1, "name": "B-1", "year": 2026})
@@ -488,12 +464,12 @@ func TestStrandedAssignmentCleanup_Idempotent(t *testing.T) {
 
 	svc := NewStrandedAssignmentCleanupSync(app)
 	svc.SetYear(2026)
-	if err = svc.Sync(context.Background()); err != nil {
+	if err := svc.Sync(context.Background()); err != nil {
 		t.Fatalf("Sync run 1: %v", err)
 	}
 	svc2 := NewStrandedAssignmentCleanupSync(app)
 	svc2.SetYear(2026)
-	if err = svc2.Sync(context.Background()); err != nil {
+	if err := svc2.Sync(context.Background()); err != nil {
 		t.Fatalf("Sync run 2: %v", err)
 	}
 
@@ -508,12 +484,8 @@ func TestStrandedAssignmentCleanup_Idempotent(t *testing.T) {
 
 func TestStrandedAssignmentCleanup_ProdAuditWarnings(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupStrandedCollections", setupStrandedCollections)
 	defer app.Cleanup()
-	setupStrandedCollections(t, app)
 
 	sess := saveRec(t, app, "camp_sessions", map[string]any{"cm_id": 100, "year": 2026})
 	// otherBunk has a plan → session IS in plannedSessions
@@ -528,7 +500,7 @@ func TestStrandedAssignmentCleanup_ProdAuditWarnings(t *testing.T) {
 
 	svc := NewStrandedAssignmentCleanupSync(app)
 	svc.SetYear(2026)
-	if err = svc.Sync(context.Background()); err != nil {
+	if err := svc.Sync(context.Background()); err != nil {
 		t.Fatalf("Sync: %v", err)
 	}
 
@@ -552,12 +524,8 @@ func TestStrandedAssignmentCleanup_ProdAuditWarnings(t *testing.T) {
 // set for an unbounded per-run list. captureSweepLogs swaps the process-global slog default
 // (registered in pocketbase/main_test_parallelism_test.go's serial list).
 func TestStrandedAssignmentCleanup_ProdAuditLogCapsTheRecordSample(t *testing.T) {
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupStrandedCollections", setupStrandedCollections)
 	defer app.Cleanup()
-	setupStrandedCollections(t, app)
 
 	sess := saveRec(t, app, "camp_sessions", map[string]any{"cm_id": 100, "year": 2026})
 	// otherBunk has a plan → the session IS in plannedSessions (a year with zero bunk_plans
@@ -577,7 +545,7 @@ func TestStrandedAssignmentCleanup_ProdAuditLogCapsTheRecordSample(t *testing.T)
 	logs := captureSweepLogs(t)
 	svc := NewStrandedAssignmentCleanupSync(app)
 	svc.SetYear(2026)
-	if err = svc.Sync(context.Background()); err != nil {
+	if err := svc.Sync(context.Background()); err != nil {
 		t.Fatalf("Sync: %v", err)
 	}
 
@@ -599,12 +567,8 @@ func TestStrandedAssignmentCleanup_ProdAuditLogCapsTheRecordSample(t *testing.T)
 // that already succeeded must still stand.
 func TestStrandedAssignmentCleanup_ProdQueryErrorIsCountedNotFatal(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupStrandedCollections", setupStrandedCollections)
 	defer app.Cleanup()
-	setupStrandedCollections(t, app)
 
 	// Drop bunk_assignments so the production-audit query fails. The draft
 	// sweep (bunk_assignments_draft) is unaffected.
@@ -654,12 +618,8 @@ func TestStrandedAssignmentCleanup_ProdQueryErrorIsCountedNotFatal(t *testing.T)
 
 func TestStrandedAssignmentCleanup_SweepsEnrollmentOrphanDraft(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupStrandedCollections", setupStrandedCollections)
 	defer app.Cleanup()
-	setupStrandedCollections(t, app)
 
 	sess := saveRec(t, app, "camp_sessions", map[string]any{"cm_id": 100, "year": 2026})
 	bunk := saveRec(t, app, "bunks", map[string]any{"cm_id": 1, "name": "G-Bet", "year": 2026})
@@ -680,7 +640,7 @@ func TestStrandedAssignmentCleanup_SweepsEnrollmentOrphanDraft(t *testing.T) {
 
 	svc := NewStrandedAssignmentCleanupSync(app)
 	svc.SetYear(2026)
-	if err = svc.Sync(context.Background()); err != nil {
+	if err := svc.Sync(context.Background()); err != nil {
 		t.Fatalf("Sync: %v", err)
 	}
 
@@ -696,12 +656,8 @@ func TestStrandedAssignmentCleanup_SweepsEnrollmentOrphanDraft(t *testing.T) {
 
 func TestStrandedAssignmentCleanup_EnrollmentGateSkipsPerSession(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupStrandedCollections", setupStrandedCollections)
 	defer app.Cleanup()
-	setupStrandedCollections(t, app)
 
 	// Session A has enrolled attendees; session B has none (its attendees failed
 	// to sync). The per-session guard must protect session B's drafts from being
@@ -727,7 +683,7 @@ func TestStrandedAssignmentCleanup_EnrollmentGateSkipsPerSession(t *testing.T) {
 
 	svc := NewStrandedAssignmentCleanupSync(app)
 	svc.SetYear(2026)
-	if err = svc.Sync(context.Background()); err != nil {
+	if err := svc.Sync(context.Background()); err != nil {
 		t.Fatalf("Sync: %v", err)
 	}
 
@@ -743,12 +699,8 @@ func TestStrandedAssignmentCleanup_EnrollmentGateSkipsPerSession(t *testing.T) {
 
 func TestStrandedAssignmentCleanup_EnrollmentOrphanProdAudit(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupStrandedCollections", setupStrandedCollections)
 	defer app.Cleanup()
-	setupStrandedCollections(t, app)
 
 	sess := saveRec(t, app, "camp_sessions", map[string]any{"cm_id": 100, "year": 2026})
 	bunk := saveRec(t, app, "bunks", map[string]any{"cm_id": 1, "name": "G-Bet", "year": 2026})
@@ -764,7 +716,7 @@ func TestStrandedAssignmentCleanup_EnrollmentOrphanProdAudit(t *testing.T) {
 
 	svc := NewStrandedAssignmentCleanupSync(app)
 	svc.SetYear(2026)
-	if err = svc.Sync(context.Background()); err != nil {
+	if err := svc.Sync(context.Background()); err != nil {
 		t.Fatalf("Sync: %v", err)
 	}
 
@@ -789,12 +741,8 @@ func TestStrandedAssignmentCleanup_EnrollmentOrphanProdAudit(t *testing.T) {
 
 func TestStrandedAssignmentCleanup_SweepsLodgingEnrollmentOrphanDraftHousehold(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupStrandedCollections", setupStrandedCollections)
 	defer app.Cleanup()
-	setupStrandedCollections(t, app)
 
 	sess := addLodgingSession(t, app, 100, "family", 2026)
 	unit := addLodgingUnit(t, app, "ridge-a")
@@ -817,7 +765,7 @@ func TestStrandedAssignmentCleanup_SweepsLodgingEnrollmentOrphanDraftHousehold(t
 
 	svc := NewStrandedAssignmentCleanupSync(app)
 	svc.SetYear(2026)
-	if err = svc.Sync(context.Background()); err != nil {
+	if err := svc.Sync(context.Background()); err != nil {
 		t.Fatalf("Sync: %v", err)
 	}
 
@@ -835,12 +783,8 @@ func TestStrandedAssignmentCleanup_SweepsLodgingEnrollmentOrphanDraftHousehold(t
 // hand-placed drafts do.
 func TestStrandedAssignmentCleanup_LodgingDraftDeletedEvenWhenStaffTouched(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupStrandedCollections", setupStrandedCollections)
 	defer app.Cleanup()
-	setupStrandedCollections(t, app)
 
 	sess := addLodgingSession(t, app, 100, "family", 2026)
 	unit := addLodgingUnit(t, app, "ridge-a")
@@ -862,7 +806,7 @@ func TestStrandedAssignmentCleanup_LodgingDraftDeletedEvenWhenStaffTouched(t *te
 
 	svc := NewStrandedAssignmentCleanupSync(app)
 	svc.SetYear(2026)
-	if err = svc.Sync(context.Background()); err != nil {
+	if err := svc.Sync(context.Background()); err != nil {
 		t.Fatalf("Sync: %v", err)
 	}
 
@@ -873,12 +817,8 @@ func TestStrandedAssignmentCleanup_LodgingDraftDeletedEvenWhenStaffTouched(t *te
 
 func TestStrandedAssignmentCleanup_LodgingEnrollmentGateSkipsPerSession(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupStrandedCollections", setupStrandedCollections)
 	defer app.Cleanup()
-	setupStrandedCollections(t, app)
 
 	sessA := addLodgingSession(t, app, 100, "family", 2026) // has an enrolled household
 	sessB := addLodgingSession(t, app, 200, "family", 2026) // zero enrolled -- attendee sync may have failed
@@ -900,7 +840,7 @@ func TestStrandedAssignmentCleanup_LodgingEnrollmentGateSkipsPerSession(t *testi
 
 	svc := NewStrandedAssignmentCleanupSync(app)
 	svc.SetYear(2026)
-	if err = svc.Sync(context.Background()); err != nil {
+	if err := svc.Sync(context.Background()); err != nil {
 		t.Fatalf("Sync: %v", err)
 	}
 
@@ -918,12 +858,8 @@ func TestStrandedAssignmentCleanup_LodgingEnrollmentGateSkipsPerSession(t *testi
 // deletion is LodgingAssignmentsSync.deleteLodgingOrphans' job (#2028).
 func TestStrandedAssignmentCleanup_LodgingProdAuditDoesNotDelete(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupStrandedCollections", setupStrandedCollections)
 	defer app.Cleanup()
-	setupStrandedCollections(t, app)
 
 	sess := addLodgingSession(t, app, 100, "family", 2026)
 	unit := addLodgingUnit(t, app, "ridge-a")
@@ -944,7 +880,7 @@ func TestStrandedAssignmentCleanup_LodgingProdAuditDoesNotDelete(t *testing.T) {
 
 	svc := NewStrandedAssignmentCleanupSync(app)
 	svc.SetYear(2026)
-	if err = svc.Sync(context.Background()); err != nil {
+	if err := svc.Sync(context.Background()); err != nil {
 		t.Fatalf("Sync: %v", err)
 	}
 
@@ -964,12 +900,8 @@ func TestStrandedAssignmentCleanup_LodgingProdAuditDoesNotDelete(t *testing.T) {
 // weekend twin of the household-grain sweep.
 func TestStrandedAssignmentCleanup_LodgingPersonGrainOrphanDraft(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupStrandedCollections", setupStrandedCollections)
 	defer app.Cleanup()
-	setupStrandedCollections(t, app)
 
 	sess := addLodgingSession(t, app, 300, "adult", 2026)
 	unit := addLodgingUnit(t, app, "river-c")
@@ -991,7 +923,7 @@ func TestStrandedAssignmentCleanup_LodgingPersonGrainOrphanDraft(t *testing.T) {
 
 	svc := NewStrandedAssignmentCleanupSync(app)
 	svc.SetYear(2026)
-	if err = svc.Sync(context.Background()); err != nil {
+	if err := svc.Sync(context.Background()); err != nil {
 		t.Fatalf("Sync: %v", err)
 	}
 
@@ -1004,12 +936,8 @@ func TestStrandedAssignmentCleanup_LodgingPersonGrainOrphanDraft(t *testing.T) {
 // obvious regression: a household still enrolled keeps its draft placement.
 func TestStrandedAssignmentCleanup_LeavesEnrolledLodgingDraftUntouched(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupStrandedCollections", setupStrandedCollections)
 	defer app.Cleanup()
-	setupStrandedCollections(t, app)
 
 	sess := addLodgingSession(t, app, 100, "family", 2026)
 	unit := addLodgingUnit(t, app, "ridge-a")
@@ -1027,7 +955,7 @@ func TestStrandedAssignmentCleanup_LeavesEnrolledLodgingDraftUntouched(t *testin
 
 	svc := NewStrandedAssignmentCleanupSync(app)
 	svc.SetYear(2026)
-	if err = svc.Sync(context.Background()); err != nil {
+	if err := svc.Sync(context.Background()); err != nil {
 		t.Fatalf("Sync: %v", err)
 	}
 
@@ -1050,12 +978,8 @@ func TestStrandedAssignmentCleanup_LeavesEnrolledLodgingDraftUntouched(t *testin
 // still-present prod row must warn exactly once again — not twice.
 func TestStrandedAssignmentCleanup_StatsResetBetweenRuns(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupStrandedCollections", setupStrandedCollections)
 	defer app.Cleanup()
-	setupStrandedCollections(t, app)
 
 	sess := saveRec(t, app, "camp_sessions", map[string]any{"cm_id": 100, "year": 2026})
 	keptBunk := saveRec(t, app, "bunks", map[string]any{"cm_id": 1, "name": "B-1", "year": 2026})
@@ -1076,7 +1000,7 @@ func TestStrandedAssignmentCleanup_StatsResetBetweenRuns(t *testing.T) {
 	svc := NewStrandedAssignmentCleanupSync(app)
 	svc.SetYear(2026)
 
-	if err = svc.Sync(context.Background()); err != nil {
+	if err := svc.Sync(context.Background()); err != nil {
 		t.Fatalf("Sync run 1: %v", err)
 	}
 	if svc.GetStats().Updated != 1 {
@@ -1086,7 +1010,7 @@ func TestStrandedAssignmentCleanup_StatsResetBetweenRuns(t *testing.T) {
 		t.Fatalf("run 1: want ProdAuditWarnings=1, got %d", svc.GetStats().ProdAuditWarnings)
 	}
 
-	if err = svc.Sync(context.Background()); err != nil {
+	if err := svc.Sync(context.Background()); err != nil {
 		t.Fatalf("Sync run 2: %v", err)
 	}
 	if got := svc.GetStats().Updated; got != 0 {
@@ -1102,12 +1026,8 @@ func TestStrandedAssignmentCleanup_StatsResetBetweenRuns(t *testing.T) {
 // warning count, describing an audit that never happened.
 func TestStrandedAssignmentCleanup_ProdAuditWarningsClearWhenRunGatesOut(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupStrandedCollections", setupStrandedCollections)
 	defer app.Cleanup()
-	setupStrandedCollections(t, app)
 
 	sess := saveRec(t, app, "camp_sessions", map[string]any{"cm_id": 100, "year": 2026})
 	plannedBunk := saveRec(t, app, "bunks", map[string]any{"cm_id": 1, "name": "B-1", "year": 2026})
@@ -1121,7 +1041,7 @@ func TestStrandedAssignmentCleanup_ProdAuditWarningsClearWhenRunGatesOut(t *test
 	svc := NewStrandedAssignmentCleanupSync(app)
 	svc.SetYear(2026)
 
-	if err = svc.Sync(context.Background()); err != nil {
+	if err := svc.Sync(context.Background()); err != nil {
 		t.Fatalf("Sync run 1: %v", err)
 	}
 	if svc.GetStats().ProdAuditWarnings != 1 {
@@ -1129,10 +1049,10 @@ func TestStrandedAssignmentCleanup_ProdAuditWarningsClearWhenRunGatesOut(t *test
 	}
 
 	// Simulate a failed bunk_plans sync: run 2 gates out before the prod audit.
-	if err = app.Delete(plan); err != nil {
+	if err := app.Delete(plan); err != nil {
 		t.Fatalf("delete bunk_plan: %v", err)
 	}
-	if err = svc.Sync(context.Background()); err != nil {
+	if err := svc.Sync(context.Background()); err != nil {
 		t.Fatalf("Sync run 2: %v", err)
 	}
 	if got := svc.GetStats().ProdAuditWarnings; got != 0 {
@@ -1160,12 +1080,8 @@ func TestStrandedAssignmentCleanup_ProdAuditWarningsClearWhenRunGatesOut(t *test
 // the attendees on the new one, the placement still on the old.
 func TestStrandedAssignmentCleanup_LodgingOrphanPassKeysOnTheCampMinderSessionID(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupStrandedCollections", setupStrandedCollections)
 	defer app.Cleanup()
-	setupStrandedCollections(t, app)
 
 	// The record the placement was written against, replaced by `sess` when the
 	// weekend was recreated. Same cm_id and year -- camp_sessions is unique on
@@ -1193,7 +1109,7 @@ func TestStrandedAssignmentCleanup_LodgingOrphanPassKeysOnTheCampMinderSessionID
 
 	svc := NewStrandedAssignmentCleanupSync(app)
 	svc.SetYear(2026)
-	if err = svc.Sync(context.Background()); err != nil {
+	if err := svc.Sync(context.Background()); err != nil {
 		t.Fatalf("Sync: %v", err)
 	}
 
@@ -1266,12 +1182,8 @@ func runStrandedCleanup(t *testing.T, app core.App, dryRun bool) *StrandedAssign
 // it is deleted too, not left behind as an empty row.
 func TestStrandedAssignmentCleanup_DeletesAlreadyUnassignedEnrollmentOrphanDraft(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupStrandedCollections", setupStrandedCollections)
 	defer app.Cleanup()
-	setupStrandedCollections(t, app)
 	f := newStrandedFixture(t, app)
 
 	cancelled := f.camper(t, app, 9001, 32)
@@ -1290,12 +1202,8 @@ func TestStrandedAssignmentCleanup_DeletesAlreadyUnassignedEnrollmentOrphanDraft
 // Reason (a) alone: the camper is still enrolled, only the bunk lost its plan. Unassigned, kept.
 func TestStrandedAssignmentCleanup_EnrolledCamperInPlanlessBunkIsOnlyUnassigned(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupStrandedCollections", setupStrandedCollections)
 	defer app.Cleanup()
-	setupStrandedCollections(t, app)
 	f := newStrandedFixture(t, app)
 
 	enrolled := f.camper(t, app, 9001, 2)
@@ -1318,12 +1226,8 @@ func TestStrandedAssignmentCleanup_EnrolledCamperInPlanlessBunkIsOnlyUnassigned(
 // Both reasons at once: the bunk lost its plan AND the camper left. Deleted, counted once.
 func TestStrandedAssignmentCleanup_DraftFlaggedByBothReasonsIsDeleted(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupStrandedCollections", setupStrandedCollections)
 	defer app.Cleanup()
-	setupStrandedCollections(t, app)
 	f := newStrandedFixture(t, app)
 
 	cancelled := f.camper(t, app, 9001, 32)
@@ -1347,12 +1251,8 @@ func TestStrandedAssignmentCleanup_DraftFlaggedByBothReasonsIsDeleted(t *testing
 // scenario is never deleted on the strength of a different session's status.
 func TestStrandedAssignmentCleanup_EnrollmentJudgedPerDraftSession(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupStrandedCollections", setupStrandedCollections)
 	defer app.Cleanup()
-	setupStrandedCollections(t, app)
 	f := newStrandedFixture(t, app)
 
 	other := saveRec(t, app, "camp_sessions", map[string]any{"cm_id": 101, "year": 2026})
@@ -1380,12 +1280,8 @@ func TestStrandedAssignmentCleanup_EnrollmentJudgedPerDraftSession(t *testing.T)
 // A dry run deletes nothing but counts what it would have deleted.
 func TestStrandedAssignmentCleanup_DryRunCountsButKeepsEnrollmentOrphanDraft(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupStrandedCollections", setupStrandedCollections)
 	defer app.Cleanup()
-	setupStrandedCollections(t, app)
 	f := newStrandedFixture(t, app)
 
 	cancelled := f.camper(t, app, 9001, 32)
@@ -1409,12 +1305,8 @@ func TestStrandedAssignmentCleanup_DryRunCountsButKeepsEnrollmentOrphanDraft(t *
 // Fail closed: enrollment that cannot be read deletes nothing.
 func TestStrandedAssignmentCleanup_UnreadableEnrollmentDeletesNothing(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupStrandedCollections", setupStrandedCollections)
 	defer app.Cleanup()
-	setupStrandedCollections(t, app)
 	f := newStrandedFixture(t, app)
 
 	cancelled := f.camper(t, app, 9001, 32)
@@ -1444,12 +1336,8 @@ func TestStrandedAssignmentCleanup_UnreadableEnrollmentDeletesNothing(t *testing
 // row even when the old code had already cleared its units.
 func TestStrandedAssignmentCleanup_DeletesUnplacedLodgingEnrollmentOrphanDraft(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupStrandedCollections", setupStrandedCollections)
 	defer app.Cleanup()
-	setupStrandedCollections(t, app)
 
 	sess := addLodgingSession(t, app, 100, "family", 2026)
 	scenario := saveRec(t, app, "saved_scenarios", map[string]any{"name": "April", "session": sess.Id, "year": 2026})
@@ -1481,18 +1369,14 @@ func TestStrandedAssignmentCleanup_DeletesUnplacedLodgingEnrollmentOrphanDraft(t
 // observe-only audit -- while a real orphan beside them still does.
 func TestStrandedAssignmentCleanup_ProdAuditExcludesBunkStaff(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupStrandedCollections", setupStrandedCollections)
 	defer app.Cleanup()
-	setupStrandedCollections(t, app)
 
 	staffCol := core.NewBaseCollection("staff")
 	staffCol.Fields.Add(&core.NumberField{Name: "person_id"})
 	staffCol.Fields.Add(&core.BoolField{Name: "bunk_staff"})
 	staffCol.Fields.Add(&core.NumberField{Name: "year"})
-	if err = app.Save(staffCol); err != nil {
+	if err := app.Save(staffCol); err != nil {
 		t.Fatal(err)
 	}
 
@@ -1514,14 +1398,14 @@ func TestStrandedAssignmentCleanup_ProdAuditExcludesBunkStaff(t *testing.T) {
 
 	svc := NewStrandedAssignmentCleanupSync(app)
 	svc.SetYear(2026)
-	if err = svc.Sync(context.Background()); err != nil {
+	if err := svc.Sync(context.Background()); err != nil {
 		t.Fatalf("Sync: %v", err)
 	}
 
 	if svc.Stats.ProdAuditWarnings != 1 {
 		t.Errorf("want 1 warning (the cancelled camper only), got %d", svc.Stats.ProdAuditWarnings)
 	}
-	if _, err = app.FindRecordById("bunk_assignments", staffRow.Id); err != nil {
+	if _, err := app.FindRecordById("bunk_assignments", staffRow.Id); err != nil {
 		t.Errorf("staff row must be retained: %v", err)
 	}
 }
@@ -1531,18 +1415,14 @@ func TestStrandedAssignmentCleanup_ProdAuditExcludesBunkStaff(t *testing.T) {
 // is still stranded.
 func TestStrandedAssignmentCleanup_ProdAuditStaffExclusionIsNarrow(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupStrandedCollections", setupStrandedCollections)
 	defer app.Cleanup()
-	setupStrandedCollections(t, app)
 
 	staffCol := core.NewBaseCollection("staff")
 	staffCol.Fields.Add(&core.NumberField{Name: "person_id"})
 	staffCol.Fields.Add(&core.BoolField{Name: "bunk_staff"})
 	staffCol.Fields.Add(&core.NumberField{Name: "year"})
-	if err = app.Save(staffCol); err != nil {
+	if err := app.Save(staffCol); err != nil {
 		t.Fatal(err)
 	}
 
@@ -1572,7 +1452,7 @@ func TestStrandedAssignmentCleanup_ProdAuditStaffExclusionIsNarrow(t *testing.T)
 
 	svc := NewStrandedAssignmentCleanupSync(app)
 	svc.SetYear(2026)
-	if err = svc.Sync(context.Background()); err != nil {
+	if err := svc.Sync(context.Background()); err != nil {
 		t.Fatalf("Sync: %v", err)
 	}
 
@@ -1587,12 +1467,8 @@ func TestStrandedAssignmentCleanup_ProdAuditStaffExclusionIsNarrow(t *testing.T)
 // card on the board -- read as an orphan and was deleted.
 func TestStrandedAssignmentCleanup_KeepsAnAdultRegHouseholdDraftAtItsPairedWeekend(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupStrandedCollections", setupStrandedCollections)
 	defer app.Cleanup()
-	setupStrandedCollections(t, app)
 
 	family := addLodgingSession(t, app, 100, "family", 2026)
 	adultReg := saveRec(t, app, "camp_sessions", map[string]any{
@@ -1624,7 +1500,7 @@ func TestStrandedAssignmentCleanup_KeepsAnAdultRegHouseholdDraftAtItsPairedWeeke
 
 	svc := NewStrandedAssignmentCleanupSync(app)
 	svc.SetYear(2026)
-	if err = svc.Sync(context.Background()); err != nil {
+	if err := svc.Sync(context.Background()); err != nil {
 		t.Fatalf("Sync: %v", err)
 	}
 

@@ -145,12 +145,8 @@ func assignmentCMIDsForYear(t *testing.T, app core.App, year int) map[int]bool {
 func TestProcessAssignment_MultiSessionPlanDisambiguatedByBunk(t *testing.T) {
 	t.Parallel()
 
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupBunkAssignmentGrainCollections", setupBunkAssignmentGrainCollections)
 	defer app.Cleanup()
-	setupBunkAssignmentGrainCollections(t, app)
 
 	const year = 2026
 	const personCMID = 9000001
@@ -266,12 +262,8 @@ func TestProcessAssignment_MultiSessionPlanDisambiguatedByBunk(t *testing.T) {
 func TestProcessAssignment_FamilyStylePlanPreservesBothRowsImprecisely(t *testing.T) {
 	t.Parallel()
 
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupBunkAssignmentGrainCollections", setupBunkAssignmentGrainCollections)
 	defer app.Cleanup()
-	setupBunkAssignmentGrainCollections(t, app)
 
 	const year = 2026
 	const personCMID = 9000002
@@ -371,12 +363,8 @@ func TestProcessAssignment_FamilyStylePlanPreservesBothRowsImprecisely(t *testin
 func TestBunkAssignmentGrain_SecondSyncRunNeitherLosesNorDuplicates(t *testing.T) {
 	t.Parallel()
 
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupBunkAssignmentGrainCollections", setupBunkAssignmentGrainCollections)
 	defer app.Cleanup()
-	setupBunkAssignmentGrainCollections(t, app)
 
 	const year = 2026
 	const personCMID = 9000003
@@ -488,12 +476,8 @@ func TestBunkAssignmentGrain_SecondSyncRunNeitherLosesNorDuplicates(t *testing.T
 func TestLoadMappings_KeepsEveryCandidateSessionForASharedBunk(t *testing.T) {
 	t.Parallel()
 
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupBunkAssignmentGrainCollections", setupBunkAssignmentGrainCollections)
 	defer app.Cleanup()
-	setupBunkAssignmentGrainCollections(t, app)
 
 	const year = 2026
 	const planCMID = 8401
@@ -587,12 +571,8 @@ func TestLoadMappings_KeepsEveryCandidateSessionForASharedBunk(t *testing.T) {
 func TestBunkAssignment_StaffRowSurvivesASecondRunOnTheSameInstance(t *testing.T) {
 	t.Parallel()
 
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupBunkAssignmentGrainCollections", setupBunkAssignmentGrainCollections)
 	defer app.Cleanup()
-	setupBunkAssignmentGrainCollections(t, app)
 
 	const year = 2026
 	const staffPersonCMID = 9000005
@@ -892,12 +872,8 @@ func TestResolveStaffSession_DecidesOnDISTINCTSessions(t *testing.T) {
 func TestBunkAssignment_UnresolvedAssignmentIsCountedAndKeptFromTheSweep(t *testing.T) {
 	t.Parallel()
 
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupBunkAssignmentGrainCollections", setupBunkAssignmentGrainCollections)
 	defer app.Cleanup()
-	setupBunkAssignmentGrainCollections(t, app)
 
 	const year = 2026
 	const staffPersonCMID = 9000009
@@ -1123,12 +1099,8 @@ func TestProcessResultGroup_PlanWithNoSessionsStillTracksItsAssignments(t *testi
 func TestProcessAssignment_AttendeeWithoutPersonsRowIsRejectedNotAnError(t *testing.T) {
 	t.Parallel()
 
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupBunkAssignmentGrainCollections", setupBunkAssignmentGrainCollections)
 	defer app.Cleanup()
-	setupBunkAssignmentGrainCollections(t, app)
 
 	const year = 2025
 	const personCMID = 9000002 // an active attendee, but no persons row for this year
@@ -1174,12 +1146,8 @@ func TestProcessAssignment_AttendeeWithoutPersonsRowIsRejectedNotAnError(t *test
 func TestProcessAssignment_PersonLookupDatabaseErrorIsNotARejection(t *testing.T) {
 	t.Parallel()
 
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupBunkAssignmentGrainCollections", setupBunkAssignmentGrainCollections)
 	defer app.Cleanup()
-	setupBunkAssignmentGrainCollections(t, app)
 
 	const year = 2025
 	const personCMID = 9000003

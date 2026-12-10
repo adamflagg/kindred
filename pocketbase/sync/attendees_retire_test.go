@@ -18,12 +18,8 @@ import (
 // TestAttendeesOrphanSweep_SurvivesReplay covers.
 func TestAttendeesSweepRetiresAClosedSeasonsStaleEnrollment(t *testing.T) {
 	// Not t.Parallel(): t.Setenv (campminder.NewClient), listed in serialGroups.
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("NewTestApp: %v", err)
-	}
+	app := testapp.FromTemplate(t, "setupAttendeesReplayCollections", setupAttendeesReplayCollections)
 	t.Cleanup(app.Cleanup)
-	setupAttendeesReplayCollections(t, app)
 	addAttendeesRetiredAt(t, app)
 	// The rule decides the primary, not an override a loaded .env may carry.
 	t.Setenv("CAMPMINDER_SEASON_ID", "")
@@ -103,12 +99,8 @@ func TestAttendeesSweepRetiresAClosedSeasonsStaleEnrollment(t *testing.T) {
 // that open season must still un-retire, or every reader keeps hiding a live enrollment.
 func TestAttendeesUpsertUnretiresAReturnedEnrollmentInAnOpenSeason(t *testing.T) {
 	// Not t.Parallel(): t.Setenv, listed in serialGroups.
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("NewTestApp: %v", err)
-	}
+	app := testapp.FromTemplate(t, "setupAttendeesReplayCollections", setupAttendeesReplayCollections)
 	t.Cleanup(app.Cleanup)
-	setupAttendeesReplayCollections(t, app)
 	addAttendeesRetiredAt(t, app)
 
 	const year = 2024

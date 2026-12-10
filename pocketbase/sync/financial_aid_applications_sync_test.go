@@ -19,12 +19,15 @@ const faTestYear = 2026
 // idempotency test exercises the production comparison.
 func newFAApplicationsTestApp(t *testing.T) core.App {
 	t.Helper()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("NewTestApp: %v", err)
-	}
+	app := testapp.FromTemplate(t, "newFAApplicationsTestApp", buildFAApplicationsTestAppSchema)
 	t.Cleanup(app.Cleanup)
+	return app
+}
 
+// buildFAApplicationsTestAppSchema is newFAApplicationsTestApp's schema, built once per test binary
+// (testapp.FromTemplate).
+func buildFAApplicationsTestAppSchema(t *testing.T, app core.App) {
+	t.Helper()
 	defs := core.NewBaseCollection("custom_field_defs")
 	defs.Fields.Add(&core.NumberField{Name: "cm_id"})
 	defs.Fields.Add(&core.TextField{Name: "name"})
@@ -60,7 +63,6 @@ func newFAApplicationsTestApp(t *testing.T) core.App {
 		}
 	}
 	mustSave(t, app, fa)
-	return app
 }
 
 func mustSave(t *testing.T, app core.App, c *core.Collection) {

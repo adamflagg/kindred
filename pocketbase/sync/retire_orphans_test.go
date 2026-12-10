@@ -34,12 +34,15 @@ import (
 // aid_requests.session_cm_id and bunk_requests.session_id (a CampMinder id plus year).
 func newRetireTestApp(t *testing.T) core.App {
 	t.Helper()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("NewTestApp: %v", err)
-	}
+	app := testapp.FromTemplate(t, "newRetireTestApp", buildRetireTestAppSchema)
 	t.Cleanup(app.Cleanup)
+	return app
+}
 
+// buildRetireTestAppSchema is newRetireTestApp's schema, built once per test binary
+// (testapp.FromTemplate).
+func buildRetireTestAppSchema(t *testing.T, app core.App) {
+	t.Helper()
 	persons := core.NewBaseCollection("persons")
 	persons.Fields.Add(&core.NumberField{Name: "cm_id", Required: true})
 	persons.Fields.Add(&core.TextField{Name: "first_name"})
@@ -106,7 +109,6 @@ func newRetireTestApp(t *testing.T) core.App {
 	if err := app.Save(bunkRequests); err != nil {
 		t.Fatalf("save bunk_requests: %v", err)
 	}
-	return app
 }
 
 func camperData(cmID int, first string) map[string]any {

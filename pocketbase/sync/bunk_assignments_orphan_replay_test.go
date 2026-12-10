@@ -39,12 +39,8 @@ func TestBunkAssignmentsOrphanSweep_SurvivesReplay(t *testing.T) {
 
 	grain := declaredFullGrain(t, "bunk_assignments", "bunk_assignments")
 
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("NewTestApp: %v", err)
-	}
+	app := testapp.FromTemplate(t, "setupBunkAssignmentGrainCollections", setupBunkAssignmentGrainCollections)
 	t.Cleanup(app.Cleanup)
-	setupBunkAssignmentGrainCollections(t, app)
 
 	const year = 2026
 	const personCMID = 9300001
@@ -174,12 +170,8 @@ func bunkAssignmentReplayRelation(t *testing.T, app core.App, row *core.Record, 
 func TestBunkAssignmentsOrphanSweep_ReplayKeepsBothBunks(t *testing.T) {
 	t.Parallel()
 
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("NewTestApp: %v", err)
-	}
+	app := testapp.FromTemplate(t, "setupBunkAssignmentGrainCollections", setupBunkAssignmentGrainCollections)
 	t.Cleanup(app.Cleanup)
-	setupBunkAssignmentGrainCollections(t, app)
 
 	const year = 2026
 	const personCMID = 9300002

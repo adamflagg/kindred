@@ -42,12 +42,15 @@ const testSessionEnd = "2025-05-26 07:00:00.000Z"
 // fixtures only need the fields the code under test touches.
 func newSyncTestApp(t *testing.T) core.App {
 	t.Helper()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("NewTestApp: %v", err)
-	}
+	app := testapp.FromTemplate(t, "newSyncTestApp", buildSyncTestAppSchema)
 	t.Cleanup(app.Cleanup)
+	return app
+}
 
+// buildSyncTestAppSchema is newSyncTestApp's schema, built once per test binary
+// (testapp.FromTemplate).
+func buildSyncTestAppSchema(t *testing.T, app core.App) {
+	t.Helper()
 	defs := core.NewBaseCollection("custom_field_defs")
 	defs.Fields.Add(&core.NumberField{Name: "cm_id"})
 	defs.Fields.Add(&core.TextField{Name: "name"})
@@ -275,8 +278,6 @@ func newSyncTestApp(t *testing.T) core.App {
 	// The assignment ingest reads captured cabin history to attribute each
 	// weekend (kindred#2784), so every lodging test app carries the table.
 	addLodgingValueHistoryCollection(t, app)
-
-	return app
 }
 
 // addBunksCollection builds `bunks`. See newSyncTestApp's kindred#2300 comment.

@@ -20,12 +20,15 @@ import (
 // any-status paths needs both columns present.
 func cadenceTestApp(t *testing.T) core.App {
 	t.Helper()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("NewTestApp: %v", err)
-	}
+	app := testapp.FromTemplate(t, "cadenceTestApp", cadenceTestAppSchema)
 	t.Cleanup(app.Cleanup)
+	return app
+}
 
+// cadenceTestAppSchema is cadenceTestApp's schema, built once per test binary
+// (testapp.FromTemplate).
+func cadenceTestAppSchema(t *testing.T, app core.App) {
+	t.Helper()
 	sessions := core.NewBaseCollection("camp_sessions")
 	sessions.Fields.Add(&core.NumberField{Name: "cm_id"})
 	sessions.Fields.Add(&core.TextField{Name: "name"})
@@ -68,8 +71,6 @@ func cadenceTestApp(t *testing.T) core.App {
 
 	// The bounded pass's no-session cohort also reads the aid cohort (campership SP1).
 	addAidCohortCollections(t, app)
-
-	return app
 }
 
 func cadenceAddSession(t *testing.T, app core.App, cmID int, sessionType string, year int) string {

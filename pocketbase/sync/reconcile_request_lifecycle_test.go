@@ -270,13 +270,8 @@ func saveBR(t *testing.T, app core.App, requesterCMID, requesteeCMID, sessionCMI
 // processed=” so process_requests will re-build them.
 func TestReconcileRequestLifecycle_MarksMovedRequestersOBRsUnprocessed(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupReconcileCollections", setupReconcileCollections)
 	defer app.Cleanup()
-
-	setupReconcileCollections(t, app)
 
 	const year = 2025
 	session1 := saveSession(t, app, 100)
@@ -322,13 +317,8 @@ func TestReconcileRequestLifecycle_MarksMovedRequestersOBRsUnprocessed(t *testin
 // in bunk_requests sync handles their cleanup by deleting OBRs entirely.
 func TestReconcileRequestLifecycle_IgnoresInactiveRequesters(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupReconcileCollections", setupReconcileCollections)
 	defer app.Cleanup()
-
-	setupReconcileCollections(t, app)
 
 	const year = 2025
 	session1 := saveSession(t, app, 100)
@@ -359,13 +349,8 @@ func TestReconcileRequestLifecycle_IgnoresInactiveRequesters(t *testing.T) {
 // is a no-op when no requesters have moved.
 func TestReconcileRequestLifecycle_NoOpWhenNoStaleRows(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupReconcileCollections", setupReconcileCollections)
 	defer app.Cleanup()
-
-	setupReconcileCollections(t, app)
 
 	const year = 2025
 	session1 := saveSession(t, app, 100)
@@ -392,13 +377,8 @@ func TestReconcileRequestLifecycle_NoOpWhenNoStaleRows(t *testing.T) {
 // touches OBRs in the requested year, not other years.
 func TestReconcileRequestLifecycle_YearScoped(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupReconcileCollections", setupReconcileCollections)
 	defer app.Cleanup()
-
-	setupReconcileCollections(t, app)
 
 	session1 := saveSession(t, app, 100)
 	session2 := saveSession(t, app, 200)
@@ -440,13 +420,8 @@ func TestReconcileRequestLifecycle_YearScoped(t *testing.T) {
 // not error out — it must read CAMPMINDER_SEASON_ID like every other yearless
 // service in this package.
 func TestReconcileLifecycleSync_FallsBackToSeasonEnv(t *testing.T) {
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupReconcileCollections", setupReconcileCollections)
 	defer app.Cleanup()
-
-	setupReconcileCollections(t, app)
 	t.Setenv("CAMPMINDER_SEASON_ID", "2025")
 
 	s := NewReconcileLifecycleSync(app) // Year remains 0
@@ -462,13 +437,8 @@ func TestReconcileLifecycleSync_FallsBackToSeasonEnv(t *testing.T) {
 // Year is set NOR CAMPMINDER_SEASON_ID is in the env, Sync returns a clear
 // error rather than silently using a bogus year.
 func TestReconcileLifecycleSync_RejectsMissingYearEnv(t *testing.T) {
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupReconcileCollections", setupReconcileCollections)
 	defer app.Cleanup()
-
-	setupReconcileCollections(t, app)
 	t.Setenv("CAMPMINDER_SEASON_ID", "abc") // unset now resolves by the rule; an invalid override is the failure
 
 	s := NewReconcileLifecycleSync(app) // Year remains 0
@@ -484,13 +454,8 @@ func TestReconcileLifecycleSync_RejectsMissingYearEnv(t *testing.T) {
 // PB test harness does not have a clean way to force a per-record save error).
 func TestReconcileRequestLifecycle_SuccessPathReturnsZeroMarkErrors(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupReconcileCollections", setupReconcileCollections)
 	defer app.Cleanup()
-
-	setupReconcileCollections(t, app)
 
 	const year = 2025
 	_ = saveSession(t, app, 100)

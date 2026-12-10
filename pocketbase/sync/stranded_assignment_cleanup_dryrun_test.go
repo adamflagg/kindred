@@ -28,12 +28,8 @@ import (
 // rather than editing it.
 func TestStrandedAssignmentCleanupDryRunLeavesDraftUntouched(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupStrandedCollections", setupStrandedCollections)
 	defer app.Cleanup()
-	setupStrandedCollections(t, app)
 
 	sess := saveRec(t, app, "camp_sessions", map[string]any{"cm_id": 100, "year": 2026})
 	keptBunk := saveRec(t, app, "bunks", map[string]any{"cm_id": 1, "name": "B-1", "year": 2026})
@@ -79,12 +75,8 @@ func TestStrandedAssignmentCleanupDryRunLeavesDraftUntouched(t *testing.T) {
 // actually be deleted -- this one proves a dry run leaves it alone.
 func TestStrandedAssignmentCleanupDryRunLeavesLodgingDraftUntouched(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupStrandedCollections", setupStrandedCollections)
 	defer app.Cleanup()
-	setupStrandedCollections(t, app)
 
 	sess := addLodgingSession(t, app, 100, "family", 2026)
 	unit := addLodgingUnit(t, app, "ridge-a")
@@ -146,12 +138,8 @@ func TestStrandedAssignmentCleanupDryRunLeavesLodgingDraftUntouched(t *testing.T
 // Not t.Parallel(): captureSweepLogs swaps the process-global slog default
 // (see main_test_parallelism_test.go's serialTests entry for this test).
 func TestStrandedAssignmentCleanupDryRunLodgingLogReportsSimulatedSweep(t *testing.T) {
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := testapp.FromTemplate(t, "setupStrandedCollections", setupStrandedCollections)
 	defer app.Cleanup()
-	setupStrandedCollections(t, app)
 
 	sess := addLodgingSession(t, app, 100, "family", 2026)
 	unit := addLodgingUnit(t, app, "ridge-a")

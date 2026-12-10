@@ -325,12 +325,8 @@ func seedAvailability(t *testing.T, app core.App, unit string, year int) string 
 // under an older schema).
 func newHooksTestApp(t *testing.T) core.App {
 	t.Helper()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("NewTestApp: %v", err)
-	}
+	app := testapp.FromTemplate(t, "setupCollections", setupCollections)
 	t.Cleanup(app.Cleanup)
-	setupCollections(t, app)
 	wireHooks(app)
 	return app
 }
@@ -355,12 +351,8 @@ func newHooksTestApp(t *testing.T) core.App {
 // lifetime.
 func newSlotMergesTestApp(t *testing.T) core.App {
 	t.Helper()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("NewTestApp: %v", err)
-	}
+	app := testapp.FromTemplate(t, "setupCollections", setupCollections)
 	t.Cleanup(app.Cleanup)
-	setupCollections(t, app)
 
 	unitsCol := mustCollection(t, app, "lodging_units")
 	sessionsCol := mustCollection(t, app, "camp_sessions")
@@ -529,13 +521,8 @@ func assertUnitDeleteRefused(t *testing.T, err error, wantCount int) {
 
 func TestDeletingAUnitWithAnAssignmentIsBlocked(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("NewTestApp: %v", err)
-	}
+	app := testapp.FromTemplate(t, "setupCollections", setupCollections)
 	defer app.Cleanup()
-
-	setupCollections(t, app)
 	unit := newUnit(t, app, "ridge-a", "Ridge A")
 	newAssignment(t, app, []string{unit.Id}, 2000001, 0)
 
@@ -560,13 +547,8 @@ func TestDeletingAUnitWithAnAssignmentIsBlocked(t *testing.T) {
 // parties sitting in a scenario with no cabin and nothing to say why.
 func TestGuardUnitDeleteSeesDraftPlacements(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("NewTestApp: %v", err)
-	}
+	app := testapp.FromTemplate(t, "setupCollections", setupCollections)
 	defer app.Cleanup()
-
-	setupCollections(t, app)
 	// Nothing on the confirmed board at all — the whole point.
 	unit := newUnit(t, app, "ridge-a", "Ridge A")
 	newDraftAssignment(t, app, []string{unit.Id}, 2000001, 0)
@@ -585,13 +567,8 @@ func TestGuardUnitDeleteSeesDraftPlacements(t *testing.T) {
 // are two would go looking in the wrong place.
 func TestDeletingAUnitCountsBothGrainsTogether(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("NewTestApp: %v", err)
-	}
+	app := testapp.FromTemplate(t, "setupCollections", setupCollections)
 	defer app.Cleanup()
-
-	setupCollections(t, app)
 	unit := newUnit(t, app, "ridge-a", "Ridge A")
 	newAssignment(t, app, []string{unit.Id}, 2000001, 0)
 	newDraftAssignment(t, app, []string{unit.Id}, 2000002, 0)
@@ -608,13 +585,8 @@ func TestDeletingAUnitCountsBothGrainsTogether(t *testing.T) {
 // occupied two-room slot (spec §3.4).
 func TestDeletingAUnitHeldAsALaterMemberIsBlocked(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("NewTestApp: %v", err)
-	}
+	app := testapp.FromTemplate(t, "setupCollections", setupCollections)
 	defer app.Cleanup()
-
-	setupCollections(t, app)
 	first := newUnit(t, app, "ridge-a", "Ridge A")
 	second := newUnit(t, app, "ridge-b", "Ridge B")
 	newAssignment(t, app, []string{first.Id, second.Id}, 2000001, 0)
@@ -634,13 +606,8 @@ func TestDeletingAUnitHeldAsALaterMemberIsBlocked(t *testing.T) {
 // before this change, where every unit was undeletable for the wrong reason.
 func TestDeletingAnUnusedUnitIsAllowed(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("NewTestApp: %v", err)
-	}
+	app := testapp.FromTemplate(t, "setupCollections", setupCollections)
 	defer app.Cleanup()
-
-	setupCollections(t, app)
 	occupied := newUnit(t, app, "ridge-a", "Ridge A")
 	newAssignment(t, app, []string{occupied.Id}, 2000001, 0)
 	newDraftAssignment(t, app, []string{occupied.Id}, 2000002, 0)
@@ -696,13 +663,8 @@ func TestAssignmentGrainXor(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			app, err := testapp.NewTestApp()
-			if err != nil {
-				t.Fatalf("NewTestApp: %v", err)
-			}
+			app := testapp.FromTemplate(t, "setupCollections", setupCollections)
 			defer app.Cleanup()
-
-			setupCollections(t, app)
 			unitIDs := newUnits(t, app, tc.unitCount)
 
 			wireHooks(app)
@@ -745,13 +707,8 @@ func TestAssignmentGrainXor(t *testing.T) {
 // added by a second save. The table-driven case above only ever creates.
 func TestABackfillShapedRowPassesTheGrainGuard(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("NewTestApp: %v", err)
-	}
+	app := testapp.FromTemplate(t, "setupCollections", setupCollections)
 	defer app.Cleanup()
-
-	setupCollections(t, app)
 	unit := newUnit(t, app, "ridge-a", "Ridge A")
 	// Staged before wiring, standing in for a row written under the old schema.
 	row := newAssignment(t, app, nil, 2000001, 0)
@@ -794,13 +751,8 @@ func TestABackfillShapedRowPassesTheGrainGuard(t *testing.T) {
 // can close.
 func TestABackfillShapedDraftRowPassesTheGrainGuard(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("NewTestApp: %v", err)
-	}
+	app := testapp.FromTemplate(t, "setupCollections", setupCollections)
 	defer app.Cleanup()
-
-	setupCollections(t, app)
 	unit := newUnit(t, app, "ridge-a", "Ridge A")
 	// Staged before wiring, standing in for a row written under the old schema.
 	row := newDraftAssignment(t, app, nil, 2000001, 0)
@@ -850,13 +802,8 @@ func TestDraftAssignmentGrainXor(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			app, err := testapp.NewTestApp()
-			if err != nil {
-				t.Fatalf("NewTestApp: %v", err)
-			}
+			app := testapp.FromTemplate(t, "setupCollections", setupCollections)
 			defer app.Cleanup()
-
-			setupCollections(t, app)
 			unitIDs := newUnits(t, app, tc.unitCount)
 
 			wireHooks(app)
@@ -889,13 +836,8 @@ func TestDraftAssignmentGrainXor(t *testing.T) {
 // queue, and the placement never resolves again.
 func TestDeletingAnAliasBehindAResolvedIssueIsBlocked(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("NewTestApp: %v", err)
-	}
+	app := testapp.FromTemplate(t, "setupCollections", setupCollections)
 	defer app.Cleanup()
-
-	setupCollections(t, app)
 	alias := newAlias(t, app, "legacy label")
 	newResolvedIssue(t, app, "legacy label", alias.Id)
 
@@ -911,13 +853,8 @@ func TestDeletingAnAliasBehindAResolvedIssueIsBlocked(t *testing.T) {
 
 func TestDeletingAnAliasNoIssuePointsAtIsAllowed(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("NewTestApp: %v", err)
-	}
+	app := testapp.FromTemplate(t, "setupCollections", setupCollections)
 	defer app.Cleanup()
-
-	setupCollections(t, app)
 	alias := newAlias(t, app, "unreferenced label")
 
 	wireHooks(app)
@@ -932,13 +869,8 @@ func TestDeletingAnAliasNoIssuePointsAtIsAllowed(t *testing.T) {
 // UI's own delete path is unreachable.
 func TestDeletingAnAliasIsAllowedOnceItsIssueIsReopened(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("NewTestApp: %v", err)
-	}
+	app := testapp.FromTemplate(t, "setupCollections", setupCollections)
 	defer app.Cleanup()
-
-	setupCollections(t, app)
 	alias := newAlias(t, app, "legacy label")
 	issue := newResolvedIssue(t, app, "legacy label", alias.Id)
 
@@ -961,13 +893,8 @@ func TestDeletingAnAliasIsAllowedOnceItsIssueIsReopened(t *testing.T) {
 // descendantIds in unitTree.ts -- both carry visited guards.
 func TestSelfParentingAUnitIsBlocked(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("NewTestApp: %v", err)
-	}
+	app := testapp.FromTemplate(t, "setupCollections", setupCollections)
 	defer app.Cleanup()
-
-	setupCollections(t, app)
 	unit := newUnit(t, app, "ridge-a", "Ridge A")
 
 	wireHooks(app)
@@ -980,13 +907,8 @@ func TestSelfParentingAUnitIsBlocked(t *testing.T) {
 
 func TestAdoptingADescendantAsParentIsBlocked(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("NewTestApp: %v", err)
-	}
+	app := testapp.FromTemplate(t, "setupCollections", setupCollections)
 	defer app.Cleanup()
-
-	setupCollections(t, app)
 	building := newUnit(t, app, "bldg", "Building")
 	room := newUnit(t, app, "bldg-1", "Building Room 1")
 	room.Set("parent_unit", building.Id)
@@ -1005,13 +927,8 @@ func TestAdoptingADescendantAsParentIsBlocked(t *testing.T) {
 
 func TestALegalReparentStillSaves(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("NewTestApp: %v", err)
-	}
+	app := testapp.FromTemplate(t, "setupCollections", setupCollections)
 	defer app.Cleanup()
-
-	setupCollections(t, app)
 	upstairs := newUnit(t, app, "up", "Upstairs")
 	downstairs := newUnit(t, app, "down", "Downstairs")
 	room := newUnit(t, app, "r1", "Room 1")
@@ -1039,13 +956,8 @@ func TestALegalReparentStillSaves(t *testing.T) {
 // escape is clearing parent_unit by hand.
 func TestAnEditThatLeavesParentUnitAloneSurvivesAPreExistingCycle(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("NewTestApp: %v", err)
-	}
+	app := testapp.FromTemplate(t, "setupCollections", setupCollections)
 	defer app.Cleanup()
-
-	setupCollections(t, app)
 	a := newUnit(t, app, "loop-a", "Loop A")
 	b := newUnit(t, app, "loop-b", "Loop B")
 
@@ -1673,13 +1585,8 @@ func TestGuardUnitYearIgnoresAnEmptyParentUnit(t *testing.T) {
 // guardUnitYear and this test goes red; nothing else does.
 func TestGuardUnitYearSkipsAUnitsSelfReference(t *testing.T) {
 	t.Parallel()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("NewTestApp: %v", err)
-	}
+	app := testapp.FromTemplate(t, "setupCollections", setupCollections)
 	defer app.Cleanup()
-
-	setupCollections(t, app)
 	u := newUnit(t, app, "test-unit-a", "Test Building A")
 	u.Set("parent_unit", u.Id)
 	if seedErr := app.Save(u); seedErr != nil {
@@ -1926,12 +1833,8 @@ func TestGuardYearImmutableAllowsAYearChangeWithNoDependents(t *testing.T) {
 // from refs for this app's lifetime.
 func newWriteInsTestApp(t *testing.T) core.App {
 	t.Helper()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("NewTestApp: %v", err)
-	}
+	app := testapp.FromTemplate(t, "setupCollections", setupCollections)
 	t.Cleanup(app.Cleanup)
-	setupCollections(t, app)
 
 	unitsCol := mustCollection(t, app, "lodging_units")
 	sessionsCol := mustCollection(t, app, "camp_sessions")

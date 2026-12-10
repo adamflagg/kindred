@@ -17,12 +17,15 @@ import (
 // pins these aid_* field names to the migration text instead.
 func newAidTestApp(t *testing.T) core.App {
 	t.Helper()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("NewTestApp: %v", err)
-	}
+	app := testapp.FromTemplate(t, "newAidTestApp", buildAidTestAppSchema)
 	t.Cleanup(app.Cleanup)
+	return app
+}
 
+// buildAidTestAppSchema is newAidTestApp's schema, built once per test binary
+// (testapp.FromTemplate).
+func buildAidTestAppSchema(t *testing.T, app core.App) {
+	t.Helper()
 	sessions := core.NewBaseCollection("camp_sessions")
 	sessions.Fields.Add(&core.NumberField{Name: "cm_id"})
 	sessions.Fields.Add(&core.TextField{Name: "name"})
@@ -143,8 +146,6 @@ func newAidTestApp(t *testing.T) core.App {
 	runs.Fields.Add(&core.DateField{Name: "ended"})
 	runs.Fields.Add(&core.BoolField{Name: "dry_run"})
 	saveCollection(t, app, runs)
-
-	return app
 }
 
 type aidFixture struct {
