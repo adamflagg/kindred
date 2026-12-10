@@ -14,7 +14,9 @@ have written had 2026 been run in it, read-only and labelled:
     A hold the engine raises is released (2026's staff decided the row anyway); the receipt names it.
   * The POSTED dollars are CampMinder's (owner, 10-07: "needs to show campminder actuals"): each request's net
     unreversed camp aid in the synced ledger. Where that differs from the sheet's rounds, the DIFFERENCE GOES ON THE
-    LATEST POSTED ROUND; if that would take it below $0, it stops at $0 and the rest goes on the round before. The
+    LATEST POSTED ROUND OTHER THAN THE ROUND 3 +$300 TOP-UP, which stays exactly its amount (owner, 2026-12-10); if that
+    would take it below $0, it stops at $0 and the rest goes on the round before. Only when every other round is at
+    $0 and CampMinder holds less than the top-up does the top-up take the rest, and the report line says so. The
     sheet's own amount stays in each round's receipt (snapshot "decided", and snapshot "reproduced"). A household
     whose camp aid CampMinder could not place on one request keeps the sheet's amounts, and the report says so.
     The money is placed PER CAMPER, by D170's own split (financial_aid_campminder_money.campminder_money; #49, owner
@@ -400,16 +402,30 @@ def _group(request: LoadRequest) -> Group:
 
 Slot = tuple[str, int]  # (request id, round)
 
+_TOP_UP_CUT = (
+    "CampMinder holds less than the Round 3 +$300 top-up after every other round reached $0: the top-up was cut "
+    "to the rest"
+)
 
-def allocate(slots: Mapping[Slot, Decimal], target: Decimal) -> dict[Slot, Decimal]:
+
+def _order(slots: Mapping[Slot, Decimal], last: frozenset[Slot]) -> list[Slot]:
+    """The slots in the order allocate moves them: the highest round, then the larger amount, then the request id,
+    with the `last` slots (a Round 3 +$300 top-up) behind every other slot."""
+    return sorted(slots, key=lambda slot: (slot not in last, slot[1], slots[slot], slot[0]), reverse=True)
+
+
+def allocate(
+    slots: Mapping[Slot, Decimal], target: Decimal, last: frozenset[Slot] = frozenset()
+) -> dict[Slot, Decimal]:
     """The rounds moved so they add up to `target` (owner ruling 10-07: the posted dollars are CampMinder's). The
-    difference goes on the latest posted round; what would take it below $0 goes on the round before it. Within a
-    family x session holding several requests, "latest" is the highest round, then the larger amount, then the request
-    id, so the choice is the same on every run."""
+    difference goes on the latest posted round other than a Round 3 +$300 top-up (`last`), which stays exactly its
+    amount (owner 2026-12-10); what would take a round below $0 goes on the round before it. The top-up is touched
+    only when every other round is already at $0 and the difference is still negative. Within a family x session
+    holding several requests, "latest" is the highest round, then the larger amount, then the request id, so the
+    choice is the same on every run."""
     out = dict(slots)
-    order = sorted(out, key=lambda slot: (slot[1], out[slot], slot[0]), reverse=True)
     delta = target - sum(out.values(), ZERO)
-    for slot in order:
+    for slot in _order(out, last):
         if delta == 0:
             break
         moved = max(out[slot] + delta, ZERO)
@@ -418,19 +434,25 @@ def allocate(slots: Mapping[Slot, Decimal], target: Decimal) -> dict[Slot, Decim
     return out
 
 
-def _latest(slots: Mapping[Slot, Decimal]) -> Slot:
-    """The slot allocate moves first: the highest round, then the larger amount, then the request id."""
-    return max(slots, key=lambda slot: (slot[1], slots[slot], slot[0]))
+def _latest(slots: Mapping[Slot, Decimal], last: frozenset[Slot] = frozenset()) -> Slot:
+    """The slot allocate moves first: the highest round other than a top-up (`last`), then the larger amount, then
+    the request id."""
+    return _order(slots, last)[0]
 
 
 def allocate_per_camper(
-    engine: Mapping[Slot, Decimal], person_of: Mapping[str, int], own: Mapping[int, Decimal], shared: Decimal
+    engine: Mapping[Slot, Decimal],
+    person_of: Mapping[str, int],
+    own: Mapping[int, Decimal],
+    shared: Decimal,
+    last: frozenset[Slot] = frozenset(),
 ) -> dict[Slot, Decimal]:
     """A family x session's rounds moved to CampMinder's money PER CAMPER (#49, owner ruling; CSTATE-AEI-G5): each
     camper's requests add up to the money credited to that camper (`own`, d170_person's), as D170 and Form intake
     read it. The household's money (`shared`: a Family Camp weekend's, or a line two enrolled siblings could share) goes
     on the requests of the campers nothing is credited to, together; when every camper has money of their own, on the
-    camper whose round allocate would move first. With one request this is allocate(engine, own + shared)."""
+    camper whose round allocate would move first (never a top-up round while another exists). With one request this
+    is allocate(engine, own + shared). `last` holds the Round 3 +$300 top-up slots, which stay at their amount."""
     slots_of: dict[int, dict[Slot, Decimal]] = defaultdict(dict)
     for slot, amount in engine.items():
         slots_of[person_of[slot[0]]][slot] = amount
@@ -438,12 +460,12 @@ def allocate_per_camper(
     rest = {slot: amount for p, slots in slots_of.items() if p not in targets for slot, amount in slots.items()}
     out: dict[Slot, Decimal] = {}
     if rest:
-        out.update(allocate(rest, shared))
+        out.update(allocate(rest, shared, last))
     elif shared:
-        first = person_of[_latest(engine)[0]]
+        first = person_of[_latest(engine, last)[0]]
         targets[first] += shared
     for p, target in targets.items():
-        out.update(allocate(slots_of[p], target))
+        out.update(allocate(slots_of[p], target, last))
     return out
 
 
@@ -498,6 +520,7 @@ class _Reproduced:
     expected: dict[int, Decimal]
     outside: bool
     released: tuple[str, ...]
+    top_up: bool = False  # its keyed type is the rules' top-up, so its Round 3 stays at the engine's amount
 
 
 def _hold_codes(award: SheetAward, request: RequestInputs, rules: AidRules) -> frozenset[str]:
@@ -569,7 +592,7 @@ def reproduce(award: SheetAward, request: LoadRequest, rules: AidRules, version:
                 request.id, n, "post", decided, lock_source=REPRODUCED, rules_version=version, snapshot=snapshot
             )
         )
-    return _Reproduced(planned, engine, expected, outside, tuple(sorted(released)))
+    return _Reproduced(planned, engine, expected, outside, tuple(sorted(released)), typed.kind == "top_up")
 
 
 # --- matching the sheet to the season's requests ------------------------------------------------------------------------
@@ -862,6 +885,9 @@ def plan_load(
         household, session = group
         engine = {(rid, n): amount for rid in rids for n, amount in made[rid][1].engine.items()}
         person_of = {rid: by_id[rid].person_cm_id for rid in rids}
+        top_ups = frozenset(
+            (rid, TOP_UP_ROUND) for rid in rids if made[rid][1].top_up and (rid, TOP_UP_ROUND) in engine
+        )
         mine = holding(group, set(person_of.values()))
         cm: Decimal | None = None
         if mine is None:
@@ -869,7 +895,7 @@ def plan_load(
         else:
             covered.update((*group, p) for p in mine)
             cm = sum(mine.values(), ZERO)
-            posted.update(allocate_per_camper(engine, person_of, mine, mine.get(0, ZERO)))
+            posted.update(allocate_per_camper(engine, person_of, mine, mine.get(0, ZERO), top_ups))
         sheet_total = sum((sum(made[rid][1].expected.values(), ZERO) for rid in rids), ZERO)
         posted_total = sum((posted[slot] for slot in engine), ZERO)
         outside = any(made[rid][1].outside for rid in rids)
@@ -885,12 +911,15 @@ def plan_load(
             "engine_amount": sum(engine.values(), ZERO),
             "posted_amount": posted_total,
         }
+        cut = cm is not None and any(posted[slot] < engine[slot] for slot in top_ups)
         if cm is None:
             report(None, "campminder_unmatched", _UNPLACED, **fields,
                    note="CampMinder's money in this household could not be placed by session: the sheet's stands")  # fmt: skip
-        elif posted_total != sheet_total:
-            report(None, "campminder_differs", tracker, campminder_amount=cm, **fields,
-                   note="" if one else f"{len(rids)} requests in this family x session")  # fmt: skip
+        elif posted_total != sheet_total or cut:
+            notes = [] if one else [f"{len(rids)} requests in this family x session"]
+            if cut:
+                notes.append(_TOP_UP_CUT)
+            report(None, "campminder_differs", tracker, campminder_amount=cm, **fields, note="; ".join(notes))  # fmt: skip
         if cm is not None:
             plan.campminder_on_loaded += cm
         for rid in rids:
