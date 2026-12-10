@@ -754,3 +754,5 @@ class LedgerTicksOut(BaseModel):
     match_requests_created: int = 0
     # The matches the job planned but could not write (its one batch was refused): the next night plans them again.
     match_writes_failed: int = 0
+    # G7-04 (c): unposted Accepted rounds the run unchecked because CampMinder no longer holds money for them.
+    unaccepted: int = 0

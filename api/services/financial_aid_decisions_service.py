@@ -202,6 +202,8 @@ from api.services.financial_aid_reconciliation import (
     ledger_note,
     ledger_ticks,
     ledger_walk,
+    live_net,
+    locked_total,
     override_placement,
     override_split,
     pending_text,
@@ -3688,16 +3690,26 @@ class FinancialAidDecisionsService:
                 else:
                     match_operation = done.operation_id
                     season = await self.season(year)
-        ticks = ledger_ticks(
+        walk_ticks = ledger_ticks(
             season.priced.values(),
             season.ledger,
             today=self._today(),
             undone=season.undone,
             undone_matches=season.undone_matches,
         )
-        ticks = await self._without_withheld(season, ticks)
+        ticks = await self._without_withheld(season, walk_ticks)
+        unaccepts = await self._unaccepts_without_money(season, walk_ticks)
+        counts["unaccepted"] = len(unaccepts)
         if not ticks:
-            return LedgerTicksOut(year=year, ticked=0, operation_id=match_operation, **counts)
+            if not unaccepts:
+                return LedgerTicksOut(year=year, ticked=0, operation_id=match_operation, **counts)
+            try:
+                result = await self._store.commit(unaccepts, actor=LEDGER_ACTOR, allow_chunking=True)
+            except BatchError as exc:
+                raise DecisionRefusedError(
+                    f"the ledger's Accepted checks for {year} may not have been written: {exc}"
+                ) from exc
+            return LedgerTicksOut(year=year, ticked=0, operation_id=result.operation_id, **counts)
         writes, locks, not_locked = await self.tick_writes(
             season,
             ticks,
@@ -3710,7 +3722,7 @@ class FinancialAidDecisionsService:
         # Locks first: March's bulk import can pass one batch, so this may commit in chunks, and the
         # sections then lock in the first one. A chunk that fails leaves its rounds for the next run.
         try:
-            result = await self._store.commit([*locks, *writes], actor=LEDGER_ACTOR, allow_chunking=True)
+            result = await self._store.commit([*locks, *writes, *unaccepts], actor=LEDGER_ACTOR, allow_chunking=True)
         except BatchError as exc:
             # A refused batch committed nothing, but a transport failure's may have: either way the
             # next run re-reads. A failure after an earlier chunk committed is not a BatchError
@@ -3726,6 +3738,54 @@ class FinancialAidDecisionsService:
             sections_not_locked=list(not_locked),
             **counts,
         )
+
+    async def _unaccepts_without_money(self, season: Season, walk_ticks: Sequence[LedgerTick]) -> list[AidWrite]:
+        """G7-04 (c), owner 2026-12-10: uncheck Accepted on a round CampMinder's money has left. A round qualifies when
+        it is Accepted, not posted, not read-only (LOADED), and CampMinder holds nothing toward it: it is neither
+        `pending` (tonight's tick posts it) nor among `unticked` (withheld by D152, or a stop in the ledger walk, which
+        both mean CampMinder still holds money for it). Accepted was allowed on it only because CampMinder covered it
+        (C1), so the reason is gone. A posted round is never touched (its reversal is Not reconciled's). Skipped
+        unless the ledger was read, or every Accepted round would look moneyless.
+
+        The walk stops at a request's first refused round and reports nothing after it (G7-05), so a later round
+        missing from `pending` and `unticked` may still have its money in CampMinder. A request keeps every Accepted
+        round while CampMinder holds money beyond what its locks and tonight's walk ticks (`walk_ticks`, withheld
+        ones included) account for, or family-level money (D81) that may be its own: only a round the walk ran out of
+        money before is unchecked. The note is the change log row's reason too, the line the household history shows."""
+        if season.year < FIRST_TICKED_SEASON or not season.ledger.read or season.as_of is not None:
+            return []
+        rounds = fold_rounds(await self._store.fetch_decision_events(season.year))
+        accepted = [
+            (rid, n)
+            for rid, by_round in rounds.items()
+            if rid in season.requests
+            for n, state in by_round.items()
+            if state.accepted and not state.posted and state.lock_source not in LOADED
+        ]
+        if not accepted:
+            return []
+        walked = await self.with_unticked(season)
+        held = {(rid, item.round) for rid, items in walked.unticked.items() for item in items}
+        ticked: dict[str, Decimal] = defaultdict(Decimal)
+        for tick in walk_ticks:
+            ticked[tick.request_id] += tick.amount
+
+        def money_left(rid: str) -> bool:
+            priced = season.priced.get(rid)
+            locked = (locked_total(priced) if priced is not None else ZERO) + ticked[rid]
+            family = season.ledger.family_unplaced(request_scope(season.requests[rid], season.shares.get(rid, ())))
+            lines = (*season.ledger.lines(rid), *season.ledger.closed_lines(rid))  # a closed request's, D54
+            return live_net(lines) > locked or family > 0
+
+        writes: list[AidWrite] = []
+        for rid, n in sorted(accepted):
+            if (rid, n) in walked.pending or (rid, n) in held or money_left(rid):
+                continue
+            note = f"CampMinder no longer holds money for Round {n}, so Accepted was unchecked by the ledger sync"
+            writes.append(
+                replace(self._write(season.requests[rid], n, "unaccept", LEDGER_ACTOR, note=note), reason=note)
+            )
+        return writes
 
     async def _match_writes(self, season: Season) -> _MatchWrites:
         """The match job's writes (spec A v2): each match CampMinder posted first recorded on its camper's request (R-d;
