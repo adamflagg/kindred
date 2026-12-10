@@ -178,6 +178,15 @@ def _year_reads(repo: LodgingRepository, year: int) -> list[Awaitable[Any]]:
     return reads
 
 
+# At most this many warm reads at a time (kindred#3197 fix 5). Gathering them
+# all at once measured 6-9 concurrent PocketBase requests on the 12-08 bench,
+# against a target of 5 on the 2-vCPU production box, and a staff click that
+# landed mid-warm queued behind the whole batch. Three costs the warm about a
+# second of wall time and no CPU. Local to the warm on purpose: putting every
+# lodging read behind the shared `pb_read` gate is kindred#3175's decision.
+WARM_CONCURRENCY = 3
+
+
 async def warm_lodging_year(year: int, *, pb: PocketBase | None = None) -> None:
     """Fill the year cache for `year`'s landing and weekend boards.
 
@@ -189,8 +198,23 @@ async def warm_lodging_year(year: int, *, pb: PocketBase | None = None) -> None:
     if pb is None:
         pb = default_pb
     try:
-        repo = LodgingRepository(pb)
-        results = await asyncio.gather(*_year_reads(repo, year), return_exceptions=True)
+        # Gated twice. Per PocketBase page, because several warm reads page
+        # more than one collection at once inside themselves -- that gate is
+        # the cap. And per read, so a read takes its single-flight key lock
+        # only once it may run: gated only per page, every read took its key
+        # lock at once and then queued on the page gate holding it, and a
+        # board click mid-warm coalesced onto all of them and waited for the
+        # whole capped warm. Now a read the warm has not reached holds no
+        # lock, and the click reads it itself. Two semaphores, never one: a
+        # read holding a read slot awaits page slots.
+        repo = LodgingRepository(pb, read_gate=asyncio.Semaphore(WARM_CONCURRENCY))
+        read_slots = asyncio.Semaphore(WARM_CONCURRENCY)
+
+        async def _one_read(read: Awaitable[Any]) -> Any:
+            async with read_slots:
+                return await read
+
+        results = await asyncio.gather(*(_one_read(r) for r in _year_reads(repo, year)), return_exceptions=True)
     except Exception as exc:  # see docstring
         logger.warning(f"Lodging cache warm for {year} failed: {exc}")
         return

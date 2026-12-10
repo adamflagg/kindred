@@ -97,7 +97,7 @@ from api.constants.filters import ACTIVE_ENROLLED_FILTER
 from api.dependencies import lodging_cache
 from api.services.adult_need_answers import ADULT_NEED_FIELD_CM_IDS, ADULT_NEED_NARRATIVE_FIELD_CM_IDS
 from api.services.jotform_bunking import ROSTER_ROLES, JotformBunkingRows
-from api.services.lodging_cache import cached_by_year
+from api.services.lodging_cache import cached_by_year, read_through
 from api.services.lodging_rules import (
     BUNKING_CSV_REQUEST_TEXT_FIELDS,
     FAMILY_CAMP_REQUEST_TEXT_CM_IDS,
@@ -163,9 +163,10 @@ STABLE_SORT = "id"
 #
 # The SDK's `get_full_list(batch: int = 100, ...)` defaults to 100 and recurses
 # once per page, so a read is round-trip-bound rather than row-bound.
-# `fetch_prior_household_cm_ids` pages every ENROLLED weekend attendee from
-# every prior year (kindred#2475 moved it off `households`, which had no
-# enrollment predicate at all) -- at the default batch of 100 that is still a
+# `_first_family_year_by_household` (behind `fetch_prior_household_cm_ids`)
+# pages every ENROLLED weekend attendee from every year (kindred#2475 moved
+# the prior-household read off `households`, which had no enrollment
+# predicate at all) -- at the default batch of 100 that is still a
 # round-trip-bound read over thousands of rows to produce one boolean per
 # party. At 1000 it was 21 requests and ~1.0s against the smaller `households`
 # read this replaced (#1966); the `attendees` read is pricier per row (each
@@ -211,6 +212,14 @@ HOUSEHOLD_PERSON_CHUNK = 100
 # with `skipTotal` that is -1 -- it would stop after the FIRST 1,000 rows and
 # return them as the whole year.
 _HOUSEHOLD_ID_VIA_PERSON_FIELDS = "expand.person.household_id"
+# The cross-season family history behind `fetch_prior_household_cm_ids`
+# (kindred#3197 fix 4): `year` as well, because every season derives its own
+# answer from the one read by keeping only the years before it.
+_HOUSEHOLD_HISTORY_FIELDS = f"year,{_HOUSEHOLD_ID_VIA_PERSON_FIELDS}"
+
+# The cache key `year` of a read that covers EVERY season rather than one
+# (kindred#3197 fix 4). No real season is 0, so it collides with nothing.
+ALL_SEASONS = 0
 _PERSON_ID_FIELDS = "person_id"
 # The name columns are what `_person_display_name` reads, `household` is what
 # `_request_value` groups on.
@@ -315,8 +324,16 @@ def _request_value(label: str, raw_text: str, person: Any) -> tuple[str, Request
 class LodgingRepository:
     """PocketBase access layer for the weekend lodging surface."""
 
-    def __init__(self, pb: PocketBase) -> None:
+    def __init__(self, pb: PocketBase, *, read_gate: asyncio.Semaphore | None = None) -> None:
         self.pb = pb
+        # Caps this instance's concurrent paged reads (kindred#3197 fix 5).
+        # Only the cache warm passes one: a board request builds its own
+        # repository with none, so its own reads never wait on the warm's
+        # gate. A request that misses on a read the warm is running right now
+        # still coalesces onto that fetch (single-flight per key,
+        # `read_through`), so it waits for that one read; the warm takes a
+        # read's key lock only once that read has a slot (`warm_lodging_year`).
+        self._read_gate = read_gate
 
     async def _page(self, collection: str, query_params: dict[str, Any]) -> list[Any]:
         """Read a whole collection, paging at PAGE_SIZE.
@@ -335,11 +352,18 @@ class LodgingRepository:
         all-seasons pass retires a closed season's enrollment CampMinder stopped returning instead of deleting it,
         and a retired row must read as the deleted row it used to be -- no badge, journey year or roster moves.
         """
-        return await asyncio.to_thread(
-            self.pb.collection(collection).get_full_list,
-            batch=PAGE_SIZE,
-            query_params=query_params,
-        )
+        if self._read_gate is None:
+            return await asyncio.to_thread(
+                self.pb.collection(collection).get_full_list,
+                batch=PAGE_SIZE,
+                query_params=query_params,
+            )
+        async with self._read_gate:
+            return await asyncio.to_thread(
+                self.pb.collection(collection).get_full_list,
+                batch=PAGE_SIZE,
+                query_params=query_params,
+            )
 
     async def fetch_weekend_sessions(self, year: int) -> list[Any]:
         """All family + adult sessions for a year, in display order, retired ones included.
@@ -1269,20 +1293,57 @@ class LodgingRepository:
         (batch=PAGE_SIZE); caching is what is left, and it is safe here for
         the same reason as fetch_households: year-scoped, sync-written only.
         See api/services/lodging_cache.py.
+
+        ONE READ FOR EVERY SEASON (kindred#3197 fix 4). The warm fills two
+        seasons, and each used to page `year < {year}` -- 43% of a lodging fill
+        on the 12-08 bench, with the N read a strict superset of the N-1 one.
+        Both now derive from `_first_family_year_by_household`, one cached
+        cross-season read: Returning for `year` is an earliest enrolled family
+        year before it, which is exactly what `year < {year}` returned.
         """
-        rows = await self._page(
-            ATTENDEES,
-            query_params={
-                "filter": (
-                    f'year < {year} && session.session_type = "{pb_escape(FAMILY_SESSION_TYPE)}" && {ACTIVE_ENROLLED_FILTER}'
-                    f" && {LIVE_FILTER}"
-                ),
-                "expand": "person",
-                "fields": _HOUSEHOLD_ID_VIA_PERSON_FIELDS,
-                "sort": STABLE_SORT,
-            },
-        )
-        return _household_cm_ids(rows)
+        first_years = await self._first_family_year_by_household()
+        return {household for household, first in first_years.items() if first < year}
+
+    async def _first_family_year_by_household(self) -> dict[int, int]:
+        """Each household's earliest ENROLLED family-weekend year, over every
+        season -- the read `fetch_prior_household_cm_ids` answers each season
+        from.
+
+        Cached under `ALL_SEASONS` in the same year cache, so the clear that
+        drops the per-season answers (any `attendees`, `camp_sessions` or
+        `persons` writer, the tables `fetch_prior_household_cm_ids` declares)
+        drops this too. Not year-bounded: the asked season's own rows and any
+        later ones are left out by the caller's `first < year`, not here, so
+        one read serves N, N-1 and any year a board asks for.
+
+        A row with no `year` contributes nothing rather than counting as
+        "earlier than everything": `test_lodging_read_projection.py` pins that
+        `year` is projected.
+        """
+
+        async def fetch() -> dict[int, int]:
+            rows = await self._page(
+                ATTENDEES,
+                query_params={
+                    "filter": (
+                        f'session.session_type = "{pb_escape(FAMILY_SESSION_TYPE)}" && {ACTIVE_ENROLLED_FILTER}'
+                        f" && {LIVE_FILTER}"
+                    ),
+                    "expand": "person",
+                    "fields": _HOUSEHOLD_HISTORY_FIELDS,
+                    "sort": STABLE_SORT,
+                },
+            )
+            first: dict[int, int] = {}
+            for row in rows:
+                row_year = int(getattr(row, "year", 0) or 0)
+                if not row_year:
+                    continue
+                for household in _household_cm_ids([row]):
+                    first[household] = min(first.get(household, row_year), row_year)
+            return first
+
+        return await read_through(lodging_cache, "_first_family_year_by_household", ALL_SEASONS, fetch)
 
     @cached_by_year(lodging_cache, tables=(ATTENDEES, CAMP_SESSIONS, PERSONS))
     async def fetch_family_enrolled_household_cm_ids(self, year: int) -> set[int]:

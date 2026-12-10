@@ -47,6 +47,7 @@ from tests.fixtures.pb_projection import project as _project
 # about order -- but every entry is load-bearing, and the equivalence tests
 # below are what prove it.
 PRIOR_HOUSEHOLD_FIELDS = {"expand.person.household_id"}
+PRIOR_HOUSEHOLD_HISTORY_FIELDS = {"year", "expand.person.household_id"}
 PRIOR_ADULT_FIELDS = {"person_id"}
 FAMILY_CAMP_REQUEST_FIELDS = {
     "value",
@@ -180,15 +181,27 @@ ATTENDEE_ROWS = {
 class TestPriorHouseholdCmIdsProjection:
     @pytest.mark.asyncio
     async def test_asks_only_for_the_household_id(self) -> None:
+        """RECORDED SPEC CHANGE (kindred#3197 fix 4): `year` joins the
+        household id, because one cross-season read now serves every season and
+        each season keeps only the years before it."""
         _, _, projecting = await _both(ATTENDEE_ROWS, lambda r: r.fetch_prior_household_cm_ids(2026))
 
-        assert projecting.fields_sent("attendees") == PRIOR_HOUSEHOLD_FIELDS
+        assert projecting.fields_sent("attendees") == PRIOR_HOUSEHOLD_HISTORY_FIELDS
 
     @pytest.mark.asyncio
     async def test_returns_the_same_households_as_the_full_read(self) -> None:
         full, narrowed, _ = await _both(ATTENDEE_ROWS, lambda r: r.fetch_prior_household_cm_ids(2026))
 
         assert narrowed == full == {2000001, 2000002}
+
+    @pytest.mark.asyncio
+    async def test_the_asked_year_still_drops_out_when_projected(self) -> None:
+        """Asked at 2025, only the 2024 enrolment counts. A projection that
+        dropped `year` would let the 2025 rows through and badge 2000002 too --
+        the read that both sides share is the one that would lose it."""
+        full, narrowed, _ = await _both(ATTENDEE_ROWS, lambda r: r.fetch_prior_household_cm_ids(2025))
+
+        assert narrowed == full == {2000001}
 
 
 class TestFamilyEnrolledHouseholdCmIdsProjection:
