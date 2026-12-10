@@ -3,6 +3,7 @@ the request, "Siblings asked $X and $Y; using $Y", never a hold. Fictional only.
 
 from collections.abc import Mapping
 from dataclasses import replace
+from decimal import Decimal
 from typing import Any
 
 from api.schemas.financial_aid_decisions import GridRowOut
@@ -41,8 +42,11 @@ def _specs(*asks: float) -> tuple[RequestSpec, ...]:
     return build_request_specs(1000001, rows, SESSIONS, _attendees(), year=YEAR)
 
 
-def _row(flags: tuple[Mapping[str, Any], ...], *, live: bool = True, status: str = "open") -> GridRowOut:
-    priced = price_request(item(request=req(ask="1200"), live=live), fictional_rules())
+def _row(
+    flags: tuple[Mapping[str, Any], ...], *, live: bool = True, status: str = "open", r1_ask: str = "1200"
+) -> GridRowOut:
+    """`r1_ask` is the ask the request prices at (staff corrections applied); the record's own ask is 1200."""
+    priced = price_request(item(request=req(ask=r1_ask), live=live, r1_ask=Decimal(r1_ask)), fictional_rules())
     return grid_row(replace(RECORD, flags=flags, status=status), priced, {}, {}, {}, {}, HoldState())
 
 
@@ -65,7 +69,7 @@ def test_the_note_names_both_asks_and_the_one_used() -> None:
 
 
 def test_three_differing_asks_read_as_a_list_ending_in_the_one_used() -> None:
-    notes = _row(_flags_of(1500.0, 900.0, 1200.0)).notes
+    notes = _row(_flags_of(1500.0, 900.0, 1200.0), r1_ask="1500").notes  # intake keeps the larger, 1500
     assert notes is not None
     assert [n.message for n in notes] == ["Siblings asked $900, $1,200 and $1,500; using $1,500"]
 
@@ -84,3 +88,10 @@ def test_a_request_no_longer_live_keeps_its_old_flag_but_shows_no_note() -> None
     """Intake withdraws a request by changing only its status, so the last run's flags stay on it; a cancelled
     request keeps them too. Neither is live, so the disagreement is nothing to look at there."""
     assert _row(_flags_of(900.0, 1200.0), live=False, status="withdrawn").notes == []
+
+
+def test_a_corrected_ask_is_the_one_the_note_says_is_used() -> None:
+    """Staff can correct the ask; the request then prices at the corrected figure, and the note must agree with it."""
+    notes = _row(_flags_of(900.0, 1200.0), r1_ask="1000").notes
+    assert notes is not None
+    assert [n.message for n in notes] == ["Siblings asked $900 and $1,200; using $1,000"]

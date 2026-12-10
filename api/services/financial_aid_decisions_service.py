@@ -843,9 +843,10 @@ def _issue(issue: CalcIssue) -> IssueOut:
     return IssueOut(code=issue.code, severity=issue.severity, message=issue.message)
 
 
-def sibling_ask_note(flags: Iterable[Mapping[str, Any]]) -> IssueOut | None:
+def sibling_ask_note(flags: Iterable[Mapping[str, Any]], using: Decimal | None = None) -> IssueOut | None:
     """G0-02 (owner 2026-12-10): merged Family Camp sibling asks keep the larger, and their disagreement reads as a
-    note on the request, never a hold: "Siblings asked $X and $Y; using $Y". Written from intake's `ask_conflict` flag."""
+    note on the request, never a hold: "Siblings asked $X and $Y; using $Y". Written from intake's `ask_conflict` flag.
+    `using` is the ask the request prices at (staff corrections applied); with none, the larger ask intake kept."""
     for flag in flags:
         if flag.get("code") != "ask_conflict":
             continue
@@ -856,9 +857,16 @@ def sibling_ask_note(flags: Iterable[Mapping[str, Any]]) -> IssueOut | None:
         if len(asks) < 2:
             continue
         shown = [dollars(a) for a in asks]
-        message = f"Siblings asked {', '.join(shown[:-1])} and {shown[-1]}; using {shown[-1]}"
+        used = dollars(using) if using is not None else shown[-1]
+        message = f"Siblings asked {', '.join(shown[:-1])} and {shown[-1]}; using {used}"
         return IssueOut(code="ask_conflict", severity="warn", message=message)
     return None
+
+
+def _r1_ask(priced: PricedRequest) -> Decimal | None:
+    """Round 1's priced ask: the request's ask with staff corrections applied (None when it has no Round 1 view)."""
+    r1 = priced.view(1)
+    return r1.ask if r1 is not None else None
 
 
 def _shares_by_request(shares: Iterable[PayerShareRecord]) -> dict[str, tuple[PayerShareRecord, ...]]:
@@ -1152,7 +1160,7 @@ def grid_row(
         notes=[
             *(_issue(i) for i in priced.notes),
             # Live only: a withdrawn or cancelled request keeps the last intake run's flags.
-            *([sibling] if priced.live and (sibling := sibling_ask_note(request.flags)) else []),
+            *([sibling] if priced.live and (sibling := sibling_ask_note(request.flags, _r1_ask(priced))) else []),
         ],
         confirmation=_confirmation_out(confirmation) if confirmation is not None else None,
         cancellation=_cancellation_out(cancellation) if cancellation is not None else None,
