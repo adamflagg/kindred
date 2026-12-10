@@ -1,5 +1,5 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 import { FeedbackModal } from './FeedbackModal'
@@ -63,6 +63,12 @@ describe('FeedbackModal', () => {
     mockAuthState.user = { id: 'user-1', name: 'Emma Johnson', email: 'emma@example.com' }
     delete mockVersions.api
     delete mockVersions.pocketbase
+  })
+
+  // Under the vmForks pool process.env outlives this file, so a stub must come off
+  // even when an assertion fails first.
+  afterEach(() => {
+    vi.unstubAllEnvs()
   })
 
   it('renders nothing when closed', () => {
@@ -283,7 +289,6 @@ describe('FeedbackModal', () => {
     expect(form.get('app_version')).toBe('v6.4.0-240-gaaaaaaa')
     expect(form.get('api_version')).toBe('v6.4.0-248-gc35904c')
     expect(form.has('pocketbase_version')).toBe(false)
-    vi.unstubAllEnvs()
   })
 
   it('omits an api version it does not know, and still sends the frontend’s', async () => {
@@ -291,7 +296,6 @@ describe('FeedbackModal', () => {
     const form = await submitAndReadForm()
     expect(form.get('app_version')).toBe('v6.4.0-240-gaaaaaaa')
     expect(form.has('api_version')).toBe(false)
-    vi.unstubAllEnvs()
   })
 
   it('refreshes the api version when it opens, so a tab left open across a deploy sends the current one', () => {

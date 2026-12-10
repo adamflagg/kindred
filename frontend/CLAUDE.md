@@ -110,6 +110,8 @@ cd frontend && npx vitest run src/path/file.test.ts   # single test
 
 Pre-push runs `tsc --noEmit` for both `tsconfig.json` and `tsconfig.node.json`. Prettier runs at commit time; eslint and vitest run in CI only. Failing pre-push blocks push.
 
+**Vitest pools.** The `unit` project runs on `pool: 'vmForks'` with `vmMemoryLimit: '512MB'`: worker processes are reused across files, and each file still gets a fresh jsdom and vm context. A new test file that cannot run under vmForks (it redefines `window.location`, runs a bundler in-test, or otherwise fails only under vm) goes in the `vmIncompatible` list in `vitest.config.ts`, which feeds the `unit-forks` project, with a one-line reason. **Never use `vmThreads` or `threads`:** worker threads ignore `process.env.TZ` assignment, so the DrillDownModal date regressions would silently run in UTC and pass with the bug present (`src/test/processEnvTz.test.ts` fails if that ever happens). Under vmForks `process.env` persists across files in one worker, so any test that edits it must restore it in `afterEach` (`vi.unstubAllEnvs()` after `vi.stubEnv`).
+
 `npm run test:coverage` and `npm run test:ui` are **local-only** — CI runs the suite sharded
 (`--shard=N/2`) with no `--coverage`, so a coverage-config change is never exercised by a green
 build. That is how vitest 5's stricter glob matching silently stopped honouring the `src/test/`

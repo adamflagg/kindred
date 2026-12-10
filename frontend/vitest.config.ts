@@ -13,8 +13,20 @@ import { fileURLToPath } from 'node:url'
 // 'pdfkit/standard-fonts/*', and a bare string alias rewrites those subpaths too
 // and breaks the import.
 const pdfkitBrowserBuild = fileURLToPath(
-  new URL('./node_modules/pdfkit/js/pdfkit.browser.mjs', import.meta.url),
+  new URL('./node_modules/pdfkit/js/pdfkit.browser.mjs', import.meta.url)
 )
+
+// Files that cannot run in a vm context (see frontend/CLAUDE.md "Vitest pools").
+// Keep this list short, and give each entry a reason.
+const vmIncompatible = [
+  // These four redefine window.location, which a vm-context jsdom forbids.
+  'src/components/ErrorBoundary.test.tsx',
+  'src/utils/autoReload.test.ts',
+  'src/components/ViewAsSwitcher.test.tsx',
+  'src/hooks/useApiWithAuth.test.ts',
+  // Runs rolldown inside the test, which fails to bind in a vm context.
+  'src/pages/WeekendRosterPage.chunkGraph.test.ts',
+]
 
 export default defineConfig({
   plugins: [react()],
@@ -32,7 +44,29 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'unit',
-          exclude: ['**/node_modules/**', '**/PdfExport/BunkPlanReport.test.tsx'],
+          // vmForks, NOT vmThreads: each file still gets a fresh jsdom, vm context and
+          // module graph, but a worker process (and its loaded jsdom/node_modules code)
+          // is reused across files instead of spawned per file, which roughly halves the
+          // suite. Workers are real child processes, so assigning process.env.TZ works.
+          // worker_threads (threads, vmThreads) ignore that assignment and silently
+          // void the DrillDownModal date regressions; src/test/processEnvTz.test.ts guards it.
+          pool: 'vmForks',
+          // vm contexts leak without a cap (about 6 GiB at 4 workers uncapped).
+          vmMemoryLimit: '512MB',
+          exclude: [
+            '**/node_modules/**',
+            '**/PdfExport/BunkPlanReport.test.tsx',
+            ...vmIncompatible,
+          ],
+        },
+      },
+      {
+        // The vm-incompatible files, on plain forks. Same jsdom environment and setup.
+        extends: true,
+        test: {
+          name: 'unit-forks',
+          pool: 'forks',
+          include: vmIncompatible,
         },
       },
       {
@@ -54,6 +88,7 @@ export default defineConfig({
         },
         test: {
           name: 'pdf',
+          pool: 'forks',
           include: ['**/PdfExport/BunkPlanReport.test.tsx'],
           // Force Vite (not Node) to resolve these, so the conditions above apply.
           server: { deps: { inline: [/@react-pdf/, /^pdfkit$/] } },
