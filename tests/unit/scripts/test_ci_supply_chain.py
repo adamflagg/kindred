@@ -149,7 +149,7 @@ def test_ci_gate_script_verdict(event: str, result: str, passes: bool) -> None:
 
 
 def test_gitleaks_version_carries_a_renovate_marker():
-    script = _step("secret-scan", "Install gitleaks")["run"]
+    script = _step("guards", "Install gitleaks")["run"]
     assert re.search(
         r"# renovate: datasource=github-releases depName=gitleaks/gitleaks\n\s*GITLEAKS_VERSION=",
         script,
@@ -157,7 +157,7 @@ def test_gitleaks_version_carries_a_renovate_marker():
 
 
 def test_gitleaks_archive_is_checksum_verified_before_extraction():
-    script = _step("secret-scan", "Install gitleaks")["run"]
+    script = _step("guards", "Install gitleaks")["run"]
     assert "set -euo pipefail" in script
     assert re.search(r"GITLEAKS_SHA256=\"?[0-9a-f]{64}", script), script
     assert "sha256sum -c" in script

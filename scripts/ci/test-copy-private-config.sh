@@ -91,8 +91,10 @@ else
 fi
 
 # --- TEST 3: THE REGRESSION. Unrequested siblings must not arrive ----------
-# This is kindred#2575 itself: the lodging-guard job asks for the registry and
-# must not receive staff names, branding or logo assets as a side effect.
+# This is kindred#2575 itself: a job that asks for the registry must not
+# receive staff names, branding or logo assets as a side effect. (CI's guards
+# job asks for the registry AND branding.local.json, for its two name guards,
+# and gets those two files and nothing else.)
 new_fixture
 run_copy 'config/lodging_registry.json'
 leaked=""
