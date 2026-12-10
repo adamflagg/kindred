@@ -16,6 +16,7 @@ workflow -- notably `config/*.json` matches `config/a.json` but not
 """
 
 import json
+import posixpath
 import re
 import subprocess
 from pathlib import Path, PurePosixPath
@@ -1067,6 +1068,8 @@ def test_mutation_aid_checks_out_full_history_for_the_merge_base_diff():
 #
 # These guards DERIVE the read set from the test sources, so a new read cannot
 # drift. Static limits, deliberately accepted:
+#   * a bare single-segment literal (no `/`) is not seen, nor is a path whose
+#     first argument is a variable (`filepath.Join(root, "x")`);
 #   * only string LITERALS are seen. A path built from a variable
 #     (`filepath.Join(dir, name)`) contributes its leading literal segments as a
 #     directory, and nothing at all when it has none;
@@ -1154,7 +1157,6 @@ def _go_literals(source: str) -> list[str]:
 
 def _go_test_reads() -> dict[str, set[str]]:
     """{tracked non-.go file a Go test reads: {test files that read it}}."""
-    import posixpath
 
     tracked = _all_tracked()
     reads: dict[str, set[str]] = {}
@@ -1195,7 +1197,6 @@ def _frontend_test_reads() -> dict[str, set[str]]:
     one-liners. Import specifiers also contain `..` but resolve inside frontend/
     (or to nothing tracked outside it), so they drop out on their own.
     """
-    import posixpath
 
     tracked = _all_tracked()
     reads: dict[str, set[str]] = {}
