@@ -163,9 +163,10 @@ STABLE_SORT = "id"
 #
 # The SDK's `get_full_list(batch: int = 100, ...)` defaults to 100 and recurses
 # once per page, so a read is round-trip-bound rather than row-bound.
-# `fetch_prior_household_cm_ids` pages every ENROLLED weekend attendee from
-# every prior year (kindred#2475 moved it off `households`, which had no
-# enrollment predicate at all) -- at the default batch of 100 that is still a
+# `_first_family_year_by_household` (behind `fetch_prior_household_cm_ids`)
+# pages every ENROLLED weekend attendee from every year (kindred#2475 moved
+# the prior-household read off `households`, which had no enrollment
+# predicate at all) -- at the default batch of 100 that is still a
 # round-trip-bound read over thousands of rows to produce one boolean per
 # party. At 1000 it was 21 requests and ~1.0s against the smaller `households`
 # read this replaced (#1966); the `attendees` read is pricier per row (each
@@ -327,7 +328,11 @@ class LodgingRepository:
         self.pb = pb
         # Caps this instance's concurrent paged reads (kindred#3197 fix 5).
         # Only the cache warm passes one: a board request builds its own
-        # repository with none, so a staff click never queues behind a warm.
+        # repository with none, so its own reads never wait on the warm's
+        # gate. A request that misses on a read the warm is running right now
+        # still coalesces onto that fetch (single-flight per key,
+        # `read_through`), so it waits for that one read; the warm takes a
+        # read's key lock only once that read has a slot (`warm_lodging_year`).
         self._read_gate = read_gate
 
     async def _page(self, collection: str, query_params: dict[str, Any]) -> list[Any]:

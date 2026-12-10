@@ -328,8 +328,30 @@ class TestTheWarmCapsItsPocketBaseConcurrency:
     @pytest.mark.asyncio
     async def test_a_staff_read_is_not_gated(self) -> None:
         """Only the warm's own repository is capped. A board request builds a
-        fresh LodgingRepository and must not queue behind a warm."""
+        fresh LodgingRepository whose own reads never wait on the warm's gate
+        (one that coalesces onto a read the warm has in flight waits for that
+        read, as it always did -- single-flight per key)."""
         assert LodgingRepository(MagicMock())._read_gate is None
+
+    @pytest.mark.asyncio
+    async def test_a_staff_read_the_warm_has_not_started_does_not_wait_for_it(self) -> None:
+        """Scan finding on #3495: gating only inside `_page` let every warm
+        read take its single-flight key lock at once and then queue on the
+        gate holding it, so a board click mid-warm coalesced onto all of them
+        and waited for the whole capped warm to drain. A read the warm has
+        not reached yet must hold no key lock: the click reads it itself."""
+        warm_pb, _ = self._counting_pb()
+        warm = asyncio.create_task(warm_lodging_year(2027, pb=warm_pb))
+        await asyncio.sleep(0.005)  # every warm read has started and is waiting
+        staff_pb = MagicMock()
+        staff_pb.collection.return_value.get_full_list.return_value = []
+
+        # Last in `_year_reads`: the warm reaches it after the other reads.
+        await LodgingRepository(staff_pb).fetch_jotform_bunking_rows(2027)
+
+        assert staff_pb.collection.return_value.get_full_list.called
+        assert not warm.done()
+        await warm
 
 
 class TestTheWarmCoversEveryCachedReadAPageIssues:
