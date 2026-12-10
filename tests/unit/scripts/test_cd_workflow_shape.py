@@ -1,0 +1,307 @@
+"""cd.yml's job graph: what gates the :latest retag, and how little each run does.
+
+Pinned here:
+
+- **The CI-Gate check lives inside promote.** It used to be its own job,
+  `verify-ci`, started in parallel with the builds and polling for ~6 min on
+  every run -- including PR runs and no-build runs, where nothing would ever be
+  promoted. Promote was its only consumer. The same script now runs as
+  promote's first step after harden-runner, on push only (dispatch and
+  schedule skipped it before too), so `:latest` still never moves unless CI
+  Gate -- and Documentation Linting, when present -- passed on this commit.
+- **Promote's retags run in parallel, and every one is checked.** A bare
+  `wait` returns 0 even when a background `imagetools create` failed, which
+  would leave `:latest` half-moved behind a green run.
+- **Only images that changed go through the build matrix.** Unchanged images
+  are retagged `:latest -> :test-<sha>` in ONE job, not one matrix leg each, so
+  integration-test still pulls all four.
+- **Build Summary is gone.** Every failure it reported already fails the run.
+- **The build legs check out shallow** (the version comes from detect-changes,
+  and `.git` is dockerignored) and skip the builder teardown on hosted runners,
+  whose VMs are discarded anyway.
+"""
+
+import json
+import os
+import re
+import subprocess
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+REPO_ROOT = Path(__file__).parents[3]
+CD_WORKFLOW = REPO_ROOT / ".github/workflows/cd.yml"
+IMAGES = ["kindred-caddy", "kindred-pocketbase", "kindred-api", "kindred-init"]
+VERIFY_STEP = "Check CI and docs status for this commit"
+RETAG_JOB = "retag-unchanged"
+
+
+def _cd() -> dict[str, Any]:
+    wf = yaml.safe_load(CD_WORKFLOW.read_text())
+    assert isinstance(wf, dict)
+    return wf
+
+
+def _job(name: str) -> dict[str, Any]:
+    job = _cd()["jobs"][name]
+    assert isinstance(job, dict)
+    return job
+
+
+def _needs(job: dict[str, Any]) -> list[str]:
+    needs = job.get("needs", [])
+    return [needs] if isinstance(needs, str) else list(needs)
+
+
+def _step(job: str, name: str) -> dict[str, Any]:
+    matches = [s for s in _job(job)["steps"] if s.get("name", "").startswith(name)]
+    assert len(matches) == 1, f"{job}: expected one step named {name!r}"
+    step: dict[str, Any] = matches[0]
+    return step
+
+
+def _uses(job: str, action: str) -> list[dict[str, Any]]:
+    return [s for s in _job(job)["steps"] if s.get("uses", "").startswith(action)]
+
+
+def _fake_docker(tmp_path: Path, fail_on: str) -> tuple[Path, Path]:
+    """A `docker` that logs every call and fails any whose args contain `fail_on`."""
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    log = tmp_path / "calls.log"
+    fake = bindir / "docker"
+    fake.write_text(
+        f'#!/usr/bin/env bash\necho "$*" >> "{log}"\nsleep 0.2\ncase "$*" in *"{fail_on}"*) exit 1 ;; esac\nexit 0\n'
+    )
+    fake.chmod(0o755)
+    return bindir, log
+
+
+def _run_step_script(script: str, env: dict[str, str], bindir: Path | None = None) -> subprocess.CompletedProcess[str]:
+    """Run a `run:` block the way Actions does: bash -e -o pipefail."""
+    full_env = {"PATH": os.environ["PATH"], "REGISTRY": "ghcr.io", "USERNAME": "example", **env}
+    if bindir is not None:
+        full_env["PATH"] = f"{bindir}:{full_env['PATH']}"
+    return subprocess.run(
+        ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script],
+        env=full_env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+
+
+# ------------------------------ CD-1: CI check ------------------------------
+
+
+def test_verify_ci_job_is_gone_and_nothing_needs_it() -> None:
+    jobs = _cd()["jobs"]
+    assert "verify-ci" not in jobs
+    assert not [name for name, job in jobs.items() if "verify-ci" in _needs(job)]
+    assert "needs.verify-ci" not in CD_WORKFLOW.read_text()
+
+
+def test_promote_checks_ci_first_on_push_only() -> None:
+    steps = _job("promote")["steps"]
+    assert steps[0]["uses"].startswith("step-security/harden-runner@")
+    check = steps[1]
+    assert check["name"] == VERIFY_STEP
+    # dispatch and schedule skipped the old verify-ci job; PR runs never reach promote.
+    assert check["if"] == "github.event_name == 'push'"
+    assert 'get_check_summary "CI Gate"' in check["run"]
+    assert 'get_check_summary "Documentation Linting"' in check["run"]
+    # A failed poll must fail the job before any tag moves.
+    assert "continue-on-error" not in check
+    retag_at = next(i for i, s in enumerate(steps) if s.get("name") == "Retag staging -> release tags")
+    assert retag_at > 1
+
+
+def test_promote_can_read_check_runs() -> None:
+    perms = _job("promote")["permissions"]
+    assert perms["checks"] == "read"
+    assert perms["packages"] == "write"
+
+
+# ------------------------------- CD-3: promote ------------------------------
+
+
+def test_promote_sets_up_no_buildx_builder() -> None:
+    """imagetools create needs only registry auth; the builder pull was a flaky egress failure."""
+    assert _uses("promote", "docker/setup-buildx-action@") == []
+
+
+def test_promote_retags_in_parallel_and_checks_every_pid() -> None:
+    run = _step("promote", "Retag staging -> release tags")["run"]
+    assert re.search(r"imagetools create .*&\s*$", run, re.MULTILINE), "retags are not backgrounded"
+    assert 'wait "$' in run
+    bare_wait = re.compile(r"(^|[;&|]\s*)wait\s*($|;|&&|\|\|)", re.MULTILINE)
+    assert not bare_wait.search(run), "a bare `wait` returns 0 even when a retag failed"
+
+
+def test_promote_fails_and_names_the_failed_retag(tmp_path: Path) -> None:
+    bindir, log = _fake_docker(tmp_path, fail_on="kindred-api:latest")
+    script = _step("promote", "Retag staging -> release tags")["run"]
+    result = _run_step_script(script, {"SHORT_SHA": "abc1234", "INPUT_TAG": ""}, bindir)
+    assert result.returncode != 0
+    assert "kindred-api:latest" in result.stdout + result.stderr
+    # Every retag was attempted, not just the ones before the failure.
+    assert len(log.read_text().splitlines()) == len(IMAGES) * 2
+
+
+def test_promote_succeeds_when_every_retag_does(tmp_path: Path) -> None:
+    bindir, log = _fake_docker(tmp_path, fail_on="no-such-image")
+    script = _step("promote", "Retag staging -> release tags")["run"]
+    result = _run_step_script(script, {"SHORT_SHA": "abc1234", "INPUT_TAG": "v9.9.9"}, bindir)
+    assert result.returncode == 0, result.stdout + result.stderr
+    calls = log.read_text().splitlines()
+    assert len(calls) == len(IMAGES) * 3
+    for image in IMAGES:
+        for tag in ("latest", "sha-abc1234", "v9.9.9"):
+            assert (
+                f"buildx imagetools create -t ghcr.io/example/{image}:{tag} ghcr.io/example/{image}:test-abc1234"
+                in calls
+            )
+
+
+# -------------------------------- CD-4: summary -----------------------------
+
+
+def test_build_summary_job_is_gone() -> None:
+    jobs = _cd()["jobs"]
+    assert "summary" not in jobs
+    assert "Build Summary" not in [j.get("name") for j in jobs.values()]
+
+
+# --------------------------- CD-5: dynamic matrix ---------------------------
+
+
+def _decide(env: dict[str, str]) -> dict[str, str]:
+    step = _step("detect-changes", "Decide per-image build vs retag")
+    out = Path(os.environ.get("TMPDIR", "/tmp")) / f"gh-output-{os.getpid()}-{id(env)}"
+    out.write_text("")
+    base = {k: v for k, v in step["env"].items() if not str(v).startswith("${{")}
+    try:
+        result = _run_step_script(step["run"], {**base, **env, "GITHUB_OUTPUT": str(out)})
+        assert result.returncode == 0, result.stdout + result.stderr
+        return dict(line.split("=", 1) for line in out.read_text().splitlines() if "=" in line)
+    finally:
+        out.unlink()
+
+
+def _changes(**changed: str) -> dict[str, str]:
+    env = {f"CHANGES_{k}": "false" for k in ("CADDY", "POCKETBASE", "API", "INIT", "DEPLOYMENT")}
+    env.update({"CHANGES_INITIAL": "false", "EVENT_NAME": "push"})
+    env.update(changed)
+    return env
+
+
+def test_one_changed_image_builds_alone_and_the_rest_retag() -> None:
+    out = _decide(_changes(CHANGES_CADDY="true"))
+    assert out["should_build"] == "true"
+    assert [m["image"] for m in json.loads(out["build_matrix"])] == ["kindred-caddy"]
+    assert out["retag_list"].split() == ["kindred-pocketbase", "kindred-api", "kindred-init"]
+    # integration-test's label check still reads the per-image flags.
+    assert out["build_caddy"] == "true"
+    assert out["build_api"] == "false"
+
+
+def test_deployment_only_change_retags_all_four() -> None:
+    out = _decide(_changes(CHANGES_DEPLOYMENT="true"))
+    assert out["should_build"] == "true"
+    assert json.loads(out["build_matrix"]) == []
+    assert out["retag_list"].split() == IMAGES
+
+
+def test_scheduled_run_rebuilds_everything() -> None:
+    out = _decide(_changes(EVENT_NAME="schedule"))
+    assert [m["image"] for m in json.loads(out["build_matrix"])] == IMAGES
+    assert out["retag_list"] == ""
+
+
+def test_no_relevant_change_runs_nothing() -> None:
+    out = _decide(_changes())
+    assert out["should_build"] == "false"
+    assert json.loads(out["build_matrix"]) == []
+
+
+def test_private_paths_allowlists_are_unchanged() -> None:
+    """kindred#2575's per-image allowlists, now in the matrix JSON: same values, newline-joined for the action."""
+    matrix = {m["image"]: m for m in json.loads(_decide(_changes(EVENT_NAME="schedule"))["build_matrix"])}
+    assert matrix["kindred-caddy"]["private_paths"] == "config/branding.local.json\nlocal/assets"
+    assert matrix["kindred-pocketbase"]["private_paths"] == "config/branding.local.json"
+    assert matrix["kindred-api"]["private_paths"] == (
+        "config/branding.local.json\nconfig/staff_list.json\nconfig/nicknames_override.json"
+    )
+    assert matrix["kindred-init"]["private_paths"] == ""
+    for image, entry in matrix.items():
+        assert entry["dockerfile"] == f"docker/Dockerfile.{image.removeprefix('kindred-')}"
+
+
+def test_build_matrix_comes_from_detect_changes_and_is_guarded_when_empty() -> None:
+    job = _job("build-and-scan")
+    assert job["strategy"]["matrix"] == "${{ fromJSON(needs.detect-changes.outputs.build_matrix) }}"
+    assert "needs.detect-changes.outputs.build_matrix != '[]'" in job["if"]
+    assert {"build_matrix", "retag_list"} <= set(_job("detect-changes")["outputs"])
+    # The retag fast path moved to its own job.
+    commands = [ln for s in job["steps"] for ln in s.get("run", "").splitlines() if not ln.strip().startswith("#")]
+    assert not [ln for ln in commands if "imagetools create" in ln]
+
+
+def test_one_job_retags_every_unchanged_image(tmp_path: Path) -> None:
+    job = _job(RETAG_JOB)
+    assert _needs(job) == ["detect-changes"]
+    assert "needs.detect-changes.outputs.retag_list != ''" in job["if"]
+    assert job["permissions"]["packages"] == "write"
+    assert _uses(RETAG_JOB, "docker/setup-buildx-action@") == []
+    bindir, log = _fake_docker(tmp_path, fail_on="no-such-image")
+    step = next(s for s in job["steps"] if "imagetools create" in s.get("run", ""))
+    result = _run_step_script(
+        step["run"], {"SHORT_SHA": "abc1234", "RETAG_LIST": "kindred-pocketbase kindred-init"}, bindir
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert log.read_text().splitlines() == [
+        f"buildx imagetools create -t ghcr.io/example/{i}:test-abc1234 ghcr.io/example/{i}:latest"
+        for i in ("kindred-pocketbase", "kindred-init")
+    ]
+
+
+def test_retag_job_fails_and_names_a_missing_latest(tmp_path: Path) -> None:
+    bindir, _ = _fake_docker(tmp_path, fail_on="kindred-init:latest")
+    step = next(s for s in _job(RETAG_JOB)["steps"] if "imagetools create" in s.get("run", ""))
+    result = _run_step_script(
+        step["run"], {"SHORT_SHA": "abc1234", "RETAG_LIST": "kindred-pocketbase kindred-init"}, bindir
+    )
+    assert result.returncode != 0
+    assert "kindred-init" in result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("downstream", ["integration-test", "promote"])
+def test_downstream_jobs_wait_for_both_paths_and_accept_skip_only_when_empty(downstream: str) -> None:
+    job = _job(downstream)
+    assert {"build-and-scan", RETAG_JOB} <= set(_needs(job))
+    cond = " ".join(job["if"].split())
+    assert (
+        "(needs.build-and-scan.result == 'success' || (needs.build-and-scan.result == 'skipped' && "
+        "needs.detect-changes.outputs.build_matrix == '[]'))"
+    ) in cond
+    assert (
+        f"(needs.{RETAG_JOB}.result == 'success' || (needs.{RETAG_JOB}.result == 'skipped' && "
+        "needs.detect-changes.outputs.retag_list == ''))"
+    ) in cond
+
+
+# ------------------------- CD-7 and CD-chk: build legs ----------------------
+
+
+def test_build_checkout_is_shallow() -> None:
+    """The version comes from detect-changes and .git is dockerignored: no history needed."""
+    checkout = _step("build-and-scan", "Checkout code")
+    assert "fetch-depth" not in checkout.get("with", {})
+
+
+def test_buildx_teardown_skipped_only_on_hosted_runners() -> None:
+    (buildx,) = _uses("build-and-scan", "docker/setup-buildx-action@")
+    assert buildx["with"]["cleanup"] == "${{ runner.environment != 'github-hosted' }}"
