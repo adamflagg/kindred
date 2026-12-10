@@ -397,7 +397,9 @@ async def test_after_undo_posted_and_remove_the_campminder_money_is_back_on_d170
     await casework.retire_addition(YEAR, out.addition.id, "Entered in error", ACTOR)
     assert casework_store.requests[out.request.id].status == "withdrawn"
     mirror()
-    season.camp_lines = casework_store.camp_lines = posted_lines  # CampMinder holds the money again (reposted)
+    # CampMinder posts the money again, as new lines beside the reversed ones (it never un-reverses a line).
+    reposted = [replace(ln, transaction_cm_id=ln.transaction_cm_id + 1_000_000) for ln in posted_lines]
+    season.camp_lines = casework_store.camp_lines = [*reversed_lines, *reposted]
 
     removed = await _service(season).budget(YEAR)
     assert camp_pool(removed).total.posted == pytest.approx(camp_pool(before).total.posted or 0)
