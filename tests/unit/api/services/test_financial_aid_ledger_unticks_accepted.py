@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pytest
 
-from bunking.financial_aid.decisions import fold_rounds
+from bunking.financial_aid.decisions import DecisionEvent, fold_rounds
 from tests.unit.api.services.decisions_fakes import ACTOR, FakeDecisionsStore, seed_line, seed_request
 from tests.unit.api.services.financial_aid_fakes import YEAR
 from tests.unit.api.services.test_financial_aid_decisions_service import EMMA, _event, _posted, _service
@@ -21,7 +21,7 @@ def _accepted(store: FakeDecisionsStore, request_id: str = EMMA, n: int = 1) -> 
     return fold_rounds(store.events)[request_id][n].accepted
 
 
-def _unaccepts(store: FakeDecisionsStore) -> list[object]:
+def _unaccepts(store: FakeDecisionsStore) -> list[DecisionEvent]:
     return [e for e in store.events if e.kind == "unaccept"]
 
 
