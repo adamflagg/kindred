@@ -332,8 +332,10 @@ class SocialGraphBuilder:
                             getattr(bunk_data, "name", None) if bunk_data else None,
                         )
             except Exception as e:
-                # No history is fine; a failed read must not blank the graph.
-                logger.debug(f"No historical data for {len(cm_chunk)} member(s) in {last_year}: {e}")
+                # A camper with no row is not an error (the read returns nothing); an
+                # exception is a failed read that drops a whole chunk's history, so it
+                # warns. It still must not blank the graph.
+                logger.warning(f"Could not read {last_year} history for {len(cm_chunk)} bunk member(s): {e}")
         return history
 
     def build_bunk_graph(

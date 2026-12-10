@@ -79,3 +79,33 @@ def test_a_camper_with_no_person_row_gets_a_minimal_node() -> None:
     assert graph.nodes[1001]["name"] == "Emma Example"
     assert "name" not in graph.nodes[1002]
     assert graph.nodes[1002]["bunk_cm_id"] == BUNK_CM_ID
+
+
+def test_a_failed_history_read_still_builds_the_graph_and_warns() -> None:
+    """A batched read failing is a real error, not "no history": with one read per
+    100 campers it blanks a whole bunk's history, so it must not hide at debug level."""
+    from unittest.mock import patch
+
+    pb = make_pb([1001, 1002], [history_row(1001, "main", "Session 1", "Cabin A-1", "aaa00000000001")])
+    real_collection = pb.collection.side_effect
+
+    def collection(name: str) -> Any:
+        col = real_collection(name)
+        if name == "bunk_assignments":
+            members = col.get_full_list.side_effect
+
+            def read(*a: Any, **kw: Any) -> Any:
+                if "bunk.cm_id" in kw["query_params"]["filter"]:
+                    return members(*a, **kw)
+                raise RuntimeError("PocketBase unavailable")
+
+            col.get_full_list.side_effect = read
+        return col
+
+    pb.collection.side_effect = collection
+    with patch("bunking.graph.social_graph_builder.logger") as logger:
+        graph = _build(pb)
+
+    assert graph.nodes[1001]["name"] == "Emma Example"
+    assert graph.nodes[1001]["last_year_session"] is None
+    assert any("PocketBase unavailable" in str(c.args[0]) for c in logger.warning.call_args_list)
