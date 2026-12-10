@@ -28,10 +28,9 @@ concurrency:
   cancel-in-progress: true
 
 # Every job sets timeout-minutes, at roughly two to three times its longest
-# run in 14 days (never under 5). The default is 360 minutes, and on a
-# two-runner self-hosted pool one hung job would hold half the capacity for
-# six hours. A timeout fails the job and CI Gate counts that as red, so a cap
-# can only fail closed. tests/unit/scripts/test_ci_job_consolidation.py.
+# run in 14 days (never under 5). The default is 360 minutes: one hung job
+# would hold CI Gate (and a runner) for six hours. A timeout fails the job and
+# CI Gate counts that as red, so a cap can only fail closed. tests/unit/scripts/test_ci_job_consolidation.py.
 jobs:
   detect-changes:
     name: Detect Changed Files
@@ -2156,9 +2155,10 @@ jobs:
         GUIDE_BUILD: ${{ needs.guide-build.result }}
       run: |
         # failed <outcome>...: true when any step outcome is a failure. An empty
-        # outcome (the step never ran) and `skipped` are not failures here; the
-        # job-result and missing-verdict checks below catch those.
-        failed() { for o in "$@"; do case "$o" in success|skipped|'') ;; *) return 0 ;; esac; done; return 1; }
+        # outcome (the step never ran), `skipped` and `cancelled` (a job timeout
+        # stops the running step) are not failures here: a timed-out guard is
+        # not a leak. The job-result and missing-verdict checks below catch them.
+        failed() { for o in "$@"; do case "$o" in success|skipped|cancelled|'') ;; *) return 0 ;; esac; done; return 1; }
         # detect-changes: blocking — if this fails, all conditional jobs are skipped
         # and CI passes with zero validation (the paths-filter incident of March 2026)
         if [ "$DETECT_CHANGES" != "success" ]; then

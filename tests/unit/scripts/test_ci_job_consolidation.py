@@ -258,6 +258,22 @@ def test_ci_gate_accepts_the_skipped_base_baseline_on_a_push():
     assert proc.returncode == 0, proc.stdout + proc.stderr
 
 
+@pytest.mark.parametrize(("guard", "output"), [("lodging", "lodging"), ("secret_scan", "secret_scan")])
+def test_ci_gate_reports_a_timed_out_guard_as_a_stopped_job_not_a_leak(guard, output):
+    """A job timeout leaves the running step `cancelled`. That is not a leak, so
+    the gate must not print the guard's leak message; the job-result check fails it."""
+    proc = _run_gate(
+        {
+            _env_reading(f"needs.guards.outputs.{output}"): "cancelled",
+            _env_reading("needs.guards.result"): "failure",
+        }
+    )
+    out = proc.stdout + proc.stderr
+    assert proc.returncode != 0, out
+    assert GUARD_MESSAGES[guard] not in out, out
+    assert "did not succeed" in out, out
+
+
 @pytest.mark.parametrize("outcome", ["", "skipped"])
 def test_ci_gate_fails_closed_on_a_missing_base_baseline_on_a_pr(outcome):
     """On a PR the base-branch read must run: skipped or empty there means the
