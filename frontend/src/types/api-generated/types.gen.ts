@@ -10288,6 +10288,10 @@ export type LedgerTicksOut = {
    * Match Writes Failed
    */
   match_writes_failed?: number
+  /**
+   * Unaccepted
+   */
+  unaccepted?: number
 }
 
 /**

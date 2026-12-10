@@ -5,8 +5,11 @@ but the tick refuses or withholds, stay Accepted. Fictional only: Emma Johnson (
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 import pytest
 
+from api.schemas.financial_aid_decisions import UnpostIn
 from bunking.financial_aid.decisions import DecisionEvent, fold_rounds
 from tests.unit.api.services.decisions_fakes import ACTOR, FakeDecisionsStore, seed_line, seed_request
 from tests.unit.api.services.financial_aid_fakes import YEAR
@@ -120,3 +123,62 @@ async def test_the_unaccept_rides_the_nights_ticks_in_one_operation() -> None:
     out = await _service(store).ledger_ticks(YEAR)
     assert (out.ticked, out.unaccepted) == (1, 1)
     assert len(store.operations) == before + 1
+
+
+async def _round_2_accepted_c1(store: FakeDecisionsStore) -> None:
+    """Round 1 posted and covered; Round 2 decided at $300 and accepted the day CampMinder covers it in full (C1)."""
+    seed_request(store, EMMA)
+    seed_line(store, 9001, "1500")
+    _posted(store, EMMA, 1, "1500")
+    _event(store, EMMA, 2, "ask", amount=Decimal(400))  # decided $300
+    seed_line(store, 9002, "300")
+    await _service(store).tick_accepted(YEAR, _accept((EMMA, 2)), ACTOR)
+    assert _accepted(store, n=2)  # the premise
+
+
+@pytest.mark.asyncio
+async def test_a_later_rounds_money_gone_unchecks_it() -> None:
+    store = FakeDecisionsStore()
+    await _round_2_accepted_c1(store)
+    store.camp_lines[:] = [ln for ln in store.camp_lines if ln.transaction_cm_id != 9002]
+    out = await _service(store).ledger_ticks(YEAR)
+    assert (out.unaccepted, _accepted(store, n=2)) == (1, False)
+
+
+@pytest.mark.asyncio
+async def test_a_round_past_where_the_walk_stops_stays_accepted_while_campminder_holds_its_money() -> None:
+    """The walk stops at the first round it refuses and reports nothing after it (G7-05). A person un-ticks Round 1;
+    CampMinder still holds every dollar for both rounds, so Round 2's Accepted must stand (only money-gone is ruled)."""
+    store = FakeDecisionsStore()
+    await _round_2_accepted_c1(store)
+    service = _service(store)
+    await service.undo_posted(YEAR, UnpostIn(request_id=EMMA, round=1, reason="Ticked the wrong family"), ACTOR)
+    out = await service.ledger_ticks(YEAR)
+    assert (out.unaccepted, _accepted(store, n=2), _unaccepts(store)) == (0, True, [])
+
+
+@pytest.mark.asyncio
+async def test_the_note_is_the_history_lines_reason() -> None:
+    """The household page's history shows the change log row's reason, not the decision row's note: the why must
+    ride there too, or staff see only "acceptance undone"."""
+    store = FakeDecisionsStore()
+    await _accepted_c1(store)
+    store.camp_lines.clear()
+    await _service(store).ledger_ticks(YEAR)
+    (write,) = [w for op in store.operations for w in op if w.log_action == "unaccept"]
+    assert write.reason == "CampMinder no longer holds money for Round 1, so Accepted was unchecked by the ledger sync"
+
+
+@pytest.mark.asyncio
+async def test_a_withdrawn_requests_round_stays_accepted_while_campminder_holds_its_money() -> None:
+    """The walk skips a request that is not live, so it names none of its rounds; CampMinder's money on a withdrawn
+    request that holds posted money is its closed lines (D54), and it is still there."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA, status="withdrawn")
+    seed_line(store, 9001, "1500")
+    seed_line(store, 9002, "300")
+    _posted(store, EMMA, 1, "1500")
+    _event(store, EMMA, 2, "ask", amount=Decimal(400))
+    _event(store, EMMA, 2, "accept")
+    out = await _service(store).ledger_ticks(YEAR)
+    assert (out.unaccepted, _accepted(store, n=2)) == (0, True)
