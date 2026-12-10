@@ -1268,12 +1268,15 @@ jobs:
 
     # The verdicts, kept even when the gate fails or is cancelled (a newer push
     # cancels a running gate), to see what ran and how long each mutant took.
+    # Evidence only: a failure here must not turn a passing gate red.
     - name: Export mutmut stats
       if: always()
+      continue-on-error: true
       run: if [ -d mutants ]; then uv run mutmut export-cicd-stats; fi
 
     - name: Upload mutmut verdicts
       if: always()
+      continue-on-error: true
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: mutmut-verdicts

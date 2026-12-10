@@ -602,6 +602,33 @@ def test_main_fails_on_a_survivor_on_a_changed_line(
     assert f"::error file={PRICE_PATH},line=3::Mutant survived" in capsys.readouterr().out
 
 
+def test_main_fails_a_changed_file_mutmut_cannot_parse(
+    fake: FakeMutmut, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """mutmut copies a file libcst cannot parse unmutated, with an empty `.meta`, and only
+    warns. Its changed lines would then land on no mutant and pass unchecked."""
+    _change(monkeypatch, 3)
+    monkeypatch.setattr(gate, "_mutmut_can_parse", lambda _source: False)
+    assert gate.main([]) == 1
+    assert fake.generated_with == []
+    assert f"::error file={PRICE_PATH}::" in capsys.readouterr().out
+
+
+def test_mutmut_can_parse_uses_libcst() -> None:
+    pytest.importorskip("libcst")
+    assert gate._mutmut_can_parse(PRICE_SOURCE)
+    assert not gate._mutmut_can_parse("def broken(:\n")
+
+
+def test_run_mutmut_runs_the_mutmut_installed_beside_this_python(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The same install that generated the mutants must run them. Not `python -m mutmut`,
+    which mutmut warns re-executes its __main__ module."""
+    seen: list[list[str]] = []
+    monkeypatch.setattr(gate, "stream", lambda cmd: (seen.append(cmd), (0, ""))[1])
+    gate.run_mutmut(["a.x_f__mutmut_1"], 2)
+    assert seen == [[str(Path(sys.executable).parent / "mutmut"), "run", "--max-children", "2", "a.x_f__mutmut_1"]]
+
+
 def test_main_prints_the_cpus_it_uses(
     fake: FakeMutmut, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -704,6 +731,31 @@ def test_progress_filter_close_flushes_an_unfinished_line() -> None:
     f = gate.ProgressFilter(clock=_Clock())
     f.feed("Traceback (most recent call last)")
     assert f.close() == ["Traceback (most recent call last)"]
+
+
+def test_progress_filter_close_keeps_the_last_redraw_when_output_ends_on_a_carriage_return() -> None:
+    # mutmut's status printer writes "\r<status>", so a child that dies mid-run leaves
+    # output ending in a redraw: the last one is how far it got, not an empty line.
+    f = gate.ProgressFilter(clock=_Clock())
+    f.feed("\r⠋ 1/8 killed\r⠙ 2/8 killed\r")
+    assert f.close() == ["2/8 killed"]
+
+
+def test_progress_filter_keeps_a_line_that_ends_in_crlf() -> None:
+    # A child that writes CRLF line endings: the "\r" ends the text, it is not a redraw.
+    f = gate.ProgressFilter(clock=_Clock())
+    assert f.feed("error line one\r\nnext\n") == ["error line one", "next"]
+
+
+def test_progress_filter_keeps_the_last_redraw_of_a_line_that_ends_in_crlf() -> None:
+    f = gate.ProgressFilter(clock=_Clock())
+    assert f.feed("\r⠋ a\r⠙ b\r\n") == ["b"]
+
+
+def test_progress_filter_close_of_a_bare_carriage_return_is_nothing() -> None:
+    f = gate.ProgressFilter(clock=_Clock())
+    f.feed("done\n\r")
+    assert f.close() == []
 
 
 # --------------------------- streaming a child (F4) ---------------------------
@@ -832,6 +884,13 @@ def test_the_gates_verdicts_are_uploaded_even_when_it_fails_or_is_cancelled() ->
     assert "mutants/**/*.meta" in paths
     assert "mutants/mutmut-cicd-stats.json" in paths
     assert with_["if-no-files-found"] == "ignore"
+
+
+def test_the_gates_diagnostic_steps_cannot_fail_the_job() -> None:
+    """They only keep evidence. If exporting or uploading it fails, the job (which CI
+    Gate requires) must still carry the gate's own verdict."""
+    for name in ("Export mutmut stats", "Upload mutmut verdicts"):
+        assert _gate_step(name)["continue-on-error"] is True, name
 
 
 # --------------------------- against the real mutmut (F1 c) ---------------------------

@@ -225,6 +225,19 @@ def annotation(path: str, failure: Failure) -> str:
     )
 
 
+def _mutmut_can_parse(source: str) -> bool:
+    """Whether mutmut can mutate this file at all. mutmut parses with libcst, and a file
+    libcst rejects is copied unmutated with an empty `.meta` and only a warning, so every
+    changed line in it would land on no mutant and pass unchecked."""
+    import libcst  # noqa: PLC0415  (mutmut's own parser; only needed when a file changed)
+
+    try:
+        libcst.parse_module(source)
+    except libcst.ParserSyntaxError:
+        return False
+    return True
+
+
 def _fail_unchecked(unchecked: list[tuple[str, int, str]]) -> None:
     """Fail each changed function mutmut cannot mutate (owner, 2026-12-07: "fail on decorated,
     we're going to make helper functions as required"). A change mutmut cannot mutate is a change
@@ -335,7 +348,10 @@ class ProgressFilter:
         *lines, self._pending = (self._pending + text).split("\n")
         for line in lines:
             if "\r" in line:
-                final = _status_text(line.rsplit("\r", 1)[1]) or self._status
+                # The last non-empty redraw: a line ending "\r\n" (CRLF, or a redraw then a
+                # newline) ends with an empty segment, which is not what the terminal shows.
+                redraws = [_status_text(segment) for segment in line.split("\r")]
+                final = next((text for text in reversed(redraws) if text), self._status)
                 self._status = ""
                 if final and final != self._last_emitted:
                     out.append(self._emit(final))
@@ -358,7 +374,11 @@ class ProgressFilter:
         rest, self._pending = self._pending, ""
         if not rest:
             return []
-        return [_status_text(rest.rsplit("\r", 1)[1])] if "\r" in rest else [rest]
+        if "\r" not in rest:
+            return [rest]
+        # Output that ends mid-redraw (a child that died): its last redraw is how far it got.
+        final = _status_text(rest.rsplit("\r", 1)[1]) or self._status
+        return [final] if final and final != self._last_emitted else []
 
     def _emit(self, status: str) -> str:
         self._last_emitted = status
@@ -402,7 +422,11 @@ def generate_mutants(max_children: int) -> int:
 
 
 def run_mutmut(names: list[str], max_children: int) -> tuple[int, str]:
-    return stream(["mutmut", "run", "--max-children", str(max_children), *names])
+    # The mutmut installed beside this Python, the one `generate_mutants` used: a different
+    # mutmut first on PATH could name the mutants differently. Not `python -m mutmut`, which
+    # mutmut warns re-executes its __main__ module.
+    mutmut = str(Path(sys.executable).parent / "mutmut")
+    return stream([mutmut, "run", "--max-children", str(max_children), *names])
 
 
 def _generate_here(max_children: int) -> int:
@@ -461,15 +485,23 @@ def main(argv: list[str] | None = None) -> int:
     targets: dict[str, set[int]] = {}
     functions_by_path: dict[str, set[str]] = {}
     unchecked: list[tuple[str, int, str]] = []
+    unparsed = False
     for path, lines in sorted(changed.items()):
         source = Path(path).read_text(encoding="utf-8")
         functions = touched_functions(source, lines)
+        if functions and not _mutmut_can_parse(source):
+            _say(
+                f"::error file={path}::mutmut's parser (libcst) cannot read this file, so mutmut makes no "
+                "mutant in it and the gate cannot check its changed lines."
+            )
+            unparsed = True
+            continue
         if functions:
             targets[path] = lines
             functions_by_path[path] = functions
         unchecked.extend((path, line, name) for line, name in unmutated_functions(source, lines))
     _fail_unchecked(unchecked)
-    blocked = 1 if unchecked else 0
+    blocked = 1 if unchecked or unparsed else 0
 
     if not targets:
         _say("mutation gate: no changed aid function bodies; nothing to mutate.")
