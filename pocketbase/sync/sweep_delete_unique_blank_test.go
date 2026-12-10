@@ -79,15 +79,28 @@ func deleteByCMIDs(t *testing.T, app core.App, collection string, year int, cmID
 }
 
 // TestBootedSweepDeletesDoNotCollideOnABlankedUniqueRelation runs every case against one clone of
-// the booted schema, its subtests in sequence. Each case keeps to its own season, so none sees
-// another's rows.
+// the booted schema, its subtests in sequence. Each case keeps to its own season or its own
+// tables, so none sees another's rows.
+//
+// The sweep cases run in the two LIVE seasons, as the 10-29 nightly did. In a closed season the
+// persons and household sweeps retire only a row nothing references (record_references.go), and
+// every relation counts there -- a custom value, a geo mapping, a draft placement -- so these
+// orphans would be kept, not retired. Deriving the years from the primary keeps them live as the
+// calendar moves.
 func TestBootedSweepDeletesDoNotCollideOnABlankedUniqueRelation(t *testing.T) {
 	t.Parallel()
 	app := newBootedSyncApp(t)
+	primary, err := PrimarySeason(nowFn())
+	if err != nil {
+		t.Fatalf("primary season: %v", err)
+	}
+	if isClosedSeason(primary-1, nowFn()) {
+		t.Fatalf("season %d is closed: the sweep cases need two live seasons", primary-1)
+	}
 
 	// The 10-29 failure itself: two orphaned persons, each with a city row in the same session.
 	t.Run("persons sweep retires, and a delete cascades, two people sharing a geo mapping", func(t *testing.T) {
-		const year = 2026
+		year := primary - 1
 		session := saveRecord(t, app, "camp_sessions", map[string]any{
 			"cm_id": 9400001, "name": "Adult Weekend", "year": year, "session_type": "adult",
 			"start_date": "2026-10-02 00:00:00.000Z", "end_date": "2026-10-04 00:00:00.000Z",
@@ -143,7 +156,7 @@ func TestBootedSweepDeletesDoNotCollideOnABlankedUniqueRelation(t *testing.T) {
 
 	// The household half of the same pass: two orphaned households answering the same field.
 	t.Run("household sweep retires, and a delete cascades, two households sharing a field", func(t *testing.T) {
-		const year = 2025
+		year := primary
 		def := saveRecord(t, app, "custom_field_defs", map[string]any{
 			"cm_id": 9400201, "name": "HH-Test Field", "partition": "Family",
 		})
@@ -220,7 +233,7 @@ func TestBootedSweepDeletesDoNotCollideOnABlankedUniqueRelation(t *testing.T) {
 	// the first draft's person and then the second's lands both on (year, session, '', scenario)
 	// and fails the second person's delete. Cascading takes the drafts with the people instead.
 	t.Run("persons sweep retires, and a delete cascades, two campers placed in the same scenario", func(t *testing.T) {
-		const year = 2023
+		year := primary
 		session := saveRecord(t, app, "camp_sessions", map[string]any{
 			"cm_id": 9400601, "name": "Session 2", "year": year, "session_type": "main",
 			"start_date": "2023-06-20 00:00:00.000Z", "end_date": "2023-07-10 00:00:00.000Z",
