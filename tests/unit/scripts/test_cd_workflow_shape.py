@@ -242,7 +242,9 @@ def test_private_paths_allowlists_are_unchanged() -> None:
 
 def test_build_matrix_comes_from_detect_changes_and_is_guarded_when_empty() -> None:
     job = _job("build-and-scan")
-    assert job["strategy"]["matrix"] == "${{ fromJSON(needs.detect-changes.outputs.build_matrix) }}"
+    # A matrix must be a mapping: a bare JSON array fails strategy evaluation
+    # and GitHub silently drops the job (seen on a dry-run dispatch of this PR).
+    assert job["strategy"]["matrix"] == {"include": "${{ fromJSON(needs.detect-changes.outputs.build_matrix) }}"}
     assert "needs.detect-changes.outputs.build_matrix != '[]'" in job["if"]
     assert {"build_matrix", "retag_list"} <= set(_job("detect-changes")["outputs"])
     # The retag fast path moved to its own job.

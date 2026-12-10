@@ -479,7 +479,10 @@ jobs:
       fail-fast: false
       # Entries: image, dockerfile, private_paths (kindred#2575's per-image
       # allowlists, defined and explained in detect-changes' IMAGES_JSON).
-      matrix: ${{ fromJSON(needs.detect-changes.outputs.build_matrix) }}
+      # `include:` because a matrix must be a mapping; a bare list fails
+      # strategy evaluation and the job silently never starts.
+      matrix:
+        include: ${{ fromJSON(needs.detect-changes.outputs.build_matrix) }}
     steps:
     # One endpoint here that the other jobs do not have:
     # docker-images-prod.s3.dualstack.us-east-1.amazonaws.com is Docker Hub's
