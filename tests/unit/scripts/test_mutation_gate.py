@@ -14,12 +14,18 @@ The two ways this can go wrong are both silent passes, so they get the most test
 """
 
 import importlib.util
+import json
+import os
+import re
+import subprocess
 import sys
 import textwrap
+import tomllib
 from pathlib import Path
 from types import ModuleType
 
 import pytest
+import yaml
 
 REPO_ROOT = Path(__file__).parents[3]
 SCRIPT_PATH = REPO_ROOT / "scripts" / "ci" / "mutation_gate.py"
@@ -269,14 +275,6 @@ def test_module_and_class_level_lines_name_no_function() -> None:
     assert gate.touched_functions(SOURCE, {1, 14}) == set()
 
 
-def test_mutant_patterns_cover_every_mutant_of_each_touched_function() -> None:
-    patterns = gate.mutant_patterns("bunking.financial_aid.rules.validation", {"x__check_income", "xǁRǁf"})
-    assert patterns == [
-        "bunking.financial_aid.rules.validation.x__check_income__mutmut_*",
-        "bunking.financial_aid.rules.validation.xǁRǁf__mutmut_*",
-    ]
-
-
 # --------------------------- failures ---------------------------
 
 KEY = "bunking.financial_aid.rules.validation.x__check_income__mutmut_{n}"
@@ -384,3 +382,529 @@ def test_a_changed_decorated_function_fails_the_gate(
     assert f"::error file={path},line=20::" in out
     assert "Report.total" in out
     assert "helper" in out
+
+
+# --------------------------- select_mutants (F1) ---------------------------
+#
+# The gate used to ask mutmut for every mutant of each touched function and then
+# throw away the verdicts off the changed lines: on one 40-function PR, 2,754 mutants
+# ran and 946 counted. It now reads each mutant's span from mutmut's own generation
+# and runs only the ones that can affect the verdict.
+
+
+def test_select_mutants_keeps_only_mutants_on_changed_lines() -> None:
+    meta = _meta(m1=(None, 184), m2=(None, 185), m3=(None, 185), m4=(None, 190))
+    assert gate.select_mutants(meta, {185}) == [KEY.format(n=2), KEY.format(n=3)]
+
+
+def test_select_mutants_uses_the_same_overlap_rule_as_failures() -> None:
+    """A mutant selected here is exactly a mutant `failures` would judge, so a mutant
+    the gate skips can never be one whose verdict counts."""
+    meta = {
+        "exit_code_by_key": {KEY.format(n=1): 0, KEY.format(n=2): 0},
+        "source_span_by_key": {KEY.format(n=1): [180, 4, 186, 10], KEY.format(n=2): [190, 4, 190, 9]},
+    }
+    for lines in ({180}, {183}, {186}, {187}, {190}, {179, 191}):
+        assert gate.select_mutants(meta, lines) == [f.key for f in gate.failures(meta, lines)]
+
+
+def test_select_mutants_of_a_file_with_no_mutants_is_empty() -> None:
+    assert gate.select_mutants({"exit_code_by_key": {}, "source_span_by_key": {}}, {1}) == []
+
+
+# --------------------------- main: the F1 flow ---------------------------
+
+PRICE_PATH = "bunking/financial_aid/price.py"
+PRICE_MODULE = "bunking.financial_aid.price"
+PRICE_SOURCE = textwrap.dedent(
+    """\
+    def price(a, b):
+        total = a + b
+        if total > 10:
+            # a comment mutmut has nothing to mutate on
+            return total - 1
+        return total
+    """
+)
+# name -> (start line, end line) of what mutmut would generate for PRICE_SOURCE
+PRICE_MUTANTS = {
+    f"{PRICE_MODULE}.x_price__mutmut_1": (2, 2),
+    f"{PRICE_MODULE}.x_price__mutmut_2": (3, 3),
+    f"{PRICE_MODULE}.x_price__mutmut_3": (3, 3),
+    f"{PRICE_MODULE}.x_price__mutmut_4": (5, 5),
+}
+
+
+class FakeMutmut:
+    """Stands in for mutmut: generation writes the `.meta` mutmut writes, and a run
+    fills in a verdict for each mutant it was given."""
+
+    def __init__(self, root: Path) -> None:
+        self.meta_path = root / "mutants" / f"{PRICE_PATH}.meta"
+        self.generate_exit = 0
+        self.write_meta = True
+        self.run_exit = 0
+        self.run_output = ""
+        self.verdict = 1
+        self.drop_from_meta: set[str] = set()
+        self.delete_meta_on_run = False
+        self.generated_with: list[int] = []
+        self.ran: list[tuple[list[str], int]] = []
+
+    def generate(self, max_children: int) -> int:
+        self.generated_with.append(max_children)
+        if self.write_meta:
+            self.meta_path.parent.mkdir(parents=True, exist_ok=True)
+            meta = {
+                "exit_code_by_key": dict.fromkeys(PRICE_MUTANTS),
+                "source_span_by_key": {k: [s, 4, e, 20] for k, (s, e) in PRICE_MUTANTS.items()},
+            }
+            self.meta_path.write_text(json.dumps(meta), encoding="utf-8")
+        return self.generate_exit
+
+    def run(self, names: list[str], max_children: int) -> tuple[int, str]:
+        self.ran.append((list(names), max_children))
+        if self.delete_meta_on_run:
+            self.meta_path.unlink()
+        elif self.meta_path.exists():
+            meta = json.loads(self.meta_path.read_text(encoding="utf-8"))
+            for name in names:
+                meta["exit_code_by_key"][name] = self.verdict
+            for name in self.drop_from_meta:
+                meta["exit_code_by_key"].pop(name, None)
+                meta["source_span_by_key"].pop(name, None)
+            self.meta_path.write_text(json.dumps(meta), encoding="utf-8")
+        return self.run_exit, self.run_output
+
+
+@pytest.fixture
+def fake(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> FakeMutmut:
+    (tmp_path / "bunking" / "financial_aid").mkdir(parents=True)
+    (tmp_path / PRICE_PATH).write_text(PRICE_SOURCE, encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    fake = FakeMutmut(tmp_path)
+    monkeypatch.setattr(gate, "generate_mutants", fake.generate)
+    monkeypatch.setattr(gate, "run_mutmut", fake.run)
+    monkeypatch.setattr(gate, "available_cpus", lambda: 6)
+    return fake
+
+
+def _change(monkeypatch: pytest.MonkeyPatch, *lines: int) -> None:
+    hunks = "".join(f"@@ -{n} +{n} @@\n" for n in lines)
+    monkeypatch.setattr(gate, "_git_diff", lambda _base: f"+++ b/{PRICE_PATH}\n{hunks}")
+
+
+def test_main_runs_the_exact_mutants_on_changed_lines_not_wildcards(
+    fake: FakeMutmut, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _change(monkeypatch, 3)
+    assert gate.main(["--max-children", "3"]) == 0
+    [(names, max_children)] = fake.ran
+    assert names == [f"{PRICE_MODULE}.x_price__mutmut_2", f"{PRICE_MODULE}.x_price__mutmut_3"]
+    assert not any(ch in name for name in names for ch in "*?[")
+    assert max_children == 3
+    assert fake.generated_with == [3]
+
+
+def test_main_passes_without_calling_mutmut_when_no_mutant_is_on_a_changed_line(
+    fake: FakeMutmut, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`mutmut run` with no names runs every mutant in the package (~12,000), which
+    would time the job out. A change that lands on no mutant has nothing to check."""
+    _change(monkeypatch, 4)  # the comment line inside price()
+    assert gate.main([]) == 0
+    assert fake.generated_with == [6]
+    assert fake.ran == []
+    assert "no mutant" in capsys.readouterr().out
+
+
+def test_main_skips_generation_when_no_changed_line_is_in_a_mutated_function(
+    fake: FakeMutmut, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(gate, "_git_diff", lambda _base: f"+++ b/{PRICE_PATH}\n@@ -0,0 +7 @@\n")
+    (Path(PRICE_PATH)).write_text(PRICE_SOURCE + "LIMIT = 3\n", encoding="utf-8")
+    assert gate.main([]) == 0
+    assert fake.generated_with == []
+    assert fake.ran == []
+
+
+def test_main_fails_when_a_targeted_mutant_is_missing_after_the_run(
+    fake: FakeMutmut, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The run must report on every name the pre-pass chose. A name mutmut no longer
+    knows is a mutant that never ran, not a pass."""
+    _change(monkeypatch, 3)
+    fake.drop_from_meta = {f"{PRICE_MODULE}.x_price__mutmut_3"}
+    assert gate.main([]) == 1
+    out = capsys.readouterr().out
+    assert "::error" in out
+    assert f"{PRICE_MODULE}.x_price__mutmut_3" in out
+
+
+def test_main_fails_when_mutant_generation_fails(
+    fake: FakeMutmut, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _change(monkeypatch, 3)
+    fake.generate_exit = 1
+    assert gate.main([]) == 1
+    assert fake.ran == []
+    assert "::error" in capsys.readouterr().out
+
+
+def test_main_fails_when_generation_writes_no_verdict_file(
+    fake: FakeMutmut, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _change(monkeypatch, 3)
+    fake.write_meta = False
+    assert gate.main([]) == 1
+    assert fake.ran == []
+    assert f"::error file={PRICE_PATH}::" in capsys.readouterr().out
+
+
+def test_main_fails_when_mutmut_exits_nonzero(
+    fake: FakeMutmut, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _change(monkeypatch, 3)
+    fake.run_exit = 1
+    assert gate.main([]) == 1
+    assert "mutmut itself failed" in capsys.readouterr().out
+
+
+def test_main_fails_when_mutmut_matches_none_of_the_generated_names(
+    fake: FakeMutmut, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Before F1 "nothing matches" meant the touched functions had no mutants, and
+    passed. Now the names come from mutmut's own generation, so mutmut not finding
+    them means the run and the pre-pass disagree: nothing was checked."""
+    _change(monkeypatch, 3)
+    fake.run_exit = 1
+    fake.run_output = "AssertionError: Filtered for specific mutants, but nothing matches\n"
+    assert gate.main([]) == 1
+    assert "::error" in capsys.readouterr().out
+
+
+def test_main_fails_when_the_verdict_file_is_gone_after_the_run(
+    fake: FakeMutmut, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _change(monkeypatch, 3)
+    fake.delete_meta_on_run = True
+    assert gate.main([]) == 1
+    assert f"::error file={PRICE_PATH}::" in capsys.readouterr().out
+
+
+def test_main_fails_on_a_survivor_on_a_changed_line(
+    fake: FakeMutmut, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _change(monkeypatch, 3)
+    fake.verdict = 0
+    assert gate.main([]) == 1
+    assert f"::error file={PRICE_PATH},line=3::Mutant survived" in capsys.readouterr().out
+
+
+def test_main_prints_the_cpus_it_uses(
+    fake: FakeMutmut, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _change(monkeypatch, 3)
+    assert gate.main([]) == 0
+    out = capsys.readouterr().out
+    assert "6 worker" in out
+    assert fake.ran[0][1] == 6
+
+
+# --------------------------- worker_count (F4) ---------------------------
+
+
+@pytest.mark.parametrize(
+    ("affinity", "cpu_max", "cap", "expected"),
+    [
+        (4, "max 100000", None, 4),  # a GitHub runner: no quota
+        (4, None, None, 4),  # no cgroup v2 file
+        (28, "800000 100000", None, 8),  # a container given 8 CPUs of a 28-thread box
+        (28, "250000 100000", None, 3),  # a fractional quota rounds up
+        (2, "50000 100000", None, 1),  # never below one
+        (28, "max 100000", "12", 12),  # kheavy caps a heavy run's workers
+        (4, "max 100000", "12", 4),  # the cap only lowers
+        (28, "max 100000", "auto", 28),  # a cap that is not a number is ignored
+        (28, "garbage", None, 28),
+    ],
+)
+def test_worker_count_is_the_cpus_this_process_may_really_use(
+    affinity: int, cpu_max: str | None, cap: str | None, expected: int
+) -> None:
+    """os.cpu_count() reports the host's 28 threads inside a container or LXC that may
+    use far fewer; mutmut's own default is os.cpu_count()."""
+    assert gate.worker_count(affinity=affinity, cpu_max=cpu_max, cap=cap) == expected
+
+
+# --------------------------- ProgressFilter (F4) ---------------------------
+#
+# mutmut redraws a status line with `\r` up to ten times a second. Streamed raw into a
+# CI log that is ~1-2 MB for a long run; dropped entirely, a cancelled run shows nothing.
+
+
+class _Clock:
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+def test_progress_filter_passes_whole_lines_through() -> None:
+    f = gate.ProgressFilter(clock=_Clock())
+    assert f.feed("one\ntwo\n") == ["one", "two"]
+
+
+def test_progress_filter_joins_a_line_split_across_reads() -> None:
+    f = gate.ProgressFilter(clock=_Clock())
+    assert f.feed("    don") == []
+    assert f.feed("e\n") == ["    done"]
+
+
+def test_progress_filter_keeps_only_the_last_redraw_of_a_line() -> None:
+    f = gate.ProgressFilter(clock=_Clock())
+    assert f.feed("\r⠋ Running stats\r⠙ Running stats   \r⠹ Running stats\n") == ["Running stats"]
+
+
+def test_progress_filter_reports_a_long_redraw_at_most_once_per_interval() -> None:
+    clock = _Clock()
+    f = gate.ProgressFilter(clock=clock, interval=30.0)
+    assert f.feed("\r⠋ 1/946\r⠙ 2/946") == []
+    clock.now = 31.0
+    assert f.feed("\r⠹ 5/946\r") == ["5/946"]
+    clock.now = 40.0
+    assert f.feed("\r⠸ 6/946\r") == []
+    clock.now = 62.0
+    assert f.feed("\r⠼ 9/946\r") == ["9/946"]
+
+
+def test_progress_filter_does_not_repeat_an_unchanged_status() -> None:
+    clock = _Clock()
+    f = gate.ProgressFilter(clock=clock, interval=30.0)
+    clock.now = 31.0
+    assert f.feed("\r⠋ Running stats\r") == ["Running stats"]
+    clock.now = 70.0
+    assert f.feed("\r⠙ Running stats\r") == []
+
+
+def test_progress_filter_bounds_the_log_of_a_long_run() -> None:
+    clock = _Clock()
+    f = gate.ProgressFilter(clock=clock, interval=30.0)
+    lines: list[str] = []
+    for i in range(12_000):  # 20 minutes of redraws at ten a second
+        clock.now = i / 10
+        lines += f.feed(f"\r⠋ {i}/12000 killed {i}")
+    lines += f.feed("\n")
+    assert 35 <= len(lines) <= 45
+    assert lines[-1] == "11999/12000 killed 11999"
+
+
+def test_progress_filter_close_flushes_an_unfinished_line() -> None:
+    f = gate.ProgressFilter(clock=_Clock())
+    f.feed("Traceback (most recent call last)")
+    assert f.close() == ["Traceback (most recent call last)"]
+
+
+# --------------------------- streaming a child (F4) ---------------------------
+
+
+def test_stream_prints_a_childs_output_as_it_runs_and_returns_its_exit_code(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    code = "import sys; print('to stdout'); print('to stderr', file=sys.stderr); sys.exit(3)"
+    returncode, tail = gate.stream([sys.executable, "-c", code])
+    assert returncode == 3
+    out = capsys.readouterr().out
+    assert "to stdout" in out
+    assert "to stderr" in out  # stderr is merged, not lost
+    assert "to stderr" in tail
+
+
+# --------------------------- [tool.mutmut] (F2, F3) ---------------------------
+
+
+def _mutmut_config() -> dict[str, object]:
+    with (REPO_ROOT / "pyproject.toml").open("rb") as fh:
+        config = tomllib.load(fh)["tool"]["mutmut"]
+    assert isinstance(config, dict)
+    return config
+
+
+def _deselected() -> list[str]:
+    args = _mutmut_config()["pytest_add_cli_args"]
+    assert isinstance(args, list)
+    return [args[i + 1] for i, arg in enumerate(args) if arg == "--deselect"]
+
+
+@pytest.mark.parametrize(
+    "node",
+    [
+        "tests/unit/api/services/test_aid_writes_single_path.py::test_no_aid_write_bypasses_commit_aid_writes",
+        "tests/unit/api/services/test_financial_aid_says_the_dashboard.py::test_no_camperships_server_string_names_kindred",
+        "tests/unit/api/services/test_financial_aid_says_the_dashboard.py::test_no_camperships_server_string_says_tick",
+    ],
+)
+def test_repo_scanning_tests_are_kept_out_of_mutmuts_runs(node: str) -> None:
+    """They scan mutmut's inflated copy of the tree (~53 s together) and are linked to
+    no aid function, so no mutant ever runs them. tests-python still runs them."""
+    assert node in _deselected()
+
+
+def test_every_deselected_test_still_exists() -> None:
+    """A renamed test silently stops matching its --deselect, and mutmut goes back to
+    paying for it on every run."""
+    for node in _deselected():
+        path, *names = node.split("::")
+        source = (REPO_ROOT / path).read_text(encoding="utf-8")
+        for name in names:
+            assert re.search(rf"^\s*(?:class|def) {re.escape(name)}\b", source, re.MULTILINE), node
+
+
+def test_the_stats_pass_runs_under_xdist_and_the_clean_run_does_not() -> None:
+    """`auto`, not a number: it follows the cores the run is given (and kheavy's cap).
+    The clean run is ~10 s of tests, which xdist start-up would eat."""
+    config = _mutmut_config()
+    assert config["pytest_add_cli_args_stats_run"] == ["-n", "auto"]
+    assert "-n" not in config.get("pytest_add_cli_args_clean_run", [])  # type: ignore[operator]
+    assert "-n" not in config["pytest_add_cli_args"]  # type: ignore[operator]
+
+
+# --------------------------- the CI job (F4) ---------------------------
+
+
+def _gate_job() -> dict[str, object]:
+    workflow = yaml.safe_load((REPO_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
+    job = workflow["jobs"]["mutation-aid"]
+    assert isinstance(job, dict)
+    return job
+
+
+def _gate_step(name: str) -> dict[str, object]:
+    steps = _gate_job()["steps"]
+    assert isinstance(steps, list)
+    for step in steps:
+        if step.get("name") == name:
+            assert isinstance(step, dict)
+            return step
+    raise AssertionError(f"mutation-aid has no step named {name!r}")
+
+
+def test_the_gate_step_is_unbuffered() -> None:
+    """Buffered, even the gate's own header appeared only when the step ended, and a
+    cancelled run printed nothing at all."""
+    env = _gate_step("Run the mutation gate")["env"]
+    assert isinstance(env, dict)
+    assert env["PYTHONUNBUFFERED"] == "1"
+
+
+def test_the_gates_verdicts_are_uploaded_even_when_it_fails_or_is_cancelled() -> None:
+    export = _gate_step("Export mutmut stats")
+    assert export["if"] == "always()"
+    assert "mutmut export-cicd-stats" in str(export["run"])
+    upload = _gate_step("Upload mutmut verdicts")
+    assert upload["if"] == "always()"
+    assert re.fullmatch(r"actions/upload-artifact@[0-9a-f]{40}", str(upload["uses"]))
+    with_ = upload["with"]
+    assert isinstance(with_, dict)
+    paths = str(with_["path"]).split()
+    assert "mutants/**/*.meta" in paths
+    assert "mutants/mutmut-cicd-stats.json" in paths
+    assert with_["if-no-files-found"] == "ignore"
+
+
+# --------------------------- against the real mutmut (F1 c) ---------------------------
+
+_FIXTURE_SOURCE = textwrap.dedent(
+    """\
+    def price(a, b):
+        total = a + b
+        if total > 10:
+            return total - 1
+        return total
+
+
+    class Fees:
+        def add(self, a):
+            return a + 2
+    """
+)
+_FIXTURE_TEST = textwrap.dedent(
+    """\
+    from bunking.financial_aid.price import Fees, price
+
+
+    def test_price():
+        assert price(1, 2) == 3
+        assert price(10, 5) == 14
+        assert price(5, 5) == 10
+
+
+    def test_fees():
+        assert Fees().add(1) == 3
+    """
+)
+_FIXTURE_CONFIG = textwrap.dedent(
+    """\
+    [tool.mutmut]
+    source_paths = ["bunking/"]
+    only_mutate = ["bunking/financial_aid/*"]
+    pytest_add_cli_args = ["-p", "no:cacheprovider", "-q"]
+    pytest_add_cli_args_test_selection = ["tests/"]
+    """
+)
+
+
+def _clean_env() -> dict[str, str]:
+    """The outer pytest's own variables (xdist worker ids, the current test) must not
+    leak into the inner mutmut, which runs pytest itself."""
+    return {
+        k: v for k, v in os.environ.items() if not k.startswith(("PYTEST_", "COV_CORE_")) and k != "MUTANT_UNDER_TEST"
+    }
+
+
+def test_the_pre_pass_names_are_exactly_the_mutants_mutmut_then_runs(tmp_path: Path) -> None:
+    """The pre-pass reads names out of mutmut's generation; the run is given those names
+    and judges them. If mutmut keyed them differently (a module path, an `__init__`, the
+    class separator), the run would match nothing or something else, so pin it against
+    the installed mutmut on a real project."""
+    pytest.importorskip("mutmut")
+    aid = tmp_path / "bunking" / "financial_aid"
+    aid.mkdir(parents=True)
+    (tmp_path / "bunking" / "__init__.py").write_text("", encoding="utf-8")
+    (aid / "__init__.py").write_text("", encoding="utf-8")
+    (aid / "price.py").write_text(_FIXTURE_SOURCE, encoding="utf-8")
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_price.py").write_text(_FIXTURE_TEST, encoding="utf-8")
+    (tmp_path / "pyproject.toml").write_text(_FIXTURE_CONFIG, encoding="utf-8")
+    env = _clean_env()
+
+    generated = subprocess.run(
+        [sys.executable, str(SCRIPT_PATH), "--generate-only", "--max-children", "2"],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert generated.returncode == 0, generated.stdout + generated.stderr
+    meta_path = tmp_path / "mutants" / "bunking" / "financial_aid" / "price.py.meta"
+    before = json.loads(meta_path.read_text(encoding="utf-8"))
+    names = gate.select_mutants(before, {3, 10})
+    assert names, "the fixture's changed lines must carry mutants"
+    assert any("ǁFeesǁadd" in name for name in names)
+    assert len(names) < len(before["source_span_by_key"])
+
+    ran = subprocess.run(
+        [str(Path(sys.executable).parent / "mutmut"), "run", "--max-children", "2", *names],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    assert ran.returncode == 0, ran.stdout[-3000:] + ran.stderr[-3000:]
+    after = json.loads(meta_path.read_text(encoding="utf-8"))
+    judged = {key for key, code in after["exit_code_by_key"].items() if code is not None}
+    assert judged == set(names)
+    assert set(after["source_span_by_key"]) == set(before["source_span_by_key"])
