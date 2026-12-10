@@ -452,7 +452,7 @@ def test_run_shard_on_an_empty_selection_succeeds_without_running_go(tmp_path: P
     assert mod.run_shard(tmp_path, [], ["-race"]) == 0
 
 
-def test_go_filter_covers_the_workflow_that_configures_the_shards():
+def test_an_edit_to_the_shard_config_in_ci_yml_runs_the_go_tests():
     """The shard count, the shard args and the go flags all live in ci.yml.
 
     Without this, a PR that only edits the matrix -- widening `shard:` to six, or
@@ -460,8 +460,35 @@ def test_go_filter_covers_the_workflow_that_configures_the_shards():
     *skipped*, and the summary gate treats skipped as OK. The new configuration
     ships having run zero Go tests. Same class as the sharder entry above, and as
     the paths-filter incident of March 2026 the whole job comment is about.
+
+    This used to be `ci.yml` in the `go` filter, which ran the Go tests on EVERY
+    ci.yml edit. The guarantee is now carried by `goJobDef`
+    (scripts/ci/workflow_section_changed.py): the job must read it, the script
+    must say true for a matrix edit, and the script itself must be a `go` input.
     """
-    assert ".github/workflows/ci.yml" in _go_filter()
+    workflow = _ci_workflow()
+    gate = str(workflow["jobs"]["tests-go"]["if"])
+    assert "needs.detect-changes.outputs.goJobDef == 'true'" in gate, gate
+    assert "scripts/ci/workflow_section_changed.py" in _go_filter()
+
+    spec = importlib.util.spec_from_file_location(
+        "workflow_section_changed", REPO_ROOT / "scripts" / "ci" / "workflow_section_changed.py"
+    )
+    assert spec is not None
+    assert spec.loader is not None
+    section_diff = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(section_diff)
+    head = _ci_workflow()
+    head["jobs"]["tests-go"]["strategy"]["matrix"]["shard"] = [0, 1, 2, 3, 4, 5]
+    changed, _ = section_diff.decide(
+        event="pull_request",
+        base_sha="a" * 40,
+        base_text=(REPO_ROOT / ".github/workflows/ci.yml").read_text(),
+        head_text=yaml.safe_dump(head),
+        gates=("go", "migrations"),
+        output="goJobDef",
+    )
+    assert changed is True
 
 
 def test_go_filter_covers_the_go_module_files():

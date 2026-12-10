@@ -27,6 +27,12 @@ import yaml
 REPO_ROOT = Path(__file__).parents[3]
 CI_WORKFLOW = REPO_ROOT / ".github/workflows/ci.yml"
 
+# Not a paths-filter: detect-changes' self-diff of ci.yml
+# (scripts/ci/workflow_section_changed.py). It is `true` when a Go- or
+# migrations-gated job's own definition changed, and it is how those jobs run
+# on an edit to themselves now that `go` no longer lists ci.yml whole.
+SELF_DIFF_OUTPUT = "goJobDef"
+
 
 def _ci() -> dict[str, Any]:
     wf = yaml.safe_load(CI_WORKFLOW.read_text())
@@ -99,8 +105,20 @@ def _patterns_gating_step(job: str, step_name: str) -> list[str]:
     filters = _filters()
     pats: list[str] = []
     for name in _gating_filters_for_step(job, step_name):
-        pats.extend(filters[name])
+        if name != SELF_DIFF_OUTPUT:
+            pats.extend(filters[name])
     return pats
+
+
+def _own_definition_edit_triggers_step(job: str, step_name: str) -> bool:
+    """Can an edit to this job's own definition in ci.yml run the step?
+
+    Either a filter it reads lists ci.yml whole, or its gate reads the self-diff
+    output, which is `true` when the job's own section changed.
+    """
+    if _matches(".github/workflows/ci.yml", _patterns_gating_step(job, step_name)):
+        return True
+    return SELF_DIFF_OUTPUT in _gating_filters_for_step(job, step_name)
 
 
 def _workspace_modules() -> list[str]:
@@ -122,7 +140,8 @@ def _patterns_gating(job: str) -> list[str]:
     filters = _filters()
     pats: list[str] = []
     for name in _gating_filters(job):
-        pats.extend(filters[name])
+        if name != SELF_DIFF_OUTPUT:
+            pats.extend(filters[name])
     return pats
 
 
@@ -408,7 +427,10 @@ def test_go_vet_step_can_be_triggered_by_the_workspace_file():
 # detect-changes outputs that are NOT paths-filter results, each mapped to the
 # expression it must read. `go_minor` is the Go minor every setup-go step
 # installs; see the Go version alignment section at the end of this file.
-NON_FILTER_OUTPUTS = {"go_minor": r"^\$\{\{\s*steps\.go\.outputs\.go_minor\s*\}\}$"}
+NON_FILTER_OUTPUTS = {
+    "go_minor": r"^\$\{\{\s*steps\.go\.outputs\.go_minor\s*\}\}$",
+    SELF_DIFF_OUTPUT: r"^\$\{\{\s*steps\.jobdef\.outputs\.goJobDef\s*\}\}$",
+}
 
 
 def test_no_detect_changes_output_is_orphaned():
@@ -970,10 +992,12 @@ def test_rule_probe_step_can_be_triggered_by_everything_that_changes_a_rule():
     required = [
         "pocketbase/pb_migrations/1500000999_example.js",
         RULE_PROBE_FILE,
-        ".github/workflows/ci.yml",
     ]
     uncovered = [f for f in required if not _matches(f, patterns)]
     assert not uncovered, f"{RULE_PROBE_STEP} cannot be triggered by {uncovered}"
+    assert _own_definition_edit_triggers_step(job, RULE_PROBE_STEP), (
+        f"an edit to {RULE_PROBE_STEP}'s own definition in ci.yml cannot run it"
+    )
 
 
 # Every other pocketbase test file built only WITHOUT the race detector (it, too,
@@ -1016,10 +1040,45 @@ def test_non_race_schema_step_can_be_triggered_by_a_migration_or_its_tests():
     required = [
         "pocketbase/pb_migrations/1500000999_example.js",
         "pocketbase/main_text_caps_raise_schema_test.go",
-        ".github/workflows/ci.yml",
     ]
     uncovered = [f for f in required if not _matches(f, patterns)]
     assert not uncovered, f"{NON_RACE_SCHEMA_STEP} cannot be triggered by {uncovered}"
+    assert _own_definition_edit_triggers_step(job, NON_RACE_SCHEMA_STEP), (
+        f"an edit to {NON_RACE_SCHEMA_STEP}'s own definition in ci.yml cannot run it"
+    )
+
+
+# --- the Go jobs and ci.yml (GO-4) ---------------------------------------------
+#
+# `go` listed `.github/workflows/ci.yml` whole, so a hadolint bump in docker-lint
+# or a zizmor pin ran all three -race shards and the migrations job. It now lists
+# the self-diff script instead, and the Go jobs read `goJobDef`, which is `true`
+# only when a Go job's own section, the go_minor step or a workflow-wide key
+# changed. test_workflow_section_changed.py pins the script and its derivation.
+
+
+def test_go_filter_does_not_run_the_go_jobs_on_any_ci_yml_edit():
+    patterns = _filters()["go"]
+    assert not _matches(".github/workflows/ci.yml", patterns)
+    assert "scripts/ci/workflow_section_changed.py" in patterns
+
+
+def test_go_jobs_run_on_an_edit_to_their_own_definition():
+    for job in ("tests-go", "tests-migrations"):
+        assert SELF_DIFF_OUTPUT in _gating_filters(job), f"{job} does not read {SELF_DIFF_OUTPUT}"
+
+
+def test_go_tests_do_not_run_on_a_lint_config_only_change():
+    """No Go test or migrations step reads `.golangci.yml`; go-lint and tests-python do.
+
+    The only mentions of it under pocketbase/ are comments, and `go test` ignores
+    its build tags. test_go_gate_covers_every_non_go_file_a_go_test_reads would
+    fail if a test started reading it.
+    """
+    for job in ("tests-go", "tests-migrations"):
+        assert not _matches(".golangci.yml", _patterns_gating(job)), job
+    assert _matches(".golangci.yml", _patterns_gating("go-lint"))
+    assert _matches(".golangci.yml", _patterns_gating("tests-python"))
 
 
 # --------------------------- aid mutation gate ---------------------------
