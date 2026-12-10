@@ -369,6 +369,7 @@ export default function TodayPage() {
       (prior?.total_waitlisted == null || appliedCount > 0 || incompleteCount > 0),
     fill,
     recent: recentShown,
+    recentWaitlist: (recentData?.waitlist_joins ?? 0) > 0,
   })
   const n = {
     enrolled: noteNumber(notes, 'enrolled'),

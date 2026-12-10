@@ -564,12 +564,31 @@ describe('Today › Recent sign-ups', () => {
     expect(screen.getByText(/Waitlist joins are counted on the last line/)).toBeInTheDocument()
   })
 
+  it('says so when waitlist joins are the only news: no empty list, no Enrolled on header', () => {
+    vi.mocked(useTodayRecent).mockReturnValue(
+      q({ ...RECENT, lines: [], enrollments: 0, waitlist_joins: 2 }) as unknown as ReturnType<
+        typeof useTodayRecent
+      >
+    )
+    renderPage()
+    expect(within(recent()).getByText('No new enrollments in the last 7 days')).toBeInTheDocument()
+    expect(within(recent()).queryByText('Enrolled on')).toBeNull()
+    expect(within(recent()).queryByRole('list')).toBeNull()
+  })
+
+  it('keeps the list and the Enrolled on header when there are enrollments', () => {
+    renderPage()
+    expect(within(recent()).queryByText(/No new enrollments/)).toBeNull()
+    expect(within(recent()).getByText('Enrolled on')).toBeInTheDocument()
+  })
+
   it('hides the waitlist line when nobody joined one', () => {
     vi.mocked(useTodayRecent).mockReturnValue(
       q({ ...RECENT, waitlist_joins: 0 }) as unknown as ReturnType<typeof useTodayRecent>
     )
     renderPage()
     expect(within(recent()).queryByText(/joined waitlist/)).toBeNull()
+    expect(screen.queryByText(/Waitlist joins are counted on the last line/)).toBeNull()
   })
 
   it('folds away when nobody enrolled in the last 7 days', () => {

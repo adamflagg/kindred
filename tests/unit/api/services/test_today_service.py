@@ -784,6 +784,18 @@ def _became_waitlisted(pid: int, sid: int, at: str, *, old: str = "applied", new
     return create_mock_status_history(pid, _current_2027()[sid], None, old, new, detected_at=at, year=2027)
 
 
+def _first_seen(
+    pid: int, sid: int, *, status: str, enrollment_date: str | None = None, effective_date: str | None = None
+) -> Any:
+    """An attendee row for a camper the sync first saw waitlisted (no history row into waitlisted)."""
+    a = create_mock_attendee(
+        pid, sid, year=2027, status=status, enrollment_date=enrollment_date, effective_date=effective_date
+    )
+    a.expand["session"] = _current_2027()[sid]
+    a.retired_at = ""
+    return a
+
+
 class TestCountWaitlistJoins:
     """Recent sign-ups' last line: campers who BECAME waitlisted in the same 7-day window, read from status history.
 
@@ -829,6 +841,54 @@ class TestCountWaitlistJoins:
         ]
         assert count_waitlist_joins(history, TODAY, in_scope={1000200}) == 0
 
+    # --- campers the sync first saw as waitlisted (no history row into waitlisted) ---
+
+    def test_registered_and_waitlisted_between_two_syncs_counts_on_the_waitlist_day(self) -> None:
+        now_waitlisted = _first_seen(1000001, 1000200, status="waitlisted", enrollment_date="2027-02-09T18:00:00Z")
+        assert count_waitlist_joins([], TODAY, attendees=[now_waitlisted]) == 1
+
+    def test_first_seen_waitlisted_then_promoted_counts_on_the_registration_day(self) -> None:
+        promoted = _first_seen(1000001, 1000200, status="enrolled", effective_date="2027-02-08T18:00:00Z")
+        history = [_became_waitlisted(1000001, 1000200, "2027-02-09 18:00:00.000Z", old="waitlisted", new="enrolled")]
+        assert count_waitlist_joins(history, TODAY, attendees=[promoted]) == 1
+
+    def test_first_seen_waitlisted_then_cancelled_counts_on_the_registration_day(self) -> None:
+        gone = _first_seen(1000001, 1000200, status="cancelled", effective_date="2027-02-05T18:00:00Z")
+        history = [_became_waitlisted(1000001, 1000200, "2027-02-09 18:00:00.000Z", old="waitlisted", new="cancelled")]
+        assert count_waitlist_joins(history, TODAY, attendees=[gone]) == 1
+
+    def test_a_camper_with_both_kinds_of_evidence_counts_once(self) -> None:
+        # Session A: a history row into waitlisted. Session B: first seen waitlisted.
+        history = [_became_waitlisted(1000001, 1000200, "2027-02-08 18:00:00.000Z")]
+        other = _first_seen(1000001, 1000401, status="waitlisted", enrollment_date="2027-02-09T18:00:00Z")
+        assert count_waitlist_joins(history, TODAY, attendees=[other]) == 1
+
+    def test_a_session_with_a_row_into_waitlisted_is_not_first_seen_waitlisted(self) -> None:
+        """The row decides the date: a waitlist day before the window is not rescued by the status date."""
+        history = [_became_waitlisted(1000001, 1000200, "2027-01-20 18:00:00.000Z")]
+        att = _first_seen(1000001, 1000200, status="waitlisted", enrollment_date="2027-02-09T18:00:00Z")
+        assert count_waitlist_joins(history, TODAY, attendees=[att]) == 0
+
+    def test_first_seen_waitlisted_outside_the_window_does_not_count(self) -> None:
+        old = _first_seen(1000001, 1000200, status="waitlisted", enrollment_date="2027-02-02T18:00:00Z")
+        promoted_old = _first_seen(1000003, 1000200, status="enrolled", effective_date="2027-01-15T18:00:00Z")
+        history = [_became_waitlisted(1000003, 1000200, "2027-02-09 18:00:00.000Z", old="waitlisted", new="enrolled")]
+        assert count_waitlist_joins(history, TODAY, attendees=[old, promoted_old]) == 0
+
+    def test_first_seen_waitlisted_out_of_scope_does_not_count(self) -> None:
+        att = _first_seen(1000001, 1000401, status="waitlisted", enrollment_date="2027-02-09T18:00:00Z")
+        assert count_waitlist_joins([], TODAY, attendees=[att], in_scope={1000200}) == 0
+
+    def test_a_retired_attendee_does_not_count(self) -> None:
+        att = _first_seen(1000001, 1000200, status="waitlisted", enrollment_date="2027-02-09T18:00:00Z")
+        att.retired_at = "2027-02-09 20:00:00.000Z"
+        assert count_waitlist_joins([], TODAY, attendees=[att]) == 0
+
+    def test_an_enrolled_camper_never_waitlisted_does_not_count(self) -> None:
+        att = _first_seen(1000001, 1000200, status="enrolled", effective_date="2027-02-09T18:00:00Z")
+        history = [_became_waitlisted(1000001, 1000200, "2027-02-09 18:00:00.000Z", old="applied", new="enrolled")]
+        assert count_waitlist_joins(history, TODAY, attendees=[att]) == 0
+
     @pytest.mark.asyncio
     async def test_the_service_reports_it_within_scope(self) -> None:
         repo = MagicMock()
@@ -842,7 +902,7 @@ class TestCountWaitlistJoins:
         )
         result = await TodayService(repo).recent_signups(2027, ["main", "embedded", "ag"], today=TODAY)
         assert result.waitlist_joins == 1
-        repo.fetch_status_history.assert_awaited_once_with(2027, new_statuses=["waitlisted"])
+        repo.fetch_status_history.assert_awaited_once_with(2027)
 
 
 # ---------------------------------------------------------------------------
