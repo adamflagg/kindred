@@ -624,7 +624,12 @@ def test_run_mutmut_runs_the_mutmut_installed_beside_this_python(monkeypatch: py
     """The same install that generated the mutants must run them. Not `python -m mutmut`,
     which mutmut warns re-executes its __main__ module."""
     seen: list[list[str]] = []
-    monkeypatch.setattr(gate, "stream", lambda cmd: (seen.append(cmd), (0, ""))[1])
+
+    def fake_stream(cmd: list[str]) -> tuple[int, str]:
+        seen.append(cmd)
+        return 0, ""
+
+    monkeypatch.setattr(gate, "stream", fake_stream)
     gate.run_mutmut(["a.x_f__mutmut_1"], 2)
     assert seen == [[str(Path(sys.executable).parent / "mutmut"), "run", "--max-children", "2", "a.x_f__mutmut_1"]]
 
