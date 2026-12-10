@@ -399,9 +399,7 @@ def _round1(
     else:
         # `unmatched` is the potential without the match: what the "match" bound is measured against.
         before_minimum, unmatched, minimum = _potential(rules, pct, work.cost, grants, ZERO, ZERO)
-        potential = _potential(
-            rules, pct, work.cost, grants, work.match_offset, match, full_cost=source == "full_cost"
-        )[1]
+        potential = _potential(rules, pct, work.cost, grants, work.match_offset, match)[1]
         bound = source
         if unmatched > before_minimum:
             bound = "grants_cover" if unmatched == ZERO else "minimum"
@@ -456,8 +454,6 @@ def _potential(
     grants: Decimal,
     offset: Decimal,
     match: Decimal,
-    *,
-    full_cost: bool = False,  # pragma: no mutate  # the only caller using the default passes match 0: no cap
 ) -> tuple[Decimal, Decimal, Decimal]:
     """Round 1's potential before the ask, for a known cost: (before the minimum, the potential, the minimum).
 
@@ -468,9 +464,9 @@ def _potential(
     "Fully covered" reads outside grants only, and the minimum returned is the one before the match (the trace shows
     the match beside it). A match of 0 is the rule without one.
 
-    A `full_cost` Round 1 in a program OUTSIDE the grants offset (`offset` 0 with a match) would pay the whole cost and
-    then the match on top, so the regular part is capped at the cost less the match: regular plus match never passes
-    the cost (owner, 2026-12-09). Inside the offset the match already lowers the regular part."""
+    A Round 1 in a program OUTSIDE the grants offset (`offset` 0 with a match), full cost or table-priced, would pay its
+    regular part and then the match on top, so the regular part is capped at the cost less the match: regular plus
+    match never passes the cost (owner, 2026-12-09). Inside the offset the match already lowers the regular part."""
     settings = rules.grants
     if settings.offset_mode == "dollar":
         before_minimum = pct_of(pct, cost) - grants - offset
@@ -487,7 +483,7 @@ def _potential(
         potential = max(before_minimum, _minimum_less_match(minimum, match), ZERO)
     else:
         potential = max(before_minimum, _minimum_less_match(minimum - grants, match), ZERO)
-    if full_cost and match > 0 and offset == ZERO:
+    if match > 0 and offset == ZERO:
         potential = min(potential, max(cost - match, ZERO))
     return before_minimum, potential, minimum
 
@@ -745,7 +741,8 @@ def _top_up(work: _Work, request: RequestInputs, decision: DecisionType | None, 
         camp_award = work.r1 + (work.r2 or ZERO) + (work.r3 or ZERO)
         # The request's counted outside grants (full_cost nets out the same figure), and the camp's match, Round 1's
         # and a late one: money the family already has, so a full-cost type plus a match never passes the cost.
-        # Round 1 itself is capped the same way: a full_cost regular part is the cost less the match (`_potential`).
+        # Round 1 itself is capped the same way: outside the offset its regular part is at most the cost less the match
+        # (`_potential`).
         # Deliberately UNGATED (every program, the raw late match whenever recorded): never pass cost.
         grants = (work.grants_offset or ZERO) + request.match_amount + request.late_match
         if decision.kind == "full_cost_after_aid":

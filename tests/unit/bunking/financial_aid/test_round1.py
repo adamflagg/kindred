@@ -903,6 +903,27 @@ def test_a_table_round_1_with_a_match_outside_the_offset_is_not_capped() -> None
     assert (result.r1_potential, result.r1, result.r1_match) == (Decimal(1500), Decimal(1500), Decimal(500))
 
 
+@pytest.mark.parametrize(("match", "regular"), [("2000", 1000), ("2600", 400), ("3500", 0)])
+def test_a_table_round_1_outside_the_offset_is_capped_at_the_cost_with_the_match(match: str, regular: int) -> None:
+    # Owner 2026-12-09 ("apply the full cost cap fix"): every Round 1 outside the grants offset, not only full cost.
+    # The table's 50% of 3,000 is 1,500; with a 2,000 match regular + match would be 3,500, so the match comes off the
+    # regular part: 1,000 + 2,000 = the cost. The floor is 0.
+    result = _match(session_cm_id=1000301, program_key="bmitzvah", ask="5000", match_amount=match)
+    assert (result.r1_potential, result.r1, result.r1_match) == (Decimal(regular), Decimal(regular), Decimal(match))
+    assert result.r1_bound == "match"
+
+
+def test_a_table_round_1_with_a_match_that_exactly_fills_the_cost_is_not_cut() -> None:
+    # The edge: 1,500 table + 1,500 match = 3,000, the cost. The cap binds nothing.
+    result = _match(session_cm_id=1000301, program_key="bmitzvah", ask="5000", match_amount="1500")
+    assert (result.r1_potential, result.r1, result.r1_match, result.r1_bound) == (
+        Decimal(1500),
+        Decimal(1500),
+        Decimal(1500),
+        "table",
+    )
+
+
 def test_with_no_match_the_full_cost_cap_leaves_the_seasons_minimum_alone() -> None:
     # The cap is only for a match (owner 2026-12-09). A season that does not cap the minimum at the family's share pays
     # its 108 minimum on a 50 full-cost Round 1; with no match there is nothing to cap, so it stays 108, not 50.
