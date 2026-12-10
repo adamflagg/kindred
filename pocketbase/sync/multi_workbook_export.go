@@ -370,6 +370,9 @@ func (m *MultiWorkbookExport) SyncYearData(ctx context.Context, year int, change
 		slog.Warn("Failed to delete Sheet1 from year workbook", "error", err, "year", year)
 	}
 
+	// Remove tabs this exporter no longer writes (it never deletes on its own)
+	deleteRetiredTabs(ctx, m.sheetsWriter, yearID)
+
 	// Reorder tabs alphabetically with colors
 	if err := ReorderYearWorkbookTabs(ctx, m.sheetsWriter, yearID); err != nil {
 		slog.Warn("Failed to reorder year workbook tabs", "error", err, "year", year)
@@ -726,4 +729,24 @@ func (m *MultiWorkbookExport) loadSimpleLookup(collection, field, filter string)
 		lookup[r.Id] = safeString(r.Get(field))
 	}
 	return lookup, nil
+}
+
+// retiredExportTabs are tabs the year export once wrote and no longer may.
+// The exporter never deletes a tab it stopped writing, so each retired tab is
+// removed from existing workbooks by exact name (owner ruling 2026-12-10: the
+// raw ledger and the aid applications must not sit in the wider-audience
+// Exports folder). Exact names only, never a pattern.
+var retiredExportTabs = []string{"Financial Transactions", "FA Applications"}
+
+// deleteRetiredTabs deletes each retired tab from a year workbook. DeleteSheet is
+// idempotent, so a workbook without them is a no-op. Failures are logged and do
+// not stop the export or the remaining tabs.
+func deleteRetiredTabs(ctx context.Context, w SheetsWriter, spreadsheetID string) {
+	for _, name := range retiredExportTabs {
+		if err := w.DeleteSheet(ctx, spreadsheetID, name); err != nil {
+			slog.Warn("Failed to delete retired export tab", "tab", name, "error", err)
+			continue
+		}
+		slog.Info("Removed retired export tab if present", "tab", name, "spreadsheet", spreadsheetID)
+	}
 }

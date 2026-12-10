@@ -795,41 +795,6 @@ func GetReadableYearExports() []ExportConfig {
 				{Field: "raw_value", Header: "Raw Value", Type: FieldTypeText},
 			},
 		},
-		// Financial Aid Applications - derived table extracting FA- fields from person_custom_values
-		{
-			Collection: "financial_aid_applications",
-			SheetName:  "FA Applications",
-			IsGlobal:   false,
-			Columns: []ColumnConfig{
-				{Field: "person_id", Header: "Person ID", Type: FieldTypeNumber},
-				{
-					Field: "person", Header: "First Name", Type: FieldTypeNestedField,
-					RelatedCol: "persons", NestedField: "first_name",
-				},
-				{
-					Field: "person", Header: "Last Name", Type: FieldTypeNestedField,
-					RelatedCol: "persons", NestedField: "last_name",
-				},
-				{Field: "camper_name", Header: "Camper Name", Type: FieldTypeText},
-				{Field: "interest_expressed", Header: "Interest", Type: FieldTypeBool},
-				{Field: "contact_first_name", Header: "Contact First", Type: FieldTypeText},
-				{Field: "contact_last_name", Header: "Contact Last", Type: FieldTypeText},
-				{Field: "contact_email", Header: "Contact Email", Type: FieldTypeText},
-				{Field: "contact_city", Header: "City", Type: FieldTypeText},
-				{Field: "contact_state", Header: "State", Type: FieldTypeText},
-				{Field: "summer_program", Header: "Summer Program", Type: FieldTypeText},
-				{Field: "summer_amount_requested", Header: "Summer Amt Req", Type: FieldTypeNumber},
-				{Field: "fc_program", Header: "FC Program", Type: FieldTypeText},
-				{Field: "fc_amount_requested", Header: "FC Amt Req", Type: FieldTypeNumber},
-				{Field: "tbm_program", Header: "TBM Program", Type: FieldTypeText},
-				{Field: "tbm_amount_requested", Header: "TBM Amt Req", Type: FieldTypeNumber},
-				{Field: "registration_request_amount", Header: "Registration Request Amt", Type: FieldTypeNumber},
-				{Field: "total_gross_income", Header: "Gross Income", Type: FieldTypeNumber},
-				{Field: "num_children", Header: "# Children", Type: FieldTypeNumber},
-				{Field: "single_parent", Header: "Single Parent", Type: FieldTypeBool},
-				{Field: "applicant_signature", Header: "Signature", Type: FieldTypeText},
-			},
-		},
 		// Person Custom Values - custom field values for persons (now exported with per-year workbooks)
 		{
 			Collection: "person_custom_values",
