@@ -747,6 +747,6 @@ func deleteRetiredTabs(ctx context.Context, w SheetsWriter, spreadsheetID string
 			slog.Warn("Failed to delete retired export tab", "tab", name, "error", err)
 			continue
 		}
-		slog.Info("Removed retired export tab if present", "tab", name, "spreadsheet", spreadsheetID)
+		slog.Info("Retired export tab delete requested (no-op if absent)", "tab", name, "spreadsheet", spreadsheetID)
 	}
 }

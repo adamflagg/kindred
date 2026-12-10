@@ -43,12 +43,7 @@ func TestAidCollectionsAreNeverExportedToSheets(t *testing.T) {
 // Neither a tab of its own nor a lookup a column resolves through.
 func TestFinancialTransactionsAreNeverExportedToSheets(t *testing.T) {
 	t.Parallel()
-	configs := append(GetReadableYearExports(), GetReadableGlobalExports()...)
-	if len(configs) == 0 {
-		t.Fatal("no export configs found; this test would prove nothing")
-	}
-	const banned = "financial_transactions"
-	assertNeverExported(t, banned, "Financial Transactions")
+	assertNeverExported(t, "financial_transactions", "Financial Transactions")
 }
 
 // TestFinancialAidApplicationsAreNeverExportedToSheets: the per-household aid
@@ -138,9 +133,25 @@ func TestDeleteRetiredTabs_AbsentTabsAreANoOp(t *testing.T) {
 
 func TestDeleteRetiredTabs_ErrorDoesNotAbortTheRest(t *testing.T) {
 	t.Parallel()
-	w := NewMockSheetsWriter()
-	w.DeleteError = errors.New("boom")
-	deleteRetiredTabs(context.Background(), w, "wb-1") // must not panic or return
+	w := &failFirstDeleteWriter{MockSheetsWriter: NewMockSheetsWriter()}
+	deleteRetiredTabs(context.Background(), w, "wb-1")
+	if !reflect.DeepEqual(w.attempted, retiredExportTabs) {
+		t.Fatalf("attempted %v after the first delete failed, want every retired tab %v", w.attempted, retiredExportTabs)
+	}
+}
+
+// failFirstDeleteWriter records every delete it is asked for and fails the first.
+type failFirstDeleteWriter struct {
+	*MockSheetsWriter
+	attempted []string
+}
+
+func (f *failFirstDeleteWriter) DeleteSheet(_ context.Context, _, tab string) error {
+	f.attempted = append(f.attempted, tab)
+	if len(f.attempted) == 1 {
+		return errors.New("boom")
+	}
+	return nil
 }
 
 func TestDeleteRetiredTabs_NeverTouchesTheDefaultTab(t *testing.T) {

@@ -742,6 +742,9 @@ func GetReadableYearExports() []ExportConfig {
 		// financial_transactions is deliberately NOT exported: it holds every aid credit by
 		// household and person, and the Exports folder is wider than the aid roles
 		// (aid_export_exclusion_test.go; owner ruling 2026-12-10).
+		// financial_aid_applications is likewise NOT exported: income, requested amounts and
+		// contact details, same audience problem (owner ruling 2026-12-10). Guarded by the
+		// same test; deleteRetiredTabs removes the old tab from existing workbooks.
 		// Bunks - cabin definitions
 		{
 			Collection: "bunks",
