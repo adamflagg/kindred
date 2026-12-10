@@ -1296,7 +1296,7 @@ jobs:
         SKIP_POCKETBASE_TESTS: true
       # `-n logical`, not `auto`: xdist's auto counts PHYSICAL cores via psutil
       # (2 on a hosted 4-vCPU runner). -v and --tb=short already come from addopts.
-      run: uv run pytest tests/ -n logical --dist worksteal
+      run: uv run pytest tests/ -n 2 --dist worksteal
 
   # Aid mutation gate (owner, 2026-12-07)
   #
