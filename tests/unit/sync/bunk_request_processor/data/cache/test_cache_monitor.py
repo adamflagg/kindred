@@ -15,6 +15,7 @@ import json
 import os
 import tempfile
 import time
+from threading import Event, Thread
 from unittest.mock import Mock
 
 from bunking.sync.bunk_request_processor.data.cache.cache_monitor import (
@@ -135,6 +136,69 @@ class TestStartStopMonitoring:
         monitor.stop_monitoring()
 
         assert monitor._monitoring is False
+
+    def test_stop_monitoring_returns_promptly_and_ends_thread(self):
+        """stop wakes the loop out of its interval wait instead of timing out the join.
+
+        With a long log_interval the loop is parked in its wait; a stop that only
+        flips a flag waits the full join timeout and leaves the thread alive.
+        """
+        mock_cm = _create_mock_cache_manager()
+        monitor = CacheMonitor(cache_manager=mock_cm, log_interval=300)
+
+        monitor.start_monitoring()
+        thread = monitor._monitor_thread
+        assert thread is not None
+        time.sleep(0.05)  # let the loop reach its interval wait
+
+        started = time.monotonic()
+        monitor.stop_monitoring()
+        elapsed = time.monotonic() - started
+
+        assert not thread.is_alive()
+        assert elapsed < 0.9  # under the 1 s join timeout: woken, not timed out
+
+    def test_restart_while_old_thread_is_busy_does_not_leave_two_threads(self):
+        """stop's join can time out on a slow log_statistics; a quick restart must still end the old thread."""
+        mock_cm = _create_mock_cache_manager()
+        monitor = CacheMonitor(cache_manager=mock_cm, log_interval=300)
+        gate = Event()
+
+        def blocked_log_statistics() -> None:
+            gate.wait(5)
+
+        monitor.log_statistics = blocked_log_statistics  # type: ignore[method-assign]
+
+        monitor.start_monitoring()
+        old = monitor._monitor_thread
+        assert old is not None
+        time.sleep(0.05)  # old thread is now blocked inside log_statistics
+        old.join = lambda timeout=None: None  # type: ignore[method-assign]  # the 1 s join "times out"
+        monitor.stop_monitoring()
+        monitor.start_monitoring()
+        gate.set()  # old thread's log_statistics returns
+        Thread.join(old, 0.5)
+        old_ended = not old.is_alive()
+        monitor.stop_monitoring()
+
+        assert old_ended
+
+    def test_an_error_still_waits_the_interval_before_retrying(self):
+        """A failing log_statistics must not turn the loop into a busy spin."""
+        mock_cm = _create_mock_cache_manager()
+        monitor = CacheMonitor(cache_manager=mock_cm, log_interval=300)
+        calls = []
+
+        def boom():
+            calls.append(1)
+            raise RuntimeError("stats unavailable")
+
+        monitor.log_statistics = boom  # type: ignore[method-assign]
+        monitor.start_monitoring()
+        time.sleep(0.1)
+        monitor.stop_monitoring()
+
+        assert len(calls) == 1
 
 
 class TestLogStatistics:

@@ -7,14 +7,18 @@ is how an ungated route ships green.
 """
 
 import re
+from collections.abc import Callable
+from typing import cast
 
 import pytest
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, FastAPI
+from starlette.middleware.base import BaseHTTPMiddleware
 
-from bunking.auth_middleware import AuthUser
+from bunking.auth_middleware import AuthUser, get_current_user
 from bunking.rbac.dependencies import require_any_permission, require_permission
 from bunking.rbac.permissions import ALL_PERMISSIONS, Permission
 from tests.unit.rbac.permission_personas import (
+    _PERSONA_APPS,
     FINANCIAL_AID_PERMISSIONS,
     PERSONA_DEVELOPMENT,
     PERSONA_EXEC_WITHOUT_FINANCE,
@@ -25,6 +29,7 @@ from tests.unit.rbac.permission_personas import (
     assert_persona_access,
     assert_requires_any_permission,
     assert_requires_permission,
+    persona_client,
     persona_user,
 )
 
@@ -170,3 +175,76 @@ class TestGateIntrospection:
     def test_an_any_gate_is_not_a_single_permission_gate(self):
         with pytest.raises(AssertionError):
             assert_requires_permission(demo_summary, Permission.FINANCIAL_AID_SUMMARY)
+
+
+class TestPersonaClientAppCache:
+    """persona_client reuses the bare app per (router, persona), and nothing else.
+
+    Building the app is the expensive part (FastAPI builds a route's dependant
+    on its first request to a new app). The cache is only safe while the app
+    carries nothing but the one persona override, and while every call still
+    gets a fresh client and a fresh user.
+    """
+
+    def test_same_router_and_persona_share_one_app(self) -> None:
+        assert persona_client(router, PERSONA_FINANCE).app is persona_client(router, PERSONA_FINANCE).app
+
+    def test_other_persona_or_router_gets_its_own_app(self) -> None:
+        other_router = APIRouter()
+        base = persona_client(router, PERSONA_FINANCE).app
+        assert persona_client(router, PERSONA_NONE).app is not base
+        assert persona_client(other_router, PERSONA_FINANCE).app is not base
+
+    def test_every_call_gets_a_fresh_client(self) -> None:
+        first = persona_client(router, PERSONA_FINANCE)
+        second = persona_client(router, PERSONA_FINANCE)
+        assert first is not second
+        assert first.cookies is not second.cookies
+
+    def test_cached_app_overrides_only_get_current_user(self) -> None:
+        """No test may leak another override into a shared app."""
+        for persona in PERSONAS:
+            app = cast(FastAPI, persona_client(router, persona).app)
+            assert set(app.dependency_overrides) == {get_current_user}
+
+    def test_every_cached_app_in_this_process_overrides_only_get_current_user(self) -> None:
+        """Any app another test in this worker built, not just this module's router."""
+        for app, _router in _PERSONA_APPS.values():
+            assert set(app.dependency_overrides) == {get_current_user}
+
+    @pytest.mark.parametrize(
+        "mutate",
+        [
+            pytest.param(lambda app: app.dependency_overrides.__setitem__(len, lambda: None), id="override"),
+            pytest.param(lambda app: app.add_api_route("/extra", lambda: None), id="route"),
+            pytest.param(lambda app: app.add_middleware(BaseHTTPMiddleware, dispatch=None), id="middleware"),
+            pytest.param(lambda app: app.add_exception_handler(ValueError, lambda r, e: None), id="handler"),
+            pytest.param(lambda app: setattr(app.state, "leaked", True), id="state"),
+        ],
+    )
+    def test_reusing_a_mutated_cached_app_fails_loudly(self, mutate: Callable[[FastAPI], object]) -> None:
+        """The leak is caught on the next reuse, in whatever worker and order it happens."""
+        private_router = APIRouter()
+        mutate(cast(FastAPI, persona_client(private_router, PERSONA_FINANCE).app))
+        with pytest.raises(AssertionError, match="persona_client"):
+            persona_client(private_router, PERSONA_FINANCE)
+
+    def test_a_route_added_to_the_router_after_first_use_fails_loudly(self) -> None:
+        """The cached app copied the router's routes; a later route would 404, so say so instead."""
+        private_router = APIRouter()
+        persona_client(private_router, PERSONA_FINANCE)
+        private_router.add_api_route("/late", lambda: None)
+        with pytest.raises(AssertionError, match="persona_client"):
+            persona_client(private_router, PERSONA_FINANCE)
+
+    def test_every_request_gets_a_fresh_user(self) -> None:
+        app = cast(FastAPI, persona_client(router, PERSONA_FINANCE).app)
+        override = app.dependency_overrides[get_current_user]
+        first, second = override(), override()
+        assert first is not second
+        first.permissions.clear()
+        assert second.permissions == set(PERSONAS[PERSONA_FINANCE])
+
+    def test_unknown_persona_still_raises_on_a_cold_cache(self) -> None:
+        with pytest.raises(KeyError):
+            persona_client(APIRouter(), "no-such-persona")

@@ -1,8 +1,6 @@
 """Pre-import validation tests to catch issues before runtime"""
 
 import ast
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
@@ -52,10 +50,12 @@ class TestPreImportValidation:
         compile_errors = []
 
         for py_file in self.python_files:
-            result = subprocess.run([sys.executable, "-m", "py_compile", str(py_file)], capture_output=True, text=True)
-
-            if result.returncode != 0:
-                compile_errors.append((py_file, result.stderr))
+            # The call py_compile makes (loader.source_to_code), in-process: same compile-time
+            # errors, no subprocess per file and no .pyc written.
+            try:
+                compile(py_file.read_bytes(), str(py_file), "exec", dont_inherit=True)
+            except (SyntaxError, ValueError, OverflowError, RecursionError, MemoryError) as e:
+                compile_errors.append((py_file, str(e)))
 
         if compile_errors:
             error_msg = "Compilation errors found:\n\n"

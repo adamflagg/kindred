@@ -11,6 +11,10 @@ Written FIRST (TDD). These tests define the expected behavior for the cache:
 
 import threading
 import time
+from collections.abc import Callable
+from types import SimpleNamespace
+
+import pytest
 
 from api.services.metrics_cache import MetricsCache
 
@@ -80,13 +84,26 @@ class TestMetricsCacheBasic:
 class TestMetricsCacheTTL:
     """Test TTL-based cache expiration."""
 
-    def test_entry_expires_after_ttl(self) -> None:
+    @pytest.fixture
+    def advance_clock(self, monkeypatch: pytest.MonkeyPatch) -> Callable[[float], None]:
+        """Move the cache module's clock forward instead of sleeping past the TTL."""
+        now = [time.time()]
+        monkeypatch.setattr(
+            "api.services.metrics_cache.time", SimpleNamespace(time=lambda: now[0])
+        )  # module-local; leaves time.time alone
+
+        def advance(seconds: float) -> None:
+            now[0] += seconds
+
+        return advance
+
+    def test_entry_expires_after_ttl(self, advance_clock: Callable[[float], None]) -> None:
         cache = MetricsCache(ttl_seconds=1, max_size=100)
         cache.set("retention", {"data": True}, year=2026)
         # Should be available immediately
         assert cache.get("retention", year=2026) is not None
         # Wait for expiry
-        time.sleep(1.1)
+        advance_clock(1.1)
         assert cache.get("retention", year=2026) is None
 
     def test_entry_available_before_ttl(self) -> None:
@@ -95,11 +112,11 @@ class TestMetricsCacheTTL:
         time.sleep(0.1)
         assert cache.get("retention", year=2026) is not None
 
-    def test_cleanup_expired_removes_stale_entries(self) -> None:
+    def test_cleanup_expired_removes_stale_entries(self, advance_clock: Callable[[float], None]) -> None:
         cache = MetricsCache(ttl_seconds=1, max_size=100)
         cache.set("retention", {"a": 1}, year=2025)
         cache.set("registration", {"b": 2}, year=2025)
-        time.sleep(1.1)
+        advance_clock(1.1)
         # Add one fresh entry
         cache.set("historical", {"c": 3}, year=2025)
         removed = cache.cleanup_expired()

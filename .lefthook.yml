@@ -117,10 +117,11 @@ pre-push:
       skip:
         - run: "git fetch origin main --quiet 2>/dev/null || true; git rev-parse -q --verify origin/main >/dev/null 2>&1 && ! git diff --name-only origin/main...HEAD | grep -qE '\\.py$|(^|/)ruff\\.toml$|(^|/)pyproject\\.toml$'"
 
-    # Full mockable Python suite, parallelized (~37s on 12 cores via xdist
-    # worksteal). SKIP_POCKETBASE_TESTS gates the server/DB-dependent suites;
-    # runs in parallel with the checks below. CI runs the same suite serially
-    # (deterministic merge gate); pre-push optimizes for local speed.
+    # Full mockable Python suite, parallelized (xdist worksteal).
+    # SKIP_POCKETBASE_TESTS gates the server/DB-dependent suites; runs in
+    # parallel with the checks below. CI runs the same suite under xdist
+    # worksteal too (owner ruling 2026-12-10): the speed is worth the rare
+    # intermittent red that order-dependence between tests can produce.
     pytest:
       glob:
         - "**/*.py"
