@@ -59,6 +59,11 @@ sync_type=lodging_assignments to the invalidate endpoint once it has placed
 something) and `fetch_family_enrolled_attendees` (`attendees`). Neither is
 issued before the 2027 board.
 
+kindred#3197 (fix 4) gave `fetch_prior_household_cm_ids` an inner read,
+`_first_family_year_by_household`, cached under the year key 0 (`ALL_SEASONS`)
+because it covers every season. It pages the same tables the outer read
+declares, so the same clear drops both, and both seasons' answers come from it.
+
 Shaped like api/services/metrics_cache.py (TTL + LRU + RLock) per that
 module's own docstring pattern, but closer in spirit to
 api/services/geo_service.py's module-level `_PERSON_ID_CACHE`: a

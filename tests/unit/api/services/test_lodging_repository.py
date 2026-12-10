@@ -1062,16 +1062,24 @@ class TestFetchPriorHouseholdCmIds:
     async def test_returns_household_ids_from_enrolled_weekend_attendees_only(
         self, repo: LodgingRepository, pb: MagicMock
     ) -> None:
+        """RECORDED SPEC CHANGE (kindred#3197 fix 4): this used to assert the
+        filter carried `year < 2026`. The read is now shared by every season's
+        board -- one cross-season read instead of one per season, each a
+        superset of the last -- so the year bound moved out of the filter and
+        into `_first_family_year_by_household`'s caller. The asked year's own
+        rows still never count; that is pinned below and in
+        TestPriorHouseholdsShareOneRead.
+        """
         enrolled_person = _record(household_id=2000001)
         pb.collection.return_value.get_full_list.return_value = [
-            _record(expand={"person": enrolled_person}),
+            _record(year=2025, expand={"person": enrolled_person}),
+            _record(year=2026, expand={"person": _record(household_id=2000002)}),
         ]
 
         result = await repo.fetch_prior_household_cm_ids(2026)
 
         pb.collection.assert_called_with("attendees")
         filter_str = _last_query(pb)["filter"]
-        assert "year < 2026" in filter_str
         assert "status_id = 2" in filter_str
         assert _last_query(pb)["expand"] == "person"
         assert result == {2000001}
@@ -1118,14 +1126,80 @@ class TestFetchPriorHouseholdCmIds:
         self, repo: LodgingRepository, pb: MagicMock
     ) -> None:
         pb.collection.return_value.get_full_list.return_value = [
-            _record(expand={"person": _record(household_id=0)}),
-            _record(expand={}),
-            _record(expand=None),
+            _record(year=2025, expand={"person": _record(household_id=0)}),
+            _record(year=2025, expand={}),
+            _record(year=2025, expand=None),
         ]
 
         result = await repo.fetch_prior_household_cm_ids(2026)
 
         assert result == set()
+
+
+class TestPriorHouseholdsShareOneRead:
+    """kindred#3197 fix 4: the warm fills two seasons (N and N-1), and each
+    used to page every enrolled family attendee from all earlier years with
+    `expand=person` -- 43% of a lodging fill on the 12-08 bench, with the
+    N read a strict superset of the N-1 one. Both seasons now answer from ONE
+    cross-season read of each household's earliest enrolled family year.
+
+    The answers must not move: Returning for year Y means an enrolled family
+    weekend in a year BEFORE Y, exactly what the per-season `year < Y` filter
+    returned.
+    """
+
+    ROWS = (
+        # 2000001: enrolled 2024 and 2026.
+        (2024, 2000001),
+        (2026, 2000001),
+        # 2000002: first enrolled 2026.
+        (2026, 2000002),
+        # 2000003: first enrolled 2027 -- never Returning for 2026 or 2027.
+        (2027, 2000003),
+    )
+
+    @pytest.fixture
+    def pb(self) -> MagicMock:
+        client = MagicMock()
+        client.collection.return_value.get_full_list.return_value = [
+            _record(year=year, expand={"person": _record(household_id=hh)}) for year, hh in self.ROWS
+        ]
+        return client
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("order", [(2027, 2026), (2026, 2027)], ids=["primary-first", "prior-first"])
+    async def test_two_seasons_page_attendees_once(
+        self, repo: LodgingRepository, pb: MagicMock, order: tuple[int, int]
+    ) -> None:
+        for year in order:
+            await repo.fetch_prior_household_cm_ids(year)
+
+        assert pb.collection.return_value.get_full_list.call_count == 1
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("year", "expected"),
+        [
+            pytest.param(2026, {2000001}, id="2026"),
+            pytest.param(2027, {2000001, 2000002}, id="2027"),
+            pytest.param(2028, {2000001, 2000002, 2000003}, id="2028"),
+            pytest.param(2024, set(), id="earliest-year-itself"),
+        ],
+    )
+    async def test_returning_means_enrolled_in_an_earlier_year(
+        self, repo: LodgingRepository, year: int, expected: set[int]
+    ) -> None:
+        assert await repo.fetch_prior_household_cm_ids(year) == expected
+
+    @pytest.mark.asyncio
+    async def test_a_cache_clear_rereads_it(self, repo: LodgingRepository, pb: MagicMock) -> None:
+        """A sync that writes attendees or persons clears the cache; the shared
+        read must not survive that clear while the per-season answers go."""
+        await repo.fetch_prior_household_cm_ids(2027)
+        lodging_cache.invalidate_all()
+        await repo.fetch_prior_household_cm_ids(2026)
+
+        assert pb.collection.return_value.get_full_list.call_count == 2
 
 
 class TestFetchFamilyEnrolledHouseholdCmIds:
@@ -2271,6 +2345,9 @@ CACHED_YEAR_SCOPED_READS = [
 ]
 
 
+SEASONS_SHARE_ONE_READ = {"fetch_prior_household_cm_ids"}
+
+
 class TestYearScopedCaching:
     """The four sync-only year-scoped reads collapse to one PocketBase round
     trip per year, however many weekends or requests ask for it.
@@ -2294,6 +2371,12 @@ class TestYearScopedCaching:
     async def test_different_years_are_different_cache_entries(
         self, repo: LodgingRepository, pb: MagicMock, method_name: str
     ) -> None:
+        """RECORDED SPEC CHANGE (kindred#3197 fix 4): `fetch_prior_household_cm_ids`
+        is the one read whose seasons deliberately SHARE a PocketBase read --
+        each is still its own cache entry, but both answer from one cross-season
+        read. TestPriorHouseholdsShareOneRead pins that instead."""
+        if method_name in SEASONS_SHARE_ONE_READ:
+            pytest.skip("seasons share one read by design; see TestPriorHouseholdsShareOneRead")
         method = getattr(repo, method_name)
         await method(2026)
         await method(2027)

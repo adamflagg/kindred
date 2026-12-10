@@ -24,6 +24,8 @@ from __future__ import annotations
 
 import asyncio
 import re
+import threading
+import time
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -37,6 +39,7 @@ from api.constants.sync_job_writes import SYNC_JOB_WRITES, sync_writes_any
 from api.dependencies import LODGING_CACHE_BACKSTOP_SECONDS, lodging_cache
 from api.services.lodging_cache import CACHED_TABLES_ATTR, LodgingYearCache, cached_by_year
 from api.services.lodging_cache_warm import (
+    WARM_CONCURRENCY,
     cached_read_tables,
     current_season_year,
     reads_depending_on,
@@ -260,6 +263,73 @@ async def _misses_during(action: Any) -> int:
     with patch.object(lodging_cache, "set", wraps=lodging_cache.set) as spy:
         await action()
     return spy.call_count
+
+
+class TestTheWarmCapsItsPocketBaseConcurrency:
+    """kindred#3197 fix 5: the warm used to `gather` every year read at once,
+    which the 12-08 bench measured at 6-9 concurrent PocketBase requests
+    against a target of 5 -- both production cores pinned, and a staff click
+    landing mid-warm queued behind the whole batch. The warm now runs at most
+    WARM_CONCURRENCY reads at a time. Staff-click reads are not gated here;
+    routing them through the shared `pb_read` gate is kindred#3175's call.
+    """
+
+    def test_the_cap_is_three(self) -> None:
+        assert WARM_CONCURRENCY == 3
+
+    @staticmethod
+    def _counting_pb(fail_first: bool = False) -> tuple[MagicMock, dict[str, int]]:
+        """A PocketBase whose every `get_full_list` takes a moment, counting
+        how many run at once. Counted at the SDK call, below `_page`, because
+        that is where a PocketBase request actually starts: some warm reads
+        page more than one collection at a time inside themselves."""
+        stats = {"in_flight": 0, "peak": 0, "calls": 0}
+        lock = threading.Lock()
+
+        def get_full_list(batch: int = 100, query_params: dict[str, Any] | None = None) -> list[Any]:
+            with lock:
+                stats["calls"] += 1
+                first = stats["calls"] == 1
+                stats["in_flight"] += 1
+                stats["peak"] = max(stats["peak"], stats["in_flight"])
+            try:
+                time.sleep(0.01)
+                if fail_first and first:
+                    raise RuntimeError("PocketBase hiccup")
+                return []
+            finally:
+                with lock:
+                    stats["in_flight"] -= 1
+
+        pb = MagicMock()
+        pb.collection.return_value.get_full_list.side_effect = get_full_list
+        return pb, stats
+
+    @pytest.mark.asyncio
+    async def test_no_more_than_the_cap_page_at_once(self) -> None:
+        pb, stats = self._counting_pb()
+
+        await warm_lodging_year(2027, pb=pb)
+
+        # Sanity: without a cap, this many reads would overlap far past it.
+        assert stats["calls"] > WARM_CONCURRENCY
+        assert stats["peak"] <= WARM_CONCURRENCY
+
+    @pytest.mark.asyncio
+    async def test_a_failed_read_does_not_stop_the_others(self) -> None:
+        """The cap must keep the warm's never-raises contract: one read that
+        fails frees its slot, and every other read still runs."""
+        pb, stats = self._counting_pb(fail_first=True)
+
+        await warm_lodging_year(2027, pb=pb)
+
+        assert stats["calls"] > WARM_CONCURRENCY
+
+    @pytest.mark.asyncio
+    async def test_a_staff_read_is_not_gated(self) -> None:
+        """Only the warm's own repository is capped. A board request builds a
+        fresh LodgingRepository and must not queue behind a warm."""
+        assert LodgingRepository(MagicMock())._read_gate is None
 
 
 class TestTheWarmCoversEveryCachedReadAPageIssues:
