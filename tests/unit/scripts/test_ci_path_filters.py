@@ -1176,7 +1176,8 @@ def test_go_gate_covers_every_non_go_file_a_go_test_reads():
     assert any(p.startswith("pocketbase/pb_migrations/") for p in reads), "scanner missed every migration read"
     assert "pocketbase/rbac/testdata/view_as_vectors.json" in reads, "scanner missed a Join-less testdata read"
     assert "pocketbase/sync/testdata/svi_field_names.txt" in reads, "scanner missed a filepath.Join testdata read"
-    assert "docker/Caddyfile" in reads and "frontend/Caddyfile" in reads
+    assert "docker/Caddyfile" in reads, "scanner missed a literal-keyed map read"
+    assert "frontend/Caddyfile" in reads, "scanner missed a literal-keyed map read"
     patterns = _patterns_gating("tests-go")
     uncovered = {p: sorted(t) for p, t in reads.items() if not _matches(p, patterns)}
     assert not uncovered, f"{len(uncovered)} files read by Go tests cannot trigger tests-go: " + "; ".join(
