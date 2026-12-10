@@ -41,9 +41,9 @@ def _specs(*asks: float) -> tuple[RequestSpec, ...]:
     return build_request_specs(1000001, rows, SESSIONS, _attendees(), year=YEAR)
 
 
-def _row(flags: tuple[Mapping[str, Any], ...]) -> GridRowOut:
-    priced = price_request(item(request=req(ask="1200")), fictional_rules())
-    return grid_row(replace(RECORD, flags=flags), priced, {}, {}, {}, {}, HoldState())
+def _row(flags: tuple[Mapping[str, Any], ...], *, live: bool = True, status: str = "open") -> GridRowOut:
+    priced = price_request(item(request=req(ask="1200"), live=live), fictional_rules())
+    return grid_row(replace(RECORD, flags=flags, status=status), priced, {}, {}, {}, {}, HoldState())
 
 
 def _flags_of(*asks: float) -> tuple[Mapping[str, Any], ...]:
@@ -78,3 +78,9 @@ def test_equal_asks_write_no_note() -> None:
 def test_the_note_is_never_a_hold() -> None:
     row = _row(_flags_of(900.0, 1200.0))
     assert row.holds == []
+
+
+def test_a_request_no_longer_live_keeps_its_old_flag_but_shows_no_note() -> None:
+    """Intake withdraws a request by changing only its status, so the last run's flags stay on it; a cancelled
+    request keeps them too. Neither is live, so the disagreement is nothing to look at there."""
+    assert _row(_flags_of(900.0, 1200.0), live=False, status="withdrawn").notes == []

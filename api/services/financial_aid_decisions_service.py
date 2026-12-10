@@ -1151,7 +1151,8 @@ def grid_row(
         ],
         notes=[
             *(_issue(i) for i in priced.notes),
-            *([sibling] if (sibling := sibling_ask_note(request.flags)) else []),
+            # Live only: a withdrawn or cancelled request keeps the last intake run's flags.
+            *([sibling] if priced.live and (sibling := sibling_ask_note(request.flags)) else []),
         ],
         confirmation=_confirmation_out(confirmation) if confirmation is not None else None,
         cancellation=_cancellation_out(cancellation) if cancellation is not None else None,
