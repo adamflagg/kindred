@@ -5,9 +5,9 @@ import (
 	"testing"
 
 	"github.com/camp/kindred/pocketbase/campminder"
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/core"
-	pbtests "github.com/pocketbase/pocketbase/tests"
 )
 
 // flakyCollectionApp wraps a core.App and fails the first failuresLeft calls to
@@ -93,7 +93,7 @@ func setupBunkAssignmentProtectionCollections(t *testing.T, app core.App) {
 func TestProtectNonActiveStaffAssignments_ProtectsDismissedStaff(t *testing.T) {
 	t.Parallel()
 
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,7 +188,7 @@ func newTestCampMinderClient(t *testing.T, year int) *campminder.Client {
 // failure. That reports the damage instead of preventing it. The fix is that a
 // protection failure must abort the sweep, not just get logged next to it.
 func TestProtectThenSweepOrphans_ProtectionFailureAbortsSweep(t *testing.T) {
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -239,7 +239,7 @@ func TestProtectThenSweepOrphans_ProtectionFailureAbortsSweep(t *testing.T) {
 // the abort-on-failure guard above must not also block the sweep on a normal,
 // successful run.
 func TestProtectThenSweepOrphans_ProtectionSuccessStillSweeps(t *testing.T) {
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -285,7 +285,7 @@ func TestProtectThenSweepOrphans_ProtectionSuccessStillSweeps(t *testing.T) {
 func TestProtectNonActiveStaffAssignments_ActiveStaffUntouched(t *testing.T) {
 	t.Parallel()
 
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -331,7 +331,7 @@ func TestProtectNonActiveStaffAssignments_ActiveStaffUntouched(t *testing.T) {
 // TrackProcessedCompositeKey and deleteOrphans rebuilds them from stored
 // records, and nothing but this test fails if the two formats drift apart.
 func TestProtectThenSweepOrphans_DismissedStaffAssignmentSurvivesSweep(t *testing.T) {
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -410,7 +410,7 @@ func TestProtectThenSweepOrphans_DismissedStaffAssignmentSurvivesSweep(t *testin
 // state, not an error, and the sweep cannot derive a composite key for such a
 // record anyway.
 func TestProtectThenSweepOrphans_SessionLookupFailureAbortsSweep(t *testing.T) {
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -487,7 +487,7 @@ func TestProtectThenSweepOrphans_SessionLookupFailureAbortsSweep(t *testing.T) {
 // The refusal here is a real OrphanSweepGuard total collapse (kindred#2279),
 // not a stub: an empty computed set against rows on disk.
 func TestProtectThenSweepOrphans_SweepRefusalIsCountedAndReturned(t *testing.T) {
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -542,7 +542,7 @@ func TestProtectThenSweepOrphans_SweepRefusalIsCountedAndReturned(t *testing.T) 
 func TestProtectNonActiveStaffAssignments_MissingBunkIsNonDestructiveSkip(t *testing.T) {
 	t.Parallel()
 
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -584,7 +584,7 @@ func TestProtectNonActiveStaffAssignments_MissingBunkIsNonDestructiveSkip(t *tes
 func TestProtectNonActiveStaffAssignments_MissingSessionIsNonDestructiveSkip(t *testing.T) {
 	t.Parallel()
 
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}

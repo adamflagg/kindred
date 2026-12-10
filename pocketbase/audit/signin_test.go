@@ -14,6 +14,7 @@ import (
 
 	"github.com/camp/kindred/pocketbase/audit"
 	"github.com/camp/kindred/pocketbase/audit/audittest"
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 func TestSuccessfulSignInsAreLoggedExceptTheService(t *testing.T) {
@@ -195,7 +196,7 @@ func TestWriteAction(t *testing.T) {
 	row := onlyRow(t, app, audit.TypeSettings)
 	expect(t, row, map[string]string{"action": "sync_run", "actor_email": adminEmail, "ip": "10.0.20.5"})
 
-	bare, err := tests.NewTestAppWithConfig(core.BaseAppConfig{DataDir: t.TempDir()})
+	bare, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("bare app: %v", err)
 	}

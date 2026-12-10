@@ -12,7 +12,8 @@ import (
 	"time"
 
 	"github.com/pocketbase/pocketbase/core"
-	"github.com/pocketbase/pocketbase/tests"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // The tests in this file pin epic #3207 PR 5 (decision 1): enrollments, people and sessions sync
@@ -355,7 +356,7 @@ func TestEveryScheduledRunStartsTheStaffQueueAfterwards(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			// The nightly prunes solver_runs through the scheduler's app first. Built outside the
 			// bubble: its database goroutines would never let the bubble end.
-			app, err := tests.NewTestApp()
+			app, err := testapp.NewTestApp()
 			if err != nil {
 				t.Fatal(err)
 			}

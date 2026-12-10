@@ -7,7 +7,8 @@ import (
 	"time"
 
 	"github.com/pocketbase/pocketbase/core"
-	"github.com/pocketbase/pocketbase/tests"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 func TestEnrollmentSnapshotsStats(t *testing.T) {
@@ -43,7 +44,7 @@ func TestEnrollmentSnapshotsSetDebug(t *testing.T) {
 
 func TestCountByGender(t *testing.T) {
 	t.Parallel()
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 		return
@@ -149,7 +150,7 @@ func TestSnapshotCancelledFilterUsesBritishSpelling(t *testing.T) {
 	// Bug 1: The snapshot sync used 'canceled' (American) but attendees.go
 	// stores 'cancelled' (British, from CampMinder). This test verifies the
 	// filter matches actual attendee records with status = 'cancelled'.
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 		return
@@ -225,7 +226,7 @@ func TestSnapshotUsesFullTimestamp(t *testing.T) {
 // on the velocity and trend charts.
 func TestEnrollmentSnapshotsSkipRetiredSessions(t *testing.T) {
 	t.Parallel()
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

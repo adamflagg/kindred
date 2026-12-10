@@ -5,9 +5,9 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	pbtests "github.com/pocketbase/pocketbase/tests"
 
 	"github.com/camp/kindred/pocketbase/campminder"
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // setupAttendeesReplayCollections builds the minimal schema
@@ -123,7 +123,7 @@ func attendeesExistingForReplay(t replayT, s *AttendeesSync, filter string) map[
 func TestAttendeesOrphanSweep_SurvivesReplay(t *testing.T) {
 	// Not t.Parallel(): t.Setenv below panics under Parallel (matches
 	// attendees_dryrun_test.go's TestAttendeesLogStatusChangeDryRunWritesNothing).
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

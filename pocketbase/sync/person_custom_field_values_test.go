@@ -7,9 +7,9 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	pbtests "github.com/pocketbase/pocketbase/tests"
 
 	"github.com/camp/kindred/pocketbase/campminder"
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 const testPersonPBID = "pb_person_123"
@@ -269,7 +269,7 @@ func TestScopedServiceInterface(t *testing.T) {
 func TestPersonCustomFieldValuesSync_CompletionLogUsesBoundedJobName(t *testing.T) {
 	// Not t.Parallel(): t.Setenv panics if the test may run in parallel, and captureSweepLogs
 	// swaps the process-global slog default for the test's duration.
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

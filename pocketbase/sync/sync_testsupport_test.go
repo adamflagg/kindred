@@ -5,8 +5,9 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	"github.com/pocketbase/pocketbase/tests"
 	"github.com/pocketbase/pocketbase/tools/types"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // CampMinder ids for the fixture sessions. Shared across the lodging tests
@@ -41,7 +42,7 @@ const testSessionEnd = "2025-05-26 07:00:00.000Z"
 // fixtures only need the fields the code under test touches.
 func newSyncTestApp(t *testing.T) core.App {
 	t.Helper()
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

@@ -10,12 +10,12 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	"github.com/pocketbase/pocketbase/tests"
 	"github.com/pocketbase/pocketbase/tools/hook"
 	"github.com/pocketbase/pocketbase/tools/router"
 
 	"github.com/camp/kindred/pocketbase/audit"
 	"github.com/camp/kindred/pocketbase/audit/audittest"
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // TestSyncAPIBindsTheAuditMiddleware is a source pin (controller ruling 1):
@@ -115,7 +115,7 @@ func runThroughMiddleware(t *testing.T, app core.App, auth *core.Record, path st
 
 func TestAuditSyncRunMiddleware(t *testing.T) {
 	t.Parallel()
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

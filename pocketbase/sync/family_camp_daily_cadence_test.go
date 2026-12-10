@@ -7,7 +7,8 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	pbtests "github.com/pocketbase/pocketbase/tests"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // cadenceTestApp builds a throwaway app carrying only the collections the
@@ -19,7 +20,7 @@ import (
 // any-status paths needs both columns present.
 func cadenceTestApp(t *testing.T) core.App {
 	t.Helper()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

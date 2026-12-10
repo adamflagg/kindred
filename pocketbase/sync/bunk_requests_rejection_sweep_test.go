@@ -4,7 +4,8 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	pbtests "github.com/pocketbase/pocketbase/tests"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // This file pins the kindred#2295 safety precondition against
@@ -28,7 +29,7 @@ import (
 // read) + bunk_requests, the three collections the two sweeps touch.
 func newBunkRequestsPurgeTestApp(t *testing.T) core.App {
 	t.Helper()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

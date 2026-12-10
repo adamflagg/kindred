@@ -5,9 +5,9 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	pbtests "github.com/pocketbase/pocketbase/tests"
 
 	"github.com/camp/kindred/pocketbase/campminder"
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // NG-02 = D (owner, 2026-12-08): "keep the Saturday all-seasons pass, but RETIRE stale
@@ -18,7 +18,7 @@ import (
 // TestAttendeesOrphanSweep_SurvivesReplay covers.
 func TestAttendeesSweepRetiresAClosedSeasonsStaleEnrollment(t *testing.T) {
 	// Not t.Parallel(): t.Setenv (campminder.NewClient), listed in serialGroups.
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -103,7 +103,7 @@ func TestAttendeesSweepRetiresAClosedSeasonsStaleEnrollment(t *testing.T) {
 // that open season must still un-retire, or every reader keeps hiding a live enrollment.
 func TestAttendeesUpsertUnretiresAReturnedEnrollmentInAnOpenSeason(t *testing.T) {
 	// Not t.Parallel(): t.Setenv, listed in serialGroups.
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

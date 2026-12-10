@@ -4,9 +4,9 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	pbtests "github.com/pocketbase/pocketbase/tests"
 
 	"github.com/camp/kindred/pocketbase/campminder"
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // TestAttendeesLogStatusChangeDryRunWritesNothing proves logStatusChange's own
@@ -14,7 +14,7 @@ import (
 // BaseSyncService.ProcessCompositeRecord -- is gated by DryRun (kindred#2351).
 func TestAttendeesLogStatusChangeDryRunWritesNothing(t *testing.T) {
 	// Not t.Parallel(): t.Setenv below panics if the test may run in parallel.
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

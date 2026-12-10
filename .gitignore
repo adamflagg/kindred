@@ -113,6 +113,7 @@ pocketbase/pb_migrations/*_updated_users.js
 !pocketbase/oidclogout/
 !pocketbase/fileperm/
 !pocketbase/cmd/
+!pocketbase/internal/
 !pocketbase/README.md
 !pocketbase/CLAUDE.md
 # JS tooling for migrations/hooks linting

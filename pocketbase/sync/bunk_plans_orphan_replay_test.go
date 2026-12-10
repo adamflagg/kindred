@@ -5,7 +5,8 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	pbtests "github.com/pocketbase/pocketbase/tests"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // setupBunkPlansReplayCollections builds the three collections
@@ -77,7 +78,7 @@ func TestBunkPlansOrphanSweep_SurvivesReplay(t *testing.T) {
 
 	grain := declaredFullGrain(t, "bunk_plans", "bunk_plans")
 
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

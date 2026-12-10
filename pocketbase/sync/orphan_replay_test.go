@@ -7,7 +7,8 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	pbtests "github.com/pocketbase/pocketbase/tests"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // replayT is the minimal surface assertOrphanSweepSurvivesReplay needs from a
@@ -300,7 +301,7 @@ func (f *fakeReplayT) Fatalf(format string, args ...any) {
 // DeleteOrphansGuarded) rather than against any one service's schema.
 func newOrphanReplayMetaApp(t *testing.T) core.App {
 	t.Helper()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

@@ -23,7 +23,8 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	pbtests "github.com/pocketbase/pocketbase/tests"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // Dropdown values reused across the fixtures below (goconst).
@@ -36,7 +37,7 @@ const (
 // original_bunk_requests collection processRow writes to.
 func newBunkRequestsSocializeWithTestApp(t *testing.T) core.App {
 	t.Helper()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

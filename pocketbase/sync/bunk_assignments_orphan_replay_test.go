@@ -5,7 +5,8 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	pbtests "github.com/pocketbase/pocketbase/tests"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // TestBunkAssignmentsOrphanSweep_SurvivesReplay applies the shared kindred#2626
@@ -38,7 +39,7 @@ func TestBunkAssignmentsOrphanSweep_SurvivesReplay(t *testing.T) {
 
 	grain := declaredFullGrain(t, "bunk_assignments", "bunk_assignments")
 
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -173,7 +174,7 @@ func bunkAssignmentReplayRelation(t *testing.T, app core.App, row *core.Record, 
 func TestBunkAssignmentsOrphanSweep_ReplayKeepsBothBunks(t *testing.T) {
 	t.Parallel()
 
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

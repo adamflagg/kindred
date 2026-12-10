@@ -8,6 +8,8 @@ import (
 
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tests"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // Board notes (1500000189). Two halves, as main_attendees_session_year_index_test.go
@@ -91,7 +93,7 @@ func subjectNotesApp(t *testing.T) (app *tests.TestApp, scenarios, notes *core.C
 	}
 	cascade := strings.Contains(subjectNotesScenarioField.FindString(up), "cascadeDelete: true")
 
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("new test app: %v", err)
 	}

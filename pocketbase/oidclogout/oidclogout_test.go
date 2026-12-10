@@ -18,6 +18,7 @@ import (
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tests"
 
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 	"github.com/camp/kindred/pocketbase/oidclogout"
 	"github.com/camp/kindred/pocketbase/oidclogout/oidclogouttest"
 )
@@ -46,7 +47,7 @@ func (c *clock) Advance(d time.Duration) {
 // "oidc" provider with the fake client id, as kindred-init configures it.
 func newApp(t testing.TB) *tests.TestApp {
 	t.Helper()
-	app, err := tests.NewTestAppWithConfig(core.BaseAppConfig{DataDir: t.TempDir()})
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("new test app: %v", err)
 	}

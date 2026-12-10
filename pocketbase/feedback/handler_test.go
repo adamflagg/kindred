@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 	"github.com/camp/kindred/pocketbase/version"
 	"github.com/pocketbase/pocketbase/core"
 	pbtests "github.com/pocketbase/pocketbase/tests"
@@ -230,7 +231,7 @@ func TestHandleFeedbackVersions(t *testing.T) {
 			(&pbtests.ApiScenario{
 				Name: tc.name, Method: http.MethodPost, URL: "/api/custom/feedback", Body: body, Headers: headers,
 				TestAppFactory: func(t testing.TB) *pbtests.TestApp {
-					app, err := pbtests.NewTestAppWithConfig(core.BaseAppConfig{DataDir: t.TempDir()})
+					app, err := testapp.NewTestApp()
 					if err != nil {
 						t.Fatalf("new test app: %v", err)
 					}

@@ -9,7 +9,8 @@ import (
 	"time"
 
 	"github.com/pocketbase/pocketbase/core"
-	pbtests "github.com/pocketbase/pocketbase/tests"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 func TestIsRegistrationConfig(t *testing.T) {
@@ -88,7 +89,7 @@ func TestConfigCategoryInvalidatesMetricsCache(t *testing.T) {
 // deleting a budget goal or a grade range changes the forecast just as editing
 // one does. A row in a category no metric reads does not.
 func TestConfigHooksNotifyOnCreateUpdateDelete(t *testing.T) {
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

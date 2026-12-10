@@ -11,6 +11,7 @@ import (
 
 	"github.com/camp/kindred/pocketbase/audit"
 	"github.com/camp/kindred/pocketbase/audit/audittest"
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 func TestShouldStampLastSeen(t *testing.T) {
@@ -36,7 +37,7 @@ func TestShouldStampLastSeen(t *testing.T) {
 
 func lastSeenApp(t testing.TB) *tests.TestApp {
 	t.Helper()
-	app, err := tests.NewTestAppWithConfig(core.BaseAppConfig{DataDir: t.TempDir()})
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("new test app: %v", err)
 	}

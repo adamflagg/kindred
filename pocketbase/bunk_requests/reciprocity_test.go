@@ -5,7 +5,8 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	"github.com/pocketbase/pocketbase/tests"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // countPreUpdateCache reports the number of entries currently held in the
@@ -117,7 +118,7 @@ func makeRequestWithID(
 // Test 1: Create resolved A→B and B→A, then call RecomputePairReciprocity
 // directly. Both rows should end up with is_reciprocal=true.
 func TestRecomputePairReciprocity_CreatesPair(t *testing.T) {
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -156,7 +157,7 @@ func TestRecomputePairReciprocity_CreatesPair(t *testing.T) {
 // Test 2: With the hook registered, inserting B→A on top of an existing
 // resolved A→B should fire the hook and flip both rows' is_reciprocal=true.
 func TestHook_FiresOnCreate(t *testing.T) {
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -201,7 +202,7 @@ func registerHooksOnApp(app core.App) {
 // Test 3 — #1059 direct reproduction: pair both reciprocal=true, delete one,
 // surviving partner's flag should flip to false.
 func TestHook_DeletionFlipsPartner(t *testing.T) {
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -234,7 +235,7 @@ func TestHook_DeletionFlipsPartner(t *testing.T) {
 // flip the partner's is_reciprocal to false (declined doesn't count as
 // reciprocal).
 func TestHook_StatusFlipFlipsPartner(t *testing.T) {
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -275,7 +276,7 @@ func TestHook_StatusFlipFlipsPartner(t *testing.T) {
 // it was already correct), leaving the just-flipped row stale. Asserts that
 // EVERY sibling sharing the destination pair coords has is_reciprocal recomputed.
 func TestHook_RequestTypeFlipUpdatesAllSiblings(t *testing.T) {
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -342,7 +343,7 @@ func TestHook_RequestTypeFlipUpdatesAllSiblings(t *testing.T) {
 // must clear is_reciprocal on BOTH the mutated row AND the orphaned partner.
 // Mirror of TestHook_StatusFlipFlipsPartner but flips request_type instead.
 func TestHook_RequestTypeFlipFlipsBoth(t *testing.T) {
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -384,7 +385,7 @@ func TestHook_RequestTypeFlipFlipsBoth(t *testing.T) {
 
 // Test 5 — Cross-session: A→B in session 1, B→A in session 2 → neither reciprocal.
 func TestHook_CrossSessionNotReciprocal(t *testing.T) {
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -428,7 +429,7 @@ func TestHook_CrossSessionNotReciprocal(t *testing.T) {
 
 // Test 6 — Cross-type: A→B bunk_with, B→A not_bunk_with → neither reciprocal.
 func TestHook_CrossTypeNotReciprocal(t *testing.T) {
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -450,7 +451,7 @@ func TestHook_CrossTypeNotReciprocal(t *testing.T) {
 
 // Test 7 — age_preference: hook is a no-op, no errors.
 func TestHook_AgePreferenceNoop(t *testing.T) {
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -480,7 +481,7 @@ func TestHook_AgePreferenceNoop(t *testing.T) {
 
 // Test 8 — Self-referential row: hook is a no-op, no errors.
 func TestHook_SelfReferentialNoop(t *testing.T) {
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -500,7 +501,7 @@ func TestHook_SelfReferentialNoop(t *testing.T) {
 // Test 9 — Idempotency: invoking the helper directly on an already-correct
 // pair should produce zero saves and not error.
 func TestRecomputePairReciprocity_IdempotentOnAlreadyCorrect(t *testing.T) {
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -547,7 +548,7 @@ func TestRecomputePairReciprocity_IdempotentOnAlreadyCorrect(t *testing.T) {
 // fires and the LoadAndDelete inside runRecompute never clears the entry —
 // the package-global sync.Map leaks one entry per failed update.
 func TestHook_FailedUpdateDoesNotLeakCache(t *testing.T) {
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -586,7 +587,7 @@ func TestHook_FailedUpdateDoesNotLeakCache(t *testing.T) {
 // to also recompute the OLD coords (from e.Record.Original()) when they differ
 // from the new coords.
 func TestHook_RequesterIDMutationRecomputesOldPair(t *testing.T) {
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

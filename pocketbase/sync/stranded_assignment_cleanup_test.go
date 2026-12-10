@@ -7,7 +7,8 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	pbtests "github.com/pocketbase/pocketbase/tests"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 func TestFindStrandedAssignments(t *testing.T) {
@@ -278,7 +279,7 @@ func saveRec(t *testing.T, app core.App, collection string, data map[string]any)
 
 func TestStrandedAssignmentCleanup_SweepsStrandedDraft(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -318,7 +319,7 @@ func TestStrandedAssignmentCleanup_SweepsStrandedDraft(t *testing.T) {
 
 func TestStrandedAssignmentCleanup_GateSkipsWhenNoBunkPlans(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -353,7 +354,7 @@ func TestStrandedAssignmentCleanup_GateSkipsWhenNoBunkPlans(t *testing.T) {
 
 func TestStrandedAssignmentCleanup_GateSkipsPerSession(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -395,7 +396,7 @@ func TestStrandedAssignmentCleanup_GateSkipsPerSession(t *testing.T) {
 
 func TestStrandedAssignmentCleanup_LeavesValidDraftUntouched(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -432,7 +433,7 @@ func TestStrandedAssignmentCleanup_LeavesValidDraftUntouched(t *testing.T) {
 
 func TestStrandedAssignmentCleanup_ProdAuditDoesNotDelete(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -467,7 +468,7 @@ func TestStrandedAssignmentCleanup_ProdAuditDoesNotDelete(t *testing.T) {
 
 func TestStrandedAssignmentCleanup_Idempotent(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -507,7 +508,7 @@ func TestStrandedAssignmentCleanup_Idempotent(t *testing.T) {
 
 func TestStrandedAssignmentCleanup_ProdAuditWarnings(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -551,7 +552,7 @@ func TestStrandedAssignmentCleanup_ProdAuditWarnings(t *testing.T) {
 // set for an unbounded per-run list. captureSweepLogs swaps the process-global slog default
 // (registered in pocketbase/main_test_parallelism_test.go's serial list).
 func TestStrandedAssignmentCleanup_ProdAuditLogCapsTheRecordSample(t *testing.T) {
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -598,7 +599,7 @@ func TestStrandedAssignmentCleanup_ProdAuditLogCapsTheRecordSample(t *testing.T)
 // that already succeeded must still stand.
 func TestStrandedAssignmentCleanup_ProdQueryErrorIsCountedNotFatal(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -653,7 +654,7 @@ func TestStrandedAssignmentCleanup_ProdQueryErrorIsCountedNotFatal(t *testing.T)
 
 func TestStrandedAssignmentCleanup_SweepsEnrollmentOrphanDraft(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -695,7 +696,7 @@ func TestStrandedAssignmentCleanup_SweepsEnrollmentOrphanDraft(t *testing.T) {
 
 func TestStrandedAssignmentCleanup_EnrollmentGateSkipsPerSession(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -742,7 +743,7 @@ func TestStrandedAssignmentCleanup_EnrollmentGateSkipsPerSession(t *testing.T) {
 
 func TestStrandedAssignmentCleanup_EnrollmentOrphanProdAudit(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -788,7 +789,7 @@ func TestStrandedAssignmentCleanup_EnrollmentOrphanProdAudit(t *testing.T) {
 
 func TestStrandedAssignmentCleanup_SweepsLodgingEnrollmentOrphanDraftHousehold(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -834,7 +835,7 @@ func TestStrandedAssignmentCleanup_SweepsLodgingEnrollmentOrphanDraftHousehold(t
 // hand-placed drafts do.
 func TestStrandedAssignmentCleanup_LodgingDraftDeletedEvenWhenStaffTouched(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -872,7 +873,7 @@ func TestStrandedAssignmentCleanup_LodgingDraftDeletedEvenWhenStaffTouched(t *te
 
 func TestStrandedAssignmentCleanup_LodgingEnrollmentGateSkipsPerSession(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -917,7 +918,7 @@ func TestStrandedAssignmentCleanup_LodgingEnrollmentGateSkipsPerSession(t *testi
 // deletion is LodgingAssignmentsSync.deleteLodgingOrphans' job (#2028).
 func TestStrandedAssignmentCleanup_LodgingProdAuditDoesNotDelete(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -963,7 +964,7 @@ func TestStrandedAssignmentCleanup_LodgingProdAuditDoesNotDelete(t *testing.T) {
 // weekend twin of the household-grain sweep.
 func TestStrandedAssignmentCleanup_LodgingPersonGrainOrphanDraft(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1003,7 +1004,7 @@ func TestStrandedAssignmentCleanup_LodgingPersonGrainOrphanDraft(t *testing.T) {
 // obvious regression: a household still enrolled keeps its draft placement.
 func TestStrandedAssignmentCleanup_LeavesEnrolledLodgingDraftUntouched(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1049,7 +1050,7 @@ func TestStrandedAssignmentCleanup_LeavesEnrolledLodgingDraftUntouched(t *testin
 // still-present prod row must warn exactly once again — not twice.
 func TestStrandedAssignmentCleanup_StatsResetBetweenRuns(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1101,7 +1102,7 @@ func TestStrandedAssignmentCleanup_StatsResetBetweenRuns(t *testing.T) {
 // warning count, describing an audit that never happened.
 func TestStrandedAssignmentCleanup_ProdAuditWarningsClearWhenRunGatesOut(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1159,7 +1160,7 @@ func TestStrandedAssignmentCleanup_ProdAuditWarningsClearWhenRunGatesOut(t *test
 // the attendees on the new one, the placement still on the old.
 func TestStrandedAssignmentCleanup_LodgingOrphanPassKeysOnTheCampMinderSessionID(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1265,7 +1266,7 @@ func runStrandedCleanup(t *testing.T, app core.App, dryRun bool) *StrandedAssign
 // it is deleted too, not left behind as an empty row.
 func TestStrandedAssignmentCleanup_DeletesAlreadyUnassignedEnrollmentOrphanDraft(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1289,7 +1290,7 @@ func TestStrandedAssignmentCleanup_DeletesAlreadyUnassignedEnrollmentOrphanDraft
 // Reason (a) alone: the camper is still enrolled, only the bunk lost its plan. Unassigned, kept.
 func TestStrandedAssignmentCleanup_EnrolledCamperInPlanlessBunkIsOnlyUnassigned(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1317,7 +1318,7 @@ func TestStrandedAssignmentCleanup_EnrolledCamperInPlanlessBunkIsOnlyUnassigned(
 // Both reasons at once: the bunk lost its plan AND the camper left. Deleted, counted once.
 func TestStrandedAssignmentCleanup_DraftFlaggedByBothReasonsIsDeleted(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1346,7 +1347,7 @@ func TestStrandedAssignmentCleanup_DraftFlaggedByBothReasonsIsDeleted(t *testing
 // scenario is never deleted on the strength of a different session's status.
 func TestStrandedAssignmentCleanup_EnrollmentJudgedPerDraftSession(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1379,7 +1380,7 @@ func TestStrandedAssignmentCleanup_EnrollmentJudgedPerDraftSession(t *testing.T)
 // A dry run deletes nothing but counts what it would have deleted.
 func TestStrandedAssignmentCleanup_DryRunCountsButKeepsEnrollmentOrphanDraft(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1408,7 +1409,7 @@ func TestStrandedAssignmentCleanup_DryRunCountsButKeepsEnrollmentOrphanDraft(t *
 // Fail closed: enrollment that cannot be read deletes nothing.
 func TestStrandedAssignmentCleanup_UnreadableEnrollmentDeletesNothing(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1443,7 +1444,7 @@ func TestStrandedAssignmentCleanup_UnreadableEnrollmentDeletesNothing(t *testing
 // row even when the old code had already cleared its units.
 func TestStrandedAssignmentCleanup_DeletesUnplacedLodgingEnrollmentOrphanDraft(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1480,7 +1481,7 @@ func TestStrandedAssignmentCleanup_DeletesUnplacedLodgingEnrollmentOrphanDraft(t
 // observe-only audit -- while a real orphan beside them still does.
 func TestStrandedAssignmentCleanup_ProdAuditExcludesBunkStaff(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1530,7 +1531,7 @@ func TestStrandedAssignmentCleanup_ProdAuditExcludesBunkStaff(t *testing.T) {
 // is still stranded.
 func TestStrandedAssignmentCleanup_ProdAuditStaffExclusionIsNarrow(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1586,7 +1587,7 @@ func TestStrandedAssignmentCleanup_ProdAuditStaffExclusionIsNarrow(t *testing.T)
 // card on the board -- read as an orphan and was deleted.
 func TestStrandedAssignmentCleanup_KeepsAnAdultRegHouseholdDraftAtItsPairedWeekend(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}

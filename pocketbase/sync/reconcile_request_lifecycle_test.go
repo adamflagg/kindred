@@ -6,7 +6,8 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	pbtests "github.com/pocketbase/pocketbase/tests"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 const (
@@ -269,7 +270,7 @@ func saveBR(t *testing.T, app core.App, requesterCMID, requesteeCMID, sessionCMI
 // processed=” so process_requests will re-build them.
 func TestReconcileRequestLifecycle_MarksMovedRequestersOBRsUnprocessed(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -321,7 +322,7 @@ func TestReconcileRequestLifecycle_MarksMovedRequestersOBRsUnprocessed(t *testin
 // in bunk_requests sync handles their cleanup by deleting OBRs entirely.
 func TestReconcileRequestLifecycle_IgnoresInactiveRequesters(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -358,7 +359,7 @@ func TestReconcileRequestLifecycle_IgnoresInactiveRequesters(t *testing.T) {
 // is a no-op when no requesters have moved.
 func TestReconcileRequestLifecycle_NoOpWhenNoStaleRows(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -391,7 +392,7 @@ func TestReconcileRequestLifecycle_NoOpWhenNoStaleRows(t *testing.T) {
 // touches OBRs in the requested year, not other years.
 func TestReconcileRequestLifecycle_YearScoped(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -439,7 +440,7 @@ func TestReconcileRequestLifecycle_YearScoped(t *testing.T) {
 // not error out — it must read CAMPMINDER_SEASON_ID like every other yearless
 // service in this package.
 func TestReconcileLifecycleSync_FallsBackToSeasonEnv(t *testing.T) {
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -461,7 +462,7 @@ func TestReconcileLifecycleSync_FallsBackToSeasonEnv(t *testing.T) {
 // Year is set NOR CAMPMINDER_SEASON_ID is in the env, Sync returns a clear
 // error rather than silently using a bogus year.
 func TestReconcileLifecycleSync_RejectsMissingYearEnv(t *testing.T) {
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -483,7 +484,7 @@ func TestReconcileLifecycleSync_RejectsMissingYearEnv(t *testing.T) {
 // PB test harness does not have a clean way to force a per-record save error).
 func TestReconcileRequestLifecycle_SuccessPathReturnsZeroMarkErrors(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -523,7 +524,7 @@ func TestReconcileRequestLifecycle_SuccessPathReturnsZeroMarkErrors(t *testing.T
 // survives its own suite.
 func TestReconcileLifecycleSync_ResetsStatsBetweenRunsOnSameInstance(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}

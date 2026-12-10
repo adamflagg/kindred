@@ -9,8 +9,9 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	"github.com/pocketbase/pocketbase/tests"
 	"github.com/pocketbase/pocketbase/tools/types"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // setupRegistryCollections builds lodging_areas, lodging_units and
@@ -125,7 +126,7 @@ func saveRegistryCollection(t *testing.T, app core.App, col *core.Collection) {
 
 func newRegistryTestApp(t *testing.T) core.App {
 	t.Helper()
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -1323,7 +1324,7 @@ func TestSeedRegistryLeavesNothingBehindWhenAPassFails(t *testing.T) {
 // apart without inspecting error strings.
 func TestSeedRegistryRowCheckFailureIsTaggedAsSuch(t *testing.T) {
 	t.Parallel()
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

@@ -8,7 +8,8 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	pbtests "github.com/pocketbase/pocketbase/tests"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // ---------------------------------------------------------------------------
@@ -702,7 +703,7 @@ func TestWrapOrphanSweepError(t *testing.T) {
 // person to hang the relation on.
 func newCustomValuesSyncTestApp(t *testing.T, target string, targetFields ...string) core.App {
 	t.Helper()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

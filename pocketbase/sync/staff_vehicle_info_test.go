@@ -9,7 +9,8 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	pbtests "github.com/pocketbase/pocketbase/tests"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // TestStaffVehicleInfoLoadFieldDefinitionsTrimsNames is a regression test for
@@ -231,7 +232,7 @@ func TestMapSVIFieldToRecordLeavesDrivingToCampABool(t *testing.T) {
 // Real write validation comes from running the sync against the actual schema.
 func newStaffVehicleTestApp(t *testing.T) core.App {
 	t.Helper()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

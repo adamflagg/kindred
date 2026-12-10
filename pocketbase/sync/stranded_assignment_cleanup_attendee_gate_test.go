@@ -6,7 +6,8 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	pbtests "github.com/pocketbase/pocketbase/tests"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // The tests in this file pin UB-3327-3 (CodeRabbit's Major on #3327, owner yes 2026-12-07):
@@ -172,7 +173,7 @@ func TestStrandedAssignmentCleanup_IncompleteAttendeeSyncHoldsEnrollmentDeletes(
 		for _, dryRun := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/dry=%v", tc.name, dryRun), func(t *testing.T) {
 				t.Parallel()
-				app, err := pbtests.NewTestApp()
+				app, err := testapp.NewTestApp()
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -213,7 +214,7 @@ func TestStrandedAssignmentCleanup_IncompleteAttendeeSyncHoldsEnrollmentDeletes(
 // deletes again, and an older failure does not hold a clean night's deletes forever.
 func TestStrandedAssignmentCleanup_CleanAttendeeSyncAfterAFailureDeletes(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -248,7 +249,7 @@ func TestStrandedAssignmentCleanup_CleanAttendeeSyncAfterAFailureDeletes(t *test
 // exactly as a still-enrolled camper's would be.
 func TestStrandedAssignmentCleanup_HeldOrphanInPlanlessBunkIsUnassigned(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}

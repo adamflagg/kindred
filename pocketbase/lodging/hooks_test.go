@@ -12,8 +12,8 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	"github.com/pocketbase/pocketbase/tests"
 
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 	"github.com/camp/kindred/pocketbase/sync"
 )
 
@@ -325,7 +325,7 @@ func seedAvailability(t *testing.T, app core.App, unit string, year int) string 
 // under an older schema).
 func newHooksTestApp(t *testing.T) core.App {
 	t.Helper()
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -355,7 +355,7 @@ func newHooksTestApp(t *testing.T) core.App {
 // lifetime.
 func newSlotMergesTestApp(t *testing.T) core.App {
 	t.Helper()
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -529,7 +529,7 @@ func assertUnitDeleteRefused(t *testing.T, err error, wantCount int) {
 
 func TestDeletingAUnitWithAnAssignmentIsBlocked(t *testing.T) {
 	t.Parallel()
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -560,7 +560,7 @@ func TestDeletingAUnitWithAnAssignmentIsBlocked(t *testing.T) {
 // parties sitting in a scenario with no cabin and nothing to say why.
 func TestGuardUnitDeleteSeesDraftPlacements(t *testing.T) {
 	t.Parallel()
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -585,7 +585,7 @@ func TestGuardUnitDeleteSeesDraftPlacements(t *testing.T) {
 // are two would go looking in the wrong place.
 func TestDeletingAUnitCountsBothGrainsTogether(t *testing.T) {
 	t.Parallel()
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -608,7 +608,7 @@ func TestDeletingAUnitCountsBothGrainsTogether(t *testing.T) {
 // occupied two-room slot (spec §3.4).
 func TestDeletingAUnitHeldAsALaterMemberIsBlocked(t *testing.T) {
 	t.Parallel()
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -634,7 +634,7 @@ func TestDeletingAUnitHeldAsALaterMemberIsBlocked(t *testing.T) {
 // before this change, where every unit was undeletable for the wrong reason.
 func TestDeletingAnUnusedUnitIsAllowed(t *testing.T) {
 	t.Parallel()
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -696,7 +696,7 @@ func TestAssignmentGrainXor(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			app, err := tests.NewTestApp()
+			app, err := testapp.NewTestApp()
 			if err != nil {
 				t.Fatalf("NewTestApp: %v", err)
 			}
@@ -745,7 +745,7 @@ func TestAssignmentGrainXor(t *testing.T) {
 // added by a second save. The table-driven case above only ever creates.
 func TestABackfillShapedRowPassesTheGrainGuard(t *testing.T) {
 	t.Parallel()
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -794,7 +794,7 @@ func TestABackfillShapedRowPassesTheGrainGuard(t *testing.T) {
 // can close.
 func TestABackfillShapedDraftRowPassesTheGrainGuard(t *testing.T) {
 	t.Parallel()
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -850,7 +850,7 @@ func TestDraftAssignmentGrainXor(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			app, err := tests.NewTestApp()
+			app, err := testapp.NewTestApp()
 			if err != nil {
 				t.Fatalf("NewTestApp: %v", err)
 			}
@@ -889,7 +889,7 @@ func TestDraftAssignmentGrainXor(t *testing.T) {
 // queue, and the placement never resolves again.
 func TestDeletingAnAliasBehindAResolvedIssueIsBlocked(t *testing.T) {
 	t.Parallel()
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -911,7 +911,7 @@ func TestDeletingAnAliasBehindAResolvedIssueIsBlocked(t *testing.T) {
 
 func TestDeletingAnAliasNoIssuePointsAtIsAllowed(t *testing.T) {
 	t.Parallel()
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -932,7 +932,7 @@ func TestDeletingAnAliasNoIssuePointsAtIsAllowed(t *testing.T) {
 // UI's own delete path is unreachable.
 func TestDeletingAnAliasIsAllowedOnceItsIssueIsReopened(t *testing.T) {
 	t.Parallel()
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -961,7 +961,7 @@ func TestDeletingAnAliasIsAllowedOnceItsIssueIsReopened(t *testing.T) {
 // descendantIds in unitTree.ts -- both carry visited guards.
 func TestSelfParentingAUnitIsBlocked(t *testing.T) {
 	t.Parallel()
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -980,7 +980,7 @@ func TestSelfParentingAUnitIsBlocked(t *testing.T) {
 
 func TestAdoptingADescendantAsParentIsBlocked(t *testing.T) {
 	t.Parallel()
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -1005,7 +1005,7 @@ func TestAdoptingADescendantAsParentIsBlocked(t *testing.T) {
 
 func TestALegalReparentStillSaves(t *testing.T) {
 	t.Parallel()
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -1039,7 +1039,7 @@ func TestALegalReparentStillSaves(t *testing.T) {
 // escape is clearing parent_unit by hand.
 func TestAnEditThatLeavesParentUnitAloneSurvivesAPreExistingCycle(t *testing.T) {
 	t.Parallel()
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -1094,7 +1094,7 @@ func TestAnEditThatLeavesParentUnitAloneSurvivesAPreExistingCycle(t *testing.T) 
 // follows -- and the hook must surface the refusal rather than silently
 // dropping it.
 func TestReplayRefusalDoesNotBlockTheTick(t *testing.T) {
-	app, err := tests.NewTestAppWithConfig(core.BaseAppConfig{
+	app, err := testapp.NewTestAppWithConfig(core.BaseAppConfig{
 		EncryptionEnv: "pb_test_env",
 		// So app.Logger() prints synchronously (captureStdout's premise) --
 		// see its doc comment.
@@ -1141,7 +1141,7 @@ func TestReplayRefusalDoesNotBlockTheTick(t *testing.T) {
 // reliable stand-in for counting invocations without needing the full sync
 // schema or risking an actually-unbounded loop inside a test process.
 func TestReplayOnResolveFiresOnceNotOnItsOwnResave(t *testing.T) {
-	app, err := tests.NewTestAppWithConfig(core.BaseAppConfig{
+	app, err := testapp.NewTestAppWithConfig(core.BaseAppConfig{
 		EncryptionEnv: "pb_test_env",
 		IsDev:         true, // so app.Logger() prints synchronously; see captureStdout.
 	})
@@ -1219,7 +1219,7 @@ func TestReplayOnResolveFiresOnceNotOnItsOwnResave(t *testing.T) {
 // TestReplayRefusalDoesNotBlockTheTick and
 // TestReplayOnResolveFiresOnceNotOnItsOwnResave.
 func TestIgnoringAPartylessRowDoesNotAttemptAReplay(t *testing.T) {
-	app, err := tests.NewTestAppWithConfig(core.BaseAppConfig{
+	app, err := testapp.NewTestAppWithConfig(core.BaseAppConfig{
 		EncryptionEnv: "pb_test_env",
 		IsDev:         true, // so app.Logger() prints synchronously; see captureStdout.
 	})
@@ -1263,7 +1263,7 @@ func TestIgnoringAPartylessRowDoesNotAttemptAReplay(t *testing.T) {
 // for the next sync" for the commonest row shape. This pins the guard's
 // negative: it must NOT fire when resolved_alias is set.
 func TestMappingAPartylessRowStillAttemptsAReplay(t *testing.T) {
-	app, err := tests.NewTestAppWithConfig(core.BaseAppConfig{
+	app, err := testapp.NewTestAppWithConfig(core.BaseAppConfig{
 		EncryptionEnv: "pb_test_env",
 		IsDev:         true, // so app.Logger() prints synchronously; see captureStdout.
 	})
@@ -1302,7 +1302,7 @@ func TestMappingAPartylessRowStillAttemptsAReplay(t *testing.T) {
 // nothing. Counting the replay-attempt log line stands in for counting
 // invocations, as in the tests around this one.
 func TestDismissingACabinConflictDoesNotAttemptAReplay(t *testing.T) {
-	app, err := tests.NewTestAppWithConfig(core.BaseAppConfig{
+	app, err := testapp.NewTestAppWithConfig(core.BaseAppConfig{
 		EncryptionEnv: "pb_test_env",
 		IsDev:         true, // so app.Logger() prints synchronously; see captureStdout.
 	})
@@ -1347,7 +1347,7 @@ func TestDismissingACabinConflictDoesNotAttemptAReplay(t *testing.T) {
 // TestReplayOnResolveFiresOnceNotOnItsOwnResave is the positive control: a
 // staff tick on the same row shape still replays.
 func TestTheSyncsHistoryCloseDoesNotReplay(t *testing.T) {
-	app, err := tests.NewTestAppWithConfig(core.BaseAppConfig{
+	app, err := testapp.NewTestAppWithConfig(core.BaseAppConfig{
 		EncryptionEnv: "pb_test_env",
 		IsDev:         true, // so app.Logger() prints synchronously; see captureStdout.
 	})
@@ -1523,7 +1523,7 @@ func TestGuardUnitYearAllowsAMatchingRow(t *testing.T) {
 // untested (kindred#2039 follow-up) -- closing that gap means adding the
 // collection to setupCollections, not touching this test.
 func TestGuardUnitYearSkipsAnAbsentCollection(t *testing.T) {
-	app, err := tests.NewTestAppWithConfig(core.BaseAppConfig{
+	app, err := testapp.NewTestAppWithConfig(core.BaseAppConfig{
 		EncryptionEnv: "pb_test_env",
 		IsDev:         true, // so app.Logger() prints synchronously; see captureStdout.
 	})
@@ -1673,7 +1673,7 @@ func TestGuardUnitYearIgnoresAnEmptyParentUnit(t *testing.T) {
 // guardUnitYear and this test goes red; nothing else does.
 func TestGuardUnitYearSkipsAUnitsSelfReference(t *testing.T) {
 	t.Parallel()
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -1926,7 +1926,7 @@ func TestGuardYearImmutableAllowsAYearChangeWithNoDependents(t *testing.T) {
 // from refs for this app's lifetime.
 func newWriteInsTestApp(t *testing.T) core.App {
 	t.Helper()
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
@@ -2319,7 +2319,7 @@ func resolveWithReplayDeps(
 	t *testing.T, deps replayDeps, kind string, householdCMID int, mapped bool,
 ) (saveErr error) {
 	t.Helper()
-	app, err := tests.NewTestAppWithConfig(core.BaseAppConfig{
+	app, err := testapp.NewTestAppWithConfig(core.BaseAppConfig{
 		EncryptionEnv: "pb_test_env",
 		IsDev:         true,
 	})

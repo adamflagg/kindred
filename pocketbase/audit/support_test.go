@@ -9,6 +9,7 @@ import (
 
 	"github.com/camp/kindred/pocketbase/audit"
 	"github.com/camp/kindred/pocketbase/audit/audittest"
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // Rules as production writes them (1500000181 users hardening, 1500000130
@@ -41,7 +42,7 @@ func newApp(t testing.TB) *tests.TestApp {
 // newAppWith is newApp with an explicit audit Config.
 func newAppWith(t testing.TB, cfg audit.Config) *tests.TestApp {
 	t.Helper()
-	app, err := tests.NewTestAppWithConfig(core.BaseAppConfig{DataDir: t.TempDir()})
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("new test app: %v", err)
 	}

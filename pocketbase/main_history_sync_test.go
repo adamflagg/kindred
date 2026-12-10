@@ -3,7 +3,7 @@ package main
 import (
 	"testing"
 
-	"github.com/pocketbase/pocketbase/tests"
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // TestHistorySyncRemovesOrphansButPreservesValidRows verifies that
@@ -19,7 +19,7 @@ import (
 // own system migrations — causing subsequent boots to re-apply them and
 // fail with "_params exec error: table _params already exists".
 func TestHistorySyncRemovesOrphansButPreservesValidRows(t *testing.T) {
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

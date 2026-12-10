@@ -7,8 +7,9 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	"github.com/pocketbase/pocketbase/tests"
 	"github.com/pocketbase/pocketbase/tools/search"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // kindred#2803, item B. The family weekend landing (`/api/lodging/summary`)
@@ -140,7 +141,7 @@ func TestAttendeesSessionYearIndexServesThePerWeekendRead(t *testing.T) {
 // asks SQLite how it would run the repository's per-weekend read.
 func attendeesQueryPlan(t *testing.T, indexes []string) string {
 	t.Helper()
-	app, err := tests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("new test app: %v", err)
 	}

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	pbtests "github.com/pocketbase/pocketbase/tests"
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // TestStrandedAssignmentCleanupDryRunLeavesDraftUntouched proves
@@ -28,7 +28,7 @@ import (
 // rather than editing it.
 func TestStrandedAssignmentCleanupDryRunLeavesDraftUntouched(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +79,7 @@ func TestStrandedAssignmentCleanupDryRunLeavesDraftUntouched(t *testing.T) {
 // actually be deleted -- this one proves a dry run leaves it alone.
 func TestStrandedAssignmentCleanupDryRunLeavesLodgingDraftUntouched(t *testing.T) {
 	t.Parallel()
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +146,7 @@ func TestStrandedAssignmentCleanupDryRunLeavesLodgingDraftUntouched(t *testing.T
 // Not t.Parallel(): captureSweepLogs swaps the process-global slog default
 // (see main_test_parallelism_test.go's serialTests entry for this test).
 func TestStrandedAssignmentCleanupDryRunLodgingLogReportsSimulatedSweep(t *testing.T) {
-	app, err := pbtests.NewTestApp()
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatal(err)
 	}

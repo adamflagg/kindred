@@ -112,6 +112,15 @@ edit-test loop.
 (it calls `t.Setenv`, or swaps a package-level variable) goes in that file's `serialGroups`,
 under its reason.
 
+**Get a test app from `internal/testapp`, never `tests.NewTestApp()`.** `testapp.NewTestApp()` /
+`testapp.NewTestAppWithConfig(cfg)` clone an empty data dir bootstrapped once per test binary.
+`tests.NewTestApp()` clones PocketBase's demo data, whose three view collections are re-derived on
+every collection save (newSyncTestApp: 3.7s vs 0.9s under `-race`), and
+`NewTestAppWithConfig(core.BaseAppConfig{DataDir: t.TempDir()})` re-bootstraps per test. A
+`tests.ApiScenario` needs a `TestAppFactory`, or it falls back to the demo data. A package that
+uses the helper needs `func TestMain(m *testing.M) { testapp.Main(m) }`.
+`internal/testapp/guard_test.go` fails on all three.
+
 CI does run `-race` over everything, split across a three-way matrix (`tests-go` in
 `.github/workflows/ci.yml`). One file is excluded: `main_anonymous_access_test.go` carries
 `//go:build !race` (applying every JS migration under the race detector cost ~200s, and its

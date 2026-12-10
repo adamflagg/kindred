@@ -8,7 +8,8 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	"github.com/pocketbase/pocketbase/tests"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // TestLodgingUnitsFixtureRejectsDuplicateCodeYear guards the sync package's
@@ -249,16 +250,16 @@ func TestLodgingTestsupportFixtureFieldsExistInProductionSchema(t *testing.T) {
 		t.Fatalf("production schema at %s has no collections -- boot step likely broken", schemaPath)
 	}
 
-	// A bare, un-fixtured app carries tests.NewTestApp()'s own bundled
-	// testdata -- e.g. a demo "users" collection with username/file/rel,
-	// unrelated to production's staff-auth "users" collection. Diffing
+	// A bare, un-fixtured app carries PocketBase's own system collections --
+	// e.g. its default "users" auth collection, which is not production's
+	// staff-auth "users" collection as the migrations shape it. Diffing
 	// newSyncTestApp's collections against THIS baseline -- rather than a
 	// hardcoded list of names newSyncTestApp happens to build today -- is
 	// what keeps this test honest as that function grows: a collection added
 	// there later is picked up automatically, with no allowlist to remember
 	// to update. Iterating app.FindAllCollections() without this diff would
 	// flag the "users" name collision as fixture drift it is not.
-	baseline, err := tests.NewTestApp()
+	baseline, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("new baseline test app: %v", err)
 	}
@@ -281,7 +282,7 @@ func TestLodgingTestsupportFixtureFieldsExistInProductionSchema(t *testing.T) {
 	checked := 0
 	for _, col := range fixtureCols {
 		if baselineNames[col.Name] {
-			continue // part of tests.NewTestApp()'s own bundled testdata, not something newSyncTestApp added
+			continue // one of PocketBase's own system collections, not something newSyncTestApp added
 		}
 		prodFields, ok := prod[col.Name]
 		if !ok {

@@ -15,7 +15,8 @@ import (
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
-	pbtests "github.com/pocketbase/pocketbase/tests"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 // TestDeleteHouseholdOrphansDryRunWritesNothing proves the sweep's write site is
@@ -105,7 +106,7 @@ func TestProcessHouseholdRecordDryRunWritesNothing(t *testing.T) {
 func TestProcessPersonDryRunWritesNothing(t *testing.T) {
 	t.Parallel()
 
-	app, appErr := pbtests.NewTestApp()
+	app, appErr := testapp.NewTestApp()
 	if appErr != nil {
 		t.Fatalf("NewTestApp: %v", appErr)
 	}
@@ -234,7 +235,7 @@ func TestUpdatePersonHouseholdRelationsDryRunWritesNothing(t *testing.T) {
 func TestUpdateAttendeeRelationsDryRunWritesNothing(t *testing.T) {
 	t.Parallel()
 
-	app, appErr := pbtests.NewTestApp()
+	app, appErr := testapp.NewTestApp()
 	if appErr != nil {
 		t.Fatalf("NewTestApp: %v", appErr)
 	}
