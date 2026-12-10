@@ -54,7 +54,9 @@ def test_background_commands_write_rc_from_a_subshell():
 def test_result_steps_wait_with_a_hard_timeout_and_exit_with_the_rc():
     for name in ("TypeScript type check", "Prettier formatting check"):
         run = _step("frontend-lint", name)["run"]
-        assert "timeout" in run or "SECONDS" in run or "-lt" in run
+        # The loop itself must be bounded: the error text also says "timeout",
+        # so a substring check would pass with the limit deleted.
+        assert re.search(r'while \[ ! -f [^]]+\] && \[ "\$waited" -lt "\$timeout_s" \]', run)
         assert "exit 1" in run  # rc file never appeared
         assert 'exit "$rc"' in run or "exit $rc" in run
 
@@ -89,6 +91,14 @@ def test_npm_audit_job_reads_the_lockfile_only_with_no_install():
 
 
 def test_every_npm_ci_skips_the_registry_audit_and_fund_calls():
-    for text in (CI_TEXT, CD_TEXT):
-        for m in re.finditer(r"^\s*(?:run:\s*)?(npm ci\b[^\n]*)$", text, re.MULTILINE):
-            assert "--no-audit --no-fund" in m.group(1), m.group(1)
+    # Any `npm ci` on a non-comment line of any workflow, wherever it sits on
+    # the line (`cd frontend && npm ci` included).
+    found = 0
+    for wf in sorted((REPO_ROOT / ".github/workflows").glob("*.yml")):
+        for line in wf.read_text().splitlines():
+            if line.lstrip().startswith("#") or not re.search(r"\bnpm ci\b", line):
+                continue
+            found += 1
+            assert "--no-audit" in line, f"{wf.name}: {line.strip()}"
+            assert "--no-fund" in line, f"{wf.name}: {line.strip()}"
+    assert found, "no npm ci found in any workflow"
