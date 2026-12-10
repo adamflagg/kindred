@@ -307,3 +307,70 @@ def test_build_checkout_is_shallow() -> None:
 def test_buildx_teardown_skipped_only_on_hosted_runners() -> None:
     (buildx,) = _uses("build-and-scan", "docker/setup-buildx-action@")
     assert buildx["with"]["cleanup"] == "${{ runner.environment != 'github-hosted' }}"
+
+
+# ------------------- CD-1: the CI check reads past page one ------------------
+
+
+def _fake_gh(tmp_path: Path, check_runs: list[dict[str, str]]) -> Path:
+    """A `gh api` that pages like GitHub's check-runs endpoint.
+
+    Newest first, 30 per page unless `per_page` is passed, and filtered
+    server-side only when `check_name` is passed. A commit on main carries ~40
+    check runs (CI, CD, CodeQL, docs, guide), so an unfiltered first page does
+    not reach the oldest ones -- Documentation Linting is created first and sits
+    last.
+    """
+    bindir = tmp_path / "ghbin"
+    bindir.mkdir()
+    data = tmp_path / "check-runs.json"
+    data.write_text(json.dumps(check_runs))
+    fake = bindir / "gh"
+    fake.write_text(
+        "#!/usr/bin/env bash\n"
+        'jqf=""; name=""; per=30\n'
+        "while [ $# -gt 0 ]; do\n"
+        '  case "$1" in\n'
+        '    --jq|-q) jqf="$2"; shift 2 ;;\n'
+        "    -f|-F|--field|--raw-field)\n"
+        '      case "$2" in check_name=*) name="${2#check_name=}" ;; per_page=*) per="${2#per_page=}" ;; esac\n'
+        "      shift 2 ;;\n"
+        "    *) shift ;;\n"
+        "  esac\n"
+        "done\n"
+        f'jq --arg n "$name" --argjson p "$per" \'{{check_runs: ([.[] | select($n == "" or .name == $n)][:$p])}}\' "{data}" \\\n'
+        '  | jq "$jqf"\n'
+    )
+    fake.chmod(0o755)
+    return bindir
+
+
+def _run(name: str, conclusion: str) -> dict[str, str]:
+    return {"name": name, "status": "completed", "conclusion": conclusion}
+
+
+def test_ci_check_sees_a_failed_docs_lint_beyond_the_first_page(tmp_path: Path) -> None:
+    runs = [_run("CI Gate", "success")] + [_run(f"Other job {i}", "success") for i in range(35)]
+    runs.append(_run("Documentation Linting", "failure"))
+    bindir = _fake_gh(tmp_path, runs)
+    result = _run_step_script(
+        _step("promote", VERIFY_STEP)["run"],
+        {"GH_SHA": "a" * 40, "GH_REPO": "example/kindred", "GH_TOKEN": "x"},
+        bindir,
+    )
+    assert result.returncode != 0, result.stdout
+    assert "Documentation Linting failed" in result.stdout
+
+
+def test_ci_check_passes_when_ci_gate_and_docs_passed(tmp_path: Path) -> None:
+    runs = [_run(f"Other job {i}", "success") for i in range(35)]
+    runs += [_run("CI Gate", "success"), _run("Documentation Linting", "success")]
+    bindir = _fake_gh(tmp_path, runs)
+    result = _run_step_script(
+        _step("promote", VERIFY_STEP)["run"],
+        {"GH_SHA": "a" * 40, "GH_REPO": "example/kindred", "GH_TOKEN": "x"},
+        bindir,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "CI Gate passed" in result.stdout
+    assert "Documentation Linting passed" in result.stdout

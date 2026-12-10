@@ -80,6 +80,8 @@ def _cd_jobs() -> dict[str, Any]:
 def _endpoints(job: dict[str, Any]) -> set[str]:
     harden = [s for s in job["steps"] if s.get("uses", "").startswith("step-security/harden-runner@")]
     assert len(harden) == 1
+    # An allowlist means nothing in audit mode, which logs and lets everything out.
+    assert harden[0]["with"]["egress-policy"] == "block"
     return set(harden[0]["with"]["allowed-endpoints"].split())
 
 

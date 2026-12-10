@@ -61,8 +61,8 @@ jobs:
       # The git-describe version every rebuilt image bakes in, computed once so
       # the build arg and integration-test's check read the same string.
       version: ${{ steps.build-version.outputs.version }}
-      # Per-image rebuild decisions — matrix entries read these to choose
-      # between full rebuild and a fast retag from :latest.
+      # Per-image rebuild decisions. integration-test's revision-label check
+      # reads them; the build/retag split itself is build_matrix / retag_list.
       build_caddy: ${{ steps.decide-builds.outputs.build_caddy }}
       build_pocketbase: ${{ steps.decide-builds.outputs.build_pocketbase }}
       build_api: ${{ steps.decide-builds.outputs.build_api }}
@@ -172,8 +172,8 @@ jobs:
       with:
         base: ${{ steps.get-base-sha.outputs.base_sha }}
         filters: |
-          # Per-image triggers — used to decide whether each matrix runner
-          # does a full rebuild or just retags :latest -> :test-<sha>.
+          # Per-image triggers — decide whether each image is rebuilt (a
+          # build-and-scan leg) or retagged :latest -> :test-<sha> (retag-unchanged).
           # Be conservative: anything COPY'd into the Dockerfile triggers a rebuild.
           # .dockerignore controls what gets COPY'd into every image, so an
           # edit (especially one that excludes a previously-included file) must
@@ -678,7 +678,6 @@ jobs:
         ref: ${{ github.ref }}
         sha: ${{ github.sha }}
 
-  # Pull all 4 staging-tagged images and run the multi-container compose stack.
   # Give every image that did not change its :test-<short-sha> tag, copied from
   # :latest, so integration-test (and then promote) can treat all four alike.
   # One job for all of them, where each used to cost a whole matrix leg for a
@@ -763,6 +762,7 @@ jobs:
         done
         exit "$FAILED"
 
+  # Pull all 4 staging-tagged images and run the multi-container compose stack.
   integration-test:
     name: Integration Test
     # Each of the two paths may be skipped only when it had nothing to do, so
@@ -1120,26 +1120,24 @@ jobs:
       if: github.event_name == 'push'
       env:
         GH_TOKEN: ${{ github.token }}
-        EVENT_NAME: ${{ github.event_name }}
-        PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         GH_SHA: ${{ github.sha }}
         GH_REPO: ${{ github.repository }}
       run: |
-        # For PRs, github.sha is the merge commit (virtual), not the PR head commit
-        # CI runs on the PR head commit, so we need to check that instead
-        if [ "$EVENT_NAME" = "pull_request" ]; then
-          CHECK_SHA="$PR_HEAD_SHA"
-          echo "PR event: checking PR head commit $CHECK_SHA"
-        else
-          CHECK_SHA="$GH_SHA"
-          echo "Checking check runs for $CHECK_SHA..."
-        fi
+        # Push only (see the step's `if:`), so github.sha is the commit CI ran on.
+        CHECK_SHA="$GH_SHA"
+        echo "Checking check runs for $CHECK_SHA..."
 
         # Helper: returns a JSON summary for a named check
         # Always returns valid JSON: {"total":N, "success":N, "failed":N, "pending":N}
+        #
+        # Filtered by name server-side: the endpoint pages at 30, newest first,
+        # and a commit on main carries ~40 check runs (CI, CD, CodeQL, docs,
+        # guide). Unfiltered, Documentation Linting -- created first -- fell off
+        # page one, so a failed docs lint read as "no docs check".
         get_check_summary() {
           local check_name="$1"
-          gh api "repos/${GH_REPO}/commits/${CHECK_SHA}/check-runs" \
+          gh api --method GET "repos/${GH_REPO}/commits/${CHECK_SHA}/check-runs" \
+            -f check_name="$check_name" -f per_page=100 \
             --jq "
               [.check_runs[] | select(.name == \"$check_name\")] |
               {
@@ -1279,7 +1277,7 @@ jobs:
           fi
         done
         if [ "$FAILED" -ne 0 ]; then
-          echo "::error::Promotion incomplete; some release tags may still point at the previous images. Re-run this job."
+          echo "::error::Promotion incomplete; some release tags may still point at the previous images. Re-run this job only if no newer CD run on main has promoted since; otherwise it would move :latest back to this commit. Push or dispatch again instead."
           exit 1
         fi
 
