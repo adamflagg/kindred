@@ -82,28 +82,75 @@ def test_cli_reads_one_changed_path_per_line(tmp_path, monkeypatch, capsys):
 # --- the CI job: gates CI, body read at run time, silent about the guide -----
 
 _CI = yaml.safe_load((REPO / ".github/workflows/ci.yml").read_text())
-_JOB = _CI["jobs"]["guide-impact"]
+_TITLE = yaml.safe_load((REPO / ".github/workflows/semantic-pr.yml").read_text())
+_TITLE_JOB = _TITLE["jobs"]["lint-title"]
+_JOB = {"steps": [s for s in _TITLE_JOB["steps"] if s.get("name") == "Docs impact"]}
 
 
-def test_guide_impact_job_gates_ci():
-    """Owner ruling 2026-10-14: a staff-visible PR must pair a guide branch or
-    say `Docs: none — <reason>`, or CI Gate fails. It was report-only, and an
-    agent's wrong `Docs: none` plus a hand-merged guide PR went unnoticed."""
-    assert "continue-on-error" not in _JOB
-    assert "guide-impact" in _CI["jobs"]["summary"]["needs"]
-    assert "pull_request" in _JOB["if"]
+def test_docs_impact_lives_in_the_title_job_not_ci():
+    """It moved out of ci.yml so it re-runs by itself when the PR body is
+    edited (semantic-pr.yml runs on `edited`; ci.yml does not). The required
+    check is now `Validate PR title`, so CI Gate no longer lists it."""
+    assert "guide-impact" not in _CI["jobs"]
+    assert "guide-impact" not in _CI["jobs"]["summary"]["needs"]
+    gate = _CI["jobs"]["summary"]
+    assert "GUIDE_IMPACT" not in gate["steps"][0]["env"]
+    assert "GUIDE_IMPACT" not in gate["steps"][0]["run"]
+    assert len(_JOB["steps"]) == 1
 
 
-@pytest.mark.parametrize("var", ["GUIDE_IMPACT", "GUIDE_BUILD"])
+def test_docs_impact_step_runs_even_when_an_earlier_step_failed():
+    """A failing title must not hide the docs verdict: the step is
+    `!cancelled()`, so a failure in either still fails the job, each under
+    its own step name."""
+    step = _JOB["steps"][0]
+    assert "!cancelled()" in step["if"]
+    assert "head.repo.full_name == github.repository" in step["if"]
+    assert "continue-on-error" not in step
+    assert step["shell"] == "bash"
+    assert step["name"] == "Docs impact"
+
+
+def test_title_workflow_reruns_on_body_edit_and_push():
+    types = _TITLE[True]["pull_request"]["types"]
+    assert {"edited", "synchronize", "opened", "reopened"} <= set(types)
+
+
+def test_the_body_is_read_from_the_api_not_the_event_payload():
+    step = _JOB["steps"][0]
+    assert "github.event.pull_request.body" not in step["run"]
+    assert "pull_request.body" not in str(step.get("env"))
+    assert 'gh pr view "$PR_NUMBER"' in step["run"]
+
+
+def test_title_workflow_cancels_superseded_runs_per_pr():
+    conc = _TITLE["concurrency"]
+    assert conc["cancel-in-progress"] is True
+    assert "github.event.pull_request.number" in conc["group"]
+
+
+def test_title_workflow_does_not_cache_npm():
+    for step in _TITLE_JOB["steps"]:
+        assert "cache" not in (step.get("with") or {}), step.get("name")
+        assert "cache-dependency-path" not in (step.get("with") or {}), step.get("name")
+
+
+def test_docs_check_pushes_only_on_main():
+    docs = yaml.safe_load((REPO / ".github/workflows/docs-check.yml").read_text())
+    assert docs[True]["push"]["branches"] == ["main"]
+    assert "pull_request" in docs[True]
+
+
+@pytest.mark.parametrize("var", ["GUIDE_BUILD"])
 @pytest.mark.parametrize(
     ("result", "passes"),
     [("success", True), ("skipped", True), ("failure", False), ("cancelled", False)],
 )
 def test_ci_gate_verdict_on_the_guide_jobs(var: str, result: str, passes: bool) -> None:
     """Run the gate's real shell with every other job green. Skipped is fine:
-    both jobs run only on same-repo PRs (a push or a fork PR skips them)."""
+    the job runs only on same-repo PRs (a push or a fork PR skips it)."""
     step = _CI["jobs"]["summary"]["steps"][0]
-    needs = {"GUIDE_IMPACT": "guide-impact", "GUIDE_BUILD": "guide-build"}[var]
+    needs = {"GUIDE_BUILD": "guide-build"}[var]
     assert step["env"][var] == "${{ needs." + needs + ".result }}"
     env = dict.fromkeys(step["env"], "success")
     env |= {var: result, "EVENT_NAME": "pull_request", "PATH": "/usr/bin:/bin"}
@@ -120,11 +167,11 @@ def test_pr_body_and_branch_never_pass_through_step_env():
     # The runner prints every step `env:` entry in the public log header, so the
     # body (and the branch name) would be echoed there verbatim. Read both at run
     # time instead; that also lets a re-run see a body edited after the push.
-    for job in ("guide-impact", "guide-build"):
-        for step in _CI["jobs"][job]["steps"]:
+    for steps in (_JOB["steps"], _CI["jobs"]["guide-build"]["steps"]):
+        for step in steps:
             for value in (step.get("env") or {}).values():
-                assert "pull_request.body" not in str(value), job
-                assert "head_ref" not in str(value), job
+                assert "pull_request.body" not in str(value)
+                assert "head_ref" not in str(value)
     run = next(s["run"] for s in _JOB["steps"] if "run" in s)
     assert 'gh pr view "$PR_NUMBER"' in run
     assert "--json body" in run

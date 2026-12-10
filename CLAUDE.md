@@ -218,14 +218,14 @@ The failure mode is systemic, not occasional. A 2026-08-06 sweep of all 70 open 
 
 ### The Staff Guide Moves With Kindred
 
-Staff documentation lives in a private guide repo. CI reads its name from the `GUIDE_REPO` secret, and that name never appears in this repo. **Every PR answers the docs question, and CI Gate checks that it was answered:** "Docs impact" fails a staff-visible change with no answer, and "Guide build" fails a PR that breaks a guide page.
+Staff documentation lives in a private guide repo. CI reads its name from the `GUIDE_REPO` secret, and that name never appears in this repo. **Every PR answers the docs question, and CI checks that it was answered:** "Docs impact" (a step inside "Validate PR title", so it gates merge through that check) fails a staff-visible change with no answer, and "Guide build" (in CI Gate) fails a PR that breaks a guide page.
 
 - **Staff see something new or different → pair a guide PR.** Make a guide branch with **exactly** this PR's branch name and edit the pages there. Kindred CI builds the guide at that branch.
 - **Never merge the paired guide PR by hand.** When the Kindred PR merges, guide lockstep writes the current facts onto it and merges it once its build is green. Until then its "Pairing" check is red ("Held"). That is expected.
 - **Nothing staff-visible → put `Docs: none — <reason>` in the PR body.** A new button, column, permission, status word, route, or a number that now reads differently is docs impact, however small the diff. CI only checks that the line exists, with a dash and a non-empty reason, outside any code fence. A failing "Guide build" is not answered by it: that needs a same-named guide branch. Whether it is true is a reviewer's call: #3201 wrote `Docs: none` while a guide PR for it existed.
 - **Docs-only change → a guide PR with `Pairs: none — <reason>`, merged by hand.** It reaches prod with the next release; prod pins the dashboard and the guide to one version (`docs/reference/git-workflow.md`).
 - **Refer to a paired guide PR as "guide #N", never by its repo name.** The PR body becomes the squash commit on main, which is public. `Validate PR title` fails a PR whose title, body or commit messages name the guide repo, and re-runs when you edit the body. Read that fresh run: a manual "re-run failed jobs" replays the old event, so it checks the old body.
-- **CI does not re-run on a body edit.** After adding the line, or after pushing the guide branch, re-run the failed jobs: `gh run rerun <id> --failed`.
+- **Docs impact re-runs by itself when you edit the PR body**, because it lives in the `Validate PR title` workflow. Only "Guide build" (CI) needs a manual re-run after a later-pushed guide branch: `gh run rerun <id> --failed`; the same goes for Docs impact when the missing piece was a guide branch, since a guide push triggers nothing here.
 
 The check counts these as staff-visible: `.ts`, `.tsx` and `.css` under `frontend/src/` (not tests, `frontend/src/test/`, or generated types), anything under `api/routers/`, `bunking/rbac/permissions.py`, `frontend/src/help/helpKeys.json`, `scripts/guide/facts.json`.
 

@@ -23,6 +23,14 @@ permissions:
   contents: read
   pull-requests: read  # the type-vs-files step lists the PR's changed files
 
+# One run per PR: a newer event (title edit, push, label) cancels the older
+# one. The newest event always runs to completion and its check run is the
+# latest `Validate PR title` on the SHA; a cancelled run is not a pass, so a
+# superseded run can never leave a bad title green.
+concurrency:
+  group: semantic-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   lint-title:
     # The ruleset requires a status check with exactly this name. Renaming the
@@ -40,8 +48,6 @@ jobs:
       uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
       with:
         node-version-file: '.nvmrc'
-        cache: 'npm'
-        cache-dependency-path: package-lock.json
 
     - name: Install commitlint
       run: npm ci --ignore-scripts --no-audit --no-fund
@@ -94,3 +100,44 @@ jobs:
           printf '%s\n%s\n' "$GUIDE_REPO" "${GUIDE_REPO#*/}" >> "$terms"
         fi
         PR_TEXT_TERMS_FILE="$terms" bash scripts/ci/check-pr-text-private-names.sh
+
+    # Moved here from ci.yml so it re-runs by itself on a body edit (`edited`):
+    # a staff-visible change pairs a guide branch of the same name with
+    # commits, or its body carries a `Docs: none — <reason>` line
+    # (scripts/guide/impact_check.py). `!cancelled()` keeps an earlier failing
+    # step from hiding it: either failure fails this job, under its own step
+    # name. A guide branch pushed LATER does not trigger this workflow, so
+    # re-run it (`gh run rerun <id>`) after pushing the guide branch.
+    - name: Docs impact
+      if: ${{ !cancelled() && github.event.pull_request.head.repo.full_name == github.repository }}
+      env:
+        GUIDE_REPO: ${{ secrets.GUIDE_REPO }}
+        GUIDE_READ_TOKEN: ${{ secrets.GUIDE_READ_TOKEN }}
+        GH_TOKEN: ${{ github.token }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+      # The body and branch are read at run time, never through step env: step
+      # env is printed in the public log header. Without the guide secrets
+      # (Dependabot and forks get none) it skips; with them, a read failure
+      # fails closed. Changed files come from the paginated files API, which
+      # `gh pr diff` gives up on for a large PR.
+      shell: bash
+      run: |
+        BRANCH="$GITHUB_HEAD_REF"
+        if [ -z "$GUIDE_REPO" ] || [ -z "$GUIDE_READ_TOKEN" ]; then
+          echo "docs impact: skipped (no guide access configured)"
+          exit 0
+        fi
+        if ! gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json body --jq .body > "$RUNNER_TEMP/body.md" 2>/dev/null; then
+          echo "docs impact: could not read the PR body; re-run the failed jobs"
+          exit 1
+        fi
+        if ! gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" --jq '.[].filename' > "$RUNNER_TEMP/changed.txt" 2>/dev/null; then
+          echo "docs impact: could not list changed files; re-run the failed jobs"
+          exit 1
+        fi
+        paired=false
+        enc=$(jq -rn --arg b "$BRANCH" '$b|@uri')
+        ahead=$(GH_TOKEN="$GUIDE_READ_TOKEN" gh api "repos/${GUIDE_REPO}/compare/main...${enc}" --jq .ahead_by 2>/dev/null) || ahead=0
+        case "$ahead" in ''|*[!0-9]*) ahead=0 ;; esac
+        if [ "$ahead" -gt 0 ]; then paired=true; fi
+        env -u GUIDE_READ_TOKEN -u GUIDE_REPO python3 -m scripts.guide.impact_check --changed-file "$RUNNER_TEMP/changed.txt" --body-file "$RUNNER_TEMP/body.md" --paired-has-commits "$paired"

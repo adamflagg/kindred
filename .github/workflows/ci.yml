@@ -2001,58 +2001,10 @@ jobs:
         echo "building against: $label"
         env -u GH_TOKEN -u GUIDE_REPO bash scripts/guide/build_guide.sh "$dir" scripts/guide/facts.json
 
-  # Gates CI (owner ruling 2026-10-14): a staff-visible change pairs a guide
-  # branch of the same name with commits, or its body carries a
-  # `Docs: none — <reason>` line (scripts/guide/impact_check.py). CI does not
-  # re-run on a body edit: after adding the line, or pushing the guide branch
-  # later, re-run this workflow's failed jobs.
-  guide-impact:
-    name: Docs impact
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      with:
-        persist-credentials: false
-    - name: Check the PR pairs a guide change or says why not
-      env:
-        GUIDE_REPO: ${{ secrets.GUIDE_REPO }}
-        GUIDE_READ_TOKEN: ${{ secrets.GUIDE_READ_TOKEN }}
-        GH_TOKEN: ${{ github.token }}
-        PR_NUMBER: ${{ github.event.pull_request.number }}
-      # The body and branch are read at run time, never through step env: step
-      # env is printed in the public log header, and a re-run then sees a body
-      # edited after the push.
-      # Without the guide secrets (Dependabot gets none) it skips, as
-      # guide-build does: the pairing cannot be checked, and a bot cannot add
-      # a Docs: none line. With them, a read failure fails closed -- this gates
-      # CI, so "could not check" must not pass. Changed files come from the
-      # paginated files API, which `gh pr diff` gives up on for a large PR.
-      run: |
-        BRANCH="$GITHUB_HEAD_REF"
-        if [ -z "$GUIDE_REPO" ] || [ -z "$GUIDE_READ_TOKEN" ]; then
-          echo "docs impact: skipped (no guide access configured)"
-          exit 0
-        fi
-        if ! gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json body --jq .body > "$RUNNER_TEMP/body.md" 2>/dev/null; then
-          echo "docs impact: could not read the PR body; re-run the failed jobs"
-          exit 1
-        fi
-        if ! gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" --jq '.[].filename' > "$RUNNER_TEMP/changed.txt" 2>/dev/null; then
-          echo "docs impact: could not list changed files; re-run the failed jobs"
-          exit 1
-        fi
-        paired=false
-        enc=$(jq -rn --arg b "$BRANCH" '$b|@uri')
-        ahead=$(GH_TOKEN="$GUIDE_READ_TOKEN" gh api "repos/${GUIDE_REPO}/compare/main...${enc}" --jq .ahead_by 2>/dev/null) || ahead=0
-        case "$ahead" in ''|*[!0-9]*) ahead=0 ;; esac
-        if [ "$ahead" -gt 0 ]; then paired=true; fi
-        env -u GUIDE_READ_TOKEN -u GUIDE_REPO python3 -m scripts.guide.impact_check --changed-file "$RUNNER_TEMP/changed.txt" --body-file "$RUNNER_TEMP/body.md" --paired-has-commits "$paired"
-
   # Summary job - gate for PR merges
   summary:
     name: CI Gate
-    needs: [detect-changes, secret-scan, lodging-guard, private-names-guard, guard-self-tests, python-lint, go-lint, shell-lint, frontend-lint, docker-lint, security-audit-python, security-audit-go, security-audit-frontend, security-lint, dependency-review, tests-python, tests-go, tests-migrations, tests-frontend, guide-build, guide-impact, mutation-aid]
+    needs: [detect-changes, secret-scan, lodging-guard, private-names-guard, guard-self-tests, python-lint, go-lint, shell-lint, frontend-lint, docker-lint, security-audit-python, security-audit-go, security-audit-frontend, security-lint, dependency-review, tests-python, tests-go, tests-migrations, tests-frontend, guide-build, mutation-aid]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -2080,7 +2032,6 @@ jobs:
         TESTS_MIGRATIONS: ${{ needs.tests-migrations.result }}
         TESTS_FRONTEND: ${{ needs.tests-frontend.result }}
         GUIDE_BUILD: ${{ needs.guide-build.result }}
-        GUIDE_IMPACT: ${{ needs.guide-impact.result }}
       run: |
         # detect-changes: blocking — if this fails, all conditional jobs are skipped
         # and CI passes with zero validation (the paths-filter incident of March 2026)
@@ -2179,10 +2130,6 @@ jobs:
         # Staff guide: same-repo PRs only, so skipped on a push or a fork PR.
         if [ "$GUIDE_BUILD" != "success" ] && [ "$GUIDE_BUILD" != "skipped" ]; then
           echo "::error::Guide build failed -- a guide page names something this PR changed or removed. Fix it on a guide branch of the same name."
-          exit 1
-        fi
-        if [ "$GUIDE_IMPACT" != "success" ] && [ "$GUIDE_IMPACT" != "skipped" ]; then
-          echo "::error::Docs impact failed -- a staff-visible change needs a guide branch of the same name, or a 'Docs: none — <reason>' line in the PR body. Then re-run the failed jobs."
           exit 1
         fi
         echo "All CI checks passed!"
