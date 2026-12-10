@@ -843,6 +843,24 @@ def _issue(issue: CalcIssue) -> IssueOut:
     return IssueOut(code=issue.code, severity=issue.severity, message=issue.message)
 
 
+def sibling_ask_note(flags: Iterable[Mapping[str, Any]]) -> IssueOut | None:
+    """G0-02 (owner 2026-12-10): merged Family Camp sibling asks keep the larger, and their disagreement reads as a
+    note on the request, never a hold: "Siblings asked $X and $Y; using $Y". Written from intake's `ask_conflict` flag."""
+    for flag in flags:
+        if flag.get("code") != "ask_conflict":
+            continue
+        raw = (flag.get("detail") or {}).get("asks")
+        if not isinstance(raw, list):
+            continue
+        asks = sorted({Decimal(str(a)) for a in raw if isinstance(a, int | float) and a > 0})
+        if len(asks) < 2:
+            continue
+        shown = [dollars(a) for a in asks]
+        message = f"Siblings asked {', '.join(shown[:-1])} and {shown[-1]}; using {shown[-1]}"
+        return IssueOut(code="ask_conflict", severity="warn", message=message)
+    return None
+
+
 def _shares_by_request(shares: Iterable[PayerShareRecord]) -> dict[str, tuple[PayerShareRecord, ...]]:
     grouped: dict[str, list[PayerShareRecord]] = defaultdict(list)
     for share in shares:
@@ -1131,7 +1149,10 @@ def grid_row(
             for code, r in sorted(hold.released.items())
             if priced.live and code in hold.released_codes() and code not in NEVER_A_HOLD
         ],
-        notes=[_issue(i) for i in priced.notes],
+        notes=[
+            *(_issue(i) for i in priced.notes),
+            *([sibling] if (sibling := sibling_ask_note(request.flags)) else []),
+        ],
         confirmation=_confirmation_out(confirmation) if confirmation is not None else None,
         cancellation=_cancellation_out(cancellation) if cancellation is not None else None,
         to_reverse=to_reverse,

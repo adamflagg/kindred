@@ -1,0 +1,76 @@
+"""G0-02 (owner 2026-12-10): merged Family Camp sibling asks keep the larger ask, and their disagreement is a NOTE on
+the request, "Siblings asked $X and $Y; using $Y", never a hold. Fictional only."""
+
+from dataclasses import replace
+
+from api.services.financial_aid_decisions_service import grid_row
+from api.services.financial_aid_household import Flag, build_request_specs
+from api.services.financial_aid_intake_types import RequestRecord
+from bunking.financial_aid.decisions.holds import HoldState
+from bunking.financial_aid.decisions.pricing import price_request
+from tests.unit.api.services.test_financial_aid_household import SESSIONS, YEAR, _attendees, fa_row
+from tests.unit.bunking.financial_aid.fixtures import fictional_rules, req
+from tests.unit.bunking.financial_aid.test_decision_pricing import item
+
+RECORD = RequestRecord(
+    id="req-fc",
+    year=2031,
+    application_id="app-1",
+    household_cm_id=1000001,
+    person_cm_id=0,
+    session_cm_id=1000102,
+    program_key="family_camp",
+    program_option_text="Family Camp 6",
+    program_option_key="family camp 6",
+    session_resolution="matched",
+    ask=1200.0,
+    headcount_non_infant=1,
+    headcount_infant=0,
+    headcount_source="application",
+    status="open",
+    duplicate_of="",
+)
+
+
+def _specs(*asks: float):
+    rows = [fa_row(1000011 + i, fc="Family Camp 6", fc_ask=ask) for i, ask in enumerate(asks)]
+    return build_request_specs(1000001, rows, SESSIONS, _attendees(), year=YEAR)
+
+
+def _row(flags: tuple[dict, ...]):
+    priced = price_request(item(request=req(ask="1200")), fictional_rules())
+    return grid_row(replace(RECORD, flags=flags), priced, {}, {}, {}, {}, HoldState())
+
+
+def _flags_of(*asks: float) -> tuple[dict, ...]:
+    (spec,) = _specs(*asks)
+    return tuple({"code": f.code, "detail": f.detail} for f in spec.flags if isinstance(f, Flag))
+
+
+def test_two_siblings_keep_the_larger_ask_and_one_request() -> None:
+    specs = _specs(900.0, 1200.0)
+    assert [s.ask for s in specs] == [1200.0]
+
+
+def test_the_note_names_both_asks_and_the_one_used() -> None:
+    notes = _row(_flags_of(900.0, 1200.0)).notes
+    assert notes is not None
+    assert [(n.code, n.severity, n.message) for n in notes] == [
+        ("ask_conflict", "warn", "Siblings asked $900 and $1,200; using $1,200")
+    ]
+
+
+def test_three_differing_asks_read_as_a_list_ending_in_the_one_used() -> None:
+    notes = _row(_flags_of(1500.0, 900.0, 1200.0)).notes
+    assert notes is not None
+    assert [n.message for n in notes] == ["Siblings asked $900, $1,200 and $1,500; using $1,500"]
+
+
+def test_equal_asks_write_no_note() -> None:
+    assert _flags_of(900.0, 900.0) == ()
+    assert _row(()).notes == []
+
+
+def test_the_note_is_never_a_hold() -> None:
+    row = _row(_flags_of(900.0, 1200.0))
+    assert row.holds == []
