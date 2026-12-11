@@ -377,6 +377,49 @@ class TestReasoningEffort:
         assert call_kwargs["reasoning"]["effort"] == "medium"
 
 
+class TestReasoningSummaryOnlyOnRequest:
+    """Reasoning summaries cost output tokens, so only debug runs ask for them (owner, 2026-12-10)."""
+
+    @staticmethod
+    async def _parse_kwargs(**provider_kwargs):
+        from bunking.sync.bunk_request_processor.integration.openai_provider import OpenAIProvider
+
+        client = MagicMock()
+        client.responses = MagicMock()
+        mock_text = MagicMock()
+        mock_text.parsed = AIParseResponse(requests=[])
+        mock_message = MagicMock()
+        mock_message.content = [mock_text]
+        response = MagicMock(output=[mock_message], usage=MagicMock(input_tokens=1, output_tokens=1))
+        client.responses.parse = AsyncMock(return_value=response)
+        with patch("openai.AsyncOpenAI", return_value=client):
+            provider = OpenAIProvider(api_key="test-key", model="gpt-6-luna", **provider_kwargs)
+            provider.client = client
+            await provider.parse_request(
+                "bunk with Alice",
+                AIRequestContext(
+                    requester_name="Test User",
+                    requester_cm_id=12345,
+                    session_cm_id=1000002,
+                    year=2026,
+                    additional_context={"parse_only": True, "field_type": "bunk_with"},
+                ),
+            )
+        return client.responses.parse.call_args.kwargs
+
+    @pytest.mark.asyncio
+    async def test_a_normal_run_asks_for_no_summary(self):
+        kwargs = await self._parse_kwargs()
+
+        assert "summary" not in kwargs["reasoning"]
+
+    @pytest.mark.asyncio
+    async def test_a_debug_run_asks_for_a_summary(self):
+        kwargs = await self._parse_kwargs(reasoning_summary=True)
+
+        assert kwargs["reasoning"]["summary"] == "auto"
+
+
 class TestReasoningOutputParsing:
     """Test that responses with reasoning output items are handled correctly.
 

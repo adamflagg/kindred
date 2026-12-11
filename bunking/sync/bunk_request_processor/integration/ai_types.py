@@ -36,6 +36,7 @@ class AIServiceConfig:
     api_key: str | None = None
     base_url: str | None = None  # For custom API endpoints
     debug: bool = False  # Enable verbose AI parse logging
+    reasoning_summary: bool = False  # Ask the model for reasoning summaries (debug runs only; costs tokens)
 
     def __post_init__(self) -> None:
         """Validate configuration"""

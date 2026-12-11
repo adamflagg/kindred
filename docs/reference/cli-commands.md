@@ -310,6 +310,7 @@ Key environment variables used by scripts:
 - `AI_PROVIDER` - AI provider (`openai`; `mock` for tests)
 - `AI_API_KEY` - AI provider API key
 - `AI_MODEL` - Model name (e.g. `gpt-6-luna`; defaults to it when unset). Each processing run checks the model first: one OpenAI has shut down stops the run before any answer is marked processed, and one within 60 days of its shutdown date adds a warning
+- Reasoning summaries (the `ai_reasoning_summary` trace field) are requested only by the debug tools (`/api/debug/run-*` and the Phase 1 debug parse). Scheduled and staff-started processing runs never ask for them, since they cost output tokens. Trace collection does not turn them on, because scheduled runs always collect traces
 
 See [Configuration Reference](./configuration.md) for complete list.
 

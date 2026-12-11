@@ -170,6 +170,7 @@ class ProviderFactory:
                 base_url=config.base_url,
                 timeout=float(config.timeout),
                 debug=config.debug,
+                reasoning_summary=config.reasoning_summary,
             )
 
         # Use mock provider for testing
@@ -178,10 +179,18 @@ class ProviderFactory:
 
         raise ValueError(f"Unsupported provider: {provider_type}. Available: openai, mock")
 
-    def create_from_env(self) -> AIProvider:
-        """Create the provider a processing run would use, from the same AI settings and defaults."""
+    def create_from_env(self, reasoning_summary: bool = False) -> AIProvider:
+        """Create the provider a processing run would use, from the same AI settings and defaults.
+
+        reasoning_summary asks the model for reasoning summaries; only debug tools pass it.
+        """
         ai_config = ConfigLoader.get_instance().get_ai_config()
-        config = AIServiceConfig(provider=ai_config["provider"], model=ai_config["model"], api_key=ai_config["api_key"])
+        config = AIServiceConfig(
+            provider=ai_config["provider"],
+            model=ai_config["model"],
+            api_key=ai_config["api_key"],
+            reasoning_summary=reasoning_summary,
+        )
 
         return self.create(config)
 

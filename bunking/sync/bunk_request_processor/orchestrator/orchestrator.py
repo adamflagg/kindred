@@ -181,6 +181,7 @@ class RequestOrchestrator:
         data_context: DataAccessContext | None = None,
         debug: bool = False,
         trace_collector: TraceCollector | None = None,
+        reasoning_summary: bool = False,
     ):
         """Initialize the request orchestrator.
 
@@ -193,6 +194,7 @@ class RequestOrchestrator:
             debug: Enable verbose AI parse logging
             trace_collector: Pipeline trace collector for debug instrumentation.
                 Defaults to NoOpTraceCollector (zero overhead) when None.
+            reasoning_summary: Ask the model for reasoning summaries. Debug runs only; they cost tokens.
 
         Note:
             Either pb or data_context must be provided. Using pb directly is
@@ -230,6 +232,11 @@ class RequestOrchestrator:
 
         # Debug mode for verbose AI parse logging
         self.debug = debug
+
+        # Reasoning summaries cost output tokens and are read only in the debug tools, so only an
+        # orchestrator built for a debug run asks for them. Trace collection is not the switch:
+        # scheduled runs always collect traces.
+        self.reasoning_summary = reasoning_summary
 
         # Trace collector for pipeline debug instrumentation
         self.trace_collector: TraceCollector = trace_collector if trace_collector is not None else NoOpTraceCollector()
@@ -680,6 +687,7 @@ class RequestOrchestrator:
             model=self.ai_config.get("model") or DEFAULT_AI_MODEL,
             base_url=None,
             debug=self.debug,
+            reasoning_summary=self.reasoning_summary,
         )
         self.ai_provider = provider_factory.create(ai_service_config)
 

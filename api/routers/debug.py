@@ -263,7 +263,7 @@ async def get_phase1_debug_service() -> Phase1DebugService:
     """
     # Create AI provider from environment config
     provider_factory = ProviderFactory()
-    ai_service = provider_factory.create_from_env()
+    ai_service = provider_factory.create_from_env(reasoning_summary=True)
 
     # Create context builder
     context_builder = ContextBuilder()
@@ -1454,6 +1454,7 @@ def _create_phase_runner(
         session_cm_ids=session_cm_ids or [],
         data_context=data_context,
         trace_collector=trace_collector,
+        reasoning_summary=True,
     )
     return PhaseRunner(orchestrator)
 

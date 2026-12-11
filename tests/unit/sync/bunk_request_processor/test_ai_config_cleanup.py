@@ -332,8 +332,37 @@ class TestOrchestratorModelDefault:
             orchestrator = module.RequestOrchestrator()
         orchestrator.ai_config = {"provider": "mock", **ai_config}
         orchestrator.debug = False
+        orchestrator.reasoning_summary = False
 
         with patch.object(module, "ProviderFactory") as factory:
             orchestrator._init_ai_provider()
 
         assert factory.return_value.create.call_args[0][0].model == "gpt-6-luna"
+
+
+class TestOrchestratorReasoningSummary:
+    """Only an orchestrator built for a debug run asks the model for reasoning summaries."""
+
+    def test_the_flag_defaults_off(self) -> None:
+        import inspect
+
+        from bunking.sync.bunk_request_processor.orchestrator.orchestrator import RequestOrchestrator
+
+        assert inspect.signature(RequestOrchestrator.__init__).parameters["reasoning_summary"].default is False
+
+    @pytest.mark.parametrize("requested", [False, True])
+    def test_the_flag_reaches_the_provider_config(self, requested: bool) -> None:
+        from unittest.mock import patch
+
+        from bunking.sync.bunk_request_processor.orchestrator import orchestrator as module
+
+        with patch.object(module.RequestOrchestrator, "__init__", lambda self: None):
+            orchestrator = module.RequestOrchestrator()
+        orchestrator.ai_config = {"provider": "mock", "model": "gpt-6-luna"}
+        orchestrator.debug = False
+        orchestrator.reasoning_summary = requested
+
+        with patch.object(module, "ProviderFactory") as factory:
+            orchestrator._init_ai_provider()
+
+        assert factory.return_value.create.call_args[0][0].reasoning_summary is requested

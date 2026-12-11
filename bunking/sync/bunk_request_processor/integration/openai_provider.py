@@ -81,6 +81,7 @@ class OpenAIProvider(AIProvider):
         base_url: str | None = None,
         timeout: float = 60.0,
         debug: bool = False,
+        reasoning_summary: bool = False,
     ):
         """Initialize the V2 AI provider.
 
@@ -90,11 +91,14 @@ class OpenAIProvider(AIProvider):
             base_url: Optional custom API base URL
             timeout: Request timeout in seconds
             debug: Enable verbose AI parse logging
+            reasoning_summary: Ask the model for reasoning summaries. They cost output tokens and are
+                read only in the debug tools, so only debug runs turn this on.
         """
         self.api_key = api_key
         self.model = model
         self.base_url = base_url
         self.debug = debug
+        self.reasoning_summary = reasoning_summary
 
         # Track token usage
         self._total_prompt_tokens = 0
@@ -271,7 +275,11 @@ class OpenAIProvider(AIProvider):
             input=prompt,
             text_format=response_model,
             instructions="You are an expert at parsing summer camp bunk requests.",
-            reasoning=Reasoning(effort=reasoning_effort),
+            reasoning=(
+                Reasoning(effort=reasoning_effort, summary="auto")
+                if self.reasoning_summary
+                else Reasoning(effort=reasoning_effort)
+            ),
         )
 
         # Update token usage

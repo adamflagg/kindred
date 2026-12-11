@@ -119,6 +119,17 @@ class TestProviderFactory:
         assert isinstance(provider, OpenAIProvider)
         assert provider.model == "gpt-6-luna"
 
+    @pytest.mark.parametrize("requested", [False, True])
+    def test_the_reasoning_summary_flag_reaches_the_provider(self, requested):
+        from bunking.sync.bunk_request_processor.integration.openai_provider import OpenAIProvider
+
+        config = AIServiceConfig(provider="openai", model="gpt-6-luna", api_key="test-key", reasoning_summary=requested)
+        with patch("openai.AsyncOpenAI"):
+            provider = ProviderFactory().create(config)
+
+        assert isinstance(provider, OpenAIProvider)
+        assert provider.reasoning_summary is requested
+
     def test_provider_factory_registry(self):
         """Test provider factory registry"""
         factory = ProviderFactory()
