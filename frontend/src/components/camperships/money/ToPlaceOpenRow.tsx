@@ -16,7 +16,7 @@ import {
   KIT_PANEL_RULE,
   KIT_PHEAD,
   KIT_POPEN_META,
-} from '../../../kit/kitType'
+} from '../../../kit/tokens'
 import { DefRef } from '../../../kit/DefinitionNotes'
 import { formatMoney, toCents } from '../../../kit/money'
 import { PlaceEditor } from './PlaceEditor'

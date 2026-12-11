@@ -12,7 +12,7 @@
 
 import { CalendarDays } from 'lucide-react'
 import { Picker } from '../../kit/Picker'
-import { KIT_PICKER_OPTIONS } from '../../kit/kitType'
+import { KIT_PICKER_OPTIONS } from '../../kit/tokens'
 import type { PickerOption } from '../../kit/pickerWords'
 import { useMetricsSession } from '../../hooks/useMetricsSession'
 import type { MetricsViewMode } from '../../utils/sessionTypePredicates'

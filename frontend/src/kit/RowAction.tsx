@@ -1,5 +1,5 @@
 import type { DataColumn } from './DataTable'
-import { KIT_ROW_ACTION_TAG, KIT_ROW_BTN, KIT_ROW_BTN_MAIN, KIT_ROW_BTN_QUIET } from './kitType'
+import { KIT_ROW_ACTION_TAG, KIT_ROW_BTN, KIT_ROW_BTN_MAIN, KIT_ROW_BTN_QUIET } from './tokens'
 
 /** One row's action: its Title Case words (ending "…" when it opens something), what it does, and its title. */
 export interface RowActionSpec {

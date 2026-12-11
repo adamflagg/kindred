@@ -11,7 +11,7 @@ import {
   KIT_PANEL,
   KIT_PMETA,
   KIT_POPEN_META,
-} from '../../../kit/kitType'
+} from '../../../kit/tokens'
 import { programLabel } from '../requests/programLabel'
 import { formatShortDate } from '../../../kit/dates'
 import { Money } from '../../../kit/MoneyText'

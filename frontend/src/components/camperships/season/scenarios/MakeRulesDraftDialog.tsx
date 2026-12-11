@@ -18,7 +18,7 @@ import {
   KIT_BTN2,
   KIT_LINK,
   KIT_SMALL,
-} from '../../../../kit/kitType'
+} from '../../../../kit/tokens'
 import { PILL } from '../../../../kit/kitStyles'
 import { SECTION_TITLES, changeWords, type RulesVocabulary } from '../rules/rulesModel'
 import { settingWords } from './compareModel'

@@ -1,7 +1,7 @@
 /**
- * The Camperships type scale (spec §1.1; mockups/cs-type.css, measured from slice 1). Each role is named once as
- * CS_<ROLE>. Where slice 1 has the class string, this RE-EXPORTS it, so householdStyles' promise ("imported or left
- * alone, never edited") holds; a new string exists only where slice 1 has none. kitType.test.ts pins each alias to its
+ * The app's type scale (spec §1.1; mockups/cs-type.css, measured from slice 1). Each role is named once as
+ * KIT_<ROLE>. Where slice 1 has the class string, this RE-EXPORTS it, so householdStyles' promise ("imported or left
+ * alone, never edited") holds; a new string exists only where slice 1 has none. tokens.test.ts pins each alias to its
  * source. Season components import roles from here, never a raw `text-*` size.
  */
 import { TAB_NAV, TAB_PILL_ACTIVE, TAB_PILL_IDLE } from './kitStyles'

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import { KIT_AMBER_NOTE, KIT_CARD_HEADING, KIT_SMALL } from '../../../../kit/kitType'
+import { KIT_AMBER_NOTE, KIT_CARD_HEADING, KIT_SMALL } from '../../../../kit/tokens'
 import {
   RG_TABLE_FIT,
   RG_TD_GROUP_NUM,

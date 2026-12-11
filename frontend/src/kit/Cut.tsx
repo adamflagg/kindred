@@ -1,4 +1,4 @@
-import { KIT_CUT } from './kitType'
+import { KIT_CUT } from './tokens'
 
 /**
  * Text its column may cut (design-language §13; kit CF.cut): one line, an ellipsis, and always a

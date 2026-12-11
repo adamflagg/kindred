@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { DataTable, type DataColumn } from './DataTable'
 import { actionColumn, type RowActionSpec } from './RowAction'
-import * as cs from './kitType'
+import * as cs from './tokens'
 
 interface Row {
   id: string

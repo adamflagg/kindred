@@ -1,4 +1,4 @@
-import { KIT_BTN, KIT_BTN2 } from '../../../kit/kitType'
+import { KIT_BTN, KIT_BTN2 } from '../../../kit/tokens'
 import { exactButtonWords } from './bulkPlaceModel'
 
 /**

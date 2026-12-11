@@ -1,4 +1,4 @@
-import { KIT_SEG_BUTTON, KIT_SEG_COUNT, KIT_SEG_OFF, KIT_SEG_ON, KIT_SEG_WELL } from './kitType'
+import { KIT_SEG_BUTTON, KIT_SEG_COUNT, KIT_SEG_OFF, KIT_SEG_ON, KIT_SEG_WELL } from './tokens'
 
 export interface SegmentedOption<V extends string> {
   readonly value: V

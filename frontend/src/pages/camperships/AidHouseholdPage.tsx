@@ -6,7 +6,7 @@ import { QueryGuard } from '../../components/QueryGuard'
 import { AMBER_NOTE } from '../../components/admin/lodging/lodgingStyles'
 import { type AidAsOf, type AidView } from '../../components/camperships/common/asOf'
 import { formatLongDate } from '../../kit/dates'
-import { KIT_EMPTY } from '../../kit/kitType'
+import { KIT_EMPTY } from '../../kit/tokens'
 import {
   HouseholdAddCommitment,
   HouseholdPlaceOnCamper,

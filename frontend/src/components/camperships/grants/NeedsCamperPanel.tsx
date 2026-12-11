@@ -13,7 +13,7 @@ import {
   KIT_PANEL_HEAD,
   KIT_PANEL_RULE,
   KIT_PMETA,
-} from '../../../kit/kitType'
+} from '../../../kit/tokens'
 import { formatShortDate } from '../../../kit/dates'
 import { formatMoney } from '../../../kit/money'
 import { refusalWords } from '../money/refusal'

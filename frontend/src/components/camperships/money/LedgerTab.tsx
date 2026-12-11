@@ -10,7 +10,7 @@ import { QueryGuard } from '../../QueryGuard'
 import { aidHref, type AidView } from '../common/asOf'
 import { DataTable, type DataColumn } from '../../../kit/DataTable'
 import { Toolbar } from '../../../kit/Toolbar'
-import { KIT_BAND_WARN, KIT_LABEL, KIT_OK_BG, KIT_OK_INK, KIT_PMETA } from '../../../kit/kitType'
+import { KIT_BAND_WARN, KIT_LABEL, KIT_OK_BG, KIT_OK_INK, KIT_PMETA } from '../../../kit/tokens'
 import { DefRef } from '../../../kit/DefinitionNotes'
 import { formatLongDate } from '../../../kit/dates'
 import { moneyCsv } from '../../../kit/money'
@@ -236,7 +236,7 @@ export function LedgerTab({ view }: { view: AidView }) {
   // the same row (the table's own toolbar, once the table is drawn).
   const heading = (
     <>
-      {/* A button, not an h3: bare headings are styled outside the cascade layers (kitType.ts). */}
+      {/* A button, not an h3: bare headings are styled outside the cascade layers (tokens.ts). */}
       <button
         type="button"
         className={`${KIT_LABEL} hover:underline`}

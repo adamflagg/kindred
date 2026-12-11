@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { aidOptions, aidPicked, aidPicker, chooseAid } from '../../../test/aidPicker'
-import { KIT_EDITOR } from '../../../kit/kitType'
+import { KIT_EDITOR } from '../../../kit/tokens'
 import { gridRow, ROW_EMMA } from '../requests/gridFixtures'
 import {
   DuplicateForm,

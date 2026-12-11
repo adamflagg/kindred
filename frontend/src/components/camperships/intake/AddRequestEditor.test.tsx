@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 
 import { AddRequestEditor } from './AddRequestEditor'
 import { EMMA, FC2, OKAFOR_HH, RILEY, SESSIONS, S3, TWR, WFC } from './intakeFixtures'
-import { KIT_EDITOR, KIT_EDITOR_ON_WHITE } from '../../../kit/kitType'
+import { KIT_EDITOR, KIT_EDITOR_ON_WHITE } from '../../../kit/tokens'
 import { sessionIndex, targetFromRow } from './intakeModel'
 
 vi.mock('../../../lib/pocketbase', () => ({

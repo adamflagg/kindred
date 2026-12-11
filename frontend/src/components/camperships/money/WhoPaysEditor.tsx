@@ -11,7 +11,7 @@ import {
   KIT_FGRID_LABEL,
   KIT_FIELD,
   KIT_POPEN_TEXT,
-} from '../../../kit/kitType'
+} from '../../../kit/tokens'
 import { EditorActions, EditorForm } from '../../../kit/EditorLayout'
 import {
   consequenceSegments,

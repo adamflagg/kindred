@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
 import { AMBER_NOTE, FIELD, FIELD_INLINE } from '../../admin/lodging/lodgingStyles'
-import { KIT_BTN, KIT_BTN2 } from '../../../kit/kitType'
+import { KIT_BTN, KIT_BTN2 } from '../../../kit/tokens'
 import { EditorField } from '../../../kit/EditorLayout'
 import { STATUS_TONE } from './kitStyles'
 import { initialReason, parseMoneyInput, reasonMissing, type TextReasonPolicy } from './editor'

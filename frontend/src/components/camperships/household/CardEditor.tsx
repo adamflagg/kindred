@@ -17,7 +17,7 @@ import {
 import type { CardEditKind } from './cardEdits'
 import { openingAmount } from './cardPreviews'
 import { householdChip, householdChipName, householdName } from './householdModel'
-import { KIT_FIELD } from '../../../kit/kitType'
+import { KIT_FIELD } from '../../../kit/tokens'
 import { EditorGrid } from '../../../kit/EditorLayout'
 import { HH_EDITOR_SIDE_LEAD, HH_EDITOR_SIDE_NOTE } from './householdStyles'
 import { HH_NOTE } from '../../../kit/kitStyles'

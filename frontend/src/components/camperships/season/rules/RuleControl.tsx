@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 import { Picker } from '../../../../kit/Picker'
-import { KIT_AMBER_NOTE, KIT_DATE_FIELD, KIT_FIELD, KIT_PILL } from '../../../../kit/kitType'
+import { KIT_AMBER_NOTE, KIT_DATE_FIELD, KIT_FIELD, KIT_PILL } from '../../../../kit/tokens'
 import { CHOICE_WORDS } from './rulesCards'
 import { fieldName, type FieldSpec } from './sectionEdit'
 

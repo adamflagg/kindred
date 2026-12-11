@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 
-import { KIT_CUT, KIT_LINK_CELL } from '../../../kit/kitType'
+import { KIT_CUT, KIT_LINK_CELL } from '../../../kit/tokens'
 import { StatusPill } from '../../../kit/Pills'
 import type { FunderFacts } from './developmentModel'
 

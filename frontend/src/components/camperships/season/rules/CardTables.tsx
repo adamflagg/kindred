@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 
 import type { ApiAidGroup, ApiAidRulesSection } from '../../../../types/api-types'
 import { DefRef } from '../../../../kit/DefinitionNotes'
-import { KIT_LINK_SM, KIT_PANEL_HEAD, KIT_PILL, KIT_SMALL } from '../../../../kit/kitType'
+import { KIT_LINK_SM, KIT_PANEL_HEAD, KIT_PILL, KIT_SMALL } from '../../../../kit/tokens'
 import {
   RG_TABLE,
   RG_TABLE_FIT,

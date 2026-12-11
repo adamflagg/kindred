@@ -1,8 +1,8 @@
 /**
  * The fields inside an EditorGrid (conformance #g6; .cf-field). Kept apart from householdStyles on
- * purpose: the kit's kitType aliases householdStyles, so householdStyles cannot import the kit.
+ * purpose: the kit's tokens.ts aliases householdStyles, so householdStyles cannot import the kit.
  */
-import { KIT_FIELD } from '../../../kit/kitType'
+import { KIT_FIELD } from '../../../kit/tokens'
 
 /** The kit grid's fields (conformance #g6; .cf-field): a typed reason or note fills its cell. */
 export const HH_GRID_TEXT = `${KIT_FIELD} w-full`

@@ -8,7 +8,7 @@ import type {
   ApiAidValidationIssue,
 } from '../../../../types/api-types'
 import { DefRef } from '../../../../kit/DefinitionNotes'
-import { KIT_CARD, KIT_SMALL } from '../../../../kit/kitType'
+import { KIT_CARD, KIT_SMALL } from '../../../../kit/tokens'
 import {
   RG_TABLE,
   RG_TD,

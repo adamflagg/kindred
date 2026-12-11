@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import type { AidRequestSet } from '../../../services/camperships/aidApi'
 import type { ApiAidRequestSetNote } from '../../../types/api-types'
-import { KIT_DATE, KIT_PICKER } from '../../../kit/kitType'
+import { KIT_DATE, KIT_PICKER } from '../../../kit/tokens'
 import { formatShortDate } from '../../../kit/dates'
 
 const POPOVER =

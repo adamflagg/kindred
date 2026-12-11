@@ -14,7 +14,7 @@
 import { Link, useLocation } from 'react-router'
 import { DefRef } from '../../../kit/DefinitionNotes'
 import { niceTop } from '../../../kit/BurnUp'
-import { KIT_CARD_HEADING, KIT_EMPTY, KIT_LINK_SM, KIT_SMALL } from '../../../kit/kitType'
+import { KIT_CARD_HEADING, KIT_EMPTY, KIT_LINK_SM, KIT_SMALL } from '../../../kit/tokens'
 import { formatCount } from '../../../utils/numberFormat'
 import type { VelocityResponse } from '../../../types/velocity'
 import { LiveDots, LiveLabelText } from '../../../components/velocity/LiveMark'

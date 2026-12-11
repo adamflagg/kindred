@@ -15,7 +15,7 @@ import {
   KIT_LINK_SM,
   KIT_PILL,
   KIT_SMALL,
-} from '../../../../kit/kitType'
+} from '../../../../kit/tokens'
 import { CARD_SPECS, type CardRow } from './rulesCards'
 import { ChangedSince } from './ChangedSince'
 import { CardRows, ReadOnlyStrip } from './CardRows'

@@ -16,7 +16,7 @@ import { campToday } from '../../../kit/dates'
 import { headingLines } from '../common/report'
 import { CsvButton } from '../../../kit/CsvButton'
 import { FigureCards } from '../../../kit/Cards'
-import { KIT_LINK, KIT_PANEL } from '../../../kit/kitType'
+import { KIT_LINK, KIT_PANEL } from '../../../kit/tokens'
 import { AidDefinitionNotes } from '../shell/AidDefinitionNotes'
 import {
   budgetCsvName,

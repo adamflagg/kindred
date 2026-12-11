@@ -4,7 +4,7 @@
 
 The rules favour density, one-row toolbars, and grids that read like a sheet. Rules or rows marked *(Camperships)* use aid-only pieces from `components/camperships/common/` and apply to Camperships only. Each rule below names the **kit export that implements it**. Use the export. Do not restate its classes by hand.
 
-Paths starting `kit/` are in `frontend/src/kit/`; `common/`, `shell/` and other paths are relative to `frontend/src/components/camperships/` unless they say otherwise. The tokens live in `kit/kitType.ts`, which re-exports the grid colours from `kit/kitStyles.ts`. The tests next to each primitive pin the numbers quoted here.
+Paths starting `kit/` are in `frontend/src/kit/`; `common/`, `shell/` and other paths are relative to `frontend/src/components/camperships/` unless they say otherwise. The tokens live in `kit/tokens.ts`, which re-exports the grid colours from `kit/kitStyles.ts`. The tests next to each primitive pin the numbers quoted here.
 
 **Kit comments cite "design-language §N".** That numbering comes from the original 24-rule working set. This document regroups those rules, as follows:
 
@@ -61,13 +61,13 @@ Where Camperships deliberately differs from summer, the reason is stated at that
 | 12 | A single-choice view filter is the segmented well. Only the Requests pipeline uses the stage strip | `Segmented`; `STRIP` (Camperships-only, in `components/camperships/common/kitStyles.ts`) |
 | 13 | A scroll box is a bounded card in the page flow, never sticky to the window | `bounded`, `scrollBox`, `KIT_BOUNDED`, `useFitToViewport` |
 | 14 | Editors are wide and short. Dependent choices are shown switched off, never hidden. The card is white on a surface that is not white, and band-tinted on a white one. A checkbox is a field too: one 30px row | `EditorForm` (`onWhite`), `EditorGrid`, `EditorField`, `EditorCheck`, `EditorActions` |
-| 15 | Page chrome: the band is 80px, 4px to the tabs, 10px to the toolbar | `PageHead`, `AidPageBand`, `AidTabNav` |
-| 16 | Figures sit in figure cards | `FoldCard`, `FigureCards`, `AidMeter` |
+| 15 | Page chrome: the band is 80px, 4px to the tabs, 10px to the toolbar | `PageHead`; *(Camperships)* `AidPageBand`, `AidTabNav` (`shell/`) |
+| 16 | Figures sit in figure cards | `FoldCard`, `FigureCards`; *(Camperships)* `AidMeter` (`common/Cards.tsx`) |
 | 17 | *(Camperships)* Session names use the ruled tiny, short and full forms | `aidSessionName`, `aidTinyName`, `aidCellShortName` |
 | 18 | Staff words: "the dashboard", Title Case actions, sentence-case pills, no internal ids | `Does`, `Effects`, `sentenceCase` |
 | 19 | Today's one bold element is the hero bar: a 34px segmented bar with its key row, a 16px title and a 24px figure. Only Today uses it | `HeroCard`, `HeroBar`, `HeroKeys`, `KIT_HERO_TITLE`, `KIT_HERO_FIG` |
 | 20 | A row's own action is the 20px row button, so the row stays the grid's 30px | `KIT_ROW_BTN`, `RowAction`, `actionColumn` |
-| 21 | *(Camperships)* A camper's household in a grid cell is ONE chip that never drops, beside a name that cuts. The chip takes at most 45% of the cell: its label cuts, with the full label in its title. No household is a dashed chip that is not a link | `AidHouseholdChip`, `NameWithChip` |
+| 21 | *(Camperships)* A camper's household in a grid cell is ONE chip that never drops, beside a name that cuts. The chip takes at most 45% of the cell: its label cuts, with the full label in its title. No household is a dashed chip that is not a link | `AidHouseholdChip` (`common/NameChips.tsx`), `NameWithChip` (`kit/NameChips.tsx`) |
 | 22 | A row an action moved out of the filter stays where it was, opened, until the filter changes. It is never counted | `useKeptRows`, `keepInView`, `DataTable keptKeys` |
 | 23 | A fold line opens in place onto a kit table whose rows carry their own actions. Never a modal | `FoldToggle`, `FoldPanel`, `KIT_FOLD_PANEL` |
 | 24 | A gender identity split takes its order, groups, names and colours from the kit's tokens, never its own | `GENDER_IDENTITY_ORDER`, `GENDER_IDENTITY_GROUPS`, `genderIdentityColor`, `genderDisplayName` |
@@ -84,7 +84,7 @@ Where Camperships deliberately differs from summer, the reason is stated at that
 
 - **Text keeps the app's scale.** Cells are 14/20 (`TABLE` `text-sm`) and card tables 13/19.5 (`KIT_TABLE_CARD`, `KIT_TD_CARD`). Headers are 12px/600 (`KIT_TH`). Card body and section titles are 13.5 (`KIT_BODY`, `KIT_CARD_HEADING`). Meta text is 12/16 (`KIT_SMALL`, `KIT_PMETA`).
 - **Only three roles are smaller:** toolbar controls and their labels are 12.5/18 (`KIT_FLABEL`, `ToolbarLabel`), chips 11.5/16 600, and notes 11.5/16.
-- **Import a role from `kit/kitType.ts`, never a raw `text-*` size.** Every link carries a size: `KIT_LINK` (13.5), `KIT_LINK_SM` (12) or `KIT_LINK_CELL` (14). An unsized link inherits 16px and wraps its row.
+- **Import a role from `kit/tokens.ts`, never a raw `text-*` size.** Every link carries a size: `KIT_LINK` (13.5), `KIT_LINK_SM` (12) or `KIT_LINK_CELL` (14). An unsized link inherits 16px and wraps its row.
 - **One control height.** Every toolbar control is 26px with `box-sizing: border-box` (`KIT_CTL_H`): picker, search, buttons, CSV, the segmented well and date fields. Filter chips are 22px (`KIT_FCHIP`).
 - **Editors** use 30px fields at 13.5px: `KIT_FIELD`, `KIT_PICKER_FIELD` and `KIT_DATE_FIELD`.
 - **One cell padding**, 5px 8px, for both table kits (`TD`, `TH` in `kitStyles.ts`; the `TD_*` / `TH_*` report cells in `reportStyles.ts`).
@@ -102,7 +102,7 @@ Where Camperships deliberately differs from summer, the reason is stated at that
 6. **Action buttons**, in Title Case, ending "…" when they open something.
 7. **Download CSV, last.**
 
-- **On an `DataTable`, use its slots rather than a sibling `<div>` above the table:** `toolbarLead`, `toolbarAfterGrouping`, `toolbarBeforeSearch`, `toolbarStatus`, `toolbarActions` and `csvMenu`. `toolbarEnd` is the one control allowed after Download CSV (the Ledger lines card's Close).
+- **On a `DataTable`, use its slots rather than a sibling `<div>` above the table:** `toolbarLead`, `toolbarAfterGrouping`, `toolbarBeforeSearch`, `toolbarStatus`, `toolbarActions` and `csvMenu`. `toolbarEnd` is the one control allowed after Download CSV (the Ledger lines card's Close).
 - **A `ReportTable` heading row** follows the same order: title and a one-line description on the left, and Find · Copy · Download CSV on the right.
 - **Page-level actions with no table** go in the tab row's right slot (`AidTabNav right`).
 - **If the row would wrap, shorten the words.** Use shorter chip labels, shorter picker labels, or a narrower search (`searchWidth`). Never add a second line.
@@ -151,7 +151,7 @@ A line that **replaces** the table (loading, failed, empty) is allowed. So is a 
 - **The opened row stays amber** (`ROW_HIGHLIGHT`, `HIGHLIGHT_EDGE`), and the header fill stays `bg-muted`.
 - **An opened row's line and editor sit on their own layer** (`OPENED_ROW_LAYER`, in `DETAIL_LINE` and the editor row's wrapper). Both are sticky, so each is its own stacking context and a picker opened inside can rise no higher than it. The layer is above the pinned body cells of the rows below and under the held header, so a picker's list never drops behind the next group band. Don't put a sticky wrapper inside an opened row without it.
 - **A row an action changed stays in view (rule 22).** After Add a Request… a Needs a look row no longer needs a look. It does not vanish under staff's hand: it stays where it was, opened, so they see what the action did. The page records it with `useKeptRows(scope)`'s `keep(key)` once the save succeeds, draws `keepInView(rows, filter, kept, rowKey)`, and passes the same set to `DataTable keptKeys`. A kept row is display only, as the search's kept row is: the totals, the footer label, a group's count, the checks and the CSV are of the rows that match, so the segment's count and the footer agree. The search still applies to it, except while it is the opened row. It leaves when the scope changes (another segment, view or season) or the page reloads.
-- **A fold line opens in place (rule 23).** A line in a ruled table that counts several families (Season › Shown, not counted's "CampMinder aid on no request") opens under itself, as the budget table's pool rows open into their rounds: `FoldToggle` in the line's first cell (the muted caret and the bold label), then, while open, `FoldPanel` as the next row, one cell across the table in the opened row's cream (`KIT_FOLD_PANEL`), holding an `DataTable` with `hideToolbar` whose rows carry their own actions (`actionColumn`). The section's head row keeps Download CSV. Camperships has no drill-down modal.
+- **A fold line opens in place (rule 23).** A line in a ruled table that counts several families (Season › Shown, not counted's "CampMinder aid on no request") opens under itself, as the budget table's pool rows open into their rounds: `FoldToggle` in the line's first cell (the muted caret and the bold label), then, while open, `FoldPanel` as the next row, one cell across the table in the opened row's cream (`KIT_FOLD_PANEL`), holding a `DataTable` with `hideToolbar` whose rows carry their own actions (`actionColumn`). The section's head row keeps Download CSV. Camperships has no drill-down modal.
 
 ## 6. Chips and marks
 
@@ -160,7 +160,7 @@ A line that **replaces** the table (loading, failed, empty) is allowed. So is a 
 - **Words are short and in sentence case.** In chips, "CM" stands for CampMinder: `Committed · not in CM`, `✓ in CM · Apr 3`, `split · 2`. Sentences say CampMinder in full.
 - **A mark that must never be cut sits before text that may be cut.** For example, a cancellation is `CancelMark` (a muted ⊘ before the name), never a chip at the end of the row.
 - **Next-up names are `NameChips`, and they never truncate. They drop.** A name that would be cut is hidden, and a muted "+N" counts everyone not shown (`fitChips`). That is the opposite of a status chip, which truncates with a title. A list of names reads wrong when one is half shown.
-- **One household chip in a grid cell never drops (rule 21).** Where a row names a camper and the household it belongs to (Form intake's Camper cell), the household is ONE `AidHouseholdChip` (`kit/NameChips.tsx`): the name-chip dress, ⌂ and the household's label (§6's adults' names), linking to the household. `NameWithChip` lays it out: the name cuts with an ellipsis and keeps whatever the chip leaves, and the cell's title carries both. The chip keeps its own width up to 45% of the cell; past that its label cuts with an ellipsis (the ⌂ stays), and the chip's native title holds the full label, so a long household label never squeezes the camper's name to nothing. A camper CampMinder links to no household gets the dashed, muted "no household" chip, which is not a link and says why in its title.
+- **One household chip in a grid cell never drops (rule 21).** Where a row names a camper and the household it belongs to (Form intake's Camper cell), the household is ONE `AidHouseholdChip` (`common/NameChips.tsx`): the name-chip dress, ⌂ and the household's label (§6's adults' names), linking to the household. `NameWithChip` lays it out: the name cuts with an ellipsis and keeps whatever the chip leaves, and the cell's title carries both. The chip keeps its own width up to 45% of the cell; past that its label cuts with an ellipsis (the ⌂ stays), and the chip's native title holds the full label, so a long household label never squeezes the camper's name to nothing. A camper CampMinder links to no household gets the dashed, muted "no household" chip, which is not a link and says why in its title.
 - **A form's source is `FormSourceMark`** (`kit/Pills.tsx`, words in `FORM_SOURCE_WORDS`, `kit/words.ts`): one outlined `line` chip, "adult aid form" for the Google form adults fill in for Family Camp and Adult Weekends, "CM form" for CampMinder's. Form intake's Form asked marks only the adult aid form (CampMinder rows have always been unmarked), before the words, and an adult-form row then drops the program prefix ("Family Camp 4 · $700"; the title keeps it). The household page's answer sets name both, so a form is named the same way on both pages.
 - **A request's origin is `OriginMark`** (`kit/Pills.tsx`, words in `ORIGIN_WORDS`, `kit/words.ts`). "added" (staff made it with Add a Request…) and "from registration" (the dashboard made it from the amount entered at registration; OD-19 ruling 4) are outlined, `line`. "from registration · review" (made from one, and no one has reviewed it) is amber. Requests and the household card draw this one mark, and its title says who, when and why. Form intake's Sessions draws no origin mark (B3, owner 2026-12-08): a request made from the registration amount shows that amount after "request", and the line's title says who added a request.
 - **A household-level request** shows ⌂ and the household label (`HouseholdLabelText`, `household/HouseholdLabel.tsx`), never "Household request".
@@ -221,7 +221,7 @@ A line that **replaces** the table (loading, failed, empty) is allowed. So is a 
 
 ## 12. Page chrome
 
-- **The head is `PageHead`** (`kit/PageHead.tsx`). It holds the band (`AidPageBand`), then 4px, then the tab row (`AidTabNav`). The page root spaces what follows at 10px (`space-y-2.5`). Requests has no tab row: its stage strip sits 12px under the band.
+- **The head is `PageHead`** (`kit/PageHead.tsx`). It holds the band, then 4px, then the tab row. On /aid those are `AidPageBand` and `AidTabNav` (`shell/`). The page root spaces what follows at 10px (`space-y-2.5`). Requests has no tab row: its stage strip sits 12px under the band.
 - **The band is 80px tall:** a forest-700 → 800 gradient, padding 16px 24px, a 38px icon tile, and a Fraunces 20/28 title with a 14/20 subtitle ending "as of {date} (live)". A past date shows the amber as-of pill, whose title says what the date means. A closed season (older than the prior season, the read's `season_done`) ends it "closed, shown as history" instead (`AidPageBand closed`, rule 25).
 
 ### Closed seasons (rule 25)
@@ -241,8 +241,8 @@ A season older than the prior season N−1 of the configured season N is closed 
 
 - `FoldCard` has ONE header row: a caret and a 13.5/700 title that folds the card, a muted one-line meta, pills, and the figures on the right (a muted label with its footnote mark, then a tabular value). Opened, it shows a kit table flush under a rule. A card that opens nothing has no caret.
 - `shape`: the default (full width), `compact` (figures stacked label over value; lay several across with `FigureCards`), and `row` (one line, figures in fixed columns). `band` puts a total card in the green band.
-- `AidMeter` (committed against allocated, amber stripes past 100%), `AidShareBar`, `SwatchLegend` and Today's `HeroBar` are the only bars. `HeroBar` is Today's alone: one per page, with segments that are links into the slice they count, an optional dashed budget marker, and a one-time reveal that `prefers-reduced-motion` turns off. Its `compact` form (10px, no labels) draws the pool rows under it.
-- `AidBurnUp` is the one chart (Today's Committed by week); `AidWeekCard` is Today's movement column.
+- `AidMeter` (committed against allocated, amber stripes past 100%) and `AidShareBar` *(Camperships, `common/Cards.tsx`)*, `SwatchLegend` and Today's `HeroBar` are the only bars. `HeroBar` is Today's alone: one per page, with segments that are links into the slice they count, an optional dashed budget marker, and a one-time reveal that `prefers-reduced-motion` turns off. Its `compact` form (10px, no labels) draws the pool rows under it.
+- *(Camperships)* `AidBurnUp` (`common/BurnUp.tsx`) is the one chart (Today's Committed by week); `AidWeekCard` (`common/WeekCard.tsx`) is Today's movement column.
 - The registrar hero's bar is five stages, each live request once by its Stage: Needs an offer, Pending approval, Waiting on the family, On hold and Accepted. The strip's four flags (Not reconciled, Duplicates, Session unclear, To reverse) can sit on top of any stage, so they are amber `StatusPill` chips under the keys, each with the strip's own count and opening its list. A flag is never a bar segment, and On hold is never a chip. A segment matches its strip list for requests moving through the normal stages; On hold opens Holds, which can list more.
 - Compact money ("$116k") is `formatMoneyCompact` (`kit/money.ts`): the hero's labels and keys, the pool chips and the chart's point labels. Thousands round toward zero, so a figure never shows more than there is, and no surface writes its own k-formatter. Two kit helpers build on it: `formatMoneyFigure` for the week card's figures and changes (exact whole dollars under $10,000, "$2,080", "▲ $60"; compact from there), and `formatMoneyScale` for `AidBurnUp`'s budget label and axis ticks (millions from $1,000,000, two places toward zero, "$1.11M"). `formatMoneyCompact` itself stays as it is: Rounds & budget's Remaining line relies on it.
 
@@ -274,7 +274,7 @@ A season older than the prior season N−1 of the configured season N is closed 
 - **Explanations** use `Does` (a callout on its own line: a bold lead, → and the result) and `Effects` (one effect per line). Both live in `kit/Effects.tsx`.
   - Use the symbols ✓ done, ○ left for staff to check by hand, ⚠ needs a look, and → what to do next. Use · as the separator in labels.
   - Never chain clauses with colons.
-- **Money** renders through `Money`, `MoneyCompact` and `ReversedAmount` (`kit/MoneyText.tsx`). Never format a figure by hand.
+- **Money** renders through `Money` and `MoneyCompact` (`kit/MoneyText.tsx`), and *(Camperships)* `ReversedAmount` (`common/MoneyText.tsx`). Never format a figure by hand.
 - **Accessibility is opt-out here.** Follow `frontend/CLAUDE.md` § "Accessibility — deliberately minimal": add `aria-label` / `role` only as a test query handle, and add no `sr-only`, `aria-live` or extra keyboard handlers. Native `title` tooltips are the one affordance this guide requires everywhere (§8).
 
 
@@ -295,7 +295,7 @@ A season older than the prior season N−1 of the configured season N is closed 
 ## Adding to the kit
 
 1. **A pattern the kit lacks goes into `kit/` first, with its tests.** Then it gets a rule here naming the export. A page never grows a private near-copy of a picker, toolbar, table, CSV button or chip.
-2. **Tokens live in `kit/kitType.ts`**, except the gender identity colours, which live with their order and groups in `kit/genderIdentity.ts` (section 16). Exports marked `@deprecated` (`KIT_BTN_TOOL`, `PILL.emerald`) exist only so older call sites keep rendering correctly. New code never uses them.
+2. **Tokens live in `kit/tokens.ts`**, except the gender identity colours, which live with their order and groups in `kit/genderIdentity.ts` (section 16). Exports marked `@deprecated` (`KIT_BTN_TOOL`, `PILL.emerald`) exist only so older call sites keep rendering correctly. New code never uses them.
 3. **Visual changes hold for the owner.** Every Camperships screen has an approved mock. A change matches that mock and this guide before it is called merge-ready, and anything with visual impact waits for the owner's eyes before merge.
 4. **Change a rule here, not in one place.** If a rule turns out wrong, change it in this document and the kit together. Never work around it on a single page.
 
@@ -307,7 +307,7 @@ Owner rulings, 2026-12-10 (they replace the earlier "three futures" for other mo
 - **A module that needs something different gets a named variant in the kit, never a module kit.** Add a prop when the difference is mostly look or options (a heading kind on a report table); add a sibling component when it behaves differently (a heatmap table beside `DataTable`). The variant lives in `src/kit/` with its tests, so every divergence is visible in one place.
 - **A module is compliant when every part of it has been decided and uses the kit.** Each UI pattern on its screens has a recorded decision naming the kit export it uses, and nothing raw stands in for one. The more that is app-wide, the better.
 - **Aid-only screen pieces are ordinary Camperships code**, built from kit parts: `components/camperships/common/` (report table, receipts, request editor, household and origin chips) and `shell/` (the aid band, tabs and notes).
-- **The kit depends on no module.** `kit/kitBoundary.guard.test.ts` fails on a kit file that imports from `components/`, `pages/`, `layouts/` or `config/`.
+- **The kit depends on no module.** `kit/kitBoundary.guard.test.ts` fails on a kit file that imports from a module folder (`components/`, `pages/`, `layouts/`, `config/`, `hooks/`, `contexts/`, `services/`, `providers/`, `tours/` or `help/`), a dynamic `import()` included.
 
 **The ratchet.** `kit/kitRatchet.guard.test.ts` holds every file outside the kit to its count of raw parts in `kit/kit-ratchet-baseline.json`. CI (`scripts/ci/check_kit_ratchet_baseline.py`) keeps each measure's total from rising against main. A cleanup lowers the count in the same PR (`KIT_RATCHET_WRITE=1 npx vitest run src/kit/kitRatchet.guard.test.ts` rewrites it). Camperships stays at zero native selects and Listboxes. A raw part is counted only once the kit offers its replacement:
 

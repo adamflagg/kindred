@@ -1,5 +1,5 @@
 import type { ApiAidWeekPoint } from '../../../types/api-types'
-import { KIT_EMPTY } from '../../../kit/kitType'
+import { KIT_EMPTY } from '../../../kit/tokens'
 import { campToday } from '../../../kit/dates'
 import { formatMoneyCompact, formatMoneyScale } from '../../../kit/money'
 import {

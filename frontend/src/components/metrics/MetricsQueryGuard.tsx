@@ -13,7 +13,7 @@
 
 import type { ReactNode } from 'react'
 import { Loader2, AlertCircle } from 'lucide-react'
-import { KIT_BTN } from '../../kit/kitType'
+import { KIT_BTN } from '../../kit/tokens'
 
 /** The red error line, with "Try again" when the page can refetch. */
 export function MetricsLoadError({

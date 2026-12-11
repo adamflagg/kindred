@@ -1,9 +1,9 @@
-import { KIT_BAND_WARN, KIT_OK_BG, KIT_OK_INK } from '../../../../kit/kitType'
+import { KIT_BAND_WARN, KIT_OK_BG, KIT_OK_INK } from '../../../../kit/tokens'
 import { RG_TH_GROUP_MID } from '../rules/gridStyles'
 
 /**
  * Season › Scenarios' own marks (scenarios-v4.html). Same rules as kitStyles.ts: every raw amber or forest colour has
- * its `dark:` partner in the same string (scenarioStyles.test.ts); the type roles come from kit/kitType.ts.
+ * its `dark:` partner in the same string (scenarioStyles.test.ts); the type roles come from kit/tokens.ts.
  */
 
 /** A money change that leaves more money (footnote 11, N9): green. The underline is an inset shadow, as the mock's

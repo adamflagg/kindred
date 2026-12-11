@@ -8,7 +8,7 @@ import {
   KIT_DATE,
   KIT_SMALL,
   KIT_TOOLBAR_LEAD,
-} from '../../../../kit/kitType'
+} from '../../../../kit/tokens'
 import type { LoadFrom } from '../../../../hooks/camperships/useAidScenarioDraft'
 import { Picker } from '../../../../kit/Picker'
 import { campToday } from '../../../../kit/dates'

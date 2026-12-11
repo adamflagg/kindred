@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 
 import type { ApiAidGrants } from '../../../types/api-types'
 import { GARCIA_HOUSEHOLD, GRANTS, grantRow } from '../grants/grantsFixtures'
-import { KIT_BTN2 } from '../../../kit/kitType'
+import { KIT_BTN2 } from '../../../kit/tokens'
 import { GrantLinesGroup } from './GrantLinesGroup'
 
 vi.mock('../../../lib/pocketbase', () => ({

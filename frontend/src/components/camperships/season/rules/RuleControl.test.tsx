@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
-import { KIT_DATE_FIELD } from '../../../../kit/kitType'
+import { KIT_DATE_FIELD } from '../../../../kit/tokens'
 import { RuleControl } from './RuleControl'
 import type { EditContext } from './sectionEdit'
 

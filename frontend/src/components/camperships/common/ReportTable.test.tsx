@@ -16,7 +16,7 @@ import {
   type ReportColumn,
   type ReportRow,
 } from '../../../kit/report'
-import { KIT_BAND, KIT_CARD_HEADING } from '../../../kit/kitType'
+import { KIT_BAND, KIT_CARD_HEADING } from '../../../kit/tokens'
 import { KIT_RULE_GROUP } from '../../../kit/kitStyles'
 import { ReportTable } from './ReportTable'
 import { useReportExport } from './useReportExport'

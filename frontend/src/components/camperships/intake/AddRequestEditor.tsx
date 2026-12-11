@@ -4,7 +4,7 @@ import { useAidAddRequest } from '../../../hooks/camperships/useAidIntakeWrites'
 import { useAidProgramPool } from '../../../hooks/camperships/useAidProgramNames'
 import { useYear } from '../../../hooks/useCurrentYear'
 import { Picker } from '../../../kit/Picker'
-import { KIT_AMBER_NOTE, KIT_BTN, KIT_BTN2, KIT_FIELD, KIT_POPEN_META } from '../../../kit/kitType'
+import { KIT_AMBER_NOTE, KIT_BTN, KIT_BTN2, KIT_FIELD, KIT_POPEN_META } from '../../../kit/tokens'
 import { formatShortDate } from '../../../kit/dates'
 import {
   EditorActions,

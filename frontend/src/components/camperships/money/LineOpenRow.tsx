@@ -9,7 +9,7 @@ import {
   KIT_PANEL_RULE,
   KIT_PHEAD,
   KIT_POPEN_META,
-} from '../../../kit/kitType'
+} from '../../../kit/tokens'
 import { formatMoney } from '../../../kit/money'
 import { canChangeWhoPays } from './fundersModel'
 import { lastChangeWords } from './sourcesModel'

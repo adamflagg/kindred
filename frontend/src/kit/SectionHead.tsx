@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import { KIT_CARD_HEADING } from './kitType'
+import { KIT_CARD_HEADING } from './tokens'
 
 /**
  * A section's heading row (design-language §19; mock `CF.thead`): a bold (700) title, its footnote mark, then the muted

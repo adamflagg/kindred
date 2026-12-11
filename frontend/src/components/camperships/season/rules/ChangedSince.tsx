@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 
-import { KIT_AMBER_NOTE, KIT_LINK_SM } from '../../../../kit/kitType'
+import { KIT_AMBER_NOTE, KIT_LINK_SM } from '../../../../kit/tokens'
 
 /** Lines shown before "+n more": a whole re-priced season ran on as one paragraph across the card. */
 const SHOWN = 3

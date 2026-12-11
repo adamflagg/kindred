@@ -24,7 +24,7 @@ import {
   KIT_FIELD,
   KIT_MUTED,
   KIT_SMALL,
-} from '../../../../kit/kitType'
+} from '../../../../kit/tokens'
 import { sectionChangeWords } from './approveWords'
 import { approvePrecondition } from './precondition'
 import { draftSections, sameSection, SECTION_ORDER } from './rulesDraft'

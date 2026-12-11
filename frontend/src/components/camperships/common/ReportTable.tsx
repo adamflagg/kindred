@@ -10,7 +10,7 @@ import {
   KIT_LINK_CELL,
   KIT_SEARCH,
   KIT_TOOLBAR_STATUS,
-} from '../../../kit/kitType'
+} from '../../../kit/tokens'
 import { CopyButton, CsvButton } from '../../../kit/CsvButton'
 import { DefRef, type DefinitionNote } from '../../../kit/DefinitionNotes'
 import { KIT_BAND, KIT_RULE, TABLE_CARD } from '../../../kit/kitStyles'

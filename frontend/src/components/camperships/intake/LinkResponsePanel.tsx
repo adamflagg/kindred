@@ -5,7 +5,7 @@ import { useAidLinkCandidates } from '../../../hooks/camperships/useAidFormRespo
 import { useApiWithAuth } from '../../../hooks/useApiWithAuth'
 import { fetchAidLinkCandidates } from '../../../services/camperships/aidApi'
 import { queryKeys } from '../../../utils/queryKeys'
-import { KIT_AMBER_NOTE, KIT_POPEN_META } from '../../../kit/kitType'
+import { KIT_AMBER_NOTE, KIT_POPEN_META } from '../../../kit/tokens'
 import type { SessionIndex } from './intakeModel'
 import type { FormResponseOut, LinkCandidateOut } from './intakeTypes'
 import { LinkResponseEditor } from './LinkResponseEditor'

@@ -10,7 +10,7 @@ import {
   KIT_SEG_OFF,
   KIT_SEG_ON,
   KIT_TOOLBAR_STATUS,
-} from '../../../../kit/kitType'
+} from '../../../../kit/tokens'
 
 import { useSeasonChrome } from '../seasonChrome'
 import { HOLD_WORDS, frozenFact, receiptTitle } from './leadWords'

@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from 'react'
 
 import { Picker } from '../../../kit/Picker'
-import { KIT_AMBER_NOTE, KIT_BTN, KIT_BTN2, KIT_FIELD, KIT_POPEN_META } from '../../../kit/kitType'
+import { KIT_AMBER_NOTE, KIT_BTN, KIT_BTN2, KIT_FIELD, KIT_POPEN_META } from '../../../kit/tokens'
 import { EditorActions, EditorField, EditorForm, EditorGrid } from '../../../kit/EditorLayout'
 import { Effects } from '../../../kit/Effects'
 import {

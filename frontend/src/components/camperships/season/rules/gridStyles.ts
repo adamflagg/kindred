@@ -3,7 +3,7 @@
  * header fill, a light rule on every column (the first cell drops it), 14px cells. A first column of a column group
  * takes the firmer rule. Built from the kit's own TH/TD so the rule and fill never drift from the report tables.
  */
-import { KIT_RULE, KIT_RULE_GROUP } from '../../../../kit/kitType'
+import { KIT_RULE, KIT_RULE_GROUP } from '../../../../kit/tokens'
 import { TABLE_CARD, TD, TH } from '../../../../kit/kitStyles'
 
 /** The table's card: white, rounded, bordered, scrolling sideways rather than breaking the card. */

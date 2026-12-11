@@ -17,7 +17,7 @@ import { evidenceLines, suggestionCell, suggestionShort } from '../grants/placeM
 import { HouseholdLabelText } from '../household/HouseholdLabel'
 import { DataTable, type DataColumn } from '../../../kit/DataTable'
 import { aidHref, type AidView } from '../common/asOf'
-import { KIT_BTN, KIT_BTN2, KIT_LINK_CELL, KIT_SMALL } from '../../../kit/kitType'
+import { KIT_BTN, KIT_BTN2, KIT_LINK_CELL, KIT_SMALL } from '../../../kit/tokens'
 import { familyLabel } from '../common/familyLabel'
 import { formatMoney } from '../../../kit/money'
 import { Money } from '../../../kit/MoneyText'

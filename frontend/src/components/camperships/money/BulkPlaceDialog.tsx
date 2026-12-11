@@ -4,7 +4,7 @@ import { useAidPlaceLines } from '../../../hooks/camperships/useAidToPlaceWrites
 import type { ApiAidToPlaceLine } from '../../../types/api-types'
 import { AMBER_NOTE } from '../../admin/lodging/lodgingStyles'
 import { Modal } from '../../../kit/Modal'
-import { KIT_BTN, KIT_BTN2, KIT_POPEN_META } from '../../../kit/kitType'
+import { KIT_BTN, KIT_BTN2, KIT_POPEN_META } from '../../../kit/tokens'
 import { StatusPill } from '../../../kit/Pills'
 import { formatMoney } from '../../../kit/money'
 import { bulkBody, estimateLocked, MAX_BULK_LINES, type BulkPlan } from './bulkPlaceModel'

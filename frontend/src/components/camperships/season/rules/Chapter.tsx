@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import { KIT_CARD, KIT_CARD_TITLE, KIT_LINK_SM, KIT_PILL } from '../../../../kit/kitType'
+import { KIT_CARD, KIT_CARD_TITLE, KIT_LINK_SM, KIT_PILL } from '../../../../kit/tokens'
 import type { ChapterDef, SummaryPill } from './rulesLayout'
 
 /** A chapter card is the kit's .cf-chap: KIT_CARD with 9px top and bottom padding (ux3 chrome-7). */

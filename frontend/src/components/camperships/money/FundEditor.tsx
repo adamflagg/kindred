@@ -20,7 +20,7 @@ import {
   KIT_PHEAD,
   KIT_PMETA,
   KIT_POPEN_TEXT,
-} from '../../../kit/kitType'
+} from '../../../kit/tokens'
 import {
   EditorActions,
   EditorCheck,

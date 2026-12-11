@@ -1,4 +1,4 @@
-import { KIT_TOOLBAR_STATUS } from '../../../kit/kitType'
+import { KIT_TOOLBAR_STATUS } from '../../../kit/tokens'
 import type { RequestsStatus } from './requestsStatus'
 
 // A tone REPLACES the slot's muted ink: with both on the element, the muted one won and a result read grey.

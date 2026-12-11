@@ -16,7 +16,7 @@ import {
   KIT_FIELD,
   KIT_OK_INK,
   KIT_SMALL,
-} from '../../../kit/kitType'
+} from '../../../kit/tokens'
 import { savePrecondition } from './rules/precondition'
 import { useSeasonChrome } from './seasonChrome'
 import { planContent, planIssues, splitWords, type PlanPool, type TypedPlan } from './planModel'

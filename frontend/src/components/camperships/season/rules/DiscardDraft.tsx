@@ -1,5 +1,5 @@
 import { useAidDiscardRulesDraft } from '../../../../hooks/camperships/useAidRulesWrites'
-import { KIT_BTN2 } from '../../../../kit/kitType'
+import { KIT_BTN2 } from '../../../../kit/tokens'
 import { useSeasonChrome } from '../seasonChrome'
 
 /**

@@ -1,15 +1,13 @@
 /**
- * The finance kit's own class strings (pills, chips, table, receipt), kept apart from aidStyles.ts
+ * The kit's class strings (grid colours, bands, pills, chips, table, tabs), kept apart from aidStyles.ts
  * so the shell's eager path (AppLayout -> RemainingLine -> MoneyText) pulls in only NEGATIVE_INK
  * and none of this. Same rules as aidStyles.ts: every raw palette colour has its `dark:` partner
  * (aidStyles.test.ts holds that line for both modules); `text-xs` is the floor.
  */
 
-// ── Pills (§4.5; D19, D59) ────────────────────────────────────────────────────
-
 // ── Grid colour roles (design-language §8–9; cs-final.css --cf-rule, --cf-band, --cf-ok-bg) ──────
-// Defined here, beside the table that wears them; kitType re-exports them. This module imports
-// nothing from kitType (kitType imports it).
+// Defined here, beside the table that wears them; tokens.ts re-exports them. This module imports
+// nothing from tokens.ts (tokens.ts imports it).
 
 /** THE green (§9): section rows and every total row. Emerald and yellow bands are retired. */
 export const KIT_BAND =
@@ -36,6 +34,8 @@ export const KIT_RULE =
 /** The firmer rule on the first column of a column group. */
 export const KIT_RULE_GROUP =
   'border-l border-l-[color-mix(in_oklab,var(--color-border),var(--color-foreground)_10%)] dark:border-l-[color-mix(in_oklab,var(--color-border),var(--color-foreground)_14%)]'
+
+// ── Pills (§4.5; D19, D59) ────────────────────────────────────────────────────
 
 /** One chip size (§11): 11.5/16 600, padding 1px 8px, ONE line, truncating inside a narrow column. */
 const PILL_SHAPE =

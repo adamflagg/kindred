@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 import { Picker } from '../../../../kit/Picker'
-import { KIT_AMBER_NOTE, KIT_CARD_HEADING, KIT_SMALL } from '../../../../kit/kitType'
+import { KIT_AMBER_NOTE, KIT_CARD_HEADING, KIT_SMALL } from '../../../../kit/tokens'
 import { CHOICE_WORDS } from '../rules/rulesCards'
 import { SandboxBox } from './SandboxBox'
 import {

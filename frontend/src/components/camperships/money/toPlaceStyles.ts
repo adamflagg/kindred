@@ -7,7 +7,7 @@
 
 /**
  * A group's, or a section's, heading (design-language §19): bold DM Sans 13.5, never the display serif.
- * It is a span or a button, never an h3: bare headings are styled outside the cascade layers (kitType.ts).
+ * It is a span or a button, never an h3: bare headings are styled outside the cascade layers (tokens.ts).
  */
 export const GROUP_HEADING = 'text-foreground text-[13.5px] leading-normal font-bold'
 

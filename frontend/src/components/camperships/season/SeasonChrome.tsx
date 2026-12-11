@@ -18,7 +18,7 @@ import {
   KIT_LINK,
   KIT_PANEL,
   KIT_PILL,
-} from '../../../kit/kitType'
+} from '../../../kit/tokens'
 import { EditorActions } from '../../../kit/EditorLayout'
 import { approvedNotice } from './rules/approveWords'
 import { ApproveForm } from './rules/ApproveForm'

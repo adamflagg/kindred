@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import { KIT_FOLD_PANEL } from './kitType'
+import { KIT_FOLD_PANEL } from './tokens'
 
 /**
  * A fold line's toggle (design-language rule 23): the budget table's pool-row grammar, a muted 10px caret and the

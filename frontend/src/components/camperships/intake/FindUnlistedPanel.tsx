@@ -2,7 +2,7 @@ import { Search } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { UNLISTED_MIN, useAidIntakeUnlisted } from '../../../hooks/camperships/useAidIntake'
-import { KIT_BODY, KIT_BTN2, KIT_POPEN_META, KIT_SEARCH, KIT_SMALL } from '../../../kit/kitType'
+import { KIT_BODY, KIT_BTN2, KIT_POPEN_META, KIT_SEARCH, KIT_SMALL } from '../../../kit/tokens'
 import { EditorForm } from '../../../kit/EditorLayout'
 import { RowAction } from '../../../kit/RowAction'
 import { AddRequestEditor } from './AddRequestEditor'

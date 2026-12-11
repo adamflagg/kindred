@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react'
 
-import { KIT_BTN, KIT_BTN2, KIT_FIELD, KIT_PHEAD } from '../../../kit/kitType'
+import { KIT_BTN, KIT_BTN2, KIT_FIELD, KIT_PHEAD } from '../../../kit/tokens'
 import { EditorActions, EditorField, EditorForm, EditorGrid } from '../../../kit/EditorLayout'
 import { HH_AMBER_NOTE } from '../../../kit/kitStyles'
 

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
-import { KIT_HERO_CARD, KIT_HERO_FIG, KIT_HERO_TITLE, KIT_SMALL } from './kitType'
+import { KIT_HERO_CARD, KIT_HERO_FIG, KIT_HERO_TITLE, KIT_SMALL } from './tokens'
 
 /** Design-language section 13 "The hero bar": the one bold element on Today. The fills use the kit's forest, amber,
  *  stone and sky scales; `est` is the hatch for the one estimate (on hold, at what was asked) and `over` the amber

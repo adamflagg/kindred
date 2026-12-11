@@ -11,7 +11,7 @@ import {
   KIT_ROW_HIGHLIGHT,
   KIT_TD,
   KIT_TH,
-} from '../../../kit/kitType'
+} from '../../../kit/tokens'
 import { TABLE } from '../../../kit/kitStyles'
 import { HistoryPanels } from './HistoryPanels'
 import { KIND_LABELS, KIND_TONE, operationWords, PER_PAGE, pageBreakWords } from './historyModel'

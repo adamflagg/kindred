@@ -17,7 +17,7 @@ import { SortableColumnHeader } from './SortableColumnHeader'
 import { Tooltip } from './Tooltip'
 import { CsvButton } from './CsvButton'
 import { DefRef } from './DefinitionNotes'
-import { KIT_BOUNDED, KIT_TOOLBAR, KIT_TOOLBAR_LEFT, KIT_TOOLBAR_RIGHT } from './kitType'
+import { KIT_BOUNDED, KIT_TOOLBAR, KIT_TOOLBAR_LEFT, KIT_TOOLBAR_RIGHT } from './tokens'
 import { Segmented } from './Segmented'
 import {
   KIT_SEARCH_INPUT,
@@ -68,7 +68,7 @@ import {
 } from './table'
 import { useTableUrl } from './useTableUrl'
 
-/** The grid's search box; it lives in kitStyles so kitType can alias it without importing this module. */
+/** The grid's search box; it lives in kitStyles so tokens.ts can alias it without importing this module. */
 export { KIT_SEARCH_INPUT } from './kitStyles'
 
 export interface CellContext {
@@ -421,7 +421,7 @@ const SELECT_WIDTH = 30
 const join = (...classes: Array<string | false | undefined>) => classes.filter(Boolean).join(' ')
 
 /**
- * The finance kit's table (§4.3; D18, D20, D24, D25, D28, D29, D31; round7.html): sortable by
+ * The kit's table (§4.3; D18, D20, D24, D25, D28, D29, D31; round7.html): sortable by
  * every column and searchable (names and CampMinder ids), sort and grouping in the URL,
  * identity columns pinned while the money scrolls under them, one flexible column, a footer of
  * totals that each open their rows, a highlighted row (click, or ↑/↓) with its detail line (and

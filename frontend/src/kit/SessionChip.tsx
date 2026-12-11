@@ -6,7 +6,7 @@
  */
 import type { ReactNode } from 'react'
 
-import { SESSION_CHIP, SESSION_CHIP_FIX } from './kitType'
+import { SESSION_CHIP, SESSION_CHIP_FIX } from './tokens'
 
 export type SessionChipFix = keyof typeof SESSION_CHIP_FIX
 

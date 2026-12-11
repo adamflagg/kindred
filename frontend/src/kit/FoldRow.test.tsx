@@ -9,7 +9,7 @@ import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
 import { DataTable } from './DataTable'
-import { KIT_FOLD_PANEL } from './kitType'
+import { KIT_FOLD_PANEL } from './tokens'
 import { FoldPanel, FoldToggle } from './FoldRow'
 import { DETAIL_ROW } from './kitStyles'
 import { actionColumn } from './RowAction'

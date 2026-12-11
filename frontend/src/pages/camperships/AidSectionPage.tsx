@@ -2,7 +2,7 @@ import { CalendarCheck, FileBarChart, Landmark, ListChecks, type LucideIcon } fr
 import { Navigate, useParams } from 'react-router'
 
 import { aidHref } from '../../components/camperships/common/asOf'
-import { KIT_EMPTY } from '../../kit/kitType'
+import { KIT_EMPTY } from '../../kit/tokens'
 import { PageHead } from '../../kit/PageHead'
 import { AidPageBand } from '../../components/camperships/shell/AidPageBand'
 import { AidTabNav } from '../../components/camperships/shell/AidTabNav'

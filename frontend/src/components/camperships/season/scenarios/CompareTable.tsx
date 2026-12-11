@@ -14,7 +14,7 @@ import {
   KIT_RULE,
   KIT_RULE_GROUP,
   KIT_SMALL,
-} from '../../../../kit/kitType'
+} from '../../../../kit/tokens'
 import { DefRef } from '../../../../kit/DefinitionNotes'
 import { GROUP_ROW, TABLE_CARD, TD, TH } from '../../../../kit/kitStyles'
 import type { RulesVocabulary } from '../rules/rulesModel'

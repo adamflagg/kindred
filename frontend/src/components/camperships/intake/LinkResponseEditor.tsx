@@ -10,7 +10,7 @@ import {
   KIT_PHEAD,
   KIT_POPEN_META,
   KIT_SMALL,
-} from '../../../kit/kitType'
+} from '../../../kit/tokens'
 import { EditorActions, EditorForm } from '../../../kit/EditorLayout'
 import { Effects } from '../../../kit/Effects'
 import { KIT_OK_INK } from '../../../kit/kitStyles'

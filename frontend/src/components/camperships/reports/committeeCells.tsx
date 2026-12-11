@@ -5,7 +5,7 @@
  */
 import type { ReactNode } from 'react'
 
-import { KIT_CUT } from '../../../kit/kitType'
+import { KIT_CUT } from '../../../kit/tokens'
 import { StatusPill } from '../../../kit/Pills'
 import { Money } from '../../../kit/MoneyText'
 import { formatPct, moneyValue, pctValue, textValue, type ReportValue } from '../../../kit/report'

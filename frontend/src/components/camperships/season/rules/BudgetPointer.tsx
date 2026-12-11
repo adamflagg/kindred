@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 
-import { KIT_BODY, KIT_LINK, KIT_PILL } from '../../../../kit/kitType'
+import { KIT_BODY, KIT_LINK, KIT_PILL } from '../../../../kit/tokens'
 
 /** The budget lives on Rounds & budget (owner open item 5, B): Rules keeps one pointer line (spec §6.2 G). */
 export function BudgetPointer({

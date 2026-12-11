@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import { KIT_BAND } from './kitType'
+import { KIT_BAND } from './tokens'
 import { SWATCH } from './kitStyles'
 
 /**

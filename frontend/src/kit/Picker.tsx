@@ -10,7 +10,7 @@ import {
   KIT_PICKER_OPTION,
   KIT_PICKER_OPTIONS,
   KIT_PICKER_CHECK,
-} from './kitType'
+} from './tokens'
 
 interface PickerBase<V extends string | number> {
   /** The control's name ("Program"): the button reads "Program: All" to a test or a screen reader. */

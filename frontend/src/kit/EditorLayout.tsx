@@ -17,7 +17,7 @@ import {
   KIT_PHEAD,
   KIT_PMETA,
   KIT_TOOLBAR_STATUS,
-} from './kitType'
+} from './tokens'
 
 /**
  * The editor (design-language §24; kit .cf-ed / .cf-form2): wide and short. The fields sit left; the

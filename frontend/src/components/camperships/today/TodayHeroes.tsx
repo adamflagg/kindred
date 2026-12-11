@@ -10,7 +10,7 @@ import type {
 } from '../../../types/api-types'
 import { POOL_NEGATIVE_INK } from '../../../kit/aidStyles'
 import { aidHref, type AidView } from '../common/asOf'
-import { KIT_SMALL } from '../../../kit/kitType'
+import { KIT_SMALL } from '../../../kit/tokens'
 import { HeroBar, HeroCard, HeroKeys, type HeroSegment } from '../../../kit/HeroBar'
 import { formatMoneyCompact } from '../../../kit/money'
 import { Money } from '../../../kit/MoneyText'

@@ -1,7 +1,7 @@
 import { ChevronDown, Copy, Download } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
-import { KIT_BTN_CSV } from './kitType'
+import { KIT_BTN_CSV } from './tokens'
 
 const ICON = 'text-muted-foreground h-3.5 w-3.5 flex-none'
 

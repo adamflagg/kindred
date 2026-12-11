@@ -11,7 +11,7 @@ import {
   KIT_FIELD,
   KIT_LINK_SM,
   KIT_POPEN_META,
-} from '../../../kit/kitType'
+} from '../../../kit/tokens'
 import { parseMoneyInput } from '../common/editor'
 import { EditorActions, EditorField, EditorForm, EditorGrid } from '../../../kit/EditorLayout'
 import { formatMoney } from '../../../kit/money'

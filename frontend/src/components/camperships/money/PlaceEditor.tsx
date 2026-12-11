@@ -18,7 +18,7 @@ import {
   KIT_FIELD,
   KIT_PHEAD,
   KIT_POPEN_META,
-} from '../../../kit/kitType'
+} from '../../../kit/tokens'
 import { EditorActions, EditorField, EditorForm, EditorGrid } from '../../../kit/EditorLayout'
 import { formatMoney } from '../../../kit/money'
 import { previewRefusalWords, refusalWords } from './refusal'

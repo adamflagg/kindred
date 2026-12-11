@@ -1,4 +1,4 @@
-import { KIT_PANEL_RULE, KIT_PHEAD, KIT_POPEN_TEXT } from '../../../kit/kitType'
+import { KIT_PANEL_RULE, KIT_PHEAD, KIT_POPEN_TEXT } from '../../../kit/tokens'
 import { POOL_NEGATIVE_INK } from '../../../kit/aidStyles'
 import {
   alsoLine,

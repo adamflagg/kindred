@@ -36,7 +36,7 @@ import {
 import { answerWords, camperOf, labelOf, labelWords } from './householdModel'
 import { HH_LINK } from './householdStyles'
 import { EditorActions, EditorField, EditorForm, EditorGrid } from '../../../kit/EditorLayout'
-import { KIT_BTN2 } from '../../../kit/kitType'
+import { KIT_BTN2 } from '../../../kit/tokens'
 import { Segmented } from '../../../kit/Segmented'
 import { HouseholdForm, REASON_PLACEHOLDER } from './ReasonForm'
 import { HH_GRID_ID, HH_GRID_NUMBER, HH_GRID_TEXT, HH_GRID_UNIT, HH_GRID_USED } from './gridFields'

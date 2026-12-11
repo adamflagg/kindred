@@ -1,4 +1,4 @@
-import { KIT_AMBER_NOTE, KIT_CARD_HEADING } from '../../../../kit/kitType'
+import { KIT_AMBER_NOTE, KIT_CARD_HEADING } from '../../../../kit/tokens'
 import {
   RG_TABLE_FIT,
   RG_TD_GROUP_NUM,

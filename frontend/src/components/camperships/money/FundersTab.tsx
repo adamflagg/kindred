@@ -21,7 +21,7 @@ import {
   KIT_PMETA,
   KIT_POPEN_TEXT,
   KIT_TOOLBAR_STATUS,
-} from '../../../kit/kitType'
+} from '../../../kit/tokens'
 import { Cut } from '../../../kit/Cut'
 import { moneyCsv } from '../../../kit/money'
 import { Money } from '../../../kit/MoneyText'

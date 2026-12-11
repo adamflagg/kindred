@@ -21,7 +21,7 @@ import {
   KIT_OK_INK,
   KIT_PMETA,
   KIT_TOOLBAR_STATUS,
-} from '../../../kit/kitType'
+} from '../../../kit/tokens'
 import { moneyCsv } from '../../../kit/money'
 import { Money } from '../../../kit/MoneyText'
 import { CancelMark, StatusPill } from '../../../kit/Pills'

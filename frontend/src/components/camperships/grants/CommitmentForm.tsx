@@ -9,7 +9,7 @@ import {
 } from '../../../hooks/camperships/useAidGrantWrites'
 import type { ApiAidGrantRow } from '../../../types/api-types'
 import { Picker } from '../../../kit/Picker'
-import { KIT_AMBER_NOTE, KIT_BTN, KIT_BTN2, KIT_DATE_FIELD, KIT_FIELD } from '../../../kit/kitType'
+import { KIT_AMBER_NOTE, KIT_BTN, KIT_BTN2, KIT_DATE_FIELD, KIT_FIELD } from '../../../kit/tokens'
 import { EditorActions, EditorField, EditorForm, EditorGrid } from '../../../kit/EditorLayout'
 import { Effects } from '../../../kit/Effects'
 import type { PickerOption } from '../../../kit/pickerWords'

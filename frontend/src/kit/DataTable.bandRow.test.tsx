@@ -9,7 +9,7 @@ import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 
 import { DataTable, type DataColumn } from './DataTable'
-import { KIT_BAND_WARN } from './kitType'
+import { KIT_BAND_WARN } from './tokens'
 
 interface Row {
   id: string

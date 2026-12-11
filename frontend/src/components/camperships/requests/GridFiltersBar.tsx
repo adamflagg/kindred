@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 import { Picker } from '../../../kit/Picker'
-import { KIT_FLABEL } from '../../../kit/kitType'
+import { KIT_FLABEL } from '../../../kit/tokens'
 import type { PickerOption } from '../../../kit/pickerWords'
 import { Segmented } from '../../../kit/Segmented'
 import type { ProgramGroup } from './programLabel'

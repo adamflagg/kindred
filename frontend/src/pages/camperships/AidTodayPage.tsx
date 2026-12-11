@@ -9,7 +9,7 @@ import {
 } from '../../components/camperships/reports/developmentModel'
 import { aidHref, type AidView } from '../../components/camperships/common/asOf'
 import { AidBurnUp } from '../../components/camperships/common/BurnUp'
-import { KIT_CARD_HEADING, KIT_EMPTY, KIT_LINK_SM, KIT_SMALL } from '../../kit/kitType'
+import { KIT_CARD_HEADING, KIT_EMPTY, KIT_LINK_SM, KIT_SMALL } from '../../kit/tokens'
 import {
   countValue,
   moneyValue,

@@ -1,7 +1,7 @@
 import { useState, type RefObject } from 'react'
 
 import { EditorActions, EditorField, EditorForm, EditorGrid } from '../../../../kit/EditorLayout'
-import { KIT_BTN, KIT_BTN2, KIT_FIELD } from '../../../../kit/kitType'
+import { KIT_BTN, KIT_BTN2, KIT_FIELD } from '../../../../kit/tokens'
 import { KEEP_NAME_MAX, keepName } from './controlsModel'
 import { ScenarioPopover } from './ScenarioPopover'
 

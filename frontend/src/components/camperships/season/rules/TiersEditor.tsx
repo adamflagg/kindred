@@ -6,7 +6,7 @@ import {
   KIT_FIELD,
   KIT_LINK_SM,
   KIT_SMALL,
-} from '../../../../kit/kitType'
+} from '../../../../kit/tokens'
 import { DefRef } from '../../../../kit/DefinitionNotes'
 import { bandsOf, countNote, evenOf, type Band } from './tierGrid'
 

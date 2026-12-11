@@ -7,7 +7,7 @@
 import { Link, useLocation } from 'react-router'
 import { Segmented } from '../../../kit/Segmented'
 import { DefRef } from '../../../kit/DefinitionNotes'
-import { KIT_CARD_HEADING, KIT_LINK_SM, KIT_SMALL } from '../../../kit/kitType'
+import { KIT_CARD_HEADING, KIT_LINK_SM, KIT_SMALL } from '../../../kit/tokens'
 import { PILL, TABLE_CARD } from '../../../kit/kitStyles'
 import {
   ROW_HEADING,

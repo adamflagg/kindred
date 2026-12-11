@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import { POOL_NEGATIVE_INK } from '../../../kit/aidStyles'
-import { KIT_LINK_CELL, KIT_RULE, KIT_RULE_GROUP } from '../../../kit/kitType'
+import { KIT_LINK_CELL, KIT_RULE, KIT_RULE_GROUP } from '../../../kit/tokens'
 import { TABLE_CARD, TFOOT_CELL } from '../../../kit/kitStyles'
 import { formatMoney } from '../../../kit/money'
 import { noteMark } from './BudgetCard'

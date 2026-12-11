@@ -3,7 +3,7 @@
  * a header or cell takes `…_LABEL` or `…_NUMBER`, never the kit's `TH` plus `text-right` (slice 2's
  * styling rule: no two classes setting one property). Indents are inline padding for the same reason.
  */
-import { KIT_CARD_HEADING } from './kitType'
+import { KIT_CARD_HEADING } from './tokens'
 import { KIT_BAND, KIT_BAND_EDGE, KIT_RULE, KIT_RULE_GROUP } from './kitStyles'
 
 // A header is one line by default (the final mock's `nowrap`); a column that must wrap says so

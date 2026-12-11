@@ -14,7 +14,7 @@ import {
   KIT_PANEL_RULE,
   KIT_PILL,
   KIT_RULE,
-} from '../../../kit/kitType'
+} from '../../../kit/tokens'
 import { formatCampDateTime } from '../../../kit/dates'
 import { formatMoney } from '../../../kit/money'
 import {

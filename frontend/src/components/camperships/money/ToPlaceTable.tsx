@@ -7,7 +7,7 @@ import { HouseholdLabelText } from '../household/HouseholdLabel'
 import { labelWords } from '../household/householdModel'
 import { DataTable, type DataColumn } from '../../../kit/DataTable'
 import { aidHref, type AidView } from '../common/asOf'
-import { KIT_LINK_CELL, KIT_SMALL } from '../../../kit/kitType'
+import { KIT_LINK_CELL, KIT_SMALL } from '../../../kit/tokens'
 import { formatMoney, moneyCsv } from '../../../kit/money'
 import { Money } from '../../../kit/MoneyText'
 import {

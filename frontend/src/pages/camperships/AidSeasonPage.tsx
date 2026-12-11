@@ -4,7 +4,7 @@ import { Navigate, useParams, useSearchParams } from 'react-router'
 
 import { aidHref, type AidView } from '../../components/camperships/common/asOf'
 import { formatLongDate } from '../../kit/dates'
-import { KIT_SMALL } from '../../kit/kitType'
+import { KIT_SMALL } from '../../kit/tokens'
 import { Money } from '../../kit/MoneyText'
 import { HistoryTab } from '../../components/camperships/season/HistoryTab'
 import {

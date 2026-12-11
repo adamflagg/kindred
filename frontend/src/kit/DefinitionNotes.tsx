@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import { KIT_NOTES, KIT_SUP } from './kitType'
+import { KIT_NOTES, KIT_SUP } from './tokens'
 
 import type { DefinitionNote } from './notesCap'
 

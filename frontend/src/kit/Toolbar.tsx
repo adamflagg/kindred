@@ -9,7 +9,7 @@ import {
   KIT_TOOLBAR_LEFT,
   KIT_TOOLBAR_RIGHT,
   KIT_TOOLBAR_STATUS,
-} from './kitType'
+} from './tokens'
 
 /**
  * The one-row toolbar (design-language §5–6; kit CF.bar): the lead and filters on the left; the

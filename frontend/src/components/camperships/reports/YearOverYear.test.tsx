@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 
-import { KIT_CARD_HEADING } from '../../../kit/kitType'
+import { KIT_CARD_HEADING } from '../../../kit/tokens'
 import { COMMITTEE } from './committeeFixtures'
 import { YearOverYear } from './YearOverYear'
 
