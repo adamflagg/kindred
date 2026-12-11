@@ -31,6 +31,7 @@ export const Collections = {
   AidIntakeGapReviews: 'aid_intake_gap_reviews',
   AidPayerShares: 'aid_payer_shares',
   AidPostings: 'aid_postings',
+  AidRaisedHolds: 'aid_raised_holds',
   AidRegistrationAskHistory: 'aid_registration_ask_history',
   AidReportDefinitions: 'aid_report_definitions',
   AidReportedHistory: 'aid_reported_history',
@@ -753,6 +754,15 @@ export const AidPostingsAttributionMethodOptions = {
 } as const
 export type AidPostingsAttributionMethodOptions =
   (typeof AidPostingsAttributionMethodOptions)[keyof typeof AidPostingsAttributionMethodOptions]
+export type AidRaisedHoldsRecord = {
+  actor: string
+  code: string
+  created: IsoAutoDateString
+  id: string
+  request: RecordIdString
+  year: number
+}
+
 export type AidPostingsRecord<Tcandidate_program_families = unknown, Tflags = unknown> = {
   amount?: number
   attributed_person_cm_id?: number
@@ -2904,6 +2914,8 @@ export type AidHoldEventsResponse<Tfact = unknown, Texpand = unknown> = Required
   AidHoldEventsRecord<Tfact>
 > &
   BaseSystemFields<Texpand>
+export type AidRaisedHoldsResponse<Texpand = unknown> = Required<AidRaisedHoldsRecord> &
+  BaseSystemFields<Texpand>
 export type AidHouseholdLinksResponse<Texpand = unknown> = Required<AidHouseholdLinksRecord> &
   BaseSystemFields<Texpand>
 export type AidIntakeGapReviewsResponse<Texpand = unknown> = Required<AidIntakeGapReviewsRecord> &
@@ -3207,6 +3219,7 @@ export type CollectionRecords = {
   aid_intake_gap_reviews: AidIntakeGapReviewsRecord
   aid_payer_shares: AidPayerSharesRecord
   aid_postings: AidPostingsRecord
+  aid_raised_holds: AidRaisedHoldsRecord
   aid_registration_ask_history: AidRegistrationAskHistoryRecord
   aid_report_definitions: AidReportDefinitionsRecord
   aid_reported_history: AidReportedHistoryRecord
@@ -3323,6 +3336,7 @@ export type CollectionResponses = {
   aid_intake_gap_reviews: AidIntakeGapReviewsResponse
   aid_payer_shares: AidPayerSharesResponse
   aid_postings: AidPostingsResponse
+  aid_raised_holds: AidRaisedHoldsResponse
   aid_registration_ask_history: AidRegistrationAskHistoryResponse
   aid_report_definitions: AidReportDefinitionsResponse
   aid_reported_history: AidReportedHistoryResponse
