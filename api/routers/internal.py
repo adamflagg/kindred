@@ -277,7 +277,24 @@ async def run_financial_aid_intake(body: FinancialAidIntakeRun) -> dict[str, int
     # old mirror, from being stored.
     aid_inputs_cache.invalidate_read("load", body.year)
     service = FinancialAidIntakeService(FinancialAidIntakeRepository(pb))
-    return asdict(await service.build(body.year))
+    report = asdict(await service.build(body.year))
+    return {**report, "raised_holds": await _date_raised_holds(body.year)}
+
+
+async def _date_raised_holds(year: int) -> int:
+    """#3155: after the build, date each calculator hold the first time it is seen (Today's Holds line clock). A
+    clock beside the intake, never part of it: a failure here is logged and the next run records what this one missed,
+    so the sync's intake call still succeeds. Prices the season fresh (no cache: it must see the requests this build
+    just wrote) and writes nothing a season prices, so no cache is cleared."""
+    try:
+        return await FinancialAidDecisionsService(
+            FinancialAidDecisionsRepository(pb),
+            FinancialAidRulesService(AidRulesRepository(pb)),
+            GrantsService(GrantsRepository(pb)).register_rows,
+        ).record_raised_holds(year)
+    except Exception:
+        logger.exception("Financial-aid intake: dating the raised holds failed year=%s", year)
+        return 0
 
 
 # --- Campership ledger ticks (sub-project 10b, D78) ---

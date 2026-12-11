@@ -1076,3 +1076,19 @@ def test_incentive_matches_add_up_across_requests() -> None:
 def test_a_request_not_live_has_no_match_awarded() -> None:
     assert _matched(standing="cancelled").match_awarded() == ZERO
     assert _matched().match_awarded() == Decimal(500)
+
+
+def test_awards_count_by_the_day_each_first_stood() -> None:
+    """#3156: the same distinct attendee-and-session count, read as it stood on a day. The earlier day of one
+    combination is the one that counts, and an undated award has stood from the start."""
+    from datetime import date
+
+    from bunking.financial_aid.reports.development import Awards
+
+    awards = Awards()
+    awards.add(None, 11, 1, 101, date(2027, 3, 30))
+    awards.add(None, 11, 1, 101, date(2027, 3, 10))  # the same combination, earlier: that day stands
+    awards.add(None, 12, 2, 101, date(2027, 3, 30))
+    awards.add(None, 13, 3, 101)  # undated
+    assert [awards.count(date(2027, 3, d)) for d in (9, 10, 29, 30)] == [1, 2, 2, 3]
+    assert awards.count() == 3

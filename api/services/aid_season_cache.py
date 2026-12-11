@@ -226,7 +226,8 @@ def on_aid_commit(writes: Sequence[AidWrite], actor: str) -> None:
 
     PLACEMENT_ACTOR is skipped: that commit is the grant placement log's own record (record_placements), which
     changes nothing a season prices -- clearing on it would throw away the season the warm just built, and
-    scheduling a warm on it would record again, forever.
+    scheduling a warm on it would record again, forever. RAISED_HOLDS_ACTOR is skipped for the same reason: the day a
+    check hold was first raised is a clock Today reads, never an input to pricing.
 
     Every other commit asks the warm to record grant placements too (owner ruling 2026-10-16): for the write's own
     seasons, or, for a season-spanning table (a source's grantor mapping, a grantor's pays-after-camp-aid flag), every
@@ -238,8 +239,9 @@ def on_aid_commit(writes: Sequence[AidWrite], actor: str) -> None:
     from api.dependencies import aid_season_cache, form_intake_cache  # noqa: PLC0415 - circular
     from api.services.aid_sync_inputs import EVERY_REGISTER_SEASON, schedule_aid_warm  # noqa: PLC0415 - circular
     from api.services.financial_aid_grant_placements import PLACEMENT_ACTOR  # noqa: PLC0415 - circular
+    from api.services.financial_aid_raised_holds import RAISED_HOLDS_ACTOR  # noqa: PLC0415 - circular
 
-    if actor == PLACEMENT_ACTOR or not writes:
+    if actor in (PLACEMENT_ACTOR, RAISED_HOLDS_ACTOR) or not writes:
         return
     # Form intake's explained season (financial_aid_form_intake_cache.py) reads the same aid tables, so it clears with
     # the priced season, scoped the same way.
