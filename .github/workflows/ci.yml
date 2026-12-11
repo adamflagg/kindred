@@ -579,6 +579,7 @@ jobs:
       private_names: ${{ steps.private_names.outcome }}
       private_names_self_test: ${{ steps.private_names_self_test.outcome }}
       pr_text_self_test: ${{ steps.pr_text_self_test.outcome }}
+      kit_ratchet_baseline: ${{ steps.kit_ratchet_baseline.outcome }}
     steps:
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -777,6 +778,25 @@ jobs:
       id: pr_text_self_test
       if: ${{ !cancelled() }}
       run: bash scripts/ci/test-check-pr-text-private-names.sh
+
+    # ── Kit ratchet: totals may not rise ────────────────────────────────────
+    # frontend/src/kit/kitRatchet.guard.test.ts (vitest) holds every file to its
+    # count in kit-ratchet-baseline.json; this keeps each measure's TOTAL from
+    # rising against the base branch, so a PR cannot raise its own allowance.
+    # Paths may move (a rename or split keeps the total). PR-only; reads the base
+    # copy from the full-history checkout like the private-names baseline.
+    - name: Kit ratchet totals do not rise
+      id: kit_ratchet_baseline
+      if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+      env:
+        BASE_REF: ${{ github.base_ref }}
+      run: |
+        if ! git rev-parse --verify --quiet "refs/remotes/origin/$BASE_REF" >/dev/null; then
+          echo "::error::origin/$BASE_REF is not in the full-history checkout, so the kit ratchet cannot be checked."
+          exit 1
+        fi
+        git show "origin/$BASE_REF:frontend/src/kit/kit-ratchet-baseline.json" > "$RUNNER_TEMP/kit-base.json" 2>/dev/null || rm -f "$RUNNER_TEMP/kit-base.json"
+        python3 scripts/ci/check_kit_ratchet_baseline.py --base "$RUNNER_TEMP/kit-base.json" --head frontend/src/kit/kit-ratchet-baseline.json
 
   # kindred#2370: scripts/dev/verify-migration-history.sh gates local
   # start_dev.sh boots and stands between a renumbered migration and a
@@ -2183,6 +2203,7 @@ jobs:
         LODGING_GUARD: ${{ needs.guards.outputs.lodging }}
         LODGING_SELF_TEST: ${{ needs.guards.outputs.lodging_self_test }}
         PRIVATE_NAMES_BASELINE: ${{ needs.guards.outputs.private_names_baseline }}
+        KIT_RATCHET_BASELINE: ${{ needs.guards.outputs.kit_ratchet_baseline }}
         PRIVATE_NAMES_GUARD: ${{ needs.guards.outputs.private_names }}
         PRIVATE_NAMES_SELF_TEST: ${{ needs.guards.outputs.private_names_self_test }}
         PR_TEXT_SELF_TEST: ${{ needs.guards.outputs.pr_text_self_test }}
@@ -2244,6 +2265,10 @@ jobs:
           echo "::error::Private names guard failed: a private name is in a tracked file (term withheld)."
           exit 1
         fi
+        if failed "$KIT_RATCHET_BASELINE"; then
+          echo "::error::Kit ratchet failed: a raw select, Listbox, table or CSV download total rose against main. See the Guards job's 'Kit ratchet totals do not rise' step."
+          exit 1
+        fi
         # The job failed, was cancelled or never ran, and no guard step says
         # why: it died in checkout or set-up, before any step set an output.
         if [ "$GUARDS" != "success" ]; then
@@ -2262,6 +2287,10 @@ jobs:
         # On a PR, skipped or empty means the shrink-only ratchet never ran.
         if [ "$EVENT_NAME" = "pull_request" ] && [ "$PRIVATE_NAMES_BASELINE" != "success" ]; then
           echo "::error::The Guards job reported no verdict for PRIVATE_NAMES_BASELINE on a PR (got '$PRIVATE_NAMES_BASELINE') -- the baseline ratchet did not run."
+          exit 1
+        fi
+        if [ "$EVENT_NAME" = "pull_request" ] && [ "$KIT_RATCHET_BASELINE" != "success" ]; then
+          echo "::error::The Guards job reported no verdict for KIT_RATCHET_BASELINE on a PR (got '$KIT_RATCHET_BASELINE') -- the kit ratchet did not run."
           exit 1
         fi
         if [ "$GUARD_SELF_TESTS" != "success" ] && [ "$GUARD_SELF_TESTS" != "skipped" ]; then
