@@ -51,6 +51,7 @@ import {
 import { csvCell, withLinkLine } from './csv'
 import { isPageKey } from './keyboard'
 import { formatMoney, moneyCsv } from './money'
+import { formatCount, formatPct } from './report'
 import { Money } from './MoneyText'
 import {
   canvasMeasurer,
@@ -90,6 +91,9 @@ export interface AidRowNav {
   readonly close: () => void
   readonly highlight: (key: string | null) => void
 }
+
+/** What a total column's figures are (`AidColumn.totalFormat`). */
+export type TotalFormat = 'money' | 'count' | 'percent'
 
 export interface AidColumn<Row> {
   readonly key: string
@@ -131,6 +135,11 @@ export interface AidColumn<Row> {
   readonly render?: ((row: Row, ctx: CellContext) => ReactNode) | undefined
   readonly csv?: ((row: Row) => string) | undefined
   readonly total?: ((rows: readonly Row[]) => number | null) | undefined
+  /**
+   * What a `total` column's figures are: money (the default), a count ("1,293") or a percentage of
+   * 0–100 ("33.3%"). It sets how the cells, the footer total, its title and the CSV write them.
+   */
+  readonly totalFormat?: TotalFormat | undefined
   /** The total's ink, when its money means something apart (Form intake's amber "shown, never counted"). */
   readonly totalClassName?: string | undefined
   /** The opening total's native title ("In CampMinder (net): open the lines behind it"). Needs `onOpenTotal`. */
@@ -362,8 +371,35 @@ export interface AidTableProps<Row> {
 const BOX_GAP = 40
 const BOX_MIN_HEIGHT = 420
 
-/** A column with a `total` is money: its value is a number, or nothing there. */
+/** A column with a `total` is a figure: its value is a number, or nothing there. */
 const moneyValue = (value: CellValue): number | null => (typeof value === 'number' ? value : null)
+
+/** A total column's footer figure: `Money` for money, the plain count or percentage otherwise. */
+function TotalFigure<Row>({ column, value }: { column: AidColumn<Row>; value: number | null }) {
+  if (column.totalFormat === 'count' || column.totalFormat === 'percent')
+    return <span className={column.totalClassName}>{totalText(column.totalFormat, value)}</span>
+  return <Money value={value} className={column.totalClassName} />
+}
+
+/** How a total column's figure reads on screen and in its title. */
+const totalText = (format: TotalFormat | undefined, value: number | null): string =>
+  format === 'count'
+    ? formatCount(value)
+    : format === 'percent'
+      ? formatPct(value)
+      : formatMoney(value)
+
+/** How a total column's figure is written to the CSV: plain numbers, as the report tables write them. */
+const totalCsv = (format: TotalFormat | undefined, value: number | null): string =>
+  format === 'count'
+    ? value === null
+      ? ''
+      : String(value)
+    : format === 'percent'
+      ? value === null
+        ? ''
+        : value.toFixed(1)
+      : moneyCsv(value)
 
 const NO_GROUPINGS: readonly never[] = []
 const NO_KEYS: ReadonlySet<string> = new Set()
@@ -741,7 +777,11 @@ export function AidTable<Row>({
           continue
         const total = column.total(rows)
         if (total === null) continue
-        next[column.key] = moneyColumnWidth(column.width, formatMoney(total), measure)
+        next[column.key] = moneyColumnWidth(
+          column.width,
+          totalText(column.totalFormat, total),
+          measure
+        )
       }
     }
     setFitWidths((was) => {
@@ -853,7 +893,11 @@ export function AidTable<Row>({
     // counted(): the kept row (shown only because it is highlighted) stays out of the file.
     const data: string[][] = counted(ordered).map((row) => [
       ...csvColumns.map((c) =>
-        c.csv ? c.csv(row) : c.total ? moneyCsv(moneyValue(c.value(row))) : csvCell(c.value(row))
+        c.csv
+          ? c.csv(row)
+          : c.total
+            ? totalCsv(c.totalFormat, moneyValue(c.value(row)))
+            : csvCell(c.value(row))
       ),
       ...extra.map((e) => e.value(row)),
     ])
@@ -1050,7 +1094,11 @@ export function AidTable<Row>({
               const content = c.render ? (
                 c.render(row, { highlighted: isHighlighted, query })
               ) : c.total && typeof value === 'number' ? (
-                <Money value={moneyValue(value)} />
+                c.totalFormat === 'count' || c.totalFormat === 'percent' ? (
+                  totalText(c.totalFormat, value)
+                ) : (
+                  <Money value={moneyValue(value)} />
+                )
               ) : (
                 value
               )
@@ -1284,7 +1332,9 @@ export function AidTable<Row>({
                             ? footerTitle(visible)
                             : (c.footerTitle?.(visible) ??
                               // A total cut in a narrow column still says its full figure (requests-10).
-                              (total !== null && !c.totalTitle ? formatMoney(total) : undefined))
+                              (total !== null && !c.totalTitle
+                                ? totalText(c.totalFormat, total)
+                                : undefined))
                         }
                         style={leadsSelect ? { left: 0 } : pinStyle(c)}
                         className={join(
@@ -1311,10 +1361,10 @@ export function AidTable<Row>({
                               disabled={totalsDisabled}
                               onClick={() => onOpenTotal(c.key, visible)}
                             >
-                              <Money value={total} className={c.totalClassName} />
+                              <TotalFigure column={c} value={total} />
                             </button>
                           ) : (
-                            <Money value={total} className={c.totalClassName} />
+                            <TotalFigure column={c} value={total} />
                           ))}
                       </td>
                     )
