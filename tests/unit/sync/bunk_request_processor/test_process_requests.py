@@ -439,7 +439,9 @@ class TestModelPreflight:
     """The configured AI model is checked before a run, so a retired model cannot use up answers."""
 
     @staticmethod
-    async def _run(ai_provider, rows=None):
+    async def _run(ai_provider, rows=None, needs_ai=True):
+        """Run with a stand-in orchestrator that, like the real one, calls before_ai_parse only
+        when some answer needs AI, and records whether its pipeline ran."""
         from bunking.sync.bunk_request_processor.process_requests import (
             AIModelUnavailableError,
             process_bunk_requests,
@@ -452,7 +454,16 @@ class TestModelPreflight:
         mock_context = Mock()
         mock_context.pb_client = Mock()
         mock_orchestrator = Mock()
-        mock_orchestrator.process_requests = AsyncMock(return_value={"success": True, "statistics": {}})
+        pipeline_ran = Mock()
+
+        async def process(**kwargs):
+            if needs_ai and kwargs.get("before_ai_parse"):
+                await kwargs["before_ai_parse"]()
+            pipeline_ran()
+            return {"success": True, "statistics": {}}
+
+        mock_orchestrator.process_requests = AsyncMock(side_effect=process)
+        mock_orchestrator.pipeline_ran = pipeline_ran
         mock_orchestrator.close = AsyncMock()
         mock_orchestrator.ai_config = {"api_key": "test-key-12345678", "provider": "openai", "model": "gpt-6-luna"}
         mock_orchestrator.ai_provider = ai_provider
@@ -493,8 +504,23 @@ class TestModelPreflight:
 
         assert isinstance(outcome, AIModelUnavailableError)
         assert "gpt-6-luna" in str(outcome)
-        orchestrator.process_requests.assert_not_awaited()
+        orchestrator.pipeline_ran.assert_not_called()
         loader.mark_as_processed.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_a_run_of_only_dropdown_answers_is_not_stopped_by_the_model_check(self):
+        """Dropdown answers are mapped without AI, so a gone model or a refused key must not block them."""
+        from bunking.sync.bunk_request_processor.integration.ai_types import ModelCheck
+
+        provider = self._openai_provider(ModelCheck(available=False, message="AI model gpt-6-luna is gone"))
+
+        outcome, orchestrator, loader = await self._run(provider, needs_ai=False)
+
+        assert outcome["success"] is True
+        provider.check_model.assert_not_awaited()
+        orchestrator.pipeline_ran.assert_called_once()
+        loader.mark_as_processed.assert_called_once()
+        assert "warnings" not in outcome
 
     @pytest.mark.asyncio
     async def test_retiring_model_still_runs_and_reports_the_warning(self):

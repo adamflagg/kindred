@@ -185,13 +185,20 @@ async def process_bunk_requests(
             f"AI config: provider={ai_config.get('provider')}, model={ai_config.get('model')}, api_key={key_preview}"
         )
 
-        model_warning = await check_ai_model(orchestrator)
+        # The model is checked only when some answer needs AI: dropdown answers are mapped without it.
+        model_warnings: list[str] = []
+
+        async def check_model_before_ai() -> None:
+            warning = await check_ai_model(orchestrator)
+            if warning:
+                model_warnings.append(warning)
 
         # Process requests
         result = await orchestrator.process_requests(
             raw_requests=raw_requests,
             clear_existing=clear_existing,
             progress_callback=lambda current, total, message: logger.info(f"Progress: {current}/{total} - {message}"),
+            before_ai_parse=check_model_before_ai,
         )
 
         # Every AI call failed: the model went away mid-run. Fail the run (the job reports it) and
@@ -205,8 +212,8 @@ async def process_bunk_requests(
 
         # Add already_processed count to result
         result["already_processed"] = already_processed_count
-        if model_warning:
-            result.setdefault("warnings", []).append(model_warning)
+        if model_warnings:
+            result.setdefault("warnings", []).extend(model_warnings)
 
         # Mark original_bunk_requests as processed (unless dry run)
         if not dry_run and result.get("success") and raw_requests:

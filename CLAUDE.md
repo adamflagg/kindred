@@ -138,7 +138,7 @@ Read the relevant doc before working in these areas:
 
 - **Versions** — Python 3.14+, Go 1.27 (`pocketbase/go.mod` picks the minor; every build uses its latest patch — `scripts/ci/check-go-version-alignment.sh`), Node 22+, TypeScript 6.0+/ES2022
 - **Use uv** — `uv sync` to install, `uv run <cmd>` to execute
-- **AI model** — GPT-6 Luna via `AI_MODEL` env var (every call sends a reasoning effort, so it must be a reasoning model; each run checks the model's OpenAI shutdown date first)
+- **AI model** — GPT-6 Luna via `AI_MODEL` env var (every call sends a reasoning effort, so it must be a reasoning model; a run with any answer for the AI checks the model's OpenAI shutdown date before its first AI call)
 - **Token caching** — the Go sync keeps its CampMinder JWT in memory (`pocketbase/campminder/client.go`); only the legacy Python client (`campminder/client.py`, used by `scripts/sync/sync_sibling_relationships.py`) caches it in `~/.campminder_token_cache.json`
 - **IPv4 in production** — Caddy/Vite configs use `127.0.0.1`; scripts may use localhost
 

@@ -250,8 +250,9 @@ The request processing system uses AI to parse and understand natural language r
 - **openai** — the provider used for real runs. The model comes from `AI_MODEL`, default `gpt-6-luna`.
 - **mock** — for tests only; it calls no AI service.
 
-Every run checks the model with OpenAI before it reads any request. A model that OpenAI has shut
-down stops the run, so no request is used up; one that shuts down within 60 days runs, with a warning.
+A run with any request for the AI checks the model with OpenAI before its first AI call. A model
+that OpenAI has shut down stops the run, so no request is used up; one that shuts down within 60 days
+runs, with a warning. A run of only dropdown answers needs no AI, so it skips the check.
 
 ### Configuration
 AI settings come from environment variables:

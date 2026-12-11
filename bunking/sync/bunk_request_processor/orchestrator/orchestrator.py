@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import re
 import warnings
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any
 
 from bunking.config.loader import DEFAULT_AI_MODEL, ConfigLoader
@@ -896,6 +896,7 @@ class RequestOrchestrator:
         raw_requests: list[dict[str, Any]],
         clear_existing: bool = True,
         progress_callback: Callable[..., Any] | None = None,
+        before_ai_parse: Callable[[], Awaitable[None]] | None = None,
     ) -> dict[str, Any]:
         """Process bunk requests through all three phases.
 
@@ -905,6 +906,8 @@ class RequestOrchestrator:
                            Uses granular per-field clearing to only remove requests
                            from source_fields being reprocessed, preserving others.
             progress_callback: Optional callback for progress updates
+            before_ai_parse: Awaited once before the first AI call, and only when some answer needs
+                AI (dropdown answers do not). It stops the run by raising.
 
         Returns:
             Processing results with statistics
@@ -933,6 +936,8 @@ class RequestOrchestrator:
 
         # Convert raw requests to ParseRequest objects
         parse_requests, pre_parsed_results = await self._prepare_parse_requests(raw_requests)
+        if parse_requests and before_ai_parse:
+            await before_ai_parse()
 
         result = await self._execute_pipeline(
             parse_requests=parse_requests,
