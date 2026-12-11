@@ -83,3 +83,23 @@ def test_an_unknown_measure_fails(tmp_path: Path) -> None:
     head["somethingElse"] = {}
     result = _run(tmp_path, _baseline(), head)
     assert result.returncode == 1
+
+
+def test_a_measure_new_to_head_passes_with_a_notice(tmp_path: Path) -> None:
+    # A PR that adds a measure lists it in its own head baseline and its own script;
+    # main's base baseline cannot have it yet, so it counts as new, not as a rise.
+    base = _baseline(rawTable={"a.tsx": 1})
+    del base["csvBypass"]
+    head = _baseline(rawTable={"a.tsx": 1}, csvBypass={"b.tsx": 3})
+    result = _run(tmp_path, base, head)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "::notice::" in result.stdout
+    assert "csvBypass" in result.stdout
+
+
+def test_a_head_that_drops_a_base_measure_fails(tmp_path: Path) -> None:
+    base = _baseline()
+    base["retiredMeasure"] = {"a.tsx": 1}
+    result = _run(tmp_path, base, _baseline())
+    assert result.returncode == 1
+    assert "retiredMeasure" in result.stdout

@@ -2266,7 +2266,7 @@ jobs:
           exit 1
         fi
         if failed "$KIT_RATCHET_BASELINE"; then
-          echo "::error::Kit ratchet failed: a raw select, Listbox, table or CSV download total rose against main. See the Guards job's 'Kit ratchet totals do not rise' step."
+          echo "::error::Kit ratchet failed: a raw select, Listbox, table or CSV download total rose against main, a measure was dropped, or a baseline is unreadable. See the Guards job's 'Kit ratchet totals do not rise' step."
           exit 1
         fi
         # The job failed, was cancelled or never ran, and no guard step says
