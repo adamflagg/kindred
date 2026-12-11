@@ -216,7 +216,6 @@ class TestMockProvider:
 
         assert usage.prompt_tokens == 0
         assert usage.completion_tokens == 0
-        assert usage.total_cost == 0.0
 
     @pytest.mark.asyncio
     async def test_health_check(self, provider):

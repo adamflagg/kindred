@@ -57,7 +57,7 @@ The standard PocketBase image needs the superuser created by hand on first run; 
 # Supported: openai (production), mock (tests)
 AI_PROVIDER=openai
 AI_API_KEY=your-ai-api-key
-AI_MODEL=gpt-5-nano
+AI_MODEL=gpt-6-luna
 ```
 
 These three variables are the whole provider surface (`bunking/config/loader.py`). `provider_factory.py` supports `openai` and `mock` only; any other value, including `anthropic` or `ollama`, raises "Unsupported provider". Thresholds and processing behavior are not environment variables; see [AI Configuration](#ai-configuration).

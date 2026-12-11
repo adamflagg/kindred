@@ -277,3 +277,32 @@ class TestNoPhantomDictKeyReads:
             / "nickname_groups.py"
         )
         assert "common_nicknames" not in path.read_text()
+
+
+class TestDefaultAIModel:
+    """With AI_MODEL unset or blank, the model is OpenAI's named replacement for gpt-5-nano."""
+
+    @staticmethod
+    def _loader():
+        from unittest.mock import MagicMock
+
+        from bunking.config import ConfigLoader
+
+        ConfigLoader.reset()
+        loader = ConfigLoader.__new__(ConfigLoader)
+        loader._pb = MagicMock()
+        loader._cache = {}
+        return loader
+
+    @pytest.mark.parametrize("env", [{}, {"AI_MODEL": ""}])
+    def test_unset_or_blank_ai_model_uses_the_default(self, monkeypatch, env) -> None:
+        monkeypatch.delenv("AI_MODEL", raising=False)
+        for key, value in env.items():
+            monkeypatch.setenv(key, value)
+
+        assert self._loader().get_ai_config()["model"] == "gpt-6-luna"
+
+    def test_ai_model_env_still_wins(self, monkeypatch) -> None:
+        monkeypatch.setenv("AI_MODEL", "gpt-6.1-terra")
+
+        assert self._loader().get_ai_config()["model"] == "gpt-6.1-terra"

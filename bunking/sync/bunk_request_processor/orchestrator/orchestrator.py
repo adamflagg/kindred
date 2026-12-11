@@ -8,7 +8,7 @@ import warnings
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
-from bunking.config.loader import ConfigLoader
+from bunking.config.loader import DEFAULT_AI_MODEL, ConfigLoader
 from bunking.logging_config import get_logger
 from bunking.solver.constants import MAX_AGE_SPREAD_MONTHS, MAX_UNIQUE_GRADES_PER_BUNK
 from pocketbase import PocketBase
@@ -677,7 +677,7 @@ class RequestOrchestrator:
         ai_service_config = AIServiceConfig(
             provider=self.ai_config.get("provider", "openai"),
             api_key=self.ai_config.get("api_key"),
-            model=self.ai_config.get("model", "gpt-4o-mini"),
+            model=self.ai_config.get("model") or DEFAULT_AI_MODEL,
             base_url=None,
             debug=self.debug,
         )

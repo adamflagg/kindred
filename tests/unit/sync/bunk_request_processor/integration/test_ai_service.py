@@ -38,9 +38,7 @@ class TestAIService:
         provider.name = "mock_provider"
         provider.parse_request = AsyncMock()
         provider.batch_parse_requests = AsyncMock()
-        provider.get_token_usage = Mock(
-            return_value=TokenUsage(prompt_tokens=100, completion_tokens=50, total_cost=0.01)
-        )
+        provider.get_token_usage = Mock(return_value=TokenUsage(prompt_tokens=100, completion_tokens=50))
         return provider
 
     @pytest.fixture
@@ -280,7 +278,6 @@ class TestAIService:
 
         assert usage.prompt_tokens == 100
         assert usage.completion_tokens == 50
-        assert usage.total_cost == 0.01
 
     @pytest.mark.asyncio
     async def test_empty_request_handling(self, ai_service, mock_provider):

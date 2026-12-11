@@ -91,7 +91,20 @@ class TokenUsage:
 
     prompt_tokens: int
     completion_tokens: int
-    total_cost: float
+
+
+@dataclass
+class ModelCheck:
+    """Whether the configured model can serve a run, checked before the run spends any answers.
+
+    available=False means the run must stop: the model is gone, past its shutdown date, or the key
+    is refused. warning carries a notice that should not stop the run, such as a shutdown date
+    within the warning window, or a check that could not reach the API.
+    """
+
+    available: bool
+    message: str | None = None
+    warning: str | None = None
 
 
 class AIProvider(ABC):

@@ -309,7 +309,7 @@ Key environment variables used by scripts:
 - `POCKETBASE_ADMIN_PASSWORD` - Admin credentials
 - `AI_PROVIDER` - AI provider (`openai`; `mock` for tests)
 - `AI_API_KEY` - AI provider API key
-- `AI_MODEL` - Model name (e.g. `gpt-5-nano`)
+- `AI_MODEL` - Model name (e.g. `gpt-6-luna`; defaults to it when unset). Each processing run checks the model first: one OpenAI has shut down stops the run before any answer is marked processed, and one within 60 days of its shutdown date adds a warning
 
 See [Configuration Reference](./configuration.md) for complete list.
 

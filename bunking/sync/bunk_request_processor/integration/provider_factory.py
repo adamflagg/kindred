@@ -126,7 +126,7 @@ class MockProvider(AIProvider):
 
     def get_token_usage(self) -> TokenUsage:
         """Get token usage"""
-        return TokenUsage(prompt_tokens=self._token_count, completion_tokens=0, total_cost=0.0)
+        return TokenUsage(prompt_tokens=self._token_count, completion_tokens=0)
 
     async def health_check(self) -> bool:
         """Always healthy"""

@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 from typing import Any, Literal
 
-from api.services.camp_calendar import default_season_year
+from api.services.camp_calendar import default_season_year, get_camp_today
 from bunking.logging_config import TRACE, get_logger, install_sensitive_query_redaction
 
 # Add parent directories to path
@@ -27,6 +27,7 @@ from .data.data_access_context import DataAccessContext
 from .data.pocketbase_wrapper import PocketBaseWrapper
 from .data.repositories import SessionRepository
 from .debug.trace_collector import NoOpTraceCollector, TraceCollector
+from .integration.openai_provider import OpenAIProvider
 from .orchestrator import RequestOrchestrator
 from .shared.constants import ALL_PROCESSING_FIELDS, validate_source_fields
 
@@ -68,6 +69,27 @@ def load_configuration() -> dict[str, Any]:
         logger.warning("AI_API_KEY not set - AI features will be disabled")
 
     return config
+
+
+class AIModelUnavailableError(RuntimeError):
+    """The configured AI model cannot serve this run, so the run stops before touching any answer."""
+
+
+async def check_ai_model(orchestrator: RequestOrchestrator) -> str | None:
+    """Stop the run if its AI model is gone; return a warning to report if it is about to go.
+
+    Without this, a retired model fails every Phase 1 parse with an error that is not retried, and
+    the run marks every answer processed anyway. Only the OpenAI provider has a model to check.
+    """
+    provider = orchestrator.ai_provider
+    if not isinstance(provider, OpenAIProvider):
+        return None
+    check = await provider.check_model(get_camp_today())
+    if not check.available:
+        raise AIModelUnavailableError(check.message or f"AI model {provider.model} is not available")
+    if check.warning:
+        logger.warning(check.warning)
+    return check.warning
 
 
 async def process_bunk_requests(
@@ -166,6 +188,8 @@ async def process_bunk_requests(
             f"AI config: provider={ai_config.get('provider')}, model={ai_config.get('model')}, api_key={key_preview}"
         )
 
+        model_warning = await check_ai_model(orchestrator)
+
         # Process requests
         result = await orchestrator.process_requests(
             raw_requests=raw_requests,
@@ -175,6 +199,8 @@ async def process_bunk_requests(
 
         # Add already_processed count to result
         result["already_processed"] = already_processed_count
+        if model_warning:
+            result.setdefault("warnings", []).append(model_warning)
 
         # Mark original_bunk_requests as processed (unless dry run)
         if not dry_run and result.get("success") and raw_requests:

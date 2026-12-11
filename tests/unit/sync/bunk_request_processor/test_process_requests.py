@@ -410,6 +410,84 @@ class TestMarkProcessedHoldsBackFailedSources:
         assert sorted(marked) == ["orig_a", "orig_b", "orig_c"]
 
 
+class TestModelPreflight:
+    """The configured AI model is checked before a run, so a retired model cannot use up answers."""
+
+    @staticmethod
+    async def _run(ai_provider):
+        from bunking.sync.bunk_request_processor.process_requests import process_bunk_requests
+
+        loader = Mock()
+        loader.mark_as_processed.return_value = 1
+        rows = [{"requester_cm_id": 1000001, "_loader": loader, "_original_request_ids": {"bunk_with": "orig_a"}}]
+        mock_context = Mock()
+        mock_context.pb_client = Mock()
+        mock_orchestrator = Mock()
+        mock_orchestrator.process_requests = AsyncMock(return_value={"success": True, "statistics": {}})
+        mock_orchestrator.close = AsyncMock()
+        mock_orchestrator.ai_config = {"api_key": "test-key-12345678", "provider": "openai", "model": "gpt-6-luna"}
+        mock_orchestrator.ai_provider = ai_provider
+
+        with (
+            patch("bunking.sync.bunk_request_processor.process_requests.DataAccessContext", return_value=mock_context),
+            patch(
+                "bunking.sync.bunk_request_processor.process_requests.RequestOrchestrator",
+                return_value=mock_orchestrator,
+            ),
+            patch(
+                "bunking.sync.bunk_request_processor.process_requests.load_from_database",
+                new_callable=AsyncMock,
+                return_value=rows,
+            ),
+        ):
+            try:
+                result = await process_bunk_requests(data_source="database", year=2026, session_cm_ids=[1000003])
+            except Exception as e:
+                return e, mock_orchestrator, loader
+        return result, mock_orchestrator, loader
+
+    @staticmethod
+    def _openai_provider(check):
+        from bunking.sync.bunk_request_processor.integration.openai_provider import OpenAIProvider
+
+        provider = Mock(spec=OpenAIProvider)
+        provider.check_model = AsyncMock(return_value=check)
+        return provider
+
+    @pytest.mark.asyncio
+    async def test_unavailable_model_stops_the_run_before_any_answer_is_marked(self):
+        from bunking.sync.bunk_request_processor.integration.ai_types import ModelCheck
+        from bunking.sync.bunk_request_processor.process_requests import AIModelUnavailableError
+
+        check = ModelCheck(available=False, message="AI model gpt-6-luna shut down on 2026-12-10")
+        outcome, orchestrator, loader = await self._run(self._openai_provider(check))
+
+        assert isinstance(outcome, AIModelUnavailableError)
+        assert "gpt-6-luna" in str(outcome)
+        orchestrator.process_requests.assert_not_awaited()
+        loader.mark_as_processed.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_retiring_model_still_runs_and_reports_the_warning(self):
+        from bunking.sync.bunk_request_processor.integration.ai_types import ModelCheck
+
+        warning = "AI model gpt-6-luna shuts down on 2027-01-20"
+        outcome, orchestrator, loader = await self._run(
+            self._openai_provider(ModelCheck(available=True, warning=warning))
+        )
+
+        assert outcome["warnings"] == [warning]
+        orchestrator.process_requests.assert_awaited_once()
+        loader.mark_as_processed.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_a_provider_without_a_model_to_check_is_not_checked(self):
+        outcome, orchestrator, _ = await self._run(Mock())
+
+        assert outcome["success"] is True
+        orchestrator.process_requests.assert_awaited_once()
+
+
 class TestRunTotals:
     """run_totals() turns an orchestrator result into the created/skipped/errors counts a run reports."""
 

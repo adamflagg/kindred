@@ -214,7 +214,7 @@ async def process_requests(body: ProcessRequestsRequest) -> JSONResponse:
         phase1_first_error = stats.get("phase1_first_error")
 
         # Build warnings for AI parse failures (denominator is AI-only, excludes pre-parsed)
-        warnings: list[str] = []
+        warnings: list[str] = list(result.get("warnings", []))
         if phase1_failed > 0 and phase1_first_error:
             ai_total = phase1_failed + phase1_successful
             warnings.append(f"{phase1_failed}/{ai_total} AI parse requests failed: {phase1_first_error}")
