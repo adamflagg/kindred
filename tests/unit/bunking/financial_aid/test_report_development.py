@@ -1180,3 +1180,10 @@ def test_two_campers_of_one_family_award_once_in_a_families_group_by_day() -> No
     )
     assert next(g for g in column.groups if g.group == "weekend_pool").awards == 1
     assert [column.awards_by(_MAR(d)) for d in (9, 10)] == [0, 1]
+
+
+def test_a_camp_award_in_no_reported_group_counts_from_its_posted_day() -> None:
+    first = rnd(1, ask="4000", posted="1000", posted_on=_MAR(10))
+    column = development_column(_inputs(requests=(req("reqemma00000001", first, person=EMMA, pool=""),)))
+    assert column.not_in_group.awards == 1
+    assert [column.awards_by(_MAR(d)) for d in (9, 10)] == [0, 1]
