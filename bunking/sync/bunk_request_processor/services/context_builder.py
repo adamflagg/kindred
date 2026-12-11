@@ -7,10 +7,8 @@ from typing import TYPE_CHECKING, Any
 
 from bunking.logging_config import get_logger
 
-from ..core.constants import CONTEXT_BUILDING_MAX_AGE_DIFFERENCE_MONTHS
 from ..core.models import Person
 from ..integration.ai_service import AIRequestContext
-from ..shared.nickname_groups import find_nickname_variations
 
 if TYPE_CHECKING:
     from ..data.repositories import AttendeeRepository, PersonRepository
@@ -19,10 +17,7 @@ logger = get_logger(__name__)
 
 
 class ContextBuilder:
-    """Builds appropriate contexts for each phase of processing.
-
-    including ambiguity-type-based candidate search and self-reference prevention.
-    """
+    """Builds appropriate contexts for each phase of processing, with self-reference prevention."""
 
     def __init__(
         self,
@@ -91,23 +86,15 @@ class ContextBuilder:
     ) -> AIRequestContext:
         """Build context for Phase 3 AI disambiguation.
 
-        - Includes NEVER_USE_AS_TARGET to prevent self-references (line 2732)
-          - 'multiple_matches' -> use provided candidates
-          - 'first_name_only_or_unclear' -> fresh phonetic search
-          - Default -> age-filtered session attendees
-        """
-        # Determine which candidates to use based on ambiguity type
-        final_candidates = self._select_candidates_by_ambiguity_type(
-            ambiguity_reason=ambiguity_reason,
-            provided_candidates=candidates,
-            target_name=target_name,
-            requester_cm_id=requester_cm_id,
-            session_cm_id=session_cm_id,
-            year=year,
-        )
+        The model is shown Phase 2's candidates cut to 10: the same list the re-ranker checks its
+        pick against. Phase 2's strategies and SpreadFilter already built that list, so Phase 3
+        runs no second search (#2931 item 2; the phonetic and age-filtered fallbacks copied from
+        the pre-V2 monolith never ran).
 
-        # Format candidates with relevant details
-        candidates_data = self._format_candidates(final_candidates[:10])  # Top 10 only
+        With needs_historical, candidates who bunked with the requester last year are marked
+        ``prior_bunkmate`` so the prompt can say so.
+        """
+        candidates_data = self._format_candidates(candidates[:10])
 
         additional_context: dict[str, Any] = {
             "parse_only": False,  # We want ID matching now
@@ -131,6 +118,10 @@ class ContextBuilder:
                         year,
                     )
                     additional_context["previous_year_bunkmates"] = prior_bunkmates or None
+                    prior_ids = set((prior_bunkmates or {}).get("cm_ids") or [])
+                    for candidate in candidates_data:
+                        if candidate["person_id"] in prior_ids:
+                            candidate["prior_bunkmate"] = True
                 except Exception as e:
                     logger.warning(f"Failed to fetch prior year bunkmates: {e}")
                     additional_context["previous_year_bunkmates"] = None
@@ -142,255 +133,6 @@ class ContextBuilder:
             year=year,
             additional_context=additional_context,
         )
-
-    def _select_candidates_by_ambiguity_type(
-        self,
-        ambiguity_reason: str,
-        provided_candidates: list[Person],
-        target_name: str,
-        requester_cm_id: int,
-        session_cm_id: int,
-        year: int,
-    ) -> list[Person]:
-        """Select candidates based on ambiguity type.
-
-        - 'multiple_matches' -> use specific candidate_ids from metadata
-        - 'first_name_only_or_unclear' -> fresh phonetic search (up to 20)
-        - Default -> age-filtered session attendees fallback
-        """
-        # If we have provided candidates and ambiguity is 'multiple_matches', use them
-        if provided_candidates and "multiple_matches" in ambiguity_reason.lower():
-            return provided_candidates
-
-        # If no repositories available, fall back to provided candidates
-        if not self.attendee_repository:
-            return provided_candidates
-
-        if "first_name_only" in ambiguity_reason.lower() or "unclear" in ambiguity_reason.lower():
-            if target_name and self.person_repository:
-                phonetic_results = self.get_phonetically_similar_attendees(
-                    target_name=target_name,
-                    requester_cm_id=requester_cm_id,
-                    session_cm_id=session_cm_id,
-                    year=year,
-                    max_results=20,
-                )
-                # Convert dict results to Person objects
-                return self._dicts_to_persons(phonetic_results)
-
-        if not provided_candidates:
-            age_filtered = self.get_age_filtered_session_attendees(
-                requester_cm_id=requester_cm_id,
-                session_cm_id=session_cm_id,
-                year=year,
-            )
-            return self._dicts_to_persons(age_filtered)
-
-        return provided_candidates
-
-    def _dicts_to_persons(self, attendee_dicts: list[dict[str, Any]]) -> list[Person]:
-        """Convert list of attendee dicts to Person objects"""
-        persons = []
-        for d in attendee_dicts:
-            person = Person(
-                cm_id=d.get("person_id", 0),
-                first_name=d.get("first_name", d.get("name", "").split()[0] if d.get("name") else ""),
-                last_name=d.get(
-                    "last_name",
-                    d.get("name", "").split()[-1] if d.get("name") and len(d.get("name", "").split()) > 1 else "",
-                ),
-                grade=d.get("grade"),
-                school=d.get("school"),
-                city=d.get("city"),
-                state=d.get("state"),
-                congregation=d.get("congregation"),
-                birth_date=d.get("birth_date"),
-            )
-            persons.append(person)
-        return persons
-
-    def get_phonetically_similar_attendees(
-        self,
-        target_name: str,
-        requester_cm_id: int,
-        session_cm_id: int,
-        year: int,
-        max_results: int = 20,
-    ) -> list[dict[str, Any]]:
-        """Get attendees with phonetically similar names to the target.
-
-        - Same-session attendees only
-        - First 3 letters matching (line 2826)
-        - Reverse prefix matching (line 2827)
-        - Nickname group matching (line 2828)
-        - Limits to max_results (default 20)
-        - Excludes requester
-
-        Args:
-            target_name: Name to find similar matches for
-            requester_cm_id: The requester (for session context and exclusion)
-            session_cm_id: Session to search within
-            year: Year for attendee lookup
-            max_results: Maximum number of results to return
-
-        Returns:
-            List of attendee dicts with similar names
-        """
-        if not self.attendee_repository or not self.person_repository:
-            return []
-
-        similar_attendees: list[dict[str, Any]] = []
-
-        # Parse target name
-        target_parts = target_name.lower().split()
-        if not target_parts:
-            return []
-
-        target_first = target_parts[0]
-        target_first_3 = target_first[:3] if len(target_first) >= 3 else target_first
-
-        # Get nickname variations for target
-        target_nicknames = set(find_nickname_variations(target_first))
-        target_nicknames.add(target_first.lower())
-
-        # Get all session attendees
-        session_attendees = self.attendee_repository.get_session_attendees(session_cm_id, year)
-
-        # Get all person CM IDs from attendees
-        person_cm_ids_raw = [a.get("person_cm_id") for a in session_attendees if a.get("person_cm_id")]
-        person_cm_ids: list[int] = [cm_id for cm_id in person_cm_ids_raw if cm_id is not None]
-
-        if not person_cm_ids:
-            return []
-
-        # Bulk load person data
-        persons_by_id = self.person_repository.bulk_find_by_cm_ids(person_cm_ids)
-
-        # Check each attendee for phonetic similarity
-        for attendee in session_attendees:
-            person_cm_id = attendee.get("person_cm_id")
-
-            # Skip requester
-            if person_cm_id == requester_cm_id:
-                continue
-
-            if person_cm_id is None:
-                continue
-            person = persons_by_id.get(person_cm_id)
-            if not person:
-                continue
-
-            first_name = (person.first_name or "").lower()
-            if not first_name:
-                continue
-
-            first_name_3 = first_name[:3] if len(first_name) >= 3 else first_name
-
-            is_match = False
-
-            # 1. First 3 letters matching (line 2826)
-            if (
-                first_name.startswith(target_first_3)
-                or (len(first_name_3) >= 3 and first_name_3 == target_first_3)
-                or (len(first_name) >= 2 and target_first.startswith(first_name[: min(3, len(first_name))]))
-                or first_name in target_nicknames
-            ):
-                is_match = True
-            else:
-                # Check if person's name variations include target
-                person_nicknames = set(find_nickname_variations(first_name))
-                person_nicknames.add(first_name)
-                if target_first in person_nicknames:
-                    is_match = True
-
-            if is_match:
-                attendee_data = {
-                    "name": f"{person.first_name} {person.last_name}",
-                    "first_name": person.first_name,
-                    "last_name": person.last_name,
-                    "person_id": person_cm_id,
-                    "grade": person.grade,
-                    "school": person.school,
-                    "city": person.city,
-                    "state": person.state,
-                    "congregation": person.congregation,
-                    "birth_date": person.birth_date,
-                    "age": self._calculate_age(person.birth_date) if person.birth_date else None,
-                    "session": session_cm_id,
-                    "session_cm_id": session_cm_id,
-                }
-                similar_attendees.append(attendee_data)
-
-                if len(similar_attendees) >= max_results:
-                    break
-
-        return similar_attendees
-
-    def get_age_filtered_session_attendees(
-        self,
-        requester_cm_id: int,
-        session_cm_id: int,
-        year: int,
-    ) -> list[dict[str, Any]]:
-        """Get age-filtered attendees from the same session.
-
-        - Uses config's max_age_difference_months (default 24)
-        - Returns attendees within age range
-        - Excludes requester
-
-        Args:
-            requester_cm_id: The person making the request
-            session_cm_id: Session to get attendees from
-            year: Year for attendee lookup
-
-        Returns:
-            List of attendee info dicts with name, person_id, grade, age, session
-        """
-        if not self.attendee_repository:
-            return []
-
-        # Use repository's age-filtered method
-        peers = self.attendee_repository.get_age_filtered_session_peers(
-            person_cm_id=requester_cm_id,
-            session_cm_id=session_cm_id,
-            year=year,
-            max_age_diff_months=CONTEXT_BUILDING_MAX_AGE_DIFFERENCE_MONTHS,
-        )
-
-        # Get prior year bunkmates to populate was_bunkmate flag
-        prior_bunkmate_ids: set[int] = set()
-        try:
-            prior_data = self.attendee_repository.find_prior_year_bunkmates(requester_cm_id, year)
-            if prior_data and prior_data.get("cm_ids"):
-                prior_bunkmate_ids = set(prior_data["cm_ids"])
-        except Exception as e:
-            logger.debug(f"Could not get prior bunkmates for was_bunkmate flag: {e}")
-
-        result = []
-        for person in peers:
-            # Skip requester (shouldn't be in results, but double-check)
-            if person.cm_id == requester_cm_id:
-                continue
-
-            attendee_data = {
-                "name": f"{person.first_name} {person.last_name}",
-                "first_name": person.first_name,
-                "last_name": person.last_name,
-                "person_id": person.cm_id,
-                "grade": person.grade,
-                "school": person.school,
-                "city": person.city,
-                "state": person.state,
-                "congregation": person.congregation,
-                "birth_date": person.birth_date,
-                "age": self._calculate_age(person.birth_date) if person.birth_date else None,
-                "session": session_cm_id,
-                "session_cm_id": session_cm_id,
-                "was_bunkmate": person.cm_id in prior_bunkmate_ids,
-            }
-            result.append(attendee_data)
-
-        return result
 
     def build_historical_context(
         self,

@@ -518,6 +518,8 @@ class OpenAIProvider(AIProvider):
             candidates_text=candidates_text,
             local_confidence=str(ctx.get("local_confidence", 0)),
             ambiguity_reason=ctx.get("ambiguity_reason", "multiple matches"),
+            session_name=ctx.get("session_name") or "Unknown",
+            field_context=ctx.get("field_context") or "No other names in this answer",
         )
 
         try:
@@ -536,7 +538,6 @@ class OpenAIProvider(AIProvider):
                     parsed_request.metadata["target_person_id"] = top.person_id
                     parsed_request.confidence = top.confidence
                     parsed_request.metadata["disambiguation_method"] = "ai_phase3"
-                    parsed_request.metadata["disambiguation_reasoning"] = top.reasoning
                 elif response.no_match:
                     parsed_request.metadata["no_match"] = True
                     parsed_request.metadata["no_match_reason"] = response.no_match_reason
@@ -556,6 +557,11 @@ class OpenAIProvider(AIProvider):
                 confidence=parsed_request.confidence,
                 metadata=metadata,
             )
+
+        except TRANSIENT_ERRORS:
+            # Re-raise so BatchProcessor retries it, resuming at this name; swallowed, a 429 or a
+            # timeout looked like the model returning nothing (#2931 item 4)
+            raise
 
         except Exception as e:
             logger.error(f"Disambiguation error: {e}")
@@ -591,6 +597,8 @@ class OpenAIProvider(AIProvider):
                 details.append(f"Social distance: {candidate['social_distance']}")
             if candidate.get("mutual_connections") is not None:
                 details.append(f"Mutual friends: {candidate['mutual_connections']}")
+            if candidate.get("prior_bunkmate"):
+                details.append("Bunked with the requester last year")
 
             if details:
                 line += f" - {', '.join(details)}"

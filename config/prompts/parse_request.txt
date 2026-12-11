@@ -95,7 +95,6 @@ For each valid request, provide:
 - request_type: "bunk_with" | "not_bunk_with" | "age_preference"
 - target_name: Person's name for bunk_with/not_bunk_with; null for age_preference requests.
 - age_direction: age_preference requests only — "older", "younger", or null (undirected).
-- confidence: 0.0-1.0 (use LOW confidence for uncertain extractions)
 - temporal_info: null OR {{date_mentioned, is_superseded, supersedes_reason}}
 - keywords_found: Priority words like "must", "important", "critical", "first choice"
 - source_type: "parent" | "counselor" | "staff"

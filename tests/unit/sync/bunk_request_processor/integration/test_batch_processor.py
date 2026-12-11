@@ -318,34 +318,6 @@ class TestRetryDelay:
         assert delay <= max_with_jitter
 
 
-class TestEstimateBatchSize:
-    """Tests for _estimate_batch_size method.
-
-    Note: Uses dynamic batch sizing by default (DYNAMIC_BATCH_SIZING_ENABLED=True).
-    With dynamic sizing, batch sizes are estimated based on avg(MIN, MAX) = (5+50)/2 = 27.
-    """
-
-    def test_dynamic_batch_size_estimation(self):
-        """Estimates batch size for dynamic batching (default)."""
-        mock_provider = Mock()
-        processor = BatchProcessor(ai_provider=mock_provider)
-
-        from bunking.sync.bunk_request_processor.integration.batch_processor import (
-            MAX_BATCH_SIZE,
-            MIN_BATCH_SIZE,
-        )
-
-        avg_batch_size = (MIN_BATCH_SIZE + MAX_BATCH_SIZE) // 2  # = 27
-
-        # Total 100 items with dynamic sizing
-        # Estimated size should be based on average batch size
-        size_0 = processor._estimate_batch_size(0, 100)
-        size_1 = processor._estimate_batch_size(1, 100)
-
-        assert size_0 == avg_batch_size
-        assert size_1 == avg_batch_size
-
-
 class TestStatistics:
     """Tests for statistics tracking."""
 

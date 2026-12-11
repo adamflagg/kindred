@@ -155,6 +155,17 @@ def generate_unresolved_person_id(name_text: str) -> int:
     return unresolved_id
 
 
+def _phase3_reasoning_text(p3_reasoning: Any) -> str | None:
+    """The model's own words for one Phase 3 name: its top pick's reason, or why nothing matched."""
+    if not isinstance(p3_reasoning, dict):
+        return None
+    ranked = p3_reasoning.get("ranked_selections") or []
+    if ranked and isinstance(ranked[0], dict) and ranked[0].get("reasoning"):
+        return str(ranked[0]["reasoning"])
+    reason = p3_reasoning.get("no_match_reason")
+    return str(reason) if reason else None
+
+
 def needs_phase3(rr: ResolutionResult) -> bool:
     """Return True if this resolution result should proceed to Phase 3 disambiguation.
 
@@ -574,7 +585,7 @@ class RequestOrchestrator:
                 target = parsed_req.target_name.strip()
                 target_lower = target.lower()
 
-                # Skip valid age target names (older, younger, unclear)
+                # Skip valid age target names (older, younger)
                 if target_lower in VALID_AGE_TARGETS:
                     validated_requests.append(parsed_req)
                     kept_count += 1
@@ -691,9 +702,6 @@ class RequestOrchestrator:
         )
         self.ai_provider = provider_factory.create(ai_service_config)
 
-        # Create context builder
-        self.context_builder = ContextBuilder()
-
         # Create staff name detector for filtering staff/parent names from targets
         self.staff_name_detector = StaffNameDetector()
 
@@ -775,6 +783,10 @@ class RequestOrchestrator:
 
     def _init_phase_services(self) -> None:
         """Initialize phase 1, 2, and 3 services."""
+        # With the attendee repository, Phase 3 marks the requester's last-year cabinmates among the
+        # candidates; built bare, that lookup was always skipped (#2931 item 1)
+        self.context_builder = ContextBuilder(attendee_repository=self._attendee_repo)
+
         self.phase1_service = Phase1ParseService(
             ai_service=self.ai_provider,
             context_builder=self.context_builder,
@@ -794,7 +806,6 @@ class RequestOrchestrator:
             ai_provider=self.ai_provider,
             context_builder=self.context_builder,
             batch_processor=self.batch_processor,
-            spread_filter=self.spread_filter,
             cache_manager=self.cache_manager,
         )
 
@@ -1315,9 +1326,6 @@ class RequestOrchestrator:
                         self._stats["phase3_disambiguated"] += 1
             resolution_results = final_results
 
-        # Store phase3_processed for later use
-        self._phase3_indices = phase3_processed
-
         # --- Batch Signal Detection (reciprocal + household co-request) ---
         batch_requests = []
         for pr, resolution_list in resolution_results:
@@ -1395,7 +1403,7 @@ class RequestOrchestrator:
                         else []
                     )
                     # Phase 3 metadata: ai_confidence, reason, candidates_considered
-                    ai_reasoning = rr_meta.get("reason")
+                    ai_reasoning = _phase3_reasoning_text(rr_meta.get("ai_p3_reasoning"))
                     confidence_before = pre_confs[intent_idx] if intent_idx < len(pre_confs) else None
                     self.trace_collector.record_phase3(
                         key=trace_key,
@@ -2075,7 +2083,10 @@ class RequestOrchestrator:
                     "requester_name": parse_result.parse_request.requester_name,
                     "session_cm_id": parse_result.parse_request.session_cm_id,
                     "confidence": resolution_result.confidence if resolution_result else 0.0,
-                    "phase3_disambiguated": idx in getattr(self, "_phase3_indices", set()),
+                    # Per name: only the names Phase 3 sent to the model (#2931 item 3)
+                    "phase3_disambiguated": bool(
+                        resolution_result and (resolution_result.metadata or {}).get("phase3_sent")
+                    ),
                     "field_index": req_idx,  # Track position within field
                     "total_in_field": len(parse_result.parsed_requests),  # Track total requests in field
                 }
@@ -2103,6 +2114,9 @@ class RequestOrchestrator:
                         resolution_info["resolution_method"] = (
                             resolution_result.method if resolution_result else "unresolved"
                         )
+                        # Keeps why the model matched no one (ai_p3_reasoning) for prompt tuning
+                        if resolution_result and resolution_result.metadata:
+                            resolution_info["resolution_metadata"] = resolution_result.metadata
 
                         # Check if this was filtered as a staff/parent name
                         if resolution_result and resolution_result.method == "staff_filtered":

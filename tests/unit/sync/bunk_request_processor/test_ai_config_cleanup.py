@@ -28,18 +28,13 @@ import pytest
 
 
 class TestConstantsExportedFromCore:
-    """The 18 live values + 2 phantom-promotions must be importable as constants."""
+    """The 17 live values + 2 phantom-promotions must be importable as constants."""
 
     def test_confidence_thresholds_module_constants(self) -> None:
         from bunking.sync.bunk_request_processor.core import constants
 
         assert constants.CONFIDENCE_THRESHOLDS["auto_accept"] == 0.95
         assert constants.CONFIDENCE_THRESHOLDS["resolved"] == 0.85
-
-    def test_context_building_max_age_constant(self) -> None:
-        from bunking.sync.bunk_request_processor.core import constants
-
-        assert constants.CONTEXT_BUILDING_MAX_AGE_DIFFERENCE_MONTHS == 24
 
     def test_fuzzy_resolution_constants(self) -> None:
         from bunking.sync.bunk_request_processor.resolution.strategies import fuzzy_match

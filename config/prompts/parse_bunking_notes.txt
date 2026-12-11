@@ -135,7 +135,6 @@ For each valid request, provide:
 - request_type: "bunk_with" | "not_bunk_with" | "age_preference"
 - target_name: Person's name for bunk_with/not_bunk_with; null for age_preference requests.
 - age_direction: age_preference requests only — "older", "younger", or null (undirected).
-- confidence: 0.0-1.0 (lower for old notes, inferred requests)
 - keywords_found: Priority words like "must", "recommend", "counselors noted"
 
 {output_field_rules}

@@ -52,7 +52,6 @@ UNIT_NAMES: set[str] = {"nitzanim", "galil", "eilat", "haifa", "chalutzim", "car
 VALID_AGE_TARGETS: set[str] = {
     "older",
     "younger",
-    "unclear",
 }
 
 

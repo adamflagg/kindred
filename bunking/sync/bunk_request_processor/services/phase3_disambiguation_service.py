@@ -46,7 +46,6 @@ class Phase3DisambiguationService:
         ai_provider: AIProvider,
         context_builder: ContextBuilder,
         batch_processor: BatchProcessor | None = None,
-        spread_filter: Any | None = None,
         cache_manager: Any | None = None,
     ):
         """Initialize the Phase 3 disambiguation service.
@@ -55,12 +54,10 @@ class Phase3DisambiguationService:
             ai_provider: AI provider for disambiguation
             context_builder: Context builder for creating minimal contexts
             batch_processor: Optional batch processor for sophisticated batching
-            spread_filter: Optional spread filter for age/grade validation
             cache_manager: Optional cache manager for caching disambiguation results
         """
         self.ai_provider = ai_provider
         self.context_builder = context_builder
-        self.spread_filter = spread_filter
         self.cache_manager = cache_manager
 
         # Create batch processor if not provided
@@ -207,27 +204,22 @@ class Phase3DisambiguationService:
                     if resolution.metadata
                     else "multiple_matches",
                     local_confidence=resolution.confidence,
+                    # Marks the candidates who bunked with the requester last year (#2931 item 1)
+                    needs_historical=True,
                 )
 
-                # Add field context if multiple names from same field
-                if len(case.parse_result.parsed_requests) > 1:
-                    other_names = [
-                        req.target_name
-                        for i, req in enumerate(case.parse_result.parsed_requests)
-                        if i != ambiguous_idx and req.target_name
-                    ]
-                    if other_names:
-                        context.additional_context["field_context"] = (
-                            f"Requested together with: {', '.join(other_names)}"
-                        )
-
-                # Add social signals if available
-                if hasattr(resolution, "metadata") and resolution.metadata:
-                    if "networkx_enhanced" in resolution.metadata:
-                        context.additional_context["social_signals_available"] = True
+                # The other names asked for in the same answer: friends are often requested together
+                other_names = [
+                    req.target_name
+                    for i, req in enumerate(case.parse_result.parsed_requests)
+                    if i != ambiguous_idx and req.target_name
+                ]
+                if other_names:
+                    context.additional_context["field_context"] = ", ".join(other_names)
 
                 requests.append((parsed_req, context))
                 case_mapping[request_idx] = (case, ambiguous_idx)
+                self._set_meta(case, "sent", set[int]()).add(ambiguous_idx)
                 request_idx += 1
 
         return requests, case_mapping
@@ -316,7 +308,7 @@ class Phase3DisambiguationService:
                 num_candidates = len(resolution.candidates or [])
                 result_metadata: dict[str, Any] = {
                     "ai_confidence": reranked.ai_confidence,
-                    "disambiguation_reason": reranked.reasoning,
+                    "ai_p3_reasoning": {"ranked_selections": ranked_selections, "reranker": reranked.reasoning},
                     "original_method": resolution.method,
                     "candidates_considered": num_candidates,
                     "reranked": True,
@@ -342,15 +334,21 @@ class Phase3DisambiguationService:
             # Re-ranker rejected all candidates
             self._set_meta(case, "status", dict[int, str]())[ambiguous_idx] = "no_match"
             self._set_meta(case, "reasons", dict[int, str]())[ambiguous_idx] = "JW re-ranker rejected all candidates"
+            self._set_meta(case, "p3_reasoning", dict[int, dict[str, Any]]())[ambiguous_idx] = {
+                "ranked_selections": ranked_selections,
+                "reranker": "JW re-ranker rejected all candidates",
+            }
             logger.debug(f"Phase 3 re-ranker rejected all candidates for '{resolution.target_name}'")
             return True
 
         if req_metadata.get("no_match", False):
             # AI explicitly said no candidate matches — propagate from metadata
             self._set_meta(case, "status", dict[int, str]())[ambiguous_idx] = "no_match"
-            self._set_meta(case, "reasons", dict[int, str]())[ambiguous_idx] = (
-                req_metadata.get("no_match_reason") or "AI determined no candidate matches"
-            )
+            reason = req_metadata.get("no_match_reason") or "AI determined no candidate matches"
+            self._set_meta(case, "reasons", dict[int, str]())[ambiguous_idx] = reason
+            self._set_meta(case, "p3_reasoning", dict[int, dict[str, Any]]())[ambiguous_idx] = {
+                "no_match_reason": reason
+            }
             logger.debug(f"Phase 3 AI no_match for '{resolution.target_name}'")
             return True
 
@@ -398,10 +396,13 @@ class Phase3DisambiguationService:
                     else:
                         disambig_result = None
                     summary = case.disambiguation_metadata.get("summaries", {}).get(idx)
+                    # Per name, not per answer: ai_parsed and the reasoning columns follow this (#2931 item 3)
+                    sent = idx in case.disambiguation_metadata.get("sent", set())
                     if idx in case.disambiguation_indices and disambig_result is not None:
                         # Use the disambiguated result
+                        disambig_result.metadata = disambig_result.metadata or {}
+                        disambig_result.metadata["phase3_sent"] = sent
                         if summary:
-                            disambig_result.metadata = disambig_result.metadata or {}
                             disambig_result.metadata["ai_reasoning_summary"] = summary
                         final_resolutions.append(disambig_result)
                     else:
@@ -410,6 +411,10 @@ class Phase3DisambiguationService:
                         if idx in case.disambiguation_indices:
                             original_resolution.metadata = original_resolution.metadata or {}
                             original_resolution.metadata["disambiguation_attempted"] = True
+                            original_resolution.metadata["phase3_sent"] = sent
+                            p3_reasoning = case.disambiguation_metadata.get("p3_reasoning", {}).get(idx)
+                            if p3_reasoning:
+                                original_resolution.metadata["ai_p3_reasoning"] = p3_reasoning
 
                             # Get per-index status
                             statuses = case.disambiguation_metadata.get("status", {})

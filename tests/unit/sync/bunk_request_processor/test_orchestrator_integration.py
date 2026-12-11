@@ -314,6 +314,25 @@ class TestRequestOrchestratorComponents:
 
     @patch("bunking.sync.bunk_request_processor.orchestrator.orchestrator.ProviderFactory")
     @patch("bunking.sync.bunk_request_processor.orchestrator.orchestrator.SocialGraph")
+    def test_context_builder_can_look_up_last_years_bunkmates(self, mock_social_graph, mock_factory):
+        """Phase 3 marks last year's cabinmates only if its context builder has the attendee repository.
+
+        Built bare, every lookup was skipped and no candidate was ever marked (#2931 item 1).
+        """
+        from bunking.sync.bunk_request_processor.orchestrator.orchestrator import (
+            RequestOrchestrator,
+        )
+
+        mock_factory.return_value.create_provider.return_value = Mock()
+        mock_social_graph.return_value = Mock()
+        mock_social_graph.return_value.initialize = AsyncMock()
+
+        orchestrator = RequestOrchestrator(pb=_create_mock_pocketbase(), year=2025)
+
+        assert orchestrator.context_builder.attendee_repository is orchestrator._attendee_repo
+
+    @patch("bunking.sync.bunk_request_processor.orchestrator.orchestrator.ProviderFactory")
+    @patch("bunking.sync.bunk_request_processor.orchestrator.orchestrator.SocialGraph")
     def test_cache_manager_is_created(self, mock_social_graph, mock_factory):
         """Cache manager should be initialized"""
         from bunking.sync.bunk_request_processor.orchestrator.orchestrator import (
