@@ -19,7 +19,7 @@ export const KIT_REPLACEMENT: Readonly<Record<Measure, string>> = {
   nativeSelect: 'AidPicker',
   listboxImport: 'AidPicker / AidPickerMulti',
   rawTable: 'AidTable',
-  csvBypass: 'AidCsvButton (or AidTable / useReportExport, which use it)',
+  csvBypass: 'AidCsvButton (or AidTable, which uses it)',
 }
 
 export type Baseline = Record<Measure, Record<string, number>>
@@ -29,27 +29,72 @@ const LISTBOX_IMPORT =
   /import\s*(?:type\s*)?\{[^}]*\bListbox\w*\b[^}]*\}\s*from\s*['"]@headlessui\/react['"]/
 const NATIVE_SELECT = /<select[\s>]/g
 const RAW_TABLE = /<table[\s>]/g
-const DOWNLOADS_CSV = /\bdownloadCsv\(/
+/** downloadCsv imported from utils/csvExport, under its own name or another (`downloadCsv as save`). */
+const IMPORTS_DOWNLOAD_CSV =
+  /import\s*\{[^}]*\bdownloadCsv\b[^}]*\}\s*from\s*['"][^'"]*\butils\/csvExport['"]/
+const CALLS_DOWNLOAD_CSV = /\bdownloadCsv\(/
 const USES_KIT_CSV = /\b(AidCsvButton|useReportExport)\b/
 
-export function countHits(measure: Measure, source: string): number {
+/**
+ * The source with its // and /* *\/ comments blanked, so prose that names a part is not counted. Quoted
+ * and template strings are kept whole (a URL's // is not a comment), and a backslash skips the next
+ * character, so an escaped slash in a regex literal (/https?:\/\//) does not open one either. Good enough
+ * for counting; not a parser.
+ */
+export function stripComments(source: string): string {
+  let out = ''
+  let quote: string | null = null
+  for (let i = 0; i < source.length; i++) {
+    const c = source[i]
+    const next = source[i + 1]
+    if (c === '\\') {
+      out += c + (next ?? '')
+      i++
+    } else if (quote) {
+      out += c
+      // A quoted string ends at its quote, or at a line end (only a template literal spans lines).
+      if (c === quote || (c === '\n' && quote !== '`')) quote = null
+    } else if (c === '"' || c === "'" || c === '`') {
+      quote = c
+      out += c
+    } else if (c === '/' && next === '/') {
+      const end = source.indexOf('\n', i)
+      i = (end === -1 ? source.length : end) - 1
+    } else if (c === '/' && next === '*') {
+      const end = source.indexOf('*/', i + 2)
+      // Keep the line breaks, so a count is never joined across lines.
+      out += source.slice(i, end === -1 ? source.length : end + 2).replace(/[^\n]/g, ' ')
+      i = (end === -1 ? source.length : end + 2) - 1
+    } else out += c
+  }
+  return out
+}
+
+/** How many of one raw part a file holds. The JSX parts (<select>, <table>) count only in .tsx files. */
+export function countHits(measure: Measure, source: string, path: string): number {
+  const code = stripComments(source)
+  const jsx = path.endsWith('.tsx')
   switch (measure) {
     case 'nativeSelect':
-      return source.match(NATIVE_SELECT)?.length ?? 0
+      return jsx ? (code.match(NATIVE_SELECT)?.length ?? 0) : 0
     case 'listboxImport':
-      return LISTBOX_IMPORT.test(source) ? 1 : 0
+      return LISTBOX_IMPORT.test(code) ? 1 : 0
     case 'rawTable':
-      return source.match(RAW_TABLE)?.length ?? 0
+      return jsx ? (code.match(RAW_TABLE)?.length ?? 0) : 0
     case 'csvBypass':
-      return DOWNLOADS_CSV.test(source) && !USES_KIT_CSV.test(source) ? 1 : 0
+      return (IMPORTS_DOWNLOAD_CSV.test(code) || CALLS_DOWNLOAD_CSV.test(code)) &&
+        !USES_KIT_CSV.test(code)
+        ? 1
+        : 0
   }
 }
 
 /** Every difference between the baseline and today's counts, as a message naming the file and the fix. */
-export function compare(baseline: Baseline, counts: Baseline): string[] {
+export function compare(baseline: Partial<Baseline>, counts: Baseline): string[] {
   const problems: string[] = []
   for (const measure of MEASURES) {
-    const allowed = baseline[measure]
+    // A measure the baseline does not list yet (the change that adds it) starts from empty.
+    const allowed = baseline[measure] ?? {}
     const found = counts[measure]
     const paths = [...new Set([...Object.keys(allowed), ...Object.keys(found)])].sort()
     for (const path of paths) {
@@ -61,7 +106,9 @@ export function compare(baseline: Baseline, counts: Baseline): string[] {
         )
       else if (now < was)
         problems.push(
-          `${measure} ${path}: baseline says ${String(was)}, now ${String(now)} — lower it to ${String(now)} in kit-ratchet-baseline.json`
+          `${measure} ${path}: baseline says ${String(was)}, now ${String(now)} — ${
+            now === 0 ? `remove ${path} from` : `lower it to ${String(now)} in`
+          } kit-ratchet-baseline.json`
         )
     }
   }

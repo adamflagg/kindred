@@ -5,7 +5,7 @@
  * measure's total from rising against main. Source-level, like the other *.guard tests.
  *
  * To rewrite the baseline after a cleanup or a file move: KIT_RATCHET_WRITE=1 npx vitest run
- * src/kit/kitRatchet.guard.test.ts (a rising total still fails in CI).
+ * src/kit/kitRatchet.guard.test.ts. That run writes the file and passes; a rising total still fails in CI.
  */
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -28,7 +28,7 @@ function countAll(): Baseline {
   const counts = Object.fromEntries(MEASURES.map((m) => [m, {}])) as Baseline
   for (const [path, source] of FILES)
     for (const measure of MEASURES) {
-      const n = countHits(measure, source)
+      const n = countHits(measure, source, path)
       if (n > 0) counts[measure][path] = n
     }
   for (const measure of MEASURES)
@@ -48,11 +48,15 @@ describe('the kit ratchet', () => {
 
   it('has no raw part beyond the baseline, and the baseline is not stale', () => {
     const counts = countAll()
-    if (process.env['KIT_RATCHET_WRITE'] === '1')
+    if (process.env['KIT_RATCHET_WRITE'] === '1') {
       writeFileSync(
         join(__dirname, 'kit-ratchet-baseline.json'),
         `${JSON.stringify(counts, null, 2)}\n`
       )
+      // The baseline was imported before this write, so comparing now would fail against the old copy.
+      // The written file is today's counts; any run without the variable checks it.
+      return
+    }
     expect(compare(baselineJson as Baseline, counts)).toEqual([])
   })
 
