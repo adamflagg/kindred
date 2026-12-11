@@ -16,6 +16,10 @@ import { RoundsBudgetCsv, RoundsBudgetTab } from './RoundsBudgetTab'
 
 let read: { data: ApiAidBudget | undefined; isLoading: boolean; error: Error | null }
 vi.mock('../../../hooks/camperships/useAidBudget', () => ({ useAidBudget: () => read }))
+let lastYear: { data: ApiAidBudget | undefined }
+vi.mock('../../../hooks/camperships/useAidLastYearBudget', () => ({
+  useAidLastYearBudget: () => lastYear,
+}))
 // The opened line's own table and editor have their own tests (intake/AidOnNoRequestPanel.test.tsx).
 vi.mock('../intake/AidOnNoRequestPanel', () => ({
   AidOnNoRequestPanel: ({ pool }: { pool: string | null }) => (
@@ -109,6 +113,7 @@ const keys = (attribute: string) =>
 
 beforeEach(() => {
   read = { data: BUDGET, isLoading: false, error: null }
+  lastYear = { data: undefined }
   granted = REGISTRAR
   draft = rulesDraft()
   notes = []
@@ -117,6 +122,43 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2027-04-10T18:00:00Z'))
 })
 afterEach(() => vi.useRealTimers())
+
+describe("Rounds & budget: last year's split (#3034)", () => {
+  const season2026 = (): ApiAidBudget => ({
+    ...BUDGET,
+    year: 2026,
+    pools: BUDGET.pools.map((p) =>
+      p.pool === 'pool_a'
+        ? {
+            ...p,
+            rounds: p.rounds.map((r, i) => ({ ...r, committed: [8000, 1500, 500][i] ?? 0 })),
+          }
+        : { ...p, rounds: p.rounds.map((r) => ({ ...r, committed: 0 })) }
+    ),
+  })
+
+  it('draws the thin bar on the pool that committed money last year, above its own bar, and on no other', () => {
+    lastYear = { data: season2026() }
+    renderAt('/aid/season/rounds-budget')
+    const bar = screen.getByTestId('last-year-split-pool_a')
+    expect(bar.textContent).toContain('Round 1 80% · Round 2 15% · Round 3 5%')
+    expect(
+      within(screen.getByTestId('pool-card-pool_a')).getByTestId('last-year-split-pool_a')
+    ).toBe(bar)
+    expect(screen.queryByTestId('last-year-split-pool_b')).toBeNull()
+  })
+
+  it('draws nothing while last year has not loaded or has no committed money', () => {
+    renderAt('/aid/season/rounds-budget')
+    expect(document.querySelector('[data-testid^="last-year-split-"]')).toBeNull()
+  })
+
+  it('never turns the card amber or red', () => {
+    lastYear = { data: season2026() }
+    renderAt('/aid/season/rounds-budget')
+    expect(screen.queryByText('over its share')).toBeNull()
+  })
+})
 
 describe('Rounds & budget (spec §5)', () => {
   it('leads with the Budget heading, the strip of cards (pools, then the Season), ONE ruled table, then the sections', () => {

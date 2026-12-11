@@ -6,6 +6,8 @@ import { KIT_PILL } from '../../../kit/tokens'
 import { formatMoney } from '../../../kit/money'
 import { poolBar, withPreview, type PoolCardModel } from './budgetCards'
 import { cardFigures } from './BudgetCard'
+import { LastYearBar } from './LastYearBar'
+import type { LastYearPart } from './lastYearSplit'
 import type { Preview } from './planModel'
 
 const OVER_WORDS =
@@ -18,12 +20,15 @@ export function PoolCard({
   view,
   numberOf,
   preview,
+  lastYear = null,
 }: {
   card: PoolCardModel
   budget: ApiAidBudget
   view: AidView
   numberOf: (key: string) => number | null
   preview: Preview | null
+  /** Last year's split of what this pool committed (#3034); reference only, so it touches no state or pill. */
+  lastYear?: readonly LastYearPart[] | null
 }) {
   // The card as the typed plan draws it (spec §5.2 B): figures AND meter move while Edit Plan… is open.
   const drawn = withPreview([card], preview)[0] ?? card
@@ -84,7 +89,12 @@ export function PoolCard({
         remainingId: 'pool-remaining',
         remainingTitle: over ? OVER_WORDS : undefined,
       })}
-      bar={<AidMeter segments={segments} title={title} />}
+      bar={
+        <>
+          {lastYear !== null && <LastYearBar poolKey={card.key} split={lastYear} />}
+          <AidMeter segments={segments} title={title} />
+        </>
+      }
     />
   )
 }
