@@ -70,6 +70,21 @@ def test_a_malformed_head_fails(tmp_path: Path) -> None:
     assert result.returncode == 1
 
 
+def test_a_boolean_count_fails(tmp_path: Path) -> None:
+    # JSON true is a Python bool, and bool is an int subclass; a count of true is not a count.
+    for label, base, head in (
+        (
+            "head",
+            _baseline(),
+            '{"nativeSelect": {"a.tsx": true}, "listboxImport": {}, "rawTable": {}, "csvBypass": {}}',
+        ),
+        ("base", '{"nativeSelect": {"a.tsx": true}}', _baseline()),
+    ):
+        result = _run(tmp_path, base, head)
+        assert result.returncode == 1, label
+        assert f"nativeSelect in the {label} baseline must map paths to positive counts" in result.stdout
+
+
 def test_a_head_missing_a_measure_fails(tmp_path: Path) -> None:
     head = _baseline()
     del head["rawTable"]

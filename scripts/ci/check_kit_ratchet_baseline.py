@@ -23,6 +23,11 @@ from pathlib import Path
 MEASURES = ("nativeSelect", "listboxImport", "rawTable", "csvBypass")
 
 
+def _is_count(n: object) -> bool:
+    """A positive int. JSON true loads as a bool, which Python counts as an int; it is not a count."""
+    return isinstance(n, int) and not isinstance(n, bool) and n > 0
+
+
 def _load(path: Path, label: str, *, exact: bool) -> dict[str, dict[str, int]] | None:
     """Read a baseline. The head must list exactly MEASURES; the base may predate a new measure."""
     try:
@@ -34,7 +39,7 @@ def _load(path: Path, label: str, *, exact: bool) -> dict[str, dict[str, int]] |
         print(f"::error::kit ratchet: the {label} baseline must list exactly {', '.join(MEASURES)}")
         return None
     for measure, counts in data.items():
-        if not isinstance(counts, dict) or not all(isinstance(n, int) and n > 0 for n in counts.values()):
+        if not isinstance(counts, dict) or not all(_is_count(n) for n in counts.values()):
             print(f"::error::kit ratchet: {measure} in the {label} baseline must map paths to positive counts")
             return None
     return data
