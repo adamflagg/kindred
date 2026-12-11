@@ -43,13 +43,13 @@ from api.services.financial_aid_household_page import (
     page_scope,
     request_grants,
     share_lines,
-    short_family_name,
     totals,
 )
 from api.services.financial_aid_intake_types import PayerShareRecord
 from api.services.financial_aid_requesters import FaContact
 from bunking.financial_aid.decisions import RoundState
 from bunking.financial_aid.payer import PayerIndex
+from bunking.households.family_name import Enrollment
 from tests.unit.api.services.decisions_fakes import (
     ACTOR,
     OWN_AID,
@@ -550,6 +550,15 @@ class _Ledger:
         self.household_reads: list[frozenset[int]] = []
         self.member_reads: list[frozenset[int]] = []
         self.adults_reads: list[bool] = []
+        # kindred#3007: the season's enrolled children, as the family-name rule reads them. Empty by default: a chip
+        # then falls back to the campers on the page (O3), as before the ruling.
+        self.season_children: list[Enrollment] = []
+        self.season_child_reads: list[frozenset[int]] = []
+
+    async def fetch_family_name_enrollments(self, year: int, household_ids: Collection[int]) -> list[Enrollment]:
+        wanted = frozenset(household_ids)
+        self.season_child_reads.append(wanted)
+        return [e for e in self.season_children if e.household_cm_id in wanted and e.year == year]
 
     async def fetch_postings(
         self, year: int, household_ids: Collection[int] | None = None, *, include_reversed: bool = False
@@ -800,29 +809,46 @@ async def test_the_page_scopes_households_cards_and_band_to_its_requests() -> No
     assert card.ask.effective == "4000.0"
 
 
-# O3 (owner 2026-10-04, late): a household chip's short name. It follows the weekend family-journey rule
-# (frontend/src/components/weekend/householdIdentity.ts: childSurnames + familyNameLabel) without the
-# "The … Family" wrapper, so summer, weekend and Camperships name a household alike.
-@pytest.mark.parametrize(
-    ("surnames", "expected"),
-    [
-        (["Johnson"], "Johnson"),
-        (["Johnson", "Garcia"], "Johnson & Garcia"),
-        (["Johnson", "Garcia", "Nguyen"], "Johnson, Garcia & Nguyen"),  # 3+ is real data: never "and 2 others"
-        (["Garcia-Lopez", "Garcia-Lopez"], "Garcia-Lopez"),  # a hyphenated surname is ONE name
-        (["Martinez Garcia"], "Martinez Garcia"),  # a surname with a space stays whole
-        (["Johnson", "johnson"], "Johnson"),  # case-insensitive, the first spelling kept
-        (["Nguyen", "Patel", "Nguyen"], "Nguyen & Patel"),  # arrival order kept
-        ([" Chen "], "Chen"),
-    ],
-)
-def test_a_households_short_name_is_its_campers_distinct_surnames_joined(surnames: list[str], expected: str) -> None:
-    assert short_family_name(surnames, "The Johnson Family") == expected
+# O3 (owner 2026-10-04, late): a household chip's short name -- since kindred#3007 (owner ruling 2026-12-11) the ONE
+# family-name rule (bunking/households/family_name.py, whose case table pins the label itself) without the
+# "The … Family" wrapper, so weekend and Camperships name a household alike.
 
 
-def test_a_household_with_no_camper_surname_falls_back_to_its_full_name() -> None:
-    assert short_family_name([], "The Garcia Family") == "The Garcia Family"
-    assert short_family_name(["", "  "], "Household 1000002") == "Household 1000002"
+def _season_child(person: int, last: str, age: float, household: int, *, session_type: str = "main") -> Enrollment:
+    return Enrollment(
+        household_cm_id=household,
+        person_cm_id=person,
+        last_name=last,
+        age=age,
+        session_type=session_type,
+        status_id=2,
+        year=YEAR,
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_chip_names_every_child_the_household_enrolled_this_season_not_only_the_applicants() -> None:
+    """kindred#3007: Emma Johnson (11) applies from the Johnson household; her older half-sibling Liam Garcia (13) is
+    enrolled this summer and did not apply. Every enrolled child names the family, oldest first, as the weekend board
+    names it ("The Garcia & Johnson Family"), so the chip reads "Garcia & Johnson"."""
+    ledger = _Ledger()
+    ledger.season_children = [
+        _season_child(1000011, "Johnson", 11.5, JOHNSON),
+        _season_child(1000013, "Garcia", 13.1, JOHNSON),
+    ]
+    page = await _page_service(_family(), ledger=ledger).read(YEAR, JOHNSON)
+    assert page.households[0].short_name == "Garcia & Johnson"
+    assert ledger.season_child_reads == [frozenset({JOHNSON, GARCIA})]
+
+
+@pytest.mark.asyncio
+async def test_a_household_with_no_camper_on_the_page_is_still_named_by_its_enrolled_children() -> None:
+    """The Garcia household pays a share and has no request on the page; Olivia Chen is its child, enrolled at Family
+    Camp this season. She names it -- ahead of the adults' fallback (P3)."""
+    ledger = _Ledger()
+    ledger.season_children = [_season_child(1000041, "Chen", 8.0, GARCIA, session_type="family")]
+    page = await _page_service(_family(), ledger=ledger).read(YEAR, JOHNSON)
+    assert [(h.household_cm_id, h.short_name) for h in page.households] == [(JOHNSON, "Johnson"), (GARCIA, "Chen")]
 
 
 @pytest.mark.asyncio

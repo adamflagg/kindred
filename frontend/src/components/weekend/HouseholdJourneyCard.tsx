@@ -32,12 +32,11 @@
  * different facts, and flattening them is the failure this view exists to
  * avoid.
  *
- * THE NAME COMES FROM `householdIdentity.ts` AND NOWHERE ELSE (kindred#2180).
- * `familyNameLabel` takes the CROSS-YEAR UNION of the children's surnames —
- * it normalises its own input, which is what stops a four-year household
- * reading "The Johnson, johnson & Johnson Family". Do not write a second
- * derivation, and never split a surname on its hyphen: "Garcia-Lopez" is one
- * name.
+ * THE NAME COMES FROM THE SERVER AND NOWHERE ELSE (kindred#3007). The
+ * journey's `family_name` is the CROSS-YEAR UNION of each shown year's
+ * enrolled children, in every program, derived once in
+ * `bunking/households/family_name.py` -- the same rule the weekend board and
+ * the Camperships chip read. Do not write a second derivation here.
  */
 import { Home, TreePine } from 'lucide-react'
 import { useState } from 'react'
@@ -46,7 +45,7 @@ import { useHouseholdJourney } from '../../hooks/useWeekendRoster'
 import type { HouseholdJourney, HouseholdJourneyRow } from '../../types/lodging'
 import { QueryGuard } from '../QueryGuard'
 import { Tooltip } from '../../kit/Tooltip'
-import { childSurnames, familyNameLabel, isAttendingAdultName } from './householdIdentity'
+import { isAttendingAdultName } from './householdIdentity'
 import { HouseholdYearMembersModal } from './HouseholdYearMembersModal'
 import { sessionName } from '../../utils/sessionName'
 
@@ -418,10 +417,10 @@ export function HouseholdJourneyCard({ householdCmId, currentYear }: HouseholdJo
   const years = data?.years ?? []
   // The heading spans the WHOLE record, not the newest year: a single year's
   // label changes as children age in and out, which reads as a different
-  // family every time staff step through the rows. `familyNameLabel`
-  // normalises the union itself (kindred#2180) — the surname repeats once per
-  // year here and must still print once.
-  const familyLabel = familyNameLabel(years.flatMap((row) => childSurnames(row.children)))
+  // family every time staff step through the rows. The server sends it
+  // (kindred#3007): the union of each shown year's enrolled children, every
+  // program, from the one rule in `bunking/households/family_name.py`.
+  const familyLabel = data?.family_name ?? ''
 
   return (
     <div

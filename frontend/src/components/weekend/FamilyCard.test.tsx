@@ -271,7 +271,7 @@ describe('FamilyCard — what it shows', () => {
   })
 
   it('falls back rather than leaving a blank identity line for a nameless child', () => {
-    // `_person_display_name` (unlike `_household_display_name`) has no
+    // `_person_display_name` (unlike `household_display_name`) has no
     // fallback and returns '' when a synced person has no preferred_name,
     // first_name, or last_name on file. Before the salutation was removed
     // this was invisible -- the bold line came from `display_name`, never

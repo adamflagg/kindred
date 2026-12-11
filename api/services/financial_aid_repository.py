@@ -40,6 +40,7 @@ from api.services.pb_read import pb_read
 from api.utils.pb_filters import pb_escape
 from bunking.financial_aid.change_log import COLLECTION as CHANGE_LOG
 from bunking.financial_aid.payer import PayerIndex
+from bunking.households.family_name import Enrollment
 
 PAGE_SIZE = 1000
 ID_CHUNK = 100
@@ -259,6 +260,33 @@ class FinancialAidRepository:
             return []
         inputs = await aid_sync_inputs(self.pb, year)
         return _in_id_order(p for h in wanted for p in inputs.persons_by_household_id.get(h, ()))
+
+    async def fetch_family_name_enrollments(self, year: int, household_ids: Collection[int]) -> list[Enrollment]:
+        """What the family-name rule reads for these households this season (kindred#3007, owner ruling
+        2026-12-11): each person whose OWN household it is, with every one of their season's attendee rows (any status;
+        the rule keeps the enrolled, and drops the adult programs by the session's type). Answered from layer 1
+        (aid_sync_inputs): no read of its own."""
+        wanted = _positive_unique(household_ids)
+        if not wanted:
+            return []
+        inputs = await aid_sync_inputs(self.pb, year)
+        out: list[Enrollment] = []
+        for h in wanted:
+            for person in inputs.persons_by_household_id.get(h, ()):
+                for row in inputs.attendees_by_person_cm_id.get(int(person.cm_id), ()):
+                    session = (getattr(row, "expand", None) or {}).get("session")
+                    out.append(
+                        Enrollment(
+                            household_cm_id=h,
+                            person_cm_id=int(person.cm_id),
+                            last_name=str(getattr(person, "last_name", "") or ""),
+                            age=float(getattr(person, "age", 0) or 0),
+                            session_type=str(getattr(session, "session_type", "") or "") if session else "",
+                            status_id=int(getattr(row, "status_id", 0) or 0),
+                            year=int(getattr(row, "year", 0) or year),
+                        )
+                    )
+        return out
 
     async def fetch_household_persons(self, year: int, household_ids: Collection[int]) -> list[Any]:
         """Everyone the Go transform treats as a candidate for these households:

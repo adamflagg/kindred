@@ -161,6 +161,8 @@ def _year_reads(repo: LodgingRepository, year: int) -> list[Awaitable[Any]]:
         repo.fetch_family_camp_registrations(year),
         repo.fetch_request_text_values(year),
         repo.fetch_cabin_assignments_by_household_cm_id(last_year),
+        # kindred#3007: a family board names each household from the season's enrolled children.
+        repo.fetch_family_name_enrollments(year),
         # The adult board's cohort reads.
         repo.fetch_prior_adult_person_cm_ids(year),
         repo.fetch_adult_need_values(year),
