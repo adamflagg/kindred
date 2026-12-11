@@ -397,6 +397,7 @@ def grant_money(
                 row.session_cm_id,
                 from_fund=from_fund,
                 fund_key=row.grantor_key,
+                on=_iso_day(row.recorded_on) or date.min,
             )
         )
     return tuple(out)
@@ -965,6 +966,17 @@ class FinancialAidDevelopmentService:
             if found is not None:
                 return Borrowed(later, found.document, tuple(await self._store.fetch_sessions(later)))
         return None
+
+    async def awards_by_day(self, year: int, days: Collection[date]) -> dict[date, int]:
+        """The headline's Grants/Awards total as it counted at the end of each of `days`: today's own column (the same
+        attendance, standing, duplicate, $0 and group filters), each award dated by when it first stood. Today's This
+        week › Awards reads these, so the card and the headline share one filter and cannot disagree (#3156)."""
+        with build_scoped_reads():
+            payers = await self._development.payer_index()
+            season = await self._decisions.season(year)
+            follows = await self._groups_from(year) if season.rules is None else None
+            column = (await self._native(season, payers, borrowed=follows)).column
+        return {day: column.awards_by(day) for day in days}
 
     async def development(self, year: int, *, column: DatedColumn | None = None) -> DevelopmentResponse:
         """The report, with `column` (one season as of a past day) on demand beside the others: owner 10-08, "Show

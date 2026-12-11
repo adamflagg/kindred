@@ -105,6 +105,7 @@ AID_FILTER_FIELDS: Final[dict[str, frozenset[str]]] = {
     "aid_payer_shares": frozenset({"year"}),
     "aid_decisions": frozenset({"year", "event"}),
     "aid_hold_events": frozenset({"year"}),
+    "aid_raised_holds": frozenset({"year"}),
     "aid_cancellations": frozenset({"year"}),
     "aid_grant_placements": frozenset({"year"}),
     "aid_attribution_overrides": frozenset({"year"}),
@@ -1002,6 +1003,7 @@ def season_pb() -> SeasonPb:
         "aid_payer_shares": _payer_shares(),
         "aid_decisions": _decisions(),
         "aid_hold_events": _holds(),
+        "aid_raised_holds": [],
         "aid_cancellations": _cancellations(),
         "aid_grant_placements": [
             _rec(

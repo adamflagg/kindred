@@ -62,8 +62,10 @@ from api.services.financial_aid_queues import (
     offer_rounds,
     row_late_match_to_offer,
 )
+from api.services.financial_aid_raised_holds import RaisedHold
 from api.services.financial_aid_rules_service import RulesNotFoundError, RulesVersion
 from api.services.financial_aid_to_place_service import NO_OPEN_LINES, OpenToPlace, ToPlaceCounts, open_to_place
+from bunking.financial_aid.decisions.holds import MANUAL_HOLD
 from bunking.financial_aid.decisions.pricing import NO_APPROVED_RULES
 from bunking.financial_aid.decisions.rounds import DecisionEvent
 from bunking.financial_aid.rules.schema import AidRules
@@ -264,8 +266,27 @@ def _cancelled_clock(row: GridRowOut) -> tuple[date | None, RoundOut | None]:
     return (row.cancellation.on if row.cancellation is not None else None), _newest_round(row)
 
 
+def hold_dates(season: Season, raised: Iterable[RaisedHold]) -> dict[str, date]:
+    """Each request's hold clock (#3155): the earliest of the day staff placed its manual hold and the day each check
+    hold it holds now was first raised (the raised-holds record). A request whose holds have no day yet (a check hold
+    the record has not seen) is absent and so undated. A record of a code the request no longer holds is not read."""
+    firing = {
+        request_id: {i.code for i in priced.holds if i.code != MANUAL_HOLD}
+        for request_id, priced in season.priced.items()
+    }
+    days: dict[str, list[date]] = defaultdict(list)
+    for state_id, state in season.holds.items():
+        if state.manual is not None:
+            days[state_id].append(state.manual.placed_at.astimezone(CAMP_TZ).date())
+    for hold in raised:
+        if hold.code in firing.get(hold.request_id, ()):
+            days[hold.request_id].append(hold.day)
+    return {request_id: min(found) for request_id, found in days.items()}
+
+
 def _hold_clock(since: Mapping[str, date]) -> Clock:
-    """Holds' clock (ruling V12): the day staff placed the row's manual hold; a check hold is undated."""
+    """Holds' clock (ruling V12): the day the row's holds were first placed or raised (hold_dates); a hold with no day
+    yet is undated."""
 
     def clock(row: GridRowOut) -> tuple[date | None, RoundOut | None]:
         held = [r for r in row.rounds if r.status == "held"]
@@ -1024,11 +1045,7 @@ class TodayService:
             rows = [decisions.row_of(live, names, request_id) for request_id in live.priced]
             if done:  # CLOSED-SEASONS-DONE: history, so every row-derived line and the bar count nothing
                 rows = [close_row(row) for row in rows]
-            hold_since = {
-                rid: state.manual.placed_at.astimezone(CAMP_TZ).date()
-                for rid, state in live.holds.items()
-                if state.manual is not None
-            }
+            hold_since = hold_dates(live, await self._store.fetch_raised_holds(year) if casework else ())
             if casework and self._to_place is not None and not done:
                 open_lines = await open_to_place(live, self._to_place)
         look = await self._form_intake(year) if casework and self._form_intake is not None and not done else None

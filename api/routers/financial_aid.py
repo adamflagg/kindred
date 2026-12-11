@@ -2490,6 +2490,7 @@ async def get_today_week(year: _Year, user: AuthUser = _CAMPERSHIPS_OPEN) -> Tod
         store=store,
         grants=GrantsService(GrantsRepository(pb)),
         pricing=_rules(),  # the waiting-14+-days items are the Waiting on the family line's own rows (final check S2)
+        awards=_development().awards_by_day,  # development's Awards are the headline's own count (#3156)
         labels=_household_labels(),  # households named as the grid names them (audit R24)
         rules=_rules(),  # finance's rules-section edits (spec §8.1)
         season_cache=aid_season_cache,
