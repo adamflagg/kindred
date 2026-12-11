@@ -236,6 +236,8 @@ tmp/
 !.claude/settings.json
 # Renovate config — not sensitive; same override as above
 !renovate.json
+# The kit ratchet's per-file counts of raw UI parts — code counts, not data
+!frontend/src/kit/kit-ratchet-baseline.json
 !**/sample_*.csv
 !config/staff_list.example.json
 !config/nicknames_override.example.json
