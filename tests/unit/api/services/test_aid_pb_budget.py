@@ -357,7 +357,9 @@ async def test_a_warm_requests_page_set_reads_the_fa_mirror_never(season_pb: Rec
     # builds the headline's column once for today: the season (already cached), who pays, and the registrations, people
     # and earlier attendance its attendance filter reads. It reads no past season: each award carries the day it first
     # stood.
-    assert len(season_pb.calls) <= 45, _summary(season_pb)
+    # 45 + 1 (#3155): Today's read also reads aid_raised_holds (one read), for the day each calculator hold was first
+    # raised.
+    assert len(season_pb.calls) <= 46, _summary(season_pb)
 
 
 # --- Reports › Development (who-pays spec §5a: the rule read once per page, never per season, column or row) -------
