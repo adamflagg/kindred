@@ -15,4 +15,4 @@ Camperships (`/aid`) follows the app's **required design language**: `docs/refer
 
 ## How it relates to the rest of the app
 
-This kit is the reference for Camperships, as summer is the reference for weekend (root `CLAUDE.md` §4 "Family Camp Models Summer"). It is also the candidate common language for other modules. A surface outside `/aid` that adopts it imports these primitives rather than copying them. The doc's "Extending beyond Camperships" section sets that rule.
+The kit is the app's, not Camperships' alone: every module builds from it, and a module that needs something different gets a named variant in `src/kit/`. The rule is in the doc's "The app-wide kit" section.
