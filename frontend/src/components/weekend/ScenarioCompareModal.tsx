@@ -217,7 +217,7 @@ function partyLabel(party: CompareParty): string {
   const run = childrenRunLabel(party.children ?? [], displayTruncatedAge)
   // `?? ''` on the fallback, not `||`: `display_name` is optional on the
   // generated type (the server defaults it to ""), and the server-side
-  // `_household_display_name` has its own fallback, so an absent one here is
+  // `household_display_name` has its own fallback, so an absent one here is
   // a wire-shape artifact rather than a party with no name.
   return run === '' ? (party.display_name ?? '') : run
 }

@@ -46,7 +46,6 @@ import {
   fetchWeekendSessions as fetchSessions,
   fetchWeekendSummary as fetchSummary,
 } from '../services/lodgingApi'
-import { childSurnames, familyNameLabel } from '../components/weekend/householdIdentity'
 import type {
   HouseholdJourney,
   HouseholdMedical,
@@ -140,24 +139,21 @@ export function useHouseholdJourney(householdCmId: number | null) {
 /**
  * A household's family name for a caller with NO roster context — the
  * cabin-weekend attribution admin tab (kindred#2650 owner finding: a raw
- * household id "is not helpful, needs to show the family name"). `FamilyCard`
- * and `FamilyDetailsPanel` derive the same label from `party.children` off an
- * already-loaded roster; this surface has no roster at all, so it fetches the
- * one household's OWN journey (this file's `useHouseholdJourney`, already
- * used for kindred#2073's card) and reduces it through the exact same
- * `familyNameLabel(childSurnames(…))` pair `HouseholdJourneyCard` uses for
- * its own cross-year heading — ONE naming derivation (kindred#2180), two data
- * sources, never a second implementation of the rule.
+ * household id "is not helpful, needs to show the family name"). This
+ * surface has no roster, so it fetches the one household's OWN journey (this
+ * file's `useHouseholdJourney`, already used for kindred#2073's card) and
+ * prints its `family_name` -- the label `HouseholdJourneyCard` heads with,
+ * derived on the server from the ONE rule (kindred#3007,
+ * `bunking/households/family_name.py`), never recomputed here.
  *
- * `undefined` while loading, on error, or when the union of every year's
- * children carries no surname (a first-time household with no attendee row
- * yet) — callers fall back to the raw id, matching
+ * `undefined` while loading, on error, or when the server sends no name (no
+ * shown year's child carries a surname) — callers fall back to the raw id,
+ * matching
  * `SessionAttributionRow`'s existing fallback contract.
  */
 export function useHouseholdFamilyLabel(householdCmId: number): string | undefined {
   const { data } = useHouseholdJourney(householdCmId > 0 ? householdCmId : null)
-  const years = data?.years ?? []
-  const label = familyNameLabel(years.flatMap((row) => childSurnames(row.children)))
+  const label = data?.family_name ?? ''
   return label.length > 0 ? label : undefined
 }
 

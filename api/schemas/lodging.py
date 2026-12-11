@@ -1247,6 +1247,14 @@ class RosterParty(BaseModel):
     placement_household_cm_id: int = 0
     placement_person_cm_id: int = 0
     display_name: str = ""
+    # kindred#3007 (owner ruling 2026-12-11): the household's family name,
+    # "The Garcia & Johnson Family", from ALL of its children enrolled this
+    # season -- not only the ones at this weekend -- so a family reads the same
+    # here as on its Camperships chip. The ONE rule:
+    # bunking/households/family_name.py. "" for a person-grain party, an Adult
+    # Reg own card, or a household whose children carry no surname; the
+    # frontend then falls back to the attending adults (`partyFamilyLabel`).
+    family_name: str = ""
     # The surname to FILE this party under, which display_name cannot supply: a
     # household's display_name is CampMinder's mailing_title ("The Johnson
     # Family"), so sorting on it files half the roster under "The". Read from
@@ -1633,14 +1641,16 @@ class HouseholdJourneyResponse(BaseModel):
     camp is paper-only and never reaches CampMinder, so a household with a
     cabin and no attendee row at all did sleep here.
 
-    Carries NO family name. The label is the children's deduplicated
-    surnames, and that derivation lives in exactly one place
-    (`frontend/src/components/weekend/householdIdentity.ts`, kindred#2180),
-    which takes the cross-year UNION of the surnames below. A name computed
-    here would be a second implementation of it.
+    `family_name` is the card's heading (kindred#3007, owner ruling
+    2026-12-11): the cross-year UNION of each shown year's enrolled children's
+    surnames, newest year first, in every program -- a summer-only sibling in a
+    shown year counts. The rule lives in ONE place,
+    `bunking/households/family_name.py`; the frontend prints it. "" when no
+    child carries a surname.
     """
 
     household_cm_id: int = 0
+    family_name: str = ""
     years: list[HouseholdJourneyYear] = Field(default_factory=list)
 
 

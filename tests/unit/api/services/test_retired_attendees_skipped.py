@@ -83,6 +83,7 @@ READERS: list[Any] = [
     pytest.param(_lodging(lambda r: r.fetch_prior_household_cm_ids(YEAR + 1)), id="lodging.prior_households"),
     pytest.param(_lodging(lambda r: r.fetch_family_enrolled_household_cm_ids(YEAR)), id="lodging.family_households"),
     pytest.param(_lodging(lambda r: r.fetch_family_enrolled_attendees(YEAR)), id="lodging.family_attendees"),
+    pytest.param(_lodging(lambda r: r.fetch_family_name_enrollments(YEAR)), id="lodging.family_name"),
     pytest.param(_lodging(lambda r: r.fetch_prior_adult_person_cm_ids(YEAR + 1)), id="lodging.prior_adults"),
     pytest.param(_lodging(lambda r: r.fetch_adult_weekend_attendees(YEAR)), id="lodging.adult_weekend"),
     pytest.param(_lodging(lambda r: r._fetch_weekend_touched_household_ids(YEAR)), id="lodging.weekend_touched"),
@@ -137,6 +138,15 @@ async def test_the_household_journey_reads_a_retired_row_as_no_row() -> None:
     retired = enrollment_pair(session_type="family")[1]  # the household's only row
     pb: Any = RetiredAttendeesPB([retired], others={"persons": [retired.expand["person"]]})
     assert await LodgingRepository(pb).fetch_household_family_attendees(RETIRED_HOUSEHOLD) == []
+    pb.assert_every_attendee_read_is_live()
+
+
+@pytest.mark.asyncio
+async def test_a_retired_enrollment_does_not_name_the_household_journey() -> None:
+    """kindred#3007: the journey's family name reads each year's enrolled children; a retired row is no child."""
+    retired = enrollment_pair()[1]
+    pb: Any = RetiredAttendeesPB([retired], others={"persons": [retired.expand["person"]]})
+    assert await LodgingRepository(pb).fetch_household_family_name_enrollments(RETIRED_HOUSEHOLD) == []
     pb.assert_every_attendee_read_is_live()
 
 

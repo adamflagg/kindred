@@ -77,7 +77,6 @@ from api.services.financial_aid_intake_types import (
 from api.services.financial_aid_ledger_service import (
     accepted_index,
     aid_lines,
-    household_display_name,
     money,
     parse_pb_datetime,
     posting_line,
@@ -105,6 +104,12 @@ from bunking.financial_aid.decisions.rounds import REPRODUCED
 from bunking.financial_aid.errors import FinancialAidError
 from bunking.financial_aid.payer import PayerIndex
 from bunking.geo_normalizer.zip_counties import county_for_postal_code
+from bunking.households.family_name import (
+    Enrollment,
+    family_label,
+    family_surnames_by_household,
+    household_display_name,
+)
 
 _ZERO = Decimal(0)
 # The round states whose amount isn't decided yet (Decision 2): a held round's amount is unknown (D44).
@@ -358,6 +363,7 @@ class HouseholdLedgerReads(Protocol):
     async def fetch_households(self, year: int, cm_ids: Collection[int], *, adults: bool = False) -> list[Any]: ...
     async def fetch_persons(self, year: int, cm_ids: Collection[int]) -> list[Any]: ...
     async def fetch_household_members(self, year: int, household_ids: Collection[int]) -> list[Any]: ...
+    async def fetch_family_name_enrollments(self, year: int, household_ids: Collection[int]) -> list[Enrollment]: ...
     async def fetch_links(self, year: int) -> list[Any]: ...
     async def fetch_user_names(self, emails: Collection[str]) -> dict[str, str]: ...
 
@@ -541,24 +547,6 @@ def _city(household: Any | None) -> str:
     return ", ".join(p for p in parts if p)
 
 
-def short_family_name(surnames: Iterable[str], family_name: str) -> str:
-    """O3 (owner 2026-10-04, late): a household chip's short name. The weekend family-journey rule
-    (frontend/src/components/weekend/householdIdentity.ts, childSurnames + familyNameLabel) without its "The … Family"
-    wrapper, so summer, weekend and Camperships name a household alike: every distinct surname, trimmed, blanks dropped,
-    deduplicated case-insensitively with the first spelling kept, in arrival order, joined "A", "A & B", "A, B & C" and
-    never truncated (a whole string is one surname, hyphen or space and all). None: the full `family_name`."""
-    seen: set[str] = set()
-    distinct: list[str] = []
-    for value in surnames:
-        surname = value.strip()
-        if surname and surname.lower() not in seen:
-            seen.add(surname.lower())
-            distinct.append(surname)
-    if not distinct:
-        return family_name
-    return distinct[0] if len(distinct) == 1 else f"{', '.join(distinct[:-1])} & {distinct[-1]}"
-
-
 def _oldest_first(people: Iterable[Any]) -> list[Any]:
     """People oldest first, as the weekend roster lists a party's children (lodging_roster_service's
     _children_oldest_first, by age), ties by CampMinder id: campers, or a camper-less household's adults (P3)."""
@@ -636,7 +624,7 @@ def name_households(
 class HouseholdLabel:
     """A household named as the household page names one with no camper on it (`label`), and its muted tie-breaker
     (`tiebreak`). That is its card's label unless the page has a camper of it and CampMinder names it no adults.
-    `surnames`: the same adults' surnames joined as a household chip's short name joins them (short_family_name), for a
+    `surnames`: the same adults' surnames joined as a household chip's short name joins them (family_label), for a
     line that names a family by last name only (Today's feed, owner ruling 19); "" when no adult is named."""
 
     label: str
@@ -674,7 +662,7 @@ async def household_labels(
     pairs = {h: household_adult_pairs(rows.get(h), people[h], members=True) for h in wanted}
     naming = name_households(pairs, rows.get)
     return {
-        h: HouseholdLabel(n.label, n.tiebreak, short_family_name((last for _, last in pairs[h]), ""))
+        h: HouseholdLabel(n.label, n.tiebreak, family_label((last for _, last in pairs[h]), wrapper=False))
         for h, n in naming.items()
     }
 
@@ -853,7 +841,7 @@ class HouseholdPageService:
         twins = [r for found in waiting.values() for r in found]
         twin_households = {r.household_cm_id for r in twins} - households
         (
-            (names, user_names, all_postings, dispositions, household_rows, persons),
+            (names, user_names, all_postings, dispositions, household_rows, persons, season_children),
             links,
             details,
             contacts,
@@ -870,6 +858,8 @@ class HouseholdPageService:
                 self._ledger.fetch_dispositions(year),
                 self._ledger.fetch_households(year, scope.households, adults=True),
                 self._ledger.fetch_persons(year, campers) if campers else _nothing(),
+                # kindred#3007: every child each card's household enrolled this season, for its chip's short name.
+                self._ledger.fetch_family_name_enrollments(year, scope.households),
             ),
             self._ledger.fetch_links(year),
             asyncio.gather(*(_income(self._casework, year, h) for h in scope.households)),
@@ -966,11 +956,18 @@ class HouseholdPageService:
         def row_of(h: int) -> Any | None:
             return by_household.get(h) if h in households else linked_households.get(h)
 
+        # kindred#3007 (owner ruling 2026-12-11): the ONE family-name rule, bunking/households/family_name.py.
+        children_surnames = family_surnames_by_household(season_children, year)
+
         def short_surnames(h: int) -> list[str]:
-            """The chip's surnames: the household's campers on the page, oldest first (O3); or, with none, the adults
-            CampMinder names for it, First Principal first; or its adult members, oldest first (P3, owner 2026-10-05:
-            aged ADULT_AGE or over, as `_is_adult` reads them). None of them: none, and the short name falls back to
-            the full family name."""
+            """The chip's surnames. Every child the household enrolled this season, applicant or not, oldest first:
+            the one rule the weekend board names the family by (kindred#3007). With no enrolled child (a request
+            ahead of enrollment, say): the household's campers on the page, oldest first (O3); or, with none, the
+            adults CampMinder names for it, First Principal first; or its adult members, oldest first (P3, owner
+            2026-10-05: aged ADULT_AGE or over, as `_is_adult` reads them). None of them: none, and the short name
+            falls back to the full family name."""
+            if children := children_surnames.get(h):
+                return children
             if not campers_in(h) and (aid := _aid_adults(row_of(h))):
                 return [_aid_adult_pair(a)[1] for a in aid]
             source = campers_in(h) or [p for p in household_people(h) if _is_adult(p)]
@@ -1070,7 +1067,8 @@ class HouseholdPageService:
                     household_cm_id=h,
                     chip=chips[h],
                     family_name=household_display_name(by_household.get(h), h),
-                    short_name=short_family_name(short_surnames(h), household_display_name(by_household.get(h), h)),
+                    short_name=family_label(short_surnames(h), wrapper=False)
+                    or household_display_name(by_household.get(h), h),
                     adults=naming[h].adults,
                     adults_by_role=naming[h].adults_by_role,
                     label=naming[h].label,

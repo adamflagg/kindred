@@ -157,6 +157,21 @@ async def test_household_members_are_only_people_whose_own_household_it_is() -> 
     assert await repo.fetch_household_members(PARITY_YEAR, [H6, 999]) == []
 
 
+@pytest.mark.asyncio
+async def test_family_name_enrollments_are_each_own_members_rows_of_the_season() -> None:
+    """kindred#3007: what the family-name rule reads for a Camperships chip, from layer 1 -- each person whose OWN
+    household is asked for (P2, H1's childhood member, is not), with every one of their season's rows and statuses (the
+    rule keeps only the enrolled), the session's program where the row has a session, and no other season's row."""
+    repo = FinancialAidRepository(parity_pb())
+    rows = await repo.fetch_family_name_enrollments(PARITY_YEAR, [H1, H3, H5, 999])
+    assert sorted((r.household_cm_id, r.person_cm_id, r.last_name, r.status_id, r.year) for r in rows) == [
+        (H1, P1, "Johnson", 2, PARITY_YEAR),
+        (H1, P1, "Johnson", 4, PARITY_YEAR),
+        (H3, P3, "Chen", 2, PARITY_YEAR),
+    ]
+    assert await repo.fetch_family_name_enrollments(PARITY_YEAR, []) == []
+
+
 # --- persons and households -----------------------------------------------------------------------------------
 
 

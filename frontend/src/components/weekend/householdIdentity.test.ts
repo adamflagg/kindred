@@ -13,7 +13,6 @@ import {
   childrenRun,
   childrenRunLabel,
   dedupeChildNames,
-  familyNameLabel,
   isAttendingAdultName,
   namedAdults,
   partyFamilyLabel,
@@ -284,7 +283,6 @@ describe('childSurnames -- kindred#2180', () => {
         { person_cm_id: 2, display_name: 'Liam Garcia-Lopez', last_name: 'Garcia-Lopez' },
       ])
     ).toEqual(['Garcia-Lopez'])
-    expect(familyNameLabel(['Garcia-Lopez'])).toBe('The Garcia-Lopez Family')
   })
 
   it('keeps a surname that contains a space whole -- the reason last_name is on the wire', () => {
@@ -353,7 +351,6 @@ describe('childSurnames -- kindred#2180', () => {
     expect(
       childSurnames([{ person_cm_id: 1, display_name: 'Ava O’Brien', last_name: 'O’Brien' }])
     ).toEqual(['O’Brien'])
-    expect(familyNameLabel(['O’Brien'])).toBe('The O’Brien Family')
   })
 
   // A generational suffix filed INSIDE `persons.last_name` (1 of 662 rostered
@@ -378,89 +375,39 @@ describe('childSurnames -- kindred#2180', () => {
   })
 })
 
-describe('familyNameLabel -- kindred#2180', () => {
-  it('names one surname', () => {
-    expect(familyNameLabel(['Johnson'])).toBe('The Johnson Family')
-  })
-
-  it('joins two with an ampersand', () => {
-    expect(familyNameLabel(['Johnson', 'Garcia'])).toBe('The Johnson & Garcia Family')
-  })
-
-  /*
-   * The 3+ form is NOT hypothetical and must not be special-cased away. One
-   * 2026 rostered household already has three distinct child surnames
-   * (374 single / 7 double / 1 triple across 382 households, 2026-08-09), and
-   * kindred#2073's heading spans YEARS -- it takes the union of the per-year
-   * sets, which goes higher still.
-   */
-  it('commas the middle and ampersands the last for three or more', () => {
-    expect(familyNameLabel(['Johnson', 'Garcia', 'Nguyen'])).toBe(
-      'The Johnson, Garcia & Nguyen Family'
-    )
-    expect(familyNameLabel(['Johnson', 'Garcia', 'Nguyen', 'Patel'])).toBe(
-      'The Johnson, Garcia, Nguyen & Patel Family'
-    )
-  })
-
-  it('has nothing to say about no surnames', () => {
-    expect(familyNameLabel([])).toBe('')
-  })
-
-  /*
-   * `familyNameLabel` is EXPORTED for kindred#2073, which takes the union of
-   * a household's child surnames across years -- and a union assembled by
-   * concatenating per-year lists carries the same surname once per year, in
-   * whatever casing each year's CampMinder record was typed in. Deduping only
-   * inside `childSurnames` would leave that caller printing
-   * "The Johnson & johnson Family", so the label normalises its own input and
-   * is idempotent: `familyNameLabel(childSurnames(x))` and
-   * `familyNameLabel(rawUnion)` agree.
-   */
-  it('dedupes a repeated surname rather than naming the family twice', () => {
-    expect(familyNameLabel(['Johnson', 'johnson'])).toBe('The Johnson Family')
-    expect(familyNameLabel(['Johnson', 'Garcia', 'JOHNSON'])).toBe('The Johnson & Garcia Family')
-  })
-
-  it('drops a blank surname rather than joining onto nothing', () => {
-    expect(familyNameLabel(['Johnson', '   '])).toBe('The Johnson Family')
-    expect(familyNameLabel(['  '])).toBe('')
-  })
-
-  it('trims a surname rather than printing its padding', () => {
-    expect(familyNameLabel([' Johnson '])).toBe('The Johnson Family')
-  })
-})
-
-describe('partyFamilyLabel -- kindred#2180', () => {
-  it('names the household from its children, not from its adults', () => {
+/*
+ * kindred#3007 (owner ruling 2026-12-11): the family name is ALL of the
+ * household's children enrolled that season -- not only the ones at this
+ * weekend -- and the SERVER derives it (`bunking/households/family_name.py`,
+ * whose case table pins the label: 1/2/3+ surnames, case, blanks, hyphens).
+ * The board prints `party.family_name` and never recomputes it from
+ * `party.children`, which hold this weekend's children only.
+ */
+describe('partyFamilyLabel -- kindred#3007', () => {
+  it("prints the server's family name, which can name a child who is not at this weekend", () => {
     const p = party({
       adults: [{ adult_number: 1, display_name: 'Olivia Nguyen', relationship: 'Mother' }],
-      children: [
-        { person_cm_id: 1, display_name: 'Ava Johnson', last_name: 'Johnson', age: 9 },
-        { person_cm_id: 2, display_name: 'Liam Johnson', last_name: 'Johnson', age: 7 },
-      ],
+      children: [{ person_cm_id: 1, display_name: 'Ava Johnson', last_name: 'Johnson', age: 9 }],
+      family_name: 'The Garcia & Johnson Family',
     })
-    expect(partyFamilyLabel(p)).toBe('The Johnson Family')
+    expect(partyFamilyLabel(p)).toBe('The Garcia & Johnson Family')
   })
 
   /*
    * `family_camp_adults.last_name` is empty for every 2026 row and for every
-   * year 2017-2021, so the adults can never be the source. When the children
-   * cannot name the household either, fall back to the attending-adult label
-   * this replaced rather than to a bare "The Family".
+   * year 2017-2021, so the adults can never be the source. When the server
+   * has no name to send, fall back to the attending-adult label rather than
+   * to a bare "The Family" -- and never derive one here from the children.
    */
-  it('falls back to the attending-adult label when no child carries a surname', () => {
+  it('falls back to the attending-adult label when the server sends no family name', () => {
     const p = party({
       adults: [{ adult_number: 1, display_name: 'Olivia Nguyen', relationship: 'Mother' }],
-      children: [{ person_cm_id: 1, display_name: 'Ava', last_name: '', age: 9 }],
+      children: [{ person_cm_id: 1, display_name: 'Ava Johnson', last_name: 'Johnson', age: 9 }],
+      family_name: '',
     })
     expect(partyFamilyLabel(p)).toBe('Olivia Nguyen')
   })
 
-  // An adults-only household party -- no children on the weekend at all, as
-  // distinct from children who carry no surname. Same fallback, different
-  // reason to reach it.
   it('falls back to the attending adults for a party with no children', () => {
     const p = party({
       adults: [{ adult_number: 1, display_name: 'Olivia Nguyen', relationship: 'Mother' }],
@@ -480,6 +427,7 @@ describe('partyFamilyLabel -- kindred#2180', () => {
       display_name: 'Priya Patel',
       adults: [{ adult_number: 1, display_name: 'Priya Patel' }],
       children: [],
+      family_name: 'The Patel Family',
     })
     expect(partyFamilyLabel(p)).toBe('Priya Patel')
   })

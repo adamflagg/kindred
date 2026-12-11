@@ -168,10 +168,11 @@ export function partyHeadcount(party: RosterPartyRow): number {
 /**
  * The distinct surnames of a party's children, in the order they arrive.
  *
- * ★ THE DERIVATION LIVES HERE AND NOWHERE ELSE (kindred#2180). The card, the
- * details panel and kindred#2073's year-over-year household heading all name
- * a family from this one function. Two implementations of a naming rule
- * drift, and the drift is invisible: both look right in isolation.
+ * For the card's surname LIFT only (`dedupeChildNames`). The family NAME is no
+ * longer derived here: since kindred#3007 the server sends it
+ * (`party.family_name`, `HouseholdJourney.family_name`), from the one rule in
+ * `bunking/households/family_name.py`, over ALL of the household's children
+ * enrolled that season rather than the ones on this card.
  *
  * ⚠️ **A HYPHENATED SURNAME IS ONE NAME.** 72 of 2026's 680 distinct
  * rostered children carry one (measured 2026-08-09). The dedupe is on the
@@ -191,24 +192,12 @@ export function partyHeadcount(party: RosterPartyRow): number {
  * casing a parent typed, and two spellings of one surname are one family.
  * Blank surnames are dropped rather than becoming an empty name in the list.
  *
- * Takes the child rows rather than a party so kindred#2073 can pass the
- * UNION across years, which is what its heading spans.
  */
 export function childSurnames(children: readonly PartyChildRow[] | null | undefined): string[] {
   return distinctSurnames((children ?? []).map((child) => child.last_name ?? ''))
 }
 
-/**
- * Trim, drop the blanks, and keep the first spelling of each surname.
- *
- * Shared by `childSurnames` and `familyNameLabel` rather than living only in
- * the former, because `familyNameLabel` is exported for kindred#2073, whose
- * heading takes the UNION of a household's surnames across years. A union
- * assembled by concatenating per-year lists holds the same surname once per
- * year -- and in whatever casing each year's CampMinder record was typed in.
- * Normalising in one place is what makes `familyNameLabel` idempotent, so
- * that caller cannot print "The Johnson & johnson Family".
- */
+/** Trim, drop the blanks, and keep the first spelling of each surname. */
 function distinctSurnames(values: readonly string[]): string[] {
   const seen = new Set<string>()
   const surnames: string[] = []
@@ -224,51 +213,28 @@ function distinctSurnames(values: readonly string[]): string[] {
 }
 
 /**
- * Surnames as the household's name: `The Johnson Family`,
- * `The Johnson & Garcia Family`, `The Johnson, Garcia & Nguyen Family`.
- *
- * The 3+ form is REQUIRED, not defensive. One of 2026's 382 rostered
- * households already has three distinct child surnames (374 single / 7
- * double / 1 triple, measured 2026-08-09), and kindred#2073's heading takes
- * the UNION across years, which goes higher again. Do not special-case it
- * away into "and 2 others".
- *
- * Empty for no surnames -- "The Family" names nobody. Callers that need
- * something to print fall back; see `partyFamilyLabel`.
- *
- * Normalises its own input through `distinctSurnames` rather than trusting
- * the caller to have done it. `childSurnames` already has, so that path is a
- * no-op -- but kindred#2073 passes the cross-year UNION, and a union built by
- * concatenating per-year lists repeats every surname once per year. This is
- * the difference between "The Johnson Family" and
- * "The Johnson, johnson & Johnson Family" on a four-year household.
- */
-export function familyNameLabel(surnames: readonly string[]): string {
-  const distinct = distinctSurnames(surnames)
-  if (distinct.length === 0) return ''
-  const joined =
-    distinct.length === 1
-      ? (distinct[0] ?? '')
-      : `${distinct.slice(0, -1).join(', ')} & ${distinct[distinct.length - 1] ?? ''}`
-  return `The ${joined} Family`
-}
-
-/**
  * One household party's family name, for a single weekend.
  *
+ * ★ THE SERVER DERIVES IT (kindred#3007, owner ruling 2026-12-11): ALL of the
+ * household's children enrolled that season, in every program -- not only the
+ * children at this weekend -- so a family reads the same here as on its
+ * Camperships chip. The one rule is `bunking/households/family_name.py`; this
+ * prints `party.family_name` and never rebuilds it from `party.children`,
+ * which hold this weekend's children only.
+ *
  * Falls back to `partyIdentityLabel` -- the attending adults, and beneath
- * them the salutation -- when no child on the party carries a surname, so a
- * party with no enrolled children still has something to print. It never
- * falls back to a name derived from the ADULTS' surnames:
- * `family_camp_adults.last_name` is empty on every 2026 row and on every row
- * from 2017-2021, which is precisely why the children are the source.
+ * them the salutation -- when the server sends no name (no child carries a
+ * surname, or an Adult Reg own card). It never falls back to a name derived
+ * from the ADULTS' surnames: `family_camp_adults.last_name` is empty on every
+ * 2026 row and on every row from 2017-2021, which is precisely why the
+ * children are the source.
  *
  * A person-grain party (an adult weekend guest) is not a family and keeps
  * its own name.
  */
 export function partyFamilyLabel(party: RosterPartyRow): string {
   if (party.grain !== 'household') return partyIdentityLabel(party)
-  const label = familyNameLabel(childSurnames(party.children))
+  const label = party.family_name ?? ''
   return label.length > 0 ? label : partyIdentityLabel(party)
 }
 
@@ -496,7 +462,7 @@ export function childrenRun(
   const { names, sharedSurname } = dedupeChildNames(ordered)
   const segments = ordered.map((child, index) => {
     // A blank name (no first/preferred/last name on file --
-    // `_person_display_name` has no fallback the way `_household_display_name`
+    // `_person_display_name` has no fallback the way `household_display_name`
     // does) falls back rather than leaving this segment, or the whole card
     // when it is the only child, with no text at all.
     //

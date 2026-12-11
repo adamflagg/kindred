@@ -136,8 +136,9 @@ export function FamilyDetailsPanel({
   // omitting the field. `null` says "nothing to look up", so the medical
   // narrative is not fetched where it could only ever 404.
   const householdCmId = isHousehold ? (party.household_cm_id ?? 0) : 0
-  // "The X Family", built from the children's deduplicated surnames
-  // (kindred#2180, owner ruling 2026-08-09). It REPLACES the attending-adult
+  // "The X Family", from the children's deduplicated surnames (kindred#2180,
+  // owner ruling 2026-08-09) -- since kindred#3007 ALL of the household's
+  // children enrolled this season, derived on the server. It REPLACES the attending-adult
   // headline kindred#2084 installed here; the adults are not lost and are not
   // demoted to a sub-line -- they are in the Party list below, with the kids.
   //

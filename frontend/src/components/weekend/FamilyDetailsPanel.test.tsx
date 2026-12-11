@@ -132,6 +132,9 @@ function party(overrides: Partial<RosterPartyRow> = {}): RosterPartyRow {
     grain: 'household',
     household_cm_id: 101,
     display_name: 'Johnson',
+    // The server's family name (kindred#3007): the household's enrolled
+    // children this season, which here is Noah alone.
+    family_name: 'The Johnson Family',
     adults: [
       { adult_number: 1, display_name: 'Emma Johnson', relationship: 'Mother' },
       { adult_number: 2, display_name: 'David Johnson', relationship: 'Father' },
@@ -311,75 +314,31 @@ describe('FamilyDetailsPanel — household identity', () => {
     expect(screen.getByRole('dialog', { name: 'The Johnson Family details' })).toBeInTheDocument()
   })
 
-  it('joins two child surnames with an ampersand', () => {
+  // kindred#3007: the headline is the server's `family_name` -- ALL of the
+  // household's children enrolled this season, not only the ones on this
+  // card -- printed, never rebuilt from `party.children`. The joining and
+  // hyphen rules are pinned once, in tests/unit/bunking/households.
+  it('prints the server’s family name, which can name a sibling not at this weekend', () => {
     render(
       <FamilyDetailsPanel
-        party={party({
-          children: [
-            { person_cm_id: 9001, display_name: 'Noah Johnson', last_name: 'Johnson', age: 8 },
-            { person_cm_id: 9002, display_name: 'Ava Garcia', last_name: 'Garcia', age: 5 },
-          ],
-        })}
+        party={party({ family_name: 'The Garcia & Johnson Family' })}
         year={2026}
         onClose={vi.fn()}
       />,
       { wrapper }
     )
-    expect(screen.getByRole('heading', { name: 'The Johnson & Garcia Family' })).toBeInTheDocument()
-  })
-
-  // One of 2026's 382 rostered households already needs this form, and
-  // kindred#2073's heading spans years and goes higher. Not hypothetical.
-  it('commas the middle of three or more child surnames', () => {
-    render(
-      <FamilyDetailsPanel
-        party={party({
-          children: [
-            { person_cm_id: 9001, display_name: 'Noah Johnson', last_name: 'Johnson', age: 8 },
-            { person_cm_id: 9002, display_name: 'Ava Garcia', last_name: 'Garcia', age: 5 },
-            { person_cm_id: 9003, display_name: 'Mia Nguyen', last_name: 'Nguyen', age: 3 },
-          ],
-        })}
-        year={2026}
-        onClose={vi.fn()}
-      />,
-      { wrapper }
-    )
-    expect(
-      screen.getByRole('heading', { name: 'The Johnson, Garcia & Nguyen Family' })
-    ).toBeInTheDocument()
-  })
-
-  // ⚠️ A hyphenated surname is ONE name -- 72 of 2026's 680 distinct rostered
-  // children carry one. Never "The Garcia & Lopez Family".
-  it('keeps a hyphenated surname whole', () => {
-    render(
-      <FamilyDetailsPanel
-        party={party({
-          children: [
-            {
-              person_cm_id: 9001,
-              display_name: 'Noah Garcia-Lopez',
-              last_name: 'Garcia-Lopez',
-              age: 8,
-            },
-          ],
-        })}
-        year={2026}
-        onClose={vi.fn()}
-      />,
-      { wrapper }
-    )
-    expect(screen.getByRole('heading', { name: 'The Garcia-Lopez Family' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'The Garcia & Johnson Family' })).toBeInTheDocument()
   })
 
   // `family_camp_adults.last_name` is empty on every 2026 row, so the adults
-  // can never supply the surname -- when the children cannot either, this
-  // falls back to the attending-adult label rather than to "The Family".
+  // can never supply the surname -- when the children cannot either (the
+  // server sends no family name), this falls back to the attending-adult
+  // label rather than to "The Family".
   it('falls back to the attending adults when no child carries a surname', () => {
     render(
       <FamilyDetailsPanel
         party={party({
+          family_name: '',
           children: [{ person_cm_id: 9001, display_name: 'Noah', last_name: '', age: 8 }],
         })}
         year={2026}
@@ -395,7 +354,7 @@ describe('FamilyDetailsPanel — household identity', () => {
   it('falls back to display_name when no adult and no child has a name on file', () => {
     render(
       <FamilyDetailsPanel
-        party={party({ display_name: 'Household 4021', adults: [], children: [] })}
+        party={party({ display_name: 'Household 4021', family_name: '', adults: [], children: [] })}
         year={2026}
         onClose={vi.fn()}
       />,
