@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router'
 import { Permission } from '../../../constants/permissions'
 import { useAidAsOf } from '../../../hooks/camperships/useAidAsOf'
 import { useAidBudget } from '../../../hooks/camperships/useAidBudget'
+import { useAidLastYearBudget } from '../../../hooks/camperships/useAidLastYearBudget'
 import { useAidDefinitions } from '../../../hooks/camperships/useAidDefinitions'
 import { useAidRulesDraft } from '../../../hooks/camperships/useAidRules'
 import { useYear } from '../../../hooks/useCurrentYear'
@@ -37,6 +38,7 @@ import { EditPlan } from './EditPlan'
 import { BudgetFoldLines } from './BudgetFoldLines'
 import { DEFAULT_OPEN_LINES, openKeys, toggleOpenKey } from './foldLinesModel'
 import { draftPillWords, planOf, previewFigures, type TypedPlan } from './planModel'
+import { lastYearSplit } from './lastYearSplit'
 import { PoolCard } from './PoolCard'
 import { RoundsTable } from './RoundsTable'
 import { ROUNDS_NOTE_ALSO_BOLD, roundsNote } from './roundsNotes'
@@ -90,6 +92,7 @@ function RoundsBudgetBody({ budget, view }: { budget: ApiAidBudget; view: AidVie
   )
   const open = useMemo(() => openKeys(openRaw, defaults), [openRaw, defaults])
   const { numberOf } = useAidDefinitions(SURFACE)
+  const lastSeason = useAidLastYearBudget().data
   const { hasPermission } = usePermissions()
   const finance = hasPermission(Permission.FINANCIAL_AID_RULES)
   const draft = useAidRulesDraft({ enabled: finance })
@@ -222,6 +225,7 @@ function RoundsBudgetBody({ budget, view }: { budget: ApiAidBudget; view: AidVie
               view={view}
               numberOf={numberOf}
               preview={preview}
+              lastYear={lastYearSplit(lastSeason, card.key)}
             />
           ))}
           {pool === null && (
