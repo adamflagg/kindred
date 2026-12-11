@@ -28,6 +28,7 @@ from api.constants.collections import (
     AID_HOUSEHOLD_LINKS,
     AID_PAYER_SHARES,
     AID_POSTINGS,
+    AID_RAISED_HOLDS,
     AID_REQUESTS,
     AID_SOURCES,
     ATTENDEES,
@@ -55,6 +56,7 @@ from api.services.financial_aid_ledger_service import (
 )
 from api.services.financial_aid_march_file import HouseholdAttendee
 from api.services.financial_aid_money_ledger import LedgerLine
+from api.services.financial_aid_raised_holds import RaisedHold, raised_hold_record
 from api.services.financial_aid_reconciliation import (
     CampLine,
     LineOverride,
@@ -365,6 +367,11 @@ class FinancialAidDecisionsRepository(FinancialAidIntakeRepository):
         """The season's grant placement log (3c-2), in recorded order."""
         rows = await self._page(AID_GRANT_PLACEMENTS, {"filter": f"year = {int(year)}", "sort": "created,id"})
         return [placement_record(row) for row in rows]
+
+    async def fetch_raised_holds(self, year: int) -> list[RaisedHold]:
+        """The season's calculator holds and the day each was first raised (#3155), in recorded order."""
+        rows = await self._page(AID_RAISED_HOLDS, {"filter": f"year = {int(year)}", "sort": "created,id"})
+        return [raised_hold_record(row) for row in rows]
 
     async def fetch_request_hold_events(self, request_id: str) -> list[HoldEvent]:
         if not _PB_ID.fullmatch(request_id):

@@ -7,7 +7,7 @@ name, camper name or request id (§9.4). Every datetime becomes camp time before
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
@@ -37,7 +37,6 @@ from api.services.financial_aid_today import (
 )
 from bunking.financial_aid.change_replay import LogRow
 from bunking.financial_aid.decisions.rounds import DecisionEvent
-from bunking.financial_aid.reports.development import Awards
 from bunking.financial_aid.scenarios.describe import CARD_TITLES
 
 FEED_SIZE: Final = 6
@@ -210,29 +209,17 @@ def _finance(
     ]
 
 
-def _awards_by(
-    until: date, events: Sequence[DecisionEvent], outside: Sequence[RegisterRow], requests: Mapping[str, RequestRecord]
-) -> int:
-    """The headline's Grants/Awards (reports.development.Awards: each attendee and session once, any aid) over what
-    was known by the end of `until`: the posts standing then (a round's latest post or undo recorded by then), on
-    their request's camper and session, and the outside grants recorded by then."""
-    awards = Awards()
-    for (request_id, _), posted in _standing_posts(events, until).items():
-        request = requests.get(request_id)
-        if posted and request is not None:
-            awards.add(None, request.person_cm_id, request.household_cm_id, request.session_cm_id)
-    for row in outside:
-        if _recorded_day(row) <= until:
-            awards.add(None, row.person_cm_id, row.household_cm_id, row.session_cm_id)
-    return awards.count()
+def _award_days(windows: _Counted) -> frozenset[date]:
+    """The days whose headline Awards count the card needs: the end of each window and the day before it began."""
+    one_day = timedelta(days=1)
+    return frozenset((windows.this_end, windows.this_start - one_day, windows.last_end, windows.last_start - one_day))
 
 
 def _development(
     windows: _Counted,
-    events: Sequence[DecisionEvent],
     register: Sequence[RegisterRow],
     funder_log: Sequence[LogRow],
-    requests: Mapping[str, RequestRecord],
+    awards: Mapping[date, int],
 ) -> list[WeekFigureOut]:
     outside = [r for r in _live_grants(register) if r.side == "outside"]  # who pays, by the who-pays rule
     now, before = windows.split(outside, _recorded_day)
@@ -240,16 +227,16 @@ def _development(
     one_day = timedelta(days=1)
 
     def gained(start: date, end: date) -> int:
-        """How many awards the season gained from `start` through `end` (final check S1): never negative, as an
-        award only joins the count."""
-        return _awards_by(end, events, outside, requests) - _awards_by(start - one_day, events, outside, requests)
+        """How many awards the headline's count gained from `start` through `end`: what stood by the end of `end`
+        less what stood by the end of the day before `start`, both read by the headline's own filters."""
+        return awards[end] - awards[start - one_day]
 
     def dollars(rows: Sequence[RegisterRow]) -> float:
         return float(sum((r.amount for r in rows), Decimal(0)))
 
     return [
         _figure("outside_in", "Outside grants in", dollars(now), dollars(before), "dollars"),
-        # Ruling 15: every award, camp aid and outside grants together, as the headline counts them.
+        # Ruling 15: every award, camp aid and outside grants together, counted by the headline itself (#3156).
         _figure(
             "awards",
             "Awards",
@@ -330,6 +317,11 @@ class GrantsReads(GrantsLoader, Protocol):
     async def fund_names(self) -> dict[str, str]: ...
 
 
+# The development headline's own Grants/Awards count at the end of each day asked for (the development service's
+# `awards_by_day`), so the card and the headline can never use different filters.
+AwardsRead = Callable[[int, Collection[date]], Awaitable[Mapping[date, int]]]
+
+
 class TodayWeekService:
     def __init__(
         self,
@@ -337,6 +329,7 @@ class TodayWeekService:
         store: DecisionsStore,
         grants: GrantsReads,
         pricing: PricingRules,
+        awards: AwardsRead,
         labels: HouseholdLabeler | None = None,
         rules: RulesDrafts | None = None,
         clock: Callable[[], datetime] | None = None,
@@ -348,6 +341,7 @@ class TodayWeekService:
         self._store = store
         self._grants = grants
         self._pricing = pricing
+        self._awards = awards
         self._labels = labels
         self._rules = rules
         self._clock = clock or (lambda: datetime.now(UTC))
@@ -359,20 +353,22 @@ class TodayWeekService:
         windows = _Counted(today)
         families = casework or finance  # family-level data, and the names that come with it
         shared = OneGrantsLoad(self._grants, year)
-        # Development reads the requests only to count awards by camper and session (S1); its feed names none (§9.4).
+        # Development's Awards are the headline's own count (#3156); its feed names no family (§9.4).
         # Only family callers price the season (S2's waiting rows).
         # season() must start BEFORE shared.read(): the season cache's stamp depends on that order.
         # (The waiting rows' season() starts here, ahead of the gather's shared.read().)
+        awards_read = asyncio.ensure_future(self._awards(year, _award_days(windows)) if development else _no_awards())
         waiting_read = asyncio.ensure_future(self._priced_season(year, shared) if families else _no_season())
         (_, register), events, requests, funder_log, grantor_names, rules = await asyncio.gather(
             shared.read(),
             self._store.fetch_decision_events(year),
-            self._store.fetch_requests(year) if families or development else _none(),
+            self._store.fetch_requests(year) if families else _none(),
             self._store.fetch_change_log(year, AID_GRANTORS),
             self._grants.fund_names(),
             self._latest_rules(year) if finance else _no_rules(),
         )
         waiting, reversed_on = await waiting_read
+        headline_awards = await awards_read
         request_household = {r.id: r.household_cm_id for r in requests}
         request_person = {r.id: r.person_cm_id for r in requests}
 
@@ -404,11 +400,7 @@ class TodayWeekService:
                 if finance
                 else None
             ),
-            development=(
-                _development(windows, events, register, funder_log, {r.id: r for r in requests})
-                if development
-                else None
-            ),
+            development=(_development(windows, register, funder_log, headline_awards) if development else None),
             feed=feed,
         )
 
@@ -577,6 +569,10 @@ def _out(item: _Item, names: _Names) -> WeekFeedOut:
         household_cm_id=item.household,
         href_kind=item.href_kind,
     )
+
+
+async def _no_awards() -> Mapping[date, int]:
+    return {}
 
 
 async def _none() -> list[RequestRecord]:

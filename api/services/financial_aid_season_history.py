@@ -37,6 +37,7 @@ from api.constants.collections import (
     AID_INTAKE_GAP_REVIEWS,
     AID_PAYER_SHARES,
     AID_POSTINGS,
+    AID_RAISED_HOLDS,
     AID_REPORT_DEFINITIONS,
     AID_REPORTED_HISTORY,
     AID_REPORTED_RECIPIENTS,
@@ -119,6 +120,7 @@ NOT_IN_HISTORY: Final = frozenset(
         AID_ARRIVAL_CURVES,
         AID_GOOGLE_FORMS,
         AID_FORM_RESPONSES,
+        AID_RAISED_HOLDS,  # a derived clock for Today's Holds line, never an act of staff's
     }
 )
 _PRIORITY: Final[tuple[HistoryKind, ...]] = ("rules", "offers", "holds", "grants", "money")

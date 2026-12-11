@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -12,6 +13,14 @@ from fastapi.testclient import TestClient
 
 from api.routers import internal
 from api.services.financial_aid_intake_service import IntakeReport
+
+
+@pytest.fixture(autouse=True)
+def _no_hold_dating() -> Any:
+    """The other tests here are about the build; the run's hold dating (below) needs no PocketBase of theirs."""
+    with patch.object(internal, "FinancialAidDecisionsService") as decisions_cls:
+        decisions_cls.return_value.record_raised_holds = AsyncMock(return_value=0)
+        yield
 
 
 def test_the_trigger_builds_the_named_season_and_returns_the_report() -> None:
@@ -135,3 +144,36 @@ def test_intake_on_an_unreadable_season_never_blocks_an_open_one(monkeypatch: py
     status, body, build = _intake_on(None, 2025)
     assert body["skipped_reason"] == "closed season: its requests are history"
     build.assert_not_awaited()
+
+
+# --- #3155: the run dates each calculator hold the first time it is seen --------------------------------------------
+
+
+def _post_with_holds(recorder: AsyncMock) -> dict[str, object]:
+    report = IntakeReport(2027, 2, 2, 0, 3, 0, 1, 0, 1, 1)
+    with (
+        patch.object(internal, "FinancialAidIntakeService") as service_cls,
+        patch.object(internal, "FinancialAidDecisionsService") as decisions_cls,
+    ):
+        service_cls.return_value.build = AsyncMock(return_value=report)
+        decisions_cls.return_value.record_raised_holds = recorder
+        app = FastAPI()
+        app.include_router(internal.router)
+        response = TestClient(app).post("/api/internal/financial-aid/intake", json={"year": 2027})
+    assert response.status_code == 200
+    body: dict[str, object] = response.json()
+    return body
+
+
+def test_the_run_records_the_seasons_raised_holds_after_the_build() -> None:
+    recorder = AsyncMock(return_value=4)
+    body = _post_with_holds(recorder)
+    recorder.assert_awaited_once_with(2027)
+    assert (body["requests_created"], body["raised_holds"]) == (3, 4)
+
+
+def test_a_failure_dating_the_holds_never_fails_the_intake() -> None:
+    """Intake is the sync's write of the season's requests; the hold dates are a clock beside it, and the next run
+    records what this one missed."""
+    body = _post_with_holds(AsyncMock(side_effect=RuntimeError("PocketBase unreachable")))
+    assert (body["requests_created"], body["raised_holds"]) == (3, 0)

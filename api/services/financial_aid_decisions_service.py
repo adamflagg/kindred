@@ -183,6 +183,12 @@ from api.services.financial_aid_match_intake import SOURCE_CAMPMINDER, MatchOnly
 from api.services.financial_aid_payer_shares import PayerShareError, split_award
 from api.services.financial_aid_program_labels import program_labels
 from api.services.financial_aid_queues import ROUND_STATUS_LABELS, UNTICKED_LABELS, close_row, row_queues, row_stage
+from api.services.financial_aid_raised_holds import (
+    RAISED_HOLDS_ACTOR,
+    RAISED_HOLDS_REASON,
+    RaisedHold,
+    raised_hold_writes,
+)
 from api.services.financial_aid_reconciliation import (
     AWAITING_SYNC_TEXT,
     CampLine,
@@ -548,6 +554,7 @@ class DecisionsStore(Protocol):
     async def fetch_line_overrides(self, year: int) -> list[LineOverride]: ...
     async def fetch_last_ledger_sync(self, year: int) -> datetime | None: ...
     async def fetch_grant_placements(self, year: int) -> list[PlacementRecord]: ...
+    async def fetch_raised_holds(self, year: int) -> list[RaisedHold]: ...
     async def fetch_cancellations(self, year: int) -> list[CancelEvent]: ...
     async def fetch_request_cancellations(self, request_id: str) -> list[CancelEvent]: ...
     async def fetch_enrollment_states(
@@ -2222,6 +2229,23 @@ class FinancialAidDecisionsService:
         if writes:
             await self._store.commit(writes, actor=PLACEMENT_ACTOR, reason=PLACEMENT_REASON, allow_chunking=True)
         return recorded_counts(year, writes)
+
+    async def record_raised_holds(self, year: int) -> int:
+        """#3155: date each calculator (check) hold the first time it is seen. Prices the season and appends one
+        aid_raised_holds row for each live request's firing check hold the record has none for (a manual hold has its
+        own day; a released hold does not fire), as system:raised-holds. Idempotent: nothing new, nothing written, and
+        a row is never moved or deleted, so re-pricing leaves its day alone. Called after each intake build (the
+        internal route); never by a read. Returns the rows appended."""
+        season = await self.season(year)
+        firing = {
+            request_id: codes
+            for request_id, priced in season.priced.items()
+            if priced.live and (codes := {i.code for i in priced.holds if i.code != MANUAL_HOLD})
+        }
+        writes = raised_hold_writes(year, firing, await self._store.fetch_raised_holds(year))
+        if writes:
+            await self._store.commit(writes, actor=RAISED_HOLDS_ACTOR, reason=RAISED_HOLDS_REASON, allow_chunking=True)
+        return len(writes)
 
     def _past_day(self, as_of: date | None) -> date | None:
         """The past date a read shows, or None for the live read (no date, or today or later in camp time)."""

@@ -11,8 +11,10 @@ import pytest
 
 from api.constants.collections import AID_GRANTORS
 from api.schemas.financial_aid_grants import GrantsResponse
+from api.services.camp_calendar import CAMP_TZ
 from api.services.financial_aid_cancellations import CancelEvent
 from api.services.financial_aid_decisions_service import FinancialAidDecisionsService
+from api.services.financial_aid_development_service import FinancialAidDevelopmentService
 from api.services.financial_aid_today_week import TodayWeekService
 from bunking.financial_aid.change_replay import LogRow
 from bunking.financial_aid.decisions.rounds import DecisionEvent, EventKind
@@ -25,7 +27,9 @@ from tests.unit.api.services.decisions_fakes import (
     seed_line,
     seed_request,
 )
+from tests.unit.api.services.development_fakes import FakeDevelopmentStore, went
 from tests.unit.api.services.financial_aid_fakes import YEAR
+from tests.unit.api.services.reports_fakes import FakeReportsStore
 
 NOW = datetime(2031, 4, 16, 18, tzinfo=UTC)  # Wednesday 2031-04-16, camp time 11:00
 
@@ -78,12 +82,35 @@ def _event(
             kind=kind,
             created=created,
             amount=Decimal(amount) if amount else None,
+            effective_on=created.date() if kind in ("post", "match_post") else None,  # a real tick is dated (#3156)
         )
     )
 
 
+def _headline(store: FakeDecisionsStore, grants: _Grants, now: datetime = NOW) -> Any:
+    """The development headline's own Awards count (`awards_by_day`) over the same season: the camper of every request
+    attended, so only the headline's other filters decide what is an award (#3156)."""
+
+    async def rows(year: int) -> list[Any]:
+        # build_register keeps a line's recorded_on as the camp day of its recorded_at; these fixtures set only the latter
+        return [
+            replace(r, recorded_on=r.recorded_at.astimezone(CAMP_TZ).date().isoformat())
+            if r.recorded_at is not None
+            else r
+            for r in grants.register
+        ]
+
+    attended = [went(1000011, 1000001, year=2031), went(1000012, 1000002, year=2031)]
+    development = FakeDevelopmentStore(registrations=attended)
+    return FinancialAidDevelopmentService(
+        store, FakeRules(approved()), rows, development, FakeReportsStore(), clock=lambda: now
+    ).awards_by_day
+
+
 def _service(store: FakeDecisionsStore, grants: _Grants) -> TodayWeekService:
-    return TodayWeekService(store=store, grants=grants, pricing=FakeRules(approved()), clock=lambda: NOW)
+    return TodayWeekService(
+        store=store, grants=grants, pricing=FakeRules(approved()), awards=_headline(store, grants), clock=lambda: NOW
+    )
 
 
 def _register() -> list[Any]:
@@ -246,13 +273,15 @@ async def test_developments_awards_count_outside_grants_with_camp_posts() -> Non
 
 
 @pytest.mark.asyncio
-async def test_a_reversed_or_uncounted_grant_is_no_award() -> None:
+async def test_a_reversed_grant_is_no_award() -> None:
+    """A line CampMinder reversed is no money given. (A line the register marks `counts=False` is not a filter of the
+    headline's, so it is none of the card's either: #3156.)"""
     live = replace(grant_row("reqjohnson00001", "800"), recorded_at=_at(4, 15))
     store = _Store()
     seed_request(store, "reqjohnson00001", household=1000001)
     week = await _service(store, _Grants([live])).read(2031, casework=False, finance=False, development=True)
     assert next(f for f in week.development or [] if f.key == "awards").value == 1
-    gone = _Grants([replace(live, is_reversed=True), replace(live, counts=False)])
+    gone = _Grants([replace(live, is_reversed=True)])
     week = await _service(store, gone).read(2031, casework=False, finance=False, development=True)
     assert next(f for f in week.development or [] if f.key == "awards").value == 0
 
@@ -303,7 +332,13 @@ def _labelled(store: FakeDecisionsStore, grants: _Grants, **kw: Any) -> TodayWee
         {1000001: "Pat Johnson & Alex Garcia", 1000002: "Liam & Olivia Becker", 1000003: "Olivia & Wei Chen"}
     )
     return TodayWeekService(
-        store=store, grants=grants, pricing=FakeRules(approved()), labels=labels, clock=lambda: NOW, **kw
+        store=store,
+        grants=grants,
+        pricing=FakeRules(approved()),
+        awards=_headline(store, grants),
+        labels=labels,
+        clock=lambda: NOW,
+        **kw,
     )
 
 
@@ -483,7 +518,14 @@ def _posted_on(
 
 
 def _priced(store: FakeDecisionsStore, now: datetime, grants: _Grants | None = None) -> TodayWeekService:
-    return TodayWeekService(store=store, grants=grants or _Grants([]), pricing=FakeRules(approved()), clock=lambda: now)
+    grants = grants or _Grants([])
+    return TodayWeekService(
+        store=store,
+        grants=grants,
+        pricing=FakeRules(approved()),
+        awards=_headline(store, grants, now),
+        clock=lambda: now,
+    )
 
 
 def _awards(week: Any) -> tuple[float, float]:
@@ -542,10 +584,17 @@ async def test_s1_two_sessions_are_two_awards_and_a_camp_only_grant_is_not_an_ou
 
 
 @pytest.mark.asyncio
-async def test_s1_this_week_and_last_week_count_alike(store_with_posts: tuple[_Store, _Grants]) -> None:
-    """store_with_posts: Johnson's session first posted Mon 4/7 (last week) and Garcia's Thu 4/10, past last week's
-    Monday-to-Wednesday; this week's posts and the grant on Johnson's session add no award."""
-    week = await _service(*store_with_posts).read(2031, casework=False, finance=False, development=True)
+async def test_s1_this_week_and_last_week_count_alike() -> None:
+    """Johnson's session first posted Tue 4/8 (last week) and Garcia's Thu 4/10, past last week's Monday-to-Wednesday
+    comparison; this week's later round and a grant on Johnson's session add no award."""
+    store = _Store()
+    seed_request(store, "reqjohnson00001", household=1000001)
+    seed_request(store, "reqgarcia000001", household=1000002, person=1000012)
+    _event(store, "reqjohnson00001", "post", _at(4, 8))
+    _event(store, "reqgarcia000001", "post", _at(4, 10))
+    store.events.append(replace(store.events[0], id="evtround200001", round=2, created=_at(4, 15)))
+    grants = _Grants([replace(grant_row("reqjohnson00001", "800"), recorded_at=_at(4, 15))])
+    week = await _service(store, grants).read(2031, casework=False, finance=False, development=True)
     assert _awards(week) == (0, 1)
     assert "each camper and session once" in next(f for f in week.development or [] if f.key == "awards").title
 
@@ -621,12 +670,9 @@ async def test_s2_the_item_appears_once_per_request_as_the_line_counts_it() -> N
 
 
 @pytest.mark.asyncio
-async def test_s2_development_never_prices_the_season() -> None:
-    class _NoSeason(FakeDecisionsStore):
-        async def fetch_sessions(self, year: int) -> Any:
-            raise AssertionError("development read the season")
-
-    store = _NoSeason()
+async def test_s2_development_feed_names_no_household() -> None:
+    """Development's feed names no family (§9.4), though its Awards now read the priced season (#3156)."""
+    store = FakeDecisionsStore()
     seed_request(store, "reqjohnson00001", household=1000001)
     _posted_on(store, "reqjohnson00001", datetime(2027, 3, 8, 18, tzinfo=UTC), date(2027, 3, 8))
     week = await _priced(store, MAR24).read(YEAR, casework=False, finance=False, development=True)

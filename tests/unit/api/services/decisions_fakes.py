@@ -25,6 +25,7 @@ from api.constants.collections import (
     AID_GRANT_PLACEMENTS,
     AID_HOLD_EVENTS,
     AID_PAYER_SHARES,
+    AID_RAISED_HOLDS,
     AID_REQUEST_ADDITIONS,
     AID_REQUESTS,
     AID_RULES,
@@ -50,6 +51,7 @@ from api.services.financial_aid_intake_types import (
     equity_from_json,
 )
 from api.services.financial_aid_ledger_service import parse_pb_datetime
+from api.services.financial_aid_raised_holds import RaisedHold, raised_hold_record
 from api.services.financial_aid_reconciliation import CampLine, LineOverride, SplitPart
 from api.services.financial_aid_requesters import FaContact
 from api.services.financial_aid_rules_service import RulesVersion
@@ -111,6 +113,7 @@ class FakeDecisionsStore:
         self.enrollments: list[EnrollmentState] = []
         self.enrollment_reads: list[tuple[frozenset[int], frozenset[int]]] = []  # each read's (persons, households)
         self.grant_placements: list[PlacementRecord] = []  # the grant placement log (3c-2)
+        self.raised_holds: list[RaisedHold] = []  # the first day each check hold was raised (#3155)
         self.camper_names: dict[int, tuple[str, str]] = {}  # CampMinder's first and last names (the March file)
         self.since = SinceRecords()  # D16b: synced records, grant lines, links and sync removals a test seeds
         self.since_reads: list[datetime] = []  # each fetch_changed_since call's floor
@@ -292,6 +295,9 @@ class FakeDecisionsStore:
     async def fetch_grant_placements(self, year: int) -> list[PlacementRecord]:
         return list(self.grant_placements)
 
+    async def fetch_raised_holds(self, year: int) -> list[RaisedHold]:
+        return list(self.raised_holds)
+
     async def fetch_names(
         self, year: int, household_cm_ids: Collection[int], person_cm_ids: Collection[int]
     ) -> tuple[dict[int, str], dict[int, str]]:
@@ -360,6 +366,9 @@ class FakeDecisionsStore:
             elif collection == AID_CANCELLATIONS:
                 self._clock += timedelta(seconds=1)
                 self.cancel_events.append(cancel_event(SimpleNamespace(**body, created=self._clock.isoformat())))
+            elif collection == AID_RAISED_HOLDS:
+                self._clock += timedelta(seconds=1)
+                self.raised_holds.append(raised_hold_record(SimpleNamespace(**body, created=self._clock.isoformat())))
             elif collection == AID_GRANT_PLACEMENTS:
                 self._clock += timedelta(seconds=1)
                 self.grant_placements.append(placement_record(SimpleNamespace(**body, created=self._clock.isoformat())))
