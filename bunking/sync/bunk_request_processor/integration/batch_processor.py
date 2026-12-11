@@ -455,6 +455,9 @@ class BatchProcessor:
         """Process a batch with retry logic (using hardcoded retry settings)"""
         retry_count = 0
         max_retries = MAX_TRANSIENT_RETRIES
+        # Phase 3 asks the model one name at a time, so its answers outlive a retry: a temporary
+        # error resumes at the name that hit it instead of paying again for the names before it
+        answered: list[Any] = []
 
         while retry_count <= max_retries:
             try:
@@ -466,10 +469,9 @@ class BatchProcessor:
 
                 if is_disambiguation:
                     # Process disambiguation batch — use disambiguate(), not parse_request()
-                    results = []
-                    for parsed_request, context in batch:
-                        result = await self.ai_provider.disambiguate(parsed_request, context)
-                        results.append(result)
+                    for parsed_request, context in batch[len(answered) :]:
+                        answered.append(await self.ai_provider.disambiguate(parsed_request, context))
+                    results = answered
                 else:
                     # Process parse batch
                     batch_items = [(req.request_text, ctx) for req, ctx in batch]
@@ -544,6 +546,17 @@ class BatchProcessor:
                 logger.error(f"Batch {batch_id} failed after {retry_count} retries: {e}")
                 self.stats["failed_batches"] += 1
                 await _call_callback(progress_callback, batch_id, len(batch), "failed")
+
+                if answered:
+                    # The names answered before the failure keep their answers; the rest stay empty
+                    return BatchResult(
+                        batch_id=batch_id,
+                        status=BatchStatus.PARTIAL,
+                        results=answered + [None] * (len(batch) - len(answered)),
+                        error=str(e),
+                        retry_count=retry_count,
+                        item_count=len(batch),
+                    )
 
                 return BatchResult(
                     batch_id=batch_id,

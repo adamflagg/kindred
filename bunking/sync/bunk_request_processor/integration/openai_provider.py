@@ -559,7 +559,7 @@ class OpenAIProvider(AIProvider):
             )
 
         except TRANSIENT_ERRORS:
-            # Re-raise so BatchProcessor retries it, as Phase 1 does; swallowed, a 429 or a
+            # Re-raise so BatchProcessor retries it, resuming at this name; swallowed, a 429 or a
             # timeout looked like the model returning nothing (#2931 item 4)
             raise
 
