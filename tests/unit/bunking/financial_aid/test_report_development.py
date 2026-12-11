@@ -1092,3 +1092,91 @@ def test_awards_count_by_the_day_each_first_stood() -> None:
     awards.add(None, 13, 3, 101)  # undated
     assert [awards.count(date(2027, 3, d)) for d in (9, 10, 29, 30)] == [1, 2, 2, 3]
     assert awards.count() == 3
+
+
+# --- #3156: every award carries the day it first stood ---------------------------------------------------------------
+
+_MAR = lambda d: date(2027, 3, d)  # noqa: E731
+
+
+def test_an_award_stands_from_the_earliest_posted_round() -> None:
+    """The day a camp award first stood: its earliest round with money posted; a round posting nothing never dates it."""
+    from bunking.financial_aid.reports.development import awarded_since
+
+    two = req(
+        "reqemma00000001",
+        rnd(1, ask="4000", posted="1000", posted_on=_MAR(10)),
+        rnd(2, posted="500", posted_on=_MAR(1)),
+    )
+    assert awarded_since(two) == _MAR(1)
+    nothing_first = req(
+        "reqemma00000001", rnd(1, posted="0", posted_on=_MAR(1)), rnd(2, posted="1000", posted_on=_MAR(10))
+    )
+    assert awarded_since(nothing_first) == _MAR(10)
+    one_dollar = req("reqemma00000001", rnd(1, posted="1", posted_on=_MAR(5)))
+    assert awarded_since(one_dollar) == _MAR(5)
+
+
+def test_an_award_with_no_posted_round_or_no_day_has_stood_from_the_start() -> None:
+    from bunking.financial_aid.reports.development import awarded_since
+
+    assert awarded_since(req("reqemma00000001", rnd(1, ask="4000"))) == date.min
+    assert awarded_since(req("reqemma00000001", rnd(1, posted="1000"))) == date.min
+
+
+def test_an_award_with_no_session_counts_by_its_earliest_day_too() -> None:
+    """A line naming no session stands as the attendee's one award: the earlier day wins whichever came first."""
+    from bunking.financial_aid.reports.development import Awards
+
+    earlier_first = Awards()
+    earlier_first.add(None, 11, 1, 0, _MAR(10))
+    earlier_first.add(None, 11, 1, 0, _MAR(30))
+    later_first = Awards()
+    later_first.add(None, 11, 1, 0, _MAR(30))
+    later_first.add(None, 11, 1, 0, _MAR(10))
+    for awards in (earlier_first, later_first):
+        assert [awards.count(_MAR(d)) for d in (9, 10, 29, 30)] == [0, 1, 1, 1]
+
+
+def test_an_outside_award_counts_from_the_day_its_round_posted() -> None:
+    """An outside-budget round is an award from the day CampMinder posted it; one with no day has stood from the start."""
+    dated = rnd(
+        1, ask="7000", outside_budget=True, outside_posted="6770", outside_funder="fictional_fund", posted_on=_MAR(10)
+    )
+    undated = rnd(1, ask="7000", outside_budget=True, outside_posted="6770", outside_funder="fictional_fund")
+    for pool in ("camp_pool", ""):  # in a group; and in none (a session that is not a reported program)
+        column = development_column(
+            _inputs(requests=(req("reqemma00000001", dated, person=EMMA, pool=pool),), round_funders=_funded())
+        )
+        assert [column.awards_by(_MAR(d)) for d in (9, 10)] == [0, 1], pool
+        column = development_column(
+            _inputs(requests=(req("reqemma00000001", undated, person=EMMA, pool=pool),), round_funders=_funded())
+        )
+        assert column.awards_by(date(2027, 1, 1)) == 1, pool
+
+
+def test_an_outside_award_with_an_incentive_fund_is_still_dated() -> None:
+    dated = rnd(
+        1, ask="7000", outside_budget=True, outside_posted="6770", outside_funder="fictional_fund", posted_on=_MAR(10)
+    )
+    column = development_column(
+        _inputs(requests=(req("reqemma00000001", dated, person=EMMA),), round_funders=_funded(incentive=True))
+    )
+    assert _camp(column).incentive_awards == Decimal(6770)
+    assert [column.awards_by(_MAR(d)) for d in (9, 10)] == [0, 1]
+
+
+def test_two_campers_of_one_family_award_once_in_a_families_group_by_day() -> None:
+    """A families group counts a household, not its campers: the dated count agrees with the headline's."""
+    first = rnd(1, ask="4000", posted="1000", posted_on=_MAR(10))
+    column = development_column(
+        _inputs(
+            requests=(
+                req("reqemma00000001", first, person=EMMA, household=1000001, pool="weekend_pool"),
+                req("reqemma00000002", first, person=LIAM, household=1000001, pool="weekend_pool"),
+            ),
+            attendance=(_went(EMMA, 1000001, "weekend_pool"), _went(LIAM, 1000001, "weekend_pool")),
+        )
+    )
+    assert next(g for g in column.groups if g.group == "weekend_pool").awards == 1
+    assert [column.awards_by(_MAR(d)) for d in (9, 10)] == [0, 1]
