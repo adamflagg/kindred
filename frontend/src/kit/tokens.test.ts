@@ -5,26 +5,17 @@
 import { describe, expect, it } from 'vitest'
 
 import { TAB_NAV, TAB_PILL_ACTIVE, TAB_PILL_IDLE } from './kitStyles'
-import * as aidCs from '../components/camperships/common/csType'
-import * as aidKit from '../components/camperships/common/kitStyles'
 import { KIT_SEARCH_INPUT } from './DataTable'
-import * as kitCs from './kitType'
+import * as cs from './tokens'
 import * as kit from './kitStyles'
 
-// The aid-only aliases moved to camperships/common with the strip tokens; this pins both halves.
-const cs = { ...kitCs, ...aidCs }
+// The aid-only aliases (CS_STRIP, CS_CHIP…) live in camperships/common/csType.ts; csType.test.ts pins them.
 
-describe('kitType aliases slice 1 (spec §1.1)', () => {
+describe('tokens.ts aliases slice 1 (spec §1.1)', () => {
   it.each([
     ['KIT_TAB_ACTIVE', TAB_PILL_ACTIVE],
     ['KIT_TAB_IDLE', TAB_PILL_IDLE],
     ['KIT_TABBAR', TAB_NAV],
-    ['CS_STRIP', aidKit.STRIP],
-    ['CS_STRIP_LENSES', aidKit.STRIP_LENSES],
-    ['CS_CHIP', aidKit.STRIP_LENS.appeals],
-    ['CS_CHIP_INK', aidKit.STRIP_LENS.all],
-    ['CS_CHIP_ON', aidKit.STRIP_LENS_ON],
-    ['CS_CHIP_COUNT', aidKit.STRIP_COUNT_WATCH],
     ['KIT_SEARCH', KIT_SEARCH_INPUT],
     ['KIT_TH', kit.TH],
     ['KIT_TD', kit.TD],
@@ -111,7 +102,7 @@ describe('KIT_EMPTY (chrome-8)', () => {
   })
 })
 
-describe('kitType carries the final design language (design-language.md)', () => {
+describe('tokens.ts carries the final design language (design-language.md)', () => {
   const classes = (value: string) => value.split(/\s+/)
 
   it.each([

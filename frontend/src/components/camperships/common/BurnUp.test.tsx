@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { AidBurnUp } from '../components/camperships/common/BurnUp'
+import { AidBurnUp } from './BurnUp'
 
 describe('AidBurnUp', () => {
   it('draws the posted line, the dashed budget line and the committed step', () => {

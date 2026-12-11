@@ -7,9 +7,9 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
-import { DataTable, type DataColumn } from './DataTable'
-import { REASON_POLICY } from '../components/camperships/common/editor'
-import { RequestEditor } from '../components/camperships/common/RequestEditor'
+import { DataTable, type DataColumn } from '../../../kit/DataTable'
+import { REASON_POLICY } from './editor'
+import { RequestEditor } from './RequestEditor'
 
 interface Row {
   id: string
