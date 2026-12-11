@@ -31,7 +31,7 @@ import type { EnhancedBunkRequest } from '../hooks/camper/useAllBunkRequests'
 import { emptyCamperSatisfaction, type SatisfactionEntry } from '../types/satisfaction'
 import { buildSatisfactionLookup } from '../utils/satisfactionLookup'
 import { isRetired } from '../utils/retired'
-import { RetiredMark } from './camperships/kit/RetiredMark'
+import { RetiredMark } from '../kit/RetiredMark'
 
 // Import extracted UI components
 import {

@@ -1,7 +1,7 @@
 import type { GenderBasis } from '../../types/velocity'
 // The switcher the owner named for this picker: the Requests Round filter's (R1/R2/R3), the kit's segmented
 // control. To use another switcher, swap this import; the props below are all it needs.
-import { AidSegmented as Switcher } from '../camperships/kit/Segmented'
+import { AidSegmented as Switcher } from '../../kit/Segmented'
 
 const OPTIONS = [
   { value: 'field', label: 'Gender field' },

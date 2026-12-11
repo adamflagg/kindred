@@ -1,5 +1,5 @@
-import { CS_PANEL_RULE, CS_PHEAD, CS_POPEN_TEXT } from '../kit/csType'
-import { POOL_NEGATIVE_INK } from '../kit/aidStyles'
+import { CS_PANEL_RULE, CS_PHEAD, CS_POPEN_TEXT } from '../../../kit/csType'
+import { POOL_NEGATIVE_INK } from '../../../kit/aidStyles'
 import {
   alsoLine,
   figureRows,

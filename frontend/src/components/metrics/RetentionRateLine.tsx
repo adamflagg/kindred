@@ -28,7 +28,7 @@ import {
   retentionLineData,
   type ChartDataItem,
 } from './retentionLineData'
-import { DefinitionNotes, DefRef } from '../camperships/kit/DefinitionNotes'
+import { DefinitionNotes, DefRef } from '../../kit/DefinitionNotes'
 import { PRIORITY_DAY_NOTE, PRIORITY_DAY_PENDING } from '../../utils/priorityDay'
 import { DELTA_INK } from '../../utils/deltaTokens'
 import {

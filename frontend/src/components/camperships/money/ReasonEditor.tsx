@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { CS_BTN, CS_BTN2, CS_FIELD } from '../kit/csType'
-import { EditorActions, EditorField, EditorForm, EditorGrid } from '../kit/EditorLayout'
-import { HH_AMBER_NOTE } from '../household/householdStyles'
+import { CS_BTN, CS_BTN2, CS_FIELD } from '../../../kit/csType'
+import { EditorActions, EditorField, EditorForm, EditorGrid } from '../../../kit/EditorLayout'
+import { HH_AMBER_NOTE } from '../../../kit/kitStyles'
 
 /** The server's limit on a reason (`_Reason`, 2000). */
 const REASON_MAX = 2000

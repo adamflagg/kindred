@@ -19,7 +19,7 @@ import {
   Star,
 } from 'lucide-react'
 
-import { Modal } from './ui/Modal'
+import { Modal } from '../kit/Modal'
 import { BATHHOUSE_BLUE, CONSENT_AMBER } from './weekend/mapColors'
 
 /** What one legend row and one legend section share: an icon and a title.

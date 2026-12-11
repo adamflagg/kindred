@@ -12,7 +12,7 @@ vi.mock('../../../utils/csvExport', async (importActual) => ({
 
 import { AidWriteError } from '../../../services/camperships/aidApi'
 import type { ApiAidGridRow } from '../../../types/api-types'
-import type { AidRowNav } from '../kit/AidTable'
+import type { AidRowNav } from '../../../kit/AidTable'
 import {
   confirmationOut,
   GRID_ROWS,

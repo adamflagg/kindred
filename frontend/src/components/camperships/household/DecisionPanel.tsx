@@ -1,15 +1,12 @@
 import { Fragment, type ReactNode } from 'react'
 
-import { formatShortDate } from '../kit/dates'
-import { formatMoney } from '../kit/money'
-import { Money } from '../kit/MoneyText'
+import { formatShortDate } from '../../../kit/dates'
+import { formatMoney } from '../../../kit/money'
+import { Money } from '../../../kit/MoneyText'
 import type { RoundLine } from './householdModel'
+import { HH_AMBER_NOTE, HH_LOCK, HH_NOTE, HH_PANEL_TD } from '../../../kit/kitStyles'
 import {
-  HH_AMBER_NOTE,
-  HH_LOCK,
-  HH_NOTE,
   HH_PANEL_ACTIONABLE,
-  HH_PANEL_TD,
   HH_ROUND_PILL,
   HH_TICK,
   HH_TICK_BOX,

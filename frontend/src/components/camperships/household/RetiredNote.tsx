@@ -1,7 +1,7 @@
 import type { ApiAidHouseholdCard } from '../../../types/api-types'
 import { isRetired } from '../../../utils/retired'
-import { ON_DARK_INK } from '../kit/kitStyles'
-import { RetiredMark } from '../kit/RetiredMark'
+import { ON_DARK_INK } from '../../../kit/kitStyles'
+import { RetiredMark } from '../../../kit/RetiredMark'
 
 type Adult = NonNullable<ApiAidHouseholdCard['adults_by_role']>[number]
 

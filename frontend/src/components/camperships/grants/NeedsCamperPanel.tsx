@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { useFreshAidGrants } from '../../../hooks/camperships/useAidGrants'
 import { useAidPlaceGrants } from '../../../hooks/camperships/useAidGrantWrites'
 import type { ApiAidNeedsCamper } from '../../../types/api-types'
-import { aidHref, type AidView } from '../kit/asOf'
+import { aidHref, type AidView } from '../common/asOf'
 import {
   CS_AMBER_NOTE,
   CS_BTN,
@@ -13,9 +13,9 @@ import {
   CS_PANEL_HEAD,
   CS_PANEL_RULE,
   CS_PMETA,
-} from '../kit/csType'
-import { formatShortDate } from '../kit/dates'
-import { formatMoney } from '../kit/money'
+} from '../../../kit/csType'
+import { formatShortDate } from '../../../kit/dates'
+import { formatMoney } from '../../../kit/money'
 import { refusalWords } from '../money/refusal'
 import { EffectList } from '../money/ToPlaceParts'
 import { PlaceCamperForm } from './PlaceCamperForm'

@@ -1,5 +1,5 @@
 /** The combined tier grid and the tiers editor's arithmetic (spec §6.2 E.2; owner Q6: start + width + count). Pure. */
-import { formatMoney } from '../../kit/money'
+import { formatMoney } from '../../../../kit/money'
 import { isNote } from './rulesModel'
 
 export interface Band {

@@ -25,7 +25,7 @@ import { type ReactNode, useState } from 'react'
 
 import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import { isAdultSessionType } from '../../utils/sessionTypePredicates'
-import { Tooltip } from '../ui/Tooltip'
+import { Tooltip } from '../../kit/Tooltip'
 import { guestsAndBeds, occupancyClaim } from './adultCapacity'
 import { namedAdults, partyIdentityLabel } from './householdIdentity'
 import { CONSENT_AMBER } from './mapColors'

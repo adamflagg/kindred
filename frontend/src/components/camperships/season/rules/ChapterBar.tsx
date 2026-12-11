@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import type { ApiAidRulesDraft } from '../../../../types/api-types'
-import { CS_BADGE_AMBER } from '../../kit/csType'
+import { CS_BADGE_AMBER } from '../../../../kit/csType'
 import { CHAPTERS, chapterMarks } from './rulesLayout'
 
 // final mock season-rules.html (.cf-chapstrip / .cf-chip): a 26px strip of 20px chips at 12px. Local classes, not the

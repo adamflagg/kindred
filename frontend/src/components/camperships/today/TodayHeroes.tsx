@@ -8,14 +8,14 @@ import type {
   ApiAidOtherFunders,
   ApiAidTodayStages,
 } from '../../../types/api-types'
-import { POOL_NEGATIVE_INK } from '../kit/aidStyles'
-import { aidHref, type AidView } from '../kit/asOf'
-import { CS_SMALL } from '../kit/csType'
-import { AidHeroBar, AidHeroCard, AidHeroKeys, type HeroSegment } from '../kit/HeroBar'
-import { formatMoneyCompact } from '../kit/money'
-import { Money } from '../kit/MoneyText'
-import { StatusPill } from '../kit/Pills'
-import { CLOSED_CHIP_TITLE } from '../kit/words'
+import { POOL_NEGATIVE_INK } from '../../../kit/aidStyles'
+import { aidHref, type AidView } from '../common/asOf'
+import { CS_SMALL } from '../../../kit/csType'
+import { AidHeroBar, AidHeroCard, AidHeroKeys, type HeroSegment } from '../../../kit/HeroBar'
+import { formatMoneyCompact } from '../../../kit/money'
+import { Money } from '../../../kit/MoneyText'
+import { StatusPill } from '../../../kit/Pills'
+import { CLOSED_CHIP_TITLE } from '../common/words'
 import {
   budgetSegments,
   developmentSegments,

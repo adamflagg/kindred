@@ -1,14 +1,21 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react'
 
 import type { AidRequestSet } from '../../../../services/camperships/aidApi'
-import { CS_BTN, CS_BTN2, CS_FIELD, CS_DATE, CS_SMALL, CS_TOOLBAR_LEAD } from '../../kit/csType'
+import {
+  CS_BTN,
+  CS_BTN2,
+  CS_FIELD,
+  CS_DATE,
+  CS_SMALL,
+  CS_TOOLBAR_LEAD,
+} from '../../../../kit/csType'
 import type { LoadFrom } from '../../../../hooks/camperships/useAidScenarioDraft'
-import { AidPicker } from '../../kit/AidPicker'
-import { campToday } from '../../kit/dates'
-import { EditorActions, EditorForm } from '../../kit/EditorLayout'
-import type { AidPickerOption } from '../../kit/pickerWords'
-import { AidSegmented } from '../../kit/Segmented'
-import { AidToolbar, ToolbarLabel } from '../../kit/Toolbar'
+import { AidPicker } from '../../../../kit/AidPicker'
+import { campToday } from '../../../../kit/dates'
+import { EditorActions, EditorForm } from '../../../../kit/EditorLayout'
+import type { AidPickerOption } from '../../../../kit/pickerWords'
+import { AidSegmented } from '../../../../kit/Segmented'
+import { AidToolbar, ToolbarLabel } from '../../../../kit/Toolbar'
 import {
   guardWords,
   POSTED_CHOICES,

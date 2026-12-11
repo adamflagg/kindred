@@ -4,8 +4,8 @@
  * carry what they committed and never an Allocated or a Remaining (§8.1); a pool past its share is amber (§8.3).
  */
 import type { ApiAidBudget, ApiAidBudgetPool } from '../../../types/api-types'
-import type { AidView } from '../kit/asOf'
-import { formatMoney, moneyCsv, toCents } from '../kit/money'
+import type { AidView } from '../common/asOf'
+import { formatMoney, moneyCsv, toCents } from '../../../kit/money'
 import {
   budgetRows,
   cellCount,

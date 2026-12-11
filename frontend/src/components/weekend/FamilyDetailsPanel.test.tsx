@@ -17,7 +17,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import { HOUSEHOLD, NotesScopeFixture, noteRow, scopeValue } from '../../test/notesScope'
 import { SubjectNotesSection } from '../notes/SubjectNotesSection'
-import { acquireOverlayToken, isTopOverlay, releaseOverlayToken } from '../ui/modalStack'
+import { acquireOverlayToken, isTopOverlay, releaseOverlayToken } from '../../kit/modalStack'
 import { FamilyDetailsPanel } from './FamilyDetailsPanel'
 import { partyAttention } from './rosterAttention'
 

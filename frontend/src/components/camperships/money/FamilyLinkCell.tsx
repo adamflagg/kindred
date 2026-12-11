@@ -2,7 +2,7 @@ import { Home } from 'lucide-react'
 import { Link } from 'react-router'
 
 import type { HouseholdLabel } from '../household/householdModel'
-import { CS_LINK_CELL } from '../kit/csType'
+import { CS_LINK_CELL } from '../../../kit/csType'
 
 /**
  * A Ledger family cell's household link, as the Requests grid draws a ⌂ household (#3120, final audit

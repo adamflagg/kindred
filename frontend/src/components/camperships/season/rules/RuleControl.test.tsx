@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
-import { CS_DATE_FIELD } from '../../kit/csType'
+import { CS_DATE_FIELD } from '../../../../kit/csType'
 import { RuleControl } from './RuleControl'
 import type { EditContext } from './sectionEdit'
 

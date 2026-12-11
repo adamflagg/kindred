@@ -5,9 +5,9 @@ import { useAidSaveRulesSection } from '../../../hooks/camperships/useAidRulesWr
 import { useOverlayEscape } from '../../../hooks/useOverlayEscape'
 import { hasStatus } from '../../../services/camperships/aidApi'
 import type { ApiAidRulesDraft } from '../../../types/api-types'
-import { DefRef } from '../kit/DefinitionNotes'
-import { formatMoney, toCents } from '../kit/money'
-import { EditorActions, EditorField, EditorForm, EditorGrid } from '../kit/EditorLayout'
+import { DefRef } from '../../../kit/DefinitionNotes'
+import { formatMoney, toCents } from '../../../kit/money'
+import { EditorActions, EditorField, EditorForm, EditorGrid } from '../../../kit/EditorLayout'
 import {
   CS_AMBER_NOTE,
   CS_BTN,
@@ -16,7 +16,7 @@ import {
   CS_FIELD,
   CS_OK_INK,
   CS_SMALL,
-} from '../kit/csType'
+} from '../../../kit/csType'
 import { savePrecondition } from './rules/precondition'
 import { useSeasonChrome } from './seasonChrome'
 import { planContent, planIssues, splitWords, type PlanPool, type TypedPlan } from './planModel'

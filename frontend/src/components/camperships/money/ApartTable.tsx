@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from 'react'
 
-import { CELL_BG, TABLE, TABLE_CARD, TD, TH } from '../kit/kitStyles'
+import { CELL_BG, TABLE, TABLE_CARD, TD, TH } from '../../../kit/kitStyles'
 
 export interface ApartColumn<Row> {
   readonly key: string

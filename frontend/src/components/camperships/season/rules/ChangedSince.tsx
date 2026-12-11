@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 
-import { CS_AMBER_NOTE, CS_LINK_SM } from '../../kit/csType'
+import { CS_AMBER_NOTE, CS_LINK_SM } from '../../../../kit/csType'
 
 /** Lines shown before "+n more": a whole re-priced season ran on as one paragraph across the card. */
 const SHOWN = 3

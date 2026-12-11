@@ -12,7 +12,7 @@
  * answer is missing information, not permission.
  */
 import type { SharePreferenceValue } from '../../types/lodging'
-import { Tooltip } from '../ui/Tooltip'
+import { Tooltip } from '../../kit/Tooltip'
 import { ANSWER_PILL_CLASS, ANSWER_PILL_TONE } from './answerPill'
 
 const CHIP: Record<SharePreferenceValue, { label: string; className: string }> = {

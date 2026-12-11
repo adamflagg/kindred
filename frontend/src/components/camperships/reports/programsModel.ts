@@ -14,24 +14,23 @@ import type {
   ApiAidPrograms,
   ApiAidRoundBlock,
 } from '../../../types/api-types'
-import type { AidView } from '../kit/asOf'
-import { aidCsvFilename } from '../kit/csv'
+import type { AidView } from '../common/asOf'
+import { aidCsvFilename } from '../common/csv'
+import { BASIS_WORDS, type ReportHeading } from '../common/report'
 import {
-  BASIS_WORDS,
   countValue,
   averageValue,
   wholeMoneyValue,
   pctValue,
   textValue,
   type ReportColumn,
-  type ReportHeading,
   type ReportRow,
   type ReportValue,
-} from '../kit/report'
+} from '../../../kit/report'
 import type { AidRequestSet } from '../../../services/camperships/aidApi'
 import type { ReportAddress } from '../requests/reportFilter'
 import { requestSetParam } from '../season/scenarios/controlsModel'
-import { aidCellShortName } from '../kit/sessionShort'
+import { aidCellShortName } from '../common/sessionShort'
 import { requestSetQuery } from './reportParams'
 import { SessionNameCell } from './SessionNameCell'
 import { sessionNameTitle } from './sessionNameTitle'

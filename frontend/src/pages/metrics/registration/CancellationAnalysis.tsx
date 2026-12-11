@@ -49,7 +49,7 @@ import {
 import type { CancellationSessionBreakdown } from '../../../types/metrics'
 import { sessionName } from '../../../utils/sessionName'
 import { MetricsQueryGuard } from '../../../components/metrics/MetricsQueryGuard'
-import { DefinitionNotes, DefRef } from '../../../components/camperships/kit/DefinitionNotes'
+import { DefinitionNotes, DefRef } from '../../../kit/DefinitionNotes'
 import { formatCount, formatPercent, formatSignedCount } from '../../../utils/numberFormat'
 import { CANCELLATIONS_NOTES } from '../cancelledNotes'
 import { describeCancellationsCompareBasis } from './cancellationsCompareBasis'

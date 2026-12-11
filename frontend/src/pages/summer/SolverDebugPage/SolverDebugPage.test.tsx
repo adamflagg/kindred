@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import toast from 'react-hot-toast'
 
-import SolverDebugPage from '.'
+import SolverDebugPage from './index'
 import type { SolverRun } from '../../../hooks/useSolverRuns'
 
 vi.mock('../../../hooks/useCurrentYear', () => ({

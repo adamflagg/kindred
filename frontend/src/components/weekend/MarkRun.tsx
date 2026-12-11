@@ -17,7 +17,7 @@
  * instead: `ShareMarks.test.tsx` and `MarkRun.test.tsx` query with
  * `SHARE_MOTION_SELECTOR`, so renaming the constant alone turns them red.
  */
-import { Tooltip } from '../ui/Tooltip'
+import { Tooltip } from '../../kit/Tooltip'
 import type { MarkRunSpec } from './markSpec'
 import { SHARE_GLOW_CLASS } from './shareEmphasis'
 import { CAP_CLASSES, clusterCap } from './shareMarks'

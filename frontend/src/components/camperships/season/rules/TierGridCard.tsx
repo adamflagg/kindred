@@ -7,8 +7,8 @@ import type {
   ApiAidRulesSection,
   ApiAidValidationIssue,
 } from '../../../../types/api-types'
-import { DefRef } from '../../kit/DefinitionNotes'
-import { CS_CARD, CS_SMALL } from '../../kit/csType'
+import { DefRef } from '../../../../kit/DefinitionNotes'
+import { CS_CARD, CS_SMALL } from '../../../../kit/csType'
 import {
   RG_TABLE,
   RG_TD,

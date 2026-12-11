@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 
 import { useAidApplication } from '../../../hooks/camperships/useAidApplication'
-import { AidPicker } from '../kit/AidPicker'
+import { AidPicker } from '../../../kit/AidPicker'
 import {
   useAidCorrection,
   useAidDuplicate,
@@ -35,9 +35,9 @@ import {
 } from './formsModel'
 import { answerWords, camperOf, labelOf, labelWords } from './householdModel'
 import { HH_LINK } from './householdStyles'
-import { EditorActions, EditorField, EditorForm, EditorGrid } from '../kit/EditorLayout'
-import { CS_BTN2 } from '../kit/csType'
-import { AidSegmented } from '../kit/Segmented'
+import { EditorActions, EditorField, EditorForm, EditorGrid } from '../../../kit/EditorLayout'
+import { CS_BTN2 } from '../../../kit/csType'
+import { AidSegmented } from '../../../kit/Segmented'
 import { HouseholdForm, REASON_PLACEHOLDER } from './ReasonForm'
 import { HH_GRID_ID, HH_GRID_NUMBER, HH_GRID_TEXT, HH_GRID_UNIT, HH_GRID_USED } from './gridFields'
 import { useSubmit } from './useSubmit'

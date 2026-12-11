@@ -1,4 +1,4 @@
-import { CS_AMBER_NOTE, CS_CARD_HEADING } from '../../kit/csType'
+import { CS_AMBER_NOTE, CS_CARD_HEADING } from '../../../../kit/csType'
 import {
   RG_TABLE_FIT,
   RG_TD_GROUP_NUM,

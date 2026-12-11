@@ -47,11 +47,7 @@ import {
   buildLegendLabels,
 } from '../../../components/velocity'
 import type { WeeklyDataPoint } from '../../../types/velocity'
-import {
-  DefinitionNotes,
-  DefRef,
-  type DefinitionNote,
-} from '../../../components/camperships/kit/DefinitionNotes'
+import { DefinitionNotes, DefRef, type DefinitionNote } from '../../../kit/DefinitionNotes'
 import {
   PRIORITY_DAY_NOTE,
   PRIORITY_DAY_NOTES,

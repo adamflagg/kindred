@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
 
-import { AidPicker } from '../kit/AidPicker'
-import { CS_FLABEL } from '../kit/csType'
-import type { AidPickerOption } from '../kit/pickerWords'
-import { AidSegmented } from '../kit/Segmented'
+import { AidPicker } from '../../../kit/AidPicker'
+import { CS_FLABEL } from '../../../kit/csType'
+import type { AidPickerOption } from '../../../kit/pickerWords'
+import { AidSegmented } from '../../../kit/Segmented'
 import type { ProgramGroup } from './programLabel'
 import type { GridParamName } from './useGridParams'
 import type { RoundFilter } from './views'

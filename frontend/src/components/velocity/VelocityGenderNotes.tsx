@@ -10,7 +10,7 @@ import {
   ANOTHER_IDENTITY_MEMBERS,
   NO_ANSWER,
   genderDisplayName,
-} from '../camperships/kit/genderIdentity'
+} from '../../kit/genderIdentity'
 import { GenderFallbackPairLine } from '../metrics/genderIdentityNotes'
 import { LINE, STRONG, type SeasonFallback } from '../metrics/genderNotes'
 

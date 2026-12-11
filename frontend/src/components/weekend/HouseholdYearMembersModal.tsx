@@ -52,7 +52,7 @@ import { Link } from 'react-router'
 import type { HouseholdJourneyRow } from '../../types/lodging'
 import { displayCampMinderAge } from '../../utils/age'
 import { formatGradeName } from '../../utils/gradeUtils'
-import { Modal } from '../ui/Modal'
+import { Modal } from '../../kit/Modal'
 import { isAttendingAdultName } from './householdIdentity'
 import { sessionName } from '../../utils/sessionName'
 

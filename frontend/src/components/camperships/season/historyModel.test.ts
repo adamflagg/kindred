@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { ApiAidHistoryRow } from '../../../types/api-types'
-import type { AidView } from '../kit/asOf'
+import type { AidView } from '../common/asOf'
 import {
   AGAINST_PARENT,
   DETAIL_POSTED,

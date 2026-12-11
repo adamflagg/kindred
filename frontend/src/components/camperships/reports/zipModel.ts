@@ -4,16 +4,16 @@
  * totals row, never a sum of the rows (D21). A row is a ZIP, never a family (D90).
  */
 import type { ApiAidZip, ApiAidZipTable } from '../../../types/api-types'
-import type { AidView } from '../kit/asOf'
-import { aidCsvFilename } from '../kit/csv'
+import type { AidView } from '../common/asOf'
+import { aidCsvFilename } from '../common/csv'
 import {
   countValue,
   moneyValue,
   textValue,
   type ReportColumn,
-  type ReportHeading,
   type ReportRow,
-} from '../kit/report'
+} from '../../../kit/report'
+import { type ReportHeading } from '../common/report'
 import type { NoteOf } from './statisticsModel'
 
 export function zipColumns(withDollars: boolean, noteOf: NoteOf): ReportColumn[] {

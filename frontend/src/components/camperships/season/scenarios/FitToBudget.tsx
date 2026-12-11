@@ -1,5 +1,5 @@
 import type { ApiAidScenarioFit } from '../../../../types/api-types'
-import { CS_BTN, CS_BTN2 } from '../../kit/csType'
+import { CS_BTN, CS_BTN2 } from '../../../../kit/csType'
 import { fitWords } from './scenarioModel'
 import { FIT_DONE, FIT_WARN } from './scenarioStyles'
 

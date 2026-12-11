@@ -2,10 +2,10 @@ import { CalendarCheck } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Navigate, useParams, useSearchParams } from 'react-router'
 
-import { aidHref, type AidView } from '../../components/camperships/kit/asOf'
-import { formatLongDate } from '../../components/camperships/kit/dates'
-import { CS_SMALL } from '../../components/camperships/kit/csType'
-import { Money } from '../../components/camperships/kit/MoneyText'
+import { aidHref, type AidView } from '../../components/camperships/common/asOf'
+import { formatLongDate } from '../../kit/dates'
+import { CS_SMALL } from '../../kit/csType'
+import { Money } from '../../kit/MoneyText'
 import { HistoryTab } from '../../components/camperships/season/HistoryTab'
 import {
   RoundsBudgetCsv,
@@ -25,7 +25,7 @@ import {
 import { SeasonStatusContext } from '../../components/camperships/season/seasonStatus'
 import { SeasonTabRowContext } from '../../components/camperships/season/seasonTabRow'
 import { StatusSlot } from '../../components/camperships/requests/StatusSlot'
-import { AidPageHead } from '../../components/camperships/shell/AidPageHead'
+import { AidPageHead } from '../../kit/AidPageHead'
 import { AidPageBand } from '../../components/camperships/shell/AidPageBand'
 import { AidTabNav } from '../../components/camperships/shell/AidTabNav'
 import { aidSection, resolveAidTab } from '../../config/aidNav'

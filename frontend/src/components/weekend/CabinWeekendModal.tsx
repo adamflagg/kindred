@@ -19,7 +19,7 @@ import type { RosterPartyRow } from '../../types/lodging'
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, LABEL, MUTED_PILL } from '../admin/lodging/lodgingStyles'
 import { SessionAttributionRow } from '../admin/lodging/SessionAttributionRow'
 import { partyFamilyLabel } from './householdIdentity'
-import { Modal } from '../ui/Modal'
+import { Modal } from '../../kit/Modal'
 
 export interface CabinWeekendModalProps {
   isOpen: boolean

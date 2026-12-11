@@ -39,7 +39,7 @@ import {
   WW,
 } from '../../components/camperships/intake/adultFormFixtures'
 import type { FormIntakeRowOut } from '../../components/camperships/intake/intakeTypes'
-import { CS_ROW_BTN_MAIN, CS_ROW_BTN_QUIET } from '../../components/camperships/kit/csType'
+import { CS_ROW_BTN_MAIN, CS_ROW_BTN_QUIET } from '../../kit/csType'
 import { aidPicked, chooseAid } from '../../test/aidPicker'
 import AidFormIntakePage from './AidFormIntakePage'
 

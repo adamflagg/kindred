@@ -8,7 +8,7 @@
  * confirmation before the create proceeds.
  */
 
-import { Modal } from './ui/Modal'
+import { Modal } from '../kit/Modal'
 
 interface GroupConflictDialogProps {
   isOpen: boolean

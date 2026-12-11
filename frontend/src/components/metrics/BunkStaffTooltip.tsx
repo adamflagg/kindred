@@ -9,7 +9,7 @@ import { useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import type { BunkStaffInfo } from '../../hooks/useBunkStaff'
 import { formatCount, formatRate } from '../../utils/numberFormat'
-import { RetiredMark } from '../camperships/kit/RetiredMark'
+import { RetiredMark } from '../../kit/RetiredMark'
 
 interface RetentionInfo {
   returnedCount: number

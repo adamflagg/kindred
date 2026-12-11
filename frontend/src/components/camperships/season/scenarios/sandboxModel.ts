@@ -5,7 +5,7 @@
  * every keystroke (it differs on purpose from Rules, where new tiers stay empty). Pure.
  */
 import type { ApiAidRulesDocument } from '../../../../types/api-types'
-import { formatWholeMoney } from '../../kit/money'
+import { formatWholeMoney } from '../../../../kit/money'
 import { CARD_SPECS, CHOICE_WORDS } from '../rules/rulesCards'
 import { keyLabel, keyWords, rulesVocabulary } from '../rules/rulesModel'
 import { bandsIn, bandsOf, documentGroups, evenOf, type TableShape } from '../rules/tierGrid'

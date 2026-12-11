@@ -2,10 +2,10 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { Receipt as ReceiptIcon } from 'lucide-react'
 
 import type { ApiAidHouseholdRequest } from '../../../types/api-types'
-import { NEGATIVE_INK } from '../kit/aidStyles'
-import type { AidView } from '../kit/asOf'
-import { BINDING_TEXT } from '../kit/kitStyles'
-import { ReceiptLabelLine } from '../kit/Receipt'
+import { NEGATIVE_INK } from '../../../kit/aidStyles'
+import type { AidView } from '../common/asOf'
+import { BINDING_TEXT } from '../common/kitStyles'
+import { ReceiptLabelLine } from '../common/Receipt'
 import {
   bindingPhrase,
   receiptSections,
@@ -14,16 +14,15 @@ import {
   stepValue,
   type AidTraceStep,
   type ReceiptSection,
-} from '../kit/receiptModel'
+} from '../common/receiptModel'
 import { ReceiptChipLine } from './ReceiptChipLine'
+import { HH_DETAILS_BUTTON, HH_NOTE } from '../../../kit/kitStyles'
 import {
-  HH_DETAILS_BUTTON,
   HH_DIFF_ADD,
   HH_DIFF_DEL,
   HH_LINE_CHANGED,
   HH_LINE_GONE,
   HH_LINE_TAG,
-  HH_NOTE,
   HH_RECEIPT_COLUMNS,
   HH_RECEIPT_LINE,
   HH_RECEIPT_SECTION,

@@ -4,7 +4,7 @@
  * AMBER_NOTE, which carries its `dark:` partner. One text-align per class string: a header never
  * carries both `text-left` and `text-right` (the kit ledger's lesson), seasonStyles.test.ts holds it.
  */
-import { CS_BAND, CS_BAND_EDGE, TH } from '../kit/kitStyles'
+import { CS_BAND, CS_BAND_EDGE, TH } from '../../../kit/kitStyles'
 
 /** A left-aligned header cell: the kit's TH, 12/15 (spec §1.1). */
 export const TH_LABEL = TH

@@ -10,7 +10,7 @@ import {
   PAGER_BUTTON,
   PAGER_BUTTON_CURRENT,
   pageWindow,
-} from '../../ui/paginationParts'
+} from '../../../kit/paginationParts'
 import {
   bucketCounts,
   canOpenUserDrawer,

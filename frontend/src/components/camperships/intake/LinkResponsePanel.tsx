@@ -5,7 +5,7 @@ import { useAidLinkCandidates } from '../../../hooks/camperships/useAidFormRespo
 import { useApiWithAuth } from '../../../hooks/useApiWithAuth'
 import { fetchAidLinkCandidates } from '../../../services/camperships/aidApi'
 import { queryKeys } from '../../../utils/queryKeys'
-import { CS_AMBER_NOTE, CS_POPEN_META } from '../kit/csType'
+import { CS_AMBER_NOTE, CS_POPEN_META } from '../../../kit/csType'
 import type { SessionIndex } from './intakeModel'
 import type { FormResponseOut, LinkCandidateOut } from './intakeTypes'
 import { LinkResponseEditor } from './LinkResponseEditor'

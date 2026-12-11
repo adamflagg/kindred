@@ -5,8 +5,8 @@
  * is asked or sent. The server checks again; its sentence shows if it refuses.
  */
 import type { ApiAidPlaceLineIn, ApiAidToPlaceLine } from '../../../types/api-types'
-import { parseMoneyInput } from '../kit/editor'
-import { formatMoney, toCents } from '../kit/money'
+import { parseMoneyInput } from '../common/editor'
+import { formatMoney, toCents } from '../../../kit/money'
 import { candidateLabel, exactAmount } from './toPlaceModel'
 
 /** What is typed for each candidate, by request id. Blank means no part on that request. */

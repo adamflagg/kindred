@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { useRef } from 'react'
 import GraphFilterPopover from './GraphFilterPopover'
-import { acquireOverlayToken, hasOpenModal, releaseOverlayToken } from '../../ui/modalStack'
+import { acquireOverlayToken, hasOpenModal, releaseOverlayToken } from '../../../kit/modalStack'
 import type { BunkSummary } from '../graphFilter'
 
 const ALL_BUNKS: BunkSummary[] = [

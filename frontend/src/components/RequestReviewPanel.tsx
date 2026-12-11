@@ -69,7 +69,7 @@ import {
   DEFAULT_SORT_ORDER,
 } from './requestSort'
 import type { SortColumn } from './requestSort'
-import { SortableColumnHeader, type SortDirection } from './ui/SortableColumnHeader'
+import { SortableColumnHeader, type SortDirection } from '../kit/SortableColumnHeader'
 
 export default function RequestReviewPanel({
   sessionId,

@@ -3,8 +3,8 @@
  */
 import { Fragment, type ReactNode } from 'react'
 import { Loader2 } from 'lucide-react'
-import { HELP_HEADER } from '../../../components/camperships/kit/kitStyles'
-import { Tooltip } from '../../../components/ui/Tooltip'
+import { HELP_HEADER } from '../../../kit/kitStyles'
+import { Tooltip } from '../../../kit/Tooltip'
 import type { ApiTodayPriorPart } from '../../../types/api-types'
 import { MetricsBusy, MetricsLoadError } from '../../../components/metrics/MetricsQueryGuard'
 import { formatCount } from '../../../utils/numberFormat'

@@ -12,7 +12,7 @@ import type {
 } from '../../../../types/api-types'
 import { useOverlayEscape } from '../../../../hooks/useOverlayEscape'
 import { AMBER_NOTE } from '../../../admin/lodging/lodgingStyles'
-import { CS_AMBER_NOTE, CS_BTN, CS_BTN2, CS_SMALL } from '../../kit/csType'
+import { CS_AMBER_NOTE, CS_BTN, CS_BTN2, CS_SMALL } from '../../../../kit/csType'
 import type { CellControl } from './CardTables'
 import { savePrecondition } from './precondition'
 import { ANOTHER_SAVING, useSaveTurn } from './saveTurn'

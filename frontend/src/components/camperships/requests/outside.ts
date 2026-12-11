@@ -5,7 +5,7 @@
  * A clawed-back round counts nowhere, so it carries no tag (Review Focus 5).
  */
 import type { ApiAidGridRow, ApiAidRound } from '../../../types/api-types'
-import { formatMoney, toCents } from '../kit/money'
+import { formatMoney, toCents } from '../../../kit/money'
 
 /** `whole`: the cell's whole amount is outside (the tag reads "outside", not "$1,224 outside"). */
 export interface CellOutside {

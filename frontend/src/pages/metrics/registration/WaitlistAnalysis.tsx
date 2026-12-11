@@ -32,7 +32,7 @@ import {
   GenderFallbackPairLine,
 } from '../../../components/metrics/genderIdentityNotes'
 import { genderNote, shownFallbackSeasons } from '../../../components/metrics/genderNotes'
-import { DefinitionNotes } from '../../../components/camperships/kit/DefinitionNotes'
+import { DefinitionNotes } from '../../../kit/DefinitionNotes'
 import { SESSION_NAME_ALIASES, resolveSessionAlias } from '../../../utils/sessionAliases'
 import { ComparisonSummaryTable } from '../../../components/metrics/ComparisonSummaryTable'
 import {

@@ -6,7 +6,7 @@ import type {
   ApiAidRulesSection,
   ApiAidValidationIssue,
 } from '../../../../types/api-types'
-import { DefRef } from '../../kit/DefinitionNotes'
+import { DefRef } from '../../../../kit/DefinitionNotes'
 import {
   CS_AMBER_NOTE,
   CS_BTN_SM,
@@ -15,7 +15,7 @@ import {
   CS_LINK_SM,
   CS_PILL,
   CS_SMALL,
-} from '../../kit/csType'
+} from '../../../../kit/csType'
 import { CARD_SPECS, type CardRow } from './rulesCards'
 import { ChangedSince } from './ChangedSince'
 import { CardRows, ReadOnlyStrip } from './CardRows'

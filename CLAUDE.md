@@ -33,7 +33,7 @@ Subdir `CLAUDE.md` files load automatically when you work in that area — they 
 | FastAPI HTTP layer | `api/` | `api/CLAUDE.md` |
 | PocketBase (Go, SQLite, CampMinder sync, migrations) | `pocketbase/` | `pocketbase/CLAUDE.md` |
 | React UI | `frontend/src/` | `frontend/CLAUDE.md` |
-| Camperships UI kit (the required `/aid` style guide) | `frontend/src/components/camperships/kit/` | `frontend/src/components/camperships/CLAUDE.md` |
+| Design kit (app-wide; the required `/aid` style guide) | `frontend/src/kit/` | `frontend/src/components/camperships/CLAUDE.md` |
 | Tests (pytest + Vitest) | `tests/`, `frontend/src/**/*.test.ts` | `tests/CLAUDE.md` |
 
 **Two footguns worth reading up front, because you hit them before you'd open the subdir file:**

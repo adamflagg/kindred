@@ -9,8 +9,8 @@ import {
   useAidSaveFundTerms,
 } from '../../../hooks/camperships/useAidFundWrites'
 import type { ApiAidFund, ApiAidFundTerms } from '../../../types/api-types'
-import { AidPicker } from '../kit/AidPicker'
-import { AidSegmented } from '../kit/Segmented'
+import { AidPicker } from '../../../kit/AidPicker'
+import { AidSegmented } from '../../../kit/Segmented'
 import {
   CS_AMBER_NOTE,
   CS_BTN,
@@ -20,14 +20,14 @@ import {
   CS_PHEAD,
   CS_PMETA,
   CS_POPEN_TEXT,
-} from '../kit/csType'
+} from '../../../kit/csType'
 import {
   EditorActions,
   EditorCheck,
   EditorField,
   EditorForm,
   EditorGrid,
-} from '../kit/EditorLayout'
+} from '../../../kit/EditorLayout'
 import { coversWords, termsPatch } from './fundersModel'
 import { refusalWords } from './refusal'
 import type { Pool } from './sourcesModel'

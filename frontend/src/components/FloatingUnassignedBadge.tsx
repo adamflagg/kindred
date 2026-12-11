@@ -14,7 +14,7 @@ import { useBunkRequestsFromContext } from '../hooks'
 import type { Camper } from '../types/app-types'
 import type { CardNoteSlots } from '../types/noteSlots'
 import CamperCard from './CamperCard'
-import { FloatingQueueBadge } from './ui'
+import { FloatingQueueBadge } from '../kit/FloatingQueueBadge'
 
 interface FloatingUnassignedBadgeProps {
   campers: Camper[]

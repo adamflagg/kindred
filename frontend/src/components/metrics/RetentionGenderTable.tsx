@@ -9,11 +9,11 @@ import {
   genderDisplayName,
   genderIdentityColor,
   sortByIdentityOrder,
-} from '../camperships/kit/genderIdentity'
+} from '../../kit/genderIdentity'
 import { GenderFallbackLine, ReadWithCareLine } from './genderIdentityNotes'
 import type { RetentionCompareView } from '../../utils/retentionCompare'
 import { RetentionChange } from './RetentionChange'
-import { DefRef } from '../camperships/kit/DefinitionNotes'
+import { DefRef } from '../../kit/DefinitionNotes'
 
 const TH = 'text-muted-foreground px-4 py-2 font-medium'
 

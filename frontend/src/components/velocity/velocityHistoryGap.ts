@@ -6,7 +6,7 @@
  * (`gender_history_gaps`), never re-derived here.
  */
 
-import type { DefinitionNote } from '../camperships/kit/DefinitionNotes'
+import type { DefinitionNote } from '../../kit/DefinitionNotes'
 import type { GenderHistoryGap } from '../../types/velocity'
 import type { GenderBasis } from '../../types/velocity'
 import { formatCount } from '../../utils/numberFormat'

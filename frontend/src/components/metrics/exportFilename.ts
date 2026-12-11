@@ -1,4 +1,4 @@
-import { campToday } from '../camperships/kit/dates'
+import { campToday } from '../../kit/dates'
 
 export type RowsMode = 'campers' | 'enrollments'
 

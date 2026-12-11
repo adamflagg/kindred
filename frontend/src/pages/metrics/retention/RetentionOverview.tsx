@@ -46,7 +46,7 @@ import { RetentionGenderTable } from '../../../components/metrics/RetentionGende
 import { GenderFallbackLine } from '../../../components/metrics/genderIdentityNotes'
 import { genderNote } from '../../../components/metrics/genderNotes'
 import { GENDER_DISPLAY_COLORS } from '../../../components/metrics/genderColors'
-import { DefinitionNotes, DefRef } from '../../../components/camperships/kit/DefinitionNotes'
+import { DefinitionNotes, DefRef } from '../../../kit/DefinitionNotes'
 import { useCompareYearFilter } from '../../../hooks/useCompareYearFilter'
 import { formatSignedCount } from '../../../utils/numberFormat'
 import { RetentionChange } from '../../../components/metrics/RetentionChange'

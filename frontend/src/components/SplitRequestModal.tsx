@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Loader2, Scissors, AlertCircle, User, HelpCircle, Star } from 'lucide-react'
-import { Modal } from './ui/Modal'
+import { Modal } from '../kit/Modal'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
 import { BunkRequestsRequestTypeOptions } from '../types/pocketbase-types'
 import { pb } from '../lib/pocketbase'

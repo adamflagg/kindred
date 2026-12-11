@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 
-import { trapTab } from './ui/focusTrap'
-import { acquireOverlayToken, isTopOverlay, releaseOverlayToken } from './ui/modalStack'
-import { useAnchoredOverlay } from './ui/useAnchoredOverlay'
+import { trapTab } from '../kit/focusTrap'
+import { acquireOverlayToken, isTopOverlay, releaseOverlayToken } from '../kit/modalStack'
+import { useAnchoredOverlay } from '../kit/useAnchoredOverlay'
 
 export interface ConfirmActionPopoverProps {
   isOpen: boolean

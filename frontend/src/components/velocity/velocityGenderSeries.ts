@@ -11,7 +11,7 @@ import {
   GENDER_IDENTITY_GROUPS,
   genderDisplayName,
   genderIdentityColor,
-} from '../camperships/kit/genderIdentity'
+} from '../../kit/genderIdentity'
 
 /** The URL param holding the picker (`?gender=identity`); absent = the Gender field. */
 export const GENDER_BASIS_PARAM = 'gender'

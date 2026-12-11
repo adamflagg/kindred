@@ -3,11 +3,18 @@ import { Link } from 'react-router'
 
 import { useAidReviewAddition } from '../../../hooks/camperships/useAidIntakeWrites'
 import { useAidCorrection } from '../../../hooks/camperships/useAidWrites'
-import type { AidView } from '../kit/asOf'
-import { CS_AMBER_NOTE, CS_BTN, CS_BTN2, CS_FIELD, CS_LINK_SM, CS_POPEN_META } from '../kit/csType'
-import { parseMoneyInput } from '../kit/editor'
-import { EditorActions, EditorField, EditorForm, EditorGrid } from '../kit/EditorLayout'
-import { formatMoney } from '../kit/money'
+import type { AidView } from '../common/asOf'
+import {
+  CS_AMBER_NOTE,
+  CS_BTN,
+  CS_BTN2,
+  CS_FIELD,
+  CS_LINK_SM,
+  CS_POPEN_META,
+} from '../../../kit/csType'
+import { parseMoneyInput } from '../common/editor'
+import { EditorActions, EditorField, EditorForm, EditorGrid } from '../../../kit/EditorLayout'
+import { formatMoney } from '../../../kit/money'
 import type { BecameOut, FormIntakeRowOut } from './intakeTypes'
 import {
   addedByWords,

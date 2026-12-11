@@ -2,7 +2,7 @@
  * Analytics › Today (#3207 PR 8): the page's pure model, kept apart from the cards so every rule the owner
  * ruled is pinned by a unit test (todayModel.test.ts).
  */
-import type { DefinitionNote } from '../../../components/camperships/kit/DefinitionNotes'
+import type { DefinitionNote } from '../../../kit/DefinitionNotes'
 import type {
   ApiTodayPacePoint,
   ApiTodayPriorPart,

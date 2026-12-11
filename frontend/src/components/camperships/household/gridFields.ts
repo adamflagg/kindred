@@ -2,7 +2,7 @@
  * The fields inside an EditorGrid (conformance #g6; .cf-field). Kept apart from householdStyles on
  * purpose: the kit's csType aliases householdStyles, so householdStyles cannot import the kit.
  */
-import { CS_FIELD } from '../kit/csType'
+import { CS_FIELD } from '../../../kit/csType'
 
 /** The kit grid's fields (conformance #g6; .cf-field): a typed reason or note fills its cell. */
 export const HH_GRID_TEXT = `${CS_FIELD} w-full`

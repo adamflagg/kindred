@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
-import Modal from '../ui/Modal'
+import Modal from '../../kit/Modal'
 import { useApiWithAuth } from '../../hooks/useApiWithAuth'
 import {
   fetchSessionUploadChanges,

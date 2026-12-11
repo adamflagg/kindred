@@ -19,7 +19,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 
 import CamperCard from './CamperCard'
-import { acquireOverlayToken, hasOpenModal, releaseOverlayToken } from './ui/modalStack'
+import { acquireOverlayToken, hasOpenModal, releaseOverlayToken } from '../kit/modalStack'
 import { mockCamper } from '../test/mockData'
 import { emptyCamperSatisfaction } from '../types/satisfaction'
 import type { CampSessionsResponse } from '../types/pocketbase-types'

@@ -5,7 +5,7 @@
  */
 import { useMemo } from 'react'
 
-import { DefRef } from '../camperships/kit/DefinitionNotes'
+import { DefRef } from '../../kit/DefinitionNotes'
 import type { AgeBandBreakdown, DrilldownFilter } from '../../types/metrics'
 import { ageBandLabel, transformAgeData } from '../../utils/metricsTransforms'
 import { formatCount } from '../../utils/numberFormat'

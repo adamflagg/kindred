@@ -7,7 +7,7 @@
  * link can never ask for both at once (the server refuses that with a 422).
  */
 import type { AidRequestSet } from '../../../services/camperships/aidApi'
-import { asOfQuery, type AidAsOf } from '../kit/asOf'
+import { asOfQuery, type AidAsOf } from '../common/asOf'
 import { parseRequestSet } from '../season/scenarios/controlsModel'
 
 export type RoundChip = '1' | '2' | '3' | 'all'

@@ -9,11 +9,11 @@ import {
   formatSignedPercent,
 } from '../../utils/numberFormat'
 import { PRIORITY_DAY_PENDING, PRIORITY_DAY_PENDING_CLASS } from '../../utils/priorityDay'
-import { DefinitionNotes, DefRef, type DefinitionNote } from '../camperships/kit/DefinitionNotes'
+import { DefinitionNotes, DefRef, type DefinitionNote } from '../../kit/DefinitionNotes'
 import { CANCELLED_FINAL_NOTE, CANCEL_RATE_NOTE } from '../../pages/metrics/cancelledNotes'
 import { AnotherIdentityLine, GenderFallbackSeasonsLine } from './genderIdentityNotes'
 import { genderNote } from './genderNotes'
-import { GENDER_IDENTITY_GROUPS, genderDisplayName } from '../camperships/kit/genderIdentity'
+import { GENDER_IDENTITY_GROUPS, genderDisplayName } from '../../kit/genderIdentity'
 import {
   buildYearRows,
   retentionByYear,

@@ -7,25 +7,20 @@ import {
   developmentCsvName,
   liveColumnIndex,
 } from '../../components/camperships/reports/developmentModel'
-import { aidHref, type AidView } from '../../components/camperships/kit/asOf'
-import { AidBurnUp } from '../../components/camperships/kit/BurnUp'
-import {
-  CS_CARD_HEADING,
-  CS_EMPTY,
-  CS_LINK_SM,
-  CS_SMALL,
-} from '../../components/camperships/kit/csType'
+import { aidHref, type AidView } from '../../components/camperships/common/asOf'
+import { AidBurnUp } from '../../components/camperships/common/BurnUp'
+import { CS_CARD_HEADING, CS_EMPTY, CS_LINK_SM, CS_SMALL } from '../../kit/csType'
 import {
   countValue,
   moneyValue,
   textValue,
   type ReportColumn,
-  type ReportHeading,
   type ReportRow,
-} from '../../components/camperships/kit/report'
-import { formatShortDate } from '../../components/camperships/kit/dates'
-import { ReportTable } from '../../components/camperships/kit/ReportTable'
-import { AidWeekCard } from '../../components/camperships/kit/WeekCard'
+} from '../../kit/report'
+import { type ReportHeading } from '../../components/camperships/common/report'
+import { formatShortDate } from '../../kit/dates'
+import { ReportTable } from '../../components/camperships/common/ReportTable'
+import { AidWeekCard } from '../../components/camperships/common/WeekCard'
 import { AidDefinitionNotes } from '../../components/camperships/shell/AidDefinitionNotes'
 import { AidPageBand } from '../../components/camperships/shell/AidPageBand'
 import { SeasonClosingLine } from '../../components/camperships/today/SeasonClosingLine'

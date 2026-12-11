@@ -32,7 +32,7 @@ import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useDay1 } from '../../../hooks/useDay1'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { MetricsQueryGuard } from '../../../components/metrics/MetricsQueryGuard'
-import { DefinitionNotes, DefRef } from '../../../components/camperships/kit/DefinitionNotes'
+import { DefinitionNotes, DefRef } from '../../../kit/DefinitionNotes'
 import {
   PRIORITY_DAY_NOTE,
   PRIORITY_DAY_NOTES,

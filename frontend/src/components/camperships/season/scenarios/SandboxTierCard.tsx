@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import { CS_AMBER_NOTE, CS_CARD_HEADING, CS_SMALL } from '../../kit/csType'
+import { CS_AMBER_NOTE, CS_CARD_HEADING, CS_SMALL } from '../../../../kit/csType'
 import {
   RG_TABLE_FIT,
   RG_TD_GROUP_NUM,

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 
-import type { DefinitionNote } from '../../components/camperships/kit/DefinitionNotes'
+import type { DefinitionNote } from '../../kit/DefinitionNotes'
 import { canOpenCamperships } from '../../config/programAccess'
 import { useAuth } from '../../contexts/AuthContext'
 import { fetchAidDefinitions } from '../../services/camperships/aidApi'

@@ -8,7 +8,7 @@ import { freshnessRun } from '../utils/syncFreshness'
 import { useRetainedDialog } from '../hooks/useRetainedDialog'
 import ScenarioEditModal from './ScenarioEditModal'
 import NewScenarioModal from './NewScenarioModal'
-import { Modal } from './ui/Modal'
+import { Modal } from '../kit/Modal'
 import { toast } from 'react-hot-toast'
 
 interface Scenario {

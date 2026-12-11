@@ -5,11 +5,11 @@ import { Link } from 'react-router'
 import type { ApiAidToPlace, ApiAidToPlaceLine } from '../../../types/api-types'
 import { HouseholdLabelText } from '../household/HouseholdLabel'
 import { labelWords } from '../household/householdModel'
-import { AidTable, type AidColumn } from '../kit/AidTable'
-import { aidHref, type AidView } from '../kit/asOf'
-import { CS_LINK_CELL, CS_SMALL } from '../kit/csType'
-import { formatMoney, moneyCsv } from '../kit/money'
-import { Money } from '../kit/MoneyText'
+import { AidTable, type AidColumn } from '../../../kit/AidTable'
+import { aidHref, type AidView } from '../common/asOf'
+import { CS_LINK_CELL, CS_SMALL } from '../../../kit/csType'
+import { formatMoney, moneyCsv } from '../../../kit/money'
+import { Money } from '../../../kit/MoneyText'
 import {
   candidateDetail,
   candidateLabel,

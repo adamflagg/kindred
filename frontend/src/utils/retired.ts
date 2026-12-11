@@ -11,7 +11,7 @@
  * `isRetired` is the one test for "retired?", so a picker that hides a row and a page that marks it agree on which
  * rows those are. Lookups by cm_id (a saved row's name, a URL) stay unfiltered: a retired row must still resolve.
  */
-import { campToday, formatLongDate, parseIsoDay } from '../components/camperships/kit/dates'
+import { campToday, formatLongDate, parseIsoDay } from '../kit/dates'
 
 /** A PocketBase date field is '' when unset; null and a missing field read the same. */
 export function isRetired(retiredAt: string | null | undefined): boolean {

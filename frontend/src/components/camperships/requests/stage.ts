@@ -3,7 +3,8 @@
  * sends it on the row; the words are the server's (slice 1 Decision 6).
  */
 import type { ApiAidGridRow, ApiAidRound, ApiAidRowStage } from '../../../types/api-types'
-import { STATUS_TONE, type PillTone } from '../kit/kitStyles'
+import { STATUS_TONE } from '../common/kitStyles'
+import { type PillTone } from '../../../kit/kitStyles'
 
 /**
  * The server's ROUND_STATUS_LABELS (api/services/financial_aid_queues.py), word for word. The grid

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import { CS_CARD, CS_CARD_TITLE, CS_LINK_SM, CS_PILL } from '../../kit/csType'
+import { CS_CARD, CS_CARD_TITLE, CS_LINK_SM, CS_PILL } from '../../../../kit/csType'
 import type { ChapterDef, SummaryPill } from './rulesLayout'
 
 /** A chapter card is the kit's .cf-chap: CS_CARD with 9px top and bottom padding (ux3 chrome-7). */

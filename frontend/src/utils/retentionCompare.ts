@@ -6,7 +6,7 @@
  * server picks the basis (`same_point_of`, `live_same_point`); this file says which in words,
  * pairs each breakdown row with last year's, and holds the one small-row rule.
  */
-import type { DefinitionNote } from '../components/camperships/kit/DefinitionNotes'
+import type { DefinitionNote } from '../kit/DefinitionNotes'
 import type { RetentionByCity, RetentionMetrics, RetentionRateBarItem } from '../types/metrics'
 import { formatDay } from '../pages/metrics/registration/overviewCompareBasis'
 import { deltaInk } from './deltaTokens'

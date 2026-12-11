@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 import type { ApiAidFieldChange } from '../../../../types/api-types'
-import { BINDING_TEXT } from '../../kit/kitStyles'
+import { BINDING_TEXT } from '../../common/kitStyles'
 import { TD_LABEL, TH_LABEL } from '../seasonStyles'
 import {
   formatSetting,

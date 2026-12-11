@@ -6,7 +6,7 @@
  * that the approved plan reproduces the server's figures to the cent.
  */
 import type { ApiAidBudget } from '../../../types/api-types'
-import { formatMoney, toCents } from '../kit/money'
+import { formatMoney, toCents } from '../../../kit/money'
 
 export interface TypedPlan {
   readonly total: string

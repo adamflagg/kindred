@@ -10,7 +10,7 @@ import {
   CS_SEG_OFF,
   CS_SEG_ON,
   CS_TOOLBAR_STATUS,
-} from '../../kit/csType'
+} from '../../../../kit/csType'
 
 import { useSeasonChrome } from '../seasonChrome'
 import { HOLD_WORDS, frozenFact, receiptTitle } from './leadWords'

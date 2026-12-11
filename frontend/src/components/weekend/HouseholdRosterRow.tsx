@@ -18,7 +18,7 @@ import { Fragment } from 'react'
 
 import type { AccessibilityFlags, LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import { displayCampMinderAge } from '../../utils/age'
-import { Tooltip } from '../ui/Tooltip'
+import { Tooltip } from '../../kit/Tooltip'
 import { AccessibilityFlagList } from './AccessibilityFlagList'
 import { namedAdults, partyIdentityLabel } from './householdIdentity'
 import type { AttentionLevel } from './rosterAttention'

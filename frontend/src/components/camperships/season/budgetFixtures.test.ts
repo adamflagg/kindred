@@ -1,7 +1,7 @@
 /** The fixtures mirror the server's shape: a test on them must see what the server sends. */
 import { describe, expect, it } from 'vitest'
 
-import { toCents } from '../kit/money'
+import { toCents } from '../../../kit/money'
 import { BUDGET, pastBudget } from './budgetFixtures'
 
 const ALL = [...BUDGET.pools, BUDGET.total]

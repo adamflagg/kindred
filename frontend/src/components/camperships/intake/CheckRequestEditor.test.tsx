@@ -9,7 +9,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 
-import { CS_EDITOR } from '../kit/csType'
+import { CS_EDITOR } from '../../../kit/csType'
 import { CheckRequestEditor } from './CheckRequestEditor'
 import { became, intakeRow, SESSIONS, S2, TWR } from './intakeFixtures'
 import type { FormIntakeRowOut } from './intakeTypes'

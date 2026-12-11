@@ -5,7 +5,7 @@
  * comes first), and that rework replaces this module, not the table.
  */
 import type { ApiAidGrantRow } from '../../../types/api-types'
-import { aidCsvFilename } from '../kit/csv'
+import { aidCsvFilename } from '../common/csv'
 import { countsInTotal, didntApply, isAfterOffer, isHouseholdLevel } from './registerModel'
 
 const OTHER_PROGRAM = 'Other program'

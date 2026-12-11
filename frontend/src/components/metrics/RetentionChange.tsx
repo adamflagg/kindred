@@ -3,7 +3,7 @@
  * with last year uses this cell, header and legend, so the wording, the small-row rule (#91) and
  * the delta ink are one thing.
  */
-import { DefRef } from '../camperships/kit/DefinitionNotes'
+import { DefRef } from '../../kit/DefinitionNotes'
 import { DELTA_INK } from '../../utils/deltaTokens'
 import { formatCount } from '../../utils/numberFormat'
 import { PRIORITY_DAY_PENDING, PRIORITY_DAY_PENDING_CLASS } from '../../utils/priorityDay'

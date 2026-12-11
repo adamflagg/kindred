@@ -12,7 +12,7 @@ import {
 } from './toPlaceFixtures'
 import { CAMP_QUEST, GRANTOR_C_FULL_RIDE, SOURCES, UNCLASSIFIED } from './sourcesFixtures'
 import { grantRow } from '../grants/grantsFixtures'
-import { moneyCsv } from '../kit/money'
+import { moneyCsv } from '../../../kit/money'
 import { groupWords } from './toPlaceColumns'
 import {
   allLines,

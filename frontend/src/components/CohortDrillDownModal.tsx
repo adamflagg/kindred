@@ -11,7 +11,7 @@
  * also requested back.
  */
 import { Link } from 'react-router'
-import { Modal } from './ui/Modal'
+import { Modal } from '../kit/Modal'
 import { formatGradeOrdinal, GRADUATED_GRADE, GRADUATED_LONG } from '../utils/gradeUtils'
 import type { CohortMatchedAttendee } from '../hooks/useCamperCohorts'
 import type { CohortRelationsMap } from '../hooks/useCohortRequestRelations'

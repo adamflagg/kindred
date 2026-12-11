@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { Modal } from './ui/Modal'
-import { SortableColumnHeader } from './ui/SortableColumnHeader'
+import { Modal } from '../kit/Modal'
+import { SortableColumnHeader } from '../kit/SortableColumnHeader'
 import type { ImpossibilityReport, ImpossibilityReportItem } from '../services/solver'
 import { CamperNameButton } from './impossibility/CamperNameButton'
 import { BunkRequestProvider } from '../providers/BunkRequestProvider'

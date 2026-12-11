@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 
 import type { ApiAidBudget, ApiAidSummary } from '../../../types/api-types'
-import type { AidView } from '../kit/asOf'
+import type { AidView } from '../common/asOf'
 import { BUDGET } from '../season/budgetFixtures'
 import { TO_PLACE } from './toPlaceFixtures'
 import { LedgerTab } from './LedgerTab'

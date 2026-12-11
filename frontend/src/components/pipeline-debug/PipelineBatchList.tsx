@@ -22,7 +22,7 @@ import {
   getConfidenceClasses,
 } from '../../utils/dispositionColors'
 import { useVirtualTable } from '../../hooks/useVirtualTable'
-import { SortableColumnHeader } from '../ui/SortableColumnHeader'
+import { SortableColumnHeader } from '../../kit/SortableColumnHeader'
 
 /** Fixed height for the virtualized scroll viewport. */
 const VIRTUAL_VIEWPORT_HEIGHT = 696

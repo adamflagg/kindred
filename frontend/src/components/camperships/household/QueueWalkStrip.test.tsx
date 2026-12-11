@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate, useParams } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { AidView } from '../kit/asOf'
+import type { AidView } from '../common/asOf'
 import { GRID_ROWS } from '../requests/gridFixtures'
 import { QueueWalkStrip } from './QueueWalkStrip'
 import { useQueueWalk } from './useQueueWalk'

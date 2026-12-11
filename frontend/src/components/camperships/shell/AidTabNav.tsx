@@ -2,8 +2,8 @@ import type { ReactNode } from 'react'
 import { NavLink } from 'react-router'
 
 import type { AidSection, AidTab } from '../../../config/aidNav'
-import { TAB_NAV, TAB_PILL_ACTIVE, TAB_PILL_IDLE } from '../../admin/lodging/lodgingStyles'
-import { aidHref, type AidView } from '../kit/asOf'
+import { TAB_NAV, TAB_PILL_ACTIVE, TAB_PILL_IDLE } from '../../../kit/kitStyles'
+import { aidHref, type AidView } from '../common/asOf'
 
 /**
  * A section's tabs, in the URL (§3.6), in SessionTabs' pill grammar; the season and as-of travel along. `right`

@@ -7,8 +7,8 @@ import type {
   ApiAidScenarioSnapshot,
   ApiAidScenarioWorkspace,
 } from '../../../../types/api-types'
-import { formatShortDate, parseIsoDay } from '../../kit/dates'
-import { formatWholeMoney } from '../../kit/money'
+import { formatShortDate, parseIsoDay } from '../../../../kit/dates'
+import { formatWholeMoney } from '../../../../kit/money'
 
 const CAMP_TIME_ZONE = 'America/Los_Angeles'
 const CODE = /^[A-Z]+[0-9]*$/

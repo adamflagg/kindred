@@ -5,13 +5,14 @@ import type { ApiAidHouseholdPage, ApiAidHouseholdRequest } from '../../../types
 import { ExternalLink } from 'lucide-react'
 
 import { CampMinderIcon } from '../../icons'
-import { costReasonLower } from '../kit/costReasons'
-import { formatCampDateTime } from '../kit/dates'
-import type { AidView } from '../kit/asOf'
-import { Money } from '../kit/MoneyText'
-import { AttentionChip } from '../kit/NeedsAttentionCell'
-import { ConfirmationState, HouseholdChip, OriginMark, StatusPill } from '../kit/Pills'
-import { RetiredMark } from '../kit/RetiredMark'
+import { costReasonLower } from '../common/costReasons'
+import { formatCampDateTime } from '../../../kit/dates'
+import type { AidView } from '../common/asOf'
+import { Money } from '../../../kit/MoneyText'
+import { AttentionChip } from '../common/NeedsAttentionCell'
+import { ConfirmationState, HouseholdChip, OriginMark } from '../common/Pills'
+import { StatusPill } from '../../../kit/Pills'
+import { RetiredMark } from '../../../kit/RetiredMark'
 import { isRetired } from '../../../utils/retired'
 import {
   addedByWords,
@@ -43,7 +44,8 @@ import {
 } from './householdModel'
 import { HouseholdLabelText } from './HouseholdLabel'
 import { staffNames, whoWords } from './historyWords'
-import { HH_AMBER_NOTE, HH_CARD, HH_LINK, HH_LINK_CM, HH_NOTE } from './householdStyles'
+import { HH_AMBER_NOTE, HH_CARD, HH_NOTE } from '../../../kit/kitStyles'
+import { HH_LINK, HH_LINK_CM } from './householdStyles'
 import { ReceiptDetailsButton, ReceiptVersions } from './ReceiptVersions'
 import { useReceiptDetails } from './useReceiptDetails'
 

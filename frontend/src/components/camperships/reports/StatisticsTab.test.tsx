@@ -10,7 +10,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 
-import { CS_RULE_GROUP } from '../kit/kitStyles'
+import { CS_RULE_GROUP } from '../../../kit/kitStyles'
 import { PROGRAMS_TWO_POOLS } from './programsFixtures'
 import {
   STATISTICS,

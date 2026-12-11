@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 
-import { acquireOverlayToken, isTopOverlay, releaseOverlayToken } from '../components/ui/modalStack'
+import { acquireOverlayToken, isTopOverlay, releaseOverlayToken } from '../kit/modalStack'
 
 /**
  * kindred#2237. The shared shape every overlay in the kindred#2205 token

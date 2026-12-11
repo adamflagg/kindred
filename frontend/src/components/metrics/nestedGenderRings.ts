@@ -2,7 +2,7 @@
 
 import type { GenderBreakdown } from '../../types/metrics'
 import { getGenderColor } from './genderColors'
-import { genderDisplayName, sortByIdentityOrder } from '../camperships/kit/genderIdentity'
+import { genderDisplayName, sortByIdentityOrder } from '../../kit/genderIdentity'
 
 export interface DonutPart {
   /** The GenderBreakdown count this part reads. */

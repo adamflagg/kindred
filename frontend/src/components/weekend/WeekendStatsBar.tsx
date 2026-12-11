@@ -40,7 +40,7 @@ import { useMemo, type ReactNode } from 'react'
 
 import type { LodgingUnitRow, RosterCountSummary, RosterPartyRow } from '../../types/lodging'
 import { isAdultSessionType } from '../../utils/sessionTypePredicates'
-import { Tooltip } from '../ui/Tooltip'
+import { Tooltip } from '../../kit/Tooltip'
 import { ADULT_SHARED_CABIN_GUESTS, adultLodgingTally } from './adultCapacity'
 
 export interface WeekendStatsBarProps {

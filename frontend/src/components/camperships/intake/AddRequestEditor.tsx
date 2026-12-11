@@ -3,19 +3,19 @@ import { useId, useRef, useState } from 'react'
 import { useAidAddRequest } from '../../../hooks/camperships/useAidIntakeWrites'
 import { useAidProgramPool } from '../../../hooks/camperships/useAidProgramNames'
 import { useYear } from '../../../hooks/useCurrentYear'
-import { AidPicker } from '../kit/AidPicker'
-import { CS_AMBER_NOTE, CS_BTN, CS_BTN2, CS_FIELD, CS_POPEN_META } from '../kit/csType'
-import { formatShortDate } from '../kit/dates'
+import { AidPicker } from '../../../kit/AidPicker'
+import { CS_AMBER_NOTE, CS_BTN, CS_BTN2, CS_FIELD, CS_POPEN_META } from '../../../kit/csType'
+import { formatShortDate } from '../../../kit/dates'
 import {
   EditorActions,
   EditorCheck,
   EditorField,
   EditorForm,
   EditorGrid,
-} from '../kit/EditorLayout'
-import { Effects } from '../kit/Effects'
-import { formatMoney } from '../kit/money'
-import { AidSegmented } from '../kit/Segmented'
+} from '../../../kit/EditorLayout'
+import { Effects } from '../../../kit/Effects'
+import { formatMoney } from '../../../kit/money'
+import { AidSegmented } from '../../../kit/Segmented'
 import {
   addBody,
   addedStatus,

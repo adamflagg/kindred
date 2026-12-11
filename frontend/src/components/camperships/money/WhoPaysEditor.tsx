@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useAidSetPayer } from '../../../hooks/camperships/useWhoPaysWrites'
 import { hasStatus } from '../../../services/camperships/aidApi'
 import type { ApiAidFund, ApiAidFundTerms, ApiAidSourceRow } from '../../../types/api-types'
-import { AidPicker } from '../kit/AidPicker'
+import { AidPicker } from '../../../kit/AidPicker'
 import {
   CS_AMBER_NOTE,
   CS_BTN,
@@ -11,8 +11,8 @@ import {
   CS_FGRID_LABEL,
   CS_FIELD,
   CS_POPEN_TEXT,
-} from '../kit/csType'
-import { EditorActions, EditorForm } from '../kit/EditorLayout'
+} from '../../../kit/csType'
+import { EditorActions, EditorForm } from '../../../kit/EditorLayout'
 import {
   consequenceSegments,
   isArchived,

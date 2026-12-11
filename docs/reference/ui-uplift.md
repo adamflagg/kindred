@@ -29,7 +29,7 @@ This doc holds three things: the **ground rules** every uplift follows, the **ho
 | Piece | File |
 |-------|------|
 | Styles (`.glow-card`, `@property --glow-fill`) | `frontend/src/index.css`, next to `.card-lodge` |
-| Pointer tracking | `frontend/src/components/ui/useGlowGroup.ts` |
+| Pointer tracking | `frontend/src/kit/useGlowGroup.ts` |
 | First use | `frontend/src/pages/ProgramLandingPage.tsx` |
 
 **How to use it:**

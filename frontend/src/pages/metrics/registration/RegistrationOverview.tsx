@@ -61,7 +61,7 @@ import {
   groupedGenderNote,
 } from '../../../components/metrics/genderNotes'
 import { Loader2 } from 'lucide-react'
-import { DefinitionNotes } from '../../../components/camperships/kit/DefinitionNotes'
+import { DefinitionNotes } from '../../../kit/DefinitionNotes'
 import { PRIORITY_DAY_PENDING } from '../../../utils/priorityDay'
 import { describeCompareBasis, samePointUnavailable } from './overviewCompareBasis'
 import { AverageSummersLine } from '../../../components/metrics/AverageSummersLine'

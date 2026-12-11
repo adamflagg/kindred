@@ -4,11 +4,11 @@
  * line per session: the CampMinder registration (`RegStatusMark`), the session, and whether it has a request. What to
  * do is one plain sentence per thing to do, for every Needs a look reason, in the registrar's words. Pure.
  */
-import { formatMoney } from '../kit/money'
-import { aidCellShortName } from '../kit/sessionShort'
+import { formatMoney } from '../../../kit/money'
+import { aidCellShortName } from '../common/sessionShort'
 import { programLabel } from '../requests/programLabel'
-import type { RegStatus } from '../kit/regStatus'
-import { regStatusOf } from '../kit/regStatus'
+import type { RegStatus } from '../../../kit/regStatus'
+import { regStatusOf } from '../../../kit/regStatus'
 import type { BecameOut, FormIntakeRowOut, FormResponseOut } from './intakeTypes'
 import {
   addedByWords,

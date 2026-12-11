@@ -1,9 +1,9 @@
 import { CalendarCheck, FileBarChart, Landmark, ListChecks, type LucideIcon } from 'lucide-react'
 import { Navigate, useParams } from 'react-router'
 
-import { aidHref } from '../../components/camperships/kit/asOf'
-import { CS_EMPTY } from '../../components/camperships/kit/csType'
-import { AidPageHead } from '../../components/camperships/shell/AidPageHead'
+import { aidHref } from '../../components/camperships/common/asOf'
+import { CS_EMPTY } from '../../kit/csType'
+import { AidPageHead } from '../../kit/AidPageHead'
 import { AidPageBand } from '../../components/camperships/shell/AidPageBand'
 import { AidTabNav } from '../../components/camperships/shell/AidTabNav'
 import { aidSection, resolveAidTab, type AidSectionKey } from '../../config/aidNav'

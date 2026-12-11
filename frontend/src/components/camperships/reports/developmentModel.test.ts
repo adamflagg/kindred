@@ -1,7 +1,8 @@
 /** Development's table in words (spec §9.4; D65, D66, D87, D99, D158; Part C D44, D45). */
 import { describe, expect, it } from 'vitest'
 
-import { csvLines, reportText } from '../kit/report'
+import { csvLines } from '../common/report'
+import { reportText } from '../../../kit/report'
 import {
   BUDGET_ROW,
   DEVELOPMENT,

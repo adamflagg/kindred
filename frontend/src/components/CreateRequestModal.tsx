@@ -5,7 +5,7 @@ import { Search, Loader2 } from 'lucide-react'
 import { pb } from '../lib/pocketbase'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
 import clsx from 'clsx'
-import { Modal } from './ui/Modal'
+import { Modal } from '../kit/Modal'
 import { invalidateRequestQueries, queryKeys } from '../utils/queryKeys'
 import { useSessionCamperPersons } from '../hooks/useSessionCamperPersons'
 

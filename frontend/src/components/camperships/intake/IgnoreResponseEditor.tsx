@@ -1,9 +1,9 @@
 import { useId, useRef, useState } from 'react'
 
-import { AidPicker } from '../kit/AidPicker'
-import { CS_AMBER_NOTE, CS_BTN, CS_BTN2, CS_FIELD, CS_POPEN_META } from '../kit/csType'
-import { EditorActions, EditorField, EditorForm, EditorGrid } from '../kit/EditorLayout'
-import { Effects } from '../kit/Effects'
+import { AidPicker } from '../../../kit/AidPicker'
+import { CS_AMBER_NOTE, CS_BTN, CS_BTN2, CS_FIELD, CS_POPEN_META } from '../../../kit/csType'
+import { EditorActions, EditorField, EditorForm, EditorGrid } from '../../../kit/EditorLayout'
+import { Effects } from '../../../kit/Effects'
 import {
   ignoreBody,
   ignoreEffects,

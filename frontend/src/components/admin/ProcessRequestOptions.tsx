@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Brain, Loader2, AlertTriangle, ChevronDown } from 'lucide-react'
-import { Modal } from '../ui/Modal'
+import { Modal } from '../../kit/Modal'
 import { pb } from '../../lib/pocketbase'
 import { useYear } from '../../hooks/useCurrentYear'
 import { queryKeys, syncDataOptions } from '../../utils/queryKeys'

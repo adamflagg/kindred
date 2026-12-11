@@ -25,7 +25,7 @@
  *   target had already been written.
  */
 
-import { Modal } from '../ui/Modal'
+import { Modal } from '../../kit/Modal'
 
 interface FriendGroupConflictDialogProps {
   isOpen: boolean

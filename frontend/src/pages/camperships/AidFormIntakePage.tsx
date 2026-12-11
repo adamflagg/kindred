@@ -46,23 +46,18 @@ import type {
 import { rowFixes, type FixKind, type RowFix } from '../../components/camperships/intake/rowFixes'
 import { CancelForm } from '../../components/camperships/household/CancelForm'
 import { SettleSessionForm } from '../../components/camperships/household/CaseworkForms'
-import type { AidRowActionSpec } from '../../components/camperships/kit/RowAction'
-import { aidHref, type AidAsOf, type AidView } from '../../components/camperships/kit/asOf'
-import {
-  CS_BTN2,
-  CS_LINK_SM,
-  CS_POPEN_META,
-  CS_SMALL,
-} from '../../components/camperships/kit/csType'
-import { AidSegmented } from '../../components/camperships/kit/Segmented'
-import { keepInView } from '../../components/camperships/kit/table'
-import { AidFilterChip } from '../../components/camperships/kit/Toolbar'
-import { useKeptRows } from '../../components/camperships/kit/useKeptRows'
+import type { AidRowActionSpec } from '../../kit/RowAction'
+import { aidHref, type AidAsOf, type AidView } from '../../components/camperships/common/asOf'
+import { CS_BTN2, CS_LINK_SM, CS_POPEN_META, CS_SMALL } from '../../kit/csType'
+import { AidSegmented } from '../../kit/Segmented'
+import { keepInView } from '../../kit/table'
+import { AidFilterChip } from '../../kit/Toolbar'
+import { useKeptRows } from '../../kit/useKeptRows'
 import type { RequestsStatus } from '../../components/camperships/requests/requestsStatus'
 import { StatusSlot } from '../../components/camperships/requests/StatusSlot'
 import { AidDefinitionNotes } from '../../components/camperships/shell/AidDefinitionNotes'
 import { AidPageBand } from '../../components/camperships/shell/AidPageBand'
-import { AidPageHead } from '../../components/camperships/shell/AidPageHead'
+import { AidPageHead } from '../../kit/AidPageHead'
 import { Permission } from '../../constants/permissions'
 import { useAidDefinitions } from '../../hooks/camperships/useAidDefinitions'
 import { hasStatus } from '../../services/camperships/aidApi'

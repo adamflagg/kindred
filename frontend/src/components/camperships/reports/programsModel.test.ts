@@ -1,7 +1,7 @@
 /** Programs' table in words (spec §9.3; RPT-11): pools, sessions, the server's subtotals and total. */
 import { describe, expect, it } from 'vitest'
 
-import { reportText } from '../kit/report'
+import { reportText } from '../../../kit/report'
 import { parseReportParam, reportParam, type ReportAddress } from '../requests/reportFilter'
 import {
   programColumns,
@@ -11,7 +11,7 @@ import {
   programsLinkParams,
   programsNotes,
 } from './programsModel'
-import { copyText, csvLines } from '../kit/report'
+import { copyText, csvLines } from '../common/report'
 import { PROGRAMS } from './programsFixtures'
 
 const ALL = { kind: 'all' } as const

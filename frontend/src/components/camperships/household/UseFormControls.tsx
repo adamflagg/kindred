@@ -1,14 +1,13 @@
 import type { ApiAidHouseholdPage, ApiAidIncome } from '../../../types/api-types'
 import { disagreeWords, formChoices, formHint, type FormChoice } from './formsModel'
+import { HH_AMBER_NOTE, HH_NOTE } from '../../../kit/kitStyles'
 import {
-  HH_AMBER_NOTE,
   HH_BUTTON,
   HH_FORMS_DONE,
   HH_FORMS_REASON,
   HH_FORMS_REASON_LABEL,
   HH_FORMS_STRIP,
   HH_FORMS_STRIP_ROW,
-  HH_NOTE,
 } from './householdStyles'
 import type { FormsControl, Outcome } from './useFormsControl'
 

@@ -18,8 +18,8 @@ import {
   CS_LINK,
   CS_PANEL,
   CS_PILL,
-} from '../kit/csType'
-import { EditorActions } from '../kit/EditorLayout'
+} from '../../../kit/csType'
+import { EditorActions } from '../../../kit/EditorLayout'
 import { approvedNotice } from './rules/approveWords'
 import { ApproveForm } from './rules/ApproveForm'
 import { draftSections } from './rules/rulesDraft'

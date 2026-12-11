@@ -5,7 +5,7 @@
  * settle; stone: a request left on a session); a plain chip just opens its request. Mark Reviewed stays, small and
  * quiet, for "I looked, nothing needs changing" (the page adds it). Pure.
  */
-import type { SessionChipFix } from '../kit/SessionChip'
+import type { SessionChipFix } from '../../../kit/SessionChip'
 import type { BecameOut, FormIntakeRowOut } from './intakeTypes'
 import { tinyName, type SessionIndex } from './intakeModel'
 import type { SessionLine } from './sessionsAndTodo'

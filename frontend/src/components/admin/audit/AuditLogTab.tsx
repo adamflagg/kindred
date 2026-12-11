@@ -21,8 +21,8 @@ import {
   type AuditQuery,
 } from '../../../types/auditLog'
 import { QueryGuard } from '../../QueryGuard'
-import { Modal } from '../../ui/Modal'
-import { Pagination } from '../../ui/Pagination'
+import { Modal } from '../../../kit/Modal'
+import { Pagination } from '../../../kit/Pagination'
 import {
   CHIP,
   GROUP,

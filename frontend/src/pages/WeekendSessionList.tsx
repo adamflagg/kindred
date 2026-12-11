@@ -45,7 +45,7 @@ import {
 import type { WeekendStatus } from '../components/weekend'
 import { getCampNameShort } from '../config/branding'
 import { useCurrentYear } from '../hooks/useCurrentYear'
-import { RetiredMark } from '../components/camperships/kit/RetiredMark'
+import { RetiredMark } from '../kit/RetiredMark'
 import { useWeekendSummary } from '../hooks/useWeekendRoster'
 import type { RosterCountSummary, WeekendSession } from '../types/lodging'
 import { sessionName } from '../utils/sessionName'

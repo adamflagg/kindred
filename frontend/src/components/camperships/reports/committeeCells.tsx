@@ -5,10 +5,10 @@
  */
 import type { ReactNode } from 'react'
 
-import { CS_CUT } from '../kit/csType'
-import { StatusPill } from '../kit/Pills'
-import { Money } from '../kit/MoneyText'
-import { formatPct, moneyValue, pctValue, textValue, type ReportValue } from '../kit/report'
+import { CS_CUT } from '../../../kit/csType'
+import { StatusPill } from '../../../kit/Pills'
+import { Money } from '../../../kit/MoneyText'
+import { formatPct, moneyValue, pctValue, textValue, type ReportValue } from '../../../kit/report'
 
 const BASIS_TITLE = {
   P: "P = the dashboard's Posted amounts",

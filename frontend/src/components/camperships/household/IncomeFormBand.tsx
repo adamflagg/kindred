@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 
-import { CS_POPEN_META } from '../kit/csType'
-import { CS_BAND, CS_BAND_EDGE } from '../kit/kitStyles'
-import { FormSourceMark } from '../kit/Pills'
+import { CS_POPEN_META } from '../../../kit/csType'
+import { CS_BAND, CS_BAND_EDGE } from '../../../kit/kitStyles'
+import { FormSourceMark } from '../common/Pills'
 import { answerSetHead, type AnswerSet } from './answerSets'
 import { HH_TD } from './householdStyles'
 

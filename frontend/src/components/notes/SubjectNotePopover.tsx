@@ -27,7 +27,7 @@ import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 
 import { useOverlayEscape } from '../../hooks/useOverlayEscape'
-import { useAnchoredOverlay } from '../ui/useAnchoredOverlay'
+import { useAnchoredOverlay } from '../../kit/useAnchoredOverlay'
 import { cardFor } from './cardFor'
 import type { EditorTarget, SubjectNotesScopeValue } from './subjectNotesContext'
 import { NOTE_LABEL, subjectKey } from './subjectNoteModel'

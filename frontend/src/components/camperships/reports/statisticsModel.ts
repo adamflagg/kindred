@@ -10,20 +10,19 @@ import type {
   ApiAidStatistics,
   ApiAidStatisticsRow,
 } from '../../../types/api-types'
-import type { AidView } from '../kit/asOf'
-import { aidCsvFilename } from '../kit/csv'
+import type { AidView } from '../common/asOf'
+import { aidCsvFilename } from '../common/csv'
+import { BASIS_WORDS, type ReportHeading } from '../common/report'
 import {
-  BASIS_WORDS,
   averageValue,
   countValue,
   wholeMoneyValue,
   pctValue,
   textValue,
   type ReportColumn,
-  type ReportHeading,
   type ReportRow,
   type ReportValue,
-} from '../kit/report'
+} from '../../../kit/report'
 import type { ReportAddress } from '../requests/reportFilter'
 import { requestSetParam } from '../season/scenarios/controlsModel'
 import {

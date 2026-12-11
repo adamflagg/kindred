@@ -12,7 +12,7 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { AddHouseholdPicker } from './AddHouseholdPicker'
-import { acquireOverlayToken, hasOpenModal, releaseOverlayToken } from '../ui/modalStack'
+import { acquireOverlayToken, hasOpenModal, releaseOverlayToken } from '../../kit/modalStack'
 import type { RosterPartyRow } from '../../types/lodging'
 
 function party(overrides: Partial<RosterPartyRow> = {}): RosterPartyRow {

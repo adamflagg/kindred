@@ -10,7 +10,7 @@ import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 
 import type { ApiAidLedgerLines } from '../../../types/api-types'
-import type { AidView } from '../kit/asOf'
+import type { AidView } from '../common/asOf'
 import { LedgerFamilies } from './LedgerFamilies'
 import { LEDGER, LEDGER_LINES, RULES_2027 } from './ledgerFixtures'
 import { SOURCES_2027 } from './registryFixtures'

@@ -1,5 +1,5 @@
 import { useAidRetireAddition } from '../../../hooks/camperships/useAidIntakeWrites'
-import { Effects } from '../kit/Effects'
+import { Effects } from '../../../kit/Effects'
 import { ReasonForm } from './ReasonForm'
 
 /**

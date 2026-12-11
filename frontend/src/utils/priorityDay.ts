@@ -1,4 +1,4 @@
-import type { DefinitionNote } from '../components/camperships/kit/DefinitionNotes'
+import type { DefinitionNote } from '../kit/DefinitionNotes'
 
 /**
  * Decision 45 (owner, 2026-10-14): a registration phase's opening "day" is its date plus the next

@@ -2,8 +2,8 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import type { ApiAidGroup, ApiAidRulesSection } from '../../../../types/api-types'
-import { DefRef } from '../../kit/DefinitionNotes'
-import { CS_LINK_SM, CS_PANEL_HEAD, CS_PILL, CS_SMALL } from '../../kit/csType'
+import { DefRef } from '../../../../kit/DefinitionNotes'
+import { CS_LINK_SM, CS_PANEL_HEAD, CS_PILL, CS_SMALL } from '../../../../kit/csType'
 import {
   RG_TABLE,
   RG_TABLE_FIT,

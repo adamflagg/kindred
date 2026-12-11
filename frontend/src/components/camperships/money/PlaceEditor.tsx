@@ -11,9 +11,16 @@ import type {
   ApiAidPlacePreviewIn,
   ApiAidToPlaceLine,
 } from '../../../types/api-types'
-import { CS_AMBER_NOTE, CS_BTN, CS_BTN2, CS_FIELD, CS_PHEAD, CS_POPEN_META } from '../kit/csType'
-import { EditorActions, EditorField, EditorForm, EditorGrid } from '../kit/EditorLayout'
-import { formatMoney } from '../kit/money'
+import {
+  CS_AMBER_NOTE,
+  CS_BTN,
+  CS_BTN2,
+  CS_FIELD,
+  CS_PHEAD,
+  CS_POPEN_META,
+} from '../../../kit/csType'
+import { EditorActions, EditorField, EditorForm, EditorGrid } from '../../../kit/EditorLayout'
+import { formatMoney } from '../../../kit/money'
 import { previewRefusalWords, refusalWords } from './refusal'
 import { initialInputs, readSplit, wholeLineOn, type SplitInputs } from './splitModel'
 import {

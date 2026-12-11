@@ -1,5 +1,5 @@
 import { useAidDefinitions } from '../../../hooks/camperships/useAidDefinitions'
-import { DefinitionNotes } from '../kit/DefinitionNotes'
+import { DefinitionNotes } from '../../../kit/DefinitionNotes'
 
 /** The foot of any surface that shows money (§4.8): its numbered notes from the registry. */
 export function AidDefinitionNotes({

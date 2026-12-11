@@ -1,4 +1,4 @@
-import { CS_BAND_WARN, CS_OK_BG, CS_OK_INK } from '../../kit/csType'
+import { CS_BAND_WARN, CS_OK_BG, CS_OK_INK } from '../../../../kit/csType'
 import { RG_TH_GROUP_MID } from '../rules/gridStyles'
 
 /**

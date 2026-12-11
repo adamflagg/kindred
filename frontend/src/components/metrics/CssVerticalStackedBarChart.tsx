@@ -23,7 +23,7 @@ import {
 } from './cssChartUtils'
 import { ChartLegend } from './ChartLegend'
 import { formatCount, formatPercent } from '../../utils/numberFormat'
-import { GENDER_HATCH_IMAGE } from '../camperships/kit/genderIdentity'
+import { GENDER_HATCH_IMAGE } from '../../kit/genderIdentity'
 
 export interface VerticalStackedSegment {
   key: string

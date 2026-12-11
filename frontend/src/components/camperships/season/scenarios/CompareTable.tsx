@@ -2,8 +2,8 @@ import { useState } from 'react'
 
 import type { AidRequestSet } from '../../../../services/camperships/aidApi'
 import type { ApiAidScenarioCompare, ApiAidScenarioWorkspace } from '../../../../types/api-types'
-import { NEGATIVE_INK, POOL_NEGATIVE_INK } from '../../kit/aidStyles'
-import { AidPickerMulti } from '../../kit/AidPicker'
+import { NEGATIVE_INK, POOL_NEGATIVE_INK } from '../../../../kit/aidStyles'
+import { AidPickerMulti } from '../../../../kit/AidPicker'
 import {
   CS_AMBER_NOTE,
   CS_BAND_EDGE,
@@ -14,9 +14,9 @@ import {
   CS_RULE,
   CS_RULE_GROUP,
   CS_SMALL,
-} from '../../kit/csType'
-import { DefRef } from '../../kit/DefinitionNotes'
-import { GROUP_ROW, TABLE_CARD, TD, TH } from '../../kit/kitStyles'
+} from '../../../../kit/csType'
+import { DefRef } from '../../../../kit/DefinitionNotes'
+import { GROUP_ROW, TABLE_CARD, TD, TH } from '../../../../kit/kitStyles'
 import type { RulesVocabulary } from '../rules/rulesModel'
 import {
   columnHeads,

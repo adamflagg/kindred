@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useState } from 'react'
-import { Modal } from './ui/Modal'
+import { Modal } from '../kit/Modal'
 import type { ImpossibilityReportItem, SolverDiagnostics } from '../services/solver'
 import { CamperNameButton } from './impossibility/CamperNameButton'
 import { LazyCamperDetailsPanel } from './impossibility/LazyCamperDetailsPanel'

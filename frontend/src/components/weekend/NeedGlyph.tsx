@@ -23,7 +23,7 @@ import { Permission } from '../../constants/permissions'
 import { useYear } from '../../hooks/useCurrentYear'
 import { usePermissions } from '../../hooks/usePermissions'
 import { useHouseholdMedical } from '../../hooks/useWeekendRoster'
-import { Tooltip } from '../ui/Tooltip'
+import { Tooltip } from '../../kit/Tooltip'
 import { needExplainTexts, type NeedKey, type ResolvedNeedGlyph } from './needGlyphs'
 
 /**

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
-import { DefRef } from '../kit/DefinitionNotes'
-import { Does, Effects, type EffectItem } from '../kit/Effects'
+import { DefRef } from '../../../kit/DefinitionNotes'
+import { Does, Effects, type EffectItem } from '../../../kit/Effects'
 import type { DoesLine, EffectLine, GroupDoes } from './toPlaceModel'
 import { GROUP_CARET, GROUP_HEADING, GROUP_HEADING_ROW } from './toPlaceStyles'
 import type { NoteMark } from './useToPlaceNotes'

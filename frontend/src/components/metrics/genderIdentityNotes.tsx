@@ -4,7 +4,7 @@
  * the chart or table (#72 a), never at 0 (#73 a), with the page-foot note defining Gender.
  */
 
-import { ANOTHER_IDENTITY, NO_ANSWER } from '../camperships/kit/genderIdentity'
+import { ANOTHER_IDENTITY, NO_ANSWER } from '../../kit/genderIdentity'
 import { formatCount } from '../../utils/numberFormat'
 import {
   LINE,

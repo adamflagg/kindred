@@ -13,13 +13,9 @@
  */
 import { useCallback } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
-import {
-  AidHeroBar,
-  AidHeroCard,
-  type HeroSegment,
-} from '../../../components/camperships/kit/HeroBar'
-import { DefRef, DefinitionNotes } from '../../../components/camperships/kit/DefinitionNotes'
-import { CS_SMALL } from '../../../components/camperships/kit/csType'
+import { AidHeroBar, AidHeroCard, type HeroSegment } from '../../../kit/HeroBar'
+import { DefRef, DefinitionNotes } from '../../../kit/DefinitionNotes'
+import { CS_SMALL } from '../../../kit/csType'
 import { useComparisonRegistrationData } from '../../../hooks/useComparisonRegistrationData'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useDrilldown } from '../../../hooks/useDrilldown'
@@ -31,7 +27,7 @@ import { useVelocity } from '../../../hooks/useVelocity'
 import { formatCount } from '../../../utils/numberFormat'
 import { DELTA_INK, type DeltaKind } from '../../../utils/deltaTokens'
 import { readsThroughNextDay } from '../../../utils/priorityDay'
-import { formatShortDate } from '../../../components/camperships/kit/dates'
+import { formatShortDate } from '../../../kit/dates'
 import type { RegistrationMetrics } from '../../../types/metrics'
 import { useLiveSync } from '../../../hooks/useLiveSync'
 import { livePoint, staleStoredDate } from '../../../components/velocity/velocityLive'

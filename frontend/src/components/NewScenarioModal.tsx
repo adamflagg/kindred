@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Package, FlaskConical } from 'lucide-react'
 import { useScenario } from '../hooks/useScenario'
 import { useYear } from '../hooks/useCurrentYear'
-import { Modal } from './ui/Modal'
+import { Modal } from '../kit/Modal'
 
 interface Scenario {
   id: string

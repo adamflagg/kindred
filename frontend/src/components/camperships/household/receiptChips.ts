@@ -6,7 +6,7 @@
  * and the receipt under them cannot disagree. The
  * prose sentence (receiptSentence) stays the hover, and is still the Requests grid's line.
  */
-import { formatMoney, MINUS } from '../kit/money'
+import { formatMoney, MINUS } from '../../../kit/money'
 import {
   bindingPhrase,
   receiptSentence,
@@ -14,7 +14,7 @@ import {
   stepValue,
   type AidTraceStep,
   type ReceiptSentencePart,
-} from '../kit/receiptModel'
+} from '../common/receiptModel'
 
 export interface ReceiptChip {
   /** "R1", "R2", "R3"; null for the income lead and the extra money. */

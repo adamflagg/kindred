@@ -1,9 +1,9 @@
 import { useCallback, useMemo, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
-import { POOL_NEGATIVE_INK } from '../kit/aidStyles'
-import { AidTable, type AidColumn, type AidCsvExtra } from '../kit/AidTable'
-import type { AidView } from '../kit/asOf'
+import { POOL_NEGATIVE_INK } from '../../../kit/aidStyles'
+import { AidTable, type AidColumn, type AidCsvExtra } from '../../../kit/AidTable'
+import type { AidView } from '../common/asOf'
 import {
   CS_LINK_CELL,
   CS_LINK_SM,
@@ -11,16 +11,18 @@ import {
   CS_PANEL,
   CS_PMETA,
   CS_POPEN_META,
-} from '../kit/csType'
+} from '../../../kit/csType'
 import { programLabel } from '../requests/programLabel'
-import { formatShortDate } from '../kit/dates'
-import { Money } from '../kit/MoneyText'
-import { AidHouseholdChip, AidNameWithChip } from '../kit/NameChips'
-import { FormSourceMark, StatusPill } from '../kit/Pills'
-import { RegStatusMark } from '../kit/RegStatusMark'
-import { aidActionColumn, type AidRowActionSpec } from '../kit/RowAction'
-import { SessionChip } from '../kit/SessionChip'
-import { formatMoney } from '../kit/money'
+import { formatShortDate } from '../../../kit/dates'
+import { Money } from '../../../kit/MoneyText'
+import { AidHouseholdChip } from '../common/NameChips'
+import { AidNameWithChip } from '../../../kit/NameChips'
+import { FormSourceMark } from '../common/Pills'
+import { StatusPill } from '../../../kit/Pills'
+import { RegStatusMark } from '../../../kit/RegStatusMark'
+import { aidActionColumn, type AidRowActionSpec } from '../../../kit/RowAction'
+import { SessionChip } from '../../../kit/SessionChip'
+import { formatMoney } from '../../../kit/money'
 import { AdultFormPanels } from './AdultFormPanels'
 import {
   becameFlag,

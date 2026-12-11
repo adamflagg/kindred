@@ -12,22 +12,21 @@ import type {
   ApiAidCounted,
   ApiAidPhaseRow,
 } from '../../../types/api-types'
-import type { AidView } from '../kit/asOf'
-import { aidCsvFilename } from '../kit/csv'
-import { formatShortDate } from '../kit/dates'
-import { formatMoney, moneyCsv } from '../kit/money'
+import type { AidView } from '../common/asOf'
+import { aidCsvFilename } from '../common/csv'
+import { formatShortDate } from '../../../kit/dates'
+import { formatMoney, moneyCsv } from '../../../kit/money'
+import { BASIS_WORDS, type ReportHeading } from '../common/report'
 import {
-  BASIS_WORDS,
   countValue,
   averageValue,
   moneyValue,
   pctValue,
   textValue,
   type ReportColumn,
-  type ReportHeading,
   type ReportRow,
   type ReportValue,
-} from '../kit/report'
+} from '../../../kit/report'
 import { askWithNow, bandedPct, noteCell, poolCell, seasonCell } from './committeeCells'
 import type { NoteOf } from './statisticsModel'
 

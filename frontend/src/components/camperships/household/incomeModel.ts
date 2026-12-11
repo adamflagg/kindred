@@ -16,7 +16,7 @@ import type {
   ApiAidIncome,
   ApiAidReceipt,
 } from '../../../types/api-types'
-import { formatMoney } from '../kit/money'
+import { formatMoney } from '../../../kit/money'
 
 type Flag = ApiAidIncome['flags'][number]
 type TraceStep = ApiAidReceipt['trace'][number]

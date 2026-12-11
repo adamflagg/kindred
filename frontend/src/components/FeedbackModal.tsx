@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Loader2, Camera } from 'lucide-react'
 import toast from 'react-hot-toast'
 
-import { Modal } from './ui/Modal'
+import { Modal } from '../kit/Modal'
 import { pb } from '../lib/pocketbase'
 import { useAuth } from '../contexts/AuthContext'
 import { useDeployedVersions } from '../hooks/useDeployedVersions'

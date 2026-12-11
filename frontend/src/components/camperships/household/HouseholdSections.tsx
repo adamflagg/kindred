@@ -8,10 +8,12 @@ import type {
   ApiAidIncome,
 } from '../../../types/api-types'
 import { AMBER_NOTE } from '../../admin/lodging/lodgingStyles'
-import { formatShortDate } from '../kit/dates'
-import { Money, ReversedAmount } from '../kit/MoneyText'
-import { HouseholdChip, StatusPill } from '../kit/Pills'
-import { RetiredMark } from '../kit/RetiredMark'
+import { formatShortDate } from '../../../kit/dates'
+import { Money } from '../../../kit/MoneyText'
+import { ReversedAmount } from '../common/MoneyText'
+import { HouseholdChip } from '../common/Pills'
+import { StatusPill } from '../../../kit/Pills'
+import { RetiredMark } from '../../../kit/RetiredMark'
 import { isRetired } from '../../../utils/retired'
 import { codeWords } from '../requests/attention'
 import { programLabel } from '../requests/programLabel'
@@ -35,16 +37,13 @@ import {
   HH_DIFF_DEL,
   HH_EYEBROW,
   HH_FORMS_DONE,
-  HH_NOTE,
-  HH_TABLE,
   HH_TD,
   HH_TD_NUM,
-  HH_TH,
-  HH_TH_NUM,
   HH_NOTES_ROW,
   HH_NOTES_STACKED,
   HH_TOGGLE,
 } from './householdStyles'
+import { HH_NOTE, HH_TABLE, HH_TH, HH_TH_NUM } from '../../../kit/kitStyles'
 import {
   answerState,
   formColumns,

@@ -16,17 +16,14 @@ import { useStaffRetentionData } from '../../../hooks/useStaffRetentionData'
 import type { StaffRetentionRow } from '../../../hooks/useStaffRetentionData'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { MetricsQueryGuard } from '../../../components/metrics/MetricsQueryGuard'
-import {
-  SortableColumnHeader,
-  type SortDirection,
-} from '../../../components/ui/SortableColumnHeader'
+import { SortableColumnHeader, type SortDirection } from '../../../kit/SortableColumnHeader'
 import { BunkCellTooltip } from '../../../components/metrics/BunkStaffTooltip'
 import type { BunkStaffInfo } from '../../../hooks/useBunkStaff'
 import { getRetentionCellColor } from '../../../utils/retentionColors'
 import { buildSessionDateLookup, compareByDateThenName } from '../../../utils/sessionUtils'
 import { TableExportButtons } from '../../../components/metrics/TableExportButtons'
 import { csvFilename } from '../../../components/metrics/exportFilename'
-import { RetiredMark } from '../../../components/camperships/kit/RetiredMark'
+import { RetiredMark } from '../../../kit/RetiredMark'
 
 type SortField = 'name' | 'overall'
 type SortDir = 'asc' | 'desc'

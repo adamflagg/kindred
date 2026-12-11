@@ -2,8 +2,8 @@ import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import { AMBER_PILL } from '../../admin/lodging/lodgingStyles'
-import type { AidAsOf } from '../kit/asOf'
-import { campToday, formatLongDate, formatShortDate } from '../kit/dates'
+import type { AidAsOf } from '../common/asOf'
+import { campToday, formatLongDate, formatShortDate } from '../../../kit/dates'
 
 interface AidPageBandProps {
   icon: LucideIcon

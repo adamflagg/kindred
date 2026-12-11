@@ -4,7 +4,7 @@
  * family with two held requests is one stop.
  */
 import type { ApiAidGridRow } from '../../../types/api-types'
-import { groupRows, parseSort, sortRows } from '../kit/table'
+import { groupRows, parseSort, sortRows } from '../../../kit/table'
 import { attentionFor } from '../requests/attention'
 import { figureParam, parseSeasonFigure } from '../requests/seasonFigure'
 import {

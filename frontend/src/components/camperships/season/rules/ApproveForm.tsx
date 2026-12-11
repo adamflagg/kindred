@@ -24,7 +24,7 @@ import {
   CS_FIELD,
   CS_MUTED,
   CS_SMALL,
-} from '../../kit/csType'
+} from '../../../../kit/csType'
 import { sectionChangeWords } from './approveWords'
 import { approvePrecondition } from './precondition'
 import { draftSections, sameSection, SECTION_ORDER } from './rulesDraft'
