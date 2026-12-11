@@ -20,7 +20,7 @@ import json
 import sys
 from pathlib import Path
 
-MEASURES = ("nativeSelect", "listboxImport", "rawTable", "csvBypass")
+MEASURES = ("nativeSelect", "listboxImport", "rawTable", "csvBypass", "darkUnpaired")
 
 
 def _is_count(n: object) -> bool:

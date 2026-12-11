@@ -18,7 +18,13 @@ SCRIPT = REPO_ROOT / "scripts" / "ci" / "check_kit_ratchet_baseline.py"
 
 
 def _baseline(**measures: dict[str, int]) -> dict[str, dict[str, int]]:
-    base: dict[str, dict[str, int]] = {"nativeSelect": {}, "listboxImport": {}, "rawTable": {}, "csvBypass": {}}
+    base: dict[str, dict[str, int]] = {
+        "nativeSelect": {},
+        "listboxImport": {},
+        "rawTable": {},
+        "csvBypass": {},
+        "darkUnpaired": {},
+    }
     base.update(measures)
     return base
 
@@ -76,7 +82,8 @@ def test_a_boolean_count_fails(tmp_path: Path) -> None:
         (
             "head",
             _baseline(),
-            '{"nativeSelect": {"a.tsx": true}, "listboxImport": {}, "rawTable": {}, "csvBypass": {}}',
+            '{"nativeSelect": {"a.tsx": true}, "listboxImport": {}, "rawTable": {}, "csvBypass": {}, '
+            '"darkUnpaired": {}}',
         ),
         ("base", '{"nativeSelect": {"a.tsx": true}}', _baseline()),
     ):
@@ -110,6 +117,17 @@ def test_a_measure_new_to_head_passes_with_a_notice(tmp_path: Path) -> None:
     assert result.returncode == 0, result.stdout + result.stderr
     assert "::notice::" in result.stdout
     assert "csvBypass" in result.stdout
+
+
+def test_dark_unpaired_joins_against_a_base_that_predates_it(tmp_path: Path) -> None:
+    # The PR that adds darkUnpaired: main's baseline has the four older measures only.
+    base = _baseline(rawTable={"a.tsx": 1})
+    del base["darkUnpaired"]
+    head = _baseline(rawTable={"a.tsx": 1}, darkUnpaired={"b.tsx": 4})
+    result = _run(tmp_path, base, head)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "::notice::kit ratchet: darkUnpaired is new" in result.stdout
+    assert "darkUnpaired=4" in result.stdout
 
 
 def test_a_head_that_drops_a_base_measure_fails(tmp_path: Path) -> None:
