@@ -17,6 +17,7 @@ from api.services.lodging_repository import (
     WEEKEND_SESSION_TYPES,
     LodgingRepository,
 )
+from bunking.households.family_name import Enrollment
 
 
 def _record(**kwargs: Any) -> MagicMock:
@@ -132,6 +133,7 @@ class TestStableSort:
             # The household journey's person rows (its attendee read is
             # pinned in `TestFetchHouseholdFamilyAttendees`).
             pytest.param(lambda r: r.fetch_household_family_attendees(2000001), id="fetch_household_persons"),
+            pytest.param(lambda r: r.fetch_family_name_enrollments(2026), id="fetch_family_name_enrollments"),
         ],
     )
     async def test_paginated_read_pins_a_sort_key(self, repo: LodgingRepository, pb: MagicMock, call: Any) -> None:
@@ -2342,6 +2344,8 @@ CACHED_YEAR_SCOPED_READS = [
     # of live `lodging_assignments`; no API or browser path reaches it).
     "fetch_live_assignments",
     "fetch_family_enrolled_attendees",
+    # kindred#3007: the family-name rule's season read, attendees + persons + camp_sessions, sync-written only.
+    "fetch_family_name_enrollments",
 ]
 
 
@@ -3198,4 +3202,98 @@ class TestFetchPersonAdultAttendees:
     @pytest.mark.asyncio
     async def test_never_queries_for_an_unresolvable_person(self, repo: LodgingRepository, pb: MagicMock) -> None:
         assert await repo.fetch_person_adult_attendees(0) == []
+        pb.collection.assert_not_called()
+
+
+class TestFamilyNameEnrollments:
+    """kindred#3007: the reads behind the ONE family-name rule (bunking/households/family_name.py). A household is
+    named from ALL of its children enrolled that season, in any program, so neither read narrows by session type --
+    the rule drops the adult programs itself, from the expanded `session_type`."""
+
+    @staticmethod
+    def _row(**kw: Any) -> SimpleNamespace:
+        person = SimpleNamespace(cm_id=1000001, last_name="Johnson", age=9.04, household_id=2000001)
+        session = SimpleNamespace(session_type="main")
+        fields = {"year": 2026, "status_id": 2, "person": person, "session": session, **kw}
+        return SimpleNamespace(
+            year=fields["year"],
+            status_id=fields["status_id"],
+            expand={"person": fields["person"], "session": fields["session"]},
+        )
+
+    @pytest.mark.asyncio
+    async def test_a_seasons_read_is_every_enrolled_live_row_of_the_year(
+        self, repo: LodgingRepository, pb: MagicMock
+    ) -> None:
+        await repo.fetch_family_name_enrollments(2026)
+
+        pb.collection.assert_called_with("attendees")
+        params = _last_query(pb)
+        assert "year = 2026" in params["filter"]
+        assert "status_id = 2" in params["filter"]
+        assert "retired_at" in params["filter"]
+        # Every program: a summer sibling names the family-camp household.
+        assert "session_type" not in params["filter"]
+        assert params["expand"] == "person,session"
+        # Projected to what the rule reads; a whole person row carries far more.
+        assert set(params["fields"].split(",")) == {
+            "year",
+            "status_id",
+            "expand.person.cm_id",
+            "expand.person.last_name",
+            "expand.person.age",
+            "expand.person.household_id",
+            "expand.session.session_type",
+        }
+
+    @pytest.mark.asyncio
+    async def test_a_seasons_rows_come_back_as_the_rules_enrollments(
+        self, repo: LodgingRepository, pb: MagicMock
+    ) -> None:
+        pb.collection.return_value.get_full_list.return_value = [self._row()]
+
+        assert await repo.fetch_family_name_enrollments(2026) == [
+            Enrollment(
+                household_cm_id=2000001,
+                person_cm_id=1000001,
+                last_name="Johnson",
+                age=9.04,
+                session_type="main",
+                status_id=2,
+                year=2026,
+            )
+        ]
+
+    @pytest.mark.asyncio
+    async def test_a_row_whose_person_does_not_expand_is_left_out(self, repo: LodgingRepository, pb: MagicMock) -> None:
+        pb.collection.return_value.get_full_list.return_value = [self._row(person=None)]
+
+        assert await repo.fetch_family_name_enrollments(2026) == []
+
+    @pytest.mark.asyncio
+    async def test_a_households_read_spans_every_year_and_every_program(
+        self, repo: LodgingRepository, pb: MagicMock
+    ) -> None:
+        """The journey's union across years: the household's person rows (every season's), then their enrolled
+        attendee rows, two steps as `fetch_household_family_attendees` does, never a join through the relation."""
+        queries = _route_by_collection(
+            pb, {"persons": [_record(id="p_2026"), _record(id="p_2025")], "attendees": [self._row(year=2025)]}
+        )
+
+        rows = await repo.fetch_household_family_name_enrollments(2000001)
+
+        (people,) = queries["persons"]
+        assert people["filter"] == "household_id = 2000001"
+        (params,) = queries["attendees"]
+        assert params["filter"].startswith('(person = "p_2025" || person = "p_2026") && ')
+        assert "status_id = 2" in params["filter"]
+        assert "retired_at" in params["filter"]
+        assert "session_type" not in params["filter"]
+        assert "year =" not in params["filter"]
+        assert params["sort"]
+        assert [(r.person_cm_id, r.year) for r in rows] == [(1000001, 2025)]
+
+    @pytest.mark.asyncio
+    async def test_an_unresolvable_household_reads_nothing(self, repo: LodgingRepository, pb: MagicMock) -> None:
+        assert await repo.fetch_household_family_name_enrollments(0) == []
         pb.collection.assert_not_called()

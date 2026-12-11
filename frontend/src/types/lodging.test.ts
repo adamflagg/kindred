@@ -160,6 +160,8 @@ void _exhaustiveHouseholdJourneyWeekendCabin
 
 const _exhaustiveHouseholdJourney: Required<HouseholdJourney> = {
   household_cm_id: 2000001,
+  // kindred#3007: the card's heading, derived on the server.
+  family_name: 'The Johnson Family',
   years: [],
 }
 void _exhaustiveHouseholdJourney
@@ -229,6 +231,8 @@ const _exhaustiveRosterParty: Required<RosterPartyRow> = {
   placement_household_cm_id: 0,
   placement_person_cm_id: 0,
   display_name: 'Emma Johnson Household',
+  // kindred#3007: the household's family name, derived on the server.
+  family_name: 'The Johnson Family',
   sort_name: 'Johnson',
   adults: [],
   children: [],

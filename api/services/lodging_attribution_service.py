@@ -69,7 +69,6 @@ from api.services.lodging_roster_service import (
     LodgingRosterService,
     _BathroomIndex,
     _capacity_by_code,
-    _household_display_name,
     _i,
     _resolve_write_in_covers,
     _s,
@@ -86,6 +85,7 @@ from api.services.lodging_rules import (
     conflict_aware_suggestion,
     conflict_in_every_candidate,
 )
+from bunking.households.family_name import household_display_name
 
 
 class _WeekendBoard:
@@ -173,7 +173,7 @@ class LodgingAttributionService:
         name_by_cm_id = {_i(s, "cm_id"): _s(s, "name") for s in ordered}
         cm_id_by_pb_id = {_s(s, "id"): _i(s, "cm_id") for s in ordered}
         label_by_household_cm_id = {
-            _i(row, "cm_id"): _household_display_name(row, _i(row, "cm_id")) for row in households.values()
+            _i(row, "cm_id"): household_display_name(row, _i(row, "cm_id")) for row in households.values()
         }
 
         wanted = {cm_id for issue in issues for cm_id in self._candidate_cm_ids(issue) if cm_id in name_by_cm_id}
@@ -288,7 +288,7 @@ class LodgingAttributionService:
             person_cm_id = grain[1] if grain[0] == "person" else 0
             label = label_by_household_cm_id.get(household_cm_id) if household_cm_id else ""
             if not label:
-                label = _household_display_name(None, household_cm_id) if household_cm_id else f"Person {person_cm_id}"
+                label = household_display_name(None, household_cm_id) if household_cm_id else f"Person {person_cm_id}"
             party = PlacedParty(
                 # The same key `compare_placements` joins on and `partyKey`
                 # spells in TypeScript -- see `PlacedParty`. A bare CampMinder

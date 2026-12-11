@@ -59,6 +59,10 @@ sync_type=lodging_assignments to the invalidate endpoint once it has placed
 something) and `fetch_family_enrolled_attendees` (`attendees`). Neither is
 issued before the 2027 board.
 
+kindred#3007 added `fetch_family_name_enrollments`: every enrolled `attendees`
+row of the year (person and session expanded), which names each family on a
+family board. Sync-written only, under the same `attendees` invalidation.
+
 kindred#3197 (fix 4) gave `fetch_prior_household_cm_ids` an inner read,
 `_first_family_year_by_household`, cached under the year key 0 (`ALL_SEASONS`)
 because it covers every season. It pages the same tables the outer read

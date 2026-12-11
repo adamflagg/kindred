@@ -988,6 +988,7 @@ describe('cabin-weekend attribution chip (kindred#2648 UI half)', () => {
       grain: 'household' as const,
       household_cm_id: 2000001,
       display_name: 'Johnson',
+      family_name: 'The Johnson Family',
       children: [
         { person_cm_id: 9001, display_name: 'Riley Johnson', last_name: 'Johnson', age: 8 },
       ],

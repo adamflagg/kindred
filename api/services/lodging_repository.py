@@ -106,6 +106,7 @@ from api.services.person_housing_rules import ADULT_WEEKEND_CABIN_FIELD_CM_IDS, 
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
 from api.utils.session_metrics import CAMPER_JOURNEY_SESSION_TYPES, SUMMER_TEEN_TYPES
+from bunking.households.family_name import Enrollment
 from bunking.logging_config import get_logger
 
 if TYPE_CHECKING:
@@ -273,6 +274,44 @@ def _household_cm_ids(attendee_rows: list[Any]) -> set[int]:
         if household_id:
             ids.add(household_id)
     return ids
+
+
+# kindred#3007: exactly what the family-name rule reads off an enrolled attendee row (bunking/households/family_name.py).
+_FAMILY_NAME_FIELDS = ",".join(
+    (
+        "year",
+        "status_id",
+        "expand.person.cm_id",
+        "expand.person.last_name",
+        "expand.person.age",
+        "expand.person.household_id",
+        "expand.session.session_type",
+    )
+)
+
+
+def _family_name_enrollments(rows: Sequence[Any]) -> list[Enrollment]:
+    """Attendee rows (person and session expanded) as the family-name rule's enrollments. A row whose person does not
+    expand names nobody and is left out; the rule itself drops a row with no household."""
+    out: list[Enrollment] = []
+    for row in rows:
+        expand = getattr(row, "expand", None) or {}
+        person = expand.get("person")
+        if person is None:
+            continue
+        session = expand.get("session")
+        out.append(
+            Enrollment(
+                household_cm_id=int(getattr(person, "household_id", 0) or 0),
+                person_cm_id=int(getattr(person, "cm_id", 0) or 0),
+                last_name=str(getattr(person, "last_name", "") or ""),
+                age=float(getattr(person, "age", 0) or 0),
+                session_type=str(getattr(session, "session_type", "") or "") if session is not None else "",
+                status_id=int(getattr(row, "status_id", 0) or 0),
+                year=int(getattr(row, "year", 0) or 0),
+            )
+        )
+    return out
 
 
 def _stripped_cabin(registration: Any) -> str:
@@ -880,6 +919,61 @@ class LodgingRepository:
                 "sort": STABLE_SORT,
             },
         )
+
+    @cached_by_year(lodging_cache, tables=(ATTENDEES, CAMP_SESSIONS, PERSONS))
+    async def fetch_family_name_enrollments(self, year: int) -> list[Enrollment]:
+        """Every ENROLLED attendee row of `year`, in every program, as the family-name rule reads it (kindred#3007).
+
+        The weekend roster names each household from ALL of its children enrolled that season (owner ruling
+        2026-12-11), so a summer-only sibling counts toward the family-camp household's name. The rule drops the adult
+        programs itself, from the expanded `session_type`; this read does not narrow by program. Projected to the
+        seven columns the rule reads: a whole-season attendee read with whole person rows would carry far more.
+        """
+        rows = await self._page(
+            ATTENDEES,
+            query_params={
+                "filter": f"year = {int(year)} && {ACTIVE_ENROLLED_FILTER} && {LIVE_FILTER}",
+                "expand": "person,session",
+                "fields": _FAMILY_NAME_FIELDS,
+                "sort": STABLE_SORT,
+            },
+        )
+        return _family_name_enrollments(rows)
+
+    async def fetch_household_family_name_enrollments(self, household_cm_id: int) -> list[Enrollment]:
+        """One household's ENROLLED attendee rows, EVERY year and every program, as the family-name rule reads them
+        (kindred#3007): the household journey's name is the union of each year's children.
+
+        Two steps, as `fetch_household_family_attendees` takes them and for its reason: `persons.household_id` has no
+        index, so the household's person rows (every season's) come first and `idx_attendees_person` answers the
+        rest, chunked under PocketBase's filter limits. Not cached: per household, with no year to share.
+        """
+        if household_cm_id <= 0:
+            return []
+        people = await self._page(
+            PERSONS,
+            query_params={"filter": f"household_id = {int(household_cm_id)}", "fields": "id", "sort": STABLE_SORT},
+        )
+        person_ids = sorted({str(person.id) for person in people})
+        chunks = [
+            person_ids[start : start + HOUSEHOLD_PERSON_CHUNK]
+            for start in range(0, len(person_ids), HOUSEHOLD_PERSON_CHUNK)
+        ]
+
+        async def read(chunk: list[str]) -> list[Any]:
+            person_clause = " || ".join(f'person = "{pb_escape(person_id)}"' for person_id in chunk)
+            return await self._page(
+                ATTENDEES,
+                query_params={
+                    "filter": f"({person_clause}) && {ACTIVE_ENROLLED_FILTER} && {LIVE_FILTER}",
+                    "expand": "person,session",
+                    "fields": _FAMILY_NAME_FIELDS,
+                    "sort": STABLE_SORT,
+                },
+            )
+
+        pages = await asyncio.gather(*(read(chunk) for chunk in chunks))
+        return _family_name_enrollments([row for page in pages for row in page])
 
     async def fetch_person_cabin_values(self, person_cm_id: int) -> list[Any]:
         """One person's adult-weekend cabin values, EVERY season (adult camper journey).

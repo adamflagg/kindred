@@ -74,9 +74,9 @@ function _row(overrides: Partial<HouseholdJourneyRow> = {}): HouseholdJourneyRow
   }
 }
 
-function show(years: HouseholdJourneyRow[], currentYear = 2026) {
+function show(years: HouseholdJourneyRow[], currentYear = 2026, familyName = '') {
   journeyResult.value = {
-    data: { household_cm_id: 2000001, years },
+    data: { household_cm_id: 2000001, family_name: familyName, years },
     isLoading: false,
     error: null,
   }
@@ -193,88 +193,37 @@ describe('the enrollment states', () => {
   })
 })
 
+/*
+ * kindred#3007 (owner ruling 2026-12-11): the heading is the server's
+ * `family_name` -- the union of each shown year's enrolled children, in every
+ * program, derived ONCE in `bunking/households/family_name.py` (whose case
+ * table pins the union, the per-year dedupe and hyphenated surnames). The card
+ * prints it and never rebuilds it from the rows' children, which hold the
+ * family-camp children only.
+ */
 describe('the family name', () => {
-  it('names the household from the UNION of its children across every year', () => {
-    show([
-      _row({
-        year: 2025,
-        children: [
-          {
-            person_cm_id: 1000002,
-            display_name: 'Liam Garcia',
-            last_name: 'Garcia',
-            age: 7,
-            grade: 2,
-          },
-        ],
-      }),
-      _row({
-        year: 2023,
-        children: [
-          {
-            person_cm_id: 1000001,
-            display_name: 'Emma Johnson',
-            last_name: 'Johnson',
-            age: 9,
-            grade: 4,
-          },
-        ],
-      }),
-    ])
+  it("prints the server's family name, which can name a child no row lists", () => {
+    show(
+      [
+        _row({
+          year: 2025,
+          children: [
+            {
+              person_cm_id: 1,
+              display_name: 'Emma Johnson',
+              last_name: 'Johnson',
+              age: 9,
+              grade: 4,
+            },
+          ],
+        }),
+      ],
+      2026,
+      'The Garcia & Johnson Family'
+    )
 
     expect(screen.getByTestId('household-journey-title').textContent).toBe(
       'The Garcia & Johnson Family'
-    )
-  })
-
-  it('does not repeat a surname once per year it appears in', () => {
-    // The union is assembled by concatenating per-year lists, so a
-    // four-year household repeats its surname four times — in whatever
-    // casing each year's CampMinder record was typed in. `familyNameLabel`
-    // was made idempotent for exactly this caller; without it the heading
-    // reads "The Johnson, johnson & Johnson Family".
-    show([
-      _row({
-        year: 2025,
-        children: [
-          { person_cm_id: 1, display_name: 'Emma Johnson', last_name: 'Johnson', age: 9, grade: 4 },
-        ],
-      }),
-      _row({
-        year: 2024,
-        children: [
-          { person_cm_id: 1, display_name: 'Emma johnson', last_name: 'johnson', age: 8, grade: 3 },
-        ],
-      }),
-      _row({
-        year: 2023,
-        children: [
-          { person_cm_id: 1, display_name: 'Emma Johnson', last_name: 'Johnson', age: 7, grade: 2 },
-        ],
-      }),
-    ])
-
-    expect(screen.getByTestId('household-journey-title').textContent).toBe('The Johnson Family')
-  })
-
-  it('treats a hyphenated surname as ONE name', () => {
-    show([
-      _row({
-        year: 2025,
-        children: [
-          {
-            person_cm_id: 1,
-            display_name: 'Ava Garcia-Lopez',
-            last_name: 'Garcia-Lopez',
-            age: 9,
-            grade: 4,
-          },
-        ],
-      }),
-    ])
-
-    expect(screen.getByTestId('household-journey-title').textContent).toBe(
-      'The Garcia-Lopez Family'
     )
   })
 
@@ -282,44 +231,20 @@ describe('the family name', () => {
     // kindred#2253's second anchor: the header carries the same `truncate`
     // as the year row, and a multi-surname household is exactly as likely to
     // overflow it as a long unit name is to overflow the row.
-    show([
-      _row({
-        year: 2025,
-        children: [
-          { person_cm_id: 1, display_name: 'Emma Johnson', last_name: 'Johnson', age: 9, grade: 4 },
-        ],
-      }),
-      _row({
-        year: 2023,
-        children: [
-          {
-            person_cm_id: 2,
-            display_name: 'Liam Garcia-Lopez',
-            last_name: 'Garcia-Lopez',
-            age: 7,
-            grade: 2,
-          },
-        ],
-      }),
-      _row({
-        year: 2021,
-        children: [
-          {
-            person_cm_id: 3,
-            display_name: 'Ava Martinez',
-            last_name: 'Martinez',
-            age: 6,
-            grade: 1,
-          },
-        ],
-      }),
-    ])
+    show([_row({ year: 2025 })], 2026, 'The Johnson, Garcia-Lopez & Martinez Family')
 
     expect(screen.getByTestId('household-journey-title')).not.toHaveClass('truncate')
   })
 
-  it('falls back to a neutral heading when no child on any year carries a surname', () => {
-    show([_row({ year: 2021, children: [] })])
+  it('falls back to a neutral heading when the server sends no family name', () => {
+    show([
+      _row({
+        year: 2021,
+        children: [
+          { person_cm_id: 1, display_name: 'Emma Johnson', last_name: 'Johnson', age: 9, grade: 4 },
+        ],
+      }),
+    ])
 
     expect(screen.getByTestId('household-journey-title').textContent).toBe('Family Camp history')
   })

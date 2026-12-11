@@ -49,6 +49,8 @@ function partyFixture(overrides: Partial<RosterPartyRow> = {}): RosterPartyRow {
     household_cm_id: 2000001,
     display_name: 'Johnson',
     adults: [{ adult_number: 1, display_name: 'Emma Johnson', relationship: 'Mother' }],
+    // The server-derived family name (kindred#3007).
+    family_name: 'The Johnson Family',
     children: [{ person_cm_id: 9001, display_name: 'Riley Johnson', last_name: 'Johnson', age: 8 }],
     ...overrides,
   }

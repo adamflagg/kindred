@@ -74,6 +74,8 @@ EXPECTED_CACHED_READ_TABLES = {
     "fetch_prior_household_cm_ids": {"attendees", "camp_sessions", "persons"},
     "fetch_family_enrolled_household_cm_ids": {"attendees", "camp_sessions", "persons"},
     "fetch_family_enrolled_attendees": {"attendees", "camp_sessions", "persons"},
+    # kindred#3007: the family-name rule's season read expands person and session.
+    "fetch_family_name_enrollments": {"attendees", "camp_sessions", "persons"},
     "fetch_live_assignments": {"lodging_assignments"},
     "fetch_prior_adult_person_cm_ids": {"attendees", "camp_sessions"},
     "fetch_adult_weekend_attendees": {"attendees", "camp_sessions"},
