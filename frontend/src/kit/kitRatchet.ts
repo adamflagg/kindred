@@ -1,5 +1,5 @@
 /**
- * The app-wide kit ratchet (docs/reference/camperships-design-language.md; owner 2026-12-10): it counts,
+ * The app-wide kit ratchet (docs/reference/design-language.md; owner 2026-12-10): it counts,
  * per file, the raw parts the kit already replaces. kitRatchet.guard.test.ts holds every file to the count
  * in kit-ratchet-baseline.json, and CI (scripts/ci/check_kit_ratchet_baseline.py) keeps each measure's
  * total from rising against main. A part joins only once the kit offers its replacement.

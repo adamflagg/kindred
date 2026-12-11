@@ -1,5 +1,5 @@
 /**
- * The app-wide design kit (docs/reference/camperships-design-language.md) depends on no module: a
+ * The app-wide design kit (docs/reference/design-language.md) depends on no module: a
  * kit file that imports from components/, pages/, layouts/ or config/ would make the kit carry one
  * module's words or tokens into every other module (the lodging-token import the kit once had).
  * Source-level, like the other *.guard tests: what matters is the import, not a render.

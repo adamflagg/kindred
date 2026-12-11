@@ -22,13 +22,14 @@ React + TypeScript + Vite. Dev server on `:3000` (HMR); prod served via Caddy at
 - **Modular extraction** — large components (e.g. `SocialNetworkGraph.tsx`) decompose into utility modules
 - **Custom hooks** — extract data fetching once a query has **2+ consumers** (`useSocialGraphData`, `useBunkNames`, `useSessionHierarchy`, `useLodgingAreas`, `useLodgingUnits`). A query with a single consumer is fine inline — don't extract pre-emptively.
 - **Barrel exports** — directories use `index.ts` for clean imports
-- **Visual effects** — read `docs/reference/ui-uplift.md` first: its ground rules (no new dependency, nothing idles, pointer work bounded to a frame) and the house effects to reuse, starting with the glow card (`.glow-card` + `ui/useGlowGroup.ts`)
+- **Visual effects** — read `docs/reference/ui-uplift.md` first: its ground rules (no new dependency, nothing idles, pointer work bounded to a frame) and the house effects to reuse, starting with the glow card (`.glow-card` + `kit/useGlowGroup.ts`)
 
 ## Design language
 
-- **Camperships (`/aid`) has a required style guide.** `docs/reference/camperships-design-language.md` maps each rule to the kit primitive in `src/kit/` that implements it, and `src/components/camperships/CLAUDE.md` enforces it there.
-- **Weekend / Family Camp model summer** (root `CLAUDE.md` §4).
-- **Any other module** reworking its UI states which path it takes: keep diverging, get its own per-module kit, or adopt the Camperships kit. If it adopts, it reuses the kit primitives rather than near-copies (see the doc's "Extending beyond Camperships").
+- **One design language for the whole app.** `docs/reference/design-language.md` maps each rule to the kit export in `src/kit/` that implements it (`src/kit/CLAUDE.md`). Every module builds from the kit: same parts and same look (owner, 2026-12-10).
+- **A module that needs something different gets a named variant in `src/kit/`**, never a module kit and never a near-copy on a page.
+- **The kit ratchet** (`src/kit/kitRatchet.guard.test.ts`) holds every file to its count of raw selects, Listboxes, tables and CSV downloads; a cleanup lowers `kit-ratchet-baseline.json` in the same PR.
+- **Weekend / Family Camp model summer's behaviour** — data, caching, RBAC, URLs (root `CLAUDE.md` §4); the look comes from the kit.
 
 ## Accessibility — deliberately minimal
 
@@ -53,7 +54,7 @@ The user base is **about ten staff** (a few per area), on laptops and desktop mo
 - **`sr-only` on an `<input>` or `<legend>` is a visually-hidden native control, not AT scaffolding.** The friend-group colour swatches are real radios hidden behind styled spans — delete the class and a raw grey radio button appears next to every swatch. Exclude these by hand; a classname sweep will eat them.
 - **`aria-hidden` and `sr-only` both feed testing-library's accessible-name computation.** Removing either can change what `getByRole(…, { name })` matches in a file you did not touch. Change in batches, run the suite between them.
 - **`kit/modalStack.ts` is overlay-ordering correctness, not accessibility**, despite the neighbourhood. `isTopOverlay()` is what stops one Escape closing two stacked overlays; `acquireBackgroundInert()` sets `inert`, which blocks **mouse clicks** through an open dialog. Escape-to-close and focus *restore* serve everyone. Do not remove any of it.
-- **`ui/SortableColumnHeader.tsx`'s `aria-hidden` on the sort arrow is load-bearing.** Remove it and ↑/↓ folds into the accessible name of every sortable column across six tables.
+- **`kit/SortableColumnHeader.tsx`'s `aria-hidden` on the sort arrow is load-bearing.** Remove it and ↑/↓ folds into the accessible name of every sortable column across six tables.
 - **`components/weekend/AccessibilityFlagList.tsx` has nothing to do with screen readers.** It renders families' *housing* needs — wheelchair access, CPAP power, bathroom proximity — on the weekend board. It matches every grep for "accessib".
 
 ## Error handling — non-negotiable
