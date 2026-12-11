@@ -58,7 +58,9 @@ describe('the kit ratchet', () => {
       return
     }
     expect(compare(baselineJson as Baseline, counts)).toEqual([])
-  })
+    // Parsing every app file with the TypeScript compiler takes about 2 s alone; a busy CI shard can
+    // pass the 5 s default.
+  }, 30_000)
 
   it('keeps Camperships at zero native selects and Listboxes', () => {
     const baseline = baselineJson as Baseline

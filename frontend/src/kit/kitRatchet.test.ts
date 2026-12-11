@@ -93,6 +93,12 @@ describe('countHits', () => {
       countHits('nativeSelect', 'const q = "it\'s // fine"; const el = <select />', 'a.tsx')
     ).toBe(1)
   })
+
+  it('still counts a raw part after a // or /* in JSX text, which is text, not a comment', () => {
+    expect(countHits('nativeSelect', 'const el = <p>see http://x <select /></p>', 'a.tsx')).toBe(1)
+    expect(countHits('rawTable', 'const el = <div>// not a note <table /></div>', 'a.tsx')).toBe(1)
+    expect(countHits('rawTable', 'const el = <div>a /* b <table /> c */ d</div>', 'a.tsx')).toBe(1)
+  })
 })
 
 describe('compare', () => {
