@@ -108,7 +108,7 @@ describe("the grid's sort and grouping (I1)", () => {
   })
 
   // By family is gone from the grid (owner ruling A2): an unknown group reads as the view's own, as the
-  // grid's table does (useAidTableUrl).
+  // grid's table does (useTableUrl).
   it("follows the grid's grouping choice: by reason pulls a reason together, flat does not, an unknown one is the view's own", () => {
     // All opens flat; By reason groups Johnson and Chen (nothing waiting) ahead of Garcia.
     expect(ids('all', { sort: null, group: null })).toEqual([1000001, 1000003, 1000005, 1000007])

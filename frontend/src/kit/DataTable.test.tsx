@@ -9,7 +9,7 @@ import { useState } from 'react'
 import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { AidTable, type AidColumn, type AidGrouping } from './AidTable'
+import { DataTable, type DataColumn, type TableGrouping } from './DataTable'
 import { moneyCsv } from './money'
 import { Money } from './MoneyText'
 import { IdChip } from './Pills'
@@ -91,7 +91,7 @@ const ROWS: Row[] = [
   },
 ]
 
-const COLUMNS: Array<AidColumn<Row>> = [
+const COLUMNS: Array<DataColumn<Row>> = [
   {
     key: 'family',
     header: 'Family',
@@ -137,7 +137,7 @@ const COLUMNS: Array<AidColumn<Row>> = [
   },
 ]
 
-const GROUPINGS: Array<AidGrouping<Row>> = [
+const GROUPINGS: Array<TableGrouping<Row>> = [
   {
     key: 'family',
     label: 'By family',
@@ -153,11 +153,11 @@ function Where() {
 
 function renderTable(
   path = '/aid/requests',
-  extra: Partial<Parameters<typeof AidTable<Row>>[0]> = {}
+  extra: Partial<Parameters<typeof DataTable<Row>>[0]> = {}
 ) {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <AidTable<Row>
+      <DataTable<Row>
         rows={ROWS}
         columns={COLUMNS}
         rowKey={(r) => r.id}
@@ -181,7 +181,7 @@ const bodyCampers = () =>
 
 beforeEach(() => downloadSpy.mockClear())
 
-describe('AidTable search', () => {
+describe('DataTable search', () => {
   it('says exactly "Search names or CM IDs"', () => {
     renderTable()
     expect(screen.getByLabelText('Search')).toHaveAttribute('placeholder', 'Search names or CM IDs')
@@ -199,7 +199,7 @@ describe('AidTable search', () => {
   })
 })
 
-describe('AidTable', () => {
+describe('DataTable', () => {
   it('keeps the row you are on through a search that does not match it (uncontrolled)', async () => {
     renderTable('/aid/requests', { renderBelowHighlighted: (r) => <div>Editing {r.camper}</div> })
     await userEvent.click(screen.getByText('Emma Johnson'))
@@ -547,12 +547,12 @@ function Controlled({
   extra = {},
 }: {
   agree: boolean
-  extra?: Partial<Parameters<typeof AidTable<Row>>[0]>
+  extra?: Partial<Parameters<typeof DataTable<Row>>[0]>
 }) {
   const [highlighted, setHighlighted] = useState<string | null>(null)
   return (
     <MemoryRouter initialEntries={['/aid/requests']}>
-      <AidTable<Row>
+      <DataTable<Row>
         rows={ROWS}
         columns={COLUMNS}
         rowKey={rowKeyOf}
@@ -577,7 +577,7 @@ const highlightedCamper = () =>
     .find((row) => row.getAttribute('data-highlighted') === 'true')
     ?.querySelectorAll('td')[1]?.textContent ?? null
 
-describe('AidTable with a controlled highlight', () => {
+describe('DataTable with a controlled highlight', () => {
   beforeEach(() => {
     asked = []
   })
@@ -643,7 +643,7 @@ describe('AidTable with a controlled highlight', () => {
     async (_name, label, expected) => {
       render(
         <MemoryRouter initialEntries={['/aid/requests']}>
-          <AidTable<Row>
+          <DataTable<Row>
             rows={ROWS}
             columns={COLUMNS}
             rowKey={rowKeyOf}
@@ -690,7 +690,7 @@ describe('the footer label', () => {
 })
 
 describe('a column footer note', () => {
-  const noted = (note: (rows: readonly Row[]) => string | null): Array<AidColumn<Row>> =>
+  const noted = (note: (rows: readonly Row[]) => string | null): Array<DataColumn<Row>> =>
     COLUMNS.map((c) => (c.key === 'attention' ? { ...c, footerNote: note } : c))
 
   it('draws in the footer cell of a column with no total, over the rows on screen', () => {
@@ -761,15 +761,15 @@ describe('a row kept on screen under a search', () => {
   })
 })
 
-describe('AidTable CSV columns (§11; M16)', () => {
+describe('DataTable CSV columns (§11; M16)', () => {
   it('leaves an action column out of the file, and adds the columns only the file carries', async () => {
-    const columns: Array<AidColumn<Row>> = [
+    const columns: Array<DataColumn<Row>> = [
       ...COLUMNS.slice(0, 2),
       { key: 'act', header: 'Act', width: 60, value: () => null, inCsv: false },
     ]
     render(
       <MemoryRouter initialEntries={['/aid/requests']}>
-        <AidTable<Row>
+        <DataTable<Row>
           rows={ROWS.slice(0, 1)}
           columns={columns}
           rowKey={(r) => r.id}
@@ -793,7 +793,7 @@ describe('marked rows (Decision 3: a save that failed)', () => {
   it('marks only the rows named, and the mark follows a changed set without new columns', () => {
     const table = (marked: ReadonlySet<string>) => (
       <MemoryRouter initialEntries={['/aid/requests']}>
-        <AidTable<Row>
+        <DataTable<Row>
           rows={ROWS}
           columns={COLUMNS}
           rowKey={(r) => r.id}
@@ -830,7 +830,7 @@ function Selectable({
   const [highlighted, setHighlighted] = useState<string | null>(highlightedKey)
   return (
     <MemoryRouter initialEntries={['/aid/requests']}>
-      <AidTable<Row>
+      <DataTable<Row>
         rows={ROWS}
         columns={COLUMNS}
         rowKey={(r) => r.id}
@@ -852,7 +852,7 @@ function Selectable({
   )
 }
 
-describe('AidTable with a selection (§4.10)', () => {
+describe('DataTable with a selection (§4.10)', () => {
   beforeEach(() => {
     selections = []
     matchings = []
@@ -1005,7 +1005,7 @@ describe('AidTable with a selection (§4.10)', () => {
 // Design language §5: the toolbar is one row of two groups, the lead, switch and filters on the left
 // and search, actions and Download CSV on the right, so the switch now always sits beside the lead
 // (it used to follow the search when nothing came after it).
-describe('AidTable toolbar order', () => {
+describe('DataTable toolbar order', () => {
   const pieces = () => {
     const line = document.querySelector('[data-aid-toolbar]') as HTMLElement
     return [...line.children]
@@ -1033,7 +1033,7 @@ describe('AidTable toolbar order', () => {
 
 // Owner rulings 10-04 late (search words, option A): the Requests grid's box filters the list it
 // sits on, so it says so; the kit's default words stay for every other table.
-describe('AidTable search words', () => {
+describe('DataTable search words', () => {
   it('takes its own placeholder and icon, keeping the Search handle', () => {
     renderTable('/aid/requests', { searchPlaceholder: 'Filter this list…', searchIcon: ListFilter })
     const box = screen.getByRole('searchbox', { name: 'Search' })
@@ -1130,7 +1130,7 @@ describe('folding a group', () => {
       const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set())
       return (
         <MemoryRouter initialEntries={['/aid/requests']}>
-          <AidTable<Row>
+          <DataTable<Row>
             rows={ROWS}
             columns={COLUMNS}
             rowKey={(r) => r.id}
@@ -1167,7 +1167,7 @@ describe('folding a group', () => {
   }: {
     initial: string | null
     agree: boolean
-    extra?: Partial<Parameters<typeof AidTable<Row>>[0]>
+    extra?: Partial<Parameters<typeof DataTable<Row>>[0]>
   }) {
     const [highlighted, setHighlighted] = useState<string | null>(initial)
     return (
@@ -1178,7 +1178,7 @@ describe('folding a group', () => {
         <button type="button" onClick={() => setHighlighted('r2')}>
           Jump to Liam
         </button>
-        <AidTable<Row>
+        <DataTable<Row>
           rows={ROWS}
           columns={COLUMNS}
           rowKey={rowKeyOf}
@@ -1266,7 +1266,7 @@ describe('folding a group', () => {
     const again = (foldScope: string) =>
       view.rerender(
         <MemoryRouter initialEntries={['/aid/requests']}>
-          <AidTable<Row>
+          <DataTable<Row>
             rows={ROWS}
             columns={COLUMNS}
             rowKey={(r) => r.id}
@@ -1300,15 +1300,15 @@ describe('folding a group', () => {
   })
 })
 
-describe('AidTable hideToolbar', () => {
+describe('DataTable hideToolbar', () => {
   it('draws no search box and no Download CSV when the page owns them, and keeps both by default', () => {
     const rows = [{ id: 'r1', name: 'Emma Johnson' }]
-    const columns: ReadonlyArray<AidColumn<{ id: string; name: string }>> = [
+    const columns: ReadonlyArray<DataColumn<{ id: string; name: string }>> = [
       { key: 'name', header: 'Name', value: (r) => r.name },
     ]
     const table = (hide: boolean) => (
       <MemoryRouter>
-        <AidTable
+        <DataTable
           rows={rows}
           columns={columns}
           rowKey={(r) => r.id}
@@ -1327,14 +1327,14 @@ describe('AidTable hideToolbar', () => {
   })
 })
 
-describe('AidTable hideSearch', () => {
+describe('DataTable hideSearch', () => {
   it('draws no search box but keeps Download CSV', () => {
-    const columns: ReadonlyArray<AidColumn<{ id: string; name: string }>> = [
+    const columns: ReadonlyArray<DataColumn<{ id: string; name: string }>> = [
       { key: 'name', header: 'Name', value: (r) => r.name },
     ]
     render(
       <MemoryRouter>
-        <AidTable
+        <DataTable
           rows={[{ id: 'r1', name: 'Emma Johnson' }]}
           columns={columns}
           rowKey={(r) => r.id}
@@ -1348,15 +1348,15 @@ describe('AidTable hideSearch', () => {
   })
 })
 
-describe('AidTable onCsvDownload', () => {
+describe('DataTable onCsvDownload', () => {
   it('runs when the CSV downloads, from the button and from the menu item (final audit E13)', async () => {
     const onCsvDownload = vi.fn()
-    const columns: ReadonlyArray<AidColumn<{ id: string; name: string }>> = [
+    const columns: ReadonlyArray<DataColumn<{ id: string; name: string }>> = [
       { key: 'name', header: 'Name', value: (r) => r.name },
     ]
     render(
       <MemoryRouter>
-        <AidTable
+        <DataTable
           rows={[{ id: 'r1', name: 'Emma Johnson' }]}
           columns={columns}
           rowKey={(r) => r.id}
@@ -1399,7 +1399,7 @@ describe('the kit grid matches the final mock (ux3 Requests)', () => {
   it('titles a footer money total with its full figure', () => {
     const { container } = render(
       <MemoryRouter initialEntries={['/aid/requests']}>
-        <AidTable<Row>
+        <DataTable<Row>
           rows={ROWS}
           columns={COLUMNS}
           rowKey={(r) => r.id}

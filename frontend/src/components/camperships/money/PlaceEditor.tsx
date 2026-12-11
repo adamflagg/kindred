@@ -12,13 +12,13 @@ import type {
   ApiAidToPlaceLine,
 } from '../../../types/api-types'
 import {
-  CS_AMBER_NOTE,
-  CS_BTN,
-  CS_BTN2,
-  CS_FIELD,
-  CS_PHEAD,
-  CS_POPEN_META,
-} from '../../../kit/csType'
+  KIT_AMBER_NOTE,
+  KIT_BTN,
+  KIT_BTN2,
+  KIT_FIELD,
+  KIT_PHEAD,
+  KIT_POPEN_META,
+} from '../../../kit/kitType'
 import { EditorActions, EditorField, EditorForm, EditorGrid } from '../../../kit/EditorLayout'
 import { formatMoney } from '../../../kit/money'
 import { previewRefusalWords, refusalWords } from './refusal'
@@ -166,26 +166,26 @@ export function PlaceEditor({
   // there is something to preview (§24).
   const side = (
     <div className="space-y-1" data-testid="place-effects">
-      <p className={`${CS_PHEAD} mt-[7px]`}>What placing this does</p>
+      <p className={`${KIT_PHEAD} mt-[7px]`}>What placing this does</p>
       {typed === null ? (
-        <p className={`${CS_POPEN_META} opacity-60`}>
+        <p className={`${KIT_POPEN_META} opacity-60`}>
           {mode === 'split'
             ? 'Type parts that make the whole line to see it'
             : 'Pick a request to see it'}
         </p>
       ) : refused !== null ? (
-        <p className={CS_AMBER_NOTE}>{refused}</p>
+        <p className={KIT_AMBER_NOTE}>{refused}</p>
       ) : answer !== null ? (
         <EffectList lines={confirmEffects(line, answer)} />
       ) : current && preview.isError ? (
-        <p className={CS_AMBER_NOTE}>
+        <p className={KIT_AMBER_NOTE}>
           {`Couldn't work out what placing this does: ${preview.error.message} `}
-          <button type="button" className={CS_BTN2} onClick={() => void preview.refetch()}>
+          <button type="button" className={KIT_BTN2} onClick={() => void preview.refetch()}>
             Try Again
           </button>
         </p>
       ) : (
-        <p className={CS_POPEN_META}>Working out what placing this does…</p>
+        <p className={KIT_POPEN_META}>Working out what placing this does…</p>
       )}
     </div>
   )
@@ -217,7 +217,7 @@ export function PlaceEditor({
           >
             <button
               type="submit"
-              className={CS_BTN}
+              className={KIT_BTN}
               disabled={body === null || place.isPending || busy}
             >
               {place.isPending || busy
@@ -226,10 +226,10 @@ export function PlaceEditor({
                   ? 'Place the Split'
                   : 'Place It'}
             </button>
-            <button type="button" className={CS_BTN2} disabled={busy} onClick={onCancel}>
+            <button type="button" className={KIT_BTN2} disabled={busy} onClick={onCancel}>
               Back
             </button>
-            {error !== null && <span className={CS_AMBER_NOTE}>{error}</span>}
+            {error !== null && <span className={KIT_AMBER_NOTE}>{error}</span>}
           </EditorActions>
         }
       >
@@ -244,7 +244,7 @@ export function PlaceEditor({
                     inputMode="decimal"
                     aria-label={`Part for ${candidateLabel(c)}`}
                     title={`${candidateLabel(c)} · ${candidateDetail(c)}`}
-                    className={`${CS_FIELD} w-32 text-right tabular-nums`}
+                    className={`${KIT_FIELD} w-32 text-right tabular-nums`}
                     value={inputs[c.request_id] ?? ''}
                     onChange={(event) => {
                       const next = { ...inputs, [c.request_id]: event.target.value }
@@ -256,7 +256,7 @@ export function PlaceEditor({
                 </EditorField>
               ))}
             </EditorGrid>
-            <p className={`${CS_POPEN_META} mt-1`}>
+            <p className={`${KIT_POPEN_META} mt-1`}>
               {split.ok ? (
                 <>
                   <span data-sym="" className="text-forest-700 dark:text-forest-300 mr-1 font-bold">
@@ -290,7 +290,7 @@ export function PlaceEditor({
                   />
                   <span>{candidateShort(c, line)}</span>
                 </label>
-                <span className={CS_POPEN_META}>{`· ${candidateDetail(c)}`}</span>
+                <span className={KIT_POPEN_META}>{`· ${candidateDetail(c)}`}</span>
               </li>
             ))}
           </ul>

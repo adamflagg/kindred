@@ -2,8 +2,8 @@ import { CalendarCheck, FileBarChart, Landmark, ListChecks, type LucideIcon } fr
 import { Navigate, useParams } from 'react-router'
 
 import { aidHref } from '../../components/camperships/common/asOf'
-import { CS_EMPTY } from '../../kit/csType'
-import { AidPageHead } from '../../kit/AidPageHead'
+import { KIT_EMPTY } from '../../kit/kitType'
+import { PageHead } from '../../kit/PageHead'
 import { AidPageBand } from '../../components/camperships/shell/AidPageBand'
 import { AidTabNav } from '../../components/camperships/shell/AidTabNav'
 import { aidSection, resolveAidTab, type AidSectionKey } from '../../config/aidNav'
@@ -43,7 +43,7 @@ export default function AidSectionPage({ section: key }: { section: PlaceholderK
 
   return (
     <div className="space-y-2.5">
-      <AidPageHead
+      <PageHead
         band={
           <AidPageBand
             icon={ICONS[key]}
@@ -58,7 +58,7 @@ export default function AidSectionPage({ section: key }: { section: PlaceholderK
           ) : undefined
         }
       />
-      <div className={CS_EMPTY}>
+      <div className={KIT_EMPTY}>
         {current ? `${section.label} › ${current.label}` : section.label} is built in{' '}
         {section.builtIn}.
       </div>

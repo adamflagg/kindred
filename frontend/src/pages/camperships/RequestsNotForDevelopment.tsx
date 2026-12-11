@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 
 import { aidHref } from '../../components/camperships/common/asOf'
-import { CS_LINK } from '../../kit/csType'
+import { KIT_LINK } from '../../kit/kitType'
 import { useAidAsOf } from '../../hooks/camperships/useAidAsOf'
 import { useYear } from '../../hooks/useCurrentYear'
 
@@ -18,15 +18,15 @@ export default function RequestsNotForDevelopment() {
     <div className="border-border bg-card text-muted-foreground mx-auto my-6 max-w-5xl rounded-xl border border-dashed px-4 py-3.5 text-[13.5px] leading-normal">
       <b className="text-foreground">Requests isn&apos;t part of the development view.</b>{' '}
       Development works from{' '}
-      <Link className={CS_LINK} to={to('/aid/reports/development')}>
+      <Link className={KIT_LINK} to={to('/aid/reports/development')}>
         Reports › Development
       </Link>
       ,{' '}
-      <Link className={CS_LINK} to={to('/aid/reports/zip-codes')}>
+      <Link className={KIT_LINK} to={to('/aid/reports/zip-codes')}>
         ZIP codes
       </Link>{' '}
       and{' '}
-      <Link className={CS_LINK} to={to('/aid/money/funders')}>
+      <Link className={KIT_LINK} to={to('/aid/money/funders')}>
         Money › Funders
       </Link>
       .

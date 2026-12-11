@@ -6,9 +6,9 @@ import { hasStatus } from '../../../services/camperships/aidApi'
 import { QueryGuard } from '../../QueryGuard'
 import { AidDefinitionNotes } from '../shell/AidDefinitionNotes'
 import { aidHref, type AidView } from '../common/asOf'
-import { CS_FLABEL, CS_SMALL, CS_TOOLBAR } from '../../../kit/csType'
-import { AidFilterChip } from '../../../kit/Toolbar'
-import { AidSegmented } from '../../../kit/Segmented'
+import { KIT_FLABEL, KIT_SMALL, KIT_TOOLBAR } from '../../../kit/kitType'
+import { FilterChip } from '../../../kit/Toolbar'
+import { Segmented } from '../../../kit/Segmented'
 import { ReportTable } from '../common/ReportTable'
 import { useReportParam } from './useReportParam'
 import {
@@ -44,17 +44,17 @@ export function ZipCodes({ view }: { view: AidView }) {
       {refusal !== null && (
         // Final mock: an old link's unknown group is an amber chip in the Group row, never a sentence above the page.
         <>
-          <div className={CS_TOOLBAR}>
-            <span className={CS_FLABEL}>Group</span>
-            <AidFilterChip
+          <div className={KIT_TOOLBAR}>
+            <span className={KIT_FLABEL}>Group</span>
+            <FilterChip
               warn
               title={`${/[.!?]$/.test(refusal) ? refusal : `${refusal}.`} ✕ shows the default group.`}
               onClear={() => setParam('group', null)}
             >
               {`No group “${asked ?? ''}”`}
-            </AidFilterChip>
+            </FilterChip>
           </div>
-          <p className={CS_SMALL}>
+          <p className={KIT_SMALL}>
             Nothing to show for that group. ✕ on the chip shows the default group.
           </p>
         </>
@@ -74,9 +74,9 @@ export function ZipCodes({ view }: { view: AidView }) {
             return (
               <div className="space-y-2">
                 {groups.length > 0 && (
-                  <div className={CS_TOOLBAR}>
-                    <span className={CS_FLABEL}>Group</span>
-                    <AidSegmented
+                  <div className={KIT_TOOLBAR}>
+                    <span className={KIT_FLABEL}>Group</span>
+                    <Segmented
                       label="Group"
                       value={data.group ?? ''}
                       options={groups.map((g) => ({ value: g.key, label: g.label }))}

@@ -12,21 +12,21 @@ import { useYear } from '../../../hooks/useCurrentYear'
 import { usePermissions } from '../../../hooks/usePermissions'
 import { QueryGuard } from '../../QueryGuard'
 import type { AidView } from '../common/asOf'
-import { AidTable, type AidColumn, type AidCsvExtra } from '../../../kit/AidTable'
+import { DataTable, type DataColumn, type TableCsvExtra } from '../../../kit/DataTable'
 import {
-  CS_BTN,
-  CS_FLABEL,
-  CS_LINK_CELL,
-  CS_CAPTION,
-  CS_PMETA,
-  CS_POPEN_TEXT,
-  CS_TOOLBAR_STATUS,
-} from '../../../kit/csType'
+  KIT_BTN,
+  KIT_FLABEL,
+  KIT_LINK_CELL,
+  KIT_CAPTION,
+  KIT_PMETA,
+  KIT_POPEN_TEXT,
+  KIT_TOOLBAR_STATUS,
+} from '../../../kit/kitType'
 import { Cut } from '../../../kit/Cut'
 import { moneyCsv } from '../../../kit/money'
 import { Money } from '../../../kit/MoneyText'
 import { StatusPill } from '../../../kit/Pills'
-import { AidSegmented } from '../../../kit/Segmented'
+import { Segmented } from '../../../kit/Segmented'
 import { AidDefinitionNotes } from '../shell/AidDefinitionNotes'
 import { FundEditor, type PoolsState } from './FundEditor'
 import { FundOpenRow } from './FundOpenRow'
@@ -288,7 +288,7 @@ export function FundersTab({ view }: { view: AidView }) {
   // The model searched already (a fund's name finds its lines, Not aid opens): every row it returns matches.
   const searchExtra = useCallback(() => [query], [query])
   const csvExtra = useMemo(
-    (): ReadonlyArray<AidCsvExtra<FundersRow>> => [
+    (): ReadonlyArray<TableCsvExtra<FundersRow>> => [
       {
         header: 'Who pays',
         value: (row) =>
@@ -305,7 +305,7 @@ export function FundersTab({ view }: { view: AidView }) {
   )
 
   const columns = useMemo(
-    (): ReadonlyArray<AidColumn<FundersRow>> => [
+    (): ReadonlyArray<DataColumn<FundersRow>> => [
       {
         key: 'name',
         header: 'Funder · appears in CampMinder as',
@@ -438,7 +438,7 @@ export function FundersTab({ view }: { view: AidView }) {
   const shown = result !== null && result.year === view.year ? result.words : null
   const status =
     shown !== null ? (
-      <span className={CS_TOOLBAR_STATUS} title={shown}>
+      <span className={KIT_TOOLBAR_STATUS} title={shown}>
         ✓ {shown}
       </span>
     ) : undefined
@@ -453,7 +453,7 @@ export function FundersTab({ view }: { view: AidView }) {
     >
       {(tableRows) => (
         <div className="space-y-3">
-          <AidTable
+          <DataTable
             rows={tableRows}
             columns={columns}
             rowKey={rowKey}
@@ -470,7 +470,7 @@ export function FundersTab({ view }: { view: AidView }) {
             searchPlaceholder="Funder or line name"
             toolbarLead={
               <>
-                <AidSegmented
+                <Segmented
                   label="Show"
                   value={filter}
                   options={fundersSwitcher(counts)}
@@ -484,7 +484,7 @@ export function FundersTab({ view }: { view: AidView }) {
                   }}
                 />
                 <label
-                  className={`${CS_FLABEL} inline-flex flex-none cursor-pointer items-center gap-1.5`}
+                  className={`${KIT_FLABEL} inline-flex flex-none cursor-pointer items-center gap-1.5`}
                   title="Archived funders: hidden from the pickers, kept for history"
                 >
                   <input
@@ -513,7 +513,7 @@ export function FundersTab({ view }: { view: AidView }) {
             toolbarStatus={status}
             toolbarActions={
               canDecide && !creating ? (
-                <button type="button" className={CS_BTN} onClick={() => setCreating(true)}>
+                <button type="button" className={KIT_BTN} onClick={() => setCreating(true)}>
                   New Funder…
                 </button>
               ) : undefined
@@ -573,14 +573,14 @@ function renderName(
       return (
         <span className="flex min-w-0 items-baseline">
           <span className="flex-none font-bold">Needs a decision</span>
-          <Cut text={r.words} className={`${CS_POPEN_TEXT} ml-2.5 min-w-0 font-normal`} />
-          <Cut text={`· ${r.meta}`} className={`${CS_PMETA} ml-1.5 min-w-0 font-normal`} />
+          <Cut text={r.words} className={`${KIT_POPEN_TEXT} ml-2.5 min-w-0 font-normal`} />
+          <Cut text={`· ${r.meta}`} className={`${KIT_PMETA} ml-1.5 min-w-0 font-normal`} />
         </span>
       )
     case 'caption':
     case 'archived-caption':
       return (
-        <span className={`${CS_CAPTION} flex min-w-0 items-baseline pt-3`}>
+        <span className={`${KIT_CAPTION} flex min-w-0 items-baseline pt-3`}>
           <Cut text={r.title} className="min-w-0" />
           <Cut
             text={`· ${r.meta}`}
@@ -606,14 +606,16 @@ function renderName(
               </StatusPill>
             </span>
           )}
-          <span className={`${CS_PMETA} ml-1.5 flex-none font-normal`}>{`· ${r.meta}`}</span>
+          <span className={`${KIT_PMETA} ml-1.5 flex-none font-normal`}>{`· ${r.meta}`}</span>
         </span>
       )
     case 'line':
       return (
         <span className="flex min-w-0 items-baseline gap-0 pl-4">
           {caret(highlighted)}
-          {r.fundKey !== null && <span className={`${CS_PMETA} mr-1.5 flex-none`}>appears as</span>}
+          {r.fundKey !== null && (
+            <span className={`${KIT_PMETA} mr-1.5 flex-none`}>appears as</span>
+          )}
           <Cut text={r.source.description} className="min-w-0" />
         </span>
       )
@@ -621,7 +623,7 @@ function renderName(
       return (
         <button
           type="button"
-          className={`${CS_LINK_CELL} flex w-full min-w-0 pl-4 text-left`}
+          className={`${KIT_LINK_CELL} flex w-full min-w-0 pl-4 text-left`}
           onClick={(event) => {
             event.stopPropagation()
             expand(r.fundKey)
@@ -642,7 +644,7 @@ function renderName(
         >
           {caret(notAidShown)}
           <span className="text-muted-foreground font-bold">Not aid</span>
-          <Cut text={`· ${r.words}`} className={`${CS_PMETA} ml-1.5 min-w-0 font-normal`} />
+          <Cut text={`· ${r.words}`} className={`${KIT_PMETA} ml-1.5 min-w-0 font-normal`} />
         </button>
       )
   }

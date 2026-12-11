@@ -5,7 +5,7 @@ import { useAidLinkCandidates } from '../../../hooks/camperships/useAidFormRespo
 import { useApiWithAuth } from '../../../hooks/useApiWithAuth'
 import { fetchAidLinkCandidates } from '../../../services/camperships/aidApi'
 import { queryKeys } from '../../../utils/queryKeys'
-import { CS_AMBER_NOTE, CS_POPEN_META } from '../../../kit/csType'
+import { KIT_AMBER_NOTE, KIT_POPEN_META } from '../../../kit/kitType'
 import type { SessionIndex } from './intakeModel'
 import type { FormResponseOut, LinkCandidateOut } from './intakeTypes'
 import { LinkResponseEditor } from './LinkResponseEditor'
@@ -41,10 +41,10 @@ export function LinkResponsePanel({
     },
     [queryClient, fetchWithAuth, year, response.id]
   )
-  if (read.isLoading) return <p className={`${CS_POPEN_META} mt-2`}>Reading who it matches…</p>
+  if (read.isLoading) return <p className={`${KIT_POPEN_META} mt-2`}>Reading who it matches…</p>
   if (read.data === undefined)
     return (
-      <p className={`${CS_AMBER_NOTE} mt-2`}>
+      <p className={`${KIT_AMBER_NOTE} mt-2`}>
         {read.error instanceof Error
           ? read.error.message
           : "Couldn't read who the response matches"}

@@ -8,8 +8,8 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 
-import { AidTable, type AidColumn } from './AidTable'
-import { CS_BAND_WARN } from './csType'
+import { DataTable, type DataColumn } from './DataTable'
+import { KIT_BAND_WARN } from './kitType'
 
 interface Row {
   id: string
@@ -19,7 +19,7 @@ const ROWS: Row[] = [
   { id: 'a', name: 'Rachel Garcia' },
   { id: 'b', name: 'Grace Chen' },
 ]
-const COLUMNS: Array<AidColumn<Row>> = [
+const COLUMNS: Array<DataColumn<Row>> = [
   { key: 'name', header: 'Name', width: 150, searchable: true, value: (r) => r.name },
   { key: 'n', header: 'N', width: 60, value: () => 1, total: (rows) => rows.length },
 ]
@@ -29,10 +29,10 @@ const BAND = {
   content: <span>⚠ The 14:20 read was refused</span>,
 }
 
-function renderTable(extra: Partial<Parameters<typeof AidTable<Row>>[0]> = {}) {
+function renderTable(extra: Partial<Parameters<typeof DataTable<Row>>[0]> = {}) {
   return render(
     <MemoryRouter>
-      <AidTable<Row>
+      <DataTable<Row>
         rows={ROWS}
         columns={COLUMNS}
         rowKey={(r) => r.id}
@@ -50,14 +50,14 @@ const band = () => {
   return row
 }
 
-describe('AidTable bandRow', () => {
+describe('DataTable bandRow', () => {
   it('draws one warn row first in the body, across every column, with its title', () => {
     renderTable()
     const body = document.querySelector('tbody')
     expect(body?.firstElementChild).toBe(band())
     const cell = band().querySelector('td')
     expect(cell).toHaveAttribute('colspan', '2')
-    expect(cell?.className).toContain(CS_BAND_WARN)
+    expect(cell?.className).toContain(KIT_BAND_WARN)
     expect(cell).toHaveAttribute('title', 'The 14:20 read was refused')
     expect(screen.getByText('⚠ The 14:20 read was refused')).toBeInTheDocument()
   })

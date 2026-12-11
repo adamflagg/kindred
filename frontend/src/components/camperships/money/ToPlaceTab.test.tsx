@@ -790,7 +790,7 @@ describe('a line opens in three panels, the grid’s opened row (owner ruling A,
     expect(panel('candidates').getByText('· $2,200 not yet in CampMinder')).toBeInTheDocument()
     expect(panel('confirm').getByText('What Confirm does')).toBeInTheDocument()
     expect(panel('confirm').getByRole('button', { name: 'Confirm Split' })).toBeInTheDocument()
-    // The opened row is AidTable's detail line, not the old editor row (#2990's).
+    // The opened row is DataTable's detail line, not the old editor row (#2990's).
     expect(row.closest('[data-aid-detail]')).not.toBeNull()
   })
 

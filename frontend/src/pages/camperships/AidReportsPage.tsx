@@ -7,10 +7,10 @@ import { DevelopmentReport } from '../../components/camperships/reports/Developm
 import { StatisticsTab } from '../../components/camperships/reports/StatisticsTab'
 import { YearOverYear } from '../../components/camperships/reports/YearOverYear'
 import { ZipCodes } from '../../components/camperships/reports/ZipCodes'
-import { AidPageHead } from '../../kit/AidPageHead'
+import { PageHead } from '../../kit/PageHead'
 import { AidPageBand } from '../../components/camperships/shell/AidPageBand'
 import { AidTabNav } from '../../components/camperships/shell/AidTabNav'
-import { CS_BAND_WARN, CS_LINK } from '../../kit/csType'
+import { KIT_BAND_WARN, KIT_LINK } from '../../kit/kitType'
 import { aidSection, resolveAidTab, visibleTabs } from '../../config/aidNav'
 import { useAidStatistics } from '../../hooks/camperships/useAidStatistics'
 import { readStatisticsChoice } from '../../components/camperships/reports/reportParams'
@@ -58,7 +58,7 @@ export default function AidReportsPage() {
     if (known === undefined) return <PermissionDeniedPage />
     return (
       <div className="space-y-2.5">
-        <AidPageHead
+        <PageHead
           band={
             <AidPageBand
               icon={FileBarChart}
@@ -76,7 +76,7 @@ export default function AidReportsPage() {
           }
         />
         <div
-          className={`${CS_BAND_WARN} rounded-lg border border-amber-300 px-2.5 py-[3px] text-[12.5px] dark:border-amber-800`}
+          className={`${KIT_BAND_WARN} rounded-lg border border-amber-300 px-2.5 py-[3px] text-[12.5px] dark:border-amber-800`}
         >
           <b>
             {known.slug === 'year-over-year'
@@ -85,7 +85,7 @@ export default function AidReportsPage() {
           </b>{' '}
           <span className="text-muted-foreground">
             Development&apos;s report is{' '}
-            <Link to={aidHref(`${REPORTS.path}/development`, view)} className={CS_LINK}>
+            <Link to={aidHref(`${REPORTS.path}/development`, view)} className={KIT_LINK}>
               Reports › Development ›
             </Link>
           </span>
@@ -102,7 +102,7 @@ export default function AidReportsPage() {
 
   return (
     <div className="space-y-2.5">
-      <AidPageHead
+      <PageHead
         band={
           <AidPageBand
             icon={FileBarChart}

@@ -8,8 +8,8 @@ import {
   STRIP_LENS_SHAPE,
   CHIP_SHAPE,
   type PillTone,
-  CS_OK_INK,
-  CS_OK_BG,
+  KIT_OK_INK,
+  KIT_OK_BG,
 } from '../../../kit/kitStyles'
 
 /** What each state wears (§4.5): hold red, note amber, accepted ok (forest), R2 sky, R3 purple, cancelled stone. */
@@ -25,8 +25,8 @@ export const STATUS_TONE = {
 export const HOUSEHOLD_CHIP: Record<number, string> = {
   1: `${CHIP_SHAPE} bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-200`,
   2: `${CHIP_SHAPE} bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-200`,
-  // Conformance gap 3 (owner 10-10): the kit's plain forest ok tone (CS_OK_BG / CS_OK_INK); emerald is retired.
-  3: `${CHIP_SHAPE} ${CS_OK_BG} ${CS_OK_INK}`,
+  // Conformance gap 3 (owner 10-10): the kit's plain forest ok tone (KIT_OK_BG / KIT_OK_INK); emerald is retired.
+  3: `${CHIP_SHAPE} ${KIT_OK_BG} ${KIT_OK_INK}`,
 }
 
 /** The page-relative index is unbounded server-side: the fourth household onward wears the neutral chip. */

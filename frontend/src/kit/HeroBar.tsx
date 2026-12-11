@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
-import { CS_HERO_CARD, CS_HERO_FIG, CS_HERO_TITLE, CS_SMALL } from './csType'
+import { KIT_HERO_CARD, KIT_HERO_FIG, KIT_HERO_TITLE, KIT_SMALL } from './kitType'
 
 /** Design-language section 13 "The hero bar": the one bold element on Today. The fills use the kit's forest, amber,
  *  stone and sky scales; `est` is the hatch for the one estimate (on hold, at what was asked) and `over` the amber
@@ -66,7 +66,7 @@ export interface HeroSegment {
   readonly ink?: string
 }
 
-export function AidHeroBar({
+export function HeroBar({
   segments,
   total,
   marker,
@@ -130,7 +130,7 @@ export function AidHeroBar({
 /** Past about this many characters a key's label is cut (about 260px at 12.5px). */
 const KEY_LABEL_CHARS = 40
 
-export function AidHeroKeys({ segments }: { readonly segments: readonly HeroSegment[] }) {
+export function HeroKeys({ segments }: { readonly segments: readonly HeroSegment[] }) {
   return (
     <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] leading-[18px]">
       {segments
@@ -157,7 +157,7 @@ export function AidHeroKeys({ segments }: { readonly segments: readonly HeroSegm
   )
 }
 
-export function AidHeroCard({
+export function HeroCard({
   title,
   description,
   figure,
@@ -180,12 +180,12 @@ export function AidHeroCard({
 }) {
   const headline = figureFirst && figureUnit !== undefined
   return (
-    <section className={CS_HERO_CARD}>
+    <section className={KIT_HERO_CARD}>
       {/* Headline variant: the figure line sits on the LAST baseline of the title block, i.e. the description row's. */}
       <div className={`flex gap-4 ${headline ? '[align-items:last_baseline]' : 'items-center'}`}>
         <div className="min-w-0">
-          <h2 className={CS_HERO_TITLE}>{title}</h2>
-          <div className={CS_SMALL}>{description}</div>
+          <h2 className={KIT_HERO_TITLE}>{title}</h2>
+          <div className={KIT_SMALL}>{description}</div>
         </div>
         <div
           data-testid="hero-figure"
@@ -193,17 +193,17 @@ export function AidHeroCard({
         >
           {headline ? (
             <>
-              <b className={CS_HERO_TITLE}>{figure}</b>
+              <b className={KIT_HERO_TITLE}>{figure}</b>
               <span>
-                <span className={CS_HERO_TITLE}>{figureUnit}</span>
-                <span className={CS_SMALL}>{` · ${String(figureLabel)}`}</span>
+                <span className={KIT_HERO_TITLE}>{figureUnit}</span>
+                <span className={KIT_SMALL}>{` · ${String(figureLabel)}`}</span>
               </span>
             </>
           ) : (
             <>
-              {figureFirst && <b className={CS_HERO_FIG}>{figure}</b>}
-              <span className={CS_SMALL}>{figureLabel}</span>
-              {!figureFirst && <b className={CS_HERO_FIG}>{figure}</b>}
+              {figureFirst && <b className={KIT_HERO_FIG}>{figure}</b>}
+              <span className={KIT_SMALL}>{figureLabel}</span>
+              {!figureFirst && <b className={KIT_HERO_FIG}>{figure}</b>}
             </>
           )}
         </div>

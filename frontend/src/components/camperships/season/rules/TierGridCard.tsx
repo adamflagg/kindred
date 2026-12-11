@@ -8,7 +8,7 @@ import type {
   ApiAidValidationIssue,
 } from '../../../../types/api-types'
 import { DefRef } from '../../../../kit/DefinitionNotes'
-import { CS_CARD, CS_SMALL } from '../../../../kit/csType'
+import { KIT_CARD, KIT_SMALL } from '../../../../kit/kitType'
 import {
   RG_TABLE,
   RG_TD,
@@ -106,7 +106,7 @@ function GridCellView({
           type="button"
           title={note}
           aria-label="Show where the minimum decides"
-          className={`${CS_SMALL} ml-1 cursor-pointer`}
+          className={`${KIT_SMALL} ml-1 cursor-pointer`}
           onClick={onNote}
         >
           ⚠
@@ -201,7 +201,7 @@ export function TierGridTable({
                   className={i === 0 || i === r1.length ? RG_TH_GROUP_NUM : TH_NUM}
                 >
                   {col.label}
-                  <span className={`${CS_SMALL} block font-normal`}>{col.caption}</span>
+                  <span className={`${KIT_SMALL} block font-normal`}>{col.caption}</span>
                 </th>
               ))}
             </tr>
@@ -245,7 +245,7 @@ export function TierGridTable({
         </table>
       </div>
       {footnoteWords !== undefined && (
-        <p data-testid="grid-note" className={`${CS_SMALL} mt-1`}>
+        <p data-testid="grid-note" className={`${KIT_SMALL} mt-1`}>
           {footnoteWords}
         </p>
       )}
@@ -316,7 +316,7 @@ export function TierGridCard({
   }
   const onWarn = (table: string) => setListing(listing?.table === table ? null : { table })
   return (
-    <section id="card-tiergrid" data-card="tiergrid" className={CS_CARD}>
+    <section id="card-tiergrid" data-card="tiergrid" className={KIT_CARD}>
       <div className="space-y-1">
         {GRID_PARTS.map((part) => {
           const status = statuses.get(part)

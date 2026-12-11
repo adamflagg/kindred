@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import { CS_CARD_HEADING } from './csType'
+import { KIT_CARD_HEADING } from './kitType'
 
 /**
  * A section's heading row (design-language §19; mock `CF.thead`): a bold (700) title, its footnote mark, then the muted
@@ -8,7 +8,7 @@ import { CS_CARD_HEADING } from './csType'
  * section's table; without it the title is a plain h2. One row, never wrapping: the summary truncates (full words in
  * its title).
  */
-export function AidSectionHead({
+export function SectionHead({
   title,
   note,
   description,
@@ -31,7 +31,7 @@ export function AidSectionHead({
       className="mt-4 mb-1.5 ml-0.5 flex min-h-[28px] flex-nowrap items-center gap-2.5"
     >
       {onToggle === undefined ? (
-        <h2 className={`${CS_CARD_HEADING} min-w-0 truncate whitespace-nowrap`}>{title}</h2>
+        <h2 className={`${KIT_CARD_HEADING} min-w-0 truncate whitespace-nowrap`}>{title}</h2>
       ) : (
         // The title's run (mock: the fold link, then S(n)): the note mark sits inline straight after the title, raised
         // at 0.72em of 13.5px, never a flex item 10px away (a flex item can't be raised).

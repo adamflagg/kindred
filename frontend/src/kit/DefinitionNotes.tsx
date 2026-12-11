@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import { CS_NOTES, CS_SUP } from './csType'
+import { KIT_NOTES, KIT_SUP } from './kitType'
 
 import type { DefinitionNote } from './notesCap'
 
@@ -24,7 +24,7 @@ export function DefinitionNotes({
 }) {
   if (notes.length === 0) return null
   return (
-    <ol className={`${CS_NOTES} mt-2.5 ml-0.5 max-w-[1000px] space-y-0.5`}>
+    <ol className={`${KIT_NOTES} mt-2.5 ml-0.5 max-w-[1000px] space-y-0.5`}>
       {notes.map((note) => (
         <li key={note.n} className="flex gap-1.5">
           <span className="min-w-3 flex-none tabular-nums">{note.n}.</span>{' '}
@@ -66,7 +66,7 @@ function AlsoBold({ text, terms }: { text: string; terms: readonly string[] }) {
  */
 export function DefRef({ n, title }: { n: number; title?: string | undefined }) {
   return (
-    <sup className={title ? `${CS_SUP} cursor-help` : CS_SUP} title={title}>
+    <sup className={title ? `${KIT_SUP} cursor-help` : KIT_SUP} title={title}>
       {n}
     </sup>
   )

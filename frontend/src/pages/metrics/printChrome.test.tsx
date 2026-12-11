@@ -28,7 +28,7 @@ const ROOTS = ['pages/metrics', 'components/metrics', 'components/velocity']
 const CONTROL_TAGS = new Set([
   'select',
   'input',
-  'AidSegmented',
+  'Segmented',
   'GeoLayerToggles',
   'VelocityControls',
   'SnapshotDateSelector',

@@ -1,4 +1,4 @@
-import { CS_BTN, CS_BTN2 } from '../../../kit/csType'
+import { KIT_BTN, KIT_BTN2 } from '../../../kit/kitType'
 import { exactButtonWords } from './bulkPlaceModel'
 
 /**
@@ -25,10 +25,10 @@ export function BulkPlaceBar({
   if (count > 0) {
     return (
       <>
-        <button type="button" className={CS_BTN} onClick={onConfirmChecked}>
+        <button type="button" className={KIT_BTN} onClick={onConfirmChecked}>
           {`Confirm the ${String(count)} Checked…`}
         </button>
-        <button type="button" className={CS_BTN2} onClick={onClear}>
+        <button type="button" className={KIT_BTN2} onClick={onClear}>
           Clear
         </button>
       </>
@@ -38,7 +38,7 @@ export function BulkPlaceBar({
   return (
     <button
       type="button"
-      className={CS_BTN2}
+      className={KIT_BTN2}
       title={`The ${String(exact)} exact single ${exact === 1 ? 'match' : 'matches'}: one candidate request and an exact amount. It checks them, then asks before it writes.`}
       onClick={onConfirmExact}
     >

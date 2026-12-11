@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 
-import { CS_AMBER_NOTE, CS_FLABEL, CS_FIELD, CS_LINK_SM, CS_SMALL } from '../../../../kit/csType'
+import {
+  KIT_AMBER_NOTE,
+  KIT_FLABEL,
+  KIT_FIELD,
+  KIT_LINK_SM,
+  KIT_SMALL,
+} from '../../../../kit/kitType'
 import { DefRef } from '../../../../kit/DefinitionNotes'
 import { bandsOf, countNote, evenOf, type Band } from './tierGrid'
 
@@ -71,31 +77,31 @@ export function TiersEditor({
   return (
     <div className="space-y-1.5">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-        <label className={`${CS_FLABEL} inline-flex items-center gap-1.5`}>
+        <label className={`${KIT_FLABEL} inline-flex items-center gap-1.5`}>
           Start $
           <input
             aria-label="Start"
-            className={`${CS_FIELD} w-24 text-right`}
+            className={`${KIT_FIELD} w-24 text-right`}
             value={start}
             onChange={(e) => setStart(e.target.value)}
           />
         </label>
-        <label className={`${CS_FLABEL} inline-flex items-center gap-1.5`}>
+        <label className={`${KIT_FLABEL} inline-flex items-center gap-1.5`}>
           Band width $
           <input
             aria-label="Band width"
-            className={`${CS_FIELD} w-24 text-right`}
+            className={`${KIT_FIELD} w-24 text-right`}
             value={byHand ? '' : width}
             placeholder={byHand ? 'by hand' : undefined}
             disabled={byHand}
             onChange={(e) => setWidth(e.target.value)}
           />
         </label>
-        <label className={`${CS_FLABEL} inline-flex items-center gap-1.5`}>
+        <label className={`${KIT_FLABEL} inline-flex items-center gap-1.5`}>
           Tiers
           <input
             aria-label="Tiers"
-            className={`${CS_FIELD} w-14 text-right`}
+            className={`${KIT_FIELD} w-14 text-right`}
             value={count}
             onChange={(e) => setCount(e.target.value)}
           />
@@ -103,27 +109,27 @@ export function TiersEditor({
             <span className="text-amber-700 dark:text-amber-400">{`was ${String(was)}`}</span>
           )}
         </label>
-        <label className={`${CS_FLABEL} inline-flex items-center gap-1.5`}>
+        <label className={`${KIT_FLABEL} inline-flex items-center gap-1.5`}>
           Income ceiling
           <DefRef n={3} /> $
           <input
             aria-label="Income ceiling"
-            className={`${CS_FIELD} w-28 text-right`}
+            className={`${KIT_FIELD} w-28 text-right`}
             value={ceiling}
             placeholder="none"
             onChange={(e) => setCeiling(e.target.value)}
           />
         </label>
       </div>
-      {note !== null && <p className={CS_AMBER_NOTE}>{note}</p>}
+      {note !== null && <p className={KIT_AMBER_NOTE}>{note}</p>}
       {byHand && (
         <div className="flex flex-wrap gap-2">
           {Array.from({ length: Math.max(0, Number(count) - 1) }, (_, i) => (
-            <label key={i} className={`${CS_SMALL} inline-flex items-center gap-1`}>
+            <label key={i} className={`${KIT_SMALL} inline-flex items-center gap-1`}>
               {`Tier ${String(i + 1)} top $`}
               <input
                 aria-label={`Tier ${String(i + 1)} top`}
-                className={`${CS_FIELD} w-24 text-right`}
+                className={`${KIT_FIELD} w-24 text-right`}
                 value={tops[i] ?? ''}
                 onChange={(e) =>
                   setTops((previous) => Object.assign([...previous], { [i]: e.target.value }))
@@ -133,10 +139,10 @@ export function TiersEditor({
           ))}
         </div>
       )}
-      <button type="button" className={`${CS_LINK_SM}`} onClick={toggle}>
+      <button type="button" className={`${KIT_LINK_SM}`} onClick={toggle}>
         {byHand ? 'Back to even bands' : 'Edit bands by hand ›'}
       </button>
-      {problem !== null && <p className={CS_AMBER_NOTE}>{problem}</p>}
+      {problem !== null && <p className={KIT_AMBER_NOTE}>{problem}</p>}
     </div>
   )
 }

@@ -1,5 +1,5 @@
 /** One choice; `group` heads a run of choices in the popover (programs under their pool). */
-export interface AidPickerOption<V extends string | number> {
+export interface PickerOption<V extends string | number> {
   readonly value: V
   readonly label: string
   readonly group?: string
@@ -21,7 +21,7 @@ const MULTI_ROOM = 22
  */
 export function multiPickerWords<V extends string | number>(
   values: readonly V[],
-  options: ReadonlyArray<AidPickerOption<V>>,
+  options: ReadonlyArray<PickerOption<V>>,
   noun: string,
   none: string
 ): string {
@@ -33,7 +33,7 @@ export function multiPickerWords<V extends string | number>(
 
 export function namesOf<V extends string | number>(
   values: readonly V[],
-  options: ReadonlyArray<AidPickerOption<V>>
+  options: ReadonlyArray<PickerOption<V>>
 ): string {
   // In the options' order, so the words never depend on the order staff checked them.
   return options

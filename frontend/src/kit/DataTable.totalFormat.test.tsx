@@ -1,5 +1,5 @@
 /**
- * AidTable's `totalFormat` (app-wide kit B): a total column was always money. A count or a percentage
+ * DataTable's `totalFormat` (app-wide kit B): a total column was always money. A count or a percentage
  * total draws, titles and exports as that, so a non-money table has a kit option.
  */
 import { render, screen } from '@testing-library/react'
@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { AidTable, type AidColumn } from './AidTable'
+import { DataTable, type DataColumn } from './DataTable'
 
 interface Row {
   readonly id: string
@@ -31,7 +31,7 @@ const ROWS: readonly Row[] = [
 ]
 const sum = (rows: readonly Row[], pick: (r: Row) => number) =>
   rows.reduce((t, r) => t + pick(r), 0)
-const COUNT: AidColumn<Row> = {
+const COUNT: DataColumn<Row> = {
   key: 'campers',
   header: 'Campers',
   align: 'right',
@@ -39,7 +39,7 @@ const COUNT: AidColumn<Row> = {
   total: (rows) => sum(rows, (r) => r.campers),
   totalFormat: 'count',
 }
-const PERCENT: AidColumn<Row> = {
+const PERCENT: DataColumn<Row> = {
   key: 'share',
   header: 'Share',
   align: 'right',
@@ -47,19 +47,19 @@ const PERCENT: AidColumn<Row> = {
   total: (rows) => sum(rows, (r) => r.share) / rows.length,
   totalFormat: 'percent',
 }
-const MONEY: AidColumn<Row> = {
+const MONEY: DataColumn<Row> = {
   key: 'cost',
   header: 'Cost',
   align: 'right',
   value: (r) => r.cost,
   total: (rows) => sum(rows, (r) => r.cost),
 }
-const NAME: AidColumn<Row> = { key: 'name', header: 'Name', value: (r) => r.name }
+const NAME: DataColumn<Row> = { key: 'name', header: 'Name', value: (r) => r.name }
 
-function renderTable(columns: ReadonlyArray<AidColumn<Row>>) {
+function renderTable(columns: ReadonlyArray<DataColumn<Row>>) {
   return render(
     <MemoryRouter>
-      <AidTable<Row>
+      <DataTable<Row>
         rows={ROWS}
         columns={columns}
         rowKey={(r) => r.id}
@@ -71,7 +71,7 @@ function renderTable(columns: ReadonlyArray<AidColumn<Row>>) {
 }
 const footerCells = (container: HTMLElement) => [...container.querySelectorAll('tfoot td')]
 
-describe('AidTable totalFormat', () => {
+describe('DataTable totalFormat', () => {
   beforeEach(() => {
     files.length = 0
   })

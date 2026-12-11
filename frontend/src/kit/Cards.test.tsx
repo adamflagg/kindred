@@ -2,9 +2,9 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
-import { AidCards, AidFoldCard, AidLegend } from './Cards'
+import { FigureCards, FoldCard, SwatchLegend } from './Cards'
 import { AidMeter, AidShareBar } from '../components/camperships/common/Cards'
-import { AidSectionHead } from './SectionHead'
+import { SectionHead } from './SectionHead'
 
 const FIGS = [
   { label: 'Allocated', note: <sup>1</sup>, value: '$972,125' },
@@ -12,10 +12,10 @@ const FIGS = [
   { label: 'Remaining', value: <b>$773,916</b>, title: 'Allocated − Committed', testId: 'rem' },
 ]
 
-describe('AidFoldCard (kit §10)', () => {
+describe('FoldCard (kit §10)', () => {
   it('draws ONE header row: caret + bold title, meta, pills, figures with muted labels', () => {
     render(
-      <AidFoldCard
+      <FoldCard
         title="Camp & Quest"
         meta="87.5% of the budget"
         pills={[<span key="p">over its share</span>]}
@@ -36,7 +36,7 @@ describe('AidFoldCard (kit §10)', () => {
   })
 
   it('has no caret and no button when it opens nothing (a static title)', () => {
-    render(<AidFoldCard title="No pool" figures={FIGS} testId="card" />)
+    render(<FoldCard title="No pool" figures={FIGS} testId="card" />)
     expect(screen.queryByRole('button')).toBeNull()
     expect(screen.getByText('No pool')).not.toHaveTextContent('▸')
   })
@@ -44,17 +44,17 @@ describe('AidFoldCard (kit §10)', () => {
   it('folds: the body draws only when open, under a rule; the caret follows', async () => {
     const onToggle = vi.fn()
     const { rerender } = render(
-      <AidFoldCard title="TBM" figures={FIGS} open={false} onToggle={onToggle}>
+      <FoldCard title="TBM" figures={FIGS} open={false} onToggle={onToggle}>
         <table data-testid="body" />
-      </AidFoldCard>
+      </FoldCard>
     )
     expect(screen.queryByTestId('body')).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: /TBM/ }))
     expect(onToggle).toHaveBeenCalledOnce()
     rerender(
-      <AidFoldCard title="TBM" figures={FIGS} open onToggle={onToggle}>
+      <FoldCard title="TBM" figures={FIGS} open onToggle={onToggle}>
         <table data-testid="body" />
-      </AidFoldCard>
+      </FoldCard>
     )
     expect(screen.getByTestId('body').parentElement).toHaveClass('border-t')
     expect(screen.getByRole('button', { name: /TBM/ })).toHaveTextContent('▾')
@@ -62,8 +62,8 @@ describe('AidFoldCard (kit §10)', () => {
 
   it('compact stacks each figure label over its value, bar and all, and a band card takes the green', () => {
     render(
-      <AidCards count={4}>
-        <AidFoldCard
+      <FigureCards count={4}>
+        <FoldCard
           shape="compact"
           band
           title="Season"
@@ -72,7 +72,7 @@ describe('AidFoldCard (kit §10)', () => {
           bar={<i data-testid="bar" />}
           testId="season"
         />
-      </AidCards>
+      </FigureCards>
     )
     const card = screen.getByTestId('season')
     expect(card.className).toMatch(/forest-200/)
@@ -83,7 +83,7 @@ describe('AidFoldCard (kit §10)', () => {
   })
 })
 
-describe('AidMeter, AidShareBar and AidLegend', () => {
+describe('AidMeter, AidShareBar and SwatchLegend', () => {
   it('lays rounds end to end in their own shades, with amber stripes past 100%', () => {
     render(
       <AidMeter
@@ -123,7 +123,7 @@ describe('AidMeter, AidShareBar and AidLegend', () => {
 
   it('a legend joins swatched items with a dot', () => {
     render(
-      <AidLegend
+      <SwatchLegend
         items={[
           { swatch: 'r1', label: 'Round 1 $187,277' },
           { swatch: 'r2', label: 'Round 2 $8,432' },
@@ -135,10 +135,10 @@ describe('AidMeter, AidShareBar and AidLegend', () => {
   })
 })
 
-describe('AidSectionHead (kit thead)', () => {
+describe('SectionHead (kit thead)', () => {
   it('a plain heading is a 700 h2 with its summary right after and the right slot at the end', () => {
     render(
-      <AidSectionHead
+      <SectionHead
         title="Budget, 2027"
         description="rules v3 · counts when offered"
         right={<button type="button">Edit Plan…</button>}
@@ -156,7 +156,7 @@ describe('AidSectionHead (kit thead)', () => {
   it('a folding heading is a bold button with a caret, then the summary inline', async () => {
     const onToggle = vi.fn()
     render(
-      <AidSectionHead
+      <SectionHead
         title="Shown, not counted"
         note={<sup>6</sup>}
         description="outside grants $14,225"

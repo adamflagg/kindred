@@ -6,7 +6,7 @@ import { useAidPlaceGrants } from '../../../hooks/camperships/useAidGrantWrites'
 import { queryKeys } from '../../../utils/queryKeys'
 import { Modal } from '../../../kit/Modal'
 import { labelWords } from '../household/householdModel'
-import { CS_AMBER_NOTE, CS_BTN, CS_BTN2, CS_SMALL } from '../../../kit/csType'
+import { KIT_AMBER_NOTE, KIT_BTN, KIT_BTN2, KIT_SMALL } from '../../../kit/kitType'
 import { EditorActions } from '../../../kit/EditorLayout'
 import { formatMoney } from '../../../kit/money'
 import { familyLabel } from '../common/familyLabel'
@@ -100,13 +100,13 @@ export function BulkGrantDialog({
           <EditorActions reason="All or nothing · one operation in Season › History">
             <button
               type="button"
-              className={CS_BTN}
+              className={KIT_BTN}
               disabled={busy || tooMany || n === 0}
               onClick={() => void confirm()}
             >
               {busy ? 'Placing…' : `Confirm ${String(n)}`}
             </button>
-            <button type="button" className={CS_BTN2} disabled={busy} onClick={close}>
+            <button type="button" className={KIT_BTN2} disabled={busy} onClick={close}>
               Back
             </button>
           </EditorActions>
@@ -128,7 +128,7 @@ export function BulkGrantDialog({
         />
         <ul
           data-testid="bulk-grant-names"
-          className={`${CS_SMALL} max-h-48 columns-2 gap-x-6 overflow-y-auto`}
+          className={`${KIT_SMALL} max-h-48 columns-2 gap-x-6 overflow-y-auto`}
         >
           {plan.lines.map(({ need, hidden }) => (
             <li
@@ -141,21 +141,21 @@ export function BulkGrantDialog({
           ))}
         </ul>
         {plan.leftOut.length > 0 && (
-          <p className={CS_AMBER_NOTE}>
+          <p className={KIT_AMBER_NOTE}>
             {`Left out, confirm one at a time: ${plan.leftOut.map((x) => labelWords(familyLabel(x.grant, x.grant.family_name))).join(', ')} (not a single, exact suggestion).`}
           </p>
         )}
         {plan.gone > 0 && (
-          <p className={CS_AMBER_NOTE}>
+          <p className={KIT_AMBER_NOTE}>
             {`${String(plan.gone)} ${plan.gone === 1 ? 'line is' : 'lines are'} no longer open and ${plan.gone === 1 ? 'was' : 'were'} left out.`}
           </p>
         )}
         {tooMany && (
-          <p className={CS_AMBER_NOTE}>
+          <p className={KIT_AMBER_NOTE}>
             {`One confirm takes at most ${String(MAX_GRANT_PLACEMENTS)} lines.`}
           </p>
         )}
-        {problem !== null && <p className={CS_AMBER_NOTE}>{problem}</p>}
+        {problem !== null && <p className={KIT_AMBER_NOTE}>{problem}</p>}
       </div>
     </Modal>
   )

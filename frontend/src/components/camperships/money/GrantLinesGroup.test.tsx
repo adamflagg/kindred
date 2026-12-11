@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 
 import type { ApiAidGrants } from '../../../types/api-types'
 import { GARCIA_HOUSEHOLD, GRANTS, grantRow } from '../grants/grantsFixtures'
-import { CS_BTN2 } from '../../../kit/csType'
+import { KIT_BTN2 } from '../../../kit/kitType'
 import { GrantLinesGroup } from './GrantLinesGroup'
 
 vi.mock('../../../lib/pocketbase', () => ({
@@ -458,7 +458,7 @@ describe('To place › Outside grant posted to the family (M5)', () => {
     const button = await screen.findByRole('button', {
       name: 'Confirm the 1 Single, Exact Suggestion…',
     })
-    expect(button).toHaveClass(...CS_BTN2.split(' '))
+    expect(button).toHaveClass(...KIT_BTN2.split(' '))
   })
 
   it('bulk: rows checked by hand are confirmed together, and a line that is not single is left out by name', async () => {

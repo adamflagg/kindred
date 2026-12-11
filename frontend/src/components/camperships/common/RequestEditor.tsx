@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
 import { AMBER_NOTE, FIELD, FIELD_INLINE } from '../../admin/lodging/lodgingStyles'
-import { CS_BTN, CS_BTN2 } from '../../../kit/csType'
+import { KIT_BTN, KIT_BTN2 } from '../../../kit/kitType'
 import { EditorField } from '../../../kit/EditorLayout'
 import { STATUS_TONE } from './kitStyles'
 import { initialReason, parseMoneyInput, reasonMissing, type TextReasonPolicy } from './editor'
@@ -377,7 +377,7 @@ export function RequestEditor(props: RequestEditorProps) {
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    // Not a modified key, nor one that confirms an IME composition (AidTable does the same).
+    // Not a modified key, nor one that confirms an IME composition (DataTable does the same).
     if (
       event.ctrlKey ||
       event.metaKey ||
@@ -553,7 +553,7 @@ export function RequestEditor(props: RequestEditorProps) {
           <span className="flex items-center gap-2">
             <button
               type="button"
-              className={CS_BTN}
+              className={KIT_BTN}
               disabled={props.saving === true}
               onClick={() => {
                 const save = takeSave()
@@ -562,7 +562,7 @@ export function RequestEditor(props: RequestEditorProps) {
             >
               Save Ask
             </button>
-            <button type="button" className={CS_BTN2} onClick={props.onCancel}>
+            <button type="button" className={KIT_BTN2} onClick={props.onCancel}>
               Cancel
             </button>
           </span>

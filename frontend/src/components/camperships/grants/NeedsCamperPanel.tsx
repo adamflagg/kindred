@@ -6,14 +6,14 @@ import { useAidPlaceGrants } from '../../../hooks/camperships/useAidGrantWrites'
 import type { ApiAidNeedsCamper } from '../../../types/api-types'
 import { aidHref, type AidView } from '../common/asOf'
 import {
-  CS_AMBER_NOTE,
-  CS_BTN,
-  CS_BTN2,
-  CS_LINK_SM,
-  CS_PANEL_HEAD,
-  CS_PANEL_RULE,
-  CS_PMETA,
-} from '../../../kit/csType'
+  KIT_AMBER_NOTE,
+  KIT_BTN,
+  KIT_BTN2,
+  KIT_LINK_SM,
+  KIT_PANEL_HEAD,
+  KIT_PANEL_RULE,
+  KIT_PMETA,
+} from '../../../kit/kitType'
 import { formatShortDate } from '../../../kit/dates'
 import { formatMoney } from '../../../kit/money'
 import { refusalWords } from '../money/refusal'
@@ -30,8 +30,8 @@ import {
 
 const THREE_PANELS =
   'grid grid-cols-[minmax(0,5fr)_minmax(0,4fr)_minmax(0,4fr)] items-stretch text-sm'
-const PANEL = `flex min-w-0 flex-col gap-1 border-r pr-4 ${CS_PANEL_RULE}`
-const MIDDLE = `flex min-w-0 flex-col gap-1 border-r px-4 ${CS_PANEL_RULE}`
+const PANEL = `flex min-w-0 flex-col gap-1 border-r pr-4 ${KIT_PANEL_RULE}`
+const MIDDLE = `flex min-w-0 flex-col gap-1 border-r px-4 ${KIT_PANEL_RULE}`
 const LAST = 'flex min-w-0 flex-col gap-1.5 pl-4'
 
 /**
@@ -96,50 +96,50 @@ export function NeedsCamperPanel({
     <div className="space-y-2" data-testid="needs-camper-panel">
       <div className={THREE_PANELS}>
         <div className={PANEL} data-panel="line">
-          <div className={CS_PANEL_HEAD}>The grant line in CampMinder</div>
+          <div className={KIT_PANEL_HEAD}>The grant line in CampMinder</div>
           <div>
             <b>{formatMoney(need.grant.amount)}</b>
             {` · ${grantLineBare(need)}`}
           </div>
           {need.grant.description !== '' && (
-            <div className={CS_PMETA}>{need.grant.description}</div>
+            <div className={KIT_PMETA}>{need.grant.description}</div>
           )}
           <Link
-            className={CS_LINK_SM}
+            className={KIT_LINK_SM}
             to={aidHref(`/aid/households/${String(need.grant.household_cm_id)}`, view)}
           >
             Open the Household ›
           </Link>
         </div>
         <div className={MIDDLE} data-panel="suggestion">
-          <div className={CS_PANEL_HEAD}>Suggestion</div>
+          <div className={KIT_PANEL_HEAD}>Suggestion</div>
           {suggestion === null ? (
-            <div className={CS_PMETA}>No suggestion: pick the camper.</div>
+            <div className={KIT_PMETA}>No suggestion: pick the camper.</div>
           ) : (
             <div>
               <b>{suggestionShort(need, sessions)}</b>
             </div>
           )}
           {evidenceLines(need).map((fact) => (
-            <div key={fact} className={CS_PMETA}>
+            <div key={fact} className={KIT_PMETA}>
               {fact}
             </div>
           ))}
-          <div className={CS_PMETA}>
+          <div className={KIT_PMETA}>
             {need.candidates.length === 0
               ? 'No camper in the household this season.'
               : `Campers in the household: ${need.candidates.map((c) => c.name).join(', ')}`}
           </div>
         </div>
         <div className={LAST} data-panel="actions">
-          <div className={CS_PANEL_HEAD}>What Confirm does</div>
+          <div className={KIT_PANEL_HEAD}>What Confirm does</div>
           <EffectList lines={grantEffects(need, sessions)} />
           {canWork && !another && (
             <div className="flex flex-wrap gap-2 pt-1">
               {suggestion !== null && (
                 <button
                   type="button"
-                  className={CS_BTN}
+                  className={KIT_BTN}
                   disabled={place.isPending}
                   onClick={() => void confirm()}
                 >
@@ -149,7 +149,7 @@ export function NeedsCamperPanel({
               {need.candidates.length > 0 && (
                 <button
                   type="button"
-                  className={CS_BTN2}
+                  className={KIT_BTN2}
                   disabled={confirming}
                   onClick={() => setAnother(true)}
                 >
@@ -158,7 +158,7 @@ export function NeedsCamperPanel({
               )}
             </div>
           )}
-          {problem !== null && <div className={CS_AMBER_NOTE}>{problem}</div>}
+          {problem !== null && <div className={KIT_AMBER_NOTE}>{problem}</div>}
         </div>
       </div>
       {another && (

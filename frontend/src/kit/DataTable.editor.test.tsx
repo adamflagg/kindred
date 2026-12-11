@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
-import { AidTable, type AidColumn } from './AidTable'
+import { DataTable, type DataColumn } from './DataTable'
 import { REASON_POLICY } from '../components/camperships/common/editor'
 import { RequestEditor } from '../components/camperships/common/RequestEditor'
 
@@ -37,7 +37,7 @@ const ROWS: Row[] = [
   { id: 'r3', family: 'Chen', camper: 'Olivia Chen', householdCmId: 1000005, personCmId: 1000006 },
 ]
 
-const COLUMNS: Array<AidColumn<Row>> = [
+const COLUMNS: Array<DataColumn<Row>> = [
   { key: 'family', header: 'Family', width: 110, pinned: true, value: (r) => r.family },
   { key: 'camper', header: 'Camper', flex: true, value: (r) => r.camper },
 ]
@@ -46,7 +46,7 @@ function renderWalk() {
   const saved = vi.fn()
   render(
     <MemoryRouter>
-      <AidTable<Row>
+      <DataTable<Row>
         rows={ROWS}
         columns={COLUMNS}
         rowKey={(r) => r.id}

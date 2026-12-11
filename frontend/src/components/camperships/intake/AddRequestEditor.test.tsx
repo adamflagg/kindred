@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 
 import { AddRequestEditor } from './AddRequestEditor'
 import { EMMA, FC2, OKAFOR_HH, RILEY, SESSIONS, S3, TWR, WFC } from './intakeFixtures'
-import { CS_EDITOR, CS_EDITOR_ON_WHITE } from '../../../kit/csType'
+import { KIT_EDITOR, KIT_EDITOR_ON_WHITE } from '../../../kit/kitType'
 import { sessionIndex, targetFromRow } from './intakeModel'
 
 vi.mock('../../../lib/pocketbase', () => ({
@@ -257,9 +257,9 @@ describe('Add a Request…', () => {
   it('is the white card on a row’s cream, and band-tinted inside a white card (green on white)', () => {
     renderEditor()
     const card = () => screen.getByTestId('aid-editor-form').parentElement as HTMLElement
-    expect(card().className).toBe(CS_EDITOR)
+    expect(card().className).toBe(KIT_EDITOR)
     cleanup()
     renderEditor(EMMA, { onWhite: true })
-    expect(card().className).toBe(CS_EDITOR_ON_WHITE)
+    expect(card().className).toBe(KIT_EDITOR_ON_WHITE)
   })
 })

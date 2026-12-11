@@ -1,6 +1,6 @@
 /**
- * Form intake's type comes from the kit (kit/csType.ts; design-language §19): a raw `text-[13.5px]` or a bare
- * `text-xs` in intake/ is a size the kit already names (CS_BODY, CS_PMETA / CS_SMALL), and drifts from it when the
+ * Form intake's type comes from the kit (kit/kitType.ts; design-language §19): a raw `text-[13.5px]` or a bare
+ * `text-xs` in intake/ is a size the kit already names (KIT_BODY, KIT_PMETA / KIT_SMALL), and drifts from it when the
  * kit's line-height or ink moves. Source-level, like the other *.guard tests.
  */
 import { describe, expect, it } from 'vitest'
@@ -19,7 +19,7 @@ describe('Form intake sizes its type with the kit', () => {
     expect(Object.keys(SOURCES)).toContain('./IntakeTable.tsx')
   })
 
-  it('draws no raw pixel size and no bare text-xs (use kit/csType.ts)', () => {
+  it('draws no raw pixel size and no bare text-xs (use kit/kitType.ts)', () => {
     const offenders = Object.entries(SOURCES)
       .filter(([, source]) => RAW_SIZE.test(source))
       .map(([path]) => path)

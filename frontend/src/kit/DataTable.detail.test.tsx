@@ -11,7 +11,7 @@ import { useState } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { AidTable, type AidColumn } from './AidTable'
+import { DataTable, type DataColumn } from './DataTable'
 
 interface Row {
   id: string
@@ -25,7 +25,7 @@ const ROWS: Row[] = [
   { id: 'r3', camper: 'Olivia Chen', chip: '' },
 ]
 
-const COLUMNS: Array<AidColumn<Row>> = [
+const COLUMNS: Array<DataColumn<Row>> = [
   { key: 'camper', header: 'Camper', width: 130, pinned: true, value: (r) => r.camper },
   { key: 'spare', header: 'Family', width: 130, flex: true, value: () => 'x' },
   {
@@ -39,7 +39,7 @@ const COLUMNS: Array<AidColumn<Row>> = [
 ]
 
 /** With a totals footer, so there are held totals to keep clear of. */
-const WITH_TOTALS: Array<AidColumn<Row>> = [
+const WITH_TOTALS: Array<DataColumn<Row>> = [
   ...COLUMNS.slice(0, 2),
   { key: 'n', header: 'N', width: 60, value: () => 1, total: () => 1 },
   ...COLUMNS.slice(2),
@@ -52,12 +52,12 @@ function Table({
 }: {
   rows?: readonly Row[]
   detail?: boolean
-  columns?: Array<AidColumn<Row>>
+  columns?: Array<DataColumn<Row>>
 }) {
   const [highlighted, setHighlighted] = useState<string | null>(null)
   return (
     <MemoryRouter>
-      <AidTable<Row>
+      <DataTable<Row>
         rows={rows}
         columns={columns}
         rowKey={(r) => r.id}
@@ -95,7 +95,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('AidTable: a column frozen on the right', () => {
+describe('DataTable: a column frozen on the right', () => {
   it('holds its header, body and footer cells at the right edge, over the scrolling cells', () => {
     render(<Table />)
     const th = screen.getByRole('columnheader', { name: 'Needs attention' })
@@ -109,7 +109,7 @@ describe('AidTable: a column frozen on the right', () => {
   })
 })
 
-describe('AidTable: a column that fits its widest chip on screen', () => {
+describe('DataTable: a column that fits its widest chip on screen', () => {
   it('is the widest rendered chip plus its padding', () => {
     render(<Table />)
     // "Placeholder income" is 18 characters: 126 + 18.
@@ -153,7 +153,7 @@ describe('AidTable: a column that fits its widest chip on screen', () => {
   })
 })
 
-describe('AidTable: the opened row and its detail line', () => {
+describe('DataTable: the opened row and its detail line', () => {
   it('opens a detail line under the clicked row only', async () => {
     render(<Table />)
     expect(screen.queryByText(/^Detail of/)).toBeNull()
@@ -228,7 +228,7 @@ describe('AidTable: the opened row and its detail line', () => {
       const [highlighted, setHighlighted] = useState<string | null>(null)
       return (
         <MemoryRouter>
-          <AidTable<Row>
+          <DataTable<Row>
             rows={ROWS}
             columns={COLUMNS}
             rowKey={(r) => r.id}
@@ -268,7 +268,7 @@ describe('AidTable: the opened row and its detail line', () => {
 
 // Playwright, batch 4: an opened row near the bottom of the box left its detail line under the held
 // totals, and a row restored from ?row= scrolled before the held header and totals were measured.
-describe('AidTable: the opened row and its detail line are brought into view together', () => {
+describe('DataTable: the opened row and its detail line are brought into view together', () => {
   beforeEach(() => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: HTMLElement
@@ -303,7 +303,7 @@ describe('AidTable: the opened row and its detail line are brought into view tog
       const [highlighted, setHighlighted] = useState<string | null>('r2')
       return (
         <MemoryRouter>
-          <AidTable<Row>
+          <DataTable<Row>
             rows={ROWS}
             columns={WITH_TOTALS}
             rowKey={(r) => r.id}
@@ -333,7 +333,7 @@ const zOf = (el: Element) => {
 // Funders' funder picker) can rise no higher than the line itself. Without a layer of its own the line
 // paints under the pinned cells of every row below, and the picker's list drops behind the green
 // group bands (owner, 2026-12-07). It must sit above those cells and under the held header.
-describe('AidTable: the opened detail line lies above the rows below it', () => {
+describe('DataTable: the opened detail line lies above the rows below it', () => {
   it('is layered over the pinned body cells and under the held header', async () => {
     render(<Table />)
     await userEvent.click(screen.getByText('Emma Johnson'))

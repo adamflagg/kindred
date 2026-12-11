@@ -2,7 +2,7 @@ import { Home } from 'lucide-react'
 import { Link } from 'react-router'
 
 import type { HouseholdLabel } from '../household/householdModel'
-import { CS_LINK_CELL } from '../../../kit/csType'
+import { KIT_LINK_CELL } from '../../../kit/kitType'
 
 /**
  * A Ledger family cell's household link, as the Requests grid draws a ⌂ household (#3120, final audit
@@ -24,7 +24,7 @@ export function FamilyLinkCell({
     <span className="flex min-w-0 items-center gap-1">
       {household && <Home className="text-muted-foreground h-3 w-3 flex-none" />}
       <Link
-        className={`${CS_LINK_CELL} min-w-0 truncate`}
+        className={`${KIT_LINK_CELL} min-w-0 truncate`}
         to={to}
         onClick={(event) => event.stopPropagation()}
       >

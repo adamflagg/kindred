@@ -1,14 +1,14 @@
-import { CS_TOOLBAR_STATUS } from '../../../kit/csType'
+import { KIT_TOOLBAR_STATUS } from '../../../kit/kitType'
 import type { RequestsStatus } from './requestsStatus'
 
 // A tone REPLACES the slot's muted ink: with both on the element, the muted one won and a result read grey.
 const TONE = {
-  muted: CS_TOOLBAR_STATUS,
-  ok: CS_TOOLBAR_STATUS.replace(
+  muted: KIT_TOOLBAR_STATUS,
+  ok: KIT_TOOLBAR_STATUS.replace(
     'text-muted-foreground',
     'text-forest-700 dark:text-forest-300 font-semibold'
   ),
-  warn: CS_TOOLBAR_STATUS.replace(
+  warn: KIT_TOOLBAR_STATUS.replace(
     'text-muted-foreground',
     'text-amber-700 dark:text-amber-300 font-semibold'
   ),

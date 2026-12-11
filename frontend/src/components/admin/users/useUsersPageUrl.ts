@@ -9,7 +9,7 @@ const BUCKETS: readonly Bucket[] = ['admin', 'exec', 'other', 'none']
 /**
  * The Users page's state in the URL (spec P2): a tab, filter or page is
  * linkable and survives reload. Updates replace, so Back leaves the page —
- * the useAidTableUrl convention. Search stays in component state.
+ * the useTableUrl convention. Search stays in component state.
  */
 export function useUsersPageUrl() {
   const [params, setParams] = useSearchParams()

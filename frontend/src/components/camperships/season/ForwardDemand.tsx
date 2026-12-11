@@ -2,7 +2,7 @@ import { Fragment, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import { aidHref, type AidView } from '../common/asOf'
-import { CS_LINK_CELL } from '../../../kit/csType'
+import { KIT_LINK_CELL } from '../../../kit/kitType'
 import { GROUP_ROW, TABLE_CARD, TFOOT_CELL } from '../../../kit/kitStyles'
 import { countWords } from '../requests/views'
 import { NO_POOL, opensQueueViews, TOTAL_POOL, viewSlug } from './budgetModel'
@@ -26,7 +26,7 @@ function Cell({ href, children }: { href: string | null; children: ReactNode }) 
   return href === null ? (
     children
   ) : (
-    <Link to={href} className={CS_LINK_CELL}>
+    <Link to={href} className={KIT_LINK_CELL}>
       {children}
     </Link>
   )

@@ -2,20 +2,20 @@ import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from '@headless
 import { ChevronDown } from 'lucide-react'
 import { Fragment, type ReactNode } from 'react'
 
-import { multiPickerWords, namesOf, type AidPickerOption } from './pickerWords'
+import { multiPickerWords, namesOf, type PickerOption } from './pickerWords'
 import {
-  CS_PICKER,
-  CS_PICKER_FIELD,
-  CS_PICKER_GROUP,
-  CS_PICKER_OPTION,
-  CS_PICKER_OPTIONS,
-  CS_PICKER_CHECK,
-} from './csType'
+  KIT_PICKER,
+  KIT_PICKER_FIELD,
+  KIT_PICKER_GROUP,
+  KIT_PICKER_OPTION,
+  KIT_PICKER_OPTIONS,
+  KIT_PICKER_CHECK,
+} from './kitType'
 
 interface PickerBase<V extends string | number> {
   /** The control's name ("Program"): the button reads "Program: All" to a test or a screen reader. */
   readonly label: string
-  readonly options: ReadonlyArray<AidPickerOption<V>>
+  readonly options: ReadonlyArray<PickerOption<V>>
   /** `field` is the editor's 30px, 13.5px face; the default is the toolbar's 26px, 12.5px one. */
   readonly size?: 'control' | 'field'
   /**
@@ -36,7 +36,7 @@ interface PickerBase<V extends string | number> {
 interface SinglePicker<V extends string | number> extends PickerBase<V> {
   readonly value: V
   readonly onChange: (value: V) => void
-  /** The button's own words where the picked label would not read right (as AidPickerMulti). */
+  /** The button's own words where the picked label would not read right (as PickerMulti). */
   readonly faceText?: string
 }
 
@@ -45,7 +45,7 @@ const BOX =
 const BOX_ON = 'bg-primary border-primary'
 
 function faceOf(size: PickerBase<string>['size'], fill: boolean | undefined): string {
-  const face = size === 'field' ? CS_PICKER_FIELD : CS_PICKER
+  const face = size === 'field' ? KIT_PICKER_FIELD : KIT_PICKER
   return fill === true ? `${face} w-full min-w-0 justify-between` : face
 }
 
@@ -58,15 +58,15 @@ function OptionList<V extends string | number>({
   options,
   render,
 }: {
-  options: ReadonlyArray<AidPickerOption<V>>
-  render: (option: AidPickerOption<V>) => ReactNode
+  options: ReadonlyArray<PickerOption<V>>
+  render: (option: PickerOption<V>) => ReactNode
 }) {
   return options.map((option, index) => {
     const heading = option.group !== undefined && option.group !== options[index - 1]?.group
     return (
       <Fragment key={String(option.value)}>
         {heading && (
-          <div className={CS_PICKER_GROUP} role="presentation">
+          <div className={KIT_PICKER_GROUP} role="presentation">
             {option.group}
           </div>
         )}
@@ -100,7 +100,7 @@ function Face({
  * Headless UI Listbox in the kit's dress, with the picked label as its title so a cut label reads
  * whole, group headings, and a ✓ on the picked option.
  */
-export function AidPicker<V extends string | number>({
+export function Picker<V extends string | number>({
   label,
   value,
   options,
@@ -125,7 +125,7 @@ export function AidPicker<V extends string | number>({
           label={label}
           className={buttonClassName ?? faceOf(size, fill)}
         />
-        <ListboxOptions transition className={listClassName ?? CS_PICKER_OPTIONS}>
+        <ListboxOptions transition className={listClassName ?? KIT_PICKER_OPTIONS}>
           <OptionList
             options={options}
             render={(option) => (
@@ -133,7 +133,7 @@ export function AidPicker<V extends string | number>({
                 value={option.value}
                 disabled={option.disabled ?? false}
                 className={
-                  option.level === 'heading' ? `${CS_PICKER_OPTION} font-bold` : CS_PICKER_OPTION
+                  option.level === 'heading' ? `${KIT_PICKER_OPTION} font-bold` : KIT_PICKER_OPTION
                 }
                 style={option.level === 'indent' ? { paddingLeft: 34 } : undefined}
                 {...(option.title === undefined ? {} : { title: option.title })}
@@ -141,7 +141,7 @@ export function AidPicker<V extends string | number>({
                 {({ selected }) => (
                   <>
                     {selected && (
-                      <span className={CS_PICKER_CHECK} aria-hidden>
+                      <span className={KIT_PICKER_CHECK} aria-hidden>
                         ✓
                       </span>
                     )}
@@ -167,7 +167,7 @@ export function AidPicker<V extends string | number>({
  * support multi select"): a checkbox per option, the popover staying open while staff check
  * several, and every picked name in the button's title.
  */
-export function AidPickerMulti<V extends string | number>({
+export function PickerMulti<V extends string | number>({
   label,
   values,
   options,
@@ -195,14 +195,14 @@ export function AidPickerMulti<V extends string | number>({
     <Listbox value={[...values]} onChange={onChange} disabled={disabled ?? false} multiple>
       <div className={wrapOf(fill, className)}>
         <Face shown={shown} title={title} label={label} className={faceOf(size, fill)} />
-        <ListboxOptions transition className={CS_PICKER_OPTIONS}>
+        <ListboxOptions transition className={KIT_PICKER_OPTIONS}>
           <OptionList
             options={options}
             render={(option) => (
               <ListboxOption
                 value={option.value}
                 disabled={option.disabled ?? false}
-                className={CS_PICKER_OPTION}
+                className={KIT_PICKER_OPTION}
               >
                 {({ selected }) => (
                   <>

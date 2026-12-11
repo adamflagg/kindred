@@ -4,10 +4,10 @@ import { useNavigate } from 'react-router'
 
 import { QueryGuard } from '../../components/QueryGuard'
 import { aidHref } from '../../components/camperships/common/asOf'
-import type { AidRowNav } from '../../kit/AidTable'
+import type { TableRowNav } from '../../kit/DataTable'
 import { campToday } from '../../kit/dates'
-import { CS_BTN2, CS_EMPTY, CS_LINK_SM } from '../../kit/csType'
-import { AidFilterChip, AidToolbar } from '../../kit/Toolbar'
+import { KIT_BTN2, KIT_EMPTY, KIT_LINK_SM } from '../../kit/kitType'
+import { FilterChip, Toolbar } from '../../kit/Toolbar'
 import type { EditorSave } from '../../components/camperships/common/RequestEditor'
 import { useEditorWalk } from '../../components/camperships/common/useEditorWalk'
 import { toPlaceHref } from '../../components/camperships/money/moneyTabs'
@@ -63,7 +63,7 @@ import {
 import { camperLabel } from '../../components/camperships/requests/cells'
 import { listOutside, OUTSIDE_FOOTNOTE } from '../../components/camperships/requests/outside'
 import { AidDefinitionNotes } from '../../components/camperships/shell/AidDefinitionNotes'
-import { AidPageHead } from '../../kit/AidPageHead'
+import { PageHead } from '../../kit/PageHead'
 import { AidPageBand } from '../../components/camperships/shell/AidPageBand'
 import { Permission } from '../../constants/permissions'
 import { useAidAsOf } from '../../hooks/camperships/useAidAsOf'
@@ -383,7 +383,7 @@ export default function AidRequestsPage() {
   const byKey = useMemo(() => new Map((rows ?? []).map((r) => [r.request_id, r] as const)), [rows])
   // "Go back" (Decision 3): a click on that row (ruling B). A row the view or a filter hides is
   // brought back on All (no `view` param: All is its absence) with no filters first (the PR 1 final review: `keep` would leave it hidden).
-  // A row the table's search hides needs nothing: AidTable keeps the highlighted row through a
+  // A row the table's search hides needs nothing: DataTable keeps the highlighted row through a
   // search (PR 1), out of the totals, group counts and CSV.
   const goBack = (key: string) => {
     lastMoved.current = null
@@ -523,7 +523,7 @@ export default function AidRequestsPage() {
     if (key === 'report') void reportRead.refetch()
   }
   const chipsRow = chips.map((chip) => (
-    <AidFilterChip
+    <FilterChip
       key={chip.key}
       title={chip.title}
       warn={chip.warn}
@@ -531,7 +531,7 @@ export default function AidRequestsPage() {
       onLabelClick={chip.retry ? () => retryChip(chip.key) : undefined}
     >
       {chip.label}
-    </AidFilterChip>
+    </FilterChip>
   ))
   // After Flat / By reason: Show IDs, then the link chips (the mock: Program · Round · Flat / By reason · Show IDs · chip).
   const afterGrouping = (
@@ -564,7 +564,7 @@ export default function AidRequestsPage() {
     status !== null && (status.goBack !== undefined || selectedRows.length > 0) ? (
       <>
         {status.goBack !== undefined && (
-          <button type="button" className={CS_BTN2} onClick={() => goBack(status.goBack ?? '')}>
+          <button type="button" className={KIT_BTN2} onClick={() => goBack(status.goBack ?? '')}>
             Go Back
           </button>
         )}
@@ -572,7 +572,7 @@ export default function AidRequestsPage() {
           <>
             <button
               type="button"
-              className={CS_BTN2}
+              className={KIT_BTN2}
               onClick={() =>
                 startTick(
                   selectedRows.map((r) => r.request_id),
@@ -584,7 +584,7 @@ export default function AidRequestsPage() {
             </button>
             <button
               type="button"
-              className={CS_LINK_SM}
+              className={KIT_LINK_SM}
               title="Uncheck every row"
               onClick={() => changeSelected(new Set())}
             >
@@ -600,7 +600,7 @@ export default function AidRequestsPage() {
 
   return (
     <div className="space-y-2.5">
-      <AidPageHead
+      <PageHead
         band={
           <AidPageBand
             icon={ListChecks}
@@ -623,7 +623,7 @@ export default function AidRequestsPage() {
         closed={closedCount}
       />
       {!gridShown && (
-        <AidToolbar
+        <Toolbar
           left={
             <>
               {filtersBar}
@@ -645,7 +645,7 @@ export default function AidRequestsPage() {
       >
         {(data) =>
           !live && view.key !== 'all' ? (
-            <div className={CS_EMPTY}>
+            <div className={KIT_EMPTY}>
               {view.label} needs today&apos;s data: which list a row is in isn&apos;t rebuilt for a
               past date. All shows that day&apos;s figures.
             </div>
@@ -663,7 +663,7 @@ export default function AidRequestsPage() {
               marked={canWork ? walk.failed : undefined}
               renderEditor={
                 canWork
-                  ? (r: ApiAidGridRow, nav: AidRowNav) => (
+                  ? (r: ApiAidGridRow, nav: TableRowNav) => (
                       <GridEditorRow
                         key={walk.editorKey(r.request_id)}
                         row={r}

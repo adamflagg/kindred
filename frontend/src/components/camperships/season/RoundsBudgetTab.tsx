@@ -14,9 +14,9 @@ import { QueryGuard } from '../../QueryGuard'
 import { aidHref, type AidView } from '../common/asOf'
 import { campToday } from '../../../kit/dates'
 import { headingLines } from '../common/report'
-import { AidCsvButton } from '../../../kit/CsvButton'
-import { AidCards } from '../../../kit/Cards'
-import { CS_LINK, CS_PANEL } from '../../../kit/csType'
+import { CsvButton } from '../../../kit/CsvButton'
+import { FigureCards } from '../../../kit/Cards'
+import { KIT_LINK, KIT_PANEL } from '../../../kit/kitType'
 import { AidDefinitionNotes } from '../shell/AidDefinitionNotes'
 import {
   budgetCsvName,
@@ -76,7 +76,7 @@ export function RoundsBudgetCsv() {
       budgetCsvName(year, scope, asOf.kind === 'past' ? asOf.date : null)
     )
   }
-  return <AidCsvButton onDownload={download} />
+  return <CsvButton onDownload={download} />
 }
 
 function RoundsBudgetBody({ budget, view }: { budget: ApiAidBudget; view: AidView }) {
@@ -144,9 +144,9 @@ function RoundsBudgetBody({ budget, view }: { budget: ApiAidBudget; view: AidVie
   const scope = scopePool(budget, pool)
   if (scope === undefined) {
     return (
-      <p className={`${CS_PANEL} text-muted-foreground`}>
+      <p className={`${KIT_PANEL} text-muted-foreground`}>
         {`No pool "${pool ?? ''}" in ${String(view.year)}'s budget. `}
-        <Link to={aidHref('/aid/season/rounds-budget', view)} className={CS_LINK}>
+        <Link to={aidHref('/aid/season/rounds-budget', view)} className={KIT_LINK}>
           All Pools ›
         </Link>
       </p>
@@ -213,7 +213,7 @@ function RoundsBudgetBody({ budget, view }: { budget: ApiAidBudget; view: AidVie
         </div>
       )}
       {cards.length > 0 && (
-        <AidCards count={Math.max(4, cards.length + (pool === null ? 1 : 0))}>
+        <FigureCards count={Math.max(4, cards.length + (pool === null ? 1 : 0))}>
           {cards.map((card) => (
             <PoolCard
               key={card.key}
@@ -227,7 +227,7 @@ function RoundsBudgetBody({ budget, view }: { budget: ApiAidBudget; view: AidVie
           {pool === null && (
             <SeasonCard budget={budget} view={view} numberOf={numberOf} preview={preview} />
           )}
-        </AidCards>
+        </FigureCards>
       )}
       <div className="mt-2">
         <RoundsTable rows={ledger} open={open} onToggle={toggle} numberOf={numberOf} />

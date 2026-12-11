@@ -1,5 +1,5 @@
 /**
- * AidSegmented (design-language §18; kit .cf-seg / CF.seg): every single-choice view filter is the
+ * Segmented (design-language §18; kit .cf-seg / CF.seg): every single-choice view filter is the
  * grey segmented well, 26px, its buttons 12px/500, primary fill when on, and a choice's count inside
  * its own segment ("All 16", "Needs a group 0").
  */
@@ -7,7 +7,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
-import { AidSegmented } from './Segmented'
+import { Segmented } from './Segmented'
 
 const CHOICES = [
   { value: 'all', label: 'All', count: 16 },
@@ -15,9 +15,9 @@ const CHOICES = [
   { value: 'none', label: 'No funder yet' },
 ] as const
 
-describe('AidSegmented', () => {
+describe('Segmented', () => {
   it('draws a 26px tinted well with each count inside its segment', () => {
-    render(<AidSegmented label="Show" value="all" options={CHOICES} onChange={vi.fn()} />)
+    render(<Segmented label="Show" value="all" options={CHOICES} onChange={vi.fn()} />)
     const well = screen.getByRole('group', { name: 'Show' })
     expect(well).toHaveClass('h-[26px]')
     expect(screen.getByRole('button', { name: 'All 16' })).toBeInTheDocument()
@@ -28,13 +28,13 @@ describe('AidSegmented', () => {
   // The button is a flex box, so the space between the label and its count is dropped: the mock's
   // `.ct { margin-left: 3px }` is what keeps "All 16" from reading "All16".
   it('sets each count 3px off its label, since a flex button drops the space', () => {
-    render(<AidSegmented label="Show" value="all" options={CHOICES} onChange={vi.fn()} />)
+    render(<Segmented label="Show" value="all" options={CHOICES} onChange={vi.fn()} />)
     const count = screen.getByRole('button', { name: 'All 16' }).querySelector('span')
     expect(count).toHaveClass('ml-[3px]')
   })
 
   it('fills the picked segment with primary and marks it pressed', () => {
-    render(<AidSegmented label="Show" value="group" options={CHOICES} onChange={vi.fn()} />)
+    render(<Segmented label="Show" value="group" options={CHOICES} onChange={vi.fn()} />)
     const on = screen.getByRole('button', { name: 'Needs a group 0' })
     expect(on).toHaveClass('bg-primary')
     expect(on).toHaveAttribute('aria-pressed', 'true')
@@ -43,14 +43,14 @@ describe('AidSegmented', () => {
 
   it('reports the choice clicked', async () => {
     const onChange = vi.fn()
-    render(<AidSegmented label="Show" value="all" options={CHOICES} onChange={onChange} />)
+    render(<Segmented label="Show" value="all" options={CHOICES} onChange={onChange} />)
     await userEvent.click(screen.getByRole('button', { name: 'No funder yet' }))
     expect(onChange).toHaveBeenCalledWith('none')
   })
 
   it('carries a title on a choice that has one', () => {
     render(
-      <AidSegmented
+      <Segmented
         label="Round"
         value="r1"
         options={[{ value: 'r1', label: 'R1', title: 'Round 1' }]}
@@ -64,7 +64,7 @@ describe('AidSegmented', () => {
   it('draws a disabled choice off, says why in its title, and never reports it', async () => {
     const onChange = vi.fn()
     render(
-      <AidSegmented
+      <Segmented
         label="Round"
         value="all"
         options={[

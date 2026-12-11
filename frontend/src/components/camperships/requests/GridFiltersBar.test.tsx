@@ -1,6 +1,6 @@
 /**
  * Requests' toolbar filters in the final language (design-language §3, §5, §18; the approved mock):
- * Program is the white AidPicker with each pool a pickable bold heading and its programs indented;
+ * Program is the white Picker with each pool a pickable bold heading and its programs indented;
  * Round is the grey segmented well, and clicking the lit round clears it.
  */
 import { render, screen } from '@testing-library/react'

@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 
-import { CS_CUT, CS_LINK_CELL } from '../../../kit/csType'
+import { KIT_CUT, KIT_LINK_CELL } from '../../../kit/kitType'
 import { StatusPill } from '../../../kit/Pills'
 import type { FunderFacts } from './developmentModel'
 
@@ -24,11 +24,11 @@ export function FunderCell({
 }) {
   return (
     <span className="flex min-w-0 items-center gap-1.5">
-      <span className={`${CS_CUT} min-w-0 flex-initial`}>
+      <span className={`${KIT_CUT} min-w-0 flex-initial`}>
         {href === undefined ? (
           name
         ) : (
-          <Link to={href} className={CS_LINK_CELL}>
+          <Link to={href} className={KIT_LINK_CELL}>
             {name}
           </Link>
         )}

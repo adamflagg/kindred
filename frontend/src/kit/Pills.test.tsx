@@ -162,7 +162,7 @@ describe('HouseholdChip (D32)', () => {
     expect(screen.getByText(`${index} · ${name}`)).toHaveClass(hue)
   })
 
-  it('draws chip 3 in the forest ok tone (CS_OK_BG / CS_OK_INK), never emerald', () => {
+  it('draws chip 3 in the forest ok tone (KIT_OK_BG / KIT_OK_INK), never emerald', () => {
     render(<HouseholdChip index={3} name="Chen" />)
     const chip = screen.getByText('3 · Chen')
     expect(chip.className).toContain('bg-[color-mix(in_oklab,var(--color-forest-200)_55%')

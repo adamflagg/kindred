@@ -3,7 +3,7 @@ import { useMemo } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router'
 
 import { aidHref, type AidView } from '../../components/camperships/common/asOf'
-import { CS_LINK, CS_LINK_SM } from '../../kit/csType'
+import { KIT_LINK, KIT_LINK_SM } from '../../kit/kitType'
 import { formatLongDate } from '../../kit/dates'
 import { RegisterTab } from '../../components/camperships/grants/RegisterTab'
 import { householdParam } from '../../components/camperships/money/moneyTabs'
@@ -11,7 +11,7 @@ import { LedgerTab } from '../../components/camperships/money/LedgerTab'
 import { FundersTab } from '../../components/camperships/money/FundersTab'
 import { ToPlaceTab } from '../../components/camperships/money/ToPlaceTab'
 import { AidDefinitionNotes } from '../../components/camperships/shell/AidDefinitionNotes'
-import { AidPageHead } from '../../kit/AidPageHead'
+import { PageHead } from '../../kit/PageHead'
 import { AidPageBand } from '../../components/camperships/shell/AidPageBand'
 import { AidTabNav } from '../../components/camperships/shell/AidTabNav'
 import { toPlaceCount } from '../../components/camperships/money/toPlaceModel'
@@ -58,7 +58,7 @@ export default function AidMoneyPage() {
     if (first === undefined || refused === undefined) return <PermissionDeniedPage />
     return (
       <div className="space-y-2.5">
-        <AidPageHead
+        <PageHead
           band={
             <AidPageBand
               icon={Landmark}
@@ -71,7 +71,7 @@ export default function AidMoneyPage() {
         />
         <div className="border-border bg-card text-muted-foreground rounded-xl border border-dashed px-4 py-3.5 text-[13.5px] leading-normal">
           Development opens{' '}
-          <Link className={CS_LINK} to={aidHref(`${MONEY.path}/${first.slug}`, view)}>
+          <Link className={KIT_LINK} to={aidHref(`${MONEY.path}/${first.slug}`, view)}>
             {MONEY.label} › {first.label}
           </Link>{' '}
           only: {refused.label} isn&apos;t one of its tabs.
@@ -92,13 +92,13 @@ export default function AidMoneyPage() {
       <span className="text-muted-foreground text-xs">
         <span title="Also raised by the ledger, worked where the request is">Also raised:</span>{' '}
         <Link
-          className={CS_LINK_SM}
+          className={KIT_LINK_SM}
           to={aidHref('/aid/requests', view, { view: 'not-reconciled' })}
         >
           Requests › Not reconciled
         </Link>{' '}
         ·{' '}
-        <Link className={CS_LINK_SM} to={aidHref('/aid/requests', view, { view: 'to-reverse' })}>
+        <Link className={KIT_LINK_SM} to={aidHref('/aid/requests', view, { view: 'to-reverse' })}>
           To reverse
         </Link>
       </span>
@@ -106,7 +106,7 @@ export default function AidMoneyPage() {
 
   return (
     <div className="space-y-2.5">
-      <AidPageHead
+      <PageHead
         band={
           <AidPageBand
             icon={Landmark}

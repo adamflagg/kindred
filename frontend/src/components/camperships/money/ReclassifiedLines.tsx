@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { HouseholdLabelText } from '../household/HouseholdLabel'
 import { labelWords } from '../household/householdModel'
 import { aidHref, type AidView } from '../common/asOf'
-import { CS_LINK_CELL } from '../../../kit/csType'
+import { KIT_LINK_CELL } from '../../../kit/kitType'
 import { formatMoney } from '../../../kit/money'
 import { Money } from '../../../kit/MoneyText'
 import { ApartTable, type ApartColumn } from './ApartTable'
@@ -20,7 +20,7 @@ const columnsFor = (view: AidView): Array<ApartColumn<ApiAidToPlaceLine>> => [
     render: (line) => (
       <Link
         to={aidHref(`/aid/households/${String(line.household_cm_id)}`, view)}
-        className={`${CS_LINK_CELL} min-w-0 truncate`}
+        className={`${KIT_LINK_CELL} min-w-0 truncate`}
       >
         <HouseholdLabelText label={lineFamily(line)} />
       </Link>

@@ -54,7 +54,7 @@ function AppealEditor({
 function Refusal({ why, walk }: { why: string; walk: WalkEditorProps }) {
   const [tried, setTried] = useState(false)
   const sentenceRef = useRef<HTMLSpanElement>(null)
-  // The sentence grows the opened row after AidTable scrolled it into view on opening, so a row
+  // The sentence grows the opened row after DataTable scrolled it into view on opening, so a row
   // walked to with ↓ (flush with the box's bottom) would show it out of sight (scan K2, #3000).
   useEffect(() => {
     if (tried) sentenceRef.current?.scrollIntoView({ block: 'nearest' })

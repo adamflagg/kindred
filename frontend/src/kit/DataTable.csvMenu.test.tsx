@@ -1,10 +1,10 @@
-/** AidTable's `csvMenu` (slice 3 rework R1; variant A): Download CSV becomes a split button with a menu. */
+/** DataTable's `csvMenu` (slice 3 rework R1; variant A): Download CSV becomes a split button with a menu. */
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
-import { AidTable, type AidColumn } from './AidTable'
+import { DataTable, type DataColumn } from './DataTable'
 
 interface Row {
   readonly id: string
@@ -19,7 +19,7 @@ vi.mock('../utils/csvExport', async (importOriginal) => ({
 }))
 
 const ROWS: readonly Row[] = [{ id: 'r1', name: 'Emma Johnson' }]
-const COLUMNS: ReadonlyArray<AidColumn<Row>> = [
+const COLUMNS: ReadonlyArray<DataColumn<Row>> = [
   { key: 'name', header: 'Name', value: (r) => r.name },
 ]
 const rowKey = (r: Row) => r.id
@@ -27,7 +27,7 @@ const rowKey = (r: Row) => r.id
 function renderTable(withMenu: boolean) {
   return render(
     <MemoryRouter>
-      <AidTable
+      <DataTable
         rows={ROWS}
         columns={COLUMNS}
         rowKey={rowKey}
@@ -41,11 +41,11 @@ function renderTable(withMenu: boolean) {
 const toolbar = () => screen.getByLabelText('Search').closest('[data-aid-toolbar]') as HTMLElement
 const caret = () => within(toolbar()).queryByRole('button', { name: 'More downloads' })
 
-describe('AidTable csvMenu', () => {
+describe('DataTable csvMenu', () => {
   it('stays closed when the menu goes away and comes back (a view change), not reopening by itself', async () => {
     const table = (withMenu: boolean) => (
       <MemoryRouter>
-        <AidTable
+        <DataTable
           rows={ROWS}
           columns={COLUMNS}
           rowKey={rowKey}

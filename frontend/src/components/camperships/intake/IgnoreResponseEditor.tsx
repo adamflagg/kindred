@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from 'react'
 
-import { AidPicker } from '../../../kit/AidPicker'
-import { CS_AMBER_NOTE, CS_BTN, CS_BTN2, CS_FIELD, CS_POPEN_META } from '../../../kit/csType'
+import { Picker } from '../../../kit/Picker'
+import { KIT_AMBER_NOTE, KIT_BTN, KIT_BTN2, KIT_FIELD, KIT_POPEN_META } from '../../../kit/kitType'
 import { EditorActions, EditorField, EditorForm, EditorGrid } from '../../../kit/EditorLayout'
 import { Effects } from '../../../kit/Effects'
 import {
@@ -91,25 +91,25 @@ export function IgnoreResponseEditor({
         side={<Effects items={effects} />}
         actions={
           <EditorActions>
-            <button type="submit" className={CS_BTN} disabled={problem !== null || saving}>
+            <button type="submit" className={KIT_BTN} disabled={problem !== null || saving}>
               Ignore Response
             </button>
-            <button type="button" className={CS_BTN2} onClick={onCancel} disabled={saving}>
+            <button type="button" className={KIT_BTN2} onClick={onCancel} disabled={saving}>
               Cancel
             </button>
             {refusal !== null ? (
-              <span className={`${CS_AMBER_NOTE} min-w-0 truncate`} title={refusal}>
+              <span className={`${KIT_AMBER_NOTE} min-w-0 truncate`} title={refusal}>
                 {refusal}
               </span>
             ) : (
-              <span className={CS_POPEN_META}>{KEYS}</span>
+              <span className={KIT_POPEN_META}>{KEYS}</span>
             )}
           </EditorActions>
         }
       >
         <EditorGrid>
           <EditorField label="Why" wide>
-            <AidPicker<IgnoreKind | ''>
+            <Picker<IgnoreKind | ''>
               label="Why"
               size="field"
               className="min-w-[230px]"
@@ -126,7 +126,7 @@ export function IgnoreResponseEditor({
               id={reasonId}
               type="text"
               maxLength={2000}
-              className={`${CS_FIELD} w-full`}
+              className={`${KIT_FIELD} w-full`}
               placeholder="What staff should know: shown under All forms beside Ignored"
               value={draft.reason}
               onChange={(event) => set({ reason: event.target.value })}

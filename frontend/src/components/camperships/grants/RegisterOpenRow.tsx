@@ -3,7 +3,13 @@ import { Link } from 'react-router'
 
 import type { ApiAidGrantRow } from '../../../types/api-types'
 import { aidHref, type AidView } from '../common/asOf'
-import { CS_LINK, CS_LINK_SM, CS_PANEL_HEAD, CS_PANEL_RULE, CS_PMETA } from '../../../kit/csType'
+import {
+  KIT_LINK,
+  KIT_LINK_SM,
+  KIT_PANEL_HEAD,
+  KIT_PANEL_RULE,
+  KIT_PMETA,
+} from '../../../kit/kitType'
 import { formatMoney } from '../../../kit/money'
 import { Money } from '../../../kit/MoneyText'
 import {
@@ -18,8 +24,8 @@ import {
 /** The opened row's three panels (To place's `ToPlaceOpenRow` grammar, owner ruling A). */
 const THREE_PANELS =
   'grid grid-cols-[minmax(0,5fr)_minmax(0,4fr)_minmax(0,4fr)] items-stretch text-sm'
-const PANEL = `flex min-w-0 flex-col gap-1 border-r pr-4 ${CS_PANEL_RULE}`
-const MIDDLE = `flex min-w-0 flex-col gap-1 border-r px-4 ${CS_PANEL_RULE}`
+const PANEL = `flex min-w-0 flex-col gap-1 border-r pr-4 ${KIT_PANEL_RULE}`
+const MIDDLE = `flex min-w-0 flex-col gap-1 border-r px-4 ${KIT_PANEL_RULE}`
 const LAST = 'flex min-w-0 flex-col gap-1.5 pl-4'
 
 const NO_UNMAPPED: ReadonlyArray<{ source_id: string; description: string }> = []
@@ -42,7 +48,7 @@ function noShareWords(
       <>
         It needs its camper first: place it in{' '}
         <Link
-          className={CS_LINK}
+          className={KIT_LINK}
           to={aidHref('/aid/money/to-place', view, { household: String(row.household_cm_id) })}
         >
           Money › To place ›
@@ -86,43 +92,43 @@ export function RegisterOpenRow({
     <div className="space-y-2">
       <div className={THREE_PANELS}>
         <div className={PANEL} data-panel="grant">
-          <div className={CS_PANEL_HEAD}>
+          <div className={KIT_PANEL_HEAD}>
             {row.kind === 'commitment' ? 'Committed by hand' : 'The grant line in CampMinder'}
           </div>
           <div>
             <Money value={row.amount} /> ·{' '}
             {row.grantor_name === '' ? 'no grantor yet' : row.grantor_name}
             {row.description !== '' && (
-              <span className={CS_PMETA}>
+              <span className={KIT_PMETA}>
                 {' · '}
                 {funderTo === null ? (
                   row.description
                 ) : (
-                  <Link className={CS_LINK} to={funderTo}>
+                  <Link className={KIT_LINK} to={funderTo}>
                     {row.description}
                   </Link>
                 )}
               </span>
             )}
           </div>
-          <div className={CS_PMETA}>{openedStanding(row)}</div>
-          {basis !== '' && <div className={CS_PMETA}>{basis}</div>}
+          <div className={KIT_PMETA}>{openedStanding(row)}</div>
+          {basis !== '' && <div className={KIT_PMETA}>{basis}</div>}
           {row.kind === 'commitment' &&
             row.commitment_note !== undefined &&
             row.commitment_note !== '' && (
-              <div className={CS_PMETA}>{`Note: ${row.commitment_note}`}</div>
+              <div className={KIT_PMETA}>{`Note: ${row.commitment_note}`}</div>
             )}
           <Link
-            className={`${CS_LINK_SM}`}
+            className={`${KIT_LINK_SM}`}
             to={aidHref(`/aid/households/${String(row.household_cm_id)}`, view)}
           >
             Open the Household ›
           </Link>
         </div>
         <div className={MIDDLE} data-panel="offsets">
-          <div className={CS_PANEL_HEAD}>Aid request it offsets</div>
+          <div className={KIT_PANEL_HEAD}>Aid request it offsets</div>
           {row.requests.length === 0 ? (
-            <div className={CS_PMETA}>{noShareWords(row, needsCamper, view)}</div>
+            <div className={KIT_PMETA}>{noShareWords(row, needsCamper, view)}</div>
           ) : (
             row.requests.map((share) => (
               <div key={share.request_id}>
@@ -133,7 +139,7 @@ export function RegisterOpenRow({
         </div>
         <div className={LAST} data-panel="actions">
           {actions ?? (
-            <div className={CS_PMETA}>
+            <div className={KIT_PMETA}>
               {row.kind === 'commitment'
                 ? 'Casework edits or withdraws a commitment.'
                 : 'A grant line is CampMinder’s: correct it there, and the next ledger sync brings it here.'}

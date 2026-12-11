@@ -4,12 +4,12 @@ import { Link } from 'react-router'
 import type { ApiAidBudget } from '../../../types/api-types'
 import { countWords } from '../requests/views'
 import { aidHref, type AidView } from '../common/asOf'
-import { AidFoldPanel, AidFoldToggle } from '../../../kit/FoldRow'
+import { FoldPanel, FoldToggle } from '../../../kit/FoldRow'
 import { AidOnNoRequestPanel } from '../intake/AidOnNoRequestPanel'
-import { CS_LINK_CELL } from '../../../kit/csType'
+import { KIT_LINK_CELL } from '../../../kit/kitType'
 import { TABLE_CARD } from '../../../kit/kitStyles'
 import { formatMoney } from '../../../kit/money'
-import { AidSectionHead } from '../../../kit/SectionHead'
+import { SectionHead } from '../../../kit/SectionHead'
 import { noteMark } from './BudgetCard'
 import {
   belowTheLine,
@@ -55,7 +55,7 @@ function Section({
 }) {
   return (
     <section data-fold-line={id}>
-      <AidSectionHead
+      <SectionHead
         title={title}
         note={note}
         description={description}
@@ -103,7 +103,7 @@ function StandsTable({ budget, view }: { budget: ApiAidBudget; view: AidView }) 
                     {count === undefined ? null : count.href === null ? (
                       countWords(count.count)
                     ) : (
-                      <Link to={count.href} className={CS_LINK_CELL}>
+                      <Link to={count.href} className={KIT_LINK_CELL}>
                         {countWords(count.count)}
                       </Link>
                     )}
@@ -153,13 +153,13 @@ function BelowTable({
               <tr data-below-line={line.key}>
                 <td className={RG_TD}>
                   {line.key === CM_LINE ? (
-                    <AidFoldToggle
+                    <FoldToggle
                       open={cmOpen}
                       onToggle={() => onToggle(CM_LINE_OPEN)}
                       title={line.title ?? undefined}
                     >
                       {line.label}
-                    </AidFoldToggle>
+                    </FoldToggle>
                   ) : (
                     <span title={line.title ?? undefined}>
                       {line.key.startsWith('outside_type:')
@@ -174,7 +174,7 @@ function BelowTable({
                   ) : line.count === null ? null : line.href === null ? (
                     countWords(line.count)
                   ) : (
-                    <Link to={line.href} className={CS_LINK_CELL}>
+                    <Link to={line.href} className={KIT_LINK_CELL}>
                       {countWords(line.count)}
                     </Link>
                   )}
@@ -189,7 +189,7 @@ function BelowTable({
                       {' · '}
                       <Link
                         to={aidHref('/aid/requests/intake', view, { show: 'all', cmaid: '1' })}
-                        className={CS_LINK_CELL}
+                        className={KIT_LINK_CELL}
                         title="Open Requests › Form intake, the families this line counts"
                       >
                         Form intake ›
@@ -199,9 +199,9 @@ function BelowTable({
                 </td>
               </tr>
               {line.key === CM_LINE && cmOpen && (
-                <AidFoldPanel span={4}>
+                <FoldPanel span={4}>
                   <AidOnNoRequestPanel pool={pool} />
-                </AidFoldPanel>
+                </FoldPanel>
               )}
             </Fragment>
           ))}

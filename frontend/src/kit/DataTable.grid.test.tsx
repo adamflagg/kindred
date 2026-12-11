@@ -1,5 +1,5 @@
 /**
- * AidTable in the final design language (2026-10-09): string cells carry a native title (§13), the
+ * DataTable in the final design language (2026-10-09): string cells carry a native title (§13), the
  * toolbar is one row with an actions slot before the small Download CSV (§4–5), the Flat / By …
  * switch is the segmented well (§18), the footer label can span the identity columns and truncates
  * with a title (§10), and a fixed bounded box is 420px in the page flow (§23). Fictional rows.
@@ -8,7 +8,7 @@ import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 
-import { AidTable, type AidColumn } from './AidTable'
+import { DataTable, type DataColumn } from './DataTable'
 
 interface Row {
   id: string
@@ -22,7 +22,7 @@ const ROWS: Row[] = [
   { id: 'a', camper: 'Emma Johnson', family: 'Mia & Noah Johnson', amount: 500, session: 'S2' },
   { id: 'b', camper: 'Liam Garcia', family: 'Ava Garcia', amount: 250, session: 'FC4' },
 ]
-const COLUMNS: Array<AidColumn<Row>> = [
+const COLUMNS: Array<DataColumn<Row>> = [
   { key: 'camper', header: 'Camper', width: 150, pinned: true, value: (r) => r.camper },
   { key: 'family', header: 'Family', width: 150, pinned: true, value: (r) => r.family },
   {
@@ -49,10 +49,10 @@ const GROUPINGS = [
   },
 ]
 
-function renderTable(extra: Partial<Parameters<typeof AidTable<Row>>[0]> = {}) {
+function renderTable(extra: Partial<Parameters<typeof DataTable<Row>>[0]> = {}) {
   return render(
     <MemoryRouter>
-      <AidTable<Row>
+      <DataTable<Row>
         rows={ROWS}
         columns={COLUMNS}
         rowKey={(r) => r.id}
@@ -64,7 +64,7 @@ function renderTable(extra: Partial<Parameters<typeof AidTable<Row>>[0]> = {}) {
 }
 const toolbar = () => document.querySelector('[data-aid-toolbar]') as HTMLElement
 
-describe('AidTable cells carry a native title (§13: "if they are cut we need to tooltip … the full name")', () => {
+describe('DataTable cells carry a native title (§13: "if they are cut we need to tooltip … the full name")', () => {
   it('titles a string cell with its own words', () => {
     renderTable()
     expect(screen.getByText('Mia & Noah Johnson').closest('td')).toHaveAttribute(
@@ -84,7 +84,7 @@ describe('AidTable cells carry a native title (§13: "if they are cut we need to
   })
 })
 
-describe('AidTable toolbar: one row (§5)', () => {
+describe('DataTable toolbar: one row (§5)', () => {
   it('never wraps', () => {
     renderTable()
     expect(toolbar()).toHaveClass('flex-nowrap')
@@ -108,7 +108,7 @@ describe('AidTable toolbar: one row (§5)', () => {
   })
 })
 
-describe('AidTable footer (§10: "flows out of its column on the bottom row")', () => {
+describe('DataTable footer (§10: "flows out of its column on the bottom row")', () => {
   it('spans the label over the columns it is given and truncates it with a title', () => {
     renderTable({
       footerLabel: () => '2 grants · 0 not counted',
@@ -123,7 +123,7 @@ describe('AidTable footer (§10: "flows out of its column on the bottom row")', 
 })
 
 // Scan #3109: the status slot shrinks and clips rather than pushing search and CSV off the row.
-describe('AidTable toolbar status', () => {
+describe('DataTable toolbar status', () => {
   it('sits in a slot that may shrink and clips what does not fit', () => {
     renderTable({ toolbarStatus: <span>✓ March File downloaded for 12 households</span> })
     const slot = screen.getByText('✓ March File downloaded for 12 households').parentElement
@@ -132,7 +132,7 @@ describe('AidTable toolbar status', () => {
 })
 
 // Scan #3109: a label span never swallows a column that carries a total.
-describe('AidTable footer span guard', () => {
+describe('DataTable footer span guard', () => {
   it('stops the label span before the first column with a total', () => {
     renderTable({ footerLabel: () => '2 grants', footerSpan: 9 })
     const label = screen.getByText('2 grants').closest('td') as HTMLElement
@@ -142,7 +142,7 @@ describe('AidTable footer span guard', () => {
 })
 
 // Scan #3109: a placeholder dash says nothing a tooltip could add.
-describe('AidTable placeholder cells', () => {
+describe('DataTable placeholder cells', () => {
   it('leaves an empty-value dash untitled', () => {
     renderTable({
       columns: [
@@ -155,7 +155,7 @@ describe('AidTable placeholder cells', () => {
   })
 })
 
-describe('AidTable bounded box (§23)', () => {
+describe('DataTable bounded box (§23)', () => {
   it('draws a fixed 420px card in the page flow, never sized to the window', () => {
     renderTable({ bounded: true })
     const box = screen.getByRole('table').parentElement as HTMLElement
@@ -165,7 +165,7 @@ describe('AidTable bounded box (§23)', () => {
   })
 })
 
-describe('AidTable total tone (Form intake: money shown, never counted)', () => {
+describe('DataTable total tone (Form intake: money shown, never counted)', () => {
   it("inks a column's total with its totalClassName, and leaves other totals plain", () => {
     const toned = COLUMNS.map((c) =>
       c.key === 'amount' ? { ...c, totalClassName: 'text-amber-700' } : c

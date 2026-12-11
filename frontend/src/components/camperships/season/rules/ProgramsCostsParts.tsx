@@ -1,5 +1,5 @@
 /** Programs and costs' shared pieces: the flow box, the Per person head and formula, a row's name. */
-import { CS_META, CS_PILL, CS_SMALL } from '../../../../kit/csType'
+import { KIT_META, KIT_PILL, KIT_SMALL } from '../../../../kit/kitType'
 import { aidSessionName } from '../../common/sessionShort'
 import { columnCount } from './programsCostsFlow'
 import type { FlowItem } from './programsCostsLayout'
@@ -52,7 +52,7 @@ export function Flow({
 /** The Per person run's head: the read view's Standard and Infant columns; the editor labels each box on its line. */
 export const PerPersonHead = ({ editing = false }: { editing?: boolean }) => (
   <div
-    className={`${CS_META} flex justify-end gap-2 border-b border-[color-mix(in_oklab,var(--border)_55%,transparent)] font-semibold`}
+    className={`${KIT_META} flex justify-end gap-2 border-b border-[color-mix(in_oklab,var(--border)_55%,transparent)] font-semibold`}
   >
     <span className="mr-auto font-normal">Per person</span>
     {!editing && (
@@ -70,7 +70,7 @@ export const PerPersonHead = ({ editing = false }: { editing?: boolean }) => (
  */
 export function FormulaLine() {
   return (
-    <p className={CS_SMALL}>
+    <p className={KIT_SMALL}>
       Per person: everyone but infants pays the standard rate, infants the infant rate · infants are
       under <b className="text-foreground font-medium">2</b> on the session’s first day
     </p>
@@ -99,12 +99,12 @@ export function RowName({
           {aidSessionName(row.session.name, row.session.type)}
         </span>
       )}
-      {row.tag !== null && <span className={`${CS_META} ml-1.5`}>{row.tag}</span>}
+      {row.tag !== null && <span className={`${KIT_META} ml-1.5`}>{row.tag}</span>}
       {minimum && row.minimumOnly && (
-        <span className={`${CS_PILL.muted} ml-1.5`}>minimum only</span>
+        <span className={`${KIT_PILL.muted} ml-1.5`}>minimum only</span>
       )}
       {row.cancelledOnBoard && (
-        <span className={`${CS_META} ml-1.5`}>cancelled on the lodging board</span>
+        <span className={`${KIT_META} ml-1.5`}>cancelled on the lodging board</span>
       )}
     </span>
   )

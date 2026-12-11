@@ -8,11 +8,11 @@ import { QueryGuard } from '../../QueryGuard'
 import { parseRequestSet, requestSetParam } from '../season/scenarios/controlsModel'
 import { AidDefinitionNotes } from '../shell/AidDefinitionNotes'
 import { aidHref, type AidView } from '../common/asOf'
-import { CS_DATE, CS_FLABEL } from '../../../kit/csType'
+import { KIT_DATE, KIT_FLABEL } from '../../../kit/kitType'
 import { formatLongDate, formatShortDate } from '../../../kit/dates'
 import { ReportTable } from '../common/ReportTable'
-import { AidSegmented } from '../../../kit/Segmented'
-import { AidToolbar, ToolbarLabel } from '../../../kit/Toolbar'
+import { Segmented } from '../../../kit/Segmented'
+import { Toolbar, ToolbarLabel } from '../../../kit/Toolbar'
 import {
   appealsColumns,
   appealsRows,
@@ -94,13 +94,13 @@ export function YearOverYear({ view }: { view: AidView }) {
   )
 
   const controls = (
-    <AidToolbar
+    <Toolbar
       {...(status === undefined ? {} : { status })}
       statusWarn={refusal !== null}
       left={
         <>
           <ToolbarLabel text="Phases as" plain>
-            <AidSegmented
+            <Segmented
               label="Phases as"
               value={share}
               options={[
@@ -111,7 +111,7 @@ export function YearOverYear({ view }: { view: AidView }) {
             />
           </ToolbarLabel>
           <ToolbarLabel text="Pools" plain>
-            <AidSegmented
+            <Segmented
               label="Pools"
               value={pools}
               options={[
@@ -122,7 +122,7 @@ export function YearOverYear({ view }: { view: AidView }) {
             />
           </ToolbarLabel>
           <label
-            className={`${CHECK} ${CS_FLABEL} text-foreground`}
+            className={`${CHECK} ${KIT_FLABEL} text-foreground`}
             title={`Count applications received by the Round 1 deadline${deadline === null ? '' : `, ${formatLongDate(deadline)}`} (the default)`}
           >
             <input
@@ -135,7 +135,7 @@ export function YearOverYear({ view }: { view: AidView }) {
           <ToolbarLabel text="Received through">
             <input
               type="date"
-              className={CS_DATE}
+              className={KIT_DATE}
               title={onDeadline ? DATE_OFF : DATE_ON}
               value={typed ?? deadline ?? ''}
               disabled={onDeadline}

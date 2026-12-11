@@ -11,7 +11,7 @@ const FLAT = 'flat'
  * `prefix` keeps two tables on one page apart. URL updates replace, so Back leaves the page
  * rather than undoing a sort.
  */
-export function useAidTableUrl(
+export function useTableUrl(
   columnKeys: readonly string[],
   groupingKeys: readonly string[],
   prefix = '',

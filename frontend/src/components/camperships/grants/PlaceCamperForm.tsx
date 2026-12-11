@@ -3,10 +3,10 @@ import { useRef, useState } from 'react'
 import { useFreshAidGrants } from '../../../hooks/camperships/useAidGrants'
 import { useAidPlaceGrants } from '../../../hooks/camperships/useAidGrantWrites'
 import type { ApiAidNeedsCamper } from '../../../types/api-types'
-import { AidPicker } from '../../../kit/AidPicker'
-import { CS_AMBER_NOTE, CS_BTN, CS_BTN2, CS_PANEL_HEAD, CS_PMETA } from '../../../kit/csType'
+import { Picker } from '../../../kit/Picker'
+import { KIT_AMBER_NOTE, KIT_BTN, KIT_BTN2, KIT_PANEL_HEAD, KIT_PMETA } from '../../../kit/kitType'
 import { EditorActions, EditorField, EditorForm, EditorGrid } from '../../../kit/EditorLayout'
-import type { AidPickerOption } from '../../../kit/pickerWords'
+import type { PickerOption } from '../../../kit/pickerWords'
 import { aidSessionName } from '../common/sessionShort'
 import { refusalWords } from '../money/refusal'
 import {
@@ -95,7 +95,7 @@ export function PlaceCamperForm({
     }
   }
 
-  const options: Array<AidPickerOption<string>> = [
+  const options: Array<PickerOption<string>> = [
     { value: '', label: 'Pick the camper' },
     ...need.candidates.map((c) => ({
       value: String(c.person_cm_id),
@@ -107,7 +107,7 @@ export function PlaceCamperForm({
   const session = person === '' ? null : pickedSession(need, Number(person), sessionPick)
   // Owner 2026-10-10: no guessed session. Two or more and no suggestion: "Pick a session", and Place waits.
   const waiting = person !== '' && needsSessionPick(need, Number(person), sessionPick)
-  const sessionChoices: Array<AidPickerOption<string>> = [
+  const sessionChoices: Array<PickerOption<string>> = [
     ...(waiting ? [{ value: '', label: 'Pick a session' }] : []),
     ...sessionOptions(sessions),
   ]
@@ -132,13 +132,13 @@ export function PlaceCamperForm({
           onWhite={onWhite}
           side={
             <div className="space-y-1">
-              <p className={CS_PANEL_HEAD}>What it does</p>
-              <p className={CS_PMETA}>
+              <p className={KIT_PANEL_HEAD}>What it does</p>
+              <p className={KIT_PMETA}>
                 It prices the camper’s unposted rounds with the grant; a posted amount stands.
               </p>
               {/* The facts behind the suggestion (the household page has no panel that says them); none with no suggestion. */}
               {evidenceLines(need).map((fact) => (
-                <p key={fact} className={CS_PMETA}>
+                <p key={fact} className={KIT_PMETA}>
                   {fact}
                 </p>
               ))}
@@ -146,19 +146,19 @@ export function PlaceCamperForm({
           }
           actions={
             <EditorActions reason={`${SUGGESTS_CONFIRMS} One logged operation in History.`}>
-              <button type="submit" className={CS_BTN} disabled={busy || waiting}>
+              <button type="submit" className={KIT_BTN} disabled={busy || waiting}>
                 {busy ? 'Placing…' : 'Put It There'}
               </button>
-              <button type="button" className={CS_BTN2} disabled={busy} onClick={onCancel}>
+              <button type="button" className={KIT_BTN2} disabled={busy} onClick={onCancel}>
                 Back
               </button>
-              {problem !== null && <span className={CS_AMBER_NOTE}>{problem}</span>}
+              {problem !== null && <span className={KIT_AMBER_NOTE}>{problem}</span>}
             </EditorActions>
           }
         >
           <EditorGrid columns={2}>
             <EditorField label="Camper">
-              <AidPicker
+              <Picker
                 label="Camper"
                 size="field"
                 value={person}
@@ -172,7 +172,7 @@ export function PlaceCamperForm({
             </EditorField>
             {sessions.length > 1 && (
               <EditorField label="Session">
-                <AidPicker
+                <Picker
                   label="Session"
                   size="field"
                   value={String(session ?? '')}
@@ -184,12 +184,12 @@ export function PlaceCamperForm({
             )}
           </EditorGrid>
           {sessions.length === 1 && onlySession !== undefined && (
-            <p className={CS_PMETA} title={onlySession.name}>
+            <p className={KIT_PMETA} title={onlySession.name}>
               {aidSessionName(onlySession.name, onlySession.session_type) || onlySession.name}, the
               camper’s one session
             </p>
           )}
-          <p className={CS_PMETA}>
+          <p className={KIT_PMETA}>
             {sessions.length > 1
               ? 'This camper has several sessions: pick the one the grant pays for · '
               : ''}

@@ -12,7 +12,7 @@ vi.mock('../../../utils/csvExport', async (importActual) => ({
 
 import { AidWriteError } from '../../../services/camperships/aidApi'
 import type { ApiAidGridRow } from '../../../types/api-types'
-import type { AidRowNav } from '../../../kit/AidTable'
+import type { TableRowNav } from '../../../kit/DataTable'
 import {
   confirmationOut,
   GRID_ROWS,
@@ -48,7 +48,7 @@ function Grid({
     amount: number,
     match?: boolean
   ) => Promise<unknown>
-  renderEditor?: (row: ApiAidGridRow, nav: AidRowNav) => ReactNode
+  renderEditor?: (row: ApiAidGridRow, nav: TableRowNav) => ReactNode
 }) {
   const view = requestView(slug)
   const [highlighted, setHighlighted] = useState<string | null>(null)
@@ -294,7 +294,7 @@ describe('RequestsGrid', () => {
     expect(within(requester).queryByRole('link')).toBeNull()
   })
 
-  // ux3 requests-11: the Session cell's first element is a truncating span, so AidTable can measure it.
+  // ux3 requests-11: the Session cell's first element is a truncating span, so DataTable can measure it.
   it('draws the session as a truncating span that carries its title', () => {
     render(<Grid slug="all" />)
     const at = screen.getAllByRole('columnheader').findIndex((th) => th.textContent === 'Session')
@@ -1139,7 +1139,7 @@ describe('RequestsGrid: the opened row, the editor under its text (§24; was sid
   const left = () => detail().querySelector('[data-detail-left]') as HTMLElement
   const openRow = (camper: string) =>
     userEvent.click(within(rowOf(camper)).getAllByRole('cell')[1] as HTMLElement)
-  const editorStub = vi.fn((row: ApiAidGridRow, _nav: AidRowNav) =>
+  const editorStub = vi.fn((row: ApiAidGridRow, _nav: TableRowNav) =>
     row.appeal_refusal ? (
       <span>Refusal stub</span>
     ) : (

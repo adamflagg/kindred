@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
 import { aidPicked, aidPicker, aidOptions, chooseAid } from '../../../test/aidPicker'
-import { CS_EDITOR, CS_EDITOR_ON_WHITE } from '../../../kit/csType'
+import { KIT_EDITOR, KIT_EDITOR_ON_WHITE } from '../../../kit/kitType'
 import { CancelForm } from './CancelForm'
 
 describe('CancelForm (D101, D141)', () => {
@@ -18,7 +18,7 @@ describe('CancelForm (D101, D141)', () => {
         onCancel={() => undefined}
       />
     )
-    expect(card().className).toBe(CS_EDITOR_ON_WHITE)
+    expect(card().className).toBe(KIT_EDITOR_ON_WHITE)
     unmount()
     render(
       <CancelForm
@@ -29,7 +29,7 @@ describe('CancelForm (D101, D141)', () => {
         onWhite={false}
       />
     )
-    expect(card().className).toBe(CS_EDITOR)
+    expect(card().className).toBe(KIT_EDITOR)
   })
 
   it("offers D141's nine reasons, and needs a note only for another reason", async () => {

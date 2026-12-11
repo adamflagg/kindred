@@ -14,7 +14,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import type { AidRowNav } from '../../../kit/AidTable'
+import type { TableRowNav } from '../../../kit/DataTable'
 import type { EditorDraftReport, EditorSave, EditorTyped } from './RequestEditor'
 
 export interface EditorWalkOptions {
@@ -56,10 +56,10 @@ export interface WalkEditorProps {
 }
 
 export interface EditorWalk {
-  /** AidTable's `onHighlight`: a click on another row, the table's ↑/↓, or a "Go back" (ruling B). */
+  /** DataTable's `onHighlight`: a click on another row, the table's ↑/↓, or a "Go back" (ruling B). */
   readonly onHighlight: (key: string | null) => void
   /** The editor's props for the row it opens under. */
-  readonly editorFor: (rowKey: string, nav: AidRowNav) => WalkEditorProps
+  readonly editorFor: (rowKey: string, nav: TableRowNav) => WalkEditorProps
   /** The editor's React key: it changes when a save lands on a row whose reopened editor still shows it. */
   readonly editorKey: (rowKey: string) => string
   /**
@@ -345,7 +345,7 @@ export function useEditorWalk({
   )
 
   const editorFor = useCallback(
-    (rowKey: string, nav: AidRowNav): WalkEditorProps => ({
+    (rowKey: string, nav: TableRowNav): WalkEditorProps => ({
       draft: stash.get(rowKey),
       saving: saving.has(rowKey),
       saveError: errors.get(rowKey) ?? null,

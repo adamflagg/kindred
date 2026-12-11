@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 
-import { CS_CARD_HEADING } from '../../../kit/csType'
+import { KIT_CARD_HEADING } from '../../../kit/kitType'
 import { COMMITTEE } from './committeeFixtures'
 import { YearOverYear } from './YearOverYear'
 
@@ -351,7 +351,7 @@ describe('YearOverYear: words and type (R4)', () => {
     const headings = screen.getAllByRole('heading', { level: 2 })
     expect(headings).toHaveLength(4)
     for (const h of headings) {
-      expect(h.className).toContain(CS_CARD_HEADING)
+      expect(h.className).toContain(KIT_CARD_HEADING)
       expect(h.className).not.toContain('font-display')
     }
   })

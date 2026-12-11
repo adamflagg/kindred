@@ -15,9 +15,9 @@ import {
 } from '../grants/needsModel'
 import { evidenceLines, suggestionCell, suggestionShort } from '../grants/placeModel'
 import { HouseholdLabelText } from '../household/HouseholdLabel'
-import { AidTable, type AidColumn } from '../../../kit/AidTable'
+import { DataTable, type DataColumn } from '../../../kit/DataTable'
 import { aidHref, type AidView } from '../common/asOf'
-import { CS_BTN, CS_BTN2, CS_LINK_CELL, CS_SMALL } from '../../../kit/csType'
+import { KIT_BTN, KIT_BTN2, KIT_LINK_CELL, KIT_SMALL } from '../../../kit/kitType'
 import { familyLabel } from '../common/familyLabel'
 import { formatMoney } from '../../../kit/money'
 import { Money } from '../../../kit/MoneyText'
@@ -77,7 +77,7 @@ function GrantLinesBody({
   )
 
   const columns = useMemo(
-    (): ReadonlyArray<AidColumn<ApiAidNeedsCamper>> => [
+    (): ReadonlyArray<DataColumn<ApiAidNeedsCamper>> => [
       {
         key: 'family',
         header: 'Family',
@@ -90,7 +90,7 @@ function GrantLinesBody({
           <span className="flex min-w-0 items-center gap-1.5">
             <span className={CARET}>{ctx.highlighted ? '▾' : '▸'}</span>
             <Link
-              className={`${CS_LINK_CELL} min-w-0 truncate`}
+              className={`${KIT_LINK_CELL} min-w-0 truncate`}
               to={aidHref(`/aid/households/${String(n.grant.household_cm_id)}`, view)}
               onClick={(event) => event.stopPropagation()}
             >
@@ -122,7 +122,7 @@ function GrantLinesBody({
         },
         render: (n) =>
           n.suggestion === null ? (
-            <span className={CS_SMALL}>{suggestionShort(n, sessions)}</span>
+            <span className={KIT_SMALL}>{suggestionShort(n, sessions)}</span>
           ) : (
             <span className="font-bold">{suggestionShort(n, sessions)}</span>
           ),
@@ -176,17 +176,17 @@ function GrantLinesBody({
       >
         {`${String(ticked.length)} checked${hidden.size > 0 ? ` · ${String(hidden.size)} hidden` : ''}`}
       </span>
-      <button type="button" className={CS_BTN} onClick={() => setAtClick(new Set(ticked))}>
+      <button type="button" className={KIT_BTN} onClick={() => setAtClick(new Set(ticked))}>
         {`Confirm the ${String(ticked.length)} Checked…`}
       </button>
-      <button type="button" className={CS_BTN2} onClick={() => setSelected(new Set())}>
+      <button type="button" className={KIT_BTN2} onClick={() => setSelected(new Set())}>
         Clear
       </button>
     </>
   ) : singles.length > 0 ? (
     <button
       type="button"
-      className={CS_BTN2}
+      className={KIT_BTN2}
       onClick={() => {
         setSelected(new Set([...selected, ...singles]))
         setAtClick(new Set(singles))
@@ -216,7 +216,7 @@ function GrantLinesBody({
         />
       )}
       {!folded && (
-        <AidTable
+        <DataTable
           rows={needs}
           columns={columns}
           rowKey={needsKey}

@@ -9,14 +9,14 @@ import { DefRef } from '../../../kit/DefinitionNotes'
 import { formatMoney, toCents } from '../../../kit/money'
 import { EditorActions, EditorField, EditorForm, EditorGrid } from '../../../kit/EditorLayout'
 import {
-  CS_AMBER_NOTE,
-  CS_BTN,
-  CS_BTN2,
-  CS_FGRID_LABEL,
-  CS_FIELD,
-  CS_OK_INK,
-  CS_SMALL,
-} from '../../../kit/csType'
+  KIT_AMBER_NOTE,
+  KIT_BTN,
+  KIT_BTN2,
+  KIT_FGRID_LABEL,
+  KIT_FIELD,
+  KIT_OK_INK,
+  KIT_SMALL,
+} from '../../../kit/kitType'
 import { savePrecondition } from './rules/precondition'
 import { useSeasonChrome } from './seasonChrome'
 import { planContent, planIssues, splitWords, type PlanPool, type TypedPlan } from './planModel'
@@ -120,10 +120,10 @@ export function EditPlan({
       heading="phead"
       side={
         <div className="space-y-1">
-          {totalLocked && <p className={CS_SMALL}>{LOCKED}</p>}
+          {totalLocked && <p className={KIT_SMALL}>{LOCKED}</p>}
           {split !== null && (
             // One line, ellipsised, the whole words as its title (the mock's cf-res).
-            <p className={`${CS_OK_INK} truncate text-[12.5px] font-semibold`} title={split}>
+            <p className={`${KIT_OK_INK} truncate text-[12.5px] font-semibold`} title={split}>
               {split}
             </p>
           )}
@@ -133,22 +133,22 @@ export function EditPlan({
         <EditorActions>
           <button
             type="button"
-            className={CS_BTN}
+            className={KIT_BTN}
             disabled={issues.length > 0 || save.isPending}
             onClick={onSave}
           >
             {save.isPending ? 'Saving…' : 'Save to Rules Draft'}
           </button>
-          <button type="button" className={CS_BTN2} disabled={save.isPending} onClick={onClose}>
+          <button type="button" className={KIT_BTN2} disabled={save.isPending} onClick={onClose}>
             Cancel
           </button>
-          <span className={CS_SMALL}>Esc cancels</span>
+          <span className={KIT_SMALL}>Esc cancels</span>
           {reason !== '' && (
-            <span className={`${CS_AMBER_NOTE} min-w-0 truncate`} title={reason}>
+            <span className={`${KIT_AMBER_NOTE} min-w-0 truncate`} title={reason}>
               {reason}
             </span>
           )}
-          <span className={`${CS_SMALL} ml-auto min-w-0 truncate`}>
+          <span className={`${KIT_SMALL} ml-auto min-w-0 truncate`}>
             saving prices nothing until it&apos;s approved
           </span>
         </EditorActions>
@@ -161,7 +161,7 @@ export function EditPlan({
             <input
               aria-label="Total"
               readOnly={totalLocked}
-              className={`${CS_FIELD} w-[130px] text-right tabular-nums read-only:bg-stone-100 read-only:text-stone-500 dark:read-only:bg-stone-800 dark:read-only:text-stone-400`}
+              className={`${KIT_FIELD} w-[130px] text-right tabular-nums read-only:bg-stone-100 read-only:text-stone-500 dark:read-only:bg-stone-800 dark:read-only:text-stone-400`}
               value={totalLocked ? lockedTotalText(typed.total) : typed.total}
               onChange={(event) => onType({ ...typed, total: event.target.value })}
             />
@@ -180,7 +180,7 @@ export function EditPlan({
                 {i > 0 && (
                   <span data-testid="aid-split-divider" className="bg-border mx-2.5 h-4 w-px" />
                 )}
-                <span className={`${CS_FGRID_LABEL} mr-1`}>{pool.label}</span>
+                <span className={`${KIT_FGRID_LABEL} mr-1`}>{pool.label}</span>
                 <input
                   aria-label={pool.label}
                   className={SPLIT_INPUT}

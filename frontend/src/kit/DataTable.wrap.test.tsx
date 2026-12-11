@@ -7,7 +7,7 @@ import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 
-import { AidTable, type AidColumn } from './AidTable'
+import { DataTable, type DataColumn } from './DataTable'
 
 interface Row {
   id: string
@@ -21,7 +21,7 @@ const ROWS: Row[] = [
     todo: 'New request from the $900 entered at registration. Check it.',
   },
 ]
-const COLUMNS: Array<AidColumn<Row>> = [
+const COLUMNS: Array<DataColumn<Row>> = [
   { key: 'name', header: 'Name', width: 150, value: (r) => r.name },
   { key: 'todo', header: 'What to do', width: 300, wrap: true, value: (r) => r.todo },
 ]
@@ -29,7 +29,7 @@ const COLUMNS: Array<AidColumn<Row>> = [
 function renderTable() {
   return render(
     <MemoryRouter>
-      <AidTable<Row>
+      <DataTable<Row>
         rows={ROWS}
         columns={COLUMNS}
         rowKey={(r) => r.id}
@@ -40,7 +40,7 @@ function renderTable() {
   )
 }
 
-describe('AidTable wrap', () => {
+describe('DataTable wrap', () => {
   it('wraps a wrap column and keeps every other column on one line', () => {
     renderTable()
     const todo = screen.getByText(/New request from/).closest('td')

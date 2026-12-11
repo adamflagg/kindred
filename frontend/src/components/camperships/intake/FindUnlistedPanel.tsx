@@ -2,9 +2,9 @@ import { Search } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { UNLISTED_MIN, useAidIntakeUnlisted } from '../../../hooks/camperships/useAidIntake'
-import { CS_BODY, CS_BTN2, CS_POPEN_META, CS_SEARCH, CS_SMALL } from '../../../kit/csType'
+import { KIT_BODY, KIT_BTN2, KIT_POPEN_META, KIT_SEARCH, KIT_SMALL } from '../../../kit/kitType'
 import { EditorForm } from '../../../kit/EditorLayout'
-import { AidRowAction } from '../../../kit/RowAction'
+import { RowAction } from '../../../kit/RowAction'
 import { AddRequestEditor } from './AddRequestEditor'
 import { enrolledWords, sessionIndex, targetFromRow } from './intakeModel'
 import type { FormIntakeRowOut } from './intakeTypes'
@@ -31,30 +31,30 @@ export function FindUnlistedPanel({
   const rows = searching ? (read.data?.rows ?? []) : []
 
   const results = !searching ? (
-    <span className={CS_POPEN_META}>
+    <span className={KIT_POPEN_META}>
       Lists campers enrolled this season who are on no form row and no registration ask.
     </span>
   ) : read.isLoading ? (
-    <span className={CS_POPEN_META}>Searching…</span>
+    <span className={KIT_POPEN_META}>Searching…</span>
   ) : read.error !== null && read.data === undefined ? (
-    <span className={CS_POPEN_META}>The search couldn&apos;t load.</span>
+    <span className={KIT_POPEN_META}>The search couldn&apos;t load.</span>
   ) : rows.length === 0 ? (
-    <span className={CS_POPEN_META}>
+    <span className={KIT_POPEN_META}>
       No enrolled camper by that name is missing from this list.
     </span>
   ) : (
     <div className="mt-0.5 flex flex-col gap-1">
       {rows.map((r) => (
-        <div key={r.key} className={`flex items-center gap-2.5 ${CS_BODY}`}>
+        <div key={r.key} className={`flex items-center gap-2.5 ${KIT_BODY}`}>
           <b>{r.camper_name}</b>
-          <span className={CS_POPEN_META}>
+          <span className={KIT_POPEN_META}>
             {enrolledWords(r, names).text} ·{' '}
             {r.household_cm_id > 0 ? `⌂ ${r.household_label ?? ''}` : 'no household in CampMinder'}
           </span>
           {r.can_add === true ? (
-            <AidRowAction label="Add a Request…" onClick={() => setPicked(r)} />
+            <RowAction label="Add a Request…" onClick={() => setPicked(r)} />
           ) : (
-            <span className={CS_SMALL}>
+            <span className={KIT_SMALL}>
               {r.household_cm_id > 0
                 ? 'nothing to add: every enrolled session holds a request'
                 : 'fix the household in CampMinder first'}
@@ -84,13 +84,13 @@ export function FindUnlistedPanel({
               onKeyDown={(event) => {
                 if (event.key === 'Escape') onClose()
               }}
-              className={CS_SEARCH}
+              className={KIT_SEARCH}
             />
           </div>
-          <button type="button" className={CS_BTN2} onClick={onClose}>
+          <button type="button" className={KIT_BTN2} onClick={onClose}>
             Close
           </button>
-          <span className={CS_POPEN_META}>For a family with no CampMinder aid answer at all</span>
+          <span className={KIT_POPEN_META}>For a family with no CampMinder aid answer at all</span>
         </div>
         {picked === null ? (
           results

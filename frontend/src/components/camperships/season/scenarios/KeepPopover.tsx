@@ -1,7 +1,7 @@
 import { useState, type RefObject } from 'react'
 
 import { EditorActions, EditorField, EditorForm, EditorGrid } from '../../../../kit/EditorLayout'
-import { CS_BTN, CS_BTN2, CS_FIELD } from '../../../../kit/csType'
+import { KIT_BTN, KIT_BTN2, KIT_FIELD } from '../../../../kit/kitType'
 import { KEEP_NAME_MAX, keepName } from './controlsModel'
 import { ScenarioPopover } from './ScenarioPopover'
 
@@ -44,10 +44,10 @@ export function KeepPopover({
       <EditorForm
         actions={
           <EditorActions {...(figure !== '' ? { reason: figure } : {})}>
-            <button type="button" className={CS_BTN} onClick={keep}>
+            <button type="button" className={KIT_BTN} onClick={keep}>
               {`Keep as ${nextCode}`}
             </button>
-            <button type="button" className={CS_BTN2} onClick={onClose}>
+            <button type="button" className={KIT_BTN2} onClick={onClose}>
               Cancel
             </button>
           </EditorActions>
@@ -58,7 +58,7 @@ export function KeepPopover({
             <input
               aria-label="Name"
               maxLength={KEEP_NAME_MAX}
-              className={`${CS_FIELD} w-full`}
+              className={`${KIT_FIELD} w-full`}
               value={name}
               onChange={(event) => setTyped(event.target.value)}
               onKeyDown={(event) => {

@@ -1,8 +1,8 @@
 import type { ApiAidBudget } from '../../../types/api-types'
-import { AidFoldCard } from '../../../kit/Cards'
+import { FoldCard } from '../../../kit/Cards'
 import { AidMeter, type MeterSegment } from '../common/Cards'
 import type { AidView } from '../common/asOf'
-import { CS_PILL } from '../../../kit/csType'
+import { KIT_PILL } from '../../../kit/kitType'
 import { formatMoney } from '../../../kit/money'
 import { poolBar, withPreview, type PoolCardModel } from './budgetCards'
 import { cardFigures } from './BudgetCard'
@@ -54,7 +54,7 @@ export function PoolCard({
             .join(' · ') || 'nothing committed yet'
         }`
   return (
-    <AidFoldCard
+    <FoldCard
       shape="compact"
       testId={`pool-card-${card.key}`}
       title={card.label}
@@ -64,7 +64,7 @@ export function PoolCard({
         over && (
           <span
             key="over"
-            className={CS_PILL.amber}
+            className={KIT_PILL.amber}
             title="Committed is past this pool's share. Only the season total is a cap; Edit Plan… moves money between pools"
           >
             over its share

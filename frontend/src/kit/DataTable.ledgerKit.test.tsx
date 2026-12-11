@@ -1,5 +1,5 @@
 /**
- * AidTable's opt-ins for the final Money › Ledger screen (design-language §5, §10; ★11, ★13): a total
+ * DataTable's opt-ins for the final Money › Ledger screen (design-language §5, §10; ★11, ★13): a total
  * that carries its own native title, totals that can be switched off, and a control after Download CSV
  * (the lines card's Close). Fictional rows.
  */
@@ -8,7 +8,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
-import { AidTable, type AidColumn } from './AidTable'
+import { DataTable, type DataColumn } from './DataTable'
 
 interface Row {
   id: string
@@ -19,7 +19,7 @@ const ROWS: Row[] = [
   { id: 'a', family: 'Garcia', amount: 500 },
   { id: 'b', family: 'Johnson', amount: 250 },
 ]
-const COLUMNS: Array<AidColumn<Row>> = [
+const COLUMNS: Array<DataColumn<Row>> = [
   { key: 'family', header: 'Family', width: 150, pinned: true, value: (r) => r.family },
   {
     key: 'amount',
@@ -32,10 +32,10 @@ const COLUMNS: Array<AidColumn<Row>> = [
   },
 ]
 
-function renderTable(extra: Partial<Parameters<typeof AidTable<Row>>[0]> = {}) {
+function renderTable(extra: Partial<Parameters<typeof DataTable<Row>>[0]> = {}) {
   return render(
     <MemoryRouter>
-      <AidTable<Row>
+      <DataTable<Row>
         rows={ROWS}
         columns={COLUMNS}
         rowKey={(r) => r.id}

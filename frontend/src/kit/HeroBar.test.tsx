@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 
-import { AidHeroBar, AidHeroCard, AidHeroKeys, type HeroSegment } from './HeroBar'
+import { HeroBar, HeroCard, HeroKeys, type HeroSegment } from './HeroBar'
 
 const SEGS: HeroSegment[] = [
   {
@@ -19,14 +19,14 @@ const SEGS: HeroSegment[] = [
 ]
 const wrap = (ui: React.ReactElement) => render(<MemoryRouter>{ui}</MemoryRouter>)
 
-describe('AidHeroBar', () => {
+describe('HeroBar', () => {
   it('draws a mid bar (the development funder bar) shorter than the full one and taller than compact', () => {
-    const { container } = wrap(<AidHeroBar segments={SEGS} mid />)
+    const { container } = wrap(<HeroBar segments={SEGS} mid />)
     expect(container.firstElementChild?.className).toContain('h-[26px]')
     expect(container.firstElementChild?.className).not.toContain('h-[34px]')
   })
   it('draws one segment per non-zero value, sized by flex-grow, each titled', () => {
-    wrap(<AidHeroBar segments={SEGS} />)
+    wrap(<HeroBar segments={SEGS} />)
     const segs = screen.getAllByTestId('hero-seg')
     expect(segs).toHaveLength(3)
     expect(segs[0]).toHaveStyle({ flexGrow: '318' })
@@ -34,7 +34,7 @@ describe('AidHeroBar', () => {
   })
   it("inks a segment's words when it carries an ink (Today's shortfall, a delta token)", () => {
     wrap(
-      <AidHeroBar
+      <HeroBar
         segments={[
           { key: 'ret', value: 80, label: 'Returning', figure: '80', tone: 'done' },
           { key: 'gap', value: 20, label: 'Short', figure: '20', tone: 'gap', ink: 'text-red-700' },
@@ -44,7 +44,7 @@ describe('AidHeroBar', () => {
     expect(screen.getAllByTestId('hero-seg')[1]?.className).toContain('text-red-700')
   })
   it('labels a segment inside only when it is wide enough', () => {
-    wrap(<AidHeroBar segments={SEGS} labelMinPct={6} />)
+    wrap(<HeroBar segments={SEGS} labelMinPct={6} />)
     const [accepted, waiting] = screen.getAllByTestId('hero-seg')
     expect(accepted?.textContent).toBe('318')
     expect(waiting?.textContent).toBe('') // 9 of 358 is 2.5%
@@ -54,11 +54,11 @@ describe('AidHeroBar', () => {
       { key: 'a', value: 7, label: 'Above', figure: '7', tone: 'done' },
       { key: 'b', value: 93, label: 'Rest', figure: '93', tone: 'light' },
     ]
-    const { unmount } = wrap(<AidHeroBar segments={pair} labelMinPct={6} />)
+    const { unmount } = wrap(<HeroBar segments={pair} labelMinPct={6} />)
     expect(screen.getAllByTestId('hero-seg')[0]?.textContent).toBe('7')
     unmount()
     wrap(
-      <AidHeroBar
+      <HeroBar
         segments={[
           { ...pair[0]!, value: 5 },
           { ...pair[1]!, value: 95 },
@@ -69,12 +69,12 @@ describe('AidHeroBar', () => {
     expect(screen.getAllByTestId('hero-seg')[0]?.textContent).toBe('')
   })
   it('makes a segment with an href a link', () => {
-    wrap(<AidHeroBar segments={SEGS} />)
+    wrap(<HeroBar segments={SEGS} />)
     expect(screen.getAllByTestId('hero-seg')[0]?.tagName).toBe('A')
     expect(screen.getAllByTestId('hero-seg')[0]).toHaveAttribute('href', '/aid/requests?view=all')
   })
   it('draws the dashed budget marker at its share of the total', () => {
-    wrap(<AidHeroBar segments={SEGS} total={400} marker={{ at: 300, title: 'Allocated $300' }} />)
+    wrap(<HeroBar segments={SEGS} total={400} marker={{ at: 300, title: 'Allocated $300' }} />)
     expect(screen.getByTestId('hero-marker')).toHaveStyle({ left: '75%' })
     expect(screen.getByTestId('hero-marker')).toHaveAttribute('title', 'Allocated $300')
   })
@@ -86,8 +86,8 @@ describe('AidHeroBar', () => {
     ]
     wrap(
       <>
-        <AidHeroBar segments={segs} total={150} marker={{ at: 100, title: 'Allocated $100' }} />
-        <AidHeroKeys segments={segs} />
+        <HeroBar segments={segs} total={150} marker={{ at: 100, title: 'Allocated $100' }} />
+        <HeroKeys segments={segs} />
       </>
     )
     const drawn = screen.getAllByTestId('hero-seg')
@@ -102,20 +102,20 @@ describe('AidHeroBar', () => {
     ])
   })
   it('reveals only when asked, and the compact bar never labels', () => {
-    const { container, rerender } = wrap(<AidHeroBar segments={SEGS} reveal />)
+    const { container, rerender } = wrap(<HeroBar segments={SEGS} reveal />)
     expect(container.querySelector('[data-reveal="true"]')).not.toBeNull()
     rerender(
       <MemoryRouter>
-        <AidHeroBar segments={SEGS} compact />
+        <HeroBar segments={SEGS} compact />
       </MemoryRouter>
     )
     for (const seg of screen.getAllByTestId('hero-seg')) expect(seg.textContent).toBe('')
   })
 })
 
-describe('AidHeroKeys', () => {
+describe('HeroKeys', () => {
   it("lists non-zero segments with bold figures, the viewer's own in amber", () => {
-    wrap(<AidHeroKeys segments={SEGS} />)
+    wrap(<HeroKeys segments={SEGS} />)
     const keys = screen.getAllByTestId('hero-key')
     expect(keys.map((k) => k.textContent)).toEqual([
       'Accepted 318',
@@ -126,17 +126,17 @@ describe('AidHeroKeys', () => {
   })
 })
 
-describe('AidHeroCard', () => {
+describe('HeroCard', () => {
   it('puts the title left and the figure right with its label before it', () => {
     wrap(
-      <AidHeroCard
+      <HeroCard
         title="The season so far"
         description="412 requests"
         figure="86%"
         figureLabel="of live requests have an offer"
       >
         <div />
-      </AidHeroCard>
+      </HeroCard>
     )
     expect(screen.getByRole('heading', { name: 'The season so far' })).toBeInTheDocument()
     const fig = screen.getByTestId('hero-figure')
@@ -144,7 +144,7 @@ describe('AidHeroCard', () => {
   })
   it("headline variant: figure and unit in the title classes 5px apart, the rest in the description classes, on the description row's baseline", () => {
     wrap(
-      <AidHeroCard
+      <HeroCard
         title="Where this season's aid came from"
         description="$1 given"
         figureFirst
@@ -153,7 +153,7 @@ describe('AidHeroCard', () => {
         figureLabel="6 campers · 1 family"
       >
         <div />
-      </AidHeroCard>
+      </HeroCard>
     )
     const box = screen.getByTestId('hero-figure')
     expect(box.textContent).toBe('7helped · 6 campers · 1 family')
@@ -171,9 +171,9 @@ describe('AidHeroCard', () => {
   })
   it('without figureUnit the card is unchanged: label span in the small type, figure in the big type', () => {
     wrap(
-      <AidHeroCard title="T" description="d" figure="86%" figureLabel="of requests" figureFirst>
+      <HeroCard title="T" description="d" figure="86%" figureLabel="of requests" figureFirst>
         <div />
-      </AidHeroCard>
+      </HeroCard>
     )
     const box = screen.getByTestId('hero-figure')
     expect(box.className).toContain('gap-2')

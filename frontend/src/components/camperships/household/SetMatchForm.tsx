@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 
 import { useAidRecordMatch } from '../../../hooks/camperships/useAidWrites'
 import type { ApiAidHouseholdPage, ApiAidHouseholdRequest } from '../../../types/api-types'
-import { AidPicker } from '../../../kit/AidPicker'
+import { Picker } from '../../../kit/Picker'
 import { EditorField, EditorGrid } from '../../../kit/EditorLayout'
 import { parseMoneyInput } from '../common/editor'
 import { formatMoney } from '../../../kit/money'
@@ -111,7 +111,7 @@ export function SetMatchForm({ request, page, onDone }: FormProps) {
       <EditorGrid>
         {funds.length > 1 && (
           <EditorField label="Fund">
-            <AidPicker
+            <Picker
               label="Fund"
               size="field"
               value={fundKey}

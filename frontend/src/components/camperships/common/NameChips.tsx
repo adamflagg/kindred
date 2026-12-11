@@ -4,8 +4,8 @@ import { NO_HOUSEHOLD_TITLE, CHIP_NONE, CHIP } from '../../../kit/NameChips'
 
 /**
  * ONE household chip in a grid cell (design-language rule 21): ⌂ and the household's label, linking to the household.
- * It never drops, unlike AidNameChips' list; it takes at most 45% of the cell, its label cutting with the full label
- * in its title, and the name beside it keeps the rest (AidNameWithChip). With no household
+ * It never drops, unlike NameChips' list; it takes at most 45% of the cell, its label cutting with the full label
+ * in its title, and the name beside it keeps the rest (NameWithChip). With no household
  * (`href` null) it is the dashed "no household" chip, which is not a link.
  */
 export function AidHouseholdChip({

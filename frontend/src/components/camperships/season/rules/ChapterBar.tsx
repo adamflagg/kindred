@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import type { ApiAidRulesDraft } from '../../../../types/api-types'
-import { CS_BADGE_AMBER } from '../../../../kit/csType'
+import { KIT_BADGE_AMBER } from '../../../../kit/kitType'
 import { CHAPTERS, chapterMarks } from './rulesLayout'
 
 // final mock season-rules.html (.cf-chapstrip / .cf-chip): a 26px strip of 20px chips at 12px. Local classes, not the
@@ -63,7 +63,7 @@ export function ChapterBar({
                 {marks.issues > 0 && (
                   // .cf-chip .cf-pill: 0 5px, 10.5/14, so a badged chip stays 20px like the rest
                   <span
-                    className={`${CS_BADGE_AMBER} !px-[5px] !py-0 !text-[10.5px] !leading-[14px]`}
+                    className={`${KIT_BADGE_AMBER} !px-[5px] !py-0 !text-[10.5px] !leading-[14px]`}
                   >
                     {marks.issues}
                   </span>

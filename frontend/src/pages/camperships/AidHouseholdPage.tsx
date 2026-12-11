@@ -6,7 +6,7 @@ import { QueryGuard } from '../../components/QueryGuard'
 import { AMBER_NOTE } from '../../components/admin/lodging/lodgingStyles'
 import { type AidAsOf, type AidView } from '../../components/camperships/common/asOf'
 import { formatLongDate } from '../../kit/dates'
-import { CS_EMPTY } from '../../kit/csType'
+import { KIT_EMPTY } from '../../kit/kitType'
 import {
   HouseholdAddCommitment,
   HouseholdPlaceOnCamper,
@@ -248,7 +248,7 @@ export default function AidHouseholdPage() {
         </p>
       )}
       {missing ? (
-        <div className={CS_EMPTY}>
+        <div className={KIT_EMPTY}>
           {`No aid activity for household ${householdCmId ?? ''} in ${String(year)}.`}
         </div>
       ) : (

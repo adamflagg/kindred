@@ -10,8 +10,8 @@ import type {
 import { QueryGuard } from '../../QueryGuard'
 import { labelWords } from '../household/householdModel'
 import { aidHref, type AidView } from '../common/asOf'
-import { AidTable, type AidColumn } from '../../../kit/AidTable'
-import { CS_BTN2, CS_PMETA } from '../../../kit/csType'
+import { DataTable, type DataColumn } from '../../../kit/DataTable'
+import { KIT_BTN2, KIT_PMETA } from '../../../kit/kitType'
 import { FamilyLinkCell } from './FamilyLinkCell'
 import { formatShortDate } from '../../../kit/dates'
 import { familyLabel } from '../common/familyLabel'
@@ -19,7 +19,7 @@ import { moneyCsv } from '../../../kit/money'
 import { Money } from '../../../kit/MoneyText'
 import { ReversedAmount } from '../common/MoneyText'
 import { StatusPill } from '../../../kit/Pills'
-import { AidToolbar } from '../../../kit/Toolbar'
+import { Toolbar } from '../../../kit/Toolbar'
 import { sentenceCase } from '../../../kit/words'
 import {
   LEDGER_LEVEL_TONE,
@@ -63,7 +63,7 @@ export function LedgerLines({
   onClose: () => void
 }) {
   const lines = useAidLedgerLines(total, filters)
-  const columns = useMemo((): ReadonlyArray<AidColumn<ApiAidLedgerLine>> => {
+  const columns = useMemo((): ReadonlyArray<DataColumn<ApiAidLedgerLine>> => {
     // Ruling D on the lines card too (R3-3): the family row's label, else the line's family name.
     const labelOfLine = (l: ApiAidLedgerLine) =>
       familyLabel(familyOf(l.family_household_cm_id) ?? {}, l.family_name)
@@ -186,7 +186,7 @@ export function LedgerLines({
   }, [view, familyOf, fundNames])
   const asOf = view.asOf.kind === 'past' ? view.asOf.date : null
   const close = (
-    <button type="button" className={CS_BTN2} onClick={onClose}>
+    <button type="button" className={KIT_BTN2} onClick={onClose}>
       Close
     </button>
   )
@@ -194,7 +194,7 @@ export function LedgerLines({
   return (
     <section className="space-y-2 pt-2" data-testid="ledger-lines">
       {/* Loading or failed: the heading row's Close alone, so a stuck read never pins the card open. */}
-      {lines.data === undefined && <AidToolbar right={close} />}
+      {lines.data === undefined && <Toolbar right={close} />}
       <QueryGuard
         isLoading={lines.isLoading}
         // Owner ruling Group 5: a failed background refetch keeps what loaded.
@@ -210,7 +210,7 @@ export function LedgerLines({
             data.lines.filter((l) => l.is_reversed).length
           )
           return (
-            <AidTable
+            <DataTable
               rows={data.lines}
               columns={columns}
               rowKey={lineKey}
@@ -225,7 +225,7 @@ export function LedgerLines({
                   <b className="flex-none text-[13.5px]" title={heading.title}>
                     {heading.title}
                   </b>
-                  <span className={`${CS_PMETA} min-w-0 truncate`} title={heading.desc}>
+                  <span className={`${KIT_PMETA} min-w-0 truncate`} title={heading.desc}>
                     {heading.desc}
                   </span>
                 </span>

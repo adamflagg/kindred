@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import { CS_AMBER_NOTE, CS_CARD_HEADING, CS_SMALL } from '../../../../kit/csType'
+import { KIT_AMBER_NOTE, KIT_CARD_HEADING, KIT_SMALL } from '../../../../kit/kitType'
 import {
   RG_TABLE_FIT,
   RG_TD_GROUP_NUM,
@@ -109,10 +109,10 @@ export function SandboxTierCard({
   return (
     <section data-card="sandbox-tiers" className={CARD_SHELL}>
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className={CS_CARD_HEADING}>Tiers &amp; Round 1</h3>
+        <h3 className={KIT_CARD_HEADING}>Tiers &amp; Round 1</h3>
         {fitButton}
       </div>
-      {fixFirst !== null && <p className={CS_AMBER_NOTE}>{fixFirst}</p>}
+      {fixFirst !== null && <p className={KIT_AMBER_NOTE}>{fixFirst}</p>}
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 pt-1 pb-1.5 tabular-nums">
         <label className={SET_LABEL}>
           Start{' '}
@@ -178,7 +178,7 @@ export function SandboxTierCard({
                   className={i === 0 || i === r1.length ? RG_TH_GROUP_NUM : RG_TH_NUM}
                 >
                   {col.label}
-                  <span className={`${CS_SMALL} block font-normal`}>{col.caption}</span>
+                  <span className={`${KIT_SMALL} block font-normal`}>{col.caption}</span>
                 </th>
               ))}
             </tr>

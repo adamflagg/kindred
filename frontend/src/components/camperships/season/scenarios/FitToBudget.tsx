@@ -1,5 +1,5 @@
 import type { ApiAidScenarioFit } from '../../../../types/api-types'
-import { CS_BTN, CS_BTN2 } from '../../../../kit/csType'
+import { KIT_BTN, KIT_BTN2 } from '../../../../kit/kitType'
 import { fitWords } from './scenarioModel'
 import { FIT_DONE, FIT_WARN } from './scenarioStyles'
 
@@ -33,7 +33,7 @@ export function FitToBudgetButton({
   return (
     <button
       type="button"
-      className={`${CS_BTN2} ml-auto`}
+      className={`${KIT_BTN2} ml-auto`}
       disabled={disabled || pending}
       title={
         disabled
@@ -91,11 +91,11 @@ export function FitAnswer({
         </span>
       )}
       {fits && (
-        <button type="button" className={`${CS_BTN} ml-auto`} disabled={!canUse} onClick={onUse}>
+        <button type="button" className={`${KIT_BTN} ml-auto`} disabled={!canUse} onClick={onUse}>
           Use It
         </button>
       )}
-      <button type="button" className={`${CS_BTN2} ${fits ? '' : 'ml-auto'}`} onClick={onDismiss}>
+      <button type="button" className={`${KIT_BTN2} ${fits ? '' : 'ml-auto'}`} onClick={onDismiss}>
         Not Now
       </button>
     </div>

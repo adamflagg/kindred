@@ -1,5 +1,5 @@
 /**
- * AidTable's opt-ins for the final Requests screen (design-language §5, §8, §12): headers on one
+ * DataTable's opt-ins for the final Requests screen (design-language §5, §8, §12): headers on one
  * line, a footnote mark beside a header, a slot between the status and the search, and a search
  * width the page can narrow. Fictional rows.
  */
@@ -7,7 +7,7 @@ import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 
-import { AidTable, type AidColumn } from './AidTable'
+import { DataTable, type DataColumn } from './DataTable'
 
 interface Row {
   id: string
@@ -18,7 +18,7 @@ const ROWS: Row[] = [
   { id: 'a', camper: 'Emma Johnson', amount: 500 },
   { id: 'b', camper: 'Liam Garcia', amount: 250 },
 ]
-const COLUMNS: Array<AidColumn<Row>> = [
+const COLUMNS: Array<DataColumn<Row>> = [
   { key: 'camper', header: 'Camper', width: 150, pinned: true, value: (r) => r.camper },
   {
     key: 'amount',
@@ -40,10 +40,10 @@ const COLUMNS: Array<AidColumn<Row>> = [
   },
 ]
 
-function renderTable(extra: Partial<Parameters<typeof AidTable<Row>>[0]> = {}) {
+function renderTable(extra: Partial<Parameters<typeof DataTable<Row>>[0]> = {}) {
   return render(
     <MemoryRouter>
-      <AidTable<Row>
+      <DataTable<Row>
         rows={ROWS}
         columns={COLUMNS}
         rowKey={(r) => r.id}

@@ -9,7 +9,7 @@ import { Fragment, useMemo, useState, type ReactNode } from 'react'
 
 import type { CatalogSession } from '../../../../hooks/camperships/useAidSessionCatalog'
 import type { ApiAidGroup, ApiAidValidationIssue } from '../../../../types/api-types'
-import { CS_CARD, CS_META, CS_PILL, CS_SMALL } from '../../../../kit/csType'
+import { KIT_CARD, KIT_META, KIT_PILL, KIT_SMALL } from '../../../../kit/kitType'
 import { ChangedSince } from './ChangedSince'
 import { SectionCardHead } from './SectionCard'
 import { MIN_COLUMN } from './programsCostsFlow'
@@ -284,7 +284,7 @@ export function ProgramsCostsCard(p: ProgramsCostsCardProps) {
           {pill !== null && (
             <button
               type="button"
-              className={`${CS_PILL.amber} cursor-pointer self-center`}
+              className={`${KIT_PILL.amber} cursor-pointer self-center`}
               onClick={() =>
                 listFor(
                   new Set(g.running.map((r) => r.session.cmId)),
@@ -311,7 +311,7 @@ export function ProgramsCostsCard(p: ProgramsCostsCardProps) {
                     <span key={r.session.cmId} data-testid={`pc-off-${String(r.session.cmId)}`}>
                       {r.session.name}
                       {wasView !== null && !wasNotRunning.has(r.session.cmId) && (
-                        <span className={`${CS_META} ml-1 text-amber-700 dark:text-amber-300`}>
+                        <span className={`${KIT_META} ml-1 text-amber-700 dark:text-amber-300`}>
                           newly
                         </span>
                       )}
@@ -336,7 +336,7 @@ export function ProgramsCostsCard(p: ProgramsCostsCardProps) {
         {n > 0 && (
           <button
             type="button"
-            className={`${CS_PILL.red} cursor-pointer self-center`}
+            className={`${KIT_PILL.red} cursor-pointer self-center`}
             onClick={() =>
               listFor(new Set(rows.map((r) => r.session.cmId)), (i) => noGroupPins([i]).size > 0)
             }
@@ -353,12 +353,12 @@ export function ProgramsCostsCard(p: ProgramsCostsCardProps) {
                   <span key={r.session.cmId} data-testid={`pc-noopen-${String(r.session.cmId)}`}>
                     {r.session.name}
                     {old !== undefined && old.group !== NOT_OPEN && (
-                      <span className={`${CS_META} ml-1 text-amber-700 dark:text-amber-300`}>
+                      <span className={`${KIT_META} ml-1 text-amber-700 dark:text-amber-300`}>
                         moved here
                       </span>
                     )}
                     {noGroup.has(r.session.cmId) && (
-                      <span className={`${CS_PILL.red} ml-1.5`}>in no group</span>
+                      <span className={`${KIT_PILL.red} ml-1.5`}>in no group</span>
                     )}
                   </span>
                 )
@@ -371,7 +371,7 @@ export function ProgramsCostsCard(p: ProgramsCostsCardProps) {
   }
 
   return (
-    <section id="card-programs_costs" data-card="programs_costs" className={CS_CARD}>
+    <section id="card-programs_costs" data-card="programs_costs" className={KIT_CARD}>
       <SectionCardHead
         section="programs"
         title="Programs and costs"
@@ -406,7 +406,7 @@ export function ProgramsCostsCard(p: ProgramsCostsCardProps) {
               )}
           />
           {view === null ? (
-            <p className={`${CS_SMALL} mt-1`}>
+            <p className={`${KIT_SMALL} mt-1`}>
               {p.sessionsError
                 ? `Couldn't load the season's sessions: ${p.sessionsError}`
                 : "Loading the season's sessions…"}

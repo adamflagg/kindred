@@ -18,10 +18,10 @@ export const MEASURES: readonly Measure[] = [
 
 /** What replaces each raw part, for the failure message. */
 export const KIT_REPLACEMENT: Readonly<Record<Measure, string>> = {
-  nativeSelect: 'AidPicker',
-  listboxImport: 'AidPicker / AidPickerMulti',
-  rawTable: 'AidTable',
-  csvBypass: 'AidCsvButton (or AidTable, which uses it)',
+  nativeSelect: 'Picker',
+  listboxImport: 'Picker / PickerMulti',
+  rawTable: 'DataTable',
+  csvBypass: 'CsvButton (or DataTable, which uses it)',
 }
 
 export type Baseline = Record<Measure, Record<string, number>>
@@ -35,7 +35,7 @@ const RAW_TABLE = /<table[\s>]/g
 const IMPORTS_DOWNLOAD_CSV =
   /import\s*\{[^}]*\bdownloadCsv\b[^}]*\}\s*from\s*['"][^'"]*\butils\/csvExport['"]/
 const CALLS_DOWNLOAD_CSV = /\bdownloadCsv\(/
-const USES_KIT_CSV = /\b(AidCsvButton|useReportExport)\b/
+const USES_KIT_CSV = /\b(CsvButton|useReportExport)\b/
 
 /**
  * The source with its // and /* *\/ comments blanked, so prose that names a part is not counted. The

@@ -4,12 +4,12 @@ import { useCallback, useMemo, type ReactNode } from 'react'
 import type { ApiAidGridRow } from '../../../types/api-types'
 import { AMBER_NOTE } from '../../admin/lodging/lodgingStyles'
 import {
-  AidTable,
-  type AidColumn,
-  type AidCsvExtra,
-  type AidGrouping,
-  type AidRowNav,
-} from '../../../kit/AidTable'
+  DataTable,
+  type DataColumn,
+  type TableCsvExtra,
+  type TableGrouping,
+  type TableRowNav,
+} from '../../../kit/DataTable'
 import { formatShortDate } from '../../../kit/dates'
 import { formatMoney, moneyCsv } from '../../../kit/money'
 import { Money } from '../../../kit/MoneyText'
@@ -68,7 +68,7 @@ interface RequestsGridProps {
   readonly today: string
   readonly csvFilename: string
   readonly highlighted: string | null
-  /** Stable (useCallback or a state setter): AidTable's `nav` memo depends on it. */
+  /** Stable (useCallback or a state setter): DataTable's `nav` memo depends on it. */
   readonly onHighlight: (key: string | null) => void
   /** Stable (useMemo): the columns memo depends on it. */
   readonly links: HouseholdLinks
@@ -101,7 +101,7 @@ interface RequestsGridProps {
    * The opened row's editor: drawn inside the detail line, full width under its text (§24, owner
    * 10-09). The row's next step stays in the detail line.
    */
-  readonly renderEditor?: ((row: ApiAidGridRow, nav: AidRowNav) => ReactNode) | undefined
+  readonly renderEditor?: ((row: ApiAidGridRow, nav: TableRowNav) => ReactNode) | undefined
   /** Rows whose save failed (Decision 3): marked in place. Stable (useMemo). */
   readonly marked?: ReadonlySet<string> | undefined
   readonly selected?: ReadonlySet<string> | undefined
@@ -123,7 +123,7 @@ const footer = (rows: readonly ApiAidGridRow[]) => footerWords(viewCount(rows))
 const groupCount = (rows: readonly ApiAidGridRow[]) => countWords(viewCount(rows))
 const asMoney = (value: CellValue) => (typeof value === 'number' ? value : null)
 /** The amber "pending $450" drawn in R3, as its own CSV column (M16; §11). */
-const R3_PENDING_CSV: ReadonlyArray<AidCsvExtra<ApiAidGridRow>> = [
+const R3_PENDING_CSV: ReadonlyArray<TableCsvExtra<ApiAidGridRow>> = [
   {
     header: 'R3 pending approval',
     value: (row) => moneyCsv(roundOf(row, 3)?.pending_approval ?? null),
@@ -131,13 +131,13 @@ const R3_PENDING_CSV: ReadonlyArray<AidCsvExtra<ApiAidGridRow>> = [
 ]
 
 /** Every view's CSV carries the row's outside money across its rounds (spec §12.2, owner 10-07). */
-const OUTSIDE_CSV: ReadonlyArray<AidCsvExtra<ApiAidGridRow>> = [
+const OUTSIDE_CSV: ReadonlyArray<TableCsvExtra<ApiAidGridRow>> = [
   {
     header: 'Outside the budget',
     value: (row) => moneyCsv(outsideOfTotal(row)?.amount ?? null),
   },
 ]
-const CSV_EXTRA_WITH_R3: ReadonlyArray<AidCsvExtra<ApiAidGridRow>> = [
+const CSV_EXTRA_WITH_R3: ReadonlyArray<TableCsvExtra<ApiAidGridRow>> = [
   ...OUTSIDE_CSV,
   ...R3_PENDING_CSV,
 ]
@@ -171,7 +171,7 @@ function renderFor(
   links: HouseholdLinks,
   onTick: ((row: ApiAidGridRow, action: TickAction) => void) | undefined,
   figure: SeasonFigure | null
-): AidColumn<ApiAidGridRow>['render'] {
+): DataColumn<ApiAidGridRow>['render'] {
   switch (key) {
     case 'requestedBy':
       return (row, { query }) => {
@@ -232,7 +232,7 @@ function renderFor(
         )
       }
     case 'session':
-      // A truncating span, so AidTable can measure the name's natural width (ux3 requests-11).
+      // A truncating span, so DataTable can measure the name's natural width (ux3 requests-11).
       return (row) => (
         <span className="inline-block max-w-full truncate align-bottom">
           {sessionCell(row).text}
@@ -388,7 +388,7 @@ function buildColumns(
   noteMarks: Readonly<Record<string, NoteMark>> | undefined,
   outsideMark: NoteMark | undefined,
   figure: SeasonFigure | null
-): Array<AidColumn<ApiAidGridRow>> {
+): Array<DataColumn<ApiAidGridRow>> {
   const ctx: ColumnContext = columnContext(view, today)
   return viewColumns(view, showIds, tickedSeason, onTick !== undefined).map((key) => {
     const spec = GRID_COLUMNS[key]
@@ -484,7 +484,7 @@ export function RequestsGrid({
     [view, showIds, tickedSeason, today, links, onTick, noteMarks, outsideMark, figure]
   )
   const renderDetail = useCallback(
-    (row: ApiAidGridRow, nav: AidRowNav) => (
+    (row: ApiAidGridRow, nav: TableRowNav) => (
       <RequestDetailLine
         row={row}
         ctx={columnContext(view, today)}
@@ -498,7 +498,7 @@ export function RequestsGrid({
     [view, today, links, tickedSeason, onTick, onMarkPosted, renderEditor]
   )
   const groupings = useMemo(
-    (): Array<AidGrouping<ApiAidGridRow>> => [
+    (): Array<TableGrouping<ApiAidGridRow>> => [
       {
         key: 'reason',
         label: 'By reason',
@@ -509,7 +509,7 @@ export function RequestsGrid({
     [view, today]
   )
   return (
-    <AidTable<ApiAidGridRow>
+    <DataTable<ApiAidGridRow>
       rows={rows}
       columns={columns}
       rowKey={requestKey}

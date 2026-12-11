@@ -5,7 +5,7 @@ const NONE: ReadonlySet<string> = new Set()
 /**
  * The rows an action moved out of the page's filter, kept in view (design-language rule 22): `keep` after the action
  * succeeds; a new `scope` (another filter, view or season) lets them all go, as a reload does. Feed `kept` to
- * `keepInView` and AidTable `keptKeys`.
+ * `keepInView` and DataTable `keptKeys`.
  */
 export function useKeptRows(scope: string): {
   readonly kept: ReadonlySet<string>

@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 
-import { AidPicker } from '../../../kit/AidPicker'
+import { Picker } from '../../../kit/Picker'
 import {
   CANCEL_REASON_OPTIONS,
   choiceProblem,
@@ -82,7 +82,7 @@ export function CancelForm({
         <EditorField label={policy.label}>
           <div ref={field} className="w-[330px] max-w-full">
             {/* The kit picker (design-language §3; conformance gap 1), as wide as the mock draws it. */}
-            <AidPicker
+            <Picker
               label="Cancel reason"
               size="field"
               fill

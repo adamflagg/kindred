@@ -1,5 +1,5 @@
 /**
- * AidPicker (design-language §3; kit .cf-picker / CF.picker / CF.pickerMulti): every select in
+ * Picker (design-language §3; kit .cf-picker / CF.picker / CF.pickerMulti): every select in
  * Camperships is this white stylized picker, a Headless UI Listbox. A toolbar picker is 26px at
  * 12.5px on card white; inside an editor (`size="field"`) it is 30px at 13.5px. A multi-choice
  * picker names its picks while they fit and counts them past that, with every name in the title.
@@ -9,10 +9,10 @@ import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
-import { AidPicker, AidPickerMulti } from './AidPicker'
-import { multiPickerWords, type AidPickerOption } from './pickerWords'
+import { Picker, PickerMulti } from './Picker'
+import { multiPickerWords, type PickerOption } from './pickerWords'
 
-const PROGRAMS: ReadonlyArray<AidPickerOption<string>> = [
+const PROGRAMS: ReadonlyArray<PickerOption<string>> = [
   { value: 'all', label: 'All' },
   { value: 'summer', label: 'Summer', group: 'Camp & Quest' },
   { value: 'quest', label: 'Quest', group: 'Camp & Quest' },
@@ -22,7 +22,7 @@ const PROGRAMS: ReadonlyArray<AidPickerOption<string>> = [
 function Single({ onChange = vi.fn() }: { onChange?: (v: string) => void }) {
   const [value, setValue] = useState('all')
   return (
-    <AidPicker
+    <Picker
       label="Program"
       value={value}
       options={PROGRAMS}
@@ -34,7 +34,7 @@ function Single({ onChange = vi.fn() }: { onChange?: (v: string) => void }) {
   )
 }
 
-describe('AidPicker (single)', () => {
+describe('Picker (single)', () => {
   it('shows the picked label on a white, 26px, 12.5px button with a chevron', () => {
     render(<Single />)
     const button = screen.getByRole('button', { name: /Program/ })
@@ -65,13 +65,13 @@ describe('AidPicker (single)', () => {
   })
 
   it('carries the picked label as the button title, so a cut label reads whole', () => {
-    render(<AidPicker label="Program" value="family" options={PROGRAMS} onChange={vi.fn()} />)
+    render(<Picker label="Program" value="family" options={PROGRAMS} onChange={vi.fn()} />)
     expect(screen.getByRole('button', { name: /Program/ })).toHaveAttribute('title', 'Family Camp')
   })
 
   it('is 30px at 13.5px inside an editor (size="field")', () => {
     render(
-      <AidPicker label="Program" size="field" value="all" options={PROGRAMS} onChange={vi.fn()} />
+      <Picker label="Program" size="field" value="all" options={PROGRAMS} onChange={vi.fn()} />
     )
     expect(screen.getByRole('button', { name: /Program/ })).toHaveClass('h-[30px]', 'text-[13.5px]')
   })
@@ -80,33 +80,26 @@ describe('AidPicker (single)', () => {
   // editor and cuts only beyond it; the other pickers stay compact, sized to what they hold.
   it('fills its column when asked (`fill`), the label cut only past it; compact otherwise', () => {
     const { rerender } = render(
-      <AidPicker
-        label="Program"
-        size="field"
-        fill
-        value="all"
-        options={PROGRAMS}
-        onChange={vi.fn()}
-      />
+      <Picker label="Program" size="field" fill value="all" options={PROGRAMS} onChange={vi.fn()} />
     )
     const button = screen.getByRole('button', { name: /Program/ })
     expect(button).toHaveClass('w-full', 'min-w-0', 'justify-between')
     expect(button.parentElement).toHaveClass('flex', 'w-full', 'min-w-0')
     expect(button.querySelector('span')).toHaveClass('truncate')
     rerender(
-      <AidPicker label="Program" size="field" value="all" options={PROGRAMS} onChange={vi.fn()} />
+      <Picker label="Program" size="field" value="all" options={PROGRAMS} onChange={vi.fn()} />
     )
     expect(screen.getByRole('button', { name: /Program/ })).not.toHaveClass('w-full')
     expect(screen.getByRole('button', { name: /Program/ }).parentElement).toHaveClass('inline-flex')
   })
 
   it('can be switched off', () => {
-    render(<AidPicker label="Program" disabled value="all" options={PROGRAMS} onChange={vi.fn()} />)
+    render(<Picker label="Program" disabled value="all" options={PROGRAMS} onChange={vi.fn()} />)
     expect(screen.getByRole('button', { name: /Program/ })).toBeDisabled()
   })
 })
 
-const GROUPS: ReadonlyArray<AidPickerOption<string>> = [
+const GROUPS: ReadonlyArray<PickerOption<string>> = [
   { value: 'cq', label: 'Camp & Quest' },
   { value: 'tbm', label: 'TBM' },
   { value: 'wk', label: 'Weekend Programs' },
@@ -115,7 +108,7 @@ const GROUPS: ReadonlyArray<AidPickerOption<string>> = [
 function Multi({ start = [] as string[] }) {
   const [values, setValues] = useState<string[]>(start)
   return (
-    <AidPickerMulti
+    <PickerMulti
       label="Reporting group"
       values={values}
       options={GROUPS}
@@ -126,7 +119,7 @@ function Multi({ start = [] as string[] }) {
   )
 }
 
-describe('AidPickerMulti (rev1: "the funds reporting group picker needs to support multi select")', () => {
+describe('PickerMulti (rev1: "the funds reporting group picker needs to support multi select")', () => {
   it('names the picks while they fit, else counts them; nothing picked reads its none words', () => {
     expect(multiPickerWords([], GROUPS, 'groups', 'Needs a group')).toBe('Needs a group')
     expect(multiPickerWords(['cq', 'tbm'], GROUPS, 'groups', 'Needs a group')).toBe(
@@ -158,10 +151,10 @@ describe('AidPickerMulti (rev1: "the funds reporting group picker needs to suppo
 })
 
 // Requests' Program picker (mock PROG_OPTS): a pool is a pickable bold heading, its programs indented.
-describe('AidPickerMulti face words (Scenarios: "Columns · 5")', () => {
+describe('PickerMulti face words (Scenarios: "Columns · 5")', () => {
   it('reads the caller’s own words on the button, the picks still in the title', () => {
     render(
-      <AidPickerMulti
+      <PickerMulti
         label="Columns"
         values={['cq', 'tbm']}
         options={GROUPS}
@@ -177,10 +170,10 @@ describe('AidPickerMulti face words (Scenarios: "Columns · 5")', () => {
   })
 })
 
-describe('AidPicker option levels', () => {
+describe('Picker option levels', () => {
   it('draws a heading option bold and an indented one pushed in', async () => {
     render(
-      <AidPicker
+      <Picker
         label="Program"
         value="all"
         onChange={() => undefined}
@@ -199,10 +192,10 @@ describe('AidPicker option levels', () => {
 })
 
 // Analytics' session picker (PR 4, board 5 option i): a heading carries a count of what sits under it.
-describe('AidPicker heading count', () => {
+describe('Picker heading count', () => {
   it('writes the count on the heading row, after its label', async () => {
     render(
-      <AidPicker
+      <Picker
         label="Sessions"
         value="all"
         onChange={() => undefined}
@@ -222,10 +215,10 @@ describe('AidPicker heading count', () => {
   })
 })
 
-describe('AidPicker caller dress (Analytics keeps its own button and a taller list)', () => {
+describe('Picker caller dress (Analytics keeps its own button and a taller list)', () => {
   it('takes the caller’s button and list classes', async () => {
     render(
-      <AidPicker
+      <Picker
         label="Sessions"
         value="all"
         onChange={() => undefined}
@@ -243,10 +236,10 @@ describe('AidPicker caller dress (Analytics keeps its own button and a taller li
   })
 })
 
-describe('AidPicker placeholder', () => {
+describe('Picker placeholder', () => {
   it('reads the placeholder while the value matches no option', () => {
     render(
-      <AidPicker
+      <Picker
         label="Add a session"
         value=""
         placeholder="Add a session"
@@ -260,10 +253,10 @@ describe('AidPicker placeholder', () => {
   })
 })
 
-describe('AidPicker: a switched-off option (design rule 14: shown switched off, never hidden)', () => {
+describe('Picker: a switched-off option (design rule 14: shown switched off, never hidden)', () => {
   it('draws a disabled option muted, so it reads as switched off beside the live ones', async () => {
     render(
-      <AidPicker
+      <Picker
         label="Session"
         value="twr"
         options={[

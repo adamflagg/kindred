@@ -8,7 +8,7 @@ import { act, fireEvent, render, renderHook, screen, within } from '@testing-lib
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { AidTable, type AidColumn } from './AidTable'
+import { DataTable, type DataColumn } from './DataTable'
 import { keepInView } from './table'
 import { useKeptRows } from './useKeptRows'
 
@@ -31,7 +31,7 @@ const ALL: Row[] = [
   { id: 'c', camper: 'Riley Sam', aid: 400, needsLook: true },
 ]
 const key = (r: Row) => r.id
-const COLUMNS: Array<AidColumn<Row>> = [
+const COLUMNS: Array<DataColumn<Row>> = [
   { key: 'camper', header: 'Camper', width: 150, searchable: true, value: (r) => r.camper },
   {
     key: 'aid',
@@ -53,11 +53,11 @@ describe('keepInView', () => {
   })
 })
 
-function renderTable(extra: Partial<Parameters<typeof AidTable<Row>>[0]> = {}) {
+function renderTable(extra: Partial<Parameters<typeof DataTable<Row>>[0]> = {}) {
   const kept = new Set(['a'])
   return render(
     <MemoryRouter>
-      <AidTable<Row>
+      <DataTable<Row>
         rows={keepInView(ALL, (r) => r.needsLook, kept, key)}
         keptKeys={kept}
         columns={COLUMNS}
@@ -71,7 +71,7 @@ function renderTable(extra: Partial<Parameters<typeof AidTable<Row>>[0]> = {}) {
 }
 const rowOf = (k: string) => document.querySelector(`tr[data-row-key="${k}"]`)
 
-describe('AidTable keptKeys', () => {
+describe('DataTable keptKeys', () => {
   it('draws the kept row in place, marked data-kept', () => {
     renderTable()
     const keys = [...document.querySelectorAll('tbody tr[data-row-key]')].map((tr) =>

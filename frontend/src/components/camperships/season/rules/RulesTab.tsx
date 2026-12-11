@@ -35,7 +35,7 @@ import type {
 import { AMBER_NOTE } from '../../../admin/lodging/lodgingStyles'
 import { QueryGuard } from '../../../QueryGuard'
 import { aidHref } from '../../common/asOf'
-import { CS_BTN, CS_LINK, CS_META, CS_SMALL } from '../../../../kit/csType'
+import { KIT_BTN, KIT_LINK, KIT_META, KIT_SMALL } from '../../../../kit/kitType'
 import { DefinitionNotes } from '../../../../kit/DefinitionNotes'
 import { SEASON_CARD } from '../seasonStyles'
 import { ApprovePanel, SeasonNotice, UnlockPanel } from '../SeasonChrome'
@@ -208,7 +208,7 @@ function NoRulesYet({
       {finance && (
         <button
           type="button"
-          className={CS_BTN}
+          className={KIT_BTN}
           disabled={start.isPending}
           onClick={() => {
             setError(null)
@@ -474,7 +474,7 @@ function ChaptersBody({
     ]
     const asSaved =
       marks.length === 0 ? null : (
-        <p className={CS_SMALL}>
+        <p className={KIT_SMALL}>
           {`${marks.join(' and ')} as last saved, not what you have typed.`}
         </p>
       )
@@ -594,7 +594,7 @@ function ChaptersBody({
         groups={groups}
       >
         {s.content === null ? (
-          <p className={`${CS_SMALL} mt-1`}>
+          <p className={`${KIT_SMALL} mt-1`}>
             Not approved yet: this section shows here once finance approves it.
           </p>
         ) : (
@@ -641,7 +641,7 @@ function ChaptersBody({
         onEdit={() => startEdit('programs')}
         editor={
           waiting ? (
-            <p className={`${CS_SMALL} mt-1`}>
+            <p className={`${KIT_SMALL} mt-1`}>
               Not approved yet: this card shows here once finance approves its sections.
             </p>
           ) : draft !== null && editing.has('programs') && catalog !== undefined ? (
@@ -674,7 +674,7 @@ function ChaptersBody({
           canEdit={false}
           onEdit={() => undefined}
         >
-          <p className={`${CS_SMALL} mt-1`}>
+          <p className={`${KIT_SMALL} mt-1`}>
             Not approved yet: the tier grid shows here once finance approves its sections.
           </p>
         </SectionCard>
@@ -755,7 +755,7 @@ function ChaptersBody({
         <div className="space-y-[18px]">
           {(['Awards', 'Setup'] as const).map((group) => (
             <div key={group}>
-              <div className={`${CS_META} mb-1.5 font-bold`}>{group}</div>
+              <div className={`${KIT_META} mb-1.5 font-bold`}>{group}</div>
               <div className="space-y-2">
                 {CHAPTERS.filter((c) => c.group === group).map((chapter) => {
                   const sections = sectionsOf(chapter)
@@ -932,7 +932,7 @@ export function RulesTab() {
           }
         >
           {version !== null && (
-            <Link to={href({ version: null })} className={CS_LINK}>
+            <Link to={href({ version: null })} className={KIT_LINK}>
               Back to the rules in effect ›
             </Link>
           )}

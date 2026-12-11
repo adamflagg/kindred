@@ -7,15 +7,15 @@ import { useAidAidOnNoRequest, useAidIntakeForms } from '../../../hooks/campersh
 import { usePermissions } from '../../../hooks/usePermissions'
 import { useYear } from '../../../hooks/useCurrentYear'
 import { POOL_NEGATIVE_INK } from '../../../kit/aidStyles'
-import { AidTable, type AidColumn } from '../../../kit/AidTable'
+import { DataTable, type DataColumn } from '../../../kit/DataTable'
 import type { AidView } from '../common/asOf'
-import { CS_LINK_CELL } from '../../../kit/csType'
+import { KIT_LINK_CELL } from '../../../kit/kitType'
 import { formatShortDate } from '../../../kit/dates'
 import { formatMoney } from '../../../kit/money'
 import { Money } from '../../../kit/MoneyText'
 import { AidHouseholdChip } from '../common/NameChips'
-import { AidNameWithChip } from '../../../kit/NameChips'
-import { aidActionColumn } from '../../../kit/RowAction'
+import { NameWithChip } from '../../../kit/NameChips'
+import { actionColumn } from '../../../kit/RowAction'
 import { SeasonStatusContext } from '../season/seasonStatus'
 import { AddRequestEditor } from './AddRequestEditor'
 import {
@@ -46,17 +46,17 @@ function FamilyCell({ line, view }: { line: AidOnNoRequestLineOut; view: AidView
     return href === null ? (
       <span>⌂ {line.household_label}</span>
     ) : (
-      <Link to={href} className={CS_LINK_CELL}>
+      <Link to={href} className={KIT_LINK_CELL}>
         ⌂ {line.household_label}
       </Link>
     )
   return (
-    <AidNameWithChip
+    <NameWithChip
       name={
         href === null ? (
           <span>{line.camper_name}</span>
         ) : (
-          <Link to={href} className={CS_LINK_CELL}>
+          <Link to={href} className={KIT_LINK_CELL}>
             {line.camper_name}
           </Link>
         )
@@ -91,8 +91,8 @@ function Lines({
   const [adding, setAdding] = useState<string | null>(null)
   const shown = useMemo(() => linesInPool(read.lines, pool), [read.lines, pool])
 
-  const columns = useMemo((): Array<AidColumn<AidOnNoRequestLineOut>> => {
-    const cols: Array<AidColumn<AidOnNoRequestLineOut>> = [
+  const columns = useMemo((): Array<DataColumn<AidOnNoRequestLineOut>> => {
+    const cols: Array<DataColumn<AidOnNoRequestLineOut>> = [
       {
         key: 'family',
         header: 'Family',
@@ -136,7 +136,7 @@ function Lines({
     ]
     if (canWork)
       cols.push(
-        aidActionColumn<AidOnNoRequestLineOut>({
+        actionColumn<AidOnNoRequestLineOut>({
           width: 132,
           action: (l) =>
             l.can_add
@@ -169,7 +169,7 @@ function Lines({
   )
 
   return (
-    <AidTable<AidOnNoRequestLineOut>
+    <DataTable<AidOnNoRequestLineOut>
       rows={shown}
       columns={columns}
       rowKey={lineKey}

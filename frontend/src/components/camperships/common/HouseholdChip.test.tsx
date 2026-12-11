@@ -1,6 +1,6 @@
 /**
  * One household chip in a grid cell (design-language rule 21): the camper's name truncates, the chip beside it never
- * drops (unlike AidNameChips' +N) and links to the household. A camper CampMinder links to no household gets a dashed
+ * drops (unlike NameChips' +N) and links to the household. A camper CampMinder links to no household gets a dashed
  * "no household" chip that is not a link. Fictional names.
  */
 import { render, screen } from '@testing-library/react'
@@ -8,7 +8,7 @@ import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 
 import { AidHouseholdChip } from './NameChips'
-import { AidNameWithChip } from '../../../kit/NameChips'
+import { NameWithChip } from '../../../kit/NameChips'
 
 const wrap = (node: React.ReactNode) => render(<MemoryRouter>{node}</MemoryRouter>)
 
@@ -80,10 +80,10 @@ describe('AidHouseholdChip', () => {
   })
 })
 
-describe('AidNameWithChip', () => {
+describe('NameWithChip', () => {
   it('cuts the name and keeps the chip whole: the name shrinks (min-w-0, truncate), the chip does not', () => {
     wrap(
-      <AidNameWithChip
+      <NameWithChip
         name={<span>Theodore Sam-Lindqvist</span>}
         chip={<AidHouseholdChip href={null} />}
       />

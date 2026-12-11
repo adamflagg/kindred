@@ -1,5 +1,5 @@
 /**
- * AidTable's per-group sections (final UX, Money › To place; design-language §16, §19): each reason
+ * DataTable's per-group sections (final UX, Money › To place; design-language §16, §19): each reason
  * group is its own heading, callout and table, as the approved mock draws them, while the search,
  * the checks, the ↑/↓ walk and the CSV stay the one table's. Also the search a page may hold itself,
  * so a second table on the page answers the same box. Fictional rows.
@@ -10,7 +10,7 @@ import { useState } from 'react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
-import { AidTable, type AidColumn, type AidGrouping } from './AidTable'
+import { DataTable, type DataColumn, type TableGrouping } from './DataTable'
 
 interface Row {
   id: string
@@ -22,10 +22,10 @@ const ROWS: Row[] = [
   { id: 'b', camper: 'Liam Garcia', reason: 'several' },
   { id: 'c', camper: 'Olivia Chen', reason: 'none' },
 ]
-const COLUMNS: Array<AidColumn<Row>> = [
+const COLUMNS: Array<DataColumn<Row>> = [
   { key: 'camper', header: 'Camper', width: 150, value: (r) => r.camper, searchable: true },
 ]
-const GROUPINGS: Array<AidGrouping<Row>> = [
+const GROUPINGS: Array<TableGrouping<Row>> = [
   {
     key: 'reason',
     label: 'By reason',
@@ -43,7 +43,7 @@ function Harness({
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   return (
     <MemoryRouter>
-      <AidTable<Row>
+      <DataTable<Row>
         rows={ROWS}
         columns={COLUMNS}
         rowKey={(r) => r.id}
@@ -131,7 +131,7 @@ describe('a search the page holds (query, onQueryChange)', () => {
     const [q, setQ] = useState('')
     return (
       <MemoryRouter>
-        <AidTable<Row>
+        <DataTable<Row>
           rows={ROWS}
           columns={COLUMNS}
           rowKey={(r) => r.id}
@@ -140,7 +140,7 @@ describe('a search the page holds (query, onQueryChange)', () => {
           onQueryChange={setQ}
         />
         <div data-testid="second">
-          <AidTable<Row>
+          <DataTable<Row>
             rows={ROWS}
             columns={COLUMNS}
             rowKey={(r) => `second-${r.id}`}
@@ -164,7 +164,7 @@ describe('a search the page holds (query, onQueryChange)', () => {
   })
 })
 
-describe('AidTable sections: one measured box (scan #3117 B)', () => {
+describe('DataTable sections: one measured box (scan #3117 B)', () => {
   it('keeps measuring the opened row after the last section folds', async () => {
     let width = 900
     const spy = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (
@@ -175,7 +175,7 @@ describe('AidTable sections: one measured box (scan #3117 B)', () => {
     try {
       render(
         <MemoryRouter>
-          <AidTable<Row>
+          <DataTable<Row>
             rows={ROWS}
             columns={COLUMNS}
             rowKey={(r) => r.id}

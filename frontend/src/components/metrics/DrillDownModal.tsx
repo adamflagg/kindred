@@ -28,9 +28,9 @@ import { sessionName } from '../../utils/sessionName'
 import { buildCsvContent, downloadCsv as triggerCsvDownload } from '../../utils/csvExport'
 import { campToday, formatLongDate } from '../../kit/dates'
 import { csvFilename, type RowsMode } from './exportFilename'
-import { AidSegmented } from '../../kit/Segmented'
+import { Segmented } from '../../kit/Segmented'
 import { DefinitionNotes, DefRef, type DefinitionNote } from '../../kit/DefinitionNotes'
-import { CS_BTN2, CS_FLABEL } from '../../kit/csType'
+import { KIT_BTN2, KIT_FLABEL } from '../../kit/kitType'
 import { GROUP_ROW_BAND } from '../../kit/kitStyles'
 import { groupByHousehold, householdCountWords } from './householdGroups'
 import { GenderFallbackLine } from './genderIdentityNotes'
@@ -158,7 +158,7 @@ function enrollmentRows(a: DrilldownAttendee): DrilldownAttendee[] {
   }))
 }
 
-/** The kit's footnote mark (CS_SUP), in the primary button's own ink. */
+/** The kit's footnote mark (KIT_SUP), in the primary button's own ink. */
 const BUTTON_SUP =
   'static ml-px align-super text-[0.72em] leading-[0] font-medium tabular-nums opacity-75'
 
@@ -743,8 +743,8 @@ export function DrillDownModal({
           </div>
           {showRowsSwitch && (
             <>
-              <span className={CS_FLABEL}>Rows</span>
-              <AidSegmented
+              <span className={KIT_FLABEL}>Rows</span>
+              <Segmented
                 label="Rows"
                 value={mode}
                 options={ROWS_OPTIONS}
@@ -752,8 +752,8 @@ export function DrillDownModal({
               />
             </>
           )}
-          <span className={CS_FLABEL}>Group</span>
-          <AidSegmented
+          <span className={KIT_FLABEL}>Group</span>
+          <Segmented
             label="Group"
             value={groupMode}
             options={GROUP_OPTIONS}
@@ -767,7 +767,7 @@ export function DrillDownModal({
           >
             <button
               type="button"
-              className={CS_BTN2}
+              className={KIT_BTN2}
               disabled={!grouped || !anyFolded}
               onClick={() => setFolded(new Set())}
             >
@@ -775,7 +775,7 @@ export function DrillDownModal({
             </button>
             <button
               type="button"
-              className={CS_BTN2}
+              className={KIT_BTN2}
               disabled={!grouped || allFolded}
               onClick={() => setFolded(new Set(groups.map((g) => g.key)))}
             >

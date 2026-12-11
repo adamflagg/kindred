@@ -1,19 +1,19 @@
 import { useId, useMemo, useRef, useState } from 'react'
 
-import { AidTable, type AidColumn } from '../../../kit/AidTable'
+import { DataTable, type DataColumn } from '../../../kit/DataTable'
 import {
-  CS_AMBER_NOTE,
-  CS_BODY,
-  CS_BTN,
-  CS_BTN2,
-  CS_FIELD,
-  CS_PHEAD,
-  CS_POPEN_META,
-  CS_SMALL,
-} from '../../../kit/csType'
+  KIT_AMBER_NOTE,
+  KIT_BODY,
+  KIT_BTN,
+  KIT_BTN2,
+  KIT_FIELD,
+  KIT_PHEAD,
+  KIT_POPEN_META,
+  KIT_SMALL,
+} from '../../../kit/kitType'
 import { EditorActions, EditorForm } from '../../../kit/EditorLayout'
 import { Effects } from '../../../kit/Effects'
-import { CS_OK_INK } from '../../../kit/kitStyles'
+import { KIT_OK_INK } from '../../../kit/kitStyles'
 import { linkEffects, preselected, registrationYear, typedLine } from './adultFormModel'
 import type {
   FormResponseOut,
@@ -29,7 +29,7 @@ const MUTED = 'text-muted-foreground'
 function Clue({ hit, children }: { hit: boolean; children: string }) {
   return (
     <span>
-      <span className={hit ? `${CS_OK_INK} font-semibold` : MUTED}>{hit ? '✓' : '✗'}</span>{' '}
+      <span className={hit ? `${KIT_OK_INK} font-semibold` : MUTED}>{hit ? '✓' : '✗'}</span>{' '}
       {children}
     </span>
   )
@@ -112,7 +112,7 @@ export function LinkResponseEditor({
   }
 
   const columns = useMemo(
-    (): Array<AidColumn<LinkCandidateOut>> => [
+    (): Array<DataColumn<LinkCandidateOut>> => [
       {
         key: 'pick',
         header: '',
@@ -139,7 +139,7 @@ export function LinkResponseEditor({
         render: (c) => (
           <span className="block truncate">
             <b className="font-semibold">{c.camper_name}</b>
-            <span className={`${CS_SMALL} ml-1`}>{`⌂ ${c.household_label ?? ''}`}</span>
+            <span className={`${KIT_SMALL} ml-1`}>{`⌂ ${c.household_label ?? ''}`}</span>
           </span>
         ),
       },
@@ -193,7 +193,7 @@ export function LinkResponseEditor({
 
   const lead = (
     <>
-      <p data-testid="link-typed" className={`${CS_POPEN_META} mb-[5px] truncate`}>
+      <p data-testid="link-typed" className={`${KIT_POPEN_META} mb-[5px] truncate`}>
         {typedLine(link).map((part) => (
           <span key={part.label}>
             {part.label}
@@ -203,16 +203,16 @@ export function LinkResponseEditor({
       </p>
       {people.length === 0 ? (
         <div
-          className={`${MUTED} border-border bg-card rounded-lg border border-dashed px-2.5 py-1.5 ${CS_BODY}`}
+          className={`${MUTED} border-border bg-card rounded-lg border border-dashed px-2.5 py-1.5 ${KIT_BODY}`}
         >
           {`No ${String(year)} registration matches “${link.name_typed ?? ''}” by name, birthdate or email. Checked every hour.`}
         </div>
       ) : (
         <>
-          <span className={`${CS_PHEAD} mt-0.5 mb-[3px] block`}>
+          <span className={`${KIT_PHEAD} mt-0.5 mb-[3px] block`}>
             {heading(response, offered.length)}
           </span>
-          <AidTable<LinkCandidateOut>
+          <DataTable<LinkCandidateOut>
             rows={people}
             columns={columns}
             rowKey={(c) => String(c.person_cm_id)}
@@ -253,30 +253,30 @@ export function LinkResponseEditor({
         side={<Effects items={effects} />}
         actions={
           <EditorActions>
-            <button type="submit" className={CS_BTN} disabled={picked === null || saving}>
+            <button type="submit" className={KIT_BTN} disabled={picked === null || saving}>
               Link Response
             </button>
-            <button type="button" className={CS_BTN2} onClick={onCancel} disabled={saving}>
+            <button type="button" className={KIT_BTN2} onClick={onCancel} disabled={saving}>
               Cancel
             </button>
             {refusal !== null ? (
-              <span className={`${CS_AMBER_NOTE} min-w-0 truncate`} title={refusal}>
+              <span className={`${KIT_AMBER_NOTE} min-w-0 truncate`} title={refusal}>
                 {refusal}
               </span>
             ) : (
-              <span className={CS_POPEN_META}>{KEYS}</span>
+              <span className={KIT_POPEN_META}>{KEYS}</span>
             )}
           </EditorActions>
         }
       >
         <div className="flex items-center gap-2">
-          <label htmlFor={searchId} className={`${CS_POPEN_META} whitespace-nowrap`}>
+          <label htmlFor={searchId} className={`${KIT_POPEN_META} whitespace-nowrap`}>
             Someone else
           </label>
           <input
             id={searchId}
             type="search"
-            className={`${CS_FIELD} min-w-0 flex-1`}
+            className={`${KIT_FIELD} min-w-0 flex-1`}
             placeholder={`Search ${String(year)} registrations: a name, birthdate or CampMinder id`}
             value={query}
             onChange={(event) => setQuery(event.target.value)}

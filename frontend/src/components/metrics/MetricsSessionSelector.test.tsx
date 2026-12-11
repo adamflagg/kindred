@@ -2,7 +2,7 @@
  * Tests for MetricsSessionSelector component.
  *
  * PR 4: presets are headings with their sessions under them, one option per row (pick 2B), drawn
- * with the kit AidPicker's heading level plus a session count (board 5, option i). The list is
+ * with the kit Picker's heading level plus a session count (board 5, option i). The list is
  * about ten rows tall (board 7): ten 26px kit rows plus the list's 8px padding, so 270px.
  */
 import { render, screen } from '@testing-library/react'

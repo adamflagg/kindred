@@ -8,9 +8,9 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 
-import { AidTable, type AidColumn } from './AidTable'
-import { CS_BAND, CS_BAND_EDGE, CS_BAND_WARN, CS_RULE } from './csType'
-import { CS_BAND_WARN_EDGE } from './kitStyles'
+import { DataTable, type DataColumn } from './DataTable'
+import { KIT_BAND, KIT_BAND_EDGE, KIT_BAND_WARN, KIT_RULE } from './kitType'
+import { KIT_BAND_WARN_EDGE } from './kitStyles'
 
 interface Row {
   id: string
@@ -25,16 +25,16 @@ const ROWS: Row[] = [
   { id: 'h2', name: 'No funder yet', kind: 'warn', count: 2 },
   { id: 'i2', name: 'Scholarship', kind: 'item', count: 2 },
 ]
-const COLUMNS: Array<AidColumn<Row>> = [
+const COLUMNS: Array<DataColumn<Row>> = [
   { key: 'name', header: 'Name', width: 150, pinned: true, value: (r) => r.name },
   { key: 'count', header: 'Count', width: 80, value: (r) => r.count },
 ]
 const tone = (r: Row) => (r.kind === 'head' ? 'group' : r.kind === 'warn' ? 'warn' : undefined)
 
-function renderTable(extra: Partial<Parameters<typeof AidTable<Row>>[0]> = {}) {
+function renderTable(extra: Partial<Parameters<typeof DataTable<Row>>[0]> = {}) {
   return render(
     <MemoryRouter>
-      <AidTable<Row>
+      <DataTable<Row>
         rows={ROWS}
         columns={COLUMNS}
         rowKey={(r) => r.id}
@@ -50,22 +50,22 @@ const rowOf = (key: string) => {
   return row
 }
 
-describe('AidTable rowTone', () => {
+describe('DataTable rowTone', () => {
   // Design language §9 (owner: "wrong green on the header sections?"): a group row is the one green
-  // band, CS_BAND; "No funder yet" is the amber band warn. Emerald and yellow are retired.
+  // band, KIT_BAND; "No funder yet" is the amber band warn. Emerald and yellow are retired.
   it('draws a group row in the green band, bold and ruled, and leaves other rows alone', () => {
     renderTable({ rowTone: tone })
     const head = rowOf('h1')
     expect(head).toHaveAttribute('data-row-tone', 'group')
-    expect(head.className).toContain(CS_BAND)
+    expect(head.className).toContain(KIT_BAND)
     // §8: the band's own edge on top and bold 13.5 ink on every cell (GROUP_ROW_BAND's grammar), and the
     // column rule kept on every cell after the first ("Grid style everywhere").
     const cells = Array.from(head.querySelectorAll('td'))
     for (const cell of cells) {
       expect(cell.className).toContain('font-bold')
       expect(cell.className).toContain('text-[13.5px]')
-      expect(cell.className).toContain(CS_BAND_EDGE)
-      expect(cell.className).toContain(CS_RULE)
+      expect(cell.className).toContain(KIT_BAND_EDGE)
+      expect(cell.className).toContain(KIT_RULE)
       expect(cell.className).toContain('first:border-l-0')
     }
     // A header's text may run across the empty cells beside it: no clipping, no opaque cell.
@@ -74,18 +74,18 @@ describe('AidTable rowTone', () => {
     expect(second?.className).not.toContain('bg-card')
     const item = rowOf('i1')
     expect(item).not.toHaveAttribute('data-row-tone')
-    expect(item.className).not.toContain(CS_BAND)
+    expect(item.className).not.toContain(KIT_BAND)
     expect(item.querySelectorAll('td')[1]?.className).toContain('bg-card')
   })
 
   it('draws a warn group row amber-ish and distinct from a plain group', () => {
     renderTable({ rowTone: tone })
-    expect(rowOf('h2').className).toContain(CS_BAND_WARN)
+    expect(rowOf('h2').className).toContain(KIT_BAND_WARN)
     expect(rowOf('h2')).toHaveAttribute('data-row-tone', 'warn')
     // A warn band's top rule is its own amber edge, not the green one.
     for (const cell of Array.from(rowOf('h2').querySelectorAll('td'))) {
-      expect(cell.className).toContain(CS_BAND_WARN_EDGE)
-      expect(cell.className).not.toContain(CS_BAND_EDGE)
+      expect(cell.className).toContain(KIT_BAND_WARN_EDGE)
+      expect(cell.className).not.toContain(KIT_BAND_EDGE)
       expect(cell.className).toContain('font-bold')
     }
   })
@@ -93,7 +93,7 @@ describe('AidTable rowTone', () => {
   it('keeps the pinned cell opaque in the same tint, so scrolled cells never show under it', () => {
     renderTable({ rowTone: tone })
     const pinned = rowOf('h1').querySelectorAll('td')[0]
-    expect(pinned?.className).toContain(CS_BAND)
+    expect(pinned?.className).toContain(KIT_BAND)
     expect(pinned?.className).toContain('sticky')
   })
 
@@ -104,11 +104,11 @@ describe('AidTable rowTone', () => {
   })
 })
 
-describe('AidTable firstCellSpan', () => {
+describe('DataTable firstCellSpan', () => {
   // Design language §5 (money-funders.html): a funder's long name and its terms line run across the columns up
   // to the totals. The live row let the words spill over the next cells and overprint; now the first cell
   // owns those columns (colSpan), the cells it covers are not drawn, and the words cut with a title.
-  const THREE: Array<AidColumn<Row>> = [
+  const THREE: Array<DataColumn<Row>> = [
     { key: 'name', header: 'Name', width: 150, pinned: true, value: (r) => r.name },
     { key: 'kind', header: 'Kind', width: 80, value: (r) => r.kind },
     { key: 'count', header: 'Count', width: 80, value: (r) => r.count },
@@ -140,7 +140,7 @@ describe('AidTable firstCellSpan', () => {
   })
 })
 
-describe('AidTable sortable', () => {
+describe('DataTable sortable', () => {
   it('sorts on a header click by default', async () => {
     renderTable()
     await userEvent.click(screen.getByRole('button', { name: /Count/ }))
@@ -158,8 +158,8 @@ describe('AidTable sortable', () => {
   })
 
   it('aligns a plain header right when its column is right-aligned, as a sortable one already does', () => {
-    const columns: Array<AidColumn<Row>> = [
-      COLUMNS[0] as AidColumn<Row>,
+    const columns: Array<DataColumn<Row>> = [
+      COLUMNS[0] as DataColumn<Row>,
       { key: 'count', header: 'Count', width: 80, align: 'right', value: (r) => r.count },
     ]
     renderTable({ sortable: false, columns })
@@ -170,7 +170,7 @@ describe('AidTable sortable', () => {
   it('keeps the given row order even when the URL holds a sort', () => {
     render(
       <MemoryRouter initialEntries={['/x?sort=count']}>
-        <AidTable<Row>
+        <DataTable<Row>
           rows={ROWS}
           columns={COLUMNS}
           rowKey={(r) => r.id}
@@ -186,7 +186,7 @@ describe('AidTable sortable', () => {
   })
 })
 
-describe('AidTable belowToolbar', () => {
+describe('DataTable belowToolbar', () => {
   // Design language §24 (money-funders.html): New Funder… opens its page-level editor between the toolbar
   // and the table, as the mock draws it, not above the toolbar.
   it('draws the page-level editor between the toolbar and the table, and nothing when none is given', () => {

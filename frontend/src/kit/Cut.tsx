@@ -1,4 +1,4 @@
-import { CS_CUT } from './csType'
+import { KIT_CUT } from './kitType'
 
 /**
  * Text its column may cut (design-language §13; kit CF.cut): one line, an ellipsis, and always a
@@ -15,7 +15,7 @@ export function Cut({
   className?: string
 }) {
   return (
-    <span className={className ? `${CS_CUT} ${className}` : CS_CUT} title={title ?? text}>
+    <span className={className ? `${KIT_CUT} ${className}` : KIT_CUT} title={title ?? text}>
       {text}
     </span>
   )

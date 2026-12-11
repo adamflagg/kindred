@@ -8,7 +8,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { DefRef } from '../../../kit/DefinitionNotes'
 import { formatShortDate } from '../../../kit/dates'
-import { CS_CARD_HEADING, CS_LINK_SM, CS_SMALL } from '../../../kit/csType'
+import { KIT_CARD_HEADING, KIT_LINK_SM, KIT_SMALL } from '../../../kit/kitType'
 import { PILL } from '../../../kit/kitStyles'
 import { formatCount } from '../../../utils/numberFormat'
 import { DELTA_INK } from '../../../utils/deltaTokens'
@@ -46,15 +46,15 @@ export function RecentSignupsCard({
       className="border-border bg-card overflow-hidden rounded-xl border"
     >
       <div className="flex items-baseline gap-2 px-3.5 pt-[9px]">
-        <h2 className={CS_CARD_HEADING}>
+        <h2 className={KIT_CARD_HEADING}>
           Recent sign-ups
           {note !== undefined && <DefRef n={note} />}
         </h2>
-        <span className={CS_SMALL}>last 7 days</span>
-        {hasLines && <span className={`${CS_SMALL} ml-auto whitespace-nowrap`}>Enrolled on</span>}
+        <span className={KIT_SMALL}>last 7 days</span>
+        {hasLines && <span className={`${KIT_SMALL} ml-auto whitespace-nowrap`}>Enrolled on</span>}
       </div>
       {!hasLines && (
-        <p className={`${CS_SMALL} px-3.5 pt-1 pb-1.5`}>No new enrollments in the last 7 days</p>
+        <p className={`${KIT_SMALL} px-3.5 pt-1 pb-1.5`}>No new enrollments in the last 7 days</p>
       )}
       {hasLines && (
         <ul className="flex flex-col px-3.5 pt-0.5 pb-1">
@@ -83,7 +83,7 @@ export function RecentSignupsCard({
                     <button
                       type="button"
                       data-app-chrome
-                      className={`${CS_LINK_SM} cursor-pointer`}
+                      className={`${KIT_LINK_SM} cursor-pointer`}
                       onClick={() => toggle(key)}
                     >
                       less
@@ -97,7 +97,7 @@ export function RecentSignupsCard({
                     {more > 0 && (
                       <button
                         type="button"
-                        className={`${CS_LINK_SM} flex-none cursor-pointer whitespace-nowrap`}
+                        className={`${KIT_LINK_SM} flex-none cursor-pointer whitespace-nowrap`}
                         onClick={() => toggle(key)}
                       >
                         +{more} more
@@ -112,7 +112,7 @@ export function RecentSignupsCard({
                     <span className={PILL.muted}>2nd</span>
                   ) : null}
                 </span>
-                <span className={`${CS_SMALL} text-right whitespace-nowrap tabular-nums`}>
+                <span className={`${KIT_SMALL} text-right whitespace-nowrap tabular-nums`}>
                   {line.day === data.today ? 'today' : formatShortDate(line.day)}
                 </span>
               </li>
@@ -125,7 +125,7 @@ export function RecentSignupsCard({
         className="border-border flex items-baseline gap-2 border-t px-3.5 py-1.5"
       >
         {data.waitlist_joins > 0 && (
-          <span className={`${CS_SMALL} tabular-nums`}>
+          <span className={`${KIT_SMALL} tabular-nums`}>
             +{formatCount(data.waitlist_joins)} joined{' '}
             {data.waitlist_joins === 1 ? 'a waitlist' : 'waitlists'}
           </span>
@@ -133,7 +133,7 @@ export function RecentSignupsCard({
         {data.enrollments > 0 && (
           <button
             type="button"
-            className={`${CS_LINK_SM} ml-auto cursor-pointer whitespace-nowrap`}
+            className={`${KIT_LINK_SM} ml-auto cursor-pointer whitespace-nowrap`}
             onClick={onViewAll}
           >
             View all {formatCount(data.enrollments)}{' '}

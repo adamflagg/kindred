@@ -1,5 +1,5 @@
 import type { ApiAidWeekPoint } from '../../../types/api-types'
-import { CS_EMPTY } from '../../../kit/csType'
+import { KIT_EMPTY } from '../../../kit/kitType'
 import { campToday } from '../../../kit/dates'
 import { formatMoneyCompact, formatMoneyScale } from '../../../kit/money'
 import {
@@ -42,7 +42,7 @@ export function AidBurnUp({
 }) {
   const days = points.map((p) => dayNumber(p.week_of))
   if (points.length === 0 || days.some(Number.isNaN)) {
-    return <div className={CS_EMPTY}>Nothing posted yet this season.</div>
+    return <div className={KIT_EMPTY}>Nothing posted yet this season.</div>
   }
   const first = days[0] ?? 0
   const lastDay = days[days.length - 1] ?? first

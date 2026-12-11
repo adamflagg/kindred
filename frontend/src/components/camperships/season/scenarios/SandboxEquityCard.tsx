@@ -1,4 +1,4 @@
-import { CS_AMBER_NOTE, CS_CARD_HEADING } from '../../../../kit/csType'
+import { KIT_AMBER_NOTE, KIT_CARD_HEADING } from '../../../../kit/kitType'
 import {
   RG_TABLE_FIT,
   RG_TD_GROUP_NUM,
@@ -41,8 +41,8 @@ export function SandboxEquityCard({ binding }: { binding: SandboxBinding }) {
   const fixFirst = fixFirstWords(cardProblems(binding.problems, 'equity'), binding.typed)
   return (
     <section data-card="sandbox-equity" className={CARD_SHELL}>
-      <h3 className={CS_CARD_HEADING}>Equity</h3>
-      {fixFirst !== null && <p className={CS_AMBER_NOTE}>{fixFirst}</p>}
+      <h3 className={KIT_CARD_HEADING}>Equity</h3>
+      {fixFirst !== null && <p className={KIT_AMBER_NOTE}>{fixFirst}</p>}
       <div className={RG_WRAP_FIT}>
         <table className={RG_TABLE_FIT}>
           <thead>

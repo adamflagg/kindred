@@ -17,7 +17,7 @@ const MODULE_IMPORT = /from\s+['"](?:@\/|(?:\.\.\/)+)(components|pages|layouts|c
 
 describe('the kit depends on no module', () => {
   it('reads the kit sources (the glob is not empty)', () => {
-    expect(Object.keys(SOURCES)).toContain('./AidPicker.tsx')
+    expect(Object.keys(SOURCES)).toContain('./Picker.tsx')
     expect(Object.keys(SOURCES)).toContain('./Modal.tsx')
   })
 

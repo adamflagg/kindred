@@ -1,16 +1,16 @@
 /**
  * A row action that fits the grid row (design-language rule 20): the kit's buttons are 26px, which would make
- * an action row taller than its neighbours. CS_ROW_BTN is 20px, the cell's own line, so a row with the button
- * stays the grid's 30px (5px padding, a 20px line, 5px padding). `aidActionColumn` puts it in a column that
+ * an action row taller than its neighbours. KIT_ROW_BTN is 20px, the cell's own line, so a row with the button
+ * stays the grid's 30px (5px padding, a 20px line, 5px padding). `actionColumn` puts it in a column that
  * neither sorts nor exports. Fictional rows.
  */
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
-import { AidTable, type AidColumn } from './AidTable'
-import { aidActionColumn } from './RowAction'
-import * as cs from './csType'
+import { DataTable, type DataColumn } from './DataTable'
+import { actionColumn } from './RowAction'
+import * as cs from './kitType'
 
 interface Row {
   id: string
@@ -22,10 +22,10 @@ const ROWS: Row[] = [
   { id: 'b', camper: 'Liam Garcia', gap: false },
 ]
 
-function renderTable(onAdd = vi.fn(), extra: Partial<Parameters<typeof AidTable<Row>>[0]> = {}) {
-  const columns: Array<AidColumn<Row>> = [
+function renderTable(onAdd = vi.fn(), extra: Partial<Parameters<typeof DataTable<Row>>[0]> = {}) {
+  const columns: Array<DataColumn<Row>> = [
     { key: 'camper', header: 'Camper', width: 150, value: (r) => r.camper },
-    aidActionColumn<Row>({
+    actionColumn<Row>({
       width: 132,
       action: (r) =>
         r.gap
@@ -39,7 +39,7 @@ function renderTable(onAdd = vi.fn(), extra: Partial<Parameters<typeof AidTable<
   ]
   render(
     <MemoryRouter>
-      <AidTable<Row>
+      <DataTable<Row>
         rows={ROWS}
         columns={columns}
         rowKey={(r) => r.id}
@@ -52,15 +52,15 @@ function renderTable(onAdd = vi.fn(), extra: Partial<Parameters<typeof AidTable<
 }
 const rowOf = (key: string) => document.querySelector(`tr[data-row-key="${key}"]`) as HTMLElement
 
-describe('CS_ROW_BTN: a row action that fits the 30px grid row', () => {
+describe('KIT_ROW_BTN: a row action that fits the 30px grid row', () => {
   it('is 20px tall, border-box, on a 16px line, so it never outgrows the cell line (text-sm/20)', () => {
-    expect(cs.CS_ROW_BTN).toContain('h-5')
-    expect(cs.CS_ROW_BTN).toContain('box-border')
-    expect(cs.CS_ROW_BTN).toContain('leading-4')
-    expect(cs.CS_ROW_BTN).toContain('text-xs')
+    expect(cs.KIT_ROW_BTN).toContain('h-5')
+    expect(cs.KIT_ROW_BTN).toContain('box-border')
+    expect(cs.KIT_ROW_BTN).toContain('leading-4')
+    expect(cs.KIT_ROW_BTN).toContain('text-xs')
     // no vertical padding of its own (the 20px is the whole box) and never the 26px control height
-    expect(cs.CS_ROW_BTN).not.toMatch(/\bpy-(?!0\b)/)
-    expect(cs.CS_ROW_BTN).not.toContain(cs.CS_CTL_H)
+    expect(cs.KIT_ROW_BTN).not.toMatch(/\bpy-(?!0\b)/)
+    expect(cs.KIT_ROW_BTN).not.toContain(cs.KIT_CTL_H)
   })
 
   it('wears the household card button grammar: card white, forest ink in both themes, semibold, Title Case left to the words', () => {
@@ -71,15 +71,15 @@ describe('CS_ROW_BTN: a row action that fits the 30px grid row', () => {
       'dark:text-forest-300',
       'font-semibold',
     ])
-      expect(cs.CS_ROW_BTN).toContain(c)
+      expect(cs.KIT_ROW_BTN).toContain(c)
   })
 })
 
-describe('aidActionColumn', () => {
-  it('draws the action as a CS_ROW_BTN button inside a plain grid cell (TD: 5px padding), so the row keeps its height', () => {
+describe('actionColumn', () => {
+  it('draws the action as a KIT_ROW_BTN button inside a plain grid cell (TD: 5px padding), so the row keeps its height', () => {
     renderTable()
     const button = within(rowOf('a')).getByRole('button', { name: 'Add a Request…' })
-    expect(button.className).toBe(cs.CS_ROW_BTN)
+    expect(button.className).toBe(cs.KIT_ROW_BTN)
     expect(button).toHaveAttribute('title', 'Add the missing request')
     const cell = button.closest('td') as HTMLElement
     expect(cell).toHaveClass('py-[5px]', 'whitespace-nowrap')
@@ -103,18 +103,18 @@ describe('aidActionColumn', () => {
     renderTable()
     const headers = document.querySelectorAll('thead th')
     expect(headers[1]?.querySelector('button')).toBeNull()
-    const col = aidActionColumn<Row>({ action: () => null })
+    const col = actionColumn<Row>({ action: () => null })
     expect(col.inCsv).toBe(false)
     expect(col.sortable).toBe(false)
     expect(col.header).toBe('')
   })
 })
 
-describe('AidColumn.sortable', () => {
+describe('DataColumn.sortable', () => {
   it('false leaves that one header unsortable while the others still sort', () => {
     render(
       <MemoryRouter>
-        <AidTable<Row>
+        <DataTable<Row>
           rows={ROWS}
           columns={[
             { key: 'camper', header: 'Camper', value: (r) => r.camper },
@@ -132,12 +132,12 @@ describe('AidColumn.sortable', () => {
   })
 })
 
-describe('aidActionColumn with two actions (Form intake: Link… · Ignore…, adult aid form mock v2)', () => {
+describe('actionColumn with two actions (Form intake: Link… · Ignore…, adult aid form mock v2)', () => {
   it('draws both row buttons side by side, the cell titled with both', () => {
     const onLink = vi.fn()
-    const columns: Array<AidColumn<Row>> = [
+    const columns: Array<DataColumn<Row>> = [
       { key: 'camper', header: 'Camper', width: 150, value: (r) => r.camper },
-      aidActionColumn<Row>({
+      actionColumn<Row>({
         width: 132,
         action: (r) =>
           r.gap
@@ -150,12 +150,12 @@ describe('aidActionColumn with two actions (Form intake: Link… · Ignore…, a
     ]
     render(
       <MemoryRouter>
-        <AidTable<Row> rows={ROWS} columns={columns} rowKey={(r) => r.id} csvFilename="x.csv" />
+        <DataTable<Row> rows={ROWS} columns={columns} rowKey={(r) => r.id} csvFilename="x.csv" />
       </MemoryRouter>
     )
     const buttons = within(rowOf('a')).getAllByRole('button')
     expect(buttons.map((b) => b.textContent)).toEqual(['Link…', 'Ignore…'])
-    expect(buttons[0]?.className).toBe(cs.CS_ROW_BTN)
+    expect(buttons[0]?.className).toBe(cs.KIT_ROW_BTN)
     expect(buttons[0]?.parentElement?.className).toContain('gap-1')
     fireEvent.click(buttons[0]!)
     expect(onLink).toHaveBeenCalledWith('a')

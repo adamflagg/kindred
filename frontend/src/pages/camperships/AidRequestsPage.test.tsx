@@ -183,7 +183,7 @@ function renderAt(path: string) {
   )
 }
 
-// §3: Program is the white AidPicker (a Listbox button named "Program: …"), not a native control.
+// §3: Program is the white Picker (a Listbox button named "Program: …"), not a native control.
 // Owner ruling (ux3 Q2): Requests' Program is plain "Program"; the "as priced" note is gone.
 it('has no program-words note under the grid', () => {
   renderAt('/aid/requests')

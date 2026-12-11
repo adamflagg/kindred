@@ -15,18 +15,18 @@ import {
 import { buildCsvContent, downloadCsv } from '../utils/csvExport'
 import { SortableColumnHeader } from './SortableColumnHeader'
 import { Tooltip } from './Tooltip'
-import { AidCsvButton } from './CsvButton'
+import { CsvButton } from './CsvButton'
 import { DefRef } from './DefinitionNotes'
-import { CS_BOUNDED, CS_TOOLBAR, CS_TOOLBAR_LEFT, CS_TOOLBAR_RIGHT } from './csType'
-import { AidSegmented } from './Segmented'
+import { KIT_BOUNDED, KIT_TOOLBAR, KIT_TOOLBAR_LEFT, KIT_TOOLBAR_RIGHT } from './kitType'
+import { Segmented } from './Segmented'
 import {
-  AID_SEARCH_INPUT,
+  KIT_SEARCH_INPUT,
   CELL_BG,
-  CS_BAND,
-  CS_BAND_EDGE,
-  CS_BAND_WARN,
-  CS_BAND_WARN_EDGE,
-  CS_RULE,
+  KIT_BAND,
+  KIT_BAND_EDGE,
+  KIT_BAND_WARN,
+  KIT_BAND_WARN_EDGE,
+  KIT_RULE,
   DETAIL_LINE,
   DETAIL_ROW,
   OPENED_ROW_LAYER,
@@ -66,10 +66,10 @@ import {
   type RowGroup,
   type TextMeasurer,
 } from './table'
-import { useAidTableUrl } from './useAidTableUrl'
+import { useTableUrl } from './useTableUrl'
 
-/** The grid's search box; it lives in kitStyles so csType can alias it without importing this module. */
-export { AID_SEARCH_INPUT } from './kitStyles'
+/** The grid's search box; it lives in kitStyles so kitType can alias it without importing this module. */
+export { KIT_SEARCH_INPUT } from './kitStyles'
 
 export interface CellContext {
   readonly highlighted: boolean
@@ -85,17 +85,17 @@ export interface CellContext {
  * editor moves the highlight through these. `highlight` puts it on any row: owner ruling A
  * (2026-10-01) jumps back to a row whose save failed.
  */
-export interface AidRowNav {
+export interface TableRowNav {
   readonly next: () => void
   readonly previous: () => void
   readonly close: () => void
   readonly highlight: (key: string | null) => void
 }
 
-/** What a total column's figures are (`AidColumn.totalFormat`). */
+/** What a total column's figures are (`DataColumn.totalFormat`). */
 export type TotalFormat = 'money' | 'count' | 'percent'
 
-export interface AidColumn<Row> {
+export interface DataColumn<Row> {
   readonly key: string
   readonly header: string
   /** Explains the header on hover and click (the `Tooltip`); such a header does not sort. */
@@ -159,17 +159,17 @@ export interface AidColumn<Row> {
   readonly mark?: { readonly n: number; readonly title?: string | undefined } | undefined
   /** False leaves the column out of the CSV download: an action column has nothing to export (M16). */
   readonly inCsv?: boolean | undefined
-  /** False: this one header does not sort (an action column, `aidActionColumn`); the others still do. */
+  /** False: this one header does not sort (an action column, `actionColumn`); the others still do. */
   readonly sortable?: boolean | undefined
 }
 
 /** A column only the CSV carries: a figure the screen draws inside another cell (M16). */
-export interface AidCsvExtra<Row> {
+export interface TableCsvExtra<Row> {
   readonly header: string
   readonly value: (row: Row) => string
 }
 
-export interface AidGrouping<Row> {
+export interface TableGrouping<Row> {
   readonly key: string
   readonly label: string
   readonly groupOf: (row: Row) => { id: string; heading: string }
@@ -182,7 +182,7 @@ export interface AidGrouping<Row> {
  * rows (never the kept row), whether it is folded, and the fold's toggle. `grouped` is false for the one
  * section of a flat table, which has nothing to fold.
  */
-export interface AidGroupSection<Row> {
+export interface TableGroupSection<Row> {
   readonly id: string
   readonly heading: string
   readonly grouped: boolean
@@ -196,16 +196,16 @@ export interface AidGroupSection<Row> {
  * module-level constants or memoised values, never fresh literals each render. Only one table per
  * page may set `arrowKeys` (it adds a `window` ↑/↓ listener).
  */
-export interface AidTableProps<Row> {
+export interface DataTableProps<Row> {
   readonly rows: readonly Row[]
-  readonly columns: ReadonlyArray<AidColumn<Row>>
+  readonly columns: ReadonlyArray<DataColumn<Row>>
   readonly rowKey: (row: Row) => string
   readonly searchExtra?: ((row: Row) => ReadonlyArray<string | number | null>) | undefined
-  readonly groupings?: ReadonlyArray<AidGrouping<Row>> | undefined
+  readonly groupings?: ReadonlyArray<TableGrouping<Row>> | undefined
   readonly defaultGrouping?: string | undefined
   readonly urlPrefix?: string | undefined
   readonly csvFilename: string
-  readonly csvExtra?: ReadonlyArray<AidCsvExtra<Row>> | undefined
+  readonly csvExtra?: ReadonlyArray<TableCsvExtra<Row>> | undefined
   /** Finished CSV rows added after the table's own, in the same column order (csvColumns, then csvExtra). */
   readonly csvAppend?: ReadonlyArray<readonly string[]> | undefined
   readonly onOpenTotal?: ((columnKey: string, rows: readonly Row[]) => void) | undefined
@@ -215,7 +215,7 @@ export interface AidTableProps<Row> {
    * An editor row under the highlighted one (D22), marked `data-aid-editor`. The Requests grid moved
    * its editor into `renderDetail` (owner fast-follow 10-03); money's To place (#2990) still uses it.
    */
-  readonly renderBelowHighlighted?: ((row: Row, nav: AidRowNav) => ReactNode) | undefined
+  readonly renderBelowHighlighted?: ((row: Row, nav: TableRowNav) => ReactNode) | undefined
   /**
    * The opened row's detail line (batch 4, owner LOCKED grid-layout-options.html#or=i): a row
    * straight under the highlighted one, as wide as the box's visible width and stuck at its left,
@@ -225,7 +225,7 @@ export interface AidTableProps<Row> {
    * any control drawn inside it that is not the editor's (the row's next step) `data-aid-step`, so
    * Esc and ↑/↓ stay the table's there.
    */
-  readonly renderDetail?: ((row: Row, nav: AidRowNav) => ReactNode) | undefined
+  readonly renderDetail?: ((row: Row, nav: TableRowNav) => ReactNode) | undefined
   readonly arrowKeys?: boolean | undefined
   /** Controls the page puts at the head of the toolbar line (the Requests filters). */
   readonly toolbarLead?: ReactNode
@@ -358,7 +358,7 @@ export interface AidTableProps<Row> {
    * loses its table; a group the search empties draws nothing. The search, the checks (a header box
    * checks its own group), ↑/↓ and the CSV stay the one table's. A flat table is one section.
    */
-  readonly groupSections?: ((section: AidGroupSection<Row>) => ReactNode) | undefined
+  readonly groupSections?: ((section: TableGroupSection<Row>) => ReactNode) | undefined
   /**
    * A search the page holds itself, so a second table on the page answers the same box: pass both to the
    * table that draws the box, only `query` to one with `hideToolbar`. Without them the table keeps its own.
@@ -375,7 +375,7 @@ const BOX_MIN_HEIGHT = 420
 const moneyValue = (value: CellValue): number | null => (typeof value === 'number' ? value : null)
 
 /** A total column's footer figure: `Money` for money, the plain count or percentage otherwise. */
-function TotalFigure<Row>({ column, value }: { column: AidColumn<Row>; value: number | null }) {
+function TotalFigure<Row>({ column, value }: { column: DataColumn<Row>; value: number | null }) {
   if (column.totalFormat === 'count' || column.totalFormat === 'percent')
     return <span className={column.totalClassName}>{totalText(column.totalFormat, value)}</span>
   return <Money value={value} className={column.totalClassName} />
@@ -404,15 +404,15 @@ const totalCsv = (format: TotalFormat | undefined, value: number | null): string
 const NO_GROUPINGS: readonly never[] = []
 const NO_KEYS: ReadonlySet<string> = new Set()
 /** A `rowTone` row's tint (§9), opaque in both themes (the row carries it; a pinned cell repeats it). */
-const TONE_BG = { group: CS_BAND, warn: CS_BAND_WARN } as const
+const TONE_BG = { group: KIT_BAND, warn: KIT_BAND_WARN } as const
 /**
  * A group row's cell: the band's grammar (§8, GROUP_ROW_BAND): its own top edge, bold 13.5 ink, and the column
  * rule kept after the first cell. Unclipped, so a heading's words may run across the empty cells beside it.
  */
-const TONE_TD_SHAPE = `border-border border-b px-2 py-[5px] align-top text-[13.5px] font-bold ${CS_RULE} first:border-l-0`
+const TONE_TD_SHAPE = `border-border border-b px-2 py-[5px] align-top text-[13.5px] font-bold ${KIT_RULE} first:border-l-0`
 const TONE_TD = {
-  group: `${TONE_TD_SHAPE} ${CS_BAND_EDGE}`,
-  warn: `${TONE_TD_SHAPE} ${CS_BAND_WARN_EDGE}`,
+  group: `${TONE_TD_SHAPE} ${KIT_BAND_EDGE}`,
+  warn: `${TONE_TD_SHAPE} ${KIT_BAND_WARN_EDGE}`,
 } as const
 const FLEX_MIN = 250
 /** The selection's checkbox column (§4.10). */
@@ -428,7 +428,7 @@ const join = (...classes: Array<string | false | undefined>) => classes.filter(B
  * the editor in it) or an editor row under it, and "Download CSV" of exactly what is on screen.
  * It renders rows it was given (D21).
  */
-export function AidTable<Row>({
+export function DataTable<Row>({
   rows,
   columns,
   rowKey,
@@ -482,10 +482,10 @@ export function AidTable<Row>({
   groupSections,
   query: queryProp,
   onQueryChange,
-}: AidTableProps<Row>) {
+}: DataTableProps<Row>) {
   const columnKeys = useMemo(() => columns.map((c) => c.key), [columns])
   const groupingKeys = useMemo(() => groupings.map((g) => g.key), [groupings])
-  const { sort, group, toggleSort, setGroup } = useAidTableUrl(
+  const { sort, group, toggleSort, setGroup } = useTableUrl(
     columnKeys,
     groupingKeys,
     urlPrefix,
@@ -796,7 +796,7 @@ export function AidTable<Row>({
     window.addEventListener('resize', measureWidths)
     return () => window.removeEventListener('resize', measureWidths)
   }, [measureWidths])
-  const widthOf = (column: AidColumn<Row>) =>
+  const widthOf = (column: DataColumn<Row>) =>
     column.fitContent
       ? (fitWidths[column.key] ?? column.fitContent.min)
       : column.total && column.width !== undefined
@@ -815,7 +815,7 @@ export function AidTable<Row>({
 
   // Each move is worked out from the highlight this render shows, so two moves in one tick can't
   // step twice.
-  const nav: AidRowNav = useMemo(
+  const nav: TableRowNav = useMemo(
     () => ({
       next: () => setHighlight(stepHighlight(order, highlighted, 1)),
       previous: () => setHighlight(stepHighlight(order, highlighted, -1)),
@@ -841,22 +841,22 @@ export function AidTable<Row>({
   const minWidth =
     columns.reduce((sum, c) => sum + (c.flex ? (c.width ?? FLEX_MIN) : (widthOf(c) ?? 0)), 0) +
     (selectable ? SELECT_WIDTH : 0)
-  const isPinned = (column: AidColumn<Row>) =>
+  const isPinned = (column: DataColumn<Row>) =>
     pinnedLeft.has(column.key) || column.pinnedRight === true
-  const edgeOf = (column: AidColumn<Row>) =>
+  const edgeOf = (column: DataColumn<Row>) =>
     column.key === lastPinned ? PINNED_EDGE : column.pinnedRight ? RIGHT_PINNED_EDGE : undefined
 
-  const pinStyle = (column: AidColumn<Row>): CSSProperties | undefined =>
+  const pinStyle = (column: DataColumn<Row>): CSSProperties | undefined =>
     pinnedLeft.has(column.key)
       ? { left: pinnedLeft.get(column.key) }
       : column.pinnedRight
         ? { right: 0 }
         : undefined
-  const pinClasses = (column: AidColumn<Row>, layer: string) =>
+  const pinClasses = (column: DataColumn<Row>, layer: string) =>
     join(isPinned(column) && `sticky ${layer}`, edgeOf(column))
   // In the screen box the header and totals are held on both axes: every cell sticks, and a pinned
   // one sits a layer above the rest (and above the pinned body cells), so nothing scrolls over it.
-  const heldClasses = (column: AidColumn<Row>, side: 'top-0' | 'bottom-0', fallback: string) =>
+  const heldClasses = (column: DataColumn<Row>, side: 'top-0' | 'bottom-0', fallback: string) =>
     held
       ? join('sticky', side, isPinned(column) ? 'z-40' : 'z-30', edgeOf(column))
       : pinClasses(column, fallback)
@@ -864,7 +864,7 @@ export function AidTable<Row>({
   // also the last pinned one gets the combined shadow, never two competing `shadow-[…]` classes.
   // A marked row (a failed save) wears the same amber bar as the highlight, on its first cell only.
   const bodyEdge = (
-    column: AidColumn<Row>,
+    column: DataColumn<Row>,
     index: number,
     isHighlighted: boolean,
     isMarked: boolean
@@ -881,9 +881,9 @@ export function AidTable<Row>({
     : undefined
   // §8: a table can ask for headers on one line; TH wraps, so its wrap word is swapped, not stacked.
   const thClass = nowrapHeaders ? TH.replace('whitespace-normal', 'whitespace-nowrap') : TH
-  const markOf = (column: AidColumn<Row>) =>
+  const markOf = (column: DataColumn<Row>) =>
     column.mark ? <DefRef n={column.mark.n} title={column.mark.title} /> : null
-  const alignClass = (column: AidColumn<Row>) =>
+  const alignClass = (column: DataColumn<Row>) =>
     column.align === 'right' ? 'text-right tabular-nums' : ''
 
   const download = () => {
@@ -929,7 +929,7 @@ export function AidTable<Row>({
   // Flat is always a choice, so one grouping is enough for a switch (owner ruling G1).
   const groupingSwitch =
     groupings.length > 0 ? (
-      <AidSegmented
+      <Segmented
         label="Grouping"
         value={group ?? ''}
         options={[
@@ -1164,7 +1164,7 @@ export function AidTable<Row>({
     })
 
   // Money › To place's sections: each group a heading and its own table (`groupSections`).
-  const cardClass = scrollBox ? SCROLL_BOX : bounded ? CS_BOUNDED : TABLE_CARD
+  const cardClass = scrollBox ? SCROLL_BOX : bounded ? KIT_BOUNDED : TABLE_CARD
   const sectionMode = groupSections !== undefined && shown.length > 0
   const sectionNodes =
     groupSections !== undefined && sectionMode
@@ -1213,13 +1213,13 @@ export function AidTable<Row>({
   return (
     <div className="space-y-2">
       {!hideToolbar && (
-        <div data-aid-toolbar="" className={CS_TOOLBAR}>
-          <div className={CS_TOOLBAR_LEFT}>
+        <div data-aid-toolbar="" className={KIT_TOOLBAR}>
+          <div className={KIT_TOOLBAR_LEFT}>
             {toolbarLead}
             {groupingSwitch}
             {toolbarAfterGrouping}
           </div>
-          <div className={CS_TOOLBAR_RIGHT}>
+          <div className={KIT_TOOLBAR_RIGHT}>
             {toolbarStatus !== undefined && (
               // The one part of the row that may shrink: it clips rather than push search and CSV off.
               <div className="max-w-[340px] min-w-0 overflow-hidden">{toolbarStatus}</div>
@@ -1239,12 +1239,12 @@ export function AidTable<Row>({
                   placeholder={searchPlaceholder}
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
-                  className={AID_SEARCH_INPUT}
+                  className={KIT_SEARCH_INPUT}
                 />
               </div>
             )}
             {toolbarActions}
-            <AidCsvButton onDownload={download} menu={csvMenu} />
+            <CsvButton onDownload={download} menu={csvMenu} />
             {toolbarEnd}
           </div>
         </div>

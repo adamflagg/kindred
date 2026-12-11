@@ -7,7 +7,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { AidTable, type AidColumn } from './AidTable'
+import { DataTable, type DataColumn } from './DataTable'
 import { Money } from './MoneyText'
 
 interface Row {
@@ -22,7 +22,7 @@ const ROWS: Row[] = [
   { id: 'r2', camper: 'Liam Garcia', note: 'b', decided: 200 },
 ]
 
-const COLUMNS: Array<AidColumn<Row>> = [
+const COLUMNS: Array<DataColumn<Row>> = [
   { key: 'camper', header: 'Camper', width: 130, pinned: true, value: (r) => r.camper },
   { key: 'note', header: 'Note', width: 90, value: (r) => r.note },
   {
@@ -39,7 +39,7 @@ const COLUMNS: Array<AidColumn<Row>> = [
 function renderTable(scrollBox?: boolean, highlighted?: string | null) {
   return render(
     <MemoryRouter>
-      <AidTable<Row>
+      <DataTable<Row>
         rows={ROWS}
         columns={COLUMNS}
         rowKey={(r) => r.id}
@@ -56,7 +56,7 @@ const box = () => screen.getByRole('table').parentElement as HTMLElement
 const th = (name: string) => screen.getByRole('columnheader', { name })
 const classesOf = (el: Element) => el.className.split(/\s+/)
 
-describe('AidTable scrollBox: the sticky contract', () => {
+describe('DataTable scrollBox: the sticky contract', () => {
   // Design language §23 (owner: "how do staff ever see footnotes?"): scroll chaining stays on, so a
   // wheel at the box's end carries on scrolling the page to the notes below it.
   it('scrolls both ways in one box, and hands the wheel back to the page at its ends', () => {
@@ -90,7 +90,7 @@ describe('AidTable scrollBox: the sticky contract', () => {
   })
 })
 
-describe('AidTable scrollBox: the totals label', () => {
+describe('DataTable scrollBox: the totals label', () => {
   it('wraps inside its pinned cell, so a label wider than the Camper column never prints over a total', () => {
     renderTable(true)
     const label = screen.getByText('label').closest('td') as HTMLElement
@@ -105,7 +105,7 @@ describe('AidTable scrollBox: the totals label', () => {
   })
 })
 
-describe('AidTable scrollBox: its height', () => {
+describe('DataTable scrollBox: its height', () => {
   const realInner = window.innerHeight
   let top = 200
   beforeEach(() => {
@@ -172,7 +172,7 @@ describe('AidTable scrollBox: its height', () => {
   })
 })
 
-describe('AidTable scrollBox: content above the box changes height', () => {
+describe('DataTable scrollBox: content above the box changes height', () => {
   const realInner = window.innerHeight
   let top = 200
   beforeEach(() => {
@@ -202,9 +202,9 @@ describe('AidTable scrollBox: content above the box changes height', () => {
   // fires no resize: the box must still be measured again.
   it('measures again on a re-render, without a resize', () => {
     Object.defineProperty(window, 'innerHeight', { value: 900, configurable: true })
-    const tree = (columns: Array<AidColumn<Row>>) => (
+    const tree = (columns: Array<DataColumn<Row>>) => (
       <MemoryRouter>
-        <AidTable<Row>
+        <DataTable<Row>
           rows={ROWS}
           columns={columns}
           rowKey={(r) => r.id}
@@ -222,7 +222,7 @@ describe('AidTable scrollBox: content above the box changes height', () => {
   })
 })
 
-describe('AidTable scrollBox: the highlighted row stays clear of the held header and totals', () => {
+describe('DataTable scrollBox: the highlighted row stays clear of the held header and totals', () => {
   beforeEach(() => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: HTMLElement
@@ -251,7 +251,7 @@ describe('AidTable scrollBox: the highlighted row stays clear of the held header
   })
 })
 
-describe('AidTable without scrollBox', () => {
+describe('DataTable without scrollBox', () => {
   it('renders exactly as before: x-scroll card, no max-height, no held header or totals, no margins', () => {
     renderTable(undefined, 'r2')
     expect(box().className).toBe(

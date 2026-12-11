@@ -3,13 +3,13 @@ import { useState } from 'react'
 import { getCampNameShort } from '../../../config/branding'
 import type { ApiAidFund, ApiAidFundTerms, ApiAidSourceRow } from '../../../types/api-types'
 import {
-  CS_BODY,
-  CS_BTN,
-  CS_BTN2,
-  CS_PANEL_RULE,
-  CS_PHEAD,
-  CS_POPEN_META,
-} from '../../../kit/csType'
+  KIT_BODY,
+  KIT_BTN,
+  KIT_BTN2,
+  KIT_PANEL_RULE,
+  KIT_PHEAD,
+  KIT_POPEN_META,
+} from '../../../kit/kitType'
 import { formatMoney } from '../../../kit/money'
 import { canChangeWhoPays } from './fundersModel'
 import { lastChangeWords } from './sourcesModel'
@@ -22,7 +22,7 @@ import { WhoPaysEditor } from './WhoPaysEditor'
 export const OPEN_INDENT = 'pl-[22px]'
 /** Two panels side by side, in the To place opened row's grammar (ToPlaceOpenRow, R-A). */
 export const TWO_PANELS = `grid grid-cols-[minmax(0,5fr)_minmax(0,6fr)] items-stretch text-sm ${OPEN_INDENT}`
-export const LEFT_PANEL = `flex min-w-0 flex-col gap-1 border-r pr-4 ${CS_PANEL_RULE}`
+export const LEFT_PANEL = `flex min-w-0 flex-col gap-1 border-r pr-4 ${KIT_PANEL_RULE}`
 export const RIGHT_PANEL = 'flex min-w-0 flex-col gap-2 pl-4'
 
 const plural = (n: number, one: string, many = `${one}s`) => `${String(n)} ${n === 1 ? one : many}`
@@ -61,14 +61,14 @@ export function LineOpenRow({
   return (
     <div data-testid="line-panel" className={TWO_PANELS}>
       <div className={LEFT_PANEL}>
-        <p className={CS_PHEAD}>This line in CampMinder</p>
-        <p className={CS_BODY}>{source.description}</p>
-        <p className={CS_POPEN_META}>
+        <p className={KIT_PHEAD}>This line in CampMinder</p>
+        <p className={KIT_BODY}>{source.description}</p>
+        <p className={KIT_POPEN_META}>
           {lines > 0
             ? `${plural(lines, 'line')} this season · ${formatMoney(source.amount ?? 0)}`
             : 'No lines this season'}
         </p>
-        {change !== '' && <p className={CS_POPEN_META}>{`Last change: ${change}`}</p>}
+        {change !== '' && <p className={KIT_POPEN_META}>{`Last change: ${change}`}</p>}
       </div>
       <div className={RIGHT_PANEL}>
         {editing ? (
@@ -86,19 +86,19 @@ export function LineOpenRow({
           />
         ) : (
           <>
-            <p className={CS_PHEAD}>What you can change</p>
+            <p className={KIT_PHEAD}>What you can change</p>
             {editable ? (
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  className={source.side === 'undecided' ? CS_BTN : CS_BTN2}
+                  className={source.side === 'undecided' ? KIT_BTN : KIT_BTN2}
                   onClick={() => setEditing(true)}
                 >
                   {source.side === 'undecided' ? 'Say who pays…' : 'Change who pays…'}
                 </button>
               </div>
             ) : (
-              <p className={CS_POPEN_META}>
+              <p className={KIT_POPEN_META}>
                 {canDecide
                   ? `Read only for you: a line ${camp}'s own aid pays is finance's to change.`
                   : 'Read only for you.'}

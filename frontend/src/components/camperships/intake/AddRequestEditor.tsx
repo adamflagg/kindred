@@ -3,8 +3,8 @@ import { useId, useRef, useState } from 'react'
 import { useAidAddRequest } from '../../../hooks/camperships/useAidIntakeWrites'
 import { useAidProgramPool } from '../../../hooks/camperships/useAidProgramNames'
 import { useYear } from '../../../hooks/useCurrentYear'
-import { AidPicker } from '../../../kit/AidPicker'
-import { CS_AMBER_NOTE, CS_BTN, CS_BTN2, CS_FIELD, CS_POPEN_META } from '../../../kit/csType'
+import { Picker } from '../../../kit/Picker'
+import { KIT_AMBER_NOTE, KIT_BTN, KIT_BTN2, KIT_FIELD, KIT_POPEN_META } from '../../../kit/kitType'
 import { formatShortDate } from '../../../kit/dates'
 import {
   EditorActions,
@@ -15,7 +15,7 @@ import {
 } from '../../../kit/EditorLayout'
 import { Effects } from '../../../kit/Effects'
 import { formatMoney } from '../../../kit/money'
-import { AidSegmented } from '../../../kit/Segmented'
+import { Segmented } from '../../../kit/Segmented'
 import {
   addBody,
   addedStatus,
@@ -143,24 +143,24 @@ export function AddRequestEditor({
         side={<Effects items={effects} />}
         actions={
           <EditorActions>
-            <button type="submit" className={CS_BTN} disabled={add.isPending}>
+            <button type="submit" className={KIT_BTN} disabled={add.isPending}>
               Add Request
             </button>
-            <button type="button" className={CS_BTN2} onClick={onCancel} disabled={add.isPending}>
+            <button type="button" className={KIT_BTN2} onClick={onCancel} disabled={add.isPending}>
               Cancel
             </button>
             {refusal !== null && (
-              <span className={`${CS_AMBER_NOTE} min-w-0 truncate`} title={refusal}>
+              <span className={`${KIT_AMBER_NOTE} min-w-0 truncate`} title={refusal}>
                 {refusal}
               </span>
             )}
-            <span className={`${CS_POPEN_META} ml-auto`}>{KEYS}</span>
+            <span className={`${KIT_POPEN_META} ml-auto`}>{KEYS}</span>
           </EditorActions>
         }
       >
         <EditorGrid>
           <EditorField label="Session">
-            <AidPicker
+            <Picker
               label="Session"
               size="field"
               value={draft.session === null ? '' : String(draft.session)}
@@ -183,7 +183,7 @@ export function AddRequestEditor({
             <span className="flex min-w-0 items-center gap-2">
               {choices.length > 0 && (
                 // B4: the kids entered different amounts for the weekend; one click fills Ask (it stays editable).
-                <AidSegmented
+                <Segmented
                   label="The kids entered"
                   value={
                     choices.find((x) => String(x) === draft.ask.trim()) === undefined
@@ -202,12 +202,12 @@ export function AddRequestEditor({
                 id={askId}
                 aria-label="Ask"
                 inputMode="decimal"
-                className={`${CS_FIELD} w-24 text-right tabular-nums`}
+                className={`${KIT_FIELD} w-24 text-right tabular-nums`}
                 value={draft.ask}
                 onChange={(event) => set({ ask: event.target.value })}
               />
               <span
-                className={`${CS_POPEN_META} min-w-0 truncate`}
+                className={`${KIT_POPEN_META} min-w-0 truncate`}
                 title={askSource(target, draft)}
               >
                 {askSource(target, draft)}
@@ -230,7 +230,7 @@ export function AddRequestEditor({
               aria-label="Reason"
               type="text"
               maxLength={2000}
-              className={`${CS_FIELD} w-full`}
+              className={`${KIT_FIELD} w-full`}
               placeholder="Why the dashboard should hold this request"
               value={draft.reason}
               onChange={(event) => set({ reason: event.target.value })}

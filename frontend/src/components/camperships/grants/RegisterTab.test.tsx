@@ -337,7 +337,7 @@ describe('Grants › Register (§8.2)', () => {
     expect(save.parentElement).toBe(
       within(form).getByRole('button', { name: 'Cancel' }).parentElement
     )
-    // Final audit M-E1: the form opens BELOW the toolbar (AidTable's belowToolbar slot), so the
+    // Final audit M-E1: the form opens BELOW the toolbar (DataTable's belowToolbar slot), so the
     // button just clicked never jumps down.
     expect(
       screen.getByRole('button', { name: 'Record a Commitment…' }).compareDocumentPosition(form) &

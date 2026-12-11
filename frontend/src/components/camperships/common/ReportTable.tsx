@@ -4,16 +4,16 @@ import { Link } from 'react-router'
 
 import { SortableColumnHeader } from '../../../kit/SortableColumnHeader'
 import {
-  CS_BOUNDED,
-  CS_EMPTY,
-  CS_CUT,
-  CS_LINK_CELL,
-  CS_SEARCH,
-  CS_TOOLBAR_STATUS,
-} from '../../../kit/csType'
-import { AidCopyButton, AidCsvButton } from '../../../kit/CsvButton'
+  KIT_BOUNDED,
+  KIT_EMPTY,
+  KIT_CUT,
+  KIT_LINK_CELL,
+  KIT_SEARCH,
+  KIT_TOOLBAR_STATUS,
+} from '../../../kit/kitType'
+import { CopyButton, CsvButton } from '../../../kit/CsvButton'
 import { DefRef, type DefinitionNote } from '../../../kit/DefinitionNotes'
-import { CS_BAND, CS_RULE, TABLE_CARD } from '../../../kit/kitStyles'
+import { KIT_BAND, KIT_RULE, TABLE_CARD } from '../../../kit/kitStyles'
 import { Money } from '../../../kit/MoneyText'
 import { basisTitle, type ReportHeading } from './report'
 import {
@@ -42,7 +42,7 @@ import {
   TH_NUMBER,
 } from '../../../kit/reportStyles'
 import { matchesSearch, sortRows } from '../../../kit/table'
-import { useAidTableUrl } from '../../../kit/useAidTableUrl'
+import { useTableUrl } from '../../../kit/useTableUrl'
 import { useReportExport } from './useReportExport'
 
 interface ReportTableProps {
@@ -143,7 +143,7 @@ function figureContent(cell: ReportValue, href: string | undefined, scope: Count
   // A name that opens its own page (Development's funder lines → Money › Funders).
   if (href !== undefined && cell.kind === 'text') {
     return (
-      <Link to={href} className={CS_LINK_CELL}>
+      <Link to={href} className={KIT_LINK_CELL}>
         {cell.value}
       </Link>
     )
@@ -164,7 +164,7 @@ function cellClass(column: ReportColumn | undefined, index: number, kind: string
   const mono =
     column?.mono && kind === 'body' ? `${base} font-mono text-[12.5px] tabular-nums` : base
   const strong = column?.strong && kind === 'body' ? `${mono} font-bold` : mono
-  return column?.divider === 'before' ? strong.replace(CS_RULE, DIVIDER_BEFORE) : strong
+  return column?.divider === 'before' ? strong.replace(KIT_RULE, DIVIDER_BEFORE) : strong
 }
 
 /** A cell's native title: the cell's own, else a text cell's words (it may be cut); a figure has none. */
@@ -260,7 +260,7 @@ export function ReportTable({
       words: countWords,
     }
   }
-  const { sort, toggleSort } = useAidTableUrl(columnKeys, [], urlPrefix, undefined, defaultSort)
+  const { sort, toggleSort } = useTableUrl(columnKeys, [], urlPrefix, undefined, defaultSort)
   const [query, setQuery] = useState('')
 
   // The rows as shown: a sort reorders the body rows; `end` rows stay after them, totals last (or
@@ -330,7 +330,7 @@ export function ReportTable({
           : numeric
             ? TH_NUMBER
             : TH_LABEL
-    const ruled = column.divider === 'before' ? base.replace(CS_RULE, DIVIDER_BEFORE) : base
+    const ruled = column.divider === 'before' ? base.replace(KIT_RULE, DIVIDER_BEFORE) : base
     // Only the table's first column drops its rule: in a grouped header the second row's first
     // cell is a later column, and `first:` would strip its rule there.
     const rule = index === 0 ? ruled : ruled.replace(/\s*first:border-l-0/, '')
@@ -417,14 +417,14 @@ export function ReportTable({
             {tools && searching && (
               <span
                 data-testid="find-status"
-                className={CS_TOOLBAR_STATUS}
+                className={KIT_TOOLBAR_STATUS}
                 title={`${String(matching)} of ${String(bodyCount)} ${findNoun} match “${query.trim()}”; the totals row stays the whole table's`}
               >
                 {`${String(matching)} of ${String(bodyCount)}`}
               </span>
             )}
             {tools && failed !== null && (
-              <span className={CS_TOOLBAR_STATUS} title={failed}>
+              <span className={KIT_TOOLBAR_STATUS} title={failed}>
                 {failed}
               </span>
             )}
@@ -440,28 +440,28 @@ export function ReportTable({
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder={findPlaceholder}
                   aria-label={`Find in ${heading.title}`}
-                  className={CS_SEARCH}
+                  className={KIT_SEARCH}
                 />
               </label>
             )}
             {/* An empty body has nothing to export: the mock's heading row is bare there. */}
             {tools && emptyBody === undefined && (
               <>
-                <AidCopyButton
+                <CopyButton
                   copied={copied}
                   onCopy={() => void copy()}
                   title="Copy the whole table, with its season, as-of date and basis, for a spreadsheet"
                 />
-                <AidCsvButton onDownload={download} />
+                <CsvButton onDownload={download} />
               </>
             )}
           </div>
         </div>
       )}
       {emptyBody !== undefined ? (
-        <div className={CS_EMPTY}>{emptyBody}</div>
+        <div className={KIT_EMPTY}>{emptyBody}</div>
       ) : (
-        <div className={bounded ? CS_BOUNDED : TABLE_CARD}>
+        <div className={bounded ? KIT_BOUNDED : TABLE_CARD}>
           {/* aria-label: a test handle naming the table by its heading (frontend/CLAUDE.md's rule). */}
           <table
             aria-label={heading.title}
@@ -492,7 +492,7 @@ export function ReportTable({
                           colSpan={segment.span}
                           className={
                             segment.first.divider === 'before'
-                              ? TH_GROUP.replace(CS_RULE, DIVIDER_BEFORE)
+                              ? TH_GROUP.replace(KIT_RULE, DIVIDER_BEFORE)
                               : TH_GROUP
                           }
                         >
@@ -569,7 +569,7 @@ export function ReportTable({
                             cellClass(columns[index], index, row.kind),
                             cell.muted ? 'text-muted-foreground' : '',
                             // 27px: one header row here (5 + 16 + 5 + 1); a grouped (two-row) header would need its own offset.
-                            pinned ? `sticky top-[27px] z-[1] ${CS_BAND}` : '',
+                            pinned ? `sticky top-[27px] z-[1] ${KIT_BAND}` : '',
                           ]
                             .filter(Boolean)
                             .join(' ')}
@@ -582,7 +582,7 @@ export function ReportTable({
                                 className={
                                   cell.twoLines
                                     ? 'line-clamp-2 min-w-0 flex-initial break-words whitespace-normal'
-                                    : `${CS_CUT} min-w-0 flex-initial`
+                                    : `${KIT_CUT} min-w-0 flex-initial`
                                 }
                               >
                                 {cellContent(cell, row.links?.[index], scopeOf(row, index))}

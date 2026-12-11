@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import { CS_BAND } from './csType'
+import { KIT_BAND } from './kitType'
 import { SWATCH } from './kitStyles'
 
 /**
@@ -8,7 +8,7 @@ import { SWATCH } from './kitStyles'
  * ONE header row (§5): a caret + title (13.5/700) that folds the card, a muted one-line meta, pills, the figures on the
  * right (muted label + footnote mark, then a tabular value). Under it a 10px bar and a 12px legend; opened, a kit table
  * flush under a rule. A card that opens nothing has no caret. Shapes: the default (a full-width card), `compact` (a strip
- * card: figures stacked label over value, for AidCards) and `row` (one line, figures in fixed columns).
+ * card: figures stacked label over value, for FigureCards) and `row` (one line, figures in fixed columns).
  * `band` puts a total card in THE green (§9, §10).
  */
 
@@ -39,7 +39,7 @@ function Label({ figure, block }: { figure: CardFigure; block: boolean }) {
   )
 }
 
-export function AidFoldCard({
+export function FoldCard({
   title,
   meta,
   metaTitle,
@@ -193,7 +193,7 @@ export function AidFoldCard({
     <section
       data-testid={testId}
       className={`shadow-lodge-sm overflow-hidden rounded-xl border ${
-        band ? `${CS_BAND} ${BAND_CARD}` : 'bg-card border-border'
+        band ? `${KIT_BAND} ${BAND_CARD}` : 'bg-card border-border'
       }`}
     >
       {head}
@@ -210,7 +210,7 @@ export function AidFoldCard({
 }
 
 /** A strip of `count` compact cards across (mock `.cf-fcards`). */
-export function AidCards({
+export function FigureCards({
   count,
   children,
 }: {
@@ -230,7 +230,7 @@ export function AidCards({
 export type SwatchTone = keyof typeof SWATCH
 
 /** "■ Round 1 $187,277 · ■ Round 2 $8,432" (mock `CF.legend`). */
-export function AidLegend({
+export function SwatchLegend({
   items,
 }: {
   readonly items: ReadonlyArray<{ readonly swatch?: SwatchTone; readonly label: ReactNode }>

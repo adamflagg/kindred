@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 
 import type { ApiAidWeekFeed, ApiAidWeekFigure } from '../../../types/api-types'
 import { POOL_NEGATIVE_INK } from '../../../kit/aidStyles'
-import { CS_BODY, CS_CARD_HEADING, CS_SMALL } from '../../../kit/csType'
+import { KIT_BODY, KIT_CARD_HEADING, KIT_SMALL } from '../../../kit/kitType'
 import { campToday, formatShortDate } from '../../../kit/dates'
 import { formatMoneyFigure } from '../../../kit/money'
 
@@ -108,13 +108,13 @@ export function AidWeekCard({
   return (
     <section className="border-border bg-card overflow-hidden rounded-xl border">
       <div className="flex items-baseline gap-2 px-3.5 pt-[9px]">
-        <h2 className={CS_CARD_HEADING}>This week</h2>
-        <span className={CS_SMALL}>{`Mon ${formatShortDate(weekOf)} – today`}</span>
+        <h2 className={KIT_CARD_HEADING}>This week</h2>
+        <span className={KIT_SMALL}>{`Mon ${formatShortDate(weekOf)} – today`}</span>
       </div>
       <div className="grid grid-cols-2 gap-x-3 gap-y-2 px-3.5 pt-2 pb-2.5">
         {figures.map((f) => (
           <div key={f.key} className="min-w-0" title={f.title === '' ? undefined : f.title}>
-            <span className={`${CS_SMALL} block whitespace-nowrap`}>{f.label}</span>
+            <span className={`${KIT_SMALL} block whitespace-nowrap`}>{f.label}</span>
             <span className="whitespace-nowrap">
               <span className="text-[20px] leading-[26px] font-bold tabular-nums">
                 {figureValue(f)}
@@ -133,7 +133,7 @@ export function AidWeekCard({
       {feed.length === 0 ? (
         // Ruling W6: the feed is this week only, so a quiet week says so in one muted line.
         <p
-          className={`border-border text-muted-foreground border-t px-3.5 pt-1.5 pb-2.5 ${CS_BODY}`}
+          className={`border-border text-muted-foreground border-t px-3.5 pt-1.5 pb-2.5 ${KIT_BODY}`}
         >
           Nothing yet this week
         </p>
@@ -142,7 +142,7 @@ export function AidWeekCard({
           {feed.slice(0, FEED_CAP).map((item, i) => (
             <li
               key={`${item.at}-${String(i)}`}
-              // Audit N3: the kit's card text size (CS_BODY's 13.5px) on the mock's 17px lines, so a row is ~25px.
+              // Audit N3: the kit's card text size (KIT_BODY's 13.5px) on the mock's 17px lines, so a row is ~25px.
               className="border-border grid grid-cols-[18px_minmax(0,1fr)_auto] items-baseline gap-x-2 border-b border-dashed py-1 text-[13.5px] leading-[17px] last:border-b-0"
             >
               <span className={`text-center font-bold ${glyphInk(item.kind)}`}>
@@ -151,7 +151,7 @@ export function AidWeekCard({
               <span className="min-w-0 truncate" title={item.words}>
                 <FeedWords item={item} href={hrefOf(item)} />
               </span>
-              <span className={`${CS_SMALL} whitespace-nowrap tabular-nums`}>
+              <span className={`${KIT_SMALL} whitespace-nowrap tabular-nums`}>
                 {feedTime(item.at, today)}
               </span>
             </li>

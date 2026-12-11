@@ -1,5 +1,5 @@
 import { useAidDiscardRulesDraft } from '../../../../hooks/camperships/useAidRulesWrites'
-import { CS_BTN2 } from '../../../../kit/csType'
+import { KIT_BTN2 } from '../../../../kit/kitType'
 import { useSeasonChrome } from '../seasonChrome'
 
 /**
@@ -31,7 +31,7 @@ export function DiscardDraft({
     return (
       <button
         type="button"
-        className={CS_BTN2}
+        className={KIT_BTN2}
         disabled={off !== null}
         title={
           off ??
@@ -47,7 +47,7 @@ export function DiscardDraft({
     <>
       <button
         type="button"
-        className={CS_BTN2}
+        className={KIT_BTN2}
         disabled={discard.isPending}
         // mutateAsync, not mutate's callbacks: a refusal because the draft moved on refetches a new draft version,
         // which re-keys this button, and React Query skips mutate()'s callbacks for a component that is gone.
@@ -65,7 +65,7 @@ export function DiscardDraft({
       </button>
       <button
         type="button"
-        className={CS_BTN2}
+        className={KIT_BTN2}
         disabled={discard.isPending}
         onClick={() => onAsk(false)}
       >

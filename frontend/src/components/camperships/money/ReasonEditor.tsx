@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { CS_BTN, CS_BTN2, CS_FIELD } from '../../../kit/csType'
+import { KIT_BTN, KIT_BTN2, KIT_FIELD } from '../../../kit/kitType'
 import { EditorActions, EditorField, EditorForm, EditorGrid } from '../../../kit/EditorLayout'
 import { HH_AMBER_NOTE } from '../../../kit/kitStyles'
 
@@ -93,11 +93,11 @@ export function ReasonEditor({
           onWhite={onWhite}
           actions={
             <EditorActions reason={hint}>
-              <button type="submit" className={CS_BTN} disabled={busy}>
+              <button type="submit" className={KIT_BTN} disabled={busy}>
                 {submitLabel}
               </button>
               {/* A write in flight finishes on this form: leaving would drop its refusal unseen. */}
-              <button type="button" className={CS_BTN2} disabled={busy} onClick={onCancel}>
+              <button type="button" className={KIT_BTN2} disabled={busy} onClick={onCancel}>
                 {cancelLabel}
               </button>
               {error !== null && <span className={HH_AMBER_NOTE}>{error}</span>}
@@ -113,7 +113,7 @@ export function ReasonEditor({
                 placeholder={placeholder}
                 value={note}
                 maxLength={REASON_MAX}
-                className={`${CS_FIELD} w-full`}
+                className={`${KIT_FIELD} w-full`}
                 onChange={(event) => setNote(event.target.value)}
               />
             </EditorField>

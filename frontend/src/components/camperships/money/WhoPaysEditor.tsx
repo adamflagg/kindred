@@ -3,15 +3,15 @@ import { useState } from 'react'
 import { useAidSetPayer } from '../../../hooks/camperships/useWhoPaysWrites'
 import { hasStatus } from '../../../services/camperships/aidApi'
 import type { ApiAidFund, ApiAidFundTerms, ApiAidSourceRow } from '../../../types/api-types'
-import { AidPicker } from '../../../kit/AidPicker'
+import { Picker } from '../../../kit/Picker'
 import {
-  CS_AMBER_NOTE,
-  CS_BTN,
-  CS_BTN2,
-  CS_FGRID_LABEL,
-  CS_FIELD,
-  CS_POPEN_TEXT,
-} from '../../../kit/csType'
+  KIT_AMBER_NOTE,
+  KIT_BTN,
+  KIT_BTN2,
+  KIT_FGRID_LABEL,
+  KIT_FIELD,
+  KIT_POPEN_TEXT,
+} from '../../../kit/kitType'
 import { EditorActions, EditorForm } from '../../../kit/EditorLayout'
 import {
   consequenceSegments,
@@ -119,10 +119,10 @@ export function WhoPaysEditor({
         heading="phead"
         actions={
           <EditorActions reason={reason}>
-            <button type="submit" className={CS_BTN} disabled={!changed || busy}>
+            <button type="submit" className={KIT_BTN} disabled={!changed || busy}>
               {busy ? 'Saving…' : 'Save'}
             </button>
-            <button type="button" className={CS_BTN2} disabled={busy} onClick={onCancel}>
+            <button type="button" className={KIT_BTN2} disabled={busy} onClick={onCancel}>
               Back
             </button>
           </EditorActions>
@@ -131,9 +131,9 @@ export function WhoPaysEditor({
         {/* The mock's rows: the picker held at 300px (it must not jump as a pick changes its face), the note under it. */}
         <div className="flex flex-col items-start gap-y-2">
           <label className="flex items-center gap-1.5">
-            <span className={CS_FGRID_LABEL}>Who pays</span>
+            <span className={KIT_FGRID_LABEL}>Who pays</span>
             <div className="w-[300px] flex-none">
-              <AidPicker
+              <Picker
                 label="Who pays"
                 size="field"
                 fill
@@ -148,12 +148,12 @@ export function WhoPaysEditor({
             </div>
           </label>
           <label className="flex items-center gap-1.5">
-            <span className={CS_FGRID_LABEL}>Note (optional)</span>
+            <span className={KIT_FGRID_LABEL}>Note (optional)</span>
             <input
               type="text"
               aria-label="Note"
               placeholder="logged with your name"
-              className={`${CS_FIELD} w-[260px]`}
+              className={`${KIT_FIELD} w-[260px]`}
               maxLength={NOTE_MAX}
               value={note}
               onChange={(event) => setNote(event.target.value)}
@@ -161,11 +161,11 @@ export function WhoPaysEditor({
           </label>
         </div>
         {refusal !== null && (
-          <p data-testid="who-pays-refusal" className={`${CS_AMBER_NOTE} mt-1`}>
+          <p data-testid="who-pays-refusal" className={`${KIT_AMBER_NOTE} mt-1`}>
             {refusal}
           </p>
         )}
-        <p data-testid="who-pays-consequence" className={`${CS_POPEN_TEXT} mt-1 mb-0.5`}>
+        <p data-testid="who-pays-consequence" className={`${KIT_POPEN_TEXT} mt-1 mb-0.5`}>
           {consequenceSegments(chosen).map((segment, i) =>
             segment.bold === true ? (
               <b key={i} className="font-bold">

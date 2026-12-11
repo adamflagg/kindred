@@ -13,9 +13,9 @@ import {
 import type { CatalogSession } from '../../../../hooks/camperships/useAidSessionCatalog'
 import { useOverlayEscape } from '../../../../hooks/useOverlayEscape'
 import type { ApiAidGroup, ApiAidRulesDraft } from '../../../../types/api-types'
-import { AidPicker } from '../../../../kit/AidPicker'
+import { Picker } from '../../../../kit/Picker'
 import { EditorActions } from '../../../../kit/EditorLayout'
-import { CS_AMBER_NOTE, CS_BTN, CS_BTN2, CS_SMALL } from '../../../../kit/csType'
+import { KIT_AMBER_NOTE, KIT_BTN, KIT_BTN2, KIT_SMALL } from '../../../../kit/kitType'
 import { MIN_COLUMN } from './programsCostsFlow'
 import { ANOTHER_SAVING, useSaveTurn } from './saveTurn'
 import { ROW, flowItems, useBoxWidth } from './programsCostsLayout'
@@ -278,7 +278,7 @@ export function ProgramsCostsEditor({
           />
         )}
         <RowName row={r} minimum={false} off={off} />
-        <AidPicker
+        <Picker
           size="field"
           label="Group"
           className="w-[170px] shrink-0"
@@ -306,11 +306,11 @@ export function ProgramsCostsEditor({
         >
           <div className="flex items-center gap-1.5">{head}</div>
           <div data-testid="pc-price-s" className={PRICE_LINE}>
-            <span className={`${CS_SMALL} mr-auto`}>Standard</span>
+            <span className={`${KIT_SMALL} mr-auto`}>Standard</span>
             {box('Standard', 's', r.standard)}
           </div>
           <div data-testid="pc-price-i" className={PRICE_LINE}>
-            <span className={`${CS_SMALL} mr-auto`}>Infant</span>
+            <span className={`${KIT_SMALL} mr-auto`}>Infant</span>
             {box('Infant', 'i', r.infant)}
           </div>
         </div>
@@ -367,34 +367,34 @@ export function ProgramsCostsEditor({
       <EditorActions>
         <button
           type="button"
-          className={CS_BTN}
+          className={KIT_BTN}
           disabled={saving || waiting || edits.size === 0}
           title={waiting && !saving ? ANOTHER_SAVING : undefined}
           onClick={() => void onSave()}
         >
           {saving ? 'Saving…' : 'Save'}
         </button>
-        <button type="button" className={CS_BTN2} disabled={saving} onClick={() => onDone(null)}>
+        <button type="button" className={KIT_BTN2} disabled={saving} onClick={() => onDone(null)}>
           Cancel
         </button>
         {/* Owner 10-09 (§24 one-row footer): what is being edited, and the lock sentence, ride the footer line. */}
         <span
-          className={`${CS_SMALL} shrink-0 font-semibold whitespace-nowrap`}
+          className={`${KIT_SMALL} shrink-0 font-semibold whitespace-nowrap`}
         >{`Editing Programs and costs in the rules draft (v${String(draft.version)})`}</span>
-        <span className={CS_SMALL}>Esc cancels</span>
-        <span className={CS_SMALL}>a checked box: not running this season</span>
+        <span className={KIT_SMALL}>Esc cancels</span>
+        <span className={KIT_SMALL}>a checked box: not running this season</span>
         {banner !== null && (
-          <span className={`${CS_SMALL} min-w-0 truncate`} title={banner}>
+          <span className={`${KIT_SMALL} min-w-0 truncate`} title={banner}>
             {banner}
           </span>
         )}
         {fix !== null && (
-          <span className={`${CS_AMBER_NOTE} min-w-0 truncate`} title={fix.words}>
+          <span className={`${KIT_AMBER_NOTE} min-w-0 truncate`} title={fix.words}>
             {fix.words}
           </span>
         )}
         {error !== null && (
-          <span className={`${CS_AMBER_NOTE} min-w-0 truncate`} title={error}>
+          <span className={`${KIT_AMBER_NOTE} min-w-0 truncate`} title={error}>
             {error}
           </span>
         )}

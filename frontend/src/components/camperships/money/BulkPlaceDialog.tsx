@@ -4,7 +4,7 @@ import { useAidPlaceLines } from '../../../hooks/camperships/useAidToPlaceWrites
 import type { ApiAidToPlaceLine } from '../../../types/api-types'
 import { AMBER_NOTE } from '../../admin/lodging/lodgingStyles'
 import { Modal } from '../../../kit/Modal'
-import { CS_BTN, CS_BTN2, CS_POPEN_META } from '../../../kit/csType'
+import { KIT_BTN, KIT_BTN2, KIT_POPEN_META } from '../../../kit/kitType'
 import { StatusPill } from '../../../kit/Pills'
 import { formatMoney } from '../../../kit/money'
 import { bulkBody, estimateLocked, MAX_BULK_LINES, type BulkPlan } from './bulkPlaceModel'
@@ -112,16 +112,16 @@ export function BulkPlaceDialog({
           data-testid="bulk-place-footer"
           className="border-border flex items-center justify-between gap-3 border-t bg-[color-mix(in_oklab,var(--color-muted)_35%,var(--color-card))] px-[18px] py-2.5"
         >
-          <span className={`${CS_POPEN_META} min-w-0 truncate`}>
+          <span className={`${KIT_POPEN_META} min-w-0 truncate`}>
             All or nothing · one operation in Season › History
           </span>
           <div className="flex flex-none items-center gap-2">
-            <button type="button" className={CS_BTN2} disabled={busy} onClick={close}>
+            <button type="button" className={KIT_BTN2} disabled={busy} onClick={close}>
               Back
             </button>
             <button
               type="button"
-              className={CS_BTN}
+              className={KIT_BTN}
               disabled={busy || tooMany || plan.lines.length === 0}
               onClick={() => void confirm()}
             >

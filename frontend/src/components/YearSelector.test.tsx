@@ -65,7 +65,7 @@ describe('YearSelector', () => {
     // The kit picker dims itself while the year switches (disabled), as the shared button does.
     expect(aidButton.className).toMatch(/disabled:opacity-\d+/)
     expect(aidButton).toHaveClass('disabled:cursor-wait')
-    // chrome-9: the mock's subbar has no calendar icon, and the chevron is AidPicker's 14px.
+    // chrome-9: the mock's subbar has no calendar icon, and the chevron is Picker's 14px.
     expect(document.querySelector('.lucide-calendar')).toBeNull()
     expect(aidButton.querySelector('svg')).toHaveClass('h-3.5', 'w-3.5')
     unmount()

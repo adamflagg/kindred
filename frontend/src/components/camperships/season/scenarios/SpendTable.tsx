@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 
 import type { ApiAidScenarioResults } from '../../../../types/api-types'
 import { NEGATIVE_INK, POOL_NEGATIVE_INK } from '../../../../kit/aidStyles'
-import { CS_AMBER_NOTE } from '../../../../kit/csType'
+import { KIT_AMBER_NOTE } from '../../../../kit/kitType'
 import { DefRef } from '../../../../kit/DefinitionNotes'
 import { formatWholeMoney } from '../../../../kit/money'
 import { ReportTable } from '../../common/ReportTable'
@@ -318,7 +318,7 @@ export function SpendTable({
           link=""
           emptyBody={
             // Held but nothing priced: a failed read says why, never "nothing held" (scan of #3124).
-            held && error !== null ? <p className={CS_AMBER_NOTE}>{error}</p> : EMPTY_BOX
+            held && error !== null ? <p className={KIT_AMBER_NOTE}>{error}</p> : EMPTY_BOX
           }
         />
       </div>
@@ -386,7 +386,7 @@ export function SpendTable({
         csvFilename="spend"
         link=""
       />
-      {error !== null && <p className={`${CS_AMBER_NOTE} mt-1.5`}>{error}</p>}
+      {error !== null && <p className={`${KIT_AMBER_NOTE} mt-1.5`}>{error}</p>}
       <div className="grid gap-x-4 xl:grid-cols-2 [&>div]:min-w-0">
         <div>
           <FoldHeading
