@@ -10,6 +10,7 @@ from typing import Any
 
 from openai import (
     APIConnectionError,
+    APIError,
     APITimeoutError,
     AsyncOpenAI,
     AuthenticationError,
@@ -609,7 +610,7 @@ class OpenAIProvider(AIProvider):
             return ModelCheck(
                 available=False, message=f"OpenAI refused the API key for model {self.model}: {type(e).__name__}"
             )
-        except TRANSIENT_ERRORS as e:
+        except (*TRANSIENT_ERRORS, APIError) as e:
             return ModelCheck(
                 available=True,
                 warning=f"Kindred could not check AI model {self.model} before this run: {type(e).__name__}",

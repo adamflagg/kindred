@@ -1079,3 +1079,14 @@ class TestCheckModel:
 
         assert check.available is True
         assert "could not check" in check.warning
+
+    @pytest.mark.asyncio
+    async def test_any_other_api_error_from_the_lookup_does_not_block_the_run(self):
+        from openai import BadRequestError
+
+        provider = self._provider(AsyncMock(side_effect=self._error(BadRequestError, 400)))
+
+        check = await provider.check_model(self.TODAY)
+
+        assert check.available is True
+        assert "could not check" in check.warning

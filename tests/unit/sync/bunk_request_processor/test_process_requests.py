@@ -110,7 +110,7 @@ class TestLoadConfiguration:
         # Check defaults
         assert config["pb_url"] == "http://127.0.0.1:8090"
         assert config["ai_provider"] == "openai"
-        assert config["ai_model"] == "gpt-4o-mini"
+        assert config["ai_model"] == "gpt-6-luna"
         # year: no hard-coded default (owner ruling #131); the season tests above and TestCliYear cover it
 
     def test_load_configuration_missing_ai_key_logs_warning(self):

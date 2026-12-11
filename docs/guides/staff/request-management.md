@@ -260,7 +260,7 @@ AI settings are managed in `config/ai_config.json` and `.credentials`:
 # .credentials
 AI_PROVIDER=openai          # Options: openai, mock
 AI_API_KEY=your_key_here    # API key for OpenAI
-AI_MODEL=gpt-4.1-nano       # Model name
+AI_MODEL=gpt-6-luna       # Model name
 ```
 
 **Note**: AI is mandatory - there is no fallback to traditional fuzzy matching.
