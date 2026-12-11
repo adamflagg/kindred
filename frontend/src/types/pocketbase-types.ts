@@ -754,15 +754,6 @@ export const AidPostingsAttributionMethodOptions = {
 } as const
 export type AidPostingsAttributionMethodOptions =
   (typeof AidPostingsAttributionMethodOptions)[keyof typeof AidPostingsAttributionMethodOptions]
-export type AidRaisedHoldsRecord = {
-  actor: string
-  code: string
-  created: IsoAutoDateString
-  id: string
-  request: RecordIdString
-  year: number
-}
-
 export type AidPostingsRecord<Tcandidate_program_families = unknown, Tflags = unknown> = {
   amount?: number
   attributed_person_cm_id?: number
@@ -787,6 +778,15 @@ export type AidPostingsRecord<Tcandidate_program_families = unknown, Tflags = un
   transaction_cm_id: number
   transaction_note?: string
   updated: IsoAutoDateString
+  year: number
+}
+
+export type AidRaisedHoldsRecord = {
+  actor: string
+  code: string
+  created: IsoAutoDateString
+  id: string
+  request: RecordIdString
   year: number
 }
 
@@ -2914,8 +2914,6 @@ export type AidHoldEventsResponse<Tfact = unknown, Texpand = unknown> = Required
   AidHoldEventsRecord<Tfact>
 > &
   BaseSystemFields<Texpand>
-export type AidRaisedHoldsResponse<Texpand = unknown> = Required<AidRaisedHoldsRecord> &
-  BaseSystemFields<Texpand>
 export type AidHouseholdLinksResponse<Texpand = unknown> = Required<AidHouseholdLinksRecord> &
   BaseSystemFields<Texpand>
 export type AidIntakeGapReviewsResponse<Texpand = unknown> = Required<AidIntakeGapReviewsRecord> &
@@ -2927,6 +2925,8 @@ export type AidPostingsResponse<
   Tflags = unknown,
   Texpand = unknown,
 > = Required<AidPostingsRecord<Tcandidate_program_families, Tflags>> & BaseSystemFields<Texpand>
+export type AidRaisedHoldsResponse<Texpand = unknown> = Required<AidRaisedHoldsRecord> &
+  BaseSystemFields<Texpand>
 export type AidRegistrationAskHistoryResponse<Texpand = unknown> =
   Required<AidRegistrationAskHistoryRecord> & BaseSystemFields<Texpand>
 export type AidReportDefinitionsResponse<Tcolumns = unknown, Texpand = unknown> = Required<
