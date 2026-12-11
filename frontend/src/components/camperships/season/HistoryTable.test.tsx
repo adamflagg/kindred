@@ -8,7 +8,7 @@ import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ApiAidHistoryOperation, ApiAidHistoryOperationDetail } from '../../../types/api-types'
-import type { AidView } from '../kit/asOf'
+import type { AidView } from '../common/asOf'
 import {
   DETAIL_POSTED,
   DETAIL_RELEASE,

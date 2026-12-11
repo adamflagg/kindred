@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 import type { ApiAidHouseholdPage, ApiAidHouseholdRequest } from '../../../types/api-types'
-import { StatusPill } from '../kit/Pills'
+import { StatusPill } from '../../../kit/Pills'
 import { formsDisagreeWords } from './formsModel'
 import {
   camperOf,

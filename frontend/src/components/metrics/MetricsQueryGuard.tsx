@@ -13,7 +13,7 @@
 
 import type { ReactNode } from 'react'
 import { Loader2, AlertCircle } from 'lucide-react'
-import { CS_BTN } from '../camperships/kit/csType'
+import { CS_BTN } from '../../kit/csType'
 
 /** The red error line, with "Try again" when the page can refetch. */
 export function MetricsLoadError({

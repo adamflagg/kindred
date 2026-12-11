@@ -12,7 +12,7 @@ import { readFileSync } from 'fs'
 import { resolve } from 'path'
 import { describe, expect, it } from 'vitest'
 
-import { NOTES_CAP } from './kit/notesCap'
+import { NOTES_CAP } from '../../kit/notesCap'
 import { ledgerNoteMarks } from './money/ledgerModel'
 import { HISTORY_NOTES } from './season/historyModel'
 import { RULES_FOOTNOTES } from './season/rules/rulesLayout'
@@ -93,7 +93,7 @@ const SOURCES = import.meta.glob<string>(
     '../../pages/camperships/**/*.tsx',
     '!./**/*.test.tsx',
     '!../../pages/camperships/**/*.test.tsx',
-    '!./kit/**',
+    '!./common/**',
     '!./shell/**',
   ],
   { query: '?raw', import: 'default', eager: true }

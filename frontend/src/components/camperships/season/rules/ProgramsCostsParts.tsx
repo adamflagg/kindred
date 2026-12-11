@@ -1,6 +1,6 @@
 /** Programs and costs' shared pieces: the flow box, the Per person head and formula, a row's name. */
-import { CS_META, CS_PILL, CS_SMALL } from '../../kit/csType'
-import { aidSessionName } from '../../kit/sessionShort'
+import { CS_META, CS_PILL, CS_SMALL } from '../../../../kit/csType'
+import { aidSessionName } from '../../common/sessionShort'
 import { columnCount } from './programsCostsFlow'
 import type { FlowItem } from './programsCostsLayout'
 import type { CardRow } from './programsCostsModel'

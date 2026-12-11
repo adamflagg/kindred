@@ -44,7 +44,7 @@ vi.mock('../lib/pocketbase', () => ({
   },
 }))
 
-vi.mock('../contexts/AuthContext', () => ({
+vi.mock('./AuthContext', () => ({
   useAuth: () => ({ isLoading: false, isAuthenticated: true, user: { id: 'u1' } }),
 }))
 

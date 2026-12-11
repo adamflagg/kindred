@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 
 import { useAidIntakeSummary } from '../../../hooks/camperships/useAidIntake'
 import { useYear } from '../../../hooks/useCurrentYear'
-import { aidHref } from '../kit/asOf'
+import { aidHref } from '../common/asOf'
 
 const LIVE = { kind: 'live' } as const
 

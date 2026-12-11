@@ -2,16 +2,24 @@ import { Fragment, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import type { ApiAidTodayLine, ApiAidTodayNextUp } from '../../../types/api-types'
-import { POOL_NEGATIVE_INK } from '../kit/aidStyles'
-import { aidHref, type AidView } from '../kit/asOf'
-import { AidFoldCard } from '../kit/Cards'
-import { CS_BTN, CS_EMPTY, CS_LINK_CELL, CS_LINK_SM, CS_SMALL } from '../kit/csType'
-import { Cut } from '../kit/Cut'
-import { CELL_BG, HIGHLIGHT_EDGE, ROW_HIGHLIGHT, TABLE, TABLE_CARD, TD, TH } from '../kit/kitStyles'
-import { Money } from '../kit/MoneyText'
-import { AidNameChips, type NameChip } from '../kit/NameChips'
-import { StatusPill } from '../kit/Pills'
-import { aidSessionName, aidTinyName } from '../kit/sessionShort'
+import { POOL_NEGATIVE_INK } from '../../../kit/aidStyles'
+import { aidHref, type AidView } from '../common/asOf'
+import { AidFoldCard } from '../../../kit/Cards'
+import { CS_BTN, CS_EMPTY, CS_LINK_CELL, CS_LINK_SM, CS_SMALL } from '../../../kit/csType'
+import { Cut } from '../../../kit/Cut'
+import {
+  CELL_BG,
+  HIGHLIGHT_EDGE,
+  ROW_HIGHLIGHT,
+  TABLE,
+  TABLE_CARD,
+  TD,
+  TH,
+} from '../../../kit/kitStyles'
+import { Money } from '../../../kit/MoneyText'
+import { AidNameChips, type NameChip } from '../../../kit/NameChips'
+import { StatusPill } from '../../../kit/Pills'
+import { aidSessionName, aidTinyName } from '../common/sessionShort'
 import { REQUEST_VIEWS } from '../requests/views'
 import {
   clockWords,

@@ -5,7 +5,7 @@
  * no longer counts (Decision 21).
  */
 import type { ApiAidPromotionPreview, ApiAidPromotionSection } from '../../../../types/api-types'
-import { campToday, formatLongDate } from '../../kit/dates'
+import { campToday, formatLongDate } from '../../../../kit/dates'
 
 /** Who and what a replaced change was, in words. */
 export function warningWords(section: ApiAidPromotionSection): string | null {

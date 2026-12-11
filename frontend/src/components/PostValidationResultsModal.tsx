@@ -27,7 +27,7 @@ import {
 import { useNavigate, useLocation } from 'react-router'
 import { sessionNameToUrl } from '../utils/sessionUtils'
 import toast from 'react-hot-toast'
-import { Modal } from './ui/Modal'
+import { Modal } from '../kit/Modal'
 import { LazyPdfExportButton } from './PdfExport/LazyPdfExportButton'
 import { formatSourceField } from '../utils/formatSourceField'
 import { LazyCamperDetailsPanel } from './impossibility/LazyCamperDetailsPanel'

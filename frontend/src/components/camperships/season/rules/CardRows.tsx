@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
-import { DefRef } from '../../kit/DefinitionNotes'
-import { CS_MUTED, CS_PANEL_HEAD, CS_SMALL } from '../../kit/csType'
+import { DefRef } from '../../../../kit/DefinitionNotes'
+import { CS_MUTED, CS_PANEL_HEAD, CS_SMALL } from '../../../../kit/csType'
 import {
   dependentsNote,
   rowWords,

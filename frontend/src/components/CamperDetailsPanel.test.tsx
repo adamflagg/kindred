@@ -8,7 +8,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '../test/testUtils'
 import CamperDetailsPanel from './CamperDetailsPanel'
-import { acquireOverlayToken, hasOpenModal, releaseOverlayToken } from './ui/modalStack'
+import { acquireOverlayToken, hasOpenModal, releaseOverlayToken } from '../kit/modalStack'
 import { mockPerson } from '../test/mockData'
 import { SourceField } from '../types/sourceField'
 import { sessionName } from '../utils/sessionName'

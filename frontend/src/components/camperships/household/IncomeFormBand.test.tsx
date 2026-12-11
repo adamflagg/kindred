@@ -6,7 +6,7 @@
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { PILL } from '../kit/kitStyles'
+import { PILL } from '../../../kit/kitStyles'
 import { answerSetHead } from './answerSets'
 import { IncomeFormBand } from './IncomeFormBand'
 

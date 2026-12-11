@@ -2,12 +2,12 @@
  * Requests › Form intake's model (spec 71 §2.4; the form-intake mock): the cells' words, the filters, the origin marks,
  * and Add a Request…'s pre-fill, problems, body and effects. Pure; the server decided every figure and flag.
  */
-import type { PillTone } from '../kit/kitStyles'
-import { aidHref, type AidView } from '../kit/asOf'
-import { formatCampDateTime, formatShortDate } from '../kit/dates'
-import { formatMoney } from '../kit/money'
-import { aidSessionName, aidTinyName } from '../kit/sessionShort'
-import type { FormSource, MarkOrigin } from '../kit/words'
+import type { PillTone } from '../../../kit/kitStyles'
+import { aidHref, type AidView } from '../common/asOf'
+import { formatCampDateTime, formatShortDate } from '../../../kit/dates'
+import { formatMoney } from '../../../kit/money'
+import { aidSessionName, aidTinyName } from '../common/sessionShort'
+import type { FormSource, MarkOrigin } from '../common/words'
 import { whoWords } from '../household/historyWords'
 import { programLabel } from '../requests/programLabel'
 import type {

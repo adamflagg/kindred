@@ -5,7 +5,7 @@
  * The tier, ceiling, equity-class and current-year definitions ride in their headers' and fields' titles now, not in
  * numbered notes.
  */
-import type { DefinitionNote } from '../../kit/DefinitionNotes'
+import type { DefinitionNote } from '../../../../kit/DefinitionNotes'
 import { RULES_FOOTNOTES } from '../rules/rulesLayout'
 
 export const REGISTRY_NOTE = { spend: 1, remaining: 2, projected: 3, below: 4 } as const

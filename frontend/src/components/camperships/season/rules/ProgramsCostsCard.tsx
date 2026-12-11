@@ -9,7 +9,7 @@ import { Fragment, useMemo, useState, type ReactNode } from 'react'
 
 import type { CatalogSession } from '../../../../hooks/camperships/useAidSessionCatalog'
 import type { ApiAidGroup, ApiAidValidationIssue } from '../../../../types/api-types'
-import { CS_CARD, CS_META, CS_PILL, CS_SMALL } from '../../kit/csType'
+import { CS_CARD, CS_META, CS_PILL, CS_SMALL } from '../../../../kit/csType'
 import { ChangedSince } from './ChangedSince'
 import { SectionCardHead } from './SectionCard'
 import { MIN_COLUMN } from './programsCostsFlow'

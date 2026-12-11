@@ -22,7 +22,7 @@ import { describe, expect, it, vi, afterEach, beforeEach } from 'vitest'
 import { MemoryRouter, Route, Routes } from 'react-router'
 
 import type { HouseholdJourneyRow } from '../../types/lodging'
-import { hasOpenModal } from '../ui/modalStack'
+import { hasOpenModal } from '../../kit/modalStack'
 import { HouseholdYearMembersModal } from './HouseholdYearMembersModal'
 
 function _row(overrides: Partial<HouseholdJourneyRow> = {}): HouseholdJourneyRow {

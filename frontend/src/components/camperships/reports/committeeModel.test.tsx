@@ -2,7 +2,7 @@
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { reportCsv, reportText } from '../kit/report'
+import { reportCsv, reportText } from '../../../kit/report'
 import { COMMITTEE } from './committeeFixtures'
 import {
   appealsColumns,

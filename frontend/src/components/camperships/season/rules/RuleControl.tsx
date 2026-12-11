@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
-import { AidPicker } from '../../kit/AidPicker'
-import { CS_AMBER_NOTE, CS_DATE_FIELD, CS_FIELD, CS_PILL } from '../../kit/csType'
+import { AidPicker } from '../../../../kit/AidPicker'
+import { CS_AMBER_NOTE, CS_DATE_FIELD, CS_FIELD, CS_PILL } from '../../../../kit/csType'
 import { CHOICE_WORDS } from './rulesCards'
 import { fieldName, type FieldSpec } from './sectionEdit'
 

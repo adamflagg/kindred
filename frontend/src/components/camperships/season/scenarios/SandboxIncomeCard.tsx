@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
-import { AidPicker } from '../../kit/AidPicker'
-import { CS_AMBER_NOTE, CS_CARD_HEADING, CS_SMALL } from '../../kit/csType'
+import { AidPicker } from '../../../../kit/AidPicker'
+import { CS_AMBER_NOTE, CS_CARD_HEADING, CS_SMALL } from '../../../../kit/csType'
 import { CHOICE_WORDS } from '../rules/rulesCards'
 import { SandboxBox } from './SandboxBox'
 import {

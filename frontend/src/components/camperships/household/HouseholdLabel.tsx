@@ -1,5 +1,5 @@
 import type { HouseholdLabel } from './householdModel'
-import { HH_NOTE } from './householdStyles'
+import { HH_NOTE } from '../../../kit/kitStyles'
 
 /**
  * A household's label (#3025; owner, 2026-10-05): the adults' names, then the tie-break muted when

@@ -33,7 +33,7 @@ import { WeekendLegendButton } from '../components/BunkingLegend'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { SubjectNotesScope } from '../components/notes/SubjectNotesScope'
 import { QueryGuard } from '../components/QueryGuard'
-import { TitleSwitcher } from '../components/ui'
+import { TitleSwitcher } from '../kit/TitleSwitcher'
 import { Permission } from '../constants/permissions'
 import {
   CabinWeekendEntry,

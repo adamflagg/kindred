@@ -29,7 +29,7 @@
 import { useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 
 import type { NoteSubject } from '../../types/subjectNotes'
-import { Tooltip } from '../ui/Tooltip'
+import { Tooltip } from '../../kit/Tooltip'
 import { PlanNotePill } from './PlanNotePill'
 import { useSubjectNotesScope } from './subjectNotesContext'
 import {

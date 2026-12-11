@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 
-import { CS_BODY, CS_LINK, CS_PILL } from '../../kit/csType'
+import { CS_BODY, CS_LINK, CS_PILL } from '../../../../kit/csType'
 
 /** The budget lives on Rounds & budget (owner open item 5, B): Rules keeps one pointer line (spec §6.2 G). */
 export function BudgetPointer({

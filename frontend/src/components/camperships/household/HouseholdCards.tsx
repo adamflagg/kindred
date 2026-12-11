@@ -1,7 +1,7 @@
 import type { ApiAidHouseholdCard, ApiAidHouseholdPage } from '../../../types/api-types'
-import { PILL } from '../kit/kitStyles'
-import { Money } from '../kit/MoneyText'
-import { HouseholdChip } from '../kit/Pills'
+import { PILL } from '../../../kit/kitStyles'
+import { Money } from '../../../kit/MoneyText'
+import { HouseholdChip } from '../common/Pills'
 import {
   cardConfirmation,
   cardContactLine,
@@ -12,7 +12,8 @@ import {
 } from './householdModel'
 import { HouseholdLabelText } from './HouseholdLabel'
 import { RetiredNote } from './RetiredNote'
-import { HH_HOUSEHOLD_CARD, HH_NOTE, stripeOf } from './householdStyles'
+import { HH_HOUSEHOLD_CARD, stripeOf } from './householdStyles'
+import { HH_NOTE } from '../../../kit/kitStyles'
 
 /**
  * One household's card (D14, D15; the mock's .hhcard): its chip, the adults in bold, "household · city · county", "first adult · phone · email", then its

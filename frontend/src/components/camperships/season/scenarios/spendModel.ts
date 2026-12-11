@@ -4,7 +4,7 @@
  * less) and rounds a projection to $1,000, which is all the client does with it. Pure.
  */
 import type { ApiAidScenarioResults, ApiAidScenarioTooEarly } from '../../../../types/api-types'
-import { MINUS, formatWholeMoney, toCents } from '../../kit/money'
+import { MINUS, formatWholeMoney, toCents } from '../../../../kit/money'
 import type { PoolCardModel } from '../budgetCards'
 
 type Results = ApiAidScenarioResults

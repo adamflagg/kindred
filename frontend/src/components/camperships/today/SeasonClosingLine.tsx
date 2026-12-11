@@ -1,9 +1,9 @@
 import { Link } from 'react-router'
 
 import type { ApiAidSeasonClosing } from '../../../types/api-types'
-import { aidHref } from '../kit/asOf'
-import { CS_BODY, CS_LINK, CS_WARN_INK, CS_WARN_LINE } from '../kit/csType'
-import { formatLongDate, formatShortDate } from '../kit/dates'
+import { aidHref } from '../common/asOf'
+import { CS_BODY, CS_LINK, CS_WARN_INK, CS_WARN_LINE } from '../../../kit/csType'
+import { formatLongDate, formatShortDate } from '../../../kit/dates'
 import { REQUEST_VIEWS } from '../requests/views'
 
 const LIVE = { kind: 'live' } as const

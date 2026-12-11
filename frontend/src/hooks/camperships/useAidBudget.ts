@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 
-import { asOfQuery } from '../../components/camperships/kit/asOf'
+import { asOfQuery } from '../../components/camperships/common/asOf'
 import { Permission } from '../../constants/permissions'
 import { useAuth } from '../../contexts/AuthContext'
 import { fetchAidBudget } from '../../services/camperships/aidApi'

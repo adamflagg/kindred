@@ -8,7 +8,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { aidPicker, chooseAid } from '../../../test/aidPicker'
-import { CS_FGRID, CS_FGRID_PAYER, CS_FGRID_TWO } from '../kit/csType'
+import { CS_FGRID, CS_FGRID_PAYER, CS_FGRID_TWO } from '../../../kit/csType'
 import { gridRow, roundOut, ROW_EMMA } from '../requests/gridFixtures'
 import { CancelForm } from './CancelForm'
 import {

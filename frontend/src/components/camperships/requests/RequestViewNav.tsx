@@ -3,7 +3,6 @@ import { Link } from 'react-router'
 
 import {
   STRIP,
-  STRIP_BADGE,
   STRIP_BADGE_ON,
   REQ_LENS,
   STRIP_COUNT_AMBER,
@@ -15,8 +14,9 @@ import {
   STRIP_MEASURE,
   STRIP_PIPE,
   STRIP_SEG,
-} from '../kit/kitStyles'
-import { ClosedChip } from '../kit/ClosedChip'
+} from '../common/kitStyles'
+import { STRIP_BADGE } from '../../../kit/kitStyles'
+import { ClosedChip } from '../common/ClosedChip'
 import { FoldedBadges } from './FoldedBadges'
 import {
   BADGE_TITLES,

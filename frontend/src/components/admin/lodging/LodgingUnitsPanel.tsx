@@ -41,7 +41,7 @@ import { confirmLodgingUnits, deactivateLodgingUnit } from '../../../services/lo
 import type { LodgingUnitRecord } from '../../../types/lodging'
 import { invalidateLodgingRegistryQueries } from '../../../utils/queryKeys'
 import { QueryGuard } from '../../QueryGuard'
-import { Modal } from '../../ui/Modal'
+import { Modal } from '../../../kit/Modal'
 import { BUTTON_PRIMARY, BUTTON_SECONDARY } from './lodgingStyles'
 import { LodgingAreasDrawer } from './LodgingAreasDrawer'
 import { LodgingUnitForm } from './LodgingUnitForm'

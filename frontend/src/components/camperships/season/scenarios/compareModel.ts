@@ -8,8 +8,8 @@ import type {
   ApiAidScenarioOption,
   ApiAidScenarioWorkspace,
 } from '../../../../types/api-types'
-import { campToday, formatShortDate } from '../../kit/dates'
-import { formatWholeMoney, toCents } from '../../kit/money'
+import { campToday, formatShortDate } from '../../../../kit/dates'
+import { formatWholeMoney, toCents } from '../../../../kit/money'
 import {
   formatSetting,
   isRulesSection,

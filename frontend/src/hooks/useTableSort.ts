@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { SortDirection } from '../components/ui/SortableColumnHeader'
+import type { SortDirection } from '../kit/SortableColumnHeader'
 import { sortRows, type SortDir, type SortValue } from '../utils/tableSort'
 
 /**

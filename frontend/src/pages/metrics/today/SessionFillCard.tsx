@@ -5,10 +5,10 @@
  * kept in the URL (`?fill=`).
  */
 import { Link, useLocation } from 'react-router'
-import { AidSegmented } from '../../../components/camperships/kit/Segmented'
-import { DefRef } from '../../../components/camperships/kit/DefinitionNotes'
-import { CS_CARD_HEADING, CS_LINK_SM, CS_SMALL } from '../../../components/camperships/kit/csType'
-import { PILL, TABLE_CARD } from '../../../components/camperships/kit/kitStyles'
+import { AidSegmented } from '../../../kit/Segmented'
+import { DefRef } from '../../../kit/DefinitionNotes'
+import { CS_CARD_HEADING, CS_LINK_SM, CS_SMALL } from '../../../kit/csType'
+import { PILL, TABLE_CARD } from '../../../kit/kitStyles'
 import {
   ROW_HEADING,
   ROW_TOTAL,
@@ -16,7 +16,7 @@ import {
   TD_NUMBER,
   TH_LABEL,
   TH_NUMBER,
-} from '../../../components/camperships/kit/reportStyles'
+} from '../../../kit/reportStyles'
 import { formatCount } from '../../../utils/numberFormat'
 import type { ApiTodaySessions } from '../../../types/api-types'
 import { Change, FoldedFigure } from './todayParts'

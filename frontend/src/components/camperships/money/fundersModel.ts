@@ -12,8 +12,8 @@ import type {
   ApiAidFundTermsIn,
   ApiAidSourceRow,
 } from '../../../types/api-types'
-import { aidCsvFilename } from '../kit/csv'
-import type { AidPickerOption } from '../kit/pickerWords'
+import { aidCsvFilename } from '../common/csv'
+import type { AidPickerOption } from '../../../kit/pickerWords'
 import { familyRank, programLabel } from '../requests/programLabel'
 
 /** The payer that is never counted (the server reserves the key). */

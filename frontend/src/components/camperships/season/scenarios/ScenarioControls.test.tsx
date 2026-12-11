@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import type { ComponentProps } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
-import { campToday } from '../../kit/dates'
+import { campToday } from '../../../../kit/dates'
 import { ScenarioControls, ScenarioPile } from './ScenarioControls'
 
 type Props = ComponentProps<typeof ScenarioControls>

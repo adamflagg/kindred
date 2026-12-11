@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 
 import type { ApiAidHouseholdRequest } from '../../../types/api-types'
-import { TRACE_CAPPED_BY_ASK, traceStep } from '../kit/fixtures'
+import { TRACE_CAPPED_BY_ASK, traceStep } from '../common/fixtures'
 import { ROW_EMMA } from '../requests/gridFixtures'
 import { householdRequest, receiptOut } from './householdFixtures'
 import { ReceiptDetailsButton, ReceiptVersions } from './ReceiptVersions'

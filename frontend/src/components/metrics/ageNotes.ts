@@ -1,4 +1,4 @@
-import type { DefinitionNote } from '../camperships/kit/DefinitionNotes'
+import type { DefinitionNote } from '../../kit/DefinitionNotes'
 
 /**
  * Registration › Overview's numbered note on the age chart (owner ruling D-UNCOVERED). The page

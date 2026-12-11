@@ -1,7 +1,7 @@
 /** Statistics' tables in words (spec §9.2, §9.7; D80, D130, D157; RPT-10, 22, 9, 23; slice 4 J, K, L). */
 import { describe, expect, it } from 'vitest'
 
-import { reportText } from '../kit/report'
+import { reportText } from '../../../kit/report'
 import { parseReportParam, reportParam, type ReportAddress } from '../requests/reportFilter'
 import { readStatisticsChoice } from './reportParams'
 import {
@@ -32,7 +32,7 @@ import {
   ROUND_CHIPS_NOTE,
   tierNotes,
 } from './statisticsModel'
-import { copyText, csvLines } from '../kit/report'
+import { copyText, csvLines } from '../common/report'
 
 const noNotes = () => null
 const texts = (cells: ReadonlyArray<Parameters<typeof reportText>[0]>) => cells.map(reportText)

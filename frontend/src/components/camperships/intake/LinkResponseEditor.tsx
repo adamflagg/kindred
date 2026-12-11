@@ -1,6 +1,6 @@
 import { useId, useMemo, useRef, useState } from 'react'
 
-import { AidTable, type AidColumn } from '../kit/AidTable'
+import { AidTable, type AidColumn } from '../../../kit/AidTable'
 import {
   CS_AMBER_NOTE,
   CS_BODY,
@@ -10,10 +10,10 @@ import {
   CS_PHEAD,
   CS_POPEN_META,
   CS_SMALL,
-} from '../kit/csType'
-import { EditorActions, EditorForm } from '../kit/EditorLayout'
-import { Effects } from '../kit/Effects'
-import { CS_OK_INK } from '../kit/kitStyles'
+} from '../../../kit/csType'
+import { EditorActions, EditorForm } from '../../../kit/EditorLayout'
+import { Effects } from '../../../kit/Effects'
+import { CS_OK_INK } from '../../../kit/kitStyles'
 import { linkEffects, preselected, registrationYear, typedLine } from './adultFormModel'
 import type {
   FormResponseOut,

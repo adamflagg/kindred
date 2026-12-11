@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { SortableColumnHeader, type SortDirection } from '../ui/SortableColumnHeader'
+import { SortableColumnHeader, type SortDirection } from '../../kit/SortableColumnHeader'
 
 /** The button fills the cell, so the label's side is set on the button, not by the cell's text-align. */
 const JUSTIFY = { left: 'justify-start', right: 'justify-end', center: 'justify-center' } as const

@@ -8,18 +8,12 @@ import {
 } from '../../../hooks/camperships/useAidWrites'
 import { AidWriteError } from '../../../services/camperships/aidApi'
 import type { ApiAidHouseholdRequest } from '../../../types/api-types'
-import { formatShortDate } from '../kit/dates'
-import { formatMoney } from '../kit/money'
+import { formatShortDate } from '../../../kit/dates'
+import { formatMoney } from '../../../kit/money'
 import { cancelled } from '../requests/ticks'
 import type { RoundLine } from './householdModel'
-import {
-  HH_AMBER_NOTE as AMBER_NOTE,
-  HH_BUTTON,
-  HH_BUTTON_PRIMARY,
-  HH_NOTE as MUTED,
-  HH_TICK,
-  HH_TICK_BOX,
-} from './householdStyles'
+import { HH_AMBER_NOTE as AMBER_NOTE, HH_NOTE as MUTED } from '../../../kit/kitStyles'
+import { HH_BUTTON, HH_BUTTON_PRIMARY, HH_TICK, HH_TICK_BOX } from './householdStyles'
 import { ReasonForm } from './ReasonForm'
 
 /**

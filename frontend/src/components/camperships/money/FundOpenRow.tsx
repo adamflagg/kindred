@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 import { getCampNameShort } from '../../../config/branding'
-import { CS_BODY, CS_BTN, CS_BTN2, CS_PHEAD, CS_POPEN_META } from '../kit/csType'
+import { CS_BODY, CS_BTN, CS_BTN2, CS_PHEAD, CS_POPEN_META } from '../../../kit/csType'
 import { FundEditor, FundStateEditor, type PoolsState } from './FundEditor'
 import type { FundersFund } from './fundersModel'
 import { LEFT_PANEL, OPEN_INDENT, RIGHT_PANEL, TWO_PANELS } from './LineOpenRow'

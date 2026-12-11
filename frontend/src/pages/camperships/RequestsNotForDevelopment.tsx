@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 
-import { aidHref } from '../../components/camperships/kit/asOf'
-import { CS_LINK } from '../../components/camperships/kit/csType'
+import { aidHref } from '../../components/camperships/common/asOf'
+import { CS_LINK } from '../../kit/csType'
 import { useAidAsOf } from '../../hooks/camperships/useAidAsOf'
 import { useYear } from '../../hooks/useCurrentYear'
 

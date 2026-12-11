@@ -11,7 +11,7 @@ import {
   ROW_RILEY,
   ROW_SAMUEL,
 } from './gridFixtures'
-import { groupRows } from '../kit/table'
+import { groupRows } from '../../../kit/table'
 import { shownView } from './strip'
 import {
   CM_PENDING_WORD,

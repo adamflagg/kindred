@@ -3,10 +3,7 @@
  * Converts RetentionBy* types to bar chart items or pie chart slices.
  */
 
-import {
-  genderDisplayName,
-  sortByIdentityOrder,
-} from '../components/camperships/kit/genderIdentity'
+import { genderDisplayName, sortByIdentityOrder } from '../kit/genderIdentity'
 import type {
   RetentionByGender,
   RetentionByGrade,

@@ -17,7 +17,7 @@ import {
   GENDER_GIRL_WOMAN,
   GENDER_NOT_GIVEN,
   GENDER_TRANSGENDER_BOY_MAN,
-} from '../camperships/kit/genderIdentity'
+} from '../../kit/genderIdentity'
 import type { GenderBreakdown } from '../../types/metrics'
 
 const tooltipContents: unknown[] = []

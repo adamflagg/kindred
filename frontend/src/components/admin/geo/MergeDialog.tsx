@@ -7,7 +7,7 @@
 
 import { useState, useCallback, useMemo } from 'react'
 import { Search, MapPin } from 'lucide-react'
-import { Modal } from '../../ui/Modal'
+import { Modal } from '../../../kit/Modal'
 import { useAllCanonicals, useMergeCanonical } from '../../../hooks/useGeoData'
 import { sourceLabel, sourceBadgeClasses, formatLocation, type GeoCategory } from '../geoConstants'
 import type { CanonicalEntry } from '../../../services/geoService'

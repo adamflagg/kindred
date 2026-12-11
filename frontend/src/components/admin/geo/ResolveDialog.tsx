@@ -13,7 +13,7 @@
 
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { Search, Plus, MapPin } from 'lucide-react'
-import { Modal } from '../../ui/Modal'
+import { Modal } from '../../../kit/Modal'
 import { useAllCanonicals, useCreateOverride } from '../../../hooks/useGeoData'
 import { sourceLabel, sourceBadgeClasses, formatLocation, type GeoCategory } from '../geoConstants'
 import type { OverrideCreateData, CanonicalEntry } from '../../../services/geoService'

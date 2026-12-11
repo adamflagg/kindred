@@ -9,7 +9,7 @@ import type {
   ApiAidHouseholdPage,
   ApiAidHouseholdRequest,
 } from '../../../types/api-types'
-import { parseMoneyInput } from '../kit/editor'
+import { parseMoneyInput } from '../common/editor'
 
 export type FieldKind = 'money' | 'count' | 'flag' | 'override'
 

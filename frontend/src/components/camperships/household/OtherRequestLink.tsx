@@ -2,7 +2,7 @@ import type { MouseEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 
 import { useAidGrid } from '../../../hooks/camperships/useAidGrid'
-import { aidHref, type AidView } from '../kit/asOf'
+import { aidHref, type AidView } from '../common/asOf'
 import type { ApiAidHouseholdPage, ApiAidHouseholdRequest } from '../../../types/api-types'
 import { useWithdrawnPair, type DuplicatePair } from './duplicatePair'
 import { HH_LINK } from './householdStyles'

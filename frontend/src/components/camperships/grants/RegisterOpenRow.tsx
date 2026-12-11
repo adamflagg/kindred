@@ -2,10 +2,10 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import type { ApiAidGrantRow } from '../../../types/api-types'
-import { aidHref, type AidView } from '../kit/asOf'
-import { CS_LINK, CS_LINK_SM, CS_PANEL_HEAD, CS_PANEL_RULE, CS_PMETA } from '../kit/csType'
-import { formatMoney } from '../kit/money'
-import { Money } from '../kit/MoneyText'
+import { aidHref, type AidView } from '../common/asOf'
+import { CS_LINK, CS_LINK_SM, CS_PANEL_HEAD, CS_PANEL_RULE, CS_PMETA } from '../../../kit/csType'
+import { formatMoney } from '../../../kit/money'
+import { Money } from '../../../kit/MoneyText'
 import {
   basisWords,
   didntApply,

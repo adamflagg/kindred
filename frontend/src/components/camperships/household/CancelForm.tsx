@@ -1,13 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react'
 
-import { AidPicker } from '../kit/AidPicker'
+import { AidPicker } from '../../../kit/AidPicker'
 import {
   CANCEL_REASON_OPTIONS,
   choiceProblem,
   REASON_POLICY,
   type CancelReason,
-} from '../kit/editor'
-import { EditorField, EditorGrid } from '../kit/EditorLayout'
+} from '../common/editor'
+import { EditorField, EditorGrid } from '../../../kit/EditorLayout'
 import { HH_GRID_TEXT } from './gridFields'
 import { HouseholdForm } from './ReasonForm'
 

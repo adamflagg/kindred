@@ -12,24 +12,23 @@ import type {
   ApiAidDevelopmentColumn,
   ApiAidDevelopmentRow,
 } from '../../../types/api-types'
-import type { AidView } from '../kit/asOf'
-import { aidCsvFilename } from '../kit/csv'
-import { formatLongDate, formatShortDate, parseIsoDay } from '../kit/dates'
-import type { DefinitionNote } from '../kit/DefinitionNotes'
+import type { AidView } from '../common/asOf'
+import { aidCsvFilename } from '../common/csv'
+import { formatLongDate, formatShortDate, parseIsoDay } from '../../../kit/dates'
+import type { DefinitionNote } from '../../../kit/DefinitionNotes'
 import { FunderCell } from './FunderCell'
 import { tableShortLabel } from './statisticsModel'
 import {
   averageValue,
-  BASIS_WORDS,
   countValue,
   moneyValue,
   pctValue,
   textValue,
   type ReportColumn,
-  type ReportHeading,
   type ReportRow,
   type ReportValue,
-} from '../kit/report'
+} from '../../../kit/report'
+import { BASIS_WORDS, type ReportHeading } from '../common/report'
 
 const BUDGET_KEY = 'budget'
 const OUTSIDE_KEY = 'outside_awards'

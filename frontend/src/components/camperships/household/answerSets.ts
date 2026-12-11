@@ -3,7 +3,7 @@
  * so a household where an adult filed the adult aid form shows two sets. Pure words.
  */
 import type { ApiAidAnswer, ApiAidHouseholdPage } from '../../../types/api-types'
-import type { FormSource } from '../kit/words'
+import type { FormSource } from '../common/words'
 import { campDayOf } from '../intake/intakeModel'
 import { programLabel } from '../requests/programLabel'
 

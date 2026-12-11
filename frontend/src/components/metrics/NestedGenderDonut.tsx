@@ -15,7 +15,7 @@ import type { GenderBreakdown, DrilldownFilter } from '../../types/metrics'
 import { ChartCard } from './ChartCard'
 import { ChartSideTable } from './ChartSideTable'
 import { SliceTooltip, SLICE_TOOLTIP_WRAPPER } from './SliceTooltip'
-import { genderDisplayName } from '../camperships/kit/genderIdentity'
+import { genderDisplayName } from '../../kit/genderIdentity'
 import { nestedGenderRings, type DonutPart, type OuterSlice, type Slice } from './nestedGenderRings'
 
 export type { DonutPart } from './nestedGenderRings'

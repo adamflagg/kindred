@@ -5,8 +5,8 @@
  * shows everything in full (D31; owner ruling A, 10-06).
  */
 import type { ApiAidToPlace, ApiAidToPlaceLine } from '../../../types/api-types'
-import type { AidCsvExtra, AidGrouping } from '../kit/AidTable'
-import { moneyCsv } from '../kit/money'
+import type { AidCsvExtra, AidGrouping } from '../../../kit/AidTable'
+import { moneyCsv } from '../../../kit/money'
 import { campAidGroupWords, candidateDetail, candidateLabel } from './toPlaceModel'
 
 /** Pinned widths, from the approved mock; with the select column and the flexible Suggestion, 1440 holds them. */

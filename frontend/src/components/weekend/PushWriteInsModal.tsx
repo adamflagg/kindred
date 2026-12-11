@@ -64,7 +64,7 @@ import {
 } from '../../services/lodgingApi'
 import { invalidateLodgingRegistryQueries, queryKeys } from '../../utils/queryKeys'
 import { QueryGuard } from '../QueryGuard'
-import { Modal } from '../ui/Modal'
+import { Modal } from '../../kit/Modal'
 import { PushDecisionDeck } from './PushDecisionDeck'
 import { decisionsNeeded, pushableRows } from './pushCounts'
 import { VERDICT_TONE } from './verdictTone'

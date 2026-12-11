@@ -3,14 +3,14 @@
  * genderIdentityNotes.tsx. Owner ruling 58 (b): a camper with no identity answer counts by the Gender field.
  */
 
-import type { DefinitionNote } from '../camperships/kit/DefinitionNotes'
+import type { DefinitionNote } from '../../kit/DefinitionNotes'
 import {
   ANOTHER_IDENTITY,
   NO_ANSWER,
   genderDisplayName,
   identityGroup,
   sortByIdentityOrder,
-} from '../camperships/kit/genderIdentity'
+} from '../../kit/genderIdentity'
 import { formatCount } from '../../utils/numberFormat'
 
 export const WHAT = 'with no gender identity answer'

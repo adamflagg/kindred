@@ -24,7 +24,7 @@ import {
   GENDER_IDENTITY_GROUPS,
   genderDisplayName,
   genderIdentityColor,
-} from '../camperships/kit/genderIdentity'
+} from '../../kit/genderIdentity'
 import { groupCounts } from './genderNotes'
 
 const COLORS = {

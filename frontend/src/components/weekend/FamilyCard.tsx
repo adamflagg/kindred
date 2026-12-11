@@ -107,7 +107,7 @@ import type { LodgingUnitRow, PartyChildRow, RosterPartyRow } from '../../types/
 import type { CardNoteSlots } from '../../types/noteSlots'
 import { displayCampMinderAge, displayTruncatedAge } from '../../utils/age'
 import { isAdultSessionType } from '../../utils/sessionTypePredicates'
-import { Tooltip } from '../ui/Tooltip'
+import { Tooltip } from '../../kit/Tooltip'
 import { SHARE_WORDING, shareWordingChip } from './boardLayout'
 import { resolveBunkingRequestRuns } from './bunkingRequest'
 import {

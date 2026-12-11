@@ -18,7 +18,7 @@ import ValidateBunkingButton from '../ValidateBunkingButton'
 import { BunkingLegendButton } from '../BunkingLegend'
 import ModeBadge from '../ModeBadge'
 import OptimizeBunksButton from '../OptimizeBunksButton'
-import { TitleSwitcher } from '../ui'
+import { TitleSwitcher } from '../../kit/TitleSwitcher'
 
 export interface SessionHeaderProps {
   /** Current session data */

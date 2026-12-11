@@ -3,8 +3,8 @@
  * header fill, a light rule on every column (the first cell drops it), 14px cells. A first column of a column group
  * takes the firmer rule. Built from the kit's own TH/TD so the rule and fill never drift from the report tables.
  */
-import { CS_RULE, CS_RULE_GROUP } from '../../kit/csType'
-import { TABLE_CARD, TD, TH } from '../../kit/kitStyles'
+import { CS_RULE, CS_RULE_GROUP } from '../../../../kit/csType'
+import { TABLE_CARD, TD, TH } from '../../../../kit/kitStyles'
 
 /** The table's card: white, rounded, bordered, scrolling sideways rather than breaking the card. */
 export const RG_WRAP = `${TABLE_CARD} mt-1.5`

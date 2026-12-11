@@ -3,8 +3,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import type { ApiAidHouseholdPage } from '../../../types/api-types'
 import { buildCsvContent, downloadCsv } from '../../../utils/csvExport'
-import { withLinkLine } from '../kit/csv'
-import { StatusPill } from '../kit/Pills'
+import { withLinkLine } from '../../../kit/csv'
+import { StatusPill } from '../../../kit/Pills'
 import { historyLines, historyMeta } from './historyWords'
 import {
   historyCsv,
@@ -22,7 +22,8 @@ import {
   type FormStripRender,
   type HouseholdGrantForms,
 } from './HouseholdSections'
-import { HH_BUTTON, HH_CARD } from './householdStyles'
+import { HH_BUTTON } from './householdStyles'
+import { HH_CARD } from '../../../kit/kitStyles'
 import { grantsTabMeta, incomeTabMeta, openFlagCount } from './incomeModel'
 
 type TabKey = 'income' | 'grants' | 'links' | 'history'

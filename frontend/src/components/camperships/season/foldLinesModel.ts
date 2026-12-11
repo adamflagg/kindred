@@ -1,6 +1,6 @@
 /** Rounds & budget's fold lines and their URL state (spec §5.2 F, G). Pure; the server did every sum. */
 import type { ApiAidBudget, ApiAidBudgetPool, ApiAidRoundCounts } from '../../../types/api-types'
-import { formatMoney } from '../kit/money'
+import { formatMoney } from '../../../kit/money'
 import { demandMoney } from './demandModel'
 import { NOT_REBUILT_WORDS, scopePool } from './budgetModel'
 

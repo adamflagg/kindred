@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 
-import { CS_AMBER_NOTE, CS_FLABEL, CS_FIELD, CS_LINK_SM, CS_SMALL } from '../../kit/csType'
-import { DefRef } from '../../kit/DefinitionNotes'
+import { CS_AMBER_NOTE, CS_FLABEL, CS_FIELD, CS_LINK_SM, CS_SMALL } from '../../../../kit/csType'
+import { DefRef } from '../../../../kit/DefinitionNotes'
 import { bandsOf, countNote, evenOf, type Band } from './tierGrid'
 
 const WHOLE = /^\d+$/

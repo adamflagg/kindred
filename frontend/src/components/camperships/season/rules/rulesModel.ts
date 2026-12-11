@@ -12,9 +12,9 @@ import type {
   ApiAidSectionStatus,
   ApiAidValidationIssue,
 } from '../../../../types/api-types'
-import type { PillTone } from '../../kit/kitStyles'
-import { campToday, formatLongDate } from '../../kit/dates'
-import { formatMoney } from '../../kit/money'
+import type { PillTone } from '../../../../kit/kitStyles'
+import { campToday, formatLongDate } from '../../../../kit/dates'
+import { formatMoney } from '../../../../kit/money'
 import { codeWords } from '../../requests/attention'
 
 // ── Sections ──────────────────────────────────────────────────────────────────

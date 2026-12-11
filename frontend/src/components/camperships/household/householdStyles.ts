@@ -1,3 +1,4 @@
+import { HH_NOTE } from '../../../kit/kitStyles'
 /**
  * The household page's own classes. Each card's stripe matches its chip (D32: sky / purple /
  * forest; conformance gap 3 retired emerald). Every raw palette colour has its `dark:` partner.
@@ -30,17 +31,12 @@ export const FAMILY_SHARE_INK = 'text-amber-300 dark:text-amber-300'
 
 // ── Cards (D1, D2) ────────────────────────────────────────────────────────────
 
-/** A request card or a section (the mock's .reqc / .sec): 1px, radius 12, still. */
-export const HH_CARD =
-  'bg-card border-border shadow-lodge-sm rounded-xl border px-3.5 py-3 text-[13.5px] leading-normal'
 /** A household card (the mock's .hhcard): 13px; pair it with stripeOf(chip) for the inset stripe and the shadow. */
 export const HH_HOUSEHOLD_CARD =
   'bg-card border-border rounded-xl border px-3 py-2.5 text-[13px] leading-normal'
 
 // ── Words: notes and links (D1, D22, D29) ─────────────────────────────────────
 
-/** A muted 12.5px note (the mock's .note). */
-export const HH_NOTE = 'text-muted-foreground text-[12.5px]'
 /**
  * A hold banner's actions: one line at the right, and when the banner's words need the room, a stack
  * at the right (owner feedback on #3460), so each note is kept whole (`HH_NOTE_WHOLE`).
@@ -69,20 +65,12 @@ export const HH_BUTTON_PRIMARY = `${BUTTON_SHAPE} border-forest-700 bg-forest-70
 
 // ── Tables (D9, D28, D29) ─────────────────────────────────────────────────────
 
-/** The mock's table.rounds / table.t: 13px, 1px bottom rules; size the columns, don't stretch values away from labels. */
-export const HH_TABLE = 'border-collapse text-[13px]'
-export const HH_TH =
-  'text-muted-foreground border-border border-b px-2 py-1 text-left text-xs font-semibold whitespace-nowrap'
-export const HH_TH_NUM = `${HH_TH} text-right`
 export const HH_TD = 'border-border border-b px-2 py-[5px] align-middle whitespace-nowrap'
 export const HH_TD_NUM = `${HH_TD} text-right tabular-nums`
 
 /** An uppercase sub-label inside a card (the mock's .eyebrow): "Grants", "Postings", "What priced it". */
 export const HH_EYEBROW =
   'text-muted-foreground text-[11.5px] font-bold tracking-[0.05em] uppercase'
-
-/** A 12.5px amber line (the mock's .amberline): the server's notes, a refusal. */
-export const HH_AMBER_NOTE = 'text-[12.5px] text-amber-700 dark:text-amber-400'
 
 // ── The decision panel's round line (D6–D10; O1) ──────────────────────────────
 
@@ -100,12 +88,8 @@ export const HH_ROUND_PILL: Readonly<Record<RoundStateTone, string>> = {
   stone: `${ROUND_PILL_SHAPE} bg-stone-200 text-stone-700 dark:bg-stone-800 dark:text-stone-300`,
 }
 
-/** The panel's cells (the mock's table.rounds): padding 6/8, a bottom rule, 13px. */
-export const HH_PANEL_TD = 'border-border border-b px-2 py-1.5 align-middle whitespace-nowrap'
 /** The actionable Needs an offer row (D10): amber-100 at 45% over the card. */
 export const HH_PANEL_ACTIONABLE = 'bg-amber-100/45 dark:bg-amber-900/20'
-/** A round's lock words ("locked Mar 9 · Riley"): 11.5px muted. */
-export const HH_LOCK = 'text-muted-foreground text-[11.5px]'
 
 /**
  * A checklist tick (the mock's .tick): 12.5px, the box and its label, the date muted. A tick whose
@@ -207,10 +191,3 @@ export const HH_CHIP_ROUND = 'text-muted-foreground text-[12.5px] font-bold'
 export const HH_CHIP_TOTAL = 'border-muted-foreground/35 flex-none border-l pl-2.5'
 
 // round 3 · receipt placement (household-v4.html section 1 (B)) ───────────────────────────────
-
-/**
- * The small card button beside the card's cost (the mock's .btn.sm): Show / Hide Details,
- * receipt icon first, and Set Cost… (no icon).
- */
-export const HH_DETAILS_BUTTON =
-  'inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-[7px] border border-border bg-card px-2 py-px text-xs leading-[1.5] font-semibold text-forest-700 hover:bg-muted dark:text-forest-300'

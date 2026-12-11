@@ -1,7 +1,7 @@
-import { Money } from '../kit/MoneyText'
+import { Money } from '../../../kit/MoneyText'
 import { countWords } from '../requests/views'
 import type { TypeLine } from './budgetModel'
-import { TABLE_CARD } from '../kit/kitStyles'
+import { TABLE_CARD } from '../../../kit/kitStyles'
 import { RG_TABLE, RG_TD, RG_TD_NUM, RG_TH, RG_TH_NUM } from './rules/gridStyles'
 
 /**

@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { WalkEditorProps } from '../kit/useEditorWalk'
+import type { WalkEditorProps } from '../common/useEditorWalk'
 import { GridEditorRow } from './GridEditorRow'
 import { ROW_OLIVIA, ROW_SAMUEL } from './gridFixtures'
 

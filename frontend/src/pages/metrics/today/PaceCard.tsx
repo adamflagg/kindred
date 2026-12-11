@@ -12,14 +12,9 @@
  * (TodayPage, ti:P-36) rather than a comparison Session fill does not make.
  */
 import { Link, useLocation } from 'react-router'
-import { DefRef } from '../../../components/camperships/kit/DefinitionNotes'
-import { niceTop } from '../../../components/camperships/kit/BurnUp'
-import {
-  CS_CARD_HEADING,
-  CS_EMPTY,
-  CS_LINK_SM,
-  CS_SMALL,
-} from '../../../components/camperships/kit/csType'
+import { DefRef } from '../../../kit/DefinitionNotes'
+import { niceTop } from '../../../kit/BurnUp'
+import { CS_CARD_HEADING, CS_EMPTY, CS_LINK_SM, CS_SMALL } from '../../../kit/csType'
 import { formatCount } from '../../../utils/numberFormat'
 import type { VelocityResponse } from '../../../types/velocity'
 import { LiveDots, LiveLabelText } from '../../../components/velocity/LiveMark'

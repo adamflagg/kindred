@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 
-import { TRACE_CAPPED_BY_ASK, traceStep } from '../kit/fixtures'
+import { TRACE_CAPPED_BY_ASK, traceStep } from '../common/fixtures'
 import { gridRow, roundOut } from '../requests/gridFixtures'
 import { householdRequest, receiptOut } from './householdFixtures'
 import { ReceiptDetailsButton, ReceiptVersions } from './ReceiptVersions'

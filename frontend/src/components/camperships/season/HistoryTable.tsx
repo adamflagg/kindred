@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from 'react'
 
 import type { ApiAidHistoryOperation } from '../../../types/api-types'
-import type { AidView } from '../kit/asOf'
+import type { AidView } from '../common/asOf'
 import {
   CS_HIGHLIGHT_EDGE,
   CS_LINK_SM,
@@ -11,8 +11,8 @@ import {
   CS_ROW_HIGHLIGHT,
   CS_TD,
   CS_TH,
-} from '../kit/csType'
-import { TABLE } from '../kit/kitStyles'
+} from '../../../kit/csType'
+import { TABLE } from '../../../kit/kitStyles'
 import { HistoryPanels } from './HistoryPanels'
 import { KIND_LABELS, KIND_TONE, operationWords, PER_PAGE, pageBreakWords } from './historyModel'
 import { TH_MONEY } from './seasonStyles'

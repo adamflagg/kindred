@@ -9,7 +9,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 
-import { campToday } from '../kit/dates'
+import { campToday } from '../../../kit/dates'
 import {
   BUDGET_ROW,
   DEVELOPMENT,

@@ -1,12 +1,7 @@
 import { Calendar, Loader2, ChevronDown } from 'lucide-react'
 import { Listbox, ListboxButton, ListboxOptions, ListboxOption } from '@headlessui/react'
 import { useCurrentYear } from '../hooks/useCurrentYear'
-import {
-  CS_PICKER,
-  CS_PICKER_CHECK,
-  CS_PICKER_OPTION,
-  CS_PICKER_OPTIONS,
-} from './camperships/kit/csType'
+import { CS_PICKER, CS_PICKER_CHECK, CS_PICKER_OPTION, CS_PICKER_OPTIONS } from '../kit/csType'
 import { isClosedSeason } from '../utils/closedSeason'
 
 /**

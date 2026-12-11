@@ -2,8 +2,8 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import { useState } from 'react'
 import { describe, it, expect, vi } from 'vitest'
 import { ConfirmActionPopover } from './ConfirmActionPopover'
-import { Modal } from './ui/Modal'
-import { hasOpenModal } from './ui/modalStack'
+import { Modal } from '../kit/Modal'
+import { hasOpenModal } from '../kit/modalStack'
 
 describe('ConfirmActionPopover', () => {
   const defaultProps = {

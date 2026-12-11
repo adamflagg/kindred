@@ -1,4 +1,4 @@
-import type { DefinitionNote } from '../../../components/camperships/kit/DefinitionNotes'
+import type { DefinitionNote } from '../../../kit/DefinitionNotes'
 import type { RegistrationMetrics } from '../../../types/metrics'
 import { PRIORITY_DAY_NOTE } from '../../../utils/priorityDay'
 import { samePointUnavailableLine } from '../../../utils/samePointUnavailable'

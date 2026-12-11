@@ -1,4 +1,4 @@
-import { DefRef } from '../../../components/camperships/kit/DefinitionNotes'
+import { DefRef } from '../../../kit/DefinitionNotes'
 import type { CompareBasis } from './overviewCompareBasis'
 
 /**

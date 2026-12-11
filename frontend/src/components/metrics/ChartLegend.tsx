@@ -1,4 +1,4 @@
-import { GENDER_HATCH_IMAGE } from '../camperships/kit/genderIdentity'
+import { GENDER_HATCH_IMAGE } from '../../kit/genderIdentity'
 
 interface LegendItem {
   label: string

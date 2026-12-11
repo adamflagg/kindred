@@ -5,7 +5,7 @@
  * inside the amount again.
  */
 import type { ApiAidRound } from '../../../types/api-types'
-import { formatMoney, toCents } from '../kit/money'
+import { formatMoney, toCents } from '../../../kit/money'
 
 /** The fund's name as staff read it: the server's, else "match". */
 export const matchFundWords = (name: string | null | undefined): string =>

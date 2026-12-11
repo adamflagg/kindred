@@ -20,7 +20,7 @@ import { renderHook } from '@testing-library/react'
 import { fireEvent } from '@testing-library/react'
 import { useState } from 'react'
 import { useOverlayEscape } from './useOverlayEscape'
-import { acquireOverlayToken, hasOpenModal, releaseOverlayToken } from '../components/ui/modalStack'
+import { acquireOverlayToken, hasOpenModal, releaseOverlayToken } from '../kit/modalStack'
 
 describe('useOverlayEscape', () => {
   it('calls onEscape when Escape is pressed while open', () => {

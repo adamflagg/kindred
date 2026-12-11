@@ -12,7 +12,7 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { AddToGroupPicker } from './AddToGroupPicker'
-import { acquireOverlayToken, hasOpenModal, releaseOverlayToken } from '../ui/modalStack'
+import { acquireOverlayToken, hasOpenModal, releaseOverlayToken } from '../../kit/modalStack'
 import type { FriendGroupRow } from '../../types/friendGroups'
 
 function group(overrides: Partial<FriendGroupRow> = {}): FriendGroupRow {

@@ -2,8 +2,15 @@ import { useState } from 'react'
 
 import { getCampNameShort } from '../../../config/branding'
 import type { ApiAidFund, ApiAidFundTerms, ApiAidSourceRow } from '../../../types/api-types'
-import { CS_BODY, CS_BTN, CS_BTN2, CS_PANEL_RULE, CS_PHEAD, CS_POPEN_META } from '../kit/csType'
-import { formatMoney } from '../kit/money'
+import {
+  CS_BODY,
+  CS_BTN,
+  CS_BTN2,
+  CS_PANEL_RULE,
+  CS_PHEAD,
+  CS_POPEN_META,
+} from '../../../kit/csType'
+import { formatMoney } from '../../../kit/money'
 import { canChangeWhoPays } from './fundersModel'
 import { lastChangeWords } from './sourcesModel'
 import { WhoPaysEditor } from './WhoPaysEditor'

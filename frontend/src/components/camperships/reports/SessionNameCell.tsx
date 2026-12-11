@@ -1,7 +1,7 @@
 import { Home } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 
-import { aidCellShortName } from '../kit/sessionShort'
+import { aidCellShortName } from '../common/sessionShort'
 import { sessionNameTitle } from './sessionNameTitle'
 
 /**

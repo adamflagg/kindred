@@ -48,7 +48,7 @@ import {
   buildLegendLabels,
 } from '../../../components/velocity'
 import type { WeeklyDataPoint } from '../../../types/velocity'
-import { DefinitionNotes, DefRef } from '../../../components/camperships/kit/DefinitionNotes'
+import { DefinitionNotes, DefRef } from '../../../kit/DefinitionNotes'
 import {
   PRIORITY_DAY_NOTE,
   PRIORITY_DAY_NOTES,
@@ -59,7 +59,7 @@ import {
 } from '../../../utils/priorityDay'
 import { PHASE_COLORS } from './phaseColors'
 import { describeVelocityBases } from '../../../components/velocity/velocityBases'
-import type { DefinitionNote } from '../../../components/camperships/kit/DefinitionNotes'
+import type { DefinitionNote } from '../../../kit/DefinitionNotes'
 import { isQuestSession, isTeenProgram } from '../../../utils/sessionTypePredicates'
 import {
   PRIOR_YEAR_COLORS,

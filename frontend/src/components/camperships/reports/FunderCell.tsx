@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 
-import { CS_CUT, CS_LINK_CELL } from '../kit/csType'
-import { StatusPill } from '../kit/Pills'
+import { CS_CUT, CS_LINK_CELL } from '../../../kit/csType'
+import { StatusPill } from '../../../kit/Pills'
 import type { FunderFacts } from './developmentModel'
 
 /**

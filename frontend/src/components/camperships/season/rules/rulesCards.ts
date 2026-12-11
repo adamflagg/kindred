@@ -4,8 +4,8 @@
  * ones never get a control. Pure.
  */
 import type { ApiAidRulesSection } from '../../../../types/api-types'
-import { formatLongDate } from '../../kit/dates'
-import { formatMoney } from '../../kit/money'
+import { formatLongDate } from '../../../../kit/dates'
+import { formatMoney } from '../../../../kit/money'
 import { codeWords } from '../../requests/attention'
 import { formatSetting, labelOf, type RulesNames } from './rulesModel'
 import { valueAt } from './sectionEdit'

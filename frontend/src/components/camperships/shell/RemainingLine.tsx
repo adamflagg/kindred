@@ -6,8 +6,8 @@ import { useAidAsOf } from '../../../hooks/camperships/useAidAsOf'
 import { useAidRemaining } from '../../../hooks/camperships/useAidRemaining'
 import { useYear } from '../../../hooks/useCurrentYear'
 import { usePermissions } from '../../../hooks/usePermissions'
-import { aidHref } from '../kit/asOf'
-import { MoneyCompact } from '../kit/MoneyText'
+import { aidHref } from '../common/asOf'
+import { MoneyCompact } from '../../../kit/MoneyText'
 
 /**
  * Each pool's name on this crowded bar, by rules key (owner 2026-10-08), the way `sessionName`'s

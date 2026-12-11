@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 
 import type { ApiAidHouseholdTotals } from '../../../types/api-types'
-import { formatMoney, toCents } from '../kit/money'
-import { Money } from '../kit/MoneyText'
+import { formatMoney, toCents } from '../../../kit/money'
+import { Money } from '../../../kit/MoneyText'
 import { postedLabel } from './householdModel'
 import { FAMILY_SHARE_INK } from './householdStyles'
 

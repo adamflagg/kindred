@@ -16,7 +16,7 @@ import { screen, fireEvent, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { render, waitFor } from '../test/testUtils'
 import RequestReviewPanel from './RequestReviewPanel'
-import { acquireOverlayToken, hasOpenModal, releaseOverlayToken } from './ui/modalStack'
+import { acquireOverlayToken, hasOpenModal, releaseOverlayToken } from '../kit/modalStack'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
 
 /**

@@ -8,7 +8,7 @@
  * assistive tech and `getByRole`. A single header over a `tbody` per area
  * keeps the sort control singular while each area still collapses on its own.
  */
-import { SortableColumnHeader } from '../../ui/SortableColumnHeader'
+import { SortableColumnHeader } from '../../../kit/SortableColumnHeader'
 import { HEADER_ROW } from './lodgingStyles'
 import { UNIT_SORT_COLUMNS, type UnitSort } from './unitSort'
 

@@ -4,7 +4,7 @@
  * when it holds two or more lines. Pure.
  */
 import type { ApiAidPlaceLinesIn, ApiAidToPlaceLine } from '../../../types/api-types'
-import { toCents } from '../kit/money'
+import { toCents } from '../../../kit/money'
 import { exactAmount, isOpen } from './toPlaceModel'
 
 /** The server's limit on one bulk placement (`PlaceLinesIn.lines`, at most 200). */

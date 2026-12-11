@@ -8,7 +8,7 @@ import { render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { EMPTY_JOURNEY_COUNTS } from '../utils/journeyCountLabel'
-import { RETIRED_PILL, RETIRED_PILL_DARK } from './camperships/kit/kitStyles'
+import { RETIRED_PILL, RETIRED_PILL_DARK } from '../kit/kitStyles'
 import CamperDetail from './CamperDetail'
 
 let enrolled = true

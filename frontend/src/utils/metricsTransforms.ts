@@ -5,10 +5,7 @@
  * testing and reduce component complexity.
  */
 
-import {
-  genderDisplayName,
-  sortByIdentityOrder,
-} from '../components/camperships/kit/genderIdentity'
+import { genderDisplayName, sortByIdentityOrder } from '../kit/genderIdentity'
 import type {
   AgeBandBreakdown,
   FirstSummerYearBreakdown,

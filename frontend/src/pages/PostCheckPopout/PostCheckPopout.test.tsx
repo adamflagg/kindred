@@ -20,7 +20,7 @@ vi.mock('../../contexts/AuthContext', () => ({
 }))
 
 // Mock the Modal so PostValidationResultsModal renders its children inline
-vi.mock('../../components/ui/Modal', () => ({
+vi.mock('../../kit/Modal', () => ({
   Modal: ({
     isOpen,
     children,

@@ -3,8 +3,8 @@
  * bar, each chapter a card of section cards. Pure: which sections sit where, what a chip and a folded chapter say.
  */
 import type { ApiAidRulesDraft, ApiAidRulesSection } from '../../../../types/api-types'
-import type { DefinitionNote } from '../../kit/DefinitionNotes'
-import type { PillTone } from '../../kit/kitStyles'
+import type { DefinitionNote } from '../../../../kit/DefinitionNotes'
+import type { PillTone } from '../../../../kit/kitStyles'
 import { SECTION_TITLES, type StatusWords } from './rulesModel'
 
 export type CardKey = ApiAidRulesSection | 'tiergrid' | 'programs_costs'

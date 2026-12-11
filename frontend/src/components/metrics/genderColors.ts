@@ -1,6 +1,6 @@
 /**
  * Analytics' gender colours and stacked-bar segments, read from the kit's gender identity tokens
- * (`camperships/kit/genderIdentity.ts`, design language "Gender identity") so every chart wears the same
+ * (`kit/genderIdentity.ts`, design language "Gender identity") so every chart wears the same
  * colour per label.
  */
 
@@ -13,7 +13,7 @@ import {
   genderDisplayName,
   genderHatched,
   genderIdentityColor,
-} from '../camperships/kit/genderIdentity'
+} from '../../kit/genderIdentity'
 import { groupCounts } from './genderNotes'
 import type { VerticalStackedSegment } from './CssVerticalStackedBarChart'
 

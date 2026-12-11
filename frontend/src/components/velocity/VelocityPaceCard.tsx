@@ -9,8 +9,8 @@
  * columns (#101); the legend hints as one visible line (#102). The model is `buildPaceModel`.
  */
 import type { ReactNode } from 'react'
-import { DefRef, DefinitionNotes } from '../camperships/kit/DefinitionNotes'
-import { AidSegmented } from '../camperships/kit/Segmented'
+import { DefRef, DefinitionNotes } from '../../kit/DefinitionNotes'
+import { AidSegmented } from '../../kit/Segmented'
 import { DELTA_INK } from '../../utils/deltaTokens'
 import { formatCount, formatSignedCount } from '../../utils/numberFormat'
 import { PRIORITY_DAY_PENDING, PRIORITY_DAY_PENDING_CLASS } from '../../utils/priorityDay'

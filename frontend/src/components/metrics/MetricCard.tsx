@@ -12,7 +12,7 @@
 
 import type { ReactNode } from 'react'
 import { TrendingUp, TrendingDown, Minus, ChevronRight } from 'lucide-react'
-import { DefRef } from '../camperships/kit/DefinitionNotes'
+import { DefRef } from '../../kit/DefinitionNotes'
 import { formatSignedCount, formatValue } from '../../utils/numberFormat'
 import { DELTA_INK } from '../../utils/deltaTokens'
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { AidView } from '../kit/asOf'
+import type { AidView } from '../common/asOf'
 import { BUDGET, pastBudget, pastBudgetUnmasked } from './budgetFixtures'
 import { demandGroups, heldWords, DEMAND_TITLES } from './demandModel'
 

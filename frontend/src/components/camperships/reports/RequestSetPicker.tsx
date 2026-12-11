@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 
 import type { AidRequestSet } from '../../../services/camperships/aidApi'
 import type { ApiAidRequestSetNote } from '../../../types/api-types'
-import { CS_DATE, CS_PICKER } from '../kit/csType'
-import { formatShortDate } from '../kit/dates'
+import { CS_DATE, CS_PICKER } from '../../../kit/csType'
+import { formatShortDate } from '../../../kit/dates'
 
 const POPOVER =
   'bg-card text-foreground border-border absolute top-[calc(100%+4px)] left-0 z-[70] flex w-max min-w-full flex-col rounded-[10px] border p-1 shadow-lg'

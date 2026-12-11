@@ -15,7 +15,7 @@ import {
   GENDER_ANOTHER_IDENTITY,
   GENDER_BOY_MAN,
   GENDER_GIRL_WOMAN,
-} from '../camperships/kit/genderIdentity'
+} from '../../kit/genderIdentity'
 import type { VelocityCurve, VelocityResponse } from '../../types/velocity'
 
 const curve = (gender: string, year = 2026): VelocityCurve => ({

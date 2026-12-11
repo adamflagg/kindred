@@ -4,7 +4,7 @@
 
 Camperships is a work app shaped like a spreadsheet, so the rules favour density, one-row toolbars, and grids that read like a sheet. Each rule below names the **kit export that implements it**. Use the export. Do not restate its classes by hand.
 
-Paths are relative to `frontend/src/components/camperships/` unless they say otherwise. The tokens live in `kit/csType.ts`, which re-exports the grid colours from `kit/kitStyles.ts`. The tests next to each primitive pin the numbers quoted here.
+Paths starting `kit/` are in `frontend/src/kit/` (the app-wide kit); other paths are relative to `frontend/src/components/camperships/` unless they say otherwise, and the aid-only pieces once under `kit/` now live in `common/`. The tokens live in `kit/csType.ts`, which re-exports the grid colours from `kit/kitStyles.ts`. The tests next to each primitive pin the numbers quoted here.
 
 **Kit comments cite "design-language §N".** That numbering comes from the original 24-rule working set. This document regroups those rules, as follows:
 

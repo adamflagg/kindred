@@ -30,7 +30,7 @@ import type {
   JotformWriteInLinkSuggestionRow,
 } from '../../../types/jotform'
 import { QueryGuard } from '../../QueryGuard'
-import { Tooltip } from '../../ui/Tooltip'
+import { Tooltip } from '../../../kit/Tooltip'
 import { shortDate } from '../../weekend/bunkingRequest'
 import {
   ACTION_LINK,

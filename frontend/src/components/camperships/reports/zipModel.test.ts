@@ -1,7 +1,8 @@
 /** ZIP codes' tables in words (spec §9.4; D90; owner ruling C). */
 import { describe, expect, it } from 'vitest'
 
-import { headingLines, reportText } from '../kit/report'
+import { headingLines } from '../common/report'
+import { reportText } from '../../../kit/report'
 import { ZIP } from './zipFixtures'
 import {
   ZIP_AID_WORDS,

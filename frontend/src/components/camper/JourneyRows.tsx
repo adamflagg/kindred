@@ -23,7 +23,7 @@
  */
 import { Fragment } from 'react'
 import { Home } from 'lucide-react'
-import { Tooltip } from '../ui/Tooltip'
+import { Tooltip } from '../../kit/Tooltip'
 import type { JourneyRow } from './journeyRowModel'
 
 /**

@@ -11,8 +11,8 @@ import { useAidSources } from '../../../hooks/camperships/useAidSources'
 import { useYear } from '../../../hooks/useCurrentYear'
 import { usePermissions } from '../../../hooks/usePermissions'
 import { QueryGuard } from '../../QueryGuard'
-import type { AidView } from '../kit/asOf'
-import { AidTable, type AidColumn, type AidCsvExtra } from '../kit/AidTable'
+import type { AidView } from '../common/asOf'
+import { AidTable, type AidColumn, type AidCsvExtra } from '../../../kit/AidTable'
 import {
   CS_BTN,
   CS_FLABEL,
@@ -21,12 +21,12 @@ import {
   CS_PMETA,
   CS_POPEN_TEXT,
   CS_TOOLBAR_STATUS,
-} from '../kit/csType'
-import { Cut } from '../kit/Cut'
-import { moneyCsv } from '../kit/money'
-import { Money } from '../kit/MoneyText'
-import { StatusPill } from '../kit/Pills'
-import { AidSegmented } from '../kit/Segmented'
+} from '../../../kit/csType'
+import { Cut } from '../../../kit/Cut'
+import { moneyCsv } from '../../../kit/money'
+import { Money } from '../../../kit/MoneyText'
+import { StatusPill } from '../../../kit/Pills'
+import { AidSegmented } from '../../../kit/Segmented'
 import { AidDefinitionNotes } from '../shell/AidDefinitionNotes'
 import { FundEditor, type PoolsState } from './FundEditor'
 import { FundOpenRow } from './FundOpenRow'

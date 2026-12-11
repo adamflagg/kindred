@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { buildCsvContent, downloadCsv } from '../../utils/csvExport'
-import { AidCopyButton, AidCsvButton } from '../camperships/kit/CsvButton'
+import { AidCopyButton, AidCsvButton } from '../../kit/CsvButton'
 
 export type ExportCell = string | number | null | undefined
 

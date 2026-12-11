@@ -7,7 +7,7 @@ import {
 } from '../../../hooks/camperships/useAidPlacePreview'
 import { useAidLeaveLine, useAidPlaceLine } from '../../../hooks/camperships/useAidToPlaceWrites'
 import type { ApiAidPlacePreviewIn, ApiAidToPlaceLine } from '../../../types/api-types'
-import { aidHref, type AidView } from '../kit/asOf'
+import { aidHref, type AidView } from '../common/asOf'
 import {
   CS_AMBER_NOTE,
   CS_BTN,
@@ -16,9 +16,9 @@ import {
   CS_PANEL_RULE,
   CS_PHEAD,
   CS_POPEN_META,
-} from '../kit/csType'
-import { DefRef } from '../kit/DefinitionNotes'
-import { formatMoney, toCents } from '../kit/money'
+} from '../../../kit/csType'
+import { DefRef } from '../../../kit/DefinitionNotes'
+import { formatMoney, toCents } from '../../../kit/money'
 import { PlaceEditor } from './PlaceEditor'
 import { ReasonEditor } from './ReasonEditor'
 import { ReclassifyEditor } from './ReclassifyEditor'

@@ -28,7 +28,7 @@ import {
 } from '../../../components/metrics/geo'
 import { useGeoOverrideCoords } from '../../../hooks/useGeoOverrideCoords'
 import { MetricsQueryGuard } from '../../../components/metrics/MetricsQueryGuard'
-import { DefinitionNotes } from '../../../components/camperships/kit/DefinitionNotes'
+import { DefinitionNotes } from '../../../kit/DefinitionNotes'
 import { describeGeoCompareBasis, samePointUnavailable } from './overviewCompareBasis'
 import { aggregateCityCountsByRegion, REGION_DISPLAY_NAMES } from '../../../utils/regionUtils'
 

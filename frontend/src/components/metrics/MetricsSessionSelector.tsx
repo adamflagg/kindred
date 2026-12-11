@@ -11,9 +11,9 @@
  */
 
 import { CalendarDays } from 'lucide-react'
-import { AidPicker } from '../camperships/kit/AidPicker'
-import { CS_PICKER_OPTIONS } from '../camperships/kit/csType'
-import type { AidPickerOption } from '../camperships/kit/pickerWords'
+import { AidPicker } from '../../kit/AidPicker'
+import { CS_PICKER_OPTIONS } from '../../kit/csType'
+import type { AidPickerOption } from '../../kit/pickerWords'
 import { useMetricsSession } from '../../hooks/useMetricsSession'
 import type { MetricsViewMode } from '../../utils/sessionTypePredicates'
 import type { DurationCategory } from '../../utils/sessionUtils'

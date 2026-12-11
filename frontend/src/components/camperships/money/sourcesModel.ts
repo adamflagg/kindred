@@ -5,7 +5,7 @@
  * fund's terms, are `fundersModel`'s.
  */
 import type { ApiAidDevelopmentGroup, ApiAidSourceChange } from '../../../types/api-types'
-import { campToday, formatShortDate } from '../kit/dates'
+import { campToday, formatShortDate } from '../../../kit/dates'
 import { programLabel } from '../requests/programLabel'
 
 /** "other_outside" → "other outside": a server key in words, never a hardcoded name. */

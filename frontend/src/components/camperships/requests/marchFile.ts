@@ -6,8 +6,8 @@
  * oldest child attending). It changes nothing. No link line after the rows: the layout is exact.
  */
 import type { ApiAidMarchFile } from '../../../types/api-types'
-import { aidCsvFilename } from '../kit/csv'
-import { moneyCsv } from '../kit/money'
+import { aidCsvFilename } from '../common/csv'
+import { moneyCsv } from '../../../kit/money'
 
 /** The registrar's 2025 layout, header for header. */
 export const MARCH_HEADERS = [

@@ -94,7 +94,7 @@ vi.mock('../contexts/LockGroupContext', () => ({
 }))
 
 import LockGroupPanel from './LockGroupPanel'
-import { acquireOverlayToken, hasOpenModal, releaseOverlayToken } from './ui/modalStack'
+import { acquireOverlayToken, hasOpenModal, releaseOverlayToken } from '../kit/modalStack'
 
 beforeEach(() => {
   mockQueryData = []

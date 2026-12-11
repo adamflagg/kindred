@@ -4,9 +4,9 @@ import { useLocation, useParams } from 'react-router'
 
 import { QueryGuard } from '../../components/QueryGuard'
 import { AMBER_NOTE } from '../../components/admin/lodging/lodgingStyles'
-import { type AidAsOf, type AidView } from '../../components/camperships/kit/asOf'
-import { formatLongDate } from '../../components/camperships/kit/dates'
-import { CS_EMPTY } from '../../components/camperships/kit/csType'
+import { type AidAsOf, type AidView } from '../../components/camperships/common/asOf'
+import { formatLongDate } from '../../kit/dates'
+import { CS_EMPTY } from '../../kit/csType'
 import {
   HouseholdAddCommitment,
   HouseholdPlaceOnCamper,

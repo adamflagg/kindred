@@ -35,7 +35,7 @@ vi.mock('react-router', () => ({
 }))
 
 // Mock the Modal component to render children directly
-vi.mock('./ui/Modal', () => ({
+vi.mock('../kit/Modal', () => ({
   Modal: ({
     isOpen,
     children,

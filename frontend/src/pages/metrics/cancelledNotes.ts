@@ -1,4 +1,4 @@
-import type { DefinitionNote } from '../../components/camperships/kit/DefinitionNotes'
+import type { DefinitionNote } from '../../kit/DefinitionNotes'
 
 /**
  * Decision 11 (#3207): Analytics keeps two "cancelled" counts and labels both, with numbered

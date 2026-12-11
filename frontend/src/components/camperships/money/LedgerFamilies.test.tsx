@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 
-import type { AidView } from '../kit/asOf'
+import type { AidView } from '../common/asOf'
 import { LedgerFamilies } from './LedgerFamilies'
 import { LEDGER, LEDGER_NOTE_ENTRIES, RULES_2027 } from './ledgerFixtures'
 import { SOURCES_2027 } from './registryFixtures'

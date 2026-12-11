@@ -26,7 +26,7 @@ React + TypeScript + Vite. Dev server on `:3000` (HMR); prod served via Caddy at
 
 ## Design language
 
-- **Camperships (`/aid`) has a required style guide.** `docs/reference/camperships-design-language.md` maps each rule to the kit primitive in `src/components/camperships/kit/` that implements it, and `src/components/camperships/CLAUDE.md` enforces it there.
+- **Camperships (`/aid`) has a required style guide.** `docs/reference/camperships-design-language.md` maps each rule to the kit primitive in `src/kit/` that implements it, and `src/components/camperships/CLAUDE.md` enforces it there.
 - **Weekend / Family Camp model summer** (root `CLAUDE.md` §4).
 - **Any other module** reworking its UI states which path it takes: keep diverging, get its own per-module kit, or adopt the Camperships kit. If it adopts, it reuses the kit primitives rather than near-copies (see the doc's "Extending beyond Camperships").
 
@@ -52,7 +52,7 @@ The user base is **about ten staff** (a few per area), on laptops and desktop mo
 
 - **`sr-only` on an `<input>` or `<legend>` is a visually-hidden native control, not AT scaffolding.** The friend-group colour swatches are real radios hidden behind styled spans — delete the class and a raw grey radio button appears next to every swatch. Exclude these by hand; a classname sweep will eat them.
 - **`aria-hidden` and `sr-only` both feed testing-library's accessible-name computation.** Removing either can change what `getByRole(…, { name })` matches in a file you did not touch. Change in batches, run the suite between them.
-- **`components/ui/modalStack.ts` is overlay-ordering correctness, not accessibility**, despite the neighbourhood. `isTopOverlay()` is what stops one Escape closing two stacked overlays; `acquireBackgroundInert()` sets `inert`, which blocks **mouse clicks** through an open dialog. Escape-to-close and focus *restore* serve everyone. Do not remove any of it.
+- **`kit/modalStack.ts` is overlay-ordering correctness, not accessibility**, despite the neighbourhood. `isTopOverlay()` is what stops one Escape closing two stacked overlays; `acquireBackgroundInert()` sets `inert`, which blocks **mouse clicks** through an open dialog. Escape-to-close and focus *restore* serve everyone. Do not remove any of it.
 - **`ui/SortableColumnHeader.tsx`'s `aria-hidden` on the sort arrow is load-bearing.** Remove it and ↑/↓ folds into the accessible name of every sortable column across six tables.
 - **`components/weekend/AccessibilityFlagList.tsx` has nothing to do with screen readers.** It renders families' *housing* needs — wheelchair access, CPAP power, bathroom proximity — on the weekend board. It matches every grep for "accessib".
 

@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 
-import { CELL_BG, DETAIL_ROW, HIGHLIGHT_EDGE, ROW_HIGHLIGHT, TD } from '../kit/kitStyles'
+import { CELL_BG, DETAIL_ROW, HIGHLIGHT_EDGE, ROW_HIGHLIGHT, TD } from '../../../kit/kitStyles'
 import { line, REGISTRAR_TODAY } from './todayFixtures'
 import { rankLines, REGISTRAR_ORDER } from './todayModel'
 import { TodayTodos } from './TodayTodos'

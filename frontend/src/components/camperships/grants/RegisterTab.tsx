@@ -10,17 +10,24 @@ import { usePermissions } from '../../../hooks/usePermissions'
 import type { ApiAidGrantRow } from '../../../types/api-types'
 import { QueryGuard } from '../../QueryGuard'
 import { HouseholdLabelText } from '../household/HouseholdLabel'
-import { aidHref, type AidView } from '../kit/asOf'
-import { AidPicker } from '../kit/AidPicker'
-import { AidTable, type AidColumn, type AidCsvExtra } from '../kit/AidTable'
+import { aidHref, type AidView } from '../common/asOf'
+import { AidPicker } from '../../../kit/AidPicker'
+import { AidTable, type AidColumn, type AidCsvExtra } from '../../../kit/AidTable'
 import { ProgramWordsNote } from '../shell/ProgramWordsNote'
-import { CS_BTN, CS_CUT, CS_LINK_CELL, CS_OK_INK, CS_PMETA, CS_TOOLBAR_STATUS } from '../kit/csType'
-import { moneyCsv } from '../kit/money'
-import { Money } from '../kit/MoneyText'
-import { CancelMark, StatusPill } from '../kit/Pills'
-import type { AidPickerOption } from '../kit/pickerWords'
-import { AidSegmented } from '../kit/Segmented'
-import { AidToolbar, ToolbarLabel } from '../kit/Toolbar'
+import {
+  CS_BTN,
+  CS_CUT,
+  CS_LINK_CELL,
+  CS_OK_INK,
+  CS_PMETA,
+  CS_TOOLBAR_STATUS,
+} from '../../../kit/csType'
+import { moneyCsv } from '../../../kit/money'
+import { Money } from '../../../kit/MoneyText'
+import { CancelMark, StatusPill } from '../../../kit/Pills'
+import type { AidPickerOption } from '../../../kit/pickerWords'
+import { AidSegmented } from '../../../kit/Segmented'
+import { AidToolbar, ToolbarLabel } from '../../../kit/Toolbar'
 import { CommitmentForm } from './CommitmentForm'
 import { CommitmentRow } from './CommitmentRow'
 import { RegisterOpenRow } from './RegisterOpenRow'

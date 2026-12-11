@@ -3,7 +3,7 @@
  * (owner ruling D-UNCOVERED, 2026-10-15). The figure is CampMinder's Years At Camp, as
  * decision 12 requires of any average-seasons figure, with a numbered note saying so.
  */
-import { DefRef } from '../camperships/kit/DefinitionNotes'
+import { DefRef } from '../../kit/DefinitionNotes'
 
 export function AverageSummersLine({
   average,

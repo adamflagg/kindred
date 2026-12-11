@@ -4,8 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   toEditorPreview,
   type PreviewHousehold,
-} from '../../components/camperships/kit/editorPreview'
-import type { EditorPreview } from '../../components/camperships/kit/RequestEditor'
+} from '../../components/camperships/common/editorPreview'
+import type { EditorPreview } from '../../components/camperships/common/RequestEditor'
 import { previewAidEdit } from '../../services/camperships/aidApi'
 import type { FetchWithAuth } from '../../services/lodgingApi'
 import type { ApiAidPreview } from '../../types/api-types'

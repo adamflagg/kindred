@@ -14,7 +14,7 @@ import { render, screen, fireEvent, within } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { DrillDownModal } from './DrillDownModal'
-import { CS_BAND } from '../camperships/kit/kitStyles'
+import { CS_BAND } from '../../kit/kitStyles'
 import type { DrilldownAttendee, DrilldownFilter } from '../../types/metrics'
 
 let mockAttendees: DrilldownAttendee[] = []

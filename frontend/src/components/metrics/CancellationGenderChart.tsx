@@ -7,7 +7,7 @@
 import type { ReactNode } from 'react'
 import type { GenderBreakdown, DrilldownFilter } from '../../types/metrics'
 import { NestedGenderDonut, type DonutPart } from './NestedGenderDonut'
-import { GENDER_NOT_GIVEN } from '../camperships/kit/genderIdentity'
+import { GENDER_NOT_GIVEN } from '../../kit/genderIdentity'
 
 const PARTS: readonly DonutPart[] = [
   { key: 'was_enrolled', label: 'Was Enrolled', short: 'Enrolled', opacity: 1 },

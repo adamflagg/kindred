@@ -1,4 +1,4 @@
-import { CS_BTN, CS_BTN2 } from '../kit/csType'
+import { CS_BTN, CS_BTN2 } from '../../../kit/csType'
 import { exactButtonWords } from './bulkPlaceModel'
 
 /**

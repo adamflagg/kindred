@@ -3,8 +3,8 @@
  * D126; S3-6; P-17; M5). Pure.
  */
 import type { ApiAidNeedsCamper } from '../../../types/api-types'
-import { formatShortDate } from '../kit/dates'
-import { formatMoney } from '../kit/money'
+import { formatShortDate } from '../../../kit/dates'
+import { formatMoney } from '../../../kit/money'
 
 export const needsKey = (n: ApiAidNeedsCamper) => String(n.grant.transaction_cm_id)
 

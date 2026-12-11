@@ -3,10 +3,10 @@
  * words of the response rows, the opened row's three panels, Link…, Ignore…, Pull Now's status slot and the refused
  * read's warn row. Pure; the server decided every match, figure and note.
  */
-import type { PillTone } from '../kit/kitStyles'
-import { formatCampDateTime } from '../kit/dates'
-import { formatMoney } from '../kit/money'
-import { aidCellShortName } from '../kit/sessionShort'
+import type { PillTone } from '../../../kit/kitStyles'
+import { formatCampDateTime } from '../../../kit/dates'
+import { formatMoney } from '../../../kit/money'
+import { aidCellShortName } from '../common/sessionShort'
 import { programLabel } from '../requests/programLabel'
 import type {
   BecameOut,

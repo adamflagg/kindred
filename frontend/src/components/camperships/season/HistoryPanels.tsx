@@ -5,7 +5,7 @@ import { useAidHistoryOperation } from '../../../hooks/camperships/useAidHistory
 import { useAidSessionNames } from '../../../hooks/camperships/useAidSessionNames'
 import { hasStatus } from '../../../services/camperships/aidApi'
 import type { ApiAidHistoryOperation, ApiAidHistoryRow } from '../../../types/api-types'
-import type { AidView } from '../kit/asOf'
+import type { AidView } from '../common/asOf'
 import {
   CS_BAND,
   CS_BAND_EDGE,
@@ -14,9 +14,9 @@ import {
   CS_PANEL_RULE,
   CS_PILL,
   CS_RULE,
-} from '../kit/csType'
-import { formatCampDateTime } from '../kit/dates'
-import { formatMoney } from '../kit/money'
+} from '../../../kit/csType'
+import { formatCampDateTime } from '../../../kit/dates'
+import { formatMoney } from '../../../kit/money'
 import {
   actorWords,
   changeItems,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { TH } from '../kit/kitStyles'
+import { TH } from '../../../kit/kitStyles'
 import * as season from './seasonStyles'
 
 const ALIGN = /\btext-(left|right|center)\b/g

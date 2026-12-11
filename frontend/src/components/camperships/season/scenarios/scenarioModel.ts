@@ -8,7 +8,7 @@ import type {
   ApiAidScenarioFit,
   ApiAidScenarioWorkspace,
 } from '../../../../types/api-types'
-import { formatWholeMoney } from '../../kit/money'
+import { formatWholeMoney } from '../../../../kit/money'
 
 /** "−5 pts", "+2.5 pts", "0 pts". */
 export function shiftWords(points: number): string {

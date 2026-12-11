@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { AidView } from '../kit/asOf'
+import type { AidView } from '../common/asOf'
 import { BudgetHead, SeasonCard } from './BudgetCard'
 import { BUDGET, overBudget, poolOverShare } from './budgetFixtures'
 import { poolCards } from './budgetCards'

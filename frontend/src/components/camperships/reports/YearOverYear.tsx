@@ -7,12 +7,12 @@ import { hasStatus } from '../../../services/camperships/aidApi'
 import { QueryGuard } from '../../QueryGuard'
 import { parseRequestSet, requestSetParam } from '../season/scenarios/controlsModel'
 import { AidDefinitionNotes } from '../shell/AidDefinitionNotes'
-import { aidHref, type AidView } from '../kit/asOf'
-import { CS_DATE, CS_FLABEL } from '../kit/csType'
-import { formatLongDate, formatShortDate } from '../kit/dates'
-import { ReportTable } from '../kit/ReportTable'
-import { AidSegmented } from '../kit/Segmented'
-import { AidToolbar, ToolbarLabel } from '../kit/Toolbar'
+import { aidHref, type AidView } from '../common/asOf'
+import { CS_DATE, CS_FLABEL } from '../../../kit/csType'
+import { formatLongDate, formatShortDate } from '../../../kit/dates'
+import { ReportTable } from '../common/ReportTable'
+import { AidSegmented } from '../../../kit/Segmented'
+import { AidToolbar, ToolbarLabel } from '../../../kit/Toolbar'
 import {
   appealsColumns,
   appealsRows,

@@ -20,7 +20,7 @@ import {
   isTopOverlay,
   releaseOverlayToken,
   type OverlayToken,
-} from '../ui/modalStack'
+} from '../../kit/modalStack'
 
 export interface SlideInPanelProps {
   /**

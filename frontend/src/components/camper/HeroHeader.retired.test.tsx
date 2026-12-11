@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 
 import type { Camper } from '../../types/app-types'
-import { RETIRED_PILL_DARK } from '../camperships/kit/kitStyles'
+import { RETIRED_PILL_DARK } from '../../kit/kitStyles'
 import { HeroHeader } from './HeroHeader'
 
 const camper = {

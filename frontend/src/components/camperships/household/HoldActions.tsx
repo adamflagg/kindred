@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 
 import { useAidHoldRelease, useAidManualHold } from '../../../hooks/camperships/useAidWrites'
 import type { ApiAidHouseholdRequest } from '../../../types/api-types'
-import { formatShortDate } from '../kit/dates'
+import { formatShortDate } from '../../../kit/dates'
 import { codeWords } from '../requests/attention'
 import { isLiveRequest } from '../requests/gridEditor'
 import { cardEdits } from './cardEdits'

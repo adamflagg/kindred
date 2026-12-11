@@ -4,8 +4,8 @@
  * worked out here from the receipts the payload carries, line by line on the engine's step keys.
  */
 import type { ApiAidReceipt } from '../../../types/api-types'
-import { formatShortDate } from '../kit/dates'
-import { stepValue, type AidTraceStep } from '../kit/receiptModel'
+import { formatShortDate } from '../../../kit/dates'
+import { stepValue, type AidTraceStep } from '../common/receiptModel'
 
 export interface ReceiptVersion {
   /** Stable across refetches: "r1" for a posted round, "current" for the live receipt. */

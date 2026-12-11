@@ -6,9 +6,9 @@ import { useAidAsOf } from '../../../hooks/camperships/useAidAsOf'
 import { useAidJumpIndex } from '../../../hooks/camperships/useAidJumpIndex'
 import { useYear } from '../../../hooks/useCurrentYear'
 import type { ApiAidJumpHousehold } from '../../../types/api-types'
-import { aidHref } from '../kit/asOf'
-import { searchJumpIndex, type JumpMatch } from '../kit/jumpSearch'
-import { isPageKey } from '../kit/keyboard'
+import { aidHref } from '../common/asOf'
+import { searchJumpIndex, type JumpMatch } from '../common/jumpSearch'
+import { isPageKey } from '../../../kit/keyboard'
 
 const NO_HOUSEHOLDS: readonly ApiAidJumpHousehold[] = []
 

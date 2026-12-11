@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { MINUS } from '../kit/money'
+import { MINUS } from '../../../kit/money'
 import { RemainingLine } from './RemainingLine'
 
 // Interfaces, not `type`s (Ruling 2026-10-01 (plan review): the lint budget).

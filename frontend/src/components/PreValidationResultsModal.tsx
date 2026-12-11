@@ -10,7 +10,7 @@ import {
   Zap,
   Sparkles,
 } from 'lucide-react'
-import { Modal } from './ui/Modal'
+import { Modal } from '../kit/Modal'
 import type {
   ImpossibilityReport,
   ImpossibilityReportItem,

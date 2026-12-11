@@ -1,4 +1,4 @@
-import { CS_TOOLBAR_STATUS } from '../kit/csType'
+import { CS_TOOLBAR_STATUS } from '../../../kit/csType'
 import type { RequestsStatus } from './requestsStatus'
 
 // A tone REPLACES the slot's muted ink: with both on the element, the muted one won and a result read grey.

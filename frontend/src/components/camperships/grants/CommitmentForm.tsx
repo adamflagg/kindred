@@ -8,19 +8,19 @@ import {
   useAidSaveCommitment,
 } from '../../../hooks/camperships/useAidGrantWrites'
 import type { ApiAidGrantRow } from '../../../types/api-types'
-import { AidPicker } from '../kit/AidPicker'
-import { CS_AMBER_NOTE, CS_BTN, CS_BTN2, CS_DATE_FIELD, CS_FIELD } from '../kit/csType'
-import { EditorActions, EditorField, EditorForm, EditorGrid } from '../kit/EditorLayout'
-import { Effects } from '../kit/Effects'
-import type { AidPickerOption } from '../kit/pickerWords'
-import { campToday } from '../kit/dates'
+import { AidPicker } from '../../../kit/AidPicker'
+import { CS_AMBER_NOTE, CS_BTN, CS_BTN2, CS_DATE_FIELD, CS_FIELD } from '../../../kit/csType'
+import { EditorActions, EditorField, EditorForm, EditorGrid } from '../../../kit/EditorLayout'
+import { Effects } from '../../../kit/Effects'
+import type { AidPickerOption } from '../../../kit/pickerWords'
+import { campToday } from '../../../kit/dates'
 import {
   movedFields,
   movedWords,
   OPEN_READ_FAILED,
   rebase,
   RECHECK_FAILED,
-} from '../kit/staleCheck'
+} from '../../../kit/staleCheck'
 import { refusalWords } from '../money/refusal'
 import {
   camperChoices,

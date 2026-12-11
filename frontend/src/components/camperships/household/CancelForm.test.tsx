@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
 import { aidPicked, aidPicker, aidOptions, chooseAid } from '../../../test/aidPicker'
-import { CS_EDITOR, CS_EDITOR_ON_WHITE } from '../kit/csType'
+import { CS_EDITOR, CS_EDITOR_ON_WHITE } from '../../../kit/csType'
 import { CancelForm } from './CancelForm'
 
 describe('CancelForm (D101, D141)', () => {

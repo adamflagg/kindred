@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { AidView } from '../kit/asOf'
+import type { AidView } from '../common/asOf'
 import { BUDGET, overBudget, pastBudget, poolOverShare } from './budgetFixtures'
 import {
   BUDGET_CSV_HEADERS,
