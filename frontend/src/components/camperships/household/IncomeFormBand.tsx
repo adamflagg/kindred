@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
-import { CS_POPEN_META } from '../../../kit/csType'
-import { CS_BAND, CS_BAND_EDGE } from '../../../kit/kitStyles'
+import { KIT_POPEN_META } from '../../../kit/tokens'
+import { KIT_BAND, KIT_BAND_EDGE } from '../../../kit/kitStyles'
 import { FormSourceMark } from '../common/Pills'
 import { answerSetHead, type AnswerSet } from './answerSets'
 import { HH_TD } from './householdStyles'
@@ -27,7 +27,7 @@ export function IncomeFormBand({
   correct?: ReactNode
 }) {
   const head = answerSetHead(set, programs)
-  const band = `${HH_TD} ${CS_BAND} ${CS_BAND_EDGE} font-semibold`
+  const band = `${HH_TD} ${KIT_BAND} ${KIT_BAND_EDGE} font-semibold`
   return (
     <tr data-answer-set={set.source}>
       <td colSpan={span} className={band}>
@@ -35,7 +35,7 @@ export function IncomeFormBand({
           <FormSourceMark source={set.source} />
         </span>
         {head.name}
-        <span className={`${CS_POPEN_META} ml-2 font-normal`}>{head.meta}</span>
+        <span className={`${KIT_POPEN_META} ml-2 font-normal`}>{head.meta}</span>
       </td>
       <td className={band}>{correct}</td>
     </tr>

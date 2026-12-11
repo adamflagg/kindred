@@ -171,7 +171,7 @@ describe('AidWeekCard', () => {
   it("sets feed rows in the kit's card text, with the mock's row height (audit N3)", () => {
     renderCard([{ kind: 'posted', at: '2031-04-17T17:14:00Z', words: 'Item' }], () => null)
     const row = screen.getByRole('listitem')
-    // 13.5px (CS_BODY's size) on 17px lines plus 4px padding a side: about 25px a row, as the mock's 12.5/17 is.
+    // 13.5px (KIT_BODY's size) on 17px lines plus 4px padding a side: about 25px a row, as the mock's 12.5/17 is.
     expect(row.className).toMatch(/text-\[13\.5px\]/)
     expect(row.className).toMatch(/leading-\[17px\]/)
     expect(row.className).toMatch(/\bpy-1\b/)

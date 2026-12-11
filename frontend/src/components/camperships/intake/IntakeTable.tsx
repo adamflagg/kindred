@@ -1,26 +1,26 @@
 import { useCallback, useMemo, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
-import { POOL_NEGATIVE_INK } from '../../../kit/aidStyles'
-import { AidTable, type AidColumn, type AidCsvExtra } from '../../../kit/AidTable'
+import { POOL_NEGATIVE_INK } from '../../../kit/moneyInk'
+import { DataTable, type DataColumn, type TableCsvExtra } from '../../../kit/DataTable'
 import type { AidView } from '../common/asOf'
 import {
-  CS_LINK_CELL,
-  CS_LINK_SM,
-  CS_OK_INK,
-  CS_PANEL,
-  CS_PMETA,
-  CS_POPEN_META,
-} from '../../../kit/csType'
+  KIT_LINK_CELL,
+  KIT_LINK_SM,
+  KIT_OK_INK,
+  KIT_PANEL,
+  KIT_PMETA,
+  KIT_POPEN_META,
+} from '../../../kit/tokens'
 import { programLabel } from '../requests/programLabel'
 import { formatShortDate } from '../../../kit/dates'
 import { Money } from '../../../kit/MoneyText'
 import { AidHouseholdChip } from '../common/NameChips'
-import { AidNameWithChip } from '../../../kit/NameChips'
+import { NameWithChip } from '../../../kit/NameChips'
 import { FormSourceMark } from '../common/Pills'
 import { StatusPill } from '../../../kit/Pills'
 import { RegStatusMark } from '../../../kit/RegStatusMark'
-import { aidActionColumn, type AidRowActionSpec } from '../../../kit/RowAction'
+import { actionColumn, type RowActionSpec } from '../../../kit/RowAction'
 import { SessionChip } from '../../../kit/SessionChip'
 import { formatMoney } from '../../../kit/money'
 import { AdultFormPanels } from './AdultFormPanels'
@@ -81,9 +81,7 @@ export interface IntakeMarks {
  * Update Amount…, Add a Request…, Cancel Request…, Give a Reason…, Settle Session…), then the quiet Mark Reviewed; on a
  * response no person holds, Link… · Ignore… (Link… alone on an ignored one).
  */
-export type RowActionOf = (
-  row: IntakeGridRow
-) => AidRowActionSpec | readonly AidRowActionSpec[] | null
+export type RowActionOf = (row: IntakeGridRow) => RowActionSpec | readonly RowActionSpec[] | null
 
 /** B4: a session chip's click, with the fix it opens (rowFixes.chipFix); null draws plain words (no casework). */
 export type ChipOf = ((row: FormIntakeRowOut, fix: RowFix) => void) | null
@@ -99,7 +97,7 @@ function CamperCell({ row, view }: { row: FormIntakeRowOut; view: AidView }) {
     return href === null ? (
       <span>⌂ {row.household_label}</span>
     ) : (
-      <Link to={href} className={CS_LINK_CELL}>
+      <Link to={href} className={KIT_LINK_CELL}>
         ⌂ {row.household_label}
       </Link>
     )
@@ -107,12 +105,12 @@ function CamperCell({ row, view }: { row: FormIntakeRowOut; view: AidView }) {
     href === null ? (
       <span>{row.camper_name}</span>
     ) : (
-      <Link to={href} className={CS_LINK_CELL}>
+      <Link to={href} className={KIT_LINK_CELL}>
         {row.camper_name}
       </Link>
     )
   return (
-    <AidNameWithChip
+    <NameWithChip
       name={name}
       chip={
         <AidHouseholdChip
@@ -128,8 +126,8 @@ function CamperCell({ row, view }: { row: FormIntakeRowOut; view: AidView }) {
 
 /** A session line's request word (B4: a family request in forest ink, ruling 6; CampMinder's cancellation muted). */
 const REQUEST_WORD: Readonly<Record<SessionLine['request'], { words: string; ink: string }>> = {
-  request: { words: 'request', ink: CS_OK_INK },
-  family: { words: 'family request', ink: CS_OK_INK },
+  request: { words: 'request', ink: KIT_OK_INK },
+  family: { words: 'family request', ink: KIT_OK_INK },
   unclear: { words: 'unclear', ink: AMBER },
   none: { words: 'no request', ink: AMBER },
   cancelled: { words: 'cancelled', ink: MUTED },
@@ -228,7 +226,7 @@ function TodoCell({
         ) : row.household_cm_id > 0 ? (
           <span key={i}>
             {' '}
-            <Link to={householdHref(view, row.household_cm_id)} className={CS_LINK_SM}>
+            <Link to={householdHref(view, row.household_cm_id)} className={KIT_LINK_SM}>
               {p.household}
             </Link>
           </span>
@@ -368,7 +366,7 @@ function IntakeDetail({
     href === null ? (
       <span className={MUTED}>Fix the household in CampMinder</span>
     ) : (
-      <Link to={href} className={CS_LINK_SM} data-aid-step="">
+      <Link to={href} className={KIT_LINK_SM} data-aid-step="">
         {unclear ? 'Settle Session… on the household ›' : 'Open the household ›'}
       </Link>
     )
@@ -391,7 +389,7 @@ function IntakeDetail({
   })
   return (
     <div className="flex flex-col gap-1">
-      <div className={`grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 ${CS_PANEL}`}>
+      <div className={`grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 ${KIT_PANEL}`}>
         <span>
           {evidence.map((e, i) => (
             <span key={i}>
@@ -400,16 +398,16 @@ function IntakeDetail({
             </span>
           ))}
         </span>
-        <span className={CS_PMETA}>{next}</span>
+        <span className={KIT_PMETA}>{next}</span>
       </div>
-      <div className={CS_POPEN_META}>
+      <div className={KIT_POPEN_META}>
         {requests.length === 0 ? 'No requests' : `Requests: ${requests.join(' · ')}`}
         {href === null ? (
           ' · no household'
         ) : (
           <>
             {' · '}
-            <Link to={href} className={CS_LINK_SM}>
+            <Link to={href} className={KIT_LINK_SM}>
               ⌂ {row.household_label} ›
             </Link>
           </>
@@ -449,23 +447,23 @@ function ResponseDetail({
   const ignored = response.match_status === 'ignored'
   return (
     <div className="flex flex-col gap-1">
-      <div className={`grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 ${CS_PANEL}`}>
+      <div className={`grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 ${KIT_PANEL}`}>
         <span>
           {`Adult aid form filed${response.submitted_at ? ` ${campDayOf(response.submitted_at)}` : ''} · ${programLabel(programs, response.program_key ?? '')} “${response.program_choice ?? ''}” `}
           <b>{response.ask == null ? 'ask unknown' : formatMoney(response.ask)}</b>
         </span>
-        <span className={`${CS_PMETA} ${MUTED}`}>
+        <span className={`${KIT_PMETA} ${MUTED}`}>
           {ignored ? 'Link… on the row undoes it' : 'Link… or Ignore… on the row'}
         </span>
       </div>
-      <div className={CS_POPEN_META}>{responseNoRequestLine(response)}</div>
+      <div className={KIT_POPEN_META}>{responseNoRequestLine(response)}</div>
       <AdultFormPanels response={response} year={year} names={names} />
       {editor}
     </div>
   )
 }
 
-const CSV_EXTRA: ReadonlyArray<AidCsvExtra<IntakeGridRow>> = [
+const CSV_EXTRA: ReadonlyArray<TableCsvExtra<IntakeGridRow>> = [
   { header: 'Household', value: (r) => (r.kind === 'row' ? (r.row.household_label ?? '') : '') },
   {
     header: 'CampMinder aid on no request',
@@ -479,7 +477,7 @@ const DASH = <span className={MUTED}>—</span>
 function ResponseCamperCell({ response }: { response: FormResponseOut }) {
   const c = responseCamper(response)
   return (
-    <AidNameWithChip
+    <NameWithChip
       name={<span>{c.name}</span>}
       chip={<AidHouseholdChip label={c.chip} href={null} title={c.chipTitle} />}
     />
@@ -569,8 +567,8 @@ export function IntakeTable({
    *  request will be made, so its footer sum (shown, never counted) goes too. */
   closed?: boolean
 }) {
-  const columns = useMemo((): Array<AidColumn<IntakeGridRow>> => {
-    const cols: Array<AidColumn<IntakeGridRow>> = [
+  const columns = useMemo((): Array<DataColumn<IntakeGridRow>> => {
+    const cols: Array<DataColumn<IntakeGridRow>> = [
       {
         key: 'camper',
         header: 'Camper',
@@ -729,8 +727,7 @@ export function IntakeTable({
         },
       },
     ]
-    if (actionOf !== null)
-      cols.push(aidActionColumn<IntakeGridRow>({ width: 132, action: actionOf }))
+    if (actionOf !== null) cols.push(actionColumn<IntakeGridRow>({ width: 132, action: actionOf }))
     return cols
   }, [view, marks, names, programs, actionOf, onChip, closed])
 
@@ -766,7 +763,7 @@ export function IntakeTable({
   )
 
   return (
-    <AidTable<IntakeGridRow>
+    <DataTable<IntakeGridRow>
       rows={rows}
       columns={columns}
       rowKey={rowKey}

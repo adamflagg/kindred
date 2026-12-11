@@ -12,7 +12,7 @@ import type {
 } from '../../../../types/api-types'
 import { useOverlayEscape } from '../../../../hooks/useOverlayEscape'
 import { AMBER_NOTE } from '../../../admin/lodging/lodgingStyles'
-import { CS_AMBER_NOTE, CS_BTN, CS_BTN2, CS_SMALL } from '../../../../kit/csType'
+import { KIT_AMBER_NOTE, KIT_BTN, KIT_BTN2, KIT_SMALL } from '../../../../kit/tokens'
 import type { CellControl } from './CardTables'
 import { savePrecondition } from './precondition'
 import { ANOTHER_SAVING, useSaveTurn } from './saveTurn'
@@ -172,7 +172,7 @@ export function RulesSectionEditor({
         <div className="flex gap-2">
           <button
             type="button"
-            className={CS_BTN2}
+            className={KIT_BTN2}
             onClick={() => {
               setOpenError(null)
               open()
@@ -180,7 +180,7 @@ export function RulesSectionEditor({
           >
             Try Again
           </button>
-          <button type="button" className={CS_BTN2} onClick={() => onDone(null)}>
+          <button type="button" className={KIT_BTN2} onClick={() => onDone(null)}>
             Cancel
           </button>
         </div>
@@ -269,7 +269,7 @@ export function RulesSectionEditor({
           {refusal.kind === 'failed' && (
             <div className="flex items-center gap-2 text-xs">
               <span>{`Couldn't load what changed: ${refusal.reason}`}</span>
-              <button type="button" className={CS_BTN2} onClick={() => reload(refusal.server)}>
+              <button type="button" className={KIT_BTN2} onClick={() => reload(refusal.server)}>
                 Try Again
               </button>
             </div>
@@ -328,7 +328,7 @@ export function RulesSectionEditor({
           onChange={(raw) => draftState.set(path, raw)}
         />
         {draftState.changedKeys.has(key) && (
-          <span className={inCell ? `${CS_AMBER_NOTE} text-[11px] leading-none` : CS_AMBER_NOTE}>
+          <span className={inCell ? `${KIT_AMBER_NOTE} text-[11px] leading-none` : KIT_AMBER_NOTE}>
             {typeof value === 'boolean'
               ? value
                 ? 'was checked'
@@ -363,11 +363,11 @@ export function RulesSectionEditor({
       ) : (
         <SectionView content={body.content} renderValue={(path) => controlAt(path)} names={names} />
       )}
-      {error !== null && <p className={CS_AMBER_NOTE}>{error}</p>}
+      {error !== null && <p className={KIT_AMBER_NOTE}>{error}</p>}
       <div className="flex flex-nowrap items-center gap-2">
         <button
           type="button"
-          className={CS_BTN}
+          className={KIT_BTN}
           // Saving stays off while a refusal is open: the person looks at what moved first.
           disabled={saving || waiting || refusal !== null || blocked || nothing}
           title={waiting && !saving ? ANOTHER_SAVING : undefined}
@@ -380,31 +380,31 @@ export function RulesSectionEditor({
         >
           {saving ? 'Saving…' : 'Save'}
         </button>
-        <button type="button" className={CS_BTN2} disabled={saving} onClick={() => onDone(null)}>
+        <button type="button" className={KIT_BTN2} disabled={saving} onClick={() => onDone(null)}>
           Cancel
         </button>
         {/* Owner 10-09 (§24 one-row footer): what is being edited, and the lock sentence, ride the footer line. */}
         <span
-          className={`${CS_SMALL} shrink-0 font-semibold whitespace-nowrap`}
+          className={`${KIT_SMALL} shrink-0 font-semibold whitespace-nowrap`}
         >{`Editing ${SECTION_TITLES[section]} in the rules draft (v${String(opened.draft.version)})`}</span>
         {/* The version the save lands in, as frozenFact says it: a draft that is itself in effect starts the next. */}
         <span
-          className={`${CS_SMALL} truncate`}
+          className={`${KIT_SMALL} truncate`}
         >{`Esc cancels · saving puts the change in draft v${String(landsIn(opened.draft))}`}</span>
         {status !== 'draft' && (
-          <span className={`${CS_SMALL} min-w-0 truncate`} title={inUseWords(status)}>
+          <span className={`${KIT_SMALL} min-w-0 truncate`} title={inUseWords(status)}>
             {inUseWords(status)}
           </span>
         )}
         {blocked && (
-          <span className={CS_AMBER_NOTE}>
+          <span className={KIT_AMBER_NOTE}>
             {unreadable
               ? "Fix first: a box isn't a figure"
               : `Fix first: ${fixFirstWords(draftState.applied)}`}
           </span>
         )}
         {draftState.applied.gone.size > 0 && (
-          <button type="button" className={CS_BTN2} onClick={draftState.dropGone}>
+          <button type="button" className={KIT_BTN2} onClick={draftState.dropGone}>
             Drop What Has Gone
           </button>
         )}
@@ -451,7 +451,7 @@ function Moved({
           yours in place of theirs.
         </p>
       )}
-      <button type="button" className={CS_BTN2} onClick={onRebase}>
+      <button type="button" className={KIT_BTN2} onClick={onRebase}>
         {`Put My Edit on v${String(fresh.version)}`}
       </button>
     </>

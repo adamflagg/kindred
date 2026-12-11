@@ -4,7 +4,7 @@ import { Navigate, useParams, useSearchParams } from 'react-router'
 
 import { aidHref, type AidView } from '../../components/camperships/common/asOf'
 import { formatLongDate } from '../../kit/dates'
-import { CS_SMALL } from '../../kit/csType'
+import { KIT_SMALL } from '../../kit/tokens'
 import { Money } from '../../kit/MoneyText'
 import { HistoryTab } from '../../components/camperships/season/HistoryTab'
 import {
@@ -25,7 +25,7 @@ import {
 import { SeasonStatusContext } from '../../components/camperships/season/seasonStatus'
 import { SeasonTabRowContext } from '../../components/camperships/season/seasonTabRow'
 import { StatusSlot } from '../../components/camperships/requests/StatusSlot'
-import { AidPageHead } from '../../kit/AidPageHead'
+import { PageHead } from '../../kit/PageHead'
 import { AidPageBand } from '../../components/camperships/shell/AidPageBand'
 import { AidTabNav } from '../../components/camperships/shell/AidTabNav'
 import { aidSection, resolveAidTab } from '../../config/aidNav'
@@ -97,7 +97,7 @@ export default function AidSeasonPage() {
   const right = (
     <>
       {!onRounds && asOf.kind === 'past' && (
-        <span className={CS_SMALL}>
+        <span className={KIT_SMALL}>
           {`This tab shows today. Rounds & budget can show ${formatLongDate(asOf.date)}.`}
         </span>
       )}
@@ -124,7 +124,7 @@ export default function AidSeasonPage() {
           <div className="space-y-2.5 print:font-sans">
             {/* Scenarios prints as the compare alone: its band and tab strip stay off the paper. */}
             <div className={onScenarios ? 'print:hidden' : undefined}>
-              <AidPageHead
+              <PageHead
                 band={
                   <AidPageBand
                     icon={CalendarCheck}

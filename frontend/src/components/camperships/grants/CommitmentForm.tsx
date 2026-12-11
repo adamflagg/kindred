@@ -8,11 +8,11 @@ import {
   useAidSaveCommitment,
 } from '../../../hooks/camperships/useAidGrantWrites'
 import type { ApiAidGrantRow } from '../../../types/api-types'
-import { AidPicker } from '../../../kit/AidPicker'
-import { CS_AMBER_NOTE, CS_BTN, CS_BTN2, CS_DATE_FIELD, CS_FIELD } from '../../../kit/csType'
+import { Picker } from '../../../kit/Picker'
+import { KIT_AMBER_NOTE, KIT_BTN, KIT_BTN2, KIT_DATE_FIELD, KIT_FIELD } from '../../../kit/tokens'
 import { EditorActions, EditorField, EditorForm, EditorGrid } from '../../../kit/EditorLayout'
 import { Effects } from '../../../kit/Effects'
-import type { AidPickerOption } from '../../../kit/pickerWords'
+import type { PickerOption } from '../../../kit/pickerWords'
 import { campToday } from '../../../kit/dates'
 import {
   movedFields,
@@ -169,14 +169,14 @@ export function CommitmentForm({
     }
   }
 
-  const grantorOptions: Array<AidPickerOption<string>> = [
+  const grantorOptions: Array<PickerOption<string>> = [
     { value: '', label: '— pick —' },
     ...(retired === undefined
       ? []
       : [{ value: retired.key, label: `${retired.name} (archived)`, disabled: true }]),
     ...inUse.map((g) => ({ value: g.key, label: g.name })),
   ]
-  const camperOptions: Array<AidPickerOption<string>> = [
+  const camperOptions: Array<PickerOption<string>> = [
     {
       value: '',
       label: grid.isLoading && household === undefined ? 'Loading the campers…' : '— pick —',
@@ -226,28 +226,28 @@ export function CommitmentForm({
           }
           actions={
             <EditorActions>
-              <button type="submit" className={CS_BTN} disabled={busy || waiting}>
+              <button type="submit" className={KIT_BTN} disabled={busy || waiting}>
                 {busy ? 'Saving…' : 'Save'}
               </button>
-              <button type="button" className={CS_BTN2} disabled={busy} onClick={onCancel}>
+              <button type="button" className={KIT_BTN2} disabled={busy} onClick={onCancel}>
                 Cancel
               </button>
               {waiting && problem === null && (
-                <span className={CS_AMBER_NOTE}>Reading the latest…</span>
+                <span className={KIT_AMBER_NOTE}>Reading the latest…</span>
               )}
               {retired !== undefined && problem === null && (
-                <span className={CS_AMBER_NOTE}>
+                <span className={KIT_AMBER_NOTE}>
                   {`${retired.name} is archived: pick a funder in use, or Restore it in Money › Funders.`}
                 </span>
               )}
-              {problem !== null && <span className={CS_AMBER_NOTE}>{problem}</span>}
+              {problem !== null && <span className={KIT_AMBER_NOTE}>{problem}</span>}
             </EditorActions>
           }
         >
           <div className="space-y-1.5">
             <EditorGrid columns={4}>
               <EditorField label="Grantor">
-                <AidPicker
+                <Picker
                   label="Grantor"
                   size="field"
                   disabled={waiting}
@@ -258,7 +258,7 @@ export function CommitmentForm({
                 />
               </EditorField>
               <EditorField label="Camper">
-                <AidPicker
+                <Picker
                   label="Camper"
                   size="field"
                   disabled={waiting}
@@ -273,7 +273,7 @@ export function CommitmentForm({
                   aria-label="Amount"
                   type="text"
                   inputMode="decimal"
-                  className={`${CS_FIELD} w-28 text-right tabular-nums`}
+                  className={`${KIT_FIELD} w-28 text-right tabular-nums`}
                   disabled={waiting}
                   value={draft.amount}
                   onChange={(event) => set({ amount: event.target.value })}
@@ -283,7 +283,7 @@ export function CommitmentForm({
                 <input
                   aria-label="Committed on"
                   type="date"
-                  className={CS_DATE_FIELD}
+                  className={KIT_DATE_FIELD}
                   disabled={waiting}
                   value={draft.committedOn}
                   onChange={(event) => set({ committedOn: event.target.value })}
@@ -296,7 +296,7 @@ export function CommitmentForm({
                   aria-label="Note"
                   type="text"
                   maxLength={2000}
-                  className={`${CS_FIELD} w-full`}
+                  className={`${KIT_FIELD} w-full`}
                   placeholder="e.g. letter from the grantor, Apr 2"
                   disabled={waiting}
                   value={draft.note}

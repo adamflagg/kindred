@@ -1,5 +1,5 @@
 /**
- * Test handles for the kit's AidPicker (design-language §3), the Camperships select. Its button reads
+ * Test handles for the kit's Picker (design-language §3), the Camperships select. Its button reads
  * "<label>: <shown>" to a test, so a picker is found by its label alone, and what it shows is read
  * from that name. Options render only while the list is open.
  */

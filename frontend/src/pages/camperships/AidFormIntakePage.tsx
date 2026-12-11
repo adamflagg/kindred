@@ -46,18 +46,18 @@ import type {
 import { rowFixes, type FixKind, type RowFix } from '../../components/camperships/intake/rowFixes'
 import { CancelForm } from '../../components/camperships/household/CancelForm'
 import { SettleSessionForm } from '../../components/camperships/household/CaseworkForms'
-import type { AidRowActionSpec } from '../../kit/RowAction'
+import type { RowActionSpec } from '../../kit/RowAction'
 import { aidHref, type AidAsOf, type AidView } from '../../components/camperships/common/asOf'
-import { CS_BTN2, CS_LINK_SM, CS_POPEN_META, CS_SMALL } from '../../kit/csType'
-import { AidSegmented } from '../../kit/Segmented'
+import { KIT_BTN2, KIT_LINK_SM, KIT_POPEN_META, KIT_SMALL } from '../../kit/tokens'
+import { Segmented } from '../../kit/Segmented'
 import { keepInView } from '../../kit/table'
-import { AidFilterChip } from '../../kit/Toolbar'
+import { FilterChip } from '../../kit/Toolbar'
 import { useKeptRows } from '../../kit/useKeptRows'
 import type { RequestsStatus } from '../../components/camperships/requests/requestsStatus'
 import { StatusSlot } from '../../components/camperships/requests/StatusSlot'
 import { AidDefinitionNotes } from '../../components/camperships/shell/AidDefinitionNotes'
 import { AidPageBand } from '../../components/camperships/shell/AidPageBand'
-import { AidPageHead } from '../../kit/AidPageHead'
+import { PageHead } from '../../kit/PageHead'
 import { Permission } from '../../constants/permissions'
 import { useAidDefinitions } from '../../hooks/camperships/useAidDefinitions'
 import { hasStatus } from '../../services/camperships/aidApi'
@@ -137,11 +137,11 @@ const warn = (text: string): RequestsStatus => ({
 function GrantsLine({ count, view }: { count: number; view: AidView }) {
   if (count === 0) return null
   return (
-    <p className={`${CS_SMALL} mt-1`}>
+    <p className={`${KIT_SMALL} mt-1`}>
       {`${String(count)} outside ${count === 1 ? 'grant waits' : 'grants wait'} for a camper → `}
       <Link
         to={aidHref('/aid/money/to-place', view)}
-        className={CS_LINK_SM}
+        className={KIT_LINK_SM}
         title="Open Money › To place: the outside grants posted to a family that wait for a camper"
       >
         Money › To place
@@ -289,7 +289,7 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
       // row) so a request can still be added, but quiet: the forest button means "this needs doing".
       const reasons = new Set(r.look_reasons ?? [])
       const addNeeded = reasons.has('enrolled_no_request') || reasons.has('campminder_aid')
-      const specs: AidRowActionSpec[] = rowFixes(r, names).map((f) => ({
+      const specs: RowActionSpec[] = rowFixes(r, names).map((f) => ({
         label: f.label,
         tone: f.kind === 'add' && !addNeeded ? 'quiet' : 'main',
         tag: f.tag,
@@ -304,7 +304,7 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
      * Owner 2026-12-08 (gap rows): an enrolled session no request holds takes Mark Reviewed, and Undo Reviewed puts it
      * back. Not where CampMinder aid sits on the gap: that money still needs its request (it stays amber).
      */
-    function gapReviewOf(r: FormIntakeRowOut): AidRowActionSpec | null {
+    function gapReviewOf(r: FormIntakeRowOut): RowActionSpec | null {
       if (r.can_add !== true) return null
       // Per camper (owner 2026-12-09): a gap no form of the row's own covers needs no look, so there is nothing to mark.
       const gaps = (r.gap_sessions ?? []).filter(
@@ -359,7 +359,7 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
           write(reopenGaps, done, `✓ Undone: ${who}'s ${again}`, "Couldn't undo Mark Reviewed"),
       }
     }
-    function markReviewedOf(r: FormIntakeRowOut): AidRowActionSpec | null {
+    function markReviewedOf(r: FormIntakeRowOut): RowActionSpec | null {
       const changed = formChangeToReview(r)
       if (changed !== undefined)
         return {
@@ -564,16 +564,16 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
 
   const lead = (
     <>
-      <AidSegmented<GridSegment>
+      <Segmented<GridSegment>
         label="Show"
         value={segment}
         options={GRID_SEGMENTS.map((s) => ({ ...s, count: counts[s.value] }))}
         onChange={changeSegment}
       />
       {cmaidOnly && (
-        <AidFilterChip title={CHIP_TITLE} onClear={() => setParam('cmaid', null)}>
+        <FilterChip title={CHIP_TITLE} onClear={() => setParam('cmaid', null)}>
           CampMinder aid on no request
-        </AidFilterChip>
+        </FilterChip>
       )}
     </>
   )
@@ -582,7 +582,7 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
       {googleForm !== null && (
         <button
           type="button"
-          className={CS_BTN2}
+          className={KIT_BTN2}
           disabled={pull.isPending}
           title="Read the adult aid form from Google now, rather than at the next hourly read"
           onClick={() => {
@@ -604,7 +604,7 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
       )}
       <button
         type="button"
-        className={CS_BTN2}
+        className={KIT_BTN2}
         disabled={finding}
         onClick={() => {
           setEditing(null)
@@ -658,7 +658,7 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
                 title: `${band.lead} ${band.meta}`,
                 content: (
                   <>
-                    {band.lead} <span className={`${CS_POPEN_META} font-normal`}>{band.meta}</span>
+                    {band.lead} <span className={`${KIT_POPEN_META} font-normal`}>{band.meta}</span>
                   </>
                 ),
               }
@@ -686,7 +686,7 @@ export default function AidFormIntakePage() {
   const forms = useAidIntakeForms()
   return (
     <div className="space-y-2.5">
-      <AidPageHead
+      <PageHead
         band={
           <AidPageBand
             icon={ListChecks}

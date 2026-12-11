@@ -7,10 +7,10 @@ import { useAidStatistics } from '../../../hooks/camperships/useAidStatistics'
 import { hasStatus, type AidRequestSet } from '../../../services/camperships/aidApi'
 import { QueryGuard } from '../../QueryGuard'
 import { aidHref, type AidView } from '../common/asOf'
-import { CS_FLABEL } from '../../../kit/csType'
-import { AidCopyButton, AidCsvButton } from '../../../kit/CsvButton'
-import { AidSegmented } from '../../../kit/Segmented'
-import { AidToolbar, ToolbarLabel } from '../../../kit/Toolbar'
+import { KIT_FLABEL } from '../../../kit/tokens'
+import { CopyButton, CsvButton } from '../../../kit/CsvButton'
+import { Segmented } from '../../../kit/Segmented'
+import { Toolbar, ToolbarLabel } from '../../../kit/Toolbar'
 import { useReportExport } from '../common/useReportExport'
 import { COUNT_LINK } from '../../../kit/reportStyles'
 import { DECIDED_INK } from '../common/reportStyles'
@@ -67,8 +67,8 @@ const SESSION_ROUND_WHY =
 const SESSION_DECIDED_WHY =
   "Not on Session rows yet: the session figures don't carry Decided amounts. Income tier rows have it."
 const CHECK = 'inline-flex flex-none items-center gap-1.5 whitespace-nowrap'
-// the kit's checkbox label: foreground ink (CS_FLABEL's muted colour is dropped, never set twice)
-const FLABEL = CS_FLABEL.replace('text-muted-foreground ', '')
+// the kit's checkbox label: foreground ink (KIT_FLABEL's muted colour is dropped, never set twice)
+const FLABEL = KIT_FLABEL.replace('text-muted-foreground ', '')
 
 /**
  * Reports › Statistics, this season (spec §9.2, §9.7; D80, D129–D131, D138, D157; the approved final
@@ -171,13 +171,13 @@ export function StatisticsTab({ view }: { view: AidView }) {
     )
 
   const controls = (
-    <AidToolbar
+    <Toolbar
       {...(status === undefined ? {} : { status })}
       statusWarn={refusal !== null}
       left={
         <>
           <ToolbarLabel text="Rows" plain>
-            <AidSegmented
+            <Segmented
               label="Rows"
               value={choice.rows}
               options={[
@@ -200,7 +200,7 @@ export function StatisticsTab({ view }: { view: AidView }) {
             />
           </ToolbarLabel>
           <ToolbarLabel text="Award table" plain>
-            <AidSegmented
+            <Segmented
               label="Award table"
               value={choice.table ?? ''}
               options={[
@@ -215,7 +215,7 @@ export function StatisticsTab({ view }: { view: AidView }) {
             />
           </ToolbarLabel>
           <ToolbarLabel text="Round" plain>
-            <AidSegmented<RoundChip>
+            <Segmented<RoundChip>
               label="Round"
               value={bySession ? 'all' : choice.round}
               options={ROUND_CHIPS.map((r) => ({
@@ -248,13 +248,13 @@ export function StatisticsTab({ view }: { view: AidView }) {
       }
       right={
         <>
-          <AidCopyButton
+          <CopyButton
             copied={exporter.copied}
             disabled={first === null}
             title={`Copy the ${first?.title ?? 'first'} table, to paste into a deck`}
             onCopy={() => void exporter.copy()}
           />
-          <AidCsvButton
+          <CsvButton
             disabled={first === null}
             title={`${first?.title ?? 'First table'} · CSV, with this view's link on its last line`}
             onDownload={exporter.download}

@@ -1,5 +1,5 @@
-import { CS_PANEL_RULE, CS_PHEAD, CS_POPEN_TEXT } from '../../../kit/csType'
-import { POOL_NEGATIVE_INK } from '../../../kit/aidStyles'
+import { KIT_PANEL_RULE, KIT_PHEAD, KIT_POPEN_TEXT } from '../../../kit/tokens'
+import { POOL_NEGATIVE_INK } from '../../../kit/moneyInk'
 import {
   alsoLine,
   figureRows,
@@ -18,10 +18,10 @@ const MUTED = 'text-muted-foreground'
  * The opened row's three panels (the mock's `.cf-detail .cf-open`): 5 : 4 : 5 under a dashed amber rule, divided by
  * the same rule, at the opened row's 12.5/18. The same grid as To place's opened row.
  */
-const PANELS = `mt-[7px] grid grid-cols-[minmax(0,5fr)_minmax(0,4fr)_minmax(0,5fr)] border-t pt-[7px] ${CS_POPEN_TEXT} ${CS_PANEL_RULE}`
+const PANELS = `mt-[7px] grid grid-cols-[minmax(0,5fr)_minmax(0,4fr)_minmax(0,5fr)] border-t pt-[7px] ${KIT_POPEN_TEXT} ${KIT_PANEL_RULE}`
 const LEFT = `flex min-w-0 flex-col items-start gap-0.5 pr-3.5`
-const MIDDLE = `flex min-w-0 flex-col items-start gap-0.5 border-l px-3.5 ${CS_PANEL_RULE}`
-const RIGHT = `flex min-w-0 flex-col items-start gap-0.5 border-l pl-3.5 ${CS_PANEL_RULE}`
+const MIDDLE = `flex min-w-0 flex-col items-start gap-0.5 border-l px-3.5 ${KIT_PANEL_RULE}`
+const RIGHT = `flex min-w-0 flex-col items-start gap-0.5 border-l pl-3.5 ${KIT_PANEL_RULE}`
 /** Label · figure · its note (K2 a: the note beside its figure, owner 10-29). */
 const FIGS =
   'grid w-full grid-cols-[max-content_max-content_minmax(0,1fr)] items-baseline gap-x-2.5 gap-y-px'
@@ -78,7 +78,7 @@ export function AdultFormPanels({
     <div data-adult-form-panels="" className={PANELS}>
       <div className={LEFT}>
         <span
-          className={CS_PHEAD}
+          className={KIT_PHEAD}
         >{`Adult aid form · ${response.submitted_at ? campDayOf(response.submitted_at) : ''}`}</span>
         <div className={FIGS}>
           {figureRows(response, year, flagged).map((f, i) => (
@@ -97,7 +97,7 @@ export function AdultFormPanels({
         <div className={`${MUTED} mt-[3px]`}>{alsoLine(response)}</div>
       </div>
       <div className={MIDDLE}>
-        <span className={CS_PHEAD}>Special circumstances</span>
+        <span className={KIT_PHEAD}>Special circumstances</span>
         {(response.special_circumstances ?? '').trim() === '' ? (
           <span className={MUTED}>Left blank</span>
         ) : (
@@ -106,12 +106,12 @@ export function AdultFormPanels({
         <div className={`${MUTED} mt-[3px]`}>{signedLine(response)}</div>
       </div>
       <div className={RIGHT}>
-        <span className={CS_PHEAD}>Match</span>
+        <span className={KIT_PHEAD}>Match</span>
         <span>
           <Segs segs={evidence.segs} />
           {evidence.muted !== '' && <span className={MUTED}>{` ${evidence.muted}`}</span>}
         </span>
-        <span className={`${CS_PHEAD} mt-[7px]`}>Responses</span>
+        <span className={`${KIT_PHEAD} mt-[7px]`}>Responses</span>
         <ul className="m-0 list-none p-0">
           {responseLines(response, change, flagged).map((line, i) => (
             // Two earlier responses can read alike (same day, same figures): the place keeps keys apart.

@@ -133,8 +133,8 @@ describe('CompareTable (§S5 H)', () => {
   it('fills the header, rules every column, and draws the group rule before the first option column (scenarios-1)', () => {
     table()
     const heads = screen.getByTestId('compare-table').querySelectorAll('thead th')
-    expect(heads[1]?.className).toContain('var(--color-foreground)_10%') // CS_RULE_GROUP
-    expect(heads[2]?.className).toContain('var(--color-border)_75%') // CS_RULE
+    expect(heads[1]?.className).toContain('var(--color-foreground)_10%') // KIT_RULE_GROUP
+    expect(heads[2]?.className).toContain('var(--color-border)_75%') // KIT_RULE
     const cell = screen.getByText('Requests priced').closest('tr')!.querySelectorAll('td')
     expect(cell[1]?.className).toContain('var(--color-foreground)_10%')
     expect(cell[2]?.className).toContain('var(--color-border)_75%')

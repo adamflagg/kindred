@@ -1,5 +1,5 @@
 /**
- * Both themes, source-level (the kit's aidStyles.test.ts rule): every raw palette colour in
+ * Both themes, source-level (the kit's kitStyles.test.ts rule): every raw palette colour in
  * Scenarios' own marks has a `dark:` partner of the same prefix and family in the same string.
  */
 import { describe, expect, it } from 'vitest'

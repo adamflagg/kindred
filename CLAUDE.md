@@ -33,7 +33,7 @@ Subdir `CLAUDE.md` files load automatically when you work in that area — they 
 | FastAPI HTTP layer | `api/` | `api/CLAUDE.md` |
 | PocketBase (Go, SQLite, CampMinder sync, migrations) | `pocketbase/` | `pocketbase/CLAUDE.md` |
 | React UI | `frontend/src/` | `frontend/CLAUDE.md` |
-| Design kit (app-wide; the required `/aid` style guide) | `frontend/src/kit/` | `frontend/src/components/camperships/CLAUDE.md` |
+| Design kit (app-wide; one look for every module) | `frontend/src/kit/` | `frontend/src/kit/CLAUDE.md` |
 | Tests (pytest + Vitest) | `tests/`, `frontend/src/**/*.test.ts` | `tests/CLAUDE.md` |
 
 **Two footguns worth reading up front, because you hit them before you'd open the subdir file:**
@@ -47,7 +47,7 @@ See `/docs`:
 - `architecture/` — sync-layer, bunk-request-pipeline, session-types, metrics-module, data-model, solver-internals, request-classification, lodging-occupancy, campminder-date-fields
 - `guides/` — solver-configuration, csv-preparation, dev-database-seeding, troubleshooting, docker-deployment
 - `api/` — solver-api
-- `reference/` — cli-commands, configuration, tables, commit-conventions, git-workflow, oauth2-setup, pocketbase-migrations, go-sync-patterns, sync-id-conventions, family-camp-field-provenance, family-camp-grain-collapse, issue-triage, lodging-registry, lodging-board-vs-summer, lodging-inventory-sheet, weekend-card-vocabulary, objective-sensitivity, weekend-go-live-sequence, ui-uplift, camperships-design-language, issue-triage-prompt, modernization-prompts
+- `reference/` — cli-commands, configuration, tables, commit-conventions, git-workflow, oauth2-setup, pocketbase-migrations, go-sync-patterns, sync-id-conventions, family-camp-field-provenance, family-camp-grain-collapse, issue-triage, lodging-registry, lodging-board-vs-summer, lodging-inventory-sheet, weekend-card-vocabulary, objective-sensitivity, weekend-go-live-sequence, ui-uplift, design-language, issue-triage-prompt, modernization-prompts
 
 `docs/reference/` also holds large working documents that churn — read them for current
 state, not as stable reference: `solver-roadmap.md`, `modernization-backlog.md`, and
@@ -174,6 +174,8 @@ OAuth2 / OIDC setup: `docs/reference/oauth2-setup.md`
 
 **Weekend / Family Camp surfaces model the summer equivalent wherever possible. A program-specific divergence must be deliberate, justified in a comment, and defensible against what summer does — not an accident of being written later by someone who did not look.**
 
+**The look now comes from the app-wide kit** (`frontend/src/kit/`, `docs/reference/design-language.md`): the UI-primitive and styling rows below mean "the same kit parts summer uses". Summer stays the reference for behaviour — caching, RBAC, data fetching, URLs and error handling.
+
 This is not a style preference. Summer is the mature surface; every place weekend departs from it is a place staff have to learn the product twice, and a place a fix has to be made twice. The rule covers, and is not limited to:
 
 | Dimension | Model summer's |
@@ -196,7 +198,7 @@ When weekend genuinely must differ, say why at the divergence. `useHouseholdMedi
 
 ### Accessibility Is Opt-Out Here
 
-**Read `frontend/CLAUDE.md` § "Accessibility — deliberately minimal" before adding any ARIA attribute, `sr-only` text, or keyboard handler.** About ten staff users, desktop, mouse and keyboard, no assistive technology and none planned. `aria-label` and `role` are added when a test needs a query handle — that is test infrastructure, not accessibility, and the distinction is the whole policy. Escape-to-close, focus restore and `ui/modalStack.ts` are *everyone's* interaction code and stay.
+**Read `frontend/CLAUDE.md` § "Accessibility — deliberately minimal" before adding any ARIA attribute, `sr-only` text, or keyboard handler.** About ten staff users, desktop, mouse and keyboard, no assistive technology and none planned. `aria-label` and `role` are added when a test needs a query handle — that is test infrastructure, not accessibility, and the distinction is the whole policy. Escape-to-close, focus restore and `kit/modalStack.ts` are *everyone's* interaction code and stay.
 
 ### A Wrong Issue Body Gets Fixed, Not Worked Around
 

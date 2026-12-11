@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useAidWithdrawCommitment } from '../../../hooks/camperships/useAidGrantWrites'
 import type { ApiAidGrantRow } from '../../../types/api-types'
 import type { AidView } from '../common/asOf'
-import { CS_BTN2, CS_PMETA } from '../../../kit/csType'
+import { KIT_BTN2, KIT_PMETA } from '../../../kit/tokens'
 import { ReasonEditor } from '../money/ReasonEditor'
 import { inStaffWords } from '../money/refusal'
 import { CommitmentForm } from './CommitmentForm'
@@ -40,7 +40,7 @@ export function CommitmentRow({
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
-          className={CS_BTN2}
+          className={KIT_BTN2}
           disabled={mode !== 'none'}
           onClick={() => setMode('edit')}
         >
@@ -48,14 +48,14 @@ export function CommitmentRow({
         </button>
         <button
           type="button"
-          className={CS_BTN2}
+          className={KIT_BTN2}
           disabled={mode !== 'none'}
           onClick={() => setMode('withdraw')}
         >
           Withdraw…
         </button>
       </div>
-      <div className={CS_PMETA}>
+      <div className={KIT_PMETA}>
         When its CampMinder line arrives, the next ledger sync matches it and it leaves
         &quot;committed&quot;.
       </div>

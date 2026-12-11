@@ -5,7 +5,7 @@
  */
 import type { ReactNode } from 'react'
 
-import { CS_CUT } from '../../../kit/csType'
+import { KIT_CUT } from '../../../kit/tokens'
 import { StatusPill } from '../../../kit/Pills'
 import { Money } from '../../../kit/MoneyText'
 import { formatPct, moneyValue, pctValue, textValue, type ReportValue } from '../../../kit/report'
@@ -125,5 +125,5 @@ export function noteCell(note: string): ReportValue {
 }
 
 function cut(words: string): ReactNode {
-  return <span className={CS_CUT}>{words}</span>
+  return <span className={KIT_CUT}>{words}</span>
 }

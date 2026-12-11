@@ -7,7 +7,7 @@ import { Link } from 'react-router'
 import { HouseholdLabelText } from '../household/HouseholdLabel'
 import { labelWords } from '../household/householdModel'
 import { aidHref, type AidView } from '../common/asOf'
-import { CS_BTN2, CS_LINK_CELL } from '../../../kit/csType'
+import { KIT_BTN2, KIT_LINK_CELL } from '../../../kit/tokens'
 import { formatMoney } from '../../../kit/money'
 import { Money } from '../../../kit/MoneyText'
 import { ApartTable, type ApartColumn } from './ApartTable'
@@ -52,7 +52,7 @@ export function LeftLines({
       render: (line) => (
         <Link
           to={aidHref(`/aid/households/${String(line.household_cm_id)}`, view)}
-          className={`${CS_LINK_CELL} min-w-0 truncate`}
+          className={`${KIT_LINK_CELL} min-w-0 truncate`}
         >
           <HouseholdLabelText label={lineFamily(line)} />
         </Link>
@@ -86,7 +86,7 @@ export function LeftLines({
         canWork && reopening !== line.transaction_cm_id ? (
           <button
             type="button"
-            className={CS_BTN2}
+            className={KIT_BTN2}
             onClick={() => setReopening(line.transaction_cm_id)}
           >
             Reopen…

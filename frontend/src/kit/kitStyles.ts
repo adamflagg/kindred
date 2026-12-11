@@ -1,41 +1,41 @@
 /**
- * The finance kit's own class strings (pills, chips, table, receipt), kept apart from aidStyles.ts
+ * The kit's class strings (grid colours, bands, pills, chips, table, tabs), kept apart from moneyInk.ts
  * so the shell's eager path (AppLayout -> RemainingLine -> MoneyText) pulls in only NEGATIVE_INK
- * and none of this. Same rules as aidStyles.ts: every raw palette colour has its `dark:` partner
- * (aidStyles.test.ts holds that line for both modules); `text-xs` is the floor.
+ * and none of this. Same rules as moneyInk.ts: every raw palette colour has its `dark:` partner
+ * (kitStyles.test.ts holds that line for both modules); `text-xs` is the floor.
  */
 
-// ── Pills (§4.5; D19, D59) ────────────────────────────────────────────────────
-
 // ── Grid colour roles (design-language §8–9; cs-final.css --cf-rule, --cf-band, --cf-ok-bg) ──────
-// Defined here, beside the table that wears them; csType re-exports them. This module imports
-// nothing from csType (csType imports it).
+// Defined here, beside the table that wears them; tokens.ts re-exports them. This module imports
+// nothing from tokens.ts (tokens.ts imports it).
 
 /** THE green (§9): section rows and every total row. Emerald and yellow bands are retired. */
-export const CS_BAND =
+export const KIT_BAND =
   'bg-[color-mix(in_oklab,var(--color-forest-200)_24%,var(--color-card))] dark:bg-[color-mix(in_oklab,var(--color-forest-900)_55%,var(--color-card))]'
 /** The band's top rule. */
-export const CS_BAND_EDGE =
+export const KIT_BAND_EDGE =
   'border-t border-t-[color-mix(in_oklab,var(--color-forest-700)_28%,var(--color-border))] dark:border-t-[color-mix(in_oklab,var(--color-forest-600)_45%,var(--color-border))]'
 /** The band's edge colour on all four sides: the editor card on a white surface (EditorForm `onWhite`). */
-export const CS_BAND_BORDER =
+export const KIT_BAND_BORDER =
   'border-[color-mix(in_oklab,var(--color-forest-700)_28%,var(--color-border))] dark:border-[color-mix(in_oklab,var(--color-forest-600)_45%,var(--color-border))]'
 /** A section that needs staff ("No funder yet"). */
-export const CS_BAND_WARN =
+export const KIT_BAND_WARN =
   'bg-[color-mix(in_oklab,var(--color-amber-100)_55%,var(--color-card))] dark:bg-[color-mix(in_oklab,var(--color-amber-900)_35%,var(--color-card))]'
-/** The warn band's top rule: its own amber edge, as CS_BAND_EDGE is the green band's (Needs a decision). */
-export const CS_BAND_WARN_EDGE =
+/** The warn band's top rule: its own amber edge, as KIT_BAND_EDGE is the green band's (Needs a decision). */
+export const KIT_BAND_WARN_EDGE =
   'border-t border-t-[color-mix(in_oklab,var(--color-amber-300)_60%,var(--color-border))] dark:border-t-[color-mix(in_oklab,var(--color-amber-700)_50%,var(--color-border))]'
 /** The positive pill and the done note (§9). */
-export const CS_OK_BG =
+export const KIT_OK_BG =
   'bg-[color-mix(in_oklab,var(--color-forest-200)_55%,var(--color-card))] dark:bg-[color-mix(in_oklab,var(--color-forest-700)_45%,var(--color-card))]'
-export const CS_OK_INK = 'text-forest-800 dark:text-forest-200'
+export const KIT_OK_INK = 'text-forest-800 dark:text-forest-200'
 /** The light rule on every column (§8; owner: "Grid style everywhere"). The first cell drops it. */
-export const CS_RULE =
+export const KIT_RULE =
   'border-l border-l-[color-mix(in_oklab,var(--color-border)_75%,var(--color-card))] dark:border-l-[color-mix(in_oklab,var(--color-border)_80%,var(--color-card))]'
 /** The firmer rule on the first column of a column group. */
-export const CS_RULE_GROUP =
+export const KIT_RULE_GROUP =
   'border-l border-l-[color-mix(in_oklab,var(--color-border),var(--color-foreground)_10%)] dark:border-l-[color-mix(in_oklab,var(--color-border),var(--color-foreground)_14%)]'
+
+// ── Pills (§4.5; D19, D59) ────────────────────────────────────────────────────
 
 /** One chip size (§11): 11.5/16 600, padding 1px 8px, ONE line, truncating inside a narrow column. */
 const PILL_SHAPE =
@@ -47,7 +47,7 @@ export const HELP_HEADER =
 export type PillTone =
   'red' | 'amber' | 'ok' | 'emerald' | 'sky' | 'purple' | 'stone' | 'muted' | 'line'
 
-const PILL_OK = `${PILL_SHAPE} ${CS_OK_BG} ${CS_OK_INK}`
+const PILL_OK = `${PILL_SHAPE} ${KIT_OK_BG} ${KIT_OK_INK}`
 
 export const PILL: Record<PillTone, string> = {
   red: `${PILL_SHAPE} bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300`,
@@ -90,7 +90,7 @@ export const ID_CHIP =
  * The grid's search box (design-language §2–3; kit .cf-search): the one 26px control height at
  * 12.5px on card white, the glyph 8px in.
  */
-export const AID_SEARCH_INPUT =
+export const KIT_SEARCH_INPUT =
   'bg-card border-border text-foreground placeholder:text-muted-foreground box-border h-[26px] w-full rounded-lg border pr-2.5 pl-[26px] text-[12.5px] leading-[18px] shadow-[0_1px_2px_hsl(var(--shadow-color)/0.07)] focus:border-[color-mix(in_oklab,var(--color-primary)_50%,var(--color-border))] focus:ring-2 focus:ring-primary/15 focus:outline-none'
 
 export const TABLE_CARD = 'bg-card border-border shadow-lodge-sm overflow-x-auto rounded-xl border'
@@ -101,13 +101,13 @@ export const TABLE_CARD = 'bg-card border-border shadow-lodge-sm overflow-x-auto
 export const SCROLL_BOX = 'bg-card border-border shadow-lodge-sm overflow-auto rounded-xl border'
 export const TABLE = 'w-full table-fixed border-separate border-spacing-0 text-sm'
 /** The header (§8): 12/15 600 muted on bg-muted, padded 5px 8px, the light column rule. */
-export const TH = `bg-muted text-muted-foreground border-border border-b px-2 py-[5px] align-bottom text-left text-xs leading-tight font-semibold whitespace-normal ${CS_RULE} first:border-l-0`
+export const TH = `bg-muted text-muted-foreground border-border border-b px-2 py-[5px] align-bottom text-left text-xs leading-tight font-semibold whitespace-normal ${KIT_RULE} first:border-l-0`
 /**
  * A cell (§2, §8): padded 5px 8px, the light column rule on every column but the first. No
  * `white-space` here: the cell picks nowrap, or normal on the highlighted flexible column (Ruling
  * 2026-10-01 (plan review): no two classes setting one property).
  */
-export const TD = `border-border overflow-hidden border-b px-2 py-[5px] align-top text-ellipsis ${CS_RULE} first:border-l-0`
+export const TD = `border-border overflow-hidden border-b px-2 py-[5px] align-top text-ellipsis ${KIT_RULE} first:border-l-0`
 /** Cells are opaque, so pinned columns hide what scrolls under them. */
 export const CELL_BG = 'bg-card'
 /** The highlighted row (D31): amber tint, opaque in both themes. */
@@ -122,12 +122,12 @@ export const RIGHT_PINNED_EDGE = 'shadow-[-6px_0_6px_-6px_rgb(0_0_0/0.16)]'
 export const HIGHLIGHT_PINNED_EDGE =
   'shadow-[inset_3px_0_0_var(--color-amber-500),6px_0_6px_-6px_rgb(0_0_0/0.16)]'
 /** A total row (§10): the green band, bold, its edge on top. */
-export const TFOOT_CELL = `${CS_BAND} ${CS_BAND_EDGE} px-2 py-[5px] font-bold whitespace-nowrap ${CS_RULE} first:border-l-0`
+export const TFOOT_CELL = `${KIT_BAND} ${KIT_BAND_EDGE} px-2 py-[5px] font-bold whitespace-nowrap ${KIT_RULE} first:border-l-0`
 /** The totals label's cell in the screen box: it wraps within the pinned column rather than printing over the next total. */
-export const TFOOT_CELL_WRAP = `${CS_BAND} ${CS_BAND_EDGE} px-2 py-[5px] font-bold whitespace-normal ${CS_RULE} first:border-l-0`
+export const TFOOT_CELL_WRAP = `${KIT_BAND} ${KIT_BAND_EDGE} px-2 py-[5px] font-bold whitespace-normal ${KIT_RULE} first:border-l-0`
 /** A section row's band and type without its side padding, for a table on another cell grid
  *  (Metrics' drill-down pads its cells px-4, PR 6b), so the heading lines up with the names below. */
-export const GROUP_ROW_BAND = `${CS_BAND} ${CS_BAND_EDGE} text-foreground border-border border-b py-[5px] text-[13.5px] font-bold`
+export const GROUP_ROW_BAND = `${KIT_BAND} ${KIT_BAND_EDGE} text-foreground border-border border-b py-[5px] text-[13.5px] font-bold`
 /** A section row (§9): the green band. */
 export const GROUP_ROW = `${GROUP_ROW_BAND} px-2`
 /**

@@ -5,9 +5,9 @@
  * kept in the URL (`?fill=`).
  */
 import { Link, useLocation } from 'react-router'
-import { AidSegmented } from '../../../kit/Segmented'
+import { Segmented } from '../../../kit/Segmented'
 import { DefRef } from '../../../kit/DefinitionNotes'
-import { CS_CARD_HEADING, CS_LINK_SM, CS_SMALL } from '../../../kit/csType'
+import { KIT_CARD_HEADING, KIT_LINK_SM, KIT_SMALL } from '../../../kit/tokens'
 import { PILL, TABLE_CARD } from '../../../kit/kitStyles'
 import {
   ROW_HEADING,
@@ -100,8 +100,8 @@ export function SessionFillHead({
     oneSession !== null ? `${oneSession} by cabin group` : `${String(rows.length)} sessions`
   return (
     <div className="flex items-center gap-2.5">
-      <h2 className={CS_CARD_HEADING}>Session fill</h2>
-      <span className={`${CS_SMALL} min-w-0 truncate`}>
+      <h2 className={KIT_CARD_HEADING}>Session fill</h2>
+      <span className={`${KIT_SMALL} min-w-0 truncate`}>
         {unit} · counted in camper-sessions
         {notes.sessions !== undefined && <DefRef n={notes.sessions} />}
         {plan && !bedsKnown && ` · ${noBeds}`}
@@ -109,8 +109,8 @@ export function SessionFillHead({
       </span>
       <span className="ml-auto flex flex-none items-center gap-3">
         <span data-app-chrome className="flex items-center gap-1.5">
-          <span className={CS_SMALL}>Fill</span>
-          <AidSegmented
+          <span className={KIT_SMALL}>Fill</span>
+          <Segmented
             label="Fill"
             value={basis}
             onChange={onBasis}
@@ -123,7 +123,7 @@ export function SessionFillHead({
         {plan ? (
           <Link
             data-app-chrome
-            className={`${CS_LINK_SM} whitespace-nowrap`}
+            className={`${KIT_LINK_SM} whitespace-nowrap`}
             to={analyticsHref('/analytics/registration/availability', location.search)}
           >
             Availability ›
@@ -131,7 +131,7 @@ export function SessionFillHead({
         ) : (
           <Link
             data-app-chrome
-            className={`${CS_LINK_SM} whitespace-nowrap`}
+            className={`${KIT_LINK_SM} whitespace-nowrap`}
             to={analyticsHref('/analytics/registration/forecast', location.search)}
           >
             Forecast ›

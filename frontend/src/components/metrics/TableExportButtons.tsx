@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { buildCsvContent, downloadCsv } from '../../utils/csvExport'
-import { AidCopyButton, AidCsvButton } from '../../kit/CsvButton'
+import { CopyButton, CsvButton } from '../../kit/CsvButton'
 
 export type ExportCell = string | number | null | undefined
 
@@ -41,12 +41,12 @@ export function TableExportButtons({
 
   return (
     <div data-app-chrome className="flex flex-none items-center gap-2">
-      <AidCopyButton
+      <CopyButton
         copied={copied}
         onCopy={() => void copy()}
         title="Copy this table for a spreadsheet"
       />
-      <AidCsvButton onDownload={() => downloadCsv(buildCsvContent([...headers], body), filename)} />
+      <CsvButton onDownload={() => downloadCsv(buildCsvContent([...headers], body), filename)} />
     </div>
   )
 }

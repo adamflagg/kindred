@@ -5,13 +5,13 @@ import { useAidReviewAddition } from '../../../hooks/camperships/useAidIntakeWri
 import { useAidCorrection } from '../../../hooks/camperships/useAidWrites'
 import type { AidView } from '../common/asOf'
 import {
-  CS_AMBER_NOTE,
-  CS_BTN,
-  CS_BTN2,
-  CS_FIELD,
-  CS_LINK_SM,
-  CS_POPEN_META,
-} from '../../../kit/csType'
+  KIT_AMBER_NOTE,
+  KIT_BTN,
+  KIT_BTN2,
+  KIT_FIELD,
+  KIT_LINK_SM,
+  KIT_POPEN_META,
+} from '../../../kit/tokens'
 import { parseMoneyInput } from '../common/editor'
 import { EditorActions, EditorField, EditorForm, EditorGrid } from '../../../kit/EditorLayout'
 import { formatMoney } from '../../../kit/money'
@@ -156,7 +156,7 @@ export function CheckRequestEditor({
       : null
   const household =
     row.household_cm_id > 0 ? (
-      <Link to={householdHref(view, row.household_cm_id)} className={CS_LINK_SM}>
+      <Link to={householdHref(view, row.household_cm_id)} className={KIT_LINK_SM}>
         {OPEN_HOUSEHOLD}
       </Link>
     ) : null
@@ -184,7 +184,7 @@ export function CheckRequestEditor({
         actions={
           <EditorActions>
             {editing ? (
-              <button type="submit" className={CS_BTN} disabled={busy}>
+              <button type="submit" className={KIT_BTN} disabled={busy}>
                 Save
               </button>
             ) : (
@@ -192,7 +192,7 @@ export function CheckRequestEditor({
                 {mode === 'check' && stamps && (
                   <button
                     type="submit"
-                    className={CS_BTN}
+                    className={KIT_BTN}
                     disabled={busy}
                     title="The request is right as it is: it leaves Needs a look"
                   >
@@ -201,7 +201,7 @@ export function CheckRequestEditor({
                 )}
                 <button
                   type="button"
-                  className={mode === 'check' && stamps ? CS_BTN2 : CS_BTN}
+                  className={mode === 'check' && stamps ? KIT_BTN2 : KIT_BTN}
                   disabled={busy}
                   onClick={() => {
                     setError(null)
@@ -212,20 +212,20 @@ export function CheckRequestEditor({
                 </button>
               </>
             )}
-            <button type="button" className={CS_BTN2} onClick={onCancel} disabled={busy}>
+            <button type="button" className={KIT_BTN2} onClick={onCancel} disabled={busy}>
               Cancel
             </button>
             {error !== null && (
-              <span className={`${CS_AMBER_NOTE} min-w-0 truncate`} title={error}>
+              <span className={`${KIT_AMBER_NOTE} min-w-0 truncate`} title={error}>
                 {error}
               </span>
             )}
             {editing && saves !== null && error === null && (
-              <span className={`${CS_POPEN_META} min-w-0 truncate`} title={saves}>
+              <span className={`${KIT_POPEN_META} min-w-0 truncate`} title={saves}>
                 {saves}
               </span>
             )}
-            <span className={`${CS_POPEN_META} ml-auto`}>{editing ? KEYS : household}</span>
+            <span className={`${KIT_POPEN_META} ml-auto`}>{editing ? KEYS : household}</span>
           </EditorActions>
         }
       >
@@ -243,14 +243,14 @@ export function CheckRequestEditor({
                     id={amountId}
                     aria-label="Amount"
                     inputMode="decimal"
-                    className={`${CS_FIELD} w-24 text-right tabular-nums`}
+                    className={`${KIT_FIELD} w-24 text-right tabular-nums`}
                     value={amount}
                     onChange={(event) => {
                       setAmount(event.target.value)
                       setError(null)
                     }}
                   />
-                  <span className={CS_POPEN_META}>{`was ${formatMoney(current)}`}</span>
+                  <span className={KIT_POPEN_META}>{`was ${formatMoney(current)}`}</span>
                 </span>
               </EditorField>
               <EditorField label="Reason (optional)" htmlFor={reasonId} wide>
@@ -259,7 +259,7 @@ export function CheckRequestEditor({
                   aria-label="Reason"
                   type="text"
                   maxLength={2000}
-                  className={`${CS_FIELD} w-full`}
+                  className={`${KIT_FIELD} w-full`}
                   placeholder="e.g. the family changed it in CampMinder"
                   value={reason}
                   onChange={(event) => setReason(event.target.value)}
@@ -270,7 +270,7 @@ export function CheckRequestEditor({
         ) : (
           <div className="flex flex-col gap-0.5">
             <span className="font-semibold">{`${fullName(request.session_cm_id, names)} · ${formatMoney(current)}`}</span>
-            <span className={CS_POPEN_META}>{whereFrom(request)}</span>
+            <span className={KIT_POPEN_META}>{whereFrom(request)}</span>
           </div>
         )}
       </EditorForm>

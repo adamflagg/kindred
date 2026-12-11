@@ -8,7 +8,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { aidPicker, chooseAid } from '../../../test/aidPicker'
-import { CS_FGRID, CS_FGRID_PAYER, CS_FGRID_TWO } from '../../../kit/csType'
+import { KIT_FGRID, KIT_FGRID_PAYER, KIT_FGRID_TWO } from '../../../kit/tokens'
 import { gridRow, roundOut, ROW_EMMA } from '../requests/gridFixtures'
 import { CancelForm } from './CancelForm'
 import {
@@ -83,8 +83,8 @@ describe('Payer Shares… (#g6-shares)', () => {
 
   it('draws the five-column payer grid: Household, Share and its % each in their own column', () => {
     open()
-    expect(grid().className).toBe(CS_FGRID_PAYER)
-    expect(CS_FGRID_PAYER).toContain('max-content_minmax(0,1fr)_max-content_72px_max-content')
+    expect(grid().className).toBe(KIT_FGRID_PAYER)
+    expect(KIT_FGRID_PAYER).toContain('max-content_minmax(0,1fr)_max-content_72px_max-content')
     expect(labelBeside(screen.getByLabelText('Share'))).toBe('Share')
     expect(screen.getByLabelText('Share').parentElement?.nextElementSibling).toHaveTextContent('%')
     expect(labels()).toEqual(
@@ -129,7 +129,7 @@ describe('Set Cost… and Clear (#g6-cost, #g6-clear)', () => {
         onDone={done}
       />
     )
-    expect(grid().className).toBe(CS_FGRID)
+    expect(grid().className).toBe(KIT_FGRID)
     expect(labels()).toEqual(['Cost', 'Reason', 'Note'])
     expect(labelBeside(screen.getByLabelText('Note'))).toBe('Note')
     expect(screen.getByLabelText('Note').closest('.min-w-0')).toHaveClass('col-[2/-1]')
@@ -166,7 +166,7 @@ describe('Set Cost… and Clear (#g6-cost, #g6-clear)', () => {
         onDone={done}
       />
     )
-    expect(grid().className).toBe(CS_FGRID_TWO)
+    expect(grid().className).toBe(KIT_FGRID_TWO)
     expect(labelBeside(screen.getByLabelText('Why clear'))).toBe('Why clear')
     expect(side()).toHaveTextContent('Back to $4,800, the catalog price')
     expectOneRow('Clear the Cost')
@@ -187,7 +187,7 @@ describe('Cancel Request… (#g6-cancel)', () => {
   it('is a HouseholdForm: two columns, the reason picker in a 330px box, then Note', () => {
     open()
     expect(box().tagName).toBe('FORM')
-    expect(grid().className).toBe(CS_FGRID_TWO)
+    expect(grid().className).toBe(KIT_FGRID_TWO)
     expect(labels()).toEqual(['Cancel reason', 'Note'])
     expect(aidPicker('Cancel reason').closest('.w-\\[330px\\]')).not.toBeNull()
     expect(side()).toHaveTextContent('A note is needed only for "another reason".')
@@ -218,7 +218,7 @@ describe('Settle Session…, Keep… and Keep This… (#g6-session, #g6-keep)', 
         onDone={done}
       />
     )
-    expect(grid().className).toBe(CS_FGRID_TWO)
+    expect(grid().className).toBe(KIT_FGRID_TWO)
     expect(labels()).toEqual(['Session', 'Reason'])
     expect(side()).toBeNull()
     expectOneRow('Settle the Session')
@@ -230,7 +230,7 @@ describe('Settle Session…, Keep… and Keep This… (#g6-session, #g6-keep)', 
     )
     const page = householdPage({ requests: [householdRequest(ROW_EMMA), duplicate] })
     render(<DuplicateForm request={duplicate} page={page} onDone={done} />)
-    expect(grid().className).toBe(CS_FGRID_TWO)
+    expect(grid().className).toBe(KIT_FGRID_TWO)
     expect(labels()).toEqual(['Keep', 'Reason'])
     expectOneRow('Mark as the Duplicate')
   })
@@ -244,7 +244,7 @@ describe('Settle Session…, Keep… and Keep This… (#g6-session, #g6-keep)', 
         onDone={done}
       />
     )
-    expect(grid().className).toBe(CS_FGRID_TWO)
+    expect(grid().className).toBe(KIT_FGRID_TWO)
     expect(labels()).toEqual(['Reason'])
     expect(side()).toHaveTextContent(
       'Marks the other request as the duplicate: Mia Dunn · Session 2'
@@ -273,7 +273,7 @@ describe('Number of People… (#g6-people)', () => {
       gridRow({ request_id: 'reqfamily000010', person_cm_id: 0, camper_name: '' })
     )
     render(<HeadcountForm request={family} onDone={done} />)
-    expect(grid().className).toBe(CS_FGRID)
+    expect(grid().className).toBe(KIT_FGRID)
     expect(labels()).toEqual(['Not infants', 'Infants', 'Reason'])
     expect(side()).toBeNull()
     expectOneRow('Set the Number of People')
@@ -300,7 +300,7 @@ describe('Correct… (#g6-correct)', () => {
   it('Use is the kit segmented control (the picks plus Another figure); Used is 120px; Reason says optional', async () => {
     render(<IncomeCorrection page={page} income={torn} answer={housing} />)
     await userEvent.click(screen.getByRole('button', { name: 'Choose Which Form…' }))
-    expect(grid().className).toBe(CS_FGRID)
+    expect(grid().className).toBe(KIT_FGRID)
     expect(labels()).toEqual(['Use', 'Used', 'Reason (optional)'])
     const use = screen.getByRole('group', { name: 'Use' })
     expect(
@@ -342,7 +342,7 @@ describe('Correct… (#g6-correct)', () => {
     }
     render(<IncomeCorrection page={page} income={torn} answer={flag} />)
     await userEvent.click(screen.getByRole('button', { name: 'Correct…' }))
-    expect(grid().className).toBe(CS_FGRID_TWO)
+    expect(grid().className).toBe(KIT_FGRID_TWO)
     expect(labels()).toEqual(['Used', 'Reason (optional)'])
   })
 })

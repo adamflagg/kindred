@@ -8,14 +8,14 @@ import type {
 } from '../../../../types/api-types'
 import { DefRef } from '../../../../kit/DefinitionNotes'
 import {
-  CS_AMBER_NOTE,
-  CS_BTN_SM,
-  CS_CARD,
-  CS_CARD_HEADING,
-  CS_LINK_SM,
-  CS_PILL,
-  CS_SMALL,
-} from '../../../../kit/csType'
+  KIT_AMBER_NOTE,
+  KIT_BTN_SM,
+  KIT_CARD,
+  KIT_CARD_HEADING,
+  KIT_LINK_SM,
+  KIT_PILL,
+  KIT_SMALL,
+} from '../../../../kit/tokens'
 import { CARD_SPECS, type CardRow } from './rulesCards'
 import { ChangedSince } from './ChangedSince'
 import { CardRows, ReadOnlyStrip } from './CardRows'
@@ -74,15 +74,15 @@ export function SectionCardHead({
         data-testid={`card-head-${section}`}
         className="flex flex-wrap items-baseline gap-x-2 gap-y-1"
       >
-        <h3 className={CS_CARD_HEADING}>{title}</h3>
-        <span className={CS_PILL[status.tone]}>{status.pill}</span>
+        <h3 className={KIT_CARD_HEADING}>{title}</h3>
+        <span className={KIT_PILL[status.tone]}>{status.pill}</span>
         {status.pill === 'Locked' && <DefRef n={1} />}
         {(status.meta !== '' || status.note !== null) && (
           <button
             type="button"
             data-testid={`card-meta-${section}`}
             title={status.note === null ? status.meta : `${status.meta} · Notes: ${status.note}`}
-            className={`${CS_SMALL} max-w-[40rem] min-w-0 cursor-pointer text-left ${full ? 'whitespace-normal' : 'truncate'}`}
+            className={`${KIT_SMALL} max-w-[40rem] min-w-0 cursor-pointer text-left ${full ? 'whitespace-normal' : 'truncate'}`}
             onClick={() => setFull(!full)}
           >
             {status.meta}
@@ -97,7 +97,7 @@ export function SectionCardHead({
         {words !== null && (
           <button
             type="button"
-            className={`${errors > 0 ? CS_PILL.red : CS_PILL.amber} cursor-pointer`}
+            className={`${errors > 0 ? KIT_PILL.red : KIT_PILL.amber} cursor-pointer`}
             onClick={() => (list !== undefined ? list.onChip() : setListed(!listed))}
           >
             {words}
@@ -108,8 +108,8 @@ export function SectionCardHead({
           {canEdit && (
             <button
               type="button"
-              // Greyed as the kit's other buttons are when off: CS_BTN_SM (pinned to the slice 1 string) has no look of its own.
-              className={`${CS_BTN_SM} disabled:cursor-not-allowed disabled:opacity-45`}
+              // Greyed as the kit's other buttons are when off: KIT_BTN_SM (pinned to the slice 1 string) has no look of its own.
+              className={`${KIT_BTN_SM} disabled:cursor-not-allowed disabled:opacity-45`}
               disabled={editOff !== null}
               title={editOff ?? undefined}
               onClick={onEdit}
@@ -125,7 +125,7 @@ export function SectionCardHead({
             <li
               key={`${issue.code}:${issue.path}:${String(i)}`}
               data-testid="card-issue"
-              className={CS_AMBER_NOTE}
+              className={KIT_AMBER_NOTE}
             >
               {issue.message}
             </li>
@@ -170,7 +170,7 @@ export function CardBody({
   return (
     <>
       <ChangedSince version={approvedVersion} lines={changes.map((c) => changeWords(c, names))} />
-      {spec?.lead && <p className={`${CS_SMALL} mt-1`}>{spec.lead}</p>}
+      {spec?.lead && <p className={`${KIT_SMALL} mt-1`}>{spec.lead}</p>}
       <CardTables
         section={section}
         content={content}
@@ -238,12 +238,12 @@ export function SectionCard({
   const [details, setDetails] = useState(false)
   const extra =
     section === 'equity' && children === undefined ? (
-      <button type="button" className={CS_LINK_SM} onClick={() => setDetails(!details)}>
+      <button type="button" className={KIT_LINK_SM} onClick={() => setDetails(!details)}>
         {details ? 'Hide details' : 'Show details'}
       </button>
     ) : null
   return (
-    <section id={`card-${section}`} data-card={section} className={CS_CARD}>
+    <section id={`card-${section}`} data-card={section} className={KIT_CARD}>
       <SectionCardHead
         section={section}
         title={SECTION_TITLES[section]}

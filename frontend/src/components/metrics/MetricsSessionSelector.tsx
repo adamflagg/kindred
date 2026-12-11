@@ -4,16 +4,16 @@
  * Consumes MetricsSessionContext. PR 4 shape (owner, 2026-10-14):
  * - All Summer, then each preset as a pickable heading with its sessions under it, one option per
  *   row (pick 2B): At Camp › camp sessions, Quests › quest sessions, Teens › SCIT / TLI.
- * - The headings are the kit AidPicker's heading level with a session count (board 5, option i).
+ * - The headings are the kit Picker's heading level with a session count (board 5, option i).
  * - By Duration stays a plain, unpickable label: the contrast that shows the headings are choices.
  * - About ten rows tall (board 7), in Analytics' own button.
  * - On a page that reads unfiltered data it shows disabled and says so (pick 4B).
  */
 
 import { CalendarDays } from 'lucide-react'
-import { AidPicker } from '../../kit/AidPicker'
-import { CS_PICKER_OPTIONS } from '../../kit/csType'
-import type { AidPickerOption } from '../../kit/pickerWords'
+import { Picker } from '../../kit/Picker'
+import { KIT_PICKER_OPTIONS } from '../../kit/tokens'
+import type { PickerOption } from '../../kit/pickerWords'
 import { useMetricsSession } from '../../hooks/useMetricsSession'
 import type { MetricsViewMode } from '../../utils/sessionTypePredicates'
 import type { DurationCategory } from '../../utils/sessionUtils'
@@ -39,7 +39,7 @@ const VIEW_MODE_VALUES: Record<MetricsViewMode, string> = {
  * The kit popover, about ten rows tall (board 7): ten 26px rows (py-1 + an 18px line) plus the
  * list's p-1. The ruling is the row count; max-h-96 was only the proposed way there, and showed ~14.
  */
-const LIST_CLASS = CS_PICKER_OPTIONS.replace('max-h-[260px]', 'max-h-[270px]')
+const LIST_CLASS = KIT_PICKER_OPTIONS.replace('max-h-[260px]', 'max-h-[270px]')
 
 export function MetricsSessionSelector({ notUsedHere = false }: { notUsedHere?: boolean } = {}) {
   const session = useMetricsSession()
@@ -98,7 +98,7 @@ export function MetricsSessionSelector({ notUsedHere = false }: { notUsedHere?: 
     (t): t is 'scit' | 'tli' =>
       t !== false && (t === selectedTeenType || liveTeen.some((s) => s.session_type === t))
   )
-  const options: Array<AidPickerOption<string>> = [
+  const options: Array<PickerOption<string>> = [
     { value: ALL_SUMMER_VALUE, label: 'All Summer' },
     { value: ALL_SESSIONS_VALUE, label: 'At Camp', level: 'heading', count: liveCamp.length },
     ...liveCamp.map((s) => ({
@@ -142,7 +142,7 @@ export function MetricsSessionSelector({ notUsedHere = false }: { notUsedHere?: 
   return (
     <div className="flex items-center gap-2" data-tour="retention-session-selector">
       <CalendarDays className="text-muted-foreground h-4 w-4" />
-      <AidPicker
+      <Picker
         label="Sessions"
         value={currentValue()}
         options={options}

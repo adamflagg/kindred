@@ -28,7 +28,7 @@ export interface GridParams {
   /** `?report=`: the requests behind one Reports count (slice 4 J; reportFilter.ts). */
   readonly report: ReportAddress | null
   readonly showIds: boolean
-  /** The table's `?sort=` and `?group=` as written (AidTable owns them); the household link carries them (I1). */
+  /** The table's `?sort=` and `?group=` as written (DataTable owns them); the household link carries them (I1). */
   readonly sort: string | null
   readonly group: string | null
   /** The highlighted request as the URL has it: the page seeds its state from it, once (Decision 2). */

@@ -116,7 +116,7 @@ describe('the March file', () => {
     expect(noChildWords(FILE)).toBeNull() // an answer from before the count existed
   })
 
-  // The status slot truncates at one line (CS_TOOLBAR_STATUS, max 340px), the full words in its title: a warning
+  // The status slot truncates at one line (KIT_TOOLBAR_STATUS, max 340px), the full words in its title: a warning
   // after the rows or the $0 count would be cut off unseen, so it LEADS the line.
   it('puts the warning at the head of the result line, before the rows or the $0 count', () => {
     expect(marchFileResultLine({ ...FILE, zero_left_out: 0, no_child_requests: 1 })).toBe(

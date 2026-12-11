@@ -5,9 +5,9 @@ import { Link } from 'react-router'
 import type { ApiAidToPlace, ApiAidToPlaceLine } from '../../../types/api-types'
 import { HouseholdLabelText } from '../household/HouseholdLabel'
 import { labelWords } from '../household/householdModel'
-import { AidTable, type AidColumn } from '../../../kit/AidTable'
+import { DataTable, type DataColumn } from '../../../kit/DataTable'
 import { aidHref, type AidView } from '../common/asOf'
-import { CS_LINK_CELL, CS_SMALL } from '../../../kit/csType'
+import { KIT_LINK_CELL, KIT_SMALL } from '../../../kit/tokens'
 import { formatMoney, moneyCsv } from '../../../kit/money'
 import { Money } from '../../../kit/MoneyText'
 import {
@@ -51,7 +51,7 @@ const CARET = 'text-muted-foreground w-3 flex-none text-[10px]'
 function columnsFor(
   view: AidView,
   marks: ToPlaceMarks
-): ReadonlyArray<AidColumn<ApiAidToPlaceLine>> {
+): ReadonlyArray<DataColumn<ApiAidToPlaceLine>> {
   return [
     {
       key: 'family',
@@ -64,7 +64,7 @@ function columnsFor(
           <span className={CARET}>{ctx.highlighted ? '▾' : '▸'}</span>
           <Link
             to={aidHref(`/aid/households/${String(line.household_cm_id)}`, view)}
-            className={`${CS_LINK_CELL} min-w-0 truncate`}
+            className={`${KIT_LINK_CELL} min-w-0 truncate`}
             onClick={(event) => event.stopPropagation()}
           >
             <HouseholdLabelText label={lineFamily(line)} />
@@ -106,7 +106,7 @@ function columnsFor(
           : line.candidates.map((c) => `${candidateLabel(c)}: ${candidateDetail(c)}`).join('\n'),
       render: (line) =>
         line.candidates.length === 0 ? (
-          <span className={CS_SMALL}>No application this season</span>
+          <span className={KIT_SMALL}>No application this season</span>
         ) : (
           line.candidates.map((c, i) => {
             const money = formatMoney(c.not_yet_in_campminder)
@@ -141,7 +141,7 @@ function columnsFor(
       },
       render: (line) =>
         line.suggestion === null ? (
-          <span className={CS_SMALL}>{suggestionShort(line)}</span>
+          <span className={KIT_SMALL}>{suggestionShort(line)}</span>
         ) : (
           <span className="font-bold">{suggestionShort(line)}</span>
         ),
@@ -156,7 +156,7 @@ function columnsFor(
       render: (line) => {
         const cell = confirmCell(line)
         return cell.sym === null ? (
-          <span className={CS_SMALL}>{cell.words}</span>
+          <span className={KIT_SMALL}>{cell.words}</span>
         ) : (
           <span>
             <span className={`mr-1 font-bold ${SYM_INK[cell.sym]}`}>{SYM_CHAR[cell.sym]}</span>
@@ -224,7 +224,7 @@ export function ToPlaceTable({
   const groupings = useMemo(() => reasonGrouping(data.groups), [data.groups])
   const csvExtra = useMemo(() => toPlaceCsvExtra(data.groups), [data.groups])
   return (
-    <AidTable
+    <DataTable
       rows={rows}
       columns={columns}
       rowKey={lineKey}

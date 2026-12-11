@@ -2,15 +2,15 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import {
-  CS_BTN2,
-  CS_LINK_SM,
-  CS_PILL,
-  CS_SEG,
-  CS_SEG_BUTTON,
-  CS_SEG_OFF,
-  CS_SEG_ON,
-  CS_TOOLBAR_STATUS,
-} from '../../../../kit/csType'
+  KIT_BTN2,
+  KIT_LINK_SM,
+  KIT_PILL,
+  KIT_SEG,
+  KIT_SEG_BUTTON,
+  KIT_SEG_OFF,
+  KIT_SEG_ON,
+  KIT_TOOLBAR_STATUS,
+} from '../../../../kit/tokens'
 
 import { useSeasonChrome } from '../seasonChrome'
 import { HOLD_WORDS, frozenFact, receiptTitle } from './leadWords'
@@ -38,7 +38,7 @@ export type LeadState =
   | { kind: 'none' }
 
 /** The status slot's warning tone: a hold, or the discard question. */
-const STATUS_WARN = CS_TOOLBAR_STATUS.replace(
+const STATUS_WARN = KIT_TOOLBAR_STATUS.replace(
   'text-muted-foreground',
   'text-amber-700 dark:text-amber-400'
 )
@@ -57,13 +57,13 @@ export function LeadLine({
 }) {
   const { done } = useSeasonChrome()
   // A done season says so to finance and the registrar both (spec §11.3).
-  const doneSeason = done && <span className={CS_PILL.muted}>Completed season</span>
+  const doneSeason = done && <span className={KIT_PILL.muted}>Completed season</span>
   const folds = asking ? null : (
     <span className="ml-auto flex shrink-0 gap-2">
-      <button type="button" className={CS_BTN2} onClick={() => onAll(true)}>
+      <button type="button" className={KIT_BTN2} onClick={() => onAll(true)}>
         Open All
       </button>
-      <button type="button" className={CS_BTN2} onClick={() => onAll(false)}>
+      <button type="button" className={KIT_BTN2} onClick={() => onAll(false)}>
         Close All
       </button>
     </span>
@@ -82,12 +82,12 @@ export function LeadLine({
       state.hold !== null ? (
         <span
           title={holdWords ?? undefined}
-          className={`${CS_SEG_BUTTON} ${on ? CS_SEG_ON : CS_SEG_OFF}`}
+          className={`${KIT_SEG_BUTTON} ${on ? KIT_SEG_ON : KIT_SEG_OFF}`}
         >
           {text}
         </span>
       ) : (
-        <Link to={href} replace className={`${CS_SEG_BUTTON} ${on ? CS_SEG_ON : CS_SEG_OFF}`}>
+        <Link to={href} replace className={`${KIT_SEG_BUTTON} ${on ? KIT_SEG_ON : KIT_SEG_OFF}`}>
           {text}
         </Link>
       )
@@ -101,12 +101,12 @@ export function LeadLine({
     // controls spill left over the chapter strips at 1100px instead (owner 2026-10-14).
     return (
       <div className="grid min-w-0 grid-flow-col grid-cols-[auto_minmax(0,max-content)] items-center justify-end gap-2 whitespace-nowrap">
-        <span data-testid="lead-switch" className={`${CS_SEG} shrink-0`}>
+        <span data-testid="lead-switch" className={`${KIT_SEG} shrink-0`}>
           {seg(state.show === 'draft', draftWord, state.draftHref)}
           {seg(state.show === 'approved', inEffect, state.approvedHref)}
         </span>
         <span
-          className={holdWords !== null || asking ? STATUS_WARN : CS_TOOLBAR_STATUS}
+          className={holdWords !== null || asking ? STATUS_WARN : KIT_TOOLBAR_STATUS}
           title={fact}
         >
           {fact}
@@ -124,7 +124,7 @@ export function LeadLine({
         : `The approved rules: v${String(state.version)}, in effect and frozen.`
     return (
       <div className="flex min-w-0 flex-nowrap items-center gap-2 whitespace-nowrap">
-        <span className={CS_TOOLBAR_STATUS} title={words}>
+        <span className={KIT_TOOLBAR_STATUS} title={words}>
           {words}
         </span>
         {doneSeason}
@@ -136,12 +136,12 @@ export function LeadLine({
     // Owner item 13: one line, the status and a small link; the old 16px link wrapped the whole bar.
     return (
       <div className="flex min-w-0 flex-nowrap items-center gap-2 whitespace-nowrap">
-        <span className={CS_TOOLBAR_STATUS} title={receiptTitle(state.version, state.words)}>
+        <span className={KIT_TOOLBAR_STATUS} title={receiptTitle(state.version, state.words)}>
           {state.words}
         </span>
         <Link
           to={state.backHref}
-          className={`${CS_LINK_SM} shrink-0`}
+          className={`${KIT_LINK_SM} shrink-0`}
           title="Back to Season › Rules as it prices the season today"
         >
           Back to the rules in effect ›
@@ -153,9 +153,9 @@ export function LeadLine({
   // A season with no rules (spec §6.2 B, 2028): the switch with nothing to switch to; NoRulesYet follows it.
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span data-testid="lead-switch" className={CS_SEG}>
-        <span className={`${CS_SEG_BUTTON} ${CS_SEG_ON}`}>Rules draft</span>
-        <span className={`${CS_SEG_BUTTON} ${CS_SEG_OFF}`}>None in effect</span>
+      <span data-testid="lead-switch" className={KIT_SEG}>
+        <span className={`${KIT_SEG_BUTTON} ${KIT_SEG_ON}`}>Rules draft</span>
+        <span className={`${KIT_SEG_BUTTON} ${KIT_SEG_OFF}`}>None in effect</span>
       </span>
     </div>
   )

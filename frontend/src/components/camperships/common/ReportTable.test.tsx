@@ -16,8 +16,8 @@ import {
   type ReportColumn,
   type ReportRow,
 } from '../../../kit/report'
-import { CS_BAND, CS_CARD_HEADING } from '../../../kit/csType'
-import { CS_RULE_GROUP } from '../../../kit/kitStyles'
+import { KIT_BAND, KIT_CARD_HEADING } from '../../../kit/tokens'
+import { KIT_RULE_GROUP } from '../../../kit/kitStyles'
 import { ReportTable } from './ReportTable'
 import { useReportExport } from './useReportExport'
 
@@ -260,12 +260,14 @@ describe('ReportTable', () => {
       columns: [COLUMNS[0]!, { key: 'campers', header: 'Campers', divider: 'before' }, COLUMNS[2]!],
     })
     // Every column carries the light rule (§8); a flagged one swaps it for the firmer group rule.
-    expect(screen.getByRole('columnheader', { name: 'Campers' }).className).toContain(CS_RULE_GROUP)
-    expect(screen.getByText('9').closest('td')?.className).toContain(CS_RULE_GROUP)
-    expect(screen.getByRole('columnheader', { name: /Dollars/ }).className).not.toContain(
-      CS_RULE_GROUP
+    expect(screen.getByRole('columnheader', { name: 'Campers' }).className).toContain(
+      KIT_RULE_GROUP
     )
-    expect(screen.getByText('$1,200').closest('td')?.className).not.toContain(CS_RULE_GROUP)
+    expect(screen.getByText('9').closest('td')?.className).toContain(KIT_RULE_GROUP)
+    expect(screen.getByRole('columnheader', { name: /Dollars/ }).className).not.toContain(
+      KIT_RULE_GROUP
+    )
+    expect(screen.getByText('$1,200').closest('td')?.className).not.toContain(KIT_RULE_GROUP)
   })
 
   it("draws a cell's note as a muted second line under the figure, and keeps it out of the CSV", async () => {
@@ -305,9 +307,9 @@ describe('ReportTable', () => {
     const group = screen.getByRole('columnheader', { name: /As reported/ })
     expect(group.querySelector('sup')?.textContent).toBe('6')
     expect(screen.getAllByRole('columnheader', { name: /The dashboard/ })[0]?.className).toContain(
-      CS_RULE_GROUP
+      KIT_RULE_GROUP
     )
-    expect(group.className).not.toContain(CS_RULE_GROUP)
+    expect(group.className).not.toContain(KIT_RULE_GROUP)
     expect(screen.getByRole('columnheader', { name: '2026' }).querySelector('sup')).toBeNull()
   })
 
@@ -344,7 +346,7 @@ describe('ReportTable', () => {
   it('sets its heading in the sans card heading, not the display serif', () => {
     renderTable()
     const h = screen.getByRole('heading', { name: 'Every camper' })
-    expect(h.className).toContain(CS_CARD_HEADING)
+    expect(h.className).toContain(KIT_CARD_HEADING)
     expect(h.className).not.toContain('font-display')
   })
 
@@ -462,7 +464,7 @@ describe('ReportTable', () => {
     it('puts the total row in the green band and the end rows in muted italic', () => {
       renderTable()
       const total = screen.getByText('All · 2 ZIPs').closest('tr') as HTMLElement
-      expect(total.className).toContain(CS_BAND)
+      expect(total.className).toContain(KIT_BAND)
       expect(total.className).toContain('font-bold')
       const end = screen.getByText('Outside the US').closest('tr') as HTMLElement
       expect(end).toHaveClass('italic', 'text-muted-foreground')
@@ -497,7 +499,7 @@ describe('ReportTable', () => {
       renderTable({
         rows: [{ key: 'h', kind: 'heading', cells: [{ kind: 'text', value: 'Money' }] }, ...ROWS],
       })
-      expect(screen.getByText('Money').closest('td')?.className).toContain(CS_BAND)
+      expect(screen.getByText('Money').closest('td')?.className).toContain(KIT_BAND)
     })
 
     it('reports Copy on the Copy button itself, never as words that cut the description or push the table down', async () => {

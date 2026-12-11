@@ -9,18 +9,18 @@ import {
   useAidSaveFundTerms,
 } from '../../../hooks/camperships/useAidFundWrites'
 import type { ApiAidFund, ApiAidFundTerms } from '../../../types/api-types'
-import { AidPicker } from '../../../kit/AidPicker'
-import { AidSegmented } from '../../../kit/Segmented'
+import { Picker } from '../../../kit/Picker'
+import { Segmented } from '../../../kit/Segmented'
 import {
-  CS_AMBER_NOTE,
-  CS_BTN,
-  CS_BTN2,
-  CS_CUT,
-  CS_FIELD,
-  CS_PHEAD,
-  CS_PMETA,
-  CS_POPEN_TEXT,
-} from '../../../kit/csType'
+  KIT_AMBER_NOTE,
+  KIT_BTN,
+  KIT_BTN2,
+  KIT_CUT,
+  KIT_FIELD,
+  KIT_PHEAD,
+  KIT_PMETA,
+  KIT_POPEN_TEXT,
+} from '../../../kit/tokens'
 import {
   EditorActions,
   EditorCheck,
@@ -244,16 +244,16 @@ export function FundEditor({
         actions={
           <>
             <EditorActions reason={reason}>
-              <button type="submit" className={CS_BTN} disabled={!ok || busy}>
+              <button type="submit" className={KIT_BTN} disabled={!ok || busy}>
                 {busy ? 'Saving…' : isNew ? 'Save Funder' : 'Save'}
               </button>
-              <button type="button" className={CS_BTN2} disabled={busy} onClick={onCancel}>
+              <button type="button" className={KIT_BTN2} disabled={busy} onClick={onCancel}>
                 Back
               </button>
               {!isNew && !byRequest && onArchive !== undefined && (
                 <button
                   type="button"
-                  className={CS_BTN2}
+                  className={KIT_BTN2}
                   disabled={busy || archiveBlocked !== ''}
                   title={archiveBlocked || 'Hidden from the pickers; history keeps it'}
                   onClick={onArchive}
@@ -261,9 +261,9 @@ export function FundEditor({
                   Archive…
                 </button>
               )}
-              {error !== null && <span className={CS_AMBER_NOTE}>{error}</span>}
+              {error !== null && <span className={KIT_AMBER_NOTE}>{error}</span>}
             </EditorActions>
-            <p className={`${CS_PMETA} mt-1.5`}>
+            <p className={`${KIT_PMETA} mt-1.5`}>
               {isNew
                 ? 'Then say who pays on each of its CampMinder lines: they sit in Needs a decision when they arrive.'
                 : `Its ${plural(lineNames, 'line name')} follow the group, label and pays-last. Every save is logged with your name.`}
@@ -277,7 +277,7 @@ export function FundEditor({
             <input
               id="fund-name"
               type="text"
-              className={`${CS_FIELD} w-full`}
+              className={`${KIT_FIELD} w-full`}
               placeholder="the grant program"
               maxLength={NAME_MAX}
               value={name}
@@ -288,7 +288,7 @@ export function FundEditor({
             <input
               id="fund-notes"
               type="text"
-              className={`${CS_FIELD} w-full`}
+              className={`${KIT_FIELD} w-full`}
               placeholder="optional: who qualifies, anything staff should know"
               maxLength={NOTES_MAX}
               value={notes}
@@ -297,12 +297,12 @@ export function FundEditor({
           </EditorField>
         </EditorGrid>
         {/* The season's: what the fund is in the season shown (§5: an edit changes only this season). */}
-        <p className={`${CS_PHEAD} mt-2.5 mb-1`}>{`Settings for ${String(year)}`}</p>
+        <p className={`${KIT_PHEAD} mt-2.5 mb-1`}>{`Settings for ${String(year)}`}</p>
         <EditorGrid>
           {isNew && canPickCampSide && (
             // A row of its own: Program group and Label stay in the left column below it (owner 2026-12-08).
             <EditorField label="Who pays it" wide>
-              <AidPicker
+              <Picker
                 label="Who pays it"
                 size="field"
                 value={side}
@@ -320,11 +320,11 @@ export function FundEditor({
           <EditorField label="Program group" wide={byRequest || side === 'camp'}>
             {byRequest ? (
               <span className="flex min-w-0 items-center gap-2">
-                <span className={`${CS_POPEN_TEXT} flex-none whitespace-nowrap`}>
+                <span className={`${KIT_POPEN_TEXT} flex-none whitespace-nowrap`}>
                   Each request&apos;s program
                 </span>
                 <span
-                  className={`${CS_PMETA} ${CS_CUT}`}
+                  className={`${KIT_PMETA} ${KIT_CUT}`}
                   title={`${fund.name} is reported under the program of the request it pays.`}
                 >
                   {`${fund.name} is reported under the program of the request it pays.`}
@@ -334,7 +334,7 @@ export function FundEditor({
               <span className="flex min-w-0 items-center gap-2">
                 {/* The mock's 210px box: the face never jumps as a group is picked. */}
                 <span className="w-[210px] flex-none">
-                  <AidPicker
+                  <Picker
                     label="Program group"
                     size="field"
                     fill
@@ -347,7 +347,7 @@ export function FundEditor({
                   />
                 </span>
                 <span
-                  className={`${CS_PMETA} ${CS_CUT}`}
+                  className={`${KIT_PMETA} ${KIT_CUT}`}
                   title={covers === '' ? 'One group per funder. Its lines follow it.' : covers}
                 >
                   {covers === '' ? 'One group per funder. Its lines follow it.' : covers}
@@ -369,7 +369,7 @@ export function FundEditor({
           )}
           <EditorField label="Label">
             <span className="flex min-w-0 items-center gap-2">
-              <AidSegmented
+              <Segmented
                 label="Label"
                 value={incentive ? 'incentive' : 'need'}
                 options={[
@@ -378,7 +378,7 @@ export function FundEditor({
                 ]}
                 onChange={(value) => setIncentive(value === 'incentive')}
               />
-              <span className={`${CS_PMETA} ${CS_CUT}`} title={LABEL_ASIDE}>
+              <span className={`${KIT_PMETA} ${KIT_CUT}`} title={LABEL_ASIDE}>
                 {LABEL_ASIDE}
               </span>
             </span>
@@ -439,17 +439,17 @@ export function FundStateEditor({
         heading="phead"
         actions={
           <EditorActions>
-            <button type="button" className={CS_BTN} disabled={busy} onClick={() => void go()}>
+            <button type="button" className={KIT_BTN} disabled={busy} onClick={() => void go()}>
               {verb}
             </button>
-            <button type="button" className={CS_BTN2} disabled={busy} onClick={onCancel}>
+            <button type="button" className={KIT_BTN2} disabled={busy} onClick={onCancel}>
               Back
             </button>
-            {error !== null && <span className={CS_AMBER_NOTE}>{error}</span>}
+            {error !== null && <span className={KIT_AMBER_NOTE}>{error}</span>}
           </EditorActions>
         }
       >
-        <p className={CS_PMETA}>
+        <p className={KIT_PMETA}>
           {action === 'archive'
             ? 'Hidden from the pickers; history keeps it. Show archived brings it back.'
             : 'It comes back into the pickers.'}

@@ -13,7 +13,7 @@ import { usePermissions } from '../../../../hooks/usePermissions'
 import { hasStatus } from '../../../../services/camperships/aidApi'
 import type { ApiAidScenarioResults, ApiAidScenarioWorkspace } from '../../../../types/api-types'
 import { QueryGuard } from '../../../QueryGuard'
-import { CS_AMBER_NOTE, CS_CARD } from '../../../../kit/csType'
+import { KIT_AMBER_NOTE, KIT_CARD } from '../../../../kit/tokens'
 import { campToday, formatLongDate } from '../../../../kit/dates'
 import { AidDefinitionNotes } from '../../shell/AidDefinitionNotes'
 import { InSeasonTabRow } from '../SeasonTabRow'
@@ -339,7 +339,7 @@ function Workspace({ workspace }: { workspace: ApiAidScenarioWorkspace }) {
                   onDismiss={() => fit.reset()}
                 />
               ) : fit.error !== null ? (
-                <p className={CS_AMBER_NOTE}>{fit.error.message}</p>
+                <p className={KIT_AMBER_NOTE}>{fit.error.message}</p>
               ) : null
             }
           />
@@ -392,7 +392,7 @@ export function ScenariosTab() {
   const workspace = useAidScenarios()
   if (!workspace.data && (hasStatus(workspace.error, 404) || hasStatus(workspace.error, 422))) {
     return (
-      <div className={`${CS_CARD} text-muted-foreground`}>
+      <div className={`${KIT_CARD} text-muted-foreground`}>
         {workspace.error?.message ?? `Scenarios can't open for ${String(year)} yet.`}
       </div>
     )

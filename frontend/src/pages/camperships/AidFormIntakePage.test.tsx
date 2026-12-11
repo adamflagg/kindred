@@ -39,7 +39,7 @@ import {
   WW,
 } from '../../components/camperships/intake/adultFormFixtures'
 import type { FormIntakeRowOut } from '../../components/camperships/intake/intakeTypes'
-import { CS_ROW_BTN_MAIN, CS_ROW_BTN_QUIET } from '../../kit/csType'
+import { KIT_ROW_BTN_MAIN, KIT_ROW_BTN_QUIET } from '../../kit/tokens'
 import { aidPicked, chooseAid } from '../../test/aidPicker'
 import AidFormIntakePage from './AidFormIntakePage'
 
@@ -817,11 +817,11 @@ describe('Mark Reviewed on a session with no request', () => {
     await screen.findByText('Mia Chen')
     const add = (name: string) =>
       within(rowOf(name)).getByRole('button', { name: 'Add a Request…' })
-    expect(add('Emma Johnson').className).toBe(CS_ROW_BTN_MAIN)
+    expect(add('Emma Johnson').className).toBe(KIT_ROW_BTN_MAIN)
     // Nothing left to do on Mia's row: Add stays (a request can still be added), but quiet, like Undo Reviewed.
-    expect(add('Mia Chen').className).toBe(CS_ROW_BTN_QUIET)
+    expect(add('Mia Chen').className).toBe(KIT_ROW_BTN_QUIET)
     // CampMinder aid on the gap still needs its request: the main button.
-    expect(add('Riley Sam').className).toBe(CS_ROW_BTN_MAIN)
+    expect(add('Riley Sam').className).toBe(KIT_ROW_BTN_MAIN)
   })
 
   it("Mark Reviewed stamps only the gaps that need a look, never one no form of the camper's own covers (owner 12-09)", async () => {

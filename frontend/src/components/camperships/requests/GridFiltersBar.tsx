@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
 
-import { AidPicker } from '../../../kit/AidPicker'
-import { CS_FLABEL } from '../../../kit/csType'
-import type { AidPickerOption } from '../../../kit/pickerWords'
-import { AidSegmented } from '../../../kit/Segmented'
+import { Picker } from '../../../kit/Picker'
+import { KIT_FLABEL } from '../../../kit/tokens'
+import type { PickerOption } from '../../../kit/pickerWords'
+import { Segmented } from '../../../kit/Segmented'
 import type { ProgramGroup } from './programLabel'
 import type { GridParamName } from './useGridParams'
 import type { RoundFilter } from './views'
@@ -18,7 +18,7 @@ const ALL_PROGRAMS = 'All programs'
 function Labelled({ text, children }: { text: string; children: ReactNode }) {
   return (
     <span className="inline-flex items-center gap-1.5">
-      <span className={CS_FLABEL}>{text}</span>
+      <span className={KIT_FLABEL}>{text}</span>
       {children}
     </span>
   )
@@ -34,10 +34,10 @@ function programOptions(
   groups: readonly ProgramGroup[],
   program: string | null,
   pool: string | null
-): Array<AidPickerOption<string>> {
+): Array<PickerOption<string>> {
   const pools = groups.flatMap((g) => (g.pool ? [g.pool] : []))
   const programs = groups.flatMap((g) => g.programs)
-  const out: Array<AidPickerOption<string>> = [{ value: ALL, label: ALL_PROGRAMS }]
+  const out: Array<PickerOption<string>> = [{ value: ALL, label: ALL_PROGRAMS }]
   if (pool !== null && pool !== '' && !pools.some((p) => p.value === pool)) {
     out.push({ value: asPool(pool), label: pool, level: 'heading' })
   }
@@ -69,7 +69,7 @@ const ROUNDS = [
  * Program (the white picker, pools as its headings, T6) and Round (the segmented well; clicking the
  * lit round clears it, as the chips did, Decision 9; owner ruling Group 2c Q3), held in the URL. No
  * Checklist chips: under D162 there are no Posted ticks (owner, fast-follow 10-03). Controls only, as
- * one fragment: the grid's toolbar (`AidTable`'s `toolbarLead`) lays them out on its one row, then
+ * one fragment: the grid's toolbar (`DataTable`'s `toolbarLead`) lays them out on its one row, then
  * Flat / By reason, then Show IDs (`ShowIdsToggle`), the link chip, search and Download CSV (§5).
  */
 export function GridFiltersBar({
@@ -99,7 +99,7 @@ export function GridFiltersBar({
   return (
     <>
       <Labelled text="Program">
-        <AidPicker
+        <Picker
           label="Program"
           value={value}
           options={programOptions(groups, program, pool)}
@@ -107,7 +107,7 @@ export function GridFiltersBar({
         />
       </Labelled>
       <Labelled text="Round">
-        <AidSegmented
+        <Segmented
           label="Round"
           value={current}
           options={ROUNDS}

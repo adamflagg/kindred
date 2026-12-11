@@ -5,7 +5,7 @@ const GAP = 40
 const FLOOR = 420
 
 /**
- * A screen box's size (design-language §23; the same measure as AidTable's scroll box): its max height is the
+ * A screen box's size (design-language §23; the same measure as DataTable's scroll box): its max height is the
  * window below the box's page position, less 40px, never under 420px. What sits under the box (History's notes)
  * does not shrink it: the page scrolls to reach it. Its width sizes the opened row's sticky line. Recomputed on
  * resize, and when the page's own height changes (late content above the box moves its top without the window

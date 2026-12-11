@@ -15,7 +15,6 @@ import {
   moneyCsv,
   toCents,
 } from './money'
-import { formatGap } from '../components/camperships/common/money'
 
 describe('formatMoney (D74)', () => {
   it.each([
@@ -132,18 +131,6 @@ describe('isNegativeMoney', () => {
     [undefined, false],
   ])('%s → %s', (value, expected) => {
     expect(isNegativeMoney(value)).toBe(expected)
-  })
-})
-
-describe('formatGap (D59, D74: exact to the cent)', () => {
-  it.each([
-    [1800, 1590, 'short $210'],
-    [1200, 1500, 'over $300'],
-    [2400, 2399.72, 'short $0.28'],
-    [1800, 1800, null],
-    [1800, 1800.004, null],
-  ])('locked %s, CampMinder %s → %s', (locked, inCampMinder, expected) => {
-    expect(formatGap(locked, inCampMinder)).toBe(expected)
   })
 })
 

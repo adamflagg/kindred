@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 
 import { useAidApplication } from '../../../hooks/camperships/useAidApplication'
-import { AidPicker } from '../../../kit/AidPicker'
+import { Picker } from '../../../kit/Picker'
 import {
   useAidCorrection,
   useAidDuplicate,
@@ -36,8 +36,8 @@ import {
 import { answerWords, camperOf, labelOf, labelWords } from './householdModel'
 import { HH_LINK } from './householdStyles'
 import { EditorActions, EditorField, EditorForm, EditorGrid } from '../../../kit/EditorLayout'
-import { CS_BTN2 } from '../../../kit/csType'
-import { AidSegmented } from '../../../kit/Segmented'
+import { KIT_BTN2 } from '../../../kit/tokens'
+import { Segmented } from '../../../kit/Segmented'
 import { HouseholdForm, REASON_PLACEHOLDER } from './ReasonForm'
 import { HH_GRID_ID, HH_GRID_NUMBER, HH_GRID_TEXT, HH_GRID_UNIT, HH_GRID_USED } from './gridFields'
 import { useSubmit } from './useSubmit'
@@ -172,7 +172,7 @@ function Note({
         title={head}
         actions={
           <EditorActions>
-            <button ref={back} type="button" className={CS_BTN2} onClick={onBack}>
+            <button ref={back} type="button" className={KIT_BTN2} onClick={onBack}>
               Back
             </button>
           </EditorActions>
@@ -244,7 +244,7 @@ function CorrectionForm({
   )
   const used =
     kind === 'flag' ? (
-      <AidPicker
+      <Picker
         label={label}
         size="field"
         value={value}
@@ -282,7 +282,7 @@ function CorrectionForm({
       <EditorGrid columns={kind === 'flag' ? 2 : 4}>
         {picks.length > 0 && (
           <EditorField label="Use" wide>
-            <AidSegmented
+            <Segmented
               label="Use"
               value={picked === undefined ? ANOTHER_FIGURE : picked.label}
               options={[
@@ -426,7 +426,7 @@ export function ShareForm({
       <EditorGrid columns="payer">
         <EditorField label="Household">
           {/* A name picker (owner 10-10): it fills its column and cuts only beyond it. */}
-          <AidPicker
+          <Picker
             label="Household"
             size="field"
             fill
@@ -559,7 +559,7 @@ export function SettleSessionForm({
     >
       <EditorGrid columns={2}>
         <EditorField label="Session">
-          <AidPicker
+          <Picker
             label="Session"
             size="field"
             value={session}
@@ -669,7 +669,7 @@ export function DuplicateForm({
       <EditorGrid columns={2}>
         <EditorField label="Keep">
           {/* A name picker (camper · session; owner 10-10): it fills its column and cuts only beyond it. */}
-          <AidPicker
+          <Picker
             label="Keep"
             size="field"
             fill

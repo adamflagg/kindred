@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import type { AidRequestSet } from '../../../services/camperships/aidApi'
 import type { ApiAidRequestSetNote } from '../../../types/api-types'
-import { CS_DATE, CS_PICKER } from '../../../kit/csType'
+import { KIT_DATE, KIT_PICKER } from '../../../kit/tokens'
 import { formatShortDate } from '../../../kit/dates'
 
 const POPOVER =
@@ -82,7 +82,7 @@ export function RequestSetPicker({
     <div ref={ref} className="relative inline-flex flex-none">
       <button
         type="button"
-        className={CS_PICKER}
+        className={KIT_PICKER}
         title={`Which requests count: ${fullWords(value, note)}${leftOut}`}
         aria-label={`Requests: ${shown}`}
         aria-expanded={open}
@@ -108,7 +108,7 @@ export function RequestSetPicker({
               type="date"
               aria-label="Received through"
               title="Type or pick any day"
-              className={CS_DATE}
+              className={KIT_DATE}
               value={value.kind === 'date' ? value.date : ''}
               onChange={(event) => {
                 const next = event.target.value

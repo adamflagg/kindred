@@ -17,7 +17,7 @@ import {
 import type { CardEditKind } from './cardEdits'
 import { openingAmount } from './cardPreviews'
 import { householdChip, householdChipName, householdName } from './householdModel'
-import { CS_FIELD } from '../../../kit/csType'
+import { KIT_FIELD } from '../../../kit/tokens'
 import { EditorGrid } from '../../../kit/EditorLayout'
 import { HH_EDITOR_SIDE_LEAD, HH_EDITOR_SIDE_NOTE } from './householdStyles'
 import { HH_NOTE } from '../../../kit/kitStyles'
@@ -192,9 +192,9 @@ function CardEditorBody({ request, page, kind, onClose, onDraftChange, ref }: Ca
   const frame: EditorFrame = {
     grid: true,
     label: '',
-    amount: `${CS_FIELD} w-24 text-right tabular-nums`,
-    text: `${CS_FIELD} w-full`,
-    area: `${CS_FIELD} field-sizing-content h-auto min-h-[4.5rem] max-h-56 w-full resize-y py-1.5`,
+    amount: `${KIT_FIELD} w-24 text-right tabular-nums`,
+    text: `${KIT_FIELD} w-full`,
+    area: `${KIT_FIELD} field-sizing-content h-auto min-h-[4.5rem] max-h-56 w-full resize-y py-1.5`,
     render: (parts) => (
       <HouseholdForm
         head={`Editing · ${KIND[kind].label}`}

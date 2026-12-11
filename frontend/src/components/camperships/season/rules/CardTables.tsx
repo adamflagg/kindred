@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 
 import type { ApiAidGroup, ApiAidRulesSection } from '../../../../types/api-types'
 import { DefRef } from '../../../../kit/DefinitionNotes'
-import { CS_LINK_SM, CS_PANEL_HEAD, CS_PILL, CS_SMALL } from '../../../../kit/csType'
+import { KIT_LINK_SM, KIT_PANEL_HEAD, KIT_PILL, KIT_SMALL } from '../../../../kit/tokens'
 import {
   RG_TABLE,
   RG_TABLE_FIT,
@@ -46,7 +46,7 @@ function RoTh({
   return (
     <th rowSpan={rowSpan} className={className}>
       {children}
-      <span className={`${CS_SMALL} block font-normal`}>read-only</span>
+      <span className={`${KIT_SMALL} block font-normal`}>read-only</span>
     </th>
   )
 }
@@ -63,11 +63,11 @@ function Caption({
 }) {
   return (
     <div className="mt-2 flex flex-wrap items-baseline gap-x-2">
-      <span className={CS_PANEL_HEAD}>
+      <span className={KIT_PANEL_HEAD}>
         {title}
         {note !== undefined && <DefRef n={note} />}
       </span>
-      {children !== undefined && <span className={CS_SMALL}>{children}</span>}
+      {children !== undefined && <span className={KIT_SMALL}>{children}</span>}
     </div>
   )
 }
@@ -137,12 +137,12 @@ function EquityTable({
               <td className={RG_TD}>
                 {row.countsWhen.words}
                 {row.countsWhen.chips.map((chip) => (
-                  <span key={chip} className={`${CS_PILL.muted} ml-1`}>
+                  <span key={chip} className={`${KIT_PILL.muted} ml-1`}>
                     {chip}
                   </span>
                 ))}
                 {row.dependents && dependentsMode !== 'tier_shift' && (
-                  <span className={`${CS_SMALL} ml-1`}>not used: dependents lower the income</span>
+                  <span className={`${KIT_SMALL} ml-1`}>not used: dependents lower the income</span>
                 )}
               </td>
               {details && <td className={RG_TD}>{row.reads}</td>}
@@ -179,10 +179,10 @@ function NamedAwardsTable({ content, names, control, grantsHref }: TablesProps) 
                 <td className={TD_NAME}>
                   {row.label}
                   {row.note !== null && (
-                    <span className={`${CS_SMALL} block font-normal`}>{row.note}</span>
+                    <span className={`${KIT_SMALL} block font-normal`}>{row.note}</span>
                   )}
                   {row.managedInGrants && grantsHref !== undefined && (
-                    <Link to={grantsHref} className={`${CS_LINK_SM} block font-normal`}>
+                    <Link to={grantsHref} className={`${KIT_LINK_SM} block font-normal`}>
                       Funder&apos;s terms in Money › Funders ›
                     </Link>
                   )}

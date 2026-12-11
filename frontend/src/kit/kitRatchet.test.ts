@@ -32,7 +32,7 @@ describe('countHits', () => {
     const bypass = "import { downloadCsv } from '../utils/csvExport'\ndownloadCsv(content, name)"
     expect(countHits('csvBypass', bypass, 'a.tsx')).toBe(1)
     expect(
-      countHits('csvBypass', `import { AidCsvButton } from '../kit/CsvButton'\n${bypass}`, 'a.tsx')
+      countHits('csvBypass', `import { CsvButton } from '../kit/CsvButton'\n${bypass}`, 'a.tsx')
     ).toBe(0)
     expect(
       countHits(
@@ -51,7 +51,7 @@ describe('countHits', () => {
     const renamed =
       "import { buildCsvContent, downloadCsv as save } from '../../utils/csvExport'\nsave(content, name)"
     expect(countHits('csvBypass', renamed, 'a.tsx')).toBe(1)
-    expect(countHits('csvBypass', `${renamed}\n<AidCsvButton onDownload={x} />`, 'a.tsx')).toBe(0)
+    expect(countHits('csvBypass', `${renamed}\n<CsvButton onDownload={x} />`, 'a.tsx')).toBe(0)
     expect(
       countHits(
         'csvBypass',

@@ -1,11 +1,11 @@
 /**
  * To place's table (§8.1; §4.3; final UX ★14): its six short columns and its grouping, as module-level
- * constants where they can be (AidTable's stability rule). Cells are cut off at the column edge and
+ * constants where they can be (DataTable's stability rule). Cells are cut off at the column edge and
  * every one carries its full words as a native title (§13); the opened row under the highlighted line
  * shows everything in full (D31; owner ruling A, 10-06).
  */
 import type { ApiAidToPlace, ApiAidToPlaceLine } from '../../../types/api-types'
-import type { AidCsvExtra, AidGrouping } from '../../../kit/AidTable'
+import type { TableCsvExtra, TableGrouping } from '../../../kit/DataTable'
 import { moneyCsv } from '../../../kit/money'
 import { campAidGroupWords, candidateDetail, candidateLabel } from './toPlaceModel'
 
@@ -50,7 +50,7 @@ export function candidatesCell(line: ApiAidToPlaceLine): string {
  * The ids the screen draws nowhere, and the part still not placed (ruling B dropped its column), so an
  * exported row joins back to CampMinder and keeps every figure the read sent.
  */
-export const TO_PLACE_CSV_EXTRA: ReadonlyArray<AidCsvExtra<ApiAidToPlaceLine>> = [
+export const TO_PLACE_CSV_EXTRA: ReadonlyArray<TableCsvExtra<ApiAidToPlaceLine>> = [
   { header: 'Household CM id', value: (line) => String(line.household_cm_id) },
   { header: 'Line', value: (line) => String(line.transaction_cm_id) },
   { header: 'Still not placed', value: (line) => moneyCsv(line.unplaced) },
@@ -59,7 +59,7 @@ export const TO_PLACE_CSV_EXTRA: ReadonlyArray<AidCsvExtra<ApiAidToPlaceLine>> =
 /** The ids and Still not placed, then Group: the reason heading under "Camp aid" (the grant lines say theirs). */
 export function toPlaceCsvExtra(
   groups: ApiAidToPlace['groups']
-): ReadonlyArray<AidCsvExtra<ApiAidToPlaceLine>> {
+): ReadonlyArray<TableCsvExtra<ApiAidToPlaceLine>> {
   const labels = new Map(groups.map((g) => [g.reason, g.label] as const))
   return [
     ...TO_PLACE_CSV_EXTRA,
@@ -70,7 +70,7 @@ export function toPlaceCsvExtra(
 /** Grouped by the server's reasons, in its words and order (§8.1: "grouped by reason"). */
 export function reasonGrouping(
   groups: ApiAidToPlace['groups']
-): ReadonlyArray<AidGrouping<ApiAidToPlaceLine>> {
+): ReadonlyArray<TableGrouping<ApiAidToPlaceLine>> {
   const labels = new Map(groups.map((g) => [g.reason, g.label] as const))
   return [
     {

@@ -3,10 +3,10 @@ import { useState } from 'react'
 import { useAidSources } from '../../../hooks/camperships/useAidSources'
 import { useAidReclassifyLine } from '../../../hooks/camperships/useAidToPlaceWrites'
 import type { ApiAidToPlaceLine } from '../../../types/api-types'
-import { AidPicker } from '../../../kit/AidPicker'
-import { CS_AMBER_NOTE, CS_BTN, CS_BTN2, CS_FGRID_LABEL, CS_FIELD } from '../../../kit/csType'
+import { Picker } from '../../../kit/Picker'
+import { KIT_AMBER_NOTE, KIT_BTN, KIT_BTN2, KIT_FGRID_LABEL, KIT_FIELD } from '../../../kit/tokens'
 import { EditorActions, EditorForm } from '../../../kit/EditorLayout'
-import type { AidPickerOption } from '../../../kit/pickerWords'
+import type { PickerOption } from '../../../kit/pickerWords'
 import { refusalWords } from './refusal'
 import { lineFamily, reclassifyTargets, targetWords } from './toPlaceModel'
 import type { InFlightLines } from './useInFlightLines'
@@ -80,7 +80,7 @@ export function ReclassifyEditor({
   }
 
   // The targets under their kind, so no label outgrows the popover (mock `TARGET_OPTS`).
-  const options: Array<AidPickerOption<string>> = [
+  const options: Array<PickerOption<string>> = [
     {
       value: '',
       label: sources.isLoading ? 'Loading the sources…' : 'Pick a classified aid source',
@@ -113,26 +113,26 @@ export function ReclassifyEditor({
         heading="phead"
         actions={
           <EditorActions reason="It can move money in or out of the budget · the next ledger sync applies it · until then the line is listed apart">
-            <button type="submit" className={CS_BTN} disabled={busy}>
+            <button type="submit" className={KIT_BTN} disabled={busy}>
               {busy ? 'Reclassifying…' : 'Reclassify'}
             </button>
-            <button type="button" className={CS_BTN2} disabled={busy} onClick={onCancel}>
+            <button type="button" className={KIT_BTN2} disabled={busy} onClick={onCancel}>
               Back
             </button>
             {sources.error !== null && sources.data === undefined && (
-              <span className={CS_AMBER_NOTE}>
+              <span className={KIT_AMBER_NOTE}>
                 The sources couldn&apos;t load: {sources.error.message}
               </span>
             )}
-            {error !== null && <span className={CS_AMBER_NOTE}>{error}</span>}
+            {error !== null && <span className={KIT_AMBER_NOTE}>{error}</span>}
           </EditorActions>
         }
       >
         {/* The mock's .cf-ed .row: the picker at its own width, the reason taking the rest. */}
         <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
           <label className="flex items-center gap-1.5">
-            <span className={CS_FGRID_LABEL}>Reclassify as</span>
-            <AidPicker
+            <span className={KIT_FGRID_LABEL}>Reclassify as</span>
+            <Picker
               label="Reclassify as"
               size="field"
               value={target}
@@ -141,12 +141,12 @@ export function ReclassifyEditor({
             />
           </label>
           <label className="flex min-w-[200px] flex-1 items-center gap-1.5">
-            <span className={CS_FGRID_LABEL}>Reason</span>
+            <span className={KIT_FGRID_LABEL}>Reason</span>
             <input
               type="text"
               aria-label="Reason"
               placeholder="required"
-              className={`${CS_FIELD} min-w-0 flex-1`}
+              className={`${KIT_FIELD} min-w-0 flex-1`}
               maxLength={REASON_MAX}
               value={reason}
               onChange={(event) => setReason(event.target.value)}

@@ -9,7 +9,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 
-import { CS_EDITOR } from '../../../kit/csType'
+import { KIT_EDITOR } from '../../../kit/tokens'
 import { CheckRequestEditor } from './CheckRequestEditor'
 import { became, intakeRow, SESSIONS, S2, TWR } from './intakeFixtures'
 import type { FormIntakeRowOut } from './intakeTypes'
@@ -114,7 +114,7 @@ describe('Check Request… (B4)', () => {
       '/aid/households/1000002?year=2027'
     )
     expect((screen.getByTestId('aid-editor-form').parentElement as HTMLElement).className).toBe(
-      CS_EDITOR
+      KIT_EDITOR
     )
   })
 

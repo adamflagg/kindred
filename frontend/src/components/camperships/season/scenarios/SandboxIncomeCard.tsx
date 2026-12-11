@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
-import { AidPicker } from '../../../../kit/AidPicker'
-import { CS_AMBER_NOTE, CS_CARD_HEADING, CS_SMALL } from '../../../../kit/csType'
+import { Picker } from '../../../../kit/Picker'
+import { KIT_AMBER_NOTE, KIT_CARD_HEADING, KIT_SMALL } from '../../../../kit/tokens'
 import { CHOICE_WORDS } from '../rules/rulesCards'
 import { SandboxBox } from './SandboxBox'
 import {
@@ -51,13 +51,13 @@ export function SandboxIncomeCard({ binding }: { binding: SandboxBinding }) {
   )
   return (
     <section data-card="sandbox-income" className={CARD_SHELL}>
-      <h3 className={CS_CARD_HEADING}>Income counting</h3>
-      {fixFirst !== null && <p className={CS_AMBER_NOTE}>{fixFirst}</p>}
+      <h3 className={KIT_CARD_HEADING}>Income counting</h3>
+      {fixFirst !== null && <p className={KIT_AMBER_NOTE}>{fixFirst}</p>}
       <div className={KV_GROUP}>Which years count</div>
       <Kv
         name={boxLabel(PRIOR_WEIGHT, doc)}
         aside={
-          <span className={CS_SMALL} title="100% less the prior-year weight">
+          <span className={KIT_SMALL} title="100% less the prior-year weight">
             current year <b className="text-foreground">{currentYearWords(doc)}</b>
           </span>
         }
@@ -74,7 +74,7 @@ export function SandboxIncomeCard({ binding }: { binding: SandboxBinding }) {
       {INCOME_MONEY.slice(0, 3).map((key) => money(key))}
       <Kv name="Dependents">
         <span title={dependentsWas ?? undefined}>
-          <AidPicker
+          <Picker
             size="field"
             label="Dependents"
             value={binding.value(DEPENDENTS)}
@@ -92,7 +92,7 @@ export function SandboxIncomeCard({ binding }: { binding: SandboxBinding }) {
       </Kv>
       {money(
         'income.per_dependent_reduction',
-        !lowers && <span className={CS_SMALL}>not used now</span>
+        !lowers && <span className={KIT_SMALL}>not used now</span>
       )}
     </section>
   )

@@ -8,9 +8,9 @@ import { useAidToPlace } from '../../../hooks/camperships/useAidToPlace'
 import type { ApiAidProgramSplit, ApiAidSummary } from '../../../types/api-types'
 import { QueryGuard } from '../../QueryGuard'
 import { aidHref, type AidView } from '../common/asOf'
-import { AidTable, type AidColumn } from '../../../kit/AidTable'
-import { AidToolbar } from '../../../kit/Toolbar'
-import { CS_BAND_WARN, CS_LABEL, CS_OK_BG, CS_OK_INK, CS_PMETA } from '../../../kit/csType'
+import { DataTable, type DataColumn } from '../../../kit/DataTable'
+import { Toolbar } from '../../../kit/Toolbar'
+import { KIT_BAND_WARN, KIT_LABEL, KIT_OK_BG, KIT_OK_INK, KIT_PMETA } from '../../../kit/tokens'
 import { DefRef } from '../../../kit/DefinitionNotes'
 import { formatLongDate } from '../../../kit/dates'
 import { moneyCsv } from '../../../kit/money'
@@ -41,7 +41,7 @@ function moneyColumn(
   value: (r: ApiAidProgramSplit) => number,
   season: number,
   mark: NoteMark | null
-): AidColumn<ApiAidProgramSplit> {
+): DataColumn<ApiAidProgramSplit> {
   return {
     key,
     header,
@@ -66,7 +66,7 @@ const BUCKET_TITLES: Readonly<Record<string, string>> = {
 function pivotColumns(
   data: ApiAidSummary,
   marks: ReturnType<typeof useLedgerNotes>
-): ReadonlyArray<AidColumn<ApiAidProgramSplit>> {
+): ReadonlyArray<DataColumn<ApiAidProgramSplit>> {
   return [
     {
       key: 'program',
@@ -161,7 +161,7 @@ function TieOutLine({
       <div>
         <p
           data-testid="tie-out"
-          className={`${TIE_BOX} border-[color-mix(in_oklab,var(--color-primary)_35%,var(--color-border))] ${CS_OK_BG} ${CS_OK_INK}`}
+          className={`${TIE_BOX} border-[color-mix(in_oklab,var(--color-primary)_35%,var(--color-border))] ${KIT_OK_BG} ${KIT_OK_INK}`}
         >
           <span>
             {emphasised(before)} ·{' '}
@@ -180,7 +180,7 @@ function TieOutLine({
     <div>
       <p
         data-testid="tie-out"
-        className={`${TIE_BOX} border-amber-300 text-amber-900 dark:border-amber-800 dark:text-amber-200 ${CS_BAND_WARN}`}
+        className={`${TIE_BOX} border-amber-300 text-amber-900 dark:border-amber-800 dark:text-amber-200 ${KIT_BAND_WARN}`}
       >
         <span>
           {'⚠ '}
@@ -236,16 +236,16 @@ export function LedgerTab({ view }: { view: AidView }) {
   // the same row (the table's own toolbar, once the table is drawn).
   const heading = (
     <>
-      {/* A button, not an h3: bare headings are styled outside the cascade layers (csType.ts). */}
+      {/* A button, not an h3: bare headings are styled outside the cascade layers (tokens.ts). */}
       <button
         type="button"
-        className={`${CS_LABEL} hover:underline`}
+        className={`${KIT_LABEL} hover:underline`}
         title={`${open ? 'Fold' : 'Open'} the totals by program and source`}
         onClick={() => setOpen((o) => !o)}
       >
         {open ? '▾' : '▸'} Posted in CampMinder by program and source
       </button>
-      <span className={`${CS_PMETA} font-normal`}>
+      <span className={`${KIT_PMETA} font-normal`}>
         {past === null
           ? 'today · all families'
           : `as of ${formatLongDate(past.date)} · all families`}
@@ -275,7 +275,7 @@ export function LedgerTab({ view }: { view: AidView }) {
         />
       )}
       <section className="space-y-2">
-        {(!open || data === undefined) && <AidToolbar left={heading} />}
+        {(!open || data === undefined) && <Toolbar left={heading} />}
         {open && (
           <QueryGuard
             isLoading={summary.isLoading}
@@ -288,7 +288,7 @@ export function LedgerTab({ view }: { view: AidView }) {
               const split = splitWords(loaded)
               return (
                 <div className="space-y-2">
-                  <AidTable
+                  <DataTable
                     rows={rows}
                     columns={columns}
                     rowKey={(r) => r.program}
@@ -299,10 +299,10 @@ export function LedgerTab({ view }: { view: AidView }) {
                     footerLabel={() => 'All programs'}
                     emptyText="Nothing posted this season yet."
                   />
-                  <p className={CS_PMETA}>{footWords(loaded)}</p>
-                  {split !== null && <p className={CS_PMETA}>{split}</p>}
+                  <p className={KIT_PMETA}>{footWords(loaded)}</p>
+                  {split !== null && <p className={KIT_PMETA}>{split}</p>}
                   {past?.axis === 'recorded' && (
-                    <p className={CS_PMETA}>
+                    <p className={KIT_PMETA}>
                       These totals go by CampMinder&apos;s posting date; they have no &quot;as
                       recorded&quot; view.
                     </p>

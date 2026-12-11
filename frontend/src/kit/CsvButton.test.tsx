@@ -1,5 +1,5 @@
 /**
- * AidCsvButton and AidCopyButton (design-language §4; kit .cf-csv / .cf-split / CF.csv / CF.copy):
+ * CsvButton and CopyButton (design-language §4; kit .cf-csv / .cf-split / CF.csv / CF.copy):
  * Download CSV is small, 26px at 12.5px on card white, the same on every page; Copy is the same
  * button. With a menu (Requests › Needs an offer › R1, the March File) it is a split button whose
  * caret part is 22px, not 50px.
@@ -8,12 +8,12 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
-import { AidCopyButton, AidCsvButton } from './CsvButton'
+import { CopyButton, CsvButton } from './CsvButton'
 
-describe('AidCsvButton', () => {
+describe('CsvButton', () => {
   it('is the small 26px Download CSV button, and downloads on click', async () => {
     const onDownload = vi.fn()
-    render(<AidCsvButton onDownload={onDownload} />)
+    render(<CsvButton onDownload={onDownload} />)
     const button = screen.getByRole('button', { name: 'Download CSV' })
     expect(button).toHaveClass('h-[26px]', 'text-[12.5px]', 'bg-card')
     expect(button).not.toHaveClass('py-2')
@@ -22,7 +22,7 @@ describe('AidCsvButton', () => {
   })
 
   it('splits with a 22px caret when it has a menu; the caret opens the menu', async () => {
-    render(<AidCsvButton onDownload={vi.fn()} menu={<button type="button">March File</button>} />)
+    render(<CsvButton onDownload={vi.fn()} menu={<button type="button">March File</button>} />)
     const caret = screen.getByRole('button', { name: 'More downloads' })
     expect(caret).toHaveClass('w-[22px]', 'h-[26px]')
     expect(screen.queryByTestId('csv-menu')).toBeNull()
@@ -36,7 +36,7 @@ describe('AidCsvButton', () => {
     render(
       <div>
         <span>outside</span>
-        <AidCsvButton onDownload={vi.fn()} menu={<span>March File</span>} />
+        <CsvButton onDownload={vi.fn()} menu={<span>March File</span>} />
       </div>
     )
     await userEvent.click(screen.getByRole('button', { name: 'More downloads' }))
@@ -48,10 +48,10 @@ describe('AidCsvButton', () => {
   })
 })
 
-describe('AidCopyButton', () => {
+describe('CopyButton', () => {
   it('is the same small button', async () => {
     const onCopy = vi.fn()
-    render(<AidCopyButton onCopy={onCopy} />)
+    render(<CopyButton onCopy={onCopy} />)
     const button = screen.getByRole('button', { name: 'Copy' })
     expect(button).toHaveClass('h-[26px]', 'text-[12.5px]', 'bg-card')
     await userEvent.click(button)
@@ -59,11 +59,11 @@ describe('AidCopyButton', () => {
   })
 })
 
-describe('AidCopyButton once copied', () => {
+describe('CopyButton once copied', () => {
   it('reads "✓ Copied" in place at a fixed width, so the row never moves', () => {
-    const { rerender } = render(<AidCopyButton onCopy={vi.fn()} />)
+    const { rerender } = render(<CopyButton onCopy={vi.fn()} />)
     expect(screen.getByRole('button', { name: 'Copy' })).toHaveClass('w-[80px]')
-    rerender(<AidCopyButton onCopy={vi.fn()} copied />)
+    rerender(<CopyButton onCopy={vi.fn()} copied />)
     const button = screen.getByRole('button', { name: '✓ Copied' })
     expect(button).toHaveClass('w-[80px]')
   })
@@ -73,8 +73,8 @@ describe('button titles', () => {
   it('carries a title on Copy and on Download CSV when the page says what each takes', () => {
     render(
       <>
-        <AidCopyButton onCopy={vi.fn()} title="Copy the By tier table, to paste into a deck" />
-        <AidCsvButton
+        <CopyButton onCopy={vi.fn()} title="Copy the By tier table, to paste into a deck" />
+        <CsvButton
           onDownload={vi.fn()}
           title="By tier · CSV, with this view's link on its last line"
         />
@@ -91,7 +91,7 @@ describe('button titles', () => {
   })
 
   it('can be off while there is nothing to copy yet', () => {
-    render(<AidCopyButton onCopy={vi.fn()} disabled />)
+    render(<CopyButton onCopy={vi.fn()} disabled />)
     expect(screen.getByRole('button', { name: 'Copy' })).toBeDisabled()
   })
 })

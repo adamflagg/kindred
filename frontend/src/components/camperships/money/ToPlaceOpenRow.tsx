@@ -9,14 +9,14 @@ import { useAidLeaveLine, useAidPlaceLine } from '../../../hooks/camperships/use
 import type { ApiAidPlacePreviewIn, ApiAidToPlaceLine } from '../../../types/api-types'
 import { aidHref, type AidView } from '../common/asOf'
 import {
-  CS_AMBER_NOTE,
-  CS_BTN,
-  CS_BTN2,
-  CS_LINK_SM,
-  CS_PANEL_RULE,
-  CS_PHEAD,
-  CS_POPEN_META,
-} from '../../../kit/csType'
+  KIT_AMBER_NOTE,
+  KIT_BTN,
+  KIT_BTN2,
+  KIT_LINK_SM,
+  KIT_PANEL_RULE,
+  KIT_PHEAD,
+  KIT_POPEN_META,
+} from '../../../kit/tokens'
 import { DefRef } from '../../../kit/DefinitionNotes'
 import { formatMoney, toCents } from '../../../kit/money'
 import { PlaceEditor } from './PlaceEditor'
@@ -62,8 +62,8 @@ type Mode = 'none' | 'leave' | 'split' | 'another' | 'reclassify'
  */
 const THREE_PANELS =
   'grid grid-cols-[minmax(0,5fr)_minmax(0,4fr)_minmax(0,5fr)] items-stretch text-[13.5px] leading-normal'
-const LEFT = `flex min-w-0 flex-col gap-0.5 border-r pr-3.5 pl-0 ${CS_PANEL_RULE}`
-const MIDDLE = `flex min-w-0 flex-col gap-0.5 border-r px-3.5 ${CS_PANEL_RULE}`
+const LEFT = `flex min-w-0 flex-col gap-0.5 border-r pr-3.5 pl-0 ${KIT_PANEL_RULE}`
+const MIDDLE = `flex min-w-0 flex-col gap-0.5 border-r px-3.5 ${KIT_PANEL_RULE}`
 const RIGHT = 'flex min-w-0 flex-col gap-0.5 pl-3.5'
 
 /** The suggestion's parts, as the preview route takes them (exact to the cent, P-4). */
@@ -84,7 +84,7 @@ function PanelHead({
   later?: boolean
 }) {
   return (
-    <p className={later ? `${CS_PHEAD} mt-[7px]` : CS_PHEAD}>
+    <p className={later ? `${KIT_PHEAD} mt-[7px]` : KIT_PHEAD}>
       {children}
       {mark !== null && mark !== undefined && <DefRef n={mark.n} title={mark.title} />}
     </p>
@@ -93,7 +93,7 @@ function PanelHead({
 
 /**
  * A To place line opened (owner ruling A, 10-06: "yes, the grid's 3-panel opened row"; final UX §16,
- * §24), in `AidTable`'s detail line: it wraps and stays put while the rows scroll sideways.
+ * §24), in `DataTable`'s detail line: it wraps and stays put while the rows scroll sideways.
  * - Left: the line as CampMinder holds it ("· $X still not placed" where part is placed, ruling B),
  *   the suggestion and its evidence, one fact per line.
  * - Middle: the requests it could belong to, each with what it still lacks ("not yet in CampMinder").
@@ -234,17 +234,17 @@ export function ToPlaceOpenRow({
     <div className="flex flex-col gap-2 pl-[22px]" data-testid="to-place-row">
       <div className={THREE_PANELS}>
         <div className={LEFT} data-panel="line">
-          <p className={CS_PHEAD}>The line in CampMinder</p>
+          <p className={KIT_PHEAD}>The line in CampMinder</p>
           <p>
             <b>{formatMoney(line.amount)}</b> · {lineWordsBare(line)}
             {still !== null && <span className="text-muted-foreground"> {still}</span>}
           </p>
-          {history !== null && <p className={CS_POPEN_META}>{history}</p>}
+          {history !== null && <p className={KIT_POPEN_META}>{history}</p>}
           <PanelHead mark={marks.suggestion} later>
             Suggestion
           </PanelHead>
           {line.suggestion === null ? (
-            <p className={CS_POPEN_META}>{`${suggestionShort(line)}.`}</p>
+            <p className={KIT_POPEN_META}>{`${suggestionShort(line)}.`}</p>
           ) : line.suggestion.parts.length > 1 ? (
             <>
               <p>
@@ -266,7 +266,7 @@ export function ToPlaceOpenRow({
             )
           )}
           {evidence.map((fact) => (
-            <p key={fact} className={CS_POPEN_META}>
+            <p key={fact} className={KIT_POPEN_META}>
               {fact}
             </p>
           ))}
@@ -274,7 +274,7 @@ export function ToPlaceOpenRow({
         <div className={MIDDLE} data-panel="candidates">
           <PanelHead mark={marks.candidates}>Requests it could belong to</PanelHead>
           {line.candidates.length === 0 ? (
-            <p className={CS_POPEN_META}>No application this season.</p>
+            <p className={KIT_POPEN_META}>No application this season.</p>
           ) : (
             <ul className="space-y-0.5">
               {line.candidates.map((c) => {
@@ -282,8 +282,8 @@ export function ToPlaceOpenRow({
                 return (
                   <li key={c.request_id}>
                     <span title={c.session}>{candidateShort(c, line)}</span>{' '}
-                    <span className={CS_POPEN_META}>{`· ${candidateDetail(c)}`}</span>
-                    {status !== '' && <div className={CS_POPEN_META}>{status}</div>}
+                    <span className={KIT_POPEN_META}>{`· ${candidateDetail(c)}`}</span>
+                    {status !== '' && <div className={KIT_POPEN_META}>{status}</div>}
                   </li>
                 )
               })}
@@ -300,11 +300,11 @@ export function ToPlaceOpenRow({
                 <EffectList lines={confirmLines(line, would)} />
               ) : (
                 <>
-                  <p className={CS_AMBER_NOTE}>{previewRefused}</p>
+                  <p className={KIT_AMBER_NOTE}>{previewRefused}</p>
                   {/* R1-14: a refusal can be a passing race ("Someone else changed this"); ask again. */}
                   <button
                     type="button"
-                    className={`${CS_BTN2} self-start`}
+                    className={`${KIT_BTN2} self-start`}
                     disabled={preview.isFetching}
                     onClick={() => void preview.refetch()}
                   >
@@ -314,9 +314,9 @@ export function ToPlaceOpenRow({
               )}
             </>
           )}
-          {error !== null && <p className={CS_AMBER_NOTE}>{error}</p>}
+          {error !== null && <p className={KIT_AMBER_NOTE}>{error}</p>}
           {(mode === 'split' || mode === 'another') && (
-            // The editor's own keys (Enter, Esc, ↑/↓ in its fields) stay its own: AidTable stands aside.
+            // The editor's own keys (Enter, Esc, ↑/↓ in its fields) stay its own: DataTable stands aside.
             <div data-aid-editor="">
               <PlaceEditor
                 key={mode}
@@ -349,7 +349,7 @@ export function ToPlaceOpenRow({
               {access.casework && body !== null && (
                 <button
                   type="button"
-                  className={CS_BTN}
+                  className={KIT_BTN}
                   disabled={place.isPending || busy}
                   onClick={() => void confirm()}
                 >
@@ -359,7 +359,7 @@ export function ToPlaceOpenRow({
               {access.casework && choices.split && (
                 <button
                   type="button"
-                  className={CS_BTN2}
+                  className={KIT_BTN2}
                   disabled={busy}
                   onClick={() => setMode('split')}
                 >
@@ -369,7 +369,7 @@ export function ToPlaceOpenRow({
               {access.casework && choices.another && (
                 <button
                   type="button"
-                  className={CS_BTN2}
+                  className={KIT_BTN2}
                   disabled={busy}
                   onClick={() => setMode('another')}
                 >
@@ -381,7 +381,7 @@ export function ToPlaceOpenRow({
                 // names another program; a several-requests line is placed, not reclassified.
                 <button
                   type="button"
-                  className={CS_BTN2}
+                  className={KIT_BTN2}
                   disabled={busy}
                   onClick={() => setMode('reclassify')}
                 >
@@ -391,14 +391,14 @@ export function ToPlaceOpenRow({
               {!access.rules && access.casework && line.reason !== 'several' && (
                 // money-v2.html draws it for the registrar, off, naming who can (R1-8b, coordinator
                 // 10-08: follow the mock).
-                <button type="button" className={CS_BTN2} disabled>
+                <button type="button" className={KIT_BTN2} disabled>
                   Reclassify… (finance)
                 </button>
               )}
               {access.casework && (
                 <button
                   type="button"
-                  className={CS_BTN2}
+                  className={KIT_BTN2}
                   disabled={busy}
                   onClick={() => setMode('leave')}
                 >
@@ -407,12 +407,12 @@ export function ToPlaceOpenRow({
               )}
               <Link
                 to={aidHref(`/aid/households/${String(line.household_cm_id)}`, view)}
-                className={CS_LINK_SM}
+                className={KIT_LINK_SM}
               >
                 Open the Household ›
               </Link>
               {scope === null && (
-                <Link to={toPlaceHref(view, line.household_cm_id)} className={CS_LINK_SM}>
+                <Link to={toPlaceHref(view, line.household_cm_id)} className={KIT_LINK_SM}>
                   Only This Family ›
                 </Link>
               )}

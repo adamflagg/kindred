@@ -13,7 +13,7 @@ import type {
   ApiAidSourceRow,
 } from '../../../types/api-types'
 import { aidCsvFilename } from '../common/csv'
-import type { AidPickerOption } from '../../../kit/pickerWords'
+import type { PickerOption } from '../../../kit/pickerWords'
 import { familyRank, programLabel } from '../requests/programLabel'
 
 /** The payer that is never counted (the server reserves the key). */
@@ -419,7 +419,7 @@ export function fundersRows(
 }
 
 /** One "Who pays" choice, with the fund and its season's terms behind it (none for Not aid). */
-export interface WhoPaysOption extends AidPickerOption<string> {
+export interface WhoPaysOption extends PickerOption<string> {
   readonly fund: ApiAidFund | null
   readonly terms: ApiAidFundTerms | null
 }

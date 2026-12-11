@@ -2,7 +2,7 @@ import { act, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { AidNameChips, fitChips } from './NameChips'
+import { NameChips, fitChips } from './NameChips'
 
 describe('fitChips', () => {
   it('fits whole chips and keeps room for "+N" while some are left over', () => {
@@ -20,11 +20,11 @@ describe('fitChips', () => {
   })
 })
 
-describe('AidNameChips', () => {
+describe('NameChips', () => {
   it('renders every chip as a link with its title and days, then the count of the rest', () => {
     render(
       <MemoryRouter>
-        <AidNameChips
+        <NameChips
           total={5}
           chips={[
             {
@@ -54,7 +54,7 @@ describe('AidNameChips', () => {
   it('the chips are links in the kit link ink, primary green (ruling V11)', () => {
     render(
       <MemoryRouter>
-        <AidNameChips
+        <NameChips
           total={1}
           chips={[
             {
@@ -74,7 +74,7 @@ describe('AidNameChips', () => {
   it('"+N" says who it stands for, never nobody (audit X1)', () => {
     render(
       <MemoryRouter>
-        <AidNameChips
+        <NameChips
           total={5}
           chips={[
             { key: '1', label: 'Garcia', title: 'Open the Garcia household' },
@@ -88,7 +88,7 @@ describe('AidNameChips', () => {
   })
 })
 
-describe('AidNameChips measured layout', () => {
+describe('NameChips measured layout', () => {
   let resizeCallback: (() => void) | undefined
 
   beforeEach(() => {
@@ -125,7 +125,7 @@ describe('AidNameChips measured layout', () => {
   it('"+N" names the hidden chips, then counts the households past the list (audit X1)', () => {
     render(
       <MemoryRouter>
-        <AidNameChips
+        <NameChips
           total={5}
           chips={[
             { key: '1', label: 'Garcia', title: 'Garcia' },
@@ -147,7 +147,7 @@ describe('AidNameChips measured layout', () => {
     ]
     const { container } = render(
       <MemoryRouter>
-        <AidNameChips total={5} chips={chips} />
+        <NameChips total={5} chips={chips} />
       </MemoryRouter>
     )
     const els = () => [...container.querySelectorAll<HTMLElement>('[data-chip]')]

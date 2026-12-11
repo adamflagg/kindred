@@ -7,12 +7,12 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
-import { AidFilterChip, AidToolbar, ToolbarLabel } from './Toolbar'
+import { FilterChip, Toolbar, ToolbarLabel } from './Toolbar'
 
-describe('AidToolbar', () => {
+describe('Toolbar', () => {
   it('lays lead, left, status and right on one row that never wraps, the right group pushed to the edge', () => {
     render(
-      <AidToolbar
+      <Toolbar
         lead={<span>13 lines open</span>}
         left={<span>filters</span>}
         status="3 checked · 1 hidden by the filters"
@@ -29,7 +29,7 @@ describe('AidToolbar', () => {
   })
 
   it('truncates the status slot and carries its words in the title', () => {
-    render(<AidToolbar status="✓ 2 rounds marked Posted · $1,280" />)
+    render(<Toolbar status="✓ 2 rounds marked Posted · $1,280" />)
     const status = screen.getByText('✓ 2 rounds marked Posted · $1,280')
     expect(status).toHaveClass('truncate')
     expect(status).toHaveAttribute('title', '✓ 2 rounds marked Posted · $1,280')
@@ -37,7 +37,7 @@ describe('AidToolbar', () => {
 
   it('can carry the status’s full words in a title of its own, the slot showing the short ones', () => {
     render(
-      <AidToolbar
+      <Toolbar
         status="⚠ Can't show Jun 3: pick a day before today"
         statusTitle="The server shows a dated column only for a day already past."
         statusWarn
@@ -60,13 +60,13 @@ describe('AidToolbar', () => {
   })
 })
 
-describe('AidFilterChip', () => {
+describe('FilterChip', () => {
   it('reads one line with its sentence as the title, and ✕ clears it', async () => {
     const onClear = vi.fn()
     render(
-      <AidFilterChip title="Showing live requests only (from the Today link)" onClear={onClear}>
+      <FilterChip title="Showing live requests only (from the Today link)" onClear={onClear}>
         Live only
-      </AidFilterChip>
+      </FilterChip>
     )
     const chip = screen.getByText('Live only').closest('span[title]')
     expect(chip).toHaveAttribute('title', 'Showing live requests only (from the Today link)')
@@ -77,9 +77,9 @@ describe('AidFilterChip', () => {
 
   it('wears amber for a filter that failed', () => {
     render(
-      <AidFilterChip title="That household is not on this page" warn onClear={vi.fn()}>
+      <FilterChip title="That household is not on this page" warn onClear={vi.fn()}>
         Household not found
-      </AidFilterChip>
+      </FilterChip>
     )
     expect(screen.getByText('Household not found').closest('span[title]')?.className).toContain(
       'amber'
@@ -87,11 +87,11 @@ describe('AidFilterChip', () => {
   })
 })
 
-describe('AidToolbar status', () => {
+describe('Toolbar status', () => {
   it('reads muted, and amber when it is a refusal', () => {
-    const { rerender } = render(<AidToolbar status="Copied" />)
+    const { rerender } = render(<Toolbar status="Copied" />)
     expect(screen.getByText('Copied').className).toContain('text-muted-foreground')
-    rerender(<AidToolbar status="Not from this season" statusWarn />)
+    rerender(<Toolbar status="Not from this season" statusWarn />)
     const warn = screen.getByText('Not from this season')
     expect(warn.className).toContain('text-amber-700')
     expect(warn.className).not.toContain('text-muted-foreground')
@@ -111,15 +111,15 @@ describe('ToolbarLabel plain', () => {
 })
 
 // Requests' failed link filter keeps its Try Again behaviour inside the chip (design-language §6).
-describe('AidFilterChip with a label action', () => {
+describe('FilterChip with a label action', () => {
   it('makes the label a button that runs the action, and ✕ still clears', async () => {
     const user = userEvent.setup()
     const onLabel = vi.fn()
     const onClear = vi.fn()
     render(
-      <AidFilterChip title="Couldn't read it." warn onClear={onClear} onLabelClick={onLabel}>
+      <FilterChip title="Couldn't read it." warn onClear={onClear} onLabelClick={onLabel}>
         Couldn&apos;t read · Try Again
-      </AidFilterChip>
+      </FilterChip>
     )
     await user.click(screen.getByRole('button', { name: "Couldn't read · Try Again" }))
     expect(onLabel).toHaveBeenCalledTimes(1)

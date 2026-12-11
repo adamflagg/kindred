@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react'
 
-import { CS_FOLD_PANEL } from './csType'
+import { KIT_FOLD_PANEL } from './tokens'
 
 /**
  * A fold line's toggle (design-language rule 23): the budget table's pool-row grammar, a muted 10px caret and the
  * bold label, as one button. Put it in the line's first cell; the page owns `open`.
  */
-export function AidFoldToggle({
+export function FoldToggle({
   open,
   onToggle,
   title,
@@ -35,10 +35,10 @@ export function AidFoldToggle({
 
 /**
  * The line opened in place (rule 23; owner Q4-A, "as the pool rows open into their rounds"): the row straight under
- * the line, one cell across the table, holding a kit table (AidTable `hideToolbar`, its rows' own actions via
- * `aidActionColumn`). Render it only while open. Never a modal.
+ * the line, one cell across the table, holding a kit table (DataTable `hideToolbar`, its rows' own actions via
+ * `actionColumn`). Render it only while open. Never a modal.
  */
-export function AidFoldPanel({
+export function FoldPanel({
   span,
   children,
 }: {
@@ -47,7 +47,7 @@ export function AidFoldPanel({
 }) {
   return (
     <tr data-aid-fold-panel="">
-      <td colSpan={span} className={CS_FOLD_PANEL}>
+      <td colSpan={span} className={KIT_FOLD_PANEL}>
         {children}
       </td>
     </tr>

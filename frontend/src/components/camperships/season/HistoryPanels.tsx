@@ -7,14 +7,14 @@ import { hasStatus } from '../../../services/camperships/aidApi'
 import type { ApiAidHistoryOperation, ApiAidHistoryRow } from '../../../types/api-types'
 import type { AidView } from '../common/asOf'
 import {
-  CS_BAND,
-  CS_BAND_EDGE,
-  CS_LINK,
-  CS_LINK_SM,
-  CS_PANEL_RULE,
-  CS_PILL,
-  CS_RULE,
-} from '../../../kit/csType'
+  KIT_BAND,
+  KIT_BAND_EDGE,
+  KIT_LINK,
+  KIT_LINK_SM,
+  KIT_PANEL_RULE,
+  KIT_PILL,
+  KIT_RULE,
+} from '../../../kit/tokens'
 import { formatCampDateTime } from '../../../kit/dates'
 import { formatMoney } from '../../../kit/money'
 import {
@@ -37,16 +37,16 @@ import {
 
 const FIRST = 8
 const ROWS_SHOWN = 25
-const BUTTON_LINK = `${CS_LINK_SM} cursor-pointer`
+const BUTTON_LINK = `${KIT_LINK_SM} cursor-pointer`
 /** cf-pmeta: 12.5/18 muted (the opened row's meta lines). */
 const PMETA = 'text-muted-foreground text-[12.5px] leading-[18px]'
-/** cf-phead: 11/15 700 uppercase .05em. CS_PANEL_HEAD is the household receipt's sentence-case head, shared by other surfaces. */
+/** cf-phead: 11/15 700 uppercase .05em. KIT_PANEL_HEAD is the household receipt's sentence-case head, shared by other surfaces. */
 const PHEAD =
   'text-muted-foreground text-[11px] leading-[15px] font-bold tracking-[.05em] uppercase'
 /** The compact table's cells: the kit's grid at 12.5/18, 3px 8px (hi-open table.cf-grid). */
-const COMPACT_TH = `bg-muted text-muted-foreground border-border border-b px-2 py-[3px] text-left text-xs leading-tight font-semibold whitespace-nowrap ${CS_RULE} first:border-l-0`
-const COMPACT_TD = `border-border overflow-hidden border-b px-2 py-[3px] align-top text-ellipsis whitespace-nowrap ${CS_RULE} first:border-l-0`
-const COMPACT_FOOT = `${CS_BAND} ${CS_BAND_EDGE} px-2 py-[3px] font-bold whitespace-nowrap ${CS_RULE} first:border-l-0`
+const COMPACT_TH = `bg-muted text-muted-foreground border-border border-b px-2 py-[3px] text-left text-xs leading-tight font-semibold whitespace-nowrap ${KIT_RULE} first:border-l-0`
+const COMPACT_TD = `border-border overflow-hidden border-b px-2 py-[3px] align-top text-ellipsis whitespace-nowrap ${KIT_RULE} first:border-l-0`
+const COMPACT_FOOT = `${KIT_BAND} ${KIT_BAND_EDGE} px-2 py-[3px] font-bold whitespace-nowrap ${KIT_RULE} first:border-l-0`
 
 type SessionNames = ReadonlyMap<number, string> | undefined
 
@@ -97,7 +97,7 @@ function CompactTable({ group }: { group: CompactGroup }) {
                       {r.camper}
                     </span>
                   ) : (
-                    <Link to={r.camperHref} className={CS_LINK_SM}>
+                    <Link to={r.camperHref} className={KIT_LINK_SM}>
                       {`${r.camper} ›`}
                     </Link>
                   )}
@@ -106,7 +106,7 @@ function CompactTable({ group }: { group: CompactGroup }) {
                   {r.householdHref === null ? (
                     r.household
                   ) : (
-                    <Link to={r.householdHref} className={CS_LINK_SM}>
+                    <Link to={r.householdHref} className={KIT_LINK_SM}>
                       {`${r.household} ›`}
                     </Link>
                   )}
@@ -194,13 +194,13 @@ function RowBlock({
           {camperHref === null ? (
             v.camperName
           ) : (
-            <Link to={camperHref} className={CS_LINK_SM}>{`${v.camperName} ›`}</Link>
+            <Link to={camperHref} className={KIT_LINK_SM}>{`${v.camperName} ›`}</Link>
           )}
           {session !== null && ` · ${session}`}
           {v.householdCmId !== null && (
             <>
               {' · '}
-              <Link to={householdHref(v.householdCmId, view)} className={CS_LINK_SM}>
+              <Link to={householdHref(v.householdCmId, view)} className={KIT_LINK_SM}>
                 {`${v.householdName ?? ''} ›`}
               </Link>
             </>
@@ -327,18 +327,18 @@ function OpenPanel({ operation, view }: { operation: ApiAidHistoryOperation; vie
   return (
     <div className="flex flex-col gap-1">
       {links.households.map((h) => (
-        <Link key={h.href} to={h.href} className={CS_LINK}>
+        <Link key={h.href} to={h.href} className={KIT_LINK}>
           {h.label}
         </Link>
       ))}
       {links.fullList !== null && (
-        <Link to={links.fullList.href} className={`${CS_LINK} font-bold`}>
+        <Link to={links.fullList.href} className={`${KIT_LINK} font-bold`}>
           {links.fullList.label}
         </Link>
       )}
       {links.manyFamilies !== null && <span className={PMETA}>{links.manyFamilies}</span>}
       {links.rules !== null && (
-        <Link to={links.rules.href} className={CS_LINK}>
+        <Link to={links.rules.href} className={KIT_LINK}>
           {links.rules.label}
         </Link>
       )}
@@ -370,7 +370,7 @@ export function HistoryPanels({
         )}
         <span className={PMETA}>
           {`${actorWords(operation.actor)} · ${formatCampDateTime(operation.at)} · `}
-          <span className={CS_PILL[KIND_TONE[operation.kind]]}>{KIND_LABELS[operation.kind]}</span>
+          <span className={KIT_PILL[KIND_TONE[operation.kind]]}>{KIND_LABELS[operation.kind]}</span>
         </span>
         <span>{words.what}</span>
         <span
@@ -378,11 +378,11 @@ export function HistoryPanels({
           title={`Operation ${operation.operation_id}: search the log by this id`}
         >{`${String(operation.rows)} ${operation.rows === 1 ? 'row' : 'rows'} · id ${operation.operation_id}`}</span>
       </div>
-      <div className={`border-l ${PANEL} ${CS_PANEL_RULE}`}>
+      <div className={`border-l ${PANEL} ${KIT_PANEL_RULE}`}>
         <div className={PHEAD}>What changed</div>
         <WhatChanged operation={operation} view={view} />
       </div>
-      <div className={`border-l ${PANEL} ${CS_PANEL_RULE}`}>
+      <div className={`border-l ${PANEL} ${KIT_PANEL_RULE}`}>
         <div className={PHEAD}>Open</div>
         <OpenPanel operation={operation} view={view} />
       </div>

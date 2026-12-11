@@ -10,16 +10,16 @@ import type {
 import { QueryGuard } from '../../QueryGuard'
 import { labelWords } from '../household/householdModel'
 import { aidHref, type AidView } from '../common/asOf'
-import { AidPicker } from '../../../kit/AidPicker'
-import { AidTable, type AidColumn, type AidCsvExtra } from '../../../kit/AidTable'
-import { CS_FLABEL, CS_PMETA } from '../../../kit/csType'
+import { Picker } from '../../../kit/Picker'
+import { DataTable, type DataColumn, type TableCsvExtra } from '../../../kit/DataTable'
+import { KIT_FLABEL, KIT_PMETA } from '../../../kit/tokens'
 import { FamilyLinkCell } from './FamilyLinkCell'
 import { familyLabel } from '../common/familyLabel'
 import { moneyCsv } from '../../../kit/money'
 import { Money } from '../../../kit/MoneyText'
-import type { AidPickerOption } from '../../../kit/pickerWords'
+import type { PickerOption } from '../../../kit/pickerWords'
 import { StatusPill } from '../../../kit/Pills'
-import { AidToolbar } from '../../../kit/Toolbar'
+import { Toolbar } from '../../../kit/Toolbar'
 import { sentenceCase } from '../../../kit/words'
 import {
   familiesWords,
@@ -50,7 +50,7 @@ const familyKey = (r: ApiAidLedgerFamily) => String(r.household_cm_id)
 const labelOfRow = (r: ApiAidLedgerFamily) => familyLabel(r, r.display_name)
 const searchIds = (r: ApiAidLedgerFamily) => [r.household_cm_id]
 /** R-D: the household id is not drawn under the name, but the CSV carries it. */
-const CSV_EXTRA: ReadonlyArray<AidCsvExtra<ApiAidLedgerFamily>> = [
+const CSV_EXTRA: ReadonlyArray<TableCsvExtra<ApiAidLedgerFamily>> = [
   { header: 'Household CM id', value: (r) => String(r.household_cm_id) },
 ]
 /** The column that opens each total's lines. */
@@ -130,14 +130,14 @@ export function LedgerFamilies({
     [funds, fundNames, filters.source, unclassified]
   )
   const programOptions = useMemo(
-    (): ReadonlyArray<AidPickerOption<string>> =>
+    (): ReadonlyArray<PickerOption<string>> =>
       withAllAndSent([{ value: '', label: 'All' }, ...programChoices], filters.program, (key) =>
         summaryProgramWords(key, programLabels[key])
       ),
     [programChoices, programLabels, filters.program]
   )
   const levelOptions = useMemo(
-    (): ReadonlyArray<AidPickerOption<string>> => [
+    (): ReadonlyArray<PickerOption<string>> => [
       { value: '', label: 'All' },
       ...LEDGER_LEVELS.map((l) => ({ value: l, label: sentenceCase(LEDGER_LEVEL_WORDS[l]) })),
     ],
@@ -157,11 +157,11 @@ export function LedgerFamilies({
     name: 'source' | 'program' | 'level',
     label: string,
     value: string | null,
-    options: ReadonlyArray<AidPickerOption<string>>
+    options: ReadonlyArray<PickerOption<string>>
   ) => (
     <span className="inline-flex items-center gap-1.5">
-      <span className={CS_FLABEL}>{label}</span>
-      <AidPicker
+      <span className={KIT_FLABEL}>{label}</span>
+      <Picker
         label={label}
         value={value ?? ''}
         options={options}
@@ -183,7 +183,7 @@ export function LedgerFamilies({
     // toolbar are never unmounted while one is being used.
     <div className="space-y-2">
       {/* Loading or failed: the pickers alone, above the message; the table's toolbar holds them after. */}
-      {ledger.data === undefined && <AidToolbar left={pickers} />}
+      {ledger.data === undefined && <Toolbar left={pickers} />}
       <QueryGuard
         isLoading={ledger.isLoading}
         // Owner ruling Group 5: a failed background refetch keeps what loaded.
@@ -247,7 +247,7 @@ function FamilyTable({
   const lineCount = data.rows.reduce((n, r) => n + r.lines, 0)
   const reversedCount = data.rows.reduce((n, r) => n + r.reversed_lines, 0)
   const columns = useMemo(
-    (): ReadonlyArray<AidColumn<ApiAidLedgerFamily>> => [
+    (): ReadonlyArray<DataColumn<ApiAidLedgerFamily>> => [
       {
         key: 'family',
         header: 'Family',
@@ -330,7 +330,7 @@ function FamilyTable({
               {sentenceCase(LEDGER_LEVEL_WORDS[r.level])}
             </StatusPill>
           ),
-        footerNote: () => <span className={`${CS_PMETA} font-normal`}>{foot.words}</span>,
+        footerNote: () => <span className={`${KIT_PMETA} font-normal`}>{foot.words}</span>,
         footerTitle: () => foot.title,
       },
     ],
@@ -338,7 +338,7 @@ function FamilyTable({
   )
 
   return (
-    <AidTable
+    <DataTable
       rows={data.rows}
       columns={columns}
       rowKey={familyKey}

@@ -8,17 +8,17 @@ import { usePermissions } from '../../../hooks/usePermissions'
 import { hasStatus } from '../../../services/camperships/aidApi'
 import type { ApiAidRulesSection } from '../../../types/api-types'
 import {
-  CS_AMBER_NOTE,
-  CS_BTN,
-  CS_BTN2,
-  CS_CARD,
-  CS_CARD_HEADING,
-  CS_FLABEL,
-  CS_FIELD,
-  CS_LINK,
-  CS_PANEL,
-  CS_PILL,
-} from '../../../kit/csType'
+  KIT_AMBER_NOTE,
+  KIT_BTN,
+  KIT_BTN2,
+  KIT_CARD,
+  KIT_CARD_HEADING,
+  KIT_FLABEL,
+  KIT_FIELD,
+  KIT_LINK,
+  KIT_PANEL,
+  KIT_PILL,
+} from '../../../kit/tokens'
 import { EditorActions } from '../../../kit/EditorLayout'
 import { approvedNotice } from './rules/approveWords'
 import { ApproveForm } from './rules/ApproveForm'
@@ -151,7 +151,7 @@ export function ApproveButton() {
   return (
     <button
       type="button"
-      className={CS_BTN2}
+      className={KIT_BTN2}
       disabled={editing}
       title={editing ? 'Save or cancel the edit first.' : undefined}
       onClick={openApprove}
@@ -174,7 +174,7 @@ function UnlockedPill({ reason }: { reason: string }) {
   return (
     <button
       type="button"
-      className={`${CS_PILL.amber} cursor-pointer`}
+      className={`${KIT_PILL.amber} cursor-pointer`}
       onClick={() => setOpen(!open)}
     >
       {`Unlocked: ${shown}`}
@@ -189,12 +189,12 @@ function UnlockedPill({ reason }: { reason: string }) {
 export function UnlockButton() {
   const { hasPermission } = usePermissions()
   const { done, unreadable, unlocked, unlocking, openUnlock, lockAgain } = useSeasonChrome()
-  if (unreadable !== null) return <span className={CS_AMBER_NOTE}>{unreadable}</span>
+  if (unreadable !== null) return <span className={KIT_AMBER_NOTE}>{unreadable}</span>
   if (unlocked !== null) {
     return (
       <>
         <UnlockedPill reason={unlocked.reason} />
-        <button type="button" className={CS_BTN2} onClick={lockAgain}>
+        <button type="button" className={KIT_BTN2} onClick={lockAgain}>
           Lock Again
         </button>
       </>
@@ -202,7 +202,7 @@ export function UnlockButton() {
   }
   if (!done || unlocking || !hasPermission(Permission.FINANCIAL_AID_RULES)) return null
   return (
-    <button type="button" className={CS_BTN2} onClick={openUnlock}>
+    <button type="button" className={KIT_BTN2} onClick={openUnlock}>
       Unlock…
     </button>
   )
@@ -221,15 +221,15 @@ function UnlockForm() {
   const [reason, setReason] = useState('')
   const [missing, setMissing] = useState(false)
   return (
-    <div className={`${CS_CARD} space-y-2`} data-testid="unlock-panel">
-      <h3 className={CS_CARD_HEADING}>{`Unlock ${String(year)}`}</h3>
+    <div className={`${KIT_CARD} space-y-2`} data-testid="unlock-panel">
+      <h3 className={KIT_CARD_HEADING}>{`Unlock ${String(year)}`}</h3>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <label className={CS_FLABEL} htmlFor="unlock-reason">
+        <label className={KIT_FLABEL} htmlFor="unlock-reason">
           Why correct a completed season?
         </label>
         <input
           id="unlock-reason"
-          className={`${CS_FIELD} w-80`}
+          className={`${KIT_FIELD} w-80`}
           value={reason}
           maxLength={2000}
           onChange={(event) => {
@@ -237,17 +237,17 @@ function UnlockForm() {
             setMissing(false)
           }}
         />
-        {missing && <span className={CS_AMBER_NOTE}>A reason is required</span>}
+        {missing && <span className={KIT_AMBER_NOTE}>A reason is required</span>}
       </div>
       <EditorActions reason="If you unlock: Edit… and Approve… come back for this visit. Every save and approval is logged with this reason.">
         <button
           type="button"
-          className={CS_BTN}
+          className={KIT_BTN}
           onClick={() => (reason.trim() === '' ? setMissing(true) : unlock(reason.trim()))}
         >
           Unlock
         </button>
-        <button type="button" className={CS_BTN2} onClick={closeUnlock}>
+        <button type="button" className={KIT_BTN2} onClick={closeUnlock}>
           Back
         </button>
       </EditorActions>
@@ -278,9 +278,9 @@ export function SeasonNotice() {
   const { notice, setNotice } = useSeasonChrome()
   if (notice === null) return null
   return (
-    <p className={`${CS_PANEL} whitespace-pre-line`} data-testid="rules-notice">
+    <p className={`${KIT_PANEL} whitespace-pre-line`} data-testid="rules-notice">
       {notice}{' '}
-      <button type="button" className={CS_LINK} onClick={() => setNotice(null)}>
+      <button type="button" className={KIT_LINK} onClick={() => setNotice(null)}>
         Dismiss
       </button>
     </p>

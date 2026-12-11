@@ -17,7 +17,7 @@ import {
 describe('To place camp-aid table widths', () => {
   it('fit a 1440 screen (content ~1216px) with no sideways scroll', () => {
     const SELECT = 32
-    const FLEX_MIN = 250 // AidTable's floor for the one flexible column (Suggestion)
+    const FLEX_MIN = 250 // DataTable's floor for the one flexible column (Suggestion)
     const total =
       SELECT +
       Object.entries(TO_PLACE_COLUMN_WIDTHS).reduce(

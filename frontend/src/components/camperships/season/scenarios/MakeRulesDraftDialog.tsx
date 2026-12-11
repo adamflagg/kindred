@@ -11,7 +11,14 @@ import { hasStatus } from '../../../../services/camperships/aidApi'
 import { Modal } from '../../../../kit/Modal'
 import { aidHref } from '../../common/asOf'
 import { EditorActions, EditorField, EditorGrid } from '../../../../kit/EditorLayout'
-import { CS_AMBER_NOTE, CS_BODY, CS_BTN, CS_BTN2, CS_LINK, CS_SMALL } from '../../../../kit/csType'
+import {
+  KIT_AMBER_NOTE,
+  KIT_BODY,
+  KIT_BTN,
+  KIT_BTN2,
+  KIT_LINK,
+  KIT_SMALL,
+} from '../../../../kit/tokens'
 import { PILL } from '../../../../kit/kitStyles'
 import { SECTION_TITLES, changeWords, type RulesVocabulary } from '../rules/rulesModel'
 import { settingWords } from './compareModel'
@@ -105,7 +112,7 @@ export function MakeRulesDraftDialog({
           >
             <button
               type="button"
-              className={CS_BTN}
+              className={KIT_BTN}
               disabled={
                 data === undefined ||
                 promote.isPending ||
@@ -116,13 +123,13 @@ export function MakeRulesDraftDialog({
             >
               {promote.isPending ? 'Making It the Rules Draft…' : 'Make It the Rules Draft'}
             </button>
-            <button type="button" className={CS_BTN2} disabled={promote.isPending} onClick={close}>
+            <button type="button" className={KIT_BTN2} disabled={promote.isPending} onClick={close}>
               Cancel
             </button>
           </EditorActions>
         ) : (
           <EditorActions>
-            <button type="button" className={CS_BTN} onClick={close}>
+            <button type="button" className={KIT_BTN} onClick={close}>
               Done
             </button>
           </EditorActions>
@@ -130,22 +137,24 @@ export function MakeRulesDraftDialog({
       }
     >
       {done !== null ? (
-        <p className={CS_BODY} data-testid="promotion-done">
+        <p className={KIT_BODY} data-testid="promotion-done">
           {`${code ?? ''}'s changes are in the rules draft, v${String(done)}. Each changed section now needs approval: `}
-          <Link to={rulesHref} className={CS_LINK}>
+          <Link to={rulesHref} className={KIT_LINK}>
             Rules ›
           </Link>
           , or Approve… on the tab bar.
         </p>
       ) : preview.isLoading ? (
-        <p className={CS_SMALL}>Looking at the changes…</p>
+        <p className={KIT_SMALL}>Looking at the changes…</p>
       ) : data === undefined ? (
-        <p className={CS_AMBER_NOTE}>{preview.error?.message ?? "Couldn't look at the changes."}</p>
+        <p className={KIT_AMBER_NOTE}>
+          {preview.error?.message ?? "Couldn't look at the changes."}
+        </p>
       ) : (
-        <div className={`${CS_BODY} space-y-3`} data-testid="promotion-preview">
+        <div className={`${KIT_BODY} space-y-3`} data-testid="promotion-preview">
           <p>{`These settings from ${data.code} go into the rules draft. Each changed section then needs approval.`}</p>
           {data.sections.length === 0 && (
-            <p className={CS_SMALL}>
+            <p className={KIT_SMALL}>
               Nothing to change: what this option changed is already in the rules draft.
             </p>
           )}
@@ -167,7 +176,7 @@ export function MakeRulesDraftDialog({
                     }
                   >
                     <div className="space-y-1" data-promotion-section={section.section}>
-                      <ul className={CS_SMALL}>
+                      <ul className={KIT_SMALL}>
                         {section.changes.map((change) => (
                           <li key={change.path.join('.')}>
                             {changeWords(
@@ -179,7 +188,7 @@ export function MakeRulesDraftDialog({
                         ))}
                       </ul>
                       {warning !== null && (
-                        <label className={`${CS_AMBER_NOTE} flex items-center gap-1.5`}>
+                        <label className={`${KIT_AMBER_NOTE} flex items-center gap-1.5`}>
                           <input
                             type="checkbox"
                             className="accent-primary m-0 h-[13px] w-[13px]"
@@ -204,21 +213,21 @@ export function MakeRulesDraftDialog({
           )}
           {data.unchanged.length > 0 && (
             <p
-              className={CS_SMALL}
+              className={KIT_SMALL}
             >{`Unchanged: the other ${String(data.unchanged.length)} sections.`}</p>
           )}
           {data.fixed_kept !== undefined && data.fixed_kept > 0 && (
             <p
-              className={CS_SMALL}
+              className={KIT_SMALL}
             >{`${String(data.fixed_kept)} fixed setting${data.fixed_kept === 1 ? '' : 's'} stay as the rules draft has them`}</p>
           )}
           {failure?.kind === 'refused' && (
-            <p className={CS_AMBER_NOTE} data-testid="promotion-refused">
+            <p className={KIT_AMBER_NOTE} data-testid="promotion-refused">
               {`${failure.message} Nothing was changed. The list above is the rules draft as it is now: look again, then confirm.`}
             </p>
           )}
           {failure?.kind === 'unknown' && (
-            <p className={CS_AMBER_NOTE} data-testid="promotion-unknown">
+            <p className={KIT_AMBER_NOTE} data-testid="promotion-unknown">
               {`${failure.message} Couldn't tell whether it was saved: look at the rules draft before trying again. `}
               <Link to={rulesHref} className="underline">
                 Rules ›

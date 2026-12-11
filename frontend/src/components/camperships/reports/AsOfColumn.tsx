@@ -1,9 +1,9 @@
 import { useState } from 'react'
 
-import { AidPicker } from '../../../kit/AidPicker'
-import { CS_BTN, CS_BTN2, CS_DATE } from '../../../kit/csType'
+import { Picker } from '../../../kit/Picker'
+import { KIT_BTN, KIT_BTN2, KIT_DATE } from '../../../kit/tokens'
 import { campToday } from '../../../kit/dates'
-import { AidFilterChip, ToolbarLabel } from '../../../kit/Toolbar'
+import { FilterChip, ToolbarLabel } from '../../../kit/Toolbar'
 import { asOfChipWords, dayBefore, type AsOfPick } from './developmentModel'
 
 interface AsOfColumnProps {
@@ -42,14 +42,14 @@ export function AsOfColumn({ seasons, shown, onShow, onRemove, pending }: AsOfCo
   const latestDay = dayBefore(campToday())
   if (shown !== null) {
     return (
-      <AidFilterChip title={CHIP_TITLE} onClear={onRemove}>
+      <FilterChip title={CHIP_TITLE} onClear={onRemove}>
         {asOfChipWords(shown)}
-      </AidFilterChip>
+      </FilterChip>
     )
   }
   if (!adding) {
     return (
-      <button type="button" className={CS_BTN2} onClick={() => setAdding(true)}>
+      <button type="button" className={KIT_BTN2} onClick={() => setAdding(true)}>
         Show As Of a Date…
       </button>
     )
@@ -59,7 +59,7 @@ export function AsOfColumn({ seasons, shown, onShow, onRemove, pending }: AsOfCo
     <>
       <ToolbarLabel text="Season" plain>
         <span title={SEASON_TITLE} className="inline-flex">
-          <AidPicker
+          <Picker
             label="Season"
             value={chosen}
             options={seasons.map((s) => ({ value: s, label: String(s) }))}
@@ -71,7 +71,7 @@ export function AsOfColumn({ seasons, shown, onShow, onRemove, pending }: AsOfCo
         <input
           type="date"
           aria-label="As of"
-          className={CS_DATE}
+          className={KIT_DATE}
           value={day}
           max={latestDay}
           onChange={(event) => {
@@ -82,7 +82,7 @@ export function AsOfColumn({ seasons, shown, onShow, onRemove, pending }: AsOfCo
       </ToolbarLabel>
       <button
         type="button"
-        className={CS_BTN}
+        className={KIT_BTN}
         disabled={day === '' || chosen === 0 || pending}
         onClick={() => onShow({ season: chosen, day })}
       >
@@ -90,7 +90,7 @@ export function AsOfColumn({ seasons, shown, onShow, onRemove, pending }: AsOfCo
       </button>
       <button
         type="button"
-        className={CS_BTN2}
+        className={KIT_BTN2}
         onClick={() => {
           setAdding(false)
           onRemove()

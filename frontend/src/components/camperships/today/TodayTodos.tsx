@@ -2,10 +2,10 @@ import { Fragment, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import type { ApiAidTodayLine, ApiAidTodayNextUp } from '../../../types/api-types'
-import { POOL_NEGATIVE_INK } from '../../../kit/aidStyles'
+import { POOL_NEGATIVE_INK } from '../../../kit/moneyInk'
 import { aidHref, type AidView } from '../common/asOf'
-import { AidFoldCard } from '../../../kit/Cards'
-import { CS_BTN, CS_EMPTY, CS_LINK_CELL, CS_LINK_SM, CS_SMALL } from '../../../kit/csType'
+import { FoldCard } from '../../../kit/Cards'
+import { KIT_BTN, KIT_EMPTY, KIT_LINK_CELL, KIT_LINK_SM, KIT_SMALL } from '../../../kit/tokens'
 import { Cut } from '../../../kit/Cut'
 import {
   CELL_BG,
@@ -17,7 +17,7 @@ import {
   TH,
 } from '../../../kit/kitStyles'
 import { Money } from '../../../kit/MoneyText'
-import { AidNameChips, type NameChip } from '../../../kit/NameChips'
+import { NameChips, type NameChip } from '../../../kit/NameChips'
 import { StatusPill } from '../../../kit/Pills'
 import { aidSessionName, aidTinyName } from '../common/sessionShort'
 import { REQUEST_VIEWS } from '../requests/views'
@@ -163,7 +163,7 @@ function NextUpCell({ line, view }: { line: ApiAidTodayLine; view: AidView }) {
       href: funderHref(line.links?.[i], view),
       title: `Open ${quoted ? `"${name}"` : name} in Money › Funders`,
     }))
-    return <AidNameChips chips={chips} total={line.families ?? line.items} />
+    return <NameChips chips={chips} total={line.families ?? line.items} />
   }
   if (nextUp.length > 0) {
     const limit = line.overdue_after_days ?? undefined
@@ -183,7 +183,7 @@ function NextUpCell({ line, view }: { line: ApiAidTodayLine; view: AidView }) {
             : `${openTitle(n, label)} · ${clockWords(line.key, days)}`,
       }
     })
-    return <AidNameChips chips={chips} total={line.families ?? line.items} />
+    return <NameChips chips={chips} total={line.families ?? line.items} />
   }
   // Owner 2a: the top reasons then "+N more", wrapping in the column rather than cut, so they read without a hover;
   // the title lists every reason.
@@ -254,7 +254,7 @@ function Drawer({
             {/* A name is never cut (owner 10-10): a long one wraps in its column, as the To-do label does. */}
             <td className={GRID_TD}>
               <Link
-                className={CS_LINK_CELL}
+                className={KIT_LINK_CELL}
                 to={householdHref(n.household_cm_id, view)}
                 title={openTitle(n, label)}
               >
@@ -289,19 +289,19 @@ function Drawer({
           <span className="flex items-center gap-2">
             {first !== undefined && (
               <Link
-                className={CS_BTN}
+                className={KIT_BTN}
                 to={householdHref(first.household_cm_id, view, { from: slug })}
                 title="Walk this queue one household at a time, oldest first"
               >
                 Start Queue Walk
               </Link>
             )}
-            <span className={CS_SMALL}>oldest first · {String(line.items)} in the queue</span>
+            <span className={KIT_SMALL}>oldest first · {String(line.items)} in the queue</span>
           </span>
         </td>
         <td className={`${GRID_TD} align-middle whitespace-nowrap`}>
           {open !== undefined && (
-            <Link className={CS_LINK_SM} to={open}>
+            <Link className={KIT_LINK_SM} to={open}>
               Open ›
             </Link>
           )}
@@ -367,7 +367,7 @@ export function TodayTodos({
       {lines.length === 0 ? (
         // An empty `empty` draws nothing: finance's registrar fold is a rest table with no lines of its own.
         empty === '' ? null : (
-          <div className={CS_EMPTY}>
+          <div className={KIT_EMPTY}>
             <b>Nothing is waiting on you.</b> {empty}
           </div>
         )
@@ -445,7 +445,7 @@ export function TodayTodos({
                       )}
                       <td className={`${cell(isOpen)} whitespace-nowrap`}>
                         {href !== undefined && (
-                          <Link className={CS_LINK_SM} to={href}>
+                          <Link className={KIT_LINK_SM} to={href}>
                             Open ›
                           </Link>
                         )}
@@ -463,7 +463,7 @@ export function TodayTodos({
       )}
       {rest.length > 0 && (
         <div className={lines.length === 0 ? '' : 'mt-1'}>
-          <AidFoldCard
+          <FoldCard
             title={restTitle}
             meta={meta}
             open={foldOpen}
@@ -513,7 +513,7 @@ export function TodayTodos({
                       </td>
                       <td className={`${GRID_TD} whitespace-nowrap`}>
                         {href !== undefined && (
-                          <Link className={CS_LINK_SM} to={href}>
+                          <Link className={KIT_LINK_SM} to={href}>
                             Open ›
                           </Link>
                         )}
@@ -523,7 +523,7 @@ export function TodayTodos({
                 })}
               </tbody>
             </table>
-          </AidFoldCard>
+          </FoldCard>
         </div>
       )}
     </div>

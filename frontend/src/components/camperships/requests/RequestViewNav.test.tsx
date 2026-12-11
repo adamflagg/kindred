@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { STRIP_BADGE_ON } from '../common/kitStyles'
+import { STRIP_BADGE_ON } from '../common/aidStyles'
 import { RequestViewNav } from './RequestViewNav'
 import { BADGE_TITLES, EXCEPTION_BADGES, type RequestLens } from './strip'
 import { REQUEST_VIEWS, type RequestView, type RequestViewKey, type ViewCount } from './views'

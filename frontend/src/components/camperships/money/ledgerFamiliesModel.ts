@@ -9,7 +9,7 @@ import { asOfQuery, type AidAsOf } from '../common/asOf'
 import { aidCsvFilename } from '../common/csv'
 import { formatMoney } from '../../../kit/money'
 import type { PillTone } from '../../../kit/kitStyles'
-import type { AidPickerOption } from '../../../kit/pickerWords'
+import type { PickerOption } from '../../../kit/pickerWords'
 
 /**
  * The level where a family's money isn't on a request (P-22), in staff's words. `satisfies`
@@ -81,10 +81,10 @@ export function ledgerParams(filters: LedgerFilters, asOf: AidAsOf): Record<stri
  * filtered read. It sits right after All, as the Requests picker does for a stale value.
  */
 export function withAllAndSent(
-  options: ReadonlyArray<AidPickerOption<string>>,
+  options: ReadonlyArray<PickerOption<string>>,
   sent: string | null,
   label: (key: string) => string
-): ReadonlyArray<AidPickerOption<string>> {
+): ReadonlyArray<PickerOption<string>> {
   if (sent === null || options.some((o) => o.value === sent)) return options
   const [all, ...rest] = options
   return [...(all ? [all] : []), { value: sent, label: label(sent) }, ...rest]
@@ -113,7 +113,7 @@ export function fundPickerOptions(
   funds: readonly LedgerFund[],
   sent: string | null,
   hasUndecided: boolean
-): ReadonlyArray<AidPickerOption<string>> {
+): ReadonlyArray<PickerOption<string>> {
   const side = (s: LedgerFund['side']) => funds.filter((f) => f.side === s).sort(byName)
   return [
     { value: '', label: 'All' },

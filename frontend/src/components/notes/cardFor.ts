@@ -3,7 +3,7 @@
  *
  * Its own module, not exported alongside `SubjectNotePopover`: a `.tsx` file
  * that exports both a component and a plain function trips
- * `react-refresh/only-export-components` (see `components/ui/modalStack.ts`
+ * `react-refresh/only-export-components` (see `kit/modalStack.ts`
  * for the same reasoning behind an earlier split).
  */
 export function cardFor(anchor: HTMLElement | null): HTMLElement | null {

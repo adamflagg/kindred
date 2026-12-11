@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { REASON_POLICY } from './editor'
 import { EDITOR_PREVIEW_ROUND2 } from './fixtures'
 import { PILL } from '../../../kit/kitStyles'
-import { STATUS_TONE } from './kitStyles'
+import { STATUS_TONE } from './aidStyles'
 import { RequestEditor, type EditorParts, type EditorPreview } from './RequestEditor'
 
 const READY: EditorPreview = EDITOR_PREVIEW_ROUND2

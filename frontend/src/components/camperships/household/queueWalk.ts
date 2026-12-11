@@ -86,10 +86,10 @@ export function walkStops(
 ): WalkStop[] {
   const inView = filterRows(rows, view.key, filters)
   const reason = reasonGroup(view, today)
-  // What AidTable does with the same URL: sort first (a column the view lacks is no sort; tick is
+  // What DataTable does with the same URL: sort first (a column the view lacks is no sort; tick is
   // taken as present, and so is CM ✓), then group in the order the rows now stand. `group=flat` is
   // no grouping, and an unset or unknown one is the view's own (by reason for a queue, flat for All),
-  // as useAidTableUrl reads it.
+  // as useTableUrl reads it.
   const columnKeys = viewColumns(view, order.showIds, true, true)
   const sort = parseSort(order.sort, columnKeys)
   const sorted = sort

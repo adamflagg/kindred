@@ -4,7 +4,7 @@ import { useAidTickAccepted } from '../../../hooks/camperships/useAidWrites'
 import { AidWriteError } from '../../../services/camperships/aidApi'
 import { AMBER_NOTE } from '../../admin/lodging/lodgingStyles'
 import { Modal } from '../../../kit/Modal'
-import { CS_BTN, CS_BTN2 } from '../../../kit/csType'
+import { KIT_BTN, KIT_BTN2 } from '../../../kit/tokens'
 import { EditorActions } from '../../../kit/EditorLayout'
 import type { ApiAidWriteOut } from '../../../types/api-types'
 import { doneWords, MAX_TICK_ROWS, tickWords, wroteNothing, type TickPlan } from './ticks'
@@ -88,13 +88,13 @@ export function BulkConfirmDialog({
           <EditorActions reason="Logged in History as one operation">
             <button
               type="button"
-              className={CS_BTN}
+              className={KIT_BTN}
               disabled={busy || plan.rows.length === 0 || tooMany}
               onClick={() => void confirm()}
             >
               {busy ? 'Checking…' : 'Confirm'}
             </button>
-            <button type="button" className={CS_BTN2} disabled={busy} onClick={close}>
+            <button type="button" className={KIT_BTN2} disabled={busy} onClick={close}>
               Cancel
             </button>
           </EditorActions>

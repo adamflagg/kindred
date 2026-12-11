@@ -9,7 +9,7 @@ import {
 } from '../../components/camperships/reports/developmentModel'
 import { aidHref, type AidView } from '../../components/camperships/common/asOf'
 import { AidBurnUp } from '../../components/camperships/common/BurnUp'
-import { CS_CARD_HEADING, CS_EMPTY, CS_LINK_SM, CS_SMALL } from '../../kit/csType'
+import { KIT_CARD_HEADING, KIT_EMPTY, KIT_LINK_SM, KIT_SMALL } from '../../kit/tokens'
 import {
   countValue,
   moneyValue,
@@ -73,9 +73,9 @@ const overdueWords = (n: number) => (n > 0 ? ` · ${String(n)} overdue` : '')
 function Heading({ title, meta }: { readonly title: string; readonly meta: string }) {
   return (
     <div className="flex items-baseline gap-2.5">
-      <h2 className={CS_CARD_HEADING}>{title}</h2>
+      <h2 className={KIT_CARD_HEADING}>{title}</h2>
       {/* Audit N10: the meta fits, so it is never cut behind a hover title. */}
-      <span className={CS_SMALL}>{meta}</span>
+      <span className={KIT_SMALL}>{meta}</span>
     </div>
   )
 }
@@ -155,8 +155,8 @@ function CommittedByWeek({
   return (
     <section className="border-border bg-card overflow-hidden rounded-xl border">
       <div className="flex items-baseline gap-2 px-3.5 pt-[9px]">
-        <h2 className={CS_CARD_HEADING}>Committed by week</h2>
-        <span className={CS_SMALL}>
+        <h2 className={KIT_CARD_HEADING}>Committed by week</h2>
+        <span className={KIT_SMALL}>
           {first ? `all pools · ${formatShortDate(first.week_of)} – today` : 'all pools'}
         </span>
       </div>
@@ -200,13 +200,13 @@ function ClosedBody({ today, view }: { today: ApiAidToday; view: AidView }) {
     <>
       {today.stages ? <RegistrarHero stages={today.stages} view={view} /> : null}
       <Heading title="Waiting on you" meta="nothing waiting" />
-      <div className={CS_EMPTY}>
+      <div className={KIT_EMPTY}>
         <b>{`Nothing waits on you in ${String(view.year)}.`}</b> The season is closed, so its
         requests show as history.
         {open !== undefined && open !== view.year && (
           <>
             {' '}
-            <Link className={CS_LINK_SM} to={aidHref('/aid/today', { year: open, asOf: LIVE })}>
+            <Link className={KIT_LINK_SM} to={aidHref('/aid/today', { year: open, asOf: LIVE })}>
               {`Go to ${String(open)} ›`}
             </Link>
           </>
@@ -374,7 +374,7 @@ function FinanceBody({
                 restTitle="The registrar's queue"
                 restMeta={`${String(queueLive.length)} waiting${overdueWords(overdueCount(queueLive))} · on the registrar, open to review`}
                 restActions={[
-                  <Link key="requests" className={CS_LINK_SM} to={aidHref('/aid/requests', view)}>
+                  <Link key="requests" className={KIT_LINK_SM} to={aidHref('/aid/requests', view)}>
                     Open Requests ›
                   </Link>,
                 ]}
@@ -390,7 +390,7 @@ function FinanceBody({
             extra={
               today.posts_undated ? (
                 // Owner ruling 20: a season whose posts carry no post date has no week to put them in.
-                <p className={CS_EMPTY}>
+                <p className={KIT_EMPTY}>
                   Committed by week needs post dates; this season's posts have none.
                 </p>
               ) : (
@@ -543,7 +543,7 @@ function ViewOnlyBody({ today, view }: { today: ApiAidToday; view: AidView }) {
   return (
     <>
       {today.stages ? <RegistrarHero stages={today.stages} view={view} /> : null}
-      <div className={CS_EMPTY}>
+      <div className={KIT_EMPTY}>
         <b>Nothing is assigned to you.</b> Your role can read Camperships but has no queue of its
         own.
       </div>

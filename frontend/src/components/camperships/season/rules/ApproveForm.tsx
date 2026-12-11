@@ -15,16 +15,16 @@ import type {
 } from '../../../../types/api-types'
 import { useOverlayEscape } from '../../../../hooks/useOverlayEscape'
 import {
-  CS_AMBER_NOTE,
-  CS_BTN,
-  CS_BTN2,
-  CS_CARD,
-  CS_CARD_HEADING,
-  CS_FLABEL,
-  CS_FIELD,
-  CS_MUTED,
-  CS_SMALL,
-} from '../../../../kit/csType'
+  KIT_AMBER_NOTE,
+  KIT_BTN,
+  KIT_BTN2,
+  KIT_CARD,
+  KIT_CARD_HEADING,
+  KIT_FLABEL,
+  KIT_FIELD,
+  KIT_MUTED,
+  KIT_SMALL,
+} from '../../../../kit/tokens'
 import { sectionChangeWords } from './approveWords'
 import { approvePrecondition } from './precondition'
 import { draftSections, sameSection, SECTION_ORDER } from './rulesDraft'
@@ -129,16 +129,16 @@ export function ApproveForm({
 
   if (seen === null) {
     return (
-      <div className={`${CS_CARD} space-y-2`} data-testid="approve-form">
+      <div className={`${KIT_CARD} space-y-2`} data-testid="approve-form">
         {error === null ? (
-          <p className={CS_MUTED}>Loading the rules draft as it is now…</p>
+          <p className={KIT_MUTED}>Loading the rules draft as it is now…</p>
         ) : (
           <>
-            <p className={CS_AMBER_NOTE}>{error}</p>
+            <p className={KIT_AMBER_NOTE}>{error}</p>
             <div className="flex gap-2">
               <button
                 type="button"
-                className={CS_BTN2}
+                className={KIT_BTN2}
                 onClick={() => {
                   setError(null)
                   open()
@@ -146,7 +146,7 @@ export function ApproveForm({
               >
                 Try Again
               </button>
-              <button type="button" className={CS_BTN2} onClick={() => onDone(null)}>
+              <button type="button" className={KIT_BTN2} onClick={() => onDone(null)}>
                 Cancel
               </button>
             </div>
@@ -280,12 +280,12 @@ export function ApproveForm({
   })
 
   return (
-    <div className={`${CS_CARD} space-y-2`} data-testid="approve-form">
+    <div className={`${KIT_CARD} space-y-2`} data-testid="approve-form">
       <div className="flex flex-wrap items-baseline gap-x-3">
         <h3
-          className={CS_CARD_HEADING}
+          className={KIT_CARD_HEADING}
         >{`Approve sections of the rules draft (v${String(seen.version)})`}</h3>
-        <span className={CS_SMALL}>
+        <span className={KIT_SMALL}>
           {/* Owner 10-09: the promise holds only when every section is ticked. */}
           {sections.length > 0 && sections.every((section) => ticked.has(section))
             ? `Approving puts them in effect: v${String(seen.version)} then prices the season`
@@ -293,7 +293,7 @@ export function ApproveForm({
         </span>
       </div>
       {sections.length === 0 ? (
-        <p className={CS_MUTED}>No section of the draft waits for approval.</p>
+        <p className={KIT_MUTED}>No section of the draft waits for approval.</p>
       ) : (
         <div className="space-y-1">
           {sections.map((section) => {
@@ -301,7 +301,7 @@ export function ApproveForm({
             return (
               <div key={section} className="flex min-w-0 flex-nowrap items-baseline gap-x-2">
                 {/* The changes sit beside the label, not in it: a checkbox's name stays its section's title. */}
-                <label className={`${CS_FLABEL} inline-flex items-baseline gap-x-2`}>
+                <label className={`${KIT_FLABEL} inline-flex items-baseline gap-x-2`}>
                   <input
                     type="checkbox"
                     checked={ticked.has(section)}
@@ -312,14 +312,14 @@ export function ApproveForm({
                 </label>
                 {row !== undefined && row.changes.length > 0 && (
                   <span
-                    className={`${CS_SMALL} max-w-[60rem] min-w-0 truncate`}
+                    className={`${KIT_SMALL} max-w-[60rem] min-w-0 truncate`}
                     title={sectionChangeWords(row.changes, namesFor(section))}
                   >
                     {sectionChangeWords(row.changes, namesFor(section))}
                   </span>
                 )}
                 {errorsIn(section) > 0 && (
-                  <span className={CS_AMBER_NOTE}>fix its errors first</span>
+                  <span className={KIT_AMBER_NOTE}>fix its errors first</span>
                 )}
               </div>
             )
@@ -328,11 +328,11 @@ export function ApproveForm({
       )}
       {recheck !== null && (
         <div className="space-y-1" data-testid="approve-conflict">
-          <p className={CS_AMBER_NOTE}>
+          <p className={KIT_AMBER_NOTE}>
             Someone else changed the rules draft since you looked. Nothing was approved.
           </p>
-          {recheck.server !== null && <p className={CS_SMALL}>{recheck.server}</p>}
-          <p className={CS_SMALL}>
+          {recheck.server !== null && <p className={KIT_SMALL}>{recheck.server}</p>}
+          <p className={KIT_SMALL}>
             {`The rules draft is v${String(recheck.version)} now. `}
             {recheck.moved.length === 0 && recheck.errored.length === 0
               ? 'The sections you checked read as they did.'
@@ -341,29 +341,29 @@ export function ApproveForm({
               `Changed since you looked, so unchecked: ${recheck.moved.map((s) => SECTION_TITLES[s]).join(', ')}. Look at them again before approving.`}
           </p>
           {recheck.errored.map((section) => (
-            <p key={section} className={CS_SMALL}>
+            <p key={section} className={KIT_SMALL}>
               {`${SECTION_TITLES[section]} now has errors and was unchecked.`}
             </p>
           ))}
         </div>
       )}
-      {error !== null && <p className={CS_AMBER_NOTE}>{error}</p>}
+      {error !== null && <p className={KIT_AMBER_NOTE}>{error}</p>}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <label className={CS_FLABEL} htmlFor="approve-note">
+        <label className={KIT_FLABEL} htmlFor="approve-note">
           Notes
         </label>
         <input
           id="approve-note"
-          className={`${CS_FIELD} min-w-60 flex-1`}
+          className={`${KIT_FIELD} min-w-60 flex-1`}
           value={note}
           maxLength={2000}
           onChange={(event) => setNote(event.target.value)}
         />
-        <span className={CS_SMALL}>e.g. &ldquo;Board approved Apr 13&rdquo;</span>
+        <span className={KIT_SMALL}>e.g. &ldquo;Board approved Apr 13&rdquo;</span>
         <span className="ml-auto flex items-center gap-2">
           <button
             type="button"
-            className={CS_BTN}
+            className={KIT_BTN}
             disabled={working || ticked.size === 0 || note.trim() === ''}
             title={
               ticked.size === 0 || note.trim() === '' ? 'Check a section and add a note' : undefined
@@ -374,10 +374,15 @@ export function ApproveForm({
               ? 'Approving…'
               : `Approve ${String(ticked.size)} ${ticked.size === 1 ? 'Section' : 'Sections'}`}
           </button>
-          <button type="button" className={CS_BTN2} disabled={working} onClick={() => onDone(null)}>
+          <button
+            type="button"
+            className={KIT_BTN2}
+            disabled={working}
+            onClick={() => onDone(null)}
+          >
             Cancel
           </button>
-          <span className={CS_SMALL}>Esc cancels</span>
+          <span className={KIT_SMALL}>Esc cancels</span>
         </span>
       </div>
     </div>

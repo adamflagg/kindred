@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 
-import { FORM_SOURCE_WORDS } from '../components/camperships/common/words'
 import { sentenceCase } from './words'
 
 describe('sentenceCase', () => {
@@ -11,11 +10,5 @@ describe('sentenceCase', () => {
     )
     expect(sentenceCase('Already Fine')).toBe('Already Fine')
     expect(sentenceCase('')).toBe('')
-  })
-})
-
-describe('FORM_SOURCE_WORDS (adult aid form design §10)', () => {
-  it('names each aid form in chip words', () => {
-    expect(FORM_SOURCE_WORDS).toEqual({ google_form: 'adult aid form', campminder: 'CM form' })
   })
 })

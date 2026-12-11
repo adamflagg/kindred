@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { createRef, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { CS_EDITOR_ON_WHITE } from '../../../kit/csType'
+import { KIT_EDITOR_ON_WHITE } from '../../../kit/tokens'
 import type { EditorPreview } from '../common/RequestEditor'
 import { gridRow, roundOut, ROW_OLIVIA } from '../requests/gridFixtures'
 import { CardEditor, type CardEditorHandle } from './CardEditor'
@@ -515,7 +515,7 @@ describe('CardEditor: two columns (round 3)', () => {
   it("draws white fields, not the grid editor's grey ones", () => {
     render(<CardEditor request={request} page={page} kind="appeal" onClose={onClose} />)
     for (const field of [screen.getByLabelText('Round 2 ask'), screen.getByLabelText('Note')]) {
-      // The kit's field face (CS_FIELD, bg-card) replaces the household's bg-white (conformance #g6).
+      // The kit's field face (KIT_FIELD, bg-card) replaces the household's bg-white (conformance #g6).
       expect(field).toHaveClass('bg-card')
       expect(field).not.toHaveClass('bg-background')
     }
@@ -566,7 +566,7 @@ describe('CardEditor layout (the kit editor card)', () => {
     open('appeal')
     expect(screen.getByTestId('aid-editor-grid')).toBeInTheDocument()
     const card = screen.getByTestId('aid-editor-form').parentElement as HTMLElement
-    expect(card.className).toContain(CS_EDITOR_ON_WHITE)
+    expect(card.className).toContain(KIT_EDITOR_ON_WHITE)
     const ask = screen.getByLabelText('Round 2 ask')
     expect(ask.closest('label')).toBeNull()
     expect(ask).toHaveClass('w-24')

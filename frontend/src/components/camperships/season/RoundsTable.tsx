@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
-import { POOL_NEGATIVE_INK } from '../../../kit/aidStyles'
-import { CS_LINK_CELL, CS_RULE, CS_RULE_GROUP } from '../../../kit/csType'
+import { POOL_NEGATIVE_INK } from '../../../kit/moneyInk'
+import { KIT_LINK_CELL, KIT_RULE, KIT_RULE_GROUP } from '../../../kit/tokens'
 import { TABLE_CARD, TFOOT_CELL } from '../../../kit/kitStyles'
 import { formatMoney } from '../../../kit/money'
 import { noteMark } from './BudgetCard'
@@ -21,7 +21,7 @@ import {
 
 const AMBER_INK = `${POOL_NEGATIVE_INK} font-semibold`
 const FOOT_NUM = `${TFOOT_CELL} text-right tabular-nums`
-const FOOT_GROUP_NUM = FOOT_NUM.replace(CS_RULE, CS_RULE_GROUP)
+const FOOT_GROUP_NUM = FOOT_NUM.replace(KIT_RULE, KIT_RULE_GROUP)
 
 function Figure({ figure, foot }: { figure: LedgerFigure | null; foot: boolean }): ReactNode {
   if (figure === null) return null
@@ -39,7 +39,7 @@ function Figure({ figure, foot }: { figure: LedgerFigure | null; foot: boolean }
     <Link
       to={figure.href}
       title={figure.title}
-      className={figure.amber === true ? `text-sm hover:underline ${ink}` : CS_LINK_CELL}
+      className={figure.amber === true ? `text-sm hover:underline ${ink}` : KIT_LINK_CELL}
     >
       {figure.words}
     </Link>

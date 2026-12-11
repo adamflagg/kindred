@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
-import { CS_DATE_FIELD } from '../../../../kit/csType'
+import { KIT_DATE_FIELD } from '../../../../kit/tokens'
 import { RuleControl } from './RuleControl'
 import type { EditContext } from './sectionEdit'
 
@@ -111,8 +111,8 @@ describe('RuleControl', () => {
         onChange={vi.fn()}
       />
     )
-    // CS_FIELD has no dark color-scheme, which left the native calendar icon dim in dark mode (#3147 scan).
-    expect(screen.getByLabelText('Application deadline')).toHaveClass(...CS_DATE_FIELD.split(' '))
+    // KIT_FIELD has no dark color-scheme, which left the native calendar icon dim in dark mode (#3147 scan).
+    expect(screen.getByLabelText('Application deadline')).toHaveClass(...KIT_DATE_FIELD.split(' '))
   })
 
   it('shows a fraction as a percent and sends it back as a fraction', () => {

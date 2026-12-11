@@ -8,10 +8,10 @@ import type {
   ApiAidOtherFunders,
   ApiAidTodayStages,
 } from '../../../types/api-types'
-import { POOL_NEGATIVE_INK } from '../../../kit/aidStyles'
+import { POOL_NEGATIVE_INK } from '../../../kit/moneyInk'
 import { aidHref, type AidView } from '../common/asOf'
-import { CS_SMALL } from '../../../kit/csType'
-import { AidHeroBar, AidHeroCard, AidHeroKeys, type HeroSegment } from '../../../kit/HeroBar'
+import { KIT_SMALL } from '../../../kit/tokens'
+import { HeroBar, HeroCard, HeroKeys, type HeroSegment } from '../../../kit/HeroBar'
 import { formatMoneyCompact } from '../../../kit/money'
 import { Money } from '../../../kit/MoneyText'
 import { StatusPill } from '../../../kit/Pills'
@@ -54,14 +54,14 @@ export function RegistrarHero({
   const total = stages.live
   const share = offerShare(stages)
   return (
-    <AidHeroCard
+    <HeroCard
       title="The season so far"
       description={`${String(total)} requests from ${String(stages.families)} families · click any part to open it in Requests`}
       figure={share === null ? '—' : `${String(share)}%`}
       figureLabel="of live requests have an offer"
     >
-      <AidHeroBar segments={segments} reveal={reveal} />
-      <AidHeroKeys segments={segments} />
+      <HeroBar segments={segments} reveal={reveal} />
+      <HeroKeys segments={segments} />
       {flags.length > 0 && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           {flags.map((f) => (
@@ -79,7 +79,7 @@ export function RegistrarHero({
           ))}
         </div>
       )}
-    </AidHeroCard>
+    </HeroCard>
   )
 }
 
@@ -100,15 +100,15 @@ function ClosedHero({ closed, reveal }: { readonly closed: number; readonly reve
     },
   ]
   return (
-    <AidHeroCard
+    <HeroCard
       title="The season so far"
       description={`0 live requests · ${String(closed)} closed`}
       figure=""
       figureLabel="No live requests"
     >
-      <AidHeroBar segments={segments} reveal={reveal} />
-      <AidHeroKeys segments={segments} />
-    </AidHeroCard>
+      <HeroBar segments={segments} reveal={reveal} />
+      <HeroKeys segments={segments} />
+    </HeroCard>
   )
 }
 
@@ -136,7 +136,7 @@ function PoolRow({ pool, view }: { readonly pool: ApiAidBudgetPool; readonly vie
       {allocated === null ? (
         <span />
       ) : (
-        <AidHeroBar segments={segments} total={total} compact {...(marker ? { marker } : {})} />
+        <HeroBar segments={segments} total={total} compact {...(marker ? { marker } : {})} />
       )}
       <span className="text-right tabular-nums">
         {allocated === null ? '' : <Money value={allocated} />}
@@ -173,7 +173,7 @@ export function FinanceHero({
     allocated === null ? undefined : { at: allocated, title: `Allocated ${money(allocated)}` }
   const negative = remaining !== null && remaining < 0
   return (
-    <AidHeroCard
+    <HeroCard
       title="Budget, all pools"
       description={`${allocated === null ? 'No allocation yet' : `${money(allocated)} allocated`} · every request waiting for an offer is priced under the rules`}
       figure={
@@ -191,17 +191,12 @@ export function FinanceHero({
           : `remaining after everything waiting is offered${over.map((p) => ` · ${p.label} is ${money(p.over)} over`).join('')}`
       }
     >
-      <AidHeroBar
-        segments={segments}
-        total={total}
-        reveal={reveal}
-        {...(marker ? { marker } : {})}
-      />
-      <AidHeroKeys segments={segments} />
+      <HeroBar segments={segments} total={total} reveal={reveal} {...(marker ? { marker } : {})} />
+      <HeroKeys segments={segments} />
       {/* One rule above the pool rows, none between them, under their own header (audit F2, F3). Money on no pool
           is not a pool: it is already in the bar's hatch, so it gets no row (ruling V3). */}
       <div className="border-border mt-3 border-t pt-2.5">
-        <div data-testid="pool-head" className={`${POOL_GRID} ${CS_SMALL} pb-1`}>
+        <div data-testid="pool-head" className={`${POOL_GRID} ${KIT_SMALL} pb-1`}>
           <span>Pool</span>
           <span />
           <span className="text-right">Allocated</span>
@@ -213,7 +208,7 @@ export function FinanceHero({
             <PoolRow key={pool.pool} pool={pool} view={view} />
           ))}
       </div>
-    </AidHeroCard>
+    </HeroCard>
   )
 }
 
@@ -247,7 +242,7 @@ export function DevelopmentHero({
   const given = built.own + built.outside
   const pct = given > 0 ? Math.round((built.outside / given) * 100) : 0
   return (
-    <AidHeroCard
+    <HeroCard
       title="Where this season's aid came from"
       description={`${money(given)} given so far in ${String(view.year)} · live · no family is named on this page`}
       figureFirst
@@ -258,13 +253,13 @@ export function DevelopmentHero({
         `${String(pct)}% of the money from outside funders`,
       ].join(' · ')}
     >
-      <AidHeroBar segments={main} reveal={reveal} />
+      <HeroBar segments={main} reveal={reveal} />
       <div className="mt-2.5 mb-1 text-[12.5px] font-semibold">
         <i className="mr-1.5 inline-block size-[9px] rounded-[2px] bg-sky-800" />
         {`Outside ${money(built.outside)}, by funder`}
       </div>
-      <AidHeroBar segments={funders} mid />
-      <AidHeroKeys segments={funders} />
-    </AidHeroCard>
+      <HeroBar segments={funders} mid />
+      <HeroKeys segments={funders} />
+    </HeroCard>
   )
 }

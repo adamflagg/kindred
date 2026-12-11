@@ -1,9 +1,9 @@
-import { CS_BAND_WARN, CS_OK_BG, CS_OK_INK } from '../../../../kit/csType'
+import { KIT_BAND_WARN, KIT_OK_BG, KIT_OK_INK } from '../../../../kit/tokens'
 import { RG_TH_GROUP_MID } from '../rules/gridStyles'
 
 /**
  * Season › Scenarios' own marks (scenarios-v4.html). Same rules as kitStyles.ts: every raw amber or forest colour has
- * its `dark:` partner in the same string (scenarioStyles.test.ts); the type roles come from kit/csType.ts.
+ * its `dark:` partner in the same string (scenarioStyles.test.ts); the type roles come from kit/tokens.ts.
  */
 
 /** A money change that leaves more money (footnote 11, N9): green. The underline is an inset shadow, as the mock's
@@ -29,8 +29,8 @@ export const UP_INK = 'text-forest-600 dark:text-forest-300'
 /** Fit's answer, one line in a box as wide as the card (the mock's `.cf-donebox` / `.cf-warnbox`): forest when the
  * shift uses the budget, amber when it can't or the draft moved. */
 const FIT_LINE = 'flex flex-nowrap items-center gap-2.5 rounded-lg border px-2.5 py-[3px]'
-export const FIT_DONE = `${FIT_LINE} border-[color-mix(in_oklab,var(--color-primary)_35%,var(--color-border))] ${CS_OK_BG} ${CS_OK_INK}`
-export const FIT_WARN = `${FIT_LINE} border-amber-300 text-amber-900 dark:border-amber-800 dark:text-amber-200 ${CS_BAND_WARN}`
+export const FIT_DONE = `${FIT_LINE} border-[color-mix(in_oklab,var(--color-primary)_35%,var(--color-border))] ${KIT_OK_BG} ${KIT_OK_INK}`
+export const FIT_WARN = `${FIT_LINE} border-amber-300 text-amber-900 dark:border-amber-800 dark:text-amber-200 ${KIT_BAND_WARN}`
 /** A Sandbox card: the Rules card's shell (radius 10, padding 7px 12px 10px; the mock's `.cf-rcard`). */
 export const CARD_SHELL =
   'bg-card border-border shadow-lodge-sm rounded-[10px] border px-3 pt-[7px] pb-2.5 text-[13.5px] leading-normal'

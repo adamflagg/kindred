@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 import { DefRef } from '../../../../kit/DefinitionNotes'
-import { CS_MUTED, CS_PANEL_HEAD, CS_SMALL } from '../../../../kit/csType'
+import { KIT_MUTED, KIT_PANEL_HEAD, KIT_SMALL } from '../../../../kit/tokens'
 import {
   dependentsNote,
   rowWords,
@@ -34,7 +34,7 @@ export function CardRows({
       {spec.groups.map((group, g) => (
         <div key={group.head ?? String(g)}>
           {/* rules-v3 .sgh: the group's head is cs-phead (muted, smaller), so groups don't run together. */}
-          {group.head !== null && <div className={CS_PANEL_HEAD}>{group.head}</div>}
+          {group.head !== null && <div className={KIT_PANEL_HEAD}>{group.head}</div>}
           <div>
             {group.rows.map((r) => {
               const { text, was } = rowWords(r, content, approved, names)
@@ -61,7 +61,7 @@ export function CardRows({
                     {was !== null && control === undefined && (
                       <span className="text-amber-700 dark:text-amber-400">{`was ${was}`}</span>
                     )}
-                    {desc !== '' && <span className={CS_MUTED}>{desc}</span>}
+                    {desc !== '' && <span className={KIT_MUTED}>{desc}</span>}
                   </div>
                 </div>
               )
@@ -86,7 +86,7 @@ export function ReadOnlyStrip({
   return (
     <div
       data-testid="read-only-strip"
-      className={`${CS_SMALL} bg-muted/40 mt-2 flex flex-wrap gap-x-4 rounded-md px-2 py-1`}
+      className={`${KIT_SMALL} bg-muted/40 mt-2 flex flex-wrap gap-x-4 rounded-md px-2 py-1`}
     >
       <span className="font-semibold">
         Read-only

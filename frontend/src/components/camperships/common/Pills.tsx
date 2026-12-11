@@ -1,5 +1,5 @@
 import type { ConfirmationOut } from '../../../types/api-generated'
-import { householdChipClass } from './kitStyles'
+import { householdChipClass } from './aidStyles'
 import { formatShortDate } from '../../../kit/dates'
 import { CM_PENDING_WORD } from '../requests/views'
 import { formatGap } from './money'

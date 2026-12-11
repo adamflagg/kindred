@@ -1,11 +1,11 @@
 import { ChevronDown, Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
-import { AidPicker } from '../../../kit/AidPicker'
-import { AidSegmented } from '../../../kit/Segmented'
-import { AidToolbar, ToolbarLabel } from '../../../kit/Toolbar'
-import { CS_DATE, CS_FLABEL, CS_PICKER } from '../../../kit/csType'
-import { AID_SEARCH_INPUT } from '../../../kit/kitStyles'
+import { Picker } from '../../../kit/Picker'
+import { Segmented } from '../../../kit/Segmented'
+import { Toolbar, ToolbarLabel } from '../../../kit/Toolbar'
+import { KIT_DATE, KIT_FLABEL, KIT_PICKER } from '../../../kit/tokens'
+import { KIT_SEARCH_INPUT } from '../../../kit/kitStyles'
 import { formatShortDate } from '../../../kit/dates'
 import type { ApiAidHistoryKindCount } from '../../../types/api-types'
 import {
@@ -57,7 +57,7 @@ function SearchBox({ initial, onSearch }: { initial: string; onSearch: (text: st
         placeholder="Reason, person or record id"
         onChange={(event) => setText(event.target.value)}
         onBlur={commit}
-        className={AID_SEARCH_INPUT}
+        className={KIT_SEARCH_INPUT}
       />
     </form>
   )
@@ -97,7 +97,7 @@ function DayBox({
     else setText(current)
   }
   return (
-    <label className={`${CS_FLABEL} flex items-center justify-between gap-3 px-2 py-1`}>
+    <label className={`${KIT_FLABEL} flex items-center justify-between gap-3 px-2 py-1`}>
       {label}
       <input
         type="date"
@@ -108,7 +108,7 @@ function DayBox({
         onKeyDown={(event) => {
           if (event.key === 'Enter') commit(event.currentTarget)
         }}
-        className={CS_DATE}
+        className={KIT_DATE}
       />
     </label>
   )
@@ -161,7 +161,7 @@ function DatesPicker({
     <div ref={ref} className="relative inline-flex flex-none">
       <button
         type="button"
-        className={CS_PICKER}
+        className={KIT_PICKER}
         title={`Dates: ${words}`}
         aria-label={`Dates: ${words}`}
         aria-expanded={open}
@@ -238,10 +238,10 @@ export function HistoryFilters({
     }),
   ]
   return (
-    <AidToolbar
+    <Toolbar
       left={
         <>
-          <AidSegmented
+          <Segmented
             label="Kind"
             value={filters.kind ?? 'all'}
             options={options}
@@ -252,7 +252,7 @@ export function HistoryFilters({
           />
           <ToolbarLabel text="Who">
             {/* Owner ruling 10-09: the white kit picker for every select. */}
-            <AidPicker
+            <Picker
               label="Who"
               value={filters.actor ?? ''}
               options={[
@@ -272,7 +272,7 @@ export function HistoryFilters({
             />
           </ToolbarLabel>
           <label
-            className={`${CS_FLABEL.replace('text-muted-foreground', 'text-foreground')} inline-flex items-center gap-1.5`}
+            className={`${KIT_FLABEL.replace('text-muted-foreground', 'text-foreground')} inline-flex items-center gap-1.5`}
             title="Show the nightly intake runs from CampMinder (hidden by default)"
           >
             <input

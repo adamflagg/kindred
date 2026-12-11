@@ -1,7 +1,7 @@
 import { ChevronDown, Copy, Download } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
-import { CS_BTN_CSV } from './csType'
+import { KIT_BTN_CSV } from './tokens'
 
 const ICON = 'text-muted-foreground h-3.5 w-3.5 flex-none'
 
@@ -11,7 +11,7 @@ const ICON = 'text-muted-foreground h-3.5 w-3.5 flex-none'
  * button whose 22px caret opens the menu; Esc and a press outside close it. The control and its menu
  * sit at z-50, above the screen box's sticky headers (z-40).
  */
-export function AidCsvButton({
+export function CsvButton({
   onDownload,
   menu,
   label = 'Download CSV',
@@ -49,7 +49,7 @@ export function AidCsvButton({
     return (
       <button
         type="button"
-        className={CS_BTN_CSV}
+        className={KIT_BTN_CSV}
         title={title}
         disabled={disabled}
         onClick={onDownload}
@@ -61,7 +61,7 @@ export function AidCsvButton({
   }
   return (
     <div ref={ref} className="relative z-50 inline-flex flex-none">
-      <button type="button" className={`${CS_BTN_CSV} rounded-r-none`} onClick={onDownload}>
+      <button type="button" className={`${KIT_BTN_CSV} rounded-r-none`} onClick={onDownload}>
         <Download className={ICON} />
         {label}
       </button>
@@ -69,7 +69,7 @@ export function AidCsvButton({
         type="button"
         aria-label="More downloads"
         title="More downloads"
-        className={`${CS_BTN_CSV} w-[22px] justify-center rounded-l-none border-l-0 px-0 ${open ? 'bg-muted' : ''}`}
+        className={`${KIT_BTN_CSV} w-[22px] justify-center rounded-l-none border-l-0 px-0 ${open ? 'bg-muted' : ''}`}
         onClick={() => setOpen((was) => !was)}
       >
         <ChevronDown className={ICON} />
@@ -102,7 +102,7 @@ export function AidCsvButton({
 }
 
 /** Copy (kit CF.copy): the same small button, for a report table's tab-separated copy. */
-export function AidCopyButton({
+export function CopyButton({
   onCopy,
   title,
   disabled = false,
@@ -117,7 +117,7 @@ export function AidCopyButton({
   return (
     <button
       type="button"
-      className={`${CS_BTN_CSV} w-[80px] justify-center`}
+      className={`${KIT_BTN_CSV} w-[80px] justify-center`}
       title={title}
       disabled={disabled}
       onClick={onCopy}

@@ -1,0 +1,280 @@
+/**
+ * The type scale (spec §1.1): each role aliases its slice 1 constant, so the two cannot drift; the few new
+ * strings are pinned to cs-type.css's measured values. Every raw palette colour has its dark: partner.
+ */
+import { describe, expect, it } from 'vitest'
+
+import { TAB_NAV, TAB_PILL_ACTIVE, TAB_PILL_IDLE } from './kitStyles'
+import { KIT_SEARCH_INPUT } from './DataTable'
+import * as cs from './tokens'
+import * as kit from './kitStyles'
+
+// The aid-only aliases (CS_STRIP, CS_CHIP…) live in camperships/common/aidTokens.ts; aidTokens.test.ts pins them.
+
+describe('tokens.ts aliases slice 1 (spec §1.1)', () => {
+  it.each([
+    ['KIT_TAB_ACTIVE', TAB_PILL_ACTIVE],
+    ['KIT_TAB_IDLE', TAB_PILL_IDLE],
+    ['KIT_TABBAR', TAB_NAV],
+    ['KIT_SEARCH', KIT_SEARCH_INPUT],
+    ['KIT_TH', kit.TH],
+    ['KIT_TD', kit.TD],
+    ['KIT_TFOOT', kit.TFOOT_CELL],
+    ['KIT_TH_CARD', kit.HH_TH],
+    ['KIT_TH_CARD_NUM', kit.HH_TH_NUM],
+    ['KIT_TABLE_CARD', kit.HH_TABLE],
+    ['KIT_TD_CARD', kit.HH_PANEL_TD],
+    ['KIT_CARD', kit.HH_CARD],
+    ['KIT_MUTED', kit.HH_NOTE],
+    ['KIT_META', kit.HH_LOCK],
+    ['KIT_BTN_SM', kit.HH_DETAILS_BUTTON],
+    ['KIT_AMBER_NOTE', kit.HH_AMBER_NOTE],
+    ['KIT_BADGE_AMBER', kit.STRIP_BADGE.amber],
+    ['KIT_SCROLL_BOX', kit.SCROLL_BOX],
+    ['KIT_DETAIL_ROW', kit.DETAIL_ROW],
+    ['KIT_DETAIL_LINE', kit.DETAIL_LINE],
+    ['KIT_ROW_HIGHLIGHT', kit.ROW_HIGHLIGHT],
+    ['KIT_HIGHLIGHT_EDGE', kit.HIGHLIGHT_EDGE],
+  ])('%s is the slice 1 string', (name, source) => {
+    expect((cs as unknown as Record<string, string>)[name]).toBe(source)
+  })
+
+  // ux3 to-place-3: the final mocks' .cf-phead, a separate token so Rules and Scenarios keep the sentence-case head.
+  it('KIT_PHEAD is the mock .cf-phead: 11/15, 700, .05em, uppercase; KIT_PANEL_HEAD stays sentence case', () => {
+    expect(cs.KIT_PHEAD).toBe(
+      'text-muted-foreground text-[11px] leading-[15px] font-bold tracking-[.05em] uppercase'
+    )
+    expect(cs.KIT_PANEL_HEAD).not.toContain('uppercase')
+  })
+
+  // Money › Funders' section captions (mock money-funders-reorg tr.cap): KIT_PHEAD's head at 800, inside a grid.
+  it('KIT_CAPTION is the mock tr.cap: 11/15, 800, .05em, uppercase', () => {
+    expect(cs.KIT_CAPTION).toBe(
+      'text-muted-foreground text-[11px] leading-[15px] font-extrabold tracking-[.05em] uppercase'
+    )
+  })
+
+  // ux3 to-place-4: the opened row's meta is the mock's .cf-pmeta, 12.5/18 (KIT_PMETA stays 12px for the rest).
+  it('KIT_POPEN_META is 12.5/18 muted', () => {
+    expect(cs.KIT_POPEN_META).toBe('text-muted-foreground text-[12.5px] leading-[18px]')
+    expect(cs.KIT_PMETA).toBe('text-muted-foreground text-xs')
+  })
+
+  it('KIT_PILL is the kit PILL record', () => {
+    expect(cs.KIT_PILL).toBe(kit.PILL)
+  })
+
+  it('pins the strings slice 1 has none for to cs-type.css', () => {
+    expect(cs.KIT_PMETA).toBe('text-muted-foreground text-xs')
+    expect(cs.KIT_SMALL).toBe('text-muted-foreground text-xs')
+    expect(cs.KIT_PANEL_HEAD).toBe('text-muted-foreground text-[11.5px] leading-[1.5] font-bold')
+    expect(cs.KIT_LABEL).toBe('text-foreground text-[13.5px] leading-normal font-semibold')
+    expect(cs.KIT_BODY).toBe('text-[13.5px] leading-normal')
+    expect(cs.KIT_PANEL).toBe('text-sm')
+    expect(cs.KIT_SUBHEAD).toBe('text-foreground text-[12.5px] leading-[18.75px] font-semibold')
+    expect(cs.KIT_CARD_TITLE).toBe('font-bold')
+    expect(cs.KIT_PANEL_RULE).toBe('border-dashed border-amber-300 dark:border-amber-800')
+  })
+
+  it('pairs every raw palette colour with its dark: partner', () => {
+    const palette = /(?<!dark:)\b(bg|text|border)-(red|amber|emerald|sky|purple|stone)-\d{2,3}\b/g
+    for (const value of Object.values(cs)) {
+      if (typeof value !== 'string') continue
+      for (const [, prefix, colour] of value.matchAll(palette)) {
+        expect(value).toMatch(
+          new RegExp(`dark:${prefix ?? ''}-(${colour ?? ''}-|\\[[^\\]]*-${colour ?? ''}-)`)
+        )
+      }
+    }
+  })
+})
+
+/**
+ * The final design language (2026-10-09, owner-approved kit final-v2/kit.html + cs-final.css). The
+ * strings above that slice 1 owned and the kit now overrides (KIT_BTN_TOOL, KIT_BTN/KIT_BTN2, KIT_SEG*,
+ * KIT_FLABEL, KIT_LINK) are pinned here instead, by what the kit requires.
+ */
+describe('KIT_EMPTY (chrome-8)', () => {
+  it("is the kit's dashed .cf-empty card", () => {
+    expect(cs.KIT_EMPTY).toContain('border-dashed')
+    expect(cs.KIT_EMPTY).toContain('bg-card')
+    expect(cs.KIT_EMPTY).not.toContain('card-lodge')
+  })
+})
+
+describe('tokens.ts carries the final design language (design-language.md)', () => {
+  const classes = (value: string) => value.split(/\s+/)
+
+  it.each([
+    'KIT_PICKER',
+    'KIT_SEARCH',
+    'KIT_BTN',
+    'KIT_BTN2',
+    'KIT_BTN_CSV',
+    'KIT_DATE',
+    'KIT_SEG_WELL',
+  ])('§2: %s is one 26px control', (name) => {
+    expect(classes((cs as unknown as Record<string, string>)[name] ?? '')).toContain('h-[26px]')
+  })
+
+  it.each(['KIT_PICKER', 'KIT_SEARCH', 'KIT_BTN2', 'KIT_BTN_CSV', 'KIT_DATE'])(
+    '§3: %s is card white at 12.5px',
+    (name) => {
+      const value = classes((cs as unknown as Record<string, string>)[name] ?? '')
+      expect(value).toContain('bg-card')
+      expect(value).toContain('text-[12.5px]')
+      expect(value).not.toContain('bg-background')
+    }
+  )
+
+  it.each(['KIT_PICKER_FIELD', 'KIT_FIELD', 'KIT_DATE_FIELD'])(
+    '§2: %s is the 30px, 13.5px editor field on card white',
+    (name) => {
+      const value = classes((cs as unknown as Record<string, string>)[name] ?? '')
+      expect(value).toContain('h-[30px]')
+      expect(value).toContain('text-[13.5px]')
+      expect(value).toContain('bg-card')
+    }
+  )
+
+  it('keeps the retired names as aliases until the screens move off them', () => {
+    expect(cs.KIT_BTN_TOOL).toBe(cs.KIT_BTN_CSV)
+  })
+
+  // Conformance gap 5 (owner 10-10): the last screens moved off the native-select and old-box names
+  // (every select is Picker, every editor box KIT_FIELD, the Scenarios date KIT_DATE), so they are gone.
+  it.each(['CS_SELECT', 'CS_SELECT_CTL', 'CS_INPUT'])(
+    'no longer exports the retired %s',
+    (name) => {
+      expect(name in cs).toBe(false)
+    }
+  )
+
+  it('§1: a filter label is 12.5px muted', () => {
+    expect(classes(cs.KIT_FLABEL)).toEqual(
+      expect.arrayContaining(['text-muted-foreground', 'text-[12.5px]'])
+    )
+  })
+
+  it('§1: a card form label (the Sandbox cards) keeps its pre-kit 14px foreground look', () => {
+    expect(classes(cs.KIT_CLABEL)).toEqual(['text-foreground', 'text-sm'])
+  })
+
+  it('§9: one green band (forest-200 at 24% over the card; forest-900 at 55% in the dark)', () => {
+    expect(cs.KIT_BAND).toContain('var(--color-forest-200)_24%')
+    expect(cs.KIT_BAND).toContain('dark:bg-[color-mix(in_oklab,var(--color-forest-900)_55%')
+    expect(cs.KIT_BAND_WARN).toContain('var(--color-amber-100)_55%')
+    expect(cs.KIT_BAND_EDGE).toContain('border-t')
+    expect(cs.KIT_OK_BG).toContain('var(--color-forest-200)_55%')
+    expect(cs.KIT_OK_INK).toContain('text-forest-800')
+  })
+
+  it('§9: no emerald or yellow band survives in the kit', () => {
+    const everything = [
+      ...(Object.values(cs) as unknown[]).filter((v): v is string => typeof v === 'string'),
+      kit.TD,
+      kit.TH,
+      kit.TFOOT_CELL,
+      kit.TFOOT_CELL_WRAP,
+      kit.GROUP_ROW,
+      ...Object.values(kit.PILL),
+    ].join(' ')
+    expect(everything).not.toMatch(/\b(bg|text)-(emerald|yellow)-\d/)
+  })
+
+  it('§9: a section row on another cell grid takes the same band and type, with its own side padding', () => {
+    // Metrics' drill-down table pads its cells px-4 (PR 6b); the kit's own rows stay px-2.
+    expect(kit.GROUP_ROW_BAND).toContain(cs.KIT_BAND)
+    expect(kit.GROUP_ROW_BAND).toContain(cs.KIT_BAND_EDGE)
+    expect(classes(kit.GROUP_ROW_BAND).filter((c) => /^p[xlr]-/.test(c))).toEqual([])
+    expect(classes(kit.GROUP_ROW)).toEqual([...classes(kit.GROUP_ROW_BAND), 'px-2'])
+  })
+
+  it('§9–10: section rows and every total row sit in the band', () => {
+    expect(kit.GROUP_ROW).toContain(cs.KIT_BAND)
+    expect(kit.TFOOT_CELL).toContain(cs.KIT_BAND)
+    expect(kit.TFOOT_CELL_WRAP).toContain(cs.KIT_BAND)
+    expect(kit.TFOOT_CELL).toContain('font-bold')
+  })
+
+  it('§2, §8: cells are padded 5px 8px with a light rule on every column but the first', () => {
+    expect(classes(kit.TD)).toEqual(
+      expect.arrayContaining(['px-2', 'py-[5px]', 'first:border-l-0'])
+    )
+    expect(kit.TD).toContain(cs.KIT_RULE)
+    expect(kit.TH).toContain(cs.KIT_RULE)
+    expect(cs.KIT_RULE).toContain('var(--color-border)_75%')
+    expect(cs.KIT_RULE_GROUP).toContain('border-l')
+  })
+
+  // Scan #3109: the primary button keeps the hover the household button it replaced had.
+  it('§4: the primary button darkens on hover', () => {
+    expect(classes(cs.KIT_BTN)).toEqual(
+      expect.arrayContaining(['hover:bg-forest-800', 'dark:hover:bg-forest-600'])
+    )
+  })
+
+  it('§19: every link carries a size', () => {
+    expect(classes(cs.KIT_LINK)).toContain('text-[13.5px]')
+    expect(classes(cs.KIT_LINK_SM)).toContain('text-xs')
+    expect(classes(cs.KIT_LINK_CELL)).toContain('text-sm')
+  })
+
+  it('§12: the footnote mark is 0.72em and the notes 11.5px', () => {
+    expect(classes(cs.KIT_SUP)).toEqual(
+      expect.arrayContaining(['text-[0.72em]', 'leading-[0]', 'align-super'])
+    )
+    expect(classes(cs.KIT_NOTES)).toContain('text-[11.5px]')
+  })
+
+  // Preflight gives <sup> `position: relative; top: -0.5em`; with align-super that raised it twice
+  // (4px above the mock's `.cf-sup`, measured on reports-zip.html). `static` drops the second lift.
+  it('§12: the footnote mark is raised once, by align-super alone', () => {
+    expect(classes(cs.KIT_SUP)).toContain('static')
+  })
+
+  it('§13: a cut cell truncates', () => {
+    expect(classes(cs.KIT_CUT)).toEqual(expect.arrayContaining(['truncate', 'max-w-full']))
+  })
+
+  it('§23: a scroll box is a bounded card in the page flow, never holding the wheel', () => {
+    expect(classes(cs.KIT_BOUNDED)).toEqual(
+      expect.arrayContaining(['max-h-[420px]', 'overflow-auto'])
+    )
+    expect(cs.KIT_BOUNDED).not.toContain('overscroll-contain')
+    expect(kit.SCROLL_BOX).not.toContain('overscroll-contain')
+  })
+
+  it('§5: the toolbar is one row that never wraps', () => {
+    expect(classes(cs.KIT_TOOLBAR)).toEqual(expect.arrayContaining(['flex', 'flex-nowrap']))
+  })
+
+  it('§18: the segmented well fills the picked choice with primary', () => {
+    expect(classes(cs.KIT_SEG_ON)).toContain('bg-primary')
+    expect(classes(cs.KIT_SEG_OFF)).not.toContain('bg-primary')
+  })
+
+  it('§24: the editor lays two columns, and its field grid label · field · label · field', () => {
+    expect(classes(cs.KIT_FORM2)).toEqual(
+      expect.arrayContaining(['grid', 'grid-cols-[minmax(0,3fr)_minmax(0,2fr)]'])
+    )
+    expect(classes(cs.KIT_FGRID)).toContain(
+      'grid-cols-[max-content_minmax(0,1fr)_max-content_minmax(0,1fr)]'
+    )
+  })
+})
+
+describe('KIT_HERO_TITLE (audit K2)', () => {
+  it('is DM Sans like every other title: the important modifier beats the unlayered heading rule (#2954)', () => {
+    expect(cs.KIT_HERO_TITLE).toContain('!font-sans')
+    expect(cs.KIT_HERO_TITLE.split(' ')).not.toContain('font-sans')
+  })
+})
+
+describe('the warn line (a block that needs staff, as one line)', () => {
+  it('is the warn band with its amber border and ink, each with its dark partner', () => {
+    expect(cs.KIT_WARN_LINE).toContain(kit.KIT_BAND_WARN)
+    expect(cs.KIT_WARN_LINE).toMatch(/border-amber-300 .*dark:border-amber-800/)
+    expect(cs.KIT_WARN_INK).toBe('text-amber-800 dark:text-amber-200')
+  })
+})

@@ -9,7 +9,7 @@ import { usePermissions } from '../../../hooks/usePermissions'
 import type { ApiAidHistoryPage } from '../../../types/api-types'
 import { QueryGuard } from '../../QueryGuard'
 import type { AidView } from '../common/asOf'
-import { CS_BAND, CS_BAND_EDGE, CS_PANEL, CS_SCROLL_BOX } from '../../../kit/csType'
+import { KIT_BAND, KIT_BAND_EDGE, KIT_PANEL, KIT_SCROLL_BOX } from '../../../kit/tokens'
 import { DefinitionNotes } from '../../../kit/DefinitionNotes'
 import { useFitToViewport } from '../../../kit/useFitToViewport'
 import { HistoryFilters } from './HistoryFilters'
@@ -209,7 +209,7 @@ export function HistoryTab() {
       <div
         ref={box}
         data-testid="history-box"
-        className={`${CS_SCROLL_BOX} relative`}
+        className={`${KIT_SCROLL_BOX} relative`}
         style={{ maxHeight: fit.maxHeight }}
         onScroll={onScroll}
       >
@@ -292,7 +292,7 @@ function HistoryFooter({
   return (
     <div
       data-testid="history-footer"
-      className={`${CS_PANEL} ${CS_BAND} ${CS_BAND_EDGE} text-foreground sticky bottom-0 z-[35] flex flex-wrap items-center gap-0.5 px-2 py-1.5`}
+      className={`${KIT_PANEL} ${KIT_BAND} ${KIT_BAND_EDGE} text-foreground sticky bottom-0 z-[35] flex flex-wrap items-center gap-0.5 px-2 py-1.5`}
     >
       <span className="font-bold">{updating ? 'Updating…' : words.count}</span>
       <span className="w-2.5" />

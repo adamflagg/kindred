@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { ClosedChip } from './ClosedChip'
 import { CLOSED_CHIP_TITLE } from './words'
-import { STRIP_BADGE_CLOSED } from './kitStyles'
+import { STRIP_BADGE_CLOSED } from './aidStyles'
 
 // CLOSED-SEASONS-DONE (owner ruling CSD-4): a closed season's strip counts 0 everywhere, plus one stone
 // "Closed N" chip, so its requests don't seem to vanish. A kit chip (kit-first rule), not a hand-made pill.

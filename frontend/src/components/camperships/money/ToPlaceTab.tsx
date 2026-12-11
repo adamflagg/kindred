@@ -9,9 +9,9 @@ import { usePermissions } from '../../../hooks/usePermissions'
 import type { ApiAidToPlace, ApiAidToPlaceLine } from '../../../types/api-types'
 import { QueryGuard } from '../../QueryGuard'
 import type { AidView } from '../common/asOf'
-import { CS_TOOLBAR_LEAD, CS_TOOLBAR_STATUS } from '../../../kit/csType'
-import { AidCsvButton } from '../../../kit/CsvButton'
-import { AidFilterChip, AidToolbar } from '../../../kit/Toolbar'
+import { KIT_TOOLBAR_LEAD, KIT_TOOLBAR_STATUS } from '../../../kit/tokens'
+import { CsvButton } from '../../../kit/CsvButton'
+import { FilterChip, Toolbar } from '../../../kit/Toolbar'
 import { hiddenTicks } from '../requests/ticks'
 import { AidDefinitionNotes } from '../shell/AidDefinitionNotes'
 import { BulkPlaceBar } from './BulkPlaceBar'
@@ -184,7 +184,7 @@ function ToPlaceBody({
         onQueryChange={setQuery}
         toolbarLead={
           <span
-            className={CS_TOOLBAR_LEAD}
+            className={KIT_TOOLBAR_LEAD}
             title={openLineWords(data.open_count, data.open_total, grantAmounts)}
           >
             {lead.head}
@@ -193,12 +193,12 @@ function ToPlaceBody({
         }
         toolbarAfterGrouping={
           householdCmId === null ? undefined : (
-            <AidFilterChip
+            <FilterChip
               title={oneFamilyTitle(family)}
               onClear={() => void navigate(toPlaceHref(view, null))}
             >
               One family
-            </AidFilterChip>
+            </FilterChip>
           )
         }
         toolbarStatus={
@@ -206,11 +206,11 @@ function ToPlaceBody({
             <span
               className={
                 status.refused
-                  ? CS_TOOLBAR_STATUS.replace(
+                  ? KIT_TOOLBAR_STATUS.replace(
                       'text-muted-foreground',
                       'text-amber-700 dark:text-amber-400'
                     )
-                  : CS_TOOLBAR_STATUS
+                  : KIT_TOOLBAR_STATUS
               }
               title={status.title}
             >
@@ -276,9 +276,9 @@ function ToPlaceBody({
 function ToPlaceSkipped({ words }: { words: string }) {
   return (
     <>
-      <AidToolbar
+      <Toolbar
         lead={<span className="text-muted-foreground font-normal">0 lines open</span>}
-        right={<AidCsvButton onDownload={() => undefined} disabled title="Nothing to download" />}
+        right={<CsvButton onDownload={() => undefined} disabled title="Nothing to download" />}
       />
       <p className="text-muted-foreground mt-1.5 ml-0.5 text-xs">Nothing to place: {words}.</p>
     </>

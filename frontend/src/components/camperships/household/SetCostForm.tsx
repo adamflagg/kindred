@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 
 import { useAidCostOverride } from '../../../hooks/camperships/useAidWrites'
 import type { ApiAidHouseholdPage, ApiAidHouseholdRequest } from '../../../types/api-types'
-import { AidPicker } from '../../../kit/AidPicker'
+import { Picker } from '../../../kit/Picker'
 import { EditorField, EditorGrid } from '../../../kit/EditorLayout'
 import { costReasonOptions } from '../common/costReasons'
 import { parseMoneyInput } from '../common/editor'
@@ -143,7 +143,7 @@ export function SetCostForm({ request, page, onDone }: FormProps) {
         </EditorField>
         <EditorField label="Reason">
           {/* The kit picker (design-language §3; conformance gap 1): not a name, so compact. */}
-          <AidPicker
+          <Picker
             label="Reason"
             size="field"
             value={reason}

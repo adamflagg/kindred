@@ -3,7 +3,7 @@
  * sends it on the row; the words are the server's (slice 1 Decision 6).
  */
 import type { ApiAidGridRow, ApiAidRound, ApiAidRowStage } from '../../../types/api-types'
-import { STATUS_TONE } from '../common/kitStyles'
+import { STATUS_TONE } from '../common/aidStyles'
 import { type PillTone } from '../../../kit/kitStyles'
 
 /**

@@ -36,7 +36,7 @@ export const CHIP =
 
 /** The box must sit in a definite-width cell (as Today's table column does). Measuring un-hides every chip, which
  *  would grow a shrink-to-fit parent and make the count oscillate. */
-export function AidNameChips({
+export function NameChips({
   chips,
   total,
 }: {
@@ -128,9 +128,9 @@ export const NO_HOUSEHOLD_TITLE =
 
 /**
  * A name that cuts beside a chip that never does (rule 21; the mock's CF.nc): the name shrinks with an ellipsis, the
- * chip keeps its width. The cell's title (AidColumn.title) carries the full name.
+ * chip keeps its width. The cell's title (DataColumn.title) carries the full name.
  */
-export function AidNameWithChip({
+export function NameWithChip({
   name,
   chip,
 }: {

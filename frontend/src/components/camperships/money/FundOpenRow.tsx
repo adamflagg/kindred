@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 import { getCampNameShort } from '../../../config/branding'
-import { CS_BODY, CS_BTN, CS_BTN2, CS_PHEAD, CS_POPEN_META } from '../../../kit/csType'
+import { KIT_BODY, KIT_BTN, KIT_BTN2, KIT_PHEAD, KIT_POPEN_META } from '../../../kit/tokens'
 import { FundEditor, FundStateEditor, type PoolsState } from './FundEditor'
 import type { FundersFund } from './fundersModel'
 import { LEFT_PANEL, OPEN_INDENT, RIGHT_PANEL, TWO_PANELS } from './LineOpenRow'
@@ -80,37 +80,37 @@ export function FundOpenRow({
   return (
     <div data-testid="fund-panel" className={TWO_PANELS}>
       <div className={LEFT_PANEL}>
-        <p className={CS_PHEAD}>
+        <p className={KIT_PHEAD}>
           {row.side === 'camp' ? `${camp}'s own aid program` : 'Outside funder'}
         </p>
-        <p className={CS_BODY}>
+        <p className={KIT_BODY}>
           {row.side === 'camp'
             ? 'Counts toward the budget.'
             : row.paysLast
               ? `Pays last: ${camp} awards first, this funder covers what's left.`
               : `Lowers ${camp}'s award dollar for dollar.`}
         </p>
-        <p className={CS_POPEN_META}>
+        <p className={KIT_POPEN_META}>
           {`${plural(row.lineNames, 'line name')} in CampMinder · ${String(liveLineNames)} with lines this season`}
         </p>
-        <p className={CS_POPEN_META}>
+        <p className={KIT_POPEN_META}>
           {fund.notes.trim() === '' ? 'No notes.' : `Notes: ${fund.notes}`}
         </p>
       </div>
       <div className={RIGHT_PANEL}>
-        <p className={CS_PHEAD}>What you can change</p>
+        <p className={KIT_PHEAD}>What you can change</p>
         {!canEdit ? (
-          <p className={CS_POPEN_META}>{readOnlyWhy}</p>
+          <p className={KIT_POPEN_META}>{readOnlyWhy}</p>
         ) : (
           <div className="flex flex-wrap gap-2">
             {row.archived ? (
-              <button type="button" className={CS_BTN2} onClick={() => setMode('restore')}>
+              <button type="button" className={KIT_BTN2} onClick={() => setMode('restore')}>
                 Restore…
               </button>
             ) : (
               <button
                 type="button"
-                className={row.needsGroup ? CS_BTN : CS_BTN2}
+                className={row.needsGroup ? KIT_BTN : KIT_BTN2}
                 onClick={() => setMode('edit')}
               >
                 Edit…

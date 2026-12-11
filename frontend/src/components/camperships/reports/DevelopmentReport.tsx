@@ -6,13 +6,13 @@ import { useAidDevelopment } from '../../../hooks/camperships/useAidDevelopment'
 import { usePermissions } from '../../../hooks/usePermissions'
 import { QueryGuard } from '../../QueryGuard'
 import { aidHref, type AidView } from '../common/asOf'
-import { CS_FLABEL } from '../../../kit/csType'
-import { AidCopyButton, AidCsvButton } from '../../../kit/CsvButton'
+import { KIT_FLABEL } from '../../../kit/tokens'
+import { CopyButton, CsvButton } from '../../../kit/CsvButton'
 import { campToday, formatShortDate } from '../../../kit/dates'
 import { DefinitionNotes } from '../../../kit/DefinitionNotes'
 import { REPORT_NOTE, REPORT_TITLE } from '../../../kit/reportStyles'
 import { ReportTable } from '../common/ReportTable'
-import { AidToolbar } from '../../../kit/Toolbar'
+import { Toolbar } from '../../../kit/Toolbar'
 import { useReportExport } from '../common/useReportExport'
 import { AsOfColumn } from './AsOfColumn'
 import {
@@ -98,7 +98,7 @@ export function DevelopmentReport({ view }: { view: AidView }) {
 
   return (
     <div className="space-y-2">
-      <AidToolbar
+      <Toolbar
         {...(status === undefined ? {} : { status })}
         {...(refusal === null ? {} : { statusTitle: refusal })}
         statusWarn={refusal !== null}
@@ -114,7 +114,7 @@ export function DevelopmentReport({ view }: { view: AidView }) {
               pending={asOf !== null && asked.isFetching}
             />
             {SHOW_REBUILD_SWITCH && data && rebuildReason(data) !== null && (
-              <label className={`${CS_FLABEL} inline-flex items-center gap-1.5`}>
+              <label className={`${KIT_FLABEL} inline-flex items-center gap-1.5`}>
                 <input type="checkbox" disabled checked={false} readOnly />
                 Show the dashboard&apos;s rebuild for 2022–2025
               </label>
@@ -123,12 +123,12 @@ export function DevelopmentReport({ view }: { view: AidView }) {
         }
         right={
           <>
-            <AidCopyButton
+            <CopyButton
               copied={exporter.copied}
               disabled={data === undefined || emptyWords !== null}
               onCopy={() => void exporter.copy()}
             />
-            <AidCsvButton
+            <CsvButton
               disabled={data === undefined || emptyWords !== null}
               onDownload={exporter.download}
             />

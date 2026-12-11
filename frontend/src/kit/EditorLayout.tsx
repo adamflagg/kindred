@@ -1,23 +1,23 @@
 import type { ReactNode } from 'react'
 
 import {
-  CS_CARD_HEADING,
-  CS_CUT,
-  CS_EDITOR,
-  CS_EDITOR_ON_WHITE,
-  CS_EDROW,
-  CS_FGRID,
-  CS_FGRID_LABEL,
-  CS_FGRID_PAYER,
-  CS_FGRID_TWO,
-  CS_FIELD_CHECK,
-  CS_FORM2,
-  CS_FORM2_MAIN,
-  CS_FORM2_SIDE,
-  CS_PHEAD,
-  CS_PMETA,
-  CS_TOOLBAR_STATUS,
-} from './csType'
+  KIT_CARD_HEADING,
+  KIT_CUT,
+  KIT_EDITOR,
+  KIT_EDITOR_ON_WHITE,
+  KIT_EDROW,
+  KIT_FGRID,
+  KIT_FGRID_LABEL,
+  KIT_FGRID_PAYER,
+  KIT_FGRID_TWO,
+  KIT_FIELD_CHECK,
+  KIT_FORM2,
+  KIT_FORM2_MAIN,
+  KIT_FORM2_SIDE,
+  KIT_PHEAD,
+  KIT_PMETA,
+  KIT_TOOLBAR_STATUS,
+} from './tokens'
 
 /**
  * The editor (design-language §24; kit .cf-ed / .cf-form2): wide and short. The fields sit left; the
@@ -52,24 +52,24 @@ export function EditorForm({
   readonly children: ReactNode
   readonly className?: string
 }) {
-  const card = onWhite ? CS_EDITOR_ON_WHITE : CS_EDITOR
+  const card = onWhite ? KIT_EDITOR_ON_WHITE : KIT_EDITOR
   return (
     <div className={className ? `${card} ${className}` : card}>
       {title !== undefined &&
         (heading === 'phead' ? (
           // The mock's .cf-phead inside .cf-ed (ux3 to-place-3): a span, as bare headings are styled outside the layers.
-          <span className={`${CS_PHEAD} block`}>{title}</span>
+          <span className={`${KIT_PHEAD} block`}>{title}</span>
         ) : (
-          <h3 className={CS_CARD_HEADING}>{title}</h3>
+          <h3 className={KIT_CARD_HEADING}>{title}</h3>
         ))}
       {lead !== undefined && (
         <div data-testid="aid-editor-lead" className="mb-1.5 min-w-0">
           {lead}
         </div>
       )}
-      <div data-testid="aid-editor-form" className={side !== undefined ? CS_FORM2 : undefined}>
-        <div className={side !== undefined ? CS_FORM2_MAIN : undefined}>{children}</div>
-        {side !== undefined && <div className={CS_FORM2_SIDE}>{side}</div>}
+      <div data-testid="aid-editor-form" className={side !== undefined ? KIT_FORM2 : undefined}>
+        <div className={side !== undefined ? KIT_FORM2_MAIN : undefined}>{children}</div>
+        {side !== undefined && <div className={KIT_FORM2_SIDE}>{side}</div>}
       </div>
       {actions}
     </div>
@@ -90,7 +90,7 @@ export function EditorGrid({
   return (
     <div
       data-testid="aid-editor-grid"
-      className={columns === 2 ? CS_FGRID_TWO : columns === 'payer' ? CS_FGRID_PAYER : CS_FGRID}
+      className={columns === 2 ? KIT_FGRID_TWO : columns === 'payer' ? KIT_FGRID_PAYER : KIT_FGRID}
     >
       {children}
     </div>
@@ -120,7 +120,7 @@ export function EditorField({
   readonly top?: boolean
   readonly children: ReactNode
 }) {
-  const captionClass = [CS_FGRID_LABEL, off && 'opacity-50', top && 'self-start pt-[7px]']
+  const captionClass = [KIT_FGRID_LABEL, off && 'opacity-50', top && 'self-start pt-[7px]']
     .filter(Boolean)
     .join(' ')
   return (
@@ -169,7 +169,7 @@ export function EditorCheck({
     <EditorField label={label} htmlFor={id} off={off} wide={wide}>
       <span className="flex min-w-0 items-center gap-2">
         <label
-          className={`${CS_FIELD_CHECK} ${off ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
+          className={`${KIT_FIELD_CHECK} ${off ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
         >
           <input
             id={id}
@@ -187,7 +187,7 @@ export function EditorCheck({
           </span>
         </label>
         {aside !== undefined && (
-          <span className={`${CS_PMETA} ${CS_CUT} min-w-0 flex-1`} title={aside}>
+          <span className={`${KIT_PMETA} ${KIT_CUT} min-w-0 flex-1`} title={aside}>
             {aside}
           </span>
         )}
@@ -205,11 +205,11 @@ export function EditorActions({
   readonly children: ReactNode
 }) {
   return (
-    <div className={CS_EDROW}>
+    <div className={KIT_EDROW}>
       {children}
       {reason && (
         // An editor row has the room: the line is not held to the toolbar's 340px.
-        <span className={CS_TOOLBAR_STATUS.replace('max-w-[340px]', 'max-w-none')} title={reason}>
+        <span className={KIT_TOOLBAR_STATUS.replace('max-w-[340px]', 'max-w-none')} title={reason}>
           {reason}
         </span>
       )}

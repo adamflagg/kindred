@@ -2,19 +2,19 @@ import { useState } from 'react'
 
 import type { AidRequestSet } from '../../../../services/camperships/aidApi'
 import type { ApiAidScenarioCompare, ApiAidScenarioWorkspace } from '../../../../types/api-types'
-import { NEGATIVE_INK, POOL_NEGATIVE_INK } from '../../../../kit/aidStyles'
-import { AidPickerMulti } from '../../../../kit/AidPicker'
+import { NEGATIVE_INK, POOL_NEGATIVE_INK } from '../../../../kit/moneyInk'
+import { PickerMulti } from '../../../../kit/Picker'
 import {
-  CS_AMBER_NOTE,
-  CS_BAND_EDGE,
-  CS_BAND_WARN,
-  CS_BODY,
-  CS_BTN2,
-  CS_LINK_SM,
-  CS_RULE,
-  CS_RULE_GROUP,
-  CS_SMALL,
-} from '../../../../kit/csType'
+  KIT_AMBER_NOTE,
+  KIT_BAND_EDGE,
+  KIT_BAND_WARN,
+  KIT_BODY,
+  KIT_BTN2,
+  KIT_LINK_SM,
+  KIT_RULE,
+  KIT_RULE_GROUP,
+  KIT_SMALL,
+} from '../../../../kit/tokens'
 import { DefRef } from '../../../../kit/DefinitionNotes'
 import { GROUP_ROW, TABLE_CARD, TD, TH } from '../../../../kit/kitStyles'
 import type { RulesVocabulary } from '../rules/rulesModel'
@@ -34,18 +34,18 @@ import { UP_INK } from './scenarioStyles'
 /** The kit grid (design-language §8): the header fill incl. the corner, a light rule on every column, the firmer
  * group rule before the first option column, 5px 8px cells. */
 const HEAD = `${TH.replace('text-left', 'text-right').replace('whitespace-normal', 'whitespace-nowrap')} overflow-hidden`
-const HEAD_GROUP = HEAD.replace(CS_RULE, CS_RULE_GROUP)
+const HEAD_GROUP = HEAD.replace(KIT_RULE, KIT_RULE_GROUP)
 /** The corner: the same header cell, pinned with the label column. */
 const CORNER = `${TH} sticky left-0 z-10`
 const CELL = TD.replace('align-top', 'align-middle')
 const LABEL = `${CELL.replace('overflow-hidden ', '')} bg-card sticky left-0 whitespace-normal`
 const OPTION = `${CELL} text-right whitespace-nowrap`
-const OPTION_GROUP = OPTION.replace(CS_RULE, CS_RULE_GROUP)
+const OPTION_GROUP = OPTION.replace(KIT_RULE, KIT_RULE_GROUP)
 /** The label column's width (the mock's 300px); the option columns share the rest equally. */
 const LABEL_WIDTH = 300
 const OPTION_MIN = 170
 /** The kit's dashed empty box (the mock's `.cf-empty`), standing where the table would. */
-const EMPTY = `bg-card border-border text-muted-foreground rounded-xl border border-dashed px-4 py-3.5 ${CS_BODY}`
+const EMPTY = `bg-card border-border text-muted-foreground rounded-xl border border-dashed px-4 py-3.5 ${KIT_BODY}`
 
 /** Columns · N, By tier and Print, on the toolbar's right in Compare (§S5 A6, §S5 H; scenarios-11). Columns' four-option
  * refusal is the toolbar's status (ScenarioControls), not a line here. */
@@ -64,7 +64,7 @@ export function CompareTools({
 }) {
   return (
     <>
-      <AidPickerMulti<ColumnKey>
+      <PickerMulti<ColumnKey>
         label="Columns"
         values={checked}
         options={choices.map((choice) => ({
@@ -91,7 +91,7 @@ export function CompareTools({
         />
         By tier
       </label>
-      <button type="button" className={CS_BTN2} onClick={() => window.print()}>
+      <button type="button" className={KIT_BTN2} onClick={() => window.print()}>
         Print
       </button>
     </>
@@ -183,7 +183,7 @@ export function CompareTable({
   }
   if (compare === undefined) {
     return (
-      <p className={error !== null ? CS_AMBER_NOTE : CS_SMALL}>
+      <p className={error !== null ? KIT_AMBER_NOTE : KIT_SMALL}>
         {error ?? (loading ? 'Pricing the columns…' : '')}
       </p>
     )
@@ -199,14 +199,14 @@ export function CompareTable({
     !compare.last_season.loaded
   return (
     <div data-print-alone className="space-y-1">
-      <div data-testid="compare-print-head" className={`${CS_BODY} hidden print:block`}>
+      <div data-testid="compare-print-head" className={`${KIT_BODY} hidden print:block`}>
         <div className="font-bold">{`Season ${String(workspace.year)} · Scenarios compare`}</div>
         <div>{`Printed ${printedOn} · ${corner.replace(/^Priced on /, '')} · ${effectName} in effect`}</div>
       </div>
-      {error !== null && <p className={`${CS_AMBER_NOTE} print:hidden`}>{error}</p>}
+      {error !== null && <p className={`${KIT_AMBER_NOTE} print:hidden`}>{error}</p>}
       {(compare.last_rules_refused ?? null) !== null && (
         <p
-          className={`${CS_SMALL} print:hidden`}
+          className={`${KIT_SMALL} print:hidden`}
         >{`Last season's rules are left out: ${compare.last_rules_refused ?? ''}`}</p>
       )}
       <div
@@ -215,7 +215,7 @@ export function CompareTable({
         className={`${TABLE_CARD} data-[stale]:opacity-60`}
       >
         <table
-          className={`${CS_BODY} w-full table-fixed border-separate border-spacing-0 tabular-nums`}
+          className={`${KIT_BODY} w-full table-fixed border-separate border-spacing-0 tabular-nums`}
           style={{ minWidth: LABEL_WIDTH + heads.length * OPTION_MIN }}
         >
           <colgroup>
@@ -262,7 +262,7 @@ export function CompareTable({
                         {head.option.promotable === true ? (
                           <button
                             type="button"
-                            className={`${CS_LINK_SM} font-normal`}
+                            className={`${KIT_LINK_SM} font-normal`}
                             onClick={() => onPromote(head.code)}
                           >
                             {`Make ${head.code} the Rules Draft…`}
@@ -280,7 +280,7 @@ export function CompareTable({
                         )}
                         <button
                           type="button"
-                          className={`${CS_LINK_SM} font-normal`}
+                          className={`${KIT_LINK_SM} font-normal`}
                           onClick={() => setRenaming(head.code)}
                         >
                           Rename
@@ -298,7 +298,7 @@ export function CompareTable({
             {rows.map((row, i) =>
               row.kind === 'section' ? (
                 <tr key={`s:${row.label}`}>
-                  <td colSpan={heads.length + 1} className={`${GROUP_ROW} ${CS_BAND_EDGE}`}>
+                  <td colSpan={heads.length + 1} className={`${GROUP_ROW} ${KIT_BAND_EDGE}`}>
                     {row.label}
                   </td>
                 </tr>
@@ -323,7 +323,7 @@ export function CompareTable({
                     <td
                       key={`${String(c)}:${heads[c]?.code ?? ''}`}
                       title={cell.title}
-                      className={`${c === 0 ? OPTION_GROUP : OPTION} ${row.bold ? 'font-bold' : ''} ${cell.tone === 'changed' ? CS_BAND_WARN : ''}`}
+                      className={`${c === 0 ? OPTION_GROUP : OPTION} ${row.bold ? 'font-bold' : ''} ${cell.tone === 'changed' ? KIT_BAND_WARN : ''}`}
                     >
                       <CellView cell={cell} />
                     </td>
@@ -334,7 +334,7 @@ export function CompareTable({
           </tbody>
         </table>
       </div>
-      {notLoaded && <p className={`${CS_SMALL} mt-1.5 ml-0.5`}>{compare.last_season?.label}</p>}
+      {notLoaded && <p className={`${KIT_SMALL} mt-1.5 ml-0.5`}>{compare.last_season?.label}</p>}
     </div>
   )
 }

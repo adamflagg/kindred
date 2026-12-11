@@ -1,22 +1,22 @@
 import type { ReactNode } from 'react'
 
 import {
-  CS_FCHIP,
-  CS_FCHIP_WARN,
-  CS_FLABEL,
-  CS_TOOLBAR,
-  CS_TOOLBAR_LEAD,
-  CS_TOOLBAR_LEFT,
-  CS_TOOLBAR_RIGHT,
-  CS_TOOLBAR_STATUS,
-} from './csType'
+  KIT_FCHIP,
+  KIT_FCHIP_WARN,
+  KIT_FLABEL,
+  KIT_TOOLBAR,
+  KIT_TOOLBAR_LEAD,
+  KIT_TOOLBAR_LEFT,
+  KIT_TOOLBAR_RIGHT,
+  KIT_TOOLBAR_STATUS,
+} from './tokens'
 
 /**
  * The one-row toolbar (design-language §5–6; kit CF.bar): the lead and filters on the left; the
  * status, search, actions and Download CSV on the right, pushed to the edge. ONE row that never
  * wraps: a page that cannot fit shortens its words, it does not grow a second line.
  */
-export function AidToolbar({
+export function Toolbar({
   lead,
   left,
   status,
@@ -41,22 +41,22 @@ export function AidToolbar({
   return (
     <div
       data-testid="aid-toolbar"
-      className={className ? `${CS_TOOLBAR} ${className}` : CS_TOOLBAR}
+      className={className ? `${KIT_TOOLBAR} ${className}` : KIT_TOOLBAR}
     >
       {(lead !== undefined || left !== undefined) && (
-        <div className={CS_TOOLBAR_LEFT}>
-          {lead !== undefined && <span className={CS_TOOLBAR_LEAD}>{lead}</span>}
+        <div className={KIT_TOOLBAR_LEFT}>
+          {lead !== undefined && <span className={KIT_TOOLBAR_LEAD}>{lead}</span>}
           {left}
         </div>
       )}
       {(Boolean(status) || right !== undefined) && (
-        <div className={CS_TOOLBAR_RIGHT}>
+        <div className={KIT_TOOLBAR_RIGHT}>
           {status && (
             <span
               className={
                 statusWarn
-                  ? `${CS_TOOLBAR_STATUS.replace('text-muted-foreground', 'text-amber-700 dark:text-amber-400')}`
-                  : CS_TOOLBAR_STATUS
+                  ? `${KIT_TOOLBAR_STATUS.replace('text-muted-foreground', 'text-amber-700 dark:text-amber-400')}`
+                  : KIT_TOOLBAR_STATUS
               }
               title={statusTitle ?? status}
             >
@@ -86,7 +86,7 @@ export function ToolbarLabel({
 }) {
   const Host = plain ? 'span' : 'label'
   return (
-    <Host className={`${CS_FLABEL} inline-flex items-center gap-1.5`}>
+    <Host className={`${KIT_FLABEL} inline-flex items-center gap-1.5`}>
       <span>{text}</span>
       {children}
     </Host>
@@ -97,7 +97,7 @@ export function ToolbarLabel({
  * A filter that came from a link, as a removable chip in the toolbar row (kit CF.fchip): one line,
  * the sentence that used to sit above the table in its title, ✕ to clear. Amber when it failed.
  */
-export function AidFilterChip({
+export function FilterChip({
   title,
   warn = false,
   onClear,
@@ -112,7 +112,7 @@ export function AidFilterChip({
   readonly children: string
 }) {
   return (
-    <span className={warn ? CS_FCHIP_WARN : CS_FCHIP} title={title}>
+    <span className={warn ? KIT_FCHIP_WARN : KIT_FCHIP} title={title}>
       {onLabelClick ? (
         <button type="button" className="cursor-pointer font-semibold" onClick={onLabelClick}>
           {children}

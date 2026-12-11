@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 
-import { CS_AMBER_NOTE, CS_LINK_SM } from '../../../../kit/csType'
+import { KIT_AMBER_NOTE, KIT_LINK_SM } from '../../../../kit/tokens'
 
 /** Lines shown before "+n more": a whole re-priced season ran on as one paragraph across the card. */
 const SHOWN = 3
@@ -17,7 +17,7 @@ export function ChangedSince({
   if (lines.length === 0) return null
   const shown = all ? lines : lines.slice(0, SHOWN)
   return (
-    <div data-testid="changed-since" className={`${CS_AMBER_NOTE} mt-1`}>
+    <div data-testid="changed-since" className={`${KIT_AMBER_NOTE} mt-1`}>
       {`Changed since v${String(version ?? '')}:`}
       <ul className="pl-3">
         {shown.map((line, i) => (
@@ -25,7 +25,7 @@ export function ChangedSince({
         ))}
       </ul>
       {lines.length > SHOWN && (
-        <button type="button" className={`${CS_LINK_SM} ml-3`} onClick={() => setAll(!all)}>
+        <button type="button" className={`${KIT_LINK_SM} ml-3`} onClick={() => setAll(!all)}>
           {all ? 'Show fewer' : `+${String(lines.length - SHOWN)} more`}
         </button>
       )}

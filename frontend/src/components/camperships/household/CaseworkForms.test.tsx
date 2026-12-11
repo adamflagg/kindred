@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { aidOptions, aidPicked, aidPicker, chooseAid } from '../../../test/aidPicker'
-import { CS_EDITOR } from '../../../kit/csType'
+import { KIT_EDITOR } from '../../../kit/tokens'
 import { gridRow, ROW_EMMA } from '../requests/gridFixtures'
 import {
   DuplicateForm,
@@ -560,7 +560,7 @@ describe('SessionForm, DuplicateForm, HeadcountForm', () => {
     )
     expect(aidPicked('Session')).toBe('Session 3')
     expect((screen.getByTestId('aid-editor-form').parentElement as HTMLElement).className).toBe(
-      CS_EDITOR
+      KIT_EDITOR
     )
     await userEvent.type(screen.getByLabelText('Reason'), 'Registered for Session 3{Enter}')
     expect(spies.session).toHaveBeenCalledWith({

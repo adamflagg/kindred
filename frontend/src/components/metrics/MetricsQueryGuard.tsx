@@ -13,7 +13,7 @@
 
 import type { ReactNode } from 'react'
 import { Loader2, AlertCircle } from 'lucide-react'
-import { CS_BTN } from '../../kit/csType'
+import { KIT_BTN } from '../../kit/tokens'
 
 /** The red error line, with "Try again" when the page can refetch. */
 export function MetricsLoadError({
@@ -34,7 +34,7 @@ export function MetricsLoadError({
         </span>
       </div>
       {onRetry && (
-        <button type="button" data-app-chrome className={CS_BTN} onClick={onRetry}>
+        <button type="button" data-app-chrome className={KIT_BTN} onClick={onRetry}>
           Try again
         </button>
       )}

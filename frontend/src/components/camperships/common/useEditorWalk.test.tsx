@@ -9,7 +9,7 @@ import { useCallback, useState } from 'react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { AidTable, type AidColumn } from '../../../kit/AidTable'
+import { DataTable, type DataColumn } from '../../../kit/DataTable'
 import { REASON_POLICY, type TextReasonPolicy } from './editor'
 import { RequestEditor, type EditorSave } from './RequestEditor'
 import { useEditorWalk } from './useEditorWalk'
@@ -39,7 +39,7 @@ const ROWS: Row[] = [
   },
   { id: 'r3', family: 'Chen', camper: 'Olivia Chen', householdCmId: 1000005, personCmId: 1000006 },
 ]
-const COLUMNS: Array<AidColumn<Row>> = [
+const COLUMNS: Array<DataColumn<Row>> = [
   { key: 'family', header: 'Family', width: 110, pinned: true, value: (r) => r.family },
   { key: 'camper', header: 'Camper', flex: true, value: (r) => r.camper },
 ]
@@ -88,7 +88,7 @@ function Walk({
   })
   return (
     <>
-      <AidTable<Row>
+      <DataTable<Row>
         rows={ROWS}
         columns={COLUMNS}
         rowKey={rowKey}

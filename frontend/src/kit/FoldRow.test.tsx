@@ -8,11 +8,11 @@ import { useState } from 'react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
-import { AidTable } from './AidTable'
-import { CS_FOLD_PANEL } from './csType'
-import { AidFoldPanel, AidFoldToggle } from './FoldRow'
+import { DataTable } from './DataTable'
+import { KIT_FOLD_PANEL } from './tokens'
+import { FoldPanel, FoldToggle } from './FoldRow'
 import { DETAIL_ROW } from './kitStyles'
-import { aidActionColumn } from './RowAction'
+import { actionColumn } from './RowAction'
 
 interface Fam {
   id: string
@@ -31,30 +31,30 @@ function Harness({ onAdd }: { onAdd: (id: string) => void }) {
         <tbody>
           <tr data-line="cm">
             <td>
-              <AidFoldToggle open={open} onToggle={() => setOpen((o) => !o)}>
+              <FoldToggle open={open} onToggle={() => setOpen((o) => !o)}>
                 CampMinder aid on no request
-              </AidFoldToggle>
+              </FoldToggle>
             </td>
             <td>2 fam</td>
             <td>$2,608</td>
             <td>posted in CampMinder, on no request</td>
           </tr>
           {open && (
-            <AidFoldPanel span={4}>
-              <AidTable<Fam>
+            <FoldPanel span={4}>
+              <DataTable<Fam>
                 hideToolbar
                 rows={FAMS}
                 rowKey={(r) => r.id}
                 csvFilename="x.csv"
                 columns={[
                   { key: 'family', header: 'Family', value: (r) => r.family },
-                  aidActionColumn<Fam>({
+                  actionColumn<Fam>({
                     width: 132,
                     action: (r) => ({ label: 'Add a Request…', onClick: () => onAdd(r.id) }),
                   }),
                 ]}
               />
-            </AidFoldPanel>
+            </FoldPanel>
           )}
           <tr data-line="held">
             <td>Held requests</td>
@@ -65,7 +65,7 @@ function Harness({ onAdd }: { onAdd: (id: string) => void }) {
   )
 }
 
-describe('AidFoldToggle', () => {
+describe('FoldToggle', () => {
   it('is the pool row grammar: a muted caret, then the bold label, one button that says whether it is open', () => {
     render(<Harness onAdd={() => {}} />)
     const toggle = screen.getByRole('button', { name: /CampMinder aid on no request/ })
@@ -80,7 +80,7 @@ describe('AidFoldToggle', () => {
   })
 })
 
-describe('AidFoldPanel', () => {
+describe('FoldPanel', () => {
   it('opens in place: the row straight under the line, one cell across the table', () => {
     render(<Harness onAdd={() => {}} />)
     fireEvent.click(screen.getByRole('button', { name: /CampMinder aid on no request/ }))
@@ -90,11 +90,11 @@ describe('AidFoldPanel', () => {
     const cells = panel.querySelectorAll(':scope > td')
     expect(cells).toHaveLength(1)
     expect(cells[0]).toHaveAttribute('colspan', '4')
-    expect(cells[0]?.className).toBe(CS_FOLD_PANEL)
+    expect(cells[0]?.className).toBe(KIT_FOLD_PANEL)
   })
 
   it("wears the opened row's cream, unclipped, inset under the label", () => {
-    expect(CS_FOLD_PANEL).toContain(DETAIL_ROW.split(' ')[0] as string)
+    expect(KIT_FOLD_PANEL).toContain(DETAIL_ROW.split(' ')[0] as string)
     for (const c of [
       'overflow-visible',
       'whitespace-normal',
@@ -102,7 +102,7 @@ describe('AidFoldPanel', () => {
       'border-amber-300',
       'dark:border-amber-800',
     ])
-      expect(CS_FOLD_PANEL).toContain(c)
+      expect(KIT_FOLD_PANEL).toContain(c)
   })
 
   it('holds a kit table whose rows carry their own action', () => {

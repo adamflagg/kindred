@@ -2,20 +2,20 @@ import { useCallback, useRef, useState, type ReactNode } from 'react'
 
 import type { AidRequestSet } from '../../../../services/camperships/aidApi'
 import {
-  CS_BTN,
-  CS_BTN2,
-  CS_FIELD,
-  CS_DATE,
-  CS_SMALL,
-  CS_TOOLBAR_LEAD,
-} from '../../../../kit/csType'
+  KIT_BTN,
+  KIT_BTN2,
+  KIT_FIELD,
+  KIT_DATE,
+  KIT_SMALL,
+  KIT_TOOLBAR_LEAD,
+} from '../../../../kit/tokens'
 import type { LoadFrom } from '../../../../hooks/camperships/useAidScenarioDraft'
-import { AidPicker } from '../../../../kit/AidPicker'
+import { Picker } from '../../../../kit/Picker'
 import { campToday } from '../../../../kit/dates'
 import { EditorActions, EditorForm } from '../../../../kit/EditorLayout'
-import type { AidPickerOption } from '../../../../kit/pickerWords'
-import { AidSegmented } from '../../../../kit/Segmented'
-import { AidToolbar, ToolbarLabel } from '../../../../kit/Toolbar'
+import type { PickerOption } from '../../../../kit/pickerWords'
+import { Segmented } from '../../../../kit/Segmented'
+import { Toolbar, ToolbarLabel } from '../../../../kit/Toolbar'
 import {
   guardWords,
   POSTED_CHOICES,
@@ -62,7 +62,7 @@ export function RenameBox({
   return (
     <input
       aria-label={`Name of ${code}`}
-      className={CS_FIELD}
+      className={KIT_FIELD}
       style={{ width }}
       value={value}
       onChange={(event) => setValue(event.target.value)}
@@ -89,13 +89,13 @@ export function ScenarioPile(props: {
 }) {
   return (
     <>
-      <span className={`${CS_TOOLBAR_LEAD} text-[12.5px] leading-[18px]`} title={props.pill}>
+      <span className={`${KIT_TOOLBAR_LEAD} text-[12.5px] leading-[18px]`} title={props.pill}>
         {props.lead.held}
         {props.lead.when !== null && (
           <span className="text-muted-foreground font-normal">{` · ${props.lead.when}`}</span>
         )}
       </span>
-      <button type="button" className={CS_BTN2} onClick={props.onUpdate}>
+      <button type="button" className={KIT_BTN2} onClick={props.onUpdate}>
         Update Applications
       </button>
     </>
@@ -103,7 +103,7 @@ export function ScenarioPile(props: {
 }
 
 /**
- * The control line under the tab bar (scenarios-2; the mock's one toolbar), on the kit AidToolbar, left to right
+ * The control line under the tab bar (scenarios-2; the mock's one toolbar), on the kit Toolbar, left to right
  * (the pile and Update Applications sit in the tab row: ScenarioPile):
  * - Sandbox | Compare;
  * - From ▾, one picker with two groups (Start from; Kept) and ✎ beside it renaming the loaded kept option;
@@ -166,7 +166,7 @@ export function ScenarioControls(props: {
     else props.onLoad(from)
   }
   const selected = props.loadedCode ?? props.fromCode
-  const fromOptions: Array<AidPickerOption<string>> = [
+  const fromOptions: Array<PickerOption<string>> = [
     ...props.start.map((entry) => ({
       value: entry.value,
       label: entry.label,
@@ -205,11 +205,11 @@ export function ScenarioControls(props: {
     />
   ) : null
   return (
-    <AidToolbar
+    <Toolbar
       className="print:hidden"
       left={
         <>
-          <AidSegmented
+          <Segmented
             label="Panel"
             value={props.panel}
             options={[
@@ -232,7 +232,7 @@ export function ScenarioControls(props: {
                   onDone={() => setRenaming(null)}
                 />
               ) : (
-                <AidPicker
+                <Picker
                   label="From"
                   value={selected}
                   disabled={!props.canEdit}
@@ -269,7 +269,7 @@ export function ScenarioControls(props: {
                       <EditorActions>
                         <button
                           type="button"
-                          className={CS_BTN2}
+                          className={KIT_BTN2}
                           disabled={!props.keep.enabled}
                           onClick={() => {
                             setGuard(null)
@@ -280,7 +280,7 @@ export function ScenarioControls(props: {
                         </button>
                         <button
                           type="button"
-                          className={CS_BTN}
+                          className={KIT_BTN}
                           onClick={() => {
                             props.onLoad(guard.from)
                             setGuard(null)
@@ -288,13 +288,13 @@ export function ScenarioControls(props: {
                         >
                           {`Drop and Load ${guard.name}`}
                         </button>
-                        <button type="button" className={CS_BTN2} onClick={closeGuard}>
+                        <button type="button" className={KIT_BTN2} onClick={closeGuard}>
                           Cancel
                         </button>
                       </EditorActions>
                     }
                   >
-                    <p className={CS_SMALL}>
+                    <p className={KIT_SMALL}>
                       {guardWords(props.unkept, guard.name === 'It' ? 'it' : guard.name)}
                     </p>
                   </EditorForm>
@@ -303,7 +303,7 @@ export function ScenarioControls(props: {
             </span>
           </ToolbarLabel>
           <ToolbarLabel text="Price">
-            <AidPicker
+            <Picker
               label="Price"
               value={priceValue}
               options={PRICE_CHOICES}
@@ -321,7 +321,7 @@ export function ScenarioControls(props: {
               <input
                 type="date"
                 aria-label="Price through"
-                className={CS_DATE}
+                className={KIT_DATE}
                 value={props.price.date}
                 onChange={(event) => {
                   if (event.target.value !== '')
@@ -332,7 +332,7 @@ export function ScenarioControls(props: {
           </ToolbarLabel>
           {props.posted !== null && (
             <ToolbarLabel text="Posted">
-              <AidPicker
+              <Picker
                 label="Posted"
                 value={props.posted}
                 options={POSTED_CHOICES}
@@ -351,14 +351,14 @@ export function ScenarioControls(props: {
           ) : (
             <>
               {props.changes !== null && (
-                <button type="button" className={CS_BTN2} onClick={props.onDiscard}>
+                <button type="button" className={KIT_BTN2} onClick={props.onDiscard}>
                   Discard Changes
                 </button>
               )}
               {props.promote !== null && (
                 <button
                   type="button"
-                  className={CS_BTN2}
+                  className={KIT_BTN2}
                   onClick={() => props.onPromote(props.promote ?? '')}
                 >
                   {`Make ${props.promote} the Rules Draft…`}
@@ -367,7 +367,7 @@ export function ScenarioControls(props: {
               <span ref={keepRef} className="relative inline-flex">
                 <button
                   type="button"
-                  className={CS_BTN}
+                  className={KIT_BTN}
                   disabled={!props.keep.enabled}
                   onClick={() => setKeeping(true)}
                 >

@@ -1,8 +1,8 @@
-import type { AidColumn } from './AidTable'
-import { CS_ROW_ACTION_TAG, CS_ROW_BTN, CS_ROW_BTN_MAIN, CS_ROW_BTN_QUIET } from './csType'
+import type { DataColumn } from './DataTable'
+import { KIT_ROW_ACTION_TAG, KIT_ROW_BTN, KIT_ROW_BTN_MAIN, KIT_ROW_BTN_QUIET } from './tokens'
 
 /** One row's action: its Title Case words (ending "…" when it opens something), what it does, and its title. */
-export interface AidRowActionSpec {
+export interface RowActionSpec {
   readonly label: string
   readonly onClick: () => void
   readonly title?: string | undefined
@@ -16,17 +16,17 @@ export interface AidRowActionSpec {
   readonly tag?: string | undefined
 }
 
-const TONE_CLASS = { main: CS_ROW_BTN_MAIN, quiet: CS_ROW_BTN_QUIET } as const
+const TONE_CLASS = { main: KIT_ROW_BTN_MAIN, quiet: KIT_ROW_BTN_QUIET } as const
 
 /**
- * A row's own action in a grid cell (design-language rule 20): the 20px `CS_ROW_BTN`, so the row keeps the grid's
+ * A row's own action in a grid cell (design-language rule 20): the 20px `KIT_ROW_BTN`, so the row keeps the grid's
  * 30px. The click is also a click on the row, so the row opens; the page draws the editor in its detail line.
  */
-export function AidRowAction({ label, onClick, title, disabled, tone }: AidRowActionSpec) {
+export function RowAction({ label, onClick, title, disabled, tone }: RowActionSpec) {
   return (
     <button
       type="button"
-      className={tone === undefined ? CS_ROW_BTN : TONE_CLASS[tone]}
+      className={tone === undefined ? KIT_ROW_BTN : TONE_CLASS[tone]}
       title={title}
       disabled={disabled}
       onClick={onClick}
@@ -42,16 +42,16 @@ export function AidRowAction({ label, onClick, title, disabled, tone }: AidRowAc
  * Ignore…): both row buttons, side by side, the cell titled with both.
  */
 // eslint-disable-next-line react-refresh/only-export-components -- a column factory, kept beside the button it draws
-export function aidActionColumn<Row>({
+export function actionColumn<Row>({
   key = 'action',
   width,
   action,
 }: {
   readonly key?: string
   readonly width?: number | undefined
-  readonly action: (row: Row) => AidRowActionSpec | readonly AidRowActionSpec[] | null
-}): AidColumn<Row> {
-  const specs = (row: Row): readonly AidRowActionSpec[] => {
+  readonly action: (row: Row) => RowActionSpec | readonly RowActionSpec[] | null
+}): DataColumn<Row> {
+  const specs = (row: Row): readonly RowActionSpec[] => {
     const spec = action(row)
     return spec === null ? [] : 'label' in spec ? [spec] : spec
   }
@@ -72,11 +72,11 @@ export function aidActionColumn<Row>({
       const list = specs(row)
       if (list.length === 0) return ''
       if (list.some((s) => s.tone !== undefined)) return <ActionLines list={list} />
-      if (list.length === 1 && list[0] !== undefined) return <AidRowAction {...list[0]} />
+      if (list.length === 1 && list[0] !== undefined) return <RowAction {...list[0]} />
       return (
         <span className="inline-flex gap-1">
           {list.map((s) => (
-            <AidRowAction key={s.label} {...s} />
+            <RowAction key={s.label} {...s} />
           ))}
         </span>
       )
@@ -88,9 +88,9 @@ export function aidActionColumn<Row>({
  * Rule 29's stack: untagged fixes share the first line (Link… · Ignore…), each tagged fix takes a line led by its
  * session, and the quiet action goes last on its own line.
  */
-function ActionLines({ list }: { list: readonly AidRowActionSpec[] }) {
-  const lines: AidRowActionSpec[][] = []
-  let open: AidRowActionSpec[] | null = null
+function ActionLines({ list }: { list: readonly RowActionSpec[] }) {
+  const lines: RowActionSpec[][] = []
+  let open: RowActionSpec[] | null = null
   for (const spec of list.filter((s) => s.tone !== 'quiet')) {
     if (spec.tag !== undefined) {
       lines.push([spec])
@@ -108,9 +108,9 @@ function ActionLines({ list }: { list: readonly AidRowActionSpec[] }) {
         // flex-wrap: a long session name ("River `n` Ridge Quest") sits above its button rather than pushing it out
         // of the cell; buttons are keyed by place, as two fixes can share their words (two Settle Session…).
         <span key={i} data-action-line="" className="inline-flex flex-wrap items-center gap-1">
-          {line[0]?.tag !== undefined && <span className={CS_ROW_ACTION_TAG}>{line[0].tag}</span>}
+          {line[0]?.tag !== undefined && <span className={KIT_ROW_ACTION_TAG}>{line[0].tag}</span>}
           {line.map((s, j) => (
-            <AidRowAction key={`${String(j)}:${s.label}`} {...s} />
+            <RowAction key={`${String(j)}:${s.label}`} {...s} />
           ))}
         </span>
       ))}

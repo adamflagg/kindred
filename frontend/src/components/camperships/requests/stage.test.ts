@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import type { ApiAidRowStage } from '../../../types/api-types'
-import { STATUS_TONE } from '../common/kitStyles'
+import { STATUS_TONE } from '../common/aidStyles'
 import { gridRow, roundOut } from './gridFixtures'
 import { latestRound, requestStage, ROUND_STATUS_WORDS, roundTone } from './stage'
 

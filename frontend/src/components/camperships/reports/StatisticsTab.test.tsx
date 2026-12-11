@@ -10,7 +10,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 
-import { CS_RULE_GROUP } from '../../../kit/kitStyles'
+import { KIT_RULE_GROUP } from '../../../kit/kitStyles'
 import { PROGRAMS_TWO_POOLS } from './programsFixtures'
 import {
   STATISTICS,
@@ -182,10 +182,10 @@ describe('StatisticsTab (spec §9.2; approved final mock reports-statistics.html
     renderTab()
     const table = await screen.findByRole('table', { name: 'By tier' })
     expect(within(table).getByRole('columnheader', { name: /^Apps/ }).className).toContain(
-      CS_RULE_GROUP
+      KIT_RULE_GROUP
     )
     expect(within(table).getByRole('columnheader', { name: 'Asked' }).className).not.toContain(
-      CS_RULE_GROUP
+      KIT_RULE_GROUP
     )
   })
 

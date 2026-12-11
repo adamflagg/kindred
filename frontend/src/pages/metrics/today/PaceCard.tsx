@@ -14,7 +14,7 @@
 import { Link, useLocation } from 'react-router'
 import { DefRef } from '../../../kit/DefinitionNotes'
 import { niceTop } from '../../../kit/BurnUp'
-import { CS_CARD_HEADING, CS_EMPTY, CS_LINK_SM, CS_SMALL } from '../../../kit/csType'
+import { KIT_CARD_HEADING, KIT_EMPTY, KIT_LINK_SM, KIT_SMALL } from '../../../kit/tokens'
 import { formatCount } from '../../../utils/numberFormat'
 import type { VelocityResponse } from '../../../types/velocity'
 import { LiveDots, LiveLabelText } from '../../../components/velocity/LiveMark'
@@ -72,7 +72,7 @@ function PaceChart({
     : (data.prior_years.find((p) => p.year === priorYear)?.daily ?? [])
   const prior = [...priorSource].sort((a, b) => a.day_offset - b.day_offset)
   const last = current.at(-1)
-  if (!last) return <div className={CS_EMPTY}>No sign-ups to draw yet.</div>
+  if (!last) return <div className={KIT_EMPTY}>No sign-ups to draw yet.</div>
 
   const nowDay = data.current_day_offset ?? last.day_offset
   const stored = atDay(current, nowDay)?.enrolled ?? 0
@@ -288,14 +288,14 @@ export function PaceHead({ sessionsNote }: { sessionsNote: number | undefined })
   const location = useLocation()
   return (
     <div className="flex items-baseline gap-2 px-3.5 pt-[9px]">
-      <h2 className={CS_CARD_HEADING}>Pace</h2>
-      <span className={CS_SMALL}>
+      <h2 className={KIT_CARD_HEADING}>Pace</h2>
+      <span className={KIT_SMALL}>
         camper-sessions
         {sessionsNote !== undefined && <DefRef n={sessionsNote} />} · by registration day
       </span>
       <Link
         data-app-chrome
-        className={`${CS_LINK_SM} ml-auto whitespace-nowrap`}
+        className={`${KIT_LINK_SM} ml-auto whitespace-nowrap`}
         to={analyticsHref('/analytics/trends/velocity', location.search)}
       >
         Velocity ›

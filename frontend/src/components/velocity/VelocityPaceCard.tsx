@@ -10,7 +10,7 @@
  */
 import type { ReactNode } from 'react'
 import { DefRef, DefinitionNotes } from '../../kit/DefinitionNotes'
-import { AidSegmented } from '../../kit/Segmented'
+import { Segmented } from '../../kit/Segmented'
 import { DELTA_INK } from '../../utils/deltaTokens'
 import { formatCount, formatSignedCount } from '../../utils/numberFormat'
 import { PRIORITY_DAY_PENDING, PRIORITY_DAY_PENDING_CLASS } from '../../utils/priorityDay'
@@ -216,7 +216,7 @@ export function VelocityPaceCard({
       {model.canFold && (
         <div data-app-chrome className="mt-2 flex items-center gap-1.5">
           <span className={SMALL}>Embedded sessions not offered</span>
-          <AidSegmented
+          <Segmented
             label="Embedded sessions not offered"
             value={fold ? 'fold' : 'apart'}
             onChange={(value) => onFold(value === 'fold')}

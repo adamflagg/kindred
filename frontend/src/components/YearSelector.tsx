@@ -1,7 +1,7 @@
 import { Calendar, Loader2, ChevronDown } from 'lucide-react'
 import { Listbox, ListboxButton, ListboxOptions, ListboxOption } from '@headlessui/react'
 import { useCurrentYear } from '../hooks/useCurrentYear'
-import { CS_PICKER, CS_PICKER_CHECK, CS_PICKER_OPTION, CS_PICKER_OPTIONS } from '../kit/csType'
+import { KIT_PICKER, KIT_PICKER_CHECK, KIT_PICKER_OPTION, KIT_PICKER_OPTIONS } from '../kit/tokens'
 import { isClosedSeason } from '../utils/closedSeason'
 
 /**
@@ -42,7 +42,7 @@ export default function YearSelector({ aid = false }: { aid?: boolean }) {
             <ListboxButton
               className={
                 aid
-                  ? `${CS_PICKER} disabled:cursor-wait`
+                  ? `${KIT_PICKER} disabled:cursor-wait`
                   : 'listbox-button-compact min-w-[80px] disabled:cursor-wait disabled:opacity-50'
               }
             >
@@ -51,7 +51,7 @@ export default function YearSelector({ aid = false }: { aid?: boolean }) {
             </ListboxButton>
             <ListboxOptions
               transition
-              className={aid ? CS_PICKER_OPTIONS : 'listbox-options w-auto min-w-[80px]'}
+              className={aid ? KIT_PICKER_OPTIONS : 'listbox-options w-auto min-w-[80px]'}
             >
               {availableYears.map((year) => (
                 <ListboxOption
@@ -61,7 +61,7 @@ export default function YearSelector({ aid = false }: { aid?: boolean }) {
                   // two open ones. No lock mark; it stays selectable.
                   title={closed(year) ? `${String(year)} is closed: shown as history` : undefined}
                   className={[
-                    aid ? CS_PICKER_OPTION : 'listbox-option py-1.5',
+                    aid ? KIT_PICKER_OPTION : 'listbox-option py-1.5',
                     closed(year) && 'text-muted-foreground',
                   ]
                     .filter(Boolean)
@@ -70,7 +70,7 @@ export default function YearSelector({ aid = false }: { aid?: boolean }) {
                   {({ selected }) => (
                     <>
                       {aid && selected && (
-                        <span className={CS_PICKER_CHECK} aria-hidden>
+                        <span className={KIT_PICKER_CHECK} aria-hidden>
                           ✓
                         </span>
                       )}

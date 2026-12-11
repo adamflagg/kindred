@@ -1,8 +1,8 @@
 import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
-import { NEGATIVE_INK } from '../../../kit/aidStyles'
-import { BINDING_LINE, BINDING_TEXT } from './kitStyles'
+import { NEGATIVE_INK } from '../../../kit/moneyInk'
+import { BINDING_LINE, BINDING_TEXT } from './aidStyles'
 import type { AidView } from './asOf'
 import type { ReceiptLabelOut } from '../../../types/api-generated'
 import {

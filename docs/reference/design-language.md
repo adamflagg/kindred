@@ -1,0 +1,321 @@
+# Design language
+
+**The app's design language: one set of parts and one look for Summer, Family Camp, Analytics, admin and Camperships.** It began as the Camperships language, which the owner approved on 2026-10-09 with a mock kit and one final mock per page, and every Camperships screen was rebuilt to it. On 2026-12-10 the owner made it the app's: *same parts and same look* everywhere, built from one kit in `frontend/src/kit/` (see [The app-wide kit](#the-app-wide-kit)).
+
+The rules favour density, one-row toolbars, and grids that read like a sheet. Rules or rows marked *(Camperships)* use aid-only pieces from `components/camperships/common/` and apply to Camperships only. Each rule below names the **kit export that implements it**. Use the export. Do not restate its classes by hand.
+
+Paths starting `kit/` are in `frontend/src/kit/`; `common/`, `shell/` and other paths are relative to `frontend/src/components/camperships/` unless they say otherwise. The tokens live in `kit/tokens.ts`, which re-exports the grid colours from `kit/kitStyles.ts`. The tests next to each primitive pin the numbers quoted here.
+
+**Kit comments cite "design-language §N".** That numbering comes from the original 24-rule working set. This document regroups those rules, as follows:
+
+| Comment cites | Section here |
+|---------------|--------------|
+| §1 type, §2 density, §19 titles | 1 |
+| §5 one row, §6 sentence rows | 2 |
+| §3 picker | 3 |
+| §4 CSV, §17 no white boxes | 4 |
+| §7 cells, §8 rules and headers, §9 one green, §10 totals | 5 |
+| §11 chips, §15 household naming | 6 |
+| §12 footnotes | 7 |
+| §13 truncation | 8 |
+| §18 switchers | 9 |
+| §23 scroll boxes | 10 |
+| §24 editors | 11 |
+| §21 shell | 12 |
+| §10 in `Cards.tsx` (figure cards) | 13 |
+| §14 sessions | 14 |
+| §16 explanations, §21 staff words | 15 |
+
+Section 16, Gender identity, came after that working set, so comments cite it by name (design language "Gender identity").
+
+---
+
+## How this relates to "Family Camp Models Summer"
+
+Root `CLAUDE.md` §4 says weekend and Family Camp surfaces model summer. The two rules split the work:
+
+| Concern | Reference | Rule |
+|---------|-----------|------|
+| The look and the words: type, controls, grids, chips, notes, chrome | This document and `frontend/src/kit/`, for every module | This document |
+| Behaviour: data fetching, caching, RBAC, URL shape, error handling | Summer (the bunking board and its hooks), for weekend and Family Camp | `CLAUDE.md` §4 "Family Camp Models Summer" |
+
+Where Camperships deliberately differs from summer, the reason is stated at that rule. The clearest case is the picker's fill (§3).
+
+---
+
+## 0. The rules on one page
+
+| # | Rule | Kit |
+|---|------|-----|
+| 1 | Cells are 14px and headers 12px. Toolbar controls and their labels are 12.5px | `KIT_TD`, `KIT_TH`, `KIT_FLABEL` |
+| 2 | Every toolbar control is 26px tall. An editor field is 30px at 13.5px. Cells are padded 5px 8px | `KIT_CTL_H`, `KIT_FIELD`, `TD` |
+| 3 | Every select is the white picker. Multi-choice is the same picker with checkboxes. A date is a real date field | `Picker`, `PickerMulti`, `KIT_DATE` |
+| 4 | Download CSV is the 26px button, last on its row. Copy matches it | `CsvButton`, `CopyButton` |
+| 5 | Every toolbar is ONE row that never wraps | `Toolbar`, `DataTable` toolbar slots |
+| 6 | No sentence row that comes and goes | `FilterChip`, toolbar status, column `help` |
+| 7 | Grids: card-white cells, a rule on every column, headers on one line | `TD`, `TH`, `KIT_RULE`, `KIT_RULE_GROUP` |
+| 8 | One green band for every section row and total row. A fact true of every row in view is one band row first in the body | `KIT_BAND`, `KIT_BAND_WARN`, `TFOOT_CELL`, `ROW_TOTAL`, `DataTable bandRow` |
+| 9 | Chips are one line, 11.5px/600, in sentence case. A request's origin is one mark: "added", "from registration", or amber "from registration · review". A form's source is one mark: "adult aid form" or "CM form" | `StatusPill`, `PILL`, `OriginMark`, `FormSourceMark` |
+| 10 | Footnote marks are 0.72em. At most 6 notes, each with its term in bold | `DefRef`, `DefinitionNotes`, `NOTES_CAP`, `notesCap.guard.test.ts` |
+| 11 | Every truncated text carries a native `title` | `Cut`, `DataColumn.title` |
+| 12 | A single-choice view filter is the segmented well. Only the Requests pipeline uses the stage strip | `Segmented`; `STRIP` (Camperships-only, in `components/camperships/common/aidStyles.ts`) |
+| 13 | A scroll box is a bounded card in the page flow, never sticky to the window | `bounded`, `scrollBox`, `KIT_BOUNDED`, `useFitToViewport` |
+| 14 | Editors are wide and short. Dependent choices are shown switched off, never hidden. The card is white on a surface that is not white, and band-tinted on a white one. A checkbox is a field too: one 30px row | `EditorForm` (`onWhite`), `EditorGrid`, `EditorField`, `EditorCheck`, `EditorActions` |
+| 15 | Page chrome: the band is 80px, 4px to the tabs, 10px to the toolbar | `PageHead`; *(Camperships)* `AidPageBand`, `AidTabNav` (`shell/`) |
+| 16 | Figures sit in figure cards | `FoldCard`, `FigureCards`; *(Camperships)* `AidMeter` (`common/Cards.tsx`) |
+| 17 | *(Camperships)* Session names use the ruled tiny, short and full forms | `aidSessionName`, `aidTinyName`, `aidCellShortName` |
+| 18 | Staff words: "the dashboard", Title Case actions, sentence-case pills, no internal ids | `Does`, `Effects`, `sentenceCase` |
+| 19 | Today's one bold element is the hero bar: a 34px segmented bar with its key row, a 16px title and a 24px figure. Only Today uses it | `HeroCard`, `HeroBar`, `HeroKeys`, `KIT_HERO_TITLE`, `KIT_HERO_FIG` |
+| 20 | A row's own action is the 20px row button, so the row stays the grid's 30px | `KIT_ROW_BTN`, `RowAction`, `actionColumn` |
+| 21 | *(Camperships)* A camper's household in a grid cell is ONE chip that never drops, beside a name that cuts. The chip takes at most 45% of the cell: its label cuts, with the full label in its title. No household is a dashed chip that is not a link | `AidHouseholdChip` (`common/NameChips.tsx`), `NameWithChip` (`kit/NameChips.tsx`) |
+| 22 | A row an action moved out of the filter stays where it was, opened, until the filter changes. It is never counted | `useKeptRows`, `keepInView`, `DataTable keptKeys` |
+| 23 | A fold line opens in place onto a kit table whose rows carry their own actions. Never a modal | `FoldToggle`, `FoldPanel`, `KIT_FOLD_PANEL` |
+| 24 | A gender identity split takes its order, groups, names and colours from the kit's tokens, never its own | `GENDER_IDENTITY_ORDER`, `GENDER_IDENTITY_GROUPS`, `genderIdentityColor`, `genderDisplayName` |
+| 25 | *(Camperships)* A closed season looks done: every working count 0, one stone "Closed N" chip, a waiting request reads Closed in stone, the band says "closed, shown as history", and nothing that works is offered | `ClosedChip`, `STRIP_BADGE_CLOSED` (`components/camperships/common/aidStyles.ts`), `AidPageBand closed`, the read's `season_done` |
+| 26 | A record CampMinder no longer returns is hidden where staff choose and marked where staff read: one warm-grey "Not in CM since <date>" chip, never offered in a picker, except that a picker keeps the selection being viewed, so its value always matches an option. Its CampMinder link becomes a plain "Not in CampMinder" label | `RetiredMark` (`dark` on a dark hero), `NOT_IN_CAMPMINDER` (`kit/words.ts`), `RETIRED_PILL`; `isRetired`, `liveOnly` (`utils/retired.ts`) |
+| 27 | A registration's CampMinder status before a session's name is one small mark: ✓ enrolled (forest), WL waitlisted (amber), ✕ cancelled, withdrawn or no longer registered (stone, round). It never cuts; its title says the status in a sentence | `RegStatusMark`, `REG_STATUS_MARK`, `regStatusOf` (`kit/regStatus.ts`) |
+| 28 | Words that are read, not scanned (Form intake's On the aid form, Sessions and What to do) wrap inside their column and the row grows. Every other column stays one line and cuts with its title | `DataColumn.wrap` |
+| 29 | A row's fix is its MAIN action: the forest row button, opening in place. "Mark Reviewed" (looked, nothing to do) is the quiet button under it. Two fixes on one row stack, each led by its session tag. Saving the fix clears the row with no second click | `KIT_ROW_BTN_MAIN`, `KIT_ROW_BTN_QUIET`, `KIT_ROW_ACTION_TAG`, `RowActionSpec.tone` / `.tag` |
+| 30 | A session line that opens something is a chip button: underlined words and a trailing ›, readable at rest. A tinted chip holds the row's fix (forest: a request to check; amber: none; stone: cancelled); a plain one just opens the request | `SessionChip`, `SESSION_CHIP`, `SESSION_CHIP_FIX` |
+
+---
+
+## 1. Type and density
+
+- **Text keeps the app's scale.** Cells are 14/20 (`TABLE` `text-sm`) and card tables 13/19.5 (`KIT_TABLE_CARD`, `KIT_TD_CARD`). Headers are 12px/600 (`KIT_TH`). Card body and section titles are 13.5 (`KIT_BODY`, `KIT_CARD_HEADING`). Meta text is 12/16 (`KIT_SMALL`, `KIT_PMETA`).
+- **Only three roles are smaller:** toolbar controls and their labels are 12.5/18 (`KIT_FLABEL`, `ToolbarLabel`), chips 11.5/16 600, and notes 11.5/16.
+- **Import a role from `kit/tokens.ts`, never a raw `text-*` size.** Every link carries a size: `KIT_LINK` (13.5), `KIT_LINK_SM` (12) or `KIT_LINK_CELL` (14). An unsized link inherits 16px and wraps its row.
+- **One control height.** Every toolbar control is 26px with `box-sizing: border-box` (`KIT_CTL_H`): picker, search, buttons, CSV, the segmented well and date fields. Filter chips are 22px (`KIT_FCHIP`).
+- **Editors** use 30px fields at 13.5px: `KIT_FIELD`, `KIT_PICKER_FIELD` and `KIT_DATE_FIELD`.
+- **One cell padding**, 5px 8px, for both table kits (`TD`, `TH` in `kitStyles.ts`; the `TD_*` / `TH_*` report cells in `reportStyles.ts`).
+- **Titles are DM Sans 13.5/700.** This covers section, group and table titles (`KIT_CARD_HEADING`, `SectionHead`). The display serif is for the band title only. On a real `h2`/`h3` use `KIT_CARD_HEADING`, whose `!` modifiers beat the unlayered heading styles (#2954). Never leave a heading bare.
+
+## 2. Toolbars: one row, no sentence rows
+
+**Every toolbar is ONE row that never wraps** (`Toolbar`, `kit/Toolbar.tsx`; `KIT_TOOLBAR` is `flex-nowrap`). Left to right:
+
+1. **Lead** (optional): a count line, e.g. "13 lines open · $20,783 camp aid".
+2. **Filters:** pickers with `ToolbarLabel`, segmented wells, checkboxes, and removable filter chips.
+3. *(the flexible gap)*
+4. **Status slot:** the result of the last action. It truncates, with the full words in its title.
+5. **Search.**
+6. **Action buttons**, in Title Case, ending "…" when they open something.
+7. **Download CSV, last.**
+
+- **On a `DataTable`, use its slots rather than a sibling `<div>` above the table:** `toolbarLead`, `toolbarAfterGrouping`, `toolbarBeforeSearch`, `toolbarStatus`, `toolbarActions` and `csvMenu`. `toolbarEnd` is the one control allowed after Download CSV (the Ledger lines card's Close).
+- **A `ReportTable` heading row** follows the same order: title and a one-line description on the left, and Find · Copy · Download CSV on the right.
+- **Page-level actions with no table** go in the tab row's right slot (`AidTabNav right`).
+- **If the row would wrap, shorten the words.** Use shorter chip labels, shorter picker labels, or a narrower search (`searchWidth`). Never add a second line.
+- **No conditional sentence rows.** Nothing sits between the tab row (or Requests' strip) and the table except the toolbar. Each kind of sentence has a fixed home:
+
+| Sentence | Where it goes |
+|----------|---------------|
+| A filter that came from a link (`?live=1`, `?household=`, …) | A removable `FilterChip` in the toolbar, with the old sentence as its title. A failed filter is `warn` (amber) |
+| Help for a column | The column's `help` (`DataColumn.help`), shown as the header tooltip |
+| Help for a chip or badge | The chip's own `title` |
+| The result of an action | The toolbar status slot (`toolbarStatus`, `Toolbar status`) |
+| What a past as-of date means | The band's as-of pill title (`AidPageBand asOfTitle`) |
+| A data caveat that is always true | One muted line under the table, shown only when non-zero |
+| A fact repeated elsewhere on screen | Deleted |
+
+A line that **replaces** the table (loading, failed, empty) is allowed. So is a panel that follows a click.
+
+## 3. Pickers and dates
+
+- **Every select is `Picker`** (`kit/Picker.tsx`), in toolbars and editors alike. It is a Headless UI `Listbox` dressed in `KIT_PICKER*`: card white, a 26px button with a chevron and a light shadow, a white card popover with a 200ms fade, a ✓ on the picked option, and optional group headings (programs under their pool). `size="field"` gives the 30px editor size. **Camperships uses no native `<select>`.** The kit ratchet (`kit/kitRatchet.guard.test.ts`) holds Camperships at zero of both, and the rest of the app to a shrinking baseline.
+- **A name picker fills its column; every other picker stays compact.** A picker of household or camper names (Payer Shares' Household, Keep the Other Request's Keep) takes `fill`: it fills its column in the editor and cuts the name only beyond it, with the whole name in its title. Any other picker is sized to what it holds, unless the approved mock draws its box (Cancel reason: a 330px box the picker fills).
+- **Multi-choice is `PickerMulti`.** Each option has a checkbox, and the popover stays open while staff check. The button names the picks while they fit (about 22 characters) and counts them past that ("2 groups"). The title lists every name (`multiPickerWords`, `kit/pickerWords.ts`).
+- **A date is `<input type="date">`** dressed as `KIT_DATE` (26px) or `KIT_DATE_FIELD` (30px). Never offer a list of preset dates.
+- **Why the fill differs from summer's picker:** summer's `.listbox-button-compact` is page cream. It reads as white only because it floats on a white card header. Camperships controls sit straight on the parchment page, where a cream control disappears. So `Picker` keeps summer's behaviour and shape and takes the card fill (`--card`, one step lighter than the page in dark mode).
+
+## 4. Buttons and Download CSV
+
+- **Buttons are 26px, 12.5/600, radius 8, and Title Case:** `KIT_BTN` (primary) and `KIT_BTN2` (secondary).
+- **Download CSV is `CsvButton`**, the same small button on every page and always the **last control on its row**. With `menu`, it becomes a split button with a 22px caret (Requests › Needs an offer › R1: the March File).
+- **Copy is `CopyButton`**: the same button at a fixed 80px, so "✓ Copied" doesn't move its neighbours.
+- **A row's own action is the row button (rule 20).** Inside a grid cell (Form intake's Add a Request… and Mark Reviewed, Season's fold-line rows) a 26px button makes its row taller than its neighbours. Use `KIT_ROW_BTN` instead: 20px, border-box, 12/16 600 in forest ink, the household card's Set Cost… grammar, so the row stays 5px · 20px · 5px. `actionColumn` (`kit/RowAction.tsx`) is the column that holds it: no header words, no sort (`DataColumn.sortable` false), no CSV, and an empty cell, never a dash, on a row with nothing to do. A row with two actions (Form intake's Link… · Ignore…) returns both: two row buttons side by side, the cell titled with both. **A row's fix (rule 29, Form intake B4)** passes `tone: 'main'`: the same 20px box, forest-filled. Mark Reviewed passes `tone: 'quiet'` and sits under it, smaller and grey. A row with two fixes tags each with its session (`tag: 'S3'`) and they stack. A click on it is also a click on the row, so the row opens and the editor goes in its detail line (§11: an editor opened from a row takes the whole opened row).
+- No white box around a group of controls. The tinted segmented well is the only container allowed. Requests' stage strip is the exception and is card white.
+
+## 5. Grids
+
+- **Cells are card white on every table** (`CELL_BG`, `TABLE_CARD`). They are opaque, so pinned columns hide what scrolls under them. Never tint one page's cells alone.
+- **Every column has a light vertical rule** (`KIT_RULE`, already in `TD`, `TH` and the report cells; the first column drops it). The first column of a column group gets the firmer `KIT_RULE_GROUP` (`DIVIDER_BEFORE` on report columns).
+- **Headers stay on one line.** Use `nowrapHeaders` on `DataTable`; report headers are `whitespace-nowrap`. A group header spanning columns is centred (`TH_GROUP`). A header that truly cannot fit wraps only when centred, never left-ragged. Shorten it first, moving words to its title or a note.
+- **One green band, `KIT_BAND`, for every row that heads or totals a block.** This covers grid group rows (`GROUP_ROW`, `DataTable` row tone `group`; `GROUP_ROW_BAND` is the same band without its side padding, for a table on another cell grid such as Metrics' drill-down), report heading rows (`ROW_HEADING`), and every total row (`TFOOT_CELL`, `ROW_TOTAL`). The band has a top edge (`KIT_BAND_EDGE`) and bold 13.5 ink on every cell, and keeps the column rules (`KIT_RULE`) after the first cell: a row tone row in `DataTable` is drawn the same way.
+- **A block that needs staff** ("No funder yet") uses `KIT_BAND_WARN` (row tone `warn`), not Tailwind yellow, with its own amber top edge (`KIT_BAND_WARN_EDGE`).
+- **A page line that needs staff** (Today's "2026 closes Oct 15: …") is `KIT_WARN_LINE`: the same warn band with an amber border all round, its bold lead in `KIT_WARN_INK`.
+- **A section caption inside a grid** (Money › Funders' "Outside funders") is `KIT_CAPTION`: `KIT_PHEAD`'s uppercase head at 800, 12px above it.
+- **A fact true of every row in view** (Form intake's refused Google read) is `DataTable bandRow`: one full-width tone row first in the body, in every segment. It is not a data row, so the search, the footer's count, the CSV and the highlight never see it, and it stays when the search empties the list. It is the table's own row, not a sentence row above the table (§2).
+- **Positive states are forest, not emerald** (`KIT_OK_BG`, `KIT_OK_INK`, `PILL.ok`). Emerald is retired in Camperships.
+- **Total rows are bold and in the band.** They stick inside a bounded box, and their label never spills. Use `footerSpan` to span the identity columns. Keep the label short ("16 grants · 3 not counted"), with the full sentence in `footerTitle`. A note about one figure goes in that column's own `footerNote`. Report end rows ("No ZIP on file") are muted italic (`ROW_END`).
+- **The opened row stays amber** (`ROW_HIGHLIGHT`, `HIGHLIGHT_EDGE`), and the header fill stays `bg-muted`.
+- **An opened row's line and editor sit on their own layer** (`OPENED_ROW_LAYER`, in `DETAIL_LINE` and the editor row's wrapper). Both are sticky, so each is its own stacking context and a picker opened inside can rise no higher than it. The layer is above the pinned body cells of the rows below and under the held header, so a picker's list never drops behind the next group band. Don't put a sticky wrapper inside an opened row without it.
+- **A row an action changed stays in view (rule 22).** After Add a Request… a Needs a look row no longer needs a look. It does not vanish under staff's hand: it stays where it was, opened, so they see what the action did. The page records it with `useKeptRows(scope)`'s `keep(key)` once the save succeeds, draws `keepInView(rows, filter, kept, rowKey)`, and passes the same set to `DataTable keptKeys`. A kept row is display only, as the search's kept row is: the totals, the footer label, a group's count, the checks and the CSV are of the rows that match, so the segment's count and the footer agree. The search still applies to it, except while it is the opened row. It leaves when the scope changes (another segment, view or season) or the page reloads.
+- **A fold line opens in place (rule 23).** A line in a ruled table that counts several families (Season › Shown, not counted's "CampMinder aid on no request") opens under itself, as the budget table's pool rows open into their rounds: `FoldToggle` in the line's first cell (the muted caret and the bold label), then, while open, `FoldPanel` as the next row, one cell across the table in the opened row's cream (`KIT_FOLD_PANEL`), holding a `DataTable` with `hideToolbar` whose rows carry their own actions (`actionColumn`). The section's head row keeps Download CSV. Camperships has no drill-down modal.
+
+## 6. Chips and marks
+
+- **A chip is `StatusPill`** (`kit/Pills.tsx`, `PILL`): 11.5/16 600, fully rounded, **always one line**. In a narrow column it truncates, and its `title` carries the full words. Chips never wrap to two lines.
+- **Tones:** `muted`, `ok` (forest), `amber` (needs attention), `red` (blocks), `sky` (informational), `stone` (cancelled, reversed), `purple`, and `line` (outlined).
+- **Words are short and in sentence case.** In chips, "CM" stands for CampMinder: `Committed · not in CM`, `✓ in CM · Apr 3`, `split · 2`. Sentences say CampMinder in full.
+- **A mark that must never be cut sits before text that may be cut.** For example, a cancellation is `CancelMark` (a muted ⊘ before the name), never a chip at the end of the row.
+- **Next-up names are `NameChips`, and they never truncate. They drop.** A name that would be cut is hidden, and a muted "+N" counts everyone not shown (`fitChips`). That is the opposite of a status chip, which truncates with a title. A list of names reads wrong when one is half shown.
+- **One household chip in a grid cell never drops (rule 21).** Where a row names a camper and the household it belongs to (Form intake's Camper cell), the household is ONE `AidHouseholdChip` (`common/NameChips.tsx`): the name-chip dress, ⌂ and the household's label (§6's adults' names), linking to the household. `NameWithChip` lays it out: the name cuts with an ellipsis and keeps whatever the chip leaves, and the cell's title carries both. The chip keeps its own width up to 45% of the cell; past that its label cuts with an ellipsis (the ⌂ stays), and the chip's native title holds the full label, so a long household label never squeezes the camper's name to nothing. A camper CampMinder links to no household gets the dashed, muted "no household" chip, which is not a link and says why in its title.
+- **A form's source is `FormSourceMark`** (`kit/Pills.tsx`, words in `FORM_SOURCE_WORDS`, `kit/words.ts`): one outlined `line` chip, "adult aid form" for the Google form adults fill in for Family Camp and Adult Weekends, "CM form" for CampMinder's. Form intake's Form asked marks only the adult aid form (CampMinder rows have always been unmarked), before the words, and an adult-form row then drops the program prefix ("Family Camp 4 · $700"; the title keeps it). The household page's answer sets name both, so a form is named the same way on both pages.
+- **A request's origin is `OriginMark`** (`kit/Pills.tsx`, words in `ORIGIN_WORDS`, `kit/words.ts`). "added" (staff made it with Add a Request…) and "from registration" (the dashboard made it from the amount entered at registration; OD-19 ruling 4) are outlined, `line`. "from registration · review" (made from one, and no one has reviewed it) is amber. Requests and the household card draw this one mark, and its title says who, when and why. Form intake's Sessions draws no origin mark (B3, owner 2026-12-08): a request made from the registration amount shows that amount after "request", and the line's title says who added a request.
+- **A household-level request** shows ⌂ and the household label (`HouseholdLabelText`, `household/HouseholdLabel.tsx`), never "Household request".
+- **A record CampMinder no longer returns (rule 26)** keeps its row with `retired_at` stamped (owner ruling OD-08, "the mix"). Where staff **choose** (pickers, dropdowns, search) it is hidden: `liveOnly` or a `retired_at = ""` filter, applied to what is offered and never to a lookup that names a saved row, so a retired session still reads by its name in history. A picker still keeps the selection being viewed even when it is retired, or it would hold a value matching no option: the board's session switcher (`filterSelectableSessions`, `utils/sessionUtils.ts`), the Analytics session picker (`MetricsSessionSelector`) and the weekend switcher (`WeekendRosterPage`). Where staff **read** (a detail page, a history row, a past-season list) it wears `RetiredMark` (`kit/RetiredMark.tsx`): one warm-grey chip, "Not in CM since Nov 3, 2026", the day on camp time, its title saying the record comes back on its own. On a dark hero pass `dark`. The page's CampMinder link becomes the plain label `NOT_IN_CAMPMINDER`, since CampMinder's page for it no longer exists. `isRetired` (`utils/retired.ts`) is the one test for "retired?". Pages outside `/aid` (the camper page header, the weekends list, Staff Analysis) import the same mark (see "The app-wide kit"). The board's camper panel, the camper journey and the Analytics drill-down rows wear no mark (owner, 2026-12-08); the drill-down's CSV keeps the date as a column. The chip uses the short "CM" (owner, 2026-12-08); data headings and the "Not in CampMinder" label spell it out.
+- **Household chips** (`HOUSEHOLD_CHIP`) are sky, purple and plain forest (`KIT_OK_BG` / `KIT_OK_INK`) for the first three households, and neutral after. Each household card's stripe matches its chip.
+
+- **A registration's status is `RegStatusMark` (rule 27, `kit/RegStatusMark.tsx`; Form intake B3, owner 2026-12-08).** One 15px square before the session's tiny name: a white ✓ on forest for enrolled, an amber "WL" for waitlisted, a stone round ✕ for cancelled, withdrawn, dismissed or no longer registered. It is a fact, not a chip: no words beside it say the status again. Form intake's Sessions draws one line per session (mark, tiny name, then green "request" or amber "no request"), and shows a waitlisted or cancelled session only when a request is still open on it.
+
+## 7. Footnotes
+
+- **A mark is `DefRef`:** a `<sup>` at **0.72em**, 500 weight, muted (`KIT_SUP`). Its `title` carries the note's words.
+- **Notes are `DefinitionNotes`** (11.5/16 muted, `KIT_NOTES`), fed from the server registry through `AidDefinitionNotes` (`shell/`). Each note reads **Term:** definition, with the term in bold, in one or two lines.
+- **At most 6 notes per page view** (`NOTES_CAP`, `notesOverCap` in `kit/notesCap.ts`). `notesCap.guard.test.ts` holds the cap: it counts each page's server notes (`SURFACES`) plus the notes the page adds itself, and fails above 6. A page that adds its own notes must be listed there. Merge overlapping definitions. Delete notes that restate a header, describe what is visible, or state a data rule rather than a figure. A surface's registry list lives in `bunking/financial_aid/definitions.py` `SURFACES`.
+- **No trailing paragraphs after a table**, and no internal ids (D123, RPT-9) in any note, header or label.
+
+## 8. Truncation
+
+**Every text that can truncate carries a native `title` with the full words.** This covers names, families, funders, descriptions, sessions, total labels, the status slot and chips.
+
+- `DataTable` titles a string cell with its own words automatically. Pass `DataColumn.title(row)` when the cell shows a short form ("FC2" titled "Family Camp 2") or rich content.
+- Outside a grid cell, wrap the text in `Cut` (`kit/Cut.tsx`, `KIT_CUT`).
+- A native `title` is allowed under the accessibility policy (§15) and costs nothing. Set it always rather than measuring overflow.
+
+- **A column of sentences wraps (rule 28, `DataColumn.wrap`).** Form intake's On the aid form, Sessions and What to do (B3, owner 2026-12-08: "text wraps instead of truncating") are read, not scanned, so they wrap and the row grows past 30px. A wrapped cell never truncates, so it needs no title for cut words; it may still carry one with the whole sentence. Use it only where the owner approved a mock that wraps: every other column stays one line (§8).
+
+## 9. Switchers and the stage strip
+
+- **A single-choice view filter is `Segmented`** (`kit/Segmented.tsx`, `KIT_SEG_*`): a 26px tinted well, primary fill on the picked choice, and each count inside its own segment ("All 16"). Labels stay short, so the toolbar keeps one row.
+- **The count-bearing lens strip** (`STRIP`, `STRIP_LENS*`, Camperships-only, in `components/camperships/common/aidStyles.ts`) is used **only for a pipeline navigator**: stages that run in order, a lens that narrows every count beside it, and exception badges. Requests' strip is the only one.
+- **The test:** if the choices have no order and no second dimension, it is a switcher.
+- **Controls never disappear between views.** If a control does not apply in one view, keep it in place rather than dropping it.
+- **A closed season's strip (rule 25) counts 0 at every stage and draws no flag.** One stone `ClosedChip` (`components/camperships/common/ClosedChip.tsx`, `STRIP_BADGE_CLOSED`, in `components/camperships/common/aidStyles.ts`) after the flags counts its Closed requests, so they don't seem to vanish. It is not a link: nothing about a closed season needs opening from the strip.
+- **Jump chips are neither.** Chips that jump within a page (Rules' chapters) are not filters, so neither rule applies.
+
+## 10. Scroll boxes
+
+- **A scroll box is a bounded card in the page's flow** (`DataTable bounded`, `ReportTable bounded`, `KIT_BOUNDED`: 420px at most). It is never `position: fixed`, never sticky to the window, and never sized to fill the window exactly.
+- **A viewport-sized box** (`DataTable scrollBox`, `useFitToViewport`) stops 40px short of the window's bottom edge and is never under 420px. That way the first footnote peeks above the fold.
+- Inside a box, the header sticks to the box's top and the total row to its bottom. **Nothing sticks to the window.** Notes and later tables render below the box, and the page scrolls to them.
+- Leave scroll chaining on. Never add `overscroll-behavior: contain`.
+
+## 11. Editors
+
+**Use `EditorForm` / `EditorGrid` / `EditorField` / `EditorActions`** (`kit/EditorLayout.tsx`, tokens `KIT_EDITOR`, `KIT_FORM2`, `KIT_FGRID`, `KIT_EDROW`) for every create or edit popout, panel and dialog.
+
+- **Wide and short.** An editor with more than three fields lays them out in a two-column grid: label · field · label · field.
+- **Dependent choices go in the right column**, beside what they depend on (3 : 2, with a dashed rule between).
+- **A dependent choice is shown switched off, never hidden**, while its parent is unchecked (`EditorField off`). The editor never changes height.
+- **A typed reason or note takes the rest of its row** (`EditorField wide`). **A typed box's caption is a real label** (`EditorField htmlFor`, the box's id), so a click on it focuses the box. A picker's caption never is, because its options inside a label would hand every click back to its button.
+- **A checkbox is a field (rule 14).** `EditorCheck` puts its caption in the label column, then the box and its sentence on one 30px row at 13.5px, taking the rest of the row ("Round 1 · ☑ Record CampMinder's $2,258 as Round 1, posted (Mar 9)"). Both the caption and the sentence are its labels. Switched off, it stays on screen, disabled and dimmed. A note that explains the box but is not its label goes in `aside`: muted 12px beside the box on the same row, cut with a title when the row is short (the fund editor's "Pays last · ☑ Doesn't lower our award · Camp awards first; this funder covers the rest."). `wide={false}` keeps the box to one column, so it can sit beside another field (the fund editor's Program group | Pays last row) instead of jumping to a row of its own.
+- **Payer Shares draws its own five columns**, Household · Share · %, so the % is never covered (`EditorGrid columns="payer"`, `KIT_FGRID_PAYER`).
+- **Inside a `@container` under 40rem, the right column stacks under the fields**, ruled above (`KIT_FORM2`, `KIT_FORM2_SIDE`, `KIT_FORM2_MAIN`). Every household editor's form is such a container. An editor outside a container never stacks.
+- **Buttons sit on one row, in Title Case** ("Save Funder", "Back"). The required-field reason or the logged-with-who line sits on that same row (`EditorActions`). Any other sentence goes in the footer row, not a row of its own.
+- An editor opened from a row takes the whole opened row.
+- **What the editor chooses among, when it is wider than a field, spans the card above the two columns** (`EditorForm lead`): Link… a Response's people, a kit `DataTable` whose row click (or radio) picks one. The fields and the effects keep their 3 : 2 row under it.
+- **White on not white, green on white** (owner, 2026-10-10). The editor card is white (`KIT_EDITOR`) wherever it sits on a surface that is not white: the page, an opened row's cream, a popover. On a WHITE surface, inside a white card or table, it takes the band tint: `EditorForm onWhite` (`KIT_EDITOR_ON_WHITE`: `KIT_BAND` and the band's edge colour, `KIT_BAND_BORDER`). That covers every household editor, the household's grant editors (Add a Commitment…, Place on a Camper…) and To place's "Left at family level › Reopen…". It is ONE card: `onWhite` swaps only the colour classes, and `EditorLayout.test.tsx` fails if the two ever differ in anything else. Never draw a second editor card.
+- **Season › Rules is a documented exception.** Its section editors keep the grouped single-column layout, so expenses and savings stay together and each help sentence stays visible. Its buttons, error paths included, are the kit's 26px `KIT_BTN` / `KIT_BTN2`.
+
+## 12. Page chrome
+
+- **The head is `PageHead`** (`kit/PageHead.tsx`). It holds the band, then 4px, then the tab row. On /aid those are `AidPageBand` and `AidTabNav` (`shell/`). The page root spaces what follows at 10px (`space-y-2.5`). Requests has no tab row: its stage strip sits 12px under the band.
+- **The band is 80px tall:** a forest-700 → 800 gradient, padding 16px 24px, a 38px icon tile, and a Fraunces 20/28 title with a 14/20 subtitle ending "as of {date} (live)". A past date shows the amber as-of pill, whose title says what the date means. A closed season (older than the prior season, the read's `season_done`) ends it "closed, shown as history" instead (`AidPageBand closed`, rule 25).
+
+### Closed seasons (rule 25)
+
+A season older than the prior season N−1 of the configured season N is closed (the server's `aid_season_state`; owner ruling NG-01, 2026-10-28). Its pages show history and offer nothing that works:
+
+- **The reads a closed season's pages work from carry `season_done`**: the Requests grid, Today, Form intake, the household page, Grants › Register and Season › Rules. Pages gate their clicks on it (`canWork && !season_done`), never on a year rule of their own. The server refuses (409) every write to a closed season except the allow-list (`CLOSED_SEASON_OPEN_WRITES` in `api/routers/financial_aid.py`: reported history and recipients, development columns, funding sources, rules, sources, funders, the scenario sandbox and the previews), so a page that forgot would fail loudly, not quietly.
+- **Words and tones.** A request still waiting at close reads **Closed**, in `stone` as Cancelled does; Posted, Accepted, Refused by finance and Cancelled keep their own words. Needs attention is empty. Form intake opens on All forms, and CampMinder's aid there is plain ink (amber meant "needs a request").
+- **Counts.** The strip and Today's bar count 0 at every stage; the strip adds one `ClosedChip`, and Today's bar is one `mute` segment, "Closed N". No money figure moves.
+- **The season picker** (`components/YearSelector.tsx`, app-wide) marks a closed season with a muted lock, on its button and in its list. A mark only: there is no Unlock.
+- **Tabs** are `AidTabNav`, at 14/600. The active tab is primary, counts are at 400, and page-level actions go in the right slot.
+- The faint background grid behind every page (`index.css`, `body::before`) is intentional. Keep it.
+
+## 13. Figure cards
+
+**Figures sit in kit cards** (`kit/Cards.tsx`):
+
+- `FoldCard` has ONE header row: a caret and a 13.5/700 title that folds the card, a muted one-line meta, pills, and the figures on the right (a muted label with its footnote mark, then a tabular value). Opened, it shows a kit table flush under a rule. A card that opens nothing has no caret.
+- `shape`: the default (full width), `compact` (figures stacked label over value; lay several across with `FigureCards`), and `row` (one line, figures in fixed columns). `band` puts a total card in the green band.
+- `AidMeter` (committed against allocated, amber stripes past 100%) and `AidShareBar` *(Camperships, `common/Cards.tsx`)*, `SwatchLegend` and Today's `HeroBar` are the only bars. `HeroBar` is Today's alone: one per page, with segments that are links into the slice they count, an optional dashed budget marker, and a one-time reveal that `prefers-reduced-motion` turns off. Its `compact` form (10px, no labels) draws the pool rows under it.
+- *(Camperships)* `AidBurnUp` (`common/BurnUp.tsx`) is the one chart (Today's Committed by week); `AidWeekCard` (`common/WeekCard.tsx`) is Today's movement column.
+- The registrar hero's bar is five stages, each live request once by its Stage: Needs an offer, Pending approval, Waiting on the family, On hold and Accepted. The strip's four flags (Not reconciled, Duplicates, Session unclear, To reverse) can sit on top of any stage, so they are amber `StatusPill` chips under the keys, each with the strip's own count and opening its list. A flag is never a bar segment, and On hold is never a chip. A segment matches its strip list for requests moving through the normal stages; On hold opens Holds, which can list more.
+- Compact money ("$116k") is `formatMoneyCompact` (`kit/money.ts`): the hero's labels and keys, the pool chips and the chart's point labels. Thousands round toward zero, so a figure never shows more than there is, and no surface writes its own k-formatter. Two kit helpers build on it: `formatMoneyFigure` for the week card's figures and changes (exact whole dollars under $10,000, "$2,080", "▲ $60"; compact from there), and `formatMoneyScale` for `AidBurnUp`'s budget label and axis ticks (millions from $1,000,000, two places toward zero, "$1.11M"). `formatMoneyCompact` itself stays as it is: Rounds & budget's Remaining line relies on it.
+
+## 14. Sessions and programs
+
+**The session vocabulary has three forms and is owned by `utils/sessionName.ts`** (#2790 governs any change to it):
+
+| Form | Example | Use |
+|------|---------|-----|
+| Tiny | FC1, S2, AG 2, WW | Requests' Session column (`aidTinyName`) |
+| Short | Session 2, AG 2 (7-8), Family Camp 2 (no subtitle) | Other one-line cells (`aidSessionName`: tiny for Family Camp, short for the rest) |
+| Full | As that year's `camp_sessions` record stores it | Every cell's title, and household headings |
+
+- **Statistics › Session rows** show the full name when it fits on one line, and the short form otherwise (`aidCellShortName`, `reports/SessionNameCell.tsx`).
+- **Counselor and Specialist In-Training show as one "SCIT"** in Camperships only (`SCIT`, `components/camperships/common/sessionShort.ts`). The app-wide vocabulary is untouched.
+- **A Family Camp short form never carries a subtitle**, because themes move between numbers year to year.
+- **Several sessions listed together use one order:** `orderSessions` (`utils/sessionOrder.ts`, mirrored by `bunking/session_order.py`). This applies to tables, pickers, CSVs and the Rules card, on whatever subset the page shows.
+- **Program words** are the shared family words: At Camp, Quests, Teen Programs, TBM, Family Camp and Adult Weekends, grouped under their pool (`requests/programLabel.ts`, `hooks/camperships/useAidProgramNames.ts`). Never write a program's name by hand.
+
+## 15. Words, explanations and accessibility
+
+- **Staff words:**
+  - "the dashboard", never "Kindred";
+  - "check" and "Mark Posted", never "tick";
+  - Title Case for action buttons, ending "…" when they open something;
+  - sentence case for pills and sentences (`sentenceCase`, `kit/words.ts`);
+  - CM in chips, CampMinder in sentences;
+  - **no internal ids** (D123, RPT-9, O-930-1) in any staff-facing text.
+- **Explanations** use `Does` (a callout on its own line: a bold lead, → and the result) and `Effects` (one effect per line). Both live in `kit/Effects.tsx`.
+  - Use the symbols ✓ done, ○ left for staff to check by hand, ⚠ needs a look, and → what to do next. Use · as the separator in labels.
+  - Never chain clauses with colons.
+- **Money** renders through `Money` and `MoneyCompact` (`kit/MoneyText.tsx`), and *(Camperships)* `ReversedAmount` (`common/MoneyText.tsx`). Never format a figure by hand.
+- **Accessibility is opt-out here.** Follow `frontend/CLAUDE.md` § "Accessibility — deliberately minimal": add `aria-label` / `role` only as a test query handle, and add no `sr-only`, `aria-live` or extra keyboard handlers. Native `title` tooltips are the one affordance this guide requires everywhere (§8).
+
+
+## 16. Gender identity
+
+**Every chart or table that splits by gender identity takes its order, groups, names and colours from `kit/genderIdentity.ts`** (#2898), so a label wears one colour on every page. Analytics adopts these tokens (option 3 below), together with `Segmented` for its Gender picker and `DefinitionNotes` for its notes.
+
+- **Labels** are the ones the API sends (`bunking/gender_identity.py`): CampMinder's Gender Identity options, "self-described" for a write-in and "not given" for no answer at all. `genderDisplayName` capitalises those two for staff ("Self-described", "Not given"). Camperships' own words are unchanged.
+- **Order** is `GENDER_IDENTITY_ORDER`, the same as Camperships'. Sort with `sortByIdentityOrder`, never by size.
+- **Groups.** A chart with little room (stacked bars, Trends' lines and table, Velocity's lines) folds labels into the five `GENDER_IDENTITY_GROUPS`: Girl/woman, Boy/man, Non-binary, Another identity (`ANOTHER_IDENTITY_MEMBERS`: both transgender labels, Agender, Not listed above, Self-described) and No answer (Prefer not to answer, Not given). `identityGroup` maps a label to its group. A grouped chart says under it what Another identity holds. Donuts, comparison tables, Retention, the drill-down and the CSV list every label.
+- **Colours** are named tokens: `GENDER_GIRL_WOMAN`, `GENDER_BOY_MAN`, `GENDER_NON_BINARY`, `GENDER_TRANSGENDER_GIRL_WOMAN`, `GENDER_TRANSGENDER_BOY_MAN`, `GENDER_AGENDER`, `GENDER_NOT_LISTED`, `GENDER_SELF_DESCRIBED` and `GENDER_ANOTHER_IDENTITY`. The two non-answers are greys that change with the theme: `GENDER_PREFER_NOT` and `GENDER_NOT_GIVEN` (`--gender-prefer-not`, `--gender-not-given` in `index.css`). Look a label up with `genderIdentityColor` or `GENDER_IDENTITY_COLOR`. The binary Gender field's F and M wear Girl/woman's and Boy/man's colours.
+- **Another identity is hatched** on a bar or swatch (`GENDER_HATCH_IMAGE`, `genderHatched`) and dashed as a line, because it folds several identities.
+- **The Gender field** reads "Girls" and "Boys" (`GENDER_FIELD_LABEL`) wherever a chart still reads it: Velocity's split defaults to it, because cabins fill by it.
+- **No identity answer.** Analytics counts such a camper by the Gender field (owner ruling 58) and says how many in a visible numbered line under the chart, plus a page-foot note. There is no note when the count is 0. The lines are in `components/metrics/genderIdentityNotes.tsx`.
+
+---
+
+## Adding to the kit
+
+1. **A pattern the kit lacks goes into `kit/` first, with its tests.** Then it gets a rule here naming the export. A page never grows a private near-copy of a picker, toolbar, table, CSV button or chip.
+2. **Tokens live in `kit/tokens.ts`**, except the gender identity colours, which live with their order and groups in `kit/genderIdentity.ts` (section 16). Exports marked `@deprecated` (`KIT_BTN_TOOL`, `PILL.emerald`) exist only so older call sites keep rendering correctly. New code never uses them.
+3. **Visual changes hold for the owner.** Every Camperships screen has an approved mock. A change matches that mock and this guide before it is called merge-ready, and anything with visual impact waits for the owner's eyes before merge.
+4. **Change a rule here, not in one place.** If a rule turns out wrong, change it in this document and the kit together. Never work around it on a single page.
+
+## The app-wide kit
+
+Owner rulings, 2026-12-10 (they replace the earlier "three futures" for other modules):
+
+- **Same parts and same look, everywhere.** Summer, Family Camp, Analytics, admin and Camperships all build from `frontend/src/kit/`. The look is settled once, for every module, in a look-setting pass with mocks across the modules (including a Camperships page and dark mode), then applied.
+- **A module that needs something different gets a named variant in the kit, never a module kit.** Add a prop when the difference is mostly look or options (a heading kind on a report table); add a sibling component when it behaves differently (a heatmap table beside `DataTable`). The variant lives in `src/kit/` with its tests, so every divergence is visible in one place.
+- **A module is compliant when every part of it has been decided and uses the kit.** Each UI pattern on its screens has a recorded decision naming the kit export it uses, and nothing raw stands in for one. The more that is app-wide, the better.
+- **Aid-only screen pieces are ordinary Camperships code**, built from kit parts: `components/camperships/common/` (report table, receipts, request editor, household and origin chips) and `shell/` (the aid band, tabs and notes).
+- **The kit depends on no module.** `kit/kitBoundary.guard.test.ts` fails on a kit file that imports from a module folder (`components/`, `pages/`, `layouts/`, `config/`, `hooks/`, `contexts/`, `services/`, `providers/`, `tours/` or `help/`), a dynamic `import()` included.
+
+**The ratchet.** `kit/kitRatchet.guard.test.ts` holds every file outside the kit to its count of raw parts in `kit/kit-ratchet-baseline.json`. CI (`scripts/ci/check_kit_ratchet_baseline.py`) keeps each measure's total from rising against main. A cleanup lowers the count in the same PR (`KIT_RATCHET_WRITE=1 npx vitest run src/kit/kitRatchet.guard.test.ts` rewrites it). Camperships stays at zero native selects and Listboxes. A raw part is counted only once the kit offers its replacement:
+
+| Measure | Counts | Use instead |
+|---------|--------|-------------|
+| `nativeSelect` | each `<select>` | `Picker` |
+| `listboxImport` | a Headless UI `Listbox*` import | `Picker` / `PickerMulti` |
+| `rawTable` | each `<table>` | `DataTable` (`totalFormat` for counts and percentages) |
+| `csvBypass` | a `downloadCsv(` call without the kit CSV button | `CsvButton` |
+
+Raw type sizes, colours, spacing, corners and pixel-exact values join after the look-setting pass; checkboxes, radios, toggles, confirms, toasts, charts and spinners join once the kit has them.

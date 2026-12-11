@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
-import { AidPicker } from '../../../../kit/AidPicker'
-import { CS_AMBER_NOTE, CS_DATE_FIELD, CS_FIELD, CS_PILL } from '../../../../kit/csType'
+import { Picker } from '../../../../kit/Picker'
+import { KIT_AMBER_NOTE, KIT_DATE_FIELD, KIT_FIELD, KIT_PILL } from '../../../../kit/tokens'
 import { CHOICE_WORDS } from './rulesCards'
 import { fieldName, type FieldSpec } from './sectionEdit'
 
@@ -51,7 +51,7 @@ function NumberBox({
         type="text"
         inputMode="decimal"
         aria-label={fieldName(path)}
-        className={`${CS_FIELD} w-28 text-right tabular-nums`}
+        className={`${KIT_FIELD} w-28 text-right tabular-nums`}
         value={shown}
         placeholder={spec.nullable ? 'none' : undefined}
         onChange={(event) => {
@@ -100,7 +100,7 @@ export function RuleControl({
       break
     case 'choice':
       body = (
-        <AidPicker
+        <Picker
           size="field"
           label={name}
           value={raw}
@@ -114,7 +114,7 @@ export function RuleControl({
       break
     case 'pick':
       body = (
-        <AidPicker
+        <Picker
           size="field"
           label={name}
           value={raw}
@@ -128,7 +128,7 @@ export function RuleControl({
         <input
           type="date"
           aria-label={name}
-          className={CS_DATE_FIELD}
+          className={KIT_DATE_FIELD}
           value={raw}
           onChange={(event) => onChange(event.target.value)}
         />
@@ -142,7 +142,7 @@ export function RuleControl({
       body = (
         <span className="inline-flex flex-wrap items-center gap-1">
           {chosen.map((id) => (
-            <span key={id} className={`${CS_PILL.muted} inline-flex items-center gap-1`}>
+            <span key={id} className={`${KIT_PILL.muted} inline-flex items-center gap-1`}>
               {nameOf(id)}
               <button
                 type="button"
@@ -152,7 +152,7 @@ export function RuleControl({
               </button>
             </span>
           ))}
-          <AidPicker
+          <Picker
             size="field"
             label="Add a session"
             value=""
@@ -196,7 +196,7 @@ export function RuleControl({
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
       {body}
-      {problem !== null && <span className={CS_AMBER_NOTE}>{problem}</span>}
+      {problem !== null && <span className={KIT_AMBER_NOTE}>{problem}</span>}
     </span>
   )
 }

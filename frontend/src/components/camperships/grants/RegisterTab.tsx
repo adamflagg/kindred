@@ -11,23 +11,23 @@ import type { ApiAidGrantRow } from '../../../types/api-types'
 import { QueryGuard } from '../../QueryGuard'
 import { HouseholdLabelText } from '../household/HouseholdLabel'
 import { aidHref, type AidView } from '../common/asOf'
-import { AidPicker } from '../../../kit/AidPicker'
-import { AidTable, type AidColumn, type AidCsvExtra } from '../../../kit/AidTable'
+import { Picker } from '../../../kit/Picker'
+import { DataTable, type DataColumn, type TableCsvExtra } from '../../../kit/DataTable'
 import { ProgramWordsNote } from '../shell/ProgramWordsNote'
 import {
-  CS_BTN,
-  CS_CUT,
-  CS_LINK_CELL,
-  CS_OK_INK,
-  CS_PMETA,
-  CS_TOOLBAR_STATUS,
-} from '../../../kit/csType'
+  KIT_BTN,
+  KIT_CUT,
+  KIT_LINK_CELL,
+  KIT_OK_INK,
+  KIT_PMETA,
+  KIT_TOOLBAR_STATUS,
+} from '../../../kit/tokens'
 import { moneyCsv } from '../../../kit/money'
 import { Money } from '../../../kit/MoneyText'
 import { CancelMark, StatusPill } from '../../../kit/Pills'
-import type { AidPickerOption } from '../../../kit/pickerWords'
-import { AidSegmented } from '../../../kit/Segmented'
-import { AidToolbar, ToolbarLabel } from '../../../kit/Toolbar'
+import type { PickerOption } from '../../../kit/pickerWords'
+import { Segmented } from '../../../kit/Segmented'
+import { Toolbar, ToolbarLabel } from '../../../kit/Toolbar'
 import { CommitmentForm } from './CommitmentForm'
 import { CommitmentRow } from './CommitmentRow'
 import { RegisterOpenRow } from './RegisterOpenRow'
@@ -96,7 +96,7 @@ function CamperCell({
     return (
       <span className="flex min-w-0 items-center gap-1">
         <Home className="text-muted-foreground h-3 w-3 flex-none" />
-        <span className={`${CS_CUT} min-w-0`}>
+        <span className={`${KIT_CUT} min-w-0`}>
           <HouseholdLabelText label={registerFamily(row)} />
         </span>
       </span>
@@ -114,7 +114,7 @@ function CamperCell({
   return (
     <span className="flex min-w-0 items-baseline">
       {row.cancelled && <CancelMark title={cancelTitle(row)} />}
-      <span className={`${CS_CUT} min-w-0`}>
+      <span className={`${KIT_CUT} min-w-0`}>
         {row.camper_name}
         {basis !== '' && <span className="text-muted-foreground">{` · ${basis}`}</span>}
       </span>
@@ -134,7 +134,7 @@ function StandingCell({ row }: { row: ApiAidGrantRow }) {
   if (row.is_reversed) return <s className="text-muted-foreground">{cmWords(row)}</s>
   return (
     <>
-      <span className={`${CS_OK_INK} mr-1 font-bold`}>✓</span>
+      <span className={`${KIT_OK_INK} mr-1 font-bold`}>✓</span>
       {cmWords(row)}
       {row.fulfils_commitment_id !== '' && (
         <span className="text-muted-foreground"> · fulfils a commitment</span>
@@ -200,7 +200,7 @@ export function RegisterTab({ view }: { view: AidView }) {
   const standsMark = markOf('register_stands')
 
   const columns = useMemo(
-    (): ReadonlyArray<AidColumn<ApiAidGrantRow>> => [
+    (): ReadonlyArray<DataColumn<ApiAidGrantRow>> => [
       {
         key: 'camper',
         header: 'Camper',
@@ -219,7 +219,7 @@ export function RegisterTab({ view }: { view: AidView }) {
         title: (r) => `${registerFamily(r).text} · open the household`,
         render: (r) => (
           <Link
-            className={CS_LINK_CELL}
+            className={KIT_LINK_CELL}
             to={aidHref(`/aid/households/${String(r.household_cm_id)}`, view)}
           >
             <HouseholdLabelText label={registerFamily(r)} />
@@ -238,10 +238,10 @@ export function RegisterTab({ view }: { view: AidView }) {
             : `${r.grantor_name} · open in Money › Funders`,
         render: (r) =>
           r.grantor_key === '' ? (
-            <span className={CS_PMETA}>no grantor yet</span>
+            <span className={KIT_PMETA}>no grantor yet</span>
           ) : (
             <Link
-              className={CS_LINK_CELL}
+              className={KIT_LINK_CELL}
               to={aidHref('/aid/money/funders', view, { funder: r.grantor_key })}
             >
               {r.grantor_name}
@@ -272,13 +272,13 @@ export function RegisterTab({ view }: { view: AidView }) {
           r.counts && r.requests.length > 0 ? (
             offsetWords(r, needsCamper)
           ) : (
-            <span className={CS_PMETA}>{offsetWords(r, needsCamper)}</span>
+            <span className={KIT_PMETA}>{offsetWords(r, needsCamper)}</span>
           ),
         mark: offsetsMark,
         // The never-applied note in its own column's footer, beside the total it explains (§10).
         footerNote: (rows) => {
           const words = neverAppliedShort(rows, needsCamper)
-          return words === '' ? null : <span className={CS_PMETA}>{words}</span>
+          return words === '' ? null : <span className={KIT_PMETA}>{words}</span>
         },
         footerTitle: (rows) => neverAppliedNote(rows, needsCamper) || undefined,
       },
@@ -325,7 +325,7 @@ export function RegisterTab({ view }: { view: AidView }) {
 
   // Cancelled and Counted lost their columns (ruling 15, ★16); the file keeps both facts.
   const csvExtra = useMemo(
-    (): ReadonlyArray<AidCsvExtra<ApiAidGrantRow>> => [
+    (): ReadonlyArray<TableCsvExtra<ApiAidGrantRow>> => [
       { header: 'Household CM id', value: (r) => String(r.household_cm_id) },
       { header: 'Cancelled', value: (r) => (r.cancelled ? 'cancelled' : '') },
       {
@@ -370,18 +370,18 @@ export function RegisterTab({ view }: { view: AidView }) {
       {(data) => {
         const rows = filterRegister(data.grants, filters, needsCamper)
         const counts = showCounts(data.grants, filters, needsCamper)
-        const grantorOptions: Array<AidPickerOption<string>> = [
+        const grantorOptions: Array<PickerOption<string>> = [
           { value: '', label: 'All' },
           ...grantorChoices(data.grants),
         ]
-        const programOptions: Array<AidPickerOption<string>> = [
+        const programOptions: Array<PickerOption<string>> = [
           { value: '', label: 'All' },
           ...programChoices(data.grants, rank),
         ]
         const pickers = (
           <>
             <ToolbarLabel text="Grantor" plain>
-              <AidPicker
+              <Picker
                 label="Grantor"
                 value={filters.grantor ?? ''}
                 options={grantorOptions}
@@ -390,7 +390,7 @@ export function RegisterTab({ view }: { view: AidView }) {
               />
             </ToolbarLabel>
             <ToolbarLabel text="Program (in CM)" plain>
-              <AidPicker
+              <Picker
                 label="Program (in CM)"
                 value={filters.program ?? ''}
                 options={programOptions}
@@ -403,9 +403,9 @@ export function RegisterTab({ view }: { view: AidView }) {
         return (
           <div className="space-y-2">
             {/* §18: one flat list with one choice on is the grey switcher, counts inside; it keeps its own row. */}
-            <AidToolbar
+            <Toolbar
               left={
-                <AidSegmented<RegisterShow>
+                <Segmented<RegisterShow>
                   label="Show"
                   value={filters.show}
                   options={REGISTER_SHOWS.map((s) => ({
@@ -418,7 +418,7 @@ export function RegisterTab({ view }: { view: AidView }) {
                 />
               }
             />
-            <AidTable
+            <DataTable
               rows={rows}
               columns={columns}
               rowKey={grantKey}
@@ -441,7 +441,7 @@ export function RegisterTab({ view }: { view: AidView }) {
               searchWidth={190}
               toolbarStatus={
                 shown === null ? undefined : (
-                  <span className={CS_TOOLBAR_STATUS} title={shown.words}>
+                  <span className={KIT_TOOLBAR_STATUS} title={shown.words}>
                     ✓ {shown.words}
                   </span>
                 )
@@ -450,7 +450,7 @@ export function RegisterTab({ view }: { view: AidView }) {
                 canWork ? (
                   <button
                     type="button"
-                    className={CS_BTN}
+                    className={KIT_BTN}
                     disabled={recording}
                     title={recording ? 'The form is open below' : undefined}
                     onClick={() => setRecording(true)}

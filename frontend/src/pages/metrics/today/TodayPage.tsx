@@ -13,9 +13,9 @@
  */
 import { useCallback } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
-import { AidHeroBar, AidHeroCard, type HeroSegment } from '../../../kit/HeroBar'
+import { HeroBar, HeroCard, type HeroSegment } from '../../../kit/HeroBar'
 import { DefRef, DefinitionNotes } from '../../../kit/DefinitionNotes'
-import { CS_SMALL } from '../../../kit/csType'
+import { KIT_SMALL } from '../../../kit/tokens'
 import { useComparisonRegistrationData } from '../../../hooks/useComparisonRegistrationData'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useDrilldown } from '../../../hooks/useDrilldown'
@@ -82,7 +82,7 @@ function StatusRows({
   const grid = { gridTemplateColumns: '150px minmax(0,1fr) 90px 190px' }
   return (
     <div className="border-border mt-3 border-t pt-2.5">
-      <div className={`grid items-center gap-x-3.5 pb-1 ${CS_SMALL}`} style={grid}>
+      <div className={`grid items-center gap-x-3.5 pb-1 ${KIT_SMALL}`} style={grid}>
         <span>Other statuses · campers</span>
         <span />
         <span className="text-right">Now</span>
@@ -232,7 +232,7 @@ function Hero({
   const changes = basis === 'none' ? vs : `changes ${vs}`
   const description = [dayWords, 'counted in campers', changes].filter(Boolean).join(' · ')
   return (
-    <AidHeroCard
+    <HeroCard
       title={title}
       description={description}
       figure={formatCount(enrolled)}
@@ -245,7 +245,7 @@ function Hero({
         </>
       }
     >
-      <AidHeroBar segments={segments} reveal />
+      <HeroBar segments={segments} reveal />
       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] leading-[18px]">
         {(['ret', 'new'] as const).map((key) => {
           const seg = segments.find((s) => s.key === key)
@@ -285,7 +285,7 @@ function Hero({
         sameNote={notes.same}
         dashNote={notes.dash}
       />
-    </AidHeroCard>
+    </HeroCard>
   )
 }
 

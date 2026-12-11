@@ -7,7 +7,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { SessionChip } from './SessionChip'
-import { SESSION_CHIP, SESSION_CHIP_FIX } from './csType'
+import { SESSION_CHIP, SESSION_CHIP_FIX } from './tokens'
 
 describe('SessionChip', () => {
   it('is a button with its words, a trailing ›, and its title', () => {

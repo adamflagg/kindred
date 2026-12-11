@@ -1,15 +1,15 @@
 import { Link } from 'react-router'
 
 import type { ApiAidBudget } from '../../../types/api-types'
-import { AidFoldCard, type CardFigure } from '../../../kit/Cards'
+import { FoldCard, type CardFigure } from '../../../kit/Cards'
 import { AidMeter, AidShareBar } from '../common/Cards'
 import { DefRef } from '../../../kit/DefinitionNotes'
 import { aidHref, type AidView } from '../common/asOf'
-import { CS_BTN2, CS_PILL } from '../../../kit/csType'
-import { NEGATIVE_INK, POOL_NEGATIVE_INK } from '../../../kit/aidStyles'
+import { KIT_BTN2, KIT_PILL } from '../../../kit/tokens'
+import { NEGATIVE_INK, POOL_NEGATIVE_INK } from '../../../kit/moneyInk'
 import { formatMoney, isNegativeMoney, toCents } from '../../../kit/money'
-import { AidFilterChip } from '../../../kit/Toolbar'
-import { AidSectionHead } from '../../../kit/SectionHead'
+import { FilterChip } from '../../../kit/Toolbar'
+import { SectionHead } from '../../../kit/SectionHead'
 import { budgetBar, poolCards, withPreview } from './budgetCards'
 import { budgetDescription } from './foldLinesModel'
 import { moved, type Preview } from './planModel'
@@ -160,37 +160,37 @@ export function BudgetHead({
   const rules = budget.rules_version !== null
   const past = view.asOf.kind === 'past'
   return (
-    <AidSectionHead
+    <SectionHead
       testId="budget-head"
       title={`Budget, ${String(view.year)}`}
       description={budgetDescription(budget.rules_version)}
       right={
         <>
           {!rules && (
-            <span className={CS_PILL.amber}>no approved rules: nothing allocated yet</span>
+            <span className={KIT_PILL.amber}>no approved rules: nothing allocated yet</span>
           )}
-          {past && <span className={CS_PILL.muted}>past date: exact figures only</span>}
+          {past && <span className={KIT_PILL.muted}>past date: exact figures only</span>}
           {previewing && (
             <span
-              className={CS_PILL.amber}
+              className={KIT_PILL.amber}
               title="Allocated and Remaining (amber-marked) show the plan you're typing; nothing is saved"
             >
               preview
             </span>
           )}
-          {!editing && draftPill !== null && <span className={CS_PILL.amber}>{draftPill}</span>}
+          {!editing && draftPill !== null && <span className={KIT_PILL.amber}>{draftPill}</span>}
           {scope !== null && (
-            <AidFilterChip
+            <FilterChip
               title={`You came from a pool's link: this page shows ${scope} only. ✕ shows every pool.`}
               onClear={onClearScope}
             >
               {`${scope} only`}
-            </AidFilterChip>
+            </FilterChip>
           )}
           {canPlan && !editing && (
             <button
               type="button"
-              className={CS_BTN2}
+              className={KIT_BTN2}
               title="The total and the program split: saves to the rules draft, prices nothing until approved"
               onClick={onEditPlan}
             >
@@ -223,7 +223,7 @@ export function SeasonCard({
   const bar = budgetBar(cards, remaining)
   const over = remaining !== null && toCents(remaining) < 0
   return (
-    <AidFoldCard
+    <FoldCard
       shape="compact"
       band
       testId="season-card"
@@ -232,7 +232,7 @@ export function SeasonCard({
       metaTitle="The whole budget: the pools, and any money in No pool"
       pills={[
         over && (
-          <span key="over" className={CS_PILL.red}>
+          <span key="over" className={KIT_PILL.red}>
             over budget
           </span>
         ),
