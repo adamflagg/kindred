@@ -157,7 +157,7 @@ class TestValidateTargetNamesInSource:
 
     def test_exempts_age_values(self):
         orchestrator = _make_orchestrator()
-        for placeholder in ["older", "younger", "unclear"]:
+        for placeholder in ["older", "younger"]:  # "unclear" is not a target (#2931 item 6)
             result = _make_parse_result(
                 [_make_parsed_request(placeholder)],
                 request_text="prefers older kids",

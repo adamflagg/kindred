@@ -165,12 +165,6 @@ class AIDisambiguationResponse(_ForbidExtraModel):
     no_match_reason: str = ""
     """Explanation for no_match."""
 
-    confidence: float = Field(default=0.0, ge=0.0, le=1.0)
-    """Confidence in the selection (0.0 to 1.0)."""
-
-    reasoning: str = ""
-    """Explanation for the selection."""
-
     @model_validator(mode="after")
     def normalize_exclusive_fields(self) -> AIDisambiguationResponse:
         """ranked_selections and no_match are mutually exclusive terminal states."""

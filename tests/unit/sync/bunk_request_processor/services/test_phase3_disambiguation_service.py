@@ -216,18 +216,6 @@ class TestPhase3DisambiguationServiceInit:
         )
         assert service.context_builder == context_builder
 
-    def test_init_with_optional_spread_filter(self):
-        """Service accepts optional spread_filter"""
-        ai_provider = Mock()
-        context_builder = Mock()
-        spread_filter = Mock()
-        service = Phase3DisambiguationService(
-            ai_provider=ai_provider,
-            context_builder=context_builder,
-            spread_filter=spread_filter,
-        )
-        assert service.spread_filter == spread_filter
-
     def test_init_creates_default_batch_processor(self):
         """Service creates batch processor if not provided"""
         ai_provider = Mock()

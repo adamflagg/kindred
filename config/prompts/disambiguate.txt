@@ -2,6 +2,8 @@ Help identify which person "{target_name}" refers to.
 
 Requester: {requester_name} (ID: {requester_cm_id})
 School: {requester_school}
+Session: {session_name}
+Other names in the same answer: {field_context}
 
 Possible matches for "{target_name}":
 {candidates_text}
@@ -17,6 +19,8 @@ Return your top 3-5 most likely matches ranked by confidence. Consider:
 - City proximity (same city = more likely to know each other outside camp)
 - Congregation (shared temple/synagogue = community connection)
 - Social connections (mutual friends increase likelihood)
+- Last year's cabin (a candidate marked as having bunked with the requester last year is more likely)
+- The other names in the same answer (friends are often requested together)
 - Parent names (requests sometimes use parent surnames instead of child's)
 - Family references (target may refer to household members by last name)
 

@@ -178,6 +178,9 @@ class BatchResult:
     retry_count: int = 0
     processing_time: float = 0.0
     failed_items: list[FailedItem] | None = None
+    item_count: int = 0
+    """How many requests the batch held. A failed batch is padded with exactly this many
+    placeholders, so every later result stays on its own request (batches are not equal-sized)."""
 
 
 @dataclass
@@ -271,8 +274,7 @@ class BatchProcessor:
                         item_index += 1
             else:
                 # Handle failed batches
-                batch_size = self._estimate_batch_size(batch_result.batch_id, len(items))
-                for _ in range(batch_size):
+                for _ in range(batch_result.item_count):
                     if item_index < len(requests):
                         parse_results.append(
                             self._create_failed_result(requests[item_index], f"Batch failed: {batch_result.error}")
@@ -312,9 +314,8 @@ class BatchProcessor:
             if batch_result.status in (BatchStatus.COMPLETED, BatchStatus.PARTIAL) and batch_result.results:
                 results.extend(batch_result.results)
             else:
-                # Add None for failed items
-                batch_size = len(disambiguation_requests) // max(1, len(batch_results))
-                results.extend([None] * batch_size)
+                # One None per request the failed batch held
+                results.extend([None] * batch_result.item_count)
 
         return results
 
@@ -351,11 +352,17 @@ class BatchProcessor:
         for i, result in enumerate(results):
             if isinstance(result, BaseException):
                 logger.error(f"Batch {i} failed with exception: {result}")
-                final_results.append(BatchResult(batch_id=i, status=BatchStatus.FAILED, error=str(result)))
+                final_results.append(
+                    BatchResult(batch_id=i, status=BatchStatus.FAILED, error=str(result), item_count=len(batches[i]))
+                )
             elif isinstance(result, BatchResult):
                 final_results.append(result)
             else:
-                final_results.append(BatchResult(batch_id=i, status=BatchStatus.FAILED, error="Unknown result type"))
+                final_results.append(
+                    BatchResult(
+                        batch_id=i, status=BatchStatus.FAILED, error="Unknown result type", item_count=len(batches[i])
+                    )
+                )
 
         return final_results
 
@@ -506,6 +513,7 @@ class BatchProcessor:
                     status=batch_status,
                     results=results,
                     retry_count=retry_count,
+                    item_count=len(batch),
                     processing_time=processing_time,
                     failed_items=item_failures or None,
                 )
@@ -537,11 +545,21 @@ class BatchProcessor:
                 self.stats["failed_batches"] += 1
                 await _call_callback(progress_callback, batch_id, len(batch), "failed")
 
-                return BatchResult(batch_id=batch_id, status=BatchStatus.FAILED, error=str(e), retry_count=retry_count)
+                return BatchResult(
+                    batch_id=batch_id,
+                    status=BatchStatus.FAILED,
+                    error=str(e),
+                    retry_count=retry_count,
+                    item_count=len(batch),
+                )
 
         # Should never reach here, but satisfy mypy
         return BatchResult(
-            batch_id=batch_id, status=BatchStatus.FAILED, error="Max retries exceeded", retry_count=retry_count
+            batch_id=batch_id,
+            status=BatchStatus.FAILED,
+            error="Max retries exceeded",
+            retry_count=retry_count,
+            item_count=len(batch),
         )
 
     def _calculate_retry_delay(self, retry_count: int) -> float:
@@ -634,16 +652,6 @@ class BatchProcessor:
             parse_request=parse_request,
             metadata={"failure_reason": reason},
         )
-
-    def _estimate_batch_size(self, batch_id: int, total_items: int) -> int:
-        """Estimate the size of a batch based on batch ID (using hardcoded settings)"""
-        if DYNAMIC_BATCH_SIZING_ENABLED:
-            # Dynamic sizing - estimate based on min/max average
-            avg_batch_size = (MIN_BATCH_SIZE + MAX_BATCH_SIZE) // 2
-            return min(avg_batch_size, total_items - (batch_id * avg_batch_size))
-        else:
-            # Fixed size batching
-            return min(BATCH_SIZE, total_items - (batch_id * BATCH_SIZE))
 
     def _log_statistics(self) -> None:
         """Log processing statistics"""

@@ -69,31 +69,27 @@ Example 5 - Session-specific friend:
 Input: "Nora Kim (Ses 3)"
 Output: 1 bunk_with "Nora Kim", parse_notes: "Session 3"
 
-Example 6 - Negative reference:
-Input: "not with Ava Mitchell's friends from last year"
-Output: 1 not_bunk_with with target_name: unclear, parse_notes: "Ava Mitchell's 2024 friend group", confidence: 0.5
-
-Example 7 - Priority first choice:
+Example 6 - Priority first choice:
 Input: "Zoe Parker is her first choice but she might have to cancel. If Zoe cancels - MUST be with Lily Chen"
 Output: 2 bunk_with requests - "Zoe Parker" (conditional), "Lily Chen" with "must" keyword
 
-Example 8 - Unit placement (NOT a bunk request):
+Example 7 - Unit placement (NOT a bunk request):
 Input: "Same unit as twin Max Thompson"
 Output: 0 requests (unit ≠ cabin placement)
 
-Example 9 - Physical need (NOT a bunk request):
+Example 8 - Physical need (NOT a bunk request):
 Input: "Needs bottom bunk"
 Output: 0 requests (physical accommodation, not bunking)
 
-Example 10 - Friend from prior year:
+Example 9 - Friend from prior year:
 Input: "Noah Garcia was in 2024 bunk"
 Output: 1 bunk_with "Noah Garcia", parse_notes: "prior bunkmate 2024"
 
-Example 11 - Multiple notes concatenated:
+Example 10 - Multiple notes concatenated:
 Input: "Bunk older. CO noted friends with Emma."
 Output: 2 requests - age_preference (age_direction="older"), bunk_with "Emma"
 
-Example 12 - Undirected age preference:
+Example 11 - Undirected age preference:
 Input: "Age-wise, no direction noted"
 Output: 1 age_preference request with age_direction=null — undirected; staff review.
 
@@ -108,11 +104,11 @@ DO NOT extract:
 
 === HANDLING AMBIGUITY ===
 
-Staff shorthand can be ambiguous. Use confidence scoring:
-- Clear name + directive: 0.9-1.0
-- CO/friend reference: 0.8-0.9
-- Abbreviated or unclear: 0.5-0.7
-- Very ambiguous: 0.3-0.5 (flag for review)
+Staff shorthand can be ambiguous. When a name is abbreviated or the directive is unclear, say so in
+reasoning so staff can review it.
+
+A reference that names no specific person ("not with her friends from last year") is not a request:
+extract nothing for it.
 
 === OUTPUT REQUIREMENTS ===
 
@@ -120,7 +116,6 @@ For each valid request, provide:
 - request_type: "bunk_with" | "not_bunk_with" | "age_preference"
 - target_name: Person's name for bunk_with/not_bunk_with; null for age_preference requests.
 - age_direction: age_preference requests only — "older", "younger", or null (undirected).
-- confidence: 0.0-1.0 (lower for abbreviated/unclear content)
 - keywords_found: Priority words like "must", "first choice"
 
 Note: temporal_info is rarely needed for internal notes shorthand.

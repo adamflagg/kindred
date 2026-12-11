@@ -80,24 +80,18 @@ class TestAISchemas:
             )
         assert "source_type" in str(exc_info.value)
 
-    def test_disambiguation_response_confidence_bounds(self):
-        """Disambiguation confidence must be between 0 and 1."""
-        # Valid
-        response = AIDisambiguationResponse(
-            confidence=0.85,
-            reasoning="High confidence match",
-        )
-        assert response.confidence == 0.85
-
-        # Invalid - too high
+    def test_disambiguation_pick_confidence_bounds(self):
+        """A pick's confidence must be between 0 and 1 (the response itself has none, #2931 item 5)."""
         from pydantic import ValidationError
 
-        with pytest.raises(ValidationError):
-            AIDisambiguationResponse(confidence=1.5)
+        pick = AIDisambiguationCandidate(person_id=2001, confidence=0.85, reasoning="High confidence match")
+        assert pick.confidence == 0.85
 
-        # Invalid - negative
         with pytest.raises(ValidationError):
-            AIDisambiguationResponse(confidence=-0.1)
+            AIDisambiguationCandidate(person_id=2001, confidence=1.5)
+
+        with pytest.raises(ValidationError):
+            AIDisambiguationCandidate(person_id=2001, confidence=-0.1)
 
     def test_parse_response_empty_requests_allowed(self):
         """Empty requests list is valid (no requests found in text)."""
@@ -786,8 +780,6 @@ class TestAIDisambiguationRankedSchema:
         assert response.ranked_selections == []
         assert response.no_match is False
         assert response.no_match_reason == ""
-        assert response.confidence == 0.0
-        assert response.reasoning == ""
 
     def test_ranked_and_no_match_mutually_exclusive(self):
         """Cannot set ranked_selections AND no_match=True simultaneously."""

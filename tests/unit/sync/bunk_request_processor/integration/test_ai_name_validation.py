@@ -111,7 +111,7 @@ class TestIsLikelyPersonName:
             is_likely_person_name,
         )
 
-        placeholders = ["older", "younger", "unclear"]
+        placeholders = ["older", "younger"]  # "unclear" is not a target (#2931 item 6)
 
         for placeholder in placeholders:
             assert is_likely_person_name(placeholder), f"Should accept '{placeholder}'"

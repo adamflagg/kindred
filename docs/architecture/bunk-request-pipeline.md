@@ -51,7 +51,7 @@ Final (ParsedRequest, resolution_info)
 BunkRequest → saved to PocketBase bunk_requests table
 ```
 
-**Named individuals only:** Every `bunk_request` must name a specific camper. Unnamed group references ("last year's bunkmates", "kids from her school") and categorical exclusions ("loud kids") produce a single PENDING staff-review record with `ambiguity_reason="no_named_individual"` and the original phrase preserved in `parse_notes`.
+**Named individuals only:** Every `bunk_request` must name a specific camper. Unnamed group references ("last year's bunkmates", "kids from her school") and categorical exclusions ("loud kids") are dropped: the parse prompts extract nothing for them, and a `bunk_with` or `not_bunk_with` with no target name is skipped before resolution. The answer itself stays in `original_bunk_requests` for staff to read.
 
 ---
 
@@ -456,7 +456,7 @@ For cases still ambiguous after the pipeline, if NetworkX analyzer is configured
 
 - Analyze social connections between requester and candidates
 - Smart resolve if connection strength margin ≥ 0.1 between candidates
-- Otherwise rank candidates by social score (top 5 passed to Phase 3)
+- Otherwise rank candidates by social score (Phase 3 shows the model the top 10)
 
 ### Disposition Rules
 
@@ -503,12 +503,8 @@ Directional mapping: AI extracts OLDER/YOUNGER from reasoning (e.g., "wants to b
 Current behavior:
 
 - Every `bunk_request` must name a specific camper.
-- Unnamed group references ("last year's bunkmates", "kids from her school", "her twin" with no name given) and categorical exclusions ("loud kids") are parsed into a single PENDING `bunk_request` with:
-  - `target_name = ""`
-  - `needs_clarification = true`
-  - `ambiguity_reason = "no_named_individual"`
-  - `parse_notes` = original phrase verbatim
-- Staff reviews each PENDING record and decides manually.
+- Unnamed group references ("last year's bunkmates", "kids from her school", "her twin" with no name given) and categorical exclusions ("loud kids") are dropped. The parse prompts extract nothing for them, `validate_request_type_for_field` skips a `bunk_with` or `not_bunk_with` with no target name, and `"unclear"` is not an accepted target. No `bunk_request` is written; the answer stays in `original_bunk_requests`.
+- A staff-review record for these was documented here after #891 but never built (no code ever set `ambiguity_reason="no_named_individual"`). It was removed from the docs and from `parse_internal_notes.txt` in #2931.
 
 See the six parse prompt templates under `config/prompts/parse_*.txt` for the AI-facing guidance. `HistoricalVerificationService` and `find_prior_year_bunkmates()` are retained for named-individual lookups like "Mike from last year" where the AI has a concrete name to resolve.
 
@@ -523,25 +519,30 @@ Only invoked for ambiguous results that have candidates but couldn't be uniquely
 ```text
 For each ambiguous resolution:
     │
-    ├─ Build context:
-    │   ├─ target_name, top-5 candidates (from Phase 2 / social ranking)
-    │   ├─ Requester info, session, year
-    │   ├─ Field context: "Requested together with: [other names from same field]"
-    │   └─ Social signals if available
+    ├─ Build context (ContextBuilder.build_disambiguation_context):
+    │   ├─ target_name and Phase 2's candidates cut to 10 (no second search)
+    │   ├─ Requester name, school, session
+    │   ├─ The other names in the same answer
+    │   └─ Candidates who bunked with the requester last year, marked
+    │       (find_prior_year_bunkmates)
     │
-    ├─ Batch AI disambiguation call
+    ├─ Batch AI disambiguation call (temporary API errors are retried by
+    │   BatchProcessor, as in Phase 1)
     │
     └─ Results:
-        ├─ AI selects specific person_cm_id:
-        │   ├─ Validate selection is in top-5 candidates
-        │   ├─ Apply confidence scorer
-        │   └─ confidence ~0.80, method="ai_disambiguation"
+        ├─ AI ranks candidates (ranked_selections):
+        │   ├─ JW re-ranker checks the picks against the SAME 10 the model saw
+        │   ├─ First-name-only target: confidence capped at 0.50
+        │   └─ method="ai_disambiguation"
         │
-        ├─ AI says no_match:
-        │   └─ Stays unresolved
+        ├─ AI says no_match, or the re-ranker rejects every pick:
+        │   └─ Stays unresolved (PENDING)
         │
-        └─ AI unclear:
-            └─ Stays ambiguous (PENDING for manual review)
+        └─ Every name Phase 3 sent carries phase3_sent=true and the model's
+            reasons in ai_p3_reasoning ({ranked_selections, reranker} or
+            {no_match_reason}); those names get ai_parsed=true. A name in the
+            same answer that Phase 2 resolved keeps ai_parsed=false and its
+            ai_p1_reasoning.
 ```
 
 ---
@@ -861,7 +862,7 @@ The pipeline debug tool captures trace data at every phase when `collect_traces=
 | **Validation** | `validation` | Type validation (passed flag + rejected list), temporal conflicts (filtered count + details), source text validation (rejected count, hallucinated names, unit/cabin names) |
 | **P2 Resolution** | `phase2_resolution[]` | Per intent: target name, fast paths tried + results, all candidates with score breakdowns (session match, grade proximity, social signal, spread filter), pipeline strategies tried in order with confidence/candidate counts, final result (person CM ID, name, confidence, method, resolved/ambiguous flags, **confidence_factors** from scorer — formula, component scores, weights, weighted total), staff filtered flag, hallucination detected, social graph details (enhanced, connection strength, shared friends, smart resolved, reranked), spread filter applied |
 | **P2.5 Historical** | `historical_verification` | Whether verification ran, boost applied flag, original confidence, boosted confidence (boost is +0.10, capped at 0.95) |
-| **P3 Disambiguation** | `phase3_disambiguation[]` | Per intent: target name, ran flag, candidates sent (top 5 with details), AI context, AI selection (person CM ID), AI reasoning + chain-of-thought, result status (not_needed/resolved/no_match/still_ambiguous), confidence before/after |
+| **P3 Disambiguation** | `phase3_disambiguation[]` | Per intent: target name, ran flag, candidates sent (top 10 with details), AI context, AI selection (person CM ID), AI reasoning + chain-of-thought, result status (not_needed/resolved/no_match/still_ambiguous), confidence before/after |
 | **Post-Pipeline** | `post_pipeline` | Conflict detection (has_conflict + serialized V2Conflict details with type, severity, auto_resolvable), self-reference detected, reciprocal (detected, boost applied, boost amount, pair CM ID), deduplication (was_duplicate, kept_over), final bunk requests list (requester/target CM IDs, names, request type, status [RESOLVED/PENDING/DECLINED/DEDUPED], confidence, priority, resolution method, is_placeholder, declined reason). Deduped-out requests are marked status=DEDUPED in traces rather than showing stale pre-dedup status. |
 
 ### Debug Tool UI
@@ -898,7 +899,7 @@ The Pipeline Debug page (`/summer/debug/pipeline`) provides:
 
 **Staff name detection false positives.** Heuristic matches sentence fragments as staff names: 'Also add', 'Director', 'Eve to', 'I just', 'This was'. Needs tighter matching (minimum word count, name-like pattern check).
 
-**NOT_BUNK_WITH AI misparses** (historical, fixed in PR #891). Category references from bunking_notes were being parsed as person names. These are group/category descriptors, not individuals; the current pipeline emits a single PENDING staff-review record with `ambiguity_reason="no_named_individual"` instead.
+**NOT_BUNK_WITH AI misparses** (historical, fixed in PR #891). Category references from bunking_notes were being parsed as person names. These are group/category descriptors, not individuals; the current pipeline drops them (see Group References above).
 
 **N/A entries with trailing age preferences.** No-preference detection catches entries like "None. Preference for own grade/older" and "N/A\nOwn Grade/Younger", dropping the trailing age preference content. These should be parsed for the age preference after stripping the N/A prefix.
 

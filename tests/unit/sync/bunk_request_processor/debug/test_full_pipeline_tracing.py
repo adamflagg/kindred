@@ -340,3 +340,27 @@ class TestFullPipelineTracing:
 
         intent_trace = mock_trace_collector.record_phase3.call_args.kwargs["intent_trace"]
         assert intent_trace.ai_reasoning_summary == "Same grade and school."
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("p3_reasoning", "expected"),
+        [
+            (
+                {"ranked_selections": [{"person_id": 2001, "confidence": 0.9, "reasoning": "Same school."}]},
+                "Same school.",
+            ),
+            ({"no_match_reason": "No Liam in a nearby grade."}, "No Liam in a nearby grade."),
+        ],
+        ids=["ranked_pick", "no_match"],
+    )
+    async def test_phase3_trace_carries_what_the_model_said(
+        self, mock_orchestrator, mock_trace_collector, p3_reasoning, expected
+    ):
+        """The trace shows the model's own reason, not a Phase 2 strategy's (#2931 item 3)."""
+        _, [resolution] = mock_orchestrator.phase2_service.batch_resolve.return_value[0]
+        resolution.metadata = {"ai_p3_reasoning": p3_reasoning, "reason": "no_phonetic_match"}
+
+        await mock_orchestrator.process_requests(raw_requests=[_make_raw_request()], clear_existing=False)
+
+        intent_trace = mock_trace_collector.record_phase3.call_args.kwargs["intent_trace"]
+        assert intent_trace.ai_reasoning == expected

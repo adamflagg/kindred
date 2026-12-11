@@ -83,7 +83,7 @@ Output: 1 not_bunk_with for "Harper Collins", parse_notes: "Session 3 specific"
 
 Example 7 - Multiple with uncertainty markers:
 Input: "Kai Williams (Ses 4), Daniel Garcia-Lopez (?) Ryan Murphy (Ses 2) Marco Silva (?)"
-Output: 4 not_bunk_with requests, confidence lower for (?) entries, session info in parse_notes
+Output: 4 not_bunk_with requests, (?) entries noted as uncertain in reasoning, session info in parse_notes
 
 Example 8 - Flexibility note:
 Input: "Isla Reyes-Kim, Leo Nakamura (ideal if all 3 are in separate cabins but ok if not)"
@@ -120,7 +120,6 @@ Example: "Previously wanted separate from Mia, now ok to bunk together"
 For each valid request, provide:
 - request_type: "not_bunk_with" (always for this field)
 - target_name: Person's full name (always extract actual names, never placeholders)
-- confidence: 0.0-1.0 (lower for (?) entries, uncertain names)
 - keywords_found: Priority words if present
 
 {output_field_rules}
