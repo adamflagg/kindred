@@ -131,9 +131,11 @@ describe('countHits darkUnpaired', () => {
   })
 
   it('pairs a class in one cn() argument with its partner in a sibling argument', () => {
+    expect(dark("cn('bg-red-100 text-red-700', 'dark:bg-red-900', 'dark:text-red-300')")).toBe(0)
+    // Fix round 1 (I2): a partner behind `&&` may be absent, so it no longer pairs bg-red-100.
     expect(
       dark("cn('bg-red-100 text-red-700', isOpen && 'dark:bg-red-900', 'dark:text-red-300')")
-    ).toBe(0)
+    ).toBe(1)
     expect(dark("clsx('border-sky-200', { 'dark:border-sky-800': true })")).toBe(0)
   })
 
@@ -239,6 +241,82 @@ describe('countHits darkUnpaired', () => {
 
   it('does not merge a string in a callback body into the call around the callback', () => {
     expect(dark("foo('dark:bg-stone-900', () => 'bg-white')", 'x.ts')).toBe(1)
+  })
+
+  // Fix round 1, I1: the object a property value belongs to is its own alternative, so nested maps do
+  // not share one key.
+  it('keeps nested object maps apart: a partner in another value of the inner map does not pair', () => {
+    expect(dark("f({ outer: { a: 'bg-red-100', b: 'dark:bg-red-900' } })", 'x.ts')).toBe(1)
+    expect(
+      dark(
+        "cva('x', { variants: { tone: { red: 'bg-red-100 text-red-800', blue: 'bg-blue-100 dark:bg-red-900 dark:text-red-200' } } })",
+        'x.ts'
+      )
+    ).toBe(3)
+    expect(dark("f({ outer: { a: 'bg-red-100 dark:bg-red-900' } })", 'x.ts')).toBe(0)
+  })
+
+  // Fix round 1, I2: a partner pairs only when it is present whenever the light class is.
+  it('does not pair a light class with a partner that sits behind a conditional or &&', () => {
+    expect(dark("cn('bg-red-100', on ? 'dark:bg-red-900' : '')")).toBe(1)
+    expect(dark("cn('bg-white', on && 'dark:bg-gray-900')")).toBe(1)
+    expect(dark("cn('bg-white', on || 'dark:bg-gray-900')")).toBe(1)
+    expect(dark("cn('bg-white', on ?? 'dark:bg-gray-900')")).toBe(1)
+    expect(dark("const c = `bg-white ${on ? 'dark:bg-gray-900' : ''}`", 'x.ts')).toBe(1)
+    // A partner in another object's value is an alternative too.
+    expect(dark("f({ a: 'bg-red-100' }, { a: 'dark:bg-red-900' })", 'x.ts')).toBe(1)
+    // A light class behind && is still paired by a partner that is always present.
+    expect(dark("cn(on && 'bg-red-100', 'dark:bg-red-900')")).toBe(0)
+    expect(dark("cn(on && 'bg-red-100 dark:bg-red-900')")).toBe(0)
+  })
+
+  // Fix round 1, I3: the partner's variants, less dark, must be a subset of the light class's.
+  it('does not pair with a dark: partner that carries a variant the light class lacks', () => {
+    expect(dark('<p className="bg-red-100 dark:hover:bg-red-900">a</p>')).toBe(1)
+    expect(dark('<p className="text-gray-900 dark:placeholder:text-gray-400">a</p>')).toBe(1)
+    expect(dark('<p className="text-gray-900 dark:[&>svg]:text-gray-400">a</p>')).toBe(1)
+    expect(dark('<p className="bg-red-100 md:dark:bg-red-900">a</p>')).toBe(1)
+    expect(dark('<p className="md:hover:bg-red-100 md:dark:bg-red-900">a</p>')).toBe(0)
+  })
+
+  // Fix round 1, I4: white and black pair only with a dark: colour, not a size, layout or style class.
+  it('does not pair white or black with a non-colour dark: class of the same prefix', () => {
+    for (const partner of [
+      'text-white dark:text-sm',
+      'text-white dark:text-center',
+      'text-white dark:text-2xl',
+      'text-white dark:text-[13px]',
+      'text-white dark:text-wrap',
+      'text-white dark:text-ellipsis',
+      'border-white dark:border-2',
+      'border-white dark:border-dashed',
+      'border-white dark:border-none',
+      'border-white dark:border-x-2',
+      'border-white dark:border-t',
+      'ring-black dark:ring-0',
+      'ring-black dark:ring-offset-2',
+      'bg-white dark:bg-cover',
+      'bg-white dark:bg-gradient-to-r',
+      'bg-white dark:bg-blend-multiply',
+    ])
+      expect(dark(`<p className="${partner}">a</p>`), partner).toBe(1)
+    expect(dark('<p className="bg-white dark:bg-card">a</p>')).toBe(0)
+    expect(dark('<p className="text-white dark:text-foreground">a</p>')).toBe(0)
+    expect(dark('<p className="bg-white dark:bg-stone-900">a</p>')).toBe(0)
+    expect(dark('<p className="border-black dark:border-border">a</p>')).toBe(0)
+  })
+
+  it('pairs a v4 parenthesised dark value by the family it names', () => {
+    expect(dark('<p className="bg-red-100 dark:bg-(--color-red-900)">a</p>')).toBe(0)
+    expect(dark('<p className="bg-red-100 dark:bg-(--color-sky-900)">a</p>')).toBe(1)
+  })
+
+  it('never counts a class built from a dynamic family or shade', () => {
+    expect(dark('const c = `bg-${tone}-100 text-red-${shade}`', 'x.ts')).toBe(0)
+  })
+
+  it('takes the items of an array inside a call as all present', () => {
+    expect(dark("new Map([['ok', 'bg-white'], ['dark', 'dark:bg-gray-900']])", 'x.ts')).toBe(0)
   })
 
   it('counts each light class once, even when its unit holds several literals', () => {

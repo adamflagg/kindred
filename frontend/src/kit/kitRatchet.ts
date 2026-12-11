@@ -118,51 +118,88 @@ function splitVariants(token: string): { variants: string[]; utility: string } {
   return { variants, utility: token.slice(start) }
 }
 
-/** A light class still waiting for its partner: its prefix and family (null for white/black). */
+/** A light class still waiting for its partner: its prefix, family (null for white/black) and variants. */
 interface Light {
   prefix: string
   family: string | null
+  variants: string[]
+}
+
+/** A dark: class: its utility (`bg-red-900`) and its variants other than dark (`dark:hover:…` → hover). */
+interface Dark {
+  utility: string
+  variants: string[]
 }
 
 /**
  * One string-ish node and the unit it belongs to. `branches` maps each alternative it sits in (a
- * conditional, or a property value in an object literal) to the branch it takes, so a partner in
- * another branch, which never renders with it, does not pair it.
+ * conditional, the right operand of `&&`/`||`/`??`, or a property value in an object literal) to the
+ * branch it takes, so a partner that may be absent when the light class renders does not pair it.
  */
 interface Piece {
   lights: Light[]
-  /** The utilities of its dark: classes, variants stripped (`dark:hover:bg-red-900` → `bg-red-900`). */
-  darks: string[]
+  darks: Dark[]
   branches: Map<ts.Node, ts.Node>
 }
 
 function readClasses(text: string): Pick<Piece, 'lights' | 'darks'> {
   const lights: Light[] = []
-  const darks: string[] = []
+  const darks: Dark[] = []
   if (!MAY_HOLD_COLOUR.test(text)) return { lights, darks }
   for (const token of text.split(/\s+/)) {
     if (token === '') continue
     const { variants, utility } = splitVariants(token)
     // A dark: class (dark:hover:…, md:dark:…) is a partner, never a light class itself.
-    if (variants.includes('dark')) darks.push(utility.replace(/^!/, ''))
+    if (variants.includes('dark'))
+      darks.push({
+        utility: utility.replace(/^!/, '').replace(/!$/, ''),
+        variants: variants.filter((v) => v !== 'dark'),
+      })
     else {
       const match = PALETTE_CLASS.exec(utility)
-      if (match) lights.push({ prefix: String(match[1]), family: match[2] ?? null })
+      if (match) lights.push({ prefix: String(match[1]), family: match[2] ?? null, variants })
     }
   }
   return { lights, darks }
 }
 
-/** Per family, an arbitrary dark value that names it: `[color-mix(in_oklab,var(--color-amber-900)_30%,x)]`. */
+/**
+ * Per family, an arbitrary dark value that names it: `[color-mix(in_oklab,var(--color-amber-900)_30%,x)]`,
+ * or Tailwind v4's parenthesised variable `(--color-amber-900)`.
+ */
 const NAMES_FAMILY = new Map(
-  FAMILIES.split('|').map((family) => [family, new RegExp(`^\\[[^\\]]*-${family}-`)])
+  FAMILIES.split('|').map((family) => [family, new RegExp(`^(?:\\[[^\\]]*|\\([^)]*)-${family}-`)])
 )
 
-/** hasDarkPartner's rule: same prefix and family, or an arbitrary value naming the family; white/black take any dark: class of the prefix. */
-function pairs(light: Light, dark: string): boolean {
-  if (!dark.startsWith(`${light.prefix}-`)) return false
-  if (light.family === null) return true
-  const rest = dark.slice(light.prefix.length + 1)
+/**
+ * What follows a prefix when the class is not a colour, so it cannot pair white or black (owner ruling,
+ * fix round 1: a denylist, so a theme token such as `dark:bg-card` still pairs). Sizes and widths
+ * (`text-sm`, `border-2`, `text-[13px]`), alignment, wrap and overflow, border styles and `none`,
+ * background keywords, `offset`, and a side (`border-x-2`, `border-t`).
+ */
+const NOT_A_COLOUR = new RegExp(
+  [
+    String.raw`^\[?\d`,
+    String.raw`^(?:xs|sm|base|lg|\d*xl)(?:$|/)`,
+    String.raw`^(?:left|center|right|justify|start|end|wrap|nowrap|balance|pretty|ellipsis|truncate)$`,
+    String.raw`^(?:solid|dashed|dotted|double|hidden|none)$`,
+    String.raw`^(?:cover|contain|auto|fixed|local|scroll|repeat|no-repeat|top|bottom|inset)(?:$|-)`,
+    String.raw`^(?:gradient|linear|radial|conic|blend|origin|clip|position|size|offset)(?:$|-)`,
+    String.raw`^[xytrblse](?:$|-)`,
+  ].join('|')
+)
+
+/**
+ * hasDarkPartner's rule: same prefix and family, or an arbitrary value naming the family; white/black
+ * take any dark: colour of the prefix. The partner's variants (less dark) must all be on the light class
+ * too: `dark:bg-red-900` and `dark:hover:bg-red-900` pair `hover:bg-red-100`, but `dark:hover:bg-red-900`
+ * and `md:dark:bg-red-900` leave a plain `bg-red-100` unpaired (owner ruling, fix round 1).
+ */
+function pairs(light: Light, dark: Dark): boolean {
+  if (!dark.variants.every((v) => light.variants.includes(v))) return false
+  if (!dark.utility.startsWith(`${light.prefix}-`)) return false
+  const rest = dark.utility.slice(light.prefix.length + 1)
+  if (light.family === null) return !NOT_A_COLOUR.test(rest)
   return (
     rest.startsWith(`${light.family}-`) || (NAMES_FAMILY.get(light.family)?.test(rest) ?? false)
   )
@@ -196,6 +233,12 @@ const UNIT = new Set<ts.SyntaxKind>([
   ts.SyntaxKind.NewExpression,
   ts.SyntaxKind.TaggedTemplateExpression,
 ])
+/** Binary operators whose right operand may not be there. */
+const OPTIONAL_RIGHT = new Set<ts.SyntaxKind>([
+  ts.SyntaxKind.AmpersandAmpersandToken,
+  ts.SyntaxKind.BarBarToken,
+  ts.SyntaxKind.QuestionQuestionToken,
+])
 const STRINGISH = new Set<ts.SyntaxKind>([
   ts.SyntaxKind.StringLiteral,
   ts.SyntaxKind.NoSubstitutionTemplateLiteral,
@@ -210,13 +253,16 @@ const STRINGISH = new Set<ts.SyntaxKind>([
  * outermost template literal (so `${}` between a class and its partner does not split them), else the
  * single string. Only string-ish nodes are read, so comments and JSX text never count.
  *
- * Ambiguities, settled toward over-counting: a conditional's two branches are alternatives, so a class
- * in one is paired only by a partner in the same branch or outside the conditional (in the same unit),
- * never by one in the other branch; `cn(on ? 'bg-red-100 dark:bg-red-900' : 'bg-white')` counts the
- * bg-white. Property values of one object literal are alternatives the same way (a lookup map), while
- * keys (clsx's `{ 'bg-red-100 dark:bg-red-900': on }`) are always present. `&&`, `||` and `??` keep
- * their operand present. A climb stops at a function, statement or JSX element, so a string in a
- * callback body is not merged into the call around the callback.
+ * Ambiguities, settled toward over-counting (under-counting is the worse error): a partner pairs a light
+ * class only if it is present whenever the light class is. A conditional's branches, the right operand
+ * of `&&`, `||` and `??`, and each property value of an object literal (a lookup map, nested maps each
+ * their own) are alternatives, so a partner inside one pairs only a light class in that same branch;
+ * `cn(on ? 'bg-red-100 dark:bg-red-900' : 'bg-white')` and `cn('bg-white', on && 'dark:bg-gray-900')`
+ * each count the bg-white. Object keys (clsx's `{ 'bg-red-100 dark:bg-red-900': on }`) and the items of
+ * an array (`new Map([['ok', 'bg-white'], ['dark', 'dark:bg-gray-900']])`) count as all present. A climb
+ * stops at a function, statement or JSX element, so a string in a callback body is not merged into the
+ * call around the callback. A class built from a dynamic family or shade (`` `bg-${tone}-100` ``) is
+ * never counted: its pieces are not palette classes.
  */
 function countDarkUnpaired(file: ts.SourceFile): number {
   const units = new Map<ts.Node, Piece[]>()
@@ -236,7 +282,14 @@ function countDarkUnpaired(file: ts.SourceFile): number {
         if (ts.isConditionalExpression(parent) && child !== parent.condition)
           branches.set(parent, child)
         else if (ts.isPropertyAssignment(parent) && child === parent.initializer)
-          branches.set(parent.parent, parent)
+          branches.set(stack[i - 1] as ts.Node, parent)
+        // `on && 'x'`, `a || 'x'`, `a ?? 'x'`: the right operand may be absent.
+        else if (
+          ts.isBinaryExpression(parent) &&
+          child === parent.right &&
+          OPTIONAL_RIGHT.has(parent.operatorToken.kind)
+        )
+          branches.set(parent, child)
         else if (ts.isTemplateExpression(parent)) template = parent
         child = parent
       }
@@ -254,19 +307,18 @@ function countDarkUnpaired(file: ts.SourceFile): number {
   }
   visit(file)
 
-  /** Two pieces render together unless they take different branches of one alternative. */
-  const together = (a: Piece, b: Piece) => {
-    for (const [alternative, branch] of b.branches) {
-      const other = a.branches.get(alternative)
-      if (other !== undefined && other !== branch) return false
-    }
+  /** Partner b is present whenever a is: every branch b sits in, a sits in too. */
+  const alwaysWith = (a: Piece, b: Piece) => {
+    for (const [alternative, branch] of b.branches)
+      if (a.branches.get(alternative) !== branch) return false
     return true
   }
   let count = 0
   for (const pieces of units.values())
     for (const piece of pieces)
       for (const light of piece.lights)
-        if (!pieces.some((p) => together(piece, p) && p.darks.some((d) => pairs(light, d)))) count++
+        if (!pieces.some((p) => alwaysWith(piece, p) && p.darks.some((d) => pairs(light, d))))
+          count++
   return count
 }
 
