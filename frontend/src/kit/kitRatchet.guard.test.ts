@@ -1,8 +1,9 @@
 /**
  * The app-wide kit ratchet (owner 2026-12-10): no file may gain a raw part the kit already replaces — a
- * native <select>, a Headless UI Listbox, a raw <table>, a CSV download that skips the kit button — and a
- * file that loses one lowers its count in kit-ratchet-baseline.json in the same change. CI keeps each
- * measure's total from rising against main. Source-level, like the other *.guard tests.
+ * native <select>, a Headless UI Listbox, a raw <table>, a CSV download that skips the kit button, a light
+ * palette colour with no dark: partner — and a file that loses one lowers its count in
+ * kit-ratchet-baseline.json in the same change. CI keeps each measure's total from rising against main.
+ * Source-level, like the other *.guard tests.
  *
  * To rewrite the baseline after a cleanup or a file move: KIT_RATCHET_WRITE=1 npx vitest run
  * src/kit/kitRatchet.guard.test.ts. That run writes the file and passes; a rising total still fails in CI.

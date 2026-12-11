@@ -317,5 +317,6 @@ Owner rulings, 2026-12-10 (they replace the earlier "three futures" for other mo
 | `listboxImport` | a Headless UI `Listbox*` import | `Picker` / `PickerMulti` |
 | `rawTable` | each `<table>` | `DataTable` (`totalFormat` for counts and percentages) |
 | `csvBypass` | a `downloadCsv(` call without the kit CSV button | `CsvButton` |
+| `darkUnpaired` | a light palette colour (`bg`/`text`/`border`/`ring`/`divide`/`outline`/`fill`/`stroke`, a Tailwind family or white/black) with no `dark:` partner of the same prefix and family in its class unit (JSX attribute, call, or template) | a kit token (`kit/tokens.ts`, `kit/kitStyles.ts`) or a `dark:` partner |
 
-Raw type sizes, colours, spacing, corners and pixel-exact values join after the look-setting pass; checkboxes, radios, toggles, confirms, toasts, charts and spinners join once the kit has them.
+Raw type sizes, raw colours themselves (only their missing dark partner counts today), spacing, corners and pixel-exact values join after the look-setting pass; checkboxes, radios, toggles, confirms, toasts, charts and spinners join once the kit has them.
