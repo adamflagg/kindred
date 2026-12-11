@@ -377,7 +377,7 @@ class TestHouseholdJourneyEndpoint:
             response = client.get("/api/lodging/households/2000001/journey")
 
         assert response.status_code == 200
-        assert response.json() == {"household_cm_id": 2000001, "years": []}
+        assert response.json() == {"household_cm_id": 2000001, "family_name": "", "years": []}
 
     def test_it_takes_no_year_because_the_window_is_discovered(self, mock_pb: MagicMock) -> None:
         """The sweep spans every year the household has a trace in, so there
