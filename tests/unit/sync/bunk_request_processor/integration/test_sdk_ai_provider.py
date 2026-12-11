@@ -7,7 +7,7 @@ Uses Pydantic structured outputs via the Responses API.
 from datetime import date
 from unittest.mock import AsyncMock, MagicMock, patch
 
-import httpx
+import httpx2 as httpx
 import pytest
 from openai import APIConnectionError, AuthenticationError, NotFoundError, PermissionDeniedError
 
