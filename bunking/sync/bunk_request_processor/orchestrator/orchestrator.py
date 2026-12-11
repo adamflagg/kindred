@@ -702,9 +702,6 @@ class RequestOrchestrator:
         )
         self.ai_provider = provider_factory.create(ai_service_config)
 
-        # Create context builder
-        self.context_builder = ContextBuilder()
-
         # Create staff name detector for filtering staff/parent names from targets
         self.staff_name_detector = StaffNameDetector()
 
@@ -786,6 +783,10 @@ class RequestOrchestrator:
 
     def _init_phase_services(self) -> None:
         """Initialize phase 1, 2, and 3 services."""
+        # With the attendee repository, Phase 3 marks the requester's last-year cabinmates among the
+        # candidates; built bare, that lookup was always skipped (#2931 item 1)
+        self.context_builder = ContextBuilder(attendee_repository=self._attendee_repo)
+
         self.phase1_service = Phase1ParseService(
             ai_service=self.ai_provider,
             context_builder=self.context_builder,
