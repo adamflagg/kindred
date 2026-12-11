@@ -58,7 +58,7 @@ Where Camperships deliberately differs from summer, the reason is stated at that
 | 9 | Chips are one line, 11.5px/600, in sentence case. A request's origin is one mark: "added", "from registration", or amber "from registration · review". A form's source is one mark: "adult aid form" or "CM form" | `StatusPill`, `PILL`, `OriginMark`, `FormSourceMark` |
 | 10 | Footnote marks are 0.72em. At most 6 notes, each with its term in bold | `DefRef`, `DefinitionNotes`, `NOTES_CAP`, `notesCap.guard.test.ts` |
 | 11 | Every truncated text carries a native `title` | `Cut`, `DataColumn.title` |
-| 12 | A single-choice view filter is the segmented well. Only the Requests pipeline uses the stage strip | `Segmented`; `STRIP` (Camperships-only, in `components/camperships/common/kitStyles.ts`) |
+| 12 | A single-choice view filter is the segmented well. Only the Requests pipeline uses the stage strip | `Segmented`; `STRIP` (Camperships-only, in `components/camperships/common/aidStyles.ts`) |
 | 13 | A scroll box is a bounded card in the page flow, never sticky to the window | `bounded`, `scrollBox`, `KIT_BOUNDED`, `useFitToViewport` |
 | 14 | Editors are wide and short. Dependent choices are shown switched off, never hidden. The card is white on a surface that is not white, and band-tinted on a white one. A checkbox is a field too: one 30px row | `EditorForm` (`onWhite`), `EditorGrid`, `EditorField`, `EditorCheck`, `EditorActions` |
 | 15 | Page chrome: the band is 80px, 4px to the tabs, 10px to the toolbar | `PageHead`; *(Camperships)* `AidPageBand`, `AidTabNav` (`shell/`) |
@@ -71,7 +71,7 @@ Where Camperships deliberately differs from summer, the reason is stated at that
 | 22 | A row an action moved out of the filter stays where it was, opened, until the filter changes. It is never counted | `useKeptRows`, `keepInView`, `DataTable keptKeys` |
 | 23 | A fold line opens in place onto a kit table whose rows carry their own actions. Never a modal | `FoldToggle`, `FoldPanel`, `KIT_FOLD_PANEL` |
 | 24 | A gender identity split takes its order, groups, names and colours from the kit's tokens, never its own | `GENDER_IDENTITY_ORDER`, `GENDER_IDENTITY_GROUPS`, `genderIdentityColor`, `genderDisplayName` |
-| 25 | *(Camperships)* A closed season looks done: every working count 0, one stone "Closed N" chip, a waiting request reads Closed in stone, the band says "closed, shown as history", and nothing that works is offered | `ClosedChip`, `STRIP_BADGE_CLOSED` (`components/camperships/common/kitStyles.ts`), `AidPageBand closed`, the read's `season_done` |
+| 25 | *(Camperships)* A closed season looks done: every working count 0, one stone "Closed N" chip, a waiting request reads Closed in stone, the band says "closed, shown as history", and nothing that works is offered | `ClosedChip`, `STRIP_BADGE_CLOSED` (`components/camperships/common/aidStyles.ts`), `AidPageBand closed`, the read's `season_done` |
 | 26 | A record CampMinder no longer returns is hidden where staff choose and marked where staff read: one warm-grey "Not in CM since <date>" chip, never offered in a picker, except that a picker keeps the selection being viewed, so its value always matches an option. Its CampMinder link becomes a plain "Not in CampMinder" label | `RetiredMark` (`dark` on a dark hero), `NOT_IN_CAMPMINDER` (`kit/words.ts`), `RETIRED_PILL`; `isRetired`, `liveOnly` (`utils/retired.ts`) |
 | 27 | A registration's CampMinder status before a session's name is one small mark: ✓ enrolled (forest), WL waitlisted (amber), ✕ cancelled, withdrawn or no longer registered (stone, round). It never cuts; its title says the status in a sentence | `RegStatusMark`, `REG_STATUS_MARK`, `regStatusOf` (`kit/regStatus.ts`) |
 | 28 | Words that are read, not scanned (Form intake's On the aid form, Sessions and What to do) wrap inside their column and the row grows. Every other column stays one line and cuts with its title | `DataColumn.wrap` |
@@ -189,10 +189,10 @@ A line that **replaces** the table (loading, failed, empty) is allowed. So is a 
 ## 9. Switchers and the stage strip
 
 - **A single-choice view filter is `Segmented`** (`kit/Segmented.tsx`, `KIT_SEG_*`): a 26px tinted well, primary fill on the picked choice, and each count inside its own segment ("All 16"). Labels stay short, so the toolbar keeps one row.
-- **The count-bearing lens strip** (`STRIP`, `STRIP_LENS*`, Camperships-only, in `components/camperships/common/kitStyles.ts`) is used **only for a pipeline navigator**: stages that run in order, a lens that narrows every count beside it, and exception badges. Requests' strip is the only one.
+- **The count-bearing lens strip** (`STRIP`, `STRIP_LENS*`, Camperships-only, in `components/camperships/common/aidStyles.ts`) is used **only for a pipeline navigator**: stages that run in order, a lens that narrows every count beside it, and exception badges. Requests' strip is the only one.
 - **The test:** if the choices have no order and no second dimension, it is a switcher.
 - **Controls never disappear between views.** If a control does not apply in one view, keep it in place rather than dropping it.
-- **A closed season's strip (rule 25) counts 0 at every stage and draws no flag.** One stone `ClosedChip` (`components/camperships/common/ClosedChip.tsx`, `STRIP_BADGE_CLOSED`, in `components/camperships/common/kitStyles.ts`) after the flags counts its Closed requests, so they don't seem to vanish. It is not a link: nothing about a closed season needs opening from the strip.
+- **A closed season's strip (rule 25) counts 0 at every stage and draws no flag.** One stone `ClosedChip` (`components/camperships/common/ClosedChip.tsx`, `STRIP_BADGE_CLOSED`, in `components/camperships/common/aidStyles.ts`) after the flags counts its Closed requests, so they don't seem to vanish. It is not a link: nothing about a closed season needs opening from the strip.
 - **Jump chips are neither.** Chips that jump within a page (Rules' chapters) are not filters, so neither rule applies.
 
 ## 10. Scroll boxes

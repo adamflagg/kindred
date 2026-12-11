@@ -1,7 +1,7 @@
 /**
  * Camperships' visual grammar (spec §2.1, §4; D19): the compact admin dialect of
  * lodgingStyles.ts and auditStyles.ts, extended rather than a third one. Every raw palette
- * colour is paired with its `dark:` partner (aidStyles.test.ts holds that line); `text-xs`
+ * colour is paired with its `dark:` partner (kitStyles.test.ts holds that line); `text-xs`
  * is the floor.
  */
 

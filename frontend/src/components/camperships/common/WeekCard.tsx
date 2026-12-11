@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 
 import type { ApiAidWeekFeed, ApiAidWeekFigure } from '../../../types/api-types'
-import { POOL_NEGATIVE_INK } from '../../../kit/aidStyles'
+import { POOL_NEGATIVE_INK } from '../../../kit/moneyInk'
 import { KIT_BODY, KIT_CARD_HEADING, KIT_SMALL } from '../../../kit/tokens'
 import { campToday, formatShortDate } from '../../../kit/dates'
 import { formatMoneyFigure } from '../../../kit/money'

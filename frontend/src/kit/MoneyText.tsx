@@ -1,4 +1,4 @@
-import { NEGATIVE_INK, POOL_NEGATIVE_INK } from './aidStyles'
+import { NEGATIVE_INK, POOL_NEGATIVE_INK } from './moneyInk'
 import { formatMoney, formatMoneyCompact, formatWholeMoney, isNegativeMoney } from './money'
 
 interface MoneyProps {

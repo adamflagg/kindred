@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 
 import type { ApiAidScenarioResults } from '../../../../types/api-types'
-import { NEGATIVE_INK, POOL_NEGATIVE_INK } from '../../../../kit/aidStyles'
+import { NEGATIVE_INK, POOL_NEGATIVE_INK } from '../../../../kit/moneyInk'
 import { KIT_AMBER_NOTE } from '../../../../kit/tokens'
 import { DefRef } from '../../../../kit/DefinitionNotes'
 import { formatWholeMoney } from '../../../../kit/money'

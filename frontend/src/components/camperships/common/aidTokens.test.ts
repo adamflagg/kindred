@@ -1,12 +1,12 @@
 /**
- * The aid-only half of the type scale (csType.ts): each alias is its strip token, so the two cannot drift.
+ * The aid-only half of the type scale (aidTokens.ts): each alias is its strip token, so the two cannot drift.
  * The kit half is pinned in kit/tokens.test.ts; these are the same checks, run on this module.
  */
 import { describe, expect, it } from 'vitest'
 
 import { PILL } from '../../../kit/kitStyles'
-import * as cs from './csType'
-import * as aidKit from './kitStyles'
+import * as cs from './aidTokens'
+import * as aidKit from './aidStyles'
 
 describe('tokens.ts aliases slice 1 (spec §1.1)', () => {
   it.each([

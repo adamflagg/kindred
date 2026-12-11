@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import { useOverlayEscape } from '../../../hooks/useOverlayEscape'
 import { useAnchoredOverlay } from '../../../kit/useAnchoredOverlay'
 import { STRIP_BADGE } from '../../../kit/kitStyles'
-import { STRIP_BADGE_ON, STRIP_FOLDED } from '../common/kitStyles'
+import { STRIP_BADGE_ON, STRIP_FOLDED } from '../common/aidStyles'
 import type { BadgeTone } from './strip'
 
 /**

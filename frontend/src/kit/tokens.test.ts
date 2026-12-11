@@ -9,7 +9,7 @@ import { KIT_SEARCH_INPUT } from './DataTable'
 import * as cs from './tokens'
 import * as kit from './kitStyles'
 
-// The aid-only aliases (CS_STRIP, CS_CHIP…) live in camperships/common/csType.ts; csType.test.ts pins them.
+// The aid-only aliases (CS_STRIP, CS_CHIP…) live in camperships/common/aidTokens.ts; aidTokens.test.ts pins them.
 
 describe('tokens.ts aliases slice 1 (spec §1.1)', () => {
   it.each([

@@ -5,7 +5,7 @@ import { PILL } from '../../../kit/kitStyles'
 import { StatusPill } from '../../../kit/Pills'
 import type { ConfirmationOut } from '../../../types/api-generated'
 import { CM_PENDING_WORD } from '../requests/views'
-import { STATUS_TONE } from './kitStyles'
+import { STATUS_TONE } from './aidStyles'
 import { ConfirmationState, FormSourceMark, HouseholdChip, OverPill } from './Pills'
 
 function confirmation(over: Partial<ConfirmationOut>): ConfirmationOut {

@@ -1,4 +1,4 @@
-import { STRIP_BADGE_CLOSED } from './kitStyles'
+import { STRIP_BADGE_CLOSED } from './aidStyles'
 import { CLOSED_CHIP_TITLE } from './words'
 
 /**

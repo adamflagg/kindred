@@ -2,7 +2,7 @@ import { Fragment, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import type { ApiAidTodayLine, ApiAidTodayNextUp } from '../../../types/api-types'
-import { POOL_NEGATIVE_INK } from '../../../kit/aidStyles'
+import { POOL_NEGATIVE_INK } from '../../../kit/moneyInk'
 import { aidHref, type AidView } from '../common/asOf'
 import { FoldCard } from '../../../kit/Cards'
 import { KIT_BTN, KIT_EMPTY, KIT_LINK_CELL, KIT_LINK_SM, KIT_SMALL } from '../../../kit/tokens'

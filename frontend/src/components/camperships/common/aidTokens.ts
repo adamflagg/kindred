@@ -1,4 +1,4 @@
-import { STRIP, STRIP_COUNT_WATCH, STRIP_LENS, STRIP_LENS_ON, STRIP_LENSES } from './kitStyles'
+import { STRIP, STRIP_COUNT_WATCH, STRIP_LENS, STRIP_LENS_ON, STRIP_LENSES } from './aidStyles'
 
 export const CS_STRIP = STRIP
 

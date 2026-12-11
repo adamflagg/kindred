@@ -1,4 +1,4 @@
-import { STATUS_TONE } from './kitStyles'
+import { STATUS_TONE } from './aidStyles'
 import { StatusPill } from '../../../kit/Pills'
 
 /** Hold = it stops the award until released with a note; note = it never stops anything (main spec §10.5). */

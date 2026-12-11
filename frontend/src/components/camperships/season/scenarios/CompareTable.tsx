@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 import type { AidRequestSet } from '../../../../services/camperships/aidApi'
 import type { ApiAidScenarioCompare, ApiAidScenarioWorkspace } from '../../../../types/api-types'
-import { NEGATIVE_INK, POOL_NEGATIVE_INK } from '../../../../kit/aidStyles'
+import { NEGATIVE_INK, POOL_NEGATIVE_INK } from '../../../../kit/moneyInk'
 import { PickerMulti } from '../../../../kit/Picker'
 import {
   KIT_AMBER_NOTE,

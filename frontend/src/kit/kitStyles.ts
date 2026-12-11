@@ -1,8 +1,8 @@
 /**
- * The kit's class strings (grid colours, bands, pills, chips, table, tabs), kept apart from aidStyles.ts
+ * The kit's class strings (grid colours, bands, pills, chips, table, tabs), kept apart from moneyInk.ts
  * so the shell's eager path (AppLayout -> RemainingLine -> MoneyText) pulls in only NEGATIVE_INK
- * and none of this. Same rules as aidStyles.ts: every raw palette colour has its `dark:` partner
- * (aidStyles.test.ts holds that line for both modules); `text-xs` is the floor.
+ * and none of this. Same rules as moneyInk.ts: every raw palette colour has its `dark:` partner
+ * (kitStyles.test.ts holds that line for both modules); `text-xs` is the floor.
  */
 
 // ── Grid colour roles (design-language §8–9; cs-final.css --cf-rule, --cf-band, --cf-ok-bg) ──────

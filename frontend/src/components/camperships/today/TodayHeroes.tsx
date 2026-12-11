@@ -8,7 +8,7 @@ import type {
   ApiAidOtherFunders,
   ApiAidTodayStages,
 } from '../../../types/api-types'
-import { POOL_NEGATIVE_INK } from '../../../kit/aidStyles'
+import { POOL_NEGATIVE_INK } from '../../../kit/moneyInk'
 import { aidHref, type AidView } from '../common/asOf'
 import { KIT_SMALL } from '../../../kit/tokens'
 import { HeroBar, HeroCard, HeroKeys, type HeroSegment } from '../../../kit/HeroBar'

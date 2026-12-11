@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 
-import { NEGATIVE_INK } from '../../../kit/aidStyles'
-import { BINDING_TEXT } from '../common/kitStyles'
+import { NEGATIVE_INK } from '../../../kit/moneyInk'
+import { BINDING_TEXT } from '../common/aidStyles'
 import type { AidTraceStep, ReceiptSentencePart } from '../common/receiptModel'
 import {
   HH_CHIP,

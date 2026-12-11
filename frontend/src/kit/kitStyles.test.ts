@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import * as aid from './aidStyles'
+import * as aid from './moneyInk'
 import * as kit from './kitStyles'
 
 const styles = { ...aid, ...kit }

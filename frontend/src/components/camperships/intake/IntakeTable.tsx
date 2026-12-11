@@ -1,7 +1,7 @@
 import { useCallback, useMemo, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
-import { POOL_NEGATIVE_INK } from '../../../kit/aidStyles'
+import { POOL_NEGATIVE_INK } from '../../../kit/moneyInk'
 import { DataTable, type DataColumn, type TableCsvExtra } from '../../../kit/DataTable'
 import type { AidView } from '../common/asOf'
 import {

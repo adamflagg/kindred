@@ -14,7 +14,7 @@ import {
   STRIP_MEASURE,
   STRIP_PIPE,
   STRIP_SEG,
-} from '../common/kitStyles'
+} from '../common/aidStyles'
 import { STRIP_BADGE } from '../../../kit/kitStyles'
 import { ClosedChip } from '../common/ClosedChip'
 import { FoldedBadges } from './FoldedBadges'
