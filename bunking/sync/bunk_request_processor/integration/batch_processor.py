@@ -610,6 +610,9 @@ class BatchProcessor:
             reason = f"AI parse failed ({error_type}): {error}" if error else "AI returned no valid parsed requests"
 
             result = self._create_failed_result(parse_request, reason)
+            if error:
+                # The call itself failed, so the answer was never read: the orchestrator holds it back.
+                result.metadata["error_type"] = error_type or "unknown"
             if is_transient:
                 result.metadata["transient_error"] = True
             return result

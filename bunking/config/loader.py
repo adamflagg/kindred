@@ -35,7 +35,7 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 
-# OpenAI's named replacement for gpt-5-nano, which it shut down on 2026-12-11. AI_MODEL overrides it.
+# OpenAI's named replacement for gpt-5-nano, which it shuts down on 2026-12-11. AI_MODEL overrides it.
 DEFAULT_AI_MODEL = "gpt-6-luna"
 
 
@@ -511,15 +511,12 @@ class ConfigLoader:
         constants, and `ai.model` was an env-shadowed staff trap.
 
         Returns:
-            Dict with `provider`, `api_key`, `model`, `temperature`,
-            `max_tokens`, and `batch_processing` keys.
+            Dict with `provider`, `api_key`, `model`, and `batch_processing` keys.
         """
         return {
-            "provider": os.getenv("AI_PROVIDER", "openai"),
+            "provider": os.getenv("AI_PROVIDER") or "openai",
             "api_key": os.getenv("AI_API_KEY"),
             "model": os.getenv("AI_MODEL") or DEFAULT_AI_MODEL,
-            "temperature": 0.1,
-            "max_tokens": 2000,
             "batch_processing": {"enabled": True, "batch_size": 10, "max_concurrent_batches": 3},
         }
 

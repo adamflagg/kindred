@@ -10,10 +10,11 @@ import json
 import logging
 import os
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
 
-from api.services.camp_calendar import default_season_year, get_camp_today
+from api.services.camp_calendar import default_season_year
 from bunking.logging_config import TRACE, get_logger, install_sensitive_query_redaction
 
 # Add parent directories to path
@@ -79,7 +80,8 @@ async def check_ai_model(orchestrator: RequestOrchestrator) -> str | None:
     provider = orchestrator.ai_provider
     if not isinstance(provider, OpenAIProvider):
         return None
-    check = await provider.check_model(get_camp_today())
+    # OpenAI's shutdown dates are calendar days in UTC, not camp days (which start at 9am Pacific).
+    check = await provider.check_model(datetime.now(UTC).date())
     if not check.available:
         raise AIModelUnavailableError(check.message or f"AI model {provider.model} is not available")
     if check.warning:
@@ -157,8 +159,8 @@ async def process_bunk_requests(
         if raw_requests:
             already_processed_count = raw_requests[0].get("_already_processed_count", 0)
 
-        # Check if this is an empty result with only metadata
-        if raw_requests and len(raw_requests) == 1 and raw_requests[0].get("_empty"):
+        # Nothing to process: return before the model check, so an empty run never calls OpenAI
+        if not raw_requests or (len(raw_requests) == 1 and raw_requests[0].get("_empty")):
             logger.info("No new requests to process (all already processed)")
             return {
                 "success": True,
@@ -191,6 +193,15 @@ async def process_bunk_requests(
             clear_existing=clear_existing,
             progress_callback=lambda current, total, message: logger.info(f"Progress: {current}/{total} - {message}"),
         )
+
+        # Every AI call failed: the model went away mid-run. Fail the run (the job reports it) and
+        # mark nothing, so every answer is read on the next run.
+        stats = result.get("statistics", {})
+        api_errors = stats.get("phase1_api_errors", 0)
+        if api_errors and api_errors == stats.get("ai_parse_requests"):
+            raise AIModelUnavailableError(
+                f"Every AI parse in this run ({api_errors}) failed with an API error; no answer was marked processed"
+            )
 
         # Add already_processed count to result
         result["already_processed"] = already_processed_count

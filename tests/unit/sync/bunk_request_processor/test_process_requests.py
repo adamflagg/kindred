@@ -201,7 +201,7 @@ class TestProcessBunkRequests:
             patch(
                 "bunking.sync.bunk_request_processor.process_requests.load_from_database",
                 new_callable=AsyncMock,
-                return_value=[],
+                return_value=[{"requester_cm_id": 1000001}],
             ),
         ):
             result = await process_bunk_requests(
@@ -248,7 +248,7 @@ class TestProcessBunkRequests:
             patch(
                 "bunking.sync.bunk_request_processor.process_requests.load_from_database",
                 new_callable=AsyncMock,
-                return_value=[],
+                return_value=[{"requester_cm_id": 1000001}],
             ),
         ):
             result = await process_bunk_requests(
@@ -345,10 +345,10 @@ class TestMarkProcessedHoldsBackFailedSources:
     """A source answer whose request could not be saved stays unprocessed (PROC-REQ-SILENT-400)."""
 
     @staticmethod
-    async def _run(orchestrator_result):
+    async def _run(orchestrator_result, loader=None):
         from bunking.sync.bunk_request_processor.process_requests import process_bunk_requests
 
-        loader = Mock()
+        loader = loader or Mock()
         loader.mark_as_processed.return_value = 2
         rows = [
             {
@@ -403,17 +403,52 @@ class TestMarkProcessedHoldsBackFailedSources:
         marked = loader.mark_as_processed.call_args[0][0]
         assert sorted(marked) == ["orig_a", "orig_b", "orig_c"]
 
+    @pytest.mark.asyncio
+    async def test_a_run_whose_every_ai_call_failed_stops_without_marking_anything(self):
+        """The model went away mid-run (or after the preflight): the run fails instead of reporting success."""
+        from bunking.sync.bunk_request_processor.process_requests import AIModelUnavailableError
+
+        loader = Mock()
+        with pytest.raises(AIModelUnavailableError):
+            await self._run(
+                {
+                    "success": True,
+                    "statistics": {"ai_parse_requests": 2, "phase1_api_errors": 2},
+                    "failed_source_request_ids": ["orig_a", "orig_b"],
+                },
+                loader=loader,
+            )
+
+        loader.mark_as_processed.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_a_run_with_some_ai_calls_failed_still_marks_the_rest(self):
+        loader = await self._run(
+            {
+                "success": True,
+                "statistics": {"ai_parse_requests": 2, "phase1_api_errors": 1},
+                "failed_source_request_ids": ["orig_b"],
+            }
+        )
+
+        marked = loader.mark_as_processed.call_args[0][0]
+        assert sorted(marked) == ["orig_a", "orig_c"]
+
 
 class TestModelPreflight:
     """The configured AI model is checked before a run, so a retired model cannot use up answers."""
 
     @staticmethod
-    async def _run(ai_provider):
-        from bunking.sync.bunk_request_processor.process_requests import process_bunk_requests
+    async def _run(ai_provider, rows=None):
+        from bunking.sync.bunk_request_processor.process_requests import (
+            AIModelUnavailableError,
+            process_bunk_requests,
+        )
 
         loader = Mock()
         loader.mark_as_processed.return_value = 1
-        rows = [{"requester_cm_id": 1000001, "_loader": loader, "_original_request_ids": {"bunk_with": "orig_a"}}]
+        if rows is None:
+            rows = [{"requester_cm_id": 1000001, "_loader": loader, "_original_request_ids": {"bunk_with": "orig_a"}}]
         mock_context = Mock()
         mock_context.pb_client = Mock()
         mock_orchestrator = Mock()
@@ -436,7 +471,7 @@ class TestModelPreflight:
         ):
             try:
                 result = await process_bunk_requests(data_source="database", year=2026, session_cm_ids=[1000003])
-            except Exception as e:
+            except AIModelUnavailableError as e:
                 return e, mock_orchestrator, loader
         return result, mock_orchestrator, loader
 
@@ -476,10 +511,63 @@ class TestModelPreflight:
 
     @pytest.mark.asyncio
     async def test_a_provider_without_a_model_to_check_is_not_checked(self):
-        outcome, orchestrator, _ = await self._run(Mock())
+        provider = Mock()
+        provider.check_model = AsyncMock()
+
+        outcome, orchestrator, _ = await self._run(provider)
 
         assert outcome["success"] is True
         orchestrator.process_requests.assert_awaited_once()
+        provider.check_model.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_the_shutdown_date_is_compared_with_the_utc_date_not_the_camp_day(self):
+        """OpenAI's shutdown dates are UTC days; the camp day starts at 9am Pacific and runs a day late."""
+        from datetime import UTC, date, datetime
+
+        from bunking.sync.bunk_request_processor.integration.ai_types import ModelCheck
+
+        provider = self._openai_provider(ModelCheck(available=True))
+        clock = Mock()
+        clock.now.return_value = datetime(2026, 12, 11, 2, 0, tzinfo=UTC)  # still Dec 10 in camp time
+        with (
+            patch("bunking.sync.bunk_request_processor.process_requests.datetime", clock, create=True),
+            patch(
+                "bunking.sync.bunk_request_processor.process_requests.get_camp_today",
+                return_value=date(2026, 12, 10),
+                create=True,
+            ),
+        ):
+            await self._run(provider)
+
+        clock.now.assert_called_once_with(UTC)
+        provider.check_model.assert_awaited_once_with(date(2026, 12, 11))
+
+    @pytest.mark.asyncio
+    async def test_an_unavailable_model_with_no_message_still_names_the_model(self):
+        from bunking.sync.bunk_request_processor.integration.ai_types import ModelCheck
+        from bunking.sync.bunk_request_processor.process_requests import AIModelUnavailableError
+
+        provider = self._openai_provider(ModelCheck(available=False))
+        provider.model = "gpt-6-luna"
+
+        outcome, _, _ = await self._run(provider)
+
+        assert isinstance(outcome, AIModelUnavailableError)
+        assert "gpt-6-luna" in str(outcome)
+
+    @pytest.mark.asyncio
+    async def test_a_run_with_nothing_to_process_does_not_call_openai(self):
+        """CD's dry run against an empty PocketBase uses a placeholder key, so a model lookup would fail it."""
+        from bunking.sync.bunk_request_processor.integration.ai_types import ModelCheck
+
+        provider = self._openai_provider(ModelCheck(available=True))
+
+        outcome, orchestrator, _ = await self._run(provider, rows=[])
+
+        assert outcome["success"] is True
+        provider.check_model.assert_not_awaited()
+        orchestrator.process_requests.assert_not_awaited()
 
 
 class TestRunTotals:

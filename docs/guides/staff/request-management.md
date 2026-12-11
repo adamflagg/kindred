@@ -244,23 +244,22 @@ The system automatically detects and prioritizes requests to maintain bunking ar
 
 ## AI Configuration
 
-The request processing system uses advanced AI capabilities for parsing and understanding natural language requests. The AI system is configuration-driven and supports multiple providers.
+The request processing system uses AI to parse and understand natural language requests.
 
-### Supported AI Providers
-- **OpenAI**: GPT-4, GPT-4 Turbo, GPT-4.1-nano (current default)
-- **Anthropic**: Claude 3 Opus, Claude 3 Sonnet
-- **Ollama**: Self-hosted models (DeepSeek, Llama 3, Mixtral)
+### Providers and model
+- **openai** — the provider used for real runs. The model comes from `AI_MODEL`, default `gpt-6-luna`.
+- **mock** — for tests only; it calls no AI service.
 
-**Currently using GPT-4.1-nano**: 91% cost reduction with structured outputs ($0.10/$0.40 per million tokens vs $1.10/$4.40)
+Every run checks the model with OpenAI before it reads any request. A model that OpenAI has shut
+down stops the run, so no request is used up; one that shuts down within 60 days runs, with a warning.
 
 ### Configuration
-AI settings are managed in `config/ai_config.json` and `.credentials`:
+AI settings come from environment variables:
 
 ```bash
-# .credentials
 AI_PROVIDER=openai          # Options: openai, mock
 AI_API_KEY=your_key_here    # API key for OpenAI
-AI_MODEL=gpt-6-luna       # Model name
+AI_MODEL=gpt-6-luna         # Optional; this is the default
 ```
 
 **Note**: AI is mandatory - there is no fallback to traditional fuzzy matching.

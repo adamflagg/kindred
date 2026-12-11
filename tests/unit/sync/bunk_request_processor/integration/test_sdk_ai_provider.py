@@ -7,7 +7,7 @@ Uses Pydantic structured outputs via the Responses API.
 from datetime import date
 from unittest.mock import AsyncMock, MagicMock, patch
 
-import httpx2 as httpx
+import httpx2 as httpx  # the openai SDK's HTTP client; its Request/Response build the SDK's error objects
 import pytest
 from openai import APIConnectionError, AuthenticationError, NotFoundError, PermissionDeniedError
 
@@ -1031,6 +1031,58 @@ class TestCheckModel:
         assert check.available is True
         assert "gpt-6-luna" in check.warning
         assert "2027-01-20" in check.warning
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(("shutdown_date", "warns"), [("2027-02-08", True), ("2027-02-09", False)])
+    async def test_the_warning_window_is_60_days_inclusive(self, shutdown_date, warns):
+        provider = self._provider(AsyncMock(return_value=self._model(shutdown_date)))
+
+        check = await provider.check_model(self.TODAY)
+
+        assert check.available is True
+        assert (check.warning is not None) is warns
+
+    @pytest.mark.asyncio
+    async def test_a_timestamped_past_shutdown_date_is_unavailable(self):
+        provider = self._provider(AsyncMock(return_value=self._model("2026-12-01T00:00:00Z")))
+
+        check = await provider.check_model(self.TODAY)
+
+        assert check.available is False
+        assert "2026-12-01" in check.message
+
+    @pytest.mark.asyncio
+    async def test_a_timestamped_near_shutdown_date_warns(self):
+        provider = self._provider(AsyncMock(return_value=self._model("2027-01-20T00:00:00Z")))
+
+        check = await provider.check_model(self.TODAY)
+
+        assert check.available is True
+        assert "2027-01-20" in check.warning
+
+    @pytest.mark.asyncio
+    async def test_an_unreadable_shutdown_date_warns_without_blocking(self):
+        provider = self._provider(AsyncMock(return_value=self._model("soon")))
+
+        check = await provider.check_model(self.TODAY)
+
+        assert check.available is True
+        assert "unreadable" in check.warning
+
+    @pytest.mark.asyncio
+    async def test_a_refused_key_message_does_not_repeat_the_key(self):
+        request = httpx.Request("GET", "https://api.openai.com/v1/models/gpt-6-luna")
+        error = AuthenticationError(
+            "Incorrect API key provided: sk-test-abcd1234",
+            response=httpx.Response(401, request=request),
+            body=None,
+        )
+        provider = self._provider(AsyncMock(side_effect=error))
+
+        check = await provider.check_model(self.TODAY)
+
+        assert "sk-test" not in check.message
+        assert "gpt-6-luna" in check.message
 
     @pytest.mark.asyncio
     async def test_model_shutting_down_later_does_not_warn(self):

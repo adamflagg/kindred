@@ -16,7 +16,13 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 
-from bunking.sync.bunk_request_processor.core.models import BunkRequest, RequestStatus, RequestType
+from bunking.sync.bunk_request_processor.core.models import (
+    BunkRequest,
+    ParseRequest,
+    ParseResult,
+    RequestStatus,
+    RequestType,
+)
 from bunking.sync.bunk_request_processor.data.repositories.request_repository import CreateOutcome
 from bunking.sync.bunk_request_processor.orchestrator.orchestrator import RequestOrchestrator
 
@@ -175,3 +181,66 @@ class TestProcessRequestsReportsFailedSources:
             result = await orchestrator.process_requests(raw_rows, clear_existing=False)
 
         assert result["failed_source_request_ids"] == []
+
+
+def _parse_request(requester: int) -> ParseRequest:
+    return ParseRequest(
+        request_text="bunk with Emma Johnson",
+        field_name="bunk_request_form",
+        requester_name="Liam Garcia",
+        requester_cm_id=requester,
+        requester_grade="5",
+        session_cm_id=1000003,
+        session_name="Session 2",
+        year=2026,
+        row_data={},
+    )
+
+
+class TestPhase1ApiFailuresHoldBackTheirSource:
+    """An answer whose AI call failed was never read, so it stays unprocessed and is retried next run.
+
+    A model that answered with nothing usable did read it: that answer is processed as usual, or a
+    deterministic empty answer would be re-sent on every run.
+    """
+
+    @staticmethod
+    async def _run_phase1(orchestrator: Any, results: list[ParseResult]) -> None:
+        orchestrator.phase1_service = Mock()
+        orchestrator.phase1_service.batch_parse = AsyncMock(return_value=results)
+        orchestrator.phase1_service.get_stats.return_value = {
+            "failed_parses": sum(not r.is_valid for r in results),
+            "successful_parses": sum(r.is_valid for r in results),
+            "first_failure_reason": None,
+        }
+        orchestrator.trace_collector = Mock(enabled=False)
+        await orchestrator._execute_pipeline(
+            parse_requests=[r.parse_request for r in results], pre_parsed_results=[], stop_at_phase="phase1"
+        )
+
+    @pytest.mark.asyncio
+    async def test_an_api_error_holds_its_answer_back_and_a_good_parse_does_not(self, orchestrator: Any) -> None:
+        api_error = ParseResult(
+            is_valid=False,
+            parse_request=_parse_request(1000001),
+            metadata={"failure_reason": "AI parse failed (NotFoundError): gone", "error_type": "NotFoundError"},
+        )
+        parsed = ParseResult(is_valid=True, parse_request=_parse_request(1000002))
+
+        await self._run_phase1(orchestrator, [api_error, parsed])
+
+        assert orchestrator._failed_source_request_ids == {"orig_a"}
+        assert orchestrator._stats["phase1_api_errors"] == 1
+
+    @pytest.mark.asyncio
+    async def test_a_model_that_answered_with_nothing_does_not_hold_its_answer_back(self, orchestrator: Any) -> None:
+        empty = ParseResult(
+            is_valid=False,
+            parse_request=_parse_request(1000003),
+            metadata={"failure_reason": "AI returned no valid parsed requests"},
+        )
+
+        await self._run_phase1(orchestrator, [empty])
+
+        assert orchestrator._failed_source_request_ids == set()
+        assert orchestrator._stats["phase1_api_errors"] == 0

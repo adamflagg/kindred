@@ -2,9 +2,9 @@
 
 Supports OpenAI (with SDK structured outputs) and Mock providers."""
 
-import os
 import re
 
+from bunking.config.loader import ConfigLoader
 from bunking.logging_config import get_logger
 
 from ..core.models import (
@@ -179,12 +179,9 @@ class ProviderFactory:
         raise ValueError(f"Unsupported provider: {provider_type}. Available: openai, mock")
 
     def create_from_env(self) -> AIProvider:
-        """Create provider from environment variables"""
-        provider_type = os.getenv("AI_PROVIDER", "mock")
-        model = os.getenv("AI_MODEL", "")
-        api_key = os.getenv("AI_API_KEY", "")
-
-        config = AIServiceConfig(provider=provider_type, model=model, api_key=api_key)
+        """Create the provider a processing run would use, from the same AI settings and defaults."""
+        ai_config = ConfigLoader.get_instance().get_ai_config()
+        config = AIServiceConfig(provider=ai_config["provider"], model=ai_config["model"], api_key=ai_config["api_key"])
 
         return self.create(config)
 

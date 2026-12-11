@@ -97,6 +97,28 @@ class TestProviderFactory:
             assert isinstance(provider, MockProvider)
             assert provider.name == "mock"
 
+    @pytest.mark.parametrize("model_env", [None, ""])
+    def test_provider_from_environment_uses_the_same_defaults_as_the_run(self, monkeypatch, model_env):
+        """The debug endpoint builds its provider here; a blank AI_MODEL must not reach OpenAI as ''."""
+        from bunking.config import ConfigLoader
+        from bunking.sync.bunk_request_processor.integration.openai_provider import OpenAIProvider
+
+        monkeypatch.setenv("AI_PROVIDER", "openai")
+        monkeypatch.setenv("AI_API_KEY", "test-key")
+        monkeypatch.delenv("AI_MODEL", raising=False)
+        if model_env is not None:
+            monkeypatch.setenv("AI_MODEL", model_env)
+        loader = ConfigLoader.__new__(ConfigLoader)  # no PocketBase: the AI config is env-only
+        loader._cache = {}
+        with (
+            patch.object(ConfigLoader, "get_instance", return_value=loader),
+            patch("openai.AsyncOpenAI"),
+        ):
+            provider = ProviderFactory().create_from_env()
+
+        assert isinstance(provider, OpenAIProvider)
+        assert provider.model == "gpt-6-luna"
+
     def test_provider_factory_registry(self):
         """Test provider factory registry"""
         factory = ProviderFactory()

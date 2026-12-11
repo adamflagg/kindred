@@ -1061,6 +1061,8 @@ class RequestOrchestrator:
             logger.info("=== Phase 1: Skipped (no AI parsing needed) ===")
             ai_parse_results = []
 
+        self._hold_back_failed_ai_calls(ai_parse_results)
+
         # Join phase1 service failure stats into orchestrator stats
         phase1_stats = self.phase1_service.get_stats()
         self._stats["phase1_failed"] = phase1_stats["failed_parses"]
@@ -2244,6 +2246,22 @@ class RequestOrchestrator:
             logger.info(f"Skipped {self._stats['requests_skipped_existing']} request(s) that already exist")
 
         return saved_requests
+
+    def _hold_back_failed_ai_calls(self, ai_parse_results: list[ParseResult]) -> None:
+        """Hold back each answer whose AI call failed (rejected, or still failing after the retries).
+
+        The model never read those answers, so marking them processed would lose them. A parse that
+        failed because the model answered with nothing usable has no error_type and is processed.
+        """
+        api_errors = [r for r in ai_parse_results if not r.is_valid and r.metadata.get("error_type")]
+        self._stats["phase1_api_errors"] = len(api_errors)
+        for result in api_errors:
+            if result.parse_request is None:
+                continue
+            key = (result.parse_request.requester_cm_id, result.parse_request.field_name)
+            source_id = self._source_request_ids.get(key)
+            if source_id:
+                self._failed_source_request_ids.add(source_id)
 
     def _record_save_failure(self, request: BunkRequest) -> None:
         """Count a refused save and hold its source answer back from being marked processed."""

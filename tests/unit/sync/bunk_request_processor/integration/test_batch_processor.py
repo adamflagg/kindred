@@ -446,6 +446,30 @@ class TestConvertToParseResult:
         assert len(result.parsed_requests) == 2
         assert result.metadata["request_count"] == 2
 
+    def test_a_provider_error_carries_its_error_type(self):
+        """The orchestrator holds back an answer whose call failed, so the type must reach the result."""
+        processor = BatchProcessor(ai_provider=Mock())
+        parsed_response = Mock()
+        parsed_response.requests = []
+        parsed_response.metadata = {"error": "model not found", "error_type": "NotFoundError"}
+
+        result = processor._convert_to_parse_result(Mock(), parsed_response)
+
+        assert result.is_valid is False
+        assert result.metadata["error_type"] == "NotFoundError"
+
+    def test_a_model_that_answered_with_nothing_carries_no_error_type(self):
+        """'No valid parsed requests' is the model's answer, not a failed call: it is processed as usual."""
+        processor = BatchProcessor(ai_provider=Mock())
+        parsed_response = Mock()
+        parsed_response.requests = []
+        parsed_response.metadata = {}
+
+        result = processor._convert_to_parse_result(Mock(), parsed_response)
+
+        assert result.is_valid is False
+        assert "error_type" not in result.metadata
+
 
 class TestCreateFailedResult:
     """Tests for _create_failed_result method."""
