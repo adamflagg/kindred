@@ -261,9 +261,10 @@ async def get_phase1_debug_service() -> Phase1DebugService:
     Note: This lazily creates the service with all dependencies.
     In production, you might want to cache this or use proper DI.
     """
-    # Create AI provider from environment config
+    # Create AI provider from environment config. No reasoning summaries: this service's saved record
+    # and response have no place for one, so asking would only spend output tokens.
     provider_factory = ProviderFactory()
-    ai_service = provider_factory.create_from_env(reasoning_summary=True)
+    ai_service = provider_factory.create_from_env()
 
     # Create context builder
     context_builder = ContextBuilder()

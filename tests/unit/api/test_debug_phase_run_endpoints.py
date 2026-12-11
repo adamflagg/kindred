@@ -336,7 +336,8 @@ class TestDebugRunsAskForReasoningSummaries:
         assert orchestrator_cls.call_args.kwargs["reasoning_summary"] is True
 
     @pytest.mark.asyncio
-    async def test_the_phase1_debug_service_asks_for_summaries(self):
+    async def test_the_phase1_debug_service_does_not_ask_for_summaries(self):
+        """Its table has no summary column and its screen shows none, so asking would only cost tokens."""
         from unittest.mock import patch
 
         from api.routers import debug
@@ -352,4 +353,4 @@ class TestDebugRunsAskForReasoningSummaries:
         ):
             await debug.get_phase1_debug_service()
 
-        assert factory_cls.return_value.create_from_env.call_args.kwargs.get("reasoning_summary") is True
+        assert not factory_cls.return_value.create_from_env.call_args.kwargs.get("reasoning_summary")

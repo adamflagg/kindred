@@ -439,6 +439,36 @@ class TestPhase3DisambiguationServiceResultHandling:
         assert resolution_list[0].person.cm_id == 111
         assert resolution_list[0].method == "ai_disambiguation"
 
+    @staticmethod
+    async def _disambiguate_with_summary(ranked: list[tuple[int, float]] | None) -> Any:
+        context_builder = Mock()
+        context_builder.build_disambiguation_context.return_value = _create_mock_context()
+        ai_result = _create_ranked_ai_response(ranked=ranked, confidence=0.85)
+        ai_result.metadata["ai_reasoning_summary"] = "Same grade and school."
+        batch_processor = Mock()
+        batch_processor.batch_disambiguate = AsyncMock(return_value=[ai_result])
+        service = Phase3DisambiguationService(
+            ai_provider=Mock(), context_builder=context_builder, batch_processor=batch_processor
+        )
+        ambiguous = _create_ambiguous_resolution(candidates=[_create_person(cm_id=111), _create_person(cm_id=222)])
+        results = await service.batch_disambiguate([(_create_parse_result(), [ambiguous])])
+        return results[0][1][0]
+
+    @pytest.mark.asyncio
+    async def test_a_reasoning_summary_reaches_a_resolved_pick(self):
+        """Debug runs ask for summaries; the Phase 3 trace reads them from the resolution metadata."""
+        resolution = await self._disambiguate_with_summary(ranked=[(111, 0.85)])
+
+        assert resolution.is_resolved
+        assert resolution.metadata["ai_reasoning_summary"] == "Same grade and school."
+
+    @pytest.mark.asyncio
+    async def test_a_reasoning_summary_reaches_an_unresolved_answer(self):
+        resolution = await self._disambiguate_with_summary(ranked=None)
+
+        assert resolution.is_ambiguous
+        assert resolution.metadata["ai_reasoning_summary"] == "Same grade and school."
+
     @pytest.mark.asyncio
     async def test_still_ambiguous_after_ai_marked(self):
         """Cases where AI returns no selection are marked as invalid_ai_output"""

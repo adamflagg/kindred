@@ -580,6 +580,14 @@ class BatchProcessor:
 
     def _convert_to_parse_result(self, parse_request: ParseRequest, parsed_response: ParsedResponse) -> ParseResult:
         """Convert AI response to ParseResult"""
+        result = self._convert_response(parse_request, parsed_response)
+        # Debug runs ask for a reasoning summary; the Phase 1 trace reads it from here
+        summary = parsed_response.metadata.get("ai_reasoning_summary")
+        if summary:
+            result.metadata["ai_reasoning_summary"] = summary
+        return result
+
+    def _convert_response(self, parse_request: ParseRequest, parsed_response: ParsedResponse) -> ParseResult:
         if parsed_response.requests:
             # Process ALL requests, not just the first one
             parsed_requests = []

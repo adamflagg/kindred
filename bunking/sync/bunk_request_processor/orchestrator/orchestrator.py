@@ -921,10 +921,6 @@ class RequestOrchestrator:
         # This builds a global set for filtering during resolution
         self._detect_staff_names(raw_requests)
 
-        # Clear existing if requested
-        if clear_existing:
-            await self._clear_existing_requests(raw_requests)
-
         # Remember which source answer each request came from, so a failed save can be reported
         # back and its answer retried instead of being marked processed.
         self._source_request_ids = {
@@ -938,6 +934,10 @@ class RequestOrchestrator:
         parse_requests, pre_parsed_results = await self._prepare_parse_requests(raw_requests)
         if parse_requests and before_ai_parse:
             await before_ai_parse()
+
+        # Clear only once the model check has passed, so a refused model leaves the old requests in place
+        if clear_existing:
+            await self._clear_existing_requests(raw_requests)
 
         result = await self._execute_pipeline(
             parse_requests=parse_requests,
@@ -1405,6 +1405,7 @@ class RequestOrchestrator:
                             ran=ran_phase3,
                             candidates_sent=candidates_sent,
                             ai_reasoning=ai_reasoning,
+                            ai_reasoning_summary=rr_meta.get("ai_reasoning_summary"),
                             confidence_before=confidence_before,
                             result=(
                                 "resolved"

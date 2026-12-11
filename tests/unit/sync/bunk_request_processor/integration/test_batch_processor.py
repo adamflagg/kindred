@@ -470,6 +470,42 @@ class TestConvertToParseResult:
         assert result.is_valid is False
         assert "error_type" not in result.metadata
 
+    def test_a_reasoning_summary_reaches_the_parse_result(self):
+        """Debug runs ask for summaries; the Phase 1 trace reads them from the parse result."""
+        processor = BatchProcessor(ai_provider=Mock())
+        parse_request = Mock()
+        parse_request.field_name = SourceField.BUNK_REQUEST_FORM
+        parsed_request = Mock()
+        parsed_request.confidence = 0.9
+        parsed_response = Mock()
+        parsed_response.requests = [parsed_request]
+        parsed_response.metadata = {"ai_reasoning_summary": "Picked the classmate."}
+
+        result = processor._convert_to_parse_result(parse_request, parsed_response)
+
+        assert result.metadata["ai_reasoning_summary"] == "Picked the classmate."
+
+    def test_a_reasoning_summary_survives_an_empty_answer(self):
+        """An empty answer is where the model's reasoning is most worth reading."""
+        processor = BatchProcessor(ai_provider=Mock())
+        parsed_response = Mock()
+        parsed_response.requests = []
+        parsed_response.metadata = {"ai_reasoning_summary": "No name in the text."}
+
+        result = processor._convert_to_parse_result(Mock(), parsed_response)
+
+        assert result.metadata["ai_reasoning_summary"] == "No name in the text."
+
+    def test_no_summary_adds_no_key(self):
+        processor = BatchProcessor(ai_provider=Mock())
+        parsed_response = Mock()
+        parsed_response.requests = []
+        parsed_response.metadata = {}
+
+        result = processor._convert_to_parse_result(Mock(), parsed_response)
+
+        assert "ai_reasoning_summary" not in result.metadata
+
 
 class TestCreateFailedResult:
     """Tests for _create_failed_result method."""

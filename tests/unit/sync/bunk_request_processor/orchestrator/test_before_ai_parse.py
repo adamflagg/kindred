@@ -48,13 +48,22 @@ def _dropdown_result() -> ParseResult:
 ROWS: list[dict[str, Any]] = [{"requester_cm_id": 1000001, "_original_request_ids": {"socialize_with": "orig_a"}}]
 
 
-async def _run(orchestrator: Any, prepared: tuple[list[Any], list[Any]], hook: Any, pipeline: Any) -> dict[str, Any]:
+async def _run(
+    orchestrator: Any,
+    prepared: tuple[list[Any], list[Any]],
+    hook: Any,
+    pipeline: Any,
+    clear: Any = None,
+) -> dict[str, Any]:
     with (
         patch.object(orchestrator, "_detect_staff_names"),
         patch.object(orchestrator, "_prepare_parse_requests", AsyncMock(return_value=prepared)),
         patch.object(orchestrator, "_execute_pipeline", pipeline),
+        patch.object(orchestrator, "_clear_existing_requests", clear or AsyncMock()),
     ):
-        result: dict[str, Any] = await orchestrator.process_requests(ROWS, clear_existing=False, before_ai_parse=hook)
+        result: dict[str, Any] = await orchestrator.process_requests(
+            ROWS, clear_existing=clear is not None, before_ai_parse=hook
+        )
     return result
 
 
@@ -100,3 +109,40 @@ class TestBeforeAiParse:
         await _run(orchestrator, ([_parse_request()], []), None, pipeline)
 
         pipeline.assert_awaited_once()
+
+
+class TestClearingWaitsForTheModelCheck:
+    """A CSV re-upload clears the old requests first. A refused model must not leave them deleted."""
+
+    @pytest.mark.asyncio
+    async def test_a_failing_hook_clears_nothing(self, orchestrator: Any) -> None:
+        hook = AsyncMock(side_effect=RuntimeError("model gone"))
+        clear = AsyncMock()
+
+        with pytest.raises(RuntimeError):
+            await _run(orchestrator, ([_parse_request()], []), hook, Mock(), clear=clear)
+
+        clear.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_a_passing_hook_clears_before_the_pipeline(self, orchestrator: Any) -> None:
+        calls: list[str] = []
+        hook = AsyncMock(side_effect=lambda: calls.append("hook"))
+        clear = AsyncMock(side_effect=lambda _rows: calls.append("clear"))
+
+        async def pipeline(**_kwargs: Any) -> dict[str, Any]:
+            calls.append("pipeline")
+            return {"success": True, "statistics": {}}
+
+        await _run(orchestrator, ([_parse_request()], []), hook, pipeline, clear=clear)
+
+        assert calls == ["hook", "clear", "pipeline"]
+
+    @pytest.mark.asyncio
+    async def test_a_dropdown_only_run_still_clears(self, orchestrator: Any) -> None:
+        clear = AsyncMock()
+        pipeline = AsyncMock(return_value={"success": True, "statistics": {}})
+
+        await _run(orchestrator, ([], [_dropdown_result()]), AsyncMock(), pipeline, clear=clear)
+
+        clear.assert_awaited_once_with(ROWS)
