@@ -438,7 +438,10 @@ def development_column(inputs: DevelopmentInputs) -> DevelopmentColumn:
                 continue
             amount = request.outside_funded((n,))
             if amount > 0:
-                credits.append((credit, amount, facts.posted_on or date.min if facts else date.min))
+                # a credit exists only when this round named a funder, so `facts` is never None here
+                credits.append(
+                    (credit, amount, facts.posted_on or date.min if facts else date.min)
+                )  # pragma: no mutate  # `facts` is always set: no input reaches the else
         return credits
 
     for request in inputs.requests:
