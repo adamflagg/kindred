@@ -94,10 +94,11 @@ describe('AidTable totalFormat', () => {
   it('writes count and percent columns to CSV as plain numbers', async () => {
     renderTable([NAME, COUNT, PERCENT])
     await userEvent.click(screen.getByRole('button', { name: /Download CSV/ }))
-    const lines = files[0]!.split('\n')
+    const file = files[0] ?? ''
+    const lines = file.split('\n')
     expect(lines[1]).toBe('Emma Johnson,2,12.5')
-    expect(files[0]).not.toContain('%')
-    expect(files[0]).not.toContain('$')
+    expect(file).not.toContain('%')
+    expect(file).not.toContain('$')
   })
 
   it('titles a footer count total with its count, not money', () => {
@@ -108,7 +109,7 @@ describe('AidTable totalFormat', () => {
 
   it('keeps money as the default', () => {
     const { container } = renderTable([NAME, MONEY])
-    expect(footerCells(container).some((td) => td.textContent?.includes('$600'))).toBe(true)
+    expect(footerCells(container).some((td) => td.textContent.includes('$600'))).toBe(true)
     expect(container.querySelector('tbody')?.textContent).toContain('$100')
   })
 })
