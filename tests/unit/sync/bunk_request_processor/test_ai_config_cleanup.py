@@ -165,8 +165,7 @@ class TestConfigLoaderAIConfigEnvOnly:
     """`ConfigLoader.get_ai_config()` returns only env-derived keys.
 
     The `category='ai'` PB query is gone. Returned dict has exactly the
-    env-derived fields: provider, api_key, model, temperature, max_tokens,
-    batch_processing. No PB-loaded keys like `confidence_thresholds.*`.
+    env-derived fields: provider, api_key, model, batch_processing. No PB-loaded keys like `confidence_thresholds.*`.
     """
 
     def test_get_ai_config_does_not_query_pb(self) -> None:
@@ -195,8 +194,6 @@ class TestConfigLoaderAIConfigEnvOnly:
             "provider",
             "api_key",
             "model",
-            "temperature",
-            "max_tokens",
             "batch_processing",
         }, f"get_ai_config() returned unexpected keys: {sorted(result.keys())}"
         ConfigLoader.reset()
@@ -277,3 +274,95 @@ class TestNoPhantomDictKeyReads:
             / "nickname_groups.py"
         )
         assert "common_nicknames" not in path.read_text()
+
+
+class TestDefaultAIModel:
+    """With AI_MODEL unset or blank, the model is OpenAI's named replacement for gpt-5-nano."""
+
+    @staticmethod
+    def _loader():
+        from unittest.mock import MagicMock
+
+        from bunking.config import ConfigLoader
+
+        ConfigLoader.reset()
+        loader = ConfigLoader.__new__(ConfigLoader)
+        loader._pb = MagicMock()
+        loader._cache = {}
+        return loader
+
+    @pytest.mark.parametrize("env", [{}, {"AI_MODEL": ""}])
+    def test_unset_or_blank_ai_model_uses_the_default(
+        self, monkeypatch: pytest.MonkeyPatch, env: dict[str, str]
+    ) -> None:
+        monkeypatch.delenv("AI_MODEL", raising=False)
+        for key, value in env.items():
+            monkeypatch.setenv(key, value)
+
+        assert self._loader().get_ai_config()["model"] == "gpt-6-luna"
+
+    def test_ai_model_env_still_wins(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("AI_MODEL", "gpt-6.1-terra")
+
+        assert self._loader().get_ai_config()["model"] == "gpt-6.1-terra"
+
+
+class TestAIProviderDefault:
+    """A blank AI_PROVIDER is unset, like a blank AI_MODEL: it falls back to openai."""
+
+    @pytest.mark.parametrize("env", [{}, {"AI_PROVIDER": ""}])
+    def test_unset_or_blank_ai_provider_uses_openai(self, monkeypatch: pytest.MonkeyPatch, env: dict[str, str]) -> None:
+        monkeypatch.delenv("AI_PROVIDER", raising=False)
+        for key, value in env.items():
+            monkeypatch.setenv(key, value)
+
+        assert TestDefaultAIModel._loader().get_ai_config()["provider"] == "openai"
+
+
+class TestOrchestratorModelDefault:
+    """The orchestrator falls back to the default model when the AI config has none."""
+
+    @pytest.mark.parametrize("ai_config", [{"model": ""}, {}])
+    def test_blank_or_missing_model_uses_the_default(self, ai_config: dict[str, str]) -> None:
+        from unittest.mock import patch
+
+        from bunking.sync.bunk_request_processor.orchestrator import orchestrator as module
+
+        with patch.object(module.RequestOrchestrator, "__init__", lambda self: None):
+            orchestrator = module.RequestOrchestrator()
+        orchestrator.ai_config = {"provider": "mock", **ai_config}
+        orchestrator.debug = False
+        orchestrator.reasoning_summary = False
+
+        with patch.object(module, "ProviderFactory") as factory:
+            orchestrator._init_ai_provider()
+
+        assert factory.return_value.create.call_args[0][0].model == "gpt-6-luna"
+
+
+class TestOrchestratorReasoningSummary:
+    """Only an orchestrator built for a debug run asks the model for reasoning summaries."""
+
+    def test_the_flag_defaults_off(self) -> None:
+        import inspect
+
+        from bunking.sync.bunk_request_processor.orchestrator.orchestrator import RequestOrchestrator
+
+        assert inspect.signature(RequestOrchestrator.__init__).parameters["reasoning_summary"].default is False
+
+    @pytest.mark.parametrize("requested", [False, True])
+    def test_the_flag_reaches_the_provider_config(self, requested: bool) -> None:
+        from unittest.mock import patch
+
+        from bunking.sync.bunk_request_processor.orchestrator import orchestrator as module
+
+        with patch.object(module.RequestOrchestrator, "__init__", lambda self: None):
+            orchestrator = module.RequestOrchestrator()
+        orchestrator.ai_config = {"provider": "mock", "model": "gpt-6-luna"}
+        orchestrator.debug = False
+        orchestrator.reasoning_summary = requested
+
+        with patch.object(module, "ProviderFactory") as factory:
+            orchestrator._init_ai_provider()
+
+        assert factory.return_value.create.call_args[0][0].reasoning_summary is requested

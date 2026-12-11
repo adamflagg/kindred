@@ -178,7 +178,7 @@ jobs:
 
 ### Configuration (can vary by environment)
 - `AI_PROVIDER` (openai)
-- `AI_MODEL` (`gpt-5-nano`)
+- `AI_MODEL` (`gpt-6-luna`)
 - `AUTH_MODE` (production for prod, bypass for dev)
 - `CAMPMINDER_SEASON_ID` (optional; leave unset so the season rolls over every Oct 15 Pacific, or set it to pin one)
 - `LOG_LEVEL` (INFO for prod, DEBUG for dev)

@@ -4,9 +4,12 @@ TDD tests written BEFORE implementation to define expected behavior.
 Uses Pydantic structured outputs via the Responses API.
 """
 
+from datetime import date
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import httpx2 as httpx  # the openai SDK's HTTP client; its Request/Response build the SDK's error objects
 import pytest
+from openai import APIConnectionError, AuthenticationError, NotFoundError, PermissionDeniedError
 
 from bunking.sync.bunk_request_processor.core.models import (
     RequestType,
@@ -306,8 +309,9 @@ class TestReasoningEffort:
         return mock_response
 
     @pytest.mark.asyncio
-    async def test_parse_request_passes_low_reasoning(self, mock_openai_client, context):
-        """Phase 1 parse_request passes reasoning={'effort': 'low'} to responses.parse."""
+    @pytest.mark.parametrize("model", ["gpt-5-nano", "gpt-6-luna", "gpt-6.2-sol", "a-model-named-later"])
+    async def test_parse_request_passes_low_reasoning(self, mock_openai_client, context, model):
+        """Phase 1 always passes reasoning={'effort': 'low'}, whatever the model is called."""
         from bunking.sync.bunk_request_processor.integration.openai_provider import OpenAIProvider
 
         mock_openai_client.responses.parse.return_value = self._mock_response(
@@ -315,7 +319,7 @@ class TestReasoningEffort:
         )
 
         with patch("openai.AsyncOpenAI", return_value=mock_openai_client):
-            provider = OpenAIProvider(api_key="test-key", model="gpt-5-nano")
+            provider = OpenAIProvider(api_key="test-key", model=model)
             provider.client = mock_openai_client
             await provider.parse_request("bunk with Alice", context)
 
@@ -324,8 +328,9 @@ class TestReasoningEffort:
         assert call_kwargs["reasoning"]["effort"] == "low"
 
     @pytest.mark.asyncio
-    async def test_disambiguate_passes_medium_reasoning(self, mock_openai_client):
-        """Phase 3 disambiguate passes reasoning={'effort': 'medium'} to responses.parse."""
+    @pytest.mark.parametrize("model", ["gpt-5-nano", "gpt-6-luna", "gpt-6.2-sol", "a-model-named-later"])
+    async def test_disambiguate_passes_medium_reasoning(self, mock_openai_client, model):
+        """Phase 3 always passes reasoning={'effort': 'medium'}, whatever the model is called."""
         from bunking.sync.bunk_request_processor.core.models import ParsedRequest, RequestType
         from bunking.sync.bunk_request_processor.integration.openai_provider import OpenAIProvider
 
@@ -338,7 +343,7 @@ class TestReasoningEffort:
         )
 
         with patch("openai.AsyncOpenAI", return_value=mock_openai_client):
-            provider = OpenAIProvider(api_key="test-key", model="gpt-5-nano")
+            provider = OpenAIProvider(api_key="test-key", model=model)
             provider.client = mock_openai_client
 
             parsed_req = ParsedRequest(
@@ -371,31 +376,48 @@ class TestReasoningEffort:
         assert "reasoning" in call_kwargs
         assert call_kwargs["reasoning"]["effort"] == "medium"
 
-    def test_gpt5_nano_pricing(self):
-        """GPT-5-nano pricing is registered in cost calculation."""
+
+class TestReasoningSummaryOnlyOnRequest:
+    """Reasoning summaries cost output tokens, so only debug runs ask for them (owner, 2026-12-10)."""
+
+    @staticmethod
+    async def _parse_kwargs(**provider_kwargs):
         from bunking.sync.bunk_request_processor.integration.openai_provider import OpenAIProvider
 
-        with patch("openai.AsyncOpenAI"):
-            provider = OpenAIProvider(api_key="test-key", model="gpt-5-nano")
+        client = MagicMock()
+        client.responses = MagicMock()
+        mock_text = MagicMock()
+        mock_text.parsed = AIParseResponse(requests=[])
+        mock_message = MagicMock()
+        mock_message.content = [mock_text]
+        response = MagicMock(output=[mock_message], usage=MagicMock(input_tokens=1, output_tokens=1))
+        client.responses.parse = AsyncMock(return_value=response)
+        with patch("openai.AsyncOpenAI", return_value=client):
+            provider = OpenAIProvider(api_key="test-key", model="gpt-6-luna", **provider_kwargs)
+            provider.client = client
+            await provider.parse_request(
+                "bunk with Alice",
+                AIRequestContext(
+                    requester_name="Test User",
+                    requester_cm_id=12345,
+                    session_cm_id=1000002,
+                    year=2026,
+                    additional_context={"parse_only": True, "field_type": "bunk_with"},
+                ),
+            )
+        return client.responses.parse.call_args.kwargs
 
-        provider._total_prompt_tokens = 1_000_000
-        provider._total_completion_tokens = 1_000_000
-        cost = provider._calculate_cost()
-        # gpt-5-nano: $0.05 input + $0.40 output = $0.45
-        assert cost == pytest.approx(0.45, abs=0.01)
+    @pytest.mark.asyncio
+    async def test_a_normal_run_asks_for_no_summary(self):
+        kwargs = await self._parse_kwargs()
 
-    def test_gpt5_mini_pricing(self):
-        """GPT-5-mini pricing is registered in cost calculation."""
-        from bunking.sync.bunk_request_processor.integration.openai_provider import OpenAIProvider
+        assert "summary" not in kwargs["reasoning"]
 
-        with patch("openai.AsyncOpenAI"):
-            provider = OpenAIProvider(api_key="test-key", model="gpt-5-mini")
+    @pytest.mark.asyncio
+    async def test_a_debug_run_asks_for_a_summary(self):
+        kwargs = await self._parse_kwargs(reasoning_summary=True)
 
-        provider._total_prompt_tokens = 1_000_000
-        provider._total_completion_tokens = 1_000_000
-        cost = provider._calculate_cost()
-        # gpt-5-mini: $0.25 input + $2.00 output = $2.25
-        assert cost == pytest.approx(2.25, abs=0.01)
+        assert kwargs["reasoning"]["summary"] == "auto"
 
 
 class TestReasoningOutputParsing:
@@ -1003,3 +1025,163 @@ class TestOpenAIProviderAgeDirectionConversion:
         )
         assert parsed.target_name is None
         assert any("drift" in r.message.lower() for r in caplog.records)
+
+
+class TestCheckModel:
+    """The configured model is checked before a run spends any answers on it."""
+
+    TODAY = date(2026, 12, 10)
+
+    @staticmethod
+    def _provider(retrieve):
+        from bunking.sync.bunk_request_processor.integration.openai_provider import OpenAIProvider
+
+        with patch("openai.AsyncOpenAI"):
+            provider = OpenAIProvider(api_key="test-key", model="gpt-6-luna")
+        client = MagicMock()
+        client.models = MagicMock()
+        client.models.retrieve = retrieve
+        provider.client = client
+        return provider
+
+    @staticmethod
+    def _model(shutdown_date):
+        from openai.types import Model
+
+        return Model(id="gpt-6-luna", created=0, object="model", owned_by="system", shutdown_date=shutdown_date)
+
+    @staticmethod
+    def _error(cls, status):
+        request = httpx.Request("GET", "https://api.openai.com/v1/models/gpt-6-luna")
+        return cls("refused", response=httpx.Response(status, request=request), body=None)
+
+    @pytest.mark.asyncio
+    async def test_model_with_no_shutdown_date_is_available_without_a_warning(self):
+        provider = self._provider(AsyncMock(return_value=self._model(None)))
+
+        check = await provider.check_model(self.TODAY)
+
+        assert check.available is True
+        assert check.warning is None
+        provider.client.models.retrieve.assert_awaited_once_with("gpt-6-luna")
+
+    @pytest.mark.asyncio
+    async def test_model_shutting_down_within_60_days_warns(self):
+        provider = self._provider(AsyncMock(return_value=self._model("2027-01-20")))
+
+        check = await provider.check_model(self.TODAY)
+
+        assert check.available is True
+        assert "gpt-6-luna" in check.warning
+        assert "2027-01-20" in check.warning
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(("shutdown_date", "warns"), [("2027-02-08", True), ("2027-02-09", False)])
+    async def test_the_warning_window_is_60_days_inclusive(self, shutdown_date, warns):
+        provider = self._provider(AsyncMock(return_value=self._model(shutdown_date)))
+
+        check = await provider.check_model(self.TODAY)
+
+        assert check.available is True
+        assert (check.warning is not None) is warns
+
+    @pytest.mark.asyncio
+    async def test_a_timestamped_past_shutdown_date_is_unavailable(self):
+        provider = self._provider(AsyncMock(return_value=self._model("2026-12-01T00:00:00Z")))
+
+        check = await provider.check_model(self.TODAY)
+
+        assert check.available is False
+        assert "2026-12-01" in check.message
+
+    @pytest.mark.asyncio
+    async def test_a_timestamped_near_shutdown_date_warns(self):
+        provider = self._provider(AsyncMock(return_value=self._model("2027-01-20T00:00:00Z")))
+
+        check = await provider.check_model(self.TODAY)
+
+        assert check.available is True
+        assert "2027-01-20" in check.warning
+
+    @pytest.mark.asyncio
+    async def test_an_unreadable_shutdown_date_warns_without_blocking(self):
+        provider = self._provider(AsyncMock(return_value=self._model("soon")))
+
+        check = await provider.check_model(self.TODAY)
+
+        assert check.available is True
+        assert "unreadable" in check.warning
+
+    @pytest.mark.asyncio
+    async def test_a_refused_key_message_does_not_repeat_the_key(self):
+        request = httpx.Request("GET", "https://api.openai.com/v1/models/gpt-6-luna")
+        error = AuthenticationError(
+            "Incorrect API key provided: sk-test-abcd1234",
+            response=httpx.Response(401, request=request),
+            body=None,
+        )
+        provider = self._provider(AsyncMock(side_effect=error))
+
+        check = await provider.check_model(self.TODAY)
+
+        assert "sk-test" not in check.message
+        assert "gpt-6-luna" in check.message
+
+    @pytest.mark.asyncio
+    async def test_model_shutting_down_later_does_not_warn(self):
+        provider = self._provider(AsyncMock(return_value=self._model("2027-06-01")))
+
+        check = await provider.check_model(self.TODAY)
+
+        assert check.available is True
+        assert check.warning is None
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("shutdown_date", ["2026-12-10", "2026-12-01"])
+    async def test_model_on_or_past_its_shutdown_date_is_unavailable(self, shutdown_date):
+        provider = self._provider(AsyncMock(return_value=self._model(shutdown_date)))
+
+        check = await provider.check_model(self.TODAY)
+
+        assert check.available is False
+        assert "gpt-6-luna" in check.message
+        assert shutdown_date in check.message
+
+    @pytest.mark.asyncio
+    async def test_model_the_api_does_not_know_is_unavailable(self):
+        provider = self._provider(AsyncMock(side_effect=self._error(NotFoundError, 404)))
+
+        check = await provider.check_model(self.TODAY)
+
+        assert check.available is False
+        assert "gpt-6-luna" in check.message
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(("cls", "status"), [(AuthenticationError, 401), (PermissionDeniedError, 403)])
+    async def test_a_refused_key_is_unavailable(self, cls, status):
+        provider = self._provider(AsyncMock(side_effect=self._error(cls, status)))
+
+        check = await provider.check_model(self.TODAY)
+
+        assert check.available is False
+
+    @pytest.mark.asyncio
+    async def test_an_unreachable_api_does_not_block_the_run(self):
+        request = httpx.Request("GET", "https://api.openai.com/v1/models/gpt-6-luna")
+        provider = self._provider(AsyncMock(side_effect=APIConnectionError(request=request)))
+
+        check = await provider.check_model(self.TODAY)
+
+        assert check.available is True
+        assert "could not check" in check.warning
+
+    @pytest.mark.asyncio
+    async def test_any_other_api_error_from_the_lookup_does_not_block_the_run(self):
+        from openai import BadRequestError
+
+        provider = self._provider(AsyncMock(side_effect=self._error(BadRequestError, 400)))
+
+        check = await provider.check_model(self.TODAY)
+
+        assert check.available is True
+        assert "could not check" in check.warning

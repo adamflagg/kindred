@@ -1,13 +1,24 @@
 """V2 AI Provider - OpenAI SDK with Pydantic structured outputs.
 
-Uses the Responses API for schema-enforced structured outputs.
-GPT-4.1 and GPT-5 models fully support structured outputs via this API.
+Uses the Responses API for schema-enforced structured outputs. Every call sends a reasoning
+effort, so the configured model must be a reasoning model (GPT-5 and later).
 """
 
 import traceback
+from datetime import date
 from typing import Any
 
-from openai import APIConnectionError, APITimeoutError, AsyncOpenAI, InternalServerError, RateLimitError
+from openai import (
+    APIConnectionError,
+    APIError,
+    APITimeoutError,
+    AsyncOpenAI,
+    AuthenticationError,
+    InternalServerError,
+    NotFoundError,
+    PermissionDeniedError,
+    RateLimitError,
+)
 from openai.types.shared_params import Reasoning, ReasoningEffort
 
 from bunking.logging_config import TRACE, get_logger
@@ -26,7 +37,10 @@ from .ai_schemas import (
     AIDisambiguationResponse,
     AIParseResponse,
 )
-from .ai_types import AIProvider, AIRequestContext, ParsedResponse, TokenUsage
+from .ai_types import AIProvider, AIRequestContext, ModelCheck, ParsedResponse, TokenUsage
+
+# A model whose OpenAI shutdown date is this close is reported on every run (check_model).
+MODEL_SHUTDOWN_WARNING_DAYS = 60
 
 # Transient errors that should propagate for retry by callers.
 # Non-transient errors (400 bad request, auth failures) are swallowed into empty responses.
@@ -67,20 +81,24 @@ class OpenAIProvider(AIProvider):
         base_url: str | None = None,
         timeout: float = 60.0,
         debug: bool = False,
+        reasoning_summary: bool = False,
     ):
         """Initialize the V2 AI provider.
 
         Args:
             api_key: OpenAI API key
-            model: Model name (e.g., 'gpt-5-nano')
+            model: Model name (e.g., 'gpt-6-luna')
             base_url: Optional custom API base URL
             timeout: Request timeout in seconds
             debug: Enable verbose AI parse logging
+            reasoning_summary: Ask the model for reasoning summaries. They cost output tokens and are
+                read only in the debug tools, so only debug runs turn this on.
         """
         self.api_key = api_key
         self.model = model
         self.base_url = base_url
         self.debug = debug
+        self.reasoning_summary = reasoning_summary
 
         # Track token usage
         self._total_prompt_tokens = 0
@@ -214,7 +232,6 @@ class OpenAIProvider(AIProvider):
         return TokenUsage(
             prompt_tokens=self._total_prompt_tokens,
             completion_tokens=self._total_completion_tokens,
-            total_cost=self._calculate_cost(),
         )
 
     async def health_check(self) -> bool:
@@ -234,15 +251,6 @@ class OpenAIProvider(AIProvider):
             logger.error(f"Health check failed: {e}")
             return False
 
-    def _supports_reasoning(self) -> bool:
-        """Check if the configured model supports the reasoning parameter.
-
-        Only reasoning-capable models (o-series, GPT-5) support this.
-        GPT-4.1 and earlier models reject it with a 400 error.
-        """
-        model_lower = self.model.lower()
-        return any(model_lower.startswith(prefix) for prefix in ("o1", "o3", "o4", "gpt-5"))
-
     async def _call_with_structured_output(
         self,
         prompt: str,
@@ -255,26 +263,24 @@ class OpenAIProvider(AIProvider):
         The model is constrained to output valid schema-conforming JSON.
 
         Args:
-            reasoning_effort: Reasoning level for reasoning-capable models.
-                "low" for Phase 1 parsing, "medium" for Phase 3 disambiguation.
-                Ignored for models that don't support reasoning.
+            reasoning_effort: "low" for Phase 1 parsing, "medium" for Phase 3 disambiguation.
 
         Returns:
             Tuple of (parsed_result, reasoning_summary). The reasoning_summary
             is extracted from ResponseReasoningItem objects when reasoning is
             enabled, or None if no reasoning output is present.
         """
-        # Only pass reasoning param for models that support it
-        kwargs: dict[str, Any] = {
-            "model": self.model,
-            "input": prompt,
-            "text_format": response_model,
-            "instructions": "You are an expert at parsing summer camp bunk requests.",
-        }
-        if self._supports_reasoning():
-            kwargs["reasoning"] = Reasoning(effort=reasoning_effort)
-
-        response = await self.client.responses.parse(**kwargs)
+        response = await self.client.responses.parse(
+            model=self.model,
+            input=prompt,
+            text_format=response_model,
+            instructions="You are an expert at parsing summer camp bunk requests.",
+            reasoning=(
+                Reasoning(effort=reasoning_effort, summary="auto")
+                if self.reasoning_summary
+                else Reasoning(effort=reasoning_effort)
+            ),
+        )
 
         # Update token usage
         if hasattr(response, "usage") and response.usage:
@@ -490,31 +496,6 @@ class OpenAIProvider(AIProvider):
 
         return min(confidence, 1.0)
 
-    def _calculate_cost(self) -> float:
-        """Calculate approximate cost based on token usage."""
-        # Pricing per 1M tokens (approximate)
-        pricing = {
-            "gpt-4o": (5.0, 15.0),
-            "gpt-4o-mini": (0.15, 0.6),
-            "gpt-4.1-nano": (0.10, 0.40),
-            "gpt-4.1-mini": (0.40, 1.60),
-            "gpt-4.1": (2.0, 8.0),
-            "gpt-5-nano": (0.05, 0.40),
-            "gpt-5-mini": (0.25, 2.0),
-            "gpt-5": (2.0, 8.0),
-        }
-
-        input_price, output_price = 0.0, 0.0
-        for model_prefix, prices in pricing.items():
-            if model_prefix in self.model.lower():
-                input_price, output_price = prices
-                break
-
-        input_cost = (self._total_prompt_tokens / 1_000_000) * input_price
-        output_cost = (self._total_completion_tokens / 1_000_000) * output_price
-
-        return input_cost + output_cost
-
     async def disambiguate(
         self,
         parsed_request: ParsedRequest,
@@ -621,23 +602,44 @@ class OpenAIProvider(AIProvider):
 
         return "\n".join(lines)
 
-    async def simple_completion(self, prompt: str) -> str:
-        """Simple text completion without structured output.
+    async def check_model(self, today: date) -> ModelCheck:
+        """Check the configured model before a run spends any answers on it.
 
-        Used for extraction tasks where raw text response is needed.
+        A model OpenAI no longer serves would otherwise fail every parse with an error that is
+        not retried, and the run would mark those answers processed. One lookup catches that, a
+        refused key, and a shutdown date close enough to act on.
         """
-        response = await self.client.chat.completions.create(
-            model=self.model,
-            messages=[{"role": "user", "content": prompt}],
-            temperature=0.1,
-            max_tokens=500,
-        )
+        try:
+            model = await self.client.models.retrieve(self.model)
+        except NotFoundError:
+            return ModelCheck(available=False, message=f"AI model {self.model} is not available from OpenAI")
+        except (AuthenticationError, PermissionDeniedError) as e:
+            # The error text can quote part of the key, so only its type travels into the run's error.
+            return ModelCheck(
+                available=False, message=f"OpenAI refused the API key for model {self.model}: {type(e).__name__}"
+            )
+        except (*TRANSIENT_ERRORS, APIError) as e:
+            return ModelCheck(
+                available=True,
+                warning=f"Kindred could not check AI model {self.model} before this run: {type(e).__name__}",
+            )
 
-        if response.usage:
-            self._total_prompt_tokens += response.usage.prompt_tokens
-            self._total_completion_tokens += response.usage.completion_tokens
-
-        return response.choices[0].message.content or ""
+        if not model.shutdown_date:
+            return ModelCheck(available=True)
+        try:
+            shutdown = date.fromisoformat(model.shutdown_date[:10])
+        except ValueError:
+            return ModelCheck(
+                available=True, warning=f"AI model {self.model} has an unreadable shutdown date: {model.shutdown_date}"
+            )
+        if shutdown <= today:
+            return ModelCheck(available=False, message=f"AI model {self.model} shut down on {shutdown.isoformat()}")
+        if (shutdown - today).days <= MODEL_SHUTDOWN_WARNING_DAYS:
+            return ModelCheck(
+                available=True,
+                warning=f"AI model {self.model} shuts down on {shutdown.isoformat()}; set AI_MODEL to its replacement",
+            )
+        return ModelCheck(available=True)
 
     async def close(self) -> None:
         """Close the client and release resources."""

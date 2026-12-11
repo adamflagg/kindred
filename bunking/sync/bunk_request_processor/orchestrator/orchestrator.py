@@ -5,10 +5,10 @@ from __future__ import annotations
 import hashlib
 import re
 import warnings
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any
 
-from bunking.config.loader import ConfigLoader
+from bunking.config.loader import DEFAULT_AI_MODEL, ConfigLoader
 from bunking.logging_config import get_logger
 from bunking.solver.constants import MAX_AGE_SPREAD_MONTHS, MAX_UNIQUE_GRADES_PER_BUNK
 from pocketbase import PocketBase
@@ -181,6 +181,7 @@ class RequestOrchestrator:
         data_context: DataAccessContext | None = None,
         debug: bool = False,
         trace_collector: TraceCollector | None = None,
+        reasoning_summary: bool = False,
     ):
         """Initialize the request orchestrator.
 
@@ -193,6 +194,7 @@ class RequestOrchestrator:
             debug: Enable verbose AI parse logging
             trace_collector: Pipeline trace collector for debug instrumentation.
                 Defaults to NoOpTraceCollector (zero overhead) when None.
+            reasoning_summary: Ask the model for reasoning summaries. Debug runs only; they cost tokens.
 
         Note:
             Either pb or data_context must be provided. Using pb directly is
@@ -230,6 +232,11 @@ class RequestOrchestrator:
 
         # Debug mode for verbose AI parse logging
         self.debug = debug
+
+        # Reasoning summaries cost output tokens and are read only in the debug tools, so only an
+        # orchestrator built for a debug run asks for them. Trace collection is not the switch:
+        # scheduled runs always collect traces.
+        self.reasoning_summary = reasoning_summary
 
         # Trace collector for pipeline debug instrumentation
         self.trace_collector: TraceCollector = trace_collector if trace_collector is not None else NoOpTraceCollector()
@@ -677,9 +684,10 @@ class RequestOrchestrator:
         ai_service_config = AIServiceConfig(
             provider=self.ai_config.get("provider", "openai"),
             api_key=self.ai_config.get("api_key"),
-            model=self.ai_config.get("model", "gpt-4o-mini"),
+            model=self.ai_config.get("model") or DEFAULT_AI_MODEL,
             base_url=None,
             debug=self.debug,
+            reasoning_summary=self.reasoning_summary,
         )
         self.ai_provider = provider_factory.create(ai_service_config)
 
@@ -888,6 +896,7 @@ class RequestOrchestrator:
         raw_requests: list[dict[str, Any]],
         clear_existing: bool = True,
         progress_callback: Callable[..., Any] | None = None,
+        before_ai_parse: Callable[[], Awaitable[None]] | None = None,
     ) -> dict[str, Any]:
         """Process bunk requests through all three phases.
 
@@ -897,6 +906,8 @@ class RequestOrchestrator:
                            Uses granular per-field clearing to only remove requests
                            from source_fields being reprocessed, preserving others.
             progress_callback: Optional callback for progress updates
+            before_ai_parse: Awaited once before the first AI call, and only when some answer needs
+                AI (dropdown answers do not). It stops the run by raising.
 
         Returns:
             Processing results with statistics
@@ -910,10 +921,6 @@ class RequestOrchestrator:
         # This builds a global set for filtering during resolution
         self._detect_staff_names(raw_requests)
 
-        # Clear existing if requested
-        if clear_existing:
-            await self._clear_existing_requests(raw_requests)
-
         # Remember which source answer each request came from, so a failed save can be reported
         # back and its answer retried instead of being marked processed.
         self._source_request_ids = {
@@ -925,6 +932,12 @@ class RequestOrchestrator:
 
         # Convert raw requests to ParseRequest objects
         parse_requests, pre_parsed_results = await self._prepare_parse_requests(raw_requests)
+        if parse_requests and before_ai_parse:
+            await before_ai_parse()
+
+        # Clear only once the model check has passed, so a refused model leaves the old requests in place
+        if clear_existing:
+            await self._clear_existing_requests(raw_requests)
 
         result = await self._execute_pipeline(
             parse_requests=parse_requests,
@@ -1060,6 +1073,8 @@ class RequestOrchestrator:
         else:
             logger.info("=== Phase 1: Skipped (no AI parsing needed) ===")
             ai_parse_results = []
+
+        self._hold_back_failed_ai_calls(ai_parse_results)
 
         # Join phase1 service failure stats into orchestrator stats
         phase1_stats = self.phase1_service.get_stats()
@@ -1390,6 +1405,7 @@ class RequestOrchestrator:
                             ran=ran_phase3,
                             candidates_sent=candidates_sent,
                             ai_reasoning=ai_reasoning,
+                            ai_reasoning_summary=rr_meta.get("ai_reasoning_summary"),
                             confidence_before=confidence_before,
                             result=(
                                 "resolved"
@@ -2244,6 +2260,22 @@ class RequestOrchestrator:
             logger.info(f"Skipped {self._stats['requests_skipped_existing']} request(s) that already exist")
 
         return saved_requests
+
+    def _hold_back_failed_ai_calls(self, ai_parse_results: list[ParseResult]) -> None:
+        """Hold back each answer whose AI call failed (rejected, or still failing after the retries).
+
+        The model never read those answers, so marking them processed would lose them. A parse that
+        failed because the model answered with nothing usable has no error_type and is processed.
+        """
+        api_errors = [r for r in ai_parse_results if not r.is_valid and r.metadata.get("error_type")]
+        self._stats["phase1_api_errors"] = len(api_errors)
+        for result in api_errors:
+            if result.parse_request is None:
+                continue
+            key = (result.parse_request.requester_cm_id, result.parse_request.field_name)
+            source_id = self._source_request_ids.get(key)
+            if source_id:
+                self._failed_source_request_ids.add(source_id)
 
     def _record_save_failure(self, request: BunkRequest) -> None:
         """Count a refused save and hold its source answer back from being marked processed."""

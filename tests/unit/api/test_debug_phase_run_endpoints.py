@@ -316,3 +316,41 @@ class TestRunFullTraceEndpoint:
         )
 
         assert response.status_code == 422  # Validation error (min_length=1)
+
+
+class TestDebugRunsAskForReasoningSummaries:
+    """The debug tools are where reasoning summaries are read, so only they ask for them (owner, 2026-12-10)."""
+
+    def test_the_phase_runner_orchestrator_asks_for_summaries(self):
+        from unittest.mock import patch
+
+        from api.routers import debug
+
+        with (
+            patch.object(debug, "DataAccessContext"),
+            patch.object(debug, "RequestOrchestrator") as orchestrator_cls,
+            patch.object(debug, "PhaseRunner"),
+        ):
+            debug._create_phase_runner(year=2026, session_cm_ids=[1000002])
+
+        assert orchestrator_cls.call_args.kwargs["reasoning_summary"] is True
+
+    @pytest.mark.asyncio
+    async def test_the_phase1_debug_service_does_not_ask_for_summaries(self):
+        """Its table has no summary column and its screen shows none, so asking would only cost tokens."""
+        from unittest.mock import patch
+
+        from api.routers import debug
+
+        with (
+            patch.object(debug, "ProviderFactory") as factory_cls,
+            patch.object(debug, "BatchProcessor"),
+            patch.object(debug, "Phase1ParseService"),
+            patch.object(debug, "Phase1DebugService"),
+            patch.object(debug, "ContextBuilder"),
+            patch.object(debug, "get_debug_parse_repository"),
+            patch.object(debug, "get_original_requests_loader"),
+        ):
+            await debug.get_phase1_debug_service()
+
+        assert not factory_cls.return_value.create_from_env.call_args.kwargs.get("reasoning_summary")

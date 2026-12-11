@@ -23,7 +23,7 @@ The core cabin assignment workflow for the main summer season.
 - **Drag-and-drop UI** — move campers between cabins with real-time validation, lock groups, and visual indicators for conflicts
 - **Scenario planning & comparison** — fork the current assignment, experiment, and compare scenarios side-by-side before committing
 - **Social network graph** — interactive Cytoscape visualization of friend requests across the camper population, by session/bunk/age group
-- **Bunk request pipeline** — CSV upload → AI parsing (GPT-5-nano) → name disambiguation → reviewable request queue, with full pipeline debug traces and a prompt editor for tuning
+- **Bunk request pipeline** — CSV upload → AI parsing (GPT-6 Luna) → name disambiguation → reviewable request queue, with full pipeline debug traces and a prompt editor for tuning
 
 <!-- TODO: screenshot — summer bunking drag-and-drop + social graph -->
 <!-- ![Summer Bunking](docs/assets/summer-bunking.png) -->
@@ -71,7 +71,7 @@ CampMinder API  ──►  Go Sync Services  ──┐
 - **Frontend**: React 19, TypeScript 6.0, Vite, Tailwind CSS, React Query, @dnd-kit, Cytoscape.js
 - **Backend API**: Python 3.14+, FastAPI, Google OR-Tools, Pydantic v2
 - **Database & Auth**: PocketBase (Go 1.27) on SQLite (WAL), OIDC auto-discovery for SSO
-- **Sync & Integrations**: Go services for CampMinder, Google Sheets/Drive, OpenAI (GPT-5-nano for bunk request parsing)
+- **Sync & Integrations**: Go services for CampMinder, Google Sheets/Drive, OpenAI (GPT-6 Luna for bunk request parsing)
 - **Infrastructure**: Docker, Caddy, GitHub Actions CI/CD, Trivy security scanning
 - **Dev tooling**: `uv` for Python, `lefthook` for git hooks, ruff / mypy / golangci-lint / eslint / prettier
 
@@ -111,7 +111,7 @@ POCKETBASE_ADMIN_PASSWORD=your-password
 
 # AI (bunk request parsing & disambiguation)
 AI_API_KEY=your-openai-key
-AI_MODEL=gpt-5-nano
+AI_MODEL=gpt-6-luna
 AI_PROVIDER=openai
 
 # SSO (any OIDC provider: Pocket ID, Authentik, Auth0, Keycloak, etc.)

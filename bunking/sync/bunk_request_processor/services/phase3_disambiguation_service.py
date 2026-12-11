@@ -256,6 +256,11 @@ class Phase3DisambiguationService:
                 self._set_meta(case, "errors", dict[int, str]())[ambiguous_idx] = "No result from AI"
                 continue
 
+            # Debug runs ask for a reasoning summary; the Phase 3 trace reads it from the resolution
+            summary = getattr(result, "metadata", {}).get("ai_reasoning_summary")
+            if summary:
+                self._set_meta(case, "summaries", dict[int, str]())[ambiguous_idx] = summary
+
             try:
                 resolution = case.resolution_results[ambiguous_idx]
 
@@ -392,8 +397,12 @@ class Phase3DisambiguationService:
                         disambig_result = case.disambiguated_results[idx]
                     else:
                         disambig_result = None
+                    summary = case.disambiguation_metadata.get("summaries", {}).get(idx)
                     if idx in case.disambiguation_indices and disambig_result is not None:
                         # Use the disambiguated result
+                        if summary:
+                            disambig_result.metadata = disambig_result.metadata or {}
+                            disambig_result.metadata["ai_reasoning_summary"] = summary
                         final_resolutions.append(disambig_result)
                     else:
                         # Keep original (either not ambiguous or disambiguation failed)
@@ -413,6 +422,8 @@ class Phase3DisambiguationService:
                             errors = case.disambiguation_metadata.get("errors", {})
                             if idx in errors:
                                 original_resolution.metadata["disambiguation_error"] = errors[idx]
+                            if summary:
+                                original_resolution.metadata["ai_reasoning_summary"] = summary
                         final_resolutions.append(original_resolution)
                 results.append((parse_result, final_resolutions))
             else:

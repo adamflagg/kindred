@@ -206,7 +206,7 @@ class AIService:
     def get_token_usage(self) -> TokenUsage:
         """Get current token usage statistics"""
         if not self._provider:
-            return TokenUsage(prompt_tokens=0, completion_tokens=0, total_cost=0.0)
+            return TokenUsage(prompt_tokens=0, completion_tokens=0)
         return self._provider.get_token_usage()
 
     async def check_health(self) -> bool:

@@ -329,3 +329,14 @@ class TestFullPipelineTracing:
 
         # Phase 3 trace should record that it wasn't needed
         mock_trace_collector.record_phase3.assert_called()
+
+    @pytest.mark.asyncio
+    async def test_phase3_trace_carries_the_reasoning_summary(self, mock_orchestrator, mock_trace_collector):
+        """A summary the Phase 3 service put on the resolution reaches the Phase 3 trace."""
+        _, [resolution] = mock_orchestrator.phase2_service.batch_resolve.return_value[0]
+        resolution.metadata = {"ai_reasoning_summary": "Same grade and school."}
+
+        await mock_orchestrator.process_requests(raw_requests=[_make_raw_request()], clear_existing=False)
+
+        intent_trace = mock_trace_collector.record_phase3.call_args.kwargs["intent_trace"]
+        assert intent_trace.ai_reasoning_summary == "Same grade and school."

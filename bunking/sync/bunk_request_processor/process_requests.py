@@ -10,6 +10,7 @@ import json
 import logging
 import os
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
 
@@ -27,6 +28,7 @@ from .data.data_access_context import DataAccessContext
 from .data.pocketbase_wrapper import PocketBaseWrapper
 from .data.repositories import SessionRepository
 from .debug.trace_collector import NoOpTraceCollector, TraceCollector
+from .integration.openai_provider import OpenAIProvider
 from .orchestrator import RequestOrchestrator
 from .shared.constants import ALL_PROCESSING_FIELDS, validate_source_fields
 
@@ -45,15 +47,13 @@ def load_configuration() -> dict[str, Any]:
     Required environment variables:
     - POCKETBASE_ADMIN_EMAIL: Admin email for PocketBase authentication
     - POCKETBASE_ADMIN_PASSWORD: Admin password for PocketBase authentication
-    - AI_API_KEY: API key for AI provider (optional - disables AI if not set)
+
+    AI settings are not here: ConfigLoader.get_ai_config is their one source.
     """
     config: dict[str, Any] = {
         "pb_url": os.getenv("POCKETBASE_URL", "http://127.0.0.1:8090"),
         "pb_email": os.getenv("POCKETBASE_ADMIN_EMAIL"),
         "pb_password": os.getenv("POCKETBASE_ADMIN_PASSWORD"),
-        "ai_provider": os.getenv("AI_PROVIDER", "openai"),
-        "ai_api_key": os.getenv("AI_API_KEY"),
-        "ai_model": os.getenv("AI_MODEL", "gpt-4o-mini"),
         "year": int(os.environ["CURRENT_YEAR"]) if os.getenv("CURRENT_YEAR") else default_season_year(),
     }
 
@@ -64,10 +64,29 @@ def load_configuration() -> dict[str, Any]:
             "Set POCKETBASE_ADMIN_EMAIL and POCKETBASE_ADMIN_PASSWORD environment variables."
         )
 
-    if not config["ai_api_key"]:
-        logger.warning("AI_API_KEY not set - AI features will be disabled")
-
     return config
+
+
+class AIModelUnavailableError(RuntimeError):
+    """The configured AI model cannot serve this run, so the run stops before touching any answer."""
+
+
+async def check_ai_model(orchestrator: RequestOrchestrator) -> str | None:
+    """Stop the run if its AI model is gone; return a warning to report if it is about to go.
+
+    Without this, a retired model fails every Phase 1 parse with an error that is not retried, and
+    the run marks every answer processed anyway. Only the OpenAI provider has a model to check.
+    """
+    provider = orchestrator.ai_provider
+    if not isinstance(provider, OpenAIProvider):
+        return None
+    # OpenAI's shutdown dates are calendar days in UTC, not camp days (which start at 9am Pacific).
+    check = await provider.check_model(datetime.now(UTC).date())
+    if not check.available:
+        raise AIModelUnavailableError(check.message or f"AI model {provider.model} is not available")
+    if check.warning:
+        logger.warning(check.warning)
+    return check.warning
 
 
 async def process_bunk_requests(
@@ -140,8 +159,8 @@ async def process_bunk_requests(
         if raw_requests:
             already_processed_count = raw_requests[0].get("_already_processed_count", 0)
 
-        # Check if this is an empty result with only metadata
-        if raw_requests and len(raw_requests) == 1 and raw_requests[0].get("_empty"):
+        # Nothing to process: return before the model check, so an empty run never calls OpenAI
+        if not raw_requests or (len(raw_requests) == 1 and raw_requests[0].get("_empty")):
             logger.info("No new requests to process (all already processed)")
             return {
                 "success": True,
@@ -166,15 +185,35 @@ async def process_bunk_requests(
             f"AI config: provider={ai_config.get('provider')}, model={ai_config.get('model')}, api_key={key_preview}"
         )
 
+        # The model is checked only when some answer needs AI: dropdown answers are mapped without it.
+        model_warnings: list[str] = []
+
+        async def check_model_before_ai() -> None:
+            warning = await check_ai_model(orchestrator)
+            if warning:
+                model_warnings.append(warning)
+
         # Process requests
         result = await orchestrator.process_requests(
             raw_requests=raw_requests,
             clear_existing=clear_existing,
             progress_callback=lambda current, total, message: logger.info(f"Progress: {current}/{total} - {message}"),
+            before_ai_parse=check_model_before_ai,
         )
+
+        # Every AI call failed: the model went away mid-run. Fail the run (the job reports it) and
+        # mark nothing, so every answer is read on the next run.
+        stats = result.get("statistics", {})
+        api_errors = stats.get("phase1_api_errors", 0)
+        if api_errors and api_errors == stats.get("ai_parse_requests"):
+            raise AIModelUnavailableError(
+                f"Every AI parse in this run ({api_errors}) failed with an API error; no answer was marked processed"
+            )
 
         # Add already_processed count to result
         result["already_processed"] = already_processed_count
+        if model_warnings:
+            result.setdefault("warnings", []).extend(model_warnings)
 
         # Mark original_bunk_requests as processed (unless dry run)
         if not dry_run and result.get("success") and raw_requests:

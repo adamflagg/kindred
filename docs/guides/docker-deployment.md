@@ -67,7 +67,7 @@ CAMPMINDER_CLIENT_ID=337
 # AI Provider Configuration
 AI_PROVIDER=openai
 AI_API_KEY=your_openai_api_key_here
-AI_MODEL=gpt-4.1-mini
+AI_MODEL=gpt-6-luna
 
 # Jotform (Optional)
 JOTFORM_API_KEY=your_jotform_api_key_here

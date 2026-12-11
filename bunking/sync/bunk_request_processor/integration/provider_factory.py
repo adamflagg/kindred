@@ -2,9 +2,9 @@
 
 Supports OpenAI (with SDK structured outputs) and Mock providers."""
 
-import os
 import re
 
+from bunking.config.loader import ConfigLoader
 from bunking.logging_config import get_logger
 
 from ..core.models import (
@@ -126,7 +126,7 @@ class MockProvider(AIProvider):
 
     def get_token_usage(self) -> TokenUsage:
         """Get token usage"""
-        return TokenUsage(prompt_tokens=self._token_count, completion_tokens=0, total_cost=0.0)
+        return TokenUsage(prompt_tokens=self._token_count, completion_tokens=0)
 
     async def health_check(self) -> bool:
         """Always healthy"""
@@ -170,6 +170,7 @@ class ProviderFactory:
                 base_url=config.base_url,
                 timeout=float(config.timeout),
                 debug=config.debug,
+                reasoning_summary=config.reasoning_summary,
             )
 
         # Use mock provider for testing
@@ -178,13 +179,18 @@ class ProviderFactory:
 
         raise ValueError(f"Unsupported provider: {provider_type}. Available: openai, mock")
 
-    def create_from_env(self) -> AIProvider:
-        """Create provider from environment variables"""
-        provider_type = os.getenv("AI_PROVIDER", "mock")
-        model = os.getenv("AI_MODEL", "")
-        api_key = os.getenv("AI_API_KEY", "")
+    def create_from_env(self, reasoning_summary: bool = False) -> AIProvider:
+        """Create the provider a processing run would use, from the same AI settings and defaults.
 
-        config = AIServiceConfig(provider=provider_type, model=model, api_key=api_key)
+        reasoning_summary asks the model for reasoning summaries; only debug tools pass it.
+        """
+        ai_config = ConfigLoader.get_instance().get_ai_config()
+        config = AIServiceConfig(
+            provider=ai_config["provider"],
+            model=ai_config["model"],
+            api_key=ai_config["api_key"],
+            reasoning_summary=reasoning_summary,
+        )
 
         return self.create(config)
 

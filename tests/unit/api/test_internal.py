@@ -202,6 +202,24 @@ class TestProcessRequests:
             assert data["errors"] == 0  # binary: success=True → errors=0
 
     @pytest.mark.asyncio
+    async def test_process_requests_passes_on_run_warnings(self, client):
+        """A warning the run raised itself, such as a model nearing shutdown, reaches the sync."""
+        mock_result = {
+            "success": True,
+            "statistics": {"requests_created": 0, "phase1_failed": 0, "phase1_successful": 0},
+            "already_processed": 0,
+            "warnings": ["AI model gpt-6-luna shuts down on 2027-01-20"],
+        }
+
+        with patch("api.routers.internal.run_process_requests", new_callable=AsyncMock, return_value=mock_result):
+            response = await client.post(
+                "/api/internal/process-requests",
+                json={"year": 2026, "session": "all"},
+            )
+            assert response.status_code == 200
+            assert response.json()["warnings"] == ["AI model gpt-6-luna shuts down on 2027-01-20"]
+
+    @pytest.mark.asyncio
     async def test_process_requests_no_warnings_on_success(self, client):
         """Should return empty warnings list when no phase1 failures occurred."""
         mock_result = {

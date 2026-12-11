@@ -309,7 +309,8 @@ Key environment variables used by scripts:
 - `POCKETBASE_ADMIN_PASSWORD` - Admin credentials
 - `AI_PROVIDER` - AI provider (`openai`; `mock` for tests)
 - `AI_API_KEY` - AI provider API key
-- `AI_MODEL` - Model name (e.g. `gpt-5-nano`)
+- `AI_MODEL` - Model name (e.g. `gpt-6-luna`; defaults to it when unset). A processing run with any answer for the AI checks the model before its first AI call (a run of only dropdown answers skips it): one OpenAI has shut down stops the run before any answer is marked processed, and one within 60 days of its shutdown date adds a warning
+- Reasoning summaries (the `ai_reasoning_summary` trace field) are requested only by the debug pipeline runs (`/api/debug/run-*`), whose traces keep the Phase 1 and Phase 3 summaries. The Phase 1 debug parse does not ask, since its results have no place for one. Scheduled and staff-started processing runs never ask for them, since they cost output tokens. Trace collection does not turn them on, because scheduled runs always collect traces
 
 See [Configuration Reference](./configuration.md) for complete list.
 
