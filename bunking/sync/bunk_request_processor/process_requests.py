@@ -14,7 +14,6 @@ from pathlib import Path
 from typing import Any, Literal
 
 from api.services.camp_calendar import default_season_year, get_camp_today
-from bunking.config.loader import DEFAULT_AI_MODEL
 from bunking.logging_config import TRACE, get_logger, install_sensitive_query_redaction
 
 # Add parent directories to path
@@ -47,15 +46,13 @@ def load_configuration() -> dict[str, Any]:
     Required environment variables:
     - POCKETBASE_ADMIN_EMAIL: Admin email for PocketBase authentication
     - POCKETBASE_ADMIN_PASSWORD: Admin password for PocketBase authentication
-    - AI_API_KEY: API key for AI provider (optional - disables AI if not set)
+
+    AI settings are not here: ConfigLoader.get_ai_config is their one source.
     """
     config: dict[str, Any] = {
         "pb_url": os.getenv("POCKETBASE_URL", "http://127.0.0.1:8090"),
         "pb_email": os.getenv("POCKETBASE_ADMIN_EMAIL"),
         "pb_password": os.getenv("POCKETBASE_ADMIN_PASSWORD"),
-        "ai_provider": os.getenv("AI_PROVIDER", "openai"),
-        "ai_api_key": os.getenv("AI_API_KEY"),
-        "ai_model": os.getenv("AI_MODEL") or DEFAULT_AI_MODEL,
         "year": int(os.environ["CURRENT_YEAR"]) if os.getenv("CURRENT_YEAR") else default_season_year(),
     }
 
@@ -65,9 +62,6 @@ def load_configuration() -> dict[str, Any]:
             "Missing required PocketBase credentials. "
             "Set POCKETBASE_ADMIN_EMAIL and POCKETBASE_ADMIN_PASSWORD environment variables."
         )
-
-    if not config["ai_api_key"]:
-        logger.warning("AI_API_KEY not set - AI features will be disabled")
 
     return config
 

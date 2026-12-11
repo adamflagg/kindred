@@ -38,9 +38,6 @@ class TestLoadConfiguration:
         assert config["pb_url"] == "http://test:8090"
         assert config["pb_email"] == "admin@test.com"
         assert config["pb_password"] == "testpass"
-        assert config["ai_provider"] == "anthropic"
-        assert config["ai_api_key"] == "test-key"
-        assert config["ai_model"] == "claude-3"
         assert config["year"] == 2026
 
     def test_year_comes_from_the_configured_season_not_a_hard_coded_one(self):
@@ -109,12 +106,10 @@ class TestLoadConfiguration:
 
         # Check defaults
         assert config["pb_url"] == "http://127.0.0.1:8090"
-        assert config["ai_provider"] == "openai"
-        assert config["ai_model"] == "gpt-6-luna"
         # year: no hard-coded default (owner ruling #131); the season tests above and TestCliYear cover it
 
-    def test_load_configuration_missing_ai_key_logs_warning(self):
-        """Should log warning when AI_API_KEY is not set"""
+    def test_load_configuration_carries_no_ai_settings(self):
+        """AI settings have one source, ConfigLoader.get_ai_config; this config is PocketBase and year only."""
         from bunking.sync.bunk_request_processor.process_requests import (
             load_configuration,
         )
@@ -122,16 +117,15 @@ class TestLoadConfiguration:
         env_vars = {
             "POCKETBASE_ADMIN_EMAIL": "admin@test.com",
             "POCKETBASE_ADMIN_PASSWORD": "testpass",
-            "AI_API_KEY": "",
+            "AI_PROVIDER": "openai",
+            "AI_API_KEY": "test-key",
+            "AI_MODEL": "gpt-6-luna",
         }
 
         with patch.dict(os.environ, env_vars, clear=True):
-            with patch("bunking.sync.bunk_request_processor.process_requests.logger") as mock_logger:
-                config = load_configuration()
+            config = load_configuration()
 
-        mock_logger.warning.assert_called_once()
-        assert "AI_API_KEY not set" in mock_logger.warning.call_args[0][0]
-        assert config["ai_api_key"] is None or config["ai_api_key"] == ""
+        assert set(config) == {"pb_url", "pb_email", "pb_password", "year"}
 
 
 class TestCliYear:
