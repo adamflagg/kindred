@@ -23,7 +23,7 @@ classifiers = [
 ]
 dependencies = [
     # Web framework
-    "fastapi>=0.165.1",
+    "fastapi>=0.167.0",
     "python-multipart>=0.0.34",
     "uvicorn[standard]>=0.55.0",
     # Database
@@ -33,7 +33,7 @@ dependencies = [
     "aiohttp>=3.14.5",
     "requests>=2.34.2",
     # AI/ML
-    "openai>=3.63.0",
+    "openai>=3.66.0",
     "ortools>=9.15.6755",
     # Data processing
     "pandas>=3.1.2",
