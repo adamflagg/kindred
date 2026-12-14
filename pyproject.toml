@@ -68,9 +68,9 @@ dev = [
     "pytest-asyncio>=1.5.0",
     "pytest-cov>=7.1.0",
     "coverage>=7.18.0",
-    "playwright>=1.65.3",
+    "playwright>=1.66.0",
     # Linting & formatting
-    "ruff>=0.17.6",
+    "ruff>=0.17.7",
     # Type checking
     "mypy>=2.4.1",
     "types-requests>=2.33.0.20261030",
@@ -81,7 +81,7 @@ dev = [
     "pip-audit>=2.10.1",
     # Code metrics
     "radon>=6.0.1",
-    "pytest-xdist>=3.8.0",
+    "pytest-xdist>=3.9.0",
     "mutmut>=3.10.0",
 ]
 
