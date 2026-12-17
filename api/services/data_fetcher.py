@@ -214,9 +214,8 @@ async def fetch_historical_bunking(
             return []
 
         # Note: We use session.cm_id because session IDs are reused across years
-        pair_filter = " || ".join(f"(session.cm_id = {cm_id} && year = {year})" for cm_id, year in pairs)
-        if len(pairs) == 1:
-            pair_filter = f"session.cm_id = {pairs[0][0]} && year = {pairs[0][1]}"
+        terms = [f"session.cm_id = {int(cm_id)} && year = {int(year)}" for cm_id, year in pairs]
+        pair_filter = terms[0] if len(terms) == 1 else " || ".join(f"({term})" for term in terms)
         assignments = await asyncio.to_thread(
             client.collection("bunk_assignments").get_full_list,
             query_params={"filter": pair_filter, "expand": "person,bunk"},
