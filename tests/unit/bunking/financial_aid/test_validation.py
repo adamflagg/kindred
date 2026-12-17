@@ -137,6 +137,25 @@ def test_a_figure_with_cents_is_shown_to_the_cent_and_the_minimum_is_whole_when_
     )
 
 
+def test_a_program_routed_by_session_type_is_priced_from_its_typed_sessions() -> None:
+    """G11-03: a program with no listed session ids but a session type still has a catalog price (its typed sessions'
+    dearest), so the minimum-decides note judges it as it does a program routed by id."""
+    rules = with_levers(
+        fictional_rules(),
+        {
+            "programs.quest.session_cm_ids": [],
+            "programs.quest.session_types": ["quest"],
+            "award_tables.camp.tiers.6.r1_pct": "1",
+        },
+    )
+    typed = ValidationContext(
+        sessions=[SessionRef(cm_id=s) for s in FICTIONAL_SESSION_IDS if s != 1000103]
+        + [SessionRef(cm_id=1000103, session_type="quest")]
+    )
+    notes = {n.path: n.message for n in validate_rules(rules, typed).notes if n.code == "value_cannot_bind"}
+    assert notes["award_tables.camp.tiers.6"].startswith("Camp table, tier 6: Quest at $6,000")
+
+
 def test_only_catalog_priced_programs_are_judged() -> None:
     """A per-person or typed program's real price is not the catalog, so it never makes a note."""
     rules = with_levers(
