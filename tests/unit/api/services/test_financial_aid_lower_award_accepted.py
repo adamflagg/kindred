@@ -154,6 +154,29 @@ async def test_a_drop_with_no_over_cost_to_do_behind_it_is_not_taken() -> None:
 
 
 @pytest.mark.asyncio
+async def test_money_moved_to_the_family_level_is_never_taken_as_a_lowering() -> None:
+    """CampMinder moved the award off the camper onto the household (D81: family-level money, which no request takes).
+    The request then holds nothing, a drop of the whole award, and with grants covering the whole cost that equals the
+    amount over. But the to-do read CampMinder's 0 and never showed, and CampMinder still holds the award: it is left
+    for a person to place, never written down to 0."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    _posted(store, EMMA, 1, "1500")
+    seed_line(store, 9001, "1500", posted=T0, reversed_at=APR3)
+    seed_line(store, 9002, "1500", person=0, posted=APR3)
+    store.synced_at = APR3 + timedelta(days=1)
+    register = [_late_grant("2000")]
+    before = await _row(store, register)
+    assert before.confirmation is not None
+    assert (before.confirmation.status, before.confirmation.family_unplaced) == ("not_in_campminder", 1500.0)
+    assert _lower(before) == []  # the registrar was never asked
+
+    out = await _service(store, register=register).ledger_ticks(YEAR)
+    assert (out.lowered, _lowerings(store)) == (0, [])
+    assert (await _row(store, register)).total_posted == 1500.0
+
+
+@pytest.mark.asyncio
 async def test_running_the_sync_again_changes_nothing() -> None:
     store = _store(lowered_to="1000")
     register = [_late_grant()]
@@ -204,6 +227,7 @@ def test_an_excess_of_a_dollar_or_less_raises_no_to_do() -> None:
         return lower_award_todo(
             priced,
             Decimal(posted),
+            year=YEAR,
             confirmation=None,
             cancelled=False,
             match_only=False,

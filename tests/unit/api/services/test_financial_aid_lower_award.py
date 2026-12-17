@@ -146,6 +146,7 @@ def test_a_match_only_request_has_no_regular_award_to_lower() -> None:
         return lower_award_todo(
             priced,  # type: ignore[arg-type]
             Decimal(1500),
+            year=YEAR,
             confirmation=None,
             cancelled=False,
             match_only=match_only,
@@ -156,6 +157,32 @@ def test_a_match_only_request_has_no_regular_award_to_lower() -> None:
     assert regular is not None
     assert regular.amount == 500.0
     assert lower(match_only=True) is None
+
+
+def test_a_season_before_the_ledger_ticks_gets_no_to_do() -> None:
+    """Before FIRST_TICKED_SEASON the ledger never confirms Posted or reads a lowering (SP10b Decision 9), so a to-do
+    saying it "clears after the next sync" could never clear: a closed season's reproduced locks raise none."""
+    priced = SimpleNamespace(
+        live=True,
+        result=SimpleNamespace(cost=Decimal(2000)),
+        inputs=SimpleNamespace(grants_applicable=[SimpleNamespace(amount=Decimal(1000))]),
+    )
+
+    def lower(year: int) -> TodoOut | None:
+        return lower_award_todo(
+            priced,  # type: ignore[arg-type]
+            Decimal(1500),
+            year=year,
+            confirmation=None,
+            cancelled=False,
+            match_only=False,
+            extra_amount=Decimal(0),
+        )
+
+    assert lower(YEAR - 1) is None
+    ticked = lower(YEAR)
+    assert ticked is not None
+    assert ticked.amount == 500.0
 
 
 @pytest.mark.asyncio

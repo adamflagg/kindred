@@ -1077,6 +1077,7 @@ def lower_award_todo(
     priced: PricedRequest,
     posted: Decimal,
     *,
+    year: int,
     confirmation: Confirmation | None,
     cancelled: bool,
     match_only: bool,
@@ -1091,7 +1092,8 @@ def lower_award_todo(
     D143, which comes down instead, nor an outside One Happy Camper grant beside the match, N12's own to-do). The bar
     is award_above_cost's (the cost plus a full_cost type's named extra), which keeps holding an unposted award.
 
-    A cancelled or not-live request is To reverse's, and a match-only request raises no nag (Review Focus 3)."""
+    A cancelled or not-live request is To reverse's, and a match-only request raises no nag (Review Focus 3). A season
+    before FIRST_TICKED_SEASON raises none: its ledger never confirms Posted or reads a lowering, so it could not clear."""
     result, inputs = priced.result, priced.inputs
     # Left out, each on purpose:
     # - a cancelled or not-live request: To reverse handles its money;
@@ -1099,7 +1101,7 @@ def lower_award_todo(
     # - a pays-last fund's grant (D143): it covers what is left, so it is the one that comes down, never the award;
     # - an outside OHC grant beside the match (N12): that pair should not exist and has its own to-do.
     # The last two are kept out by grants_applicable, the calculator's own list.
-    if not priced.live or cancelled or match_only or result is None or inputs is None:
+    if year < FIRST_TICKED_SEASON or not priced.live or cancelled or match_only or result is None or inputs is None:
         return None
     if confirmation is not None and confirmation.status != "awaiting_sync":
         posted = min(posted, confirmation.in_campminder)
@@ -1226,6 +1228,7 @@ def grid_row(
     lower = lower_award_todo(
         priced,
         sum(posted, ZERO),
+        year=request.year,
         confirmation=confirmation,
         cancelled=cancellation is not None,
         match_only=match_only,
@@ -3895,7 +3898,8 @@ class FinancialAidDecisionsService:
         """Owner answer to Q1 (2026-12-16), "Automatic drop recognition": the `lower` rows that take CampMinder's
         lowered award as Posted. A request qualifies when it is live, not cancelled and not match-only (the to-do's own
         exclusions), a sync has read it, and CampMinder holds its posted aid lower than its locks by the amount the
-        over-cost to-do names, within a dollar (cost_lowering). Any other drop stays in Not reconciled for a person.
+        over-cost to-do names, within a dollar (cost_lowering). Any other drop stays in Not reconciled for a person, and
+        so does one while the family holds camp aid at family level that no request takes (D81).
         The lowering comes off the latest posted round first, never below a round's decision money or match
         (_lowered_rounds); one that does not fit is left for a person too. Idempotent: once lowered, the locks equal
         what CampMinder holds, so nothing is short and the next run finds nothing. The note is the change log's reason,
@@ -3918,7 +3922,9 @@ class FinancialAidDecisionsService:
             ):
                 continue
             held = self._confirmation(season, rid)
-            if held is None or held.status not in ("short", "not_in_campminder"):
+            # Family-level money (D81) is CampMinder's award parked on the household: the request reads it as gone, so
+            # the drop looks like a lowering the to-do (capped at the request's 0) never asked for. A person places it.
+            if held is None or held.status not in ("short", "not_in_campminder") or held.family_unplaced > 0:
                 continue
             decision = rules.awards.decision_types.get(inputs.decision_type) if rules and inputs.decision_type else None
             drop = cost_lowering(
