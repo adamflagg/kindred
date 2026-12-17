@@ -2,7 +2,7 @@
  * Tests for RegistrationDatesConfig component
  * TDD: These tests define the expected behavior for the registration dates config UI
  */
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -27,6 +27,31 @@ vi.mock('../../lib/pocketbase', () => ({
   },
 }))
 
+// The aid deadline reads and writes through the season-facts endpoint (fetchWithAuth)
+const mockFetchWithAuth = vi.fn()
+vi.mock('../../hooks/useApiWithAuth', () => ({
+  useApiWithAuth: () => ({
+    fetchWithAuth: (...args: unknown[]) => mockFetchWithAuth(...args),
+    isAuthenticated: true,
+    isAuthLoading: false,
+  }),
+}))
+
+const jsonResponse = (status: number, body: unknown): Response =>
+  ({ ok: status < 400, status, json: () => Promise.resolve(body) }) as Response
+
+/** Serve GET /api/season-facts/{year}; a PUT answers `putResponse`. */
+function serveFacts(
+  facts: { application_deadline: string | null; locked: boolean },
+  putResponse?: Response
+) {
+  mockFetchWithAuth.mockImplementation((_url: string, init?: RequestInit) => {
+    if (init?.method === 'PUT')
+      return Promise.resolve(putResponse ?? jsonResponse(200, { year: 2026, ...facts }))
+    return Promise.resolve(jsonResponse(200, { year: 2026, ...facts }))
+  })
+}
+
 // Mock react-hot-toast
 vi.mock('react-hot-toast', () => ({
   default: {
@@ -35,10 +60,12 @@ vi.mock('react-hot-toast', () => ({
   },
 }))
 
+let lastClient: QueryClient
 const createWrapper = (year = 2026) => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
+  lastClient = queryClient
 
   const mockYearContext: CurrentYearContextType = {
     currentYear: year,
@@ -78,6 +105,9 @@ describe('RegistrationDatesConfig', () => {
     mockGetFullList.mockReset()
     mockCreate.mockReset()
     mockUpdate.mockReset()
+    mockFetchWithAuth.mockReset()
+    vi.mocked(toast.error).mockReset()
+    serveFacts({ application_deadline: null, locked: false })
   })
 
   it('renders date inputs for three registration phases', async () => {
@@ -259,5 +289,84 @@ describe('RegistrationDatesConfig', () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Registration dates saved'))
 
     mockFetch.mockRestore()
+  })
+  describe('the aid application deadline (#3236)', () => {
+    it('shows the aid deadline and saves it', async () => {
+      mockGetFullList.mockResolvedValue([])
+      serveFacts({ application_deadline: '2026-12-01', locked: false })
+      const user = userEvent.setup()
+      render(<RegistrationDatesConfig />, { wrapper: createWrapper(2026) })
+
+      const field = await screen.findByLabelText('Aid application deadline')
+      await waitFor(() => expect(field).toHaveValue('2026-12-01'))
+      expect(mockFetchWithAuth).toHaveBeenCalledWith('/api/season-facts/2026')
+
+      fireEvent.change(field, { target: { value: '2026-12-15' } })
+      await user.click(screen.getByRole('button', { name: 'Save deadline' }))
+
+      await waitFor(() => {
+        expect(mockFetchWithAuth).toHaveBeenCalledWith('/api/season-facts/2026/aid-deadline', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ application_deadline: '2026-12-15' }),
+        })
+      })
+      // The three registration dates are untouched by a deadline save.
+      expect(mockCreate).not.toHaveBeenCalled()
+      expect(mockUpdate).not.toHaveBeenCalled()
+    })
+
+    it('a locked season shows the deadline read-only', async () => {
+      mockGetFullList.mockResolvedValue([])
+      serveFacts({ application_deadline: '2026-12-01', locked: true })
+      render(<RegistrationDatesConfig />, { wrapper: createWrapper(2026) })
+
+      expect(await screen.findByText('Locked: Round 1 has posted')).toBeInTheDocument()
+      const field = screen.getByLabelText('Aid application deadline')
+      expect(field).toBeDisabled()
+      expect(field).toHaveValue('2026-12-01')
+      expect(screen.queryByRole('button', { name: 'Save deadline' })).toBeNull()
+      // The phase dates never lock.
+      expect(screen.getByLabelText(/priority/i)).not.toBeDisabled()
+    })
+
+    it("shows the server's message when the save is refused", async () => {
+      mockGetFullList.mockResolvedValue([])
+      serveFacts(
+        { application_deadline: '2026-12-01', locked: false },
+        jsonResponse(409, { detail: 'Round 1 has posted: the deadline is locked.' })
+      )
+      const user = userEvent.setup()
+      render(<RegistrationDatesConfig />, { wrapper: createWrapper(2026) })
+
+      const field = await screen.findByLabelText('Aid application deadline')
+      await waitFor(() => expect(field).toHaveValue('2026-12-01'))
+      fireEvent.change(field, { target: { value: '2026-12-20' } })
+      await user.click(screen.getByRole('button', { name: 'Save deadline' }))
+
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith('Round 1 has posted: the deadline is locked.')
+      )
+    })
+
+    it('a save refreshes every read of the deadline', async () => {
+      mockGetFullList.mockResolvedValue([])
+      serveFacts({ application_deadline: null, locked: false })
+      const user = userEvent.setup()
+      render(<RegistrationDatesConfig />, { wrapper: createWrapper(2026) })
+      const spy = vi.spyOn(lastClient, 'invalidateQueries')
+
+      const field = await screen.findByLabelText('Aid application deadline')
+      fireEvent.change(field, { target: { value: '2026-12-15' } })
+      await user.click(screen.getByRole('button', { name: 'Save deadline' }))
+
+      await waitFor(() => expect(spy).toHaveBeenCalled())
+      const keys = spy.mock.calls.map((c) => JSON.stringify(c[0]?.queryKey))
+      expect(keys).toContain(JSON.stringify(['season-facts', 2026]))
+      // the approved rules (milestones section), the what-ifs, and the reports' received-through default
+      expect(keys).toContain(JSON.stringify(['financial-aid', 'rules']))
+      expect(keys).toContain(JSON.stringify(['financial-aid', 'scenarios']))
+      expect(keys).toContain(JSON.stringify(['financial-aid', 'reports']))
+    })
   })
 })

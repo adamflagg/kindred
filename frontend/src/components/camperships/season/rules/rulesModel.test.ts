@@ -103,7 +103,8 @@ describe("a section's status (D39)", () => {
   it('lists every section exactly once, each with a title', () => {
     const listed = [...MONEY_SECTIONS, ...SEASON_SECTIONS]
     expect(new Set(listed).size).toBe(listed.length)
-    expect([...listed].sort()).toEqual(Object.keys(SECTION_TITLES).sort())
+    // `milestones` is titled but not listed: the aid deadline is a season fact now (#3236).
+    expect([...listed, 'milestones'].sort()).toEqual(Object.keys(SECTION_TITLES).sort())
   })
 
   it('knows a section name from any other word in the URL', () => {

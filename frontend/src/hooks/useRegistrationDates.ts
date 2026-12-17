@@ -4,6 +4,8 @@
  *
  * Two readers share one query key: the admin screen, and Analytics' empty season, whose second
  * line names the priority date. A save in Admin invalidates the key, so both refresh.
+ * It hides every non-phase row in the category: the aid application deadline lives in the season facts
+ * (`useSeasonFacts`), not here.
  */
 
 import { useQuery } from '@tanstack/react-query'
@@ -11,8 +13,8 @@ import { pb } from '../lib/pocketbase'
 import { queryKeys, userDataOptions } from '../utils/queryKeys'
 import type { ConfigRecord } from '../types/pocketbase-types'
 
-/** The three phase dates Analytics reads; other rows in the category (the aid deadline) are not phase dates. */
-const PHASE_DATE_KEYS = ['priority_reg_date', 'early_reg_date', 'open_reg_date']
+/** The three phase dates, in screen order: what Analytics reads and what the admin card edits. */
+export const PHASE_DATE_KEYS = ['priority_reg_date', 'early_reg_date', 'open_reg_date'] as const
 
 export function useRegistrationDates(year: number) {
   return useQuery({
@@ -23,7 +25,7 @@ export function useRegistrationDates(year: number) {
         filter: `category = "registration" && subcategory = "${year}"`,
         sort: 'config_key',
       })
-      return records.filter((r) => PHASE_DATE_KEYS.includes(r.config_key))
+      return records.filter((r) => (PHASE_DATE_KEYS as readonly string[]).includes(r.config_key))
     },
     enabled: year > 0,
   })

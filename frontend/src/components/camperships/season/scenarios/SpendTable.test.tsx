@@ -205,8 +205,11 @@ describe('the Spend table (final mock; scenarios-3)', () => {
   })
 
   it('puts the server’s words under the table on a refused read, keeping the figures', () => {
-    show({ error: "2027's approved rules set no application deadline: choose a date" })
-    expect(screen.getByText(/set no application deadline/)).toBeInTheDocument()
+    show({
+      error:
+        '2027 has no aid application deadline: set it on Manage › Registration, or choose a date',
+    })
+    expect(screen.getByText(/has no aid application deadline/)).toBeInTheDocument()
     expect(within(row('Total')).getByText('$735,000')).toBeInTheDocument()
   })
 

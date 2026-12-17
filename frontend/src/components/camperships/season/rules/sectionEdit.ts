@@ -135,8 +135,6 @@ export interface EditContext {
   readonly claimed: ReadonlySet<number>
 }
 
-const MILESTONES: ReadonlySet<string> = new Set(['application_deadline'])
-
 /** The settings spec §6.2 F lifts out of "names, keys, references, dates and lists stay as they are", with the editor's context. */
 function liftedSpec(
   path: readonly string[],
@@ -177,7 +175,6 @@ function liftedSpec(
   if (path.length === 1 && key === 'offset_programs') {
     return { kind: 'programs', options: context.programs }
   }
-  if (path.length === 1 && MILESTONES.has(key)) return { kind: 'date' }
   return null
 }
 

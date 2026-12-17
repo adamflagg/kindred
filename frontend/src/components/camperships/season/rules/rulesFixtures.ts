@@ -130,7 +130,8 @@ export function contentOf(section: ApiAidRulesSection): Record<string, unknown> 
   return value as Record<string, unknown>
 }
 
-const ALL: readonly ApiAidRulesSection[] = [...MONEY_SECTIONS, ...SEASON_SECTIONS]
+/** The server still lists `milestones` (its deadline is the season's fact now), so the fixtures do too. */
+const ALL: readonly ApiAidRulesSection[] = [...MONEY_SECTIONS, ...SEASON_SECTIONS, 'milestones']
 
 function approved(section: ApiAidRulesSection): ApiAidApprovedSection {
   return {

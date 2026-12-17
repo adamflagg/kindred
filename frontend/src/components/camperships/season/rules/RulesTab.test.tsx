@@ -45,6 +45,12 @@ let granted: string[] = []
 vi.mock('../../../../hooks/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: (p: string) => granted.includes(p) }),
 }))
+let seasonFacts: {
+  data: { year: number; application_deadline: string | null; locked: boolean } | undefined
+}
+vi.mock('../../../../hooks/useSeasonFacts', () => ({
+  useSeasonFacts: () => seasonFacts,
+}))
 let year = 2027
 vi.mock('../../../../hooks/useCurrentYear', () => ({ useYear: () => year }))
 let sessionNames: ReadonlyMap<number, string> | undefined
@@ -106,6 +112,7 @@ beforeEach(() => {
   sessionNames = undefined
   catalog = CATALOG
   catalogError = null
+  seasonFacts = { data: { year: 2027, application_deadline: '2027-01-15', locked: false } }
 })
 
 describe('RulesTab for the registrar (D76: the approved version, read only)', () => {
@@ -130,10 +137,21 @@ describe('RulesTab for the registrar (D76: the approved version, read only)', ()
     expect(screen.getByText('No rules are in effect for 2027 yet.')).toBeInTheDocument()
   })
 
-  it('opens a chapter its link names and says a never-approved section is not approved yet', () => {
-    renderAt('/aid/season/rules?section=milestones')
-    expect(screen.getByTestId('card-head-milestones')).toBeInTheDocument()
-    expect(screen.getByText(/shows here once finance approves it/)).toBeInTheDocument()
+  it('the Rules page has no Milestones card and links to Manage', () => {
+    renderAt('/aid/season/rules?open=6')
+    expect(screen.queryByTestId('card-head-milestones')).toBeNull()
+    expect(screen.getByText('Aid application deadline')).toBeInTheDocument()
+    expect(screen.getByText('Jan 15, 2027')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Manage › Registration/ })).toHaveAttribute(
+      'href',
+      '/manage/registration'
+    )
+  })
+
+  it('says so when the season has no aid deadline yet', () => {
+    seasonFacts = { data: { year: 2027, application_deadline: null, locked: false } }
+    renderAt('/aid/season/rules?open=6')
+    expect(screen.getByText('No deadline set yet.')).toBeInTheDocument()
   })
 })
 
