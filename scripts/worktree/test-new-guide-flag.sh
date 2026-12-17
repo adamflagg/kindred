@@ -86,4 +86,57 @@ else
     fail "CampMinder specs link is not guarded on its source existing"
 fi
 
+# --guide-only: pair a guide worktree to an existing kindred worktree.
+# (f) without KINDRED_GUIDE_DIR it fails, and nothing is created.
+run_new env -u KINDRED_GUIDE_DIR bash "$NEW_SH" scratch-f --guide-only
+if [ "$code" -eq 1 ] && printf '%s' "$out" | grep -qF 'needs KINDRED_GUIDE_DIR'; then
+    pass "guide-only: refuses without KINDRED_GUIDE_DIR"
+else
+    fail "guide-only: expected refusal without KINDRED_GUIDE_DIR, got $code: $out"
+fi
+
+# A scratch guide checkout with an origin, a lockfile and a tracked facts.json.
+GORIGIN="$SCRATCH/guide-origin.git"
+GUIDE="$SCRATCH/guide"
+git init -q --bare -b main "$GORIGIN"
+git clone -q "$GORIGIN" "$GUIDE" 2>/dev/null
+mkdir -p "$GUIDE/src/data"
+echo '{"name":"g","version":"1.0.0","lockfileVersion":3,"requires":true,"packages":{"":{"name":"g","version":"1.0.0"}}}' > "$GUIDE/package-lock.json"
+echo '{"name":"g","version":"1.0.0"}' > "$GUIDE/package.json"
+echo '{}' > "$GUIDE/src/data/facts.json"
+git -C "$GUIDE" add package.json package-lock.json src/data/facts.json
+git -C "$GUIDE" -c user.name=t -c user.email=t@example.test -c commit.gpgsign=false commit -q -m seed
+git -C "$GUIDE" push -q origin main 2>/dev/null
+
+# (g) kindred worktree missing: refused, and no guide worktree made.
+run_new env KINDRED_GUIDE_DIR="$GUIDE" bash "$NEW_SH" scratch-g --guide-only
+if [ "$code" -eq 1 ] && printf '%s' "$out" | grep -qF 'needs the kindred worktree'; then
+    pass "guide-only: refuses when the kindred worktree is missing"
+else
+    fail "guide-only: expected refusal for a missing kindred worktree, got $code: $out"
+fi
+if [ ! -e "$GUIDE/.worktrees/scratch-g" ]; then pass "guide-only: no guide worktree for a missing kindred one"; else fail "guide-only: guide worktree created anyway"; fi
+
+# (h) existing kindred worktree: only the guide worktree is created, on the
+# kindred worktree's branch, with the facts.json symlink and skip-worktree.
+git -C "$REPO" worktree add -q "$REPO/.worktrees/scratch-h" -b feature/scratch-h-renamed
+mkdir -p "$REPO/.worktrees/scratch-h/scripts/guide"
+echo '{}' > "$REPO/.worktrees/scratch-h/scripts/guide/facts.json"
+before=$(git -C "$REPO" worktree list | wc -l)
+run_new env KINDRED_GUIDE_DIR="$GUIDE" bash "$NEW_SH" scratch-h --guide-only
+GWT="$GUIDE/.worktrees/scratch-h"
+if [ "$code" -eq 0 ] && [ -d "$GWT" ]; then pass "guide-only: creates the guide worktree"; else fail "guide-only: expected a guide worktree, got $code: $out"; fi
+if [ "$(git -C "$GWT" branch --show-current)" = "feature/scratch-h-renamed" ]; then pass "guide-only: guide branch matches the kindred branch"; else fail "guide-only: wrong guide branch"; fi
+if [ "$(git -C "$REPO" worktree list | wc -l)" -eq "$before" ]; then pass "guide-only: no kindred worktree added"; else fail "guide-only: kindred worktrees changed"; fi
+if [ -L "$GWT/src/data/facts.json" ] && [ "$(readlink "$GWT/src/data/facts.json")" = "$REPO/.worktrees/scratch-h/scripts/guide/facts.json" ]; then
+    pass "guide-only: facts.json symlinked to the kindred worktree"
+else
+    fail "guide-only: facts.json symlink missing or wrong"
+fi
+if [ -z "$(git -C "$GWT" status --porcelain)" ]; then pass "guide-only: facts.json hidden from git status"; else fail "guide-only: guide status dirty: $(git -C "$GWT" status --porcelain)"; fi
+
+# (i) rerun when the guide worktree already exists: refused, not clobbered.
+run_new env KINDRED_GUIDE_DIR="$GUIDE" bash "$NEW_SH" scratch-h --guide-only
+if [ "$code" -eq 1 ] && [ -d "$GWT" ]; then pass "guide-only: second run refuses and keeps the worktree"; else fail "guide-only: second run expected refusal, got $code"; fi
+
 exit "$FAILED"
