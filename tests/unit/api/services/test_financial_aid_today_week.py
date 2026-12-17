@@ -267,7 +267,7 @@ async def test_finances_families_helped_says_it_is_season_to_date(store_with_pos
 
 
 class _Labels:
-    """The household page's labeler: each household's adults' label, and the adults' surnames (short_family_name)."""
+    """The household page's labeler: each household's adults' label, and the adults' surnames (family_label)."""
 
     SURNAMES: ClassVar[dict[str, str]] = {
         "Pat Johnson & Alex Garcia": "Johnson & Garcia",
@@ -332,7 +332,7 @@ async def test_the_feed_names_a_household_by_surname_and_marks_the_name_to_link(
 @pytest.mark.asyncio
 async def test_a_family_camp_item_with_two_surnames_names_both(store_with_posts: tuple[_Store, _Grants]) -> None:
     """Ruling 19 (1a): adults with different surnames read "Johnson & Garcia", as the household chip's short name
-    (short_family_name) joins them."""
+    (family_label) joins them."""
     store, grants = store_with_posts
     seed_request(store, "reqjohnfc000001", household=1000001, person=0)
     _event(store, "reqjohnfc000001", "accept", _at(4, 16, 16))
