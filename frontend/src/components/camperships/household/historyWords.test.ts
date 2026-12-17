@@ -482,4 +482,25 @@ describe('historyLines: an award type marked or taken off (CS-5)', () => {
       "Intake took off Samuel's award type"
     )
   })
+
+  it('keeps the amount words on a typed Round 3 row that carries an amount', () => {
+    expect(
+      one({
+        ...at,
+        entity_id: 'reqsamuel000005:3',
+        action: 'award',
+        after: { amount: '250.00', round: 3, decision_type: 'full_cost_type' },
+      })
+    ).toBe("Intake entered Samuel's Round 3 amount, $250")
+  })
+
+  it('keeps the amount words on a typed Round 1 row that carries an amount', () => {
+    expect(
+      one({
+        ...at,
+        action: 'award',
+        after: { amount: '250.00', round: 1, decision_type: 'full_cost_type' },
+      })
+    ).toBe("Intake entered Samuel's Round 1 amount, $250")
+  })
 })

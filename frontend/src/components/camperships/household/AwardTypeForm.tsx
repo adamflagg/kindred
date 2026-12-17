@@ -66,10 +66,12 @@ export function AwardTypeForm({ request, page, onDone }: FormProps) {
       preview.error.message
     ) : data === undefined ? (
       'Working out Round 1…'
+    ) : data.round1_after == null || data.round1_before == null ? (
+      "If you save: Round 1 can't be priced yet"
     ) : (
       <>
-        If you save: Round 1 becomes <b>{formatMoney(data.round1_after ?? 0)}</b>, was{' '}
-        {formatMoney(data.round1_before ?? 0)}
+        If you save: Round 1 becomes <b>{formatMoney(data.round1_after)}</b>, was{' '}
+        {formatMoney(data.round1_before)}
       </>
     )
 

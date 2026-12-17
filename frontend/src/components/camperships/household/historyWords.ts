@@ -201,7 +201,11 @@ function decisionParts(page: ApiAidHouseholdPage, entry: ApiAidHistoryEntry): Li
     case 'unmark':
       return [plain(`took off ${camper} award type`)]
     case 'award':
-      if (textOf(field(entry.after, 'decision_type')) !== null)
+      if (
+        round === 1 &&
+        textOf(field(entry.after, 'decision_type')) !== null &&
+        (amount === null || Number(field(entry.after, 'amount')) === 0)
+      )
         return [plain(`set ${camper} award type`)]
       return amount === null
         ? [plain(`entered ${roundWords} amount`)]

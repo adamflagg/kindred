@@ -27,18 +27,20 @@ vi.mock('../../../hooks/camperships/useAidAwardTypePreview', () => ({
       isPending: false,
       error: null,
       data:
-        typeKey === 'full_cost_type'
-          ? {
-              round1_before: 446,
-              round1_after: 1575,
-              label: 'Full-cost type',
-              extra_amount: 75,
-              cost: 6800,
-              outside_grants: 5300,
-              allows_appeal: false,
-              counts_toward_budget: true,
-            }
-          : { round1_before: 446, round1_after: 446, label: null },
+        typeKey === 'unpriced_type'
+          ? { round1_before: null, round1_after: null, label: 'Unpriced type' }
+          : typeKey === 'full_cost_type'
+            ? {
+                round1_before: 446,
+                round1_after: 1575,
+                label: 'Full-cost type',
+                extra_amount: 75,
+                cost: 6800,
+                outside_grants: 5300,
+                allows_appeal: false,
+                counts_toward_budget: true,
+              }
+            : { round1_before: 446, round1_after: 446, label: null },
     }
   },
 }))
@@ -88,6 +90,31 @@ describe('AwardTypeForm', () => {
       'If you save: Round 1 becomes $1,575, was $446'
     )
     expect(asked).toHaveBeenLastCalledWith('reqemma00000001', 'full_cost_type')
+  })
+
+  it('says Round 1 cannot be priced yet when the preview has no price', async () => {
+    render(
+      <AwardTypeForm
+        request={householdRequest(gridRow())}
+        page={householdPage({
+          award_types: [
+            ...TYPES,
+            {
+              key: 'unpriced_type',
+              label: 'Unpriced type',
+              extra_amount: 0,
+              allows_appeal: false,
+              counts_toward_budget: true,
+            },
+          ],
+        })}
+        onDone={done}
+      />
+    )
+    await chooseAid('Award type', 'Unpriced type')
+    expect(screen.getByTestId('award-type-lead')).toHaveTextContent(
+      "If you save: Round 1 can't be priced yet"
+    )
   })
 
   it('saves the picked type with its note', async () => {
