@@ -45,9 +45,9 @@ git-cliff reads them, and a major is only ever cut by hand:
 
 | Type | Test — answer yes |
 |------|-------------------|
-| `feat` | Can staff now do something they could not do on `main` just before this PR, and is this the first PR that lets them? |
+| `feat` | Do staff get new functionality — a new page, chart, report, workflow, tool or area of the app — that they could not use on `main` just before this PR, and is this the first PR that lets them? |
 | `improve` | Does something that already existed now work, read or look better — without having been wrong, and without staff gaining a new action? |
-| `fix` | Was the deployed app producing a wrong result or an exposure that this corrects? |
+| `fix` | Was the deployed app producing a wrong result or an exposure that this corrects, or is a rule it already applies made more correct? |
 | `perf` | Is the only observable change speed or resources, with identical output? |
 | `refactor` | Would every staff screen, number, export, solver result and staff-read log line be identical? |
 | `build` | Is every file a shipped dependency manifest or lockfile, a Docker file, or build/toolchain config? |
@@ -77,7 +77,34 @@ modal replacing the inline picker, a flag on the family card, and a sleeps-count
 warning on the unit form are `improve`.
 
 **`fix`** is for the deployed app only. A broken workflow, hook, test or dev
-script is `ci`, `chore` or `test`, never `fix`.
+script is `ci`, `chore` or `test`, never `fix`. It covers tightening something
+up to be more correct, and adjusting the rule that calculates a number, even a
+number staff read.
+
+### What is not a `feat` (owner, 2026-12-17)
+
+A `feat` is new functionality for staff: a new page, chart, area of the app, or
+a new tool on one. Tightening something up to be more correct, cleaning it up
+so it is written once, and adjusting the rule that calculates a number are not,
+**even when the number is one staff read** and however much code it took.
+
+The ruling followed an audit of the 19 `feat` titles merged 2026-12-05 to 12-17.
+Five said in their own body that staff would see nothing (CI guards and dark
+first phases), and most of the rest changed a count, label, warning or hold on a
+screen staff already use. Every one cut a minor release. So:
+
+| The PR… | Type |
+|---------|------|
+| adds or changes a count, label, warning, hold, banner, marker or to-do on a screen staff already use | `improve` |
+| reaches an existing screen or feature to another program, population or season | `improve` |
+| changes the rule behind a result, or tightens something to be more correct | `fix` |
+| writes the same logic once instead of several times, with the same output | `refactor` |
+| adds data, a table or an endpoint nothing staff use reads yet | `refactor` |
+| adds a CI guard, ratchet or lint | `ci`, `chore` or `test` |
+
+A change to what a staff-read number means still needs its own owner check,
+whatever the type: the type says what goes in the release notes, not whether it
+is safe to merge unseen.
 
 ## Decision order — use the first that matches
 
@@ -87,20 +114,35 @@ script is `ci`, `chore` or `test`, never `fix`.
 4. Every file is agent or dev tooling, or a dev-only dependency bump → `chore`
 5. Every file is documentation → `docs`
 6. Every file is a test → `test`
-7. Staff can do something new → `feat`
-8. The deployed app was wrong → `fix`
+7. Staff get a new page, chart, report, workflow or tool → `feat`
+8. The deployed app was wrong, or a rule it applies is made more correct → `fix`
 9. Same output, faster or lighter → `perf`
 10. Something existing works or reads better → `improve`
 11. Nothing anyone can reach changes → `refactor`
 
 Step 1 is a fact about the PR, and steps 2–6 are decided by the file list.
 Steps 7–11 are judgment. When one PR mixes them, split it where practical;
-otherwise `feat` beats `fix`, and `fix` beats `improve`.
+otherwise `feat` beats `fix`, and `fix` beats `improve`. That tie-break needs
+a real new page or tool in the PR: a bundle of small changes to existing
+screens is `improve` or `fix`, never `feat`.
 
 The `Validate PR title` check enforces the file-list steps it can decide: when
 every changed file is CI machinery, agent tooling or tests, the title must be
 `ci`, `chore` or `test` (`scripts/ci/check_title_type.py`). If a PR's files
 genuinely mislead, add the `type-override` label.
+
+## A `feat` pairs a guide PR
+
+New functionality for staff is always something the staff guide should cover,
+so a `feat` always pairs a guide branch (see "The Staff Guide Moves With
+Kindred" in the root `CLAUDE.md`). `Docs: none` answers the docs question for
+any other type, but never for a `feat`. The Docs impact step in `Validate PR
+title` fails a `feat` that has no guide branch with commits
+(`scripts/guide/impact_check.py`).
+
+If the check fails, the type is almost always what's wrong. Retype the PR. If it
+really is a feat with nothing for the guide to say, add the `type-override`
+label.
 
 ## Features that land over several PRs
 
@@ -143,6 +185,9 @@ the subject, and add the `security` scope). Always the `deps` scope.
 ## Common mis-types to avoid
 
 - Polish, an extra column, or a tweak to an existing view → `improve`, not `feat`
+- A new or changed count, label, warning, hold or banner on an existing screen → `improve`, not `feat`
+- Changing how a staff-read number is calculated → `fix`, not `feat`
+- A `feat` whose body says `Docs: none` → wrong type; CI fails it
 - An early phase staff cannot use yet → `refactor`, not `feat`
 - Removing a visible feature or toggle → `improve`, not `refactor`
 - Test-only additions or fixes → `test`, not `feat`/`fix`/`fix(tests)`
