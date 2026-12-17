@@ -50,4 +50,9 @@ describe("last year's split (#3034, committed basis)", () => {
     const split = lastYearSplit(lastSeason({ pool_a: [8000, 1500, 500] }), 'pool_a')
     expect(lastYearWords(split ?? [])).toBe('Round 1 80% · Round 2 15% · Round 3 5%')
   })
+
+  it('says under 1% for a sliver that would round to 0% (owner 2026-12-17)', () => {
+    const split = lastYearSplit(lastSeason({ pool_a: [99600, 0, 400] }), 'pool_a')
+    expect(lastYearWords(split ?? [])).toBe('Round 1 100% · Round 3 <1%')
+  })
 })

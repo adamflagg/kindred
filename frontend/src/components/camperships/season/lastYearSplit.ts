@@ -33,6 +33,12 @@ export function lastYearSplit(
   }))
 }
 
+/** A share in words: whole percents, and "<1%" for a sliver the bar still draws (owner 2026-12-17). */
+function shareWords(pct: number): string {
+  const whole = Math.round(pct)
+  return whole === 0 && pct > 0 ? '<1%' : `${String(whole)}%`
+}
+
 export function lastYearWords(split: readonly LastYearPart[]): string {
-  return split.map((p) => `Round ${String(p.round)} ${String(Math.round(p.pct))}%`).join(' · ')
+  return split.map((p) => `Round ${String(p.round)} ${shareWords(p.pct)}`).join(' · ')
 }
