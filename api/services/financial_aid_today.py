@@ -367,7 +367,10 @@ def _late_outside_grant(inputs: TodayInputs) -> list[GridRowOut]:
     covers every outside grant that doesn't pay last (it once covered full-coverage funders only), on a request whose
     program the season's rules offset (grants.offset_programs): a late grant elsewhere lowers nothing. A fund that pays
     last (D143) pays after the award by design and is never late. The row's side and pays-last are its fund's terms
-    this season (the register reads them by the rule)."""
+    this season (the register reads them by the rule).
+
+    Owner ruling 2026-12-16: a late grant that takes the posted award past the cost does lower it, by the extra. Such a
+    request carries the lower_award to-do and sits on Over the cost instead, so no request is on both lines."""
     by_id = {row.request_id: row for row in inputs.rows}
     late: dict[str, GridRowOut] = {}
     for grant in inputs.register:
@@ -384,6 +387,8 @@ def _late_outside_grant(inputs: TodayInputs) -> list[GridRowOut]:
             row = by_id.get(share.request_id)
             if row is not None and inputs.offset_programs is not None and row.program_key not in inputs.offset_programs:
                 continue  # the calculator's not_offset_program: this program's award is never lowered by a grant
+            if row is not None and any(t.code == TODO_LOWER_AWARD for t in row.todos or []):
+                continue  # past the cost, so the award does come down: Over the cost lists it instead (one line each)
             if row is not None and any(
                 r.status == "posted" and not r.clawed_back and r.posted_on is not None and r.posted_on < known
                 for r in row.rounds

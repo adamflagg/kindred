@@ -1054,6 +1054,7 @@ def _total_decided(priced: PricedRequest) -> float | None:
 # Owner ruling 2026-12-16: a posted award that a later grant takes past the cost is lowered by just the extra, by hand
 # in CampMinder. The row's to-do names the amount; Today lists the rows that carry it.
 TODO_LOWER_AWARD: Final = "lower_award"
+LATE_GRANT_NOTE: Final = "late_grant"  # the calculator's "A grant recorded after Round 1 was left out of it" note
 
 
 def lower_award_todo(
@@ -1076,6 +1077,12 @@ def lower_award_todo(
 
     A cancelled or not-live request is To reverse's, and a match-only request raises no nag (Review Focus 3)."""
     result, inputs = priced.result, priced.inputs
+    # Left out, each on purpose:
+    # - a cancelled or not-live request: To reverse handles its money;
+    # - a match-only request: it has no regular award to lower (Review Focus 3);
+    # - a pays-last fund's grant (D143): it covers what is left, so it is the one that comes down, never the award;
+    # - an outside OHC grant beside the match (N12): that pair should not exist and has its own to-do.
+    # The last two are kept out by grants_applicable, the calculator's own list.
     if not priced.live or cancelled or match_only or result is None or inputs is None:
         return None
     if confirmation is not None and confirmation.status != "awaiting_sync":
@@ -1216,7 +1223,8 @@ def grid_row(
             if priced.live and code in hold.released_codes() and code not in NEVER_A_HOLD
         ],
         notes=[
-            *(_issue(i) for i in priced.notes),
+            # The late_grant note says the offer stands; the lower_award to-do says it does not, so it gives way (Q2).
+            *(_issue(i) for i in priced.notes if not (lower is not None and i.code == LATE_GRANT_NOTE)),
             # Live only: a withdrawn or cancelled request keeps the last intake run's flags.
             *([sibling] if priced.live and (sibling := sibling_ask_note(request.flags, _r1_ask(priced))) else []),
         ],
