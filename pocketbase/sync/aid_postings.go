@@ -64,6 +64,10 @@ type AidPostingsSync struct {
 	// LedgerTickTrigger runs campership sub-project 10b's automatic Posted tick for each season this
 	// run wrote (TriggerFinancialAidLedgerTicks in production; nil in tests).
 	LedgerTickTrigger func(ctx context.Context, year int) error
+
+	// Rows this run created in the two tables beside aid_postings. Stats.Created is the aid_postings
+	// count the sync_runs row carries, so these are kept out of it (DB-15) and logged on the finish line.
+	sourcesCreated, linksCreated int
 }
 
 // NewAidPostingsSync returns the service with sub-project 11's decision hook
@@ -92,6 +96,7 @@ func (s *AidPostingsSync) UsesSeasonWindow() bool { return true }
 // links).
 func (s *AidPostingsSync) Sync(ctx context.Context) error {
 	s.Stats = Stats{}
+	s.sourcesCreated, s.linksCreated = 0, 0
 	years, err := s.targetYears()
 	if err != nil {
 		return err
@@ -133,7 +138,8 @@ func (s *AidPostingsSync) Sync(ctx context.Context) error {
 		wrote = append(wrote, year)
 	}
 	runErr := errors.Join(errs...)
-	if !s.DryRun && (s.Stats.Created > 0 || s.Stats.Updated > 0 || s.Stats.Deleted > 0) {
+	if !s.DryRun && (s.Stats.Created > 0 || s.Stats.Updated > 0 || s.Stats.Deleted > 0 ||
+		s.sourcesCreated > 0 || s.linksCreated > 0) {
 		if _, err := s.App.DB().NewQuery("PRAGMA wal_checkpoint(FULL)").Execute(); err != nil {
 			slog.Warn("WAL checkpoint failed", "error", err)
 		}
@@ -142,6 +148,7 @@ func (s *AidPostingsSync) Sync(ctx context.Context) error {
 	// whose transactions input is stale is skipped (tickFreshSeasons).
 	s.tickFreshSeasons(ctx, wrote)
 	slog.Info("Aid postings sync finished", "years", years, "created", s.Stats.Created,
+		"sources_created", s.sourcesCreated, "links_created", s.linksCreated,
 		"updated", s.Stats.Updated, "skipped", s.Stats.Skipped, "deleted", s.Stats.Deleted, "errors", s.Stats.Errors)
 	return runErr
 }
@@ -232,7 +239,7 @@ func (s *AidPostingsSync) ensureUnclassifiedSource(
 			return nil, fmt.Errorf("creating unclassified aid source %q: %w", key, err)
 		}
 		view.Record = rec
-		s.Stats.Created++
+		s.sourcesCreated++
 	}
 	sources[key] = view
 	return view, nil
@@ -585,7 +592,7 @@ func (s *AidPostingsSync) syncHouseholdLinks(year int, auto []aidHouseholdLink) 
 		if err := s.App.Save(rec); err != nil {
 			return nil, fmt.Errorf("saving household link %s: %w", key, err)
 		}
-		s.Stats.Created++
+		s.linksCreated++
 		derived++
 	}
 	if firstDerivation {

@@ -31,6 +31,8 @@ func addAidCohortCollections(t *testing.T, app core.App) {
 		}
 	}
 	ensure("financial_aid_applications", []string{"person_id", "year"}, []string{"is_applicant"})
+	// loadAidCohort's answer probe reads these two.
+	ensureAidAnswerCollections(t, app)
 	ensure("financial_transactions",
 		[]string{"year", "person_cm_id", "household_cm_id", "financial_category_cm_id"}, nil)
 	ensure("households", []string{"cm_id", "year"}, nil, retiredAtField) // migration 1500000261
@@ -347,5 +349,77 @@ func TestCustomValuesDriversSkipRetiredRecords(t *testing.T) {
 	}
 	if !intsEqual(ids, []int{801}) {
 		t.Errorf("one-weekend person cohort = %v, want [801] only", ids)
+	}
+}
+
+// ensureAidAnswerCollections adds the minimal custom_field_defs the aid cohort's answer probe reads
+// first, unless the fixture already has it. With no aid field defined the probe stops there, so
+// fixtures that hold no aid answers need no person_custom_values (the ones that do add their own).
+func ensureAidAnswerCollections(t *testing.T, app core.App) {
+	t.Helper()
+	if _, err := app.FindCollectionByNameOrId("custom_field_defs"); err != nil {
+		c := core.NewBaseCollection("custom_field_defs")
+		c.Fields.Add(&core.TextField{Name: "name"})
+		c.Fields.Add(&core.NumberField{Name: "cm_id"})
+		c.Fields.Add(&core.BoolField{Name: "is_seasonal"})
+		if err := app.Save(c); err != nil {
+			t.Fatalf("save custom_field_defs: %v", err)
+		}
+	}
+}
+
+func aidFieldDef(t *testing.T, app core.App, name string, seasonal bool) string {
+	t.Helper()
+	return saveRecord(t, app, "custom_field_defs", map[string]any{"name": name, "is_seasonal": seasonal})
+}
+
+func aidAnswer(t *testing.T, app core.App, year int, personPBID, defID, value string) {
+	t.Helper()
+	saveRecord(t, app, "person_custom_values", map[string]any{
+		"year": year, "person": personPBID, "field_definition": defID, "value": value,
+	})
+}
+
+// IN-6: a person whose first aid-form answer is already stored for season N (a seasonal FA-/CA-
+// answer, even a donation-only one with no application yet) joins the daily cohort, so a new
+// applicant is seen the next day instead of at the Sunday full pass.
+func TestAidCohort_AdmitsPersonWithFreshSeasonalAidAnswer(t *testing.T) {
+	t.Parallel()
+	app := cadenceTestApp(t)
+	pcv := core.NewBaseCollection("person_custom_values")
+	pcv.Fields.Add(&core.TextField{Name: "person"})
+	pcv.Fields.Add(&core.TextField{Name: "field_definition"})
+	pcv.Fields.Add(&core.TextField{Name: "value"})
+	pcv.Fields.Add(&core.NumberField{Name: "year"})
+	if err := app.Save(pcv); err != nil {
+		t.Fatalf("save person_custom_values: %v", err)
+	}
+	const year = 2027
+	var pb [6]string
+	for i := range pb {
+		hh := cadenceAddHousehold(t, app, 9410000+i, year)
+		pb[i] = cadenceAddPerson(t, app, 9400000+i, 9410000+i, year, hh)
+	}
+	faSeasonal := aidFieldDef(t, app, "FA-Total Gross Pre-Tax Income", true)
+	caDonation := aidFieldDef(t, app, " CA-Donation amount", true) // CampMinder pads some names
+	faCarry := aidFieldDef(t, app, "FA-Camper Name", false)        // carried over from years ago
+	other := aidFieldDef(t, app, "Allergies", true)                // not an aid field
+
+	aidAnswer(t, app, year, pb[0], faSeasonal, "52000") // in
+	aidAnswer(t, app, year, pb[1], caDonation, "100")   // in: seasonal CA- answer
+	aidAnswer(t, app, year, pb[2], faCarry, "Sam")      // out: carry-over only
+	aidAnswer(t, app, year, pb[3], other, "peanuts")    // out: not an aid field
+	aidAnswer(t, app, year, pb[4], faSeasonal, "")      // out: blank
+	aidAnswer(t, app, year-1, pb[5], faSeasonal, "1")   // out: last season's answer
+
+	cohort, err := loadAidCohort(app, year)
+	if err != nil {
+		t.Fatalf("loadAidCohort: %v", err)
+	}
+	if want := []int{9400000, 9400001}; !slices.Equal(cohort.personCMIDs, want) {
+		t.Errorf("persons = %v, want %v", cohort.personCMIDs, want)
+	}
+	if want := []int{9410000, 9410001}; !slices.Equal(cohort.householdCMIDs, want) {
+		t.Errorf("households = %v, want %v", cohort.householdCMIDs, want)
 	}
 }

@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strings"
 
+	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/core"
 )
 
@@ -26,7 +28,10 @@ type aidCohort struct {
 // loadAidCohort returns season N's aid cohort:
 //   - persons: every season-N person with an application marked is_applicant for N, or
 //     named on an aid posting (categories 3840/19616) in N or N+1, or in a household named
-//     on one (most aid postings carry a household but no person);
+//     on one (most aid postings carry a household but no person), or holding a stored
+//     non-blank SEASONAL aid-form answer (an FA-/CA-/WW- field) for N, even one that does not yet
+//     make them an applicant: a brand-new applicant's first answers reach the store through this
+//     pass, and until then they are on no application row at all (IN-6);
 //   - households: those posting households plus the households of the cohort's persons.
 //
 // Only ids with a season-N record are returned, because the pass stores values against
@@ -61,6 +66,11 @@ func loadAidCohort(app core.App, year int) (aidCohort, error) {
 		}
 	}
 
+	answered, err := loadSeasonalAidAnswerOwners(app, year)
+	if err != nil {
+		return aidCohort{}, err
+	}
+
 	// Live rows only (OD-08): a retired household or person is not asked of CampMinder again.
 	yearFilter := liveRowsFilter(fmt.Sprintf("year = %d", year))
 	households, err := app.FindRecordsByFilter("households", yearFilter, "", 0, 0)
@@ -85,7 +95,7 @@ func loadAidCohort(app core.App, year int) (aidCohort, error) {
 	}
 	for _, p := range persons {
 		cmID, hh := p.GetInt("cm_id"), p.GetInt("household_id")
-		if cmID <= 0 || (!direct[cmID] && !postingHouseholds[hh]) {
+		if cmID <= 0 || (!direct[cmID] && !postingHouseholds[hh] && !answered[p.Id]) {
 			continue
 		}
 		personSet[cmID] = true
@@ -98,6 +108,41 @@ func loadAidCohort(app core.App, year int) (aidCohort, error) {
 	slog.Debug("Resolved aid cohort", "year", year,
 		"persons", len(cohort.personCMIDs), "households", len(cohort.householdCMIDs))
 	return cohort, nil
+}
+
+// loadSeasonalAidAnswerOwners returns the PocketBase ids of persons holding a stored, non-blank
+// seasonal aid-form answer for the year. Carry-over (non-seasonal) answers are left out: they
+// are typed years ago and say nothing about this season. isFAFieldName is the same admission the
+// applications mirror uses, so the two cannot disagree on what an aid field is.
+func loadSeasonalAidAnswerOwners(app core.App, year int) (map[string]bool, error) {
+	defs, err := app.FindRecordsByFilter("custom_field_defs", "is_seasonal = true", "", 0, 0)
+	if err != nil {
+		return nil, fmt.Errorf("aid cohort: reading field definitions: %w", err)
+	}
+	var clauses []string
+	params := dbx.Params{}
+	for _, d := range defs {
+		if isFAFieldName(normalizeFieldName(d.GetString("name"))) {
+			key := fmt.Sprintf("d%d", len(clauses))
+			clauses = append(clauses, "field_definition = {:"+key+"}")
+			params[key] = d.Id
+		}
+	}
+	owners := map[string]bool{}
+	if len(clauses) == 0 {
+		return owners, nil
+	}
+	values, err := app.FindRecordsByFilter("person_custom_values",
+		fmt.Sprintf("year = %d && value != '' && (%s)", year, strings.Join(clauses, " || ")), "", 0, 0, params)
+	if err != nil {
+		return nil, fmt.Errorf("aid cohort: reading aid answers: %w", err)
+	}
+	for _, v := range values {
+		if id := v.GetString("person"); id != "" {
+			owners[id] = true
+		}
+	}
+	return owners, nil
 }
 
 func sortedIDs(set map[int]bool) []int {

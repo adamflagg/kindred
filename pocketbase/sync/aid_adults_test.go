@@ -399,14 +399,20 @@ func TestProcessHouseholdRecord_LeavesAidAdultsAlone(t *testing.T) {
 	}
 }
 
-func TestAidAdultsSeason_OnlyTheCurrentSeason(t *testing.T) {
+func TestAidAdultsSeason_BothSyncedSeasons(t *testing.T) {
 	t.Parallel()
 	season2026 := func() (int, error) { return 2026, nil }
 	if !aidAdultsSeason(2026, season2026) {
 		t.Error("aidAdultsSeason(2026) = false with the season configured as 2026")
 	}
-	if aidAdultsSeason(2025, season2026) {
-		t.Error("aidAdultsSeason(2025) = true: a historical replay must not rewrite aid_adults")
+	// N-1 is a synced season (SyncedSeasons): last season's aid households are still worked.
+	if !aidAdultsSeason(2025, season2026) {
+		t.Error("aidAdultsSeason(2025) = false with the season configured as 2026: N-1 must refresh too")
+	}
+	for _, replay := range []int{2024, 2027} {
+		if aidAdultsSeason(replay, season2026) {
+			t.Errorf("aidAdultsSeason(%d) = true: a historical replay must not rewrite aid_adults", replay)
+		}
 	}
 	unset := func() (int, error) { return 0, errors.New("CAMPMINDER_SEASON_ID not set") }
 	if aidAdultsSeason(2026, unset) {

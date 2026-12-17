@@ -24,6 +24,7 @@ type intakeReportCounts struct {
 	Households           int `json:"households"`
 	RequestsCreated      int `json:"requests_created"`
 	RequestsUpdated      int `json:"requests_updated"`
+	RequestsMoved        int `json:"requests_moved"` // moved between households: neither created nor updated
 	RowsWithoutRequest   int `json:"rows_without_request"`
 	RowsWithoutHousehold int `json:"rows_without_household"`
 	// The adult aid Google Form's linked responses whose adult is enrolled in nothing of the response's kind of
@@ -48,6 +49,7 @@ func TriggerFinancialAidIntake(ctx context.Context, year int) error {
 		"households", report.Households,
 		"requests_created", report.RequestsCreated,
 		"requests_updated", report.RequestsUpdated,
+		"requests_moved", report.RequestsMoved,
 		"rows_without_request", report.RowsWithoutRequest,
 		"rows_without_household", report.RowsWithoutHousehold,
 		"form_responses_not_enrolled", report.FormResponsesNotEnrolled,

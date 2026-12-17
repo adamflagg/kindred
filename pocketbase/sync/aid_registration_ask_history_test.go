@@ -2,7 +2,8 @@ package sync
 
 // Tests for the registration-ask history capture (PR 4a). CampMinder keeps ONE ask per
 // camper per season in CA-FinancialAssistanceAmount (28906) and WW-FA Amount (209090), so a
-// later registration overwrites it. This table keeps our own dated copy. Nothing reads it yet.
+// later registration overwrites it. This table keeps our own dated copy, which intake reads (the request's
+// registration-ask history; the form intake reads it too).
 
 import (
 	"testing"
