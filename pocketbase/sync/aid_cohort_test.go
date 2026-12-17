@@ -380,12 +380,9 @@ func aidAnswer(t *testing.T, app core.App, year int, personPBID, defID, value st
 	})
 }
 
-// IN-6: a person whose first aid-form answer is already stored for season N (a seasonal FA-/CA-
-// answer, even a donation-only one with no application yet) joins the daily cohort, so a new
-// applicant is seen the next day instead of at the Sunday full pass.
-func TestAidCohort_AdmitsPersonWithFreshSeasonalAidAnswer(t *testing.T) {
-	t.Parallel()
-	app := cadenceTestApp(t)
+// addPersonCustomValuesCollection gives a fixture the minimal person_custom_values columns.
+func addPersonCustomValuesCollection(t *testing.T, app core.App) {
+	t.Helper()
 	pcv := core.NewBaseCollection("person_custom_values")
 	pcv.Fields.Add(&core.TextField{Name: "person"})
 	pcv.Fields.Add(&core.TextField{Name: "field_definition"})
@@ -394,32 +391,95 @@ func TestAidCohort_AdmitsPersonWithFreshSeasonalAidAnswer(t *testing.T) {
 	if err := app.Save(pcv); err != nil {
 		t.Fatalf("save person_custom_values: %v", err)
 	}
-	const year = 2027
-	var pb [6]string
-	for i := range pb {
-		hh := cadenceAddHousehold(t, app, 9410000+i, year)
-		pb[i] = cadenceAddPerson(t, app, 9400000+i, 9410000+i, year, hh)
-	}
-	faSeasonal := aidFieldDef(t, app, "FA-Total Gross Pre-Tax Income", true)
-	caDonation := aidFieldDef(t, app, " CA-Donation amount", true) // CampMinder pads some names
-	faCarry := aidFieldDef(t, app, "FA-Camper Name", false)        // carried over from years ago
-	other := aidFieldDef(t, app, "Allergies", true)                // not an aid field
+}
 
-	aidAnswer(t, app, year, pb[0], faSeasonal, "52000") // in
-	aidAnswer(t, app, year, pb[1], caDonation, "100")   // in: seasonal CA- answer
-	aidAnswer(t, app, year, pb[2], faCarry, "Sam")      // out: carry-over only
-	aidAnswer(t, app, year, pb[3], other, "peanuts")    // out: not an aid field
-	aidAnswer(t, app, year, pb[4], faSeasonal, "")      // out: blank
-	aidAnswer(t, app, year-1, pb[5], faSeasonal, "1")   // out: last season's answer
+// IN-6 (option A): the aid cohort no longer admits anyone for a stored answer. Registration stores
+// a no-interest answer for nearly everyone, so that admission swelled the household pass and
+// aid-adults to near full-pass size. A person with only stored non-aid-interest answers is out.
+func TestAidCohort_DoesNotAdmitOnStoredAnswers(t *testing.T) {
+	t.Parallel()
+	app := cadenceTestApp(t)
+	addPersonCustomValuesCollection(t, app)
+	const year = 2027
+	hh := cadenceAddHousehold(t, app, 9410000, year)
+	pb := cadenceAddPerson(t, app, 9400000, 9410000, year, hh)
+	caDonation := aidFieldDef(t, app, "CA-Donation amount", true)
+	faSeasonal := aidFieldDef(t, app, "FA-Total Gross Pre-Tax Income", true)
+	aidAnswer(t, app, year, pb, caDonation, "Not at this time")
+	aidAnswer(t, app, year, pb, faSeasonal, "0")
 
 	cohort, err := loadAidCohort(app, year)
 	if err != nil {
 		t.Fatalf("loadAidCohort: %v", err)
 	}
-	if want := []int{9400000, 9400001}; !slices.Equal(cohort.personCMIDs, want) {
-		t.Errorf("persons = %v, want %v", cohort.personCMIDs, want)
+	if len(cohort.personCMIDs) != 0 || len(cohort.householdCMIDs) != 0 {
+		t.Errorf("aid cohort = %+v, want empty: a stored answer alone must not admit", cohort)
 	}
-	if want := []int{9410000, 9410001}; !slices.Equal(cohort.householdCMIDs, want) {
-		t.Errorf("households = %v, want %v", cohort.householdCMIDs, want)
+}
+
+// IN-6 (option A): only the daily PERSON pass also reads season-N people whose custom fields have
+// never been fetched (new registrants the Sunday pass has not reached). A person with stored
+// values (any, aid-related or not), a retired person, and last season's rows do not qualify. The
+// household pass and the aid cohort stay narrow.
+func TestUnfetchedPersons_AdmittedToDailyPersonPassOnly(t *testing.T) {
+	t.Parallel()
+	app := cadenceTestApp(t)
+	addPersonCustomValuesCollection(t, app)
+	const year = 2027
+	var pb [4]string
+	for i := range pb {
+		hh := cadenceAddHousehold(t, app, 9410000+i, year)
+		pb[i] = cadenceAddPerson(t, app, 9400000+i, 9410000+i, year, hh)
+	}
+	// 9400000: brand new registrant, nothing stored            -> admitted
+	// 9400001: stored no-interest answers                       -> not admitted
+	// 9400002: only last season's values stored                 -> admitted (nothing for N)
+	// 9400003: retired                                          -> not admitted
+	donation := aidFieldDef(t, app, "CA-Donation amount", true)
+	aidAnswer(t, app, year, pb[1], donation, "Not at this time")
+	aidAnswer(t, app, year-1, pb[2], donation, "Not at this time")
+	retiredRec := findByCMID(t, app, "persons", 9400003, year)
+	retiredRec.Set(retiredAtField, "2026-12-01 00:00:00.000Z")
+	if err := app.Save(retiredRec); err != nil {
+		t.Fatalf("retire: %v", err)
+	}
+
+	got, err := loadUnfetchedPersonCMIDs(app, year)
+	if err != nil {
+		t.Fatalf("loadUnfetchedPersonCMIDs: %v", err)
+	}
+	if want := []int{9400000, 9400002}; !slices.Equal(got, want) {
+		t.Errorf("unfetched = %v, want %v", got, want)
+	}
+
+	ps := NewPersonCustomFieldValuesSync(app, nil)
+	ps.Scope = ScopeFamilyCamp
+	ids, err := ps.getPersonIDsToSync(year)
+	if err != nil {
+		t.Fatalf("getPersonIDsToSync: %v", err)
+	}
+	if !intsEqual(ids, []int{9400000, 9400002}) {
+		t.Errorf("daily person cohort = %v, want [9400000 9400002]", ids)
+	}
+
+	hs := NewHouseholdCustomFieldValuesSync(app, nil)
+	hs.Scope = ScopeFamilyCamp
+	hids, err := hs.getHouseholdIDsToSync(year)
+	if err != nil {
+		t.Fatalf("getHouseholdIDsToSync: %v", err)
+	}
+	if len(hids) != 0 {
+		t.Errorf("daily household cohort = %v, want none (unfetched persons must not widen it)", hids)
+	}
+
+	// Refresh Housing's one-weekend run stays family-camp only.
+	cadenceAddSession(t, app, 1001, sessionTypeFamily, year)
+	ps.Session = "1001"
+	scoped, err := ps.getPersonIDsToSync(year)
+	if err != nil {
+		t.Fatalf("getPersonIDsToSync(session): %v", err)
+	}
+	if len(scoped) != 0 {
+		t.Errorf("one-weekend cohort = %v, want none", scoped)
 	}
 }

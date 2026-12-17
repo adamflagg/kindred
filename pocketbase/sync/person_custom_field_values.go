@@ -328,6 +328,16 @@ func (s *PersonCustomFieldValuesSync) candidatePersonIDs(year int) ([]int, error
 		personIDs = withAidCohort(s.App, year, s.logJobName(), personIDs,
 			func(c aidCohort) []int { return c.personCMIDs })
 
+		// Only this person pass also reads people whose answers were never fetched (new
+		// registrants the Sunday pass has not reached): a family that asks for aid at
+		// registration shows up the next day (IN-6). Households and aid-adults stay narrow.
+		if unfetched, uerr := loadUnfetchedPersonCMIDs(s.App, year); uerr != nil {
+			slog.Error("Unfetched-person admission unavailable; the daily pass skips it",
+				"job", s.logJobName(), "year", year, "error", uerr)
+		} else {
+			personIDs = unionCMIDs(personIDs, unfetched)
+		}
+
 		s.DebugLog("Resolved bounded daily cohort (family camp + adult programs + aid) to person IDs",
 			"count", len(personIDs),
 			"year", year)
