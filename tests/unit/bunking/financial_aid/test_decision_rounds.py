@@ -788,3 +788,16 @@ def test_an_unmark_never_changes_a_posted_round() -> None:
     state = fold_rounds([*posted, ev("unmark", 1, hour=2)])["req-emma"][1]
     assert (state.posted, state.locked_amount) == (True, Decimal(5000))
     assert state.discretionary_type == "full_cost_program"
+
+
+def test_a_mark_never_changes_a_posted_round() -> None:
+    # Spec: a posted round is never changed by a mark or an unmark. The route refuses a mark once Round 1 is posted, and
+    # the fold holds the same line, so a mark that races the Posted tick cannot re-type the posted money.
+    state = fold_rounds([_locked_r1(), _typed(hour=1, actor="users:registrar", note="late")])["req-emma"][1]
+    assert (state.posted, state.locked_amount) == (True, Decimal(5000))
+    assert (state.discretionary, state.discretionary_type, state.discretionary_by) == (None, "", "")
+
+
+def test_a_mark_before_the_post_stands_on_the_posted_round() -> None:
+    state = fold_rounds([_typed(), ev("post", 1, hour=1, amount=Decimal(5000))])["req-emma"][1]
+    assert (state.posted, state.discretionary_type) == (True, "full_cost_program")

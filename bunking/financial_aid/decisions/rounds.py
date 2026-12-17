@@ -226,6 +226,9 @@ def apply_event(state: RoundState, event: DecisionEvent) -> RoundState:
     if kind == "ask":
         return replace(state, ask=event.amount, asked_on=event.effective_on, statement_of_need=event.statement_of_need)
     if kind == "award" and event.decision_type:
+        # CS-5: like `unmark`, a mark never changes a posted round (the type is part of the posted money).
+        if state.posted:
+            return state
         return replace(
             state,
             discretionary=event.amount,

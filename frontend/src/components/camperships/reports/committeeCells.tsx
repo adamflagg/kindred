@@ -21,19 +21,34 @@ export function seasonWords(year: number, basis: 'P' | 'r', toDate = false): str
   return `${String(year)} · ${basis}${toDate ? ' · to date' : ''}`
 }
 
-/** A season: the year and a small outlined pill for its basis ("P · to date", "r"), one line. */
-export function seasonCell(year: number, basis: 'P' | 'r', toDate: boolean): ReportValue {
+/**
+ * A season: the year and a small outlined pill for its basis ("P · to date", "r"), one line. With
+ * `showBasis` false (every season on the report shares one basis) the pill drops the P or r and keeps
+ * only "to date"; the words Copy and the CSV keep are unchanged.
+ */
+export function seasonCell(
+  year: number,
+  basis: 'P' | 'r',
+  toDate: boolean,
+  showBasis = true
+): ReportValue {
   const pillTitle = `${BASIS_TITLE[basis]}${toDate ? `. ${TO_DATE_TITLE}` : ''}`
   return {
     ...textValue(seasonWords(year, basis, toDate)),
     title: `${String(year)} · ${basis === 'P' ? "the dashboard's Posted" : 'as reported'}${toDate ? ' · to date' : ''}`,
     display: (
       <span className="whitespace-nowrap">
-        <span className="mr-1.5">{year}</span>
-        <StatusPill tone="line" title={pillTitle}>
-          {basis}
-          {toDate ? ' · to date' : ''}
-        </StatusPill>
+        <span className={showBasis || toDate ? 'mr-1.5' : undefined}>{year}</span>
+        {showBasis ? (
+          <StatusPill tone="line" title={pillTitle}>
+            {basis}
+            {toDate ? ' · to date' : ''}
+          </StatusPill>
+        ) : toDate ? (
+          <StatusPill tone="line" title={TO_DATE_TITLE}>
+            to date
+          </StatusPill>
+        ) : null}
       </span>
     ),
   }

@@ -11,7 +11,14 @@ import {
   type ReportColumn,
   type ReportRow,
 } from '../../../kit/report'
-import { BASIS_WORDS, copyText, csvLines, headingLines, type ReportHeading } from './report'
+import {
+  BASIS_WORDS,
+  copyText,
+  csvLines,
+  headingLines,
+  isMixedBasis,
+  type ReportHeading,
+} from './report'
 
 const HEADING: ReportHeading = {
   title: 'By tier',
@@ -121,5 +128,14 @@ describe('a cell with a note under its figure (R3)', () => {
     const columns: ReportColumn[] = [{ key: 'pct', header: '%' }]
     expect(copyText(HEADING, columns, rows)).not.toContain('51–55%')
     expect(csvLines(HEADING, columns, rows, '/x').flat().join('|')).not.toContain('51–55%')
+  })
+})
+
+describe('the basis badge shows only where a report mixes bases', () => {
+  it('is mixed only when both P and r are present', () => {
+    expect(isMixedBasis(['P', 'P'])).toBe(false)
+    expect(isMixedBasis(['r', 'r'])).toBe(false)
+    expect(isMixedBasis([])).toBe(false)
+    expect(isMixedBasis(['r', 'P'])).toBe(true)
   })
 })

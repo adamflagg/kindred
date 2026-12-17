@@ -2682,3 +2682,16 @@ async def test_the_page_names_the_seasons_markable_award_types_from_the_rules() 
     assert [(t.key, t.label, t.extra_amount) for t in page.award_types] == [
         ("full_cost_program", "Full-cost program", 50.0)
     ]
+
+
+def test_a_typed_award_past_the_cost_counts_its_extra_once_as_aid_over_cost() -> None:
+    """The hold released with no partner grant: Round 1 is the cost plus the extra, so the extra is the aid over cost.
+    The band names it once (aid over cost), never also as the award's extra, so the band's equation still adds up."""
+    row = _typed_row(total_decided=6875.0, rounds=[_round(1, "needs_offer", decided=6875.0)])
+    out = totals([row], {})
+    assert (out.aid_over_cost, out.award_extra, out.family_share) == (75.0, 0.0, 0.0)
+    parts = (out.cost, out.decided, out.grants_applied, out.aid_over_cost, out.award_extra)
+    cost, decided, applied, over, extra = (
+        p if p is not None else pytest.fail("a band figure is missing") for p in parts
+    )
+    assert cost - decided - applied + over + extra == out.family_share

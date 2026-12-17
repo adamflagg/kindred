@@ -16,7 +16,7 @@ import type { AidView } from '../common/asOf'
 import { aidCsvFilename } from '../common/csv'
 import { formatShortDate } from '../../../kit/dates'
 import { formatMoney, moneyCsv } from '../../../kit/money'
-import { BASIS_WORDS, type ReportHeading } from '../common/report'
+import { BASIS_WORDS, isMixedBasis, type ReportHeading } from '../common/report'
 import {
   countValue,
   averageValue,
@@ -90,7 +90,7 @@ export function phaseLabels(committee: ApiAidCommitteeReport): PhaseLabels {
 /** Every table's season cell: "to date" while the season's phases say it still moves. */
 function season(committee: ApiAidCommitteeReport, year: number, basis: 'P' | 'r'): ReportValue {
   const toDate = committee.phases.some((p) => p.year === year && p.basis === basis && p.to_date)
-  return seasonCell(year, basis, toDate)
+  return seasonCell(year, basis, toDate, isMixedBasis(committee.phases.map((p) => p.basis)))
 }
 
 const OFFERED_TITLE = 'The lock as posted; a later cancellation never reduces it'

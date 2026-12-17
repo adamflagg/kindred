@@ -262,11 +262,13 @@ def request_grants(
 def award_type_extra(row: GridRowOut, cost: Decimal, decided: Decimal, grants: Decimal) -> Decimal:
     """CS-5: the part of a full-cost award type's extra amount that is inside the award: what the award is above the cost
     less the grants, at most the type's extra. It is the camp's own money on top of "cost less the partner's share", so
-    the band keeps it out of what the grants are weighed against. 0 for a request with no such type."""
+    the band keeps it out of what the grants are weighed against. 0 for a request with no such type. The part of it
+    past the cost is already the band's aid over cost (OD-36 = B), so it is counted there once, never here too."""
     typed = row.award_type
     if typed is None:
         return _ZERO
-    return min(Decimal(str(typed.extra_amount)), max(_ZERO, decided - max(_ZERO, cost - grants)))
+    inside = min(Decimal(str(typed.extra_amount)), max(_ZERO, decided - max(_ZERO, cost - grants)))
+    return max(_ZERO, inside - max(_ZERO, decided - cost))
 
 
 def totals(rows: Sequence[GridRowOut], grants_by_request: Mapping[str, Decimal]) -> HouseholdTotalsOut:
