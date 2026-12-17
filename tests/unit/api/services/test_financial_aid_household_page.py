@@ -2613,3 +2613,26 @@ async def test_a_card_already_at_the_familys_new_amount_carries_no_changed_ask()
     found = await _changed_card(600.0)
     assert found is not None
     assert found.ask_changed is None
+
+
+@pytest.mark.asyncio
+async def test_the_timeline_holds_no_raised_hold_row_but_keeps_a_manual_hold() -> None:
+    """A raised hold's log row (keyed "<request id>:<code>") is a derived clock for Today, never staff's act, so the
+    household timeline leaves it out (as Season > History does); a manual hold's row stays."""
+    history = _History()
+    history.rows.append(
+        _log(
+            "log000000000020",
+            "aid_raised_holds",
+            f"{EMMA}:over_cost",
+            "raise",
+            "system:holds",
+            "2027-03-12 17:00:00.000Z",
+        )
+    )
+    history.rows.append(
+        _log("log000000000021", "aid_hold_events", f"{EMMA}:manual_hold", "place", ACTOR, "2027-03-12 18:00:00.000Z")
+    )
+    page = await _page_service(_family(), history=history).read(YEAR, JOHNSON)
+    kept = [h.entity for h in page.history if h.entity in ("aid_raised_holds", "aid_hold_events")]
+    assert kept == ["aid_hold_events"]

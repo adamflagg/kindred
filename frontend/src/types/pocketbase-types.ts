@@ -31,6 +31,7 @@ export const Collections = {
   AidIntakeGapReviews: 'aid_intake_gap_reviews',
   AidPayerShares: 'aid_payer_shares',
   AidPostings: 'aid_postings',
+  AidRaisedHolds: 'aid_raised_holds',
   AidRegistrationAskHistory: 'aid_registration_ask_history',
   AidReportDefinitions: 'aid_report_definitions',
   AidReportedHistory: 'aid_reported_history',
@@ -779,6 +780,16 @@ export type AidPostingsRecord<Tcandidate_program_families = unknown, Tflags = un
   transaction_cm_id: number
   transaction_note?: string
   updated: IsoAutoDateString
+  year: number
+}
+
+export type AidRaisedHoldsRecord = {
+  actor: string
+  after_round?: number
+  code: string
+  created: IsoAutoDateString
+  id: string
+  request: RecordIdString
   year: number
 }
 
@@ -2938,6 +2949,8 @@ export type AidPostingsResponse<
   Tflags = unknown,
   Texpand = unknown,
 > = Required<AidPostingsRecord<Tcandidate_program_families, Tflags>> & BaseSystemFields<Texpand>
+export type AidRaisedHoldsResponse<Texpand = unknown> = Required<AidRaisedHoldsRecord> &
+  BaseSystemFields<Texpand>
 export type AidRegistrationAskHistoryResponse<Texpand = unknown> =
   Required<AidRegistrationAskHistoryRecord> & BaseSystemFields<Texpand>
 export type AidReportDefinitionsResponse<Tcolumns = unknown, Texpand = unknown> = Required<
@@ -3232,6 +3245,7 @@ export type CollectionRecords = {
   aid_intake_gap_reviews: AidIntakeGapReviewsRecord
   aid_payer_shares: AidPayerSharesRecord
   aid_postings: AidPostingsRecord
+  aid_raised_holds: AidRaisedHoldsRecord
   aid_registration_ask_history: AidRegistrationAskHistoryRecord
   aid_report_definitions: AidReportDefinitionsRecord
   aid_reported_history: AidReportedHistoryRecord
@@ -3349,6 +3363,7 @@ export type CollectionResponses = {
   aid_intake_gap_reviews: AidIntakeGapReviewsResponse
   aid_payer_shares: AidPayerSharesResponse
   aid_postings: AidPostingsResponse
+  aid_raised_holds: AidRaisedHoldsResponse
   aid_registration_ask_history: AidRegistrationAskHistoryResponse
   aid_report_definitions: AidReportDefinitionsResponse
   aid_reported_history: AidReportedHistoryResponse

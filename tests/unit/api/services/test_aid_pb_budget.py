@@ -314,6 +314,14 @@ async def _requests_page_set(pb: RecordingPb) -> None:
         store=store,
         grants=GrantsService(GrantsRepository(pb)),
         pricing=FakeRules(approved()),
+        awards=FinancialAidDevelopmentService(
+            store,
+            FakeRules(approved()),
+            GrantsService(GrantsRepository(pb)).register_rows,
+            DevelopmentRepository(pb),
+            FakeReportsStore(),
+            season_cache=aid_season_cache,
+        ).awards_by_day,
         labels=labels,
         rules=drafts,
         season_cache=aid_season_cache,
@@ -345,7 +353,13 @@ async def test_a_warm_requests_page_set_reads_the_fa_mirror_never(season_pb: Rec
     # 37 + 3 (#3436 scan fix 3): the jump index reads who pays each posting's description (the payer index: sources,
     # grantors and fund terms, tens of rows each), so a household whose only lines are not aid is no aid activity. It
     # runs outside any season build, so it shares none of them.
-    assert len(season_pb.calls) <= 40, _summary(season_pb)
+    # 40 + 5 (#3156): This week's Awards are the development headline's own count, so a development caller's week read
+    # builds the headline's column once for today: the season (already cached), who pays, and the registrations, people
+    # and earlier attendance its attendance filter reads. It reads no past season: each award carries the day it first
+    # stood.
+    # 45 + 1 (#3155): Today's read also reads aid_raised_holds (one read), for the day each calculator hold was first
+    # raised.
+    assert len(season_pb.calls) <= 46, _summary(season_pb)
 
 
 # --- Reports › Development (who-pays spec §5a: the rule read once per page, never per season, column or row) -------

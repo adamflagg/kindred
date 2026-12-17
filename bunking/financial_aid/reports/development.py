@@ -112,6 +112,9 @@ class GrantMoney:
     # The outside fund that pays the line (the register's grantor key). `source_key` is the line's DESCRIPTION, so a
     # round credited to a fund (`FundCredit.source_key`) is matched against this, never against `source_key`.
     fund_key: str = ""
+    # The day the line was recorded (the camp's day); date.min when the register dates none. It dates the line's award,
+    # never whether it is one: Awards.count(by=day) reads it, the headline's own count reads none.
+    on: date = date.min
 
 
 @dataclass(frozen=True)
@@ -232,6 +235,13 @@ class DevelopmentColumn:
     not_in_group: NotInGroup = NotInGroup(ZERO, ZERO, 0, 0)
     requests_capped: int = 0  # Rule M: the groups' requests counted at their session's cost in Total Requests
     budget: Decimal | None = None  # the Budget row: this camp's first approved budget total; the service's
+    # Every group's awards, and the not-in-a-group ones, with the day each first stood: `awards` is their count, and
+    # Today's This week › Awards counts them by day, so the card can never use another filter than the headline.
+    award_ledgers: tuple[Awards, ...] = ()
+
+    def awards_by(self, day: date) -> int:
+        """The headline's awards that already stood at the end of `day` (today's filters, each award dated)."""
+        return sum(ledger.count(day) for ledger in self.award_ledgers)
 
 
 def age_on(birthdate: date | None, day: date | None) -> int | None:
@@ -253,18 +263,29 @@ class Awards:
     camper group is its own household's). A line with no session joins the attendee's session combo when they have
     one and stands as the attendee's one award otherwise (most ledger lines name no session)."""
 
-    placed: set[tuple[int, int]] = field(default_factory=set)
-    unplaced: set[int] = field(default_factory=set)
+    placed: dict[tuple[int, int], date] = field(default_factory=dict)
+    unplaced: dict[int, date] = field(default_factory=dict)
 
-    def add(self, group: DevGroup | None, person: int, household: int, session: int) -> None:
+    def add(self, group: DevGroup | None, person: int, household: int, session: int, since: date = date.min) -> None:
+        """One award, first standing on `since` (date.min: undated, so long standing). An attendee and session already
+        awarded keep the earlier day."""
         who = person if person > 0 and (group is None or group.kind != "families") else -household
         if session > 0:
-            self.placed.add((who, session))
+            self.placed[(who, session)] = min(since, self.placed.get((who, session), since))
         else:
-            self.unplaced.add(who)
+            self.unplaced[who] = min(since, self.unplaced.get(who, since))
 
-    def count(self) -> int:
-        return len(self.placed) + len(self.unplaced - {who for who, _ in self.placed})
+    def count(self, by: date | None = None) -> int:
+        """The awards standing by the end of `by`; every award when None, which is the headline's own count."""
+        placed = {key for key, since in self.placed.items() if by is None or since <= by}
+        unplaced = {who for who, since in self.unplaced.items() if by is None or since <= by}
+        return len(placed) + len(unplaced - {who for who, _ in placed})
+
+
+def awarded_since(request: ReportRequest) -> date:
+    """The day the request's camp award first stood: its earliest posted round's CampMinder day (date.min when that
+    round is undated, as a reproduced load's are)."""
+    return min((f.posted_on or date.min for f in request.rounds if (f.posted or ZERO) > 0), default=date.min)
 
 
 @dataclass
@@ -349,11 +370,13 @@ def development_column(inputs: DevelopmentInputs) -> DevelopmentColumn:
         session: int,
         amount: Decimal,
         incentive: bool,
+        since: date = date.min,
     ) -> None:
-        """One outside amount of a funder, on a camper or household that already passed the attendance gate."""
+        """One outside amount of a funder, on a camper or household that already passed the attendance gate, first
+        standing on `since`."""
         tally.outside += amount
         tally.outside_count += 1
-        tally.awards.add(group, person, household, session)
+        tally.awards.add(group, person, household, session, since)
         tally.households.add(household)
         if incentive:
             tally.incentive += amount
@@ -406,8 +429,8 @@ def development_column(inputs: DevelopmentInputs) -> DevelopmentColumn:
         if credit.incentive:
             tally.incentive += match
 
-    def round_credits(request: ReportRequest) -> list[tuple[FundCredit, Decimal]]:
-        credits: list[tuple[FundCredit, Decimal]] = []
+    def round_credits(request: ReportRequest) -> list[tuple[FundCredit, Decimal, date]]:
+        credits: list[tuple[FundCredit, Decimal, date]] = []
         for n in REPORT_ROUNDS:
             facts = request.round(n)
             credit = inputs.round_funders.get(facts.outside_funder) if facts and facts.outside_funder else None
@@ -415,7 +438,9 @@ def development_column(inputs: DevelopmentInputs) -> DevelopmentColumn:
                 continue
             amount = request.outside_funded((n,))
             if amount > 0:
-                credits.append((credit, amount))
+                # a credit exists only when this round named a funder, so `facts` is never None here
+                since = facts.posted_on or date.min if facts else date.min  # pragma: no mutate  # `facts` is always set
+                credits.append((credit, amount, since))
         return credits
 
     for request in inputs.requests:
@@ -427,11 +452,13 @@ def development_column(inputs: DevelopmentInputs) -> DevelopmentColumn:
             if money > 0 and attended_anything(request.person_cm_id, request.household_cm_id):
                 outside_groups.camp += money
                 outside_groups.camp_count += 1
-                outside_groups.awards.add(None, request.person_cm_id, request.household_cm_id, request.session_cm_id)
+                outside_groups.awards.add(
+                    None, request.person_cm_id, request.household_cm_id, request.session_cm_id, awarded_since(request)
+                )
                 outside_groups.households.add(request.household_cm_id)
                 camp_money(request, None, NOT_REPORTED, outside_groups, money)
             if attended_anything(request.person_cm_id, request.household_cm_id):
-                for credit, amount in round_credits(request):
+                for credit, amount, since in round_credits(request):
                     credit_outside(
                         None,
                         outside_groups,
@@ -442,6 +469,7 @@ def development_column(inputs: DevelopmentInputs) -> DevelopmentColumn:
                         request.session_cm_id,
                         amount,
                         credit.incentive,
+                        since,
                     )
             if request.standing == "cancelled":
                 outside_groups.cancelled[request.cancel_reason or NOT_RECORDED_REASON] += 1
@@ -463,12 +491,14 @@ def development_column(inputs: DevelopmentInputs) -> DevelopmentColumn:
         if money > 0:
             tally.camp += money
             tally.camp_count += 1
-            tally.awards.add(group, request.person_cm_id, request.household_cm_id, request.session_cm_id)
+            tally.awards.add(
+                group, request.person_cm_id, request.household_cm_id, request.session_cm_id, awarded_since(request)
+            )
             tally.recipients.add(whom)
             tally.households.add(request.household_cm_id)
             tally.camper_money[whom] += money
             camp_money(request, group, group.key, tally, money)
-        for credit, amount in round_credits(request):
+        for credit, amount, since in round_credits(request):
             credit_outside(
                 group,
                 tally,
@@ -479,6 +509,7 @@ def development_column(inputs: DevelopmentInputs) -> DevelopmentColumn:
                 request.session_cm_id,
                 amount,
                 credit.incentive,
+                since,
             )
         asked = [f for n in (2, 3) if (f := request.round(n)) is not None and f.ask is not None]
         if asked:
@@ -499,6 +530,7 @@ def development_column(inputs: DevelopmentInputs) -> DevelopmentColumn:
             line.session_cm_id,
             line.amount,
             line.source_key in inputs.incentive_sources,
+            line.on,
         )
 
     figures = tuple(_figures(groups[key], tallies[key], inputs, first_start, teen_program[key]) for key in groups)
@@ -532,6 +564,7 @@ def development_column(inputs: DevelopmentInputs) -> DevelopmentColumn:
         ),
         not_in_group=not_in_group,
         requests_capped=sum(f.requests_capped for f in figures),
+        award_ledgers=(*(t.awards for t in tallies.values()), outside_groups.awards),
     )
 
 
