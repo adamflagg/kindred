@@ -26,6 +26,17 @@ def _filter(year: int) -> str:
     return f'category = "{_CATEGORY}" && subcategory = "{pb_escape(str(year))}" && config_key = "{DEADLINE_KEY}"'
 
 
+class SeasonFactsCorruptError(Exception):
+    """The stored deadline is not a YYYY-MM-DD string. Never read as "no deadline": that would price against nothing."""
+
+    def __init__(self, year: int, raw: object) -> None:
+        super().__init__(
+            f"The {DEADLINE_KEY} stored for {year} is {raw!r}, not a YYYY-MM-DD date; fix or delete the config row"
+        )
+        self.year = year
+        self.raw = raw
+
+
 class SeasonFactsRepository:
     def __init__(self, pb: Any) -> None:
         self.pb = pb
@@ -40,7 +51,14 @@ class SeasonFactsRepository:
         """The season's facts; no row, or a blank value, is no deadline."""
         rows = await self._rows(year)
         value = getattr(rows[0], "value", None) if rows else None
-        return SeasonFacts(year=year, application_deadline=date.fromisoformat(value) if value else None)
+        if not value:
+            return SeasonFacts(year=year, application_deadline=None)
+        try:
+            if not isinstance(value, str):
+                raise TypeError(type(value).__name__)
+            return SeasonFacts(year=year, application_deadline=date.fromisoformat(value))
+        except (TypeError, ValueError) as exc:
+            raise SeasonFactsCorruptError(year, value) from exc
 
     async def round_one_posted(self, year: int) -> bool:
         """Whether some request of the season has Round 1 posted, as the season's decision events fold (an

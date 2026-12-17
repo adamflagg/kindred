@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from api.schemas.season_facts import SeasonFactsOut
-from api.services.season_facts_repository import DEADLINE_KEY, SeasonFactsRepository
+from api.services.season_facts_repository import DEADLINE_KEY, SeasonFactsCorruptError, SeasonFactsRepository
 from api.services.season_facts_service import SeasonFactsService, SeasonLockedError
 from bunking.financial_aid.decisions.rounds import DecisionEvent, EventKind
 from bunking.financial_aid.rules.season_facts import SeasonFacts
@@ -156,3 +156,12 @@ async def test_clearing_a_missing_row_writes_nothing() -> None:
     await SeasonFactsRepository(pb).write_deadline(YEAR, None)
     collection.create.assert_not_called()
     collection.delete.assert_not_called()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("raw", ["March 1st", "2027-13-45", 20270301, {"day": "2027-03-01"}, ["2027-03-01"]])
+async def test_a_malformed_stored_deadline_is_a_named_error_not_no_deadline(raw: Any) -> None:
+    pb, _ = _pb_with([_row(raw)])
+    with pytest.raises(SeasonFactsCorruptError, match=r"stored for 2027 is .*not a YYYY-MM-DD date") as caught:
+        await SeasonFactsRepository(pb).fetch(YEAR)
+    assert repr(raw) in str(caught.value)
