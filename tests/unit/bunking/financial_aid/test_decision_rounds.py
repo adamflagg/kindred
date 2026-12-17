@@ -733,3 +733,17 @@ def test_a_back_dated_lowering_undone_later_does_not_count() -> None:
         ev("unpost", 1, hour=72),
     ]
     assert fold_rounds(events, as_of=CUT, posted_by=D)["req-emma"][1].locked_amount == Decimal(3000)
+
+
+def test_a_re_tick_on_a_lowered_round_starts_from_its_own_amount() -> None:
+    state = fold_rounds(
+        [_locked_r1(), ev("lower", 1, hour=48, amount=Decimal(4500)), ev("post", 1, hour=50, amount=Decimal(4800))]
+    )["req-emma"][1]
+    assert (state.locked_amount, state.lowered) == (Decimal(4800), Decimal(0))
+
+
+def test_a_lower_event_with_no_amount_or_on_a_lock_with_none_changes_nothing() -> None:
+    no_amount = fold_rounds([_locked_r1(), ev("lower", 1, hour=48)])["req-emma"][1]
+    assert (no_amount.locked_amount, no_amount.lowered) == (Decimal(5000), Decimal(0))
+    no_lock = fold_rounds([ev("post", 1, hour=0), ev("lower", 1, hour=48, amount=Decimal(4500))])["req-emma"][1]
+    assert (no_lock.posted, no_lock.locked_amount, no_lock.lowered) == (True, None, Decimal(0))

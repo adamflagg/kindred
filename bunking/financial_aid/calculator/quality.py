@@ -158,6 +158,8 @@ def cost_lowering(
     is not recognised: it stays in Not reconciled for a person."""
     named = award_to_lower(posted=locked, grants=grants, cost=cost, extra_amount=extra_amount)
     drop = locked - held
-    if named <= 0 or drop <= 0 or abs(drop - named) > LOWER_TOLERANCE:
+    # The to-do shows only past LOWER_TOLERANCE, so a smaller excess had none behind it. A drop within a dollar of a
+    # larger one is always a drop: no separate check that CampMinder holds less.
+    if named <= LOWER_TOLERANCE or abs(drop - named) > LOWER_TOLERANCE:
         return None
     return drop

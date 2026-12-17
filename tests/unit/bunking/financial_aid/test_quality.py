@@ -332,3 +332,18 @@ def test_no_drop_is_recognised_while_the_cost_is_unknown() -> None:
 
 def test_the_tolerance_is_one_dollar() -> None:
     assert Decimal(1) == LOWER_TOLERANCE
+
+
+@pytest.mark.parametrize(
+    ("grants", "held", "drop"),
+    [
+        ("1000", "4999.50", None),  # at the cost: no to-do, so a small drop is not a lowering
+        ("1000.50", "4999.50", None),  # 50 cents over raises no to-do either (LOWER_TOLERANCE)
+        ("1001", "4999", None),  # exactly a dollar over: still no to-do
+        ("1001.50", "4998.50", "1.50"),  # just past it: the to-do named $1.50 and CampMinder dropped that
+        ("1001.50", "4999.40", "0.60"),  # within a dollar of the $1.50 named
+    ],
+)
+def test_only_a_drop_with_a_to_do_behind_it_is_recognised(grants: str, held: str, drop: str | None) -> None:
+    found = cost_lowering(locked=Decimal(5000), held=Decimal(held), grants=Decimal(grants), cost=Decimal(6000))
+    assert found == (Decimal(drop) if drop is not None else None)

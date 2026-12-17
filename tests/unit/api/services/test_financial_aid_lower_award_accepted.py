@@ -13,6 +13,7 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 
 import pytest
 
@@ -22,6 +23,7 @@ from api.services.financial_aid_decisions_service import (
     LOWERED_FOR_COST,
     TODO_LOWER_AWARD,
     FinancialAidDecisionsService,
+    _lowered_rounds,
     lower_award_todo,
 )
 from api.services.financial_aid_grants_register import RegisterRow
@@ -233,3 +235,31 @@ def test_a_lowered_request_leaves_the_late_grant_line() -> None:
     ]
     out = build_today(_inputs(rows, register=register), casework=True, finance=False)
     assert _line(out.casework, "late_outside_grant").request_ids == ["reqliam00000001"]
+
+
+@pytest.mark.asyncio
+async def test_the_lowering_comes_off_the_latest_posted_round_first() -> None:
+    """Round 1 at 1,500 and an appeal's Round 2 at 200 are posted; a 800 grant takes the family 500 past the cost.
+    The 500 comes off Round 2 first (all 200 of it), then 300 off Round 1."""
+    store = _store(lowered_to=None)
+    _posted(store, EMMA, 2, "200")
+    seed_line(store, 9003, "200", posted=T0)
+    seed_line(store, 9004, "-500", posted=APR3)
+    register = [_late_grant("800")]
+    assert (await _service(store, register).ledger_ticks(YEAR)).lowered == 1
+    assert _lowerings(store) == [(2, Decimal(0)), (1, Decimal(1200))]
+    row = await _row(store, register)
+    assert (row.total_posted, row.confirmation and row.confirmation.status) == (1200.0, "confirmed")
+    assert {n.code: n.message for n in row.notes or []}[LOWERED_FOR_COST].startswith("Lowered by $500 ")
+
+
+def test_a_lowering_the_regular_part_cannot_hold_is_left_for_a_person() -> None:
+    """A lowering never takes a lock's decision money or match: past the regular part, nothing is planned."""
+    posted = SimpleNamespace(round=1, status="posted", clawed_back=False, locked=Decimal(1500), extra=Decimal(0))
+    with_match = SimpleNamespace(rounds=[SimpleNamespace(**vars(posted), match=Decimal(1400))])
+    assert _lowered_rounds(with_match, Decimal(500)) is None  # type: ignore[arg-type]
+    assert _lowered_rounds(with_match, Decimal(100)) == [(1, Decimal(1400))]  # type: ignore[arg-type]
+    with_extra = SimpleNamespace(rounds=[SimpleNamespace(**{**vars(posted), "extra": Decimal(1200)}, match=Decimal(0))])
+    assert _lowered_rounds(with_extra, Decimal(500)) is None  # type: ignore[arg-type]
+    unposted = SimpleNamespace(rounds=[SimpleNamespace(**{**vars(posted), "status": "needs_offer"}, match=Decimal(0))])
+    assert _lowered_rounds(unposted, Decimal(500)) is None  # type: ignore[arg-type]
