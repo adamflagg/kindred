@@ -23,7 +23,10 @@ _CATEGORY: Final = "registration"
 
 
 def _filter(year: int) -> str:
-    return f'category = "{_CATEGORY}" && subcategory = "{pb_escape(str(year))}" && config_key = "{DEADLINE_KEY}"'
+    return (
+        f'category = "{pb_escape(_CATEGORY)}" && subcategory = "{pb_escape(str(year))}" '
+        f'&& config_key = "{pb_escape(DEADLINE_KEY)}"'
+    )
 
 
 class SeasonFactsCorruptError(Exception):

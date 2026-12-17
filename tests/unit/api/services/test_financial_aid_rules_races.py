@@ -107,35 +107,40 @@ async def test_a_stale_tick_lock_can_no_longer_undo_a_saves_knock_back() -> None
 # --- race 2: a tick's lock and a section save on the same rules draft -------------------------------------
 
 
-def _new_deadline() -> AidRules:
-    return with_lever(fictional_rules(), "milestones.application_deadline", "2031-03-01")
+# The never-approved section these races edit in place. It was milestones until the aid deadline moved to
+# Manage › Registration (#3236): quality_checks is the one section left that stays draft under an approved pricing set.
+EDITED_IN_PLACE: tuple[SectionName, ...] = tuple(name for name in PRICING_SECTIONS if name != "quality_checks")
+
+
+def _new_threshold() -> AidRules:
+    return with_lever(fictional_rules(), "quality_checks.checks.income_above.threshold", "500000")
 
 
 @pytest.mark.asyncio
 async def test_a_tick_lock_read_before_an_in_place_section_save_is_refused() -> None:
     store = FakeStore()
-    service = await _v1(store, PRICING_SECTIONS)  # milestones stays draft, so editing it saves in place
+    service = await _v1(store, EDITED_IN_PLACE)  # quality_checks stays draft, so editing it saves in place
     locks, _ = await service.lock_writes(2031, 1, ["income"])
-    saved = await service.save_sections(2031, 1, _new_deadline(), actor=TREASURER)
+    saved = await service.save_sections(2031, 1, _new_threshold(), actor=TREASURER)
     assert saved.branched_from is None
     with pytest.raises(AidWriteConflictError):
         await store.commit(locks, actor=LEDGER)
     v1 = await service.load(2031, 1)
-    assert v1.section_status["milestones"].edited_by == TREASURER  # the save's stamp survives
+    assert v1.section_status["quality_checks"].edited_by == TREASURER  # the save's stamp survives
     assert v1.section_status["income"].state == "approved"
 
 
 @pytest.mark.asyncio
 async def test_an_in_place_section_save_read_before_a_tick_lock_is_refused_and_saves_after_a_reload() -> None:
     store = FakeStore()
-    service = await _v1(store, PRICING_SECTIONS)
+    service = await _v1(store, EDITED_IN_PLACE)
     store.before_next_commit(lambda: _tick_locks_income(service, store))
     with pytest.raises(AidWriteConflictError):
-        await service.save_sections(2031, 1, _new_deadline(), actor=TREASURER)
+        await service.save_sections(2031, 1, _new_threshold(), actor=TREASURER)
     v1 = await service.load(2031, 1)
-    assert v1.document.milestones == fictional_rules().milestones  # the refused save wrote nothing
+    assert v1.document.quality_checks == fictional_rules().quality_checks  # the refused save wrote nothing
     assert v1.section_status["income"].state == "locked"
-    saved = await service.save_sections(2031, 1, _new_deadline(), actor=TREASURER)
+    saved = await service.save_sections(2031, 1, _new_threshold(), actor=TREASURER)
     assert (saved.branched_from, saved.version.section_status["income"].state) == (None, "locked")
 
 
