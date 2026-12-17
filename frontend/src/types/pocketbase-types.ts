@@ -785,6 +785,7 @@ export type AidPostingsRecord<Tcandidate_program_families = unknown, Tflags = un
 
 export type AidRaisedHoldsRecord = {
   actor: string
+  after_round?: number
   code: string
   created: IsoAutoDateString
   id: string

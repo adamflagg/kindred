@@ -187,6 +187,7 @@ from api.services.financial_aid_raised_holds import (
     RAISED_HOLDS_ACTOR,
     RAISED_HOLDS_REASON,
     RaisedHold,
+    latest_posted_round,
     raised_hold_writes,
 )
 from api.services.financial_aid_reconciliation import (
@@ -2349,7 +2350,8 @@ class FinancialAidDecisionsService:
             for request_id, priced in season.priced.items()
             if priced.live and (codes := {i.code for i in priced.holds if i.code != MANUAL_HOLD})
         }
-        writes = raised_hold_writes(year, firing, await self._store.fetch_raised_holds(year))
+        posted_round = {request_id: latest_posted_round(season.rounds.get(request_id)) for request_id in firing}
+        writes = raised_hold_writes(year, firing, await self._store.fetch_raised_holds(year), posted_round)
         if writes:
             await self._store.commit(writes, actor=RAISED_HOLDS_ACTOR, reason=RAISED_HOLDS_REASON, allow_chunking=True)
         return len(writes)

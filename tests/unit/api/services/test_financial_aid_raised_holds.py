@@ -17,6 +17,7 @@ from api.services.financial_aid_raised_holds import RAISED_HOLDS_ACTOR, RaisedHo
 from bunking.financial_aid.decisions import MANUAL_HOLD, HoldEvent
 from tests.unit.api.services.decisions_fakes import ACTOR, T0, FakeDecisionsStore, FakeRules, approved, seed_request
 from tests.unit.api.services.financial_aid_fakes import YEAR
+from tests.unit.api.services.reports_fakes import posted
 
 pytestmark = pytest.mark.asyncio
 
@@ -112,3 +113,17 @@ async def test_the_record_is_read_back_with_the_day_it_was_made() -> None:
     )
     assert raised_hold_record(row) == RaisedHold(LIAM, "placeholder_income", datetime(2027, 3, 1, 3, 30, tzinfo=UTC))
     assert RaisedHold(LIAM, "placeholder_income", datetime(2027, 3, 1, 3, 30, tzinfo=UTC)).day == date(2027, 2, 28)
+
+
+async def test_the_same_check_on_a_later_round_gets_a_fresh_row_after_a_round_posts() -> None:
+    """Owner, 2026-12-17: Round 1 posts, then the same check fires on the appeal round. That is a new hold with its
+    own first day, so the recorder appends a second row, keyed by the round that had posted when it was raised."""
+    store = _season()
+    await _service(store, T0).record_raised_holds(YEAR)
+    store.events.append(posted("ev0000000000009", LIAM, 1, "900", 2, on=date(2027, 3, 20)))
+    assert await _service(store, T0 + timedelta(days=30)).record_raised_holds(YEAR) == 1
+    assert [(r.code, r.after_round) for r in store.raised_holds] == [
+        ("placeholder_income", 0),
+        ("placeholder_income", 1),
+    ]
+    assert await _service(store, T0 + timedelta(days=31)).record_raised_holds(YEAR) == 0

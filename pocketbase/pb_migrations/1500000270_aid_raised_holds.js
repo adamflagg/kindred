@@ -9,7 +9,10 @@
  * the request and sees the hold.
  *
  * APPEND-ONLY. A row is never edited and never deleted: re-pricing leaves the day alone, and a
- * hold that clears and later fires again keeps its first day. `created` IS the day. Holds that
+ * hold that clears and later fires again keeps its first day. `created` IS the day. The key
+ * carries `after_round`, the request's latest posted round when the row was written (0 before
+ * any posts): a posted round closes a hold's story, so the same check firing on a later round
+ * is a new hold with a new row and a new first day. Holds that
  * existed before this table are not backfilled; each gets its row at the first intake run after
  * deploy, and its clock starts then. A manual hold has its own day (aid_hold_events) and is
  * never recorded here. All five rules are null (spec 14.3): only the superuser (FastAPI) reads
@@ -29,11 +32,12 @@ migrate((app) => {
       { type: "number", name: "year", required: true, presentable: false, min: 2017, max: 2100, onlyInt: true },
       { type: "relation", name: "request", required: true, presentable: false, collectionId: requests.id, cascadeDelete: false, minSelect: null, maxSelect: 1 },
       { type: "text", name: "code", required: true, presentable: false, min: 1, max: 64, pattern: "^[a-z][a-z0-9_]*$" },
+      { type: "number", name: "after_round", required: false, presentable: false, min: 0, max: 99, onlyInt: true },
       { type: "text", name: "actor", required: true, presentable: false, min: 1, max: 200, pattern: "" },
       { type: "autodate", name: "created", required: false, presentable: false, onCreate: true, onUpdate: false },
     ],
     indexes: [
-      "CREATE UNIQUE INDEX `idx_aid_raised_holds_request_code` ON `aid_raised_holds` (`request`, `code`)",
+      "CREATE UNIQUE INDEX `idx_aid_raised_holds_request_code` ON `aid_raised_holds` (`request`, `code`, `after_round`)",
       "CREATE INDEX `idx_aid_raised_holds_year` ON `aid_raised_holds` (`year`)",
     ],
   });

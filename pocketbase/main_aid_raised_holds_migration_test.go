@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// #3155: the first day a calculator hold was raised, one append-only row per (request, check code).
+// #3155: the first day a calculator hold was raised, one append-only row per (request, check code, latest posted round).
 const aidRaisedHoldsMigration = "pb_migrations/1500000270_aid_raised_holds.js"
 
 func TestAidRaisedHoldsMigrationLocksEveryRule(t *testing.T) {
@@ -35,15 +35,16 @@ func TestAidRaisedHoldsMigrationDeclaresItsShape(t *testing.T) {
 		`{ type: "relation", name: "request", required: true, presentable: false, collectionId: requests.id, ` +
 			`cascadeDelete: false, minSelect: null, maxSelect: 1 }`,
 		`{ type: "text", name: "code", required: true, presentable: false, min: 1, max: 64, pattern: "^[a-z][a-z0-9_]*$" }`,
+		`{ type: "number", name: "after_round", required: false, presentable: false, min: 0, max: 99, onlyInt: true }`,
 		`{ type: "text", name: "actor", required: true, presentable: false, min: 1, max: 200, pattern: "" }`,
 		`{ type: "autodate", name: "created", required: false, presentable: false, onCreate: true, onUpdate: false }`,
-		"CREATE UNIQUE INDEX `idx_aid_raised_holds_request_code` ON `aid_raised_holds` (`request`, `code`)",
+		"CREATE UNIQUE INDEX `idx_aid_raised_holds_request_code` ON `aid_raised_holds` (`request`, `code`, `after_round`)",
 	} {
 		if !strings.Contains(block, want) {
 			t.Errorf("aid_raised_holds must declare %q", want)
 		}
 	}
-	if got := strings.Count(block, "{ type: "); got != 5 {
-		t.Errorf("declares %d fields, want 5", got)
+	if got := strings.Count(block, "{ type: "); got != 6 {
+		t.Errorf("declares %d fields, want 6", got)
 	}
 }

@@ -64,7 +64,7 @@ from api.services.financial_aid_queues import (
     offer_rounds,
     row_late_match_to_offer,
 )
-from api.services.financial_aid_raised_holds import RaisedHold
+from api.services.financial_aid_raised_holds import RaisedHold, latest_posted_round
 from api.services.financial_aid_rules_service import RulesNotFoundError, RulesVersion
 from api.services.financial_aid_to_place_service import NO_OPEN_LINES, OpenToPlace, ToPlaceCounts, open_to_place
 from bunking.financial_aid.decisions.holds import MANUAL_HOLD
@@ -272,7 +272,9 @@ def _cancelled_clock(row: GridRowOut) -> tuple[date | None, RoundOut | None]:
 def hold_dates(season: Season, raised: Iterable[RaisedHold]) -> dict[str, date]:
     """Each request's hold clock (#3155): the earliest of the day staff placed its manual hold and the day each check
     hold it holds now was first raised (the raised-holds record). A request whose holds have no day yet (a check hold
-    the record has not seen) is absent and so undated. A record of a code the request no longer holds is not read."""
+    the record has not seen) is absent and so undated. A record of a code the request no longer holds is not read, and
+    neither is one raised before the request's latest posted round (owner, 2026-12-17): the same check firing on a
+    later round is a new hold, undated until the recorder writes its own row."""
     firing = {
         request_id: {i.code for i in priced.holds if i.code != MANUAL_HOLD}
         for request_id, priced in season.priced.items()
@@ -282,7 +284,9 @@ def hold_dates(season: Season, raised: Iterable[RaisedHold]) -> dict[str, date]:
         if state.manual is not None:
             days[state_id].append(state.manual.placed_at.astimezone(CAMP_TZ).date())
     for hold in raised:
-        if hold.code in firing.get(hold.request_id, ()):
+        if hold.code in firing.get(hold.request_id, ()) and hold.after_round == latest_posted_round(
+            season.rounds.get(hold.request_id)
+        ):
             days[hold.request_id].append(hold.day)
     return {request_id: min(found) for request_id, found in days.items()}
 
