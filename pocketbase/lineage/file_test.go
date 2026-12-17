@@ -44,14 +44,11 @@ func TestParseFileAcceptsTheExample(t *testing.T) {
 	}
 	// Every row kind is exercised, so a reader of the example sees each one.
 	roles := map[string]int{}
-	var withSeason, withTheme, idKey int
+	var withSeason, idKey int
 	for _, r := range f.Rows {
 		roles[r.Role]++
 		if r.LineageSeason != nil {
 			withSeason++
-		}
-		if r.Theme != "" {
-			withTheme++
 		}
 		if strings.HasPrefix(r.LineageKey, "ID:") {
 			idKey++
@@ -60,9 +57,9 @@ func TestParseFileAcceptsTheExample(t *testing.T) {
 	if roles[RoleMember] == 0 || roles[RolePart] < 2 || roles[RolePlaceholder] == 0 || roles[RoleDuplicate] == 0 {
 		t.Errorf("example must show member, two parts, a placeholder and a duplicate; got %v", roles)
 	}
-	if withSeason == 0 || withTheme == 0 || idKey == 0 {
-		t.Errorf("example must show a lineage_season, a theme and an ID: key; got season=%d theme=%d id=%d",
-			withSeason, withTheme, idKey)
+	if withSeason == 0 || idKey == 0 {
+		t.Errorf("example must show a lineage_season and an ID: key; got season=%d id=%d",
+			withSeason, idKey)
 	}
 }
 
@@ -74,11 +71,12 @@ func TestParseFileCollectsUnknownFieldNames(t *testing.T) {
 		"themes": ["Theme Red"],
 		"rows": [
 			{"year": 2025, "session_cm_id": 9100001, "lineage_key": "MAIN:a", "shade": "secret-row-value"},
-			{"year": 2025, "session_cm_id": 9100002, "lineage_key": "MAIN:b"},
+			{"year": 2025, "session_cm_id": 9100002, "lineage_key": "MAIN:b", "theme": "Theme Red"},
 			{"year": 2025, "session_cm_id": 9100003, "lineage_key": "MAIN:c", "hue": 1, "tint": 2}
 		]
 	}`)
-	want := []string{"color", "rows[0].shade", "rows[2].hue", "rows[2].tint"}
+	// themes and theme are not part of the format: they are unknown names like any other.
+	want := []string{"color", "themes", "rows[0].shade", "rows[1].theme", "rows[2].hue", "rows[2].tint"}
 	if !reflect.DeepEqual(f.UnknownFields, want) {
 		t.Errorf("UnknownFields = %v, want %v", f.UnknownFields, want)
 	}
@@ -109,18 +107,15 @@ func TestParseFileDefaultsRoleToMember(t *testing.T) {
 }
 
 func TestParseFileReadsEveryRowField(t *testing.T) {
-	f := mustParse(t, `{"format_version": 1, "themes": ["Theme Red"], "rows": [
+	f := mustParse(t, `{"format_version": 1, "rows": [
 		{"year": 2025, "session_cm_id": 9100001, "lineage_key": "FAM:w1", "role": "member",
-		 "lineage_season": 2024, "theme": "Theme Red", "note": "why", "reviewed_name": "Weekend 1"}
+		 "lineage_season": 2024, "note": "why", "reviewed_name": "Weekend 1"}
 	]}`)
 	season := 2024
 	want := Row{Year: 2025, SessionCMID: 9100001, LineageKey: "FAM:w1", Role: RoleMember,
-		LineageSeason: &season, Theme: "Theme Red", Note: "why", ReviewedName: "Weekend 1"}
+		LineageSeason: &season, Note: "why", ReviewedName: "Weekend 1"}
 	if !reflect.DeepEqual(f.Rows[0], want) {
 		t.Errorf("row = %+v, want %+v", f.Rows[0], want)
-	}
-	if !reflect.DeepEqual(f.Themes, []string{"Theme Red"}) {
-		t.Errorf("Themes = %v", f.Themes)
 	}
 }
 
@@ -132,7 +127,6 @@ func TestParseFileRejectsStructureProblems(t *testing.T) {
 		"null top level":            {`null`, "top level: must be an object"},
 		"rows not an array":         {`{"format_version": 1, "rows": {}}`, "rows: must be an array"},
 		"row not an object":         {`{"format_version": 1, "rows": [1]}`, "rows[0]: must be an object"},
-		"themes not strings":        {`{"format_version": 1, "themes": [1]}`, "themes: must be an array of strings"},
 		"format_version not an int": {`{"format_version": "1"}`, "format_version: must be an integer"},
 		"year not an int": {
 			`{"format_version": 1, "rows": [{"year": "x"}]}`,
@@ -155,10 +149,6 @@ func TestParseFileRejectsStructureProblems(t *testing.T) {
 			"rows[0].lineage_key: must be a string",
 		},
 		"role not a string": {`{"format_version": 1, "rows": [{"role": 5}]}`, "rows[0].role: must be a string"},
-		"theme not a string": {
-			`{"format_version": 1, "rows": [{"theme": []}]}`,
-			"rows[0].theme: must be a string",
-		},
 		"note not a string": {
 			`{"format_version": 1, "rows": [{"note": {}}]}`,
 			"rows[0].note: must be a string",
@@ -234,11 +224,10 @@ func validFile() *File {
 	season := 2024
 	return &File{
 		FormatVersion: FormatVersion,
-		Themes:        []string{"Theme Red", "Theme Blue"},
 		Rows: []Row{
 			{Year: 2025, SessionCMID: 9100001, LineageKey: "MAIN:session-a", Role: RoleMember},
 			{Year: 2025, SessionCMID: 9100002, LineageKey: "FAM:weekend-1", Role: RoleMember,
-				LineageSeason: &season, Theme: "Theme Red"},
+				LineageSeason: &season},
 		},
 	}
 }
@@ -329,19 +318,6 @@ func TestValidate(t *testing.T) {
 			func(f *File) { f.Rows[0].LineageSeason = intPtr(0) },
 			"rows[0].lineage_season: must be year-1 or year+1",
 		},
-		"theme not in themes": {
-			func(f *File) { f.Rows[1].Theme = "Theme Green" },
-			"rows[1].theme: not in the file's themes",
-		},
-		"themes duplicate": {
-			func(f *File) { f.Themes = []string{"Theme Red", "Theme Red"} },
-			"themes[1]: duplicates themes[0]",
-		},
-		"themes empty entry": {
-			func(f *File) { f.Themes = []string{"Theme Red", ""} },
-			"themes[1]: must not be empty",
-		},
-		"themes entry too long": {func(f *File) { f.Themes = []string{long(61)} }, "themes[0]: longer than 60"},
 		"note too long": {
 			func(f *File) { f.Rows[0].Note = long(501) },
 			"rows[0].note: longer than 500",
@@ -350,7 +326,6 @@ func TestValidate(t *testing.T) {
 			func(f *File) { f.Rows[1].ReviewedName = long(201) },
 			"rows[1].reviewed_name: longer than 200",
 		},
-		"theme with no themes declared": {func(f *File) { f.Themes = nil }, "rows[1].theme: not in the file's themes"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := validFile()
@@ -374,8 +349,6 @@ func TestValidateBoundariesAreInclusive(t *testing.T) {
 	f.Rows[0].LineageKey = "ID:9100001"
 	f.Rows[0].Note = strings.Repeat("x", 500)
 	f.Rows[0].ReviewedName = strings.Repeat("x", 200)
-	f.Themes = []string{strings.Repeat("x", 60)}
-	f.Rows[1].Theme = strings.Repeat("x", 60)
 	if err := f.Validate(); err != nil {
 		t.Errorf("boundary values rejected: %v", err)
 	}
@@ -386,7 +359,6 @@ func TestValidateSameCMIDInTwoSeasonsIsNotADuplicate(t *testing.T) {
 	f.Rows[1].SessionCMID = f.Rows[0].SessionCMID // CampMinder reuses ids across years
 	f.Rows[1].Year = 2024
 	f.Rows[1].LineageSeason = nil
-	f.Rows[1].Theme = ""
 	if err := f.Validate(); err != nil {
 		t.Errorf("(year, cm id) is the key, not cm id alone: %v", err)
 	}
@@ -425,19 +397,18 @@ func TestValidateNamesBothRowsOfADuplicate(t *testing.T) {
 // and the file is private. Nothing the file said may come back in an error.
 func TestValidationErrorsNeverQuoteValues(t *testing.T) {
 	secrets := []string{
-		"zz-secret-key", "Secret Theme", "987654321", "2999", "4242", "zz-secret-role",
-		"secret-note-text", "secret-reviewed-name", "Dup Theme", "secret-year-string",
-		"99999999999999999999", "secret-bareword", "Secret Themes String", "secret-format",
+		"zz-secret-key", "987654321", "2999", "4242", "zz-secret-role",
+		"secret-note-text", "secret-reviewed-name", "secret-year-string",
+		"99999999999999999999", "secret-bareword", "secret-format",
 	}
 	long := strings.Repeat("y", 600)
 
 	f := &File{
 		FormatVersion: 987,
-		Themes:        []string{"Dup Theme", "Dup Theme"},
 		Rows: []Row{
 			{Year: 2999, SessionCMID: -987654321, LineageKey: "zz-secret-key", Role: "zz-secret-role",
-				LineageSeason: intPtr(4242), Theme: "Secret Theme",
-				Note: "secret-note-text" + long, ReviewedName: "secret-reviewed-name" + long},
+				LineageSeason: intPtr(4242),
+				Note:          "secret-note-text" + long, ReviewedName: "secret-reviewed-name" + long},
 			{Year: 2025, SessionCMID: 987654321, LineageKey: "MAIN:ok", Role: RoleMember},
 			{Year: 2025, SessionCMID: 987654321, LineageKey: "MAIN:ok2", Role: RoleMember},
 		},
@@ -447,8 +418,8 @@ func TestValidationErrorsNeverQuoteValues(t *testing.T) {
 		t.Fatal("want validation problems")
 	}
 	assertNoSecrets(t, "Validate", err.Error(), secrets)
-	for _, want := range []string{"format_version", "themes[1]", "rows[0].year", "rows[0].session_cm_id",
-		"rows[0].lineage_key", "rows[0].role", "rows[0].lineage_season", "rows[0].theme", "rows[0].note",
+	for _, want := range []string{"format_version", "rows[0].year", "rows[0].session_cm_id",
+		"rows[0].lineage_key", "rows[0].role", "rows[0].lineage_season", "rows[0].note",
 		"rows[0].reviewed_name", "rows[2]"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("Validate error must name %s: %v", want, err)
@@ -456,7 +427,7 @@ func TestValidationErrorsNeverQuoteValues(t *testing.T) {
 	}
 
 	for name, doc := range map[string]string{
-		"type errors": `{"format_version": "secret-format", "themes": "Secret Themes String", "rows": [
+		"type errors": `{"format_version": "secret-format", "rows": [
 			{"year": "secret-year-string", "session_cm_id": 99999999999999999999, "role": 12345,
 			 "lineage_key": 987654321, "note": 4242}]}`,
 		"syntax error":  `{"format_version": 1, "rows": [secret-bareword]}`,

@@ -1,11 +1,10 @@
 {
   "_notes": [
     "Names which sessions are the same session across seasons. One row per (year, session_cm_id); lineage_key is PREFIX:slug, or ID:<cm_id>.",
-    "role is member (the default), part, placeholder or duplicate. lineage_season is year-1 or year+1. theme must come from the themes list.",
+    "role is member (the default), part, placeholder or duplicate. lineage_season is year-1 or year+1.",
     "Format, yearly upkeep and the checker: docs/reference/session-lineages.md. Every name and id in this example is fictional."
   ],
   "format_version": 1,
-  "themes": ["Theme Red", "Theme Blue"],
   "rows": [
     {
       "year": 2025,
@@ -59,38 +58,34 @@
     {
       "year": 2025,
       "session_cm_id": 9100030,
-      "lineage_key": "QUEST:north",
+      "lineage_key": "TEEN:winter-retreat",
       "lineage_season": 2024,
-      "reviewed_name": "Quest North",
-      "note": "Filed under 2025 but it is the 2024 season's session in its lineage."
+      "reviewed_name": "Winter Retreat",
+      "note": "Runs in January, filed under the next season; it is the previous winter's retreat in its lineage."
     },
     {
       "year": 2024,
       "session_cm_id": 9100040,
       "lineage_key": "FAM:weekend-1",
-      "theme": "Theme Red",
       "reviewed_name": "Weekend 1"
     },
     {
       "year": 2024,
       "session_cm_id": 9100041,
       "lineage_key": "FAM:weekend-2",
-      "theme": "Theme Blue",
       "reviewed_name": "Weekend 2"
     },
     {
       "year": 2025,
       "session_cm_id": 9100050,
       "lineage_key": "FAM:weekend-1",
-      "theme": "Theme Blue",
       "reviewed_name": "Weekend 1",
-      "note": "The key follows the weekend number and the theme follows the throughline, so the two move apart: Theme Red is now Weekend 2."
+      "note": "The key follows the weekend number."
     },
     {
       "year": 2025,
       "session_cm_id": 9100051,
       "lineage_key": "FAM:weekend-2",
-      "theme": "Theme Red",
       "reviewed_name": "Weekend 2"
     },
     {

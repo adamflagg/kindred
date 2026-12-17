@@ -40,7 +40,6 @@ func TestSessionLineagesMigrationShape(t *testing.T) {
 		field("select", "role", "required: true, presentable: false, "+
 			`values: ["member", "part", "placeholder", "duplicate"], maxSelect: 1`),
 		field("number", "lineage_season", "required: false, presentable: false, min: null, max: null, onlyInt: true"),
-		field("text", "theme", `required: false, presentable: false, min: 0, max: 60, pattern: ""`),
 		field("text", "note", `required: false, presentable: false, min: 0, max: 500, pattern: ""`),
 		field("text", "reviewed_name", `required: false, presentable: false, min: 0, max: 200, pattern: ""`),
 		field("autodate", "created", "required: false, presentable: false, onCreate: true, onUpdate: false"),
@@ -50,6 +49,9 @@ func TestSessionLineagesMigrationShape(t *testing.T) {
 		if !strings.Contains(up, want) {
 			t.Errorf("up must contain %q", want)
 		}
+	}
+	if strings.Contains(up, `name: "theme"`) {
+		t.Error("the collection carries no theme field")
 	}
 	if strings.Contains(up, "options:") {
 		t.Error("uses an options wrapper, which PocketBase v0.23 ignores silently")

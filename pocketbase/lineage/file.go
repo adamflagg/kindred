@@ -7,8 +7,8 @@
 //
 // Every error this package returns names a row index, a field and a rule, and never
 // a value from the file. The boot loader's failures reach CD's public Actions log, and
-// the file is private, so a validation message that quoted a session id, a program
-// name or a theme would publish it.
+// the file is private, so a validation message that quoted a session id or a program
+// name would publish it.
 package lineage
 
 import (
@@ -43,7 +43,6 @@ const (
 	minYear            = 2000
 	maxYear            = 2100
 	maxKeyLen          = 64
-	maxThemeLen        = 60
 	maxNoteLen         = 500
 	maxReviewedNameLen = 200
 )
@@ -69,7 +68,6 @@ type Row struct {
 	// LineageSeason is the season this session occupies in its lineage's chain when that
 	// is not Year (year-1 or year+1). Nil means "Year".
 	LineageSeason *int
-	Theme         string
 	Note          string
 	ReviewedName  string
 }
@@ -77,9 +75,7 @@ type Row struct {
 // File is a parsed lineage file.
 type File struct {
 	FormatVersion int
-	// Themes is the closed vocabulary a row's Theme must come from.
-	Themes []string
-	Rows   []Row
+	Rows          []Row
 	// UnknownFields names every key the parser does not know, as `color` or
 	// `rows[3].color`: names only, never values. They are a warning for the caller to
 	// log, not an error, so a newer file does not stop an older build's dev server.
@@ -115,9 +111,6 @@ func ParseFile(data []byte) (*File, error) {
 	if t.version != nil && !decodeInto(t.version, &f.FormatVersion) {
 		problems = append(problems, fmt.Errorf("format_version: must be %s", anInteger))
 	}
-	if t.themes != nil && !decodeInto(t.themes, &f.Themes) {
-		problems = append(problems, errors.New("themes: must be an array of strings"))
-	}
 	if t.rows != nil {
 		rows, rowProblems, unknown := parseRows(t.rows)
 		f.Rows = rows
@@ -133,9 +126,9 @@ func ParseFile(data []byte) (*File, error) {
 
 // topLevel is the document's members sorted into the keys the format knows.
 type topLevel struct {
-	version, themes, rows json.RawMessage
-	unknown               []string
-	problems              []error
+	version, rows json.RawMessage
+	unknown       []string
+	problems      []error
 }
 
 func splitTopLevel(members []member) topLevel {
@@ -157,8 +150,6 @@ func splitTopLevel(members []member) topLevel {
 		switch m.key {
 		case "format_version":
 			t.version = m.raw
-		case "themes":
-			t.themes = m.raw
 		case "rows":
 			t.rows = m.raw
 		default:
@@ -169,7 +160,7 @@ func splitTopLevel(members []member) topLevel {
 }
 
 func isTopLevelKey(key string) bool {
-	return key == "format_version" || key == "themes" || key == "rows"
+	return key == "format_version" || key == "rows"
 }
 
 func parseRows(raw json.RawMessage) (rows []Row, problems []error, unknown []string) {
@@ -218,8 +209,6 @@ func rowField(row *Row, key string) (target any, kind string) {
 		return &row.LineageKey, aString
 	case "role":
 		return &row.Role, aString
-	case "theme":
-		return &row.Theme, aString
 	case "note":
 		return &row.Note, aString
 	case "reviewed_name":
@@ -273,13 +262,11 @@ func (f *File) Validate() error {
 		return errors.New("no file")
 	}
 	problems := validateVersion(f.FormatVersion)
-	themeProblems, themeIndex := validateThemes(f.Themes)
-	problems = append(problems, themeProblems...)
 	if len(f.Rows) == 0 {
 		// An empty file must refuse, never mean "reconcile to zero rows".
 		problems = append(problems, errors.New("rows: must not be empty"))
 	}
-	problems = append(problems, validateRows(f.Rows, themeIndex)...)
+	problems = append(problems, validateRows(f.Rows)...)
 	return errors.Join(problems...)
 }
 
@@ -294,33 +281,13 @@ func validateVersion(version int) []error {
 	return nil
 }
 
-// validateThemes returns the problems and each theme's first index, which is the
-// vocabulary a row's theme is checked against.
-func validateThemes(themes []string) (problems []error, index map[string]int) {
-	index = map[string]int{}
-	for i, theme := range themes {
-		switch {
-		case theme == "":
-			problems = append(problems, fmt.Errorf("themes[%d]: must not be empty", i))
-		case utf8.RuneCountInString(theme) > maxThemeLen:
-			problems = append(problems, fmt.Errorf("themes[%d]: longer than %d characters", i, maxThemeLen))
-		}
-		if first, dup := index[theme]; dup {
-			problems = append(problems, fmt.Errorf("themes[%d]: duplicates themes[%d]", i, first))
-		} else {
-			index[theme] = i
-		}
-	}
-	return problems, index
-}
-
-func validateRows(rows []Row, themes map[string]int) []error {
+func validateRows(rows []Row) []error {
 	type rowKey struct{ year, cmID int }
 	var problems []error
 	firstRow := map[rowKey]int{}
 	for i := range rows {
 		r := &rows[i]
-		problems = append(problems, validateRow(i, r, themes)...)
+		problems = append(problems, validateRow(i, r)...)
 		// (year, cm id) is the key. A row with either half broken is already reported,
 		// and counting it as a duplicate would only add noise.
 		if validYear(r.Year) && r.SessionCMID >= 1 {
@@ -338,8 +305,8 @@ func validateRows(rows []Row, themes map[string]int) []error {
 
 func validYear(year int) bool { return year >= minYear && year <= maxYear }
 
-// validateRow checks the rules that need only the row itself and the theme vocabulary.
-func validateRow(i int, r *Row, themes map[string]int) []error {
+// validateRow checks the rules that need only the row itself.
+func validateRow(i int, r *Row) []error {
 	var problems []error
 	add := func(format string, args ...any) { problems = append(problems, fmt.Errorf(format, args...)) }
 
@@ -360,9 +327,6 @@ func validateRow(i int, r *Row, themes map[string]int) []error {
 	}
 	if r.LineageSeason != nil && *r.LineageSeason != r.Year-1 && *r.LineageSeason != r.Year+1 {
 		add("rows[%d].lineage_season: must be year-1 or year+1", i)
-	}
-	if _, known := themes[r.Theme]; r.Theme != "" && !known {
-		add("rows[%d].theme: not in the file's themes", i)
 	}
 	if utf8.RuneCountInString(r.Note) > maxNoteLen {
 		add("rows[%d].note: longer than %d characters", i, maxNoteLen)

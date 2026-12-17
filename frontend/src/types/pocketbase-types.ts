@@ -2532,7 +2532,6 @@ export type SessionLineagesRecord = {
   reviewed_name?: string
   role: SessionLineagesRoleOptions
   session_cm_id: number
-  theme?: string
   updated: IsoAutoDateString
   year: number
 }
@@ -2655,6 +2654,7 @@ export type StaffApplicationsRecord = {
   activity_program?: string
   advice_would_give?: string
   autobiography?: string
+  camp_word_association?: string
   can_work_dates?: string
   cant_work_explain?: string
   closest_friend?: string
@@ -2689,10 +2689,9 @@ export type StaffApplicationsRecord = {
   staff: RecordIdString
   stress_response?: string
   stress_situation?: string
-  tawonga_makes_think?: string
   three_rules?: string
   updated: IsoAutoDateString
-  why_tawonga?: string
+  why_camp?: string
   why_work_again?: string
   wish_knew?: string
   work_dates_driver?: string

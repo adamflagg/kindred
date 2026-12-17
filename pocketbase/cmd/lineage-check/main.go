@@ -43,6 +43,6 @@ func run(args []string, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintf(stderr, "problems:\n%v\n", err)
 		return 1
 	}
-	_, _ = fmt.Fprintf(stdout, "ok: %d rows, %d themes\n", len(file.Rows), len(file.Themes))
+	_, _ = fmt.Fprintf(stdout, "ok: %d rows\n", len(file.Rows))
 	return 0
 }

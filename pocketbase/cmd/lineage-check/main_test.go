@@ -31,8 +31,8 @@ func TestCheckAcceptsTheExample(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d, want 0\nstdout: %s\nstderr: %s", code, stdout, stderr)
 	}
-	if !strings.Contains(stdout, "ok") {
-		t.Errorf("a clean file should say so, got %q", stdout)
+	if !strings.Contains(stdout, "ok: 13 rows\n") || strings.Contains(stdout, "theme") {
+		t.Errorf("a clean file should say `ok: 13 rows` and nothing about themes, got %q", stdout)
 	}
 	if stderr != "" {
 		t.Errorf("a clean file prints nothing on stderr, got %q", stderr)
@@ -40,7 +40,7 @@ func TestCheckAcceptsTheExample(t *testing.T) {
 }
 
 func TestCheckPrintsEveryProblemAndExitsOne(t *testing.T) {
-	path := writeTemp(t, `{"format_version": 1, "themes": ["Theme Red"], "rows": [
+	path := writeTemp(t, `{"format_version": 1, "rows": [
 		{"year": 1900, "session_cm_id": 9100001, "lineage_key": "MAIN:a"},
 		{"year": 2025, "session_cm_id": 9100002, "lineage_key": "bad key", "role": "boss"}
 	]}`)
@@ -57,12 +57,12 @@ func TestCheckPrintsEveryProblemAndExitsOne(t *testing.T) {
 
 func TestCheckNeverEchoesAValueFromTheFile(t *testing.T) {
 	path := writeTemp(t, `{"format_version": 1, "rows": [
-		{"year": 2025, "session_cm_id": 987654321, "lineage_key": "zz-secret-key", "theme": "Secret Theme"}]}`)
+		{"year": 2025, "session_cm_id": 987654321, "lineage_key": "zz-secret-key"}]}`)
 	code, stdout, stderr := runCheck(t, path)
 	if code != 1 {
 		t.Fatalf("exit %d, want 1", code)
 	}
-	for _, secret := range []string{"zz-secret-key", "Secret Theme", "987654321"} {
+	for _, secret := range []string{"zz-secret-key", "987654321"} {
 		if strings.Contains(stdout+stderr, secret) {
 			t.Errorf("output carries a value from the file (%q):\n%s%s", secret, stdout, stderr)
 		}

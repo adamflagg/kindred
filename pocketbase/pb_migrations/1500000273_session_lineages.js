@@ -17,7 +17,6 @@
  *   lineage_season  the season the session occupies in its lineage's chain, when not `year` (only year-1 or
  *                   year+1, which the lineage package's Validate enforces). Used only to find the same session in
  *                   another season; counts, money and aid stay on `year`.
- *   theme           the special-weekend type, a label from the file's closed vocabulary.
  *   note            why the row exists.
  *   reviewed_name   the session's CampMinder name when the row was written; the audit warns when the live name drifts.
  *
@@ -40,7 +39,6 @@ migrate((app) => {
       { type: "text", name: "lineage_key", required: true, presentable: true, min: 1, max: 64, pattern: "^[A-Z][A-Z0-9]*:[A-Za-z0-9-]+$" },
       { type: "select", name: "role", required: true, presentable: false, values: ["member", "part", "placeholder", "duplicate"], maxSelect: 1 },
       { type: "number", name: "lineage_season", required: false, presentable: false, min: null, max: null, onlyInt: true },
-      { type: "text", name: "theme", required: false, presentable: false, min: 0, max: 60, pattern: "" },
       { type: "text", name: "note", required: false, presentable: false, min: 0, max: 500, pattern: "" },
       { type: "text", name: "reviewed_name", required: false, presentable: false, min: 0, max: 200, pattern: "" },
       { type: "autodate", name: "created", required: false, presentable: false, onCreate: true, onUpdate: false },
