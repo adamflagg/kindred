@@ -107,6 +107,7 @@ var nonPersonalCollections = map[string]string{
 	"lodging_field_mappings":  "which CampMinder custom field feeds which lodging column",
 	"lodging_session_status":  "a planning status per session",
 	"lodging_slot_merges":     "which units are combined for a session -- no household named",
+	"session_lineages":        "which session is the same session in another season -- session ids and keys",
 }
 
 // newMigratedTestApp returns a throwaway PocketBase app on an EMPTY data dir
