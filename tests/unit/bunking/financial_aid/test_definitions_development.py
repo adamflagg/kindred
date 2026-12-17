@@ -45,10 +45,14 @@ def test_total_awards_granted_is_all_money_never_relabelled_awarded() -> None:
 
 
 def test_need_counts_live_requests_of_campers_who_attended_at_most_the_sessions_cost() -> None:
-    """D91, 29b, Rule M: the latest ask plus earlier-round awards, at most the session's cost."""
+    """D91, 29b, Rule M: the highest round's ask plus earlier-round awards, at most the session's cost."""
     text = BY_KEY["need"].text
     assert "for each live request of a camper who attended" in text
-    assert "at most its session's cost" in text
+    assert (
+        "the highest, over the rounds it asked in, of that round's ask plus the camp's awards "
+        "in the rounds before it, at most its session's cost"
+    ) in text
+    assert "the latest ask" not in text
     assert "% of need met = money received, up to need, ÷ need." in text
     assert "left out" in text  # outside grants are left out of need
     assert "never capped" not in text

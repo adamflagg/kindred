@@ -57,6 +57,7 @@ function Harness() {
           failures: [],
           selected: 0,
           hidden: 0,
+          folded: 0,
           result: null,
           march: { said: march.said, error: march.error, warned: march.warned },
         })}

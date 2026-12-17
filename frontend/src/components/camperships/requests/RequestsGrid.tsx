@@ -108,6 +108,8 @@ interface RequestsGridProps {
   readonly onSelectedChange?: ((next: ReadonlySet<string>) => void) | undefined
   /** The rows the table's search matches, for the ticks it hides. Stable. */
   readonly onMatchingChange?: ((keys: ReadonlySet<string>) => void) | undefined
+  /** The matching rows in a folded group, for the checked count's words. Stable. */
+  readonly onFoldedChange?: ((keys: ReadonlySet<string>) => void) | undefined
   /** `casework` only: a single tick opens the same confirmation as bulk (Decision 15). Stable. */
   readonly onTick?: ((row: ApiAidGridRow, action: TickAction) => void) | undefined
   /** `casework` only: the hand Posted tick on a Not reconciled row the server allows it on (#2996). Stable. */
@@ -464,6 +466,7 @@ export function RequestsGrid({
   selected,
   onSelectedChange,
   onMatchingChange,
+  onFoldedChange,
   onTick,
   onMarkPosted,
   figure,
@@ -547,6 +550,7 @@ export function RequestsGrid({
       selected={selected}
       onSelectedChange={onSelectedChange}
       onMatchingChange={onMatchingChange}
+      onFoldedChange={onFoldedChange}
       footerLabel={footer}
       groupCount={groupCount}
       emptyText="No requests in this view."

@@ -318,8 +318,8 @@ async def test_a_household_request_gives_its_family_row_and_lines_the_session_in
     assert sessions == {1000001: [], 1000002: [], 1000009: [], 1000010: [family_camp]}
     lines = await service.lines(YEAR, "in_campminder_net")
     marked = {
-        ln.transaction_cm_id: (ln.household_session.name, ln.household_session.session_type)
+        ln.transaction_cm_id: [(s.name, s.session_type) for s in ln.household_sessions]
         for ln in lines.lines
-        if ln.household_session is not None
+        if ln.household_sessions
     }
-    assert marked == {9020: family_camp}
+    assert marked == {9020: [family_camp]}

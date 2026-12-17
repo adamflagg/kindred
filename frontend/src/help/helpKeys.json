@@ -40,6 +40,12 @@
     "label": "Camperships › Requests",
     "path": "/aid/requests"
   },
+  {
+    "key": "aid.requests.intake",
+    "area": "aid",
+    "label": "Camperships › Requests › Form intake",
+    "path": "/aid/requests/intake"
+  },
   { "key": "aid.money", "area": "aid", "label": "Camperships › Money", "path": "/aid/money/*" },
   { "key": "aid.season", "area": "aid", "label": "Camperships › Season", "path": "/aid/season/*" },
   {

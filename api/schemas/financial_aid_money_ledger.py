@@ -70,7 +70,9 @@ class LedgerLineOut(BaseModel):
     is_reversed: bool  # reversed by the read's day: shown struck through, left out of `amount` (D54, D74)
     reversed_on: date | None
     level: LedgerLevelOut | None
-    household_session: LedgerSessionOut | None = None  # the session of the household request it is placed on
+    household_sessions: list[
+        LedgerSessionOut
+    ] = []  # every session of the household requests it is placed on, in the Camperships session order
 
 
 class MoneyLedgerLinesOut(BaseModel):

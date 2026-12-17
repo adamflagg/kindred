@@ -33,6 +33,10 @@ import {
 import { summaryProgramWords } from './ledgerModel'
 
 const lineKey = (line: ApiAidLedgerLine) => String(line.transaction_cm_id)
+/** Every session of the line, in the tiny form, once each: "FC4, FC5". */
+const sessionsTiny = (sessions: ReadonlyArray<{ name: string; session_type: string }>): string =>
+  [...new Set(sessions.map(householdSessionTiny))].join(', ')
+const sessionsOf = (l: ApiAidLedgerLine) => l.household_sessions ?? []
 const NO_CAMPER_TITLE = 'Posted to the household: no camper on the line'
 const LEVEL_HELP =
   "Level, where it isn't a request: why the money sits on the household, not on a request"
@@ -81,7 +85,7 @@ export function LedgerLines({
           <FamilyLinkCell
             label={labelOfLine(l)}
             to={aidHref(`/aid/households/${String(l.family_household_cm_id)}`, view)}
-            household={l.household_session != null}
+            household={sessionsOf(l).length > 0}
           />
         ),
         searchable: true,
@@ -91,24 +95,24 @@ export function LedgerLines({
         header: 'Camper',
         width: 140,
         value: (l) =>
-          l.camper === '' && l.household_session != null
-            ? householdSessionTiny(l.household_session)
-            : l.camper,
+          l.camper === '' && sessionsOf(l).length > 0 ? sessionsTiny(sessionsOf(l)) : l.camper,
         title: (l) =>
           l.camper !== ''
             ? l.camper
-            : l.household_session != null
-              ? `Posted to the household: ${l.household_session.name}`
+            : sessionsOf(l).length > 0
+              ? `Posted to the household: ${sessionsOf(l)
+                  .map((s) => s.name)
+                  .join(', ')}`
               : NO_CAMPER_TITLE,
         // A line posted to the household names no camper: ⌂ and its session, muted, on a Family Camp
         // household request (mock lines card); otherwise a muted "—".
         render: (l) =>
           l.camper !== '' ? (
             l.camper
-          ) : l.household_session != null ? (
+          ) : sessionsOf(l).length > 0 ? (
             <span className="text-muted-foreground inline-flex items-center gap-1">
               <Home className="inline-block h-3 w-3" />
-              {householdSessionTiny(l.household_session)}
+              {sessionsTiny(sessionsOf(l))}
             </span>
           ) : (
             <span className="text-muted-foreground">—</span>

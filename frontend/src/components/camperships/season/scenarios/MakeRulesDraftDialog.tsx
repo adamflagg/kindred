@@ -55,7 +55,10 @@ export function MakeRulesDraftDialog({
     readonly message: string
   } | null>(null)
   const [done, setDone] = useState<number | null>(null)
-  const data = preview.data
+  // A failed refresh keeps the last list in react-query, but it is no longer the draft as it is: show the failure
+  // instead, and never let the button send that list's version.
+  const lookFailed = preview.error != null
+  const data = lookFailed ? undefined : preview.data
   // Source first, draft second: the draft's labels win for additions and updates; the source names removals.
   const labels: RulesVocabulary = {
     pools: { ...sourceNames.pools, ...names.pools },
@@ -148,7 +151,9 @@ export function MakeRulesDraftDialog({
         <p className={KIT_SMALL}>Looking at the changes…</p>
       ) : data === undefined ? (
         <p className={KIT_AMBER_NOTE}>
-          {preview.error?.message ?? "Couldn't look at the changes."}
+          {preview.error == null
+            ? "Couldn't look at the changes."
+            : `Couldn't look at the changes: ${preview.error.message.replace(/\.?$/, '.')}`}
         </p>
       ) : (
         <div className={`${KIT_BODY} space-y-3`} data-testid="promotion-preview">

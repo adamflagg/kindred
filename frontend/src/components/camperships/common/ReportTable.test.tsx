@@ -1037,7 +1037,7 @@ describe('the Statistics kit alignment (ux3 statistics)', () => {
     }
     expect(pill).toHaveAttribute(
       'title',
-      "Every camper: every figure is Posted (P), from the dashboard's Posted amounts."
+      "Every camper: awarded figures are Posted (P), from the dashboard's Posted amounts."
     )
   })
 

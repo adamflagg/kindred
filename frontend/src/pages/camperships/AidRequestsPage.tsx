@@ -289,6 +289,15 @@ export default function AidRequestsPage() {
       ),
     []
   )
+  // The rows in a group the table has folded, told by the table.
+  const [foldedRows, setFoldedRows] = useState<ReadonlySet<string>>(() => new Set())
+  const onFoldedChange = useCallback(
+    (keys: ReadonlySet<string>) =>
+      setFoldedRows((prev) =>
+        prev.size === keys.size && [...keys].every((k) => prev.has(k)) ? prev : keys
+      ),
+    []
+  )
   // Every ticked row the read still has, on screen or not.
   const selectedRows = useMemo(
     () => (rows ? rows.filter((r) => selected.has(r.request_id)) : []),
@@ -552,6 +561,7 @@ export default function AidRequestsPage() {
         failures,
         selected: selectedRows.length,
         hidden: hiddenKeys.size,
+        folded: selectedRows.filter((r) => foldedRows.has(r.request_id)).length,
         result,
         march: marchOffered ? { said: march.said, error: march.error, warned: march.warned } : null,
       })
@@ -688,6 +698,7 @@ export default function AidRequestsPage() {
               selected={canWork ? selected : undefined}
               onSelectedChange={canWork ? changeSelected : undefined}
               onMatchingChange={canWork ? onMatchingChange : undefined}
+              onFoldedChange={canWork ? onFoldedChange : undefined}
               onTick={canWork ? onTick : undefined}
               onMarkPosted={canWork ? markPosted : undefined}
             />

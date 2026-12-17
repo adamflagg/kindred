@@ -77,11 +77,6 @@ def _name(names: Mapping[int, str], household: int) -> str:
     return names.get(household, f"Household {household}")
 
 
-def _session(sessions: Mapping[int, SessionRow], cm_id: int) -> LedgerSessionOut | None:
-    found = sessions.get(cm_id)
-    return LedgerSessionOut(name=found.name, session_type=found.session_type) if found is not None else None
-
-
 def _household_sessions(sessions: Mapping[int, SessionRow], ids: Collection[int]) -> list[LedgerSessionOut]:
     """Each session once, in the Camperships session order (owner Q8; a session the season doesn't know is left out)."""
     known = {i: sessions[i] for i in set(ids) if i in sessions}
@@ -231,7 +226,7 @@ class MoneyLedgerService:
                     else None
                 ),
                 level=lt.display_level,
-                household_session=_session(read.sessions, lt.household_session_cm_id),
+                household_sessions=_household_sessions(read.sessions, lt.household_session_cm_ids),
             )
             for lt in found
         ]

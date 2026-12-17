@@ -73,11 +73,11 @@ export function DevelopmentReport({ view }: { view: AidView }) {
   const columns = useMemo(
     () =>
       data
-        ? developmentColumns(data, asOf, {
+        ? developmentColumns(data, shown, {
             asReportedNote: asReportedAt < 0 ? null : asReportedAt + 1,
           })
         : [],
-    [data, asOf, asReportedAt]
+    [data, shown, asReportedAt]
   )
   const rows = table?.rows ?? []
   const emptyWords = data ? noFiguresWords(data) : null

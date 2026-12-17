@@ -28,6 +28,8 @@ export interface StatusInput {
   readonly failures: readonly SaveFailure[]
   readonly selected: number
   readonly hidden: number
+  /** Checked rows in a group the table has folded: on no screen, but still checked. */
+  readonly folded: number
   readonly result: TickResult | null
   readonly march: {
     readonly said: string | null
@@ -81,13 +83,15 @@ export function requestsStatus(input: StatusInput): RequestsStatus | null {
     return { text: `✓ ${words}`, title: words, tone: 'ok', dismiss: 'result' }
   }
   if (input.selected > 0) {
-    const text = `${String(input.selected)} checked${input.hidden > 0 ? ` · ${String(input.hidden)} hidden` : ''}`
+    const hidden = input.hidden > 0 ? ` · ${String(input.hidden)} hidden` : ''
+    const folded = input.folded > 0 ? ` · ${String(input.folded)} in a folded group` : ''
+    const text = `${String(input.selected)} checked${hidden}${folded}`
+    if (input.hidden === 0 && input.folded === 0) return { text, title: text, tone: 'muted' }
+    // "hidden" is the search or filters' doing; a folded group is the table's own fold.
+    const why = input.hidden > 0 && input.folded === 0 ? ' by the search or filters' : ''
     return {
       text,
-      title:
-        input.hidden > 0
-          ? `${text} by the search or filters, still checked and still in Check Accepted…`
-          : text,
+      title: `${text}${why}, still checked and still in Check Accepted…`,
       tone: 'muted',
     }
   }

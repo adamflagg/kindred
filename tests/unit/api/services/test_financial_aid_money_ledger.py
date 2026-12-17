@@ -384,8 +384,17 @@ def test_a_line_on_a_household_request_names_its_session_and_a_camper_request_na
     by_family = {t.family: t for t in family_totals(pieces)}
     assert by_family[(1000001,)].household_session_cm_ids == ()
     assert by_family[(1000002,)].household_session_cm_ids == (1000201, 1000202)
-    assert {t.first.transaction_cm_id: t.household_session_cm_id for t in total_lines(pieces, "in_campminder_net")} == {
-        9001: 0,
-        9010: 1000201,
-        9011: 1000202,
+    assert {
+        t.first.transaction_cm_id: t.household_session_cm_ids for t in total_lines(pieces, "in_campminder_net")
+    } == {
+        9001: (),
+        9010: (1000201,),
+        9011: (1000202,),
     }
+    # One line split across two sessions' requests keeps every session, in id order (the cell lists them all).
+    from dataclasses import replace
+
+    first, second = (p for p in pieces if p.transaction_cm_id in (9010, 9011))
+    split = [first, replace(second, transaction_cm_id=first.transaction_cm_id)]
+    (only,) = total_lines(split, "in_campminder_net")
+    assert only.household_session_cm_ids == (1000201, 1000202)

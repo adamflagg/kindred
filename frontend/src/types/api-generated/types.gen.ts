@@ -10226,7 +10226,10 @@ export type LedgerLineOut = {
    * Level
    */
   level: 'household' | 'left' | 'no_request' | 'program_mismatch' | null
-  household_session?: LedgerSessionOut | null
+  /**
+   * Household Sessions
+   */
+  household_sessions?: Array<LedgerSessionOut>
 }
 
 /**

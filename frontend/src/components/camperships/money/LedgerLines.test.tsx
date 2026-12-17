@@ -270,6 +270,35 @@ describe('the lines card, as the final mock draws it (★13, §23)', () => {
 
   // Mock lines card: a line posted to a Family Camp household reads ⌂ and the session in the tiny form, titled
   // "Posted to the household: {full session name}", and its family label carries ⌂ too.
+  it('lists every session of a household line that spans two, in the cell and in the hover', async () => {
+    const [first, ...rest] = LEDGER_LINES.lines
+    if (first === undefined) throw new Error('fixture')
+    lines = {
+      ...LEDGER_LINES,
+      lines: [
+        {
+          ...first,
+          household_sessions: [
+            { name: 'Family Camp 4: Riverside Weekend', session_type: 'family' },
+            { name: 'Family Camp 5', session_type: 'family' },
+          ],
+        },
+        ...rest,
+      ],
+    }
+    renderAt(OPEN, LIVE_VIEW)
+    const panel = await screen.findByTestId('ledger-lines')
+    await within(panel).findByText('reversed Mar 9')
+    const household = within(panel).getAllByRole('row')[1]
+    if (household === undefined) throw new Error('rows')
+    const cell = within(household).getAllByRole('cell')[1]
+    expect(cell).toHaveTextContent('FC4, FC5')
+    expect(cell).toHaveAttribute(
+      'title',
+      'Posted to the household: Family Camp 4: Riverside Weekend, Family Camp 5'
+    )
+  })
+
   it('shows a Family Camp household line as ⌂ with its session', async () => {
     const [first, ...rest] = LEDGER_LINES.lines
     if (first === undefined) throw new Error('fixture')
@@ -278,7 +307,9 @@ describe('the lines card, as the final mock draws it (★13, §23)', () => {
       lines: [
         {
           ...first,
-          household_session: { name: 'Family Camp 4: Riverside Weekend', session_type: 'family' },
+          household_sessions: [
+            { name: 'Family Camp 4: Riverside Weekend', session_type: 'family' },
+          ],
         },
         ...rest,
       ],
@@ -309,7 +340,9 @@ describe('the lines card, as the final mock draws it (★13, §23)', () => {
       lines: [
         {
           ...first,
-          household_session: { name: 'Family Camp 4: Riverside Weekend', session_type: 'family' },
+          household_sessions: [
+            { name: 'Family Camp 4: Riverside Weekend', session_type: 'family' },
+          ],
         },
         ...rest,
       ],

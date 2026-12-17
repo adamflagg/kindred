@@ -331,6 +331,17 @@ describe('the promotion dialog (review m3, m4, m7, m8, m9, ⚠1)', () => {
     expect(screen.getByRole('button', { name: 'Make It the Rules Draft' })).toBeDisabled()
   })
 
+  it("replaces the old list with what went wrong when a refresh fails, and won't send the stale version", async () => {
+    // A refresh after a refusal failed: react-query keeps the old data, but the list is no longer the draft as it is.
+    previewError = new AidApiError('The server is busy', 503)
+    await renderDialog()
+    expect(
+      screen.getByText("Couldn't look at the changes: The server is busy.")
+    ).toBeInTheDocument()
+    expect(screen.queryByTestId('promotion-preview')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Make It the Rules Draft' })).toBeDisabled()
+  })
+
   it('shows a money setting with cents in whole dollars (coordinator ruling 1)', async () => {
     preview = {
       ...PREVIEW,

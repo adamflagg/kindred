@@ -148,7 +148,7 @@ class LineTotal:
     amount: Decimal
     level: LedgerLevel | None
     person_cm_ids: tuple[int, ...]
-    household_session_cm_id: int = 0  # the household request it sits on; 0 for none
+    household_session_cm_ids: tuple[int, ...] = ()  # every household request it sits on, by session id
     on_household: bool = False  # an outside grant on the household (Piece.on_household)
 
     @property
@@ -402,7 +402,7 @@ def total_lines(pieces: Iterable[Piece], total: LedgerTotal) -> list[LineTotal]:
             amount=sum((p.amount for p in items), ZERO),
             level=_first_level({p.level for p in items}),
             person_cm_ids=tuple(sorted({p.person_cm_id for p in items if p.person_cm_id > 0})),
-            household_session_cm_id=next((p.household_session_cm_id for p in items if p.household_session_cm_id), 0),
+            household_session_cm_ids=tuple(sorted({p.household_session_cm_id for p in items} - {0})),
             on_household=any(p.on_household for p in items),
         )
         for items in by_line.values()
