@@ -758,3 +758,6 @@ class LedgerTicksOut(BaseModel):
     match_writes_failed: int = 0
     # G7-04 (c): unposted Accepted rounds the run unchecked because CampMinder no longer holds money for them.
     unaccepted: int = 0
+    # Owner answer to Q1 (2026-12-16): requests whose posted award the run lowered to what CampMinder holds, because
+    # the registrar lowered it there by the amount the over-cost to-do named.
+    lowered: int = 0

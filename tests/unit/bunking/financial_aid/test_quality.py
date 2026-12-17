@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from bunking.financial_aid.calculator.engine import calculate
-from bunking.financial_aid.calculator.quality import award_to_lower
+from bunking.financial_aid.calculator.quality import LOWER_TOLERANCE, award_to_lower, cost_lowering
 from bunking.financial_aid.calculator.result import CalcResult
 from bunking.financial_aid.rules.schema import AidRules
 from tests.unit.bunking.financial_aid.fixtures import app, fictional_rules, req, with_lever, with_levers
@@ -274,3 +274,61 @@ def test_award_to_lower_is_only_the_part_above_the_cost(
 
 def test_award_to_lower_is_nothing_while_the_cost_is_unknown() -> None:
     assert award_to_lower(posted=Decimal(5000), grants=Decimal(9000), cost=None) == 0
+
+
+# --- the registrar lowered it in CampMinder (owner answer to Q1, 2026-12-16: "Automatic drop recognition") -----------
+#
+# The to-do asked for $X off; CampMinder now holds the posted award lower by exactly that, within $1. Kindred takes
+# CampMinder's lower amount as the posted award. Any other drop is not recognised and stays in Not reconciled.
+
+
+@pytest.mark.parametrize(
+    ("held", "drop"),
+    [
+        ("4500", "500"),  # the staff example: $5,000 posted, $1,500 grant on a $6,000 session, lowered by $500
+        ("4501", "499"),  # within $1 either way
+        ("4499", "501"),
+        ("4500.40", "499.60"),
+    ],
+)
+def test_a_drop_of_the_amount_the_to_do_named_is_recognised(held: str, drop: str) -> None:
+    assert cost_lowering(locked=Decimal(5000), held=Decimal(held), grants=Decimal(1500), cost=Decimal(6000)) == Decimal(
+        drop
+    )
+
+
+@pytest.mark.parametrize(
+    ("held", "grants", "cost", "extra"),
+    [
+        ("4498.99", "1500", "6000", "0"),  # more than $1 past the amount named
+        ("4501.01", "1500", "6000", "0"),  # more than $1 short of it
+        ("4700", "1500", "6000", "0"),  # some other drop
+        ("4500", "1000", "6000", "0"),  # no over-cost to-do: the grant kept the family within the cost
+        ("4500", "1500", "6000", "500"),  # the type's named extra means nothing was over
+        ("5000", "1500", "6000", "0"),  # nothing dropped
+        ("5200", "1500", "6000", "0"),  # CampMinder holds more, never a lowering
+    ],
+)
+def test_any_other_drop_is_not_recognised(held: str, grants: str, cost: str, extra: str) -> None:
+    assert (
+        cost_lowering(
+            locked=Decimal(5000),
+            held=Decimal(held),
+            grants=Decimal(grants),
+            cost=Decimal(cost),
+            extra_amount=Decimal(extra),
+        )
+        is None
+    )
+
+
+def test_a_lowering_to_nothing_is_recognised_when_a_grant_covers_the_cost_by_itself() -> None:
+    assert cost_lowering(locked=Decimal(300), held=Decimal(0), grants=Decimal(6500), cost=Decimal(6000)) == Decimal(300)
+
+
+def test_no_drop_is_recognised_while_the_cost_is_unknown() -> None:
+    assert cost_lowering(locked=Decimal(5000), held=Decimal(4500), grants=Decimal(1500), cost=None) is None
+
+
+def test_the_tolerance_is_one_dollar() -> None:
+    assert Decimal(1) == LOWER_TOLERANCE

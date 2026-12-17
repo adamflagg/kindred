@@ -42,6 +42,7 @@ from api.services.aid_season_state import SeasonDoneRead, SeasonSetting, closes_
 from api.services.camp_calendar import CAMP_TZ
 from api.services.financial_aid_decisions_service import (
     FIRST_TICKED_SEASON,
+    LOWERED_FOR_COST,
     TODO_LOWER_AWARD,
     DecisionsStore,
     FinancialAidDecisionsService,
@@ -389,6 +390,8 @@ def _late_outside_grant(inputs: TodayInputs) -> list[GridRowOut]:
                 continue  # the calculator's not_offset_program: this program's award is never lowered by a grant
             if row is not None and any(t.code == TODO_LOWER_AWARD for t in row.todos or []):
                 continue  # past the cost, so the award does come down: Over the cost lists it instead (one line each)
+            if row is not None and any(n.code == LOWERED_FOR_COST for n in row.notes or []):
+                continue  # already lowered for the cost in CampMinder: settled, nothing to talk to the family about
             if row is not None and any(
                 r.status == "posted" and not r.clawed_back and r.posted_on is not None and r.posted_on < known
                 for r in row.rounds

@@ -10292,6 +10292,10 @@ export type LedgerTicksOut = {
    * Unaccepted
    */
   unaccepted?: number
+  /**
+   * Lowered
+   */
+  lowered?: number
 }
 
 /**

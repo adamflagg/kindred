@@ -223,6 +223,11 @@ function ledgerParts(entry: ApiAidHistoryEntry, roundWords: string, amount: Line
       return [plain(`${roundWords} accepted`)]
     case 'unaccept':
       return [plain(`${roundWords} acceptance undone`)]
+    // Owner answer to Q1 (2026-12-16): the registrar lowered the award in CampMinder for the cost; Posted follows it.
+    case 'lower':
+      return amount === null
+        ? [plain(`${roundWords} lowered for the cost`)]
+        : [plain(`${roundWords} lowered to `), amount, plain(' for the cost')]
     default:
       return null
   }

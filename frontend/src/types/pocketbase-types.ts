@@ -392,6 +392,7 @@ export const AidDecisionsEventOptions = {
   match: 'match',
   match_post: 'match_post',
   match_unpost: 'match_unpost',
+  lower: 'lower',
 } as const
 export type AidDecisionsEventOptions =
   (typeof AidDecisionsEventOptions)[keyof typeof AidDecisionsEventOptions]

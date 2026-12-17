@@ -336,6 +336,16 @@ describe("the ledger's overnight tick reads Matched in CampMinder, then what hap
     )
   })
 
+  it('words a lowering for the cost with the amount Posted now holds (owner answer to Q1, 2026-12-16)', () => {
+    expect(
+      ledger({
+        action: 'lower',
+        entity_id: 'reqemma00000001:1',
+        after: { amount: '1000', round: 1 },
+      })
+    ).toBe("Matched in CampMinder · Emma's Round 1 lowered to $1,000 for the cost")
+  })
+
   it('keeps the same shape for an entry with no words of its own', () => {
     expect(ledger({ action: 'lock', entity: 'aid_requests' })).toBe(
       'Matched in CampMinder · Lock · request'

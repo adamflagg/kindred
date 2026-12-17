@@ -13,6 +13,7 @@ Messages name the check and the threshold, never the family's own figures.
 from __future__ import annotations
 
 from decimal import Decimal
+from typing import Final
 
 from bunking.financial_aid.calculator.grants import grants_known_at_offer
 from bunking.financial_aid.calculator.income import IncomeResult, household_income
@@ -139,3 +140,24 @@ def award_to_lower(*, posted: Decimal, grants: Decimal, cost: Decimal | None, ex
         return ZERO
     over = posted + grants - (cost + extra_amount)
     return max(ZERO, min(over, posted))
+
+
+# Owner answer to Q1 (2026-12-16), "Automatic drop recognition": the registrar's lowering counts when CampMinder's drop
+# is the amount the to-do named within this much, either way. A smaller excess is not worth a to-do either.
+LOWER_TOLERANCE: Final = Decimal(1)
+
+
+def cost_lowering(
+    *, locked: Decimal, held: Decimal, grants: Decimal, cost: Decimal | None, extra_amount: Decimal = ZERO
+) -> Decimal | None:
+    """The drop Kindred takes as the registrar's lowering for the cost (owner answer to Q1, 2026-12-16), or None.
+
+    `locked` is the request's Posted (its locked total), `held` what CampMinder holds on it after a sync. The to-do
+    named `award_to_lower(posted=locked, ...)`; when CampMinder holds the award lower by that much, within
+    LOWER_TOLERANCE, Kindred accepts CampMinder's amount as Posted. Any other drop, or a drop with no to-do behind it,
+    is not recognised: it stays in Not reconciled for a person."""
+    named = award_to_lower(posted=locked, grants=grants, cost=cost, extra_amount=extra_amount)
+    drop = locked - held
+    if named <= 0 or drop <= 0 or abs(drop - named) > LOWER_TOLERANCE:
+        return None
+    return drop

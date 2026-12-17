@@ -22,7 +22,18 @@ from typing import Any, Final, Literal, get_args
 from bunking.financial_aid.rules.schema import AidRules
 
 EventKind = Literal[
-    "ask", "award", "approve", "refuse", "post", "unpost", "accept", "unaccept", "match", "match_post", "match_unpost"
+    "ask",
+    "award",
+    "approve",
+    "refuse",
+    "post",
+    "unpost",
+    "accept",
+    "unaccept",
+    "match",
+    "match_post",
+    "match_unpost",
+    "lower",
 ]
 EVENT_KINDS: Final[tuple[EventKind, ...]] = get_args(EventKind)
 ROUNDS: Final[tuple[int, ...]] = (1, 2, 3)
@@ -110,6 +121,9 @@ class RoundState:
     late_match_locked: Decimal = Decimal(0)
     late_match_posted_on: date | None = None
     late_match_lock_source: str = ""
+    # Owner answer to Q1 (2026-12-16): how much the standing lock was lowered for the cost (`lower` events since its
+    # post): CampMinder held the award lower by the amount the over-cost to-do named, so Posted follows it. 0 when none.
+    lowered: Decimal = Decimal(0)
 
 
 # The late-match fields as they stand when none is posted: a (re-)post, an unpost and a match_unpost all return here.
@@ -177,6 +191,16 @@ def _apply_match_event(state: RoundState, event: DecisionEvent) -> RoundState:
     return replace(state, locked_amount=(state.locked_amount or Decimal(0)) - state.late_match_locked, **_NO_LATE_MATCH)
 
 
+def _lowered(state: RoundState, event: DecisionEvent) -> RoundState:
+    """`lower` (owner answer to Q1, 2026-12-16): the posted round's lock comes down to `amount`, what CampMinder holds
+    for it after the registrar lowered the award for the cost. Everything else the post recorded stands: its decision
+    time (`locked_at`, which decides which grants Round 1 counted), day, receipt, source, ticker and the family's
+    acceptance. A round not posted has no lock to lower."""
+    if not state.posted or state.locked_amount is None or event.amount is None:
+        return state
+    return replace(state, locked_amount=event.amount, lowered=state.lowered + state.locked_amount - event.amount)
+
+
 def apply_event(state: RoundState, event: DecisionEvent) -> RoundState:
     kind = event.kind
     if kind == "ask":
@@ -210,6 +234,7 @@ def apply_event(state: RoundState, event: DecisionEvent) -> RoundState:
             snapshot=event.snapshot,
             posted_by=event.actor,
             match_in_lock=_lock_match(event.snapshot) if state.round == 1 else Decimal(0),  # Round 1 only
+            lowered=Decimal(0),
             **_NO_LATE_MATCH,
         )
     if kind == "unpost":
@@ -226,8 +251,11 @@ def apply_event(state: RoundState, event: DecisionEvent) -> RoundState:
             accepted_at=None,
             posted_by="",
             match_in_lock=Decimal(0),
+            lowered=Decimal(0),
             **_NO_LATE_MATCH,
         )
+    if kind == "lower":
+        return _lowered(state, event)
     if kind in ("match", "match_post", "match_unpost"):
         return _apply_match_event(state, event)
     if kind == "accept":
@@ -241,7 +269,7 @@ def _order(event: DecisionEvent) -> tuple[datetime, str]:
     return event.created, event.id
 
 
-_TICKS: Final = frozenset({"post", "match_post"})
+_TICKS: Final = frozenset({"post", "match_post", "lower"})  # a lowering counts from its CampMinder day too
 _UNDOES: Final = frozenset({"unpost", "match_unpost"})
 
 
@@ -251,7 +279,7 @@ def _latest_undo(
     """The latest undo that cancels `tick`: an `unpost` undoes a Posted tick and also a late match posted
     on that round (it clears it); a `match_unpost` undoes only a late match."""
     own = last_undo.get((tick.request_id, tick.round, tick.kind == "match_post"))
-    if tick.kind == "post":
+    if tick.kind != "match_post":  # a post, or a lowering of its lock: the round's unpost undoes either
         return own
     unpost = last_undo.get((tick.request_id, tick.round, False))
     return max(own, unpost) if own is not None and unpost is not None else own or unpost

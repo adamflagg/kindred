@@ -251,7 +251,7 @@ from api.services.financial_aid_to_place import (
 from bunking.financial_aid.calculator import ApplicationInputs, CalcIssue, GrantInput, RequestInputs
 from bunking.financial_aid.calculator.cost import CostResolution, resolve_cost
 from bunking.financial_aid.calculator.inputs import AnswerValue
-from bunking.financial_aid.calculator.quality import award_to_lower
+from bunking.financial_aid.calculator.quality import LOWER_TOLERANCE, award_to_lower, cost_lowering
 from bunking.financial_aid.change_log import AidOperationResult, AidWrite, AidWriteConflictError
 from bunking.financial_aid.change_replay import LogRow, Replayed, replay
 from bunking.financial_aid.decisions import (
@@ -1055,6 +1055,22 @@ def _total_decided(priced: PricedRequest) -> float | None:
 # in CampMinder. The row's to-do names the amount; Today lists the rows that carry it.
 TODO_LOWER_AWARD: Final = "lower_award"
 LATE_GRANT_NOTE: Final = "late_grant"  # the calculator's "A grant recorded after Round 1 was left out of it" note
+# Owner answer to Q1 (2026-12-16), "Automatic drop recognition": the registrar lowered the award in CampMinder by the
+# amount the to-do named, and the ledger sync took CampMinder's amount as Posted (a `lower` event). The row says so.
+LOWERED_FOR_COST: Final = "lowered_for_cost"
+
+
+def lowered_note(rounds: Mapping[int, RoundState]) -> IssueOut | None:
+    """The note on a request whose posted award was lowered for the cost (RoundState.lowered), or None. It takes the
+    place of the calculator's late_grant note, which says the offer stands."""
+    lowered = sum((state.lowered for state in rounds.values() if state.posted), ZERO)
+    if lowered <= 0:
+        return None
+    return IssueOut(
+        code=LOWERED_FOR_COST,
+        severity="warn",
+        message=f"Lowered by {dollars(lowered)} in CampMinder for the cost after a late grant; Posted follows CampMinder.",
+    )
 
 
 def lower_award_todo(
@@ -1089,7 +1105,7 @@ def lower_award_todo(
         posted = min(posted, confirmation.in_campminder)
     grants = sum((g.amount for g in inputs.grants_applicable), ZERO)
     lower_by = award_to_lower(posted=posted, grants=grants, cost=result.cost, extra_amount=extra_amount)
-    if lower_by <= 0:
+    if lower_by <= LOWER_TOLERANCE:  # a dollar or less is within what the registrar's lowering is taken at
         return None
     amount = dollars(lower_by)
     return TodoOut(
@@ -1100,6 +1116,26 @@ def lower_award_todo(
         ),
         amount=money(lower_by),
     )
+
+
+def _lowered_rounds(priced: PricedRequest, drop: Decimal) -> list[tuple[int, Decimal]] | None:
+    """Each posted round's new lock once `drop` comes off the request's Posted (owner answer to Q1, 2026-12-16): the
+    latest posted round first, each only down to its decision money and match, which the lowering never touches (the
+    pricing reads a lock's regular part as what is left of it). None when the regular parts cannot hold the drop."""
+    left = drop
+    out: list[tuple[int, Decimal]] = []
+    for view in sorted(priced.rounds, key=lambda v: v.round, reverse=True):
+        if left <= 0:
+            break
+        if view.status != "posted" or view.clawed_back or view.locked is None:
+            continue
+        regular = view.locked - view.extra - view.match
+        take = min(left, regular)
+        if take <= 0:
+            continue
+        out.append((view.round, view.locked - take))
+        left -= take
+    return out if left <= 0 else None
 
 
 def grid_row(
@@ -1186,6 +1222,7 @@ def grid_row(
     posted = [v.locked for v in priced.rounds if v.status == "posted" and v.locked is not None and not v.clawed_back]
     posted += [held for v in priced.rounds if (held := _held_match(v)) > 0]  # a converted match lock is Posted (N10)
     match_only = request_origin(request.program_option_key) == ORIGIN_MATCH
+    lowered = lowered_note(rounds)
     lower = lower_award_todo(
         priced,
         sum(posted, ZERO),
@@ -1223,8 +1260,10 @@ def grid_row(
             if priced.live and code in hold.released_codes() and code not in NEVER_A_HOLD
         ],
         notes=[
-            # The late_grant note says the offer stands; the lower_award to-do says it does not, so it gives way (Q2).
-            *(_issue(i) for i in priced.notes if not (lower is not None and i.code == LATE_GRANT_NOTE)),
+            # The late_grant note says the offer stands; the lower_award to-do says it does not, so it gives way (Q2),
+            # and so does a request already lowered for the cost, which says that instead.
+            *(_issue(i) for i in priced.notes if not ((lower or lowered) is not None and i.code == LATE_GRANT_NOTE)),
+            *([lowered] if lowered is not None else []),
             # Live only: a withdrawn or cancelled request keeps the last intake run's flags.
             *([sibling] if priced.live and (sibling := sibling_ask_note(request.flags, _r1_ask(priced))) else []),
         ],
@@ -3810,6 +3849,9 @@ class FinancialAidDecisionsService:
         ticks = await self._without_withheld(season, walk_ticks)
         unaccepts = await self._unaccepts_without_money(season, walk_ticks)
         counts["unaccepted"] = len(unaccepts)
+        lowerings = self._cost_lowerings(season)
+        counts["lowered"] = len({w.entity_id.split(":")[0] for w in lowerings if w.entity_id})
+        unaccepts = [*unaccepts, *lowerings]  # each rides with the night's other non-tick writes
         if not ticks:
             if not unaccepts:
                 return LedgerTicksOut(year=year, ticked=0, operation_id=match_operation, **counts)
@@ -3848,6 +3890,60 @@ class FinancialAidDecisionsService:
             sections_not_locked=list(not_locked),
             **counts,
         )
+
+    def _cost_lowerings(self, season: Season) -> list[AidWrite]:
+        """Owner answer to Q1 (2026-12-16), "Automatic drop recognition": the `lower` rows that take CampMinder's
+        lowered award as Posted. A request qualifies when it is live, not cancelled and not match-only (the to-do's own
+        exclusions), a sync has read it, and CampMinder holds its posted aid lower than its locks by the amount the
+        over-cost to-do names, within a dollar (cost_lowering). Any other drop stays in Not reconciled for a person.
+        The lowering comes off the latest posted round first, never below a round's decision money or match
+        (_lowered_rounds); one that does not fit is left for a person too. Idempotent: once lowered, the locks equal
+        what CampMinder holds, so nothing is short and the next run finds nothing. The note is the change log's reason,
+        the line the household history shows."""
+        if season.year < FIRST_TICKED_SEASON or not season.ledger.read or season.as_of is not None:
+            return []
+        rules = season.rules.document if season.rules is not None else None
+        writes: list[AidWrite] = []
+        for rid, priced in sorted(season.priced.items()):
+            request = season.requests.get(rid)
+            result, inputs = priced.result, priced.inputs
+            if (
+                request is None
+                or request.status not in _LIVE
+                or not priced.live
+                or rid in season.cancellations
+                or request_origin(request.program_option_key) == ORIGIN_MATCH
+                or result is None
+                or inputs is None
+            ):
+                continue
+            held = self._confirmation(season, rid)
+            if held is None or held.status not in ("short", "not_in_campminder"):
+                continue
+            decision = rules.awards.decision_types.get(inputs.decision_type) if rules and inputs.decision_type else None
+            drop = cost_lowering(
+                locked=held.locked,
+                held=held.in_campminder,
+                grants=sum((g.amount for g in inputs.grants_applicable), ZERO),
+                cost=result.cost,
+                extra_amount=decision.extra_amount if decision is not None else ZERO,
+            )
+            plan = _lowered_rounds(priced, drop) if drop is not None else None
+            if drop is None or plan is None:
+                continue
+            note = (
+                f"Lowered by {dollars(drop)} for the cost after a late grant: CampMinder holds "
+                f"{dollars(held.in_campminder)} on this request"
+            )
+            day = min(held.on or self._today(), self._today())
+            writes.extend(
+                replace(
+                    self._write(request, n, "lower", LEDGER_ACTOR, amount=amount, effective_on=day, note=note),
+                    reason=note,
+                )
+                for n, amount in plan
+            )
+        return writes
 
     async def _unaccepts_without_money(self, season: Season, walk_ticks: Sequence[LedgerTick]) -> list[AidWrite]:
         """G7-04 (c), owner 2026-12-10: uncheck Accepted on a round CampMinder's money has left. A round qualifies when
