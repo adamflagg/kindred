@@ -106,6 +106,7 @@ export const Collections = {
   Roles: 'roles',
   SavedScenarios: 'saved_scenarios',
   SessionGroups: 'session_groups',
+  SessionLineages: 'session_lineages',
   SheetsWorkbooks: 'sheets_workbooks',
   SolverRuns: 'solver_runs',
   Staff: 'staff',
@@ -2514,6 +2515,28 @@ export type SessionGroupsRecord = {
   year: number
 }
 
+export const SessionLineagesRoleOptions = {
+  member: 'member',
+  part: 'part',
+  placeholder: 'placeholder',
+  duplicate: 'duplicate',
+} as const
+export type SessionLineagesRoleOptions =
+  (typeof SessionLineagesRoleOptions)[keyof typeof SessionLineagesRoleOptions]
+export type SessionLineagesRecord = {
+  created: IsoAutoDateString
+  id: string
+  lineage_key: string
+  lineage_season?: number
+  note?: string
+  reviewed_name?: string
+  role: SessionLineagesRoleOptions
+  session_cm_id: number
+  theme?: string
+  updated: IsoAutoDateString
+  year: number
+}
+
 export const SheetsWorkbooksWorkbookTypeOptions = {
   globals: 'globals',
   year: 'year',
@@ -3142,6 +3165,8 @@ export type SavedScenariosResponse<Tmetadata = unknown, Texpand = unknown> = Req
   BaseSystemFields<Texpand>
 export type SessionGroupsResponse<Texpand = unknown> = Required<SessionGroupsRecord> &
   BaseSystemFields<Texpand>
+export type SessionLineagesResponse<Texpand = unknown> = Required<SessionLineagesRecord> &
+  BaseSystemFields<Texpand>
 export type SheetsWorkbooksResponse<Texpand = unknown> = Required<SheetsWorkbooksRecord> &
   BaseSystemFields<Texpand>
 export type SolverRunsResponse<
@@ -3283,6 +3308,7 @@ export type CollectionRecords = {
   roles: RolesRecord
   saved_scenarios: SavedScenariosRecord
   session_groups: SessionGroupsRecord
+  session_lineages: SessionLineagesRecord
   sheets_workbooks: SheetsWorkbooksRecord
   solver_runs: SolverRunsRecord
   staff: StaffRecord
@@ -3399,6 +3425,7 @@ export type CollectionResponses = {
   roles: RolesResponse
   saved_scenarios: SavedScenariosResponse
   session_groups: SessionGroupsResponse
+  session_lineages: SessionLineagesResponse
   sheets_workbooks: SheetsWorkbooksResponse
   solver_runs: SolverRunsResponse
   staff: StaffResponse
