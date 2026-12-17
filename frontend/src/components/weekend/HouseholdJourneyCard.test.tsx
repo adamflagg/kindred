@@ -194,15 +194,14 @@ describe('the enrollment states', () => {
 })
 
 /*
- * kindred#3007 (owner ruling 2026-12-11): the heading is the server's
- * `family_name` -- the union of each shown year's enrolled children, in every
- * program, derived ONCE in `bunking/households/family_name.py` (whose case
- * table pins the union, the per-year dedupe and hyphenated surnames). The card
- * prints it and never rebuilds it from the rows' children, which hold the
- * family-camp children only.
+ * kindred#3007 (owner ruling 2026-12-17): the heading is the server's
+ * `family_name` -- the union of each shown year's weekend children, derived
+ * ONCE in `bunking/households/family_name.py` (whose case table pins the
+ * union, the per-year dedupe and hyphenated surnames). The card prints it and
+ * never rebuilds it from the rows' children.
  */
 describe('the family name', () => {
-  it("prints the server's family name, which can name a child no row lists", () => {
+  it("prints the server's family name rather than rebuilding it from the rows", () => {
     show(
       [
         _row({

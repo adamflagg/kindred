@@ -132,8 +132,8 @@ function party(overrides: Partial<RosterPartyRow> = {}): RosterPartyRow {
     grain: 'household',
     household_cm_id: 101,
     display_name: 'Johnson',
-    // The server's family name (kindred#3007): the household's enrolled
-    // children this season, which here is Noah alone.
+    // The server's family name (kindred#3007): the household's children at
+    // this weekend, which here is Noah alone.
     family_name: 'The Johnson Family',
     adults: [
       { adult_number: 1, display_name: 'Emma Johnson', relationship: 'Mother' },
@@ -314,11 +314,11 @@ describe('FamilyDetailsPanel — household identity', () => {
     expect(screen.getByRole('dialog', { name: 'The Johnson Family details' })).toBeInTheDocument()
   })
 
-  // kindred#3007: the headline is the server's `family_name` -- ALL of the
-  // household's children enrolled this season, not only the ones on this
-  // card -- printed, never rebuilt from `party.children`. The joining and
-  // hyphen rules are pinned once, in tests/unit/bunking/households.
-  it('prints the server’s family name, which can name a sibling not at this weekend', () => {
+  // kindred#3007: the headline is the server's `family_name` -- the
+  // household's children at this weekend -- printed, never rebuilt from
+  // `party.children`. The joining and hyphen rules are pinned once, in
+  // tests/unit/bunking/households.
+  it('prints the server’s family name rather than rebuilding it from the children', () => {
     render(
       <FamilyDetailsPanel
         party={party({ family_name: 'The Garcia & Johnson Family' })}

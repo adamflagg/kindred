@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import date
 from typing import TYPE_CHECKING, Any, Literal, NamedTuple, cast
 
@@ -95,11 +95,9 @@ from api.services.person_housing_rules import (
     pick_year_cabin,
 )
 from bunking.households.family_name import (
-    Enrollment,
     family_label,
+    family_surnames,
     family_surnames_across_years,
-    family_surnames_by_household,
-    filing_household_cm_id,
     household_display_name,
 )
 from bunking.logging_config import get_logger
@@ -941,55 +939,17 @@ def _housing_state(cabin: str, year_has_any_cabin: bool) -> HousingState:
     return "not_placed" if year_has_any_cabin else "unknown"
 
 
-def _name_families(
-    parties: list[RosterParty], season: Sequence[Enrollment], year: int, households: Mapping[str, Any]
-) -> None:
-    """Each household party's family name: ALL of the household's children enrolled this season (kindred#3007, owner
-    ruling 2026-12-11), so a family reads the same here as on its Camperships chip. The ONE rule lives in
-    bunking/households/family_name.py; the frontend prints `family_name` and never recomputes it.
-
-    The party's own children join the season's rows. They are enrolled this season by construction (the weekend's
-    attendees are read fresh and enrolled-only), while the season read is cached until the next attendee sync, so a
-    child enrolled since then still names their family. The season's row wins for a child on both.
+def _name_families(parties: list[RosterParty]) -> None:
+    """Each household party's family name: the household's children at THIS weekend session (kindred#3007, owner
+    ruling 2026-12-17: "enrolled IN THE SESSION TOGETHER"), so a sibling enrolled only in another session that
+    season never joins it. The ONE rule lives in bunking/households/family_name.py; the frontend prints
+    `family_name` and never recomputes it.
 
     An Adult Reg own card (OD-52) is left unnamed: it holds no child of the weekend, and the card names its adults.
-
-    A party is keyed by the `persons.household` relation's cm_id (`_build_household_parties`), and the legacy
-    `household_id` column the season's rows carry can name a different household. Each row is re-filed under its
-    relation's cm_id where `households` resolves it, so a sibling names the family it is grouped with on this board
-    and never another family's card.
     """
-    # A row with a relation is filed by it. A relation that does not resolve (the household cache predates it) is
-    # left OUT of naming: falling back to the column could file the child under another family. Only a row with NO
-    # relation uses the column (`filing_household_cm_id`).
-    season = [
-        replace(
-            row,
-            household_cm_id=filing_household_cm_id(
-                row.household_cm_id, _i(households.get(row.household_pb_id), "cm_id")
-            ),
-        )
-        for row in season
-        if not row.household_pb_id or _i(households.get(row.household_pb_id), "cm_id") > 0
-    ]
-    own = [
-        Enrollment(
-            household_cm_id=party.household_cm_id,
-            person_cm_id=child.person_cm_id,
-            last_name=child.last_name,
-            age=child.age or 0.0,
-            session_type=FAMILY_SESSION_TYPE,
-            status_id=ACTIVE_ENROLLED_STATUS_ID,
-            year=year,
-        )
-        for party in parties
-        if party.grain == "household"
-        for child in party.children
-    ]
-    surnames = family_surnames_by_household([*season, *own], year)
     for party in parties:
         if party.grain == "household" and not party.adult_reg:
-            party.family_name = family_label(surnames.get(party.household_cm_id, []), wrapper=True)
+            party.family_name = family_label(family_surnames(party.children), wrapper=True)
 
 
 def _last_token(value: str) -> str:
@@ -2642,9 +2602,6 @@ class LodgingRosterService:
             # carries a party, so both would be paid on every weekend of the
             # year to name a field nothing renders.
             housing_names_task = tg.create_task(self._housing_names())
-            # kindred#3007: every child the season enrolled, every program, for each household's family name.
-            # Family grain only -- an adult guest keeps their own name. Cached per year (sync-written only).
-            family_name_task = None if is_adult else tg.create_task(self.repository.fetch_family_name_enrollments(year))
             if is_adult:
                 # kindred#2767, ADULT GRAIN. Returning is any prior enrolled
                 # adult session, by the guest's own cm_id; last year's cabin is
@@ -2889,8 +2846,8 @@ class LodgingRosterService:
             assignments=placements_task.result(),
             unit_index=unit_index,
         )
-        if family_name_task is not None:
-            _name_families(parties, family_name_task.result(), year, households)
+        if not is_adult:
+            _name_families(parties)
         counts = self._build_counts(unit_summaries, parties, aliases_task.result(), unit_index, free_spots_by_unit)
 
         return WeekendRosterResponse(
@@ -2908,10 +2865,9 @@ class LodgingRosterService:
 
         `build_roster` makes SIXTEEN reads (fourteen concurrent tasks issuing
         fifteen reads -- `_housing_names` is one task making two -- plus
-        `fetch_session` alone before them; a family weekend adds two more,
-        OD-52's Adult Reg attendees and kindred#3007's season enrollments (the
-        family names, cached per year), and a third -- the Adult Reg need
-        answers, after the group -- only when it has any), of which TEN are constant across
+        `fetch_session` alone before them; a family weekend adds one more,
+        OD-52's Adult Reg attendees, and a second -- their need answers, after
+        the group -- only when it has any), of which TEN are constant across
         every weekend of the year. EIGHT of the ten are year-scoped: the unit
         registry, households, the prior-household set, family-camp adults,
         registrations, the unresolved-alias count, last year's cabins
@@ -3231,14 +3187,12 @@ class LodgingRosterService:
         if household_cm_id <= 0:
             return HouseholdJourneyResponse(household_cm_id=household_cm_id)
 
-        attendees, adults_by_year, registration_cabins, live_rows, name_rows = await asyncio.gather(
+        attendees, adults_by_year, registration_cabins, live_rows = await asyncio.gather(
             self.repository.fetch_household_family_attendees(household_cm_id),
             self.repository.fetch_household_adults_by_year(household_cm_id),
             self.repository.fetch_household_registration_cabins(household_cm_id),
             # kindred#2775: the CampMinder layer, one row per weekend, 2026 on.
             self.repository.fetch_household_live_assignments(household_cm_id),
-            # kindred#3007: every year's enrolled children, every program, for the card's family name.
-            self.repository.fetch_household_family_name_enrollments(household_cm_id),
         )
 
         children_by_year: dict[int, list[Any]] = {}
@@ -3504,9 +3458,9 @@ class LodgingRosterService:
             )
         return HouseholdJourneyResponse(
             household_cm_id=household_cm_id,
-            # kindred#3007 (owner ruling 2026-12-11): the union of each shown year's enrolled children, newest
-            # first -- the journey spans seasons by design. The ONE rule: bunking/households/family_name.py.
-            family_name=family_label(family_surnames_across_years(name_rows, years), wrapper=True),
+            # kindred#3007 (owner ruling 2026-12-17, "a"): each shown year's children at that year's weekend, joined
+            # newest year first -- the journey spans seasons by design. The ONE rule: bunking/households/family_name.py.
+            family_name=family_label(family_surnames_across_years(row.children for row in rows), wrapper=True),
             years=rows,
         )
 

@@ -171,8 +171,7 @@ export function partyHeadcount(party: RosterPartyRow): number {
  * For the card's surname LIFT only (`dedupeChildNames`). The family NAME is no
  * longer derived here: since kindred#3007 the server sends it
  * (`party.family_name`, `HouseholdJourney.family_name`), from the one rule in
- * `bunking/households/family_name.py`, over ALL of the household's children
- * enrolled that season rather than the ones on this card.
+ * `bunking/households/family_name.py`.
  *
  * ⚠️ **A HYPHENATED SURNAME IS ONE NAME.** 72 of 2026's 680 distinct
  * rostered children carry one (measured 2026-08-09). The dedupe is on the
@@ -215,12 +214,11 @@ function distinctSurnames(values: readonly string[]): string[] {
 /**
  * One household party's family name, for a single weekend.
  *
- * ★ THE SERVER DERIVES IT (kindred#3007, owner ruling 2026-12-11): ALL of the
- * household's children enrolled that season, in every program -- not only the
- * children at this weekend -- so a family reads the same here as on its
- * Camperships chip. The one rule is `bunking/households/family_name.py`; this
- * prints `party.family_name` and never rebuilds it from `party.children`,
- * which hold this weekend's children only.
+ * ★ THE SERVER DERIVES IT (kindred#3007, owner ruling 2026-12-17): the
+ * household's children enrolled in THIS weekend session -- never a sibling
+ * enrolled only in another session that season. The one rule is
+ * `bunking/households/family_name.py`; this prints `party.family_name` and
+ * never rebuilds it from `party.children`.
  *
  * Falls back to `partyIdentityLabel` -- the attending adults, and beneath
  * them the salutation -- when the server sends no name (no child carries a

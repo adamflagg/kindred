@@ -376,15 +376,14 @@ describe('childSurnames -- kindred#2180', () => {
 })
 
 /*
- * kindred#3007 (owner ruling 2026-12-11): the family name is ALL of the
- * household's children enrolled that season -- not only the ones at this
- * weekend -- and the SERVER derives it (`bunking/households/family_name.py`,
- * whose case table pins the label: 1/2/3+ surnames, case, blanks, hyphens).
- * The board prints `party.family_name` and never recomputes it from
- * `party.children`, which hold this weekend's children only.
+ * kindred#3007 (owner ruling 2026-12-17): the family name is the household's
+ * children at this weekend, and the SERVER derives it
+ * (`bunking/households/family_name.py`, whose case table pins the label:
+ * 1/2/3+ surnames, case, blanks, hyphens). The board prints
+ * `party.family_name` and never recomputes it from `party.children`.
  */
 describe('partyFamilyLabel -- kindred#3007', () => {
-  it("prints the server's family name, which can name a child who is not at this weekend", () => {
+  it("prints the server's family name rather than rebuilding it from the children", () => {
     const p = party({
       adults: [{ adult_number: 1, display_name: 'Olivia Nguyen', relationship: 'Mother' }],
       children: [{ person_cm_id: 1, display_name: 'Ava Johnson', last_name: 'Johnson', age: 9 }],

@@ -34,7 +34,7 @@
  *
  * THE NAME COMES FROM THE SERVER AND NOWHERE ELSE (kindred#3007). The
  * journey's `family_name` is the CROSS-YEAR UNION of each shown year's
- * enrolled children, in every program, derived once in
+ * children at that year's weekend, derived once in
  * `bunking/households/family_name.py` -- the same rule the weekend board and
  * the Camperships chip read. Do not write a second derivation here.
  */
@@ -418,8 +418,8 @@ export function HouseholdJourneyCard({ householdCmId, currentYear }: HouseholdJo
   // The heading spans the WHOLE record, not the newest year: a single year's
   // label changes as children age in and out, which reads as a different
   // family every time staff step through the rows. The server sends it
-  // (kindred#3007): the union of each shown year's enrolled children, every
-  // program, from the one rule in `bunking/households/family_name.py`.
+  // (kindred#3007): the union of each shown year's weekend children, from
+  // the one rule in `bunking/households/family_name.py`.
   const familyLabel = data?.family_name ?? ''
 
   return (

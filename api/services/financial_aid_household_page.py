@@ -104,12 +104,7 @@ from bunking.financial_aid.decisions.rounds import REPRODUCED
 from bunking.financial_aid.errors import FinancialAidError
 from bunking.financial_aid.payer import PayerIndex
 from bunking.geo_normalizer.zip_counties import county_for_postal_code
-from bunking.households.family_name import (
-    Enrollment,
-    family_label,
-    family_surnames_by_household,
-    household_display_name,
-)
+from bunking.households.family_name import family_label, household_display_name
 
 _ZERO = Decimal(0)
 # The round states whose amount isn't decided yet (Decision 2): a held round's amount is unknown (D44).
@@ -363,7 +358,6 @@ class HouseholdLedgerReads(Protocol):
     async def fetch_households(self, year: int, cm_ids: Collection[int], *, adults: bool = False) -> list[Any]: ...
     async def fetch_persons(self, year: int, cm_ids: Collection[int]) -> list[Any]: ...
     async def fetch_household_members(self, year: int, household_ids: Collection[int]) -> list[Any]: ...
-    async def fetch_family_name_enrollments(self, year: int, household_ids: Collection[int]) -> list[Enrollment]: ...
     async def fetch_links(self, year: int) -> list[Any]: ...
     async def fetch_user_names(self, emails: Collection[str]) -> dict[str, str]: ...
 
@@ -841,7 +835,7 @@ class HouseholdPageService:
         twins = [r for found in waiting.values() for r in found]
         twin_households = {r.household_cm_id for r in twins} - households
         (
-            (names, user_names, all_postings, dispositions, household_rows, persons, season_children),
+            (names, user_names, all_postings, dispositions, household_rows, persons),
             links,
             details,
             contacts,
@@ -858,8 +852,6 @@ class HouseholdPageService:
                 self._ledger.fetch_dispositions(year),
                 self._ledger.fetch_households(year, scope.households, adults=True),
                 self._ledger.fetch_persons(year, campers) if campers else _nothing(),
-                # kindred#3007: every child each card's household enrolled this season, for its chip's short name.
-                self._ledger.fetch_family_name_enrollments(year, scope.households),
             ),
             self._ledger.fetch_links(year),
             asyncio.gather(*(_income(self._casework, year, h) for h in scope.households)),
@@ -956,18 +948,13 @@ class HouseholdPageService:
         def row_of(h: int) -> Any | None:
             return by_household.get(h) if h in households else linked_households.get(h)
 
-        # kindred#3007 (owner ruling 2026-12-11): the ONE family-name rule, bunking/households/family_name.py.
-        children_surnames = family_surnames_by_household(season_children, year)
-
         def short_surnames(h: int) -> list[str]:
-            """The chip's surnames. Every child the household enrolled this season, applicant or not, oldest first:
-            the one rule the weekend board names the family by (kindred#3007). With no enrolled child (a request
-            ahead of enrollment, say): the household's campers on the page, oldest first (O3); or, with none, the
-            adults CampMinder names for it, First Principal first; or its adult members, oldest first (P3, owner
-            2026-10-05: aged ADULT_AGE or over, as `_is_adult` reads them). None of them: none, and the short name
-            falls back to the full family name."""
-            if children := children_surnames.get(h):
-                return children
+            """The chip's surnames: the household's campers on the page -- the children on its aid requests this
+            season, enrolled yet or not -- oldest first (O3; kindred#3007, owner 2026-12-17: "a, yes because its tied
+            to what's shown"). A sibling who did not apply never names it. With no camper: the adults CampMinder
+            names for it, First Principal first; or its adult members, oldest first (P3, owner 2026-10-05: aged
+            ADULT_AGE or over, as `_is_adult` reads them). None of them: none, and the short name falls back to the
+            full family name."""
             if not campers_in(h) and (aid := _aid_adults(row_of(h))):
                 return [_aid_adult_pair(a)[1] for a in aid]
             source = campers_in(h) or [p for p in household_people(h) if _is_adult(p)]

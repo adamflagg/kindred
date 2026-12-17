@@ -1,150 +1,85 @@
-"""kindred#3007: one family-name-from-children rule for weekend and Camperships (owner ruling 2026-12-11).
+"""kindred#3007: one family-name-from-children rule for weekend and Camperships.
 
-The rule: a household's family name is the surnames of ALL of its children enrolled that season (status_id = 2, any
-program but the adult ones), oldest first with a CampMinder-id tie-break, deduplicated. The household journey takes the
-union across the years it shows; every single-season surface takes that season only. These tests are the shared case
-table: the weekend roster, the household journey and the Camperships household chip all read the rule from here.
+Owner ruling 2026-12-17 (supersedes 2026-12-11's "every child enrolled that season"): the rule is the household's
+children IN THE SESSION TOGETHER. Each surface hands the rule the children it shows -- a weekend party's children at
+that weekend, a Camperships household's children on its aid requests, a journey's children at each shown year's
+weekend -- and the rule orders them oldest first with a CampMinder-id tie-break and joins their distinct surnames.
+These tests are the shared case table.
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from types import SimpleNamespace
 
 import pytest
 
 from bunking.households.family_name import (
-    Enrollment,
     distinct_surnames,
     family_label,
+    family_surnames,
     family_surnames_across_years,
-    family_surnames_by_household,
     household_display_name,
 )
 
 JOHNSON = 2000001
-GARCIA = 2000002
-YEAR = 2026
 
 
-def _enrolled(
-    person: int,
-    last: str,
-    age: float,
-    *,
-    household: int = JOHNSON,
-    session_type: str = "main",
-    status_id: int = 2,
-    year: int = YEAR,
-) -> Enrollment:
-    return Enrollment(
-        household_cm_id=household,
-        person_cm_id=person,
-        last_name=last,
-        age=age,
-        session_type=session_type,
-        status_id=status_id,
-        year=year,
-    )
+@dataclass
+class _Kid:
+    person_cm_id: int
+    last_name: str
+    age: float | None
 
 
-# --- the shared case table: which children name a household in one season -----------------------------------------
+# --- the shared case table: which children name a household ---------------------------------------------------------
 
 
 @pytest.mark.parametrize(
-    ("case", "enrollments", "expected"),
+    ("case", "children", "expected"),
     [
-        ("one child", [_enrolled(1000001, "Johnson", 9)], ["Johnson"]),
-        (
-            "siblings sharing a surname",
-            [_enrolled(1000001, "Johnson", 9), _enrolled(1000002, "Johnson", 12)],
-            ["Johnson"],
-        ),
+        ("one child", [_Kid(1000001, "Johnson", 9)], ["Johnson"]),
+        ("siblings sharing a surname", [_Kid(1000001, "Johnson", 9), _Kid(1000002, "Johnson", 12)], ["Johnson"]),
         (
             "siblings with different surnames, oldest first",
-            [_enrolled(1000001, "Johnson", 9), _enrolled(1000002, "Garcia", 12)],
+            [_Kid(1000001, "Johnson", 9), _Kid(1000002, "Garcia", 12)],
             ["Garcia", "Johnson"],
         ),
         (
-            "a child not enrolled this season does not name the family",
-            [_enrolled(1000001, "Johnson", 9), _enrolled(1000002, "Garcia", 12, status_id=4)],
-            ["Johnson"],
-        ),
-        (
-            "a child enrolled only last season does not name this season's family",
-            [_enrolled(1000001, "Johnson", 9), _enrolled(1000002, "Garcia", 12, year=YEAR - 1)],
-            ["Johnson"],
-        ),
-        (
-            "every program counts: a summer sibling names the family-camp household too",
-            [_enrolled(1000001, "Johnson", 9, session_type="family"), _enrolled(1000002, "Garcia", 12)],
+            "same-age children order by CampMinder id, whatever order they arrive in",
+            [_Kid(1000009, "Johnson", 10), _Kid(1000002, "Garcia", 10)],
             ["Garcia", "Johnson"],
         ),
         (
-            "an adult program is not a child's enrollment",
-            [
-                _enrolled(1000001, "Johnson", 9),
-                _enrolled(1000003, "Chen", 44, session_type="adult"),
-                _enrolled(1000004, "Sam", 41, session_type="family_adult"),
-            ],
-            ["Johnson"],
-        ),
-        (
-            "one child in two sessions counts once",
-            [
-                _enrolled(1000001, "Johnson", 9, session_type="family"),
-                _enrolled(1000001, "Johnson", 9, session_type="main"),
-                _enrolled(1000002, "Garcia", 7),
-            ],
+            "a child listed twice counts once",
+            [_Kid(1000001, "Johnson", 9), _Kid(1000002, "Garcia", 7), _Kid(1000001, "Johnson", 9)],
             ["Johnson", "Garcia"],
         ),
-        (
-            "same-age children order by CampMinder id, whatever order the rows arrive in",
-            [_enrolled(1000009, "Johnson", 10), _enrolled(1000002, "Garcia", 10)],
-            ["Garcia", "Johnson"],
-        ),
-        (
-            "a blank surname names nobody",
-            [_enrolled(1000001, "  ", 12), _enrolled(1000002, "Johnson", 9)],
-            ["Johnson"],
-        ),
-        ("no enrolled child: no surnames", [_enrolled(1000001, "Johnson", 9, status_id=3)], []),
+        ("an unknown age sorts youngest", [_Kid(1000001, "Chen", None), _Kid(1000002, "Sam", 4)], ["Sam", "Chen"]),
+        ("a blank surname names nobody", [_Kid(1000001, "  ", 12), _Kid(1000002, "Johnson", 9)], ["Johnson"]),
+        ("no child: no surnames", [], []),
     ],
 )
-def test_a_households_season_surnames(case: str, enrollments: list[Enrollment], expected: list[str]) -> None:
-    assert family_surnames_by_household(enrollments, YEAR).get(JOHNSON, []) == expected, case
-
-
-def test_each_household_is_named_from_its_own_children_only() -> None:
-    rows = [
-        _enrolled(1000001, "Johnson", 9),
-        _enrolled(1000002, "Garcia", 11, household=GARCIA),
-        _enrolled(1000003, "Chen", 8, household=GARCIA),
-    ]
-    assert family_surnames_by_household(rows, YEAR) == {JOHNSON: ["Johnson"], GARCIA: ["Garcia", "Chen"]}
-
-
-def test_a_row_with_no_household_names_nobody() -> None:
-    assert family_surnames_by_household([_enrolled(1000001, "Johnson", 9, household=0)], YEAR) == {}
+def test_the_childrens_surnames(case: str, children: list[_Kid], expected: list[str]) -> None:
+    assert family_surnames(children) == expected, case
 
 
 # --- the household journey: the union across the years it shows ---------------------------------------------------
 
 
-def test_the_journey_takes_the_union_across_its_years_newest_first() -> None:
+def test_the_journey_joins_each_shown_years_children_in_the_order_given() -> None:
     """Each year's children oldest first, years in the order given (the journey lists newest first); a surname that
     repeats once per year prints once, in its first spelling."""
-    rows = [
-        _enrolled(1000001, "Johnson", 9, year=2026),
-        _enrolled(1000001, "johnson", 8, year=2025),
-        _enrolled(1000002, "Garcia", 15, year=2024),
-        _enrolled(1000003, "Chen", 6, year=2026, status_id=4),
+    by_year = [
+        [_Kid(1000001, "Johnson", 9)],
+        [_Kid(1000001, "johnson", 8), _Kid(1000002, "Garcia", 15)],
+        [],
     ]
-    assert family_surnames_across_years(rows, [2026, 2025, 2024]) == ["Johnson", "Garcia"]
+    assert family_surnames_across_years(by_year) == ["Johnson", "Garcia"]
 
 
-def test_the_journey_reads_only_the_years_it_shows() -> None:
-    rows = [_enrolled(1000001, "Johnson", 9, year=2026), _enrolled(1000002, "Garcia", 15, year=2019)]
-    assert family_surnames_across_years(rows, [2026]) == ["Johnson"]
+def test_the_journey_with_no_children_has_no_surnames() -> None:
+    assert family_surnames_across_years([[], []]) == []
 
 
 # --- the label: ported from frontend householdIdentity.test.ts (kindred#2180) and the Camperships chip (O3) --------
