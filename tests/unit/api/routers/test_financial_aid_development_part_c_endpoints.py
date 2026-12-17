@@ -72,7 +72,7 @@ def test_development_has_no_saved_columns_route(method: str) -> None:
     """Owner 10-08/10-16: dated columns are on demand and never saved, so the saved-columns routes are gone."""
     from api.routers.financial_aid import router
 
-    paths = {r.path for r in router.routes if method in getattr(r, "methods", ())}
+    paths = {getattr(r, "path", "") for r in router.routes if method in getattr(r, "methods", ())}
     assert "/api/financial-aid/reports/development/columns" not in paths
     assert _client().request(
         method, "/api/financial-aid/reports/development/columns", json={"columns": []}

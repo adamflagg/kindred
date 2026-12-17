@@ -207,7 +207,7 @@ async def test_a_write_landing_on_the_version_in_effect_mid_discard_is_refused_a
     real_commit = store.commit
     landed = False
 
-    async def commit_after_a_write(writes, **kwargs):  # type: ignore[no-untyped-def]
+    async def commit_after_a_write(writes, **kwargs):
         nonlocal landed
         if not landed:
             landed = True
