@@ -477,6 +477,16 @@ async def test_read_asks_for_the_wider_family_pool_only_where_a_grant_can_tie() 
 
 
 @pytest.mark.asyncio
+async def test_a_season_before_the_applied_tie_never_asks_for_the_pool_for_an_applicant() -> None:
+    """CS-30 D4's tie for a family that applied starts in 2027 (lead ruling), so before then an applicant's unplaced
+    line can't tie and the read never pays for the pool on its account, as before D4."""
+    repo = _read_repo()
+    out = await _service(repo)[0].read(2026)
+    assert repo.fetch_household_persons_by_household.await_count == 0
+    assert [c.name for c in out.needs_camper[0].candidates] == ["Emma Johnson", "Liam Johnson"]
+
+
+@pytest.mark.asyncio
 async def test_an_undecided_line_never_asks_for_the_wider_family_pool() -> None:
     """Only a grant can tie to a sole camper (D142). A line nobody has decided, in a family that never applied, is
     listed to decide and never placed, so the read never pays for the pool on its account."""

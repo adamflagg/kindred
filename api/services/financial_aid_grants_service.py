@@ -50,6 +50,7 @@ from api.schemas.financial_aid_grants import (
 from api.services.camp_calendar import CAMP_TZ
 from api.services.financial_aid_fund_terms import payer_index_from_records
 from api.services.financial_aid_grants_register import (
+    APPLIED_TIE_FROM_YEAR,
     CAMPER_PROGRAM_FAMILIES,
     CamperSuggestion,
     Commitment,
@@ -60,6 +61,7 @@ from api.services.financial_aid_grants_register import (
     RegisterInputs,
     RegisterRow,
     RequestRef,
+    applied_households,
     build_register,
     expected_display_names,
     expected_grants,
@@ -499,12 +501,15 @@ class GrantsService:
         # attribution and place() use (own OR childhood household); the own-household pool alone could miss a second
         # camper and tie by guesswork. CS-30 D4's guard (a family that applied) reads the same pool for the family's
         # other children. That pool costs a query per few households, so it is read only where a line could tie:
-        # unplaced (build_register decides the rest).
+        # unplaced, and before APPLIED_TIE_FROM_YEAR in a family that never applied (build_register decides the rest).
         # Only an outside line can become a row, so only one can tie (an undecided line is listed, never placed).
+        applied = applied_households(requests, family_households) if year < APPLIED_TIE_FROM_YEAR else frozenset()
         may_tie = {
             ln.household_cm_id
             for ln in lines
-            if ln.meaning.side == "outside" and ln.transaction_cm_id not in placements
+            if ln.meaning.side == "outside"
+            and ln.transaction_cm_id not in placements
+            and ln.household_cm_id not in applied
         } - {0}
         members, household_people = await asyncio.gather(
             self.repo.fetch_household_members(year, {x for hs in family_sets.values() for x in hs}),
