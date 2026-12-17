@@ -111,13 +111,15 @@ const toolbar = () => screen.getByTestId('aid-toolbar')
 const picker = () => within(toolbar()).getByRole('button', { name: /^Requests: / })
 
 describe('StatisticsTab (spec §9.2; approved final mock reports-statistics.html)', () => {
-  it("draws the tier table headless, with the server's total spanning its label and the P badge on it", async () => {
+  it("draws the tier table headless, with the server's total spanning its label and no P badge", async () => {
     renderTab()
     const table = await screen.findByRole('table', { name: 'By tier' })
     expect(within(table).getByText('$27,000')).toBeInTheDocument()
     const label = within(table).getByText('Table A · Round 1')
     expect(label.closest('td')).toHaveAttribute('colspan', '4')
-    expect(within(label.closest('td') as HTMLElement).getByText('P')).toBeInTheDocument()
+    expect(within(label.closest('td') as HTMLElement).queryByText('P')).toBeNull()
+    // every figure is Posted, so no table of this report carries a P pill
+    expect(document.querySelector('[title*="are Posted (P)"]')).toBeNull()
     // no heading row of its own: its Copy and CSV are on the controls row
     expect(screen.queryByRole('heading', { name: 'By tier' })).toBeNull()
     expect(screen.getByText('Apps: every received request.')).toBeInTheDocument()

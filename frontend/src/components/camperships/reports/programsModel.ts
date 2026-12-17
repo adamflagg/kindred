@@ -16,7 +16,7 @@ import type {
 } from '../../../types/api-types'
 import type { AidView } from '../common/asOf'
 import { aidCsvFilename } from '../common/csv'
-import { BASIS_WORDS, type ReportHeading } from '../common/report'
+import { BASIS_WORDS, basisBadgeFor, type ReportHeading } from '../common/report'
 import {
   countValue,
   averageValue,
@@ -254,8 +254,8 @@ function totalRow(
   return {
     key: 'total',
     kind: 'total',
-    // this table has no heading row of its own, so its basis badge sits at the total label's end
-    badge: 'P',
+    // no heading row, so a basis badge would sit at the total label's end; this report is all Posted, so none shows
+    badge: basisBadgeFor('P', ['P']),
     cells: cells({ ...textValue(label), title: `${label}${counts} · ${POOLED}` }, source),
     links: appsLinks(requestSet, part, linkOf),
   }

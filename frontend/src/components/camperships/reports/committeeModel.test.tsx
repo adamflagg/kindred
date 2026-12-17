@@ -151,6 +151,18 @@ describe('the phase table (RPT-1; owner N2)', () => {
     expect(seasonWords(2026, 'r')).toBe('2026 · r')
   })
 
+  it('drops the basis pill when every season shares one basis, keeping "to date" and the Copy words', () => {
+    const allPosted = {
+      ...COMMITTEE,
+      phases: COMMITTEE.phases.map((p) => ({ ...p, basis: 'P' as const })),
+    }
+    const [past, now] = phaseRows(allPosted, 'budget')
+    expect(drawn(past?.cells[0])).toBe('2026')
+    expect(drawn(now?.cells[0])).toBe('2027to date')
+    expect(texts(now)[0]).toBe('2027 · P · to date')
+    expect(texts(past)[0]).toBe('2026 · P')
+  })
+
   it("heads the phase columns with the read's own labels, today's words only with no row (owner N2)", () => {
     const relabelled = {
       ...COMMITTEE,

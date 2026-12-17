@@ -12,7 +12,7 @@ import type {
 } from '../../../types/api-types'
 import type { AidView } from '../common/asOf'
 import { aidCsvFilename } from '../common/csv'
-import { BASIS_WORDS, type ReportHeading } from '../common/report'
+import { BASIS_WORDS, basisBadgeFor, type ReportHeading } from '../common/report'
 import {
   averageValue,
   countValue,
@@ -271,9 +271,9 @@ export function tierRows(
   const total: ReportRow = {
     key: 'total',
     kind: 'total',
-    // the label spans Tier..Eligible fee %, with the P pill at its right end: this table has no heading row
+    // the label spans Tier..Eligible fee %; a basis pill would sit at its right end (no heading row), but every figure is Posted
     span: 4,
-    badge: 'P',
+    badge: basisBadgeFor('P', ['P']),
     cells: [
       {
         ...textValue(set === null ? label : `${label} · ${set.label.replace(/^requests /, '')}`),
