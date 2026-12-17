@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, timedelta
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -97,9 +98,9 @@ async def test_a_round_two_post_does_not_lock() -> None:
 
 
 @pytest.mark.asyncio
-async def test_the_lock_read_asks_only_for_round_one_posting_ticks_without_snapshots() -> None:
+async def test_the_lock_read_asks_only_for_round_one_posting_ticks() -> None:
     """The lock is read on every season-facts GET and twice per PUT: it must not page every decision row, snapshots
-    included. Posted only changes with a Round 1 post or unpost, so nothing else is read."""
+    included in full. Posted only changes with a Round 1 post or unpost, so nothing else is read."""
     page = AsyncMock(return_value=[])
     with patch("api.services.season_facts_repository.FinancialAidDecisionsRepository._page", new=page):
         assert await SeasonFactsRepository(MagicMock()).round_one_posted(YEAR) is False
@@ -108,8 +109,31 @@ async def test_the_lock_read_asks_only_for_round_one_posting_ticks_without_snaps
     assert "round = 1" in query["filter"]
     assert 'event = "post"' in query["filter"]
     assert 'event = "unpost"' in query["filter"]
-    assert "snapshot" not in query["fields"].split(",")
+    assert "snapshot" in query["fields"].split(",")  # a converted lock (regular_open) does not post Round 1
     assert {"id", "request", "round", "event", "created"} <= set(query["fields"].split(","))
+
+
+@pytest.mark.asyncio
+async def test_a_converted_round_one_lock_does_not_lock_the_season() -> None:
+    """A match lock taken over with the regular part still open leaves Round 1 unposted (N10). The rows the real
+    repository gets back carry only the requested fields, so dropping `snapshot` from them would read it as posted."""
+    full = {
+        "id": "evt000000000001",
+        "request": "reqemma00000001",
+        "round": 1,
+        "event": "post",
+        "created": "2027-01-01 00:01:00.000Z",
+        "amount": 100,
+        "effective_on": "2027-01-01 00:00:00.000Z",
+        "snapshot": {"regular_open": True},
+    }
+
+    async def page(self: Any, collection: str, query: dict[str, Any]) -> list[Any]:
+        wanted = set(query["fields"].split(","))
+        return [SimpleNamespace(**{k: v for k, v in full.items() if k in wanted})]
+
+    with patch("api.services.season_facts_repository.FinancialAidDecisionsRepository._page", new=page):
+        assert await SeasonFactsRepository(MagicMock()).round_one_posted(YEAR) is False
 
 
 def _pb_with(rows: list[Any]) -> tuple[MagicMock, MagicMock]:
