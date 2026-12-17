@@ -11,6 +11,9 @@ import { pb } from '../lib/pocketbase'
 import { queryKeys, userDataOptions } from '../utils/queryKeys'
 import type { ConfigRecord } from '../types/pocketbase-types'
 
+/** The three phase dates Analytics reads; other rows in the category (the aid deadline) are not phase dates. */
+const PHASE_DATE_KEYS = ['priority_reg_date', 'early_reg_date', 'open_reg_date']
+
 export function useRegistrationDates(year: number) {
   return useQuery({
     queryKey: queryKeys.registrationDatesConfig(year),
@@ -20,7 +23,7 @@ export function useRegistrationDates(year: number) {
         filter: `category = "registration" && subcategory = "${year}"`,
         sort: 'config_key',
       })
-      return records
+      return records.filter((r) => PHASE_DATE_KEYS.includes(r.config_key))
     },
     enabled: year > 0,
   })

@@ -11,6 +11,7 @@ from itertools import batched
 from types import SimpleNamespace
 from typing import Any
 
+from api.services.camp_calendar import REGISTRATION_PHASE_KEYS
 from api.utils.session_metrics import parse_teen_config_key
 from bunking.logging_config import get_logger
 from bunking.session_lineage import SCOPE_TYPES
@@ -819,7 +820,12 @@ class MetricsSQLRepository:
                WHERE category = 'registration' AND subcategory = ?""",
             (str(year),),
         )
-        return {r["config_key"]: json.loads(r["value"]) if r["value"] else "" for r in rows}
+        # Only the three phase dates: other rows in the category (the aid deadline) are not Analytics'.
+        return {
+            r["config_key"]: json.loads(r["value"]) if r["value"] else ""
+            for r in rows
+            if r["config_key"] in REGISTRATION_PHASE_KEYS
+        }
 
     # ------------------------------------------------------------------
     # 17. fetch_availability_config

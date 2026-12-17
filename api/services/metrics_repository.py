@@ -24,6 +24,7 @@ from api.constants.collections import (
     SESSION_LINEAGES,
 )
 from api.constants.filters import ACTIVE_ENROLLED_FILTER
+from api.services.camp_calendar import REGISTRATION_PHASE_KEYS
 from api.services.reconstruction import parse_date_only
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER, live_filter
@@ -543,7 +544,9 @@ class MetricsRepository:
                     "filter": f'category = "registration" && subcategory = "{pb_escape(str(year))}"',
                 },
             )
-            return {getattr(r, "config_key", ""): getattr(r, "value", "") for r in records}
+            result = {getattr(r, "config_key", ""): getattr(r, "value", "") for r in records}
+            # Only the three phase dates: other rows in the category (the aid deadline) are not Analytics'.
+            return {k: v for k, v in result.items() if k in REGISTRATION_PHASE_KEYS}
         except Exception:
             if strict:
                 raise
