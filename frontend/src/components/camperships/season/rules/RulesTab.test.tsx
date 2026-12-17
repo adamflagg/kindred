@@ -47,6 +47,8 @@ vi.mock('../../../../hooks/usePermissions', () => ({
 }))
 let seasonFacts: {
   data: { year: number; application_deadline: string | null; locked: boolean } | undefined
+  isLoading?: boolean
+  error?: Error | null
 }
 vi.mock('../../../../hooks/useSeasonFacts', () => ({
   useSeasonFacts: () => seasonFacts,
@@ -152,6 +154,21 @@ describe('RulesTab for the registrar (D76: the approved version, read only)', ()
     seasonFacts = { data: { year: 2027, application_deadline: null, locked: false } }
     renderAt('/aid/season/rules?open=6')
     expect(screen.getByText('No deadline set yet.')).toBeInTheDocument()
+  })
+
+  it('says nothing about the deadline while it loads', () => {
+    seasonFacts = { data: undefined, isLoading: true }
+    renderAt('/aid/season/rules?open=6')
+    expect(screen.queryByText('No deadline set yet.')).toBeNull()
+  })
+
+  it('says so when the deadline fails to load, never "no deadline"', () => {
+    seasonFacts = { data: undefined, error: new Error('The stored deadline is not a date') }
+    renderAt('/aid/season/rules?open=6')
+    expect(screen.queryByText('No deadline set yet.')).toBeNull()
+    expect(
+      screen.getByText("Couldn't load the aid deadline: The stored deadline is not a date")
+    ).toBeInTheDocument()
   })
 })
 

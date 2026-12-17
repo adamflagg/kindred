@@ -9,15 +9,24 @@ import { KIT_BODY, KIT_LINK, KIT_PILL } from '../../../../kit/tokens'
  * and locked once Round 1 posts (#3236), so Rules shows it and points there rather than editing it.
  */
 export function AidDeadlineCard({ year }: { year: number }) {
-  const { data: facts } = useSeasonFacts(year)
+  const { data: facts, error } = useSeasonFacts(year)
   const deadline = facts?.application_deadline ?? null
+  // Nothing while loading, and the error when the read fails: a corrupt stored row must stay loud, never read as
+  // "no deadline".
+  const shown = error
+    ? `Couldn't load the aid deadline: ${error.message}`
+    : facts === undefined
+      ? null
+      : deadline === null
+        ? 'No deadline set yet.'
+        : formatLongDate(deadline)
   return (
     <div
       id="card-aid-deadline"
       className={`${KIT_BODY} flex flex-wrap items-baseline gap-x-2 gap-y-1`}
     >
       <span className="font-semibold">Aid application deadline</span>
-      <span>{deadline === null ? 'No deadline set yet.' : formatLongDate(deadline)}</span>
+      {shown !== null && <span>{shown}</span>}
       {facts?.locked === true && <span className={KIT_PILL.stone}>Locked: Round 1 has posted</span>}
       <span>
         Also the default &quot;received through&quot; date for reports and what-ifs. Set it on{' '}

@@ -52,10 +52,12 @@ export function RegistrationDatesConfig() {
   const [deadlineEdit, setDeadlineEdit] = useState<{ year: number; value: string } | null>(null)
   const savedDeadline = facts?.application_deadline ?? ''
   const deadline = deadlineEdit?.year === currentYear ? deadlineEdit.value : savedDeadline
-  const deadlineChanged = deadline !== savedDeadline
+  // A date input reads '' when cleared or half typed: that is never a save (there is no Clear), so a saved deadline
+  // cannot be deleted by a stray edit. A first deadline (nothing saved) still saves.
+  const deadlineChanged = deadline !== savedDeadline && deadline !== ''
 
   const saveDeadline = () => {
-    setDeadline.mutate(deadline === '' ? null : deadline, {
+    setDeadline.mutate(deadline, {
       onSuccess: () => {
         setDeadlineEdit(null)
         toast.success('Aid application deadline saved')

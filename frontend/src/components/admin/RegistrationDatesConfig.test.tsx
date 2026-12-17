@@ -349,6 +349,42 @@ describe('RegistrationDatesConfig', () => {
       )
     })
 
+    it('offers no save when the field is emptied while a deadline is saved', async () => {
+      mockGetFullList.mockResolvedValue([])
+      serveFacts({ application_deadline: '2026-12-01', locked: false })
+      render(<RegistrationDatesConfig />, { wrapper: createWrapper(2026) })
+
+      const field = await screen.findByLabelText('Aid application deadline')
+      await waitFor(() => expect(field).toHaveValue('2026-12-01'))
+      fireEvent.change(field, { target: { value: '' } })
+
+      expect(screen.queryByRole('button', { name: 'Save deadline' })).toBeNull()
+      const puts = mockFetchWithAuth.mock.calls.filter(
+        (c) => (c[1] as RequestInit | undefined)?.method === 'PUT'
+      )
+      expect(puts).toHaveLength(0)
+    })
+
+    it('saves a first deadline typed into an empty field', async () => {
+      mockGetFullList.mockResolvedValue([])
+      serveFacts({ application_deadline: null, locked: false })
+      const user = userEvent.setup()
+      render(<RegistrationDatesConfig />, { wrapper: createWrapper(2026) })
+
+      const field = await screen.findByLabelText('Aid application deadline')
+      await waitFor(() => expect(field).toBeEnabled())
+      fireEvent.change(field, { target: { value: '2026-12-15' } })
+      await user.click(screen.getByRole('button', { name: 'Save deadline' }))
+
+      await waitFor(() =>
+        expect(mockFetchWithAuth).toHaveBeenCalledWith('/api/season-facts/2026/aid-deadline', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ application_deadline: '2026-12-15' }),
+        })
+      )
+    })
+
     it('a save refreshes every read of the deadline', async () => {
       mockGetFullList.mockResolvedValue([])
       serveFacts({ application_deadline: null, locked: false })
