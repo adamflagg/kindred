@@ -7,18 +7,25 @@
   "format_version": 1,
   "rows": [
     {
+      "year": 2024,
+      "session_cm_id": 9100003,
+      "lineage_key": "MAIN:session-a",
+      "reviewed_name": "Session One",
+      "note": "The earlier id of a program that was renamed; its run carries the key the new id's row names."
+    },
+    {
       "year": 2025,
       "session_cm_id": 9100001,
       "lineage_key": "MAIN:session-a",
       "reviewed_name": "Session A",
-      "note": "Renamed in 2025 (it was Session One); same program, so it joins the lineage its 2024 session was named for."
+      "note": "Replaced Session One (id 9100003) in 2025. It pairs with it because the 2024 row above has the same key."
     },
     {
       "year": 2024,
       "session_cm_id": 9100002,
       "lineage_key": "MAIN:session-b",
       "reviewed_name": "Session B",
-      "note": "The id was absent in 2023 and came back in 2024 for the same program."
+      "note": "The id was absent in 2023 and returned in 2024. This row names the lineage of its new run; it does not connect to the earlier run."
     },
     {
       "year": 2025,

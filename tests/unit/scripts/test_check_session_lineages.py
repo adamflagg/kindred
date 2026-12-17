@@ -248,6 +248,51 @@ def test_a_shell_has_no_length_change() -> None:
     assert mod.length_changes(rows, sessions, 2026) == []
 
 
+# -- a named key with nothing before it ---------------------------------------------------------------------------------
+
+
+def test_a_named_key_row_whose_lineage_has_no_prior_is_listed() -> None:
+    sessions = [S(2025, 9100002, "Session One"), S(2026, 9100003, "Session A")]
+    rows = [row(2026, 9100003, "MAIN:session-a")]
+    lines = mod.named_keys_without_prior(rows, sessions, 2026)
+    assert len(lines) == 1
+    assert "MAIN:session-a" in lines[0]
+    assert "9100003" in lines[0]
+
+
+def test_a_named_key_row_that_pairs_with_an_earlier_session_is_not_listed() -> None:
+    sessions = [S(2025, 9100002, "Session One"), S(2026, 9100003, "Session A")]
+    rows = [row(2025, 9100002, "MAIN:session-a"), row(2026, 9100003, "MAIN:session-a")]
+    assert mod.named_keys_without_prior(rows, sessions, 2026) == []
+
+
+def test_an_id_key_row_is_never_listed_as_a_named_key_without_a_prior() -> None:
+    sessions = [S(2026, 9100003, "Session A")]
+    assert mod.named_keys_without_prior([row(2026, 9100003, "ID:9100003")], sessions, 2026) == []
+
+
+def test_a_named_key_row_before_the_audited_seasons_is_not_listed() -> None:
+    sessions = [S(2025, 9100002, "Session One")]
+    assert mod.named_keys_without_prior([row(2025, 9100002, "MAIN:session-a")], sessions, 2026) == []
+
+
+def test_a_shell_row_is_not_listed_as_a_named_key_without_a_prior() -> None:
+    sessions = [S(2026, 9100003, "Session A")]
+    rows = [row(2026, 9100003, "MAIN:session-a", "placeholder")]
+    assert mod.named_keys_without_prior(rows, sessions, 2026) == []
+
+
+def test_the_command_prints_the_named_key_line_as_information_and_exits_zero(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db = make_db(tmp_path / "data.db", [S(2025, 9100002, "Session One"), S(2026, 9100003, "Session A")])
+    file = make_file(tmp_path / "lineages.json", [file_row(2026, 9100003, "MAIN:session-a")])
+    assert mod.main(["--db", str(db), "--file", str(file)]) == 0
+    out = capsys.readouterr().out
+    assert "INFO     named key without a prior: MAIN:session-a" in out
+    assert "0 problems" in out
+
+
 # -- the command ------------------------------------------------------------------------------------------------------
 
 

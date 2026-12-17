@@ -47,6 +47,9 @@ const (
 	maxReviewedNameLen = 200
 )
 
+// idSlugPattern holds an ID: key to digits, because it names a CampMinder id.
+var idSlugPattern = regexp.MustCompile(`^ID:\d+$`)
+
 // keyPattern is the collection's lineage_key pattern: PREFIX:slug, where the slug may
 // also be digits (`ID:<cm_id>` is the implicit id lineage).
 var keyPattern = regexp.MustCompile(`^[A-Z][A-Z0-9]*:[A-Za-z0-9-]+$`)
@@ -321,6 +324,8 @@ func validateRow(i int, r *Row) []error {
 		add("rows[%d].lineage_key: longer than %d characters", i, maxKeyLen)
 	case !keyPattern.MatchString(r.LineageKey):
 		add("rows[%d].lineage_key: must match PREFIX:slug (%s)", i, keyPattern)
+	case strings.HasPrefix(r.LineageKey, "ID:") && !idSlugPattern.MatchString(r.LineageKey):
+		add("rows[%d].lineage_key: an ID: key must be ID:<digits>", i)
 	}
 	if !slices.Contains(roles, r.Role) {
 		add("rows[%d].role: must be one of %s", i, strings.Join(roles, ", "))

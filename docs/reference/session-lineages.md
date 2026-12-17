@@ -97,6 +97,12 @@ For a session in scope, a reader takes the first of these that applies:
 Consequences worth knowing:
 
 - An `ID:` key pairs only sessions of one `session_type`.
+- **Linking a rename needs the earlier session to carry the same key.** A row
+  with a named key on the new id alone pairs with nothing: its `prior` is
+  empty. Either give the earlier id's run the same key (a row at the start of
+  that run), or key the new row `ID:<old id>` (this pairs only within one
+  `session_type`). The checker prints an information line for a named key
+  whose lineage has no prior.
 - Inheritance never crosses a season where the id is absent or retired. An id
   that returns after a gap keeps `ID:<id>` and has no prior over the gap; no
   row is used to bridge it.
@@ -128,8 +134,9 @@ empty `rows` is refused rather than treated as "delete everything".
 ## The audit
 
 After the load, and again after every successful `sessions` sync, the audit
-looks at the previous and current season's live sessions and logs what no row
-has reviewed. It only logs; it never stops a boot or a sync.
+looks at the live sessions of every season from the previous one onward (that
+includes next season once CampMinder creates it in October) and logs what no
+row has reviewed. It only logs; it never stops a boot or a sync.
 
 | Kind | Meaning |
 |------|---------|
@@ -161,7 +168,10 @@ uv run python scripts/check_session_lineages.py --db <data.db> --file config/ses
 
 It reports a row that matches no live session, a `lineage_season` that no
 reader looks at, two `member` sessions at one position, and (as information)
-lineages whose length changed. The database is opened read-only. Its output
+lineages whose length changed and rows whose named key has no prior.
+`--from` defaults to the latest season in the database minus one, while the Go
+audit starts at the primary season minus one; between CampMinder creating next
+season and the October roll the two can start one season apart. The database is opened read-only. Its output
 stays on the terminal, because it names real sessions.
 
 ## Delivery
@@ -197,7 +207,9 @@ In October, after CampMinder creates the next season and the season rolls:
 
 1. Read the audit WARNs. Each one is a session no row has reviewed.
 2. For each, add a row to `kindred-local/config/session_lineages.json`: link a
-   renamed session to its lineage, record a session as reviewed (new), mark
+   renamed session to its lineage (the earlier id's run needs a row with the
+   same key, or key the new row `ID:<old id>`; see
+   [The read rule](#the-read-rule)), record a session as reviewed (new), mark
    parts, mark placeholders and duplicates, and set `reviewed_name`.
 3. Run `lineage-check`, then `check_session_lineages.py` against a database.
 4. Commit `kindred-local`, restart dev PocketBase to confirm it loads.

@@ -31,8 +31,8 @@ func TestCheckAcceptsTheExample(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d, want 0\nstdout: %s\nstderr: %s", code, stdout, stderr)
 	}
-	if !strings.Contains(stdout, "ok: 13 rows\n") || strings.Contains(stdout, "theme") {
-		t.Errorf("a clean file should say `ok: 13 rows` and nothing about themes, got %q", stdout)
+	if !strings.Contains(stdout, "ok: 14 rows\n") || strings.Contains(stdout, "theme") {
+		t.Errorf("a clean file should say `ok: 14 rows` and nothing about themes, got %q", stdout)
 	}
 	if stderr != "" {
 		t.Errorf("a clean file prints nothing on stderr, got %q", stderr)

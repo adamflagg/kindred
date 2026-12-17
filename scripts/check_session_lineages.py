@@ -8,6 +8,8 @@ says what you mean, against a database's real sessions, using the same resolver 
   PROBLEM  a row that matches no live scope session (no such year and id, a fold or out-of-scope type, or retired)
   PROBLEM  a `lineage_season` that is not the year before or after the row's year (no reader looks there)
   PROBLEM  two `member` sessions of one lineage at one position (a reader would sum them as if they were parts)
+  INFO     a row in an audited season with a named (non-`ID:`) key whose lineage has no prior: it pairs with nothing
+           (to link a rename, give the earlier id's run the same key, or key the new row `ID:<old id>`)
   INFO     a lineage whose length changed from the season before (not a problem: 2027 shortens some programs)
 
 Usage:
@@ -32,7 +34,14 @@ from typing import Any
 # Run by file path, Python puts scripts/ on sys.path instead of the repo root, and `bunking` fails to import `api`.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from bunking.session_lineage import SCOPE_TYPES, TARGET_ROLES, LineageRow, SessionLineages, rows_from_records
+from bunking.session_lineage import (
+    ID_KEY_PREFIX,
+    SCOPE_TYPES,
+    TARGET_ROLES,
+    LineageRow,
+    SessionLineages,
+    rows_from_records,
+)
 
 _REQUIRED_FIELDS = ("year", "session_cm_id", "lineage_key")
 _NUMBER_FIELDS = ("year", "session_cm_id", "lineage_season")
@@ -122,6 +131,26 @@ def length_changes(rows: list[LineageRow], sessions: list[Any], audit_from: int)
             line = f"length changed: {lineage.key} at {lineage.position}: {change[0]} nights before, {change[1]} now"
             found.append((lineage.position, lineage.key, line))
     return [line for _, _, line in sorted(found)]
+
+
+def named_keys_without_prior(rows: list[LineageRow], sessions: list[Any], audit_from: int) -> list[str]:
+    """Information lines: a row (from `audit_from`) with a named key, not `ID:`, that pairs with no earlier session.
+
+    Often right (a new program), but it is also what a rename looks like when the earlier id's run carries no row
+    for the same key, so it is worth one look.
+    """
+    lineages = SessionLineages(rows, sessions)
+    live = {(int(s.year), int(s.cm_id)) for s in lineages.live_sessions()}
+    found = [
+        f"named key without a prior: {row.lineage_key} at ({row.year}, {row.session_cm_id}): nothing earlier shares it"
+        for row in rows
+        if row.year >= audit_from
+        and row.role in TARGET_ROLES
+        and not row.lineage_key.startswith(ID_KEY_PREFIX)
+        and (row.year, row.session_cm_id) in live
+        and not lineages.prior(row.year, row.session_cm_id)
+    ]
+    return sorted(found)
 
 
 # -- reading the inputs -----------------------------------------------------------------------------------------------
@@ -228,13 +257,14 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     problems = check(rows, sessions)
     changes = length_changes(rows, sessions, audit_from)
+    unpaired = named_keys_without_prior(rows, sessions, audit_from)
     for line in problems:
         print(f"PROBLEM  {line}")
-    for line in changes:
+    for line in changes + unpaired:
         print(f"INFO     {line}")
     print(
         f"audited from {audit_from} (latest season in the database: {latest}): "
-        f"{_plural(len(problems), 'problem')}, {_plural(len(changes), 'length change')} (information)"
+        f"{_plural(len(problems), 'problem')}, {_plural(len(changes) + len(unpaired), 'information line')}"
     )
     return 1 if problems else 0
 

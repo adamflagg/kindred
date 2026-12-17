@@ -297,6 +297,10 @@ func TestValidate(t *testing.T) {
 			func(f *File) { f.Rows[0].LineageKey = "MAIN:" + long(60) },
 			"rows[0].lineage_key: longer than 64",
 		},
+		"id key with a non-numeric slug": {
+			func(f *File) { f.Rows[0].LineageKey = "ID:abc" },
+			"rows[0].lineage_key: an ID: key must be ID:<digits>",
+		},
 		"role unknown": {
 			func(f *File) { f.Rows[1].Role = "leader" },
 			"rows[1].role: must be one of member, part, placeholder, duplicate",

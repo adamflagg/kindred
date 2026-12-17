@@ -212,6 +212,7 @@ jobs:
             - 'pocketbase/**/testdata/**'
             - 'docker/Caddyfile'
             - 'frontend/Caddyfile'
+            - 'config/session_lineages.example.json'
             - 'api/services/lodging_repository.py'
             - 'frontend/src/utils/enrollmentFilter.ts'
             - 'frontend/src/components/admin/syncTypes.ts'
