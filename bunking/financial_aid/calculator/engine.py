@@ -469,7 +469,7 @@ def _potential(
         if settings.minimum_capped_at_share:
             # D140: never more than the family still owes after counted grants.
             minimum = min(minimum, max(cost - counted, ZERO))
-        potential = max(before_minimum, minimum, ZERO)
+        potential = max(before_minimum, minimum)  # the minimum is never negative
     else:
         potential = max(before_minimum, minimum - counted, ZERO)
     if match > 0 and offset == ZERO:

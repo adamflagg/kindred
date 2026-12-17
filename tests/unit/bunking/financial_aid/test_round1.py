@@ -488,6 +488,37 @@ def test_the_match_follows_each_grant_setting_exactly_like_an_outside_grant(rule
                 assert m.r1 == g.r1, (rule, value, fields, amount)
 
 
+@pytest.mark.parametrize(
+    ("cost", "match", "capped", "covered_pays_minimum", "r1"),
+    [
+        ("1600", "1600", False, False, 0),  # the match equals the cost: fully covered, no minimum
+        ("1600", "1599", False, False, 108),  # one dollar short of covering: the minimum is paid
+        ("1600", "1601", False, False, 0),  # more than covers
+        ("1600", "1600", False, True, 108),  # a season that pays the minimum even when fully covered
+        ("1", "1", False, False, 0),
+        ("0", "0", False, False, 108),  # no match: nothing is "covered", even a $0 cost
+        ("100", "40", True, False, 60),  # capped at the family's share: min(108, 100 - 40)
+        ("100", "40", False, False, 108),  # not capped
+    ],
+)
+def test_the_match_covering_the_cost_and_capping_the_minimum_read_it_like_a_grant(
+    cost: str, match: str, capped: bool, covered_pays_minimum: bool, r1: int
+) -> None:
+    rules = with_levers(
+        MATCH_RULES,
+        {"grants.minimum_capped_at_share": capped, "grants.minimum_when_fully_covered": covered_pays_minimum},
+    )
+    result = _match(rules, application=app(**TIER_6), cost_override={"amount": cost, "reason": "x"}, match_amount=match)
+    assert result.r1 == Decimal(r1)
+
+
+def test_with_the_minimum_not_after_grants_the_match_lowers_it_dollar_for_dollar() -> None:
+    rules = with_lever(MATCH_RULES, "grants.minimum_after_grants", False)
+    result = _match(rules, **AT_MINIMUM, ask="1000", match_amount="50")
+    assert result.r1 == Decimal(58)  # 108 less the 50 counted, as a grant of 50 does
+    assert _match(rules, **AT_MINIMUM, ask="1000", grants_applicable=[_grant("50")]).r1 == Decimal(58)
+
+
 def test_cost_unknown_pays_the_full_minimum_on_top_of_the_match() -> None:
     result = _match(session_cm_id=1000999, ask="1000", match_amount="500")
     assert (result.r1, result.r1_match, result.total) == (Decimal(108), Decimal(500), Decimal(608))
