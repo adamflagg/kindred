@@ -1135,7 +1135,7 @@ export function invalidateAidMoneyQueries(
 /**
  * Every rules write calls this on settle (spec §10; slice 2): the Rules tab's reads, and Today, whose
  * Finance line counts the sections awaiting approval. An approval (`priced`) re-prices every request
- * not yet posted and raises "would change by" on posted ones, so it refreshes every money read too.
+ * not yet posted (a posted amount is history and never moves), so it refreshes every money read too.
  * A draft save or a new season's start prices nothing: no version prices the season until approved.
  * It logs a rules row though (D49), so History refreshes too: directly here, through the money helper
  * on an approval.

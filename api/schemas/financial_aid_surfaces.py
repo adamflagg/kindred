@@ -87,9 +87,6 @@ TodayKey = Literal[
     # finance (financial_aid.rules)
     "pending_approval",
     "rules_sections",
-    # Never emitted since 2026-10-05 (owner: posted rounds are history). Kept so the Today stack's todayModel still
-    # compiles; removed after slice 1 lands.
-    "would_change",
     "sources",
     "intake",
     "equity_field_never_true",

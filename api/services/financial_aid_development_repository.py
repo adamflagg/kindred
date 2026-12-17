@@ -34,7 +34,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Any, Final
 
-from api.constants.collections import AID_REPORT_DEFINITIONS, ATTENDEES, CAMP_SESSIONS, PERSONS
+from api.constants.collections import ATTENDEES, CAMP_SESSIONS, PERSONS
 from api.dependencies import development_history_cache
 from api.schemas.financial_aid import SourceChangeOut
 from api.services.financial_aid_grants_service import grantor_retired_at
@@ -50,7 +50,6 @@ from api.services.financial_aid_reported_recipients_repository import ReportedRe
 from api.services.financial_aid_repository import FinancialAidRepository
 from api.services.lodging_cache import cached_by_year
 from api.services.pb_read import pb_read
-from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
 from bunking.financial_aid.change_log import AidOperationResult, AidWrite, commit_aid_writes, race_conflict
 from bunking.financial_aid.payer import PayerIndex
@@ -97,15 +96,6 @@ class OutsideCreditRecord:
     attribution_level: str
     source_key: str
     program_family: str
-
-
-@dataclass(frozen=True)
-class StoredColumns:
-    """A report's saved dated columns (aid_report_definitions, Part C): the record id ("" before the first save)
-    and its {season, as_of} pairs."""
-
-    id: str
-    columns: tuple[tuple[int, date], ...]
 
 
 @dataclass(frozen=True)
@@ -307,22 +297,6 @@ class DevelopmentRepository:
 
     async def grantors(self) -> list[GrantorRecord]:
         return [grantor_record(row) for row in await self._aid.fetch_grantors()]
-
-    async def report_columns(self, report: str) -> StoredColumns:
-        rows: list[Any] = await pb_read(
-            self.pb.collection(AID_REPORT_DEFINITIONS).get_full_list,
-            batch=PAGE_SIZE,
-            query_params={"filter": f"report = '{pb_escape(report)}'", "sort": "id"},
-        )
-        if not rows:
-            return StoredColumns("", ())
-        raw = getattr(rows[0], "columns", None) or []
-        pairs = tuple(
-            (int(c["season"]), date.fromisoformat(str(c["as_of"])[:10]))
-            for c in raw
-            if isinstance(c, dict) and "season" in c and "as_of" in c
-        )
-        return StoredColumns(str(rows[0].id), pairs)
 
     async def reported_recipients(self, year: int) -> list[StoredRecipient]:
         """A past season's Campership sheet, as loaded (owner ruling 2026-10-16): its summer age lines' only source."""

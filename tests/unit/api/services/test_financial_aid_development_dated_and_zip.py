@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 
 from api.schemas.financial_aid_reports import DatedColumn
-from api.services.financial_aid_development_repository import PersonRecord, StoredColumns
+from api.services.financial_aid_development_repository import PersonRecord
 from api.services.financial_aid_development_service import FinancialAidDevelopmentService
 from api.services.financial_aid_grants_register import RegisterRow
 from api.services.financial_aid_reports_service import ReportsRefusedError
@@ -113,13 +113,6 @@ async def test_a_dated_column_on_demand_saves_nothing() -> None:
     assert development.operations == []
 
 
-async def test_a_saved_column_no_longer_reaches_the_read() -> None:
-    """Owner 10-08: the saved-column backend stays in place, unused; the read shows only the column asked for."""
-    development = _development(columns=StoredColumns("rdf000000000001", ((YEAR, date(2027, 3, 5)),)))
-    out = await _service(development).development(YEAR)
-    assert [(c.basis, c.as_of) for c in out.columns] == [("P", date(2027, 4, 1))]
-
-
 @pytest.mark.parametrize(
     ("column", "says"),
     [
@@ -133,38 +126,6 @@ async def test_a_column_on_demand_kindred_cannot_date_is_refused(column: DatedCo
     """D67 and the report's own seasons: the same refusals a saved column had, plus a season the report lacks."""
     with pytest.raises(ReportsRefusedError, match=says):
         await _service(_development()).development(YEAR, column=column)
-
-
-async def test_saving_columns_writes_once_and_a_repeat_writes_nothing() -> None:
-    development = _development()
-    service = _service(development)
-    wanted = [DatedColumn(season=YEAR, as_of=date(2027, 3, 5)), DatedColumn(season=YEAR, as_of=date(2027, 2, 1))]
-    out = await service.save_report_columns(wanted, actor=DEVELOPMENT)
-    assert [c.as_of for c in out.columns] == [date(2027, 2, 1), date(2027, 3, 5)]
-    assert len(development.operations) == 1
-    assert development.log[-1]["entity_id"] == "development"
-    await service.save_report_columns(list(reversed(wanted)), actor=DEVELOPMENT)
-    assert len(development.operations) == 1
-
-
-@pytest.mark.parametrize(
-    ("column", "says"),
-    [
-        (DatedColumn(season=2026, as_of=date(2026, 4, 12)), "needs dated decisions"),
-        (DatedColumn(season=YEAR, as_of=date(2027, 5, 1)), "pick a past day of the 2027 season"),
-        (
-            DatedColumn(season=YEAR, as_of=date(2027, 4, 1)),
-            "pick a past day of the 2027 season",
-        ),  # today: not past yet, never shown
-        (DatedColumn(season=YEAR, as_of=date(2025, 5, 1)), "pick a past day of the 2027 season"),
-    ],
-)
-async def test_a_column_kindred_cannot_date_is_refused(column: DatedColumn, says: str) -> None:
-    """D67: 2026 is reproduced with no decision dates, so it has no as-of views."""
-    development = _development()
-    with pytest.raises(ReportsRefusedError, match=says):
-        await _service(development).save_report_columns([column], actor=DEVELOPMENT)
-    assert development.operations == []
 
 
 async def test_zip_tables_count_every_camper_and_put_all_their_money_on_their_households_zip() -> None:

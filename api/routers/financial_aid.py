@@ -151,8 +151,6 @@ from api.schemas.financial_aid_reports import (
     DevelopmentResponse,
     FundingSourcesResponse,
     ProgramsResponse,
-    ReportColumnsIn,
-    ReportColumnsResponse,
     ReportedHistoryResponse,
     ReportedLoadIn,
     ReportedLoadOut,
@@ -733,7 +731,6 @@ CLOSED_SEASON_OPEN_WRITES: Final[Mapping[tuple[str, str], str]] = {
     ("DELETE", "/api/financial-aid/reports/reported-history/{record_id}"): _TIE_OUT,
     ("POST", "/api/financial-aid/reports/reported-recipients/bulk"): _TIE_OUT,
     ("DELETE", "/api/financial-aid/reports/reported-recipients/{record_id}"): _TIE_OUT,
-    ("PUT", "/api/financial-aid/reports/development/columns"): _TIE_OUT,
 }
 
 
@@ -3011,23 +3008,6 @@ async def get_report_development_zip(
     one of the season's pool keys or `all`; omitted, it is the summer group. Anything else is a 422."""
     try:
         return await _development().zip_codes(year, group)
-    except FinancialAidError as exc:
-        raise _reports_http(exc) from exc
-
-
-@router.get("/reports/development/columns", response_model=ReportColumnsResponse)
-async def get_report_development_columns(user: AuthUser = _VIEW_OR_SUMMARY) -> ReportColumnsResponse:
-    """Development's saved dated columns ("+ Add a dated column", §9.4)."""
-    return await _development().report_columns()
-
-
-@router.put("/reports/development/columns", response_model=ReportColumnsResponse)
-async def save_report_development_columns(
-    body: ReportColumnsIn, user: AuthUser = _VIEW_OR_SUMMARY
-) -> ReportColumnsResponse:
-    """Replace development's dated columns: a season as of a past day, from 2027 (dated decisions, D67)."""
-    try:
-        return await _development().save_report_columns(body.columns, actor=user.email)
     except FinancialAidError as exc:
         raise _reports_http(exc) from exc
 

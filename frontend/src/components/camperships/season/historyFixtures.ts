@@ -118,10 +118,10 @@ export const OP_RULES_APPROVE: ApiAidHistoryOperation = {
   rules_versions: [3],
   rules_sections: ['awards', 'budget'],
   // The server stopped counting flagged sent offers on 2026-10-05 (owner: posted rounds are
-  // history): `flagged` is always 0 and the summary never names it.
+  // history): the summary never names them.
   summary: 'v3 now prices the season · 41 unsent requests re-priced',
   figures: figures(),
-  effect: { from_version: 2, to_version: 3, repriced: 41, flagged: 0 },
+  effect: { from_version: 2, to_version: 3, repriced: 41 },
 }
 
 const OP_RULES_CREATE: ApiAidHistoryOperation = {

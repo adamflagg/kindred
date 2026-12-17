@@ -12,7 +12,7 @@ from typing import Any, Final, cast
 
 import httpx
 
-from api.constants.collections import AID_FUND_TERMS, AID_REPORT_DEFINITIONS, AID_REPORTED_RECIPIENTS
+from api.constants.collections import AID_FUND_TERMS, AID_REPORTED_RECIPIENTS
 from api.schemas.financial_aid import SourceChangeOut
 from api.services.financial_aid_development_repository import (
     AttendanceRecord,
@@ -20,7 +20,6 @@ from api.services.financial_aid_development_repository import (
     OutsideCreditRecord,
     PersonRecord,
     SourceRecord,
-    StoredColumns,
     counted_source_lines,
 )
 from api.services.financial_aid_fund_terms import fund_terms_from_record, fund_terms_record
@@ -120,7 +119,6 @@ class FakeDevelopmentStore:
     recipient_rows: list[StoredRecipient] = field(default_factory=list)
     recipient_reads: list[int] = field(default_factory=list)
     credit_rows: dict[int, list[OutsideCreditRecord]] = field(default_factory=dict)  # #55: by season
-    columns: StoredColumns = field(default_factory=lambda: StoredColumns("", ()))
     log: list[dict[str, Any]] = field(default_factory=list)  # every aid_change_log row that committed
     operations: list[list[AidWrite]] = field(default_factory=list)  # every commit attempted
     terms_rows: list[Any] = field(default_factory=list)  # aid_fund_terms records (who-pays spec §5)
@@ -218,9 +216,6 @@ class FakeDevelopmentStore:
     async def source_changes(self) -> dict[str, SourceChangeOut]:
         return last_changes(self.change_rows)
 
-    async def report_columns(self, report: str) -> StoredColumns:
-        return self.columns
-
     async def source(self, source_id: str) -> SourceRecord | None:
         return next((s for s in self.source_rows if s.id == source_id), None)
 
@@ -239,9 +234,6 @@ class FakeDevelopmentStore:
                 self._write_terms(item["method"], parts, body)
             elif collection == AID_REPORTED_RECIPIENTS:
                 self._write_recipient(item["method"], parts, body)
-            elif collection == AID_REPORT_DEFINITIONS:
-                pairs = tuple((int(c["season"]), date.fromisoformat(c["as_of"])) for c in body["columns"])
-                self.columns = StoredColumns(self.columns.id or "rdf000000000001", pairs)
             else:
                 raise AssertionError(f"development must not write {collection} ({item['method']})")
             results.append({"status": 200, "body": {**body, "id": parts[-1]}})

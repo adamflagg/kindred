@@ -105,7 +105,6 @@ export const LINE_WORDS: Readonly<Record<TodayWordKey, string>> = {
   ohc_both: 'An outside grant and the match on one camper',
   pending_approval: 'Pending approval',
   rules_sections: 'Rules sections awaiting approval',
-  would_change: 'Would change',
   sources: 'New CampMinder descriptions',
   intake: 'Intake health',
   equity_field_never_true: 'Equity question never answered yes',

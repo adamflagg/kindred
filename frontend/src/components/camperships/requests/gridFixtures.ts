@@ -19,7 +19,6 @@ export function roundOut(
     posted_on: null,
     accepted: false,
     pending_approval: null,
-    would_change_by: null,
     counts_toward_budget: true,
     rules_version: 1,
     lock_source: null,

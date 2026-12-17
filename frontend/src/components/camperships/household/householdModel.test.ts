@@ -227,7 +227,6 @@ describe('the decision panel (§6.3 item 4; D50, D52; Decision 22)', () => {
         roundOut(1, 'posted', {
           decided: 1420,
           posted: 1420,
-          would_change_by: 67,
           posted_on: '2027-03-09',
         }),
         roundOut(2, 'needs_offer', { decided: 780 }),
@@ -265,8 +264,6 @@ describe('receipts (§6.5; D34; Decision 35)', () => {
         })
       )
     ).toBe(true)
-    const flagged = gridRow({ rounds: [roundOut(1, 'posted', { would_change_by: -40 })] })
-    expect(opensByItself(householdRequest(flagged))).toBe(false)
   })
 })
 
@@ -300,7 +297,7 @@ describe('per-share confirmation (D81)', () => {
 describe('fix round 1 model (review of Task 20)', () => {
   it('carries a clawed-back round, and no round line carries a would-change figure (I1; D54; owner Decision 1)', () => {
     const row = gridRow({
-      rounds: [roundOut(1, 'posted', { posted: 1420, would_change_by: -40, clawed_back: true })],
+      rounds: [roundOut(1, 'posted', { posted: 1420, clawed_back: true })],
     })
     const [line] = roundLines(householdRequest(row))
     expect(line).toMatchObject({ clawedBack: true })

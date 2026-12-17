@@ -86,9 +86,6 @@ class RoundOut(BaseModel):
     posted_on: date | None
     accepted: bool
     pending_approval: float | None
-    # Never emitted since 2026-10-05 (owner: posted rounds are history): always None. The field is removed after slice 1
-    # lands, once the frontend stack no longer reads it.
-    would_change_by: float | None
     # UB-3020-0 / OD-27: on a posted round Undo Posted could undo, what its amount works out to on today's rules once
     # the tick is gone (the undo form's "Undoing returns Round N to today's $X"). None on an unposted round, one whose
     # undo is refused (Accepted ticked, a later round posted, a loaded read-only round), one that would price to
