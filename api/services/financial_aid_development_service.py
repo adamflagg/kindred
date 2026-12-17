@@ -392,6 +392,9 @@ def grant_money(
                 row.session_cm_id,
                 from_fund=from_fund,
                 fund_key=row.grantor_key,
+                # Owner 12-17 ("A"), matching the headline's dated column: an outside grant is dated by its
+                # CampMinder post day, or its commitment day until it posts, so its award can move from its
+                # committed week to its posted week.
                 on=_iso_day(row.recorded_on) or date.min,
             )
         )

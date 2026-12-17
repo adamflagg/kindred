@@ -6,7 +6,8 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import replace
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 
 import pytest
 
@@ -16,6 +17,7 @@ from api.services.financial_aid_development_repository import PersonRecord
 from api.services.financial_aid_development_service import FinancialAidDevelopmentService
 from api.services.financial_aid_grants_register import RegisterRow
 from api.services.financial_aid_today_week import TodayWeekService
+from bunking.financial_aid.decisions.rounds import DecisionEvent
 from tests.unit.api.services.decisions_fakes import FakeDecisionsStore, FakeRules, approved, grant_row, seed_request
 from tests.unit.api.services.development_fakes import FakeDevelopmentStore, went
 from tests.unit.api.services.financial_aid_fakes import YEAR, intake_rules
@@ -76,9 +78,9 @@ def _development(*, family_camp: bool = False) -> FakeDevelopmentStore:
 
 
 def _services(
-    register: list[RegisterRow], *, family_camp: bool = False
+    register: list[RegisterRow], *, family_camp: bool = False, store: FakeDecisionsStore | None = None
 ) -> tuple[TodayWeekService, FinancialAidDevelopmentService]:
-    store, grants = _season(), _Grants(register)
+    store, grants = store if store is not None else _season(), _Grants(register)
     rules = FakeRules(approved(intake_rules()))
     headline = FinancialAidDevelopmentService(
         store, rules, grants.register_rows, _development(family_camp=family_camp), FakeReportsStore(), clock=lambda: NOW
@@ -157,3 +159,27 @@ async def test_a_family_camp_household_is_one_award_however_many_of_its_people_a
         headline, DatedColumn(season=YEAR, as_of=SUNDAY)
     )
     assert (await _week_awards(week))[0] == expected == 2  # Ava's, and the one household's
+
+
+async def test_a_converted_round_1_match_lock_is_gained_in_the_week_of_its_campminder_day() -> None:
+    """Owner 12-17: a converted Round 1 (not ticked Posted) holds only a match lock, which counts as posted money. Its
+    award is dated by the lock's CampMinder day, so it shows as gained that week, not as long-standing (date.min)."""
+    store = _season()
+    store.events = [e for e in store.events if e.request_id != "reqemma00000001"]
+    lock_day = date(2027, 3, 31)  # this week (Monday March 29 on)
+    event = posted("ev0000000000009", "reqemma00000001", 1, "500", 2, on=lock_day)
+    recorded = DecisionEvent(
+        id="ev0000000000008",
+        request_id="reqemma00000001",
+        round=1,
+        kind="match",
+        created=event.created - timedelta(days=1),
+        amount=Decimal(500),
+        snapshot={"fund": "riverbend_match", "source": "staff"},
+    )
+    lock = {**(event.snapshot or {}), "match": "500", "match_fund": "riverbend_match", "regular_open": True}
+    store.events += [recorded, replace(event, snapshot=lock)]
+    week, headline = _services([], store=store)
+    now = await _headline_awards(headline)
+    before = await _headline_awards(headline, DatedColumn(season=YEAR, as_of=SUNDAY))
+    assert (await _week_awards(week))[0] == now - before == 2  # Ava's, and Emma's converted lock
