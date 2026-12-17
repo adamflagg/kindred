@@ -68,15 +68,25 @@ export function SessionLineageAuditLine() {
   }
   if (data.unreviewed.length === 0 && data.length_changed.length === 0) return null
 
+  // The audit returns one finding per reason, and a session can carry two (a renamed session that
+  // also inherits a season shift). The line counts sessions, so group the reasons per session.
+  const unmatched = new Map<string, { year: number; name: string; reasons: string[] }>()
+  for (const f of data.unreviewed) {
+    const key = `${f.year}-${f.cm_id}`
+    const entry = unmatched.get(key) ?? { year: f.year, name: f.name, reasons: [] }
+    entry.reasons.push(REASON[f.kind])
+    unmatched.set(key, entry)
+  }
+
   return (
     <>
-      {data.unreviewed.length > 0 && (
+      {unmatched.size > 0 && (
         <Expandable
           tone={amber}
-          summary={`${data.unreviewed.length} ${plural(data.unreviewed.length)} not yet matched to last year`}
-          rows={data.unreviewed.map((f) => ({
-            key: `${f.year}-${f.cm_id}-${f.kind}`,
-            text: `${f.year} · ${f.name} — ${REASON[f.kind]}`,
+          summary={`${unmatched.size} ${plural(unmatched.size)} not yet matched to last year`}
+          rows={[...unmatched].map(([key, s]) => ({
+            key,
+            text: `${s.year} · ${s.name} — ${s.reasons.join(', ')}`,
           }))}
         />
       )}

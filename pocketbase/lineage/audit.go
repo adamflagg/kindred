@@ -205,7 +205,8 @@ func auditFromSeason() (int, error) {
 }
 
 // LogAudit runs Audit for the previous and current season and logs what it finds: a WARN
-// per unreviewed session (or the single not_loaded), and one INFO line of counts. It never
+// per unreviewed finding (a session can carry two: a rename and an inherited season shift; or
+// the single not_loaded), and one INFO line of finding counts. It never
 // returns an error, because an audit must never stop a sync or a boot.
 func LogAudit(app core.App) {
 	from, err := auditFromSeason()

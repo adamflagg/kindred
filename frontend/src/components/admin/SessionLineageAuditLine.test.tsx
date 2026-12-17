@@ -64,6 +64,25 @@ describe('SessionLineageAuditLine', () => {
     expect(screen.queryByText(/Session A/)).not.toBeInTheDocument()
   })
 
+  it('counts a session with two reasons once and lists it once with both', () => {
+    audit.data = {
+      ...base,
+      unreviewed: [
+        { year: 2027, cm_id: 9100001, name: 'Retreat A', kind: 'unreviewed_inherited_offset' },
+        { year: 2027, cm_id: 9100001, name: 'Retreat A', kind: 'unreviewed_renamed' },
+        { year: 2027, cm_id: 9100002, name: 'Session B', kind: 'unreviewed_new_id' },
+      ],
+    }
+    render(<SessionLineageAuditLine />)
+    expect(screen.getByText('2 sessions not yet matched to last year')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }))
+    expect(screen.getAllByText(/Retreat A/)).toHaveLength(1)
+    expect(
+      screen.getByText('2027 · Retreat A — carries a winter-retreat season shift, renamed')
+    ).toBeInTheDocument()
+    expect(screen.getByText('2027 · Session B — new session')).toBeInTheDocument()
+  })
+
   it('uses the singular for one session', () => {
     audit.data = {
       ...base,
