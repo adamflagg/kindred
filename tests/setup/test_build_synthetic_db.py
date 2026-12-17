@@ -218,6 +218,45 @@ def test_build_empties_all_lodging_tables_by_prefix(build_mod, tmp_path):
 
 
 # ---------------------------------------------------------------------------
+# session_lineages handling: private camp data, emptied directly (not by prefix)
+# ---------------------------------------------------------------------------
+
+
+def test_build_empties_session_lineages(build_mod, tmp_path):
+    """The private lineage rows (real session ids and keys) never reach the
+    artifact: a builder run against a DB holding some produces zero rows."""
+    real_db = tmp_path / "fake_real_data.db"
+    _make_lodging_fixture_db(real_db)
+    conn = sqlite3.connect(real_db)
+    conn.execute(
+        "CREATE TABLE session_lineages (id TEXT PRIMARY KEY, year INTEGER, session_cm_id INTEGER, lineage_key TEXT)"
+    )
+    conn.execute("INSERT INTO session_lineages VALUES ('l1', 2026, 9100001, 'WEEKEND:1')")
+    conn.commit()
+    conn.close()
+
+    branding = _write_branding(
+        tmp_path / "branding.local.json",
+        {"camp_name": "Camp Wildwood", "camp_name_short": "Wildwood"},
+    )
+    out = tmp_path / "out" / "data.db.gz"
+    assert build_mod.build(real_db, out, branding) == 0
+
+    conn = _read_gzipped_sqlite(out, tmp_path / "artifact.db")
+    try:
+        (n,) = conn.execute("SELECT count(*) FROM session_lineages").fetchone()
+        assert n == 0, f"session_lineages should be emptied by the builder but has {n} row(s)"
+    finally:
+        conn.close()
+
+
+def test_drop_list_tables_excludes_session_lineages(scan_leaks_mod):
+    """Like lodging_*: emptied by the builder directly and checked by its own scan
+    category, so it stays off DROP_LIST_TABLES."""
+    assert "session_lineages" not in scan_leaks_mod.DROP_LIST_TABLES
+
+
+# ---------------------------------------------------------------------------
 # aid_* table handling (campership SP2)
 # ---------------------------------------------------------------------------
 

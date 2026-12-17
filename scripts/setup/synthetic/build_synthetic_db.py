@@ -191,6 +191,13 @@ def _aid_tables(conn: sqlite3.Connection) -> list[str]:
     return _prefixed_tables(conn, AID_TABLE_PREFIX)
 
 
+# Session lineages: the private config/session_lineages.json is reconciled into this
+# table on boot, so a dev DB copy carries real session ids and keys. Emptied directly
+# (one named table, not a prefix) and kept OFF scan_leaks.DROP_LIST_TABLES; scan_leaks
+# check 12 fails the build if a row survives.
+SESSION_LINEAGES_TABLE = "session_lineages"
+
+
 def _scrub_params(conn: sqlite3.Connection) -> None:
     """Neutralize PB app settings: camp name / app URL / SMTP sender."""
     if not _exists(conn, "_params"):
@@ -371,6 +378,8 @@ def build(real_db: Path, out: Path, branding: Path) -> int:
     _empty_tables(conn, _lodging_tables(conn))
     print("[3/9] emptying aid_* tables (discovered by prefix)")
     _empty_tables(conn, _aid_tables(conn))
+    print("[3/9] emptying session_lineages")
+    _empty_tables(conn, [SESSION_LINEAGES_TABLE])
     print("[4/9] clearing auth/system tables")
     _empty_tables(conn, AUTH_TABLES)
     conn.commit()
