@@ -105,6 +105,20 @@ def test_a_row_for_a_retired_session_says_it_is_retired() -> None:
     assert "retired" in problems[0]
 
 
+@pytest.mark.parametrize("season", [2024, 2026, 2028])
+def test_a_lineage_season_other_than_the_year_before_or_after_is_a_problem(season: int) -> None:
+    problems = mod.check([row(2026, 9100002, "TEEN:RETREAT", lineage_season=season)], [S(2026, 9100002, "R", "teen")])
+    assert len(problems) == 1
+    assert "2026" in problems[0]
+    assert "9100002" in problems[0]
+    assert "lineage_season" in problems[0]
+
+
+@pytest.mark.parametrize("season", [None, 0, 2025, 2027])
+def test_a_blank_or_adjacent_lineage_season_is_fine(season: int | None) -> None:
+    assert mod.check([row(2026, 9100002, "TEEN:RETREAT", lineage_season=season)], [S(2026, 9100002, "R", "teen")]) == []
+
+
 def test_a_row_is_checked_in_every_season_not_only_the_audited_ones() -> None:
     problems = mod.check([row(2019, 9100099, "SUM:ALPHA")], [S(2026, 9100002)])
     assert len(problems) == 1

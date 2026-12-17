@@ -364,6 +364,26 @@
       "prior": [
         {"year": 2026, "cm_id": 9100044, "expect": []}
       ]
+    },
+    {
+      "name": "an_unrowed_id_reused_by_another_program_pairs_with_nothing",
+      "about": "A quest in 2025 and a weekend in 2026 share an id and neither has a row: both are ID:9100044, but an ID: key pairs only sessions of one type, so neither is the other's prior or same session.",
+      "sessions": [
+        {"year": 2025, "cm_id": 9100044, "name": "Quest West", "session_type": "quest", "start_date": "2025-07-01", "end_date": "2025-07-14"},
+        {"year": 2026, "cm_id": 9100044, "name": "Weekend 6", "session_type": "family", "start_date": "2026-10-02", "end_date": "2026-10-04"}
+      ],
+      "rows": [],
+      "lineage_of": [
+        {"year": 2025, "cm_id": 9100044, "expect": {"key": "ID:9100044", "role": "member", "position": 2025}},
+        {"year": 2026, "cm_id": 9100044, "expect": {"key": "ID:9100044", "role": "member", "position": 2026}}
+      ],
+      "prior": [
+        {"year": 2026, "cm_id": 9100044, "expect": []}
+      ],
+      "same_session_in": [
+        {"year": 2026, "cm_id": 9100044, "season": 2025, "expect": []},
+        {"year": 2025, "cm_id": 9100044, "season": 2026, "expect": []}
+      ]
     }
   ]
 }

@@ -6,6 +6,7 @@ says what you mean, against a database's real sessions, using the same resolver 
 (`bunking/session_lineage.py`):
 
   PROBLEM  a row that matches no live scope session (no such year and id, a fold or out-of-scope type, or retired)
+  PROBLEM  a `lineage_season` that is not the year before or after the row's year (no reader looks there)
   PROBLEM  two `member` sessions of one lineage at one position (a reader would sum them as if they were parts)
   INFO     a lineage whose length changed from the season before (not a problem: 2027 shortens some programs)
 
@@ -56,6 +57,7 @@ def check(rows: list[LineageRow], sessions: list[Any]) -> list[str]:
     """
     lineages = SessionLineages(rows, sessions)
     problems = _rows_without_a_session(rows, sessions)
+    problems += _unreachable_lineage_seasons(rows)
     problems += _members_sharing_a_position(lineages)
     return sorted(problems)
 
@@ -73,6 +75,16 @@ def _rows_without_a_session(rows: list[LineageRow], sessions: list[Any]) -> list
         elif _is_retired(session):
             problems.append(f"{where}: the session is retired")
     return problems
+
+
+def _unreachable_lineage_seasons(rows: list[LineageRow]) -> list[str]:
+    """A set `lineage_season` that is not `year - 1` or `year + 1`: readers look at neighbouring seasons only."""
+    return [
+        f"row {index}: ({row.year}, {row.session_cm_id}) {row.lineage_key}: lineage_season {row.lineage_season} "
+        f"is not {row.year - 1} or {row.year + 1}, so no reader finds the session there"
+        for index, row in enumerate(rows)
+        if row.lineage_season and abs(row.lineage_season - row.year) != 1
+    ]
 
 
 def _members_sharing_a_position(lineages: SessionLineages) -> list[str]:

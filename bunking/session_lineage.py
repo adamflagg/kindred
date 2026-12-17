@@ -223,16 +223,23 @@ class SessionLineages:
         source = self.lineage_of(year, cm_id)
         if source is None or source.role not in TARGET_ROLES:
             return []
-        return self._at_position(season, lambda lineage: lineage.key == source.key)
+        return self._at_position(season, self._same_lineage(year, cm_id, source))
 
     def prior(self, year: int, cm_id: int) -> list[Any]:
         """The same session one season earlier in its lineage (several results are parts to sum)."""
         source = self.lineage_of(year, cm_id)
         if source is None or source.role not in TARGET_ROLES:
             return []
-        return self._at_position(source.position - 1, lambda lineage: lineage.key == source.key)
+        return self._at_position(source.position - 1, self._same_lineage(year, cm_id, source))
 
-    def _at_position(self, season: int, accept: Callable[[Lineage], bool]) -> list[Any]:
+    def _same_lineage(self, year: int, cm_id: int, source: Lineage) -> Callable[[Any, Lineage], bool]:
+        """Same key; and for an `ID:` key also the same session type (CampMinder reuses ids across programs, and
+        an unrowed id is `ID:<id>` whatever its type, so the key alone would pair a quest with a later weekend)."""
+        source_type = self._sessions[(year, cm_id)].session_type
+        by_id = source.key.startswith(ID_KEY_PREFIX)
+        return lambda session, lineage: lineage.key == source.key and (not by_id or session.session_type == source_type)
+
+    def _at_position(self, season: int, accept: Callable[[Any, Lineage], bool]) -> list[Any]:
         found: list[Any] = []
         for filed in range(season - 1, season + 2):
             for session in self._by_year.get(filed, ()):
@@ -241,7 +248,7 @@ class SessionLineages:
                     lineage is not None
                     and lineage.position == season
                     and lineage.role in TARGET_ROLES
-                    and accept(lineage)
+                    and accept(session, lineage)
                 ):
                     found.append(session)
         return sorted(found, key=_order)
