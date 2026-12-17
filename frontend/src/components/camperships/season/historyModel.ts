@@ -160,7 +160,7 @@ export function codeText(code: string): string {
 }
 
 /**
- * ⚠ Decision 4 (number meaning, to confirm): the words for the server's own action codes, by
+ * The words for the server's own action codes, by
  * collection, read from the writers (decisions `EventKind`, holds `HoldEventKind`, cancellations,
  * payer shares, grants, rules, capacity). Over an amount the word is its basis: `post` is the lock;
  * `ask` the family's ask; `award` a Round 3 amount, a Decided figure that may await approval, so it
@@ -195,7 +195,7 @@ const ACTION_WORDS: Readonly<Record<string, Readonly<Record<string, string>>>> =
     place_line: 'Line placed',
     reclassify: 'Reclassified',
   },
-  // ⚠1 interim (lead-built, the owner rules later): past-tense words, so "Correct" never reads as
+  // Owner ruling R-G2-137 (KEEP): past-tense words, so "Correct" never reads as
   // "this figure is correct" over a corrected figure. A cleared cost reads "Cost cleared"
   // (`rowActionWords`).
   aid_application_corrections: { correct: 'Corrected', cost_override: 'Cost set' },
@@ -463,7 +463,7 @@ function changeLines(changes: readonly ApiAidFieldChange[]): string[] {
   return lines
 }
 
-/** ⚠ Decision 4: the only fields formatted as money or percent; every other figure reads as recorded. A decision's ask is logged as `amount` under the action `ask` (no `ask` field on decision rows); an intake request logs its own `ask`, a float. */
+/** The only fields formatted as money or percent; every other figure reads as recorded. A decision's ask is logged as `amount` under the action `ask` (no `ask` field on decision rows); an intake request logs its own `ask`, a float. */
 const MONEY_FIELDS: ReadonlySet<string> = new Set(['amount', 'ask'])
 const PERCENT_FIELDS: ReadonlySet<string> = new Set(['share_pct'])
 /**
@@ -480,7 +480,7 @@ const CODE_FIELDS: ReadonlySet<string> = new Set([
   'funder_type',
 ])
 /**
- * ⚠ Decision 4: an application's income figures read as money (`total_gross_income`, a housing
+ * An application's income figures read as money (`total_gross_income`, a housing
  * expense, savings), and so do an income correction's previous value and value (#18).
  */
 const MONEY_FIGURE = /income|expense|savings|rent|housing/

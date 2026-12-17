@@ -22,7 +22,8 @@ const devBaseURL = "http://127.0.0.1:8000"
 // cacheInvalidatePath is FastAPI's server-cache invalidate endpoint
 // (api/routers/internal.py). It is under /api/internal/, which the auth
 // middleware skips and Caddy blocks at the edge; PocketBase's callers carry no
-// user. The public /api/metrics/cache/invalidate requires bunking.manage.
+// user. The public /api/metrics/cache/invalidate requires registration.manage
+// (admins pass).
 const cacheInvalidatePath = "/api/internal/metrics/cache/invalidate"
 
 // InvalidateTimeout bounds one invalidate call. The endpoint only clears
