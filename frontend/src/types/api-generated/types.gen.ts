@@ -8118,7 +8118,8 @@ export type HoldReleaseIn = {
  * One adult CampMinder names for a household: a relative of the aid cohort's campers whom CampMinder lists as
  * the household's First (role 1) or Second (role 2) Principal, synced nightly. `name` is the preferred (else first)
  * name and the last name. `role_label` is "Adult 1" / "Adult 2" (the role says nothing about how the adult is
- * related to the camper); no screen draws it (the owner ruled roles shown nowhere), so it is API-only. `is_guardian` is CampMinder's guardian flag for a camper on the aid cohort.
+ * related to the camper); no screen draws it (the owner ruled roles shown nowhere), so it is API-only.
+ * `is_guardian` is CampMinder's guardian flag for a camper on the aid cohort.
  */
 export type HouseholdAdultOut = {
   /**
