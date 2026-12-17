@@ -11,6 +11,7 @@ import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 
 import { KIT_RULE_GROUP } from '../../../kit/kitStyles'
+import { basisTitle } from '../common/report'
 import { PROGRAMS_TWO_POOLS } from './programsFixtures'
 import {
   STATISTICS,
@@ -119,7 +120,14 @@ describe('StatisticsTab (spec §9.2; approved final mock reports-statistics.html
     expect(label.closest('td')).toHaveAttribute('colspan', '4')
     expect(within(label.closest('td') as HTMLElement).queryByText('P')).toBeNull()
     // every figure is Posted, so no table of this report carries a P pill
-    expect(document.querySelector('[title*="are Posted (P)"]')).toBeNull()
+    for (const name of [
+      'By tier',
+      'Aid recipients who cancelled',
+      'Round 1 and appeals by tier',
+      'March committee outcomes',
+    ]) {
+      expect(document.querySelector(`[title="${basisTitle(name, 'P')}"]`)).toBeNull()
+    }
     // no heading row of its own: its Copy and CSV are on the controls row
     expect(screen.queryByRole('heading', { name: 'By tier' })).toBeNull()
     expect(screen.getByText('Apps: every received request.')).toBeInTheDocument()
