@@ -185,7 +185,7 @@ function totalBreakdown(
   ]
 }
 
-/** A folded session's name in the tooltip (wording A): "Session 2b" reads "2b". */
+/** A folded session's name in the tooltip (wording A): "Session 3" reads "3". */
 export function foldName(name: string): string {
   return name.replace(/^Session /, '')
 }

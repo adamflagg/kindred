@@ -366,8 +366,9 @@ def _round_status(view: RoundView) -> RoundStatusOut:
 
 
 def _reposted_after(line: CampLine, camp_lines: Sequence[CampLine]) -> list[ReversedOut]:
-    """The household's camp-aid lines CampMinder reversed on the day this one was posted or up to
-    `_REPOST_WINDOW_DAYS` days before it, one per day with their sum (display only)."""
+    """The household's camp-aid lines CampMinder reversed before this one was posted: on its own camp day unless
+    the reversal's time is later than the posting's, else up to `_REPOST_WINDOW_DAYS` days before it, one per day with
+    their sum (display only)."""
     if line.post_date is None:
         return []
     posted = camp_date(line.post_date)
@@ -381,6 +382,8 @@ def _reposted_after(line: CampLine, camp_lines: Sequence[CampLine]) -> list[Reve
         ):
             continue
         day = camp_date(other.reversal_date)
+        if day == posted and other.reversal_date > line.post_date:
+            continue  # the posting's own day: a reversal made AFTER it did not come first (a tie reads as before)
         if 0 <= (posted - day).days <= _REPOST_WINDOW_DAYS:
             by_day[day] = by_day.get(day, ZERO) + other.amount
     return [ReversedOut(amount=money(total), reversed_on=day) for day, total in sorted(by_day.items())]

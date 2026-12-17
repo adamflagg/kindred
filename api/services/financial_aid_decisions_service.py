@@ -1199,7 +1199,6 @@ def grid_row(
             posted_on=rounds[v.round].posted_on if v.round in rounds else None,
             accepted=v.accepted,
             pending_approval=_money(v.pending),
-            would_change_by=None,  # never emitted since 2026-10-05 (RoundOut)
             # A named full-cost fund round's camp award counts toward the budget (owner 10-06) though the type's own
             # flag is False: the Requests filters are row membership, so the family must match the budget strip.
             counts_toward_budget=v.counts_toward_budget or v.extra_outside,

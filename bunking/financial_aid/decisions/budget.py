@@ -137,7 +137,7 @@ class BelowTheLine:
     outside_budget_posted: Decimal  # the posted part of outside_budget: dated on every read (3c)
     # Decision 13: the requests the outside grants offset ("offsetting awards (41 campers)").
     outside_grants_requests: Count = Count()
-    # D170: CampMinder aid on no request in this scope; None where the read didn't look (any season but 2026, a past date).
+    # D170: CampMinder aid on no request in this scope; None where the read didn't look (any season before 2026, or a past date).
     campminder_aid_off_requests: OffRequestAid | None = None
 
 

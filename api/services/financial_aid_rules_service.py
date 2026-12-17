@@ -1667,7 +1667,10 @@ class FinancialAidRulesService:
             )
             for version in newer
         ]
-        await self._store.commit(writes, actor=actor, reason=reason)
+        # The version in effect rides as a guard too: an approval or lock landing on it between this read and the
+        # commit moves its revision, so the discard is a conflict (409) rather than throwing away a draft it never saw.
+        guard = AidGuard(collection=AID_RULES, record_id=in_effect.record_id, expected_revision=in_effect.revision)
+        await self._store.commit(writes, actor=actor, guards=[guard], reason=reason)
 
     async def discard_first_draft(
         self, year: int, base_version: int, *, actor: str, past_season_reason: str | None = None

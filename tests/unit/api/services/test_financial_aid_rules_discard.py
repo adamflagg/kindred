@@ -13,6 +13,7 @@ import pytest
 from api.constants.collections import (
     AID_DECISIONS,
     AID_GRANT_PLACEMENTS,
+    AID_RULES,
     AID_SCENARIO_OPTIONS,
     AID_SCENARIO_SNAPSHOTS,
     AID_SCENARIO_TRAIL,
@@ -27,6 +28,7 @@ from api.services.financial_aid_rules_service import (
     NotLatestVersionError,
     RulesNotFoundError,
 )
+from bunking.financial_aid.change_log import AidWrite, AidWriteConflictError
 from bunking.financial_aid.rules import AidRules
 from bunking.financial_aid.rules.schema import SECTION_NAMES
 from tests.unit.api.services.rules_fakes import FakeStore, readers_pb
@@ -192,6 +194,42 @@ async def test_a_stale_page_cannot_discard_a_draft_it_has_not_seen() -> None:
     service = await _draft_v2(store)
     with pytest.raises(NotLatestVersionError):
         await service.discard_draft(2031, 1, actor=FINANCE)
+
+
+@pytest.mark.asyncio
+async def test_a_write_landing_on_the_version_in_effect_mid_discard_is_refused_and_nothing_is_discarded() -> None:
+    """CSTATE-AEI-G10: the discard read the version in effect, then a write moved its revision before the discard
+    committed (an approval in step with it). The discard's guard carries that read's revision, so it is a conflict
+    (409) and the draft stays."""
+    store = FakeStore()
+    service = await _draft_v2(store)
+    in_effect = await service.load(2031, 1)
+    real_commit = store.commit
+    landed = False
+
+    async def commit_after_a_write(writes, **kwargs):
+        nonlocal landed
+        if not landed:
+            landed = True
+            touch = AidWrite(
+                collection=AID_RULES,
+                action="update",
+                year=2031,
+                record_id=in_effect.record_id,
+                before={"note": "a"},
+                data={"note": "b"},
+                log_action="approve",
+                entity_id="2031:1",
+                expected_revision=in_effect.revision,
+            )
+            await real_commit([touch], actor=TREASURER)
+        return await real_commit(writes, **kwargs)
+
+    store.commit = commit_after_a_write  # type: ignore[method-assign]
+    with pytest.raises(AidWriteConflictError):
+        await service.discard_draft(2031, 2, actor=FINANCE)
+    store.commit = real_commit  # type: ignore[method-assign]
+    assert (await service.load(2031)).version == 2  # the draft is still the latest, undiscarded
 
 
 @pytest.mark.asyncio

@@ -4,7 +4,6 @@ FastAPI app (persona_client); never imports api.main."""
 
 from __future__ import annotations
 
-from datetime import date
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
@@ -12,9 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from api.schemas.financial_aid_reports import (
-    DatedColumn,
     FundingSourcesResponse,
-    ReportColumnsResponse,
     ZipResponse,
 )
 from api.services.financial_aid_reports_service import ReportsRefusedError
@@ -39,8 +36,6 @@ def _stub() -> Any:
     service = patch("api.routers.financial_aid.FinancialAidDevelopmentService").start().return_value
     for name in (
         "zip_codes",
-        "report_columns",
-        "save_report_columns",
         "funding_sources",
     ):
         setattr(service, name, AsyncMock(side_effect=ReportsRefusedError("stub")))
@@ -57,8 +52,6 @@ def _stop_patches() -> Any:
     ("method", "url", "body"),
     [
         ("GET", "/api/financial-aid/reports/2027/development/zip", None),
-        ("GET", "/api/financial-aid/reports/development/columns", None),
-        ("PUT", "/api/financial-aid/reports/development/columns", {"columns": []}),
         ("GET", "/api/financial-aid/reports/2027/funding-sources", None),
     ],
 )
@@ -66,9 +59,6 @@ def _stop_patches() -> Any:
 def test_developments_other_screens_are_for_view_or_summary(persona: str, method: str, url: str, body: Any) -> None:
     """D65 (summary reaches Development and what it opens: ZIP, D90; Funding sources' list, D100)."""
     service = _stub()
-    service.report_columns = AsyncMock(
-        side_effect=None, return_value=ReportColumnsResponse(report="development", columns=[])
-    )
     service.funding_sources = AsyncMock(
         side_effect=None, return_value=FundingSourcesResponse(year=2027, groups=[], sources=[])
     )
@@ -77,15 +67,19 @@ def test_developments_other_screens_are_for_view_or_summary(persona: str, method
     assert (status != 403) == bool(expected), (persona, status)
 
 
-def test_saved_columns_reach_the_service() -> None:
-    service = _stub()
-    _client().put(
-        "/api/financial-aid/reports/development/columns", json={"columns": [{"season": 2027, "as_of": "2027-04-12"}]}
-    )
-    assert service.save_report_columns.call_args.args == ([DatedColumn(season=2027, as_of=date(2027, 4, 12))],)
+@pytest.mark.parametrize("method", ["GET", "PUT"])
+def test_development_has_no_saved_columns_route(method: str) -> None:
+    """Owner 10-08/10-16: dated columns are on demand and never saved, so the saved-columns routes are gone."""
+    from api.routers.financial_aid import router
+
+    paths = {getattr(r, "path", "") for r in router.routes if method in getattr(r, "methods", ())}
+    assert "/api/financial-aid/reports/development/columns" not in paths
+    assert _client().request(
+        method, "/api/financial-aid/reports/development/columns", json={"columns": []}
+    ).status_code in (404, 405)
 
 
-@pytest.mark.parametrize("model", [ZipResponse, FundingSourcesResponse, ReportColumnsResponse])
+@pytest.mark.parametrize("model", [ZipResponse, FundingSourcesResponse])
 def test_no_part_c_response_carries_a_family_level_field(model: Any) -> None:
     """Main spec §14.3: a ZIP row is a small group, never a family's row (D90); a source holds no family data."""
     offenders = [

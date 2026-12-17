@@ -296,3 +296,24 @@ async def test_an_unknown_application_is_not_found() -> None:
     _, casework = await three_forms()
     with pytest.raises(CaseworkNotFoundError):
         await casework.use_form(YEAR, 1000099, EMMA, "", ACTOR)
+
+
+@pytest.mark.asyncio
+async def test_every_form_column_the_income_tab_draws_is_a_member_use_form_accepts() -> None:
+    """G8-12 (checked, not a defect): the Income tab draws a column for every holder of a conflict variant
+    (`_form_person_ids`), and use_form refuses anyone outside `member_person_cm_ids`. Intake builds both from the
+    same rows, so a variant holder is always a member: a form-only person (no attendee row) gets a column and is
+    accepted."""
+    from api.services.financial_aid_household_page import _form_person_ids
+
+    store, casework = await three_forms()
+    outsider = 1000099  # a form with no attendee row
+    store.fa_rows.append(
+        fa_row(outsider, HOUSEHOLD, summer="Session 2", summer_ask=100.0, total_gross_income=70000.0, total_rent=1500.0)
+    )
+    await FinancialAidIntakeService(store).build(YEAR)
+    detail = await casework.application_detail(YEAR, HOUSEHOLD)
+    assert outsider in _form_person_ids(detail)
+    assert _form_person_ids(detail) <= set(detail.member_person_cm_ids)
+    out = await casework.use_form(YEAR, HOUSEHOLD, outsider, "", ACTOR)
+    assert {c.field for c in out.applied} >= {"total_gross_income", "total_rent"}

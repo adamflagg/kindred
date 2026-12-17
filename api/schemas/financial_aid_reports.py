@@ -564,17 +564,6 @@ class DatedColumn(BaseModel):
     as_of: date
 
 
-class ReportColumnsIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    columns: list[DatedColumn] = Field(max_length=24)
-
-
-class ReportColumnsResponse(BaseModel):
-    report: Literal["development"]
-    columns: list[DatedColumn]
-
-
 class ZipRowOut(BaseModel):
     zip: str  # five digits, "Outside the US", "No ZIP on file"; "" on the totals row
     kind: Literal["us", "outside_us", "none"]

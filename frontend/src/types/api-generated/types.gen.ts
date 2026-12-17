@@ -3863,22 +3863,6 @@ export type DataQualityResponse = {
 }
 
 /**
- * DatedColumn
- *
- * "+ Add a dated column": a season as of a day (a query over dated records, never a frozen copy).
- */
-export type DatedColumn = {
-  /**
-   * Season
-   */
-  season: number
-  /**
-   * As Of
-   */
-  as_of: string
-}
-
-/**
  * Day1Category
  */
 export type Day1Category = {
@@ -7816,10 +7800,6 @@ export type HistoryEffectOut = {
    * Repriced
    */
   repriced: number
-  /**
-   * Flagged
-   */
-  flagged?: number
 }
 
 /**
@@ -8137,8 +8117,9 @@ export type HoldReleaseIn = {
  *
  * One adult CampMinder names for a household: a relative of the aid cohort's campers whom CampMinder lists as
  * the household's First (role 1) or Second (role 2) Principal, synced nightly. `name` is the preferred (else first)
- * name and the last name. `role_label` is what staff read, "Adult 1" / "Adult 2": the role says nothing about how the
- * adult is related to the camper. `is_guardian` is CampMinder's guardian flag for a camper on the aid cohort.
+ * name and the last name. `role_label` is "Adult 1" / "Adult 2" (the role says nothing about how the adult is
+ * related to the camper); no screen draws it (the owner ruled roles shown nowhere), so it is API-only.
+ * `is_guardian` is CampMinder's guardian flag for a camper on the aid cohort.
  */
 export type HouseholdAdultOut = {
   /**
@@ -15235,30 +15216,6 @@ export type ReplacementWarningOut = {
 }
 
 /**
- * ReportColumnsIn
- */
-export type ReportColumnsIn = {
-  /**
-   * Columns
-   */
-  columns: Array<DatedColumn>
-}
-
-/**
- * ReportColumnsResponse
- */
-export type ReportColumnsResponse = {
-  /**
-   * Report
-   */
-  report: 'development'
-  /**
-   * Columns
-   */
-  columns: Array<DatedColumn>
-}
-
-/**
  * ReportRequestIdsOut
  *
  * The requests behind one Statistics or Programs count: exactly the requests that count counts, on the same read
@@ -17325,10 +17282,6 @@ export type RoundOut = {
    * Pending Approval
    */
   pending_approval: number | null
-  /**
-   * Would Change By
-   */
-  would_change_by: number | null
   /**
    * Undo To
    */
@@ -20389,7 +20342,6 @@ export type TodayLineOut = {
     | 'ohc_both'
     | 'pending_approval'
     | 'rules_sections'
-    | 'would_change'
     | 'sources'
     | 'intake'
     | 'equity_field_never_true'
@@ -31216,50 +31168,6 @@ export type GetReportDevelopmentZipApiFinancialAidReportsYearDevelopmentZipGetRe
 
 export type GetReportDevelopmentZipApiFinancialAidReportsYearDevelopmentZipGetResponse =
   GetReportDevelopmentZipApiFinancialAidReportsYearDevelopmentZipGetResponses[keyof GetReportDevelopmentZipApiFinancialAidReportsYearDevelopmentZipGetResponses]
-
-export type GetReportDevelopmentColumnsApiFinancialAidReportsDevelopmentColumnsGetData = {
-  body?: never
-  path?: never
-  query?: never
-  url: '/api/financial-aid/reports/development/columns'
-}
-
-export type GetReportDevelopmentColumnsApiFinancialAidReportsDevelopmentColumnsGetResponses = {
-  /**
-   * Successful Response
-   */
-  200: ReportColumnsResponse
-}
-
-export type GetReportDevelopmentColumnsApiFinancialAidReportsDevelopmentColumnsGetResponse =
-  GetReportDevelopmentColumnsApiFinancialAidReportsDevelopmentColumnsGetResponses[keyof GetReportDevelopmentColumnsApiFinancialAidReportsDevelopmentColumnsGetResponses]
-
-export type SaveReportDevelopmentColumnsApiFinancialAidReportsDevelopmentColumnsPutData = {
-  body: ReportColumnsIn
-  path?: never
-  query?: never
-  url: '/api/financial-aid/reports/development/columns'
-}
-
-export type SaveReportDevelopmentColumnsApiFinancialAidReportsDevelopmentColumnsPutErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError
-}
-
-export type SaveReportDevelopmentColumnsApiFinancialAidReportsDevelopmentColumnsPutError =
-  SaveReportDevelopmentColumnsApiFinancialAidReportsDevelopmentColumnsPutErrors[keyof SaveReportDevelopmentColumnsApiFinancialAidReportsDevelopmentColumnsPutErrors]
-
-export type SaveReportDevelopmentColumnsApiFinancialAidReportsDevelopmentColumnsPutResponses = {
-  /**
-   * Successful Response
-   */
-  200: ReportColumnsResponse
-}
-
-export type SaveReportDevelopmentColumnsApiFinancialAidReportsDevelopmentColumnsPutResponse =
-  SaveReportDevelopmentColumnsApiFinancialAidReportsDevelopmentColumnsPutResponses[keyof SaveReportDevelopmentColumnsApiFinancialAidReportsDevelopmentColumnsPutResponses]
 
 export type GetFundingSourcesApiFinancialAidReportsYearFundingSourcesGetData = {
   body?: never

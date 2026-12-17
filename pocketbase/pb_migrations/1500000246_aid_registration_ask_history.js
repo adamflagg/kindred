@@ -5,7 +5,8 @@
  * CampMinder keeps ONE ask per camper per season (person custom field 28906
  * CA-FinancialAssistanceAmount; 209090 WW-FA Amount for adult weekends) and a later
  * registration overwrites it. This keeps our own dated copy so a later rule can attribute an
- * ask to the registration it was typed at. NOTHING READS IT YET.
+ * ask to the registration it was typed at. READ BY the registration-ask rule
+ * (api/services/financial_aid_registration_ask.py) and Form intake, which date an ask by it.
  *
  * Written by the Go custom-values sync (person_custom_field_values.go, on a value OR
  * last_updated change, genesis on create) and made whole by the FA applications job

@@ -175,7 +175,7 @@ def validate_rules(rules: AidRules, context: ValidationContext | None = None) ->
     _check_income(rules, issues)
     _check_tiers(rules, issues)
     _check_equity(rules, issues)
-    _check_award_tables(rules, issues)
+    _check_award_tables(rules, context, issues)
     _check_round2(rules, issues)
     _check_programs(rules, context, issues)
     _check_cost(rules, context, issues)
@@ -334,7 +334,7 @@ def _retired_field_referenced(criterion: EquityCriterion) -> str | None:
     return next((f for f in (criterion.field, *criterion.also_fields) if f in RETIRED_YES_NO_FIELDS), None)
 
 
-def _check_award_tables(rules: AidRules, issues: _Issues) -> None:
+def _check_award_tables(rules: AidRules, context: ValidationContext | None, issues: _Issues) -> None:
     for name in _valid_tables(rules, "award_tables", rules.award_tables, "award_tables", issues):
         previous = None
         for tier, row in sorted(resolved_table(rules.award_tables, name).items()):
@@ -346,7 +346,7 @@ def _check_award_tables(rules: AidRules, issues: _Issues) -> None:
                     f"Tier {tier}: R1 % rises",
                 )
             previous = row.r1_pct
-        _note_values_that_cannot_bind(rules, name, issues)
+        _note_values_that_cannot_bind(rules, name, context, issues)
 
 
 def _check_round2(rules: AidRules, issues: _Issues) -> None:
@@ -471,13 +471,24 @@ def _table_label(rules: AidRules, name: str) -> str:
     return f"{_class_words(rules, name)} table"
 
 
-def _catalog_price(rules: AidRules, program: ProgramProfile) -> Decimal | None:
-    """The dearest catalog tuition among the program's sessions, or None when none has one."""
-    prices = [rules.cost.tuition[s] for s in program.session_cm_ids if s in rules.cost.tuition]
+def _catalog_price(
+    rules: AidRules, key: str, program: ProgramProfile, context: ValidationContext | None
+) -> Decimal | None:
+    """The dearest catalog tuition among the program's sessions, or None when none has one. A session is the
+    program's when its id is listed or, as in `resolve_program`, when its type is and no program lists its id."""
+    ids = set(program.session_cm_ids)
+    ids |= {
+        ref.cm_id
+        for ref in (context.sessions if context else [])
+        if ref.session_type is not None and resolve_program(rules, ref.cm_id, ref.session_type) == key
+    }
+    prices = [rules.cost.tuition[s] for s in ids if s in rules.cost.tuition]
     return max(prices) if prices else None
 
 
-def _note_values_that_cannot_bind(rules: AidRules, name: str, issues: _Issues) -> None:
+def _note_values_that_cannot_bind(
+    rules: AidRules, name: str, context: ValidationContext | None, issues: _Issues
+) -> None:
     """A note for each tier where the minimum award, not the table, decides a routed program's award.
 
     Judged per program, and only for programs priced from the catalog: a per-person or typed program's real
@@ -485,11 +496,11 @@ def _note_values_that_cannot_bind(rules: AidRules, name: str, issues: _Issues) -
     cheaper one, so the note says so; otherwise it names the dearest program it does decide for."""
     routed = [
         (program, price)
-        for program in rules.programs.values()
+        for key, program in rules.programs.items()
         if program.open_to_aid
         and program.cost_source == "catalog"
         and round1_table(rules, program) == name
-        and (price := _catalog_price(rules, program)) is not None
+        and (price := _catalog_price(rules, key, program, context)) is not None
     ]
     if not routed:
         return

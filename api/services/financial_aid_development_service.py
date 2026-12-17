@@ -29,7 +29,6 @@ from datetime import UTC, date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Final, Literal, NamedTuple, Protocol
 
-from api.constants.collections import AID_REPORT_DEFINITIONS
 from api.schemas.financial_aid import SourceChangeOut
 from api.schemas.financial_aid_reports import (
     GROUP_CHANGE_WARNING,
@@ -44,7 +43,6 @@ from api.schemas.financial_aid_reports import (
     FundingSourcesResponse,
     NotBuiltOut,
     OtherFundersOut,
-    ReportColumnsResponse,
     ZipGroupOut,
     ZipResponse,
     ZipRowOut,
@@ -69,7 +67,6 @@ from api.services.financial_aid_development_repository import (
     OutsideCreditRecord,
     PersonRecord,
     SourceRecord,
-    StoredColumns,
 )
 from api.services.financial_aid_grants_register import PROGRAM_FAMILY_BY_SESSION_TYPE, RegisterRow, camp_day
 from api.services.financial_aid_intake_types import SessionRow
@@ -150,7 +147,6 @@ BUDGET_DEFINITION: Final = (
     "as-reported season uses the budget finance typed. A column as of a day before that first approval shows none"
 )
 GROUPS_FROM: Final = "groups_from"  # #53: the report year follows an earlier season's groups (the notice's key)
-REPORT: Final = "development"  # aid_report_definitions' key for development's saved columns
 NOT_BUILT: Final[Mapping[str, str]] = {
     "need_met_history": "% of need met before 2026 is as reported only: no per-round asks exist to rebuild it",
 }
@@ -201,7 +197,6 @@ class DevelopmentStore(Protocol):
     async def source_lines(self, year: int, payers: PayerIndex) -> dict[str, tuple[int, Decimal]]: ...
     async def payer_index(self) -> PayerIndex: ...
     async def source_changes(self) -> dict[str, SourceChangeOut]: ...
-    async def report_columns(self, report: str) -> StoredColumns: ...
     async def commit(
         self, writes: Sequence[AidWrite], *, actor: str, reason: str | None = None
     ) -> AidOperationResult: ...
@@ -681,43 +676,6 @@ class FinancialAidDevelopmentService:
         approved = await self._rules.latest_approved(year, ["programs", "budget"])
         sessions = await self._store.fetch_sessions(year)
         return grouping(approved.document if approved is not None else None, sessions)
-
-    # --- dated columns (§9.4's "+ Add a dated column"; Part C) -----------------------------------------------
-
-    async def report_columns(self) -> ReportColumnsResponse:
-        stored = await self._development.report_columns(REPORT)
-        return ReportColumnsResponse(
-            report=REPORT, columns=[DatedColumn(season=season, as_of=day) for season, day in stored.columns]
-        )
-
-    async def save_report_columns(self, columns: Sequence[DatedColumn], *, actor: str) -> ReportColumnsResponse:
-        """Replace development's dated columns, with its aid_change_log row; nothing changed, nothing written. A
-        dated column needs dated decisions, so 2026 (reproduced, undated, D67) and earlier are refused. Unused since
-        owner 10-08 (columns on demand, never saved; wishlist F9 asks staff whether saved columns are needed)."""
-        today = self._today()
-        wanted = sorted({(c.season, c.as_of) for c in columns})
-        for season, day in wanted:
-            _check_dated(season, day, today)
-        stored = await self._development.report_columns(REPORT)
-        if tuple(wanted) == stored.columns:
-            return await self.report_columns()
-        data = {"report": REPORT, "columns": [{"season": season, "as_of": day.isoformat()} for season, day in wanted]}
-        before = {"columns": [{"season": season, "as_of": day.isoformat()} for season, day in stored.columns]}
-        write = (
-            AidWrite(collection=AID_REPORT_DEFINITIONS, action="create", year=today.year, data=data, entity_id=REPORT)
-            if not stored.id
-            else AidWrite(
-                collection=AID_REPORT_DEFINITIONS,
-                action="update",
-                year=today.year,
-                record_id=stored.id,
-                before=before,
-                data={"columns": data["columns"]},
-                entity_id=REPORT,
-            )
-        )
-        await self._development.commit([write], actor=actor)
-        return ReportColumnsResponse(report=REPORT, columns=[DatedColumn(season=s, as_of=d) for s, d in wanted])
 
     # --- ZIP codes (§9.4's second screen, D90; Part C) ---------------------------------------------------------
 

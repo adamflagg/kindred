@@ -27,7 +27,6 @@ def _round(n: int, status: str, **over: Any) -> RoundOut:
         "posted_on": None,
         "accepted": False,
         "pending_approval": None,
-        "would_change_by": None,
         "counts_toward_budget": True,
         "rules_version": 1,
     }

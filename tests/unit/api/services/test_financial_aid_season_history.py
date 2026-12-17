@@ -910,7 +910,6 @@ async def test_an_approval_line_says_what_it_re_priced_only(effect: dict[str, in
     (line,) = (await SeasonHistoryService(reads).page(2027, HistoryFilter(rules=True), page=1, per_page=50)).operations
     assert line.summary == "v4 now prices the season · 41 unsent requests re-priced"
     assert line.effect == HistoryEffectOut(from_version=3, to_version=4, repriced=41)
-    assert line.effect.flagged == 0  # kept on the schema until slice 1 lands, never emitted
     assert (line.rows, [(c.entity, c.action) for c in line.counts]) == (2, [("aid_rules", "approve")])
     detail = await SeasonHistoryService(reads).operation(2027, OP_R, rules=True)
     assert [r.entity for r in detail.rows] == ["aid_rules", "aid_rules"]  # the effect is not a record write

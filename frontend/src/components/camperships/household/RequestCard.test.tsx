@@ -96,30 +96,20 @@ describe('RequestCard (§6.3 item 4; D50; decision-panel.html)', () => {
     expect(within(panel).getByTestId('tick-Accepted-1')).toHaveTextContent(/^Accepted$/)
   })
 
-  it('draws no would-change flag or sentence on a locked round, whichever way rules would move it (owner Decision 1)', () => {
-    for (const by of [67, -40]) {
-      const row = gridRow({
-        rounds: [
-          roundOut(1, 'posted', {
-            decided: 1420,
-            posted: 1420,
-            posted_on: '2027-03-09',
-            would_change_by: by,
-          }),
-        ],
-      })
-      const { unmount } = renderCard(householdRequest(row))
-      expect(screen.queryByText(/posted stands/)).toBeNull()
-      expect(screen.queryByText(/rules now/)).toBeNull()
-      expect(screen.queryByText(/Today's rules would/)).toBeNull()
-      expect(screen.queryByText(/would change by/)).toBeNull()
-      unmount()
-    }
+  it('draws no would-change flag or sentence on a locked round (owner Decision 1)', () => {
+    const row = gridRow({
+      rounds: [roundOut(1, 'posted', { decided: 1420, posted: 1420, posted_on: '2027-03-09' })],
+    })
+    renderCard(householdRequest(row))
+    expect(screen.queryByText(/posted stands/)).toBeNull()
+    expect(screen.queryByText(/rules now/)).toBeNull()
+    expect(screen.queryByText(/Today's rules would/)).toBeNull()
+    expect(screen.queryByText(/would change by/)).toBeNull()
   })
 
-  it('keeps the receipt folded on a would-change figure alone (owner Decision 1)', () => {
+  it('keeps the receipt folded on a posted round alone (owner Decision 1)', () => {
     const row = gridRow({
-      rounds: [roundOut(1, 'posted', { decided: 1420, posted: 1420, would_change_by: -40 })],
+      rounds: [roundOut(1, 'posted', { decided: 1420, posted: 1420 })],
     })
     renderCard(householdRequest(row, { receipts: [receiptOut(1)] }))
     expect(screen.getByRole('button', { name: 'Show Details' })).toBeInTheDocument()
@@ -310,7 +300,6 @@ describe('RequestCard (§6.3 item 4; D50; decision-panel.html)', () => {
             decided: 1420,
             posted: 1420,
             posted_on: '2027-03-09',
-            would_change_by: -40,
             clawed_back: true,
           }),
         ],
@@ -469,14 +458,13 @@ describe('RequestCard (§6.3 item 4; D50; decision-panel.html)', () => {
       expect(screen.queryByText(/not yet ticked/)).toBeNull()
     })
 
-    it("keeps a reversed round's receipt folded even with a stale would-change figure (M1)", () => {
+    it("keeps a reversed round's receipt folded (M1)", () => {
       const row = gridRow({
         rounds: [
           roundOut(1, 'posted', {
             decided: 1420,
             posted: 1420,
             posted_on: '2027-03-09',
-            would_change_by: 40,
             clawed_back: true,
           }),
         ],

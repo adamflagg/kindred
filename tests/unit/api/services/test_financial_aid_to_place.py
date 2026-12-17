@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -321,3 +321,31 @@ async def test_the_day_evidence_and_the_together_and_proportional_evidence_are_s
     items = {i.line.transaction_cm_id: i for i in to_place(await _season(store), {})}
     assert items[9002].suggestion is not None
     assert [e.text for e in items[9002].suggestion.evidence] == ["split by the decided amounts"]
+
+
+def _camp_line(txn: int, *, posted: datetime, reversed_at: datetime | None = None) -> CampLine:
+    return CampLine(
+        transaction_cm_id=txn,
+        household_cm_id=1000001,
+        person_cm_id=0,
+        amount=Decimal(100),
+        post_date=posted,
+        is_reversed=reversed_at is not None,
+        reversal_date=reversed_at,
+    )
+
+
+def test_a_same_day_reversal_counts_as_before_a_posting_only_when_it_came_first() -> None:
+    """CSTATE-CSS-G15: on the posting's own camp day a reversal made after the posting is not 'reposted after'."""
+    from api.services.financial_aid_to_place_service import _reposted_after
+
+    noon = datetime(2027, 4, 1, 19, 0, tzinfo=UTC)  # 12:00 Pacific
+    posting = _camp_line(1, posted=noon)
+    earlier = _camp_line(2, posted=noon - timedelta(days=9), reversed_at=noon - timedelta(hours=2))
+    later = _camp_line(3, posted=noon - timedelta(days=9), reversed_at=noon + timedelta(hours=2))
+    day_before = _camp_line(4, posted=noon - timedelta(days=9), reversed_at=noon - timedelta(days=1))
+    assert [(r.reversed_on, r.amount) for r in _reposted_after(posting, [earlier])] == [(date(2027, 4, 1), 100.0)]
+    assert _reposted_after(posting, [later]) == []
+    assert [r.reversed_on for r in _reposted_after(posting, [day_before, later])] == [date(2027, 3, 31)]
+    tie = _camp_line(5, posted=noon - timedelta(days=9), reversed_at=noon)  # same instant: reads as before
+    assert [r.reversed_on for r in _reposted_after(posting, [tie])] == [date(2027, 4, 1)]

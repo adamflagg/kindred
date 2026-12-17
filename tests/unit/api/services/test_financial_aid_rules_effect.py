@@ -92,6 +92,19 @@ def test_sent_offers_are_never_counted() -> None:
     assert "would_change_by" not in {f.name for f in fields(RoundView)}
 
 
+def test_the_wire_schemas_carry_no_would_change_leftovers() -> None:
+    """#3020's second step: the never-emitted would-change field, its Today key and the flagged count are gone."""
+    from typing import get_args
+
+    from api.schemas.financial_aid_decisions import RoundOut
+    from api.schemas.financial_aid_history import HistoryEffectOut
+    from api.schemas.financial_aid_surfaces import TodayKey
+
+    assert "would_change_by" not in RoundOut.model_fields
+    assert "flagged" not in HistoryEffectOut.model_fields
+    assert "would_change" not in get_args(TodayKey)
+
+
 def test_a_posted_amount_never_re_prices_and_clawed_back_or_closed_requests_count_nowhere() -> None:
     was = {
         EMMA: _priced(EMMA, _view(1, "posted", decided="1500")),
