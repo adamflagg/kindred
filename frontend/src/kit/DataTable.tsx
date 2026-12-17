@@ -299,6 +299,11 @@ export interface DataTableProps<Row> {
    * searches; owner ruling 2026-10-02). Stable (useCallback or a state setter).
    */
   readonly onMatchingChange?: ((keys: ReadonlySet<string>) => void) | undefined
+  /**
+   * The keys of the matching rows that sit in a folded group (never the kept row), fired when they change: a
+   * row you cannot see, so the page can say a tick on it is out of sight. Stable.
+   */
+  readonly onFoldedChange?: ((keys: ReadonlySet<string>) => void) | undefined
   readonly footerLabel?: ((rows: readonly Row[]) => ReactNode) | undefined
   /** The footer label's native title: it truncates (§10), so the full words live here. */
   readonly footerTitle?: ((rows: readonly Row[]) => string) | undefined
@@ -469,6 +474,7 @@ export function DataTable<Row>({
   selected,
   onSelectedChange,
   onMatchingChange,
+  onFoldedChange,
   groupCount,
   emptyText = 'No rows match.',
   scrollBox = false,
@@ -616,6 +622,13 @@ export function DataTable<Row>({
   // The rows the search matches, without the kept row (`counted`) and outside any folded group (a
   // row you cannot see is never ticked by Select all): what Select all takes.
   const selectableKeys = counted(unfolded).map(rowKey)
+  const foldedKeys = groups
+    .filter((g) => isFolded(g))
+    .flatMap((g) => counted(g.rows).map(rowKey))
+    .join('\u0000')
+  useEffect(() => {
+    onFoldedChange?.(new Set(foldedKeys === '' ? [] : foldedKeys.split('\u0000')))
+  }, [foldedKeys, onFoldedChange])
   const allSelected =
     selection !== null &&
     selectableKeys.length > 0 &&

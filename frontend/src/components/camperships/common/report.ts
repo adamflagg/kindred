@@ -24,7 +24,7 @@ export interface ReportHeading {
 /** The basis badge's hover: what P or r means for the table it sits on (the kit's `.cf-pill.sky` title). */
 export function basisTitle(table: string, basis: 'P' | 'r'): string {
   return basis === 'P'
-    ? `${table}: every figure is Posted (P), from the dashboard's Posted amounts.`
+    ? `${table}: awarded figures are Posted (P), from the dashboard's Posted amounts.`
     : `${table}: every figure is as reported (r), typed once.`
 }
 

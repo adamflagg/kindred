@@ -34,6 +34,11 @@
       "label": "Camperships › Requests",
       "path": "/aid/requests"
     },
+    "aid.requests.intake": {
+      "area": "aid",
+      "label": "Camperships › Requests › Form intake",
+      "path": "/aid/requests/intake"
+    },
     "aid.season": {
       "area": "aid",
       "label": "Camperships › Season",

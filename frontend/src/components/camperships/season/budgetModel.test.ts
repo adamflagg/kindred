@@ -17,7 +17,7 @@ import {
   cellValue,
   confirmedHref,
   confirmedWords,
-  NO_REQUEST_AID_TITLE,
+  noRequestAidTitle,
   scopePool,
   stripRounds,
   type BudgetRow,
@@ -519,18 +519,21 @@ describe('CampMinder aid on no request (D170)', () => {
       families: 4,
       note: 'posted in CampMinder, on no request',
       href: null,
-      title: NO_REQUEST_AID_TITLE,
+      title: noRequestAidTitle(2027),
     })
-    expect(NO_REQUEST_AID_TITLE).toContain('not in Committed or Remaining')
-    expect(NO_REQUEST_AID_TITLE).toContain('for 2026 and every season from 2027')
-    expect(NO_REQUEST_AID_TITLE).not.toContain('2026 only')
+    expect(noRequestAidTitle(2027)).toContain('not in Committed or Remaining')
+    expect(noRequestAidTitle(2027)).toContain('for 2026 and every season from 2027')
+    expect(noRequestAidTitle(2027)).not.toContain('2026 only')
     // Follow-up A to PR 3: the line says where a camper's own money gets recorded, plainly, and promises no Round 1
     // for money no one camper holds (a household line two siblings share).
-    expect(NO_REQUEST_AID_TITLE).toContain(
+    expect(noRequestAidTitle(2027)).toContain(
       "Add a Request… can record a camper's own posted money as their Round 1"
     )
-    expect(NO_REQUEST_AID_TITLE).not.toContain('can now')
-    expect(NO_REQUEST_AID_TITLE).not.toMatch(/record it:/)
+    expect(noRequestAidTitle(2027)).not.toContain('can now')
+    expect(noRequestAidTitle(2027)).not.toMatch(/record it:/)
+    // The wrong-sibling sheet row is a 2026 thing; later seasons have no such sheet.
+    expect(noRequestAidTitle(2027)).not.toContain('wrong sibling')
+    expect(noRequestAidTitle(2026)).toContain('a sheet row that named the wrong sibling')
   })
 
   it("shows a pool's own share after its outside grants", () => {

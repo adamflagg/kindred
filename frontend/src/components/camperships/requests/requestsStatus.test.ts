@@ -7,7 +7,14 @@ import { describe, expect, it } from 'vitest'
 
 import { requestsStatus } from './requestsStatus'
 
-const NONE = { failures: [], selected: 0, hidden: 0, result: null, march: null } as const
+const NONE = {
+  failures: [],
+  selected: 0,
+  hidden: 0,
+  folded: 0,
+  result: null,
+  march: null,
+} as const
 
 describe('requestsStatus', () => {
   it('says nothing when nothing happened', () => {
@@ -24,6 +31,18 @@ describe('requestsStatus', () => {
       text: '3 checked · 1 hidden',
       title:
         '3 checked · 1 hidden by the search or filters, still checked and still in Check Accepted…',
+    })
+  })
+
+  it('counts checked rows in a folded group apart from the ones the search or filters hide', () => {
+    expect(requestsStatus({ ...NONE, selected: 3, folded: 1 })).toMatchObject({
+      text: '3 checked · 1 in a folded group',
+      title: '3 checked · 1 in a folded group, still checked and still in Check Accepted…',
+    })
+    expect(requestsStatus({ ...NONE, selected: 4, hidden: 1, folded: 2 })).toMatchObject({
+      text: '4 checked · 1 hidden · 2 in a folded group',
+      title:
+        '4 checked · 1 hidden · 2 in a folded group, still checked and still in Check Accepted…',
     })
   })
 

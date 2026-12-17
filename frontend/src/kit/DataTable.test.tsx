@@ -1083,6 +1083,17 @@ describe('folding a group', () => {
     expect(bodyCampers()).toEqual(['Emma Johnson', 'Olivia Chen', 'Liam Garcia', 'Samuel Johnson'])
   })
 
+  it('tells the page which rows sit in a folded group (onFoldedChange), empty again once reopened', async () => {
+    const onFoldedChange = vi.fn()
+    renderTable('/aid/requests', { ...GROUPED, onFoldedChange })
+    expect([...(onFoldedChange.mock.calls.at(-1)?.[0] as Set<string>)]).toEqual([])
+    await fold('Income conflict')
+    const folded = onFoldedChange.mock.calls.at(-1)?.[0] as Set<string>
+    expect(folded.size).toBe(2)
+    await fold('Income conflict')
+    expect((onFoldedChange.mock.calls.at(-1)?.[0] as Set<string>).size).toBe(0)
+  })
+
   it('keeps the folded rows in the footer and the CSV', async () => {
     renderTable('/aid/requests', GROUPED)
     await fold('Income conflict')

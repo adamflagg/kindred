@@ -463,6 +463,14 @@ describe('Show As Of a Date…: one on-demand column, not saved (D1), inline in 
     expect(screen.getByLabelText('As of')).toHaveValue('2027-06-03')
   })
 
+  it('draws no dated column while its read is refused', async () => {
+    columnAnswer = () => json({ detail: 'A dated column needs a day already past' }, 422)
+    renderReport()
+    await show('2027-06-03')
+    await within(bar()).findByText("⚠ Can't show Jun 3: pick a day before today")
+    expect(screen.queryByRole('columnheader', { name: /not saved/ })).not.toBeInTheDocument()
+  })
+
   it("names the server's own refusal, not the today advice, for a past day it still refuses", async () => {
     columnAnswer = () => json({ detail: 'pick a past day of the 2027 season' }, 422)
     renderReport()

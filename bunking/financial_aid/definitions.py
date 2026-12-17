@@ -540,9 +540,9 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
         key="need",
         term="Need and Total Requests",
         text=(
-            "Need and Total Requests: for each live request of a camper who attended, the latest ask plus the camp's "
-            "earlier-round awards, at most its session's cost; outside grants are left out. % of need met = money received, "
-            "up to need, ÷ need."
+            "Need and Total Requests: for each live request of a camper who attended, the highest, over the rounds it "
+            "asked in, of that round's ask plus the camp's awards in the rounds before it, at most its session's cost; "
+            "outside grants are left out. % of need met = money received, up to need, ÷ need."
         ),
         spec="§5.10",
         rulings=("D91",),

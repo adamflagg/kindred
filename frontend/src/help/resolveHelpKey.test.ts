@@ -33,6 +33,10 @@ describe('resolveHelpKey', () => {
   it('maps Analytics › Today to its own key (#3207 PR 8)', () => {
     expect(resolveHelpKey('/analytics/today', '')).toBe('analytics.today')
   })
+  it('maps Camperships › Requests › Form intake to its own key, not the Requests page', () => {
+    expect(resolveHelpKey('/aid/requests/intake', '')).toBe('aid.requests.intake')
+    expect(resolveHelpKey('/aid/requests', '')).toBe('aid.requests')
+  })
   it('maps the camper detail screen to its key', () => {
     expect(resolveHelpKey('/camper/1000001', '')).toBe('people.camper')
   })
