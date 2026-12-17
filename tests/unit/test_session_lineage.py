@@ -379,3 +379,20 @@ def test_a_resolver_built_from_pocketbase_style_records_answers_like_one_built_f
     sessions = [session(2025, 9100001), session(2026, 9100002)]
     lineages = SessionLineages(rows_from_records(records), sessions)
     assert [s.cm_id for s in lineages.prior(2026, 9100002)] == [9100001]
+
+
+# -- live_sessions ----------------------------------------------------------------------------------------------------
+
+
+def test_live_sessions_are_the_scope_sessions_not_retired_in_year_then_id_order() -> None:
+    lineages = SessionLineages(
+        [],
+        [
+            session(2026, 9100002),
+            session(2025, 9100003, "ag"),
+            session(2025, 9100005, retired_at="2025-09-01 04:00:00.000Z"),
+            session(2025, 9100004, "family"),
+            session(2025, 9100001, "quest"),
+        ],
+    )
+    assert [(s.year, s.cm_id) for s in lineages.live_sessions()] == [(2025, 9100001), (2025, 9100004), (2026, 9100002)]

@@ -169,6 +169,10 @@ class SessionLineages:
             self._by_year.setdefault(int(session.year), []).append(session)
         self._memo: dict[tuple[int, int], Lineage] = {}
 
+    def live_sessions(self) -> list[Any]:
+        """Every session the resolver reads (scope type, not retired), by year then cm_id."""
+        return [self._sessions[key] for key in sorted(self._sessions)]
+
     # -- the read rule -----------------------------------------------------------------------------------------------
 
     def lineage_of(self, year: int, cm_id: int) -> Lineage | None:
