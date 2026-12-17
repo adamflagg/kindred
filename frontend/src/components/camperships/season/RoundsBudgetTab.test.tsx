@@ -154,8 +154,19 @@ describe("Rounds & budget: last year's split (#3034)", () => {
   })
 
   it('never turns the card amber or red', () => {
+    // Reference only: the pool's card, pills and meter are exactly what they are with no last-year read.
+    const cardHtml = () => {
+      const card = screen.getByTestId('pool-card-pool_a').cloneNode(true) as HTMLElement
+      card.querySelector('[data-testid="last-year-split-pool_a"]')?.remove()
+      return card.innerHTML
+    }
+    renderAt('/aid/season/rounds-budget')
+    const without = cardHtml()
+    cleanup()
     lastYear = { data: season2026() }
     renderAt('/aid/season/rounds-budget')
+    expect(screen.getByTestId('last-year-split-pool_a')).toBeTruthy()
+    expect(cardHtml()).toBe(without)
     expect(screen.queryByText('over its share')).toBeNull()
   })
 })
