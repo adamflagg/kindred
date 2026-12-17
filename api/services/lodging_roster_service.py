@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from typing import TYPE_CHECKING, Any, Literal, NamedTuple, cast
 
@@ -940,7 +940,9 @@ def _housing_state(cabin: str, year_has_any_cabin: bool) -> HousingState:
     return "not_placed" if year_has_any_cabin else "unknown"
 
 
-def _name_families(parties: list[RosterParty], season: Sequence[Enrollment], year: int) -> None:
+def _name_families(
+    parties: list[RosterParty], season: Sequence[Enrollment], year: int, households: Mapping[str, Any]
+) -> None:
     """Each household party's family name: ALL of the household's children enrolled this season (kindred#3007, owner
     ruling 2026-12-11), so a family reads the same here as on its Camperships chip. The ONE rule lives in
     bunking/households/family_name.py; the frontend prints `family_name` and never recomputes it.
@@ -950,7 +952,18 @@ def _name_families(parties: list[RosterParty], season: Sequence[Enrollment], yea
     child enrolled since then still names their family. The season's row wins for a child on both.
 
     An Adult Reg own card (OD-52) is left unnamed: it holds no child of the weekend, and the card names its adults.
+
+    A party is keyed by the `persons.household` relation's cm_id (`_build_household_parties`), and the legacy
+    `household_id` column the season's rows carry can name a different household. Each row is re-filed under its
+    relation's cm_id where `households` resolves it, so a sibling names the family it is grouped with on this board
+    and never another family's card.
     """
+    season = [
+        replace(row, household_cm_id=relation_cm_id)
+        if (relation_cm_id := _i(households.get(row.household_pb_id), "cm_id")) > 0
+        else row
+        for row in season
+    ]
     own = [
         Enrollment(
             household_cm_id=party.household_cm_id,
@@ -2869,7 +2882,7 @@ class LodgingRosterService:
             unit_index=unit_index,
         )
         if family_name_task is not None:
-            _name_families(parties, family_name_task.result(), year)
+            _name_families(parties, family_name_task.result(), year, households)
         counts = self._build_counts(unit_summaries, parties, aliases_task.result(), unit_index, free_spots_by_unit)
 
         return WeekendRosterResponse(

@@ -1234,7 +1234,7 @@ async def test_a_second_payers_adult_members_lead_its_adults_before_further_pare
 
 @pytest.mark.asyncio
 async def test_a_household_with_no_campers_takes_its_short_name_from_its_adult_members_surnames() -> None:
-    """P3 (owner 2026-10-05): the weekend familyNameLabel rule over the adults (aged ADULT_AGE or over), oldest first as
+    """P3 (owner 2026-10-05): the family_label rule over the adults (aged ADULT_AGE or over), oldest first as
     the children are: Samuel Garcia (45) then Riley Chen (21) read "Garcia & Chen". The 20-year-old, the member with
     no age and the 12-year-old sibling don't count."""
     page = await _page_service(_family(), ledger=_ParentsPay()).read(YEAR, JOHNSON)
@@ -2131,7 +2131,7 @@ async def test_household_labels_fall_back_to_the_members_adults_then_the_mailing
 @pytest.mark.asyncio
 async def test_household_labels_carry_the_adults_surnames_for_a_short_name() -> None:
     """Ruling 19 (1a, 2026-10-11): Today's feed names a Family Camp household by its adults' surnames, joined as the
-    household chip's short name joins them (short_family_name): a shared surname once, else "A & B"; none named: ""."""
+    household chip's short name joins them (family_label): a shared surname once, else "A & B"; none named: ""."""
     labels = await household_labels(_Ledger(), YEAR, [JOHNSON, LINKED])
     assert {h: found.surnames for h, found in labels.items()} == {JOHNSON: "", LINKED: "Sam & Chen"}
     beckers = await household_labels(_Beckers(), YEAR, [JOHNSON])

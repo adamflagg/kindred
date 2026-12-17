@@ -3235,16 +3235,34 @@ class TestFamilyNameEnrollments:
         # Every program: a summer sibling names the family-camp household.
         assert "session_type" not in params["filter"]
         assert params["expand"] == "person,session"
-        # Projected to what the rule reads; a whole person row carries far more.
+        # Projected to what the rule reads; a whole person row carries far more. `household` is the relation the
+        # board groups a party by, so a sibling files under the same household as the party's own children.
         assert set(params["fields"].split(",")) == {
             "year",
             "status_id",
             "expand.person.cm_id",
             "expand.person.last_name",
             "expand.person.age",
+            "expand.person.household",
             "expand.person.household_id",
             "expand.session.session_type",
         }
+
+    @pytest.mark.asyncio
+    async def test_a_seasons_row_carries_the_household_relation_the_board_groups_by(
+        self, repo: LodgingRepository, pb: MagicMock
+    ) -> None:
+        """The board keys a household party by the `persons.household` relation (`_build_household_parties`), and the
+        legacy `household_id` column can name a different household. The row carries both, so the roster can file a
+        sibling under the party's own key (kindred#3516 scan)."""
+        person = SimpleNamespace(
+            cm_id=1000002, last_name="Garcia", age=12.0, household="hh_2026_a", household_id=2000002
+        )
+        pb.collection.return_value.get_full_list.return_value = [self._row(person=person)]
+
+        (row,) = await repo.fetch_family_name_enrollments(2026)
+
+        assert (row.household_cm_id, row.household_pb_id) == (2000002, "hh_2026_a")
 
     @pytest.mark.asyncio
     async def test_a_seasons_rows_come_back_as_the_rules_enrollments(

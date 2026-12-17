@@ -284,6 +284,7 @@ _FAMILY_NAME_FIELDS = ",".join(
         "expand.person.cm_id",
         "expand.person.last_name",
         "expand.person.age",
+        "expand.person.household",
         "expand.person.household_id",
         "expand.session.session_type",
     )
@@ -309,6 +310,7 @@ def _family_name_enrollments(rows: Sequence[Any]) -> list[Enrollment]:
                 session_type=str(getattr(session, "session_type", "") or "") if session is not None else "",
                 status_id=int(getattr(row, "status_id", 0) or 0),
                 year=int(getattr(row, "year", 0) or 0),
+                household_pb_id=str(getattr(person, "household", "") or ""),
             )
         )
     return out
@@ -927,7 +929,8 @@ class LodgingRepository:
         The weekend roster names each household from ALL of its children enrolled that season (owner ruling
         2026-12-11), so a summer-only sibling counts toward the family-camp household's name. The rule drops the adult
         programs itself, from the expanded `session_type`; this read does not narrow by program. Projected to the
-        seven columns the rule reads: a whole-season attendee read with whole person rows would carry far more.
+        columns the rule reads, plus the `household` relation the board keys a party by: a whole-season attendee read
+        with whole person rows would carry far more.
         """
         rows = await self._page(
             ATTENDEES,

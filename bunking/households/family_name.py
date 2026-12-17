@@ -7,8 +7,9 @@ module the rule had four implementations (two TypeScript, two Python) that disag
 
 The parts, each decided once:
 
-* WHO. A child of the household is a person whose own household (`persons.household_id`) is it, with an ENROLLED
-  (`status_id = 2`) attendee row that season in any program except the adult ones (`ADULT_PROGRAM_SESSION_TYPES`):
+* WHO. A child of the household is a person whose own household is it -- `persons.household_id`, except on the
+  weekend board, which keys a party by the `persons.household` relation and files the season's rows under it so a
+  sibling lands with the party it is grouped with -- with an ENROLLED (`status_id = 2`) attendee row that season in any program except the adult ones (`ADULT_PROGRAM_SESSION_TYPES`):
   an adult weekend or an Adult Reg session enrols the grown-ups themselves, not a child. A summer-only sibling counts
   toward the family-camp household's name, and a family-camp child toward the Camperships chip.
 * ORDER. Oldest first (`persons.age`), same-age children by CampMinder id, so the order never depends on the order the
@@ -40,7 +41,11 @@ ADULT_PROGRAM_SESSION_TYPES: Final[frozenset[str]] = frozenset({"adult", "family
 @dataclass(frozen=True)
 class Enrollment:
     """One attendee row as the rule reads it: whose household, who, their surname and age that season, the session's
-    program, the row's status and its season. Each surface's reads adapt their rows to this."""
+    program, the row's status and its season. Each surface's reads adapt their rows to this.
+
+    `household_pb_id` is the person's `persons.household` relation, when the read carries it. The rule itself never
+    reads it: the weekend board keys a household party by that relation, not by `household_id`, and the two can
+    differ, so the board re-files each row under its party's key before naming (`_name_families`)."""
 
     household_cm_id: int
     person_cm_id: int
@@ -49,6 +54,7 @@ class Enrollment:
     session_type: str
     status_id: int
     year: int
+    household_pb_id: str = ""
 
 
 def _counts(row: Enrollment) -> bool:
