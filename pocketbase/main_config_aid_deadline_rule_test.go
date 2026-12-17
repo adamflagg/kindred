@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/plugins/jsvm"
 	"github.com/pocketbase/pocketbase/tests"
@@ -54,7 +55,7 @@ func loadConfigAidDeadlineRuleMigration(t *testing.T, app core.App) *core.Migrat
 // the migration run over it, and one deadline row plus one ordinary registration row.
 func newConfigRuleApp(t testing.TB, runUp func(core.App)) *tests.TestApp {
 	t.Helper()
-	app, err := tests.NewTestApp(t.TempDir())
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}

@@ -7,14 +7,16 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/plugins/jsvm"
 	"github.com/pocketbase/pocketbase/tests"
 )
 
 // Season record (#3236): the Finance role gains registration.manage, because the aid deadline now lives under
-// Manage > Registration. These tests RUN the migration's up/down against a small hand-built roles schema (the full
-// chain would cost ~200s under -race); what a fresh boot grants is proven by rbac.TestBootedRolesCarryFinancialAidGrants.
+// Manage > Registration. These tests RUN the migration's up/down against a small hand-built roles schema (the
+// full chain would cost ~200s under -race); what a fresh boot grants is proven by
+// rbac.TestBootedRolesCarryFinancialAidGrants.
 
 const registrationManage = "registration.manage"
 
@@ -48,7 +50,7 @@ func loadFinanceRegistrationManageMigration(t *testing.T, app core.App) *core.Mi
 
 func newRolesApp(t *testing.T) *tests.TestApp {
 	t.Helper()
-	app, err := tests.NewTestApp(t.TempDir())
+	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("NewTestApp: %v", err)
 	}
