@@ -67,10 +67,10 @@ describe('the tier table', () => {
 
   // Approved final mock reports-statistics.html (By tier): the total's label spans Tier..Eligible fee %,
   // carries the P pill at its right end (the table has no heading row), and says what it is in its title.
-  it('spans the total label over four columns with no P badge (all Posted), and titles it with its pooled-ratio note', () => {
+  it('spans the total label over four columns with the P badge, and titles it with its pooled-ratio note', () => {
     const total = tierRows(STATISTICS, CAMP_R1, linkOf)[2]!
     expect(total.span).toBe(4)
-    expect(total.badge).toBeUndefined()
+    expect(total.badge).toBe('P')
     expect(total.cells[0]?.title).toBe(
       'Table A · Round 1 · subtotals and this total are pooled ratios, not averages of the rows'
     )

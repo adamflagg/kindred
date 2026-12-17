@@ -10,7 +10,7 @@ import pytest
 from api.schemas.financial_aid_decisions import RoundOut
 from api.services.financial_aid_decisions_service import _posted_unknown, grid_row
 from api.services.financial_aid_intake_types import RequestRecord
-from bunking.financial_aid.calculator.inputs import RequestInputs
+from bunking.financial_aid.calculator.inputs import GrantInput, RequestInputs
 from bunking.financial_aid.decisions import RoundState
 from bunking.financial_aid.decisions.holds import HoldState
 from bunking.financial_aid.decisions.pricing import price_request
@@ -41,9 +41,25 @@ RECORD = RequestRecord(
     duplicate_of="",
 )
 
+# A full-cost type with no outside grant on the camper is held (CS-5), so these fixtures carry one.
+PARTNER_GRANT = (GrantInput(amount=Decimal(100), state="committed"),)
 
-def _row_round(rules: AidRules, round_states: dict[int, RoundState], request: RequestInputs) -> RoundOut:
-    priced = price_request(item(request=request, rounds=round_states, r1_ask=Decimal(2000)), rules)
+
+def _row_round(
+    rules: AidRules,
+    round_states: dict[int, RoundState],
+    request: RequestInputs,
+    grants: tuple[GrantInput, ...] = (),
+) -> RoundOut:
+    priced = price_request(
+        item(
+            request=request,
+            rounds=round_states,
+            r1_ask=Decimal(2000),
+            grants=grants,
+        ),
+        rules,
+    )
     labels = {k: t.label for k, t in rules.awards.decision_types.items()}
     return grid_row(RECORD, priced, {}, {}, {}, {}, HoldState(), type_labels=labels).rounds[0]
 
@@ -75,7 +91,7 @@ def test_a_split_round_reports_its_outside_part_and_names_the_fund() -> None:
 def test_a_wholly_outside_round_reports_all_of_it() -> None:
     rules = with_lever(fictional_rules(), "awards.decision_types.full_cost_program.counts_toward_budget", False)
     keyed = {1: RoundState(round=1, discretionary_type="full_cost_program")}
-    row_round = _row_round(rules, keyed, req(ask="2000", decision_type="full_cost_program"))
+    row_round = _row_round(rules, keyed, req(ask="2000", decision_type="full_cost_program"), PARTNER_GRANT)
     assert row_round.outside_budget == row_round.decided
     assert row_round.outside_label == "Full-cost program"
 
@@ -109,7 +125,13 @@ def test_the_key_stands_in_when_the_rules_lost_the_type() -> None:
     rules = with_lever(fictional_rules(), "awards.decision_types.full_cost_program.counts_toward_budget", False)
     keyed = {1: RoundState(round=1, discretionary_type="full_cost_program")}
     priced = price_request(
-        item(request=req(ask="2000", decision_type="full_cost_program"), rounds=keyed, r1_ask=Decimal(2000)), rules
+        item(
+            request=req(ask="2000", decision_type="full_cost_program"),
+            rounds=keyed,
+            r1_ask=Decimal(2000),
+            grants=(GrantInput(amount=Decimal(100), state="committed"),),
+        ),
+        rules,
     )
     row_round = grid_row(RECORD, priced, {}, {}, {}, {}, HoldState(), type_labels={}).rounds[0]
     assert row_round.outside_label == "full_cost_program"
@@ -153,7 +175,9 @@ def test_a_past_row_whose_posted_money_is_unknown_leaves_its_posted_outside_part
         rules,
     )
     row = grid_row(RECORD, priced, {}, {}, {}, {}, HoldState(), type_labels={"full_cost_program": "Full-cost program"})
-    unposted = _row_round(rules, {1: RoundState(round=1, discretionary_type="full_cost_program")}, req(ask="2000"))
+    unposted = _row_round(
+        rules, {1: RoundState(round=1, discretionary_type="full_cost_program")}, req(ask="2000"), PARTNER_GRANT
+    )
     unposted = unposted.model_copy(update={"round": 2})
     assert row.rounds[0].outside_budget is not None
     assert unposted.outside_budget is not None

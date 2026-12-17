@@ -205,6 +205,29 @@ describe('HouseholdTotals (D77; household-totals.html B2)', () => {
       expect(screen.queryByText(/over cost/)).toBeNull()
     })
 
+    it('says a full-cost type’s extra is part of the award, and draws the equation with it (CS-5)', () => {
+      // 6,800 - 1,575 - 5,300 + 75 extra = 0: the 75 is the camp's, not a grant beyond what was owed.
+      render(
+        <HouseholdTotals
+          totals={{
+            ...base,
+            cost: 6800,
+            decided: 1575,
+            grants: 5300,
+            grants_applied: 5300,
+            grants_beyond_owed: 0,
+            family_share: 0,
+            award_extra: 75,
+            award_extra_label: 'Full-cost type',
+          }}
+          numberOf={numberOf}
+        />
+      )
+      expect(screen.getByText('includes $75 extra in the Full-cost type award')).toBeInTheDocument()
+      expect(screen.queryByText(/beyond what was owed/)).toBeNull()
+      expect(screen.getByText('=')).toBeInTheDocument()
+    })
+
     it('says "+$X in grants beyond what was owed" only when it is above zero', () => {
       const totals = {
         ...base,

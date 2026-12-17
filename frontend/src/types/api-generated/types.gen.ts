@@ -1508,6 +1508,167 @@ export type AwardTableOutput = {
 }
 
 /**
+ * AwardTypeChoiceOut
+ *
+ * An award type staff can mark a request with this season (CS-5): a Round 1 full-cost type of the approved rules.
+ * Everything here is the rules' data, never a literal.
+ */
+export type AwardTypeChoiceOut = {
+  /**
+   * Key
+   */
+  key: string
+  /**
+   * Label
+   */
+  label: string
+  /**
+   * Extra Amount
+   */
+  extra_amount: number
+  /**
+   * Allows Appeal
+   */
+  allows_appeal: boolean
+  /**
+   * Counts Toward Budget
+   */
+  counts_toward_budget: boolean
+}
+
+/**
+ * AwardTypeIn
+ *
+ * Mark a 2027+ summer request with a full-cost award type from the season's rules, or take the mark off (CS-5).
+ * `type_key` is a key of the approved rules' awards.decision_types; None is "Normal tables" (the mark removed). The
+ * note is required either way (main spec §14.4).
+ */
+export type AwardTypeIn = {
+  /**
+   * Type Key
+   */
+  type_key?: string | null
+  /**
+   * Note
+   */
+  note: string
+}
+
+/**
+ * AwardTypeOut
+ *
+ * A request's marked full-cost award type (CS-5), from the season's rules plus the mark's receipt. The label and the
+ * extra are the rules' data, never a literal. `outside_grants` is what the calculator netted out of the cost,
+ * `extra_in_award` the part of the type's extra amount that sits in Round 1 (the award above what the family owed
+ * after the grant), and `family_pays` what the family still owes after the camp award without that extra, floored at 0
+ * (None when the request has no cost or no decided Round 1).
+ */
+export type AwardTypeOut = {
+  /**
+   * Key
+   */
+  key: string
+  /**
+   * Label
+   */
+  label: string
+  /**
+   * Kind
+   */
+  kind: string
+  /**
+   * Extra Amount
+   */
+  extra_amount: number
+  /**
+   * Allows Appeal
+   */
+  allows_appeal?: boolean
+  /**
+   * Counts Toward Budget
+   */
+  counts_toward_budget?: boolean
+  /**
+   * Marked By
+   */
+  marked_by?: string
+  /**
+   * Marked At
+   */
+  marked_at?: string | null
+  /**
+   * Note
+   */
+  note?: string
+  /**
+   * Outside Grants
+   */
+  outside_grants?: number
+  /**
+   * Extra In Award
+   */
+  extra_in_award?: number
+  /**
+   * Family Pays
+   */
+  family_pays?: number | null
+}
+
+/**
+ * AwardTypePreviewIn
+ *
+ * The award type the editor is on while staff pick it; None: Normal tables.
+ */
+export type AwardTypePreviewIn = {
+  /**
+   * Type Key
+   */
+  type_key?: string | null
+}
+
+/**
+ * AwardTypePreviewOut
+ *
+ * Round 1 priced as it stands and as the type would price it (the real pricing path; nothing is written). `label`
+ * and `extra_amount` are the picked type's, from the rules; `cost` and `outside_grants` are the request's, as the
+ * calculator reads them (None when the request cannot be priced).
+ */
+export type AwardTypePreviewOut = {
+  /**
+   * Round1 Before
+   */
+  round1_before: number | null
+  /**
+   * Round1 After
+   */
+  round1_after: number | null
+  /**
+   * Label
+   */
+  label?: string | null
+  /**
+   * Extra Amount
+   */
+  extra_amount?: number | null
+  /**
+   * Cost
+   */
+  cost?: number | null
+  /**
+   * Outside Grants
+   */
+  outside_grants?: number
+  /**
+   * Allows Appeal
+   */
+  allows_appeal?: boolean | null
+  /**
+   * Counts Toward Budget
+   */
+  counts_toward_budget?: boolean | null
+}
+
+/**
  * AwardsSection
  */
 export type AwardsSectionInput = {
@@ -7615,6 +7776,7 @@ export type GridRowOut = {
    * Ohc Grant In Lock
    */
   ohc_grant_in_lock?: boolean
+  award_type?: AwardTypeOut | null
 }
 
 /**
@@ -8889,6 +9051,10 @@ export type HouseholdPageResponse = {
    */
   match_funds?: Array<MatchFundOut>
   /**
+   * Award Types
+   */
+  award_types?: Array<AwardTypeChoiceOut>
+  /**
    * Season Done
    */
   season_done?: boolean
@@ -9030,6 +9196,14 @@ export type HouseholdTotalsOut = {
    * Decided Partial
    */
   decided_partial?: boolean
+  /**
+   * Award Extra
+   */
+  award_extra?: number | null
+  /**
+   * Award Extra Label
+   */
+  award_extra_label?: string | null
 }
 
 /**
@@ -22787,6 +22961,10 @@ export type HouseholdPageResponseWritable = {
    */
   match_funds?: Array<MatchFundOut>
   /**
+   * Award Types
+   */
+  award_types?: Array<AwardTypeChoiceOut>
+  /**
    * Season Done
    */
   season_done?: boolean
@@ -29449,6 +29627,70 @@ export type RecordMatchApiFinancialAidRequestsRequestIdMatchPostResponses = {
 
 export type RecordMatchApiFinancialAidRequestsRequestIdMatchPostResponse =
   RecordMatchApiFinancialAidRequestsRequestIdMatchPostResponses[keyof RecordMatchApiFinancialAidRequestsRequestIdMatchPostResponses]
+
+export type SetAwardTypeApiFinancialAidRequestsRequestIdAwardTypePostData = {
+  body: AwardTypeIn
+  path: {
+    /**
+     * Request Id
+     */
+    request_id: string
+  }
+  query?: never
+  url: '/api/financial-aid/requests/{request_id}/award-type'
+}
+
+export type SetAwardTypeApiFinancialAidRequestsRequestIdAwardTypePostErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type SetAwardTypeApiFinancialAidRequestsRequestIdAwardTypePostError =
+  SetAwardTypeApiFinancialAidRequestsRequestIdAwardTypePostErrors[keyof SetAwardTypeApiFinancialAidRequestsRequestIdAwardTypePostErrors]
+
+export type SetAwardTypeApiFinancialAidRequestsRequestIdAwardTypePostResponses = {
+  /**
+   * Successful Response
+   */
+  200: DecisionWriteOut
+}
+
+export type SetAwardTypeApiFinancialAidRequestsRequestIdAwardTypePostResponse =
+  SetAwardTypeApiFinancialAidRequestsRequestIdAwardTypePostResponses[keyof SetAwardTypeApiFinancialAidRequestsRequestIdAwardTypePostResponses]
+
+export type PreviewAwardTypeApiFinancialAidRequestsRequestIdAwardTypePreviewPostData = {
+  body: AwardTypePreviewIn
+  path: {
+    /**
+     * Request Id
+     */
+    request_id: string
+  }
+  query?: never
+  url: '/api/financial-aid/requests/{request_id}/award-type/preview'
+}
+
+export type PreviewAwardTypeApiFinancialAidRequestsRequestIdAwardTypePreviewPostErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type PreviewAwardTypeApiFinancialAidRequestsRequestIdAwardTypePreviewPostError =
+  PreviewAwardTypeApiFinancialAidRequestsRequestIdAwardTypePreviewPostErrors[keyof PreviewAwardTypeApiFinancialAidRequestsRequestIdAwardTypePreviewPostErrors]
+
+export type PreviewAwardTypeApiFinancialAidRequestsRequestIdAwardTypePreviewPostResponses = {
+  /**
+   * Successful Response
+   */
+  200: AwardTypePreviewOut
+}
+
+export type PreviewAwardTypeApiFinancialAidRequestsRequestIdAwardTypePreviewPostResponse =
+  PreviewAwardTypeApiFinancialAidRequestsRequestIdAwardTypePreviewPostResponses[keyof PreviewAwardTypeApiFinancialAidRequestsRequestIdAwardTypePreviewPostResponses]
 
 export type FreezeScenarioSeasonApiFinancialAidScenariosYearSnapshotPostData = {
   body?: never

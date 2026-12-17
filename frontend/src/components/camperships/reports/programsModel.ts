@@ -254,7 +254,8 @@ function totalRow(
   return {
     key: 'total',
     kind: 'total',
-    // no basis badge: this single-season report is all Posted, and the pill shows only on mixed-basis reports (isMixedBasis)
+    // this table has no heading row of its own, so its basis badge sits at the total label's end
+    badge: 'P',
     cells: cells({ ...textValue(label), title: `${label}${counts} · ${POOLED}` }, source),
     links: appsLinks(requestSet, part, linkOf),
   }

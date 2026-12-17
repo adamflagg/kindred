@@ -123,6 +123,11 @@ class HouseholdTotalsOut(BaseModel):
     # Read 12 (Decision 2, ⚠): an included request has a round whose amount isn't decided yet (held, not decided,
     # pending approval), so "aid, decided" is a partial sum: the band labels it "aid, decided so far".
     decided_partial: bool = False
+    # CS-5: the extra amount of a full-cost award type that sits inside the included requests' awards (part of the camp's
+    # award, never a grant beyond what was owed), and the label of the type it belongs to. None when no included
+    # request is marked with one.
+    award_extra: float | None = None
+    award_extra_label: str | None = None
 
 
 class ShareLineOut(BaseModel):
@@ -294,6 +299,17 @@ class MatchFundOut(BaseModel):
     name: str
 
 
+class AwardTypeChoiceOut(BaseModel):
+    """An award type staff can mark a request with this season (CS-5): a Round 1 full-cost type of the approved rules.
+    Everything here is the rules' data, never a literal."""
+
+    key: str
+    label: str
+    extra_amount: float
+    allows_appeal: bool
+    counts_toward_budget: bool
+
+
 class HouseholdPageResponse(BaseModel):
     year: int
     household_cm_id: int
@@ -312,5 +328,7 @@ class HouseholdPageResponse(BaseModel):
     )  # Decision 6: what the cost-override and headcount forms offer
     # The season's match funds (camp side, not by request), from data: what the match form offers. Empty: no form.
     match_funds: list[MatchFundOut] = Field(default_factory=list)
+    # CS-5: the approved rules' Round 1 full-cost award types, what Award Type… offers. Empty: the button draws nothing.
+    award_types: list[AwardTypeChoiceOut] = Field(default_factory=list)
     # CLOSED-SEASONS-DONE: the season is done, so the request cards draw read-only and the server refuses writes.
     season_done: bool = False

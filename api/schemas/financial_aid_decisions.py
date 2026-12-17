@@ -319,6 +319,27 @@ class RowStageOut(BaseModel):
     label: str  # the whole column text: "Cancelled" or "R{n} · {words}"
 
 
+class AwardTypeOut(BaseModel):
+    """A request's marked full-cost award type (CS-5), from the season's rules plus the mark's receipt. The label and the
+    extra are the rules' data, never a literal. `outside_grants` is what the calculator netted out of the cost,
+    `extra_in_award` the part of the type's extra amount that sits in Round 1 (the award above what the family owed
+    after the grant), and `family_pays` what the family still owes after the camp award without that extra, floored at 0
+    (None when the request has no cost or no decided Round 1)."""
+
+    key: str
+    label: str
+    kind: str
+    extra_amount: float
+    allows_appeal: bool = False
+    counts_toward_budget: bool = True
+    marked_by: str = ""
+    marked_at: datetime | None = None
+    note: str = ""
+    outside_grants: float = 0.0
+    extra_in_award: float = 0.0
+    family_pays: float | None = None
+
+
 class GridRowOut(BaseModel):
     request_id: str
     household_cm_id: int
@@ -396,6 +417,8 @@ class GridRowOut(BaseModel):
     ohc_both: bool = False
     # N12: Round 1 was posted before the match was recorded, with that grant already taken off in its lock.
     ohc_grant_in_lock: bool = False
+    # CS-5: the full-cost award type the request is marked with (None: normal tables).
+    award_type: AwardTypeOut | None = None
 
 
 class RequestsGridResponse(BaseModel):
@@ -616,6 +639,36 @@ class MatchIn(BaseModel):
     fund_key: str = Field(min_length=1, max_length=64)
     amount: _Amount
     note: _Reason
+
+
+class AwardTypeIn(BaseModel):
+    """Mark a 2027+ summer request with a full-cost award type from the season's rules, or take the mark off (CS-5).
+    `type_key` is a key of the approved rules' awards.decision_types; None is "Normal tables" (the mark removed). The
+    note is required either way (main spec §14.4)."""
+
+    type_key: _DecisionType | None = None
+    note: _Reason
+
+
+class AwardTypePreviewIn(BaseModel):
+    """The award type the editor is on while staff pick it; None: Normal tables."""
+
+    type_key: _DecisionType | None = None
+
+
+class AwardTypePreviewOut(BaseModel):
+    """Round 1 priced as it stands and as the type would price it (the real pricing path; nothing is written). `label`
+    and `extra_amount` are the picked type's, from the rules; `cost` and `outside_grants` are the request's, as the
+    calculator reads them (None when the request cannot be priced)."""
+
+    round1_before: float | None
+    round1_after: float | None
+    label: str | None = None
+    extra_amount: float | None = None
+    cost: float | None = None
+    outside_grants: float = 0.0
+    allows_appeal: bool | None = None
+    counts_toward_budget: bool | None = None
 
 
 class HoldReleaseIn(BaseModel):

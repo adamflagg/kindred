@@ -6,6 +6,7 @@ import {
   recordAidMatch,
   markAidDuplicate,
   resolveAidSession,
+  setAidAwardType,
   setAidCancellation,
   setAidCostOverride,
   setAidHeadcount,
@@ -20,6 +21,7 @@ import {
 import type {
   ApiAidAcceptedIn,
   ApiAidAskIn,
+  ApiAidAwardTypeIn,
   ApiAidCancellationIn,
   ApiAidCorrectionIn,
   ApiAidDuplicateIn,
@@ -127,6 +129,13 @@ export function useAidManualHold() {
 export function useAidRecordMatch() {
   return useAidWrite((fetchWithAuth, vars: RequestVars<ApiAidMatchIn>) =>
     recordAidMatch(fetchWithAuth, vars.requestId, vars.body)
+  )
+}
+
+/** Mark a request with a full-cost award type, or take the mark off with a null type (CS-5). */
+export function useAidAwardType() {
+  return useAidWrite((fetchWithAuth, vars: RequestVars<ApiAidAwardTypeIn>) =>
+    setAidAwardType(fetchWithAuth, vars.requestId, vars.body)
   )
 }
 

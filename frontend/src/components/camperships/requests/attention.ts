@@ -19,6 +19,7 @@ const CODE_WORDS: Readonly<Record<string, string>> = {
   payer_shares_incomplete: 'Payer shares',
   py_confirm_tier_change: 'Tier change',
   family_cost_missing: 'Family Camp cost',
+  full_cost_share_missing: "On hold: partner's share not on file",
   implausible_dependents: 'Dependents',
   award_above_cost: 'Above cost',
   ask_above_cost: 'Ask above cost',

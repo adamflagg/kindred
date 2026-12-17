@@ -104,6 +104,11 @@ import type {
   LeverEffectOut,
   MarchFileOut,
   MatchIn,
+  AwardTypeIn,
+  AwardTypeOut,
+  AwardTypeChoiceOut,
+  AwardTypePreviewIn,
+  AwardTypePreviewOut,
   MarchFileRowOut,
   LoadIn,
   MakeRulesDraftIn,
@@ -344,6 +349,15 @@ export type ApiAidManualHoldIn = ManualHoldIn
 export type ApiAidCostOverrideIn = CostOverrideIn
 /** The camp's match on a request's Round 1, or its removal with a 0 amount. Mirrors Python `MatchIn`. */
 export type ApiAidMatchIn = MatchIn
+/** A full-cost award type marked on a request, or its removal with a null type (CS-5). Mirrors Python `AwardTypeIn`. */
+export type ApiAidAwardTypeIn = AwardTypeIn
+export type ApiAidAwardTypePreviewIn = AwardTypePreviewIn
+/** Round 1 as it stands and as the picked type would price it. Mirrors Python `AwardTypePreviewOut`. */
+export type ApiAidAwardTypePreview = AwardTypePreviewOut
+/** A request's marked award type, as its grid row carries it. Mirrors Python `AwardTypeOut`. */
+export type ApiAidAwardType = AwardTypeOut
+/** An award type the page offers (the approved rules' Round 1 full-cost types). */
+export type ApiAidAwardTypeChoice = AwardTypeChoiceOut
 export type ApiAidCancellationIn = CancellationIn
 /** What a decisions write did. Mirrors Python `DecisionWriteOut`. */
 export type ApiAidWriteOut = DecisionWriteOut

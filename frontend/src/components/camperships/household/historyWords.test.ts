@@ -461,3 +461,25 @@ describe('historyLines: the camp match', () => {
     )
   })
 })
+
+describe('historyLines: an award type marked or taken off (CS-5)', () => {
+  const at = {
+    entity: 'aid_decisions',
+    entity_id: 'reqsamuel000005:1',
+    request_id: 'reqsamuel000005',
+    actor: 'system:intake',
+  }
+
+  it('says an award type was set, not that a Round 1 amount was entered', () => {
+    expect(
+      one({
+        ...at,
+        action: 'award',
+        after: { amount: '0.00', round: 1, decision_type: 'full_cost_type' },
+      })
+    ).toBe("Intake set Samuel's award type")
+    expect(one({ ...at, action: 'unmark', after: { round: 1 } })).toBe(
+      "Intake took off Samuel's award type"
+    )
+  })
+})

@@ -11,7 +11,6 @@ import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 
 import { KIT_RULE_GROUP } from '../../../kit/kitStyles'
-import { basisTitle } from '../common/report'
 import { PROGRAMS_TWO_POOLS } from './programsFixtures'
 import {
   STATISTICS,
@@ -112,22 +111,13 @@ const toolbar = () => screen.getByTestId('aid-toolbar')
 const picker = () => within(toolbar()).getByRole('button', { name: /^Requests: / })
 
 describe('StatisticsTab (spec §9.2; approved final mock reports-statistics.html)', () => {
-  it("draws the tier table headless, with the server's total spanning its label and no P badge", async () => {
+  it("draws the tier table headless, with the server's total spanning its label and the P badge on it", async () => {
     renderTab()
     const table = await screen.findByRole('table', { name: 'By tier' })
     expect(within(table).getByText('$27,000')).toBeInTheDocument()
     const label = within(table).getByText('Table A · Round 1')
     expect(label.closest('td')).toHaveAttribute('colspan', '4')
-    expect(within(label.closest('td') as HTMLElement).queryByText('P')).toBeNull()
-    // every figure is Posted, so no table of this report carries a P pill
-    for (const name of [
-      'By tier',
-      'Aid recipients who cancelled',
-      'Round 1 and appeals by tier',
-      'March committee outcomes',
-    ]) {
-      expect(document.querySelector(`[title="${basisTitle(name, 'P')}"]`)).toBeNull()
-    }
+    expect(within(label.closest('td') as HTMLElement).getByText('P')).toBeInTheDocument()
     // no heading row of its own: its Copy and CSV are on the controls row
     expect(screen.queryByRole('heading', { name: 'By tier' })).toBeNull()
     expect(screen.getByText('Apps: every received request.')).toBeInTheDocument()

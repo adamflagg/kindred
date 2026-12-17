@@ -34,6 +34,7 @@ EventKind = Literal[
     "match_post",
     "match_unpost",
     "lower",
+    "unmark",
 ]
 EVENT_KINDS: Final[tuple[EventKind, ...]] = get_args(EventKind)
 ROUNDS: Final[tuple[int, ...]] = (1, 2, 3)
@@ -91,6 +92,10 @@ class RoundState:
     approval: Approval = "not_needed"
     discretionary: Decimal | None = None
     discretionary_type: str = ""
+    # CS-5's receipt of a marked award type: who marked it, when (recorded) and the note. "" / None when none.
+    discretionary_by: str = ""
+    discretionary_at: datetime | None = None
+    discretionary_note: str = ""
     posted: bool = False
     locked_amount: Decimal | None = None
     locked_at: datetime | None = None
@@ -201,12 +206,36 @@ def _lowered(state: RoundState, event: DecisionEvent) -> RoundState:
     return replace(state, locked_amount=event.amount, lowered=state.lowered + state.locked_amount - event.amount)
 
 
+def _unmarked(state: RoundState) -> RoundState:
+    """`unmark` (CS-5): the round's named award type is taken off, with the amount and the receipt that came with it.
+    A posted round keeps what its lock recorded: the type is part of the posted money, so it never changes here."""
+    if state.posted or not state.discretionary_type:
+        return state
+    return replace(
+        state,
+        discretionary=None,
+        discretionary_type="",
+        discretionary_by="",
+        discretionary_at=None,
+        discretionary_note="",
+    )
+
+
 def apply_event(state: RoundState, event: DecisionEvent) -> RoundState:
     kind = event.kind
     if kind == "ask":
         return replace(state, ask=event.amount, asked_on=event.effective_on, statement_of_need=event.statement_of_need)
     if kind == "award" and event.decision_type:
-        return replace(state, discretionary=event.amount, discretionary_type=event.decision_type)
+        return replace(
+            state,
+            discretionary=event.amount,
+            discretionary_type=event.decision_type,
+            discretionary_by=event.actor,
+            discretionary_at=event.created,
+            discretionary_note=event.note,
+        )
+    if kind == "unmark":
+        return _unmarked(state)
     if kind == "award":
         return replace(
             state,

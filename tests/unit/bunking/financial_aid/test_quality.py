@@ -347,3 +347,34 @@ def test_the_tolerance_is_one_dollar() -> None:
 def test_only_a_drop_with_a_to_do_behind_it_is_recognised(grants: str, held: str, drop: str | None) -> None:
     found = cost_lowering(locked=Decimal(5000), held=Decimal(held), grants=Decimal(grants), cost=Decimal(6000))
     assert found == (Decimal(drop) if drop is not None else None)
+
+
+# --- CS-5: a full-cost award type with no outside grant on the camper is held ---------------------
+
+
+def _typed(**request: Any) -> CalcResult:
+    return calculate(app(), req(ask="2000", decision_type="full_cost_program", **request), fictional_rules())
+
+
+def test_a_full_cost_type_with_no_grant_holds_with_the_types_label_in_the_words() -> None:
+    issue = next(i for i in _typed().issues if i.code == "full_cost_share_missing")
+    assert (issue.severity, issue.step) == ("hold", "quality")
+    assert issue.message == (
+        "Full-cost program is the full cost less the partner's grant on the camper, and no grant is on the camper: "
+        "enter that grant (a commitment on the camper), or Release… with a note"
+    )
+
+
+def test_a_grant_on_the_camper_lifts_the_full_cost_hold() -> None:
+    result = _typed(grants_applicable=[{"amount": "1", "state": "committed"}])
+    assert "full_cost_share_missing" not in result.issue_codes()
+
+
+def test_a_posted_round_one_is_never_held_for_the_missing_share() -> None:
+    result = _typed(r1_locked="1500")
+    assert "full_cost_share_missing" not in result.issue_codes()
+
+
+def test_an_untyped_request_is_never_held_for_the_missing_share() -> None:
+    result = calculate(app(), req(ask="2000"), fictional_rules())
+    assert "full_cost_share_missing" not in result.issue_codes()

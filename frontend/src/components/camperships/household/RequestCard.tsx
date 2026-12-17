@@ -44,6 +44,7 @@ import {
 } from './householdModel'
 import { HouseholdLabelText } from './HouseholdLabel'
 import { staffNames, whoWords } from './historyWords'
+import { formatMoney } from '../../../kit/money'
 import { HH_AMBER_NOTE, HH_CARD, HH_NOTE } from '../../../kit/kitStyles'
 import { HH_LINK, HH_LINK_CM } from './householdStyles'
 import { ReceiptDetailsButton, ReceiptVersions } from './ReceiptVersions'
@@ -260,6 +261,11 @@ export function RequestCard({
           ))}
         {stage && !row.cancellation && <StatusPill tone={stage.tone}>{stage.text}</StatusPill>}
         {statusWords !== null && <StatusPill tone="stone">{statusWords}</StatusPill>}
+        {row.award_type != null && (
+          <span data-testid="award-type-chip">
+            <StatusPill tone="sky">{row.award_type.label}</StatusPill>
+          </span>
+        )}
         {addition !== null && origin !== null && (
           <OriginMark origin={origin} title={originTitle(addition, originWords)} />
         )}
@@ -325,6 +331,9 @@ export function RequestCard({
         <div>
           <StatusPill tone="stone">{cancellationWords(row.cancellation)}</StatusPill>
         </div>
+      )}
+      {row.award_type != null && (
+        <AwardTypeLines row={row} cost={cost} who={(actor) => whoWords(actor, names)} />
       )}
       {override && costDetail && (
         <p data-testid="cost-set-detail" className={`${HH_NOTE} text-right`}>
@@ -411,6 +420,61 @@ export function RequestCard({
       {editor && <div className="pt-1">{editor}</div>}
       {actions !== undefined && (
         <div className="flex flex-wrap items-center gap-2 pt-1">{actions}</div>
+      )}
+    </div>
+  )
+}
+
+/**
+ * A request marked with a full-cost award type (CS-5): who marked it, and how Round 1 is made up. The label is the
+ * season's, from data; the figures are the server's (`award_type`), so nothing is worked out here.
+ */
+function AwardTypeLines({
+  row,
+  cost,
+  who,
+}: {
+  row: ApiAidHouseholdRequest['row']
+  cost: number | null
+  who: (actor: string) => string
+}) {
+  const type = row.award_type
+  if (type == null) return null
+  const round1 = row.rounds.find((r) => r.round === 1)
+  const line = 'flex justify-between gap-6 border-b border-dotted py-0.5'
+  return (
+    <div className="space-y-1">
+      {cost !== null && (
+        <div data-testid="award-type-breakdown" className="max-w-sm text-[13px]">
+          <div className={line}>
+            <span>{`Cost (${row.session_name})`}</span>
+            <span>{formatMoney(cost)}</span>
+          </div>
+          <div className={line}>
+            <span>The partner’s share</span>
+            <span>{`−${formatMoney(type.outside_grants ?? 0)}`}</span>
+          </div>
+          <div className={line}>
+            <span>{`Extra in the ${type.label} award`}</span>
+            <span>{`+${formatMoney(type.extra_in_award ?? 0)}`}</span>
+          </div>
+          <div className={`${line} font-semibold`}>
+            <span>Round 1</span>
+            <span>{round1?.decided == null ? '—' : formatMoney(round1.decided)}</span>
+          </div>
+          <div className={line}>
+            <span>Family pays</span>
+            <span>{type.family_pays == null ? '—' : formatMoney(type.family_pays)}</span>
+          </div>
+        </div>
+      )}
+      {type.marked_by != null && type.marked_by !== '' && (
+        <p data-testid="award-type-receipt" className={HH_NOTE}>
+          {`Marked ${type.label} by ${who(type.marked_by)}`}
+          {type.marked_at ? `, ${costDay(type.marked_at)}` : ''}
+          {type.note ? `: “${type.note}”` : ''}
+          {type.allows_appeal === false ? ' · no appeal for this type' : ''}
+        </p>
       )}
     </div>
   )

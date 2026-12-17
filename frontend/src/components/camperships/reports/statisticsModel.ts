@@ -271,9 +271,9 @@ export function tierRows(
   const total: ReportRow = {
     key: 'total',
     kind: 'total',
-    // the label spans Tier..Eligible fee %; a basis pill would sit at its right end (no heading row), but every figure is Posted
+    // the label spans Tier..Eligible fee %, with the P pill at its right end: this table has no heading row
     span: 4,
-    // no basis badge: this single-season report is all Posted, and the pill shows only on mixed-basis reports (isMixedBasis)
+    badge: 'P',
     cells: [
       {
         ...textValue(set === null ? label : `${label} · ${set.label.replace(/^requests /, '')}`),
