@@ -2631,7 +2631,8 @@ async def test_the_timeline_holds_no_raised_hold_row_but_keeps_a_manual_hold() -
         )
     )
     history.rows.append(
-        _log("log000000000021", "aid_holds", f"{EMMA}:over_cost", "create", ACTOR, "2027-03-12 18:00:00.000Z")
+        _log("log000000000021", "aid_hold_events", f"{EMMA}:manual_hold", "place", ACTOR, "2027-03-12 18:00:00.000Z")
     )
     page = await _page_service(_family(), history=history).read(YEAR, JOHNSON)
-    assert [h.entity for h in page.history if h.entity in ("aid_raised_holds", "aid_holds")] == ["aid_holds"]
+    kept = [h.entity for h in page.history if h.entity in ("aid_raised_holds", "aid_hold_events")]
+    assert kept == ["aid_hold_events"]
