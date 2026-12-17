@@ -10292,6 +10292,10 @@ export type LedgerTicksOut = {
    * Unaccepted
    */
   unaccepted?: number
+  /**
+   * Lowered
+   */
+  lowered?: number
 }
 
 /**
@@ -20380,6 +20384,7 @@ export type TodayLineOut = {
     | 'to_place'
     | 'grants'
     | 'late_outside_grant'
+    | 'lower_award'
     | 'late_match'
     | 'ohc_both'
     | 'pending_approval'
@@ -20866,7 +20871,8 @@ export type TodayWeekResponse = {
 /**
  * TodoOut
  *
- * A to-do on the row: neither a hold nor a Note ("Cancelled: give a reason", D101 as amended by D164).
+ * A to-do on the row: neither a hold nor a Note ("Cancelled: give a reason", D101 as amended by D164; "lower the
+ * award by $X", owner ruling 2026-12-16).
  */
 export type TodoOut = {
   /**
@@ -20877,6 +20883,10 @@ export type TodoOut = {
    * Message
    */
   message: string
+  /**
+   * Amount
+   */
+  amount?: number | null
 }
 
 /**

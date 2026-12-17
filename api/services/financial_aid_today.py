@@ -42,6 +42,8 @@ from api.services.aid_season_state import SeasonDoneRead, SeasonSetting, closes_
 from api.services.camp_calendar import CAMP_TZ
 from api.services.financial_aid_decisions_service import (
     FIRST_TICKED_SEASON,
+    LOWERED_FOR_COST,
+    TODO_LOWER_AWARD,
     DecisionsStore,
     FinancialAidDecisionsService,
     Names,
@@ -84,6 +86,7 @@ CASEWORK_LINES: Final[tuple[TodayKey, ...]] = (
     "to_place",
     "grants",
     "late_outside_grant",
+    "lower_award",
     "late_match",
     "ohc_both",
 )
@@ -365,7 +368,10 @@ def _late_outside_grant(inputs: TodayInputs) -> list[GridRowOut]:
     covers every outside grant that doesn't pay last (it once covered full-coverage funders only), on a request whose
     program the season's rules offset (grants.offset_programs): a late grant elsewhere lowers nothing. A fund that pays
     last (D143) pays after the award by design and is never late. The row's side and pays-last are its fund's terms
-    this season (the register reads them by the rule)."""
+    this season (the register reads them by the rule).
+
+    Owner ruling 2026-12-16: a late grant that takes the posted award past the cost does lower it, by the extra. Such a
+    request carries the lower_award to-do and sits on Over the cost instead, so no request is on both lines."""
     by_id = {row.request_id: row for row in inputs.rows}
     late: dict[str, GridRowOut] = {}
     for grant in inputs.register:
@@ -382,12 +388,27 @@ def _late_outside_grant(inputs: TodayInputs) -> list[GridRowOut]:
             row = by_id.get(share.request_id)
             if row is not None and inputs.offset_programs is not None and row.program_key not in inputs.offset_programs:
                 continue  # the calculator's not_offset_program: this program's award is never lowered by a grant
+            if row is not None and any(t.code == TODO_LOWER_AWARD for t in row.todos or []):
+                continue  # past the cost, so the award does come down: Over the cost lists it instead (one line each)
+            if row is not None and any(n.code == LOWERED_FOR_COST for n in row.notes or []):
+                continue  # already lowered for the cost in CampMinder: settled, nothing to talk to the family about
             if row is not None and any(
                 r.status == "posted" and not r.clawed_back and r.posted_on is not None and r.posted_on < known
                 for r in row.rounds
             ):
                 late[row.request_id] = row
     return [late[rid] for rid in sorted(late)]
+
+
+def _lower_award_line(rows: Sequence[GridRowOut], today: date) -> TodayLineOut:
+    """Owner ruling 2026-12-16: the requests whose posted award a later grant took past the cost, each to be lowered by
+    just the extra in CampMinder (the row's `lower_award` to-do, which names it). Listed, since it is no Requests view;
+    Next up names the households, whose request card says how much; `amount` is the line's total to lower. A row
+    clears once the sync reads the lowered award."""
+    todos = {row.request_id: todo for row in rows for todo in row.todos or [] if todo.code == TODO_LOWER_AWARD}
+    listed = [row for row in rows if row.request_id in todos]
+    total = sum((Decimal(str(t.amount)) for t in todos.values() if t.amount is not None), Decimal(0))
+    return _line("lower_award", listed, amount=money(total), listed=True, next_up=_next_up(listed, today, None))
 
 
 def _to_place_line(found: OpenToPlace | None) -> TodayLineOut:
@@ -517,6 +538,7 @@ def _casework(inputs: TodayInputs) -> list[TodayLineOut]:
             next_up=_grant_next_up(inputs),
         ),
         "late_outside_grant": _line("late_outside_grant", _late_outside_grant(inputs), listed=True),
+        "lower_award": _lower_award_line(rows, inputs.today),
         "late_match": _line(
             "late_match", [row for row in rows if row_late_match_to_offer(row) is not None], listed=True
         ),

@@ -85,6 +85,20 @@ describe('attentionFor (§4.4; D24, D31)', () => {
     })
   })
 
+  // Owner ruling 2026-12-16: a later grant took the posted award past the cost. The registrar lowers it in
+  // CampMinder by just the extra; nothing in Kindred is the fix, so the step is plain words.
+  it('names the posted award to lower by the amount over the cost, with a CampMinder step', () => {
+    const fact =
+      'The posted award and outside grants are $500 over the cost. Lower the award by $500 in CampMinder; this clears after the next sync.'
+    const row = gridRow({ todos: [{ code: 'lower_award', message: fact, amount: 500 }] })
+    expect(attentionFor(row, 'all', TODAY)).toEqual({
+      item: { level: 'note', pill: 'Lower award $500', fact },
+      reason: 'Lower the award',
+      queue: null,
+      next: { kind: 'text', text: 'Lower it in CampMinder; it clears after the next sync' },
+    })
+  })
+
   it('draws nothing for a to-do it does not know (only the cancel-reason one has a pill)', () => {
     const withTodo = gridRow({ todos: [{ code: 'something_new', message: 'Check the new thing' }] })
     expect(attentionFor(withTodo, 'all', TODAY)).toEqual(attentionFor(gridRow({}), 'all', TODAY))

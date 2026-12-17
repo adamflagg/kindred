@@ -13,13 +13,14 @@ Messages name the check and the threshold, never the family's own figures.
 from __future__ import annotations
 
 from decimal import Decimal
+from typing import Final
 
 from bunking.financial_aid.calculator.grants import grants_known_at_offer
 from bunking.financial_aid.calculator.income import IncomeResult, household_income
 from bunking.financial_aid.calculator.inputs import ApplicationInputs, IncomeOverride, RequestInputs
 from bunking.financial_aid.calculator.result import CalcIssue
 from bunking.financial_aid.calculator.tiers import income_tier as tier_of
-from bunking.financial_aid.money import dollars
+from bunking.financial_aid.money import ZERO, dollars
 from bunking.financial_aid.rules.schema import AidRules, ProgramProfile, QualityCheck, QualityCheckKey
 
 
@@ -123,3 +124,42 @@ def run_quality_checks(
         if confirmed_income is not None and tier_of(confirmed_income, rules) != income_tier:
             fire("py_confirm_tier_change", check, "The confirmed prior-year income would change the tier")
     return issues
+
+
+def award_to_lower(*, posted: Decimal, grants: Decimal, cost: Decimal | None, extra_amount: Decimal = ZERO) -> Decimal:
+    """How much to lower a posted award by (owner ruling 2026-12-16): "We never take back an award, with one exception:
+    a family never gets more than camp costs from all sources together. If a grant arrives after our offer and would
+    push the total past the cost, we lower our award by just the extra."
+
+    `posted` is the camp's posted aid (every posted round, the match included) and `grants` every outside grant that
+    counts on the request, whenever it arrived. The bar is award_above_cost's: the cost plus a full_cost decision
+    type's named extra. Only the part above it, and never more than the posted award: the award goes to $0 at most,
+    never below. 0 when nothing is over, nothing is posted, or the cost is unknown. Kindred only names the amount; the
+    registrar lowers it in CampMinder."""
+    if cost is None:
+        return ZERO
+    over = posted + grants - (cost + extra_amount)
+    return max(ZERO, min(over, posted))
+
+
+# Owner answer to Q1 (2026-12-16), "Automatic drop recognition": the registrar's lowering counts when CampMinder's drop
+# is the amount the to-do named within this much, either way. A smaller excess is not worth a to-do either.
+LOWER_TOLERANCE: Final = Decimal(1)
+
+
+def cost_lowering(
+    *, locked: Decimal, held: Decimal, grants: Decimal, cost: Decimal | None, extra_amount: Decimal = ZERO
+) -> Decimal | None:
+    """The drop Kindred takes as the registrar's lowering for the cost (owner answer to Q1, 2026-12-16), or None.
+
+    `locked` is the request's Posted (its locked total), `held` what CampMinder holds on it after a sync. The to-do
+    named `award_to_lower(posted=locked, ...)`; when CampMinder holds the award lower by that much, within
+    LOWER_TOLERANCE, Kindred accepts CampMinder's amount as Posted. Any other drop, or a drop with no to-do behind it,
+    is not recognised: it stays in Not reconciled for a person."""
+    named = award_to_lower(posted=locked, grants=grants, cost=cost, extra_amount=extra_amount)
+    drop = locked - held
+    # The to-do shows only past LOWER_TOLERANCE, so a smaller excess had none behind it. A drop within a dollar of a
+    # larger one is always a drop: no separate check that CampMinder holds less.
+    if named <= LOWER_TOLERANCE or abs(drop - named) > LOWER_TOLERANCE:
+        return None
+    return drop

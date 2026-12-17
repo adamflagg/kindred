@@ -631,3 +631,119 @@ def test_a_post_recorded_exactly_at_the_cut_is_not_a_back_dated_tick() -> None:
     events = [_post1(0), ev("accept", 1, hour=0), ev("post", 1, hour=1, amount=Decimal(300), effective_on=D)]
     state = fold_rounds(events, as_of=CUT, posted_by=D)["req-emma"][1]
     assert state.accepted is True
+
+
+# --- an award lowered for the cost in CampMinder (owner answer to Q1, 2026-12-16) ----------------------------------
+
+
+def _locked_r1(**fields: Any) -> DecisionEvent:
+    return ev(
+        "post",
+        1,
+        hour=0,
+        amount=Decimal(5000),
+        effective_on=date(2031, 3, 9),
+        lock_source="tick",
+        rules_version=2,
+        snapshot={"pool": "camp_pool"},
+        actor="users:registrar",
+        **fields,
+    )
+
+
+def test_a_lower_event_lowers_the_lock_and_keeps_everything_else_the_post_recorded() -> None:
+    """The decision time (locked_at) stays the post's: moving it would re-price which grants Round 1 counted."""
+    state = fold_rounds(
+        [_locked_r1(), ev("accept", 1, hour=1), ev("lower", 1, hour=48, amount=Decimal(4500), effective_on=D)]
+    )["req-emma"][1]
+    assert (state.posted, state.locked_amount, state.lowered) == (True, Decimal(4500), Decimal(500))
+    assert (state.locked_at, state.posted_on, state.lock_source, state.rules_version) == (
+        T0,
+        date(2031, 3, 9),
+        "tick",
+        2,
+    )
+    assert (state.snapshot, state.posted_by, state.accepted) == ({"pool": "camp_pool"}, "users:registrar", True)
+
+
+def test_two_lowerings_add_up() -> None:
+    state = fold_rounds(
+        [
+            _locked_r1(),
+            ev("lower", 1, hour=48, amount=Decimal(4500)),
+            ev("lower", 1, hour=72, amount=Decimal(4400)),
+        ]
+    )["req-emma"][1]
+    assert (state.locked_amount, state.lowered) == (Decimal(4400), Decimal(600))
+
+
+def test_a_lower_event_on_a_round_not_posted_changes_nothing() -> None:
+    state = fold_rounds([ev("ask", 2, hour=0, amount=Decimal(500)), ev("lower", 2, hour=1, amount=Decimal(100))])[
+        "req-emma"
+    ][2]
+    assert (state.posted, state.locked_amount, state.lowered) == (False, None, Decimal(0))
+
+
+def test_a_new_post_or_an_undo_clears_the_lowering() -> None:
+    lowered = [_locked_r1(), ev("lower", 1, hour=48, amount=Decimal(4500))]
+    reposted = fold_rounds([*lowered, ev("unpost", 1, hour=50), ev("post", 1, hour=52, amount=Decimal(4000))])
+    assert (reposted["req-emma"][1].locked_amount, reposted["req-emma"][1].lowered) == (Decimal(4000), Decimal(0))
+    undone = fold_rounds([*lowered, ev("unpost", 1, hour=50)])["req-emma"][1]
+    assert (undone.posted, undone.lowered) == (False, Decimal(0))
+
+
+def test_a_late_match_ticked_after_a_lowering_adds_on_top_of_the_lowered_lock() -> None:
+    state = fold_rounds(
+        [
+            _locked_r1(),
+            ev("lower", 1, hour=48, amount=Decimal(4500)),
+            ev("match", 1, hour=49, amount=Decimal(300), snapshot={"fund": "match_fund"}),
+            ev("match_post", 1, hour=50, amount=Decimal(300)),
+        ]
+    )["req-emma"][1]
+    assert (state.locked_amount, state.lowered) == (Decimal(4800), Decimal(500))
+
+
+def test_a_lowering_recorded_after_the_cut_counts_from_its_campminder_day() -> None:
+    """The CampMinder axis: the lowering counts from the day CampMinder lowered the award, as a tick does."""
+    events = [
+        ev("post", 1, hour=0, amount=Decimal(3000), effective_on=D),
+        ev("lower", 1, hour=48, amount=Decimal(2500), effective_on=D),
+    ]
+    assert fold_rounds(events, as_of=CUT, posted_by=D)["req-emma"][1].locked_amount == Decimal(2500)
+    assert fold_rounds(events, as_of=CUT)["req-emma"][1].locked_amount == Decimal(3000)  # recorded axis: not yet
+    later = [events[0], ev("lower", 1, hour=48, amount=Decimal(2500), effective_on=D + timedelta(days=1))]
+    assert fold_rounds(later, as_of=CUT, posted_by=D)["req-emma"][1].locked_amount == Decimal(3000)
+
+
+def test_a_back_dated_lowering_keeps_the_familys_acceptance() -> None:
+    events = [
+        ev("post", 1, hour=0, amount=Decimal(3000), effective_on=D),
+        ev("accept", 1, hour=1),
+        ev("lower", 1, hour=48, amount=Decimal(2500), effective_on=D),
+    ]
+    state = fold_rounds(events, as_of=CUT, posted_by=D)["req-emma"][1]
+    assert (state.locked_amount, state.accepted) == (Decimal(2500), True)
+
+
+def test_a_back_dated_lowering_undone_later_does_not_count() -> None:
+    events = [
+        ev("post", 1, hour=0, amount=Decimal(3000), effective_on=D),
+        ev("lower", 1, hour=48, amount=Decimal(2500), effective_on=D),
+        ev("unpost", 1, hour=72),
+    ]
+    assert fold_rounds(events, as_of=CUT, posted_by=D)["req-emma"][1].locked_amount == Decimal(3000)
+
+
+def test_a_re_tick_on_a_lowered_round_starts_from_its_own_amount() -> None:
+    state = fold_rounds(
+        [_locked_r1(), ev("lower", 1, hour=48, amount=Decimal(4500)), ev("post", 1, hour=50, amount=Decimal(4800))]
+    )["req-emma"][1]
+    assert (state.locked_amount, state.lowered) == (Decimal(4800), Decimal(0))
+
+
+def test_a_lower_event_with_no_amount_or_on_a_lock_with_none_changes_nothing() -> None:
+    no_amount = fold_rounds([_locked_r1(), ev("lower", 1, hour=48)])["req-emma"][1]
+    assert (no_amount.locked_amount, no_amount.lowered) == (Decimal(5000), Decimal(0))
+    no_lock = fold_rounds([ev("post", 1, hour=0), ev("lower", 1, hour=48, amount=Decimal(4500))])["req-emma"][1]
+    assert (no_lock.posted, no_lock.locked_amount, no_lock.lowered) == (True, None, Decimal(0))
