@@ -1,0 +1,101 @@
+"""Season facts routes (#3236): who may read and write the aid deadline, and the Round 1 lock."""
+
+from __future__ import annotations
+
+from datetime import date
+from typing import Any
+from unittest.mock import AsyncMock, patch
+
+import pytest
+
+from api.schemas.season_facts import SeasonFactsOut
+from api.services.season_facts_service import SeasonLockedError
+from bunking.rbac.permissions import Permission
+from tests.unit.rbac.permission_personas import (
+    PERSONA_DEVELOPMENT,
+    PERSONA_FINANCE,
+    PERSONA_NONE,
+    PERSONA_REGISTRAR,
+    PERSONAS,
+    assert_persona_access,
+    assert_requires_any_permission,
+    assert_requires_permission,
+    persona_client,
+)
+
+OUT = SeasonFactsOut(year=2027, application_deadline=date(2027, 3, 1), locked=False)
+BODY = {"application_deadline": "2027-03-01"}
+
+
+@pytest.fixture(autouse=True)
+def stub_service() -> Any:
+    with patch("api.routers.season_facts._service") as factory:
+        service = factory.return_value
+        service.read = AsyncMock(return_value=OUT)
+        service.set_deadline = AsyncMock(return_value=OUT)
+        yield service
+
+
+def _router() -> Any:
+    from api.routers.season_facts import router
+
+    return router
+
+
+def test_get_is_gated_by_registration_manage_or_aid_view() -> None:
+    from api.routers.season_facts import read_season_facts
+
+    assert_requires_any_permission(read_season_facts, Permission.REGISTRATION_MANAGE, Permission.FINANCIAL_AID_VIEW)
+
+
+def test_put_is_gated_by_registration_manage() -> None:
+    from api.routers.season_facts import set_aid_deadline
+
+    assert_requires_permission(set_aid_deadline, Permission.REGISTRATION_MANAGE)
+
+
+def test_get_matrix() -> None:
+    allowed = {
+        p for p, perms in PERSONAS.items() if {Permission.REGISTRATION_MANAGE, Permission.FINANCIAL_AID_VIEW} & perms
+    }
+    assert PERSONA_NONE not in allowed
+    assert PERSONA_DEVELOPMENT not in allowed
+    assert_persona_access(_router(), "GET", "/api/season-facts/2027", allowed=allowed)
+
+
+def test_put_matrix_refuses_an_aid_viewer_without_registration_manage() -> None:
+    allowed = {p for p, perms in PERSONAS.items() if Permission.REGISTRATION_MANAGE in perms}
+    assert {PERSONA_REGISTRAR, PERSONA_FINANCE} <= allowed
+    assert_persona_access(_router(), "PUT", "/api/season-facts/2027/aid-deadline", allowed=allowed, json=BODY)
+
+
+def test_get_returns_the_facts() -> None:
+    response = persona_client(_router(), PERSONA_REGISTRAR).get("/api/season-facts/2027")
+    assert response.status_code == 200
+    assert response.json() == {"year": 2027, "application_deadline": "2027-03-01", "locked": False}
+
+
+def test_put_returns_200_and_passes_the_day(stub_service: Any) -> None:
+    response = persona_client(_router(), PERSONA_REGISTRAR).put("/api/season-facts/2027/aid-deadline", json=BODY)
+    assert response.status_code == 200
+    stub_service.set_deadline.assert_awaited_once_with(2027, date(2027, 3, 1))
+
+
+def test_put_null_clears(stub_service: Any) -> None:
+    response = persona_client(_router(), PERSONA_REGISTRAR).put(
+        "/api/season-facts/2027/aid-deadline", json={"application_deadline": None}
+    )
+    assert response.status_code == 200
+    stub_service.set_deadline.assert_awaited_once_with(2027, None)
+
+
+def test_put_is_409_when_locked(stub_service: Any) -> None:
+    stub_service.set_deadline.side_effect = SeasonLockedError(2027)
+    response = persona_client(_router(), PERSONA_REGISTRAR).put("/api/season-facts/2027/aid-deadline", json=BODY)
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Round 1 has posted for 2027; its prices and aid deadline are locked"
+
+
+def test_year_is_bounded() -> None:
+    response = persona_client(_router(), PERSONA_REGISTRAR).get("/api/season-facts/1999")
+    assert response.status_code == 422

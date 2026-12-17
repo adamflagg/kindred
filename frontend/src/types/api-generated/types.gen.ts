@@ -399,6 +399,16 @@ export type AgeBandBreakdown = {
 }
 
 /**
+ * AidDeadlineIn
+ */
+export type AidDeadlineIn = {
+  /**
+   * Application Deadline
+   */
+  application_deadline: string | null
+}
+
+/**
  * AidLikeOutside
  */
 export type AidLikeOutside = {
@@ -17982,6 +17992,24 @@ export type SeasonClosingOut = {
 }
 
 /**
+ * SeasonFactsOut
+ */
+export type SeasonFactsOut = {
+  /**
+   * Year
+   */
+  year: number
+  /**
+   * Application Deadline
+   */
+  application_deadline: string | null
+  /**
+   * Locked
+   */
+  locked: boolean
+}
+
+/**
  * SectionSaveIn
  *
  * One section editor's save: the section's whole JSON, and the rules draft version the editor opened.
@@ -31203,6 +31231,70 @@ export type GetFundingSourcesApiFinancialAidReportsYearFundingSourcesGetResponse
 
 export type GetFundingSourcesApiFinancialAidReportsYearFundingSourcesGetResponse =
   GetFundingSourcesApiFinancialAidReportsYearFundingSourcesGetResponses[keyof GetFundingSourcesApiFinancialAidReportsYearFundingSourcesGetResponses]
+
+export type ReadSeasonFactsApiSeasonFactsYearGetData = {
+  body?: never
+  path: {
+    /**
+     * Year
+     */
+    year: number
+  }
+  query?: never
+  url: '/api/season-facts/{year}'
+}
+
+export type ReadSeasonFactsApiSeasonFactsYearGetErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type ReadSeasonFactsApiSeasonFactsYearGetError =
+  ReadSeasonFactsApiSeasonFactsYearGetErrors[keyof ReadSeasonFactsApiSeasonFactsYearGetErrors]
+
+export type ReadSeasonFactsApiSeasonFactsYearGetResponses = {
+  /**
+   * Successful Response
+   */
+  200: SeasonFactsOut
+}
+
+export type ReadSeasonFactsApiSeasonFactsYearGetResponse =
+  ReadSeasonFactsApiSeasonFactsYearGetResponses[keyof ReadSeasonFactsApiSeasonFactsYearGetResponses]
+
+export type SetAidDeadlineApiSeasonFactsYearAidDeadlinePutData = {
+  body: AidDeadlineIn
+  path: {
+    /**
+     * Year
+     */
+    year: number
+  }
+  query?: never
+  url: '/api/season-facts/{year}/aid-deadline'
+}
+
+export type SetAidDeadlineApiSeasonFactsYearAidDeadlinePutErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type SetAidDeadlineApiSeasonFactsYearAidDeadlinePutError =
+  SetAidDeadlineApiSeasonFactsYearAidDeadlinePutErrors[keyof SetAidDeadlineApiSeasonFactsYearAidDeadlinePutErrors]
+
+export type SetAidDeadlineApiSeasonFactsYearAidDeadlinePutResponses = {
+  /**
+   * Successful Response
+   */
+  200: SeasonFactsOut
+}
+
+export type SetAidDeadlineApiSeasonFactsYearAidDeadlinePutResponse =
+  SetAidDeadlineApiSeasonFactsYearAidDeadlinePutResponses[keyof SetAidDeadlineApiSeasonFactsYearAidDeadlinePutResponses]
 
 export type GetCamperJourneyApiCampersPersonCmIdJourneyGetData = {
   body?: never
