@@ -223,6 +223,6 @@ def test_main_prints_the_url_it_read_and_says_a_dry_run_wrote_nothing(
     monkeypatch.setenv("POCKETBASE_URL", "http://pocketbase.invalid:8090")
     assert carry.main(["--year", "2031"]) == 0
     out = capsys.readouterr().out
-    assert "http://pocketbase.invalid:8090" in out
+    assert out.splitlines()[0] == "PocketBase: http://pocketbase.invalid:8090"  # equality, not a URL substring check
     assert "would write" in out
     assert "nothing written" in out.lower()
