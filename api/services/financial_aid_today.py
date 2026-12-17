@@ -65,7 +65,11 @@ from api.services.financial_aid_queues import (
     row_late_match_to_offer,
 )
 from api.services.financial_aid_raised_holds import RaisedHold, latest_posted_round
-from api.services.financial_aid_rules_service import RulesNotFoundError, RulesVersion
+from api.services.financial_aid_rules_service import (
+    SECTIONS_NOT_APPROVED_ON_RULES_TAB,
+    RulesNotFoundError,
+    RulesVersion,
+)
 from api.services.financial_aid_to_place_service import NO_OPEN_LINES, OpenToPlace, ToPlaceCounts, open_to_place
 from bunking.financial_aid.decisions.holds import MANUAL_HOLD
 from bunking.financial_aid.decisions.pricing import NO_APPROVED_RULES
@@ -959,7 +963,11 @@ async def _draft_sections(rules: RulesDrafts, year: int) -> list[str] | None:
         latest = await rules.load(year)
     except RulesNotFoundError:
         return None
-    return [name for name, status in latest.section_status.items() if status.state == "draft"]
+    return [
+        name
+        for name, status in latest.section_status.items()
+        if status.state == "draft" and name not in SECTIONS_NOT_APPROVED_ON_RULES_TAB
+    ]
 
 
 class IntakeWarningReads(Protocol):

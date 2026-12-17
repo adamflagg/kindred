@@ -66,7 +66,7 @@ class SeasonFactsRepository:
     async def round_one_posted(self, year: int) -> bool:
         """Whether some request of the season has Round 1 posted, as the season's decision events fold (an
         undone post does not count)."""
-        rounds = fold_rounds(await FinancialAidDecisionsRepository(self.pb).fetch_decision_events(year))
+        rounds = fold_rounds(await FinancialAidDecisionsRepository(self.pb).fetch_round_one_posting_events(year))
         return any(states.get(1) is not None and states[1].posted for states in rounds.values())
 
     async def write_deadline(self, year: int, day: date | None) -> None:

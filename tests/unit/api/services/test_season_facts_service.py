@@ -70,7 +70,7 @@ async def test_set_deadline_refused_once_round_one_posted() -> None:
 
 async def _posted(events: list[DecisionEvent]) -> bool:
     with patch(
-        "api.services.season_facts_repository.FinancialAidDecisionsRepository.fetch_decision_events",
+        "api.services.season_facts_repository.FinancialAidDecisionsRepository.fetch_round_one_posting_events",
         new=AsyncMock(return_value=events),
     ):
         return await SeasonFactsRepository(MagicMock()).round_one_posted(YEAR)
@@ -94,6 +94,22 @@ async def test_a_post_later_unposted_does_not_lock() -> None:
 @pytest.mark.asyncio
 async def test_a_round_two_post_does_not_lock() -> None:
     assert await _posted([_event("post", 2, 1)]) is False
+
+
+@pytest.mark.asyncio
+async def test_the_lock_read_asks_only_for_round_one_posting_ticks_without_snapshots() -> None:
+    """The lock is read on every season-facts GET and twice per PUT: it must not page every decision row, snapshots
+    included. Posted only changes with a Round 1 post or unpost, so nothing else is read."""
+    page = AsyncMock(return_value=[])
+    with patch("api.services.season_facts_repository.FinancialAidDecisionsRepository._page", new=page):
+        assert await SeasonFactsRepository(MagicMock()).round_one_posted(YEAR) is False
+    query = page.call_args.args[1]
+    assert "year = 2027" in query["filter"]
+    assert "round = 1" in query["filter"]
+    assert 'event = "post"' in query["filter"]
+    assert 'event = "unpost"' in query["filter"]
+    assert "snapshot" not in query["fields"].split(",")
+    assert {"id", "request", "round", "event", "created"} <= set(query["fields"].split(","))
 
 
 def _pb_with(rows: list[Any]) -> tuple[MagicMock, MagicMock]:

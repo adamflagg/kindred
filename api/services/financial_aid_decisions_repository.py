@@ -298,6 +298,7 @@ _LEDGER_SERVICE: Final = "aid_postings"
 _TRANSACTIONS_SERVICE: Final = "financial_transactions"
 _RUN_PAGE = 100
 _HOLD_SEASON_FIELDS = "id,request,event,code,note,actor,created"
+_POSTING_FIELDS = "id,request,round,event,created,amount,effective_on"
 # D16b: the aid_change_log entities whose rows say something that prices a request changed. aid_rules is read
 # apart (approved_as_of_each); auto household links are read from their own `updated`, and who pays (a description's
 # decided_at, the season's fund terms' changed_at) from those columns (who-pays spec §5), never from aid_fund_terms' log
@@ -347,6 +348,19 @@ class FinancialAidDecisionsRepository(FinancialAidIntakeRepository):
 
     async def fetch_decision_events(self, year: int) -> list[DecisionEvent]:
         rows = await self._page(AID_DECISIONS, {"filter": f"year = {int(year)}", "sort": "created,id"})
+        return [decision_event(row) for row in rows]
+
+    async def fetch_round_one_posting_events(self, year: int) -> list[DecisionEvent]:
+        """The season's Round 1 post and unpost events, no snapshots: all `fold_rounds` needs to say whether Round 1
+        stands posted (only those two kinds change `posted`, and rounds fold independently)."""
+        rows = await self._page(
+            AID_DECISIONS,
+            {
+                "filter": f'year = {int(year)} && round = 1 && (event = "post" || event = "unpost")',
+                "sort": "created,id",
+                "fields": _POSTING_FIELDS,
+            },
+        )
         return [decision_event(row) for row in rows]
 
     async def fetch_request_events(self, request_id: str) -> list[DecisionEvent]:

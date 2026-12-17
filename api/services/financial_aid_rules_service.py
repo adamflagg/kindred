@@ -166,6 +166,11 @@ PRICING_SECTIONS: Final[tuple[SectionName, ...]] = (
 )
 
 
+# Sections the Rules tab no longer edits or approves (#3236: the deadline is a season fact set on Manage ›
+# Registration). A draft one is not awaiting anyone, so Today's "awaiting approval" line leaves it out.
+SECTIONS_NOT_APPROVED_ON_RULES_TAB: Final = frozenset({"milestones"})
+
+
 class RulesNotFoundError(FinancialAidError, LookupError):
     """No aid_rules row for the year (and version) asked for."""
 
@@ -446,6 +451,7 @@ class SeasonFactsSource(Protocol):
 def _with_season_facts(sections: tuple[ApprovedSection, ...], facts: SeasonFacts) -> tuple[ApprovedSection, ...]:
     """D76's sections with the season's deadline written into milestones, approved there or not: the deadline is a
     season fact with no approval step, so the read-only page shows it whatever the rules versions hold."""
+    # Hand-codes the fact fields `season_facts.with_season_facts` also sets: PR B must change both together.
     deadline = facts.application_deadline.isoformat() if facts.application_deadline is not None else None
     return tuple(
         replace(section, content={**(section.content or {}), "application_deadline": deadline})
@@ -1045,6 +1051,7 @@ class FinancialAidRulesService:
     ) -> tuple[ApprovedSection, ...]:
         if self._facts is None:
             return sections
+        # approved_view's hydrate: same fact fields as `season_facts.with_season_facts`; PR B must change both.
         return _with_season_facts(sections, await self._facts.fetch(year))
 
     async def approved_view(self, year: int, version: int | None = None) -> ApprovedRules:
