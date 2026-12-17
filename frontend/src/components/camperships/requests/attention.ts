@@ -149,8 +149,14 @@ const PICK_SESSION = toRequest('Pick the Session')
 const KEEP_ONE = toRequest('Choose Which to Keep')
 /** D164: the household page's cancelled request card answers it with this button, so the step names it. */
 const GIVE_A_REASON = toRequest('Give a Reason…')
-/** The server's one to-do (TodoOut): a cancellation with no reason, from 2027 (D164). */
+/** The server's to-dos (TodoOut): a cancellation with no reason, from 2027 (D164). */
 const TODO_CANCEL_REASON = 'cancel_reason_missing'
+/**
+ * Owner ruling 2026-12-16: a later grant took the posted award past the cost, so it is lowered by just the extra. The
+ * registrar does that in CampMinder; nothing here is the fix, and the to-do clears once the sync reads it.
+ */
+export const TODO_LOWER_AWARD = 'lower_award'
+const LOWER_IN_CAMPMINDER = say('Lower it in CampMinder; it clears after the next sync')
 
 const STEP_BY_CODE: Readonly<Record<string, NextStep | null>> = {
   household_income_conflict: ENTER_INCOME,
@@ -294,9 +300,21 @@ export function attentionItems(
       )
     )
   }
-  // D164: only the cancel-reason to-do has a pill; a to-do this client doesn't know draws nothing.
+  // D164: only the to-dos this client knows have a pill; one it doesn't know draws nothing.
   if ((row.todos ?? []).some((todo) => todo.code === TODO_CANCEL_REASON)) {
     items.push(note('Give a reason', 'No reason recorded', 'cancel_reason', GIVE_A_REASON))
+  }
+  const lower = (row.todos ?? []).find((todo) => todo.code === TODO_LOWER_AWARD)
+  if (lower !== undefined) {
+    items.push(
+      note(
+        `Lower award ${formatMoney(lower.amount)}`,
+        lower.message,
+        null,
+        LOWER_IN_CAMPMINDER,
+        'Lower the award'
+      )
+    )
   }
   const pending = row.rounds.find((r) => r.status === 'pending_approval')
   if (pending !== undefined) {

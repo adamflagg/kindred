@@ -19,7 +19,7 @@ from bunking.financial_aid.calculator.income import IncomeResult, household_inco
 from bunking.financial_aid.calculator.inputs import ApplicationInputs, IncomeOverride, RequestInputs
 from bunking.financial_aid.calculator.result import CalcIssue
 from bunking.financial_aid.calculator.tiers import income_tier as tier_of
-from bunking.financial_aid.money import dollars
+from bunking.financial_aid.money import ZERO, dollars
 from bunking.financial_aid.rules.schema import AidRules, ProgramProfile, QualityCheck, QualityCheckKey
 
 
@@ -123,3 +123,19 @@ def run_quality_checks(
         if confirmed_income is not None and tier_of(confirmed_income, rules) != income_tier:
             fire("py_confirm_tier_change", check, "The confirmed prior-year income would change the tier")
     return issues
+
+
+def award_to_lower(*, posted: Decimal, grants: Decimal, cost: Decimal | None, extra_amount: Decimal = ZERO) -> Decimal:
+    """How much to lower a posted award by (owner ruling 2026-12-16): "We never take back an award, with one exception:
+    a family never gets more than camp costs from all sources together. If a grant arrives after our offer and would
+    push the total past the cost, we lower our award by just the extra."
+
+    `posted` is the camp's posted aid (every posted round, the match included) and `grants` every outside grant that
+    counts on the request, whenever it arrived. The bar is award_above_cost's: the cost plus a full_cost decision
+    type's named extra. Only the part above it, and never more than the posted award: the award goes to $0 at most,
+    never below. 0 when nothing is over, nothing is posted, or the cost is unknown. Kindred only names the amount; the
+    registrar lowers it in CampMinder."""
+    if cost is None:
+        return ZERO
+    over = posted + grants - (cost + extra_amount)
+    return max(ZERO, min(over, posted))

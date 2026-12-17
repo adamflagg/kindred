@@ -42,6 +42,7 @@ from api.services.aid_season_state import SeasonDoneRead, SeasonSetting, closes_
 from api.services.camp_calendar import CAMP_TZ
 from api.services.financial_aid_decisions_service import (
     FIRST_TICKED_SEASON,
+    TODO_LOWER_AWARD,
     DecisionsStore,
     FinancialAidDecisionsService,
     Names,
@@ -84,6 +85,7 @@ CASEWORK_LINES: Final[tuple[TodayKey, ...]] = (
     "to_place",
     "grants",
     "late_outside_grant",
+    "lower_award",
     "late_match",
     "ohc_both",
 )
@@ -390,6 +392,17 @@ def _late_outside_grant(inputs: TodayInputs) -> list[GridRowOut]:
     return [late[rid] for rid in sorted(late)]
 
 
+def _lower_award_line(rows: Sequence[GridRowOut], today: date) -> TodayLineOut:
+    """Owner ruling 2026-12-16: the requests whose posted award a later grant took past the cost, each to be lowered by
+    just the extra in CampMinder (the row's `lower_award` to-do, which names it). Listed, since it is no Requests view;
+    Next up names the households, whose request card says how much; `amount` is the line's total to lower. A row
+    clears once the sync reads the lowered award."""
+    todos = {row.request_id: todo for row in rows for todo in row.todos or [] if todo.code == TODO_LOWER_AWARD}
+    listed = [row for row in rows if row.request_id in todos]
+    total = sum((Decimal(str(t.amount)) for t in todos.values() if t.amount is not None), Decimal(0))
+    return _line("lower_award", listed, amount=money(total), listed=True, next_up=_next_up(listed, today, None))
+
+
 def _to_place_line(found: OpenToPlace | None) -> TodayLineOut:
     """§6.4's To place: Money › To place's open lines, exactly its open_count and open_total, and the households
     CampMinder posted them to. Lines left at family level or awaiting a reclassification are not counted (SP11).
@@ -517,6 +530,7 @@ def _casework(inputs: TodayInputs) -> list[TodayLineOut]:
             next_up=_grant_next_up(inputs),
         ),
         "late_outside_grant": _line("late_outside_grant", _late_outside_grant(inputs), listed=True),
+        "lower_award": _lower_award_line(rows, inputs.today),
         "late_match": _line(
             "late_match", [row for row in rows if row_late_match_to_offer(row) is not None], listed=True
         ),

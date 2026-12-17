@@ -22,7 +22,7 @@ import {
   type OriginWords,
 } from '../intake/intakeModel'
 import { toPlaceHref } from '../money/moneyTabs'
-import { TO_PLACE_STEP } from '../requests/attention'
+import { TO_PLACE_STEP, TODO_LOWER_AWARD } from '../requests/attention'
 import { requestStage } from '../requests/stage'
 import { DecisionPanel } from './DecisionPanel'
 import {
@@ -346,6 +346,15 @@ export function RequestCard({
         .map((issue, index) => (
           <p key={`${issue.code}:${String(index)}`} className={HH_AMBER_NOTE}>
             {issue.message}
+          </p>
+        ))}
+      {/* Owner ruling 2026-12-16: a later grant took the posted award past the cost; the server's to-do says by how
+          much to lower it in CampMinder. */}
+      {(row.todos ?? [])
+        .filter((todo) => todo.code === TODO_LOWER_AWARD)
+        .map((todo) => (
+          <p key={todo.code} data-testid="lower-award" className={HH_AMBER_NOTE}>
+            {todo.message}
           </p>
         ))}
       {/* N12: an outside grant and the match on one camper: the match is priced, the grant is left out of the offset. */}

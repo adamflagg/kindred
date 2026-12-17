@@ -251,6 +251,7 @@ from api.services.financial_aid_to_place import (
 from bunking.financial_aid.calculator import ApplicationInputs, CalcIssue, GrantInput, RequestInputs
 from bunking.financial_aid.calculator.cost import CostResolution, resolve_cost
 from bunking.financial_aid.calculator.inputs import AnswerValue
+from bunking.financial_aid.calculator.quality import award_to_lower
 from bunking.financial_aid.change_log import AidOperationResult, AidWrite, AidWriteConflictError
 from bunking.financial_aid.change_replay import LogRow, Replayed, replay
 from bunking.financial_aid.decisions import (
@@ -1050,6 +1051,50 @@ def _total_decided(priced: PricedRequest) -> float | None:
     return money(sum(decided, ZERO)) if decided else None
 
 
+# Owner ruling 2026-12-16: a posted award that a later grant takes past the cost is lowered by just the extra, by hand
+# in CampMinder. The row's to-do names the amount; Today lists the rows that carry it.
+TODO_LOWER_AWARD: Final = "lower_award"
+
+
+def lower_award_todo(
+    priced: PricedRequest,
+    posted: Decimal,
+    *,
+    confirmation: Confirmation | None,
+    cancelled: bool,
+    match_only: bool,
+    extra_amount: Decimal,
+) -> TodoOut | None:
+    """The registrar's "lower the award by $X" to-do (award_to_lower), or None.
+
+    `posted` is the request's Posted money (every posted round not clawed back, the match included). Once a sync has
+    read CampMinder's lines for it, the smaller of that and what CampMinder holds counts: the registrar lowers the award
+    there, so the to-do clears after the sync that reads the lowered award, never by a write here. The grants are the
+    ones that reach the calculator (every counted outside grant, whenever it arrived; never a fund that pays last,
+    D143, which comes down instead, nor an outside One Happy Camper grant beside the match, N12's own to-do). The bar
+    is award_above_cost's (the cost plus a full_cost type's named extra), which keeps holding an unposted award.
+
+    A cancelled or not-live request is To reverse's, and a match-only request raises no nag (Review Focus 3)."""
+    result, inputs = priced.result, priced.inputs
+    if not priced.live or cancelled or match_only or result is None or inputs is None:
+        return None
+    if confirmation is not None and confirmation.status != "awaiting_sync":
+        posted = min(posted, confirmation.in_campminder)
+    grants = sum((g.amount for g in inputs.grants_applicable), ZERO)
+    lower_by = award_to_lower(posted=posted, grants=grants, cost=result.cost, extra_amount=extra_amount)
+    if lower_by <= 0:
+        return None
+    amount = dollars(lower_by)
+    return TodoOut(
+        code=TODO_LOWER_AWARD,
+        message=(
+            f"The posted award and outside grants are {amount} over the cost. Lower the award by {amount} in "
+            "CampMinder; this clears after the next sync."
+        ),
+        amount=money(lower_by),
+    )
+
+
 def grid_row(
     request: RequestRecord,
     priced: PricedRequest,
@@ -1066,6 +1111,7 @@ def grid_row(
     type_labels: Mapping[str, str] | None = None,
     family_labels: Mapping[str, str] | None = None,
     fund_names: Mapping[str, str] | None = None,
+    extra_amount: Decimal = ZERO,
 ) -> GridRowOut:
     session = sessions.get(request.session_cm_id)
     result = priced.result
@@ -1132,8 +1178,17 @@ def grid_row(
     ]
     posted = [v.locked for v in priced.rounds if v.status == "posted" and v.locked is not None and not v.clawed_back]
     posted += [held for v in priced.rounds if (held := _held_match(v)) > 0]  # a converted match lock is Posted (N10)
+    match_only = request_origin(request.program_option_key) == ORIGIN_MATCH
+    lower = lower_award_todo(
+        priced,
+        sum(posted, ZERO),
+        confirmation=confirmation,
+        cancelled=cancellation is not None,
+        match_only=match_only,
+        extra_amount=extra_amount,
+    )
     return GridRowOut(
-        match_only=request_origin(request.program_option_key) == ORIGIN_MATCH,
+        match_only=match_only,
         ohc_both=priced.ohc_both,
         ohc_grant_in_lock=priced.ohc_grant_in_lock,
         request_id=request.id,
@@ -1170,11 +1225,14 @@ def grid_row(
         to_reverse=to_reverse,
         appeal_refusal=appeal,
         session_candidates=_candidates(request, sessions),
-        todos=(
-            [TodoOut(code=TODO_CANCEL_REASON, message=TODO_CANCEL_REASON_TEXT)]
-            if needs_reason(cancellation, request.year)
-            else []
-        ),
+        todos=[
+            *(
+                [TodoOut(code=TODO_CANCEL_REASON, message=TODO_CANCEL_REASON_TEXT)]
+                if needs_reason(cancellation, request.year)
+                else []
+            ),
+            *([lower] if lower is not None else []),
+        ],
     )
 
 
@@ -2912,6 +2970,12 @@ class FinancialAidDecisionsService:
         pricing per posted round, which the grid's every-request read leaves out."""
         families, campers = names
         rules = season.rules.document if season.rules is not None else None
+        inputs = season.priced[request_id].inputs
+        decision = (
+            rules.awards.decision_types.get(inputs.decision_type)
+            if rules is not None and inputs is not None and inputs.decision_type
+            else None
+        )
         row = grid_row(
             season.requests[request_id],
             season.priced[request_id],
@@ -2929,6 +2993,7 @@ class FinancialAidDecisionsService:
             type_labels={k: t.label for k, t in rules.awards.decision_types.items()} if rules is not None else None,
             family_labels=program_labels(rules),
             fund_names=season.fund_names,
+            extra_amount=decision.extra_amount if decision is not None else ZERO,
         )
         request = season.requests[request_id]
         program = rules.programs.get(row.program_key) if rules is not None and row.program_key else None

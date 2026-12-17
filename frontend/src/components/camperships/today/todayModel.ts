@@ -51,6 +51,8 @@ export const REGISTRAR_ORDER: readonly TodayKey[] = [
   'duplicates',
   'cancel_reason',
   'late_outside_grant',
+  // Owner ruling 2026-12-16: a posted award a later grant took past the cost, lowered by just the extra in CampMinder.
+  'lower_award',
   // The match: recorded after Round 1 posted (needs its own offer), and beside an outside grant for the same camper.
   'late_match',
   'ohc_both',
@@ -98,6 +100,7 @@ export const LINE_WORDS: Readonly<Record<TodayWordKey, string>> = {
   to_place: 'To place',
   grants: 'Grants needing attention',
   late_outside_grant: 'A grant that arrived after the award posted',
+  lower_award: 'Over the cost: lower the award',
   late_match: 'Late match needs an offer',
   ohc_both: 'An outside grant and the match on one camper',
   pending_approval: 'Pending approval',

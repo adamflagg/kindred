@@ -239,10 +239,12 @@ class CancellationOut(BaseModel):
 
 
 class TodoOut(BaseModel):
-    """A to-do on the row: neither a hold nor a Note ("Cancelled: give a reason", D101 as amended by D164)."""
+    """A to-do on the row: neither a hold nor a Note ("Cancelled: give a reason", D101 as amended by D164; "lower the
+    award by $X", owner ruling 2026-12-16)."""
 
     code: str
     message: str
+    amount: float | None = None  # the to-do's own figure: what to lower the posted award by; None when it has none
 
 
 # The Requests views a row belongs to (spec §6.2; D21: the server decides queue membership). Today's

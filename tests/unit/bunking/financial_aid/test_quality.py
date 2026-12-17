@@ -4,11 +4,13 @@ A "hold" tells sub-project 10 not to finalize until staff look (the owner's 2026
 rename of "block"); a "warn" only informs. award_above_cost always holds.
 """
 
+from decimal import Decimal
 from typing import Any
 
 import pytest
 
 from bunking.financial_aid.calculator.engine import calculate
+from bunking.financial_aid.calculator.quality import award_to_lower
 from bunking.financial_aid.calculator.result import CalcResult
 from bunking.financial_aid.rules.schema import AidRules
 from tests.unit.bunking.financial_aid.fixtures import app, fictional_rules, req, with_lever, with_levers
@@ -239,3 +241,36 @@ def test_a_grant_that_arrives_after_the_offer_may_take_the_family_above_cost() -
     )
     assert "award_above_cost" not in _codes(result)
     assert "late_grant" in _codes(result)
+
+
+# --- a posted award a later grant takes above the cost (owner ruling 2026-12-16) -------------------------------------
+#
+# "We never take back an award, with one exception: a family never gets more than camp costs from all sources
+# together. If a grant arrives after our offer and would push the total past the cost, we lower our award by just the
+# extra." The hold above stays for grants known at the offer; this is the posted award's to-do.
+
+
+@pytest.mark.parametrize(
+    ("posted", "grants", "cost", "extra", "lower_by"),
+    [
+        # The staff example: a $6,000 session, $5,000 offered, then a $1,500 grant: $500 over.
+        ("5000", "1500", "6000", "0", "500"),
+        ("5000", "1000", "6000", "0", "0"),  # exactly the cost: nothing over
+        ("5000", "500", "6000", "0", "0"),  # under the cost
+        ("5000", "1500", "6000", "500", "0"),  # a full-cost type's named extra raises the bar, as the hold's does
+        ("5000", "1800", "6000", "500", "300"),
+        # Never more than the posted award: a grant above the cost by itself takes the award to $0, not below.
+        ("300", "6500", "6000", "0", "300"),
+        ("0", "7000", "6000", "0", "0"),  # nothing posted: nothing to lower
+    ],
+)
+def test_award_to_lower_is_only_the_part_above_the_cost(
+    posted: str, grants: str, cost: str, extra: str, lower_by: str
+) -> None:
+    assert award_to_lower(
+        posted=Decimal(posted), grants=Decimal(grants), cost=Decimal(cost), extra_amount=Decimal(extra)
+    ) == Decimal(lower_by)
+
+
+def test_award_to_lower_is_nothing_while_the_cost_is_unknown() -> None:
+    assert award_to_lower(posted=Decimal(5000), grants=Decimal(9000), cost=None) == 0
