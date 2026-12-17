@@ -1,0 +1,104 @@
+{
+  "_notes": [
+    "Names which sessions are the same session across seasons. One row per (year, session_cm_id); lineage_key is PREFIX:slug, or ID:<cm_id>.",
+    "role is member (the default), part, placeholder or duplicate. lineage_season is year-1 or year+1. theme must come from the themes list.",
+    "Format, yearly upkeep and the checker: docs/reference/session-lineages.md. Every name and id in this example is fictional."
+  ],
+  "format_version": 1,
+  "themes": ["Theme Red", "Theme Blue"],
+  "rows": [
+    {
+      "year": 2025,
+      "session_cm_id": 9100001,
+      "lineage_key": "MAIN:session-a",
+      "reviewed_name": "Session A",
+      "note": "Renamed in 2025 (it was Session One); same program, so it joins the lineage its 2024 session was named for."
+    },
+    {
+      "year": 2024,
+      "session_cm_id": 9100002,
+      "lineage_key": "MAIN:session-b",
+      "reviewed_name": "Session B",
+      "note": "The id was absent in 2023 and came back in 2024 for the same program."
+    },
+    {
+      "year": 2025,
+      "session_cm_id": 9100010,
+      "lineage_key": "MAIN:session-c",
+      "role": "part",
+      "reviewed_name": "Session C, first half",
+      "note": "Two sessions together are one program this season; consumers sum them."
+    },
+    {
+      "year": 2025,
+      "session_cm_id": 9100011,
+      "lineage_key": "MAIN:session-c",
+      "role": "part",
+      "reviewed_name": "Session C, second half"
+    },
+    {
+      "year": 2025,
+      "session_cm_id": 9100020,
+      "lineage_key": "MAIN:session-d",
+      "role": "placeholder",
+      "note": "An empty shell CampMinder keeps open; it never pairs and is never a pairing target."
+    },
+    {
+      "year": 2025,
+      "session_cm_id": 9100021,
+      "lineage_key": "MAIN:session-d",
+      "role": "duplicate",
+      "note": "A second record for the same session; same treatment as a placeholder."
+    },
+    {
+      "year": 2025,
+      "session_cm_id": 9100022,
+      "lineage_key": "MAIN:session-d",
+      "reviewed_name": "Session D"
+    },
+    {
+      "year": 2025,
+      "session_cm_id": 9100030,
+      "lineage_key": "QUEST:north",
+      "lineage_season": 2024,
+      "reviewed_name": "Quest North",
+      "note": "Filed under 2025 but it is the 2024 season's session in its lineage."
+    },
+    {
+      "year": 2024,
+      "session_cm_id": 9100040,
+      "lineage_key": "FAM:weekend-1",
+      "theme": "Theme Red",
+      "reviewed_name": "Weekend 1"
+    },
+    {
+      "year": 2024,
+      "session_cm_id": 9100041,
+      "lineage_key": "FAM:weekend-2",
+      "theme": "Theme Blue",
+      "reviewed_name": "Weekend 2"
+    },
+    {
+      "year": 2025,
+      "session_cm_id": 9100050,
+      "lineage_key": "FAM:weekend-1",
+      "theme": "Theme Blue",
+      "reviewed_name": "Weekend 1",
+      "note": "The key follows the weekend number and the theme follows the throughline, so the two move apart: Theme Red is now Weekend 2."
+    },
+    {
+      "year": 2025,
+      "session_cm_id": 9100051,
+      "lineage_key": "FAM:weekend-2",
+      "theme": "Theme Red",
+      "reviewed_name": "Weekend 2"
+    },
+    {
+      "year": 2025,
+      "session_cm_id": 9100060,
+      "lineage_key": "ID:9100060",
+      "reviewed_name": "Session E",
+      "note": "New in 2025 with no earlier season; reviewed, so the audit stops asking about it."
+    }
+  ]
+}
