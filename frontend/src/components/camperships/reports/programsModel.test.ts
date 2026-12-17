@@ -58,16 +58,16 @@ describe('Programs (RPT-11)', () => {
     )
   })
 
-  it('titles the subtotal and the total as pooled ratios, and puts the P pill on the total', () => {
+  it('titles the subtotal and the total as pooled ratios, with no P pill: every figure is Posted', () => {
     const rows = programRows(PROGRAMS, ALL, linkOf)
     expect(rows[3]?.cells[0]?.title).toBe(
       'Pool A subtotal: pooled ratios, not averages of the rows'
     )
-    expect(rows[4]?.badge).toBe('P')
+    expect(rows[4]?.badge).toBeUndefined()
     expect(rows[4]?.cells[0]?.title).toBe(
       'All pools · subtotals and this total are pooled ratios, not averages of the rows'
     )
-    expect(rows.filter((r) => r.badge !== undefined)).toHaveLength(1)
+    expect(rows.filter((r) => r.badge !== undefined)).toHaveLength(0)
   })
 
   it("names the request set in the total's title when one is on", () => {
