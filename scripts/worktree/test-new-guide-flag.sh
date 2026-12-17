@@ -79,4 +79,11 @@ else
     fail "CampMinder specs link is outside the kindred-local guard"
 fi
 
+# shellcheck disable=SC2016  # literal match, no expansion wanted
+if grep -qF 'if [ -d "$LOCAL_REPO/docs/api-external/campminder" ]; then' "$NEW_SH"; then
+    pass "CampMinder specs link is skipped when the kindred-local source is missing"
+else
+    fail "CampMinder specs link is not guarded on its source existing"
+fi
+
 exit "$FAILED"

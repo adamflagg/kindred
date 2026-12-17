@@ -64,7 +64,7 @@ independently.
     journey, the daily person custom-values cohort, and Camperships (aid is `family_camp`; an unclaimed one takes its
     weekend's rules program; a household's Family Camp aid request resolves to the paired weekend when Adult Reg is its
     only enrollment, `api/services/financial_aid_session_resolver.py`).
-  - **Takes Jotform intake** (owner re-ruling 2026-10-14): each Adult Reg session gets its own tab on Manage › Lodging ›
+  - **Takes Jotform intake** (owner re-ruling 2026-10-14): each Adult Reg session gets its own tab on Manage › Family Camp Lodging ›
     Jotform beside the adult weekends (`JOTFORM_SESSION_TYPES`, `api/services/jotform_repository.py`), and its filings
     are matched against that session's registrations as an adult weekend's are. With no weekend board to hold a Requests
     tab, its queue is reviewed on the Jotform tab itself. A regular `family` weekend takes no Jotform.
