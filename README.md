@@ -172,7 +172,6 @@ See [docs/guides/docker-deployment.md](docs/guides/docker-deployment.md) for ful
 - [Bunk request pipeline](docs/architecture/bunk-request-pipeline.md)
 - [Metrics module](docs/architecture/metrics-module.md)
 - [Session types & bunking structure](docs/architecture/session-types.md)
-- [Staff guides](docs/guides/staff/)
 - [Solver configuration](docs/guides/solver-configuration.md)
 - [CSV preparation](docs/guides/csv-preparation.md)
 - [CLI reference](docs/reference/cli-commands.md)

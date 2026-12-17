@@ -329,6 +329,14 @@ if [ -d "$LOCAL_REPO" ]; then
     ln -sfr "$LOCAL_REPO/scripts/vault.config" "$WORKTREE_DIR/scripts/vault.config"
     rm -rf "$WORKTREE_DIR/docs/camp"
     ln -sfrn "$LOCAL_REPO/docs/camp" "$WORKTREE_DIR/docs/camp"
+    # CampMinder's API specs are private (confidential under their API terms), so
+    # a fresh worktree has none; link them as setup-local-config.sh does for main.
+    # Only when the source exists: an older kindred-local would otherwise leave a dangling link.
+    if [ -d "$LOCAL_REPO/docs/api-external/campminder" ]; then
+        rm -rf "$WORKTREE_DIR/docs/api/external/campminder"
+        mkdir -p "$WORKTREE_DIR/docs/api/external"
+        ln -sfrn "$LOCAL_REPO/docs/api-external/campminder" "$WORKTREE_DIR/docs/api/external/campminder"
+    fi
     echo -e "${GREEN}Local config set up (Docker files copied, dev files linked)${NC}"
 else
     echo -e "${YELLOW}kindred-local not found at $LOCAL_REPO, skipping local config${NC}"

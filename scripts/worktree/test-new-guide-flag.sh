@@ -64,4 +64,26 @@ expect_refused scratch-c 'KINDRED_GUIDE_DIR is not a git checkout' "non-git dir"
 run_new env -u KINDRED_GUIDE_DIR bash "$NEW_SH" --guide
 expect_refused --guide 'Usage:' "flag as name"
 
+# (e) a worktree gets the private CampMinder API specs, linked from the same
+# kindred-local path setup-local-config.sh uses for the main checkout, and only
+# when kindred-local exists (the link sits inside the kindred-local guard).
+# shellcheck disable=SC2016  # literal match, no expansion wanted
+if grep -qF 'ln -sfrn "$LOCAL_REPO/docs/api-external/campminder" "$WORKTREE_DIR/docs/api/external/campminder"' "$NEW_SH"; then
+    pass "new.sh links the CampMinder API specs"
+else
+    fail "new.sh does not link docs/api/external/campminder"
+fi
+if awk '/^if \[ -d "\$LOCAL_REPO" \]/{in_g=1} in_g && /api-external\/campminder/{found=1} in_g && /^fi/{in_g=0} END{exit !found}' "$NEW_SH"; then
+    pass "CampMinder specs link is inside the kindred-local guard"
+else
+    fail "CampMinder specs link is outside the kindred-local guard"
+fi
+
+# shellcheck disable=SC2016  # literal match, no expansion wanted
+if grep -qF 'if [ -d "$LOCAL_REPO/docs/api-external/campminder" ]; then' "$NEW_SH"; then
+    pass "CampMinder specs link is skipped when the kindred-local source is missing"
+else
+    fail "CampMinder specs link is not guarded on its source existing"
+fi
+
 exit "$FAILED"

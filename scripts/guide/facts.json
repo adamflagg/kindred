@@ -86,7 +86,7 @@
     },
     "manage.lodging": {
       "area": "manage",
-      "label": "Manage › Lodging",
+      "label": "Manage › Family Camp Lodging",
       "path": "/manage/lodging/*"
     },
     "manage.sync": {
@@ -171,7 +171,7 @@
           "path": "/weekend/sessions"
         },
         {
-          "name": "Manage › Lodging",
+          "name": "Manage › Family Camp Lodging",
           "path": "/manage/lodging"
         }
       ],

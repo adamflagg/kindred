@@ -953,7 +953,7 @@ describe('the family as the household card names it (owner ruling D, 10-06; #308
         l.household_cm_id === 1000001
           ? { ...l, household_label: 'Pat & Sam Johnson', household_label_tiebreak: '#1000001' }
           : l.transaction_cm_id === CHEN_EXACT.transaction_cm_id
-            ? { ...l, household_label: 'Mei & David Chen', household_label_tiebreak: '' }
+            ? { ...l, household_label: 'Mei & Drew Chen', household_label_tiebreak: '' }
             : l
       ),
     })),
@@ -964,7 +964,7 @@ describe('the family as the household card names it (owner ruling D, 10-06; #308
     renderTab()
     expect((await screen.findAllByText('Pat & Sam Johnson')).length).toBeGreaterThan(0)
     expect(screen.getAllByText('#1000001')[0]?.className).toMatch(/muted/)
-    expect(screen.getByText('Mei & David Chen')).toBeInTheDocument()
+    expect(screen.getByText('Mei & Drew Chen')).toBeInTheDocument()
     // A line with no label keeps its family name, and no id is drawn under any name.
     expect(screen.getAllByText('Garcia').length).toBeGreaterThan(0)
     expect(screen.queryByText('1000002')).toBeNull()
@@ -973,7 +973,7 @@ describe('the family as the household card names it (owner ruling D, 10-06; #308
   it('draws the family as a link to its household page, as money-v2.html does (R1-8c)', async () => {
     reads = [labelled]
     renderTab()
-    const [link] = await screen.findAllByRole('link', { name: 'Mei & David Chen' })
+    const [link] = await screen.findAllByRole('link', { name: 'Mei & Drew Chen' })
     expect(link?.getAttribute('href')).toMatch(/^\/aid\/households\/1000003\b/)
   })
 
@@ -982,7 +982,7 @@ describe('the family as the household card names it (owner ruling D, 10-06; #308
     renderTab()
     const row = await openLine(CHEN_LINE)
     await userEvent.click(within(row).getByRole('button', { name: 'Confirm' }))
-    expect(await screen.findByText(/^✓ Mei & David Chen: \$1,500 placed/)).toBeInTheDocument()
+    expect(await screen.findByText(/^✓ Mei & Drew Chen: \$1,500 placed/)).toBeInTheDocument()
   })
 })
 

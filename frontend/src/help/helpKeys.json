@@ -83,7 +83,7 @@
   {
     "key": "manage.lodging",
     "area": "manage",
-    "label": "Manage › Lodging",
+    "label": "Manage › Family Camp Lodging",
     "path": "/manage/lodging/*"
   },
   {

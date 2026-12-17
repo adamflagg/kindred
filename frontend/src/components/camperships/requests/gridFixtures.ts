@@ -139,7 +139,7 @@ export const ROW_OLIVIA = gridRow({
   request_id: 'reqolivia000003',
   household_cm_id: 1000005,
   family_name: 'The Chen Family',
-  requested_by: 'David Chen',
+  requested_by: 'Drew Chen',
   person_cm_id: 1000006,
   camper_name: 'Olivia Chen',
   session_cm_id: 1000201,
