@@ -143,6 +143,14 @@ from api.services.financial_aid_cancellations import (
     needs_reason,
 )
 from api.services.financial_aid_corrections import REVERT
+from api.services.financial_aid_grant_hold import (
+    GRANT_HOLD_FIRST_SEASON,
+    NO_FACTS,
+    GrantHoldFacts,
+    Offer,
+    grant_holds,
+    pending_lines,
+)
 from api.services.financial_aid_grant_placements import (
     PLACEMENT_ACTOR,
     PLACEMENT_REASON,
@@ -407,6 +415,42 @@ def decision_write(
     )
 
 
+def grant_offers(
+    requests: Iterable[RequestRecord],
+    items: Mapping[str, RequestToPrice],
+    priced: Mapping[str, PricedRequest],
+    rounds: Mapping[str, Mapping[int, RoundState]],
+    cancelled: Collection[str],
+    sessions: Mapping[int, SessionRow],
+    document: AidRules | None,
+) -> list[Offer]:
+    """What CS-30's hold reads of each request: its Round 1 as priced so far (without the hold), whether Round 1 is
+    posted and when it locked, and whether the rules offset grants for its program. A match-only request carries no
+    calculator, so it is never held."""
+    offsets = frozenset(document.grants.offset_programs) if document is not None else frozenset()
+    out: list[Offer] = []
+    for request in requests:
+        result = priced[request.id].result
+        round1 = None if result is None or result.r1 is None else result.r1 + (result.r1_match or ZERO)
+        state = rounds.get(request.id, {}).get(1)
+        session = sessions.get(request.session_cm_id)
+        family = program_family_for_session_type(session.session_type) if session is not None else ""
+        out.append(
+            Offer(
+                request_id=request.id,
+                household_cm_id=request.household_cm_id,
+                bucket=request.program_key,
+                program_family="" if family == "other" else family,
+                live=request.status in _LIVE and request.id not in cancelled and not items[request.id].match_only,
+                offsets_grants=priced[request.id].program_key in offsets,
+                round1=round1,
+                posted=state is not None and state.posted,
+                posted_at=state.locked_at if state is not None else None,
+            )
+        )
+    return out
+
+
 def _ohc_both(register: Iterable[RegisterRow], rounds: Mapping[str, Mapping[int, RoundState]]) -> frozenset[str]:
     """N12 (the plan's Settlements): the requests an outside One Happy Camper grant offsets that also carry the camp's
     match (recorded, held in a lock, or a late match posted). On them the match is priced and the grant's offset left
@@ -563,6 +607,7 @@ class DecisionsStore(Protocol):
     async def fetch_camp_lines(self, year: int, *, recorded_times: bool = False) -> list[CampLine]: ...
     async def fetch_season_lines(self, year: int) -> tuple[list[CampLine], list[SeasonLine]]: ...
     async def fetch_household_links(self, year: int) -> list[Any]: ...
+    async def fetch_grant_hold_facts(self, year: int) -> GrantHoldFacts: ...
     async def fetch_registered_attendees(self, year: int) -> list[AttendeeRow]: ...
     async def fetch_line_placements(self, year: int) -> dict[int, Placement]: ...
     async def fetch_line_splits(self, year: int) -> dict[int, tuple[SplitPart, ...]]: ...
@@ -2191,11 +2236,13 @@ class FinancialAidDecisionsService:
             (sessions, shares, events, hold_events, register),
             ((camp_lines, season_lines), placements, splits, synced_at),
             cancel_events,
+            hold_facts,
         ) = await asyncio.gather(
             self._request_side(year, names=names),
             self._rounds_side(year),
             self._ledger_side(year),
             self._store.fetch_cancellations(year),
+            self._grant_hold_facts(year),
         )
         enrollments = side.enrollments
         rules = side.rules
@@ -2270,6 +2317,13 @@ class FinancialAidDecisionsService:
             _posted_ids(rounds),
             splits=splits,
         )
+        # CS-30: a grant the family had before its Round 1 offer, on no one, holds the offer. Priced once without it
+        # (a $0 Round 1 has nothing to lower), then again for each request it holds; UNRELEASABLE, so no release lifts it.
+        offers = grant_offers(side.requests, items, priced, rounds, cancellations, session_map, document)
+        pending = pending_lines(register, ledger.unplaced_lines_by_household, hold_facts.fund_groups)
+        for rid, issue in grant_holds(year, offers, pending, hold_facts.families).items():
+            items[rid] = replace(items[rid], issues=(*items[rid].issues, issue))
+            priced[rid] = price_request(items[rid], document)
         reversed_on: dict[str, date] = {}
         for request in side.requests:
             scope = request_scope(request, shares_of.get(request.id, ()))
@@ -2326,6 +2380,13 @@ class FinancialAidDecisionsService:
             cost_overrides=cost_overrides,
         )
         return season, side.names
+
+    async def _grant_hold_facts(self, year: int) -> GrantHoldFacts:
+        """CS-30's families and reporting groups, read only from the hold's first season: a 2026 season (and a scenario
+        snapshot frozen from one) reads nothing more."""
+        if year < GRANT_HOLD_FIRST_SEASON:
+            return NO_FACTS
+        return await self._store.fetch_grant_hold_facts(year)
 
     async def _match_fund_names(self, rounds: Mapping[str, Mapping[int, RoundState]]) -> dict[str, str]:
         """The names of the funds the season's Round 1s name as their match fund. One read of who pays, and only when a

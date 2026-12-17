@@ -42,6 +42,11 @@ describe('codeWords (Decision 7)', () => {
     expect(codeWords('r2_cap_negative')).toBe('Round 2 cap')
     expect(codeWords('unknown_override_reason')).toBe('Unknown reason')
   })
+
+  // CS-30 (lead, 12-17): the row's stage already says "R1 · On hold", so the chip and Today share one short label.
+  it('names the grant-before-offer hold in the words the chip and Today share', () => {
+    expect(codeWords('grant_not_attached')).toBe('Grant needs a camper')
+  })
 })
 
 describe('days', () => {
@@ -433,7 +438,7 @@ describe('the next step (batch 4; labels owner-approved in title case, 10-03)', 
   ) => attentionFor(row, view, TODAY)?.next
   const hold = (code: string) =>
     gridRow({ holds: [{ code, severity: 'hold', message: 'A hold.' }], queues: ['holds'] })
-  const link = (label: string, at: 'income' | 'request' = 'request') => ({
+  const link = (label: string, at: 'income' | 'request' | 'grants' = 'request') => ({
     kind: 'link' as const,
     label,
     at,
@@ -476,6 +481,12 @@ describe('the next step (batch 4; labels owner-approved in title case, 10-03)', 
   // Was: "Edit the Award" (ruling (b), 10-03).
   it("sends an award above cost to the request's card to fix the cost or grants", () => {
     expect(nextOf(hold('award_above_cost'), 'holds')).toEqual(link('Fix Cost or Grants'))
+  })
+
+  // CS-30: the hold clears only by attaching the grant, which is done on the household's Grants tab (its banner
+  // offers Place on a Camper…, or To place for the camp's match).
+  it("sends a grant-before-offer hold to the household's grants", () => {
+    expect(nextOf(hold('grant_not_attached'), 'holds')).toEqual(link('Attach the Grant', 'grants'))
   })
 
   it('says where nothing can be done in Kindred', () => {

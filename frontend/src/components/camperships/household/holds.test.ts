@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { fixLink, fixWords, UNRELEASABLE_CODES } from './holds'
+import { fixLink, fixWords, grantHoldFix, UNRELEASABLE_CODES } from './holds'
+import { householdPage } from './householdFixtures'
 
 // The shared contract: the pytest holds the server's UNRELEASABLE to it (I5).
 const MIRRORS = JSON.parse(
@@ -42,5 +43,28 @@ describe('holds (main spec §10.5; Decision 25)', () => {
     })
     expect(fixWords('award_above_cost')).toBe('Three fixes: the cost, the grants, or the amount.')
     expect(fixWords('household_income_conflict')).toBeNull()
+  })
+
+  // CS-30 D3: the hold clears only by attaching the grant. An outside line on no one is placed from the Grants tab's
+  // own Place on a Camper…; the camp's match no request takes is placed in Money › To place.
+  it('points a grant-before-offer hold at the grants when a line needs a camper, else at To place', () => {
+    const page = householdPage()
+    const [placed] = page.grants
+    const onNoOne = {
+      ...placed!,
+      person_cm_id: 0,
+      camper_basis: 'none' as const,
+      counts: false,
+      requests: [],
+    }
+    expect(grantHoldFix({ ...page, grants: [placed!, onNoOne] })).toEqual({
+      label: 'Place on a Camper ↓',
+      href: '#grants',
+    })
+    expect(grantHoldFix({ ...page, grants: [placed!] })).toBe('to_place')
+    // A Family Camp line sits on the household: it needs no camper.
+    const onFamily = { ...onNoOne, camper_basis: 'household' as const }
+    expect(grantHoldFix({ ...page, grants: [onFamily] })).toBe('to_place')
+    expect(fixLink('grant_not_attached', 'reqliam00000002')).toBeNull()
   })
 })

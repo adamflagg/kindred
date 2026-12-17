@@ -6,6 +6,8 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
 
+import pytest
+
 from api.services.financial_aid_grants_register import (
     Commitment,
     Enrollment,
@@ -16,6 +18,7 @@ from api.services.financial_aid_grants_register import (
     RegisterInputs,
     RequestRef,
     RequestShare,
+    attached,
     build_register,
     expected_display_names,
     expected_grants,
@@ -131,6 +134,7 @@ def _inputs(**kw: Any) -> RegisterInputs:
         "fund_terms": FUND_TERMS,
         "enrollments": ENROLLED,
         "requests": REQUESTS,
+        "year": 2031,
     }
     base.update(kw)
     return RegisterInputs(**base)
@@ -1044,9 +1048,11 @@ def test_a_fund_that_pays_for_no_camper_program_is_never_tied_to_a_camper() -> N
 def test_a_family_that_applied_through_a_linked_household_is_worked_as_an_applicant() -> None:
     """D126 is about FAMILIES that never applied. An aid family spans its linked households
     (aid_household_links, the set the ledger's "requested aid" reads), so a line posted to a
-    household whose linked household applied still needs a camper, and is never tied by rule."""
+    household whose linked household applied is an applicant's line: CS-30 D4's guard applies to it (a waitlisted
+    sibling keeps it from tying), where a family that never applied would have tied it (D142, no guard)."""
     row, attention = _never_applied(
         Enrollment(OLIVIA, S1, "summer", 2),
+        Enrollment(RILEY, Q1, "quest", 8),
         family_households={NEVER_APPLIED: frozenset({NEVER_APPLIED, HOUSEHOLD})},
     )
     assert (row.person_cm_id, row.camper_basis, row.counts) == (0, "none", False)
@@ -1062,19 +1068,108 @@ def test_a_staff_placement_still_wins_in_a_never_applied_household() -> None:
     assert (row.person_cm_id, row.camper_basis) == (RILEY, "placed")
 
 
-def test_an_applicant_household_with_one_camper_still_waits_for_the_registrar() -> None:
-    """D142 is for families who never applied. An applicant's household-level line keeps today's
-    path: it needs a camper, and the registrar picks, even when only one camper fits."""
-    inputs = _inputs(
-        lines=(_line(),),
-        enrollments=(Enrollment(EMMA, S1, "summer", 2),),
-        household_people={HOUSEHOLD: frozenset({EMMA})},
-    )
-    rows = build_register(inputs)
-    row = _one(rows, transaction_cm_id=9001)
+# --- applied households (CS-30 D4, owner 2026-12-17: "go with rule a with the guard") -------------------------------
+# D142's tie widened to families who applied: one person in the family enrolled in a program the grant can pay for,
+# and no other child in the family registered this season in a camper program in any status (enrolled, waitlisted,
+# pending, cancelled). The never-applied tie is unchanged (no guard), so no figure it already gives moves.
+
+OLIVIA_REQUEST = RequestRef("req-olivia-1", NEVER_APPLIED, OLIVIA, S1, "active")
+
+
+def _applied(*enrolled: Enrollment, **kw: Any) -> tuple[Any, Any]:
+    """`_never_applied`'s household-level line, in a household that applied (Olivia's Session 1 request)."""
+    return _never_applied(*enrolled, requests=(*REQUESTS, OLIVIA_REQUEST), **kw)
+
+
+def test_an_applied_familys_line_ties_itself_to_its_one_camper_when_no_other_child_is_registered() -> None:
+    """The adult's weekend is not a camper program, so it neither counts as a candidate nor trips the guard. The tie is
+    D142's own machine placement ("sole_camper"), so the line now sits on Olivia's request and lowers it."""
+    row, attention = _applied(Enrollment(OLIVIA, S1, "summer", 2), Enrollment(PARENT, AW1, "adult_weekend", 2))
+    assert (row.person_cm_id, row.camper_basis, row.session_cm_id, row.counts) == (OLIVIA, "sole_camper", S1, True)
+    assert row.requests == (RequestShare("req-olivia-1", Decimal(500)),)
+    assert attention.needs_camper == ()
+
+
+@pytest.mark.parametrize(
+    "status_id", [2, 4, 8, 32, 256], ids=["enrolled", "pending", "waitlisted", "cancelled", "withdrawn"]
+)
+def test_an_applied_familys_line_waits_for_staff_when_another_child_has_any_camper_registration(status_id: int) -> None:
+    """The guard: a sibling registered for a camper program this season, in any status, might be the grant's camper,
+    so Kindred does not guess. (An enrolled sibling was already a second candidate; the guard adds the rest.)"""
+    row, attention = _applied(Enrollment(OLIVIA, S1, "summer", 2), Enrollment(RILEY, Q1, "quest", status_id))
     assert (row.person_cm_id, row.camper_basis, row.counts) == (0, "none", False)
-    (need,) = needs_attention(rows, inputs, candidates={HOUSEHOLD: (EMMA,)}, today=TODAY).needs_camper
-    assert (need.row.transaction_cm_id, need.household_applied) == (9001, True)
+    assert [n.row.transaction_cm_id for n in attention.needs_camper] == [9201]
+
+
+def test_a_line_that_arrives_after_the_offer_ties_itself_by_the_same_rule() -> None:
+    """D5 (owner 2026-12-17, "D5 should use the same rule"): the register ties at read time, so a grant posted after
+    the family's Round 1 offer ties itself exactly as an earlier one does. What it does to a posted offer is the
+    decisions service's (a posted round never moves; the lower-the-award to-do names any excess)."""
+    row, attention = _applied(Enrollment(OLIVIA, S1, "summer", 2), line={"post_date": "2031-04-01 17:00:00.000Z"})
+    assert (row.person_cm_id, row.camper_basis, row.counts) == (OLIVIA, "sole_camper", True)
+    assert row.recorded_on == "2031-04-01"
+    assert attention.needs_camper == ()
+
+
+def test_a_sibling_registered_only_outside_the_camper_programs_does_not_stop_the_tie() -> None:
+    row, _ = _applied(Enrollment(OLIVIA, S1, "summer", 2), Enrollment(RILEY, AW1, "adult_weekend", 8))
+    assert (row.person_cm_id, row.camper_basis) == (OLIVIA, "sole_camper")
+
+
+def test_an_applied_family_with_two_enrolled_campers_waits_for_staff() -> None:
+    row, attention = _applied(Enrollment(OLIVIA, S1, "summer", 2), Enrollment(RILEY, S1, "summer", 2))
+    assert (row.person_cm_id, row.camper_basis) == (0, "none")
+    assert [n.row.transaction_cm_id for n in attention.needs_camper] == [9201]
+
+
+def test_the_sole_campers_own_other_registrations_do_not_stop_the_tie() -> None:
+    """The guard is about OTHER children: Olivia's own waitlisted second session is no second camper."""
+    row, _ = _applied(Enrollment(OLIVIA, S1, "summer", 2), Enrollment(OLIVIA, Q1, "quest", 8))
+    assert (row.person_cm_id, row.camper_basis) == (OLIVIA, "sole_camper")
+
+
+def test_an_applied_familys_one_camper_tie_starts_in_2027() -> None:
+    """Lead ruling (CS-30 is "2027 on"): the widened tie moves no closed season. In 2026 an applied family's line with
+    one camper still needs a camper; from 2027 it ties."""
+    enrolled = (Enrollment(OLIVIA, S1, "summer", 2),)
+    for year, tied in ((2026, False), (2027, True), (2028, True)):
+        row, attention = _applied(*enrolled, year=year)
+        assert (row.person_cm_id, row.camper_basis) == ((OLIVIA, "sole_camper") if tied else (0, "none")), year
+        assert bool(attention.needs_camper) is (not tied), year
+
+
+def test_a_never_applied_familys_tie_is_the_same_in_every_year() -> None:
+    for year in (2026, 2027):
+        row, _ = _never_applied(Enrollment(OLIVIA, S1, "summer", 2), year=year)
+        assert (row.person_cm_id, row.camper_basis) == (OLIVIA, "sole_camper"), year
+
+
+@pytest.mark.parametrize("status_id", [4, 8, 32])
+def test_a_never_applied_familys_tie_keeps_no_guard(status_id: int) -> None:
+    """Scope (D4): the guard is for families who applied. A family that never applied ties exactly as D142 always
+    did, so no figure it already gives moves."""
+    row, _ = _never_applied(Enrollment(OLIVIA, S1, "summer", 2), Enrollment(RILEY, Q1, "quest", status_id))
+    assert (row.person_cm_id, row.camper_basis) == (OLIVIA, "sole_camper")
+
+
+def test_a_staff_placement_still_wins_in_an_applied_family() -> None:
+    row, _ = _applied(
+        Enrollment(OLIVIA, S1, "summer", 2),
+        Enrollment(RILEY, S1, "summer", 8),
+        placements={9201: Placement(9201, RILEY, S1, "summer")},
+    )
+    assert (row.person_cm_id, row.camper_basis) == (RILEY, "placed")
+
+
+def test_attached_is_the_complement_of_needs_a_camper() -> None:
+    """CS-30 D3: a line is attached when it sits on a person (camper or adult) or on the family (a household program's
+    line, or one placed on a Family Camp enrolment). Exactly the ledger lines Grants' "needs a camper" leaves out."""
+    lines = (_line(9001), _line(9002, person_cm_id=EMMA), _line(9003, program_family="family_camp"))
+    inputs = _inputs(lines=lines)
+    rows = build_register(inputs)
+    assert {r.transaction_cm_id: attached(r) for r in rows} == {9001: False, 9002: True, 9003: True}
+    needs = needs_attention(rows, inputs, candidates={}, today=TODAY).needs_camper
+    assert {n.row.transaction_cm_id for n in needs} == {r.transaction_cm_id for r in rows if not attached(r)}
 
 
 def test_placed_named_and_reversed_lines_never_need_a_camper() -> None:

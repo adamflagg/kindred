@@ -34,6 +34,8 @@ const CODE_WORDS: Readonly<Record<string, string>> = {
   no_approved_rules: 'No approved rules',
   not_priceable: 'Not priceable',
   manual_hold: 'On hold',
+  // CS-30: a grant the family had before its Round 1 offer sits on no one (the row's stage already says "On hold").
+  grant_not_attached: 'Grant needs a camper',
   // Raw code words used to leak through as "No round1 table" and the like.
   no_round1_table: 'No Round 1 table',
   round3_not_allowed: 'No Round 3',
@@ -89,7 +91,7 @@ export function waitingSince(row: Pick<ApiAidGridRow, 'rounds'>): string | null 
 
 /**
  * The opened row's next step (batch 4): a link to where it is done (the household page, at its
- * income section or at the request's card), or plain words where nothing can be done in Kindred.
+ * income section, its grants or the request's card), or plain words where nothing can be done in Kindred.
  * The labels are round 6's mock (grid-layout-options.html nextAction), owner-APPROVED in title case
  * (10-03); plain-words steps stay sentence case. Two kinds are buttons, both of writes the grid
  * already has (#2951, no new write path): `tick` is the row's own Accepted tick, and `markPosted`
@@ -97,7 +99,7 @@ export function waitingSince(row: Pick<ApiAidGridRow, 'rounds'>): string | null 
  * `mark_posted`.
  */
 export type NextStep =
-  | { readonly kind: 'link'; readonly label: string; readonly at: 'income' | 'request' }
+  | { readonly kind: 'link'; readonly label: string; readonly at: 'income' | 'request' | 'grants' }
   | { readonly kind: 'text'; readonly text: string }
   | { readonly kind: 'tick'; readonly label: string }
   | {
@@ -174,6 +176,9 @@ const STEP_BY_CODE: Readonly<Record<string, NextStep | null>> = {
   // The hand "Mark Posted" is not here: it rides `unticked[].mark_posted`, so
   // `in_campminder_not_ticked` stays null.
   award_above_cost: toRequest('Fix Cost or Grants'),
+  // CS-30 D3: it clears only by attaching the grant, on the household's Grants tab, whose banner names the way
+  // (Place on a Camper… for an outside line, To place for the camp's match).
+  grant_not_attached: { kind: 'link', label: 'Attach the Grant', at: 'grants' },
   in_campminder_not_ticked: null,
 }
 

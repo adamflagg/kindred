@@ -10,7 +10,8 @@ Kindred stores only what the ledger lacks:
   placement home (Decision 2). Go's attribution rules only SUGGEST a camper (D16); until a
   person confirms, the line counts toward nothing (Decision 3). A household that never applied
   is not worked by hand (D126): its line ties itself to the household's one camper the grant can
-  pay for, by rule (D142), and otherwise stays at household level;
+  pay for, by rule (D142), and otherwise stays at household level. CS-30 D4 (owner 2026-12-17) widened the tie to
+  families who applied, guarded: no other child in the family registered this season in a camper program;
 * a grant committed but not yet posted: an aid_grants commitment (Decision 4). It counts until
   a line fulfils it by rule (owner rulings 2026-09-29, see _fulfilments); then the line counts
   instead, never both. Anything short of the rule -- a reversed line, an unmapped description, a
@@ -72,8 +73,8 @@ HOUSEHOLD_PROGRAM_FAMILIES: Final = frozenset({PROGRAM_FAMILY_CAMP})
 # program. A source's reporting group (D100) narrows it further.
 CAMPER_PROGRAM_FAMILIES: Final = frozenset({"summer", "quest", "teen", "bmitzvah"})
 
-# "sole_camper": tied by rule, not by a person (D142) -- a never-applied household's one camper the
-# grant can pay for. "placed" stays a staff (or 2026 sheet) placement.
+# "sole_camper": tied by rule, not by a person (D142) -- the family's one camper the grant can pay for (in a family that
+# applied, only past CS-30 D4's guard). "placed" stays a staff (or 2026 sheet) placement.
 CamperBasis = Literal["ledger", "placed", "sole_camper", "commitment", "household", "none"]
 
 
@@ -160,6 +161,11 @@ class RequestRef:
     status: str
 
 
+# CS-30 is "2027 on" (lead ruling): the widened tie for families who applied moves no closed season. A family that
+# never applied keeps D142's tie in every year.
+APPLIED_TIE_FROM_YEAR = 2027
+
+
 @dataclass(frozen=True)
 class RegisterInputs:
     # The season's lines the who-pays rule reads as outside (grants) or undecided (Needs attention); the service
@@ -169,6 +175,7 @@ class RegisterInputs:
     commitments: Sequence[Commitment]
     enrollments: Sequence[Enrollment]
     requests: Sequence[RequestRef]
+    year: int  # the season; CS-30 D4's widened tie starts at APPLIED_TIE_FROM_YEAR
     # fund key -> that fund's terms this season (its own row, else the latest earlier one). A commitment names a
     # fund, so its side, incentive label and pays-last (D143) are read here; Expected reads the question it answers.
     fund_terms: Mapping[str, FundTerms] = field(default_factory=dict)
@@ -297,6 +304,40 @@ def _sole_camper(
         family,
         "sole_camper",
     )
+
+
+def _others_registered(
+    line: GrantLine, person: int, by_person: Mapping[int, Sequence[Enrollment]], inputs: RegisterInputs
+) -> bool:
+    """CS-30 D4's guard: another person in the line's family of households has any registration this season in a
+    camper program, in any status (enrolled, waitlisted, pending, cancelled). Such a child might be the grant's
+    camper, so Kindred does not guess."""
+    return any(
+        e.program_family in CAMPER_PROGRAM_FAMILIES
+        for other in inputs.household_people.get(line.household_cm_id, frozenset())
+        if other != person
+        for e in by_person.get(other, ())
+    )
+
+
+def _tie(
+    line: GrantLine, inputs: RegisterInputs, by_person: Mapping[int, Sequence[Enrollment]], *, applied: bool
+) -> _Camper:
+    """Where a line no one placed sits by rule. D142: the family's sole camper the grant can pay for (_sole_camper).
+    CS-30 D4 (owner 2026-12-17, "go with rule a with the guard"; D5: the same rule for a line that arrives after the
+    offer, which the read-time register gives by itself): in a family that applied, only when no other child in the
+    family has a camper-program registration this season (_others_registered). A family that never applied keeps
+    D142 exactly, with no guard, so no tie it already makes moves. The basis stays "sole_camper" either way: the
+    placement log records it, and the screens word it, as they always have."""
+    unplaced = _Camper(0, 0, "", "none")
+    if applied and inputs.year < APPLIED_TIE_FROM_YEAR:
+        return unplaced  # a closed season: the widened tie starts in 2027
+    sole = _sole_camper(line, inputs, by_person)
+    if sole is None:
+        return unplaced
+    if applied and _others_registered(line, sole.person_cm_id, by_person, inputs):
+        return unplaced
+    return sole
 
 
 def _fulfilments(
@@ -466,14 +507,12 @@ def build_register(inputs: RegisterInputs) -> list[RegisterRow]:
             requests_by_household[r.household_cm_id].append(r)
     enrolled = frozenset(by_person)
     campers = [_line_camper(ln, inputs.placements.get(ln.transaction_cm_id), enrolled) for ln in inputs.lines]
-    # D142: a never-applied household's line that no one placed ties itself to the household's sole
-    # camper the grant can pay for; a household program's line (Family Camp) needs no camper.
+    # D142: a line no one placed ties itself to the family's sole camper the grant can pay for; a household program's
+    # line (Family Camp) needs no camper. CS-30 D4 widened it to families who applied from 2027, with a guard (_tie).
     applied = applied_households(inputs.requests, inputs.family_households)
     campers = [
-        (_sole_camper(line, inputs, by_person) or camper)
-        if camper.basis == "none"
-        and line.household_cm_id not in applied
-        and line.program_family not in HOUSEHOLD_PROGRAM_FAMILIES
+        _tie(line, inputs, by_person, applied=line.household_cm_id in applied)
+        if camper.basis == "none" and line.program_family not in HOUSEHOLD_PROGRAM_FAMILIES
         else camper
         for line, camper in zip(inputs.lines, campers, strict=True)
     ]
@@ -623,6 +662,14 @@ def without_ohc_offsets(rows: Iterable[RegisterRow], requests: Collection[str]) 
             row = replace(row, requests=tuple(s for s in row.requests if s.request_id not in requests))
         out.append(row)
     return out
+
+
+def attached(row: RegisterRow) -> bool:
+    """Whether a grant sits somewhere (CS-30 D3, owner 2026-12-17: "attached ... to a camper, an adult, or the family"):
+    on a person -- a camper, or an adult in an adult program -- or on the household, as a household program's line
+    (Family Camp) or one placed on a family member's Family Camp enrolment does. A ledger line that is not attached is
+    exactly one Grants lists as needing a camper, in an applied family (`needs_attention`)."""
+    return row.person_cm_id > 0 or row.camper_basis == "household"
 
 
 def reaches_calculator(row: RegisterRow) -> bool:
@@ -882,11 +929,7 @@ def needs_attention(
     need_rows = [
         row
         for row in rows
-        if row.kind == "ledger"
-        and not row.is_reversed
-        and row.person_cm_id == 0
-        and row.camper_basis != "household"
-        and row.household_cm_id in applied
+        if row.kind == "ledger" and not row.is_reversed and not attached(row) and row.household_cm_id in applied
     ]
     suggested = _suggested_commitments(need_rows, lines, open_commitments)
     needs = [

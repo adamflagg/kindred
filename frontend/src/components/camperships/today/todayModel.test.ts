@@ -463,6 +463,10 @@ const reason = (code: string, over: { label?: string; items?: number } = {}) => 
 })
 
 describe('reasonWords: staff text never shows a snake_case code', () => {
+  it("words the grant-before-offer hold as Today's Holds reason (CS-30 D6)", () => {
+    expect(reasonWords('holds', reason('grant_not_attached'))).toBe('Grant needs a camper')
+  })
+
   it("uses the server's label when it sends one", () => {
     expect(reasonWords('grants', reason('not_posted', { label: 'Not posted' }))).toBe('Not posted')
   })

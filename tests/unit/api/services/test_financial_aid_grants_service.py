@@ -454,13 +454,26 @@ async def test_a_camper_linked_by_a_childhood_household_is_a_second_candidate() 
 
 @pytest.mark.asyncio
 async def test_read_asks_for_the_wider_family_pool_only_where_a_grant_can_tie() -> None:
-    """The own-or-childhood pool is one query per few households; the register read needs it only
-    for a family that never applied (D142), so an applicant-only season never pays for it."""
+    """The own-or-childhood pool is one query per few households; the register read needs it only where a grant could
+    tie: an unplaced outside line. Since CS-30 D4 that includes a family that applied (its guard reads the same pool),
+    so an applicant's unplaced line pays for it, and a placed one never does."""
     repo = _read_repo()
     service, _ = _service(repo)
     out = await service.read(2031)
-    assert repo.fetch_household_persons_by_household.await_count == 0
+    assert repo.fetch_household_persons_by_household.await_count == 1
     assert [c.name for c in out.needs_camper[0].candidates] == ["Emma Johnson", "Liam Johnson"]
+
+    placement = SimpleNamespace(
+        transaction_cm_id=9001,
+        attributed_person_cm_id=1001,
+        attributed_session_cm_id=1000101,
+        program_family="summer",
+        source_key_override="",
+        source="staff",
+    )
+    placed = _read_repo(overrides=[placement])
+    await _service(placed)[0].read(2031)
+    assert placed.fetch_household_persons_by_household.await_count == 0
 
 
 @pytest.mark.asyncio
@@ -477,8 +490,10 @@ async def test_an_undecided_line_never_asks_for_the_wider_family_pool() -> None:
 @pytest.mark.asyncio
 async def test_a_grant_whose_linked_household_applied_still_needs_a_camper() -> None:
     """D126 is about families: household 150's own request list is empty, but it is linked to
-    household 100, which applied, so its grant waits for the registrar rather than tying itself."""
-    repo = _never_applied_repo(persons=[_person(1001, "Emma", household=150)])
+    household 100, which applied, so its grant is an applicant's: CS-30 D4's guard applies, and Liam's waitlisted
+    registration keeps it from tying itself to Emma (a family that never applied would have tied it, D142)."""
+    repo = _never_applied_repo(persons=[_person(1001, "Emma", household=150), _person(1002, "Liam")])
+    repo.fetch_enrollments = AsyncMock(return_value=[_attendee(1001, 1000101), _attendee(1002, 1000101, status=8)])
     repo.fetch_grant_postings = AsyncMock(return_value=[_posting(9001, 500, household_cm_id=150)])
     repo.fetch_links = AsyncMock(
         return_value=[SimpleNamespace(household_cm_id=h, family_key="family-1", excluded=False) for h in (100, 150)]
@@ -1457,6 +1472,9 @@ async def test_a_candidates_sessions_list_in_the_q8_order_whatever_the_ids() -> 
             attendee(1000104, "AG Session 2", "ag", "2027-06-20", "2027-07-18", parent=1000106),
             attendee(1000105, "Session 2a", "embedded", "2027-06-20", "2027-07-04"),
             attendee(1000106, "Session 2", "main", "2027-06-20", "2027-07-18"),
+            # Liam's waitlisted registration keeps the line from tying itself to Emma (CS-30 D4's guard), so it
+            # still needs a camper and lists its candidates.
+            _attendee(1002, 1000199, status=8),
         ]
     )
     service, _ = _service(repo)

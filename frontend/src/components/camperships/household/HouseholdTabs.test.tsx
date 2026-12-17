@@ -150,6 +150,31 @@ describe('#income: the hold banner and the grid land on the income', () => {
   })
 })
 
+describe('#grants: the grant-before-offer hold lands on the grants (CS-30)', () => {
+  it('opens Grants when the page is opened at #grants', () => {
+    renderTabs(PLAIN_PAGE, '#grants')
+    expect(within(panel()!).getByText('Outside grant')).toBeInTheDocument()
+  })
+
+  it('opens Grants and scrolls to the card on a click of a #grants link', async () => {
+    render(
+      <>
+        <a href="#grants">Place on a Camper ↓</a>
+        <HouseholdTabs page={PLAIN_PAGE} programNames={{}} hash="" />
+      </>
+    )
+    await userEvent.click(screen.getByRole('link', { name: 'Place on a Camper ↓' }))
+    expect(within(panel()!).getByText('Outside grant')).toBeInTheDocument()
+    expect(scrolled).toHaveLength(1)
+  })
+
+  it('opens Grants when the hash turns to #grants after load', () => {
+    const { rerender } = renderTabs(PLAIN_PAGE)
+    rerender(<HouseholdTabs page={PLAIN_PAGE} programNames={{}} hash="#grants" />)
+    expect(within(panel()!).getByText('Outside grant')).toBeInTheDocument()
+  })
+})
+
 describe('the queue walk moves to another family', () => {
   it("resets the tabs to the new family's default", async () => {
     const { rerender } = renderTabs(PLAIN_PAGE)

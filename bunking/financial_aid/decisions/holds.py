@@ -33,6 +33,8 @@ from bunking.financial_aid.decisions.pricing import NO_APPROVED_RULES, RequestTo
 HoldEventKind = Literal["release", "unrelease", "place", "lift"]
 HOLD_EVENT_KINDS: Final[tuple[HoldEventKind, ...]] = get_args(HoldEventKind)
 MANUAL_HOLD: Final = "manual_hold"
+# CS-30 (owner 2026-12-08, option A; D3 2026-12-17): a grant the family had before its Round 1 offer sits on no one.
+GRANT_NOT_ATTACHED: Final = "grant_not_attached"
 
 # Holds that clear only when their cause is fixed, and how each one clears (shown to staff when a
 # release is refused). The always-holds can't be made warnings (main spec §10.5); these can't be
@@ -50,6 +52,9 @@ UNRELEASABLE: Final[Mapping[str, str]] = {
     NO_APPROVED_RULES: "it clears when finance approves the season's pricing rules",
     "not_priceable": "it clears when the request can be priced",
     MANUAL_HOLD: "lift the manual hold instead",
+    GRANT_NOT_ATTACHED: (
+        "place the grant on a camper, an adult, or the family (a Family Camp enrolment), and it clears"
+    ),
 }
 
 

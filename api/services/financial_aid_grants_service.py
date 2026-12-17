@@ -60,7 +60,6 @@ from api.services.financial_aid_grants_register import (
     RegisterInputs,
     RegisterRow,
     RequestRef,
-    applied_households,
     build_register,
     expected_display_names,
     expected_grants,
@@ -496,19 +495,16 @@ class GrantsService:
             for r in request_raw
         ]
         family_households = {h: frozenset(hs) for h, hs in family_sets.items()}
-        # D142 ties a never-applied household's line only when it has exactly one camper, so it counts
-        # by the membership rule Go's attribution and place() use (own OR childhood household); the
-        # own-household pool alone could miss a second camper and tie by guesswork. That pool costs a
-        # query per few households, so it is read only where a line could tie: unplaced, and in a
-        # family that never applied (build_register decides the rest).
-        applied = applied_households(requests, family_households)
+        # D142 ties a line only when the family has exactly one camper, so it counts by the membership rule Go's
+        # attribution and place() use (own OR childhood household); the own-household pool alone could miss a second
+        # camper and tie by guesswork. CS-30 D4's guard (a family that applied) reads the same pool for the family's
+        # other children. That pool costs a query per few households, so it is read only where a line could tie:
+        # unplaced (build_register decides the rest).
         # Only an outside line can become a row, so only one can tie (an undecided line is listed, never placed).
         may_tie = {
             ln.household_cm_id
             for ln in lines
-            if ln.meaning.side == "outside"
-            and ln.transaction_cm_id not in placements
-            and ln.household_cm_id not in applied
+            if ln.meaning.side == "outside" and ln.transaction_cm_id not in placements
         } - {0}
         members, household_people = await asyncio.gather(
             self.repo.fetch_household_members(year, {x for hs in family_sets.values() for x in hs}),
@@ -559,6 +555,7 @@ class GrantsService:
             commitments=commitments,
             enrollments=enrollments,
             requests=requests,
+            year=year,
             fund_terms=_season_terms(payers, year),
             household_people=household_people,
             family_households=family_households,

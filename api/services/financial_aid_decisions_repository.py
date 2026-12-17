@@ -40,6 +40,7 @@ from api.constants.collections import (
 from api.services.aid_sync_inputs import aid_sync_inputs
 from api.services.financial_aid_cancellations import CancelEvent, EnrollmentState, parse_reason
 from api.services.financial_aid_change_log_reads import fetch_change_log
+from api.services.financial_aid_grant_hold import GrantHoldFacts, aid_families, fund_groups
 from api.services.financial_aid_grant_placements import PlacementRecord, placement_record
 from api.services.financial_aid_grants_register import Placement
 from api.services.financial_aid_intake_repository import (
@@ -544,6 +545,13 @@ class FinancialAidDecisionsRepository(FinancialAidIntakeRepository):
     async def fetch_household_links(self, year: int) -> list[Any]:
         """The season's aid_household_links rows (D26), as the 2026 loader reads them (family_household_set)."""
         return await FinancialAidRepository(self.pb).fetch_links(year)
+
+    async def fetch_grant_hold_facts(self, year: int) -> GrantHoldFacts:
+        """What CS-30's hold reads beyond the priced season, as plain data a scenario snapshot can freeze: the
+        season's families of linked households, and each fund's reporting group this season."""
+        repository = FinancialAidRepository(self.pb)
+        links, payers = await asyncio.gather(repository.fetch_links(year), repository.fetch_payer_index())
+        return GrantHoldFacts(families=aid_families(links), fund_groups=fund_groups(payers, int(year)))
 
     async def fetch_line_placements(self, year: int) -> dict[int, Placement]:
         placements = (line_placement(row) for row in await FinancialAidRepository(self.pb).fetch_overrides(year))
