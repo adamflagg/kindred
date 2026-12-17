@@ -8,7 +8,6 @@ describe('canOpenCamperships (D5 as amended by D65)', () => {
   it.each([
     [['financial_aid.view'], true],
     [['financial_aid.summary'], true],
-    [['financial_aid.grantors'], true], // the server's _CAMPERSHIPS_OPEN admits grantors too
     [['financial_aid.casework'], false],
     [['bunking.manage'], false],
     [[], false],
@@ -16,11 +15,10 @@ describe('canOpenCamperships (D5 as amended by D65)', () => {
     expect(canOpenCamperships(holding(...granted))).toBe(expected)
   })
 
-  it('opens with view, summary or grantors, nothing else', () => {
+  it('opens with view or summary, nothing else', () => {
     expect([...CAMPERSHIPS_OPEN_PERMISSIONS]).toEqual([
       'financial_aid.view',
       'financial_aid.summary',
-      'financial_aid.grantors',
     ])
   })
 })
