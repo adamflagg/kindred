@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SessionLineageAudit } from '../../hooks/useSessionLineageAudit'
 import { SessionLineageAuditLine } from './SessionLineageAuditLine'
 
-const audit = vi.hoisted(() => ({ data: undefined as unknown }))
+const audit = vi.hoisted((): { data: unknown } => ({ data: undefined }))
 vi.mock('../../hooks/useSessionLineageAudit', () => ({
   useSessionLineageAudit: () => ({ data: audit.data }),
 }))
