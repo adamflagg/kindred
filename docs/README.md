@@ -30,5 +30,4 @@ docs/
 - **Database schema** → [data-model.md](./architecture/data-model.md)
 - **Production deployment** → [docker-deployment.md](./guides/docker-deployment.md)
 - **Troubleshooting** → [troubleshooting.md](./guides/troubleshooting.md)
-- **Staff guides** → [guides/staff/](./guides/staff/)
 - **Modernization backlog** → [reference/modernization-backlog.md](./reference/modernization-backlog.md)

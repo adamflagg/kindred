@@ -493,9 +493,9 @@ describe('what a placement did (§4.10: the result lists exactly what was marked
           left_to_tick: [],
         },
         [CHEN_EXACT],
-        () => 'Mei & David Chen'
+        () => 'Mei & Drew Chen'
       )
-    ).toBe('Mei & David Chen: $1,500 placed · nothing marked Posted')
+    ).toBe('Mei & Drew Chen: $1,500 placed · nothing marked Posted')
   })
 
   it('keeps every request named in the title, as the result always listed them', () => {

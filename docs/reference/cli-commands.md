@@ -338,5 +338,4 @@ Standard exit codes used by scripts:
 ## Related Documentation
 
 - [Configuration Reference](./configuration.md) - All configuration options
-- [Staff Guides](../guides/staff/) - UI and workflow guides
 - [Troubleshooting](../guides/troubleshooting.md) - Common issues and solutions

@@ -673,7 +673,7 @@ describe('AidRequestsPage (§6.1, §6.2)', () => {
 
   it('carries the Season figure to the household page, so the walk keeps it', async () => {
     renderAt('/aid/requests?posted=1')
-    await userEvent.click(screen.getByRole('link', { name: 'David Chen' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Drew Chen' }))
     expect(screen.getByTestId('where')).toHaveTextContent(
       /^\/aid\/households\/1000005\?from=all&posted=1&year=2027$/
     )
@@ -808,7 +808,7 @@ describe('AidRequestsPage views strip (T4; RULED P1, P2, P4)', () => {
 
   it('carries the lens and the stage to the household page (from=<stage>, or all)', async () => {
     renderAt('/aid/requests?lens=appeals')
-    await userEvent.click(screen.getByRole('link', { name: 'David Chen' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Drew Chen' }))
     expect(screen.getByTestId('where')).toHaveTextContent(
       '/aid/households/1000005?from=all&lens=appeals&year=2027'
     )
@@ -886,7 +886,7 @@ describe('the editor row (§4.6; D22; owner rulings A and B)', () => {
     await userEvent.click(sessionCell('Olivia Chen'))
     await userEvent.clear(screen.getByLabelText('Round 2 ask'))
     await userEvent.type(screen.getByLabelText('Round 2 ask'), '1300')
-    await userEvent.click(screen.getByRole('link', { name: 'David Chen' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Drew Chen' }))
     expect(keyAsk).toHaveBeenCalledTimes(1)
     await waitFor(() =>
       expect(screen.getByTestId('where')).toHaveTextContent(
@@ -1134,7 +1134,7 @@ describe('the editor row (§4.6; D22; owner rulings A and B)', () => {
     expect(screen.queryByText(/Couldn't save/)).toBeNull()
     await userEvent.click(viewLink('Appeals'))
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('lens=appeals'))
-    await userEvent.click(screen.getByRole('link', { name: 'David Chen' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Drew Chen' }))
     await waitFor(() =>
       expect(screen.getByTestId('where')).toHaveTextContent('/aid/households/1000005')
     )

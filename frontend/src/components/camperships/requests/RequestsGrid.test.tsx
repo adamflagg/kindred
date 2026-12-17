@@ -179,7 +179,7 @@ describe('RequestsGrid', () => {
       'Sarah Johnson',
       'Sarah Johnson',
       'Ana Garcia',
-      'David Chen',
+      'Drew Chen',
       '',
     ])
   })
@@ -275,7 +275,7 @@ describe('RequestsGrid', () => {
         .filter((r) => r.hasAttribute('data-row-key'))
         .map((r) => r.getAttribute('data-row-key'))
     // Chen, Garcia, Johnson ×2, then the row the server could not name; by first name it would be
-    // Ana, David, Sarah.
+    // Ana, Drew, Sarah.
     expect(keys()).toEqual([
       'reqolivia000003',
       'reqliam00000002',
