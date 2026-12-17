@@ -1069,7 +1069,7 @@ def lowered_note(rounds: Mapping[int, RoundState]) -> IssueOut | None:
     return IssueOut(
         code=LOWERED_FOR_COST,
         severity="warn",
-        message=f"Lowered by {dollars(lowered)} in CampMinder for the cost after a late grant; Posted follows CampMinder.",
+        message=f"Lowered by {dollars(lowered)} in CampMinder for the cost; Posted follows CampMinder.",
     )
 
 
@@ -3938,7 +3938,7 @@ class FinancialAidDecisionsService:
             if drop is None or plan is None:
                 continue
             note = (
-                f"Lowered by {dollars(drop)} for the cost after a late grant: CampMinder holds "
+                f"Lowered by {dollars(drop)} for the cost: CampMinder holds "
                 f"{dollars(held.in_campminder)} on this request"
             )
             day = min(held.on or self._today(), self._today())

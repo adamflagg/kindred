@@ -44,7 +44,7 @@ from tests.unit.api.services.test_financial_aid_today import _row as _today_row
 
 APR1 = datetime(2027, 4, 1, 18, 0, tzinfo=UTC)  # the grant became known, after Round 1 posted (T0, Mar 9)
 APR3 = datetime(2027, 4, 3, 18, 0, tzinfo=UTC)  # the registrar lowered the award in CampMinder
-REASON = "Lowered by $500 for the cost after a late grant: CampMinder holds $1,000 on this request"
+REASON = "Lowered by $500 for the cost: CampMinder holds $1,000 on this request"
 
 
 def _service(store: FakeDecisionsStore, register: list[RegisterRow]) -> FinancialAidDecisionsService:
@@ -207,9 +207,7 @@ async def test_the_card_says_the_award_was_lowered_instead_of_the_offer_standing
     row = await _row(store, register)
     notes = {n.code: n.message for n in row.notes or []}
     assert "late_grant" not in notes
-    assert notes[LOWERED_FOR_COST] == (
-        "Lowered by $500 in CampMinder for the cost after a late grant; Posted follows CampMinder."
-    )
+    assert notes[LOWERED_FOR_COST] == ("Lowered by $500 in CampMinder for the cost; Posted follows CampMinder.")
 
 
 def test_an_excess_of_a_dollar_or_less_raises_no_to_do() -> None:
