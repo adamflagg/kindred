@@ -75,7 +75,7 @@ class _Work:
     # A match recorded after Round 1, counted in the appeal exactly like grants_since_round1 (never in Round 1).
     late_match: Decimal = ZERO
     # The part of Round 1's match that OFFSETS like an outside grant: all of it in a program grants offset, else 0.
-    # The minimum counts the whole match in every program (it is never paid on top of the match).
+    # It counts in the minimum rules exactly as a grant does, so the minimum is paid on top of it (owner, 2026-12-16).
     match_offset: Decimal = ZERO
     r1_potential: Decimal | None = None
     r1: Decimal | None = None
@@ -142,17 +142,6 @@ class _Work:
             trace=list(self.trace),
             issues=list(self.issues),
         )
-
-
-# True: the minimum is never paid on top of the camp's match (a $108 minimum with a $500 match gives $500).
-# False: the minimum is paid on top, like an outside grant under minimum_after_grants ($608).
-# Pending the aid director's answer: flip this one line (and the pinned tests in test_round1.py).
-MINIMUM_COUNTS_THE_MATCH: Final = True
-
-
-def _minimum_less_match(minimum: Decimal, match: Decimal) -> Decimal:
-    """The minimum term after the match, per MINIMUM_COUNTS_THE_MATCH. The one place that decides it."""
-    return minimum - match if MINIMUM_COUNTS_THE_MATCH else minimum
 
 
 NOT_RUNNING_MESSAGE: Final = (
@@ -395,7 +384,7 @@ def _round1(
         work.issue("cost_unknown", "warn", f"{_capitalised(cost.missing or '')}; the minimum award was used", "r1")
         unmatched, bound = awards.minimum, "minimum"
         minimum = awards.minimum
-        potential = max(_minimum_less_match(minimum, match), ZERO)  # see MINIMUM_COUNTS_THE_MATCH
+        potential = minimum
     else:
         # `unmatched` is the potential without the match: what the "match" bound is measured against.
         before_minimum, unmatched, minimum = _potential(rules, pct, work.cost, grants, ZERO, ZERO)
@@ -457,12 +446,11 @@ def _potential(
 ) -> tuple[Decimal, Decimal, Decimal]:
     """Round 1's potential before the ask, for a known cost: (before the minimum, the potential, the minimum).
 
-    The camp's match (N1/N2) is priced like an outside grant: `offset` (the match in a program grants offset, else 0)
-    offsets beside `grants` under the season's offset_mode. Unlike a grant, while MINIMUM_COUNTS_THE_MATCH is
-    True the minimum counts the whole `match` in every program: every minimum term is lowered by it (through
-    `_minimum_less_match`), floored at 0, so the minimum is never paid on top of it.
-    "Fully covered" reads outside grants only, and the minimum returned is the one before the match (the trace shows
-    the match beside it). A match of 0 is the rule without one.
+    The camp's match (N1/N2) is priced exactly like an outside grant (owner, 2026-12-16): `offset` (the match in a
+    program grants offset, else 0) offsets beside `grants` and counts with them in every minimum rule (after grants,
+    capped at the family's share, when fully covered), so the $108 minimum is paid on top of the match as it is on top
+    of a grant. The minimum returned is the one before the match (the trace shows the match beside it). A match of 0
+    is the rule without one.
 
     A Round 1 in a program OUTSIDE the grants offset (`offset` 0 with a match), full cost or table-priced, would pay its
     regular part and then the match on top, so the regular part is capped at the cost less the match: regular plus
@@ -472,17 +460,18 @@ def _potential(
         before_minimum = pct_of(pct, cost) - grants - offset
     else:
         before_minimum = pct_of(pct, max(cost - grants - offset, ZERO))
-    fully_covered = grants > 0 and grants >= cost
+    counted = grants + offset  # the match counts like a grant wherever it offsets
+    fully_covered = counted > 0 and counted >= cost
     minimum = rules.awards.minimum
     if fully_covered and not settings.minimum_when_fully_covered:
         potential = max(before_minimum, ZERO)
     elif settings.minimum_after_grants:
         if settings.minimum_capped_at_share:
             # D140: never more than the family still owes after counted grants.
-            minimum = min(minimum, max(cost - grants, ZERO))
-        potential = max(before_minimum, _minimum_less_match(minimum, match), ZERO)
+            minimum = min(minimum, max(cost - counted, ZERO))
+        potential = max(before_minimum, minimum)  # the minimum is never negative
     else:
-        potential = max(before_minimum, _minimum_less_match(minimum - grants, match), ZERO)
+        potential = max(before_minimum, minimum - counted, ZERO)
     if match > 0 and offset == ZERO:
         potential = min(potential, max(cost - match, ZERO))
     return before_minimum, potential, minimum

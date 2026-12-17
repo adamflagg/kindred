@@ -504,7 +504,7 @@ async def test_a_summer_camper_row_is_never_counted_as_a_nameless_family_camp_ro
 # --- the camp's match: the registrar's five columns, and one switch for how the match goes out (owner, 12-09) --------
 # CampMinder's import has no fund column, so the match reaches CampMinder as regular camp aid. The switch
 # (MATCH_ON_ITS_OWN_ROW) picks (a) a separate five-column row for the match or (b) the match summed into the camper's
-# regular row; (b) is the default, the 2025 file exactly.
+# regular row; (a) is the default (owner, 2026-12-16); (b) is the 2025 file exactly.
 
 FUND = "riverbend_match"
 
@@ -528,9 +528,24 @@ def test_the_march_row_has_the_registrars_five_columns_and_no_fund() -> None:
     assert not hasattr(march_file.MarchShare, "fund_name")
 
 
-def test_by_default_the_match_is_summed_into_the_campers_regular_row() -> None:
-    """(b), the default: Round 1 of 800 (a regular 300 and a match of 500) is one row of 800, as in 2025."""
-    assert march_file.MATCH_ON_ITS_OWN_ROW is False
+def test_by_default_the_match_is_a_row_of_its_own() -> None:
+    """Owner, 2026-12-16: Round 1 of 800 (a regular 300 and a match of 500) is two rows by default."""
+    assert march_file.MATCH_ON_ITS_OWN_ROW is True
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    found = march_shares(
+        store.requests,
+        {EMMA: priced(EMMA, 1000001, _with_match(view(1, "needs_offer", decided="800"), "500"))},
+        _shares(store),
+    )
+    assert sorted((s.amount, s.match) for s in found) == [(Decimal(300), False), (Decimal(500), True)]
+    rows = march_rows(found, {1000011: ("Emma", "Johnson")})
+    assert [r.total_award for r in rows] == [300.0, 500.0]
+
+
+def test_switched_off_the_match_is_summed_into_the_campers_regular_row(monkeypatch: pytest.MonkeyPatch) -> None:
+    """(b), the 2025 file exactly: Round 1 of 800 (a regular 300 and a match of 500) is one row of 800."""
+    _own_row(monkeypatch, False)
     store = FakeDecisionsStore()
     seed_request(store, EMMA)
     found = march_shares(
@@ -542,7 +557,7 @@ def test_by_default_the_match_is_summed_into_the_campers_regular_row() -> None:
     assert [r.total_award for r in march_rows(found, {1000011: ("Emma", "Johnson")})] == [800.0]
 
 
-def test_flipped_the_match_is_a_five_column_row_of_its_own(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_match_row_has_the_same_five_columns_as_the_regular_one(monkeypatch: pytest.MonkeyPatch) -> None:
     """(a): the regular 300 and the match 500 are two rows of the same five columns, the regular row first."""
     _own_row(monkeypatch, True)
     store = FakeDecisionsStore()
@@ -560,8 +575,9 @@ def test_flipped_the_match_is_a_five_column_row_of_its_own(monkeypatch: pytest.M
     ]
 
 
-def test_by_default_the_summed_round_1_splits_across_the_payers_as_one_amount() -> None:
+def test_when_summed_the_round_1_splits_across_the_payers_as_one_amount(monkeypatch: pytest.MonkeyPatch) -> None:
     """The match follows Round 1's split: under (b) the whole 1,000 splits 60/40, as any Round 1 does."""
+    _own_row(monkeypatch, False)
     store = FakeDecisionsStore()
     seed_request(store, EMMA)
     _split_emma(store)
@@ -661,7 +677,7 @@ def test_what_campminder_already_holds_of_the_match_is_never_sent_again(
 
 
 @pytest.mark.asyncio
-async def test_the_read_sends_round_1_and_its_match_as_one_row_by_default() -> None:
+async def test_the_read_sends_round_1_and_its_match_as_two_rows_by_default() -> None:
     store = FakeDecisionsStore()
     seed_request(store, EMMA)
     store.camper_names = {1000011: ("Emma", "Johnson")}
@@ -672,4 +688,7 @@ async def test_the_read_sends_round_1_and_its_match_as_one_row_by_default() -> N
 
     service = SimpleNamespace(season=season, with_unticked=_as_is)
     out = await MarchFileService(cast("FinancialAidDecisionsService", service), store).read(YEAR)
-    assert [(r.camper_first, r.camper_last, r.total_award) for r in out.rows] == [("Emma", "Johnson", 800.0)]
+    assert [(r.camper_first, r.camper_last, r.total_award) for r in out.rows] == [
+        ("Emma", "Johnson", 300.0),
+        ("Emma", "Johnson", 500.0),
+    ]

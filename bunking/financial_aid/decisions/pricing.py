@@ -22,8 +22,8 @@ Outside grants reach the calculator only as the grants register's bridge built t
 funder), and the rules no longer price incentives at all (culled, §9.9): it posts in CampMinder.
 
 The camp's match is part of Round 1 (Round 1 = the regular aid + the match). It is priced by the season's grant rule
-(Round 1's offset step), the minimum never on top. A match recorded after Round 1 posted is `late_match_due` until
-it is ticked Posted on its own. A match-only request (key "match:<session>") has no application to price: its
+(Round 1's offset step), the minimum on top of it exactly as on an outside grant. A match recorded after Round 1
+posted is `late_match_due` until it is ticked Posted on its own. A match-only request (key "match:<session>") has no application to price: its
 Round 1 is the recorded match.
 """
 

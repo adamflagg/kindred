@@ -435,38 +435,93 @@ def test_eligible_800_asked_1000_with_a_500_match_is_300_plus_500() -> None:
 
 
 @pytest.mark.parametrize("match", ["500", "700"])
-def test_eligible_at_the_108_minimum_with_a_500_match_is_0_plus_500(match: str) -> None:
+def test_eligible_at_the_108_minimum_with_a_500_match_is_108_plus_500(match: str) -> None:
     assert _match(**AT_MINIMUM, ask="1000").r1 == Decimal(108)  # eligibility is only the minimum
     result = _match(**AT_MINIMUM, ask="1000", match_amount=match)
     assert (result.status, result.r1, result.r1_match, result.r1_bound, result.total) == (
         "ok",
-        Decimal(0),
+        Decimal(108),
         Decimal(match),
-        "match",
-        Decimal(match),
+        "minimum",
+        Decimal(108) + Decimal(match),
     )
 
 
-def test_minimum_counts_the_match_switch_is_on__108_minimum_and_500_match_pays_500() -> None:
-    assert engine.MINIMUM_COUNTS_THE_MATCH is True
+def test_a_108_minimum_with_a_500_match_pays_the_minimum_on_top__608() -> None:
+    # Owner ruling 2026-12-16: the match gets the minimum on top exactly like an outside grant.
+    assert not hasattr(engine, "MINIMUM_COUNTS_THE_MATCH")  # one code path, no switch
     result = _match(**AT_MINIMUM, ask="1000", match_amount="500")
-    assert (result.r1, result.r1_match, result.total) == (Decimal(0), Decimal(500), Decimal(500))
+    assert (result.r1, result.r1_match, result.total) == (Decimal(108), Decimal(500), Decimal(608))
+    outside = _match(**AT_MINIMUM, ask="1000", grants_applicable=[_grant("500")])
+    assert (outside.r1, outside.total) == (Decimal(108), Decimal(108))  # the grant's own $500 is paid elsewhere
 
 
 @pytest.mark.parametrize(
-    ("request_fields", "regular", "match"),
+    "request_fields",
     [
-        ({**AT_MINIMUM, "ask": "1000"}, 108, 500),  # cost known: the minimum is paid on top of the match
-        ({"session_cm_id": 1000999, "ask": "1000"}, 108, 500),  # cost unknown: the minimum is the potential
+        {**AT_MINIMUM, "ask": "1000"},
+        {"cost_override": COST_1600, "ask": "1000"},
+        {"cost_override": COST_1600, "ask": "300"},
+        {"cost_override": {"amount": "3000", "reason": "discount"}},
+        {"cost_override": {"amount": "400", "reason": "discount"}, "ask": "1000"},
+        {"ask": "1000"},
     ],
-    ids=["cost_known", "cost_unknown"],
 )
-def test_flipping_minimum_counts_the_match_pays_the_minimum_on_top__608(
-    monkeypatch: pytest.MonkeyPatch, request_fields: dict[str, Any], regular: int, match: int
+@pytest.mark.parametrize("amount", ["0", "50", "107", "108", "500", "799", "1600", "5000"])
+def test_a_match_of_x_gives_the_same_regular_award_as_an_outside_grant_of_x(
+    request_fields: dict[str, Any], amount: str
 ) -> None:
-    monkeypatch.setattr(engine, "MINIMUM_COUNTS_THE_MATCH", False)
-    result = _match(**request_fields, match_amount=str(match))
-    assert (result.r1, result.r1_match, result.total) == (Decimal(regular), Decimal(match), Decimal(regular + match))
+    matched = _match(**request_fields, match_amount=amount)
+    granted = _match(**request_fields, grants_applicable=[_grant(amount)] if amount != "0" else [])
+    assert matched.r1 == granted.r1
+    assert matched.r1_match == Decimal(amount)
+
+
+@pytest.mark.parametrize("rule", ["minimum_after_grants", "minimum_capped_at_share", "minimum_when_fully_covered"])
+def test_the_match_follows_each_grant_setting_exactly_like_an_outside_grant(rule: str) -> None:
+    for value in (True, False):
+        rules = with_lever(MATCH_RULES, f"grants.{rule}", value)
+        for fields in (AT_MINIMUM, {"cost_override": COST_1600}, {"cost_override": {"amount": "400", "reason": "x"}}):
+            for amount in ("50", "500", "1600"):
+                m = _match(rules, **fields, ask="1000", match_amount=amount)
+                g = _match(rules, **fields, ask="1000", grants_applicable=[_grant(amount)])
+                assert m.r1 == g.r1, (rule, value, fields, amount)
+
+
+@pytest.mark.parametrize(
+    ("cost", "match", "capped", "covered_pays_minimum", "r1"),
+    [
+        ("1600", "1600", False, False, 0),  # the match equals the cost: fully covered, no minimum
+        ("1600", "1599", False, False, 108),  # one dollar short of covering: the minimum is paid
+        ("1600", "1601", False, False, 0),  # more than covers
+        ("1600", "1600", False, True, 108),  # a season that pays the minimum even when fully covered
+        ("1", "1", False, False, 0),
+        ("0", "0", False, False, 108),  # no match: nothing is "covered", even a $0 cost
+        ("100", "40", True, False, 60),  # capped at the family's share: min(108, 100 - 40)
+        ("100", "40", False, False, 108),  # not capped
+    ],
+)
+def test_the_match_covering_the_cost_and_capping_the_minimum_read_it_like_a_grant(
+    cost: str, match: str, capped: bool, covered_pays_minimum: bool, r1: int
+) -> None:
+    rules = with_levers(
+        MATCH_RULES,
+        {"grants.minimum_capped_at_share": capped, "grants.minimum_when_fully_covered": covered_pays_minimum},
+    )
+    result = _match(rules, application=app(**TIER_6), cost_override={"amount": cost, "reason": "x"}, match_amount=match)
+    assert result.r1 == Decimal(r1)
+
+
+def test_with_the_minimum_not_after_grants_the_match_lowers_it_dollar_for_dollar() -> None:
+    rules = with_lever(MATCH_RULES, "grants.minimum_after_grants", False)
+    result = _match(rules, **AT_MINIMUM, ask="1000", match_amount="50")
+    assert result.r1 == Decimal(58)  # 108 less the 50 counted, as a grant of 50 does
+    assert _match(rules, **AT_MINIMUM, ask="1000", grants_applicable=[_grant("50")]).r1 == Decimal(58)
+
+
+def test_cost_unknown_pays_the_full_minimum_on_top_of_the_match() -> None:
+    result = _match(session_cm_id=1000999, ask="1000", match_amount="500")
+    assert (result.r1, result.r1_match, result.total) == (Decimal(108), Decimal(500), Decimal(608))
 
 
 def test_eligible_2000_asked_1000_with_a_500_match_is_1000_plus_500() -> None:
@@ -486,20 +541,20 @@ def test_eligible_2000_asked_1000_with_a_500_match_is_1000_plus_500() -> None:
         ({"cost_override": COST_1600, "ask": "1000"}, "0", 800, "table"),
         ({"cost_override": COST_1600, "ask": "800"}, "0", 800, "table"),  # an ask equal to eligibility binds nothing
         ({"cost_override": COST_1600, "ask": "1000"}, "500", 300, "match"),
-        ({"cost_override": COST_1600, "ask": "1000"}, "799", 1, "match"),
-        ({"cost_override": COST_1600, "ask": "1000"}, "800", 0, "match"),
-        ({"cost_override": COST_1600, "ask": "1000"}, "801", 0, "match"),
+        ({"cost_override": COST_1600, "ask": "1000"}, "692", 108, "match"),  # 800 - 692 = 108: the minimum is the same
+        ({"cost_override": COST_1600, "ask": "1000"}, "799", 108, "match"),  # the minimum is paid on top of it
+        ({"cost_override": COST_1600, "ask": "1000"}, "801", 108, "match"),
         ({"cost_override": COST_1600, "ask": "299"}, "500", 299, "ask"),
         ({"cost_override": COST_1600, "ask": "300"}, "500", 300, "ask"),  # the ask binds with or without the match
         ({"cost_override": COST_1600, "ask": "301"}, "500", 300, "match"),
         ({"ask": "1000"}, "1000", 1000, "ask"),
         ({"ask": "1000"}, "1001", 999, "match"),
         ({**AT_MINIMUM, "ask": "1000"}, "0", 108, "minimum"),
-        ({**AT_MINIMUM, "ask": "1000"}, "107", 1, "match"),
-        ({**AT_MINIMUM, "ask": "1000"}, "108", 0, "match"),
+        ({**AT_MINIMUM, "ask": "1000"}, "107", 108, "minimum"),
+        ({**AT_MINIMUM, "ask": "1000"}, "108", 108, "minimum"),
     ],
 )
-def test_under_dollar_the_regular_part_is_eligibility_less_the_match_capped_by_the_ask(
+def test_under_dollar_the_regular_part_is_eligibility_less_the_match_floored_at_the_minimum_capped_by_the_ask(
     request_fields: dict[str, Any], match: str, r1: int, bound: str
 ) -> None:
     eligible = _match(**request_fields).r1_potential
@@ -507,15 +562,14 @@ def test_under_dollar_the_regular_part_is_eligibility_less_the_match_capped_by_t
     assert eligible is not None
     result = _match(**request_fields, match_amount=match)
     assert (result.r1, result.r1_bound, result.r1_match) == (Decimal(r1), bound, Decimal(match))
-    assert result.r1 == max(min(eligible - Decimal(match), ask), Decimal(0))
+    assert result.r1 == min(max(eligible - Decimal(match), Decimal(108)), ask)
 
 
-def test_the_minimum_is_never_paid_on_top_of_the_match() -> None:
-    # The match counts toward the $108 minimum, so a $50 match leaves $58 of regular aid, never $108 on top. An
-    # outside grant of the same $50 is different: the 2027 rules pay the minimum on top of it.
+def test_the_minimum_is_paid_on_top_of_a_small_match_like_a_grant() -> None:
+    # A $50 match leaves the full $108 of regular aid, exactly as an outside grant of $50 does (owner, 2026-12-16).
     result = _match(**AT_MINIMUM, ask="1000", match_amount="50")
-    assert (result.r1, result.r1_match) == (Decimal(58), Decimal(50))
-    assert (result.r1 or 0) + (result.r1_match or 0) == Decimal(108)
+    assert (result.r1, result.r1_match) == (Decimal(108), Decimal(50))
+    assert (result.r1 or 0) + (result.r1_match or 0) == Decimal(158)
     assert _match(**AT_MINIMUM, ask="1000", grants_applicable=[_grant("50")]).r1 == Decimal(108)
 
 
@@ -537,8 +591,8 @@ def test_a_synagogue_grant_and_a_match_both_offset_round_1() -> None:
     ("request_fields", "match", "r1"),
     [
         ({"grants_applicable": [_grant("1000")]}, "500", 1250),  # 50% of (4,000 - 1,000 - 500)
-        ({**AT_MINIMUM, "ask": "1000"}, "50", 58),  # 2% of 1,950 = 39, below the minimum lowered to 108 - 50
-        ({**AT_MINIMUM, "ask": "1000"}, "500", 30),  # 2% of 1,500 = 30; the minimum, lowered by 500, is 0
+        ({**AT_MINIMUM, "ask": "1000"}, "50", 108),  # 2% of 1,950 = 39, below the full minimum, paid on top
+        ({**AT_MINIMUM, "ask": "1000"}, "500", 108),  # 2% of 1,500 = 30, below the full minimum
     ],
 )
 def test_under_reduce_cost_basis_the_match_follows_the_season_rule(
@@ -546,7 +600,8 @@ def test_under_reduce_cost_basis_the_match_follows_the_season_rule(
 ) -> None:
     rules = with_lever(MATCH_RULES, "grants.offset_mode", "reduce_cost_basis")
     result = _match(rules, **request_fields, match_amount=match)
-    assert (result.r1, result.r1_match, result.r1_bound) == (Decimal(r1), Decimal(match), "match")
+    expected_bound = "match" if r1 == 1250 else "minimum"
+    assert (result.r1, result.r1_match, result.r1_bound) == (Decimal(r1), Decimal(match), expected_bound)
 
 
 @pytest.mark.parametrize(
@@ -595,15 +650,15 @@ def test_when_aid_and_grants_reach_the_minimum_together_the_match_counts_toward_
     assert (result.r1, result.r1_match, result.r1_bound) == (Decimal(r1), Decimal(match), "match")
 
 
-@pytest.mark.parametrize(("match", "r1"), [("500", 0), ("108", 0), ("50", 58)])
-def test_cost_unknown_with_a_match_is_0_plus_the_match(match: str, r1: int) -> None:
+@pytest.mark.parametrize(("match", "r1"), [("500", 108), ("108", 108), ("50", 108)])
+def test_cost_unknown_with_a_match_is_the_minimum_plus_the_match(match: str, r1: int) -> None:
     result = _match(session_cm_id=1000999, match_amount=match)
     assert (result.status, result.cost, result.r1, result.r1_match, result.r1_bound) == (
         "ok",
         None,
         Decimal(r1),
         Decimal(match),
-        "match",
+        "minimum",
     )
     assert result.r1_potential == Decimal(r1)
     assert ("cost_unknown", "warn") in {(i.code, i.severity) for i in result.issues}
@@ -943,15 +998,15 @@ ADULT_MINIMUM: dict[str, Any] = {"session_cm_id": 1000401, "program_key": "adult
     [
         (BMITZVAH, "500", 1500, "table"),  # 50% of 3,000, not lowered: the match does not offset here
         ({"cost_override": {"amount": "3000", "reason": "discount"}}, "500", 1000, "match"),  # summer: it does
-        (ADULT_MINIMUM, "500", 0, "match"),  # eligible only for the minimum, which counts the match: 0 + the match
-        (ADULT_MINIMUM, "108", 0, "match"),
-        (ADULT_MINIMUM, "107", 1, "match"),
-        ({**BMITZVAH, "application": app(**TIER_6)}, "50", 60, "match"),  # 2% = 60 beats the minimum less it (58)
-        ({**BMITZVAH, "application": app(**TIER_6)}, "10", 98, "match"),  # 108 - 10 beats 60
-        ({**BMITZVAH, "session_cm_id": 1000999}, "50", 58, "match"),  # cost unknown: the minimum less the match
+        (ADULT_MINIMUM, "500", 108, "minimum"),  # eligible only for the minimum, paid on top of the match
+        (ADULT_MINIMUM, "108", 108, "minimum"),
+        (ADULT_MINIMUM, "107", 108, "minimum"),
+        ({**BMITZVAH, "application": app(**TIER_6)}, "50", 108, "minimum"),  # the full minimum beats 2% = 60
+        ({**BMITZVAH, "application": app(**TIER_6)}, "10", 108, "minimum"),
+        ({**BMITZVAH, "session_cm_id": 1000999}, "50", 108, "minimum"),  # cost unknown: the minimum, plus the match
     ],
 )
-def test_the_match_offsets_only_where_grants_offset_and_the_minimum_always_counts_it(
+def test_the_match_offsets_only_where_grants_offset_and_the_minimum_is_paid_on_top_of_it(
     request_fields: dict[str, Any], match: str, r1: int, bound: str
 ) -> None:
     result = _match(**request_fields, match_amount=match)
