@@ -35,10 +35,6 @@ export interface AidSection {
 const VIEW: AidAccess = { anyOf: [Permission.FINANCIAL_AID_VIEW] }
 const RULES: AidAccess = { anyOf: [Permission.FINANCIAL_AID_RULES] }
 const OPEN: AidAccess = { anyOf: CAMPERSHIPS_OPEN_PERMISSIONS }
-// Reports' reads are view-or-summary on the server (grantors alone open Today, not Reports).
-const VIEW_OR_SUMMARY: AidAccess = {
-  anyOf: [Permission.FINANCIAL_AID_VIEW, Permission.FINANCIAL_AID_SUMMARY],
-}
 /**
  * Owner 10-06 (rulings:676, amending S3-4 B): finance AND development add, edit and retire grantors.
  * Grants folded into Money on 10-08, so they do it in Money › Funders. Development holds `grantors` and
@@ -99,14 +95,14 @@ export const AID_SECTIONS: readonly AidSection[] = [
     key: 'reports',
     label: 'Reports',
     path: '/aid/reports',
-    access: VIEW_OR_SUMMARY,
+    access: OPEN,
     tabs: [
       { slug: 'statistics', label: 'Statistics', access: VIEW },
       { slug: 'year-over-year', label: 'Year over year', access: VIEW },
       // D65: a summary-only user sees Development and ZIP codes, and lands on Development. Funding
       // sources lives in Money › Funders now, and Reports has no Grantors view (owner Q2, Q3, Q7).
-      { slug: 'development', label: 'Development', access: VIEW_OR_SUMMARY },
-      { slug: 'zip-codes', label: 'ZIP codes', access: VIEW_OR_SUMMARY },
+      { slug: 'development', label: 'Development', access: OPEN },
+      { slug: 'zip-codes', label: 'ZIP codes', access: OPEN },
     ],
     builtIn: 'slice 4 (before the February committee meeting)',
   },

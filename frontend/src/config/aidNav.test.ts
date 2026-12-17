@@ -43,22 +43,11 @@ describe('the nav (D7 as amended by D64, D65)', () => {
     ])
   })
 
-  it('is not parked, and sits at its real path, open to view, summary or grantors', () => {
+  it('is not parked, and sits at its real path, open to view or summary', () => {
     const today = AID_SECTIONS.find((s) => s.key === 'today')
     expect(today?.path).toBe('/aid/today')
     expect(today).not.toHaveProperty('parked')
-    expect(today?.access.anyOf).toEqual([
-      'financial_aid.view',
-      'financial_aid.summary',
-      'financial_aid.grantors',
-    ])
-  })
-
-  it('keeps Reports on view or summary, as the server does: grantors alone open Today, not Reports', () => {
-    const reports = AID_SECTIONS.find((s) => s.key === 'reports')
-    expect(reports?.access.anyOf).toEqual(['financial_aid.view', 'financial_aid.summary'])
-    const development = reports?.tabs.find((t) => t.slug === 'development')
-    expect(development?.access.anyOf).toEqual(['financial_aid.view', 'financial_aid.summary'])
+    expect(today?.access.anyOf).toEqual(['financial_aid.view', 'financial_aid.summary'])
   })
 
   it('shows a summary-only user Today and Reports (D65)', () => {
