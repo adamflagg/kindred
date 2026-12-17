@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 from datetime import UTC, date, datetime
 from types import SimpleNamespace
@@ -15,16 +16,20 @@ from api.schemas.financial_aid_decisions import GridRowOut
 from api.services.financial_aid_decisions_service import TODO_LOWER_AWARD, DecisionRefusedError
 from api.services.financial_aid_grant_hold import GRANT_NOT_ATTACHED, GrantHoldFacts
 from api.services.financial_aid_grants_register import RegisterRow
+from api.services.financial_aid_intake_types import UNKNOWN_EQUITY
+from api.services.financial_aid_scenario_pricing import capture_season, decode_snapshot, encode_snapshot, price_document
 from tests.unit.api.services.decisions_fakes import (
     ACTOR,
     FakeDecisionsStore,
     FakeRules,
     approved,
     grant_row,
+    log_seeded,
     seed_line,
     seed_request,
 )
 from tests.unit.api.services.financial_aid_fakes import YEAR, intake_rules
+from tests.unit.api.services.test_financial_aid_decisions_as_of_priced import SEEDED, _placed
 from tests.unit.api.services.test_financial_aid_decisions_service import EMMA, _posted, _service
 from tests.unit.api.services.test_financial_aid_holds_service import _release
 from tests.unit.bunking.financial_aid.fixtures import with_lever
@@ -216,3 +221,75 @@ async def test_a_late_grant_tied_by_rule_leaves_the_posted_offer_and_names_the_e
     assert GRANT_NOT_ATTACHED not in _codes(row)
     (todo,) = [t for t in row.todos or [] if t.code == TODO_LOWER_AWARD]
     assert todo.amount == 500.0
+
+
+# --- a past date and a scenario hold what the live season holds ---------------------------------------------------
+
+
+def _past_store(*seeded: str) -> FakeDecisionsStore:
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    if LIAM in seeded:
+        seed_request(store, LIAM, person=1000021, session=1000102)
+    for request_id, request in store.requests.items():
+        store.requests[request_id] = replace(request, equity=UNKNOWN_EQUITY)  # as intake recorded them by then
+    log_seeded(store, SEEDED)
+    return store
+
+
+async def _past_rows(store: FakeDecisionsStore, register: list[RegisterRow], day: date) -> dict[str, GridRowOut]:
+    return {r.request_id: r for r in (await _service(store, register=register).grid(YEAR, as_of=day)).rows}
+
+
+@pytest.mark.asyncio
+async def test_a_past_date_holds_the_offer_a_grant_on_no_one_held_then() -> None:
+    """past_season prices exactly as live prices: a grant on file by the date, on no one, holds the Round 1."""
+    store = _past_store()
+    row = _unattached()
+    _placed(store, row, FEB)
+    emma = (await _past_rows(store, [row], date(2027, 3, 1)))[EMMA]
+    assert GRANT_NOT_ATTACHED in _codes(emma)
+    assert emma.rounds[0].status == "held"
+
+
+@pytest.mark.asyncio
+async def test_a_past_date_before_the_grant_was_recorded_holds_nothing() -> None:
+    store = _past_store()
+    row = _unattached(recorded_at=datetime(2027, 3, 5, 18, 0, tzinfo=UTC))
+    _placed(store, row, row.recorded_at)  # type: ignore[arg-type]
+    emma = (await _past_rows(store, [row], date(2027, 3, 1)))[EMMA]
+    assert GRANT_NOT_ATTACHED not in _codes(emma)
+    assert emma.rounds[0].status != "held"
+
+
+@pytest.mark.asyncio
+async def test_a_past_date_holds_the_family_on_an_unplaced_camp_match_line() -> None:
+    store = _past_store(LIAM)
+    seed_line(store, 7001, "250", person=0, posted=FEB, fund="camp_match")  # two requests: it places on neither
+    rows = await _past_rows(store, [], date(2027, 3, 1))
+    (hold,) = [h for h in rows[EMMA].holds if h.code == GRANT_NOT_ATTACHED]
+    assert hold.message.startswith("A camp match line")
+    assert GRANT_NOT_ATTACHED in _codes(rows[LIAM])
+
+
+async def _as_if_unposted(store: FakeDecisionsStore, register: list[RegisterRow]) -> dict[str, str]:
+    async def rows(year: int) -> list[RegisterRow]:
+        return register
+
+    snapshot = decode_snapshot(
+        json.loads(json.dumps(encode_snapshot(await capture_season(store, rows, FakeRules(approved()), YEAR))))
+    )
+    priced = await price_document(snapshot, intake_rules(), approved(), as_if_unposted=True)
+    return {rid: p.view(1).status for rid, p in priced.season.priced.items()}  # type: ignore[union-attr]
+
+
+@pytest.mark.asyncio
+async def test_a_scenario_priced_as_if_nothing_is_posted_holds_what_the_live_season_holds() -> None:
+    """Lead default, the owner may change it: as_if_unposted sets the posts aside for pricing, but the hold reads the
+    real ones, so a grant recorded after the family's first post holds no one, and a posted request is never held."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    seed_request(store, LIAM, person=1000021, session=1000102)
+    _posted(store, EMMA, 1, "1500")  # the family's first Round 1 post, at T0
+    assert await _as_if_unposted(store, [_unattached(recorded_at=APR)]) == {EMMA: "needs_offer", LIAM: "needs_offer"}
+    assert await _as_if_unposted(store, [_unattached(recorded_at=FEB)]) == {EMMA: "needs_offer", LIAM: "held"}

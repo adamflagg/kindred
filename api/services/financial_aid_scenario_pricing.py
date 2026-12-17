@@ -292,6 +292,9 @@ async def price_document(
         register,
         clock=lambda: snapshot.frozen_at,  # the replay runs at the frozen moment
         log_placements=False,  # nor reads or writes the grant placement log (3c-2): a scenario never writes
+        # CS-30's hold reads the real posts even as if nothing were posted (lead default 2026-12-17, the owner's to
+        # change), so a scenario holds exactly what the live season holds.
+        hold_posts=snapshot.calls.get("fetch_decision_events") if as_if_unposted else None,
     )
     season = await service.season(snapshot.year)
     if requests is not None:

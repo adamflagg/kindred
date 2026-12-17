@@ -120,9 +120,12 @@ def pending_lines(
     register: Iterable[RegisterRow],
     unplaced_camp_lines: Mapping[int, Sequence[CampLine]],
     fund_groups: Mapping[str, Collection[str]],
+    *,
+    at: datetime | None = None,
 ) -> tuple[PendingLine, ...]:
     """Every qualifying line not attached: an outside ledger line that is not reversed and not pays-last and sits
-    on no one, and a live camp match line no request takes (To place's lines whose fund is a match fund)."""
+    on no one, and a live camp match line no request takes (To place's lines whose fund is a match fund). `at`: a past
+    date's read, whose register is already dated, so only a camp line's liveness is read as of then."""
     out = [
         PendingLine(False, row.household_cm_id, row.recorded_at, frozenset(fund_groups.get(row.grantor_key, ())))
         for row in register
@@ -136,7 +139,7 @@ def pending_lines(
         PendingLine(True, line.household_cm_id, line.post_date, frozenset(fund_groups.get(line.camp_fund_key, ())))
         for lines in unplaced_camp_lines.values()
         for line in lines
-        if line.camp_fund_key and line.live()
+        if line.camp_fund_key and line.live(at)
     )
     return tuple(out)
 
