@@ -63,7 +63,12 @@ PERSONAS: Mapping[str, frozenset[str]] = MappingProxyType(
             }
         ),
         PERSONA_FINANCE: frozenset(
-            {Permission.METRICS_FINANCIAL, Permission.SHEETS_EXPORT, *FINANCIAL_AID_PERMISSIONS}
+            {
+                Permission.METRICS_FINANCIAL,
+                Permission.SHEETS_EXPORT,
+                Permission.REGISTRATION_MANAGE,
+                *FINANCIAL_AID_PERMISSIONS,
+            }
         ),
         # Migration 1500000227 adds financial_aid.grantors (owner ruling 2026-10-01, grantor directory), which also
         # carries Set a Group since 2026-10-09 (financial_aid.funding_sources was folded into it).
