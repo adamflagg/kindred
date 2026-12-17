@@ -624,6 +624,7 @@ def test_a_match_only_request_is_never_held_and_decides_its_match() -> None:
     assert (priced.holds, priced.notes, priced.result) == ((), (), None)
     assert (r1.status, r1.decided, r1.match, r1.match_fund) == ("needs_offer", Decimal(500), Decimal(500), "fund_a")
     assert lock_snapshot(priced, 1, 1)["match"] == "500"
+    assert r1.decided == Decimal(500)  # no calculator, so no $108 minimum on top: a match-only family gets the match
 
 
 def test_a_posted_match_only_request_decides_its_lock() -> None:

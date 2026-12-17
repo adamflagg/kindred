@@ -75,9 +75,10 @@ if TYPE_CHECKING:  # annotations only, as To place does: the service module is h
 logger = get_logger(__name__)
 ZERO = Decimal(0)
 
-# How the camp's match goes out (owner, 12-09): False sums it into the camper's Round 1 row (the 2025 file exactly);
-# True writes it as a five-column row of its own beside the regular part. A late match is its own row either way.
-MATCH_ON_ITS_OWN_ROW: bool = False
+# How the camp's match goes out (owner, 12-09; its own row since 12-16): True writes it as a five-column row of its own
+# beside the regular part; False sums it into the camper's Round 1 row (the 2025 file exactly). A late match is its own
+# row either way.
+MATCH_ON_ITS_OWN_ROW: bool = True
 
 
 @dataclass(frozen=True)
