@@ -79,7 +79,12 @@ export function HoldersPopover({
       setClipped(box !== undefined && (r.bottom < box.top || r.top > box.bottom))
     }
     window.addEventListener('scroll', check, true)
-    return () => window.removeEventListener('scroll', check, true)
+    // A resize can slide the count out of its box too, with no scroll event.
+    window.addEventListener('resize', check)
+    return () => {
+      window.removeEventListener('scroll', check, true)
+      window.removeEventListener('resize', check)
+    }
   }, [anchor, clip])
 
   // A refetch that leaves nobody holding it swaps the count for plain text,

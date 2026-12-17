@@ -446,6 +446,26 @@ describe('PermissionsTab', () => {
       expect(popover()).not.toBeInTheDocument()
     })
 
+    it('hides the card when a window resize leaves its count outside the scroll box', async () => {
+      renderPerms()
+      const count = countButton('bunking.manage', /2 people/)
+      await userEvent.click(count)
+      const rect = (top: number, bottom: number) =>
+        ({ top, bottom, left: 0, right: 100, width: 100, height: bottom - top }) as DOMRect
+      vi.spyOn(screen.getByTestId('perm-scroll'), 'getBoundingClientRect').mockReturnValue(
+        rect(0, 300)
+      )
+      const anchorRect = vi.spyOn(count, 'getBoundingClientRect').mockReturnValue(rect(100, 120))
+      // The window shrinks: the count's row slides below the box's bottom edge.
+      anchorRect.mockReturnValue(rect(400, 420))
+      fireEvent(window, new Event('resize'))
+      expect(screen.getByTestId('perm-holders').className).toContain('invisible')
+      // It grows back: the count is inside the box again, so the card shows.
+      anchorRect.mockReturnValue(rect(100, 120))
+      fireEvent(window, new Event('resize'))
+      expect(screen.getByTestId('perm-holders').className).not.toContain('invisible')
+    })
+
     it("opening another row's card closes the first", async () => {
       renderPerms()
       await userEvent.click(countButton('bunking.manage', /2 people/))
