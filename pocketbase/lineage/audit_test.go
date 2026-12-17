@@ -247,4 +247,7 @@ func TestLogAuditEmptyTableOneWarn(t *testing.T) {
 	if n := strings.Count(logs.String(), "level=WARN"); n != 1 || !strings.Contains(logs.String(), "kind=not_loaded") {
 		t.Errorf("want exactly one not_loaded WARN, got %d:\n%s", n, logs.String())
 	}
+	if !strings.Contains(logs.String(), "session lineages not loaded; renamed sessions read as new") {
+		t.Errorf("the not_loaded WARN must say what it costs:\n%s", logs.String())
+	}
 }

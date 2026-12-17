@@ -148,10 +148,16 @@ func auditSession(s liveSession, rowAt map[rowKey]Row, byKey map[rowKey]liveSess
 	case !kept:
 		add(KindNewID)
 	case prev.typ != s.typ:
+		// A kept id whose previous-season type is out of scope (say it was a folded or
+		// unlisted type) still reports as type-changed, not new: byKey holds every non-retired
+		// session of the previous season whatever its type, and "this id existed last
+		// season as something else" is the more useful thing to review than "new".
 		add(KindTypeChanged)
 	case prev.name != s.name:
 		add(KindRenamed)
 	}
+	// Length is compared only across an unchanged type: a type change is already a
+	// finding, and comparing a different program's nights would only add noise to it.
 	if kept && prev.typ == s.typ && lengthChanged(prev.nights, s.nights) {
 		add(KindLengthChanged)
 	}
@@ -196,7 +202,7 @@ func LogAudit(app core.App) {
 		case KindRowWithoutSess:
 			noSession++
 		case KindNotLoaded:
-			slog.Warn("session lineages not loaded; every session is unreviewed", "kind", f.Kind)
+			slog.Warn("session lineages not loaded; renamed sessions read as new", "kind", f.Kind)
 		default:
 			unreviewed++
 			slog.Warn("session no lineage row has reviewed",

@@ -1144,9 +1144,13 @@ func (o *Orchestrator) isFinishingLocked(syncType string) bool {
 //     notifyRunCompleted's timeout, so a down or wedged API delays a run, never hangs it.
 //  3. Only then publish: end_time becomes visible in the status the browser polls.
 //
+// Between steps 1 and 2, a successful run (and only a successful one) also calls the job's
+// after-run hook (RegisterAfterRunHook), e.g. the session lineage audit. It is panic-safe
+// and cannot fail the run.
+//
 // Publishing first, as this used to, let a browser that refetches the moment end_time
 // appears beat the invalidate, be served the pre-sync cache, and keep it for its whole
-// staleTime. Neither step 1 nor step 2 can fail the run: each logs and swallows its own error.
+// staleTime. Neither step 1, the hook nor step 2 can fail the run: each logs and swallows its own error.
 //
 // o.mu is held across neither the DB write nor the HTTP call -- both are far too long to
 // hold a mutex every status read contends on. The claim is what keeps the slot safe meanwhile.
