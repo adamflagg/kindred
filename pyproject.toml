@@ -23,9 +23,9 @@ classifiers = [
 ]
 dependencies = [
     # Web framework
-    "fastapi>=0.165.1",
+    "fastapi>=0.167.0",
     "python-multipart>=0.0.34",
-    "uvicorn[standard]>=0.55.0",
+    "uvicorn[standard]>=0.56.0",
     # Database
     "pocketbase>=0.17.3",
     # HTTP clients
@@ -33,7 +33,7 @@ dependencies = [
     "aiohttp>=3.14.5",
     "requests>=2.34.2",
     # AI/ML
-    "openai>=3.63.0",
+    "openai>=3.66.0",
     "ortools>=9.15.6755",
     # Data processing
     "pandas>=3.1.2",
@@ -68,20 +68,20 @@ dev = [
     "pytest-asyncio>=1.5.0",
     "pytest-cov>=7.1.0",
     "coverage>=7.18.0",
-    "playwright>=1.65.3",
+    "playwright>=1.66.0",
     # Linting & formatting
-    "ruff>=0.17.6",
+    "ruff>=0.17.7",
     # Type checking
     "mypy>=2.4.1",
     "types-requests>=2.33.0.20261030",
     "types-PyYAML>=6.0.12.20260724",
-    "types-psutil>=7.2.2.20261122",
+    "types-psutil>=7.2.2.20261206",
     "pandas-stubs>=3.1.2.261202",
     # Security
     "pip-audit>=2.10.1",
     # Code metrics
     "radon>=6.0.1",
-    "pytest-xdist>=3.8.0",
+    "pytest-xdist>=3.9.0",
     "mutmut>=3.10.0",
 ]
 
