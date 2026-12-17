@@ -53,6 +53,9 @@ class CarryEntry:
     deadline: date | None = None
     existing: date | None = None
     raw: object = None  # a corrupt config value as stored (a conflict with no date to show); never overwritten
+    locked: bool = (
+        False  # a missing season whose Round 1 has posted: the screen refuses it, only a superuser can set it
+    )
 
 
 @dataclass(frozen=True)
@@ -103,7 +106,7 @@ async def carry_deadlines(pb: Any, years: Iterable[int], *, write: bool) -> Carr
     for year in years:
         deadline = await approved_deadline(pb, year)
         if deadline is None:
-            entries.append(CarryEntry(year, "missing"))
+            entries.append(CarryEntry(year, "missing", locked=await facts.round_one_posted(year)))
             continue
         try:
             existing = (await facts.fetch(year)).application_deadline
@@ -130,7 +133,8 @@ def format_report(report: CarryReport, *, url: str = "") -> str:
         elif entry.outcome == "unchanged":
             lines.append(f"{entry.year}: unchanged (already {entry.existing})")
         elif entry.outcome == "missing":
-            lines.append(f"{entry.year}: no approved aid deadline in the rules; nothing to carry")
+            flag = " LOCKED, Round 1 has posted; the screen cannot set it." if entry.locked else ""
+            lines.append(f"{entry.year}: no approved aid deadline in the rules; nothing to carry.{flag}")
         elif entry.existing is None:
             lines.append(
                 f"{entry.year}: CONFLICT, the stored value {entry.raw!r} is not a date and was kept; "

@@ -156,6 +156,22 @@ async def test_carry_reports_a_year_with_no_approved_deadline(monkeypatch: pytes
 
 
 @pytest.mark.asyncio
+async def test_a_missing_season_whose_round_one_posted_is_flagged_locked(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The screen refuses a locked season (409), so only a superuser could set it: the report says so."""
+    stores: dict[int, FakeStore] = {}
+    await _season(stores, 2031, None)
+    await _season(stores, 2032, None)
+    config = FakeConfig(posted=[2031])
+    _wire(monkeypatch, stores, config)
+    report = await carry.carry_deadlines(object(), [2031, 2032], write=True)
+    lines = {line.split(":")[0]: line for line in carry.format_report(report).splitlines() if line[:4].isdigit()}
+    assert "LOCKED" in lines["2031"]
+    assert "Round 1 has posted" in lines["2031"]
+    assert "LOCKED" not in lines["2032"]
+    assert config.writes == []
+
+
+@pytest.mark.asyncio
 async def test_carry_takes_the_newest_approved_version(monkeypatch: pytest.MonkeyPatch) -> None:
     """A newer version whose milestones went back to draft is skipped for the approved one before it."""
     stores: dict[int, FakeStore] = {}
