@@ -392,8 +392,6 @@ def test_a_line_on_a_household_request_names_its_session_and_a_camper_request_na
         9011: (1000202,),
     }
     # One line split across two sessions' requests keeps every session, in id order (the cell lists them all).
-    from dataclasses import replace
-
     first, second = (p for p in pieces if p.transaction_cm_id in (9010, 9011))
     split = [first, replace(second, transaction_cm_id=first.transaction_cm_id)]
     (only,) = total_lines(split, "in_campminder_net")

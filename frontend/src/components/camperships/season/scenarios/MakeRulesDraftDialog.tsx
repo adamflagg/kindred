@@ -78,6 +78,15 @@ export function MakeRulesDraftDialog({
     onClose()
   }
 
+  const unknownNote = (message: string) => (
+    <p className={KIT_AMBER_NOTE} data-testid="promotion-unknown">
+      {`${message} Couldn't tell whether it was saved: look at the rules draft before trying again. `}
+      <Link to={rulesHref} className="underline">
+        Rules ›
+      </Link>
+    </p>
+  )
+
   const confirm = () => {
     if (code === null || data === undefined) return
     setFailure(null)
@@ -150,11 +159,20 @@ export function MakeRulesDraftDialog({
       ) : preview.isLoading ? (
         <p className={KIT_SMALL}>Looking at the changes…</p>
       ) : data === undefined ? (
-        <p className={KIT_AMBER_NOTE}>
-          {preview.error == null
-            ? "Couldn't look at the changes."
-            : `Couldn't look at the changes: ${preview.error.message.replace(/\.?$/, '.')}`}
-        </p>
+        <div className={`${KIT_BODY} space-y-3`}>
+          <p className={KIT_AMBER_NOTE}>
+            {preview.error == null
+              ? "Couldn't look at the changes."
+              : `Couldn't look at the changes: ${preview.error.message.replace(/\.?$/, '.')}`}
+          </p>
+          {/* A write's outcome outlives the list: a failed refresh after it must not hide what happened. */}
+          {failure?.kind === 'refused' && (
+            <p className={KIT_AMBER_NOTE} data-testid="promotion-refused">
+              {`${failure.message} Nothing was changed.`}
+            </p>
+          )}
+          {failure?.kind === 'unknown' && unknownNote(failure.message)}
+        </div>
       ) : (
         <div className={`${KIT_BODY} space-y-3`} data-testid="promotion-preview">
           <p>{`These settings from ${data.code} go into the rules draft. Each changed section then needs approval.`}</p>
@@ -231,14 +249,7 @@ export function MakeRulesDraftDialog({
               {`${failure.message} Nothing was changed. The list above is the rules draft as it is now: look again, then confirm.`}
             </p>
           )}
-          {failure?.kind === 'unknown' && (
-            <p className={KIT_AMBER_NOTE} data-testid="promotion-unknown">
-              {`${failure.message} Couldn't tell whether it was saved: look at the rules draft before trying again. `}
-              <Link to={rulesHref} className="underline">
-                Rules ›
-              </Link>
-            </p>
-          )}
+          {failure?.kind === 'unknown' && unknownNote(failure.message)}
         </div>
       )}
     </Modal>

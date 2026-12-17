@@ -342,6 +342,36 @@ describe('the promotion dialog (review m3, m4, m7, m8, m9, ⚠1)', () => {
     expect(screen.getByRole('button', { name: 'Make It the Rules Draft' })).toBeDisabled()
   })
 
+  it('keeps saying a write may have landed when the refresh after it fails too', async () => {
+    // A 5xx write (may have saved), then the scenario refresh fails as well: the list goes, the warning must not.
+    promoteRefusal = 'Server exploded'
+    promoteStatus = 500
+    const view = await renderDialog('/aid/season/scenarios?compare=A1')
+    await userEvent.click(within(screen.getByTestId('promotion-preview')).getByRole('checkbox'))
+    await userEvent.click(screen.getByRole('button', { name: 'Make It the Rules Draft' }))
+    previewError = new AidApiError('The server is busy', 503)
+    view.rerenderAt()
+    expect(
+      screen.getByText("Couldn't look at the changes: The server is busy.")
+    ).toBeInTheDocument()
+    expect(screen.getByTestId('promotion-unknown')).toHaveTextContent(
+      "Server exploded. Couldn't tell whether it was saved"
+    )
+  })
+
+  it('still says nothing was written after a refusal when the refresh fails, without pointing at a list it hides', async () => {
+    promoteRefusal = 'The rules draft moved'
+    promoteStatus = 409
+    const view = await renderDialog('/aid/season/scenarios?compare=A1')
+    await userEvent.click(within(screen.getByTestId('promotion-preview')).getByRole('checkbox'))
+    await userEvent.click(screen.getByRole('button', { name: 'Make It the Rules Draft' }))
+    previewError = new AidApiError('The server is busy', 503)
+    view.rerenderAt()
+    const refused = screen.getByTestId('promotion-refused')
+    expect(refused).toHaveTextContent('The rules draft moved. Nothing was changed.')
+    expect(refused).not.toHaveTextContent('The list above')
+  })
+
   it('shows a money setting with cents in whole dollars (coordinator ruling 1)', async () => {
     preview = {
       ...PREVIEW,
