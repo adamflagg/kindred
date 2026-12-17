@@ -86,7 +86,11 @@ function HouseholdBody({
                         beforeLeave={exits.beforeLeave}
                       />
                     ) : code === 'grant_not_attached' ? (
-                      <GrantHoldFix page={page} view={view} />
+                      <GrantHoldFix
+                        page={page}
+                        causes={request.row.holds.find((h) => h.code === code)?.causes ?? []}
+                        view={view}
+                      />
                     ) : undefined
                   }
                 />

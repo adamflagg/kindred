@@ -1,5 +1,4 @@
 import type { ApiAidHouseholdPage } from '../../../types/api-types'
-import { needsCamperOnPage } from '../grants/placeModel'
 
 /**
  * Holds that clear only when their cause is fixed: no release lifts them. This mirrors UNRELEASABLE
@@ -44,16 +43,28 @@ export function fixWords(code: string): string | null {
   return code === 'award_above_cost' ? 'Three fixes: the cost, the grants, or the amount.' : null
 }
 
+/** Where a grant-before-offer hold's waiting line is placed: this page's Grants tab, or To place for one family
+ * (`householdCmId`) or for every family (null). */
+export type GrantHoldLink =
+  { readonly kind: 'grants' } | { readonly kind: 'to_place'; readonly householdCmId: number | null }
+
 /**
- * CS-30 D3: a grant-before-offer hold clears only when the grant is attached. A line on no one on this page is placed
- * from the Grants tab's own Place on a Camper… (no new dialog); otherwise the waiting line is the camp's match no
- * request takes, placed in Money › To place. (The page's grants are its payer-share scope's: an outside line on a
- * linked household outside that scope is not on this page, and is placed from Grants' "needs a camper" list.)
+ * CS-30 D3: a grant-before-offer hold clears only when every line it waits on is attached. The server names what
+ * waits (`causes`) and marks the page's own waiting lines (`holds_offer`, the hold's own filter: an outside line on no
+ * one, not reversed, not pays-last). An outside line this page shows is placed from its Grants tab's own Place on a
+ * Camper… (no new dialog); the camp's match no request takes is placed in the family's To place. An outside line the
+ * page can't show sits on a linked household outside its payer-share scope: the family's To place lists only this
+ * household's needs-a-camper lines, so it links To place for every family, whose list carries it (and the match).
  */
-export function grantHoldFix(
-  page: Pick<ApiAidHouseholdPage, 'grants'>
-): { label: string; href: string } | 'to_place' {
-  return page.grants.some(needsCamperOnPage)
-    ? { label: 'Place on a Camper ↓', href: '#grants' }
-    : 'to_place'
+export function grantHoldLinks(
+  page: Pick<ApiAidHouseholdPage, 'grants' | 'household_cm_id'>,
+  causes: readonly string[]
+): GrantHoldLink[] {
+  const outside = causes.includes('outside')
+  const match = causes.includes('match')
+  const family: GrantHoldLink = { kind: 'to_place', householdCmId: page.household_cm_id }
+  if (outside && !page.grants.some((g) => g.holds_offer === true)) {
+    return [{ kind: 'to_place', householdCmId: null }]
+  }
+  return [...(outside ? [{ kind: 'grants' } as const] : []), ...(match ? [family] : [])]
 }

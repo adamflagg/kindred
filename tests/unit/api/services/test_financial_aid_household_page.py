@@ -1801,6 +1801,25 @@ def _flags(grants: list[GrantRowOut], rows: list[GridRowOut], register: list[Reg
     return [g.in_band for g in grant_rows_with_band_flag(grants, rows, register)]
 
 
+def test_a_grant_row_says_whether_it_holds_the_familys_offer() -> None:
+    """CS-30: the hold banner reads the hold's own line filter (pending_lines), never its own guess: an outside ledger
+    line that sits on no one, not reversed and not pays-last."""
+    rows = [_row(EMMA, JOHNSON)]
+    grants = [_grant_out(JOHNSON, EMMA, 200.0, 9001)]
+
+    def on_no_one(**over: Any) -> RegisterRow:
+        return replace(grant_row(EMMA, "200", on_request=False, **over), person_cm_id=0, camper_basis="none")
+
+    def holds(row: RegisterRow) -> list[bool]:
+        return [g.holds_offer for g in grant_rows_with_band_flag(grants, rows, [row])]
+
+    assert holds(on_no_one()) == [True]
+    assert holds(replace(on_no_one(), is_reversed=True)) == [False]
+    assert holds(on_no_one(pays_after_camp_aid=True)) == [False]
+    assert holds(on_no_one(side="camp")) == [False]
+    assert holds(grant_row(EMMA, "200")) == [False]  # on the camper
+
+
 def test_a_counted_outside_grant_on_a_live_request_is_in_the_band() -> None:
     rows = [_row(EMMA, JOHNSON)]
     grants = [_grant_out(JOHNSON, EMMA, 200.0, 9001)]

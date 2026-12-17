@@ -15,19 +15,20 @@ const ON_NO_ONE = {
   camper_basis: 'none' as const,
   counts: false,
   requests: [],
+  holds_offer: true,
 }
 
-function renderFix(grants: typeof PAGE.grants) {
+function renderFix(grants: typeof PAGE.grants, causes: ReadonlyArray<'outside' | 'match'>) {
   return render(
     <MemoryRouter>
-      <GrantHoldFix page={{ ...PAGE, grants }} view={VIEW} />
+      <GrantHoldFix page={{ ...PAGE, grants }} causes={causes} view={VIEW} />
     </MemoryRouter>
   )
 }
 
 describe('GrantHoldFix', () => {
   it('offers Place on a Camper on the Grants tab for an outside line on no one', () => {
-    renderFix([PLACED!, ON_NO_ONE])
+    renderFix([PLACED!, ON_NO_ONE], ['outside'])
     expect(screen.getByRole('link', { name: 'Place on a Camper ↓' })).toHaveAttribute(
       'href',
       '#grants'
@@ -36,9 +37,22 @@ describe('GrantHoldFix', () => {
   })
 
   it("links the family's To place for the camp's match no request takes", () => {
-    renderFix([PLACED!])
+    renderFix([PLACED!], ['match'])
     const link = screen.getByRole('link', { name: 'Place It in Money › To Place ›' })
     expect(link.getAttribute('href')).toContain('/aid/money/to-place')
     expect(link.getAttribute('href')).toContain(`household=${String(PAGE.household_cm_id)}`)
+  })
+
+  it('names the match line even when an outside line on the page also needs a camper', () => {
+    renderFix([ON_NO_ONE], ['match'])
+    expect(screen.queryByRole('link', { name: 'Place on a Camper ↓' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Place It in Money › To Place ›' })).toBeInTheDocument()
+  })
+
+  it("sends an outside line this page can't show to To place for every family, never this family's", () => {
+    renderFix([PLACED!], ['outside'])
+    const link = screen.getByRole('link', { name: 'Place It in Money › To Place ›' })
+    expect(link.getAttribute('href')).toContain('/aid/money/to-place')
+    expect(link.getAttribute('href')).not.toContain('household=')
   })
 })

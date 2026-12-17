@@ -928,7 +928,7 @@ def _money(value: Decimal | None) -> float | None:
 
 
 def _issue(issue: CalcIssue) -> IssueOut:
-    return IssueOut(code=issue.code, severity=issue.severity, message=issue.message)
+    return IssueOut(code=issue.code, severity=issue.severity, message=issue.message, causes=list(issue.causes))
 
 
 def sibling_ask_note(flags: Iterable[Mapping[str, Any]], using: Decimal | None = None) -> IssueOut | None:

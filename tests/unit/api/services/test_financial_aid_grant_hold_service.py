@@ -13,6 +13,7 @@ import pytest
 
 from api.schemas import financial_aid_decisions as schemas
 from api.schemas.financial_aid_decisions import GridRowOut
+from api.schemas.financial_aid_intake import IssueOut
 from api.services.financial_aid_decisions_service import TODO_LOWER_AWARD, DecisionRefusedError
 from api.services.financial_aid_grant_hold import GRANT_NOT_ATTACHED, GrantHoldFacts
 from api.services.financial_aid_grants_register import RegisterRow
@@ -293,3 +294,24 @@ async def test_a_scenario_priced_as_if_nothing_is_posted_holds_what_the_live_sea
     _posted(store, EMMA, 1, "1500")  # the family's first Round 1 post, at T0
     assert await _as_if_unposted(store, [_unattached(recorded_at=APR)]) == {EMMA: "needs_offer", LIAM: "needs_offer"}
     assert await _as_if_unposted(store, [_unattached(recorded_at=FEB)]) == {EMMA: "needs_offer", LIAM: "held"}
+
+
+def _causes(row: GridRowOut) -> list[str]:
+    (hold,) = [h for h in row.holds if h.code == GRANT_NOT_ATTACHED]
+    return list(hold.causes)
+
+
+@pytest.mark.asyncio
+async def test_the_hold_names_its_causes_so_the_banner_links_to_where_each_is_placed() -> None:
+    """An outside line is placed on a camper from Grants; a camp match line in To place. The hold says which wait."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    seed_request(store, LIAM, person=1000021, session=1000102)
+    assert _causes((await _rows(store, [_unattached()]))[EMMA]) == ["outside"]
+    seed_line(store, 7001, "250", person=0, posted=FEB, fund="camp_match")  # two requests: it places on neither
+    assert _causes((await _rows(store, []))[EMMA]) == ["match"]
+    assert _causes((await _rows(store, [_unattached()]))[EMMA]) == ["outside", "match"]
+
+
+def test_every_other_issue_names_no_cause() -> None:
+    assert IssueOut(code="manual_hold", severity="hold", message="Held").causes == []

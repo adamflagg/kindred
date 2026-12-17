@@ -39,6 +39,7 @@ __all__ = [
     "fund_groups",
     "grant_holds",
     "pending_lines",
+    "waits_outside",
 ]
 
 GRANT_HOLD_FIRST_SEASON: Final = 2027
@@ -116,6 +117,18 @@ class PendingLine:
     group: frozenset[str]
 
 
+def waits_outside(row: RegisterRow) -> bool:
+    """An outside ledger line the hold waits on: not reversed, not pays-last, and on no one. The household page marks
+    its grant rows with it, so the banner's link reads the hold's own filter."""
+    return (
+        row.kind == "ledger"
+        and row.side == "outside"
+        and not row.is_reversed
+        and not row.pays_after_camp_aid
+        and not attached(row)
+    )
+
+
 def pending_lines(
     register: Iterable[RegisterRow],
     unplaced_camp_lines: Mapping[int, Sequence[CampLine]],
@@ -129,11 +142,7 @@ def pending_lines(
     out = [
         PendingLine(False, row.household_cm_id, row.recorded_at, frozenset(fund_groups.get(row.grantor_key, ())))
         for row in register
-        if row.kind == "ledger"
-        and row.side == "outside"
-        and not row.is_reversed
-        and not row.pays_after_camp_aid
-        and not attached(row)
+        if waits_outside(row)
     ]
     out.extend(
         PendingLine(True, line.household_cm_id, line.post_date, frozenset(fund_groups.get(line.camp_fund_key, ())))
@@ -200,10 +209,12 @@ def grant_holds(
         ]
         if waiting:
             outside = any(not line.match for line in waiting)
+            match = any(line.match for line in waiting)
             out[offer.request_id] = CalcIssue(
                 code=GRANT_NOT_ATTACHED,
                 severity="hold",
                 message=OUTSIDE_MESSAGE if outside else MATCH_MESSAGE,
                 step="grants",
+                causes=(*(("outside",) if outside else ()), *(("match",) if match else ())),
             )
     return out
