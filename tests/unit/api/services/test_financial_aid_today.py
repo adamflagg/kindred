@@ -461,12 +461,12 @@ def test_finance_sees_pending_approval_with_its_amount_and_no_would_change_line(
         _row(
             "reqliam00000001",
             1000002,
-            _round(1, "posted", posted=1500.0, accepted=True, posted_on=date(2031, 3, 9), would_change_by=-200.0),
+            _round(1, "posted", posted=1500.0, accepted=True, posted_on=date(2031, 3, 9)),
         ),
         _row(
             "reqoliv00000001",
             1000003,
-            _round(1, "posted", posted=1500.0, accepted=True, posted_on=date(2031, 3, 9), would_change_by=0.0),
+            _round(1, "posted", posted=1500.0, accepted=True, posted_on=date(2031, 3, 9)),
         ),
     ]
     out = build_today(_inputs(rows), casework=False, finance=True)

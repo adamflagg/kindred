@@ -347,3 +347,5 @@ def test_a_same_day_reversal_counts_as_before_a_posting_only_when_it_came_first(
     assert [(r.reversed_on, r.amount) for r in _reposted_after(posting, [earlier])] == [(date(2027, 4, 1), 100.0)]
     assert _reposted_after(posting, [later]) == []
     assert [r.reversed_on for r in _reposted_after(posting, [day_before, later])] == [date(2027, 3, 31)]
+    tie = _camp_line(5, posted=noon - timedelta(days=9), reversed_at=noon)  # same instant: reads as before
+    assert [r.reversed_on for r in _reposted_after(posting, [tie])] == [date(2027, 4, 1)]
