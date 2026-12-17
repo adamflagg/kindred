@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 
 from api.services.financial_aid_rules_service import FinancialAidRulesService
+from api.services.season_facts_repository import SeasonFactsCorruptError
 from scripts.financial_aid import carry_season_facts as carry
 from tests.unit.api.services.rules_fakes import FakeStore
 from tests.unit.bunking.financial_aid.fixtures import fictional_rules, with_lever
@@ -26,8 +27,11 @@ class FakeConfig:
         self.rows: dict[int, date] = dict(rows or {})
         self.posted = set(posted)
         self.writes: list[tuple[int, date | None]] = []
+        self.corrupt: dict[int, object] = {}
 
     async def fetch(self, year: int) -> Any:
+        if year in self.corrupt:
+            raise SeasonFactsCorruptError(year, self.corrupt[year])
         return type("Facts", (), {"year": year, "application_deadline": self.rows.get(year)})()
 
     async def round_one_posted(self, year: int) -> bool:
@@ -93,6 +97,10 @@ async def test_carry_dry_run_writes_nothing(monkeypatch: pytest.MonkeyPatch) -> 
     assert config.writes == []
     assert config.rows == {}
     assert [(e.year, e.deadline) for e in report.written] == [(2031, date(2031, 2, 1))]  # what it WOULD write
+    printed = carry.format_report(report)
+    assert "would write" in printed
+    assert "wrote" not in printed
+    assert "Dry run: nothing written" in printed
 
 
 @pytest.mark.asyncio
@@ -171,3 +179,34 @@ def test_main_refuses_a_write_without_a_pocketbase_url(
 def test_main_needs_year_or_all() -> None:
     with pytest.raises(SystemExit):
         carry.main([])
+
+
+@pytest.mark.asyncio
+async def test_a_corrupt_config_row_is_a_conflict_and_does_not_stop_the_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    stores: dict[int, FakeStore] = {}
+    await _season(stores, 2031, "2031-02-01")
+    await _season(stores, 2032, "2032-02-03")
+    config = FakeConfig()
+    config.corrupt[2031] = "soon"
+    _wire(monkeypatch, stores, config)
+    report = await carry.carry_deadlines(object(), [2031, 2032], write=True)
+    (conflict,) = report.conflicts
+    assert (conflict.year, conflict.raw, conflict.deadline) == (2031, "soon", date(2031, 2, 1))
+    assert [e.year for e in report.written] == [2032]  # the later year was still carried
+    assert config.writes == [(2032, date(2032, 2, 3))]  # the corrupt row was never overwritten
+    assert "'soon'" in carry.format_report(report)
+
+
+def test_main_prints_the_url_it_read_and_says_a_dry_run_wrote_nothing(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    async def run(years: object, *, write: bool) -> carry.CarryReport:
+        return carry.CarryReport((carry.CarryEntry(2031, "written", date(2031, 2, 1)),), wrote=write)
+
+    monkeypatch.setattr(carry, "_run", run)
+    monkeypatch.setenv("POCKETBASE_URL", "http://pocketbase.invalid:8090")
+    assert carry.main(["--year", "2031"]) == 0
+    out = capsys.readouterr().out
+    assert "http://pocketbase.invalid:8090" in out
+    assert "would write" in out
+    assert "nothing written" in out.lower()

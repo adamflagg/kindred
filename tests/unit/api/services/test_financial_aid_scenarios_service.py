@@ -1480,6 +1480,38 @@ async def test_a_promotion_after_the_lock_keeps_the_pricing_total_and_lands_the_
 
 
 @pytest.mark.asyncio
+async def test_an_option_carrying_a_stale_deadline_promotes_and_keeps_the_drafts_milestones() -> None:
+    """#3236: the sandbox cannot edit milestones, so a difference there is a stale copy. The promotion sets it back
+    to the rules draft's, so Confirm never fails with the rules service's milestones refusal."""
+    world = await _frozen()
+    await _approved_v1(world)
+    stale = with_levers(
+        intake_rules(), {"milestones.application_deadline": "2027-01-05", "round2.tables.camp.tiers.4.total_pct": "60"}
+    )
+    await world.service.save_draft(YEAR, stale, FINANCE)
+    await world.service.keep(YEAR, FINANCE)  # A
+    [option] = (await world.service.workspace(YEAR, FINANCE)).options
+    assert (option.promotable, option.blocked) == (True, None)
+    promotion = await world.service.rules_draft_preview(YEAR, "A")
+    assert "milestones" not in [s.section for s in promotion.preview.sections]
+    draft, _ = await world.service.make_rules_draft(YEAR, "A", base_version=1, acknowledged={}, actor=FINANCE)
+    assert draft.version.document.milestones == intake_rules().milestones
+    assert draft.version.document.round2.tables["camp"].tiers[4].total_pct == Decimal(60)
+
+
+@pytest.mark.asyncio
+async def test_an_option_differing_only_by_a_stale_deadline_is_not_offered_as_promotable() -> None:
+    world = await _frozen()
+    await _approved_v1(world)
+    stale = with_lever(intake_rules(), "milestones.application_deadline", "2027-01-05")
+    await world.service.save_draft(YEAR, stale, FINANCE)
+    await world.service.keep(YEAR, FINANCE)  # A
+    [option] = (await world.service.workspace(YEAR, FINANCE)).options
+    assert (option.promotable, option.blocked) == (False, "is the rules in effect")
+    assert (await world.service.rules_draft_preview(YEAR, "A")).preview.sections == ()
+
+
+@pytest.mark.asyncio
 async def test_a_done_seasons_options_cannot_be_promoted() -> None:
     """Review minor 7: on a done season every kept option says why it can't become the rules draft."""
     world = await _started()

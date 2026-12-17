@@ -452,12 +452,16 @@ def _promotion_document(rules_draft: AidRules, option: AidRules, origin: AidRule
     which would fail Confirm and leave the option's other changes unlanded. Always applied, locked or not. The pools'
     shares copy only when the option moved them from `origin`, where it started: otherwise the rules draft's own
     budget edit since then would look moved and be reverted. The count is of fixed settings only; the total is not
-    one."""
+    one. Milestones are the rules draft's too (the aid deadline is a season fact now, #3236)."""
     document, kept = reset_fixed_document(rules_draft, option)
     pools = document.budget.pools if document.budget.pools != origin.budget.pools else rules_draft.budget.pools
     budget = rules_draft.budget.model_copy(update={"pools": pools})
     if budget != document.budget:
         document = document.model_copy(update={"budget": budget})
+    if document.milestones != rules_draft.milestones:
+        # #3236: the sandbox cannot edit milestones, so a difference is a stale copy; the rules service refuses a save
+        # that moves them, so a promotion keeps the rules draft's.
+        document = document.model_copy(update={"milestones": rules_draft.milestones})
     return document, kept
 
 

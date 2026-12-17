@@ -37,7 +37,7 @@ from api.constants.collections import AID_RULES
 from api.services.financial_aid_rules_service import AidRulesRepository, FinancialAidRulesService
 from api.services.pb_precise_datetime import aid_collection
 from api.services.pb_read import pb_read
-from api.services.season_facts_repository import SeasonFactsRepository
+from api.services.season_facts_repository import SeasonFactsCorruptError, SeasonFactsRepository
 from pocketbase import PocketBase
 from scripts.utils.auth import authenticate_pocketbase
 
@@ -52,6 +52,7 @@ class CarryEntry:
     outcome: Outcome
     deadline: date | None = None
     existing: date | None = None
+    raw: object = None  # a corrupt config value as stored (a conflict with no date to show); never overwritten
 
 
 @dataclass(frozen=True)
@@ -104,7 +105,11 @@ async def carry_deadlines(pb: Any, years: Iterable[int], *, write: bool) -> Carr
         if deadline is None:
             entries.append(CarryEntry(year, "missing"))
             continue
-        existing = (await facts.fetch(year)).application_deadline
+        try:
+            existing = (await facts.fetch(year)).application_deadline
+        except SeasonFactsCorruptError as exc:  # report it and carry on with the other years; never overwrite it
+            entries.append(CarryEntry(year, "conflict", deadline, raw=exc.raw))
+            continue
         if existing == deadline:
             entries.append(CarryEntry(year, "unchanged", deadline, existing))
         elif existing is not None:
@@ -116,8 +121,8 @@ async def carry_deadlines(pb: Any, years: Iterable[int], *, write: bool) -> Carr
     return CarryReport(tuple(entries), wrote=write)
 
 
-def format_report(report: CarryReport) -> str:
-    lines = []
+def format_report(report: CarryReport, *, url: str = "") -> str:
+    lines = [f"PocketBase: {url}"] if url else []
     for entry in report.entries:
         if entry.outcome == "written":
             verb = "wrote" if report.wrote else "would write"
@@ -126,6 +131,11 @@ def format_report(report: CarryReport) -> str:
             lines.append(f"{entry.year}: unchanged (already {entry.existing})")
         elif entry.outcome == "missing":
             lines.append(f"{entry.year}: no approved aid deadline in the rules; nothing to carry")
+        elif entry.existing is None:
+            lines.append(
+                f"{entry.year}: CONFLICT, the stored value {entry.raw!r} is not a date and was kept; "
+                f"the approved rules had {entry.deadline}"
+            )
         else:
             lines.append(
                 f"{entry.year}: CONFLICT, kept {entry.existing} (set on Manage › Registration); "
@@ -167,7 +177,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("Set POCKETBASE_URL to the PocketBase to write to. Nothing was written.", file=sys.stderr)
         return 2
     report = asyncio.run(_run(None if args.all else [args.year], write=args.write))
-    print(format_report(report))
+    print(format_report(report, url=os.getenv("POCKETBASE_URL", "http://localhost:8090")))
     return 0
 
 

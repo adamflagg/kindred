@@ -513,8 +513,14 @@ async def test_a_corrupt_facts_row_for_an_old_season_does_not_fail_the_committee
         return await real(year)
 
     monkeypatch.setattr(facts, "fetch", fetch)
-    out = await _service(report_season(), facts=facts).committee(YEAR)
+    store = report_season()
+    # A 2026 request with a posted Round 1: the one old season that passes the D67 skip and so can reach the fetch.
+    old_request = seed_request(store, "reqold000000001", household=1000003, person=1000031)
+    store.requests[old_request.id] = replace(old_request, year=2026)
+    store.events.append(posted("ev0000000000002", old_request.id, 1, "1000", 2, on=date(2026, 3, 9)))
+    out = await _service(store, facts=facts).committee(YEAR)
     assert any(row.year == YEAR for row in out.applications)
+    assert 2026 not in facts.calls
 
 
 async def test_the_controls_refuse_both_at_once_and_a_season_before_2027() -> None:
