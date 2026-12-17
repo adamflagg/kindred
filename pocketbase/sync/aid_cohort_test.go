@@ -31,7 +31,7 @@ func addAidCohortCollections(t *testing.T, app core.App) {
 		}
 	}
 	ensure("financial_aid_applications", []string{"person_id", "year"}, []string{"is_applicant"})
-	// loadAidCohort's answer probe reads these two.
+	// The stored-answer tests below need custom_field_defs for their fixtures.
 	ensureAidAnswerCollections(t, app)
 	ensure("financial_transactions",
 		[]string{"year", "person_cm_id", "household_cm_id", "financial_category_cm_id"}, nil)
@@ -352,9 +352,9 @@ func TestCustomValuesDriversSkipRetiredRecords(t *testing.T) {
 	}
 }
 
-// ensureAidAnswerCollections adds the minimal custom_field_defs the aid cohort's answer probe reads
-// first, unless the fixture already has it. With no aid field defined the probe stops there, so
-// fixtures that hold no aid answers need no person_custom_values (the ones that do add their own).
+// ensureAidAnswerCollections adds the minimal custom_field_defs the stored-answer tests define
+// fields in, unless the fixture already has it. Fixtures that hold answers add their own
+// person_custom_values (addPersonCustomValuesCollection).
 func ensureAidAnswerCollections(t *testing.T, app core.App) {
 	t.Helper()
 	if _, err := app.FindCollectionByNameOrId("custom_field_defs"); err != nil {
