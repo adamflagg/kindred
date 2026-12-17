@@ -99,6 +99,7 @@ from bunking.households.family_name import (
     family_label,
     family_surnames_across_years,
     family_surnames_by_household,
+    filing_household_cm_id,
     household_display_name,
 )
 from bunking.logging_config import get_logger
@@ -958,11 +959,18 @@ def _name_families(
     relation's cm_id where `households` resolves it, so a sibling names the family it is grouped with on this board
     and never another family's card.
     """
+    # A row with a relation is filed by it. A relation that does not resolve (the household cache predates it) is
+    # left OUT of naming: falling back to the column could file the child under another family. Only a row with NO
+    # relation uses the column (`filing_household_cm_id`).
     season = [
-        replace(row, household_cm_id=relation_cm_id)
-        if (relation_cm_id := _i(households.get(row.household_pb_id), "cm_id")) > 0
-        else row
+        replace(
+            row,
+            household_cm_id=filing_household_cm_id(
+                row.household_cm_id, _i(households.get(row.household_pb_id), "cm_id")
+            ),
+        )
         for row in season
+        if not row.household_pb_id or _i(households.get(row.household_pb_id), "cm_id") > 0
     ]
     own = [
         Enrollment(

@@ -8,10 +8,12 @@ Every expected value is written by hand from the fixture. If one fails, the fixt
 from __future__ import annotations
 
 from datetime import date
+from types import SimpleNamespace
 
 import pytest
 
 from api.services import financial_aid_intake_repository as intake
+from api.services.aid_sync_inputs import build_inputs
 from api.services.financial_aid_cancellations import EnrollmentState
 from api.services.financial_aid_decisions_repository import FinancialAidDecisionsRepository
 from api.services.financial_aid_intake_repository import FinancialAidIntakeRepository
@@ -318,3 +320,41 @@ async def test_names_for_the_requests_grid() -> None:
 
 def test_the_fixture_double_is_a_filtering_pb() -> None:
     assert isinstance(parity_pb(), FilteringPb)
+
+
+def _person(pb_id: str, cm_id: int, last: str, *, household_id: int, relation_cm_id: int = 0) -> SimpleNamespace:
+    expand = {"household": SimpleNamespace(cm_id=relation_cm_id)} if relation_cm_id else {}
+    return SimpleNamespace(
+        id=pb_id, cm_id=cm_id, last_name=last, age=10, household_id=household_id, year=2026, expand=expand
+    )
+
+
+@pytest.mark.asyncio
+async def test_family_name_enrollments_file_a_child_under_the_household_relation_before_the_column(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """kindred#3516 review: the weekend board groups a child by the `persons.household` relation, so the Camperships
+    chip must too. A summer-only Garcia sibling whose relation names household A but whose legacy column names B joins
+    A's name and not B's; a child with no relation falls back to the column."""
+    a, b = 3000001, 3000002
+    sibling = _person("pe_garcia", 4000001, "Garcia", household_id=b, relation_cm_id=a)
+    applicant = _person("pe_johnson", 4000002, "Johnson", household_id=a, relation_cm_id=a)
+    no_relation = _person("pe_chen", 4000003, "Chen", household_id=b)
+    persons = [sibling, applicant, no_relation]
+    attendee = lambda p: SimpleNamespace(  # noqa: E731
+        status_id=2, year=2026, expand={"session": SimpleNamespace(session_type="main")}, person_id=p.cm_id
+    )
+    inputs = build_inputs(2026, persons, [], [attendee(p) for p in persons], [], [], [])
+
+    async def fake(_pb: object, _year: int) -> object:
+        return inputs
+
+    monkeypatch.setattr("api.services.financial_aid_repository.aid_sync_inputs", fake)
+    repo = FinancialAidRepository(parity_pb())
+
+    in_a = await repo.fetch_family_name_enrollments(2026, [a])
+    in_b = await repo.fetch_family_name_enrollments(2026, [b])
+
+    assert sorted(r.last_name for r in in_a) == ["Garcia", "Johnson"]
+    assert {r.household_cm_id for r in in_a} == {a}
+    assert [r.last_name for r in in_b] == ["Chen"]

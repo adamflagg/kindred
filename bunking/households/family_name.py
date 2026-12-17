@@ -57,6 +57,14 @@ class Enrollment:
     household_pb_id: str = ""
 
 
+def filing_household_cm_id(household_id: int, relation_cm_id: int) -> int:
+    """The household a child is filed under, ONE rule for the weekend board and the Camperships chip (kindred#3516):
+    the `persons.household` relation's cm_id when the relation is set and resolves, else the legacy `household_id`
+    column. The column is a fallback for a person with NO relation only; callers must not use it for a relation that
+    is set but unresolved (the weekend board omits such a row)."""
+    return relation_cm_id if relation_cm_id > 0 else household_id
+
+
 def _counts(row: Enrollment) -> bool:
     return (
         row.household_cm_id > 0

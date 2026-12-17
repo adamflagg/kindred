@@ -10961,6 +10961,40 @@ class TestFamilyNameIsTheSeasonsChildren:
         assert names == {2000001: "The Garcia & Johnson Family", 2000002: "The Chen Family"}
 
     @pytest.mark.asyncio
+    async def test_a_row_whose_relation_does_not_resolve_never_falls_back_to_the_column(self) -> None:
+        """Only an EMPTY relation falls back to the legacy `household_id` column. A sibling whose relation names a
+        household the cache does not hold (hh_9, newer than the cache) is left out of naming rather than filed under
+        the household the column names: Garcia must not name the Chen family (kindred#3516 review)."""
+        repo = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_households={
+                "hh_1": _household(),
+                "hh_2": _household(pb_id="hh_2", cm_id=2000002, title="The Chen Family"),
+            },
+            fetch_attendees_for_session=[
+                _child(),
+                _child(cm_id=1000003, first="Olivia", last="Chen", age=11, household_pb_id="hh_2"),
+            ],
+            fetch_family_name_enrollments=[
+                Enrollment(
+                    household_cm_id=2000002,
+                    person_cm_id=1000005,
+                    last_name="Garcia",
+                    age=13,
+                    session_type="main",
+                    status_id=2,
+                    year=2026,
+                    household_pb_id="hh_9",
+                ),
+            ],
+        )
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+
+        names = {p.household_cm_id: p.family_name for p in roster.parties}
+        assert names == {2000001: "The Johnson Family", 2000002: "The Chen Family"}
+
+    @pytest.mark.asyncio
     async def test_same_age_children_order_by_campminder_id(self) -> None:
         repo = _repo(
             fetch_session=FAMILY_SESSION,

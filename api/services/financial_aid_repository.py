@@ -40,7 +40,7 @@ from api.services.pb_read import pb_read
 from api.utils.pb_filters import pb_escape
 from bunking.financial_aid.change_log import COLLECTION as CHANGE_LOG
 from bunking.financial_aid.payer import PayerIndex
-from bunking.households.family_name import Enrollment
+from bunking.households.family_name import Enrollment, filing_household_cm_id
 
 PAGE_SIZE = 1000
 ID_CHUNK = 100
@@ -270,22 +270,27 @@ class FinancialAidRepository:
         if not wanted:
             return []
         inputs = await aid_sync_inputs(self.pb, year)
+        wanted_set = set(wanted)
         out: list[Enrollment] = []
-        for h in wanted:
-            for person in inputs.persons_by_household_id.get(h, ()):
-                for row in inputs.attendees_by_person_cm_id.get(int(person.cm_id), ()):
-                    session = (getattr(row, "expand", None) or {}).get("session")
-                    out.append(
-                        Enrollment(
-                            household_cm_id=h,
-                            person_cm_id=int(person.cm_id),
-                            last_name=str(getattr(person, "last_name", "") or ""),
-                            age=float(getattr(person, "age", 0) or 0),
-                            session_type=str(getattr(session, "session_type", "") or "") if session else "",
-                            status_id=int(getattr(row, "status_id", 0) or 0),
-                            year=int(getattr(row, "year", 0) or year),
-                        )
+        for person in inputs.person_by_cm_id.values():
+            # The same filing rule as the weekend board: the `household` relation when set, else the column.
+            relation = getattr((getattr(person, "expand", None) or {}).get("household"), "cm_id", 0)
+            h = filing_household_cm_id(int(getattr(person, "household_id", 0) or 0), int(relation or 0))
+            if h not in wanted_set:
+                continue
+            for row in inputs.attendees_by_person_cm_id.get(int(person.cm_id), ()):
+                session = (getattr(row, "expand", None) or {}).get("session")
+                out.append(
+                    Enrollment(
+                        household_cm_id=h,
+                        person_cm_id=int(person.cm_id),
+                        last_name=str(getattr(person, "last_name", "") or ""),
+                        age=float(getattr(person, "age", 0) or 0),
+                        session_type=str(getattr(session, "session_type", "") or "") if session else "",
+                        status_id=int(getattr(row, "status_id", 0) or 0),
+                        year=int(getattr(row, "year", 0) or year),
                     )
+                )
         return out
 
     async def fetch_household_persons(self, year: int, household_ids: Collection[int]) -> list[Any]:
