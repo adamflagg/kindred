@@ -227,7 +227,7 @@ class MetricsRepository:
         return {int(getattr(s, "cm_id", 0)): s for s in sessions}
 
     async def fetch_session_lineage_rows(self) -> list[Any]:
-        """Every row of `session_lineages` (blank `lineage_season` / `theme` are 0 / '' here; `rows_from_records`
+        """Every row of `session_lineages` (a blank `lineage_season` is 0 / '' here; `rows_from_records`
         reads them as None). Raises when the collection is missing, like any other read."""
         return await asyncio.to_thread(self.pb.collection(SESSION_LINEAGES).get_full_list)
 

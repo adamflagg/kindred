@@ -1,9 +1,9 @@
 """The one resolver for "the same session in another season" (docs spec §3), pure and fictional.
 
 `tests/fixtures/session_lineage_cases.json` holds the case-by-case answers (rename both ways, inheritance across a kept
-id and not across a gap, a row over inheritance, parts, placeholders, `lineage_season`, themes, length tolerance, a
+id and not across a gap, a row over inheritance, parts, placeholders, `lineage_season` (a winter retreat filed a season late), length tolerance, a
 type change, a retired session); this file runs it and adds the direct tests that pin the pieces the file can't say in
-JSON (blank conversions, date formats, ordering, a long id chain). Session ids 9100001-9100099, themes "Theme Red".
+JSON (blank conversions, date formats, ordering, a long id chain). Session ids 9100001-9100099. A `theme` key in a record is ignored (themes are a later issue).
 """
 
 from __future__ import annotations
@@ -41,7 +41,7 @@ def _ref(session: Any) -> list[int]:
 def _lineage_dict(lineage: Lineage | None) -> dict[str, Any] | None:
     if lineage is None:
         return None
-    return {"key": lineage.key, "role": lineage.role, "position": lineage.position, "theme": lineage.theme}
+    return {"key": lineage.key, "role": lineage.role, "position": lineage.position}
 
 
 @pytest.mark.parametrize("case", CASES, ids=[c["name"] for c in CASES])
@@ -60,11 +60,6 @@ def test_cases_from_fixture(case: dict[str, Any]) -> None:
     for q in case.get("prior", []):
         found = [_ref(s) for s in lineages.prior(q["year"], q["cm_id"])]
         assert found == q["expect"], f"prior({q['year']}, {q['cm_id']})"
-    for q in case.get("sessions_with_theme", []):
-        found = [_ref(s) for s in lineages.sessions_with_theme(q["theme"], q["season"])]
-        assert found == q["expect"], f"sessions_with_theme({q['theme']!r}, {q['season']})"
-    if "themes" in case:
-        assert lineages.themes() == case["themes"]
     for q in case.get("length_change", []):
         a = [by_ref[tuple(r)] for r in q["a"]]
         b = [by_ref[tuple(r)] for r in q["b"]]
@@ -75,7 +70,7 @@ def test_cases_from_fixture(case: dict[str, Any]) -> None:
 def test_the_case_file_exercises_every_query_kind() -> None:
     """A guard on the fixture itself: a renamed key would silently turn a whole query kind into a no-op."""
     kinds = {k for case in CASES for k in case if k not in {"name", "about", "sessions", "rows"}}
-    assert kinds == {"lineage_of", "same_session_in", "prior", "sessions_with_theme", "themes", "length_change"}
+    assert kinds == {"lineage_of", "same_session_in", "prior", "length_change"}
 
 
 # --------------------------------------------------------------------------------------------------------------------
@@ -109,15 +104,15 @@ def test_the_scope_and_fold_types_are_the_ruled_sets() -> None:
 
 def test_a_session_with_no_row_and_no_earlier_season_is_its_own_id_lineage() -> None:
     lineages = SessionLineages([], [session(2026, 9100001)])
-    assert lineages.lineage_of(2026, 9100001) == Lineage(key="ID:9100001", role="member", position=2026, theme=None)
+    assert lineages.lineage_of(2026, 9100001) == Lineage(key="ID:9100001", role="member", position=2026)
 
 
-def test_a_row_is_read_back_with_its_key_role_theme_and_position() -> None:
+def test_a_row_is_read_back_with_its_key_role_and_position() -> None:
     lineages = SessionLineages(
-        [row(2026, 9100001, "FC:2", "part", lineage_season=2025, theme="Theme Red")],
+        [row(2026, 9100001, "FC:2", "part", lineage_season=2025)],
         [session(2026, 9100001, "family")],
     )
-    assert lineages.lineage_of(2026, 9100001) == Lineage(key="FC:2", role="part", position=2025, theme="Theme Red")
+    assert lineages.lineage_of(2026, 9100001) == Lineage(key="FC:2", role="part", position=2025)
 
 
 def test_an_unknown_session_has_no_lineage_and_no_neighbours() -> None:
@@ -177,10 +172,8 @@ def test_the_candidate_window_is_the_asked_season_and_one_either_side() -> None:
 
 def test_a_long_run_of_a_kept_id_resolves_without_recursion() -> None:
     sessions = [session(year, 9100001) for year in range(1000, 3000)]
-    lineages = SessionLineages([row(1000, 9100001, "SUM:ALPHA", theme="Theme Red")], sessions)
-    assert lineages.lineage_of(2999, 9100001) == Lineage(
-        key="SUM:ALPHA", role="member", position=2999, theme="Theme Red"
-    )
+    lineages = SessionLineages([row(1000, 9100001, "SUM:ALPHA")], sessions)
+    assert lineages.lineage_of(2999, 9100001) == Lineage(key="SUM:ALPHA", role="member", position=2999)
     assert [s.year for s in lineages.prior(2999, 9100001)] == [2998]
 
 
@@ -202,27 +195,6 @@ def test_the_resolver_does_not_change_the_rows_or_sessions_it_was_given() -> Non
     lineages.prior(2026, 9100001)
     assert [vars(s) for s in sessions] == before
     assert rows == [row(2025, 9100001, "SUM:ALPHA")]
-
-
-def test_themes_are_the_distinct_labels_sorted() -> None:
-    lineages = SessionLineages(
-        [
-            row(2026, 9100001, "FC:2", theme="Theme Red"),
-            row(2026, 9100002, "FC:3", theme="Theme Blue"),
-            row(2026, 9100003, "FC:4", theme="Theme Red"),
-            row(2026, 9100004, "FC:5"),
-        ],
-        [session(2026, i, "family") for i in range(9100001, 9100005)],
-    )
-    assert lineages.themes() == ["Theme Blue", "Theme Red"]
-
-
-def test_a_theme_only_a_placeholder_carries_is_not_offered() -> None:
-    lineages = SessionLineages(
-        [row(2026, 9100001, "FC:2", "placeholder", theme="Theme Red")], [session(2026, 9100001, "family")]
-    )
-    assert lineages.themes() == []
-    assert lineages.sessions_with_theme("Theme Red", 2026) == []
 
 
 # -- nights and length_change ----------------------------------------------------------------------------------------
@@ -289,7 +261,7 @@ def test_length_change_says_nothing_when_a_side_has_no_measurable_session() -> N
 # -- rows_from_records ------------------------------------------------------------------------------------------------
 
 
-def test_rows_from_records_reads_blank_season_and_theme_as_none_however_the_store_blanks_them() -> None:
+def test_rows_from_records_reads_a_blank_season_as_none_however_the_store_blanks_them() -> None:
     records: list[Any] = [
         {"year": 2026, "session_cm_id": 9100001, "lineage_key": "SUM:ALPHA", "role": "member"},
         {
@@ -298,17 +270,13 @@ def test_rows_from_records_reads_blank_season_and_theme_as_none_however_the_stor
             "lineage_key": "SUM:ALPHA",
             "role": "member",
             "lineage_season": 0,
-            "theme": "",
             "note": "",
         },
-        SimpleNamespace(
-            year=2026, session_cm_id=9100003, lineage_key="SUM:ALPHA", role="member", lineage_season=None, theme=None
-        ),
+        SimpleNamespace(year=2026, session_cm_id=9100003, lineage_key="SUM:ALPHA", role="member", lineage_season=None),
         {"year": 2026, "session_cm_id": 9100004, "lineage_key": "SUM:ALPHA", "role": "member", "lineage_season": "0"},
     ]
     for r in rows_from_records(records):
         assert r.lineage_season is None, r
-        assert r.theme is None, r
         assert r.note == "", r
 
 
@@ -319,7 +287,6 @@ def test_rows_from_records_keeps_real_values_and_reads_records_and_dicts_alike()
         "lineage_key": "FC:2",
         "role": "part",
         "lineage_season": 2025,
-        "theme": "Theme Red",
         "note": "why",
         "reviewed_name": "Weekend 2",  # a column the resolver does not need
     }
@@ -329,11 +296,19 @@ def test_rows_from_records_keeps_real_values_and_reads_records_and_dicts_alike()
         lineage_key="FC:2",
         role="part",
         lineage_season=2025,
-        theme="Theme Red",
         note="why",
     )
     assert rows_from_records([values]) == [expected]
     assert rows_from_records([SimpleNamespace(**values)]) == [expected]
+
+
+def test_rows_from_records_ignores_a_theme_key() -> None:
+    """Themes are a later issue (#3536): a record that still carries one converts, and the key is dropped."""
+    record = {"year": 2026, "session_cm_id": 9100001, "lineage_key": "FC:2", "role": "part", "theme": "Theme Red"}
+    assert rows_from_records([record]) == [
+        LineageRow(year=2026, session_cm_id=9100001, lineage_key="FC:2", role="part")
+    ]
+    assert not hasattr(rows_from_records([record])[0], "theme")
 
 
 def test_rows_from_records_reads_numbers_that_arrive_as_floats_or_strings_as_ints() -> None:
@@ -370,7 +345,6 @@ class _PbRecord:
     lineage_key: str
     role: str
     lineage_season: int = 0
-    theme: str = ""
     note: str = ""
 
 

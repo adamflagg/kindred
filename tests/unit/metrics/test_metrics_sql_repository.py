@@ -1169,18 +1169,17 @@ def lineage_db(sql_db: sqlite3.Connection) -> sqlite3.Connection:
             lineage_key TEXT NOT NULL,
             role TEXT NOT NULL,
             lineage_season INTEGER,
-            theme TEXT,
             note TEXT,
             reviewed_name TEXT
         );
         """
     )
     sql_db.executemany(
-        "INSERT INTO session_lineages VALUES (?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO session_lineages VALUES (?,?,?,?,?,?,?,?)",
         [
-            ("lin_a", 2025, 9100001, "SUM:ALPHA", "member", None, None, None, None),
-            ("lin_b", 2026, 9100002, "SUM:ALPHA", "member", 0, "", "", "Session B"),
-            ("lin_fc", 2026, 9100010, "FC:2", "part", 2025, "Theme Red", "why", "Weekend 2"),
+            ("lin_a", 2025, 9100001, "SUM:ALPHA", "member", None, None, None),
+            ("lin_b", 2026, 9100002, "SUM:ALPHA", "member", 0, "", "Session B"),
+            ("lin_fc", 2026, 9100010, "FC:2", "part", 2025, "why", "Weekend 2"),
         ],
     )
     sql_db.executemany(
@@ -1222,7 +1221,7 @@ class TestFetchSessionLineageRows:
         ]
 
     @pytest.mark.asyncio
-    async def test_blank_season_and_theme_read_as_none_whether_stored_as_zero_empty_or_null(
+    async def test_blank_season_reads_as_none_whether_stored_as_zero_empty_or_null(
         self, lineage_db: sqlite3.Connection
     ) -> None:
         from bunking.session_lineage import rows_from_records
@@ -1230,10 +1229,8 @@ class TestFetchSessionLineageRows:
         rows = rows_from_records(await _make_repo(lineage_db).fetch_session_lineage_rows())
         by_id = {r.session_cm_id: r for r in rows}
         assert by_id[9100001].lineage_season is None  # NULL
-        assert by_id[9100001].theme is None
         assert by_id[9100002].lineage_season is None  # 0
-        assert by_id[9100002].theme is None  # ''
-        assert (by_id[9100010].lineage_season, by_id[9100010].theme, by_id[9100010].note) == (2025, "Theme Red", "why")
+        assert (by_id[9100010].lineage_season, by_id[9100010].note) == (2025, "why")
 
     @pytest.mark.asyncio
     async def test_carries_the_reviewed_name_the_audit_compares(self, lineage_db: sqlite3.Connection) -> None:

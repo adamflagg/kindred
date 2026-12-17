@@ -261,10 +261,10 @@ class MetricsSQLRepository:
     # ------------------------------------------------------------------
 
     async def fetch_session_lineage_rows(self) -> list[Any]:
-        """Every `session_lineages` row, as stored. A blank `lineage_season` / `theme` may read as 0 / NULL / '' here;
+        """Every `session_lineages` row, as stored. A blank `lineage_season` may read as 0 / NULL / '' here;
         `bunking.session_lineage.rows_from_records` turns every one of them into None."""
         rows = self._query(
-            """SELECT year, session_cm_id, lineage_key, role, lineage_season, theme, note, reviewed_name
+            """SELECT year, session_cm_id, lineage_key, role, lineage_season, note, reviewed_name
                FROM session_lineages ORDER BY year, session_cm_id"""
         )
         return [
@@ -274,7 +274,6 @@ class MetricsSQLRepository:
                 lineage_key=r["lineage_key"],
                 role=r["role"],
                 lineage_season=r["lineage_season"],
-                theme=r["theme"],
                 note=r["note"],
                 reviewed_name=r["reviewed_name"],
             )

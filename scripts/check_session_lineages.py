@@ -7,15 +7,14 @@ says what you mean, against a database's real sessions, using the same resolver 
 
   PROBLEM  a row that matches no live scope session (no such year and id, a fold or out-of-scope type, or retired)
   PROBLEM  two `member` sessions of one lineage at one position (a reader would sum them as if they were parts)
-  PROBLEM  a `family` session in an audited season whose resolved theme is None
   INFO     a lineage whose length changed from the season before (not a problem: 2027 shortens some programs)
 
 Usage:
     uv run python scripts/check_session_lineages.py --db <data.db> --file <session_lineages.json> [--from YEAR]
 
-`--from` is the first audited season; it defaults to the latest season in the database minus one. The database is
+`--from` is the first season whose length changes are listed; it defaults to the latest season in the database minus one. The database is
 opened read-only and never changed. Exit 0 when there is no problem, 1 when there is one, 2 when an input cannot be read.
-Output stays on this terminal: the real file holds real session ids, programs and themes, so it is never logged.
+Output stays on this terminal: the real file holds real session ids and programs, so it is never logged.
 """
 
 from __future__ import annotations
@@ -50,15 +49,14 @@ def _is_retired(session: Any) -> bool:
     return bool(str(getattr(session, "retired_at", "") or "").strip())
 
 
-def check(rows: list[LineageRow], sessions: list[Any], audit_from: int) -> list[str]:
+def check(rows: list[LineageRow], sessions: list[Any]) -> list[str]:
     """The problems the file has against these sessions, one line each, sorted.
 
-    Rows are checked in every season; the family-theme check only from `audit_from`.
+    Rows are checked in every season.
     """
     lineages = SessionLineages(rows, sessions)
     problems = _rows_without_a_session(rows, sessions)
     problems += _members_sharing_a_position(lineages)
-    problems += _family_sessions_without_a_theme(lineages, audit_from)
     return sorted(problems)
 
 
@@ -88,17 +86,6 @@ def _members_sharing_a_position(lineages: SessionLineages) -> list[str]:
         for (key, position), found in members.items()
         if len(found) > 1
     ]
-
-
-def _family_sessions_without_a_theme(lineages: SessionLineages, audit_from: int) -> list[str]:
-    problems: list[str] = []
-    for session in lineages.live_sessions():
-        if session.session_type != "family" or int(session.year) < audit_from:
-            continue
-        lineage = lineages.lineage_of(int(session.year), int(session.cm_id))
-        if lineage is not None and lineage.role in TARGET_ROLES and lineage.theme is None:
-            problems.append(f"family session {_label(session)} has no theme")
-    return problems
 
 
 def length_changes(rows: list[LineageRow], sessions: list[Any], audit_from: int) -> list[str]:
@@ -167,7 +154,7 @@ def read_sessions(path: Path) -> list[Any]:
 
 
 def read_rows(path: Path) -> list[LineageRow]:
-    """The file's `rows` (its `format_version`, `themes` and `_notes` are not this checker's business)."""
+    """The file's `rows` (its `format_version` and `_notes` are not this checker's business)."""
     try:
         document = json.loads(path.read_text())
     except OSError as error:
@@ -227,7 +214,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     latest = max(int(s.year) for s in sessions)
     audit_from: int = args.audit_from if args.audit_from is not None else latest - 1
 
-    problems = check(rows, sessions, audit_from)
+    problems = check(rows, sessions)
     changes = length_changes(rows, sessions, audit_from)
     for line in problems:
         print(f"PROBLEM  {line}")

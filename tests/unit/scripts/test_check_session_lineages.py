@@ -1,6 +1,6 @@
 """The semantic checker for the session lineage file (spec §5): rows that match no live scope session, two members of
-one lineage at one position, a family session in an audited season with no theme; plus the length changes by lineage,
-which are information, not problems. Fictional sessions and rows (ids 9100001+, "Session A", "Theme Red")."""
+one lineage at one position; plus the length changes by lineage,
+which are information, not problems. Fictional sessions and rows (ids 9100001+, "Session A")."""
 
 from __future__ import annotations
 
@@ -53,8 +53,8 @@ class S:
         self.retired_at = retired_at
 
 
-def row(year: int, cm_id: int, key: str, role: str = "member", theme: str | None = None, **extra: Any) -> LineageRow:
-    return LineageRow(year=year, session_cm_id=cm_id, lineage_key=key, role=role, theme=theme, **extra)
+def row(year: int, cm_id: int, key: str, role: str = "member", **extra: Any) -> LineageRow:
+    return LineageRow(year=year, session_cm_id=cm_id, lineage_key=key, role=role, **extra)
 
 
 # -- a clean file -----------------------------------------------------------------------------------------------------
@@ -69,16 +69,16 @@ def test_a_clean_file_has_no_problems() -> None:
     rows = [
         row(2025, 9100001, "SUM:ALPHA"),
         row(2026, 9100002, "SUM:ALPHA"),
-        row(2026, 9100010, "FC:2", theme="Theme Red"),
+        row(2026, 9100010, "FC:2"),
     ]
-    assert mod.check(rows, sessions, 2026) == []
+    assert mod.check(rows, sessions) == []
 
 
 # -- a row that matches no session ------------------------------------------------------------------------------------
 
 
 def test_a_row_for_a_session_that_does_not_exist_is_a_problem() -> None:
-    problems = mod.check([row(2026, 9100099, "SUM:ALPHA")], [S(2026, 9100002)], 2026)
+    problems = mod.check([row(2026, 9100099, "SUM:ALPHA")], [S(2026, 9100002)])
     assert len(problems) == 1
     assert "9100099" in problems[0]
     assert "2026" in problems[0]
@@ -86,13 +86,13 @@ def test_a_row_for_a_session_that_does_not_exist_is_a_problem() -> None:
 
 
 def test_a_row_for_the_right_id_in_the_wrong_year_is_a_problem() -> None:
-    problems = mod.check([row(2025, 9100002, "SUM:ALPHA")], [S(2026, 9100002)], 2026)
+    problems = mod.check([row(2025, 9100002, "SUM:ALPHA")], [S(2026, 9100002)])
     assert len(problems) == 1
     assert "no session" in problems[0]
 
 
 def test_a_row_for_a_fold_type_session_says_it_is_not_a_lineage_type() -> None:
-    problems = mod.check([row(2026, 9100003, "SUM:ALPHA")], [S(2026, 9100003, "Session A Extended", "ag")], 2026)
+    problems = mod.check([row(2026, 9100003, "SUM:ALPHA")], [S(2026, 9100003, "Session A Extended", "ag")])
     assert len(problems) == 1
     assert "ag" in problems[0]
     assert "not a lineage type" in problems[0]
@@ -100,13 +100,13 @@ def test_a_row_for_a_fold_type_session_says_it_is_not_a_lineage_type() -> None:
 
 def test_a_row_for_a_retired_session_says_it_is_retired() -> None:
     sessions = [S(2026, 9100002, retired_at="2026-09-01 04:00:00.000Z")]
-    problems = mod.check([row(2026, 9100002, "SUM:ALPHA")], sessions, 2026)
+    problems = mod.check([row(2026, 9100002, "SUM:ALPHA")], sessions)
     assert len(problems) == 1
     assert "retired" in problems[0]
 
 
 def test_a_row_is_checked_in_every_season_not_only_the_audited_ones() -> None:
-    problems = mod.check([row(2019, 9100099, "SUM:ALPHA")], [S(2026, 9100002)], 2026)
+    problems = mod.check([row(2019, 9100099, "SUM:ALPHA")], [S(2026, 9100002)])
     assert len(problems) == 1
 
 
@@ -116,7 +116,7 @@ def test_a_row_is_checked_in_every_season_not_only_the_audited_ones() -> None:
 def test_two_members_of_one_key_at_one_position_is_a_problem() -> None:
     sessions = [S(2026, 9100002), S(2026, 9100003, "Session B")]
     rows = [row(2026, 9100002, "SUM:ALPHA"), row(2026, 9100003, "SUM:ALPHA")]
-    problems = mod.check(rows, sessions, 2026)
+    problems = mod.check(rows, sessions)
     assert len(problems) == 1
     assert "SUM:ALPHA" in problems[0]
     assert "9100002" in problems[0]
@@ -128,7 +128,7 @@ def test_a_member_pair_made_by_inheritance_is_caught_too() -> None:
     """9100002 keeps its id from 2025 (inherits SUM:ALPHA); a row then puts a second session in the same lineage."""
     sessions = [S(2025, 9100002), S(2026, 9100002), S(2026, 9100003, "Session B")]
     rows = [row(2025, 9100002, "SUM:ALPHA"), row(2026, 9100003, "SUM:ALPHA")]
-    problems = mod.check(rows, sessions, 2026)
+    problems = mod.check(rows, sessions)
     assert len(problems) == 1
     assert "9100002" in problems[0]
     assert "9100003" in problems[0]
@@ -137,85 +137,36 @@ def test_a_member_pair_made_by_inheritance_is_caught_too() -> None:
 def test_two_parts_at_one_position_are_not_a_problem() -> None:
     sessions = [S(2026, 9100002), S(2026, 9100003, "Session B")]
     rows = [row(2026, 9100002, "TLI:MAIN", "part"), row(2026, 9100003, "TLI:MAIN", "part")]
-    assert mod.check(rows, sessions, 2026) == []
+    assert mod.check(rows, sessions) == []
 
 
 @pytest.mark.parametrize("shell_role", ["placeholder", "duplicate"])
 def test_a_shell_beside_a_member_is_not_a_problem(shell_role: str) -> None:
     sessions = [S(2026, 9100002), S(2026, 9100003, "Session B")]
     rows = [row(2026, 9100002, "SUM:ALPHA"), row(2026, 9100003, "SUM:ALPHA", shell_role)]
-    assert mod.check(rows, sessions, 2026) == []
+    assert mod.check(rows, sessions) == []
 
 
 def test_the_same_key_in_two_positions_is_not_a_problem() -> None:
     sessions = [S(2025, 9100002), S(2026, 9100003, "Session B")]
     rows = [row(2025, 9100002, "SUM:ALPHA"), row(2026, 9100003, "SUM:ALPHA")]
-    assert mod.check(rows, sessions, 2026) == []
+    assert mod.check(rows, sessions) == []
 
 
 def test_a_lineage_season_that_lands_two_members_on_one_position_is_a_problem() -> None:
     sessions = [S(2025, 9100002), S(2026, 9100003, "Session B")]
     rows = [row(2025, 9100002, "SUM:ALPHA"), row(2026, 9100003, "SUM:ALPHA", lineage_season=2025)]
-    problems = mod.check(rows, sessions, 2026)
+    problems = mod.check(rows, sessions)
     assert len(problems) == 1
     assert "2025" in problems[0]
-
-
-# -- a family session with no theme -----------------------------------------------------------------------------------
-
-
-def test_a_family_session_in_an_audited_season_with_no_theme_is_a_problem() -> None:
-    sessions = [S(2026, 9100010, "Weekend 2", "family", nights=2)]
-    problems = mod.check([row(2026, 9100010, "FC:2")], sessions, 2026)
-    assert len(problems) == 1
-    assert "9100010" in problems[0]
-    assert "theme" in problems[0]
-
-
-def test_a_family_session_with_no_row_at_all_has_no_theme_either() -> None:
-    problems = mod.check([row(2026, 9100002, "SUM:ALPHA")], [S(2026, 9100002), S(2026, 9100010, "W", "family")], 2026)
-    assert len(problems) == 1
-    assert "9100010" in problems[0]
-
-
-def test_a_family_session_before_the_audited_seasons_needs_no_theme() -> None:
-    sessions = [S(2025, 9100010, "Weekend 2", "family", nights=2)]
-    assert mod.check([row(2025, 9100010, "FC:2")], sessions, 2026) == []
-
-
-def test_the_audited_season_is_the_one_asked_for() -> None:
-    sessions = [S(2025, 9100010, "Weekend 2", "family", nights=2)]
-    assert len(mod.check([row(2025, 9100010, "FC:2")], sessions, 2025)) == 1
-
-
-def test_a_theme_that_arrives_by_id_continuity_counts() -> None:
-    sessions = [S(2025, 9100010, "Weekend 2", "family"), S(2026, 9100010, "Weekend 2", "family")]
-    assert mod.check([row(2025, 9100010, "FC:2", theme="Theme Red")], sessions, 2026) == []
-
-
-def test_a_family_shell_needs_no_theme() -> None:
-    sessions = [S(2026, 9100010, "Weekend 2", "family"), S(2026, 9100011, "Weekend 2 copy", "family")]
-    rows = [row(2026, 9100010, "FC:2", theme="Theme Red"), row(2026, 9100011, "FC:2", "duplicate")]
-    assert mod.check(rows, sessions, 2026) == []
-
-
-def test_a_non_family_session_needs_no_theme() -> None:
-    sessions = [S(2026, 9100020, "Weekend 9", "adult"), S(2026, 9100002)]
-    assert mod.check([row(2026, 9100020, "AW:NINE")], sessions, 2026) == []
-
-
-def test_a_retired_family_session_needs_no_theme() -> None:
-    sessions = [S(2026, 9100010, "Weekend 2", "family", retired_at="2026-09-01 04:00:00.000Z")]
-    problems = mod.check([], sessions, 2026)
-    assert problems == []
 
 
 # -- the problem lines ------------------------------------------------------------------------------------------------
 
 
 def test_problems_come_back_in_a_stable_order() -> None:
-    sessions = [S(2026, 9100030, "W3", "family"), S(2026, 9100010, "W1", "family")]
-    problems = mod.check([row(2026, 9100099, "SUM:ZED")], sessions, 2026)
+    rows = [row(2026, 9100099, "SUM:ZED"), row(2026, 9100050, "SUM:ZED"), row(2026, 9100001, "SUM:ZED")]
+    problems = mod.check(rows, [S(2026, 9100002)])
     assert problems == sorted(problems)
     assert len(problems) == 3
 
@@ -226,7 +177,7 @@ def test_problems_come_back_in_a_stable_order() -> None:
 def test_a_lineage_whose_length_changed_is_listed_and_is_not_a_problem() -> None:
     sessions = [S(2025, 9100002, nights=27), S(2026, 9100003, "Session B", nights=13)]
     rows = [row(2025, 9100002, "SUM:ALPHA"), row(2026, 9100003, "SUM:ALPHA")]
-    assert mod.check(rows, sessions, 2026) == []
+    assert mod.check(rows, sessions) == []
     lines = mod.length_changes(rows, sessions, 2026)
     assert len(lines) == 1
     assert "SUM:ALPHA" in lines[0]
@@ -305,7 +256,7 @@ def make_db(path: Path, sessions: list[S], with_retired_column: bool = True) -> 
 
 
 def make_file(path: Path, rows: list[dict[str, Any]], **extra: Any) -> Path:
-    path.write_text(json.dumps({"format_version": 1, "themes": ["Theme Red"], "_notes": ["x"], **extra, "rows": rows}))
+    path.write_text(json.dumps({"format_version": 1, "_notes": ["x"], **extra, "rows": rows}))
     return path
 
 
@@ -340,28 +291,38 @@ def test_a_problem_exits_one_and_is_printed(clean: tuple[Path, Path], capsys: py
     assert "1 problem" in out
 
 
+def _lengthening_db(tmp_path: Path) -> Path:
+    """One id kept 2025-2027 whose length changes every season (11, 13, 20 nights)."""
+    return make_db(
+        tmp_path / "data.db",
+        [
+            S(2024, 9100001, nights=9),
+            S(2025, 9100001, nights=11),
+            S(2026, 9100001, nights=13),
+            S(2027, 9100001, nights=20),
+        ],
+    )
+
+
 def test_the_default_audit_season_is_one_before_the_latest_in_the_database(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    db = make_db(
-        tmp_path / "data.db",
-        [S(2025, 9100010, "W", "family"), S(2026, 9100011, "W", "family"), S(2027, 9100012, "W", "family")],
-    )
-    file = make_file(tmp_path / "f.json", [file_row(2026, 9100011, "FC:2", theme="Theme Red")])
-    mod.main(["--db", str(db), "--file", str(file)])
+    db = _lengthening_db(tmp_path)
+    file = make_file(tmp_path / "f.json", [file_row(2024, 9100001, "SUM:ALPHA")])
+    assert mod.main(["--db", str(db), "--file", str(file)]) == 0
     out = capsys.readouterr().out
-    assert "9100012" in out  # 2027 >= 2026
-    assert "9100010" not in out  # 2025 < 2026
-    assert "9100011" not in out  # has a theme
+    assert "SUM:ALPHA at 2027" in out  # 2027 >= 2026
+    assert "SUM:ALPHA at 2026" in out
+    assert "SUM:ALPHA at 2025" not in out  # 2025 < 2026
 
 
 def test_from_overrides_the_default(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    db = make_db(tmp_path / "data.db", [S(2025, 9100010, "W", "family"), S(2027, 9100012, "W", "family")])
-    file = make_file(tmp_path / "f.json", [file_row(2025, 9100010, "FC:2", theme="Theme Red")])
-    assert mod.main(["--db", str(db), "--file", str(file), "--from", "2027"]) == 1
+    db = _lengthening_db(tmp_path)
+    file = make_file(tmp_path / "f.json", [file_row(2024, 9100001, "SUM:ALPHA")])
+    assert mod.main(["--db", str(db), "--file", str(file), "--from", "2027"]) == 0
     out = capsys.readouterr().out
-    assert "9100012" in out
-    assert "9100010" not in out
+    assert "SUM:ALPHA at 2027" in out
+    assert "SUM:ALPHA at 2026" not in out
 
 
 def test_length_changes_are_printed_but_do_not_fail_the_run(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -375,17 +336,19 @@ def test_length_changes_are_printed_but_do_not_fail_the_run(tmp_path: Path, caps
     assert "0 problems" in out
 
 
-def test_blank_season_and_theme_in_the_file_read_as_none(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_blank_season_and_a_leftover_theme_in_the_file_are_accepted(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     db = make_db(tmp_path / "data.db", [S(2026, 9100010, "W", "family"), S(2026, 9100002)])
     file = make_file(
         tmp_path / "f.json",
         [
             file_row(2026, 9100010, "FC:2", lineage_season=0, theme=""),
-            file_row(2026, 9100002, "SUM:ALPHA", lineage_season=None, theme=None, note=""),
+            file_row(2026, 9100002, "SUM:ALPHA", lineage_season=None, theme="Theme Red", note=""),
         ],
     )
-    assert mod.main(["--db", str(db), "--file", str(file), "--from", "2026"]) == 1
-    assert "9100010" in capsys.readouterr().out  # '' is no theme
+    assert mod.main(["--db", str(db), "--file", str(file), "--from", "2026"]) == 0  # a theme key is ignored
+    assert "0 problems" in capsys.readouterr().out
 
 
 def test_the_database_is_opened_read_only_and_never_changed(clean: tuple[Path, Path]) -> None:

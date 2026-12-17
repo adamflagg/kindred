@@ -41,7 +41,7 @@ def session(year: int, cm_id: int, name: str, session_type: str = "main", **extr
 
 
 def record(year: int, cm_id: int, key: str, **extra: Any) -> SimpleNamespace:
-    values: dict[str, Any] = {"role": "member", "lineage_season": 0, "theme": "", "note": ""} | extra
+    values: dict[str, Any] = {"role": "member", "lineage_season": 0, "note": ""} | extra
     return SimpleNamespace(year=year, session_cm_id=cm_id, lineage_key=key, **values)
 
 
@@ -73,9 +73,9 @@ async def test_it_reads_both_collections_once_each() -> None:
 
 
 @pytest.mark.asyncio
-async def test_blank_season_and_theme_in_the_records_read_as_none() -> None:
+async def test_blank_season_in_the_records_read_as_none() -> None:
     repo = FakeRepo(
-        [record(2025, 9100001, "SUM:ALPHA", lineage_season=None, theme=None), record(2026, 9100002, "SUM:ALPHA")],
+        [record(2025, 9100001, "SUM:ALPHA", lineage_season=None), record(2026, 9100002, "SUM:ALPHA")],
         RENAME_SESSIONS,
     )
 
@@ -83,7 +83,7 @@ async def test_blank_season_and_theme_in_the_records_read_as_none() -> None:
 
     lineage = lineages.lineage_of(2025, 9100001)
     assert lineage is not None
-    assert (lineage.position, lineage.theme) == (2025, None)
+    assert lineage.position == 2025
 
 
 @pytest.mark.asyncio

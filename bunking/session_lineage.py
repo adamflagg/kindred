@@ -14,13 +14,17 @@ from, never audited. None of them has a lineage.
 
 `lineage_of(year, cm_id)` reads, in this order:
 
-  1. a row for `(year, cm_id)`: its key, role and theme, at position `lineage_season or year`;
-  2. else the same `cm_id` as a scope session of the SAME `session_type` in `year - 1`: inherit its key and theme, role
+  1. a row for `(year, cm_id)`: its key and role, at position `lineage_season or year`;
+  2. else the same `cm_id` as a scope session of the SAME `session_type` in `year - 1`: inherit its key, role
      `member`, position `year` (a kept id carries a named lineage forward with no row; the same-type condition keeps
      an id CampMinder reuses for another program apart);
-  3. else `ID:<cm_id>`, `member`, position `year`, no theme.
+  3. else `ID:<cm_id>`, `member`, position `year`.
 
-Inheritance never crosses a season where the id is absent (or retired): the id's lineage starts over there.
+Inheritance never crosses a season where the id is absent (or retired): the id's lineage starts over there. An unrowed
+id that returns after a gap therefore resolves to the same `ID:<cm_id>` key on both sides, each at its own year, so
+`prior` over the gap is empty while `same_session_in` still finds the earlier run. `lineage_season` is used only for a
+winter retreat filed one season later than the winter it belongs to; no row joins a gap. There is no theme dimension
+(Family Camp chains by number only; a `theme` key in a record is ignored).
 `same_session_in` looks at every scope session of the lineage whose POSITION is the asked season, and the sessions it
 returns carry their own `year`, which can differ from the season asked (a January retreat filed one season later):
 consumers read each result's own `(year, cm_id)`, never `year = season`. Several results are parts of one lineage-season
@@ -61,25 +65,23 @@ _NO_DATE: Final = "9999-99-99"
 
 @dataclass(frozen=True)
 class LineageRow:
-    """One `session_lineages` row, as the resolver reads it (blank `lineage_season` / `theme` are None)."""
+    """One `session_lineages` row, as the resolver reads it (a blank `lineage_season` is None)."""
 
     year: int
     session_cm_id: int
     lineage_key: str
     role: str = ROLE_MEMBER
     lineage_season: int | None = None
-    theme: str | None = None
     note: str = ""
 
 
 @dataclass(frozen=True)
 class Lineage:
-    """What a session is in its lineage: the key, its role, the season it occupies in the chain, its theme."""
+    """What a session is in its lineage: the key, its role, the season it occupies in the chain."""
 
     key: str
     role: str
     position: int
-    theme: str | None
 
 
 def _field(record: Any, name: str) -> Any:
@@ -99,23 +101,19 @@ def rows_from_records(records: Iterable[Any]) -> list[LineageRow]:
     """`session_lineages` records (PocketBase records, namespaces or dicts) as rows.
 
     A blank `lineage_season` (0, None, '' or '0': PocketBase stores an unset number as 0, the direct-SQLite read may
-    give NULL) and a blank `theme` ('' or None) both read as None.
+    give NULL) reads as None. A `theme` key, if a record still carries one, is ignored.
     """
-    rows: list[LineageRow] = []
-    for record in records:
-        theme = _field(record, "theme")
-        rows.append(
-            LineageRow(
-                year=int(float(_field(record, "year"))),
-                session_cm_id=int(float(_field(record, "session_cm_id"))),
-                lineage_key=str(_field(record, "lineage_key")),
-                role=str(_field(record, "role") or ROLE_MEMBER),
-                lineage_season=_blank_int(_field(record, "lineage_season")),
-                theme=str(theme) if theme else None,
-                note=str(_field(record, "note") or ""),
-            )
+    return [
+        LineageRow(
+            year=int(float(_field(record, "year"))),
+            session_cm_id=int(float(_field(record, "session_cm_id"))),
+            lineage_key=str(_field(record, "lineage_key")),
+            role=str(_field(record, "role") or ROLE_MEMBER),
+            lineage_season=_blank_int(_field(record, "lineage_season")),
+            note=str(_field(record, "note") or ""),
         )
-    return rows
+        for record in records
+    ]
 
 
 def _day(value: Any) -> date | None:
@@ -192,7 +190,7 @@ class SessionLineages:
                 break
             row = self._rows.get(current)
             if row is not None:
-                base = Lineage(row.lineage_key, row.role, row.lineage_season or current[0], row.theme)
+                base = Lineage(row.lineage_key, row.role, row.lineage_season or current[0])
                 self._memo[current] = base
                 break
             earlier = (current[0] - 1, cm_id)
@@ -200,11 +198,11 @@ class SessionLineages:
                 pending.append(current)
                 current = earlier
                 continue
-            base = Lineage(f"{ID_KEY_PREFIX}{cm_id}", ROLE_MEMBER, current[0], None)
+            base = Lineage(f"{ID_KEY_PREFIX}{cm_id}", ROLE_MEMBER, current[0])
             self._memo[current] = base
             break
         for key in reversed(pending):
-            base = Lineage(base.key, ROLE_MEMBER, key[0], base.theme)
+            base = Lineage(base.key, ROLE_MEMBER, key[0])
             self._memo[key] = base
         return self._memo[start]
 
@@ -247,21 +245,6 @@ class SessionLineages:
                 ):
                     found.append(session)
         return sorted(found, key=_order)
-
-    # -- themes ------------------------------------------------------------------------------------------------------
-
-    def themes(self) -> list[str]:
-        """Every theme some member/part session carries, sorted."""
-        found: set[str] = set()
-        for year, cm_id in self._sessions:
-            lineage = self.lineage_of(year, cm_id)
-            if lineage is not None and lineage.role in TARGET_ROLES and lineage.theme:
-                found.add(lineage.theme)
-        return sorted(found)
-
-    def sessions_with_theme(self, theme: str, season: int) -> list[Any]:
-        """Every member/part session carrying `theme` at position `season`, across lineages, by start date."""
-        return self._at_position(season, lambda lineage: lineage.theme == theme)
 
     # -- length ------------------------------------------------------------------------------------------------------
 
