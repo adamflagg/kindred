@@ -76,11 +76,15 @@ if [ "$WITH_GUIDE" = true ] && [ "$GUIDE_ONLY" = true ]; then
     echo -e "${RED}--guide and --guide-only are mutually exclusive${NC}"
     exit 1
 fi
-[ "$GUIDE_ONLY" = true ] && WITH_GUIDE=true
+GUIDE_FLAG="--guide"
+if [ "$GUIDE_ONLY" = true ]; then
+    WITH_GUIDE=true
+    GUIDE_FLAG="--guide-only"
+fi
 
 # Fail fast, before anything is created.
 if [ "$WITH_GUIDE" = true ] && [ -z "${KINDRED_GUIDE_DIR:-}" ]; then
-    echo -e "${RED}--guide needs KINDRED_GUIDE_DIR set to your guide checkout${NC}"
+    echo -e "${RED}$GUIDE_FLAG needs KINDRED_GUIDE_DIR set to your guide checkout${NC}"
     exit 1
 fi
 if [ "$WITH_GUIDE" = true ] && ! git -C "$KINDRED_GUIDE_DIR" rev-parse --git-dir >/dev/null 2>&1; then
@@ -169,7 +173,11 @@ if [ "$GUIDE_ONLY" = true ]; then
         echo -e "${GREEN}Guide worktree: $GUIDE_WT (branch $BRANCH_NAME)${NC}"
         exit 0
     fi
-    echo -e "${RED}guide worktree setup failed${NC}"
+    if [ -e "$GUIDE_WT" ]; then
+        echo -e "${RED}guide worktree $GUIDE_WT already exists; nothing to do${NC}"
+    else
+        echo -e "${RED}guide worktree setup failed (fetch, worktree add or npm ci)${NC}"
+    fi
     exit 1
 fi
 

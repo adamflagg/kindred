@@ -106,7 +106,7 @@ echo '{"name":"g","version":"1.0.0"}' > "$GUIDE/package.json"
 echo '{}' > "$GUIDE/src/data/facts.json"
 git -C "$GUIDE" add package.json package-lock.json src/data/facts.json
 git -C "$GUIDE" -c user.name=t -c user.email=t@example.test -c commit.gpgsign=false commit -q -m seed
-git -C "$GUIDE" push -q origin main 2>/dev/null
+git -C "$GUIDE" push -q origin HEAD:main 2>/dev/null
 
 # (g) kindred worktree missing: refused, and no guide worktree made.
 run_new env KINDRED_GUIDE_DIR="$GUIDE" bash "$NEW_SH" scratch-g --guide-only
@@ -128,7 +128,7 @@ GWT="$GUIDE/.worktrees/scratch-h"
 if [ "$code" -eq 0 ] && [ -d "$GWT" ]; then pass "guide-only: creates the guide worktree"; else fail "guide-only: expected a guide worktree, got $code: $out"; fi
 if [ "$(git -C "$GWT" branch --show-current)" = "feature/scratch-h-renamed" ]; then pass "guide-only: guide branch matches the kindred branch"; else fail "guide-only: wrong guide branch"; fi
 if [ "$(git -C "$REPO" worktree list | wc -l)" -eq "$before" ]; then pass "guide-only: no kindred worktree added"; else fail "guide-only: kindred worktrees changed"; fi
-if [ -L "$GWT/src/data/facts.json" ] && [ "$(readlink "$GWT/src/data/facts.json")" = "$REPO/.worktrees/scratch-h/scripts/guide/facts.json" ]; then
+if [ -L "$GWT/src/data/facts.json" ] && [ "$(readlink "$GWT/src/data/facts.json")" = "$(cd "$REPO" && pwd -P)/.worktrees/scratch-h/scripts/guide/facts.json" ]; then
     pass "guide-only: facts.json symlinked to the kindred worktree"
 else
     fail "guide-only: facts.json symlink missing or wrong"
@@ -137,6 +137,6 @@ if [ -z "$(git -C "$GWT" status --porcelain)" ]; then pass "guide-only: facts.js
 
 # (i) rerun when the guide worktree already exists: refused, not clobbered.
 run_new env KINDRED_GUIDE_DIR="$GUIDE" bash "$NEW_SH" scratch-h --guide-only
-if [ "$code" -eq 1 ] && [ -d "$GWT" ]; then pass "guide-only: second run refuses and keeps the worktree"; else fail "guide-only: second run expected refusal, got $code"; fi
+if [ "$code" -eq 1 ] && [ -d "$GWT" ] && printf '%s' "$out" | grep -qF 'already exists'; then pass "guide-only: second run refuses and keeps the worktree"; else fail "guide-only: second run expected refusal, got $code"; fi
 
 exit "$FAILED"
