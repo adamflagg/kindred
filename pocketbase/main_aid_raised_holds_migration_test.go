@@ -5,7 +5,8 @@ import (
 	"testing"
 )
 
-// #3155: the first day a calculator hold was raised, one append-only row per (request, check code, latest posted round).
+// #3155: the first day a calculator hold was raised, one append-only row per
+// (request, check code, latest posted round).
 const aidRaisedHoldsMigration = "pb_migrations/1500000270_aid_raised_holds.js"
 
 func TestAidRaisedHoldsMigrationLocksEveryRule(t *testing.T) {
