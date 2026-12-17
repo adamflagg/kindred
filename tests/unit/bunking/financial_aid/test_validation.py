@@ -156,6 +156,26 @@ def test_a_program_routed_by_session_type_is_priced_from_its_typed_sessions() ->
     assert notes["award_tables.camp.tiers.6"].startswith("Camp table, tier 6: Quest at $6,000")
 
 
+def test_a_session_another_program_lists_by_id_is_never_priced_into_a_type_match() -> None:
+    """An explicit session id wins over a session type (`resolve_program`): teen lists 1000104, so a quest-typed
+    session with that id belongs to teen, and its dearer tuition never becomes quest's catalog price."""
+    from bunking.financial_aid.rules.validation import _catalog_price
+
+    rules = with_levers(
+        fictional_rules(),
+        {
+            "programs.quest.session_cm_ids": [],
+            "programs.quest.session_types": ["quest"],
+            "cost.tuition": {"1000103": "6000", "1000104": "9000"},
+        },
+    )
+    context = ValidationContext(
+        sessions=[SessionRef(cm_id=1000103, session_type="quest"), SessionRef(cm_id=1000104, session_type="quest")]
+    )
+    assert _catalog_price(rules, "quest", rules.programs["quest"], context) == Decimal(6000)
+    assert _catalog_price(rules, "teen", rules.programs["teen"], context) == Decimal(9000)
+
+
 def test_only_catalog_priced_programs_are_judged() -> None:
     """A per-person or typed program's real price is not the catalog, so it never makes a note."""
     rules = with_levers(
