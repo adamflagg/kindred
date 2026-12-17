@@ -9,8 +9,9 @@ Round 1 group of Requests > Needs an offer, §8.3). One row per payer share of i
 Round 1's decided amount (split_award, the split the grid and the household page show); one payer is one row.
 THE CAMP'S MATCH (owner, 12-09). CampMinder's intake form has no fund column, so the match reaches CampMinder as
 regular camp aid, in the same five columns. `MATCH_ON_ITS_OWN_ROW` says how:
-  * False (the default, the 2025 file exactly): the match is summed into the camper's Round 1 row;
-  * True: Round 1's regular part (decided less the match; none when that is $0) and the match are two rows.
+  * True (the default since 12-16, finance's choice): Round 1's regular part (decided less the match; none when that
+    is $0) and the match are two rows;
+  * False (the 2025 file exactly): the match is summed into the camper's Round 1 row.
 Either way the match follows Round 1's payer split, and what CampMinder already holds of it (a converted lock, or a
 match line posted first) is never sent again. A late match (recorded after Round 1 posted) is owed its own row beside
 the posted Round 1, which itself is never sent again: a regular row of the amount owed, under either setting.
@@ -124,8 +125,8 @@ def march_shares(
     (request, round)s CampMinder already holds money for (Season.in_campminder), whose Round 1 is never sent. A Round 1
     decided at $0 is never sent either (ruling E); its id is appended to `zero_left_out` when the caller passes one.
 
-    The camp's match (MATCH_ON_ITS_OWN_ROW): summed into Round 1's row by default, or its own row beside the regular
-    part (decided less the match), each split across the payers; a regular part of $0 writes no row, and Round 1 is a
+    The camp's match (MATCH_ON_ITS_OWN_ROW): its own row beside the regular part (decided less the match) by default,
+    or summed into Round 1's row, each split across the payers; a regular part of $0 writes no row, and Round 1 is a
     $0 offer only when the match is $0 too. A match recorded after Round 1 posted is owed its own row beside the posted
     Round 1, which is never sent again."""
     out: list[MarchShare] = []

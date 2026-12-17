@@ -75,7 +75,7 @@ class _Work:
     # A match recorded after Round 1, counted in the appeal exactly like grants_since_round1 (never in Round 1).
     late_match: Decimal = ZERO
     # The part of Round 1's match that OFFSETS like an outside grant: all of it in a program grants offset, else 0.
-    # The minimum counts the whole match in every program (it is never paid on top of the match).
+    # It counts in the minimum rules exactly as a grant does, so the minimum is paid on top of it (owner, 2026-12-16).
     match_offset: Decimal = ZERO
     r1_potential: Decimal | None = None
     r1: Decimal | None = None
