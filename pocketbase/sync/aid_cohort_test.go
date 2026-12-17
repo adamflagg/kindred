@@ -31,6 +31,8 @@ func addAidCohortCollections(t *testing.T, app core.App) {
 		}
 	}
 	ensure("financial_aid_applications", []string{"person_id", "year"}, []string{"is_applicant"})
+	// The stored-answer tests below need custom_field_defs for their fixtures.
+	ensureAidAnswerCollections(t, app)
 	ensure("financial_transactions",
 		[]string{"year", "person_cm_id", "household_cm_id", "financial_category_cm_id"}, nil)
 	ensure("households", []string{"cm_id", "year"}, nil, retiredAtField) // migration 1500000261
@@ -347,5 +349,137 @@ func TestCustomValuesDriversSkipRetiredRecords(t *testing.T) {
 	}
 	if !intsEqual(ids, []int{801}) {
 		t.Errorf("one-weekend person cohort = %v, want [801] only", ids)
+	}
+}
+
+// ensureAidAnswerCollections adds the minimal custom_field_defs the stored-answer tests define
+// fields in, unless the fixture already has it. Fixtures that hold answers add their own
+// person_custom_values (addPersonCustomValuesCollection).
+func ensureAidAnswerCollections(t *testing.T, app core.App) {
+	t.Helper()
+	if _, err := app.FindCollectionByNameOrId("custom_field_defs"); err != nil {
+		c := core.NewBaseCollection("custom_field_defs")
+		c.Fields.Add(&core.TextField{Name: "name"})
+		c.Fields.Add(&core.NumberField{Name: "cm_id"})
+		c.Fields.Add(&core.BoolField{Name: "is_seasonal"})
+		if err := app.Save(c); err != nil {
+			t.Fatalf("save custom_field_defs: %v", err)
+		}
+	}
+}
+
+func aidFieldDef(t *testing.T, app core.App, name string, seasonal bool) string {
+	t.Helper()
+	return saveRecord(t, app, "custom_field_defs", map[string]any{"name": name, "is_seasonal": seasonal})
+}
+
+func aidAnswer(t *testing.T, app core.App, year int, personPBID, defID, value string) {
+	t.Helper()
+	saveRecord(t, app, "person_custom_values", map[string]any{
+		"year": year, "person": personPBID, "field_definition": defID, "value": value,
+	})
+}
+
+// addPersonCustomValuesCollection gives a fixture the minimal person_custom_values columns.
+func addPersonCustomValuesCollection(t *testing.T, app core.App) {
+	t.Helper()
+	pcv := core.NewBaseCollection("person_custom_values")
+	pcv.Fields.Add(&core.TextField{Name: "person"})
+	pcv.Fields.Add(&core.TextField{Name: "field_definition"})
+	pcv.Fields.Add(&core.TextField{Name: "value"})
+	pcv.Fields.Add(&core.NumberField{Name: "year"})
+	if err := app.Save(pcv); err != nil {
+		t.Fatalf("save person_custom_values: %v", err)
+	}
+}
+
+// IN-6 (option A): the aid cohort no longer admits anyone for a stored answer. Registration stores
+// a no-interest answer for nearly everyone, so that admission swelled the household pass and
+// aid-adults to near full-pass size. A person with only stored non-aid-interest answers is out.
+func TestAidCohort_DoesNotAdmitOnStoredAnswers(t *testing.T) {
+	t.Parallel()
+	app := cadenceTestApp(t)
+	addPersonCustomValuesCollection(t, app)
+	const year = 2027
+	hh := cadenceAddHousehold(t, app, 9410000, year)
+	pb := cadenceAddPerson(t, app, 9400000, 9410000, year, hh)
+	caDonation := aidFieldDef(t, app, "CA-Donation amount", true)
+	faSeasonal := aidFieldDef(t, app, "FA-Total Gross Pre-Tax Income", true)
+	aidAnswer(t, app, year, pb, caDonation, "Not at this time")
+	aidAnswer(t, app, year, pb, faSeasonal, "0")
+
+	cohort, err := loadAidCohort(app, year)
+	if err != nil {
+		t.Fatalf("loadAidCohort: %v", err)
+	}
+	if len(cohort.personCMIDs) != 0 || len(cohort.householdCMIDs) != 0 {
+		t.Errorf("aid cohort = %+v, want empty: a stored answer alone must not admit", cohort)
+	}
+}
+
+// IN-6 (option A): only the daily PERSON pass also reads season-N people whose custom fields have
+// never been fetched (new registrants the Sunday pass has not reached). A person with stored
+// values (any, aid-related or not), a retired person, and last season's rows do not qualify. The
+// household pass and the aid cohort stay narrow.
+func TestUnfetchedPersons_AdmittedToDailyPersonPassOnly(t *testing.T) {
+	t.Parallel()
+	app := cadenceTestApp(t)
+	addPersonCustomValuesCollection(t, app)
+	const year = 2027
+	var pb [4]string
+	for i := range pb {
+		hh := cadenceAddHousehold(t, app, 9410000+i, year)
+		pb[i] = cadenceAddPerson(t, app, 9400000+i, 9410000+i, year, hh)
+	}
+	// 9400000: brand new registrant, nothing stored            -> admitted
+	// 9400001: stored no-interest answers                       -> not admitted
+	// 9400002: only last season's values stored                 -> admitted (nothing for N)
+	// 9400003: retired                                          -> not admitted
+	donation := aidFieldDef(t, app, "CA-Donation amount", true)
+	aidAnswer(t, app, year, pb[1], donation, "Not at this time")
+	aidAnswer(t, app, year-1, pb[2], donation, "Not at this time")
+	retiredRec := findByCMID(t, app, "persons", 9400003, year)
+	retiredRec.Set(retiredAtField, "2026-12-01 00:00:00.000Z")
+	if err := app.Save(retiredRec); err != nil {
+		t.Fatalf("retire: %v", err)
+	}
+
+	got, err := loadUnfetchedPersonCMIDs(app, year)
+	if err != nil {
+		t.Fatalf("loadUnfetchedPersonCMIDs: %v", err)
+	}
+	if want := []int{9400000, 9400002}; !slices.Equal(got, want) {
+		t.Errorf("unfetched = %v, want %v", got, want)
+	}
+
+	ps := NewPersonCustomFieldValuesSync(app, nil)
+	ps.Scope = ScopeFamilyCamp
+	ids, err := ps.getPersonIDsToSync(year)
+	if err != nil {
+		t.Fatalf("getPersonIDsToSync: %v", err)
+	}
+	if !intsEqual(ids, []int{9400000, 9400002}) {
+		t.Errorf("daily person cohort = %v, want [9400000 9400002]", ids)
+	}
+
+	hs := NewHouseholdCustomFieldValuesSync(app, nil)
+	hs.Scope = ScopeFamilyCamp
+	hids, err := hs.getHouseholdIDsToSync(year)
+	if err != nil {
+		t.Fatalf("getHouseholdIDsToSync: %v", err)
+	}
+	if len(hids) != 0 {
+		t.Errorf("daily household cohort = %v, want none (unfetched persons must not widen it)", hids)
+	}
+
+	// Refresh Housing's one-weekend run stays family-camp only.
+	cadenceAddSession(t, app, 1001, sessionTypeFamily, year)
+	ps.Session = "1001"
+	scoped, err := ps.getPersonIDsToSync(year)
+	if err != nil {
+		t.Fatalf("getPersonIDsToSync(session): %v", err)
+	}
+	if len(scoped) != 0 {
+		t.Errorf("one-weekend cohort = %v, want none", scoped)
 	}
 }

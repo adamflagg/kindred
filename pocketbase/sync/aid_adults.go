@@ -75,19 +75,20 @@ func relativesOf(person map[string]any) []relativeRef {
 	return out
 }
 
-// aidAdultsSeason reports whether year is the configured season (season is ParseSeasonYear in
-// production; a parameter so its test needs no t.Setenv). aid_adults is current state, so a
-// historical replay of the persons sync must not rewrite it.
+// aidAdultsSeason reports whether year is a synced season: the configured one or the one before
+// it (syncedSeasonsFor; season is ParseSeasonYear in production, a parameter so its test needs no
+// t.Setenv). Last season's aid households are still worked, so they keep current adult names.
+// aid_adults is current state, so a historical replay of any other year must not rewrite it.
 func aidAdultsSeason(year int, season func() (int, error)) bool {
 	configured, err := season()
-	return err == nil && configured == year
+	return err == nil && slices.Contains(syncedSeasonsFor(configured), year)
 }
 
-// runAidAdults is the persons sync's aid step: the configured season only, its relatives
+// runAidAdults is the persons sync's aid step: both synced seasons, relatives
 // fetched through the run's CampMinder client. A failure is logged and counted.
 func (s *PersonsSync) runAidAdults(ctx context.Context, year int, batch *personBatchResult) {
 	if !aidAdultsSeason(year, ParseSeasonYear) {
-		slog.Info("Aid adults skipped: not the configured season", "year", year)
+		slog.Info("Aid adults skipped: not a synced season", "year", year)
 		return
 	}
 	s.recordAidAdults(year, batch,

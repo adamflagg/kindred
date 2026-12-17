@@ -89,6 +89,26 @@ func TestPostFinancialAidIntakeReadsTheFormResponsesWaitingOnEnrolment(t *testin
 	}
 }
 
+// IN-14/DB-15: a request intake moved between households is neither created nor updated, so the log line prod
+// reads said nothing about it. The report carries requests_moved (since FastAPI's #3266); the count is read here.
+func TestPostFinancialAidIntakeReadsTheRequestsMoved(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"year":2027,"households":3,"requests_created":0,"requests_updated":0,` +
+			`"requests_moved":5,"rows_without_request":0,"rows_without_household":0}`))
+	}))
+	t.Cleanup(srv.Close)
+
+	report, err := postFinancialAidIntake(context.Background(), srv.URL, 2027)
+	if err != nil {
+		t.Fatalf("postFinancialAidIntake: %v", err)
+	}
+	if report.RequestsMoved != 5 {
+		t.Errorf("RequestsMoved = %d, want 5", report.RequestsMoved)
+	}
+}
+
 func TestPostFinancialAidIntakeToleratesAReportItCannotRead(t *testing.T) {
 	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

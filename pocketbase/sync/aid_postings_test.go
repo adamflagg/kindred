@@ -114,6 +114,64 @@ func TestAidPostingsSyncNeverRewritesAnExistingAidSourceRow(t *testing.T) {
 	}
 }
 
+// DB-15: Created counts aid_postings rows only. The run also creates household links (and may create
+// unclassified aid_sources); those used to ride in the same count, so the sync_runs "created" overstated
+// the rows added to the table the card is about. They are logged on the finish line instead.
+func TestAidPostingsSyncCreatedCountsPostingsOnly(t *testing.T) {
+	t.Parallel()
+	f := newAidFixture(t)
+	seedAidSiblings(f, 2026)
+	f.household(200, 2026)
+	f.person(1003, 2026, 200, 100, 200) // links 100 and 200
+	f.attend(1003, 12, 2, 2026)
+	f.txn(9001, 2026, -750, aidCategoryFinancialAssistance, aidTestCampAid, 100, 0, 0, false)
+	f.reversePair(9002, 2026, -400, aidCategoryFinancialAssistance, aidTestCampAid, 100, 1002, "2026-03-20 18:00:00.000Z")
+	f.decideCampAid()
+
+	first := f.run(2026)
+
+	links := len(f.rows(colAidHouseholdLinks, 2026))
+	posts := len(f.rows(colAidPostings, 2026))
+	if links == 0 || posts == 0 {
+		t.Fatalf("setup produced links=%d postings=%d, want both", links, posts)
+	}
+	if got := first.GetStats().Created; got != posts {
+		t.Errorf("Created = %d, want %d (the aid_postings rows added; %d links are not postings)", got, posts, links)
+	}
+}
+
+// Moving the side writes out of Created must not hide them from IsNoOp (kindred#3197's rule): a run
+// whose only write is a new household link still changed aid_household_links, so the batch's
+// changed-collections set (recordBatchChange, which the table export reads) must still see it.
+func TestAidPostingsSyncLinkOnlyRunIsNotANoOp(t *testing.T) {
+	t.Parallel()
+	f := newAidFixture(t)
+	seedAidSiblings(f, 2026)
+	f.household(200, 2026)
+	f.person(1003, 2026, 200, 100, 200)
+	f.attend(1003, 12, 2, 2026)
+	f.txn(9001, 2026, -750, aidCategoryFinancialAssistance, aidTestCampAid, 100, 0, 0, false)
+	f.decideCampAid()
+	f.run(2026)
+	links := len(f.rows(colAidHouseholdLinks, 2026))
+
+	f.household(300, 2026)
+	f.person(1005, 2026, 300, 100, 300) // a new second household for the aid household 100
+	f.attend(1005, 12, 2, 2026)
+	second := f.run(2026)
+
+	if got := len(f.rows(colAidHouseholdLinks, 2026)); got <= links {
+		t.Fatalf("setup: links %d -> %d, want the rerun to add one", links, got)
+	}
+	stats := second.GetStats()
+	if stats.Created != 0 {
+		t.Errorf("Created = %d, want 0 (no aid_postings row added)", stats.Created)
+	}
+	if stats.IsNoOp() {
+		t.Error("a run that created a household link reads as a no-op; its collections would not be marked changed")
+	}
+}
+
 // Review Focus 4, extended: a rerun must not just write nothing, it must report every
 // unchanged row -- postings and the auto household links -- as Skipped, the same way every
 // comparable job (financial_aid_applications.go, financial_transactions.go,
