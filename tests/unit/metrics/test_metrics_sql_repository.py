@@ -1147,3 +1147,157 @@ class TestVelocityIdentityOnTheSqlRepository:
         by = {c.gender: c for c in result.by_gender}
         assert by["No answer"].daily[-1].enrolled == 1
         assert sum(c.daily[-1].enrolled for c in result.by_gender) == result.combined.daily[-1].enrolled
+
+
+# ============================================================================
+# Test: the session lineage reads (session lineages PR1)
+# ============================================================================
+
+
+@pytest.fixture
+def lineage_db(sql_db: sqlite3.Connection) -> sqlite3.Connection:
+    """`sql_db` plus the `session_lineages` table and fictional scope, fold and retired sessions (ids 9100001+).
+
+    The lineage columns allow NULL on purpose: PocketBase stores an unset number as 0 and an unset text as '', and the
+    direct read may meet either (or a NULL), so the rows below blank them each way."""
+    sql_db.executescript(
+        """
+        CREATE TABLE session_lineages (
+            id TEXT PRIMARY KEY,
+            year INTEGER NOT NULL,
+            session_cm_id INTEGER NOT NULL,
+            lineage_key TEXT NOT NULL,
+            role TEXT NOT NULL,
+            lineage_season INTEGER,
+            theme TEXT,
+            note TEXT,
+            reviewed_name TEXT
+        );
+        """
+    )
+    sql_db.executemany(
+        "INSERT INTO session_lineages VALUES (?,?,?,?,?,?,?,?,?)",
+        [
+            ("lin_a", 2025, 9100001, "SUM:ALPHA", "member", None, None, None, None),
+            ("lin_b", 2026, 9100002, "SUM:ALPHA", "member", 0, "", "", "Session B"),
+            ("lin_fc", 2026, 9100010, "FC:2", "part", 2025, "Theme Red", "why", "Weekend 2"),
+        ],
+    )
+    sql_db.executemany(
+        "INSERT INTO camp_sessions VALUES (?,?,?,?,?,?,?,?,?)",
+        [
+            ("ses_a25", 9100001, "Session A", "main", None, "2025-06-20", "2025-07-17", 2025, ""),
+            ("ses_b26", 9100002, "Session B", "main", None, "2026-06-21", "2026-07-18", 2026, ""),
+            ("ses_fc26", 9100010, "Weekend 2", "family", None, "2026-10-02", "2026-10-04", 2026, ""),
+            ("ses_ag26", 9100003, "Session A Extended", "ag", 9100002, "2026-07-18", "2026-07-25", 2026, ""),
+            ("ses_he26", 9100004, "Hebrew 1", "hebrew", None, "2026-09-06", "2026-09-06", 2026, ""),
+            (
+                "ses_ret24",
+                9100005,
+                "Session R",
+                "main",
+                None,
+                "2024-06-20",
+                "2024-07-17",
+                2024,
+                "2026-09-01 04:00:00.000Z",
+            ),
+            ("ses_ad25", 9100011, "Adult Reg 1", "family_adult", None, "2025-05-23", "2025-05-26", 2025, ""),
+        ],
+    )
+    sql_db.commit()
+    return sql_db
+
+
+class TestFetchSessionLineageRows:
+    """The table's rows, read straight from SQLite."""
+
+    @pytest.mark.asyncio
+    async def test_returns_every_row(self, lineage_db: sqlite3.Connection) -> None:
+        rows = await _make_repo(lineage_db).fetch_session_lineage_rows()
+        assert sorted((r.year, r.session_cm_id, r.lineage_key, r.role) for r in rows) == [
+            (2025, 9100001, "SUM:ALPHA", "member"),
+            (2026, 9100002, "SUM:ALPHA", "member"),
+            (2026, 9100010, "FC:2", "part"),
+        ]
+
+    @pytest.mark.asyncio
+    async def test_blank_season_and_theme_read_as_none_whether_stored_as_zero_empty_or_null(
+        self, lineage_db: sqlite3.Connection
+    ) -> None:
+        from bunking.session_lineage import rows_from_records
+
+        rows = rows_from_records(await _make_repo(lineage_db).fetch_session_lineage_rows())
+        by_id = {r.session_cm_id: r for r in rows}
+        assert by_id[9100001].lineage_season is None  # NULL
+        assert by_id[9100001].theme is None
+        assert by_id[9100002].lineage_season is None  # 0
+        assert by_id[9100002].theme is None  # ''
+        assert (by_id[9100010].lineage_season, by_id[9100010].theme, by_id[9100010].note) == (2025, "Theme Red", "why")
+
+    @pytest.mark.asyncio
+    async def test_carries_the_reviewed_name_the_audit_compares(self, lineage_db: sqlite3.Connection) -> None:
+        rows = await _make_repo(lineage_db).fetch_session_lineage_rows()
+        assert {r.session_cm_id: r.reviewed_name for r in rows}[9100010] == "Weekend 2"
+
+    @pytest.mark.asyncio
+    async def test_an_empty_table_is_an_empty_list(self, lineage_db: sqlite3.Connection) -> None:
+        lineage_db.execute("DELETE FROM session_lineages")
+        assert await _make_repo(lineage_db).fetch_session_lineage_rows() == []
+
+
+class TestFetchLineageSessions:
+    """Every scope session of every season, with what the resolver reads."""
+
+    @pytest.mark.asyncio
+    async def test_returns_scope_types_across_years(self, lineage_db: sqlite3.Connection) -> None:
+        from bunking.session_lineage import SCOPE_TYPES
+
+        sessions = await _make_repo(lineage_db).fetch_lineage_sessions()
+        assert {s.session_type for s in sessions} <= SCOPE_TYPES
+        assert {s.year for s in sessions} == {2024, 2025, 2026}
+        assert {9100001, 9100002, 9100010} <= {s.cm_id for s in sessions}
+
+    @pytest.mark.asyncio
+    async def test_excludes_fold_and_out_of_scope_types(self, lineage_db: sqlite3.Connection) -> None:
+        sessions = await _make_repo(lineage_db).fetch_lineage_sessions()
+        types = {s.session_type for s in sessions}
+        assert not types & {"ag", "family_adult", "hebrew", "school", "other"}
+        assert not {9100003, 9100004, 9100011} & {s.cm_id for s in sessions}
+
+    @pytest.mark.asyncio
+    async def test_carries_the_fields_the_resolver_reads(self, lineage_db: sqlite3.Connection) -> None:
+        sessions = await _make_repo(lineage_db).fetch_lineage_sessions()
+        b = next(s for s in sessions if s.cm_id == 9100002)
+        assert (b.year, b.cm_id, b.name, b.session_type) == (2026, 9100002, "Session B", "main")
+        assert (b.start_date, b.end_date, b.retired_at) == ("2026-06-21", "2026-07-18", "")
+
+    @pytest.mark.asyncio
+    async def test_returns_exactly_the_fields_the_pocketbase_repository_asks_for(
+        self, lineage_db: sqlite3.Connection
+    ) -> None:
+        """A field one path reads can't be missing on the other: the router serves the SQL repository by default."""
+        from api.services.metrics_repository import LINEAGE_SESSION_FIELDS
+
+        (first, *_) = await _make_repo(lineage_db).fetch_lineage_sessions()
+        assert set(vars(first)) == set(LINEAGE_SESSION_FIELDS.split(","))
+
+    @pytest.mark.asyncio
+    async def test_a_retired_session_comes_back_marked_so_the_resolver_can_drop_it(
+        self, lineage_db: sqlite3.Connection
+    ) -> None:
+        sessions = await _make_repo(lineage_db).fetch_lineage_sessions()
+        retired = next(s for s in sessions if s.cm_id == 9100005)
+        assert retired.retired_at == "2026-09-01 04:00:00.000Z"
+
+    @pytest.mark.asyncio
+    async def test_the_rows_and_sessions_build_a_resolver_that_pairs_a_rename(
+        self, lineage_db: sqlite3.Connection
+    ) -> None:
+        from bunking.session_lineage import SessionLineages, rows_from_records
+
+        repo = _make_repo(lineage_db)
+        lineages = SessionLineages(
+            rows_from_records(await repo.fetch_session_lineage_rows()), await repo.fetch_lineage_sessions()
+        )
+        assert [s.cm_id for s in lineages.prior(2026, 9100002)] == [9100001]

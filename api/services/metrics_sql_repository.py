@@ -13,6 +13,7 @@ from typing import Any
 
 from api.utils.session_metrics import parse_teen_config_key
 from bunking.logging_config import get_logger
+from bunking.session_lineage import SCOPE_TYPES
 from bunking.solver.constants import DEFAULT_BUNK_CAPACITY
 
 from .metrics_repository import PERSON_FIELDS, DrilldownHousehold
@@ -254,6 +255,55 @@ class MetricsSQLRepository:
             )
             for r in rows
         }
+
+    # ------------------------------------------------------------------
+    # fetch_session_lineage_rows / fetch_lineage_sessions (session lineages)
+    # ------------------------------------------------------------------
+
+    async def fetch_session_lineage_rows(self) -> list[Any]:
+        """Every `session_lineages` row, as stored. A blank `lineage_season` / `theme` may read as 0 / NULL / '' here;
+        `bunking.session_lineage.rows_from_records` turns every one of them into None."""
+        rows = self._query(
+            """SELECT year, session_cm_id, lineage_key, role, lineage_season, theme, note, reviewed_name
+               FROM session_lineages ORDER BY year, session_cm_id"""
+        )
+        return [
+            SimpleNamespace(
+                year=int(r["year"]),
+                session_cm_id=int(r["session_cm_id"]),
+                lineage_key=r["lineage_key"],
+                role=r["role"],
+                lineage_season=r["lineage_season"],
+                theme=r["theme"],
+                note=r["note"],
+                reviewed_name=r["reviewed_name"],
+            )
+            for r in rows
+        ]
+
+    async def fetch_lineage_sessions(self) -> list[Any]:
+        """Every `camp_sessions` row of a lineage scope type, ALL seasons (inheritance walks back through earlier
+        seasons, so it is never narrowed by year). A retired row comes back with its `retired_at`; the resolver drops
+        it. The columns are `metrics_repository.LINEAGE_SESSION_FIELDS`."""
+        types = sorted(SCOPE_TYPES)
+        rows = self._query(
+            f"""SELECT year, cm_id, name, session_type, start_date, end_date, retired_at
+                FROM camp_sessions WHERE session_type IN ({",".join("?" for _ in types)})
+                ORDER BY year, cm_id""",
+            types,
+        )
+        return [
+            SimpleNamespace(
+                year=int(r["year"]),
+                cm_id=int(r["cm_id"]),
+                name=r["name"],
+                session_type=r["session_type"],
+                start_date=r["start_date"],
+                end_date=r["end_date"],
+                retired_at=r["retired_at"] or "",
+            )
+            for r in rows
+        ]
 
     # ------------------------------------------------------------------
     # 4. fetch_bunk_assignments
