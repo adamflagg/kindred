@@ -5,11 +5,11 @@
  * A check hold (a placeholder income, a conflicting income, an unmatched session...) is computed
  * fresh whenever a request is priced, so nothing remembered when it first appeared. Today's
  * Holds line needs that day, to say how long a household has waited and to order the line oldest
- * first. One row per (request, check code), written the first time the nightly intake run prices
+ * first. One row per (request, check code, after_round), written the first time the nightly intake run prices
  * the request and sees the hold.
  *
  * APPEND-ONLY. A row is never edited and never deleted: re-pricing leaves the day alone, and a
- * hold that clears and later fires again keeps its first day. `created` IS the day. The key
+ * hold that clears and fires again within the same round keeps its first day. `created` IS the day. The key
  * carries `after_round`, the request's latest posted round when the row was written (0 before
  * any posts): a posted round closes a hold's story, so the same check firing on a later round
  * is a new hold with a new row and a new first day. Holds that

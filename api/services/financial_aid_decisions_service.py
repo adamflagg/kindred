@@ -2340,10 +2340,10 @@ class FinancialAidDecisionsService:
 
     async def record_raised_holds(self, year: int) -> int:
         """#3155: date each calculator (check) hold the first time it is seen. Prices the season and appends one
-        aid_raised_holds row for each live request's firing check hold the record has none for (a manual hold has its
-        own day; a released hold does not fire), as system:raised-holds. Idempotent: nothing new, nothing written, and
-        a row is never moved or deleted, so re-pricing leaves its day alone. Called after each intake build (the
-        internal route); never by a read. Returns the rows appended."""
+        aid_raised_holds row for each live request's firing check hold the record has none for at the request's latest
+        posted round (a manual hold has its own day; a released hold does not fire), as system:raised-holds.
+        Idempotent: nothing new, nothing written, and a row is never moved or deleted, so re-pricing leaves its day
+        alone. Called after each intake build (the internal route); never by a read. Returns the rows appended."""
         season = await self.season(year)
         firing = {
             request_id: codes
