@@ -104,17 +104,16 @@ type auditBody struct {
 	RowsWithoutSession *int             `json:"rows_without_session"`
 }
 
-func readAudit(t testing.TB, res *http.Response) (auditBody, string) {
+func readAudit(t testing.TB, res *http.Response) (body auditBody, raw string) {
 	t.Helper()
-	raw, err := io.ReadAll(res.Body)
+	data, err := io.ReadAll(res.Body)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var b auditBody
-	if err := json.Unmarshal(raw, &b); err != nil {
-		t.Fatalf("body %s: %v", raw, err)
+	if err := json.Unmarshal(data, &body); err != nil {
+		t.Fatalf("body %s: %v", data, err)
 	}
-	return b, string(raw)
+	return body, string(data)
 }
 
 func TestAuditRouteNotLoaded(t *testing.T) {
@@ -177,7 +176,7 @@ func TestAuditRouteErrorIsGeneric(t *testing.T) {
 		},
 		after: func(t testing.TB, res *http.Response) {
 			raw, _ := io.ReadAll(res.Body)
-			if string(raw) == "" || !json.Valid(raw) {
+			if len(raw) == 0 || !json.Valid(raw) {
 				t.Fatalf("body %s", raw)
 			}
 			if strings.Contains(string(raw), "camp_sessions") {

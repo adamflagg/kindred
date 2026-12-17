@@ -266,9 +266,13 @@ func TestAuditInheritedOffset(t *testing.T) {
 		sess{year: 2027, cmID: 9100003, name: "Retreat C", typ: "teen", nights: 3},
 		sess{year: 2027, cmID: 9100004, name: "Retreat D", typ: "main", nights: 3},
 	)
-	seedRow(t, app, &Row{Year: 2026, SessionCMID: 9100001, LineageKey: "TEEN:retreat", Role: RoleMember, LineageSeason: &shifted})
+	seedRow(t, app, &Row{
+		Year: 2026, SessionCMID: 9100001, LineageKey: "TEEN:retreat", Role: RoleMember, LineageSeason: &shifted,
+	})
 	seedRow(t, app, &Row{Year: 2026, SessionCMID: 9100002, LineageKey: "TEEN:other", Role: RoleMember})
-	seedRow(t, app, &Row{Year: 2026, SessionCMID: 9100004, LineageKey: "TEEN:fourth", Role: RoleMember, LineageSeason: &shifted})
+	seedRow(t, app, &Row{
+		Year: 2026, SessionCMID: 9100004, LineageKey: "TEEN:fourth", Role: RoleMember, LineageSeason: &shifted,
+	})
 	got, err := Audit(app, 2027)
 	if err != nil {
 		t.Fatal(err)

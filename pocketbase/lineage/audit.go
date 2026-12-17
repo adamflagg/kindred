@@ -161,10 +161,8 @@ func auditSession(s liveSession, rowAt map[rowKey]Row, byKey map[rowKey]liveSess
 	case prev.name != s.name:
 		add(KindRenamed)
 	}
-	if !hasRow && kept && prev.typ == s.typ {
-		if prevRow, ok := rowAt[rowKey{s.year - 1, s.cmID}]; ok && prevRow.LineageSeason != nil && *prevRow.LineageSeason != 0 {
-			add(KindInheritedOffset)
-		}
+	if !hasRow && kept && prev.typ == s.typ && hasOffsetRow(rowAt, s.year-1, s.cmID) {
+		add(KindInheritedOffset)
 	}
 	// Length is compared only across an unchanged type: a type change is already a
 	// finding, and comparing a different program's nights would only add noise to it.
@@ -172,6 +170,12 @@ func auditSession(s liveSession, rowAt map[rowKey]Row, byKey map[rowKey]liveSess
 		add(KindLengthChanged)
 	}
 	return out
+}
+
+// hasOffsetRow reports whether the table has a row at (year, cmID) with a lineage_season set.
+func hasOffsetRow(rowAt map[rowKey]Row, year, cmID int) bool {
+	r, ok := rowAt[rowKey{year, cmID}]
+	return ok && r.LineageSeason != nil && *r.LineageSeason != 0
 }
 
 func lengthChanged(prev, now int) bool {
@@ -195,7 +199,7 @@ func nightsBetween(start, end types.DateTime) int {
 func auditFromSeason() (int, error) {
 	season, err := pbsync.PrimarySeason(time.Now())
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("primary season: %w", err)
 	}
 	return season - 1, nil
 }
