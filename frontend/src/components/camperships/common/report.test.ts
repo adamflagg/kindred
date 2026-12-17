@@ -13,7 +13,6 @@ import {
 } from '../../../kit/report'
 import {
   BASIS_WORDS,
-  basisBadgeFor,
   copyText,
   csvLines,
   headingLines,
@@ -138,12 +137,5 @@ describe('the basis badge shows only where a report mixes bases', () => {
     expect(isMixedBasis(['r', 'r'])).toBe(false)
     expect(isMixedBasis([])).toBe(false)
     expect(isMixedBasis(['r', 'P'])).toBe(true)
-  })
-
-  it('keeps a badge on a mixed report and drops it from a report of one basis', () => {
-    expect(basisBadgeFor('P', ['P'])).toBeUndefined()
-    expect(basisBadgeFor('r', ['r', 'r'])).toBeUndefined()
-    expect(basisBadgeFor('P', ['r', 'P'])).toBe('P')
-    expect(basisBadgeFor('r', ['r', 'P'])).toBe('r')
   })
 })

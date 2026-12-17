@@ -34,15 +34,6 @@ export function isMixedBasis(bases: Iterable<'P' | 'r'>): boolean {
   return seen.has('P') && seen.has('r')
 }
 
-/**
- * The one rule for the on-screen P / r badge: `basis` when the report's bases (`bases`, every figure's
- * on the report) are mixed, else undefined. A report that is all Posted (until the first season is
- * reported, about 2031) needs no badge. Copy and the CSV keep their "Basis:" line either way.
- */
-export function basisBadgeFor(basis: 'P' | 'r', bases: Iterable<'P' | 'r'>): 'P' | 'r' | undefined {
-  return isMixedBasis(bases) ? basis : undefined
-}
-
 export const BASIS_WORDS = {
   P: 'P (awarded = Posted)',
   r: 'r (as reported, typed once)',

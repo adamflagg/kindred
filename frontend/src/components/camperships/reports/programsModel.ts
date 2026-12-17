@@ -16,7 +16,7 @@ import type {
 } from '../../../types/api-types'
 import type { AidView } from '../common/asOf'
 import { aidCsvFilename } from '../common/csv'
-import { BASIS_WORDS, basisBadgeFor, type ReportHeading } from '../common/report'
+import { BASIS_WORDS, type ReportHeading } from '../common/report'
 import {
   countValue,
   averageValue,
@@ -254,8 +254,7 @@ function totalRow(
   return {
     key: 'total',
     kind: 'total',
-    // no heading row, so a basis badge would sit at the total label's end; this report is all Posted, so none shows
-    badge: basisBadgeFor('P', ['P']),
+    // no basis badge: this single-season report is all Posted, and the pill shows only on mixed-basis reports (isMixedBasis)
     cells: cells({ ...textValue(label), title: `${label}${counts} · ${POOLED}` }, source),
     links: appsLinks(requestSet, part, linkOf),
   }

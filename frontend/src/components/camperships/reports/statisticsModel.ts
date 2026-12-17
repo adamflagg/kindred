@@ -12,7 +12,7 @@ import type {
 } from '../../../types/api-types'
 import type { AidView } from '../common/asOf'
 import { aidCsvFilename } from '../common/csv'
-import { BASIS_WORDS, basisBadgeFor, type ReportHeading } from '../common/report'
+import { BASIS_WORDS, type ReportHeading } from '../common/report'
 import {
   averageValue,
   countValue,
@@ -273,7 +273,7 @@ export function tierRows(
     kind: 'total',
     // the label spans Tier..Eligible fee %; a basis pill would sit at its right end (no heading row), but every figure is Posted
     span: 4,
-    badge: basisBadgeFor('P', ['P']),
+    // no basis badge: this single-season report is all Posted, and the pill shows only on mixed-basis reports (isMixedBasis)
     cells: [
       {
         ...textValue(set === null ? label : `${label} · ${set.label.replace(/^requests /, '')}`),

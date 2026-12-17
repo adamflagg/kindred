@@ -16,7 +16,7 @@ import { COUNT_LINK } from '../../../kit/reportStyles'
 import { DECIDED_INK } from '../common/reportStyles'
 import { ReportTable } from '../common/ReportTable'
 import type { ReportColumn, ReportRow } from '../../../kit/report'
-import { basisBadgeFor, type ReportHeading } from '../common/report'
+import type { ReportHeading } from '../common/report'
 import { reportParam, type ReportAddress } from '../requests/reportFilter'
 import { requestSetParam } from '../season/scenarios/controlsModel'
 import { AidDefinitionNotes } from '../shell/AidDefinitionNotes'
@@ -321,7 +321,6 @@ export function StatisticsTab({ view }: { view: AidView }) {
             <ReportTable
               fixed
               heading={statisticsHeading(stat, 'Aid recipients who cancelled', false)}
-              basisBadge={basisBadgeFor('P', ['P'])}
               description="A request posted in two rounds is in two rows, so rows never add up to the cancelled applicants. Amounts are the lock's."
               columns={cancelledColumns(numberOf)}
               rows={cancelledRows(stat, choice, linkOf)}
@@ -334,7 +333,6 @@ export function StatisticsTab({ view }: { view: AidView }) {
             <ReportTable
               fixed
               heading={statisticsHeading(stat, 'Round 1 and appeals by tier', false)}
-              basisBadge={basisBadgeFor('P', ['P'])}
               description="Each tier's appeals are counted at their Round 2 tier, and its apps at Round 1's."
               columns={tierAppealsColumns(numberOf)}
               rows={tierAppealsRows(stat, choice, linkOf)}
@@ -346,7 +344,6 @@ export function StatisticsTab({ view }: { view: AidView }) {
             <ReportTable
               fixed
               heading={statisticsHeading(stat, 'March committee outcomes', false)}
-              basisBadge={basisBadgeFor('P', ['P'])}
               description="The offers the March committee made, and what families did with them."
               columns={OUTCOME_COLUMNS}
               rows={outcomeRows(stat, choice, linkOf)}
