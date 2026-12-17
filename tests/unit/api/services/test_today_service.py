@@ -42,7 +42,13 @@ from api.services.today_service import (
     prior_figure_for_program,
     prior_figure_for_session,
 )
-from tests.unit.api.conftest import create_mock_attendee, create_mock_session, create_mock_status_history
+from bunking.session_lineage import LineageRow
+from tests.unit.api.conftest import (
+    create_mock_attendee,
+    create_mock_session,
+    create_mock_status_history,
+    wire_session_lineages,
+)
 
 # ---------------------------------------------------------------------------
 # Factories
@@ -777,6 +783,71 @@ class TestRecentSignupsScope:
         assert result.enrollments == 1
         assert result.since == "2027-02-03"
         assert result.today == "2027-02-09"
+
+    @pytest.mark.asyncio
+    async def test_a_pick_of_one_tli_part_lists_every_part_of_its_season(self) -> None:
+        """TLI is one program (2026-10-14 ruling): the pick is (year, cm_id), its lineage reaches every part."""
+        sessions = {
+            9100060: create_mock_session(
+                9100060, "Session 1", year=2027, start_date="2027-06-15", end_date="2027-08-10"
+            ),
+            9100010: create_mock_session(
+                9100010, "Teen Leaders", year=2027, session_type="tli", start_date="2027-06-20", end_date="2027-07-20"
+            ),
+            9100011: create_mock_session(
+                9100011,
+                "Teen Leaders North",
+                year=2027,
+                session_type="tli",
+                start_date="2027-06-20",
+                end_date="2027-07-20",
+            ),
+            9100012: create_mock_session(
+                9100012,
+                "Teen Leaders South",
+                year=2027,
+                session_type="tli",
+                start_date="2027-06-20",
+                end_date="2027-07-20",
+            ),
+        }
+
+        def enrolled(pid: int, sid: int, first: str, last: str) -> Any:
+            a = create_mock_attendee(
+                pid,
+                sid,
+                year=2027,
+                gender="F",
+                first_name=first,
+                last_name=last,
+                enrollment_date="2027-02-09T18:00:00Z",
+            )
+            a.expand["session"] = sessions[sid]
+            return a
+
+        repo = MagicMock()
+        repo.fetch_sessions = AsyncMock(return_value=dict(sessions))
+        repo.fetch_status_history = AsyncMock(return_value=[])
+        repo.fetch_attendees_with_persons = AsyncMock(
+            side_effect=lambda year, status_filter=None: (
+                [enrolled(1000001, 9100011, "Emma", "Johnson"), enrolled(1000002, 9100012, "Liam", "Garcia")]
+                if status_filter == "enrolled"
+                else []
+            )
+        )
+        wire_session_lineages(
+            repo,
+            {2027: sessions},
+            (
+                LineageRow(2027, 9100010, "TLI:teen-leaders"),
+                LineageRow(2027, 9100011, "TLI:teen-leaders", role="part"),
+                LineageRow(2027, 9100012, "TLI:teen-leaders", role="part"),
+            ),
+        )
+
+        result = await TodayService(repo).recent_signups(2027, ["tli"], session_cm_id=9100011, today=TODAY)
+
+        assert sorted(ln.first_name for ln in result.lines) == ["Emma", "Liam"]
 
 
 def _became_waitlisted(pid: int, sid: int, at: str, *, old: str = "applied", new: str = "waitlisted") -> Any:

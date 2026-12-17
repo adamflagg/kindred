@@ -50,6 +50,7 @@ from api.services.reconstruction import (
 )
 from api.services.same_point import registration_anchor, same_day_point
 from api.services.session_availability_service import SessionAvailabilityService
+from api.services.session_lineage_loader import load_session_pick
 from api.utils.retired import is_retired
 from api.utils.session_metrics import (
     DISPLAY_SESSION_TYPES,
@@ -755,8 +756,9 @@ class TodayService:
             self.repo.fetch_attendees_with_persons(year, status_filter=NOT_ENROLLED_STATUSES),
             self.repo.fetch_status_history(year),
         )
-        reference_name = getattr(sessions.get(session_cm_id), "name", None) if session_cm_id is not None else None
-        scope = resolve_scope_ids(sessions, session_types, session_cm_id, duration, reference_name)
+        # The pick is (year, session_cm_id): Today lists `year`'s sessions. Its lineage reaches every TLI part.
+        pick = await load_session_pick(self.repo, year, session_cm_id)
+        scope = resolve_scope_ids(sessions, session_types, pick, duration, year=year)
         summer = resolve_scope_ids(sessions, None)
         summer_attendees = [
             a for a in attendees if _as_int(getattr(get_session_from_expand(a), "cm_id", None)) in summer

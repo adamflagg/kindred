@@ -33,6 +33,8 @@ from api.schemas.geo import (
     SourceItem,
     SourcesResponse,
 )
+from api.services.metrics_repository import MetricsRepository
+from api.services.session_lineage_loader import load_session_pick
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
 from api.utils.session_metrics import resolve_scope_ids
@@ -247,14 +249,10 @@ class GeoService:
             query_params={"filter": f"year = {year}"},
         )
         sessions = {int(s.cm_id): s for s in sessions_raw if getattr(s, "cm_id", None)}
-        reference_name = getattr(sessions.get(session_cm_id), "name", None) if session_cm_id is not None else None
-        return resolve_scope_ids(
-            sessions,
-            session_types or None,
-            session_cm_id,
-            duration,
-            reference_name if isinstance(reference_name, str) else None,
-        )
+        # The geo pages pick from `year`'s list, so the pick is (year, session_cm_id); its lineage reaches every TLI
+        # part of the season (2026-10-14 ruling).
+        pick = await load_session_pick(MetricsRepository(self.pb), year, session_cm_id)
+        return resolve_scope_ids(sessions, session_types or None, pick, duration, year=year)
 
     async def _fetch_active_person_pb_ids(
         self,

@@ -11,6 +11,8 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from api.services.metrics_repository import MetricsRepository
+from bunking.session_lineage import LineageRow
+from tests.unit.api.conftest import wire_session_lineages
 
 
 def make_mock_attendee(person_id: int, session_cm_id: int, session_type: str = "main") -> MagicMock:
@@ -375,12 +377,9 @@ class TestRetentionTrendsServiceFiltering:
 
         mock_repository.fetch_attendees = AsyncMock(side_effect=mock_fetch_attendees)
         mock_repository.fetch_persons = AsyncMock(side_effect=mock_fetch_persons)
-        mock_repository.fetch_sessions = AsyncMock(
-            return_value={
-                100: make_mock_session(100),
-                200: make_mock_session(200),
-            }
-        )
+        sessions = {100: make_mock_session(100), 200: make_mock_session(200)}
+        mock_repository.fetch_sessions = AsyncMock(return_value=sessions)
+        wire_session_lineages(mock_repository, {2024: sessions, 2025: sessions})
 
         service = RetentionTrendsService(mock_repository)
         result = await service.calculate_retention_trends(
@@ -1006,8 +1005,8 @@ class TestRetentionTrendsSessionResolver:
         return repo
 
     @pytest.mark.asyncio
-    async def test_renamed_session_matched_via_alias(self, mock_repository: MagicMock) -> None:
-        """2025 "Taste of Camp 1" must read 2024's "Taste of Camp" (a different cm_id)."""
+    async def test_renamed_session_matched_through_its_lineage_row(self, mock_repository: MagicMock) -> None:
+        """2025 "Taste of Camp 1" reads 2024's "Taste of Camp" (a different cm_id) through a lineage row."""
         from api.services.retention_trends_service import RetentionTrendsService
 
         sessions = {
@@ -1026,6 +1025,9 @@ class TestRetentionTrendsSessionResolver:
         mock_repository.fetch_attendees = AsyncMock(side_effect=lambda y: attendees[y])
         mock_repository.fetch_persons = AsyncMock(return_value=persons)
         mock_repository.fetch_sessions = AsyncMock(side_effect=lambda y, *a, **k: sessions[y])
+        wire_session_lineages(
+            mock_repository, sessions, (LineageRow(2024, 200, "SUM:taste"), LineageRow(2025, 300, "SUM:taste"))
+        )
 
         result = await RetentionTrendsService(mock_repository).calculate_retention_trends(
             current_year=2025, num_years=1, session_types=["main"], session_cm_id=300
@@ -1034,6 +1036,31 @@ class TestRetentionTrendsSessionResolver:
         assert {e.year: e.total for e in result.enrollment_by_year} == {2024: 2, 2025: 1}
         assert result.years[0].base_count == 2
         assert result.years[0].returned_count == 1
+
+    @pytest.mark.asyncio
+    async def test_a_new_id_with_last_years_name_and_no_lineage_row_reads_new(self, mock_repository: MagicMock) -> None:
+        """The exact-name fallback is gone (session lineages PR2): with no row, last season has no such session."""
+        from api.services.retention_trends_service import RetentionTrendsService
+
+        sessions = {
+            2024: {9100030: make_mock_session(9100030, "main", "Session B")},
+            2025: {9100031: make_mock_session(9100031, "main", "Session B")},
+        }
+        attendees = {
+            2024: [make_mock_attendee(1, 9100030), make_mock_attendee(2, 9100030)],
+            2025: [make_mock_attendee(1, 9100031)],
+        }
+        mock_repository.fetch_attendees = AsyncMock(side_effect=lambda y: attendees[y])
+        mock_repository.fetch_persons = AsyncMock(return_value={i: make_mock_person(i, "M") for i in (1, 2)})
+        mock_repository.fetch_sessions = AsyncMock(side_effect=lambda y, *a, **k: sessions[y])
+        wire_session_lineages(mock_repository, sessions)
+
+        result = await RetentionTrendsService(mock_repository).calculate_retention_trends(
+            current_year=2025, num_years=1, session_types=["main"], session_cm_id=9100031
+        )
+
+        assert {e.year: e.total for e in result.enrollment_by_year} == {2024: 0, 2025: 1}
+        assert result.years[0].base_count == 0
 
     @pytest.mark.asyncio
     async def test_family_adult_and_bmitzvah_never_enter_summer_retention_trends(

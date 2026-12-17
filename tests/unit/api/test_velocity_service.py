@@ -34,7 +34,8 @@ from api.services.velocity_service import (
     _week_start,
     rollup_daily_to_weekly,
 )
-from tests.unit.api.conftest import create_mock_session
+from bunking.session_lineage import LineageRow
+from tests.unit.api.conftest import create_mock_session, wire_session_lineages
 
 # ============================================================================
 # Test Data Factories
@@ -200,9 +201,11 @@ def _sess(cm_id: int, name: str, year: int, session_type: str = "main", **kw: An
     )
 
 
-def _wire_years(repo, sessions, snapshots=None, attendees=None, transitions=None):
+def _wire_years(repo, sessions, snapshots=None, attendees=None, transitions=None, lineage_rows=()):
     """Wire a mock repo like the SQL one: per-year data, session_types and session_cm_id
-    honoured on sessions/snapshots, attendees returned for the whole year."""
+    honoured on sessions/snapshots, attendees returned for the whole year, and the session
+    lineage reads from the same sessions plus any in-test lineage rows."""
+    wire_session_lineages(repo, sessions, lineage_rows)
     snapshots = snapshots or {}
     attendees = attendees or {}
     transitions = transitions or {}
@@ -595,6 +598,7 @@ class TestVelocitySessionFilter:
             create_mock_snapshot("2026-01-12", 1002, 2026, enrolled=25),
         ]
 
+        wire_session_lineages(mock_repository, {2026: mock_repository.fetch_sessions.return_value})
         result = await service.get_velocity(year=2026, session_cm_id=1001)
 
         # Combined should reflect only session 1001
@@ -630,8 +634,8 @@ class TestVelocitySessionFilter:
         assert [s.session_cm_id for s in result.prior_year_session_summaries] == [1001]
 
     @pytest.mark.asyncio
-    async def test_prior_overlay_resolves_renamed_session_via_alias(self, service, mock_repository):
-        """2026 "Taste of Camp 1" (new cm_id) is 2025's "Taste of Camp" (alias group)."""
+    async def test_prior_overlay_resolves_renamed_session_through_its_lineage_row(self, service, mock_repository):
+        """2026 "Taste of Camp 1" (new cm_id) is 2025's "Taste of Camp" through a lineage row."""
         _wire_years(
             mock_repository,
             sessions={
@@ -648,6 +652,7 @@ class TestVelocitySessionFilter:
                     create_mock_snapshot("2025-01-06", 1000104, 2025, enrolled=90),
                 ],
             },
+            lineage_rows=(LineageRow(2025, 1000103, "SUM:taste"), LineageRow(2026, 1000802, "SUM:taste")),
         )
 
         result = await service.get_velocity(year=2026, session_cm_id=1000802, compare_years=[2025])
@@ -655,6 +660,25 @@ class TestVelocitySessionFilter:
         assert [p.year for p in result.prior_years] == [2025]
         assert result.prior_years[0].weekly[-1].enrolled == 11
         assert [s.session_cm_id for s in result.prior_year_session_summaries] == [1000103]
+
+    @pytest.mark.asyncio
+    async def test_prior_overlay_absent_for_a_new_id_with_last_years_name_and_no_row(self, service, mock_repository):
+        """The exact-name fallback is gone (session lineages PR2): an unreviewed new id has no prior line."""
+        _wire_years(
+            mock_repository,
+            sessions={
+                2026: {9100031: _sess(9100031, "Session B", 2026)},
+                2025: {9100030: _sess(9100030, "Session B", 2025)},
+            },
+            snapshots={
+                2026: [create_mock_snapshot("2026-01-05", 9100031, 2026, enrolled=20)],
+                2025: [create_mock_snapshot("2025-01-06", 9100030, 2025, enrolled=11)],
+            },
+        )
+
+        result = await service.get_velocity(year=2026, session_cm_id=9100031, compare_years=[2025])
+
+        assert result.prior_years == []
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("metric", ["enrollment", "cancellation"])
@@ -1749,6 +1773,7 @@ class TestCancellationVelocityCurves:
         ]
 
         # Scoped to Session 1 — only person 101 has a cancellation in Session 1
+        wire_session_lineages(mock_repository, {2026: mock_repository.fetch_sessions.return_value})
         result = await service.get_velocity(year=2026, metric="cancellation", session_cm_id=1001)
 
         assert result.session_swap_count == 1
@@ -1773,6 +1798,7 @@ class TestCancellationVelocityCurves:
             create_mock_attendee_with_date(102, 1002, "2026-01-10", status="enrolled"),
         ]
 
+        wire_session_lineages(mock_repository, {2026: mock_repository.fetch_sessions.return_value})
         result = await service.get_velocity(year=2026, metric="cancellation", session_cm_id=1001)
 
         assert result.session_swap_count == 2
@@ -3129,6 +3155,7 @@ class TestEnrollmentGenderFromSnapshots:
             ),
         ]
 
+        wire_session_lineages(mock_repository, {2026: mock_repository.fetch_sessions.return_value})
         result = await service.get_velocity(year=2026, session_cm_id=1001, split_by_gender=True)
 
         m_curve = next(c for c in result.by_gender if c.gender == "M")

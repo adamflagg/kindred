@@ -16,8 +16,10 @@ from api.schemas.metrics import (
     NewVsReturning,
     YearMetrics,
 )
+from api.services.session_lineage_loader import load_session_pick
 from api.utils.session_metrics import (
     filter_attendees_by_session,
+    newest_year_with_session,
     resolve_scope_ids,
 )
 from bunking.gender_identity import NOT_GIVEN, identity_sort_key
@@ -54,8 +56,9 @@ class HistoricalService:
             years: List of years to analyze. Default: last 5 years from current year.
             session_types: Optional list of session types to filter.
             session_cm_id: Optional session CampMinder ID to filter by.
-                When provided, the same session is found in every year by cm_id, then
-                by its alias group, then by name; a year with no match reads 0.
+                The picker lists the newest season's sessions, so the pick is read in
+                the newest year holding the id, and found in every other year by its
+                session lineage; a year with no match reads 0.
             duration: Optional duration category (e.g., "1-week", "2-week") to filter
                 sessions by length.
 
@@ -71,14 +74,12 @@ class HistoricalService:
         # present even when only teens are requested (#3208 row 12).
         all_sessions = await asyncio.gather(*[self.repo.fetch_sessions(y) for y in years])
 
-        # The picked session's name, from the newest year that has its cm_id, so a
-        # renamed session can be found in earlier years (#3208 row 9).
-        reference_name: str | None = None
+        # The pick is (the newest year holding its id, the id): the picker lists the viewed season, the last of
+        # `years`. Every year finds "the same session" by its lineage, so a renamed session lines up (#3208 row 9).
+        pick = None
         if session_cm_id is not None:
-            for sessions in reversed(all_sessions):
-                if session_cm_id in sessions:
-                    reference_name = getattr(sessions[session_cm_id], "name", None)
-                    break
+            picked_year = newest_year_with_session(dict(zip(years, all_sessions, strict=True)), session_cm_id)
+            pick = await load_session_pick(self.repo, picked_year or max(years), session_cm_id)
 
         # Fetch enrolled attendees, persons and final-status cancellations for all years in parallel
         attendee_futures = [self.repo.fetch_attendees(y) for y in years]
@@ -96,7 +97,7 @@ class HistoricalService:
             years, all_attendees, all_persons, all_sessions, all_cancelled, strict=True
         ):
             # One scope per year, through the shared resolver.
-            scope_ids = resolve_scope_ids(sessions, session_types, session_cm_id, duration, reference_name)
+            scope_ids = resolve_scope_ids(sessions, session_types, pick, duration, year=year)
             filtered = filter_attendees_by_session(attendees, None, session_cm_ids=scope_ids)
 
             # Deduplicate by person_id

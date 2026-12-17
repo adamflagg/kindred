@@ -14,11 +14,13 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 
 from api.services.waitlist_service import WaitlistService
+from bunking.session_lineage import LineageRow
 from tests.unit.api.conftest import (
     create_mock_attendee,
     create_mock_person,
     create_mock_session,
     create_mock_status_history,
+    wire_session_lineages,
 )
 
 # ============================================================================
@@ -971,6 +973,7 @@ class TestFilterToSessionsBug:
             side_effect=lambda year, status_filter=None: waitlisted_attendees if status_filter == "waitlisted" else []
         )
         mock_repository.fetch_sessions.return_value = sample_sessions
+        wire_session_lineages(mock_repository, {2026: sample_sessions})
         mock_repository.fetch_persons.return_value = sample_persons
         mock_repository.fetch_status_history = AsyncMock(return_value=[])
 
@@ -1002,6 +1005,7 @@ class TestFilterToSessionsBug:
             side_effect=lambda year, status_filter=None: waitlisted_attendees if status_filter == "waitlisted" else []
         )
         mock_repository.fetch_sessions.return_value = sample_sessions
+        wire_session_lineages(mock_repository, {2026: sample_sessions})
         mock_repository.fetch_persons.return_value = sample_persons
         mock_repository.fetch_status_history = AsyncMock(return_value=[])
 
@@ -1043,6 +1047,7 @@ class TestAcceptedDeclinedSessionFilter:
 
         mock_repository.fetch_attendees = AsyncMock(return_value=[])
         mock_repository.fetch_sessions.return_value = sample_sessions
+        wire_session_lineages(mock_repository, {2026: sample_sessions})
         mock_repository.fetch_persons.return_value = sample_persons
         mock_repository.fetch_status_history = AsyncMock(
             side_effect=lambda year, old_status, new_statuses: accepted_history if new_statuses == ["enrolled"] else []
@@ -1075,6 +1080,7 @@ class TestAcceptedDeclinedSessionFilter:
         mock_repository.fetch_attendees = AsyncMock(return_value=[])
         mock_repository.fetch_sessions.return_value = sample_sessions
         mock_repository.fetch_persons.return_value = sample_persons
+        wire_session_lineages(mock_repository, {2026: sample_sessions})
         mock_repository.fetch_status_history = AsyncMock(
             side_effect=lambda year, old_status, new_statuses: (
                 declined_history if new_statuses == declined_statuses else []
@@ -1106,6 +1112,7 @@ class TestAcceptedDeclinedSessionFilter:
 
         mock_repository.fetch_attendees = AsyncMock(return_value=[])
         mock_repository.fetch_sessions.return_value = sample_sessions
+        wire_session_lineages(mock_repository, {2026: sample_sessions})
         mock_repository.fetch_persons.return_value = sample_persons
         mock_repository.fetch_status_history = AsyncMock(
             side_effect=lambda year, old_status, new_statuses: accepted_history if new_statuses == ["enrolled"] else []
@@ -1607,12 +1614,26 @@ def _typed_fetch_sessions(all_sessions: dict[int, Mock]) -> Any:
     return fetch_sessions
 
 
-def _waitlisted_repo(mock_repository: Mock, all_sessions: dict[int, Mock], waitlisted: list[Mock]) -> None:
+def _waitlisted_repo(
+    mock_repository: Mock,
+    all_sessions: dict[int, Mock],
+    waitlisted: list[Mock],
+    lineage_rows: tuple[LineageRow, ...] = (),
+) -> None:
     mock_repository.fetch_sessions = AsyncMock(side_effect=_typed_fetch_sessions(all_sessions))
+    wire_session_lineages(mock_repository, {2026: all_sessions}, lineage_rows)
     mock_repository.fetch_attendees = AsyncMock(
         side_effect=lambda year, status_filter=None: waitlisted if status_filter == "waitlisted" else []
     )
     mock_repository.fetch_status_history = AsyncMock(return_value=[])
+
+
+# TLI's parts this season, as lineage rows built in-test (session lineages PR2).
+_TLI_ROWS = (
+    LineageRow(2026, 9100010, "TLI:teen-leaders"),
+    LineageRow(2026, 9100011, "TLI:teen-leaders", role="part"),
+    LineageRow(2026, 9100012, "TLI:teen-leaders", role="part"),
+)
 
 
 class TestSessionResolverScope:
@@ -1638,6 +1659,28 @@ class TestSessionResolverScope:
 
         assert result.total_waitlisted == 2
         assert [(s.session_cm_id, s.waitlisted) for s in result.by_session] == [(1001, 2)]
+
+    @pytest.mark.asyncio
+    async def test_a_pick_of_one_tli_part_counts_every_part_of_its_season(
+        self, waitlist_service: WaitlistService, mock_repository: Mock, sample_persons: dict[int, Mock]
+    ) -> None:
+        """TLI is one program (2026-10-14 ruling): a pick of any part scopes to every part at that position."""
+        sessions = {
+            9100061: create_mock_session(9100061, "Session 1", 2026, "main", "2026-06-15", "2026-08-10"),
+            9100010: create_mock_session(9100010, "Teen Leaders", 2026, "tli", "2026-06-20", "2026-07-20"),
+            9100011: create_mock_session(9100011, "Teen Leaders North", 2026, "tli", "2026-06-20", "2026-07-20"),
+            9100012: create_mock_session(9100012, "Teen Leaders South", 2026, "tli", "2026-06-20", "2026-07-20"),
+        }
+        waitlisted = [
+            create_mock_attendee(101, session_cm_id=9100011, session=sessions[9100011], status="waitlisted"),
+            create_mock_attendee(102, session_cm_id=9100012, session=sessions[9100012], status="waitlisted"),
+        ]
+        _waitlisted_repo(mock_repository, sessions, waitlisted, _TLI_ROWS)
+        mock_repository.fetch_persons.return_value = sample_persons
+
+        result = await waitlist_service.calculate_waitlist(year=2026, session_types=["tli"], session_cm_id=9100011)
+
+        assert result.total_waitlisted == 2
 
     @pytest.mark.asyncio
     async def test_offseason_teen_sessions_excluded_by_summer_window(

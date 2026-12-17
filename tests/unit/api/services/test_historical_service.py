@@ -11,6 +11,8 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from api.services.metrics_repository import MetricsRepository
+from bunking.session_lineage import LineageRow
+from tests.unit.api.conftest import wire_session_lineages
 
 
 def make_mock_person(
@@ -687,6 +689,7 @@ class TestHistoricalServiceSessionFiltering:
 
         sessions = {1001: make_mock_session(1001, "Session 2", "main")}
         mock_repository.fetch_sessions = AsyncMock(return_value=sessions)
+        wire_session_lineages(mock_repository, {2024: sessions})
 
         service = HistoricalService(mock_repository)
         result = await service.calculate_historical_trends(
@@ -698,11 +701,12 @@ class TestHistoricalServiceSessionFiltering:
         assert len(result.years) == 1
 
     @pytest.mark.asyncio
-    async def test_session_filtering_by_name_match(self, mock_repository: MagicMock) -> None:
-        """Test filtering by session name across years.
+    async def test_session_filtering_across_years_by_lineage(self, mock_repository: MagicMock) -> None:
+        """Test filtering by session lineage across years.
 
-        When session_cm_id is provided for a session named "Session 2" in 2025,
-        historical years should filter to sessions with the same name.
+        When session_cm_id is provided for "Session 2" in 2025 (a new id), historical
+        years filter to the session its lineage row ties it to. Session lineages PR2:
+        this used to pair by the shared name alone.
         """
         from api.services.historical_service import HistoricalService
 
@@ -744,6 +748,11 @@ class TestHistoricalServiceSessionFiltering:
         mock_repository.fetch_sessions = AsyncMock(side_effect=mock_fetch_sessions)
         mock_repository.fetch_attendees = AsyncMock(side_effect=mock_fetch_attendees)
         mock_repository.fetch_persons = AsyncMock(side_effect=mock_fetch_persons)
+        wire_session_lineages(
+            mock_repository,
+            {2024: sessions_2024, 2025: sessions_2025},
+            (LineageRow(2024, 2002, "MAIN:session-2"), LineageRow(2025, 3002, "MAIN:session-2")),
+        )
 
         service = HistoricalService(mock_repository)
         result = await service.calculate_historical_trends(
@@ -813,6 +822,7 @@ class TestHistoricalServiceSessionFiltering:
         mock_repository.fetch_sessions = AsyncMock(side_effect=mock_fetch_sessions)
         mock_repository.fetch_attendees = AsyncMock(side_effect=mock_fetch_attendees)
         mock_repository.fetch_persons = AsyncMock(side_effect=mock_fetch_persons)
+        wire_session_lineages(mock_repository, {2024: sessions_2024, 2025: sessions_2025})
 
         service = HistoricalService(mock_repository)
         result = await service.calculate_historical_trends(
@@ -920,9 +930,11 @@ def _year_repo(
     sessions_by_year: dict[int, dict[int, Any]],
     attendees_by_year: dict[int, list[Any]],
     cancelled_by_year: dict[int, list[Any]] | None = None,
+    lineage_rows: tuple[LineageRow, ...] = (),
 ) -> MagicMock:
     """Repo whose per-year data is keyed by the requested year; cancelled = final status."""
     repo = _make_repo_with_defaults()
+    wire_session_lineages(repo, sessions_by_year, lineage_rows)
     all_persons = {i: make_mock_person(i, "M") for i in range(1, 400)}
 
     async def fetch_sessions(year: int, session_types: Any = None) -> dict[int, Any]:
@@ -939,8 +951,8 @@ def _year_repo(
 
 class TestHistoricalSessionResolver:
     @pytest.mark.asyncio
-    async def test_renamed_session_matched_via_alias(self) -> None:
-        """2026 "Taste of Camp 1" must read its 2025 predecessor "Taste of Camp" (new cm_id)."""
+    async def test_renamed_session_matched_through_its_lineage_row(self) -> None:
+        """2026 "Taste of Camp 1" reads its 2025 predecessor "Taste of Camp" (new cm_id) through a lineage row."""
         from api.services.historical_service import HistoricalService
 
         repo = _year_repo(
@@ -959,6 +971,7 @@ class TestHistoricalSessionResolver:
                 ],
                 2026: [make_mock_attendee(4, 1000802, "Taste of Camp 1")],
             },
+            lineage_rows=(LineageRow(2025, 1000103, "SUM:taste"), LineageRow(2026, 1000802, "SUM:taste")),
         )
 
         result = await HistoricalService(repo).calculate_historical_trends(
@@ -968,7 +981,52 @@ class TestHistoricalSessionResolver:
         assert {y.year: y.total_enrolled for y in result.years} == {2025: 2, 2026: 1}
 
     @pytest.mark.asyncio
-    async def test_renamed_session_cancellations_follow_the_alias(self) -> None:
+    async def test_a_new_id_with_last_years_name_and_no_lineage_row_reads_new(self) -> None:
+        """The exact-name fallback is gone (session lineages PR2): an unreviewed new id has no earlier season."""
+        from api.services.historical_service import HistoricalService
+
+        repo = _year_repo(
+            {
+                2025: {9100030: make_mock_session(9100030, "Session B")},
+                2026: {9100031: make_mock_session(9100031, "Session B")},
+            },
+            {
+                2025: [make_mock_attendee(1, 9100030, "Session B"), make_mock_attendee(2, 9100030, "Session B")],
+                2026: [make_mock_attendee(3, 9100031, "Session B")],
+            },
+        )
+
+        result = await HistoricalService(repo).calculate_historical_trends(
+            years=[2025, 2026], session_types=["main"], session_cm_id=9100031
+        )
+
+        assert {y.year: y.total_enrolled for y in result.years} == {2025: 0, 2026: 1}
+
+    @pytest.mark.asyncio
+    async def test_the_pick_is_read_in_the_newest_season_holding_its_id(self) -> None:
+        """An id CampMinder reused for another program in an earlier season: the newest season's session is the
+        pick, so the earlier quest with the same id is not "the same session"."""
+        from api.services.historical_service import HistoricalService
+
+        repo = _year_repo(
+            {
+                2025: {9100020: make_mock_session(9100020, "Quest North", "quest")},
+                2026: {9100020: make_mock_session(9100020, "Session D")},
+            },
+            {
+                2025: [make_mock_attendee(1, 9100020, "Quest North", "quest")],
+                2026: [make_mock_attendee(2, 9100020, "Session D")],
+            },
+        )
+
+        result = await HistoricalService(repo).calculate_historical_trends(
+            years=[2025, 2026], session_types=["main", "quest"], session_cm_id=9100020
+        )
+
+        assert {y.year: y.total_enrolled for y in result.years} == {2025: 0, 2026: 1}
+
+    @pytest.mark.asyncio
+    async def test_renamed_session_cancellations_follow_the_lineage(self) -> None:
         from api.services.historical_service import HistoricalService
 
         repo = _year_repo(
@@ -981,6 +1039,7 @@ class TestHistoricalSessionResolver:
             },
             {2025: [make_mock_attendee(1, 1000103, "Taste of Camp")], 2026: []},
             {2025: [make_mock_attendee(10, 1000103, "Taste of Camp"), make_mock_attendee(11, 1000101)]},
+            lineage_rows=(LineageRow(2025, 1000103, "SUM:taste"), LineageRow(2026, 1000802, "SUM:taste")),
         )
 
         result = await HistoricalService(repo).calculate_historical_trends(

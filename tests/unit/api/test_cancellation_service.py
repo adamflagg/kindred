@@ -14,10 +14,12 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 
 from api.services.cancellation_service import CancellationService
+from bunking.session_lineage import LineageRow
 from tests.unit.api.conftest import (
     create_mock_attendee,
     create_mock_person,
     create_mock_session,
+    wire_session_lineages,
 )
 
 # ============================================================================
@@ -699,14 +701,23 @@ def _typed_fetch_sessions(all_sessions):
     return fetch_sessions
 
 
-def _cancelled_repo(mock_repository, all_sessions, cancelled):
+def _cancelled_repo(mock_repository, all_sessions, cancelled, lineage_rows=()):
     mock_repository.fetch_sessions = AsyncMock(side_effect=_typed_fetch_sessions(all_sessions))
+    wire_session_lineages(mock_repository, {2026: all_sessions}, lineage_rows)
     mock_repository.fetch_attendees = AsyncMock(
         side_effect=lambda year, status_filter=None: (
             cancelled if status_filter == ["cancelled", "withdrawn", "dismissed"] else []
         )
     )
     mock_repository.fetch_status_history = AsyncMock(return_value=[])
+
+
+# TLI's parts this season, as lineage rows built in-test (session lineages PR2).
+_TLI_ROWS = (
+    LineageRow(2026, 9100010, "TLI:teen-leaders"),
+    LineageRow(2026, 9100011, "TLI:teen-leaders", role="part"),
+    LineageRow(2026, 9100012, "TLI:teen-leaders", role="part"),
+)
 
 
 class TestSessionResolverScope:
@@ -734,6 +745,34 @@ class TestSessionResolverScope:
 
         assert result.total_cancelled == 2
         assert [(s.session_cm_id, s.total_cancelled) for s in result.by_session] == [(1001, 2)]
+
+    @pytest.mark.asyncio
+    async def test_a_pick_of_one_tli_part_counts_every_part_of_its_season(
+        self, cancellation_service, mock_repository, sample_persons
+    ):
+        """TLI is one program (2026-10-14 ruling): a pick of any part scopes to every part at that position."""
+        sessions = {
+            9100061: create_mock_session(9100061, "Session 1", 2026, "main", "2026-06-15", "2026-08-10"),
+            9100010: create_mock_session(9100010, "Teen Leaders", 2026, "tli", "2026-06-20", "2026-07-20"),
+            9100011: create_mock_session(9100011, "Teen Leaders North", 2026, "tli", "2026-06-20", "2026-07-20"),
+            9100012: create_mock_session(9100012, "Teen Leaders South", 2026, "tli", "2026-06-20", "2026-07-20"),
+        }
+        cancelled = [
+            create_mock_attendee(
+                101, session_cm_id=9100011, session=sessions[9100011], status="cancelled", effective_date="2026-01-10"
+            ),
+            create_mock_attendee(
+                102, session_cm_id=9100012, session=sessions[9100012], status="cancelled", effective_date="2026-01-10"
+            ),
+        ]
+        _cancelled_repo(mock_repository, sessions, cancelled, _TLI_ROWS)
+        mock_repository.fetch_persons.return_value = sample_persons
+
+        result = await cancellation_service.calculate_cancellations(
+            year=2026, session_types=["tli"], session_cm_id=9100011
+        )
+
+        assert result.total_cancelled == 2
 
     @pytest.mark.asyncio
     async def test_offseason_teen_sessions_excluded_by_summer_window(

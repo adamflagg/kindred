@@ -27,9 +27,11 @@ from api.services.reconstruction import (
     reconstruct_enrollment_with_gender,
 )
 from api.services.same_point import SamePointUnavailableReason, read_live_same_point
+from api.services.session_lineage_loader import load_session_pick
 from api.utils.session_aliases import resolve_session_alias
 from api.utils.session_metrics import (
     SUMMER_TEEN_TYPES,
+    SessionPick,
     build_ag_parent_map,
     get_person_from_expand,
     get_session_from_expand,
@@ -320,12 +322,8 @@ class ForecastService:
         )
 
         # Whole-scope prior totals by type (resolved with last year's own scope)
-        reference_name = None
-        if session_cm_id is not None:
-            picked = sessions.get(session_cm_id)
-            reference_name = getattr(picked, "name", None) if picked is not None else None
         prior_by_type = await self._fetch_scope_prior_by_type(
-            year, session_types, session_cm_id, duration, reference_name, prior_offset, week0_window
+            year, session_types, session_cm_id, duration, prior_offset, week0_window
         )
         section_priors = self._build_section_priors(session_types, prior_by_type)
 
@@ -474,7 +472,6 @@ class ForecastService:
         session_types: list[str],
         session_cm_id: int | None,
         duration: str | None,
-        reference_name: str | None,
         offset: int | None,
         week0_window: bool,
     ) -> tuple[dict[str, int], dict[str, int]]:
@@ -482,10 +479,19 @@ class ForecastService:
 
         The prior scope is resolved the way this year's is (``resolve_scope_ids``):
         summer types only, teens window-gated, AG cabins as members, retired
-        sessions included. A type with no in-scope session is absent (no
-        comparison), a type with sessions but no attendees is 0. Failures leave
-        that year empty so the forecast still returns.
+        sessions included. A picked session is ``year``'s (the picker lists the
+        forecast year) and is found in each prior year by its session lineage.
+        A type with no in-scope session is absent (no comparison), a type with
+        sessions but no attendees is 0. Failures leave that year empty (or both,
+        when the lineage table cannot be read) so the forecast still returns.
         """
+        try:
+            pick = await load_session_pick(self.repository, year, session_cm_id)
+        except Exception:
+            logger.warning(
+                "Failed to load session lineages for the prior scope, continuing without comparison", exc_info=True
+            )
+            return {}, {}
         results: list[dict[str, int]] = []
         for offset_years in (1, 2):
             try:
@@ -493,9 +499,8 @@ class ForecastService:
                     await self._count_scope_by_type(
                         year - offset_years,
                         session_types,
-                        session_cm_id,
+                        pick,
                         duration,
-                        reference_name,
                         offset,
                         week0_window,
                     )
@@ -513,9 +518,8 @@ class ForecastService:
         self,
         prior_year: int,
         session_types: list[str],
-        session_cm_id: int | None,
+        pick: SessionPick | None,
         duration: str | None,
-        reference_name: str | None,
         offset: int | None,
         week0_window: bool,
     ) -> dict[str, int]:
@@ -524,7 +528,7 @@ class ForecastService:
         all_sessions = await self.repository.fetch_sessions(prior_year, fetch_types)
         if not all_sessions:
             return {}
-        scope_ids = resolve_scope_ids(all_sessions, session_types, session_cm_id, duration, reference_name)
+        scope_ids = resolve_scope_ids(all_sessions, session_types, pick, duration, year=prior_year)
         scope = {sid: all_sessions[sid] for sid in scope_ids if sid in all_sessions}
         if not scope:
             return {}

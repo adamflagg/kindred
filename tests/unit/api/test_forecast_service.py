@@ -14,7 +14,8 @@ from unittest.mock import AsyncMock
 import pytest
 
 from api.services.forecast_service import ForecastService
-from tests.unit.api.conftest import create_mock_attendee, create_mock_session
+from bunking.session_lineage import LineageRow
+from tests.unit.api.conftest import create_mock_attendee, create_mock_session, wire_session_lineages
 
 # ============================================================================
 # Test Data Factories
@@ -499,6 +500,72 @@ class TestForecastSessionFilter:
 
         # Grand total includes both
         assert result.grand_total.enrolled == 13
+
+
+# ============================================================================
+# Whole-scope prior of a picked session: by its session lineage (session lineages PR2)
+# ============================================================================
+
+
+def _wire_scope_years(mock_repository, sessions_by_year, attendees_by_year, rows=()):
+    async def fetch_sessions(year, session_types=None):
+        sessions = sessions_by_year.get(year, {})
+        return {k: v for k, v in sessions.items() if session_types is None or v.session_type in session_types}
+
+    async def fetch_attendees(year, status_filter=None, **kwargs):
+        return attendees_by_year.get(year, [])
+
+    mock_repository.fetch_sessions.side_effect = fetch_sessions
+    mock_repository.fetch_attendees.side_effect = fetch_attendees
+    wire_session_lineages(mock_repository, sessions_by_year, rows)
+
+
+class TestForecastScopePriorByLineage:
+    @pytest.mark.asyncio
+    async def test_a_renamed_pick_reads_its_prior_seasons_through_its_lineage_row(self, service, mock_repository):
+        """The pick is this year's (2026) new id; a row at the start of the earlier id's run ties the two."""
+        _wire_scope_years(
+            mock_repository,
+            {
+                2026: {9100002: create_mock_session(9100002, "Session A Renamed", year=2026)},
+                2025: {
+                    9100001: create_mock_session(9100001, "Session A", year=2025),
+                    9100005: create_mock_session(9100005, "Session J", year=2025),
+                },
+                2024: {9100001: create_mock_session(9100001, "Session A", year=2024)},
+            },
+            {
+                2025: [create_mock_attendee(i, 9100001, year=2025) for i in range(2)]
+                + [create_mock_attendee(i, 9100005, year=2025) for i in range(10, 13)],
+                2024: [create_mock_attendee(i, 9100001, year=2024) for i in range(4)],
+            },
+            (LineageRow(2024, 9100001, "MAIN:session-a"), LineageRow(2026, 9100002, "MAIN:session-a")),
+        )
+
+        prior, two_years = await service._fetch_scope_prior_by_type(
+            year=2026, session_types=["main"], session_cm_id=9100002, duration=None, offset=None, week0_window=False
+        )
+
+        assert prior == {"main": 2}
+        assert two_years == {"main": 4}
+
+    @pytest.mark.asyncio
+    async def test_a_new_id_with_last_years_name_and_no_row_has_no_prior(self, service, mock_repository):
+        """The exact-name fallback is gone: with no row the pick has no earlier season, so no comparison."""
+        _wire_scope_years(
+            mock_repository,
+            {
+                2026: {9100031: create_mock_session(9100031, "Session B", year=2026)},
+                2025: {9100030: create_mock_session(9100030, "Session B", year=2025)},
+            },
+            {2025: [create_mock_attendee(i, 9100030, year=2025) for i in range(3)]},
+        )
+
+        prior, _ = await service._fetch_scope_prior_by_type(
+            year=2026, session_types=["main"], session_cm_id=9100031, duration=None, offset=None, week0_window=False
+        )
+
+        assert prior == {}
 
 
 # ============================================================================

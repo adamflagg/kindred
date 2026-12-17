@@ -23,6 +23,7 @@ from api.schemas.metrics import (
 from api.services.breakdown_calculator import calculate_percentage, compute_registration_breakdown
 from api.services.extractors import count_binary_fallbacks, extract_gender_identity, extract_grade
 from api.services.same_point import SamePointUnavailableReason, read_live_same_point
+from api.services.session_lineage_loader import load_session_pick
 from api.utils.session_metrics import (
     DEFAULT_SUMMER_SESSION_TYPES,
     SUMMER_TEEN_TYPES,
@@ -101,7 +102,10 @@ class WaitlistService:
         # sessions (main defines the teen window), so scope over summer + teen.
         effective_types = session_types or list(SUMMER_SESSION_TYPES)
         year_sessions = {**all_sessions, **teen_sessions}
-        valid_session_ids = resolve_scope_ids(year_sessions, effective_types, session_cm_id, duration)
+        # The picker lists `year`'s sessions, so the pick is (year, session_cm_id): "the same session" by its
+        # lineage, so a pick of one TLI part reaches every part of the season (2026-10-14 ruling).
+        pick = await load_session_pick(self.repository, year, session_cm_id)
+        valid_session_ids = resolve_scope_ids(year_sessions, effective_types, pick, duration, year=year)
         filtered_sessions = {sid: s for sid, s in year_sessions.items() if sid in valid_session_ids}
 
         # --- UC1 & UC2: Current waitlist ---

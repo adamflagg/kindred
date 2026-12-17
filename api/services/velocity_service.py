@@ -44,6 +44,7 @@ from api.services.reconstruction import (
     reconstruct_daily_multi,
 )
 from api.services.same_point import read_live_same_point, season_end
+from api.services.session_lineage_loader import load_session_pick
 from api.services.today_service import fold_embedded_sessions
 from api.utils.session_metrics import (
     build_ag_parent_map,
@@ -688,7 +689,10 @@ class VelocityService:
         # teen summer window. It scopes by type, window, duration and the picked
         # session (with its AG cabins); every build below sees only that scope.
         all_sessions = await self.repo.fetch_sessions(year)
-        scope = resolve_scope_ids(all_sessions, session_types, session_cm_id, duration)
+        # The pick is (year, session_cm_id): the picker lists `year`'s sessions. Its lineage finds it in every
+        # compare year, and a pick of one TLI part reaches every part of a season (2026-10-14 ruling).
+        pick = await load_session_pick(self.repo, year, session_cm_id)
+        scope = resolve_scope_ids(all_sessions, session_types, pick, duration, year=year)
         sessions = {sid: s for sid, s in all_sessions.items() if sid in scope}
         picked = all_sessions.get(session_cm_id) if session_cm_id is not None else None
         reference_name = getattr(picked, "name", None)
@@ -809,12 +813,13 @@ class VelocityService:
                 prior_year_season_starts[prior_year] = prior_season_start.strftime("%Y-%m-%d")
                 prior_season_end = _season_end(prior_season_start)
                 prior_all = await self.repo.fetch_sessions(prior_year)
-                prior_scope = resolve_scope_ids(prior_all, session_types, session_cm_id, duration, reference_name)
+                prior_scope = resolve_scope_ids(prior_all, session_types, pick, duration, year=prior_year)
                 prior_sessions = {sid: s for sid, s in prior_all.items() if sid in prior_scope}
                 prior_cm_id: int | None = None
                 if session_cm_id is not None:
                     # "No match means no line": a picked session the prior year does not
                     # have is absent from the response, never padded with the whole year.
+                    # Still the old id/alias/name matcher: session lineages PR2 moves it in its next slice.
                     prior_cm_id = match_session_in_year(prior_all, session_cm_id, reference_name)
                     if prior_cm_id is None or not prior_sessions:
                         continue

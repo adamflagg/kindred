@@ -17,6 +17,8 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 import pytest_asyncio
 
+from tests.unit.api.conftest import wire_session_lineages
+
 # ============================================================================
 # Helpers
 # ============================================================================
@@ -440,6 +442,7 @@ class TestSessionFiltering:
             102: _make_person(102),
         }
 
+        wire_session_lineages(mock_repo, {2025: sessions})
         result = await service.calculate_cancellations(year=2025, session_cm_id=1001)
 
         assert result.total_cancelled == 1
