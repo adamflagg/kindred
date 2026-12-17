@@ -27,11 +27,14 @@ from bunking.direct_solver import (
     HistoricalBunkingRecord,
 )
 from bunking.logging_config import get_logger
+from bunking.session_lineage import SessionLineages
 from bunking.solver.constants import DEFAULT_BUNK_CAPACITY
 from pocketbase import PocketBase
 
 from ..dependencies import pb
+from .metrics_repository import MetricsRepository
 from .session_context import SessionContext, build_session_context
+from .session_lineage_loader import load_session_lineages
 
 logger = get_logger(__name__)
 
@@ -173,32 +176,50 @@ async def fetch_historical_bunking(
     session_cm_id: int,
     current_year: int,
     pb_client: PocketBase | None = None,
+    lineages: SessionLineages | None = None,
 ) -> list[HistoricalBunkingRecord]:
-    """Fetch prior year bunk assignments for same session (1 year back).
+    """Fetch last season's bunk assignments for the same session.
 
     Used by the level_progression constraint to ensure returning campers
     don't regress to lower bunk levels.
+
+    "The same session last season" is the session lineage's answer (`SessionLineages.prior`), not the bare id: a
+    renamed session has a new CampMinder id, so the id alone found no history. Each prior session is read by its own
+    `(cm_id, year)` pair (a retreat filed a season late has a different year), the pairs OR-ed in one filter, and
+    several prior sessions are parts of one program whose rows are summed. A session that is not a lineage (a fold
+    type such as `ag`, an out-of-scope type, or one the resolver does not know) keeps the bare-id query for
+    `current_year - 1`. A placeholder or duplicate has no history.
 
     Args:
         session_cm_id: CampMinder session ID
         current_year: The current year we're solving for
         pb_client: Optional PocketBase client (defaults to global)
+        lineages: Optional resolver; loaded from the PocketBase client when omitted
 
     Returns:
-        List of HistoricalBunkingRecord with person_cm_id and bunk_name
+        List of HistoricalBunkingRecord with person_cm_id and bunk_name; `year` is the prior session's own year.
     """
     client = pb_client or pb
-    prior_year = current_year - 1
 
     try:
-        # Fetch prior year assignments for this session
+        if lineages is None:
+            lineages = await load_session_lineages(MetricsRepository(client))
+        pairs: list[tuple[int, int]]
+        if lineages.lineage_of(current_year, session_cm_id) is None:
+            pairs = [(session_cm_id, current_year - 1)]
+        else:
+            pairs = [(int(s.cm_id), int(s.year)) for s in lineages.prior(current_year, session_cm_id)]
+        if not pairs:
+            logger.info(f"No prior session in the lineage of session {session_cm_id}, year {current_year}")
+            return []
+
         # Note: We use session.cm_id because session IDs are reused across years
+        pair_filter = " || ".join(f"(session.cm_id = {cm_id} && year = {year})" for cm_id, year in pairs)
+        if len(pairs) == 1:
+            pair_filter = f"session.cm_id = {pairs[0][0]} && year = {pairs[0][1]}"
         assignments = await asyncio.to_thread(
             client.collection("bunk_assignments").get_full_list,
-            query_params={
-                "filter": f"session.cm_id = {session_cm_id} && year = {prior_year}",
-                "expand": "person,bunk",
-            },
+            query_params={"filter": pair_filter, "expand": "person,bunk"},
         )
 
         historical_records = []
@@ -218,13 +239,13 @@ async def fetch_historical_bunking(
                     HistoricalBunkingRecord(
                         person_cm_id=person_cm_id,
                         bunk_name=bunk_name,
-                        year=prior_year,
+                        year=int(getattr(assignment, "year", 0) or pairs[0][1]),
                     )
                 )
 
         logger.info(
             f"Fetched {len(historical_records)} historical bunking records "
-            f"for session {session_cm_id}, year {prior_year}"
+            f"for session {session_cm_id}, year {current_year} from {len(pairs)} prior session(s)"
         )
         return historical_records
 
