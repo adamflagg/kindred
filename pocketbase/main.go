@@ -323,6 +323,12 @@ func main() {
 		return e.Next()
 	})
 
+	// The session lineage audit read endpoint behind Admin > Sync (pocketbase/lineage).
+	app.OnServe().BindFunc(func(e *core.ServeEvent) error {
+		lineage.RegisterRoutes(e)
+		return e.Next()
+	})
+
 	// Register RBAC hooks for permission cache recomputation
 	rbac.RegisterHooks(app)
 

@@ -7,13 +7,14 @@ import (
 
 	"github.com/camp/kindred/pocketbase/internal/testapp"
 	"github.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/pocketbase/tests"
 )
 
 // newLineageApp is a test app with the session_lineages collection, built to mirror
 // migration 1500000273 field for field (JS migrations do not run under NewTestApp). If
 // the migration changes, change this with it: the reconcile tests are only as faithful
 // as this copy.
-func newLineageApp(t *testing.T) core.App {
+func newLineageApp(t testing.TB) *tests.TestApp {
 	t.Helper()
 	app, err := testapp.NewTestApp()
 	if err != nil {
@@ -52,7 +53,7 @@ func newLineageApp(t *testing.T) core.App {
 func floatPtr(f float64) *float64 { return &f }
 
 // seedRow writes one row straight to the collection, bypassing Reconcile.
-func seedRow(t *testing.T, app core.App, r *Row) {
+func seedRow(t testing.TB, app core.App, r *Row) {
 	t.Helper()
 	col, err := app.FindCollectionByNameOrId("session_lineages")
 	if err != nil {

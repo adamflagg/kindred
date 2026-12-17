@@ -16,6 +16,9 @@ import { useYear } from '../../hooks/useCurrentYear'
 import { EARLIEST_AVAILABLE_YEAR } from '../../contexts/CurrentYearContext'
 import { totalRejected, type SyncStatus, type QueuedSyncItem } from '../../hooks/useSyncStatusAPI'
 import { useSyncCompletionToasts } from '../../hooks/useSyncCompletionToasts'
+import { SessionLineageAuditLine } from './SessionLineageAuditLine'
+import { useSyncFinishInvalidation } from '../../hooks/useSyncFinishInvalidation'
+import { queryKeys } from '../../utils/queryKeys'
 import { personsSubEntityLines } from '../../utils/syncStatsText'
 import { useRunIndividualSync } from '../../hooks/useRunIndividualSync'
 import { useRunOnDemandSync } from '../../hooks/useRunOnDemandSync'
@@ -90,6 +93,8 @@ export function SyncTab() {
   // Asked for the season on screen, so each season's cards show their own last runs.
   const syncStatus = useSyncCompletionToasts(syncYear)
   const isLoading = !syncStatus
+  // A finished sessions sync is when CampMinder can have added or renamed a session.
+  useSyncFinishInvalidation(syncStatus, ['sessions'], queryKeys.sessionLineageAudit(), syncYear)
   const runIndividualSync = useRunIndividualSync()
   const runOnDemandSync = useRunOnDemandSync()
   const unifiedSync = useUnifiedSync()
@@ -429,6 +434,7 @@ export function SyncTab() {
                     </div>
                   )
                 )}
+              {syncType.id === 'sessions' && <SessionLineageAuditLine />}
               <div className="text-muted-foreground truncate text-xs sm:text-sm">
                 {status.summary.duration !== undefined && formatDuration(status.summary.duration)}
                 {status.summary.duration !== undefined && status.end_time && ' · '}

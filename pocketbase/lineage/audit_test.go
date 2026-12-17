@@ -19,7 +19,7 @@ type sess struct {
 	retired    bool
 }
 
-func addCampSessions(t *testing.T, app core.App, sessions ...sess) {
+func addCampSessions(t testing.TB, app core.App, sessions ...sess) {
 	t.Helper()
 	col, err := app.FindCollectionByNameOrId("camp_sessions")
 	if err != nil {
@@ -56,7 +56,7 @@ func addCampSessions(t *testing.T, app core.App, sessions ...sess) {
 }
 
 // anyRow keeps the table non-empty (in a season the audit skips) so the audit does not short-circuit to not_loaded.
-func anyRow(t *testing.T, app core.App) {
+func anyRow(t testing.TB, app core.App) {
 	t.Helper()
 	seedRow(t, app, &Row{Year: 2020, SessionCMID: 9100099, LineageKey: "SPARE:one", Role: RoleMember})
 }
@@ -250,4 +250,28 @@ func TestLogAuditEmptyTableOneWarn(t *testing.T) {
 	if !strings.Contains(logs.String(), "session lineages not loaded; renamed sessions read as new") {
 		t.Errorf("the not_loaded WARN must say what it costs:\n%s", logs.String())
 	}
+}
+
+func TestAuditInheritedOffset(t *testing.T) {
+	app := newLineageApp(t)
+	anyRow(t, app)
+	shifted := 2027
+	addCampSessions(t, app,
+		sess{year: 2026, cmID: 9100001, name: "Retreat A", typ: "teen", nights: 3}, // row with an offset
+		sess{year: 2026, cmID: 9100002, name: "Retreat B", typ: "teen", nights: 3}, // row without an offset
+		sess{year: 2026, cmID: 9100003, name: "Retreat C", typ: "teen", nights: 3}, // no row at all
+		sess{year: 2026, cmID: 9100004, name: "Retreat D", typ: "teen", nights: 3}, // offset, but type changes
+		sess{year: 2027, cmID: 9100001, name: "Retreat A", typ: "teen", nights: 3}, // inherits an offset: finding
+		sess{year: 2027, cmID: 9100002, name: "Retreat B", typ: "teen", nights: 3},
+		sess{year: 2027, cmID: 9100003, name: "Retreat C", typ: "teen", nights: 3},
+		sess{year: 2027, cmID: 9100004, name: "Retreat D", typ: "main", nights: 3},
+	)
+	seedRow(t, app, &Row{Year: 2026, SessionCMID: 9100001, LineageKey: "TEEN:retreat", Role: RoleMember, LineageSeason: &shifted})
+	seedRow(t, app, &Row{Year: 2026, SessionCMID: 9100002, LineageKey: "TEEN:other", Role: RoleMember})
+	seedRow(t, app, &Row{Year: 2026, SessionCMID: 9100004, LineageKey: "TEEN:fourth", Role: RoleMember, LineageSeason: &shifted})
+	got, err := Audit(app, 2027)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantFindings(t, got, "unreviewed_inherited_offset:9100001", "unreviewed_type_changed:9100004")
 }
