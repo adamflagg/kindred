@@ -15,6 +15,10 @@ BUNK_ASSIGNMENTS_DRAFT = "bunk_assignments_draft"
 BUNK_REQUESTS = "bunk_requests"
 ORIGINAL_BUNK_REQUESTS = "original_bunk_requests"
 
+# "The same session in another season": the rows a private file reconciles in (schema-only migration, rows loaded at
+# PocketBase boot). Read through bunking/session_lineage.py's SessionLineages, never row by row.
+SESSION_LINEAGES = "session_lineages"
+
 # Solver
 SOLVER_RUNS = "solver_runs"
 SAVED_SCENARIOS = "saved_scenarios"

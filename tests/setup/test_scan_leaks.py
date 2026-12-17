@@ -288,6 +288,33 @@ def test_clean_lodging_table_passes(tmp_path, scan_module):
     assert violations == [], f"clean lodging table should pass, got {violations}"
 
 
+def _make_db_with_session_lineages(path: Path, *, rows: list[tuple[object, ...]]) -> None:
+    conn = sqlite3.connect(path)
+    cur = conn.cursor()
+    cur.execute("CREATE TABLE persons (id TEXT PRIMARY KEY, first_name TEXT, last_name TEXT)")
+    cur.execute("INSERT INTO persons VALUES ('p1', 'Emma', 'Johnson')")
+    cur.execute("CREATE TABLE session_lineages (id TEXT PRIMARY KEY, lineage_key TEXT)")
+    cur.executemany("INSERT INTO session_lineages (id, lineage_key) VALUES (?, ?)", rows)
+    conn.commit()
+    conn.close()
+
+
+def test_flags_nonempty_session_lineages(tmp_path, scan_module):
+    """The private lineage rows must not reach the artifact: --artifact-only
+    (no denylist, empty drop list) still fails on a populated table."""
+    db = tmp_path / "artifact.db"
+    _make_db_with_session_lineages(db, rows=[("l1", "WEEKEND:1")])
+    violations = scan_module.scan(str(db), denylist=None, drop_list=[])
+    assert "nonempty_session_lineages" in {v.category for v in violations}, violations
+    assert any(v.table == "session_lineages" for v in violations)
+
+
+def test_empty_session_lineages_passes(tmp_path, scan_module):
+    db = tmp_path / "artifact.db"
+    _make_db_with_session_lineages(db, rows=[])
+    assert scan_module.scan(str(db)) == []
+
+
 def _make_db_with_aid_table(path: Path, *, table_name: str, rows: list[tuple[object, ...]]) -> None:
     """An artifact-shaped DB with one ``aid_*`` table. ``table_name`` may be
     invented: the check must match by prefix, not a fixed list."""

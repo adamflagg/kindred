@@ -968,6 +968,9 @@ type Orchestrator struct {
 	// clear is repaired by the job's next run, as it was before quiet runs skipped theirs
 	// (kindred#3197). Guarded by o.mu; nil until the first clear fails.
 	clearOwed map[string]bool
+	// afterRunHooks holds, per job id, a function finishCompletedRun calls after a successful
+	// run of that job has been recorded (RegisterAfterRunHook). Guarded by o.mu.
+	afterRunHooks map[string]func()
 	// runCompletedNotifyTimeout bounds how long a finished run waits on runCompletedNotifier
 	// before publishing anyway. Zero means defaultRunCompletedNotifyTimeout; tests set it short.
 	runCompletedNotifyTimeout time.Duration
@@ -1141,9 +1144,13 @@ func (o *Orchestrator) isFinishingLocked(syncType string) bool {
 //     notifyRunCompleted's timeout, so a down or wedged API delays a run, never hangs it.
 //  3. Only then publish: end_time becomes visible in the status the browser polls.
 //
+// Between steps 1 and 2, a successful run (and only a successful one) also calls the job's
+// after-run hook (RegisterAfterRunHook), e.g. the session lineage audit. It is panic-safe
+// and cannot fail the run.
+//
 // Publishing first, as this used to, let a browser that refetches the moment end_time
 // appears beat the invalidate, be served the pre-sync cache, and keep it for its whole
-// staleTime. Neither step 1 nor step 2 can fail the run: each logs and swallows its own error.
+// staleTime. Neither step 1, the hook nor step 2 can fail the run: each logs and swallows its own error.
 //
 // o.mu is held across neither the DB write nor the HTTP call -- both are far too long to
 // hold a mutex every status read contends on. The claim is what keeps the slot safe meanwhile.
@@ -1166,11 +1173,43 @@ func (o *Orchestrator) finishCompletedRun(completed *Status) {
 
 	snapshot := snapshotStatus(completed)
 	o.recordSyncRun(&snapshot)
+	if snapshot.Status == statusSuccess {
+		o.runAfterRunHook(snapshot.Type)
+	}
 	if skipsNotifyAsNoOp(&snapshot) && !o.isClearOwed(snapshot.Type) {
 		slog.Debug("Sync wrote nothing; FastAPI's caches left as they are", "syncType", snapshot.Type)
 		return
 	}
 	o.setClearOwed(snapshot.Type, !o.notifyRunCompleted(snapshot.Type))
+}
+
+// RegisterAfterRunHook sets the function to call after each successful run of syncType,
+// replacing any earlier one. The hook is for read-only follow-ups such as an audit: it runs
+// on the run's goroutine before the run is published, so it must be quick, and a panic in it
+// is logged and swallowed rather than allowed to fail the run.
+func (o *Orchestrator) RegisterAfterRunHook(syncType string, fn func()) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.afterRunHooks == nil {
+		o.afterRunHooks = make(map[string]func())
+	}
+	o.afterRunHooks[syncType] = fn
+}
+
+// runAfterRunHook calls syncType's after-run hook, if any.
+func (o *Orchestrator) runAfterRunHook(syncType string) {
+	o.mu.RLock()
+	fn := o.afterRunHooks[syncType]
+	o.mu.RUnlock()
+	if fn == nil {
+		return
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			slog.Error("after-run hook panicked; the run is unaffected", "syncType", syncType, "panic", r)
+		}
+	}()
+	fn()
 }
 
 // isClearOwed reports whether syncType's last clear went unconfirmed (clearOwed).

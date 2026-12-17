@@ -322,6 +322,9 @@ if [ -d "$LOCAL_REPO" ]; then
     # rather than copied so a worktree tracks kindred-local as the registry
     # grows. See docs/reference/lodging-registry.md.
     ln -sfr "$LOCAL_REPO/config/lodging_registry.json" "$WORKTREE_DIR/config/lodging_registry.json"
+    # The session lineage file, read at boot by PocketBase (pocketbase/lineage).
+    # Symlinked so a worktree tracks kindred-local. See docs/reference/session-lineages.md.
+    ln -sfr "$LOCAL_REPO/config/session_lineages.json" "$WORKTREE_DIR/config/session_lineages.json"
     # Retired aid-source classification file: no sync reads it; only the funder-name
     # guard test in pocketbase/main_aid_who_pays_migrations_test.go does.
     ln -sfr "$LOCAL_REPO/config/aid_sources.local.json" "$WORKTREE_DIR/config/aid_sources.local.json"

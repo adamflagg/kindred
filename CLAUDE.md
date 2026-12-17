@@ -47,7 +47,7 @@ See `/docs`:
 - `architecture/` — sync-layer, bunk-request-pipeline, session-types, metrics-module, data-model, solver-internals, request-classification, lodging-occupancy, campminder-date-fields
 - `guides/` — solver-configuration, csv-preparation, dev-database-seeding, troubleshooting, docker-deployment
 - `api/` — solver-api
-- `reference/` — cli-commands, configuration, tables, commit-conventions, git-workflow, oauth2-setup, pocketbase-migrations, go-sync-patterns, sync-id-conventions, family-camp-field-provenance, family-camp-grain-collapse, issue-triage, lodging-registry, lodging-board-vs-summer, lodging-inventory-sheet, weekend-card-vocabulary, objective-sensitivity, weekend-go-live-sequence, ui-uplift, design-language, issue-triage-prompt, modernization-prompts
+- `reference/` — cli-commands, configuration, tables, commit-conventions, git-workflow, oauth2-setup, pocketbase-migrations, go-sync-patterns, sync-id-conventions, family-camp-field-provenance, family-camp-grain-collapse, issue-triage, lodging-registry, lodging-board-vs-summer, lodging-inventory-sheet, session-lineages, weekend-card-vocabulary, objective-sensitivity, weekend-go-live-sequence, ui-uplift, design-language, issue-triage-prompt, modernization-prompts
 
 `docs/reference/` also holds large working documents that churn — read them for current
 state, not as stable reference: `solver-roadmap.md`, `modernization-backlog.md`, and
@@ -162,7 +162,7 @@ Worktree mechanics (ports, isolation, cleanup): `docs/reference/git-workflow.md`
 
 **Environment secrets** load from `.env` via `start_dev.sh`.
 
-**Private files** (branding, staff lists, assets) live in the private `kindred-local` repo: `config/branding.local.json`, `config/staff_list.json`, `config/nicknames_override.json`, `config/lodging_registry.json`, `local/assets/`, `CLAUDE.local.md`, `frontend/vite.config.local.ts`, `scripts/vault.config`, `docs/camp/`, `docs/api/external/campminder/` (CampMinder's API specs, which their API terms treat as confidential). Local dev symlinks them via `scripts/setup/setup-local-config.sh`; CI/CD clones via deploy key. Without them the system falls back to generic "Kindred" branding.
+**Private files** (branding, staff lists, assets) live in the private `kindred-local` repo: `config/branding.local.json`, `config/staff_list.json`, `config/nicknames_override.json`, `config/lodging_registry.json`, `config/session_lineages.json`, `local/assets/`, `CLAUDE.local.md`, `frontend/vite.config.local.ts`, `scripts/vault.config`, `docs/camp/`, `docs/api/external/campminder/` (CampMinder's API specs, which their API terms treat as confidential). Local dev symlinks them via `scripts/setup/setup-local-config.sh`; CI/CD clones via deploy key. Without them the system falls back to generic "Kindred" branding.
 
 **Never use real personal information** in code, tests, comments, docs, commits, issues, or PRs — real camper/family/staff names, schools, or CampMinder IDs. Use the fictional set (list and examples in `tests/CLAUDE.md`), `{camp_name}` placeholders instead of hardcoded camp names, and generic session IDs. This applies to public artifacts most of all: a name that reaches a GitHub issue or PR body is a real privacy leak.
 

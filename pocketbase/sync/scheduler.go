@@ -364,6 +364,12 @@ func (s *Scheduler) TriggerWeeklySync() {
 	go s.runWeeklySync()
 }
 
+// RegisterAfterRunHook sets the function to call after each successful run of syncType
+// (see Orchestrator.RegisterAfterRunHook).
+func (s *Scheduler) RegisterAfterRunHook(syncType string, fn func()) {
+	s.orchestrator.RegisterAfterRunHook(syncType, fn)
+}
+
 // Global scheduler instance
 var globalScheduler *Scheduler
 var schedulerOnce sync.Once

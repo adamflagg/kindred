@@ -1,0 +1,389 @@
+{
+  "format": "session-lineage-cases/1",
+  "about": "Fictional sessions, lineage rows and the answers the session-lineage resolver must give. Rows use the table's field names with PocketBase's blanks (lineage_season 0). A session or row reference is [year, cm_id]; 'expect' is the whole answer, in order. bunking/session_lineage.py runs it (tests/unit/test_session_lineage.py); a frontend mirror, if one is ever written, must run the same file.",
+  "cases": [
+    {
+      "name": "rename_joins_the_lineage_both_ways",
+      "about": "Session A 2024-25 (one id), renamed Session B in 2026 (new id, row), back to Session A in 2027 (the old id again, row). The 2025 row-less session inherits the lineage from the 2024 row.",
+      "sessions": [
+        {"year": 2024, "cm_id": 9100001, "name": "Session A", "session_type": "main", "start_date": "2024-06-20", "end_date": "2024-07-17"},
+        {"year": 2025, "cm_id": 9100001, "name": "Session A", "session_type": "main", "start_date": "2025-06-20", "end_date": "2025-07-17"},
+        {"year": 2026, "cm_id": 9100002, "name": "Session B", "session_type": "main", "start_date": "2026-06-21", "end_date": "2026-07-18"},
+        {"year": 2027, "cm_id": 9100001, "name": "Session A", "session_type": "main", "start_date": "2027-06-20", "end_date": "2027-07-17"}
+      ],
+      "rows": [
+        {"year": 2024, "session_cm_id": 9100001, "lineage_key": "SUM:ALPHA", "role": "member", "lineage_season": 0, "note": ""},
+        {"year": 2026, "session_cm_id": 9100002, "lineage_key": "SUM:ALPHA", "role": "member", "lineage_season": 0, "note": ""},
+        {"year": 2027, "session_cm_id": 9100001, "lineage_key": "SUM:ALPHA", "role": "member", "lineage_season": 0, "note": ""}
+      ],
+      "lineage_of": [
+        {"year": 2024, "cm_id": 9100001, "expect": {"key": "SUM:ALPHA", "role": "member", "position": 2024}},
+        {"year": 2025, "cm_id": 9100001, "expect": {"key": "SUM:ALPHA", "role": "member", "position": 2025}},
+        {"year": 2026, "cm_id": 9100002, "expect": {"key": "SUM:ALPHA", "role": "member", "position": 2026}},
+        {"year": 2027, "cm_id": 9100001, "expect": {"key": "SUM:ALPHA", "role": "member", "position": 2027}},
+        {"year": 2026, "cm_id": 9100001, "expect": null}
+      ],
+      "same_session_in": [
+        {"year": 2026, "cm_id": 9100002, "season": 2025, "expect": [[2025, 9100001]]},
+        {"year": 2025, "cm_id": 9100001, "season": 2026, "expect": [[2026, 9100002]]},
+        {"year": 2027, "cm_id": 9100001, "season": 2026, "expect": [[2026, 9100002]]},
+        {"year": 2027, "cm_id": 9100001, "season": 2025, "expect": [[2025, 9100001]]},
+        {"year": 2024, "cm_id": 9100001, "season": 2026, "expect": [[2026, 9100002]]}
+      ],
+      "prior": [
+        {"year": 2024, "cm_id": 9100001, "expect": []},
+        {"year": 2025, "cm_id": 9100001, "expect": [[2024, 9100001]]},
+        {"year": 2026, "cm_id": 9100002, "expect": [[2025, 9100001]]},
+        {"year": 2027, "cm_id": 9100001, "expect": [[2026, 9100002]]}
+      ]
+    },
+    {
+      "name": "a_kept_id_needs_no_row_in_a_later_season",
+      "about": "Quest North keeps its id 2025-27 and has a row only in 2025; Quest South has no row at all.",
+      "sessions": [
+        {"year": 2025, "cm_id": 9100003, "name": "Quest North", "session_type": "quest", "start_date": "2025-07-01", "end_date": "2025-07-14"},
+        {"year": 2026, "cm_id": 9100003, "name": "Quest North", "session_type": "quest", "start_date": "2026-07-01", "end_date": "2026-07-14"},
+        {"year": 2027, "cm_id": 9100003, "name": "Quest North", "session_type": "quest", "start_date": "2027-07-01", "end_date": "2027-07-14"},
+        {"year": 2026, "cm_id": 9100004, "name": "Quest South", "session_type": "quest", "start_date": "2026-07-01", "end_date": "2026-07-14"},
+        {"year": 2027, "cm_id": 9100004, "name": "Quest South", "session_type": "quest", "start_date": "2027-07-01", "end_date": "2027-07-14"}
+      ],
+      "rows": [
+        {"year": 2025, "session_cm_id": 9100003, "lineage_key": "QUEST:NORTH", "role": "member", "lineage_season": 0, "note": ""}
+      ],
+      "lineage_of": [
+        {"year": 2025, "cm_id": 9100003, "expect": {"key": "QUEST:NORTH", "role": "member", "position": 2025}},
+        {"year": 2027, "cm_id": 9100003, "expect": {"key": "QUEST:NORTH", "role": "member", "position": 2027}},
+        {"year": 2026, "cm_id": 9100004, "expect": {"key": "ID:9100004", "role": "member", "position": 2026}},
+        {"year": 2027, "cm_id": 9100004, "expect": {"key": "ID:9100004", "role": "member", "position": 2027}}
+      ],
+      "prior": [
+        {"year": 2027, "cm_id": 9100003, "expect": [[2026, 9100003]]},
+        {"year": 2026, "cm_id": 9100003, "expect": [[2025, 9100003]]},
+        {"year": 2027, "cm_id": 9100004, "expect": [[2026, 9100004]]},
+        {"year": 2026, "cm_id": 9100004, "expect": []}
+      ],
+      "same_session_in": [
+        {"year": 2027, "cm_id": 9100003, "season": 2025, "expect": [[2025, 9100003]]}
+      ]
+    },
+    {
+      "name": "inheritance_does_not_cross_a_missing_season",
+      "about": "An id present in 2023 and 2025 only. A rowed 2023 key (SUM:GAMMA) does not carry over the gap: 2025 is ID:<id>. An unrowed id keeps the same ID:<id> key on both sides of the gap (same lineage), each at its own year, so prior over the gap is empty and same_session_in still finds the earlier run. No row joins a gap.",
+      "sessions": [
+        {"year": 2023, "cm_id": 9100005, "name": "Session C", "session_type": "main", "start_date": "2023-06-20", "end_date": "2023-07-17"},
+        {"year": 2025, "cm_id": 9100005, "name": "Session C", "session_type": "main", "start_date": "2025-06-20", "end_date": "2025-07-17"},
+        {"year": 2023, "cm_id": 9100006, "name": "Session D", "session_type": "main", "start_date": "2023-06-20", "end_date": "2023-07-17"},
+        {"year": 2025, "cm_id": 9100006, "name": "Session D", "session_type": "main", "start_date": "2025-06-20", "end_date": "2025-07-17"}
+      ],
+      "rows": [
+        {"year": 2023, "session_cm_id": 9100005, "lineage_key": "SUM:GAMMA", "role": "member", "lineage_season": 0, "note": ""}
+      ],
+      "lineage_of": [
+        {"year": 2023, "cm_id": 9100005, "expect": {"key": "SUM:GAMMA", "role": "member", "position": 2023}},
+        {"year": 2025, "cm_id": 9100005, "expect": {"key": "ID:9100005", "role": "member", "position": 2025}},
+        {"year": 2023, "cm_id": 9100006, "expect": {"key": "ID:9100006", "role": "member", "position": 2023}},
+        {"year": 2025, "cm_id": 9100006, "expect": {"key": "ID:9100006", "role": "member", "position": 2025}}
+      ],
+      "prior": [
+        {"year": 2025, "cm_id": 9100005, "expect": []},
+        {"year": 2025, "cm_id": 9100006, "expect": []}
+      ],
+      "same_session_in": [
+        {"year": 2025, "cm_id": 9100005, "season": 2023, "expect": []},
+        {"year": 2025, "cm_id": 9100006, "season": 2023, "expect": [[2023, 9100006]]}
+      ]
+    },
+    {
+      "name": "a_row_beats_inheritance_for_a_reused_id",
+      "about": "A weekend id is reused by another weekend in 2026 (the numbering drifted). The 2026 row wins; 2027 inherits from 2026's row, not from 2025.",
+      "sessions": [
+        {"year": 2025, "cm_id": 9100007, "name": "Weekend 2", "session_type": "family", "start_date": "2025-10-03", "end_date": "2025-10-05"},
+        {"year": 2026, "cm_id": 9100007, "name": "Weekend 5", "session_type": "family", "start_date": "2026-10-02", "end_date": "2026-10-04"},
+        {"year": 2027, "cm_id": 9100007, "name": "Weekend 5", "session_type": "family", "start_date": "2027-10-01", "end_date": "2027-10-03"},
+        {"year": 2026, "cm_id": 9100008, "name": "Weekend 2", "session_type": "family", "start_date": "2026-05-22", "end_date": "2026-05-25"}
+      ],
+      "rows": [
+        {"year": 2025, "session_cm_id": 9100007, "lineage_key": "FC:2", "role": "member", "lineage_season": 0, "note": ""},
+        {"year": 2026, "session_cm_id": 9100007, "lineage_key": "FC:5", "role": "member", "lineage_season": 0, "note": ""},
+        {"year": 2026, "session_cm_id": 9100008, "lineage_key": "FC:2", "role": "member", "lineage_season": 0, "note": ""}
+      ],
+      "lineage_of": [
+        {"year": 2025, "cm_id": 9100007, "expect": {"key": "FC:2", "role": "member", "position": 2025}},
+        {"year": 2026, "cm_id": 9100007, "expect": {"key": "FC:5", "role": "member", "position": 2026}},
+        {"year": 2027, "cm_id": 9100007, "expect": {"key": "FC:5", "role": "member", "position": 2027}},
+        {"year": 2026, "cm_id": 9100008, "expect": {"key": "FC:2", "role": "member", "position": 2026}}
+      ],
+      "prior": [
+        {"year": 2026, "cm_id": 9100007, "expect": []},
+        {"year": 2026, "cm_id": 9100008, "expect": [[2025, 9100007]]},
+        {"year": 2027, "cm_id": 9100007, "expect": [[2026, 9100007]]}
+      ],
+      "same_session_in": [
+        {"year": 2025, "cm_id": 9100007, "season": 2026, "expect": [[2026, 9100008]]},
+        {"year": 2026, "cm_id": 9100007, "season": 2027, "expect": [[2027, 9100007]]}
+      ]
+    },
+    {
+      "name": "parts_return_all_and_are_ready_to_sum",
+      "about": "A two-route program in 2025 (two parts) and one route in 2026. Asking from either side returns every part, sorted by start date then id.",
+      "sessions": [
+        {"year": 2025, "cm_id": 9100010, "name": "Route East", "session_type": "tli", "start_date": "2025-07-10", "end_date": "2025-07-30"},
+        {"year": 2025, "cm_id": 9100009, "name": "Route West", "session_type": "tli", "start_date": "2025-07-10", "end_date": "2025-07-30"},
+        {"year": 2025, "cm_id": 9100011, "name": "Route Late", "session_type": "tli", "start_date": "2025-07-20", "end_date": "2025-07-30"},
+        {"year": 2026, "cm_id": 9100012, "name": "Route One", "session_type": "tli", "start_date": "2026-07-10", "end_date": "2026-07-30"}
+      ],
+      "rows": [
+        {"year": 2025, "session_cm_id": 9100009, "lineage_key": "TLI:MAIN", "role": "part", "lineage_season": 0, "note": ""},
+        {"year": 2025, "session_cm_id": 9100010, "lineage_key": "TLI:MAIN", "role": "part", "lineage_season": 0, "note": ""},
+        {"year": 2025, "session_cm_id": 9100011, "lineage_key": "TLI:MAIN", "role": "part", "lineage_season": 0, "note": ""},
+        {"year": 2026, "session_cm_id": 9100012, "lineage_key": "TLI:MAIN", "role": "member", "lineage_season": 0, "note": ""}
+      ],
+      "prior": [
+        {"year": 2026, "cm_id": 9100012, "expect": [[2025, 9100009], [2025, 9100010], [2025, 9100011]]}
+      ],
+      "same_session_in": [
+        {"year": 2025, "cm_id": 9100010, "season": 2025, "expect": [[2025, 9100009], [2025, 9100010], [2025, 9100011]]},
+        {"year": 2025, "cm_id": 9100011, "season": 2026, "expect": [[2026, 9100012]]}
+      ],
+      "lineage_of": [
+        {"year": 2025, "cm_id": 9100010, "expect": {"key": "TLI:MAIN", "role": "part", "position": 2025}}
+      ]
+    },
+    {
+      "name": "placeholders_and_duplicates_pair_with_nothing",
+      "about": "An empty shell (placeholder) and a shadow row (duplicate) share a lineage with the real retreats. Neither returns anything when asked, and neither is ever a target.",
+      "sessions": [
+        {"year": 2023, "cm_id": 9100013, "name": "Retreat Shell", "session_type": "teen", "start_date": "2023-12-15", "end_date": "2023-12-17"},
+        {"year": 2024, "cm_id": 9100014, "name": "Retreat Winter", "session_type": "teen", "start_date": "2024-12-13", "end_date": "2024-12-15"},
+        {"year": 2025, "cm_id": 9100015, "name": "Retreat Winter", "session_type": "teen", "start_date": "2025-12-12", "end_date": "2025-12-14"},
+        {"year": 2025, "cm_id": 9100016, "name": "Retreat Winter Copy", "session_type": "teen", "start_date": "2025-12-12", "end_date": "2025-12-14"}
+      ],
+      "rows": [
+        {"year": 2023, "session_cm_id": 9100013, "lineage_key": "TEEN:WINTER", "role": "placeholder", "lineage_season": 0, "note": ""},
+        {"year": 2024, "session_cm_id": 9100014, "lineage_key": "TEEN:WINTER", "role": "member", "lineage_season": 0, "note": ""},
+        {"year": 2025, "session_cm_id": 9100015, "lineage_key": "TEEN:WINTER", "role": "member", "lineage_season": 0, "note": ""},
+        {"year": 2025, "session_cm_id": 9100016, "lineage_key": "TEEN:WINTER", "role": "duplicate", "lineage_season": 0, "note": ""}
+      ],
+      "lineage_of": [
+        {"year": 2023, "cm_id": 9100013, "expect": {"key": "TEEN:WINTER", "role": "placeholder", "position": 2023}},
+        {"year": 2025, "cm_id": 9100016, "expect": {"key": "TEEN:WINTER", "role": "duplicate", "position": 2025}}
+      ],
+      "prior": [
+        {"year": 2025, "cm_id": 9100015, "expect": [[2024, 9100014]]},
+        {"year": 2024, "cm_id": 9100014, "expect": []},
+        {"year": 2025, "cm_id": 9100016, "expect": []},
+        {"year": 2023, "cm_id": 9100013, "expect": []}
+      ],
+      "same_session_in": [
+        {"year": 2025, "cm_id": 9100016, "season": 2024, "expect": []},
+        {"year": 2025, "cm_id": 9100016, "season": 2025, "expect": []},
+        {"year": 2023, "cm_id": 9100013, "season": 2024, "expect": []},
+        {"year": 2024, "cm_id": 9100014, "season": 2025, "expect": [[2025, 9100015]]},
+        {"year": 2024, "cm_id": 9100014, "season": 2023, "expect": []}
+      ]
+    },
+    {
+      "name": "a_later_kept_id_inherits_the_key_through_a_placeholder",
+      "about": "A shell in 2023 and the same id kept in 2024 with no row: the key carries (role becomes member), but the shell itself is not the 2024 session's prior.",
+      "sessions": [
+        {"year": 2023, "cm_id": 9100017, "name": "Retreat Shell", "session_type": "teen", "start_date": "2023-12-15", "end_date": "2023-12-17"},
+        {"year": 2024, "cm_id": 9100017, "name": "Retreat Winter", "session_type": "teen", "start_date": "2024-12-13", "end_date": "2024-12-15"}
+      ],
+      "rows": [
+        {"year": 2023, "session_cm_id": 9100017, "lineage_key": "TEEN:UNIT", "role": "placeholder", "lineage_season": 0, "note": ""}
+      ],
+      "lineage_of": [
+        {"year": 2023, "cm_id": 9100017, "expect": {"key": "TEEN:UNIT", "role": "placeholder", "position": 2023}},
+        {"year": 2024, "cm_id": 9100017, "expect": {"key": "TEEN:UNIT", "role": "member", "position": 2024}}
+      ],
+      "prior": [
+        {"year": 2024, "cm_id": 9100017, "expect": []}
+      ]
+    },
+    {
+      "name": "lineage_season_shifts_the_position",
+      "about": "Winter retreat: a January session filed under the next season (year 2024) carries lineage_season 2023, the winter it belongs to, so it is the prior of the December 2024 retreat even though both are filed under 2024: the result's own year differs from the asked season. lineage_season is used only for this.",
+      "sessions": [
+        {"year": 2023, "cm_id": 9100018, "name": "Retreat Shell", "session_type": "teen", "start_date": "2023-12-15", "end_date": "2023-12-17"},
+        {"year": 2024, "cm_id": 9100019, "name": "Retreat January", "session_type": "teen", "start_date": "2024-01-12", "end_date": "2024-01-14"},
+        {"year": 2024, "cm_id": 9100020, "name": "Retreat December", "session_type": "teen", "start_date": "2024-12-13", "end_date": "2024-12-15"},
+        {"year": 2025, "cm_id": 9100021, "name": "Retreat December", "session_type": "teen", "start_date": "2025-12-12", "end_date": "2025-12-14"}
+      ],
+      "rows": [
+        {"year": 2023, "session_cm_id": 9100018, "lineage_key": "TEEN:RETREAT", "role": "placeholder", "lineage_season": 0, "note": ""},
+        {"year": 2024, "session_cm_id": 9100019, "lineage_key": "TEEN:RETREAT", "role": "member", "lineage_season": 2023, "note": ""},
+        {"year": 2024, "session_cm_id": 9100020, "lineage_key": "TEEN:RETREAT", "role": "member", "lineage_season": 0, "note": ""},
+        {"year": 2025, "session_cm_id": 9100021, "lineage_key": "TEEN:RETREAT", "role": "member", "lineage_season": 0, "note": ""}
+      ],
+      "lineage_of": [
+        {"year": 2024, "cm_id": 9100019, "expect": {"key": "TEEN:RETREAT", "role": "member", "position": 2023}},
+        {"year": 2024, "cm_id": 9100020, "expect": {"key": "TEEN:RETREAT", "role": "member", "position": 2024}}
+      ],
+      "same_session_in": [
+        {"year": 2024, "cm_id": 9100020, "season": 2023, "expect": [[2024, 9100019]]},
+        {"year": 2025, "cm_id": 9100021, "season": 2024, "expect": [[2024, 9100020]]},
+        {"year": 2024, "cm_id": 9100019, "season": 2024, "expect": [[2024, 9100020]]}
+      ],
+      "prior": [
+        {"year": 2024, "cm_id": 9100020, "expect": [[2024, 9100019]]},
+        {"year": 2025, "cm_id": 9100021, "expect": [[2024, 9100020]]},
+        {"year": 2024, "cm_id": 9100019, "expect": []}
+      ]
+    },
+    {
+      "name": "fold_and_out_of_scope_types_have_no_lineage",
+      "about": "AG and Adult Reg sessions fold into a parent; hebrew is out of scope. A row for one of them is ignored.",
+      "sessions": [
+        {"year": 2025, "cm_id": 9100022, "name": "Session A Extended", "session_type": "ag", "start_date": "2025-07-18", "end_date": "2025-07-25"},
+        {"year": 2025, "cm_id": 9100023, "name": "Weekend 1 Adult Reg", "session_type": "family_adult", "start_date": "2025-05-23", "end_date": "2025-05-26"},
+        {"year": 2025, "cm_id": 9100024, "name": "Hebrew 1", "session_type": "hebrew", "start_date": "2025-09-07", "end_date": "2025-09-07"},
+        {"year": 2026, "cm_id": 9100022, "name": "Session A Extended", "session_type": "ag", "start_date": "2026-07-18", "end_date": "2026-07-25"}
+      ],
+      "rows": [
+        {"year": 2025, "session_cm_id": 9100022, "lineage_key": "SUM:ALPHA", "role": "member", "lineage_season": 0, "note": ""},
+        {"year": 2025, "session_cm_id": 9100024, "lineage_key": "HEB:ONE", "role": "member", "lineage_season": 0, "note": ""}
+      ],
+      "lineage_of": [
+        {"year": 2025, "cm_id": 9100022, "expect": null},
+        {"year": 2025, "cm_id": 9100023, "expect": null},
+        {"year": 2025, "cm_id": 9100024, "expect": null},
+        {"year": 2026, "cm_id": 9100022, "expect": null},
+        {"year": 2025, "cm_id": 9100099, "expect": null}
+      ],
+      "prior": [
+        {"year": 2026, "cm_id": 9100022, "expect": []},
+        {"year": 2025, "cm_id": 9100023, "expect": []}
+      ],
+      "same_session_in": [
+        {"year": 2026, "cm_id": 9100022, "season": 2025, "expect": []},
+        {"year": 2025, "cm_id": 9100024, "season": 2026, "expect": []}
+      ]
+    },
+    {
+      "name": "length_tolerance",
+      "about": "12 -> 16 nights changed, 271 -> 273 not (both over 100), 100 -> 102 changed (100 is not over 100), parts compare by their longest part, a side with no dated session is not a change.",
+      "sessions": [
+        {"year": 2025, "cm_id": 9100030, "name": "Session E", "session_type": "main", "start_date": "2025-06-20", "end_date": "2025-07-02"},
+        {"year": 2026, "cm_id": 9100030, "name": "Session E", "session_type": "main", "start_date": "2026-06-20 00:00:00.000Z", "end_date": "2026-07-06 00:00:00.000Z"},
+        {"year": 2025, "cm_id": 9100031, "name": "Season Long", "session_type": "adult", "start_date": "2025-01-01 00:00:00.000Z", "end_date": "2025-09-29 00:00:00.000Z"},
+        {"year": 2026, "cm_id": 9100031, "name": "Season Long", "session_type": "adult", "start_date": "2026-01-01", "end_date": "2026-10-01"},
+        {"year": 2025, "cm_id": 9100032, "name": "Quest East", "session_type": "quest", "start_date": "2025-01-01", "end_date": "2025-04-11"},
+        {"year": 2026, "cm_id": 9100032, "name": "Quest East", "session_type": "quest", "start_date": "2026-01-01", "end_date": "2026-04-13"},
+        {"year": 2025, "cm_id": 9100033, "name": "Route A", "session_type": "tli", "start_date": "2025-07-10", "end_date": "2025-07-17"},
+        {"year": 2025, "cm_id": 9100034, "name": "Route B", "session_type": "tli", "start_date": "2025-07-10", "end_date": "2025-07-24"},
+        {"year": 2026, "cm_id": 9100035, "name": "Route C", "session_type": "tli", "start_date": "2026-07-10", "end_date": "2026-07-24"},
+        {"year": 2026, "cm_id": 9100036, "name": "Route D", "session_type": "tli", "start_date": "2026-07-10", "end_date": "2026-07-20"},
+        {"year": 2025, "cm_id": 9100037, "name": "Session F", "session_type": "main", "start_date": "2025-06-20", "end_date": "2025-07-02"},
+        {"year": 2026, "cm_id": 9100037, "name": "Session F", "session_type": "main", "start_date": "2026-06-20", "end_date": "2026-07-02"},
+        {"year": 2026, "cm_id": 9100038, "name": "Session G", "session_type": "main", "start_date": "2026-06-20", "end_date": "2026-07-03"},
+        {"year": 2026, "cm_id": 9100039, "name": "Session H", "session_type": "main", "start_date": "2026-06-20", "end_date": "2026-07-04"}
+      ],
+      "rows": [],
+      "length_change": [
+        {"a": [[2025, 9100030]], "b": [[2026, 9100030]], "expect": [12, 16]},
+        {"a": [[2026, 9100030]], "b": [[2025, 9100030]], "expect": [16, 12]},
+        {"a": [[2025, 9100031]], "b": [[2026, 9100031]], "expect": null},
+        {"a": [[2025, 9100032]], "b": [[2026, 9100032]], "expect": [100, 102]},
+        {"a": [[2025, 9100033], [2025, 9100034]], "b": [[2026, 9100035]], "expect": null},
+        {"a": [[2025, 9100033], [2025, 9100034]], "b": [[2026, 9100036]], "expect": [14, 10]},
+        {"a": [[2025, 9100037]], "b": [[2026, 9100037]], "expect": null},
+        {"a": [[2025, 9100037]], "b": [[2026, 9100038]], "expect": [12, 13]},
+        {"a": [[2025, 9100037]], "b": [[2026, 9100039]], "expect": [12, 14]},
+        {"a": [], "b": [[2026, 9100030]], "expect": null}
+      ]
+    },
+    {
+      "name": "a_kept_id_whose_type_changed_does_not_inherit",
+      "about": "The same id is a main session in 2025 (row) and an embedded session in 2026: the 2026 session is a new id lineage, and a same-type 2027 session inherits from 2026's own (id) lineage, not from 2025's row.",
+      "sessions": [
+        {"year": 2025, "cm_id": 9100040, "name": "Session J", "session_type": "main", "start_date": "2025-06-20", "end_date": "2025-07-17"},
+        {"year": 2026, "cm_id": 9100040, "name": "Session J", "session_type": "embedded", "start_date": "2026-06-20", "end_date": "2026-07-03"},
+        {"year": 2027, "cm_id": 9100040, "name": "Session J", "session_type": "embedded", "start_date": "2027-06-20", "end_date": "2027-07-03"}
+      ],
+      "rows": [
+        {"year": 2025, "session_cm_id": 9100040, "lineage_key": "SUM:JAY", "role": "member", "lineage_season": 0, "note": ""}
+      ],
+      "lineage_of": [
+        {"year": 2025, "cm_id": 9100040, "expect": {"key": "SUM:JAY", "role": "member", "position": 2025}},
+        {"year": 2026, "cm_id": 9100040, "expect": {"key": "ID:9100040", "role": "member", "position": 2026}},
+        {"year": 2027, "cm_id": 9100040, "expect": {"key": "ID:9100040", "role": "member", "position": 2027}}
+      ],
+      "prior": [
+        {"year": 2026, "cm_id": 9100040, "expect": []},
+        {"year": 2027, "cm_id": 9100040, "expect": [[2026, 9100040]]}
+      ]
+    },
+    {
+      "name": "a_retired_session_is_invisible",
+      "about": "A retired session has no lineage, is never a target, and does not carry inheritance to a later season.",
+      "sessions": [
+        {"year": 2025, "cm_id": 9100041, "name": "Session K", "session_type": "main", "start_date": "2025-06-20", "end_date": "2025-07-17"},
+        {"year": 2026, "cm_id": 9100041, "name": "Session K", "session_type": "main", "start_date": "2026-06-20", "end_date": "2026-07-17", "retired_at": "2026-09-01 04:00:00.000Z"},
+        {"year": 2027, "cm_id": 9100041, "name": "Session K", "session_type": "main", "start_date": "2027-06-20", "end_date": "2027-07-17"},
+        {"year": 2025, "cm_id": 9100042, "name": "Session L", "session_type": "main", "start_date": "2025-06-20", "end_date": "2025-07-17", "retired_at": "2025-09-01 04:00:00.000Z"},
+        {"year": 2026, "cm_id": 9100042, "name": "Session L", "session_type": "main", "start_date": "2026-06-20", "end_date": "2026-07-17"},
+        {"year": 2026, "cm_id": 9100043, "name": "Session M", "session_type": "main", "start_date": "2026-06-20", "end_date": "2026-07-17"}
+      ],
+      "rows": [
+        {"year": 2025, "session_cm_id": 9100041, "lineage_key": "SUM:KAY", "role": "member", "lineage_season": 0, "note": ""},
+        {"year": 2025, "session_cm_id": 9100042, "lineage_key": "SUM:ELL", "role": "member", "lineage_season": 0, "note": ""},
+        {"year": 2026, "session_cm_id": 9100043, "lineage_key": "SUM:KAY", "role": "member", "lineage_season": 0, "note": ""}
+      ],
+      "lineage_of": [
+        {"year": 2025, "cm_id": 9100041, "expect": {"key": "SUM:KAY", "role": "member", "position": 2025}},
+        {"year": 2026, "cm_id": 9100041, "expect": null},
+        {"year": 2027, "cm_id": 9100041, "expect": {"key": "ID:9100041", "role": "member", "position": 2027}},
+        {"year": 2025, "cm_id": 9100042, "expect": null},
+        {"year": 2026, "cm_id": 9100042, "expect": {"key": "ID:9100042", "role": "member", "position": 2026}}
+      ],
+      "prior": [
+        {"year": 2026, "cm_id": 9100043, "expect": [[2025, 9100041]]},
+        {"year": 2026, "cm_id": 9100041, "expect": []},
+        {"year": 2027, "cm_id": 9100041, "expect": []},
+        {"year": 2026, "cm_id": 9100042, "expect": []}
+      ],
+      "same_session_in": [
+        {"year": 2025, "cm_id": 9100041, "season": 2026, "expect": [[2026, 9100043]]},
+        {"year": 2026, "cm_id": 9100043, "season": 2025, "expect": [[2025, 9100041]]}
+      ]
+    },
+    {
+      "name": "ids_that_collide_across_programs_stay_apart",
+      "about": "An id used by a quest in 2025 is used by a weekend in 2026 (CampMinder reuses ids): the weekend does not inherit the quest's key.",
+      "sessions": [
+        {"year": 2025, "cm_id": 9100044, "name": "Quest West", "session_type": "quest", "start_date": "2025-07-01", "end_date": "2025-07-14"},
+        {"year": 2026, "cm_id": 9100044, "name": "Weekend 6", "session_type": "family", "start_date": "2026-10-02", "end_date": "2026-10-04"}
+      ],
+      "rows": [
+        {"year": 2025, "session_cm_id": 9100044, "lineage_key": "QUEST:WEST", "role": "member", "lineage_season": 0, "note": ""}
+      ],
+      "lineage_of": [
+        {"year": 2025, "cm_id": 9100044, "expect": {"key": "QUEST:WEST", "role": "member", "position": 2025}},
+        {"year": 2026, "cm_id": 9100044, "expect": {"key": "ID:9100044", "role": "member", "position": 2026}}
+      ],
+      "prior": [
+        {"year": 2026, "cm_id": 9100044, "expect": []}
+      ]
+    },
+    {
+      "name": "an_unrowed_id_reused_by_another_program_pairs_with_nothing",
+      "about": "A quest in 2025 and a weekend in 2026 share an id and neither has a row: both are ID:9100044, but an ID: key pairs only sessions of one type, so neither is the other's prior or same session.",
+      "sessions": [
+        {"year": 2025, "cm_id": 9100044, "name": "Quest West", "session_type": "quest", "start_date": "2025-07-01", "end_date": "2025-07-14"},
+        {"year": 2026, "cm_id": 9100044, "name": "Weekend 6", "session_type": "family", "start_date": "2026-10-02", "end_date": "2026-10-04"}
+      ],
+      "rows": [],
+      "lineage_of": [
+        {"year": 2025, "cm_id": 9100044, "expect": {"key": "ID:9100044", "role": "member", "position": 2025}},
+        {"year": 2026, "cm_id": 9100044, "expect": {"key": "ID:9100044", "role": "member", "position": 2026}}
+      ],
+      "prior": [
+        {"year": 2026, "cm_id": 9100044, "expect": []}
+      ],
+      "same_session_in": [
+        {"year": 2026, "cm_id": 9100044, "season": 2025, "expect": []},
+        {"year": 2025, "cm_id": 9100044, "season": 2026, "expect": []}
+      ]
+    }
+  ]
+}

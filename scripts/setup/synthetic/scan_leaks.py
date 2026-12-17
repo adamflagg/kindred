@@ -27,6 +27,8 @@ Scans every data-table cell of a SQLite artifact and asserts the ABSENCE of leak
    only the build has the source DB to compare against.
 11. ``unreadable_auth_options`` — an auth collection's options are not a readable
    JSON object, so checks 9 and 10 cannot prove the secrets are gone. Fails closed.
+12. ``nonempty_session_lineages`` — the ``session_lineages`` table has rows. Private
+   lineage data (real session ids and keys); denylist-independent, named directly.
 
 The denylist/email/phone/camp scans run over the data tables (``_``-prefixed system
 tables are excluded — their schema vocabulary false-matches the name denylist). The
@@ -449,6 +451,17 @@ def scan(
             (n,) = conn.execute(f"SELECT count(*) FROM [{table}]").fetchone()
             if n:
                 violations.append(Violation("nonempty_lodging_table", table, f"{n} row(s) in lodging table"))
+
+        # 12. session_lineages must be empty. Private lineage rows (real session ids
+        # and keys) are loaded from config/session_lineages.json on boot; the builder
+        # empties the table directly, and this gate catches a regression in --artifact-only
+        # mode with no denylist. Not on DROP_LIST_TABLES, same reasoning as check 6.
+        if "session_lineages" in present:
+            (n,) = conn.execute("SELECT count(*) FROM [session_lineages]").fetchone()
+            if n:
+                violations.append(
+                    Violation("nonempty_session_lineages", "session_lineages", f"{n} row(s) in lineage table")
+                )
 
         # 8. every aid_* table must be empty (campership SP2). Same shape and
         # reasoning as check 6: prefix-matched so a future aid_ table is covered,

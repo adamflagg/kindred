@@ -9,10 +9,10 @@
   ],
   "row_counts": {
     "_authOrigins": 0,
-    "_collections": 113,
+    "_collections": 114,
     "_externalAuths": 0,
     "_mfas": 0,
-    "_migrations": 222,
+    "_migrations": 223,
     "_otps": 0,
     "_params": 1,
     "_superusers": 0,
@@ -111,6 +111,7 @@
     "roles": 7,
     "saved_scenarios": 0,
     "session_groups": 80,
+    "session_lineages": 0,
     "sheets_workbooks": 0,
     "solver_runs": 0,
     "staff": 0,
@@ -125,6 +126,6 @@
     "user_roles": 0,
     "users": 0
   },
-  "logical_dump_sha256": "e0342a1f9343c6de39fdba906facb8cafc0a47d3591574b36b0a0ed2a7d5238f",
-  "artifact_bytes": 234936
+  "logical_dump_sha256": "59b1ce5e808d5196fcfbb741ab422ddd1b7c855e209fa06600018d2489c02777",
+  "artifact_bytes": 235338
 }
