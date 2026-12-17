@@ -115,6 +115,7 @@ var (
 	registryFilePresentFn   = lodging.RegistryFilePresent
 	seedRegistryFn          = lodging.SeedRegistry
 	loadSessionLineagesFn   = lineage.LoadAtBoot
+	startLineageAuditFn     = startLineageAudit
 	initializeSyncServiceFn = sync.InitializeSyncService
 )
 
@@ -479,7 +480,15 @@ func sessionLineagesOnServeHook(e *core.ServeEvent) error {
 		recordBootFailure(bootErr)
 		return bootErr
 	}
+	startLineageAuditFn(e.App)
 	return e.Next()
+}
+
+// startLineageAudit logs the lineage audit once now and again after every successful
+// sessions sync, the moment CampMinder can have added or renamed a session. It only logs.
+func startLineageAudit(app core.App) {
+	lineage.LogAudit(app)
+	sync.GetScheduler(app).RegisterAfterRunHook("sessions", func() { lineage.LogAudit(app) })
 }
 
 // syncServiceOnServeHook is the OnServe hook body that initializes the

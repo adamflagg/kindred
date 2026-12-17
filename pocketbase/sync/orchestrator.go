@@ -968,6 +968,9 @@ type Orchestrator struct {
 	// clear is repaired by the job's next run, as it was before quiet runs skipped theirs
 	// (kindred#3197). Guarded by o.mu; nil until the first clear fails.
 	clearOwed map[string]bool
+	// afterRunHooks holds, per job id, a function finishCompletedRun calls after a successful
+	// run of that job has been recorded (RegisterAfterRunHook). Guarded by o.mu.
+	afterRunHooks map[string]func()
 	// runCompletedNotifyTimeout bounds how long a finished run waits on runCompletedNotifier
 	// before publishing anyway. Zero means defaultRunCompletedNotifyTimeout; tests set it short.
 	runCompletedNotifyTimeout time.Duration
@@ -1166,11 +1169,43 @@ func (o *Orchestrator) finishCompletedRun(completed *Status) {
 
 	snapshot := snapshotStatus(completed)
 	o.recordSyncRun(&snapshot)
+	if snapshot.Status == statusSuccess {
+		o.runAfterRunHook(snapshot.Type)
+	}
 	if skipsNotifyAsNoOp(&snapshot) && !o.isClearOwed(snapshot.Type) {
 		slog.Debug("Sync wrote nothing; FastAPI's caches left as they are", "syncType", snapshot.Type)
 		return
 	}
 	o.setClearOwed(snapshot.Type, !o.notifyRunCompleted(snapshot.Type))
+}
+
+// RegisterAfterRunHook sets the function to call after each successful run of syncType,
+// replacing any earlier one. The hook is for read-only follow-ups such as an audit: it runs
+// on the run's goroutine before the run is published, so it must be quick, and a panic in it
+// is logged and swallowed rather than allowed to fail the run.
+func (o *Orchestrator) RegisterAfterRunHook(syncType string, fn func()) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.afterRunHooks == nil {
+		o.afterRunHooks = make(map[string]func())
+	}
+	o.afterRunHooks[syncType] = fn
+}
+
+// runAfterRunHook calls syncType's after-run hook, if any.
+func (o *Orchestrator) runAfterRunHook(syncType string) {
+	o.mu.RLock()
+	fn := o.afterRunHooks[syncType]
+	o.mu.RUnlock()
+	if fn == nil {
+		return
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			slog.Error("after-run hook panicked; the run is unaffected", "syncType", syncType, "panic", r)
+		}
+	}()
+	fn()
 }
 
 // isClearOwed reports whether syncType's last clear went unconfirmed (clearOwed).

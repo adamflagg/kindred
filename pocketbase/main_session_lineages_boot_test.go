@@ -10,8 +10,10 @@ import (
 // sessionLineagesOnServeHook must record a boot failure when the loader fails (a present
 // but broken private file) and stay quiet when there is no file, so a dev clone boots.
 func TestSessionLineagesOnServeHook(t *testing.T) {
-	orig := loadSessionLineagesFn
-	t.Cleanup(func() { loadSessionLineagesFn = orig; resetBootFailure() })
+	orig, origAudit := loadSessionLineagesFn, startLineageAuditFn
+	t.Cleanup(func() { loadSessionLineagesFn, startLineageAuditFn = orig, origAudit; resetBootFailure() })
+	audits := 0
+	startLineageAuditFn = func(core.App) { audits++ }
 
 	t.Run("a loader error fails the boot", func(t *testing.T) {
 		resetBootFailure()
@@ -25,6 +27,9 @@ func TestSessionLineagesOnServeHook(t *testing.T) {
 		if !errors.Is(bootFailure(), loadErr) {
 			t.Fatalf("bootFailure() = %v, want the loader error recorded", bootFailure())
 		}
+		if audits != 0 {
+			t.Fatalf("audit started after a failed load, want none")
+		}
 	})
 
 	t.Run("an absent file does not fail the boot", func(t *testing.T) {
@@ -36,6 +41,9 @@ func TestSessionLineagesOnServeHook(t *testing.T) {
 		}
 		if bootFailure() != nil {
 			t.Fatalf("bootFailure() = %v, want nil", bootFailure())
+		}
+		if audits != 1 {
+			t.Fatalf("audit started %d times, want once (it also runs with no file: one not_loaded WARN)", audits)
 		}
 	})
 }
