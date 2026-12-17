@@ -30,6 +30,7 @@ from tests.unit.api.services.decisions_fakes import (
 )
 from tests.unit.api.services.financial_aid_fakes import YEAR, intake_rules
 from tests.unit.api.services.reports_fakes import EARLY, EMMA, LIAM, FakeReportsStore, report_season
+from tests.unit.api.services.season_facts_fakes import FakeFacts
 from tests.unit.bunking.financial_aid.fixtures import with_levers
 from tests.unit.bunking.financial_aid.report_fixtures import req, rnd
 
@@ -50,7 +51,12 @@ async def _no_register(year: int) -> Sequence[RegisterRow]:
 
 def _service(store: FakeDecisionsStore) -> FinancialAidReportsService:
     return FinancialAidReportsService(
-        store, FakeRules(approved(RULES)), _no_register, FakeReportsStore(), clock=lambda: NOW
+        store,
+        FakeRules(approved(RULES)),
+        _no_register,
+        FakeReportsStore(),
+        clock=lambda: NOW,
+        facts=FakeFacts({YEAR: DEADLINE}),
     )
 
 

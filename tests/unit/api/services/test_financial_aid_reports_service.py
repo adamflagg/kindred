@@ -45,6 +45,7 @@ from tests.unit.api.services.decisions_fakes import (
 )
 from tests.unit.api.services.financial_aid_fakes import YEAR, intake_rules
 from tests.unit.api.services.reports_fakes import EARLY, EMMA, LIAM, FakeReportsStore, posted, report_season
+from tests.unit.api.services.season_facts_fakes import FakeFacts
 from tests.unit.bunking.financial_aid.fixtures import with_levers
 
 pytestmark = pytest.mark.asyncio
@@ -53,6 +54,7 @@ NOAH = "reqnoah00000001"
 NOW = datetime(2027, 4, 1, 17, 0, tzinfo=UTC)
 FINANCE = "finance@example.com"
 RULES = with_levers(intake_rules(), {"milestones.application_deadline": "2027-02-01"})
+DEADLINE = date(2027, 2, 1)
 
 
 def _service(
@@ -61,12 +63,20 @@ def _service(
     register: Sequence[RegisterRow] = (),
     rules: Any = None,
     now: datetime = NOW,
+    facts: FakeFacts | None = None,
 ) -> FinancialAidReportsService:
+    """`facts`: the season facts; by default YEAR's deadline is DEADLINE (the date RULES stores, too)."""
+
     async def rows(year: int) -> Sequence[RegisterRow]:
         return list(register) if year == YEAR else []
 
     return FinancialAidReportsService(
-        store, rules or FakeRules(approved(RULES)), rows, history or FakeReportsStore(), clock=lambda: now
+        store,
+        rules or FakeRules(approved(RULES)),
+        rows,
+        history or FakeReportsStore(),
+        clock=lambda: now,
+        facts=facts if facts is not None else FakeFacts({YEAR: DEADLINE}),
     )
 
 
@@ -456,6 +466,35 @@ async def test_the_round_1_deadline_switch_leaves_out_requests_received_after_it
         1,
     )
     assert cut.request_set.label == "requests received through Feb 1, 2027"
+
+
+async def test_reports_reads_the_deadline_from_the_season_facts() -> None:
+    """#3236: the Round 1 deadline switch cuts on the season's deadline (Manage › Registration), not the one the
+    rules document stores (Feb 1), and needs no approved milestones."""
+    service = _service(report_season(liam_late=True), facts=FakeFacts({YEAR: date(2027, 3, 1)}))
+    cut = await service.statistics(YEAR, table="camp", round_=1, through_deadline=True)
+    assert cut.request_set is not None
+    assert (cut.request_set.basis, cut.request_set.through, cut.request_set.left_out) == (
+        "round1_deadline",
+        date(2027, 3, 1),
+        0,
+    )
+
+
+async def test_reports_with_no_season_deadline_send_staff_to_manage_registration() -> None:
+    service = _service(report_season(), facts=FakeFacts())
+    with pytest.raises(ReportsRefusedError) as refused:
+        await service.statistics(YEAR, table="camp", round_=1, through_deadline=True)
+    assert str(refused.value) == (
+        "2027 has no aid application deadline: set it on Manage › Registration, or choose a received-through date"
+    )
+
+
+async def test_the_committee_reads_the_deadline_from_the_season_facts() -> None:
+    """#3236: the committee's at-cutoff columns cut on the season's deadline, not the priced document's."""
+    out = await _service(report_season(), facts=FakeFacts({YEAR: date(2027, 3, 1)})).committee(YEAR)
+    camp = next(row for row in out.applications if row.year == YEAR and row.pool == "camp_pool")
+    assert camp.cutoff == date(2027, 3, 1)
 
 
 async def test_the_controls_refuse_both_at_once_and_a_season_before_2027() -> None:

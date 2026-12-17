@@ -40,6 +40,7 @@ from api.services.financial_aid_decisions_service import (
 )
 from api.services.financial_aid_grants_register import RegisterRow
 from api.services.financial_aid_intake_types import EquityAnswers
+from api.services.season_facts_rules import SeasonFactsRules
 from bunking.financial_aid.decisions import DecisionEvent, fold_rounds
 from tests.unit.api.services.decisions_fakes import (
     ACTOR,
@@ -55,6 +56,7 @@ from tests.unit.api.services.decisions_fakes import (
     EMMA as EMMA,  # re-exported: sibling test modules import it from here
 )
 from tests.unit.api.services.financial_aid_fakes import YEAR, intake_rules
+from tests.unit.api.services.season_facts_fakes import FakeFacts
 from tests.unit.bunking.financial_aid.fixtures import with_lever
 
 _tick = tick  # re-exported: sibling test modules import it from here
@@ -981,3 +983,18 @@ async def test_finance_cannot_approve_a_round_3_amount_while_round_2_is_on_hold(
         await service.decide_round3(EMMA, Round3ApprovalIn(approve=True, note="Finance, Jun 2"), "finance@example.com")
     refused = await service.decide_round3(EMMA, Round3ApprovalIn(approve=False, note="No"), "finance@example.com")
     assert refused.written == 1
+
+
+@pytest.mark.asyncio
+async def test_decisions_season_reads_the_deadline_from_the_season_facts() -> None:
+    """#3236: the live season, built as the router builds it (SeasonFactsRules over the rules service), prices with
+    the season's facts written over the approved document (the stored deadline here is Feb 1)."""
+
+    async def rows(year: int) -> Sequence[RegisterRow]:
+        return ()
+
+    stored = FakeRules(approved(with_lever(intake_rules(), "milestones.application_deadline", "2027-02-01")))
+    rules = SeasonFactsRules(stored, FakeFacts({YEAR: date(2027, 2, 15)}))
+    season = await FinancialAidDecisionsService(FakeDecisionsStore(), rules, rows, clock=lambda: T0).season(YEAR)
+    assert season.rules is not None
+    assert season.rules.document.milestones.application_deadline == date(2027, 2, 15)

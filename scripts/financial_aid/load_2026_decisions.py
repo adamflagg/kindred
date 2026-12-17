@@ -110,6 +110,8 @@ from api.services.financial_aid_intake_types import (
 from api.services.financial_aid_reconciliation import CampLine
 from api.services.financial_aid_repository import FinancialAidRepository
 from api.services.financial_aid_rules_service import PRICING_SECTIONS, AidRulesRepository, FinancialAidRulesService
+from api.services.season_facts_repository import SeasonFactsRepository
+from api.services.season_facts_rules import SeasonFactsRules
 from bunking.financial_aid.calculator import ApplicationInputs, CalcResult, RequestInputs, calculate
 from bunking.financial_aid.change_log import AidWrite
 from bunking.financial_aid.decisions import DecisionEvent, EventKind, fold_rounds
@@ -1139,9 +1141,12 @@ class PocketBaseStore:
         self._repo = FinancialAidDecisionsRepository(pb)
         self._links = FinancialAidRepository(pb)
         self._rules = AidRulesRepository(pb, read_only=True)
+        self._facts = SeasonFactsRepository(pb)
 
     async def rules(self, year: int) -> tuple[AidRules, int] | None:
-        approved = await FinancialAidRulesService(self._rules).latest_approved(year, PRICING_SECTIONS)
+        """The rules that price the season, with its facts (#3236) written over them, as the live season reads them."""
+        rules = SeasonFactsRules(FinancialAidRulesService(self._rules), self._facts)
+        approved = await rules.latest_approved(year, PRICING_SECTIONS)
         return (approved.document, approved.version) if approved is not None else None
 
     async def requests(self, year: int) -> list[LoadRequest]:

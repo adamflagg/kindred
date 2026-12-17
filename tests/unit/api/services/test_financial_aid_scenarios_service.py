@@ -74,6 +74,7 @@ from tests.unit.api.services.decisions_fakes import (
 from tests.unit.api.services.financial_aid_fakes import YEAR, intake_rules
 from tests.unit.api.services.rules_fakes import FakeStore
 from tests.unit.api.services.scenarios_fakes import FakeScenarioStore
+from tests.unit.api.services.season_facts_fakes import FakeFacts
 from tests.unit.bunking.financial_aid.fixtures import with_lever, with_levers
 
 EMMA = "reqemma00000001"
@@ -100,6 +101,7 @@ class World:
     season: FakeDecisionsStore
     rules: FinancialAidRulesService
     rules_store: FakeStore
+    facts: FakeFacts
 
 
 async def _world(
@@ -108,8 +110,9 @@ async def _world(
     document: AidRules | None = None,
     curves: CurveRead | None = None,
     received: ReceivedRead | None = None,
+    deadline: date | None = None,
 ) -> World:
-    """`rows`: the grants register the season prices with."""
+    """`rows`: the grants register the season prices with. `deadline`: YEAR's aid deadline in the season facts."""
     season = FakeDecisionsStore()
     seed_request(season, EMMA)
     seed_request(season, LIAM, household=1000002, person=1000021, income=90000.0)
@@ -124,12 +127,14 @@ async def _world(
         return await capture_season(season, register, FakeRules(approved()), year)
 
     store = FakeScenarioStore()
+    facts = FakeFacts({YEAR: deadline})
     return World(
-        FinancialAidScenariosService(store, rules, capture, curves=curves, received=received),
+        FinancialAidScenariosService(store, rules, capture, curves=curves, received=received, facts=facts),
         store,
         season,
         rules,
         rules_store,
+        facts,
     )
 
 
@@ -682,10 +687,13 @@ async def test_the_date_is_a_whole_camp_time_day() -> None:
 
 
 @pytest.mark.asyncio
-async def test_through_the_round1_deadline_reads_the_approved_application_deadline() -> None:
+async def test_scenarios_reads_the_deadline_from_the_season_facts() -> None:
+    """#3236: the what-if's Round 1 phase cut is the season's deadline (Manage › Registration): no approved milestones
+    needed, and a rules version's own stored deadline (Mar 1, approved here) is never read."""
     world = await _late_world(datetime(2027, 2, 10, 18, 0, tzinfo=UTC))
+    world.facts.deadlines[YEAR] = date(2027, 2, 1)
     version = await world.rules.create_version(
-        with_lever(intake_rules(), "milestones.application_deadline", "2027-02-01"), actor=FINANCE
+        with_lever(intake_rules(), "milestones.application_deadline", "2027-03-01"), actor=FINANCE
     )
     await world.rules.approve_sections(YEAR, version.version, ["milestones"], actor=TREASURER, note="Finance committee")
     evaluation = await world.service.evaluate(YEAR, intake_rules(), request_set="round1_deadline")
@@ -698,13 +706,35 @@ async def test_through_the_round1_deadline_reads_the_approved_application_deadli
 
 
 @pytest.mark.asyncio
-async def test_the_round1_deadline_is_never_read_from_a_draft() -> None:
+async def test_with_no_season_deadline_the_round1_switch_sends_staff_to_manage_registration() -> None:
+    """#3236: a rules document's stored deadline is never read, approved or not."""
     world = await _late_world(None)
     await world.rules.create_version(
         with_lever(intake_rules(), "milestones.application_deadline", "2027-02-01"), actor=FINANCE
-    )  # a draft: milestones not approved anywhere
-    with pytest.raises(ScenarioRefusedError, match="approved rules set no application deadline"):
+    )
+    with pytest.raises(ScenarioRefusedError) as refused:
         await world.service.evaluate(YEAR, intake_rules(), request_set="round1_deadline")
+    assert str(refused.value) == (
+        "2027 has no aid application deadline: set it on Manage › Registration, or choose a received-through date"
+    )
+
+
+@pytest.mark.asyncio
+async def test_what_if_pricing_reads_the_deadline_from_the_season_facts(monkeypatch: pytest.MonkeyPatch) -> None:
+    """#3236: the document a what-if prices answers with the season's facts, as the live season's rules do."""
+    priced: list[date | None] = []
+    real = price_document
+
+    async def recording(snapshot: Any, document: AidRules, *args: Any, **kwargs: Any) -> Any:
+        priced.append(document.milestones.application_deadline)
+        return await real(snapshot, document, *args, **kwargs)
+
+    monkeypatch.setattr(service_module, "price_document", recording)
+    world = await _world(deadline=date(2027, 2, 20))
+    await world.service.freeze(YEAR, FINANCE)
+    await world.service.evaluate(YEAR, with_lever(intake_rules(), "milestones.application_deadline", "2027-01-05"))
+    assert priced
+    assert set(priced) == {date(2027, 2, 20)}
 
 
 @pytest.mark.asyncio
@@ -1597,9 +1627,8 @@ async def _stored(curve: ArrivalCurve | None) -> CurveRead:
     return read
 
 
-async def _projected_world(curve: ArrivalCurve | None = FLAT, document: AidRules = WITH_DEADLINE) -> World:
-    world = await _world(document=document, curves=await _stored(curve))
-    await world.rules.approve_sections(YEAR, 1, ["milestones"], actor=TREASURER, note="Finance committee")
+async def _projected_world(curve: ArrivalCurve | None = FLAT, deadline: date | None = date(YEAR, 2, 3)) -> World:
+    world = await _world(document=WITH_DEADLINE, curves=await _stored(curve), deadline=deadline)
     await world.service.freeze(YEAR, FINANCE)
     return world
 
@@ -1730,7 +1759,7 @@ async def test_the_share_is_read_for_the_price_date_when_one_is_set() -> None:
 @pytest.mark.asyncio
 async def test_a_season_with_no_deadline_has_no_projection_under_a_deadline_aligned_curve() -> None:
     """Review Focus 5 (coordinator: "A season with no deadline has NO projection. No silent calendar switch.")."""
-    world = await _projected_world(document=with_lever(intake_rules(), "milestones.application_deadline", None))
+    world = await _projected_world(deadline=None)
     assert (await world.service.evaluate(YEAR, intake_rules())).projection is None
 
 
@@ -1744,9 +1773,7 @@ async def test_a_calendar_curve_projects_a_season_with_no_deadline() -> None:
         400,
         "workbook",
     )
-    world = await _projected_world(
-        calendar, document=with_lever(intake_rules(), "milestones.application_deadline", None)
-    )
+    world = await _projected_world(calendar, deadline=None)
     projection = (await world.service.evaluate(YEAR, intake_rules())).projection
     assert projection is not None
     assert (projection.share, projection.aligned_on) == (Decimal("0.5000"), "calendar")
@@ -1771,7 +1798,7 @@ async def test_every_compare_column_carries_one() -> None:
 
 @pytest.mark.asyncio
 async def test_from_2027_on_the_curve_is_computed_from_received_dates_once_per_process() -> None:
-    """§S11.7 source 2: last season (2027, a ticked season) from its own received dates, on its approved deadline.
+    """§S11.7 source 2: last season (2027, a ticked season) from its own received dates, on its season deadline.
     Jan 20 and Feb 3 (10 am Pacific) against a Feb 3 deadline: weeks −2 and 0."""
     reads: list[int] = []
 
@@ -1779,8 +1806,7 @@ async def test_from_2027_on_the_curve_is_computed_from_received_dates_once_per_p
         reads.append(year)
         return [datetime(2027, 1, 20, 18, 0, tzinfo=UTC), datetime(2027, 2, 3, 18, 0, tzinfo=UTC)]
 
-    world = await _world(document=WITH_DEADLINE, curves=await _stored(None), received=received)
-    await world.rules.approve_sections(YEAR, 1, ["milestones"], actor=TREASURER, note="Finance committee")
+    world = await _world(curves=await _stored(None), received=received, deadline=date(YEAR, 2, 3))
     curve = await world.service.arrival_curve(YEAR + 1)
     assert curve is not None
     assert (curve.year, curve.source, curve.aligned_on, curve.anchor, curve.counted) == (
@@ -1803,9 +1829,10 @@ async def test_from_2027_on_the_curve_is_computed_from_received_dates_once_per_p
 
 
 @pytest.mark.asyncio
-async def test_a_computed_curve_for_a_season_with_no_approved_deadline_lines_up_on_jan_1() -> None:
-    """Regression guard. §S11.7: a year with no deadline lines up from Jan 1 and is stored as "calendar". 2027's
-    milestones never approved: Jan 20 and Feb 3 against Jan 1 are weeks 2 and 4."""
+async def test_a_computed_curve_for_a_season_with_no_deadline_lines_up_on_jan_1() -> None:
+    """Regression guard. §S11.7: a year with no deadline lines up from Jan 1 and is stored as "calendar". 2027 has no
+    deadline in its season facts (its rules document's stored Feb 3 is never read): Jan 20 and Feb 3 against Jan 1
+    are weeks 2 and 4."""
 
     async def received(year: int) -> list[datetime]:
         return [datetime(2027, 1, 20, 18, 0, tzinfo=UTC), datetime(2027, 2, 3, 18, 0, tzinfo=UTC)]
@@ -1880,8 +1907,7 @@ async def test_a_curve_read_that_raises_gives_no_projection_and_still_evaluates(
     async def broken(year: int) -> ArrivalCurve | None:
         raise ValueError("unreadable curve row")
 
-    world = await _world(document=WITH_DEADLINE, curves=broken)
-    await world.rules.approve_sections(YEAR, 1, ["milestones"], actor=TREASURER, note="Finance committee")
+    world = await _world(document=WITH_DEADLINE, curves=broken, deadline=date(YEAR, 2, 3))
     await world.service.freeze(YEAR, FINANCE)
     evaluation = await world.service.evaluate(YEAR, WITH_DEADLINE)
     assert evaluation.results is not None

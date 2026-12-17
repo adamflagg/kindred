@@ -12,6 +12,7 @@ import openpyxl
 import pytest
 
 from scripts.financial_aid import load_arrival_curve as loader
+from tests.unit.api.services.season_facts_fakes import FakeFacts
 
 HEADER = ["Unique ID", "Export Session Type", "Camper", "Timestamp"]  # the column is found by name, wherever it sits
 NAMES = ("Emma Johnson", "Liam Garcia", "Olivia Chen", "1000001", "1000002", "1000003")
@@ -101,18 +102,18 @@ def test_write_upserts_the_curve_as_the_loader(tmp_path: Path, monkeypatch: pyte
     assert (code, curve.year, curve.counted, curve.source, curve.anchor) == (0, 2026, 3, "workbook", date(2026, 2, 4))
 
 
-def test_without_a_deadline_it_stores_a_calendar_curve_when_none_is_approved(
+def test_without_a_deadline_it_stores_a_calendar_curve_when_the_season_has_none(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async def none(year: int) -> date | None:
         return None
 
-    monkeypatch.setattr(loader, "approved_deadline", none)
+    monkeypatch.setattr(loader, "season_deadline", none)
     assert loader.main(["--workbook", str(_workbook(tmp_path, ROWS)), "--year", "2026"]) == 0
     assert capsys.readouterr().out.splitlines()[0] == "2026 arrival curve: aligned on the calendar (from 2026-01-01)"
 
 
-def test_without_a_deadline_it_aligns_on_the_approved_one(
+def test_without_a_deadline_it_aligns_on_the_seasons_own(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Regression guard."""
@@ -122,13 +123,29 @@ def test_without_a_deadline_it_aligns_on_the_approved_one(
         asked.append(year)
         return date(2026, 2, 4)
 
-    monkeypatch.setattr(loader, "approved_deadline", approved)
+    monkeypatch.setattr(loader, "season_deadline", approved)
     assert loader.main(["--workbook", str(_workbook(tmp_path, ROWS)), "--year", "2026"]) == 0
     assert (
         capsys.readouterr().out.splitlines()[0]
         == "2026 arrival curve: aligned on the application deadline (2026-02-04)"
     )
     assert asked == [2026]
+
+
+def test_load_arrival_curve_reads_the_deadline_from_the_season_facts(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#3236: with no --deadline the anchor is the season's aid deadline (Manage › Registration), never a rules
+    version's."""
+    facts = FakeFacts({2026: date(2026, 2, 11)})
+    monkeypatch.setattr(loader, "_client", lambda: object())
+    monkeypatch.setattr(loader, "SeasonFactsRepository", lambda pb: facts, raising=False)
+    assert loader.main(["--workbook", str(_workbook(tmp_path, ROWS)), "--year", "2026"]) == 0
+    assert (
+        capsys.readouterr().out.splitlines()[0]
+        == "2026 arrival curve: aligned on the application deadline (2026-02-11)"
+    )
+    assert facts.calls == [2026]
 
 
 def test_a_non_blank_row_with_an_empty_timestamp_stops_the_load(

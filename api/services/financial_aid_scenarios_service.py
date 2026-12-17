@@ -47,6 +47,7 @@ from api.services.financial_aid_rules_service import (
     PromotionPreview,
     RulesDraft,
     RulesVersion,
+    SeasonFactsSource,
     SeasonYearUnknownError,
     YearMismatchError,
 )
@@ -73,6 +74,7 @@ from bunking.financial_aid.rules.derived import derive_weights
 from bunking.financial_aid.rules.fixed import reset_fixed_document
 from bunking.financial_aid.rules.lifecycle import changed_sections
 from bunking.financial_aid.rules.schema import SECTION_NAMES
+from bunking.financial_aid.rules.season_facts import with_season_facts
 from bunking.financial_aid.scenarios import (
     CARD_TITLES,
     SIZING_LEVERS,
@@ -480,9 +482,13 @@ class FinancialAidScenariosService:
         season_read: SeasonRead | None = None,
         curves: CurveRead | None = None,
         received: ReceivedRead | None = None,
+        facts: SeasonFactsSource,
     ) -> None:
         self._store = store
+        # Raw on purpose: options start from, compare against and promote into STORED documents. The season's facts
+        # (#3236) are written over a document only where it is priced (`_pricer`) and read for the deadline.
         self._rules = rules
+        self._facts = facts
         self._capture = capture
         self._season_read = season_read
         self._curves = curves
@@ -497,12 +503,12 @@ class FinancialAidScenariosService:
         return meta
 
     async def _deadline(self, year: int) -> date | None:
-        approved = await self._rules.latest_approved(year, ["milestones"])
-        return approved.document.milestones.application_deadline if approved is not None else None
+        """The season's aid deadline (#3236): Manage › Registration's, with no approval step."""
+        return (await self._facts.fetch(year)).application_deadline
 
     async def arrival_curve(self, year: int) -> ArrivalCurve | None:
         """The curve season `year` is projected on: last season's (§S11.7). A stored row first (2026's one-off load,
-        or a prior year's); else, for a ticked season (2027 on), computed from its own received dates on its approved
+        or a prior year's); else, for a ticked season (2027 on), computed from its own received dates on its season
         deadline, memoised per process; else none. 2026's dashboard dates are a bulk load, never arrivals."""
         basis = year - 1
         stored = await self._curves(basis) if self._curves is not None else None
@@ -533,7 +539,7 @@ class FinancialAidScenariosService:
         self, year: int, meta: SnapshotMeta, chosen: RequestSet | None
     ) -> Callable[[ScenarioResults], Projection | TooEarly | None]:
         """The projection for one read (§S11.7), its curve and share resolved once: the Price ▾ date when one is set,
-        else the held pile's day in camp time. A deadline-aligned curve needs this season's approved deadline: with
+        else the held pile's day in camp time. A deadline-aligned curve needs this season's deadline (#3236): with
         none there is no projection, never a silent switch to the calendar. Below a 5% share (none in counts) it is the
         too-early note instead."""
 
@@ -583,6 +589,7 @@ class FinancialAidScenariosService:
         calculator, and its results say so. A view setting: nothing a write stores is priced this way."""
         snapshot = await self._store.snapshot_inputs(meta.id)
         base = await self._rules.load(meta.year)
+        facts = await self._facts.fetch(meta.year)
         kept: frozenset[str] | None = None
         note: RequestSetNote | None = None
         if request_set is not None:
@@ -590,6 +597,8 @@ class FinancialAidScenariosService:
             kept, note = split.kept, request_set_note(request_set, split)
 
         async def price(document: AidRules) -> Priced:
+            # A what-if prices with the season's facts as the live season does: the option's own stored ones never.
+            document = with_season_facts(document, facts)
             priced = await price_document(snapshot, document, base, requests=kept, as_if_unposted=as_if_unposted)
             requests = list(priced.season.priced.values())
             results = scenario_results(requests, priced.budget, document=document, request_set=note)
@@ -600,9 +609,8 @@ class FinancialAidScenariosService:
         return price
 
     async def _request_set(self, year: int, choice: RequestSetChoice | None) -> RequestSet | None:
-        """The request set a read asked for (D138): a chosen date, or the Round 1 deadline, which is
-        `milestones.application_deadline` in the newest version where milestones are approved (as D76's approved read
-        takes a section). Never the draft's."""
+        """The request set a read asked for (D138): a chosen date, or the Round 1 deadline, which is the season's aid
+        deadline (#3236, set on Manage › Registration). Never a rules document's."""
         if choice is None:
             return None
         if isinstance(choice, date):
@@ -610,7 +618,8 @@ class FinancialAidScenariosService:
         deadline = await self._deadline(year)
         if deadline is None:
             raise ScenarioRefusedError(
-                f"{year}'s approved rules set no application deadline (milestones): choose a received-through date"
+                f"{year} has no aid application deadline: set it on Manage › Registration, "
+                "or choose a received-through date"
             )
         return RequestSet("round1_deadline", deadline)
 

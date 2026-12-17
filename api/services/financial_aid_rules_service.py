@@ -51,7 +51,7 @@ import asyncio
 import hashlib
 import json
 from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any, Final, Literal, Protocol
@@ -116,6 +116,7 @@ from bunking.financial_aid.rules.schema import (
     MilestonesSection,
     Round2Table,
 )
+from bunking.financial_aid.rules.season_facts import SeasonFacts
 from bunking.financial_aid.scenarios.describe import CARD_TITLES
 from bunking.logging_config import get_logger
 from bunking.pocketbase_batch import BatchRequestFailedError
@@ -423,6 +424,24 @@ def _approved_section(version: RulesVersion | None, name: SectionName) -> Approv
         return ApprovedSection(name, SectionStatus(), None, None)
     content = version.document.model_dump(mode="json")[name]
     return ApprovedSection(name, version.section_status[name], content, version.version)
+
+
+class SeasonFactsSource(Protocol):
+    """The season's own facts (#3236), read from the season record: `SeasonFactsRepository` in production."""
+
+    async def fetch(self, year: int) -> SeasonFacts: ...
+
+
+def _with_season_facts(sections: tuple[ApprovedSection, ...], facts: SeasonFacts) -> tuple[ApprovedSection, ...]:
+    """D76's sections with the season's deadline written into milestones, approved there or not: the deadline is a
+    season fact with no approval step, so the read-only page shows it whatever the rules versions hold."""
+    deadline = facts.application_deadline.isoformat() if facts.application_deadline is not None else None
+    return tuple(
+        replace(section, content={**(section.content or {}), "application_deadline": deadline})
+        if section.section == "milestones"
+        else section
+        for section in sections
+    )
 
 
 def _replacement(
@@ -853,8 +872,14 @@ class FinancialAidRulesService:
         clock: Callable[[], datetime] | None = None,
         effects: ApprovalEffects | None = None,
         configured_year: Callable[[], Awaitable[int]] | None = None,
+        facts: SeasonFactsSource | None = None,
     ) -> None:
         self._store = store
+        # The season's facts (#3236), read by approved_view alone. Every other read here is the STORED document: the
+        # draft diff, validation, approval and locks compare stored documents. Pricing reads hydrate at their own
+        # boundary (api/services/season_facts_rules.py). None (intake's read-only service, scripts, tests): no
+        # approved_view caller.
+        self._facts = facts
         # Spec §11.1: None (intake's read-only service, internal routes, tests) means no season is ever done.
         self._configured_year = configured_year
         self._effects = effects  # H3: only the approve route passes it; every other caller measures nothing
@@ -1004,6 +1029,13 @@ class FinancialAidRulesService:
                 return True
         return False
 
+    async def _season_facts_sections(
+        self, year: int, sections: tuple[ApprovedSection, ...]
+    ) -> tuple[ApprovedSection, ...]:
+        if self._facts is None:
+            return sections
+        return _with_season_facts(sections, await self._facts.fetch(year))
+
     async def approved_view(self, year: int, version: int | None = None) -> ApprovedRules:
         """D76: the approved rules, read only. Drafts are withheld.
 
@@ -1012,6 +1044,8 @@ class FinancialAidRulesService:
         (the rules that price the registrar's work), and every other section -- or a pricing section while no
         version prices yet -- from the newest version where it is approved or locked (`latest_approved(year,
         [section])`). So editing quality checks or milestones in a draft never blanks the read.
+
+        The milestones section's deadline is the season's fact (#3236), on either path, whatever the versions hold.
         """
         season_done, configured_year = await self.season_state(year)
         if version is not None:
@@ -1021,7 +1055,7 @@ class FinancialAidRulesService:
             return ApprovedRules(
                 year,
                 chosen.version,
-                tuple(_approved_section(chosen, n) for n in SECTION_NAMES),
+                await self._season_facts_sections(year, tuple(_approved_section(chosen, n) for n in SECTION_NAMES)),
                 # D76: groups read the programs and budget sections, so a draft of either hides them like its content.
                 tuple(season_groups(chosen.document))
                 if all(chosen.section_status[n].state in _HELD for n in ("programs", "budget"))
@@ -1044,7 +1078,7 @@ class FinancialAidRulesService:
         return ApprovedRules(
             year,
             pricing.version if pricing is not None else None,
-            sections,
+            await self._season_facts_sections(year, sections),
             tuple(season_groups(pricing.document)) if pricing is not None else (),
             season_done=season_done,
             configured_year=configured_year,
