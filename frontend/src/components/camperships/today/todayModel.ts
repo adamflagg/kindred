@@ -569,7 +569,7 @@ const REASONS_SHOWN = 3
  * A line's reasons as one sentence (audit R13): "Short 4 · missing in CM 3 · over 1", most common first and
  * capitalised once. Owner 2a: three reasons or fewer all show; more, and the cell shows the two most common then a
  * plain "+N more", so it reads without a hover. A named thing (a rules section, an equity field) carries no count. A
- * line with money and no reasons says its money (To place, audit R17). `all`: every reason (the cell's title).
+ * line with money and no reasons says its money (To place, audit R17; Over the cost, as what to lower). `all`: every reason (the cell's title).
  */
 export function reasonsLine(line: ApiAidTodayLine, all = false): string {
   // Stable: equal counts keep the server's order.
@@ -581,6 +581,9 @@ export function reasonsLine(line: ApiAidTodayLine, all = false): string {
   })
   if (parts.length === 0 && line.key === 'to_place' && line.amount != null)
     return formatWholeMoney(line.amount)
+  // Owner ruling 2026-12-16: the posted awards to lower, by how much in all (each household's card says its own).
+  if (parts.length === 0 && line.key === 'lower_award' && line.amount != null && line.amount > 0)
+    return `Lower by ${formatWholeMoney(line.amount)}`
   const more = reasons.length - shown.length
   return [...parts, ...(more > 0 ? [`+${String(more)} more`] : [])].join(' · ')
 }

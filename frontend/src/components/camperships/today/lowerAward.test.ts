@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { line } from './todayFixtures'
-import { LINE_WORDS, rankLines, REGISTRAR_ORDER } from './todayModel'
+import { LINE_WORDS, rankLines, reasonsLine, REGISTRAR_ORDER } from './todayModel'
 import { openHref } from './TodayTodos'
 
 const VIEW = { year: 2027, asOf: { kind: 'live' } } as const
@@ -23,5 +23,10 @@ describe("today's lower-the-award line", () => {
   it('is worded as the to-do, and opens Requests', () => {
     expect(LINE_WORDS.lower_award).toBe('Over the cost: lower the award')
     expect(openHref('lower_award', VIEW)).toBe('/aid/requests?year=2027')
+  })
+
+  it('says in its Why how much to lower in all, as To place says its money', () => {
+    expect(reasonsLine(line('lower_award', 1, { amount: 500 }))).toBe('Lower by $500')
+    expect(reasonsLine(line('lower_award', 0, { amount: 0 }))).toBe('')
   })
 })
