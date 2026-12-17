@@ -6,8 +6,9 @@ come from the Availability page's own read (``SessionAvailabilityService``), its
 config (Forecast's), and its comparison from its own match last year (ruling #15), read at the same
 registration day all year (decision 7; PM-8 A: Today never switches to finals, ``same_day_point``):
 
-- a session matches by ``match_session_in_year`` (CampMinder id, then alias group, then exact name), with
-  its all-gender cabins riding along; teen programs (SCIT, TLI) match by program;
+- a session matches by its session lineage (``match_prior_sessions``: a kept id, or a row in the lineage table
+  for a renamed one; ``docs/reference/session-lineages.md``), with its all-gender cabins riding along; teen
+  programs (SCIT, TLI) match by program;
 - the figure is ``prior_figure_for_session``: the matched session's own count, plus ruling #15's "embedded
   add" (PR 8b): a prior-year embedded session with no match this year is added to the prior-year main
   session whose dates contain it (``fold_embedded_sessions``), and the figure carries its breakdown for the
@@ -50,14 +51,15 @@ from api.services.reconstruction import (
 )
 from api.services.same_point import registration_anchor, same_day_point
 from api.services.session_availability_service import SessionAvailabilityService
-from api.services.session_lineage_loader import load_session_pick
+from api.services.session_lineage_loader import load_session_lineages, load_session_pick
 from api.utils.retired import is_retired
 from api.utils.session_metrics import (
     DISPLAY_SESSION_TYPES,
     SUMMER_TEEN_TYPES,
+    SessionPick,
     get_person_from_expand,
     get_session_from_expand,
-    match_session_in_year,
+    match_lineage_in_year,
     resolve_cohort_session_ids,
     resolve_scope_ids,
     teen_config_key,
@@ -67,6 +69,7 @@ from bunking.session_order import session_rank
 
 if TYPE_CHECKING:
     from api.services.metrics_repository import MetricsRepository
+    from bunking.session_lineage import SessionLineages
 
 logger = get_logger(__name__)
 
@@ -102,24 +105,35 @@ def _is_row_session(session: Any) -> bool:
     return stype in DISPLAY_SESSION_TYPES and stype != "ag" and stype not in SUMMER_TEEN_TYPES
 
 
-def match_prior_sessions(current: Mapping[int, Any], prior_all: Mapping[int, Any]) -> dict[int, int]:
-    """This year's row sessions → their match last year (ruling #15), one to one.
+def match_prior_sessions(
+    current: Mapping[int, Any], prior_all: Mapping[int, Any], lineages: SessionLineages, year: int
+) -> dict[int, tuple[int, ...]]:
+    """This year's (``year``'s) row sessions → their sessions last year (ruling #15), by session lineage.
 
-    ``match_session_in_year`` decides each match. When two of this year's sessions land on one prior
-    session, the one that kept its CampMinder id keeps it (as Velocity's mapping does) and the other has
-    no match. AG cabins ride with their parent and teens match by program, so neither is listed here.
+    ``match_lineage_in_year`` decides each match: usually one session, several when last year's ran as parts of
+    one program (their figures add up). Parts this year each match last year's whole session. A row with
+    nothing last year is absent. AG cabins ride with their parent and teens match by program, so neither is
+    listed here.
     """
-    taken: dict[int, int] = {}
+    matched: dict[int, tuple[int, ...]] = {}
     for sid, session in sorted(current.items()):
         if not _is_row_session(session):
             continue
-        prior_sid = match_session_in_year(prior_all, sid, getattr(session, "name", None))
-        if prior_sid is None:
-            continue
-        holder = taken.get(prior_sid)
-        if holder is None or (prior_sid == sid and holder != sid):
-            taken[prior_sid] = sid
-    return {current_sid: prior_sid for prior_sid, current_sid in taken.items()}
+        prior_ids = match_lineage_in_year(
+            prior_all, SessionPick(year=year, cm_id=int(sid), lineages=lineages), year - 1
+        )
+        if prior_ids:
+            matched[int(sid)] = tuple(sorted(prior_ids))
+    return matched
+
+
+def matched_prior_ids(matched: Mapping[int, Sequence[int]]) -> set[int]:
+    """Every prior-year session some row matched."""
+    return {prior_sid for prior_ids in matched.values() for prior_sid in prior_ids}
+
+
+def _folded_into(prior_ids: Sequence[int], folds: Mapping[int, list[int]]) -> list[int]:
+    return [sid for host in prior_ids for sid in folds.get(host, [])]
 
 
 def _ag_children(sessions: Mapping[int, Any], parent_cm_id: int) -> list[int]:
@@ -194,45 +208,45 @@ def _own_figure(
 
 
 def prior_figure_for_session(
-    prior_cm_id: int | None,
+    prior_cm_ids: Sequence[int],
     prior_sessions: Mapping[int, Any],
     prior_counts: Mapping[tuple[int, str], int],
     part: Literal["F", "M", "AG"] | None = None,
     folded: Sequence[int] = (),
 ) -> int | None:
-    """Last year's figure for one matched session (ruling #15): its own enrolled plus its AG cabins, plus
-    the embedded sessions folded into it (``fold_embedded_sessions``), each with its own AG cabins.
+    """Last year's figure for one row (ruling #15): its matched sessions' own enrolled plus their AG cabins
+    (several when last year's ran in parts), plus the embedded sessions folded into them
+    (``fold_embedded_sessions``), each with its own AG cabins.
 
-    None when the session has no match last year. ``part`` reads one cabin group: "F" or "M" the
-    campers of that gender, "AG" the all-gender cabins, in the session and in each folded one.
+    None when the row has no match last year. ``part`` reads one cabin group: "F" or "M" the
+    campers of that gender, "AG" the all-gender cabins, in each matched session and each folded one.
     """
-    if prior_cm_id is None:
+    if not prior_cm_ids:
         return None
-    return sum(_own_figure(sid, prior_sessions, prior_counts, part) for sid in (prior_cm_id, *folded))
+    return sum(_own_figure(sid, prior_sessions, prior_counts, part) for sid in (*prior_cm_ids, *folded))
 
 
 def prior_breakdown(
-    prior_cm_id: int | None,
+    prior_cm_ids: Sequence[int],
     folded: Sequence[int],
     prior_sessions: Mapping[int, Any],
     prior_counts: Mapping[tuple[int, str], int],
     part: Literal["F", "M", "AG"] | None = None,
 ) -> list[TodayPriorPart] | None:
-    """A folded figure's breakdown for its tooltip (#50): the main session first, then each folded session
-    that adds to it. None when nothing folded adds anything, so the figure reads as a plain one."""
-    if prior_cm_id is None:
+    """A figure's breakdown for its tooltip (#50): each matched session first, then each folded session
+    that adds to it. None when the figure is one session's alone (one match, nothing folded adds anything),
+    so it reads as a plain one."""
+    if not prior_cm_ids:
         return None
+    own = [(sid, _own_figure(sid, prior_sessions, prior_counts, part)) for sid in prior_cm_ids]
     added = [(sid, n) for sid in folded if (n := _own_figure(sid, prior_sessions, prior_counts, part)) > 0]
-    if not added:
+    if len(own) + len(added) < 2:
         return None
 
     def name(sid: int) -> str:
         return str(getattr(prior_sessions.get(sid), "name", "") or "")
 
-    own = _own_figure(prior_cm_id, prior_sessions, prior_counts, part)
-    return [TodayPriorPart(name=name(prior_cm_id), prior=own)] + [
-        TodayPriorPart(name=name(sid), prior=n) for sid, n in added
-    ]
+    return [TodayPriorPart(name=name(sid), prior=n) for sid, n in (*own, *added)]
 
 
 def _with_ag(prior_sessions: Mapping[int, Any], ids: Iterable[int]) -> set[int]:
@@ -351,17 +365,17 @@ def build_session_fill_rows(
     goals: Mapping[Any, Mapping[str, Any]],
     prior_sessions: Mapping[int, Any],
     prior_counts: Mapping[tuple[int, str], int],
+    matched: Mapping[int, Sequence[int]],
 ) -> list[TodaySessionRow]:
-    """This year's Session fill rows, in session order, each with its own match last year and the
-    unmatched embedded sessions folded into it (#15)."""
-    matched = match_prior_sessions(current_sessions, prior_sessions)
-    folds = fold_embedded_sessions(prior_sessions, set(matched.values()))
+    """This year's Session fill rows, in session order, each with its own match last year (``matched``, from
+    ``match_prior_sessions``) and the unmatched embedded sessions folded into it (#15)."""
+    folds = fold_embedded_sessions(prior_sessions, matched_prior_ids(matched))
 
-    def prior_of(prior_sid: int | None, part: Literal["F", "M", "AG"] | None = None) -> dict[str, Any]:
-        folded = folds.get(prior_sid, []) if prior_sid is not None else []
+    def prior_of(prior_ids: Sequence[int], part: Literal["F", "M", "AG"] | None = None) -> dict[str, Any]:
+        folded = _folded_into(prior_ids, folds)
         return {
-            "prior": prior_figure_for_session(prior_sid, prior_sessions, prior_counts, part, folded),
-            "prior_parts": prior_breakdown(prior_sid, folded, prior_sessions, prior_counts, part),
+            "prior": prior_figure_for_session(prior_ids, prior_sessions, prior_counts, part, folded),
+            "prior_parts": prior_breakdown(prior_ids, folded, prior_sessions, prior_counts, part),
         }
 
     ag_by_parent: dict[int, list[Any]] = {}
@@ -372,7 +386,7 @@ def build_session_fill_rows(
 
     rows: list[tuple[_Orderable, TodaySessionRow]] = []
     for s in availability.sessions:
-        prior_sid = matched.get(s.session_cm_id)
+        prior_ids = matched.get(s.session_cm_id, ())
         session = current_sessions.get(s.session_cm_id)
         if s.session_type == "quest":
             parts = [
@@ -381,7 +395,7 @@ def build_session_fill_rows(
                     enrolled=s.girls.enrolled + s.boys.enrolled,
                     waitlisted=s.girls.waitlisted + s.boys.waitlisted,
                     beds=_sum_beds(s.girls.capacity, s.boys.capacity),
-                    **prior_of(prior_sid),
+                    **prior_of(prior_ids),
                 )
             ]
         else:
@@ -392,14 +406,14 @@ def build_session_fill_rows(
                     enrolled=s.girls.enrolled,
                     waitlisted=s.girls.waitlisted,
                     beds=s.girls.capacity,
-                    **prior_of(prior_sid, "F"),
+                    **prior_of(prior_ids, "F"),
                 ),
                 TodaySessionPart(
                     label="Boys",
                     enrolled=s.boys.enrolled,
                     waitlisted=s.boys.waitlisted,
                     beds=s.boys.capacity,
-                    **prior_of(prior_sid, "M"),
+                    **prior_of(prior_ids, "M"),
                 ),
             ]
             if ags:
@@ -409,7 +423,7 @@ def build_session_fill_rows(
                         enrolled=sum(a.enrolled for a in ags),
                         waitlisted=sum(a.waitlisted for a in ags),
                         beds=_sum_beds(*(a.capacity for a in ags)),
-                        **prior_of(prior_sid, "AG"),
+                        **prior_of(prior_ids, "AG"),
                     )
                 )
         order = (
@@ -428,7 +442,7 @@ def build_session_fill_rows(
                     waitlisted=sum(p.waitlisted for p in parts),
                     beds=_sum_beds(*(p.beds for p in parts)),
                     goal=_goal(goals, s.session_cm_id),
-                    **prior_of(prior_sid),
+                    **prior_of(prior_ids),
                     parts=parts,
                 ),
             )
@@ -474,16 +488,15 @@ def build_session_fill_rows(
 def compared_prior_ids(
     availability: SessionAvailabilityResponse,
     prior_sessions: Mapping[int, Any],
-    matched: Mapping[int, int],
+    matched: Mapping[int, Sequence[int]],
     folds: Mapping[int, list[int]],
 ) -> set[int]:
     """The prior-year sessions the fill total compares: each row's match with its AG cabins and the
     embedded sessions folded into it, and each teen program's sessions. Pace's prior reads the same."""
     ids: set[int] = set()
     for s in availability.sessions:
-        prior_sid = matched.get(s.session_cm_id)
-        if prior_sid is not None:
-            ids |= _with_ag(prior_sessions, [prior_sid, *folds.get(prior_sid, [])])
+        prior_ids = matched.get(s.session_cm_id, ())
+        ids |= _with_ag(prior_sessions, [*prior_ids, *_folded_into(prior_ids, folds)])
     for teen in availability.teen_sessions:
         ids |= resolve_cohort_session_ids(dict(prior_sessions), [teen.session_type])
     return ids
@@ -696,13 +709,19 @@ class TodayService:
                     goals=goals,
                     prior_sessions={},
                     prior_counts={},
+                    matched={},
                 ),
                 limited_threshold=availability.limited_threshold,
                 prior_unavailable_reason="no_registration_anchor",
             )
 
-        dated = list(await self.repo.fetch_attendees_with_dates(prior_year, expand_person=True))
+        dated_records, lineages = await asyncio.gather(
+            self.repo.fetch_attendees_with_dates(prior_year, expand_person=True),
+            load_session_lineages(self.repo),
+        )
+        dated = list(dated_records)
         prior_enrolled, _left = attendees_at_cutoff(dated, cutoff)
+        matched = match_prior_sessions(current_sessions, prior_sessions, lineages, year)
 
         rows = build_session_fill_rows(
             availability=availability,
@@ -710,15 +729,16 @@ class TodayService:
             goals=goals,
             prior_sessions=prior_sessions,
             prior_counts=count_prior_by_session(prior_enrolled),
+            matched=matched,
         )
 
-        matched = match_prior_sessions(current_sessions, prior_sessions)
-        folds = fold_embedded_sessions(prior_sessions, set(matched.values()))
+        folds = fold_embedded_sessions(prior_sessions, matched_prior_ids(matched))
         headline_prior: int | None = None
-        host = matched.get(session_cm_id) if session_cm_id is not None else None
-        if host is not None and folds.get(host):
+        hosts = matched.get(session_cm_id, ()) if session_cm_id is not None else ()
+        folded = _folded_into(hosts, folds)
+        if folded:
             # #51: one session picked, embedded sessions folded into it: its campers and theirs, once each
-            headline_prior = headline_prior_campers(prior_enrolled, _with_ag(prior_sessions, [host, *folds[host]]))
+            headline_prior = headline_prior_campers(prior_enrolled, _with_ag(prior_sessions, [*hosts, *folded]))
 
         pace_prior = build_pace_prior(dated, anchor, compared_prior_ids(availability, prior_sessions, matched, folds))
         return TodaySessionsResponse(

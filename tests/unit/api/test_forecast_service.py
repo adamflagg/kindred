@@ -7,7 +7,9 @@ and revenue projections.
 These tests are written FIRST before implementation (TDD).
 """
 
+import re
 from datetime import date
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock
 
@@ -41,6 +43,51 @@ def create_mock_budget_config(
 # ============================================================================
 
 
+_FIXTURE_SEASONS = range(2020, 2031)
+
+
+def _serve_same_name_lineages(repo: AsyncMock) -> None:
+    """Lineage reads for fixtures that give "the same session" the same name each season, often under a new id.
+
+    Rows pair ids now (session lineages PR2), not names, so this serves what the private file would hold for these
+    fixtures: every session a row keyed by its name, read at call time from whatever the test's ``fetch_sessions``
+    serves. A test of the pairing itself wires its own rows (``wire_session_lineages``), which replaces these.
+    """
+
+    async def lineage_sessions() -> list[Any]:
+        found: dict[tuple[int, int], Any] = {}
+        for year in _FIXTURE_SEASONS:
+            side_effect = repo.fetch_sessions.side_effect
+            by_id = await side_effect(year, None) if side_effect is not None else repo.fetch_sessions.return_value
+            for cm_id, session in (by_id or {}).items():
+                found[(year, int(cm_id))] = SimpleNamespace(
+                    year=year,
+                    cm_id=int(cm_id),
+                    name=session.name,
+                    session_type=session.session_type,
+                    start_date=session.start_date,
+                    end_date=session.end_date,
+                    retired_at="",
+                )
+        return list(found.values())
+
+    async def lineage_rows() -> list[Any]:
+        return [
+            SimpleNamespace(
+                year=s.year,
+                session_cm_id=s.cm_id,
+                lineage_key="TEST:" + re.sub(r"[^A-Za-z0-9]+", "-", s.name).strip("-"),
+                role="member",
+                lineage_season=0,
+                note="",
+            )
+            for s in await lineage_sessions()
+        ]
+
+    repo.fetch_lineage_sessions = AsyncMock(side_effect=lineage_sessions)
+    repo.fetch_session_lineage_rows = AsyncMock(side_effect=lineage_rows)
+
+
 @pytest.fixture
 def mock_repository():
     """Create a mock MetricsRepository with default empty returns."""
@@ -51,6 +98,7 @@ def mock_repository():
     repo.fetch_registration_dates = AsyncMock(return_value={})
     repo.fetch_attendees_with_dates = AsyncMock(return_value=[])
     repo.has_pre_anchor_enrollments = AsyncMock(return_value=False)
+    _serve_same_name_lineages(repo)
     return repo
 
 
@@ -569,107 +617,167 @@ class TestForecastScopePriorByLineage:
 
 
 # ============================================================================
-# Session Alias Matching Tests
+# Row priors by session lineage (session lineages PR2)
 # ============================================================================
 
 
-class TestForecastSessionAliasMatching:
-    """Test that prior year matching uses session alias resolution."""
+def _wire_lineage_years(mock_repository, sessions_by_year, attendees_by_year, rows=()):
+    """Per-year sessions and enrolled attendees, and the lineage reads from the same sessions plus in-test rows."""
+
+    async def fetch_sessions(year, session_types=None):
+        sessions = sessions_by_year.get(year, {})
+        return {k: v for k, v in sessions.items() if session_types is None or v.session_type in session_types}
+
+    async def fetch_attendees(year, status_filter=None, **kwargs):
+        if status_filter == "waitlisted":
+            return []
+        return attendees_by_year.get(year, [])
+
+    mock_repository.fetch_sessions.side_effect = fetch_sessions
+    mock_repository.fetch_attendees.side_effect = fetch_attendees
+    wire_session_lineages(mock_repository, sessions_by_year, rows)
+
+
+def _enrolled(year: int, cm_id: int, n: int, first: int = 100) -> list[Any]:
+    return [create_mock_attendee(first + i, cm_id, year=year) for i in range(n)]
+
+
+class TestForecastRowPriorByLineage:
+    """A row's prior is "the same session" last year (and two years ago) by its session lineage, not by name."""
 
     @pytest.mark.asyncio
-    async def test_alias_resolves_renamed_session(self, service, mock_repository):
-        """Prior year has 'Taste of Camp' (old name), current year has 'Taste of Camp 1'.
-
-        Alias resolution should bridge these so prior_year_count is populated.
-        """
-        current_sessions = {
-            1001: create_mock_session(1001, "Taste of Camp 1", year=2026),
-            1002: create_mock_session(1002, "Session 2", year=2026),
-        }
-
-        prior_sessions = {
-            9001: create_mock_session(9001, "Taste of Camp", year=2025),
-            9002: create_mock_session(9002, "Session 2", year=2025),
-        }
-
-        current_enrolled = [
-            create_mock_attendee(101, 1001, year=2026),
-            create_mock_attendee(102, 1002, year=2026),
-        ]
-
-        prior_enrolled = [
-            *[create_mock_attendee(i, 9001, year=2025) for i in range(10, 25)],
-            *[create_mock_attendee(i, 9002, year=2025) for i in range(30, 40)],
-        ]
-
-        async def fetch_sessions_side_effect(year, session_types=None):
-            if year == 2026:
-                return current_sessions
-            if year == 2025:
-                return prior_sessions
-            return {}
-
-        async def fetch_attendees_side_effect(year, status_filter=None, **kwargs):
-            if status_filter == "waitlisted":
-                return []
-            if year == 2026:
-                return current_enrolled
-            if year == 2025:
-                return prior_enrolled
-            return []
-
-        mock_repository.fetch_sessions.side_effect = fetch_sessions_side_effect
-        mock_repository.fetch_attendees.side_effect = fetch_attendees_side_effect
+    async def test_a_renamed_session_reads_its_prior_through_its_lineage_row(self, service, mock_repository):
+        """2026's new id is 2025's and 2024's session through a row at the start of each id's run."""
+        _wire_lineage_years(
+            mock_repository,
+            {
+                2026: {9100002: create_mock_session(9100002, "Session A Renamed", year=2026, session_type="embedded")},
+                2025: {9100001: create_mock_session(9100001, "Session A", year=2025, session_type="embedded")},
+                2024: {9100001: create_mock_session(9100001, "Session A", year=2024, session_type="embedded")},
+            },
+            {2026: _enrolled(2026, 9100002, 1), 2025: _enrolled(2025, 9100001, 15), 2024: _enrolled(2024, 9100001, 9)},
+            (LineageRow(2024, 9100001, "SUM:session-a"), LineageRow(2026, 9100002, "SUM:session-a")),
+        )
 
         result = await service.calculate_forecast(year=2026)
 
-        # "Taste of Camp" → "Taste of Camp 1" via alias
-        s1 = next(s for s in result.sessions if s.session_cm_id == 1001)
-        assert s1.prior_year_count == 15  # 10..25 = 15 attendees
-
-        # "Session 2" unchanged, should still match
-        s2 = next(s for s in result.sessions if s.session_cm_id == 1002)
-        assert s2.prior_year_count == 10  # 30..40 = 10 attendees
+        row = next(s for s in result.sessions if s.session_cm_id == 9100002)
+        assert row.prior_year_count == 15
+        assert row.two_year_prior_count == 9
 
     @pytest.mark.asyncio
-    async def test_alias_resolves_session_2b(self, service, mock_repository):
-        """Prior year 'Session 2b' should match current year 'Taste of Camp 2'."""
-        current_sessions = {
-            1001: create_mock_session(1001, "Taste of Camp 2", year=2026),
-        }
-
-        prior_sessions = {
-            9001: create_mock_session(9001, "Session 2b", year=2025),
-        }
-
-        current_enrolled = [create_mock_attendee(101, 1001, year=2026)]
-        prior_enrolled = [
-            *[create_mock_attendee(i, 9001, year=2025) for i in range(10, 18)],
-        ]
-
-        async def fetch_sessions_side_effect(year, session_types=None):
-            if year == 2026:
-                return current_sessions
-            if year == 2025:
-                return prior_sessions
-            return {}
-
-        async def fetch_attendees_side_effect(year, status_filter=None, **kwargs):
-            if status_filter == "waitlisted":
-                return []
-            if year == 2026:
-                return current_enrolled
-            if year == 2025:
-                return prior_enrolled
-            return []
-
-        mock_repository.fetch_sessions.side_effect = fetch_sessions_side_effect
-        mock_repository.fetch_attendees.side_effect = fetch_attendees_side_effect
+    async def test_a_new_id_with_last_years_name_and_no_row_reads_as_new(self, service, mock_repository):
+        """The name no longer pairs: with no row, a new id has no prior (the audit line flags it for review)."""
+        _wire_lineage_years(
+            mock_repository,
+            {
+                2026: {9100031: create_mock_session(9100031, "Session B", year=2026)},
+                2025: {9100030: create_mock_session(9100030, "Session B", year=2025)},
+            },
+            {2026: _enrolled(2026, 9100031, 1), 2025: _enrolled(2025, 9100030, 12)},
+        )
 
         result = await service.calculate_forecast(year=2026)
 
-        s1 = next(s for s in result.sessions if s.session_cm_id == 1001)
-        assert s1.prior_year_count == 8  # 10..18 = 8 attendees
+        row = next(s for s in result.sessions if s.session_cm_id == 9100031)
+        assert row.prior_year_count is None
+
+    @pytest.mark.asyncio
+    async def test_a_kept_id_pairs_whatever_its_name(self, service, mock_repository):
+        _wire_lineage_years(
+            mock_repository,
+            {
+                2026: {9100040: create_mock_session(9100040, "Session C (new name)", year=2026)},
+                2025: {9100040: create_mock_session(9100040, "Session C", year=2025)},
+            },
+            {2026: _enrolled(2026, 9100040, 1), 2025: _enrolled(2025, 9100040, 7)},
+        )
+
+        result = await service.calculate_forecast(year=2026)
+
+        assert next(s for s in result.sessions if s.session_cm_id == 9100040).prior_year_count == 7
+
+    @pytest.mark.asyncio
+    async def test_a_session_whose_prior_ran_in_parts_reads_every_part(self, service, mock_repository):
+        _wire_lineage_years(
+            mock_repository,
+            {
+                2026: {9100053: create_mock_session(9100053, "Quest North", year=2026, session_type="quest")},
+                2025: {
+                    9100051: create_mock_session(9100051, "Quest North A", year=2025, session_type="quest"),
+                    9100052: create_mock_session(9100052, "Quest North B", year=2025, session_type="quest"),
+                },
+            },
+            {2026: _enrolled(2026, 9100053, 1), 2025: _enrolled(2025, 9100051, 4) + _enrolled(2025, 9100052, 6, 200)},
+            (
+                LineageRow(2025, 9100051, "QST:north", role="part"),
+                LineageRow(2025, 9100052, "QST:north", role="part"),
+                LineageRow(2026, 9100053, "QST:north"),
+            ),
+        )
+
+        result = await service.calculate_forecast(year=2026, session_types=["quest"])
+
+        assert next(s for s in result.sessions if s.session_cm_id == 9100053).prior_year_count == 10
+
+    @pytest.mark.asyncio
+    async def test_parts_this_year_each_read_last_years_whole_session(self, service, mock_repository):
+        _wire_lineage_years(
+            mock_repository,
+            {
+                2026: {
+                    9100051: create_mock_session(9100051, "Quest North A", year=2026, session_type="quest"),
+                    9100052: create_mock_session(9100052, "Quest North B", year=2026, session_type="quest"),
+                },
+                2025: {9100053: create_mock_session(9100053, "Quest North", year=2025, session_type="quest")},
+            },
+            {2025: _enrolled(2025, 9100053, 8)},
+            (
+                LineageRow(2025, 9100053, "QST:north"),
+                LineageRow(2026, 9100051, "QST:north", role="part"),
+                LineageRow(2026, 9100052, "QST:north", role="part"),
+            ),
+        )
+
+        result = await service.calculate_forecast(year=2026, session_types=["quest"])
+
+        by_id = {s.session_cm_id: s for s in result.sessions}
+        assert by_id[9100051].prior_year_count == 8
+        assert by_id[9100052].prior_year_count == 8
+
+    @pytest.mark.asyncio
+    async def test_a_placeholder_has_no_prior(self, service, mock_repository):
+        _wire_lineage_years(
+            mock_repository,
+            {
+                2026: {9100060: create_mock_session(9100060, "Session D", year=2026)},
+                2025: {9100060: create_mock_session(9100060, "Session D", year=2025)},
+            },
+            {2025: _enrolled(2025, 9100060, 5)},
+            (LineageRow(2026, 9100060, "MAIN:session-d", role="placeholder"),),
+        )
+
+        result = await service.calculate_forecast(year=2026)
+
+        assert next(s for s in result.sessions if s.session_cm_id == 9100060).prior_year_count is None
+
+    @pytest.mark.asyncio
+    async def test_an_ag_row_follows_its_renamed_parent(self, service, mock_repository):
+        """AG cabins pair through their parent: a renamed parent's row carries its AG cabins with it."""
+        s2026 = _ag_sessions(2026, 9100072, "Session E Renamed", {9100082: "AG E (7th grade)"})
+        s2025 = _ag_sessions(2025, 9100071, "Session E", {9100081: "AG E (8th grade)"})
+        _wire_lineage_years(
+            mock_repository,
+            {2026: s2026, 2025: s2025},
+            {2025: _enrolled(2025, 9100081, 6) + _enrolled(2025, 9100071, 3, 200)},
+            (LineageRow(2025, 9100071, "MAIN:session-e"), LineageRow(2026, 9100072, "MAIN:session-e")),
+        )
+
+        result = await service.calculate_forecast(year=2026)
+
+        by_id = {s.session_cm_id: s for s in result.sessions}
+        assert by_id[9100082].prior_year_count == 6
+        assert by_id[9100072].prior_year_count == 3
 
 
 # ============================================================================

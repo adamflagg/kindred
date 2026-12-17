@@ -9,7 +9,6 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from api.utils.session_aliases import get_alias_group
 from bunking.session_lineage import SessionLineages
 
 # Session types for UI display: session dropdowns, session breakdown charts
@@ -198,41 +197,6 @@ def resolve_cohort_session_ids(sessions: dict[int, Any], requested_types: list[s
 # an AG cabin is reached through its parent (the AG fold), and its name carries a
 # grade band that changes from year to year.
 _MATCHABLE_SESSION_TYPES = tuple(t for t in DISPLAY_SESSION_TYPES if t != "ag")
-
-
-def match_session_in_year(
-    sessions: Mapping[int, Any],
-    session_cm_id: int,
-    reference_name: str | None = None,
-) -> int | None:
-    """Find "the same session" in one year's sessions, or None.
-
-    Superseded by :func:`match_lineage_in_year` (session lineages PR2); kept only for the
-    callers not yet moved (Today's prior rows, Velocity's prior line and prior-session map).
-
-    Matches by cm_id first (CampMinder keeps most session ids across years), then
-    by the alias group of ``reference_name`` (renamed sessions get new ids, see
-    ``session_aliases.py``), then by exact name. Only summer display types other
-    than AG are candidates, so a Family Camp, adult, B*Mitzvah or Hebrew session
-    can never be the match, whatever its id or name (#2435 / #2455).
-
-    Args:
-        sessions: One year's sessions keyed by cm_id.
-        session_cm_id: The picked session's cm_id (from whichever year it was picked in).
-        reference_name: The picked session's name, used when the id is absent this year.
-    """
-    candidates = {
-        int(cm_id): s for cm_id, s in sessions.items() if getattr(s, "session_type", None) in _MATCHABLE_SESSION_TYPES
-    }
-    if int(session_cm_id) in candidates:
-        return int(session_cm_id)
-    if not reference_name:
-        return None
-    for name in (*get_alias_group(reference_name), reference_name):
-        for cm_id, s in candidates.items():
-            if getattr(s, "name", None) == name:
-                return cm_id
-    return None
 
 
 @dataclass(frozen=True)
