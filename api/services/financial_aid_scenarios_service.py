@@ -53,6 +53,7 @@ from api.services.financial_aid_rules_service import (
 )
 from api.services.financial_aid_scenario_pricing import SeasonSnapshot, SnapshotError, encode_snapshot, price_document
 from api.services.financial_aid_scenarios_repository import OptionRecord, SnapshotMeta, TrailRecord
+from api.services.season_facts_repository import SeasonFactsCorruptError
 from bunking.financial_aid.arrival import (
     ArrivalCurve,
     Projection,
@@ -551,6 +552,8 @@ class FinancialAidScenariosService:
             anchor = (
                 await self._deadline(year) if curve is not None and curve.aligned_on == "application_deadline" else None
             )
+        except SeasonFactsCorruptError:
+            raise  # a corrupt season fact is loud, never "no projection" (#3236)
         except Exception:  # an optional estimate: a bad row or a PocketBase error must not close the read
             logger.warning("Projection skipped for %s: its arrival curve could not be read", year, exc_info=True)
             return none

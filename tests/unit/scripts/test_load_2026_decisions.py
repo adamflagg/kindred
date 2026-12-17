@@ -1548,7 +1548,7 @@ async def test_load_2026_decisions_reads_the_deadline_from_the_season_facts(monk
     facts = FakeFacts({2031: date(2031, 2, 20)})
     monkeypatch.setattr(loader, "authenticate_pocketbase", lambda url: MagicMock())
     monkeypatch.setattr(loader, "FinancialAidRulesService", _Rules)
-    monkeypatch.setattr(loader, "SeasonFactsRepository", lambda pb: facts, raising=False)
+    monkeypatch.setattr(loader, "SeasonFactsRepository", lambda pb: facts)
     found = await loader.PocketBaseStore().rules(2031)
     assert found is not None
     document, version = found

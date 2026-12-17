@@ -328,6 +328,17 @@ class BudgetTotalMissingError(SectionInvalidError):
     locks the total."""
 
 
+MILESTONES_NOT_EDITABLE: Final = (
+    "The aid application deadline is no longer set in the rules: set it on Manage › Registration"
+)
+
+
+class MilestonesNotEditableError(SectionInvalidError):
+    """A save that changes the milestones section (#3236): the aid application deadline is a season fact now, set on
+    Manage › Registration, so no rules save may move it: refused (422). A section sent back UNCHANGED is ignored, so an
+    editor that sends every section is never refused for it; stored versions that carry a deadline still load."""
+
+
 class SeasonDoneError(FinancialAidError, ValueError):
     """A rules write to a done season with no reason, or any sandbox promote to one, reason or not (`sandbox=True`;
     spec §11.2). A season is done when older than the prior season (N-1): the prior season stays workable for programs
@@ -1166,6 +1177,8 @@ class FinancialAidRulesService:
         context = await self._context(year)
         before = validate_rules(current.document, context)
         report = validate_rules(document, context)
+        if "milestones" in changed_sections(current.document, document):
+            raise MilestonesNotEditableError(MILESTONES_NOT_EDITABLE)
         outcome = apply_edit(current.document, document, current.section_status, before=before, after=report)
         touched = [*changed_sections(current.document, document), *outcome.reverted]
         # The version that prices the season is guarded whole; one only intake reads, for programs and cost.
@@ -1313,6 +1326,8 @@ class FinancialAidRulesService:
         context = await self._context(year)
         before = validate_rules(current.document, context)
         changed = changed_sections(current.document, candidate)
+        if "milestones" in changed:  # every save path ends here: save_section(s), save_sections and promote
+            raise MilestonesNotEditableError(MILESTONES_NOT_EDITABLE)
         if not changed:
             return SectionSaveResult(current, before, None)
         if (

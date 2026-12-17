@@ -87,7 +87,7 @@ async def test_history_reads_reads_the_deadline_from_the_season_facts(monkeypatc
             return dict.fromkeys(ats, approved(fictional_rules())), frozenset()
 
     monkeypatch.setattr(history_module, "FinancialAidRulesService", _Replay)
-    monkeypatch.setattr(history_module, "SeasonFactsRepository", lambda pb: facts, raising=False)
+    monkeypatch.setattr(history_module, "SeasonFactsRepository", lambda pb: facts)
     found = await SeasonHistoryReads(MagicMock()).fetch_pricing_rules_at(2031, [at])
     assert found[at] is not None
     assert found[at].milestones.application_deadline == date(2031, 2, 20)  # type: ignore[union-attr]

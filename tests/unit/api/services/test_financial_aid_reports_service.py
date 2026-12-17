@@ -21,17 +21,20 @@ from api.services.financial_aid_grants_register import Placement, RegisterRow
 from api.services.financial_aid_intake_types import UNKNOWN_EQUITY, CorrectionRecord, SessionRow
 from api.services.financial_aid_reports_facts import _round, _standing
 from api.services.financial_aid_reports_service import (
+    FIRST_RECEIVED_SEASON,
     FinancialAidReportsService,
     ReportedFigureNotFoundError,
     ReportsRefusedError,
     season_closed,
     table_chips,
 )
+from api.services.season_facts_repository import SeasonFactsCorruptError
 from bunking.financial_aid.decisions import DecisionEvent, RoundView
 from bunking.financial_aid.money import ZERO
 from bunking.financial_aid.reports.committee import NO_DEADLINE_CUT_GAP, PHASE_BOUNDARY_GAP
 from bunking.financial_aid.reports.facts import ReportRequest, RoundFacts
 from bunking.financial_aid.reports.history import ReportedFigure
+from bunking.financial_aid.rules.season_facts import SeasonFacts
 from tests.unit.api.services.decisions_fakes import (
     ACTOR,
     FakeDecisionsStore,
@@ -495,6 +498,23 @@ async def test_the_committee_reads_the_deadline_from_the_season_facts() -> None:
     out = await _service(report_season(), facts=FakeFacts({YEAR: date(2027, 3, 1)})).committee(YEAR)
     camp = next(row for row in out.applications if row.year == YEAR and row.pool == "camp_pool")
     assert camp.cutoff == date(2027, 3, 1)
+
+
+async def test_a_corrupt_facts_row_for_an_old_season_does_not_fail_the_committee(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A season before the received dates is never cut on its deadline, so its facts are never fetched."""
+    facts = FakeFacts({YEAR: DEADLINE})
+    real = facts.fetch
+
+    async def fetch(year: int) -> SeasonFacts:
+        if year < FIRST_RECEIVED_SEASON:
+            raise SeasonFactsCorruptError(year, "soon")
+        return await real(year)
+
+    monkeypatch.setattr(facts, "fetch", fetch)
+    out = await _service(report_season(), facts=facts).committee(YEAR)
+    assert any(row.year == YEAR for row in out.applications)
 
 
 async def test_the_controls_refuse_both_at_once_and_a_season_before_2027() -> None:

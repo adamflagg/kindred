@@ -687,9 +687,12 @@ class FinancialAidReportsService:
             corrections = await self._store.fetch_corrections(season_year, None)
             document = season.rules.document if season.rules is not None else None
             # The season's own deadline (#3236), whichever version priced it: no approval step, no rules version.
-            deadline = (await self._facts.fetch(season_year)).application_deadline
-            if season_year < FIRST_RECEIVED_SEASON:
-                deadline = None  # no received dates to cut on (D138)
+            # Before FIRST_RECEIVED_SEASON there are no received dates to cut on (D138): not even fetched.
+            deadline = (
+                (await self._facts.fetch(season_year)).application_deadline
+                if season_year >= FIRST_RECEIVED_SEASON
+                else None
+            )
             cutoff = through if through is not None and season_year == year else deadline
             requests = report_requests(season, received=received, corrections=corrections)
             cutoff_requests: tuple[ReportRequest, ...] | None = None

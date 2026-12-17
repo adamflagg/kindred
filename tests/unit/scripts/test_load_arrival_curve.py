@@ -139,7 +139,7 @@ def test_load_arrival_curve_reads_the_deadline_from_the_season_facts(
     version's."""
     facts = FakeFacts({2026: date(2026, 2, 11)})
     monkeypatch.setattr(loader, "_client", lambda: object())
-    monkeypatch.setattr(loader, "SeasonFactsRepository", lambda pb: facts, raising=False)
+    monkeypatch.setattr(loader, "SeasonFactsRepository", lambda pb: facts)
     assert loader.main(["--workbook", str(_workbook(tmp_path, ROWS)), "--year", "2026"]) == 0
     assert (
         capsys.readouterr().out.splitlines()[0]

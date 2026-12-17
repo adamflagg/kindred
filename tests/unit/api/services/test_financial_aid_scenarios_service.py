@@ -55,12 +55,14 @@ from api.services.financial_aid_scenarios_service import (
     ScenarioRefusedError,
     ScenarioSectionLockedError,
 )
+from api.services.season_facts_repository import SeasonFactsCorruptError
 from bunking.financial_aid.arrival import ArrivalCurve, CurvePoint
 from bunking.financial_aid.change_replay import LogRow
 from bunking.financial_aid.decisions import DecisionEvent
 from bunking.financial_aid.money import ZERO
 from bunking.financial_aid.rules import AidRules, SectionName
 from bunking.financial_aid.rules.schema import SECTION_NAMES
+from bunking.financial_aid.rules.season_facts import SeasonFacts
 from bunking.financial_aid.scenarios import RequestSetNote, shift_round1_tables, with_minimum
 from tests.unit.api.services.decisions_fakes import (
     T0,
@@ -1761,6 +1763,22 @@ async def test_a_season_with_no_deadline_has_no_projection_under_a_deadline_alig
     """Review Focus 5 (coordinator: "A season with no deadline has NO projection. No silent calendar switch.")."""
     world = await _projected_world(deadline=None)
     assert (await world.service.evaluate(YEAR, intake_rules())).projection is None
+
+
+@pytest.mark.asyncio
+async def test_a_corrupt_deadline_raises_through_the_projector(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The projector's broad catch is for an optional estimate's bad curve row, never for a corrupt season fact: that
+    stays loud, not logged as an unreadable arrival curve."""
+    world = await _projected_world()
+
+    async def corrupt(year: int) -> SeasonFacts:
+        raise SeasonFactsCorruptError(year, "soon")
+
+    monkeypatch.setattr(world.facts, "fetch", corrupt)
+    meta = await world.store.latest_snapshot(YEAR)
+    assert meta is not None
+    with pytest.raises(SeasonFactsCorruptError):
+        await world.service._projector(YEAR, meta, None)
 
 
 @pytest.mark.asyncio
