@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
 func fileOf(rows ...Row) *File { return &File{FormatVersion: FormatVersion, Rows: rows} }
@@ -118,6 +120,26 @@ func TestLoadAtBootAbsentFileLeavesTable(t *testing.T) {
 	out := logs.String()
 	if !strings.Contains(out, "session lineage file not found; table left as is") || !strings.Contains(out, "rows=1") {
 		t.Errorf("missing INFO with row count:\n%s", out)
+	}
+}
+
+// With no file there is nothing to load, so a table that cannot be read (a binary booted
+// against an older migration set, as the consolidation guard's drift self-test does) is
+// logged and must not fail the boot.
+func TestLoadAtBootAbsentFileAndAbsentTableIsNotAnError(t *testing.T) {
+	app, err := testapp.NewTestApp()
+	if err != nil {
+		t.Fatalf("new test app: %v", err)
+	}
+	t.Cleanup(app.Cleanup)
+	logs := captureLogs(t)
+
+	loaded, err := loadAtBoot(app, "", false)
+	if err != nil || loaded {
+		t.Fatalf("loaded=%v err=%v, want false/nil", loaded, err)
+	}
+	if out := logs.String(); !strings.Contains(out, "session lineage file not found") {
+		t.Errorf("missing log line:\n%s", out)
 	}
 }
 

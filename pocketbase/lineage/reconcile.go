@@ -146,9 +146,13 @@ func LoadAtBoot(app core.App) (loaded bool, err error) {
 
 func loadAtBoot(app core.App, path string, found bool) (bool, error) {
 	if !found {
+		// Nothing to load, so nothing here may fail the boot: the row count is only for
+		// the log line, and a table that cannot be read (a binary booted against an older
+		// migration set, as the consolidation guard's drift self-test does) is logged too.
 		n, err := app.CountRecords(collectionName)
 		if err != nil {
-			return false, fmt.Errorf("counting %s: %w", collectionName, err)
+			slog.Warn("session lineage file not found; table not readable", "err", err)
+			return false, nil
 		}
 		slog.Info("session lineage file not found; table left as is", "rows", n)
 		return false, nil
