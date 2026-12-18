@@ -4,6 +4,8 @@
  * index.css keeps them out of Tailwind's sources.
  */
 import { describe, expect, it } from 'vitest'
+import galleryHtml from '../../kit-gallery.html?raw'
+import viteConfig from '../../vite.config.ts?raw'
 
 const PROD = import.meta.glob<string>(
   [
@@ -115,5 +117,12 @@ describe('dev-only kit folders', () => {
     ]) {
       expect(css).toContain(line)
     }
+  })
+
+  it('serves the gallery from its own page, which the build does not list', () => {
+    expect(galleryHtml).toContain('/src/kit/gallery/main.tsx')
+    expect(viteConfig).not.toContain('kit-gallery')
+    // An `input` key under build.rolldownOptions would make the build list a second page.
+    expect(viteConfig).not.toMatch(/\binput\s*:/)
   })
 })
