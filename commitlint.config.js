@@ -65,7 +65,7 @@ module.exports = {
     // tests/unit/scripts/test_commit_type_config.py checks that it does.
     'type-enum': [2, 'always', [
       // Which one: docs/reference/commit-conventions.md.
-      'feat',     // Staff can do something new → Features (minor)
+      'feat',     // Staff get new functionality (a new page, chart, modal, area) and a guide PR pairs it → Features (minor)
       'improve',  // Something existing works or reads better → Improvements
       'fix',      // The deployed app was wrong → Bug Fixes
       'perf',     // Deployed app faster, same output → Performance

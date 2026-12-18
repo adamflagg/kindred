@@ -123,7 +123,7 @@ def test_cli_fails_a_feat_with_its_own_exit_code_and_annotation(tmp_path, monkey
         '--labels-json=["dependencies"]',
     ]
     monkeypatch.setattr(sys, "argv", argv)
-    assert main() == 2
+    assert main() == 3
     out = capsys.readouterr().out
     assert out.startswith("::error title=A feat pairs a guide branch::"), out
 
@@ -388,7 +388,7 @@ def test_a_feat_with_docs_none_fails_the_step_under_its_own_annotation(tmp_path)
         files="frontend/src/kit/kitRatchet.ts\n",
         title="feat(frontend): a kit ratchet",
     )
-    assert proc.returncode == 2, proc.stdout
+    assert proc.returncode == 3, proc.stdout
     assert "::error title=A feat pairs a guide branch::" in proc.stdout
     assert "Docs impact failed" not in proc.stdout, "the docs answer is not what is missing"
 
@@ -408,3 +408,10 @@ def test_the_override_label_passes_a_feat_in_the_step(tmp_path):
         labels='["type-override"]',
     )
     assert proc.returncode == 0, proc.stdout
+
+
+def test_the_feat_exit_code_is_not_argparses_usage_error_code():
+    """argparse exits 2 on a bad flag; a feat verdict must not share that code."""
+    from scripts.guide.impact_check import FEAT_EXIT
+
+    assert FEAT_EXIT not in (0, 1, 2)

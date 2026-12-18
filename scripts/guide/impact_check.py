@@ -22,7 +22,8 @@ _DOCS_NONE = re.compile(r"^Docs: none [—–-] \S.*$")
 _FENCE_OPEN = re.compile(r"^(`{3,}|~{3,})")
 _FEAT = re.compile(r"^feat(\([^)]*\))?!?: ")
 OVERRIDE_LABEL = "type-override"
-FEAT_EXIT = 2
+# Not 2: argparse exits 2 on a usage error, which would read as a feat verdict.
+FEAT_EXIT = 3
 
 
 def needs_docs(changed: list[str]) -> bool:
