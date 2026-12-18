@@ -102,8 +102,8 @@ const kebab = (k: string) => k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
 describe('forms registry (field)', () => {
   const mine = entries.filter((e) => e.family === 'field')
 
-  it('field is a captured family (09b finishes it; editor follows in 09c)', () => {
-    expect(captured).toEqual(['checkbox', 'field'])
+  it('field is a captured family (09b finishes it)', () => {
+    expect(captured).toContain('field')
     expect(CAPTURED_FAMILIES).toContain('field')
   })
 
@@ -138,6 +138,11 @@ describe('forms registry (field)', () => {
 describe('forms registry (editor)', () => {
   const mine = entries.filter((e) => e.family === 'editor')
   const captions = entries.filter((e) => e.export === 'KIT_CAPTION_LOOKS')
+
+  it('editor is a captured family (09c finishes it, the last of the forms families)', () => {
+    expect(captured).toEqual(['checkbox', 'field', 'editor'])
+    expect(CAPTURED_FAMILIES).toContain('editor')
+  })
 
   it('registers every caption look and the form section heading as provisional', () => {
     const want = [

@@ -3,7 +3,8 @@
  * and its `className` carries PLACEMENT ONLY (margins, width, flex and grid placement, alignment),
  * appended after the look. A face class passed through `className` would be a look the registry never
  * sees. The same holds for a field: a `KIT_FIELD_LOOKS` look composed in a template literal is followed
- * by placement only. Source-level, like the other *.guard tests.
+ * by placement only, and so is a `KIT_CAPTION_LOOKS` caption look. Source-level, like the other
+ * *.guard tests.
  */
 import { describe, expect, it } from 'vitest'
 
@@ -33,6 +34,9 @@ const FIELD_SOURCES = import.meta.glob<string>(
  */
 const FIELD_COMPOSITION = /\$\{[^`{}]*?\bKIT_FIELD_LOOKS\.(\w+)\}\s+([^`$]*)/g
 
+/** The same reading for a caption look (09c). */
+const CAPTION_COMPOSITION = /\$\{[^`{}]*?\bKIT_CAPTION_LOOKS\.(\w+)\}\s+([^`$]*)/g
+
 const PLACEMENT =
   /^(?:sm:)?(?:-?m[trblxy]?-\S+|w-\S+|min-w-\S+|max-w-\S+|flex-1|flex-none|shrink-0|grow|self-\S+|col-span-\S+|align-\S+)$/
 
@@ -53,6 +57,16 @@ function fieldOffenders(sources: Readonly<Record<string, string>>): string[] {
       for (const token of (match[2] ?? '').split(/\s+/).filter(Boolean))
         if (!PLACEMENT.test(token))
           found.push(`${path}: KIT_FIELD_LOOKS.${String(match[1])} + "${token}"`)
+  return found
+}
+
+function captionOffenders(sources: Readonly<Record<string, string>>): string[] {
+  const found: string[] = []
+  for (const [path, source] of Object.entries(sources))
+    for (const match of source.matchAll(CAPTION_COMPOSITION))
+      for (const token of (match[2] ?? '').split(/\s+/).filter(Boolean))
+        if (!PLACEMENT.test(token))
+          found.push(`${path}: KIT_CAPTION_LOOKS.${String(match[1])} + "${token}"`)
   return found
 }
 
@@ -102,5 +116,23 @@ describe('forms placement', () => {
 
   it('field-look compositions append only placement', () => {
     expect(fieldOffenders(FIELD_SOURCES)).toEqual([])
+  })
+
+  it('reads the caption-look compositions, .ts module constants included', () => {
+    const read = Object.values(FIELD_SOURCES).flatMap((source) =>
+      [...source.matchAll(CAPTION_COMPOSITION)].map(
+        (match) => `${String(match[1])}:${String(match[2]).trim()}`
+      )
+    )
+    // lodgingStyles' LABEL alias; AssignFamilyModal's two placement tokens; Registration's sm: width.
+    expect(read).toContain('lodging:mb-1')
+    expect(read).toContain('column:w-[5.5rem] shrink-0')
+    expect(read).toContain('inline:sm:w-48')
+    // SweepPanel's bare className={KIT_CAPTION_LOOKS.upper} is not a composition.
+    expect(read.filter((entry) => entry.startsWith('upper:'))).toEqual([])
+  })
+
+  it('caption-look compositions append only placement', () => {
+    expect(captionOffenders(FIELD_SOURCES)).toEqual([])
   })
 })

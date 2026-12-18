@@ -758,4 +758,4 @@ export const entries: KitEntry[] = [
   ),
 ]
 
-export const captured: readonly KitFamily[] = ['checkbox', 'field']
+export const captured: readonly KitFamily[] = ['checkbox', 'field', 'editor']
