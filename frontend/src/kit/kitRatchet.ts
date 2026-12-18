@@ -43,7 +43,7 @@ export interface BaselineFile extends Partial<Baseline> {
 /** Per registry file and family, how many entries are still provisional (final ones and zeros left out). */
 export function countProvisional(
   files: Readonly<
-    Record<string, { readonly entries: readonly Pick<KitEntry, 'family' | 'status'>[] }>
+    Record<string, { readonly entries: ReadonlyArray<Pick<KitEntry, 'family' | 'status'>> }>
   >
 ): Record<string, number> {
   const counts: Record<string, number> = {}
