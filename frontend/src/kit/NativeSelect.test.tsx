@@ -53,7 +53,7 @@ const LOOKS_TODAY: [NativeSelectLook, string, string?][] = [
   ],
   [
     'gradeCell',
-    'bg-muted/30 dark:bg-muted/50 border-border rounded border px-1 py-1 text-center text-sm',
+    'bg-muted/30 dark:bg-muted/50 border-border rounded border px-1 py-1 text-center text-sm disabled:opacity-60',
   ],
   [
     'auditPerson',

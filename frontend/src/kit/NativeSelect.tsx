@@ -89,7 +89,7 @@ const LOOKS: Record<NativeSelectLook, { readonly select: string; readonly chevro
   },
   gradeCell: {
     select:
-      'bg-muted/30 dark:bg-muted/50 border-border rounded border px-1 py-1 text-center text-sm',
+      'bg-muted/30 dark:bg-muted/50 border-border rounded border px-1 py-1 text-center text-sm disabled:opacity-60',
   },
   auditPerson: {
     select:
