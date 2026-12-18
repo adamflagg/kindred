@@ -219,12 +219,82 @@ const SIBLING: Partial<Record<ButtonLook, ButtonLook>> = {
   graphExpandOff: 'graphExpandOn',
   graphFilterOn: 'graphFilterOff',
   graphFilterOff: 'graphFilterOn',
+  smallNoteFull: 'smallNoteCut',
+  smallNoteCut: 'smallNoteFull',
+}
+
+type FaceKind = 'O' | 'S' | 'F' | 'I' | 'T'
+
+/** 12d's keys by face kind (E11); consulted first by buttonNearest. */
+const FACE_KIND: Partial<Record<ButtonLook, FaceKind>> = {
+  plainOutlineSmGroupConflict: 'O',
+  plainOutlineSmLockGroupAction: 'O',
+  hhLink: 'T',
+  hhToggle: 'T',
+  hhNoteDotted: 'T',
+  hhClear: 'T',
+  hhDetailsDim: 'S',
+  linkCellFold: 'T',
+  foldHeadBaseline: 'T',
+  labelFold: 'T',
+  groupHeadingFold: 'T',
+  mutedTextXsStatusSlot: 'T',
+  linkSmPointer: 'T',
+  pointer: 'T',
+  semibold: 'T',
+  kitBtnSmDim: 'S',
+  smallNoteFull: 'T',
+  smallNoteCut: 'T',
+  amberGlyph: 'T',
+  smallPointer: 'T',
+  linkSmNormal: 'T',
+  mutedTextXsScenarioControls: 'T',
+  reportTitleFold: 'T',
+  labelLink: 'T',
+  mutedIconXsCompareYear: 'I',
+  compareTrigger: 'O',
+  mutedIconMdDrillDown: 'I',
+  primaryLinkSeasonEmptyState: 'T',
+  pointerBlock: 'T',
+  primaryTextSm: 'T',
+  mutedTextSmAddHouseholdPicker: 'T',
+  plainOutlineSmAddToGroupPicker: 'O',
+  primaryLinkAssignFamily: 'T',
+  plainOutlineXs: 'O',
+  forestLinkXsHouseholdJourney: 'T',
+  mutedOutlineXsLodgingUnit: 'O',
+  mutedOutlineXsLodgingUnit2: 'O',
+  mutedLinkXxs: 'T',
+  primaryLinkXsMapUnitPopover: 'T',
+  mutedLinkXsScenarioCompare: 'T',
+  plainOutlineXsWeekendFriendGroups: 'O',
+  dangerOutlineXs: 'O',
+  plainIconXsWeekendFriendGroups: 'I',
+  mutedTextXsWriteIn: 'T',
+  inkLinkSm: 'T',
+  mutedOutlineXxs: 'O',
+  mutedTextSmWeekendRoster: 'T',
+  linkSmPointerNowrap: 'T',
+  primaryLinkXsCancellationVelocity: 'T',
+}
+
+const KIND_NEAREST: Record<FaceKind, () => string[]> = {
+  O: () => [finalId('KIT_BTN2')],
+  S: () => [finalId('KIT_BTN_SM')],
+  F: () => [finalId('KIT_BTN')],
+  I: () => [finalId('KIT_ROW_BTN'), 'button.lodge-ghost-icon'],
+  T: () => [finalId('KIT_ROW_BTN'), 'button.action-link'],
 }
 
 /** The section 3 rule for a key's nearest entries. */
 function buttonNearest(key: ButtonLook): string[] {
   const primary = buttonId('lodgePrimary')
   const sibling = SIBLING[key]
+  const kind = FACE_KIND[key]
+  if (kind !== undefined)
+    return sibling === undefined
+      ? KIND_NEAREST[kind]()
+      : [buttonId(sibling), ...KIND_NEAREST[kind]()]
   if (sibling !== undefined)
     return key.startsWith('graph')
       ? [buttonId(sibling), finalId('Segmented')]
@@ -708,6 +778,214 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
   graphFilterOff: {
     origin: [GRAPH_FILTER],
     note: "the graph's filter button, idle",
+  },
+  plainOutlineSmGroupConflict: {
+    origin: [c('weekend/FriendGroupConflictDialog.tsx')],
+    note: 'plain outline, roomy (px-4 py-2): the friend-group conflict dialog',
+  },
+  plainOutlineSmLockGroupAction: {
+    origin: [c('weekend/FriendGroupActionBar.tsx'), c('weekend/WeekendFriendGroups.tsx')],
+    note: 'plain outline, px-3 py-1.5: lock-group actions',
+  },
+  hhLink: {
+    origin: [
+      c('camperships/household/CaseworkForms.tsx'),
+      c('camperships/household/HoldActions.tsx'),
+      c('camperships/household/GrantHoldFix.tsx'),
+      c('camperships/household/OtherRequestLink.tsx'),
+      c('camperships/household/RequestCard.tsx'),
+    ],
+    note: 'dotted-underline forest link, 12.5px: the household panel link, buttons and links alike',
+  },
+  hhToggle: {
+    origin: [c('camperships/household/HouseholdSections.tsx')],
+    note: 'forest 12.5px semibold toggle with no underline',
+  },
+  hhNoteDotted: {
+    origin: [c('camperships/household/RequestCard.tsx')],
+    note: 'household note text with a dotted underline',
+  },
+  hhClear: {
+    origin: [c('camperships/household/WorkingRequestCard.tsx')],
+    note: 'forest 12.5px clear action that underlines on hover',
+  },
+  hhDetailsDim: {
+    origin: [c('camperships/household/WorkingRequestCard.tsx')],
+    note: 'the household details button with a dimmed disabled state',
+  },
+  linkCellFold: {
+    origin: [c('camperships/money/FundersTab.tsx')],
+    note: 'a table cell link used as a fold line, indented',
+  },
+  foldHeadBaseline: {
+    origin: [c('camperships/money/FundersTab.tsx')],
+    note: 'a fold head laid out on the baseline, no padding',
+  },
+  labelFold: {
+    origin: [c('camperships/money/LedgerTab.tsx')],
+    note: 'a row label as a fold button that underlines on hover',
+  },
+  groupHeadingFold: {
+    origin: [c('camperships/money/ToPlaceParts.tsx')],
+    note: 'a group heading drawn as a fold button',
+  },
+  mutedTextXsStatusSlot: {
+    origin: [c('camperships/requests/StatusSlot.tsx')],
+    note: 'muted xs text button that darkens on hover: the status slot',
+  },
+  linkSmPointer: {
+    origin: [
+      c('camperships/season/HistoryPanels.tsx'),
+      'frontend/src/pages/metrics/today/RecentSignupsCard.tsx',
+    ],
+    note: 'small primary link with a pointer cursor',
+  },
+  pointer: {
+    origin: [c('camperships/season/RoundsTable.tsx'), c('metrics/DrillDownModal.tsx')],
+    note: 'nothing but the pointer cursor',
+  },
+  semibold: {
+    origin: [c('camperships/season/rules/ProgramsCostsCard.tsx')],
+    note: 'nothing but semibold weight',
+  },
+  kitBtnSmDim: {
+    origin: [c('camperships/season/rules/SectionCard.tsx')],
+    note: 'the small outline button with a dimmed disabled state',
+  },
+  smallNoteFull: {
+    origin: [c('camperships/season/rules/SectionCard.tsx')],
+    note: 'small muted note that wraps, as a toggle',
+  },
+  smallNoteCut: {
+    origin: [c('camperships/season/rules/SectionCard.tsx')],
+    note: 'small muted note cut to one line, as a toggle',
+  },
+  amberGlyph: {
+    origin: [c('camperships/season/rules/TierGridCard.tsx')],
+    note: 'amber warning glyph as a pointer button',
+  },
+  smallPointer: {
+    origin: [c('camperships/season/rules/TierGridCard.tsx')],
+    note: 'small muted note with a pointer cursor',
+  },
+  linkSmNormal: {
+    origin: [c('camperships/season/scenarios/CompareTable.tsx')],
+    note: 'small primary link at normal weight',
+  },
+  mutedTextXsScenarioControls: {
+    origin: [c('camperships/season/scenarios/ScenarioControls.tsx')],
+    note: 'muted xs text button with side padding: scenario controls',
+  },
+  reportTitleFold: {
+    origin: [c('camperships/season/scenarios/SpendTable.tsx')],
+    note: 'a report title as a fold button',
+  },
+  labelLink: {
+    origin: [c('metrics/ChartSideTable.tsx')],
+    note: 'left-aligned label that underlines on hover',
+  },
+  mutedIconXsCompareYear: {
+    origin: [c('metrics/CompareYearSelector.tsx')],
+    note: 'muted icon button with a soft hover fill: compare year',
+  },
+  compareTrigger: {
+    origin: [c('metrics/CompareYearSelector.tsx')],
+    note: 'dashed outline compare-year trigger',
+  },
+  mutedIconMdDrillDown: {
+    origin: [c('metrics/DrillDownModal.tsx')],
+    note: 'muted roomy icon button with a hover fill: drill-down close',
+  },
+  primaryLinkSeasonEmptyState: {
+    origin: [c('metrics/SeasonEmptyState.tsx')],
+    note: 'primary link with a pointer cursor: empty season',
+  },
+  pointerBlock: {
+    origin: [c('metrics/geo/GeoDetailList.tsx')],
+    note: 'block left-aligned pointer button',
+  },
+  primaryTextSm: {
+    origin: [c('metrics/geo/GeoDetailList.tsx')],
+    note: 'primary text button that fades on hover',
+  },
+  mutedTextSmAddHouseholdPicker: {
+    origin: [c('weekend/AddHouseholdPicker.tsx')],
+    note: 'muted text button with an icon: add household',
+  },
+  plainOutlineSmAddToGroupPicker: {
+    origin: [c('weekend/AddToGroupPicker.tsx')],
+    note: 'plain outline with an icon, dimmed when disabled: add to group',
+  },
+  primaryLinkAssignFamily: {
+    origin: [c('weekend/AssignFamilyModal.tsx')],
+    note: 'primary link that dims when disabled: assign family',
+  },
+  plainOutlineXs: {
+    origin: [c('weekend/FloatingUnplacedBadge.tsx')],
+    note: 'bordered extra-small plain outline: unplaced badge',
+  },
+  forestLinkXsHouseholdJourney: {
+    origin: [c('weekend/HouseholdJourneyCard.tsx')],
+    note: 'forest extra-small link: household journey',
+  },
+  mutedOutlineXsLodgingUnit: {
+    origin: [c('weekend/LodgingUnitCard.tsx')],
+    note: 'muted pill outline: lodging unit',
+  },
+  mutedOutlineXsLodgingUnit2: {
+    origin: [c('weekend/LodgingUnitCard.tsx')],
+    note: 'muted pill outline that grabs: lodging unit drag handle',
+  },
+  mutedLinkXxs: {
+    origin: [c('weekend/MapUnitPopover.tsx')],
+    note: 'muted 11px link that underlines on hover',
+  },
+  primaryLinkXsMapUnitPopover: {
+    origin: [c('weekend/MapUnitPopover.tsx')],
+    note: 'ink link that turns primary on hover, right aligned: map popover',
+  },
+  mutedLinkXsScenarioCompare: {
+    origin: [c('weekend/ScenarioCompareModal.tsx')],
+    note: 'muted xs link that underlines on hover: scenario compare',
+  },
+  plainOutlineXsWeekendFriendGroups: {
+    origin: [c('weekend/WeekendFriendGroups.tsx')],
+    note: 'plain outline, extra small: friend groups',
+  },
+  dangerOutlineXs: {
+    origin: [c('weekend/WeekendFriendGroups.tsx')],
+    note: 'destructive outline, extra small, with an icon',
+  },
+  plainIconXsWeekendFriendGroups: {
+    origin: [c('weekend/WeekendFriendGroups.tsx')],
+    note: 'plain icon button: friend groups',
+  },
+  mutedTextXsWriteIn: {
+    origin: [c('weekend/WriteInCard.tsx')],
+    note: 'muted xs text button: write-in card',
+  },
+  inkLinkSm: {
+    origin: [c('weekend/WriteInCard.tsx')],
+    note: 'ink link in a card, semibold, left aligned',
+  },
+  mutedOutlineXxs: {
+    origin: [c('weekend/WriteInCard.tsx')],
+    note: 'muted 18px round outline icon button',
+  },
+  mutedTextSmWeekendRoster: {
+    origin: ['frontend/src/pages/WeekendRosterPage.tsx'],
+    note: 'muted text button, roomy radius: weekend roster',
+  },
+  linkSmPointerNowrap: {
+    origin: ['frontend/src/pages/metrics/today/RecentSignupsCard.tsx'],
+    note: 'small primary link, pointer cursor, no wrapping',
+  },
+  primaryLinkXsCancellationVelocity: {
+    origin: [
+      'frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx',
+      'frontend/src/pages/metrics/trends/VelocityPage.tsx',
+    ],
+    note: 'primary xs underlined link: velocity pages',
   },
 }
 
