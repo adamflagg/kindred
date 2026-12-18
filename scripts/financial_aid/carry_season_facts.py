@@ -195,14 +195,16 @@ class BudgetFees:
     async def rows_for(self, year: int) -> list[Any]:
         rows: list[Any] = await pb_read(
             self.pb.collection("config").get_full_list,
-            query_params={"filter": f'category = "{BUDGET_CATEGORY}" && subcategory = "{pb_escape(str(year))}"'},
+            query_params={
+                "filter": f'category = "{pb_escape(BUDGET_CATEGORY)}" && subcategory = "{pb_escape(str(year))}"'
+            },
         )
         return rows
 
     async def years(self) -> list[int]:
         rows = await pb_read(
             self.pb.collection("config").get_full_list,
-            query_params={"filter": f'category = "{BUDGET_CATEGORY}"', "fields": "subcategory"},
+            query_params={"filter": f'category = "{pb_escape(BUDGET_CATEGORY)}"', "fields": "subcategory"},
         )
         return sorted({int(r.subcategory) for r in rows if str(getattr(r, "subcategory", "")).isdigit()})
 

@@ -4053,7 +4053,7 @@ class FinancialAidDecisionsService:
             # session priced at all (no price, no Family Camp rate pair) waits; any priced season ticks as before.
             cost = season.rules.document.cost
             if not cost.tuition and not cost.family_rates:
-                logger.info("Aid ledger tick: prices not carried yet: skipped year=%s", year)
+                logger.info("Aid ledger: prices not carried yet: skipped year=%s", year)
                 return LedgerTicksOut(
                     year=year, ticked=0, operation_id="", skipped=f"{year}'s session prices are not carried yet"
                 )
