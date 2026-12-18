@@ -9,7 +9,8 @@ import { FillMeter } from '../../../kit/charts/Bars'
 import { Segmented } from '../../../kit/Segmented'
 import { DefRef } from '../../../kit/DefinitionNotes'
 import { KIT_CARD_HEADING, KIT_LINK_SM, KIT_SMALL } from '../../../kit/tokens'
-import { PILL, TABLE_CARD } from '../../../kit/kitStyles'
+import { PILL, TABLE, TABLE_CARD } from '../../../kit/kitStyles'
+import { TABLE_LOOK } from '../../../kit/tableLooks'
 import {
   ROW_HEADING,
   ROW_TOTAL,
@@ -33,8 +34,7 @@ import {
   type FillRow,
 } from './todayModel'
 
-const TD_BASE_MID = TD_LABEL.replace('align-top', 'align-middle').replace('min-w-28 ', '')
-const MUTED_CELL = `${TD_BASE_MID} text-muted-foreground text-xs whitespace-nowrap`
+const LOOK = TABLE_LOOK.reportMid
 
 /** The kit meter (Meter's track): forest to the fill, amber stripes past 100% on the bunk plan. */
 function Meter({ enrolled, of, basis }: { enrolled: number; of: number | null; basis: FillBasis }) {
@@ -185,20 +185,20 @@ export function SessionFillTable({
         <td className={TD_NUMBER}>{formatCount(r.enrolled)}</td>
         {basisCols > 0 &&
           (gap ? (
-            <td colSpan={basisCols} className={MUTED_CELL}>
+            <td colSpan={basisCols} className={LOOK.tdMuted}>
               {gap}
             </td>
           ) : (
             <>
               <td className={TD_NUMBER}>{formatCount(showBeds ? r.beds : r.goal)}</td>
-              <td className={TD_BASE_MID}>
+              <td className={LOOK.td}>
                 <Meter enrolled={r.enrolled} of={showBeds ? r.beds : r.goal} basis={basis} />
               </td>
               <td className={TD_NUMBER}>{pct(r.enrolled, showBeds ? r.beds : r.goal)}</td>
             </>
           ))}
         {hasPills && (
-          <td className={TD_BASE_MID}>
+          <td className={LOOK.td}>
             <span className="flex flex-wrap gap-1">
               {pills.map((p) => (
                 <span key={p.words} className={`${p.full ? PILL.amber : PILL.muted} flex-none`}>
@@ -231,7 +231,7 @@ export function SessionFillTable({
 
   return (
     <div className={TABLE_CARD}>
-      <table className="w-full table-fixed border-separate border-spacing-0 text-sm">
+      <table className={TABLE}>
         <colgroup>
           <col style={basisCols > 0 ? { width: 148 } : undefined} />
           <col style={{ width: 66 }} />
@@ -292,19 +292,19 @@ export function SessionFillTable({
             <td className={TD_NUMBER}>{formatCount(total.enrolled)}</td>
             {basisCols > 0 &&
               (totalBasis == null ? (
-                <td colSpan={basisCols} className={MUTED_CELL}>
+                <td colSpan={basisCols} className={LOOK.tdMuted}>
                   {showBeds ? 'no beds or places set' : 'goal not set yet'}
                 </td>
               ) : (
                 <>
                   <td className={TD_NUMBER}>{formatCount(totalBasis)}</td>
-                  <td className={TD_BASE_MID}>
+                  <td className={LOOK.td}>
                     <Meter enrolled={totalEnrolled} of={totalBasis} basis={basis} />
                   </td>
                   <td className={TD_NUMBER}>{pct(totalEnrolled, totalBasis)}</td>
                 </>
               ))}
-            {hasPills && <td className={TD_BASE_MID} />}
+            {hasPills && <td className={LOOK.td} />}
             <td className={TD_NUMBER}>{formatCount(total.waitlisted)}</td>
             <td className={TD_NUMBER}>
               {sameCell(total.matchedEnrolled, total.prior, false, total.priorParts)}

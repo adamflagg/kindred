@@ -33,6 +33,7 @@ import {
 } from '../../../components/metrics/genderIdentityNotes'
 import { genderNote, shownFallbackSeasons } from '../../../components/metrics/genderNotes'
 import { DefinitionNotes } from '../../../kit/DefinitionNotes'
+import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { SESSION_NAME_ALIASES, resolveSessionAlias } from '../../../utils/sessionAliases'
 import { ComparisonSummaryTable } from '../../../components/metrics/ComparisonSummaryTable'
 import {
@@ -44,6 +45,8 @@ import type { WaitlistSessionBreakdown } from '../../../types/metrics'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { deltaInk } from '../../../utils/deltaTokens'
 import { CHART_HUE } from '../../../kit/charts/chartLook'
+
+const LOOK = TABLE_LOOK.reportCompact
 
 const SESSION_COLORS = [
   CHART_HUE.green,
@@ -541,43 +544,39 @@ export default function WaitlistAnalysis() {
                   <h3 className="text-foreground text-base font-semibold">Session Details</h3>
                 </div>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
+                  <table className={LOOK.table}>
                     <thead>
-                      <tr className="border-border bg-muted/30 border-b">
-                        <th className="px-4 py-2 text-left font-medium">Session</th>
-                        <th className="px-4 py-2 text-right font-medium">
+                      <tr className={LOOK.headRow}>
+                        <th className={LOOK.th}>Session</th>
+                        <th className={LOOK.thNum}>
                           <span className="inline-flex items-center gap-1">
                             <AlertTriangle className="h-3 w-3 text-red-500" />
                             No Enrollment
                           </span>
                         </th>
-                        <th className="px-4 py-2 text-right font-medium">
+                        <th className={LOOK.thNum}>
                           <span className="inline-flex items-center gap-1">
                             <Users className="h-3 w-3 text-amber-500" />
                             Has Enrollment
                           </span>
                         </th>
-                        <th className="border-border border-l px-4 py-2 text-right font-medium">
+                        <th className={LOOK.thNumRuled}>
                           <span className="inline-flex items-center gap-1">
                             <CheckCircle className="h-3 w-3 text-emerald-500" />
                             Accepted
                           </span>
                         </th>
-                        <th className="px-4 py-2 text-right font-medium">
+                        <th className={LOOK.thNum}>
                           <span className="inline-flex items-center gap-1">
                             <XCircle className="h-3 w-3 text-red-500" />
                             Declined
                           </span>
                         </th>
-                        <th className="border-border border-l px-4 py-2 text-right font-medium">
-                          Total
-                        </th>
+                        <th className={LOOK.thNumRuled}>Total</th>
                         {isComparing && compData && (
                           <>
-                            <th className="px-4 py-2 text-right font-medium">
-                              {compareYear} Total
-                            </th>
-                            <th className="px-4 py-2 text-right font-medium">Delta</th>
+                            <th className={LOOK.thNum}>{compareYear} Total</th>
+                            <th className={LOOK.thNum}>Delta</th>
                           </>
                         )}
                       </tr>
@@ -588,8 +587,8 @@ export default function WaitlistAnalysis() {
                         sessionDateLookup,
                         sessionTypeLookup
                       ).map((session: WaitlistSessionBreakdown) => (
-                        <tr key={session.session_cm_id} className="border-border/50 border-b">
-                          <td className="px-4 py-2 font-medium">
+                        <tr key={session.session_cm_id} className={LOOK.row}>
+                          <td className={LOOK.tdLabel}>
                             {session.session_name}
                             {isComparing &&
                               compData &&
@@ -607,7 +606,7 @@ export default function WaitlistAnalysis() {
                                 ) : null
                               })()}
                           </td>
-                          <td className="px-4 py-2 text-right">
+                          <td className={LOOK.tdNum}>
                             <span
                               className={
                                 session.no_enrollment > 0
@@ -618,18 +617,16 @@ export default function WaitlistAnalysis() {
                               {formatCount(session.no_enrollment)}
                             </span>
                           </td>
-                          <td className="px-4 py-2 text-right">
-                            {formatCount(session.has_enrollment)}
-                          </td>
-                          <td className="border-border border-l px-4 py-2 text-right text-emerald-600 dark:text-emerald-400">
+                          <td className={LOOK.tdNum}>{formatCount(session.has_enrollment)}</td>
+                          <td
+                            className={`${LOOK.tdNumRuled} text-emerald-600 dark:text-emerald-400`}
+                          >
                             {formatCount(session.accepted)}
                           </td>
-                          <td className="px-4 py-2 text-right text-red-600 dark:text-red-400">
+                          <td className={`${LOOK.tdNum} text-red-600 dark:text-red-400`}>
                             {formatCount(session.declined)}
                           </td>
-                          <td className="border-border border-l px-4 py-2 text-right font-medium">
-                            {formatCount(session.waitlisted)}
-                          </td>
+                          <td className={LOOK.tdStrongRuled}>{formatCount(session.waitlisted)}</td>
                           {isComparing &&
                             compData &&
                             (() => {
@@ -643,11 +640,11 @@ export default function WaitlistAnalysis() {
                                 : null
                               return (
                                 <>
-                                  <td className="px-4 py-2 text-right">
+                                  <td className={LOOK.tdNum}>
                                     {formatCount(compSession?.waitlisted)}
                                   </td>
                                   <td
-                                    className={`px-4 py-2 text-right ${deltaInk(delta ?? 0, 'neutral')}`}
+                                    className={`${LOOK.tdNum} ${deltaInk(delta ?? 0, 'neutral')}`}
                                   >
                                     {delta !== null ? formatSignedCount(delta) : '\u2014'}
                                   </td>

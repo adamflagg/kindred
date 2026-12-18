@@ -29,6 +29,14 @@ const CALL_SITES: readonly CallSite[] = [
   { file: 'components/metrics/geo/GeoComparisonDetailList.tsx', looks: ['reportSticky'] },
   { file: 'components/velocity/SessionBreakdownTable.tsx', looks: ['report'] },
   { file: 'components/velocity/WeeklyDeltaTable.tsx', looks: ['report'] },
+  // Analytics pages (Task 6)
+  { file: 'pages/metrics/registration/Day1Page.tsx', looks: ['yearGrid'] },
+  { file: 'pages/metrics/registration/ForecastPage.tsx', looks: ['forecast'] },
+  { file: 'pages/metrics/registration/CancellationAnalysis.tsx', looks: ['reportCompact'] },
+  { file: 'pages/metrics/registration/WaitlistAnalysis.tsx', looks: ['reportCompact'] },
+  { file: 'pages/metrics/registration/SessionAvailability.tsx', looks: ['availability'] },
+  { file: 'pages/metrics/retention/StaffCabinAnalysisPage.tsx', looks: ['heatmapStaff'] },
+  { file: 'pages/metrics/today/SessionFillCard.tsx', looks: ['reportMid'] },
 ]
 
 const SRC = resolve(__dirname, '../..')

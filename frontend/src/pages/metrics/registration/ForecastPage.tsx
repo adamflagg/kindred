@@ -33,6 +33,7 @@ import { Busy, LoadError } from '../../../kit/QueryGuard'
 import { deltaInk } from '../../../utils/deltaTokens'
 import { useTableSort } from '../../../hooks/useTableSort'
 import { TableSortHeader } from '../../../kit/TableSortHeader'
+import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { TableExportButtons } from '../../../components/metrics/TableExportButtons'
 import { csvFilename } from '../../../components/metrics/exportFilename'
 import type { SortValue } from '../../../utils/tableSort'
@@ -52,6 +53,8 @@ type ForecastField =
   | 'actualRev'
   | 'revDelta'
   | 'revPct'
+
+const LOOK = TABLE_LOOK.forecast
 
 /** The columns that compare with prior years: gone when the season has no comparison (MG-8). */
 const PRIOR_FIELDS: ReadonlySet<ForecastField> = new Set(['prior', 'vsPrior', 'twoYear'])
@@ -159,16 +162,16 @@ function ForecastTableHeader({
       align={align}
       direction={sort.direction(field)}
       onSort={() => sort.toggle(field)}
-      className={`${hide ? 'hidden lg:table-cell' : ''} px-3 py-2 text-${align} text-xs font-semibold`}
+      className={`${hide ? 'hidden lg:table-cell' : ''} ${LOOK.thSort} text-${align}`}
     />
   )
   return (
     <thead>
-      <tr className="bg-muted/50">
+      <tr className={LOOK.headRow}>
         {h('Session', 'name', 'left')}
         {h('Goal', 'goal')}
         {h('Enrolled', 'enrolled')}
-        <th className="px-3 py-2 text-right text-xs font-semibold">B / G</th>
+        <th className={LOOK.th}>B / G</th>
         {h('WL', 'waitlisted')}
         {h('% Goal', 'pctGoal')}
         {h('vs Budget', 'vsBudget')}
@@ -201,16 +204,14 @@ function SessionRow({
   /** On the priority date itself the same-point delta reads "updates tomorrow" (ruling 9). */
   deltaPending?: boolean
 }) {
-  const rowClass = isTotal ? 'font-bold bg-muted/30' : 'border-border border-b last:border-b-0'
+  const rowClass = isTotal ? LOOK.totalRow : LOOK.row
 
   return (
     <tr className={rowClass}>
-      <td className="px-3 py-2 text-sm whitespace-nowrap">
-        {sessionName(session.session_name, undefined, 'short')}
-      </td>
-      <td className="px-3 py-2 text-right text-sm">{fmt(session.participant_goal)}</td>
-      <td className="px-3 py-2 text-right text-sm font-medium">{formatCount(session.enrolled)}</td>
-      <td className="px-3 py-2 text-right text-sm whitespace-nowrap">
+      <td className={LOOK.td}>{sessionName(session.session_name, undefined, 'short')}</td>
+      <td className={LOOK.tdNum}>{fmt(session.participant_goal)}</td>
+      <td className={LOOK.tdStrong}>{formatCount(session.enrolled)}</td>
+      <td className={LOOK.tdNowrap}>
         {session.enrolled_boys !== null && session.enrolled_girls !== null ? (
           <>
             <span className="text-blue-800 dark:text-blue-300">
@@ -225,42 +226,36 @@ function SessionRow({
           <span className="text-muted-foreground">--</span>
         )}
       </td>
-      <td className="px-3 py-2 text-right text-sm">{fmt(session.waitlisted)}</td>
-      <td className={`px-3 py-2 text-right text-sm font-medium ${pctColor(session.pct_of_goal)}`}>
+      <td className={LOOK.tdNum}>{fmt(session.waitlisted)}</td>
+      <td className={`${LOOK.tdStrong} ${pctColor(session.pct_of_goal)}`}>
         {fmtPct(session.pct_of_goal)}
       </td>
-      <td className={`px-3 py-2 text-right text-sm ${deltaColor(session.participants_vs_budget)}`}>
+      <td className={`${LOOK.tdNum} ${deltaColor(session.participants_vs_budget)}`}>
         {fmtSigned(session.participants_vs_budget)}
       </td>
       {showPrior && (
         <>
-          <td className="px-3 py-2 text-right text-sm">{fmt(session.prior_year_count)}</td>
-          <td
-            className={`px-3 py-2 text-right text-sm ${deltaColor(session.participants_vs_prior_year)}`}
-          >
+          <td className={LOOK.tdNum}>{fmt(session.prior_year_count)}</td>
+          <td className={`${LOOK.tdNum} ${deltaColor(session.participants_vs_prior_year)}`}>
             {deltaPending && session.participants_vs_prior_year !== null ? (
               <span className={PRIORITY_DAY_PENDING_CLASS}>{PRIORITY_DAY_PENDING}</span>
             ) : (
               fmtSigned(session.participants_vs_prior_year)
             )}
           </td>
-          <td className="px-3 py-2 text-right text-sm">{fmt(session.two_year_prior_count)}</td>
+          <td className={LOOK.tdNum}>{fmt(session.two_year_prior_count)}</td>
         </>
       )}
-      <td className="hidden px-3 py-2 text-right text-sm lg:table-cell">
+      <td className={`hidden ${LOOK.tdNum} lg:table-cell`}>
         {fmtCurrency(session.budget_revenue)}
       </td>
-      <td className="hidden px-3 py-2 text-right text-sm lg:table-cell">
+      <td className={`hidden ${LOOK.tdNum} lg:table-cell`}>
         {fmtCurrency(session.actual_revenue)}
       </td>
-      <td
-        className={`hidden px-3 py-2 text-right text-sm lg:table-cell ${deltaColor(session.revenue_delta)}`}
-      >
+      <td className={`hidden ${LOOK.tdNum} lg:table-cell ${deltaColor(session.revenue_delta)}`}>
         {fmtSignedCurrency(session.revenue_delta)}
       </td>
-      <td
-        className={`hidden px-3 py-2 text-right text-sm lg:table-cell ${pctColor(session.revenue_pct)}`}
-      >
+      <td className={`hidden ${LOOK.tdNum} lg:table-cell ${pctColor(session.revenue_pct)}`}>
         {fmtPct(session.revenue_pct)}
       </td>
     </tr>
@@ -497,8 +492,8 @@ export default function ForecastPage() {
                     {section.label}
                   </h3>
                 )}
-                <div className="border-border overflow-x-auto rounded-xl border">
-                  <table className="w-full border-collapse">
+                <div className={LOOK.wrap}>
+                  <table className={LOOK.table}>
                     <ForecastTableHeader
                       priorBasis={data.prior_basis}
                       priorityDay={priorityDay}
@@ -532,8 +527,8 @@ export default function ForecastPage() {
 
           {/* Grand total (standalone row when 2+ sections visible) */}
           {showGrandTotal && (
-            <div className="border-border overflow-x-auto rounded-xl border">
-              <table className="w-full border-collapse">
+            <div className={LOOK.wrap}>
+              <table className={LOOK.table}>
                 <tbody>
                   <SessionRow
                     session={grand_total}

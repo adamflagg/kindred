@@ -24,6 +24,7 @@
  * does this year's column header for it in the table. The counts so far stay.
  */
 
+import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { TableExportButtons } from '../../../components/metrics/TableExportButtons'
 import { csvFilename } from '../../../components/metrics/exportFilename'
 import { formatCount, formatSignedCount } from '../../../utils/numberFormat'
@@ -40,6 +41,8 @@ import {
   PRIORITY_DAY_PENDING_CLASS,
 } from '../../../utils/priorityDay'
 import type { Day1Response, Day1TierData, Day1YearData } from '../../../types/day1'
+
+const LOOK = TABLE_LOOK.yearGrid
 
 /** Tier display configuration: label, gradient classes, and text accent */
 const TIER_CONFIG: Record<
@@ -324,29 +327,25 @@ function ComparisonTable({ data, currentYear }: ComparisonTableProps) {
         />
       </div>
       <div className="border-border overflow-x-auto rounded-xl border">
-        <table className="w-full border-collapse">
+        <table className={LOOK.table}>
           <thead>
             {/* Tier group headers */}
-            <tr className="bg-muted/50">
-              <th className="border-border border-b px-3 py-2 text-left text-xs font-semibold" />
+            <tr className={LOOK.headRow}>
+              <th className={LOOK.th} />
               {TIER_LABELS.map((tl) => (
-                <th
-                  key={tl.tier}
-                  colSpan={years.length}
-                  className="border-border border-b border-l px-3 py-2 text-center text-xs font-semibold"
-                >
+                <th key={tl.tier} colSpan={years.length} className={LOOK.thGroup}>
                   {tl.label}
                 </th>
               ))}
             </tr>
             {/* Year sub-headers */}
-            <tr className="bg-muted/30">
-              <th className="border-border border-b px-3 py-2 text-left text-xs font-medium" />
+            <tr className={LOOK.subHeadRow}>
+              <th className={LOOK.thSub} />
               {TIER_LABELS.map((tl) =>
                 years.map((year, yi) => (
                   <th
                     key={`${tl.tier}-${year}`}
-                    className={`border-border border-b px-3 py-2 text-right text-xs ${
+                    className={`${LOOK.thYear} ${
                       year === currentYear ? 'font-bold' : 'text-muted-foreground font-normal'
                     } ${yi === 0 ? 'border-l' : ''}`}
                   >
@@ -363,22 +362,15 @@ function ComparisonTable({ data, currentYear }: ComparisonTableProps) {
           </thead>
           <tbody>
             {rowCategories.map((row) => (
-              <tr
-                key={row.key}
-                className={
-                  row.key === 'total'
-                    ? 'border-border bg-muted/20 border-t-2 font-semibold'
-                    : 'border-border border-b'
-                }
-              >
-                <td className="px-3 py-2 text-sm">{row.label}</td>
+              <tr key={row.key} className={row.key === 'total' ? LOOK.totalRow : LOOK.row}>
+                <td className={LOOK.td}>{row.label}</td>
                 {TIER_LABELS.map((tl) =>
                   years.map((year, yi) => {
                     const { display, isCurrentYear } = getCellValue(row.key, tl.tier, year)
                     return (
                       <td
                         key={`${tl.tier}-${year}-${row.key}`}
-                        className={`px-3 py-2 text-right text-sm tabular-nums ${
+                        className={`${LOOK.tdNum} ${
                           isCurrentYear ? 'font-bold' : 'text-muted-foreground'
                         } ${yi === 0 ? 'border-border border-l' : ''}`}
                       >
