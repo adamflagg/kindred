@@ -1,4 +1,5 @@
 import type { ApiAidHouseholdTotals } from '../../../types/api-types'
+import { DefRef } from '../../../kit/DefinitionNotes'
 import { formatMoney, toCents } from '../../../kit/money'
 import { BandFigure } from '../../../kit/Tiles'
 import { postedLabel } from './householdModel'
@@ -42,11 +43,7 @@ export function HouseholdTotals({
         <span>{text}</span>
         {/* D18 + N2: the kit's DefRef is muted for a light page; on the forest band its number is
             the mock's ~9px bold forest-200, the same note number DefRef would draw. */}
-        {n !== null && (
-          <sup className="text-forest-200 ml-px align-[4px] text-[9px] leading-none font-bold">
-            {n}
-          </sup>
-        )}
+        {n !== null && <DefRef n={n} look="onForestBand" />}
       </>
     )
   }

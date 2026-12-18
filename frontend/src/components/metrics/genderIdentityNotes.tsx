@@ -4,6 +4,7 @@
  * the chart or table (#72 a), never at 0 (#73 a), with the page-foot note defining Gender.
  */
 
+import { DefRef } from '../../kit/DefinitionNotes'
 import { ANOTHER_IDENTITY, NO_ANSWER } from '../../kit/genderIdentity'
 import { formatCount } from '../../utils/numberFormat'
 import {
@@ -21,7 +22,7 @@ import {
 export type { SeasonFallback } from './genderNotes'
 
 function Sup({ n }: { n: number }) {
-  return <sup className="text-[0.8em]">{n}</sup>
+  return <DefRef n={n} look="em80" />
 }
 
 /** "² 762 campers with no gender identity answer are counted by the Gender field." Nothing at 0. */

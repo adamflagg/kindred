@@ -17,7 +17,7 @@
 import { formatCount } from '../../utils/numberFormat'
 import { Fragment, useState, useMemo, useEffect } from 'react'
 import { Link } from 'react-router'
-import { X, Download, ArrowUpDown } from 'lucide-react'
+import { X, ArrowUpDown } from 'lucide-react'
 import { SortIcon } from './SortIcon'
 import {
   SortableColumnHeader,
@@ -28,6 +28,7 @@ import { sessionName } from '../../utils/sessionName'
 import { buildCsvContent, downloadCsv as triggerCsvDownload } from '../../utils/csvExport'
 import { campToday, formatLongDate } from '../../kit/dates'
 import { Chip } from '../../kit/Chip'
+import { CsvButton } from '../../kit/CsvButton'
 import { csvFilename, type RowsMode } from './exportFilename'
 import { Segmented } from '../../kit/Segmented'
 import { DefinitionNotes, DefRef, type DefinitionNote } from '../../kit/DefinitionNotes'
@@ -165,10 +166,6 @@ function enrollmentRows(a: DrilldownAttendee): DrilldownAttendee[] {
     sessions: [s],
   }))
 }
-
-/** The kit's footnote mark (KIT_SUP), in the primary button's own ink. */
-const BUTTON_SUP =
-  'static ml-px align-super text-[0.72em] leading-[0] font-medium tabular-nums opacity-75'
 
 type CsvColumn = readonly [header: string, cell: (a: DrilldownAttendee) => string | number]
 
@@ -598,7 +595,7 @@ export function DrillDownModal({
       <td className={LOOK.tdMid}>
         {attendee.gender ? genderDisplayName(attendee.gender) : '—'}
         {attendee.gender_counted_by_field && genderNoteN !== undefined && (
-          <sup className="text-[0.8em]">{genderNoteN}</sup>
+          <DefRef n={genderNoteN} look="em80" />
         )}
       </td>
       {!isWaitlistDrilldown && !isRetentionDrilldown && !isCancellationSpecial && (
@@ -692,16 +689,12 @@ export function DrillDownModal({
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <button
-            onClick={downloadCsv}
+          <CsvButton
+            look="primaryNote"
+            onDownload={downloadCsv}
             disabled={sortedAttendees.length === 0}
-            className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Download className="h-4 w-4" />
-            <span>
-              Download CSV<sup className={BUTTON_SUP}>{csvNote}</sup>
-            </span>
-          </button>
+            note={csvNote}
+          />
           <button
             onClick={onClose}
             className="text-muted-foreground hover:text-foreground hover:bg-muted rounded-md p-2"
