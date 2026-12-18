@@ -49,6 +49,7 @@ import { SubjectNotesScope } from './notes/SubjectNotesScope'
 import { scenarioForWeekend } from './weekend/weekendScenario'
 import { useRetainedDialog } from '../hooks/useRetainedDialog'
 import { StickyNav } from '../kit/AppNav'
+import { StateLine } from '../kit/States'
 
 export default function SessionView() {
   const { sessionId, '*': tabPath } = useParams<{
@@ -356,15 +357,27 @@ export default function SessionView() {
   }
 
   if (!sessionId) {
-    return <div>Invalid session URL</div>
+    return (
+      <StateLine tone="bare" as="div">
+        Invalid session URL
+      </StateLine>
+    )
   }
 
   if (allSessionsForLookup.length === 0) {
-    return <div>Loading sessions...</div>
+    return (
+      <StateLine tone="bare" as="div">
+        Loading sessions...
+      </StateLine>
+    )
   }
 
   if (!session) {
-    return <div>Session not found</div>
+    return (
+      <StateLine tone="bare" as="div">
+        Session not found
+      </StateLine>
+    )
   }
 
   const selectedSessionCmId = parseInt(selectedSession ?? '', 10)
@@ -521,7 +534,9 @@ export default function SessionView() {
                 />
               </BunkRequestProvider>
             ) : (
-              <div className="text-muted-foreground text-center">Loading session data...</div>
+              <StateLine tone="muted" as="div" className="text-center">
+                Loading session data...
+              </StateLine>
             )}
           </Activity>
         )}
@@ -533,7 +548,9 @@ export default function SessionView() {
               <FriendGroupsView sessionCmId={selectedSessionCmId} />
             </BunkRequestProvider>
           ) : (
-            <div className="text-muted-foreground text-center">Loading session data...</div>
+            <StateLine tone="muted" as="div" className="text-center">
+              Loading session data...
+            </StateLine>
           )}
         </Activity>
       </div>

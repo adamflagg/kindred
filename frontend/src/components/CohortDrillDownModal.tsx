@@ -17,6 +17,7 @@ import { formatGradeOrdinal, GRADUATED_GRADE, GRADUATED_LONG } from '../utils/gr
 import type { CohortMatchedAttendee } from '../hooks/useCamperCohorts'
 import type { CohortRelationsMap } from '../hooks/useCohortRequestRelations'
 import { Chip } from '../kit/Chip'
+import { StateLine } from '../kit/States'
 
 export type CohortKind = 'school' | 'congregation' | 'city'
 
@@ -171,7 +172,9 @@ export function CohortDrillDownModal({
       {...(reserveSidePanel ? { backdropInsetRight: '28rem' } : {})}
     >
       {count === 0 ? (
-        <p className="text-muted-foreground p-6 text-sm">No other campers in this session match.</p>
+        <StateLine tone="mutedSm" className="p-6">
+          No other campers in this session match.
+        </StateLine>
       ) : (
         <ul className="divide-border divide-y">
           {attendees.map((a) => {

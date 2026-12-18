@@ -7,7 +7,7 @@ import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-
 import { Modal } from '../kit/Modal'
 import { invalidateRequestQueries, queryKeys } from '../utils/queryKeys'
 import { useSessionCamperPersons } from '../hooks/useSessionCamperPersons'
-import { Spinner } from '../kit/States'
+import { Spinner, StateLine } from '../kit/States'
 import { NativeSelect } from '../kit/NativeSelect'
 import { SearchResults, SearchResultsEmpty, SearchResultsRow } from '../kit/SearchPanel'
 import { KIT_FIELD_LOOKS } from '../kit/fieldLooks'
@@ -216,9 +216,9 @@ export default function CreateRequestModal({
             <Spinner size="6" />
           </div>
         ) : campersError ? (
-          <div className="text-destructive py-8 text-center text-sm">
+          <StateLine tone="destructiveSm" as="div" className="py-8 text-center">
             Failed to load campers. Please close and try again.
-          </div>
+          </StateLine>
         ) : (
           <div className="space-y-6">
             {/* Request Type */}

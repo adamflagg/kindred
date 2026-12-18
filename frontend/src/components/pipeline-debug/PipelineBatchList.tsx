@@ -12,7 +12,7 @@
  */
 
 import { useMemo, useState } from 'react'
-import { AlertCircle, ArrowDown, ArrowUp, ArrowUpDown, Search } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, Search } from 'lucide-react'
 import type { PipelineSummaryItem, PipelineSummaryFilters } from './types'
 import { formatSourceField } from '../../utils/formatSourceField'
 import { sourceFieldTone } from '../../utils/sourceFieldColors'
@@ -20,7 +20,7 @@ import { dispositionTone, statusTone, confidenceTone } from '../../utils/disposi
 import { useVirtualTable } from '../../hooks/useVirtualTable'
 import { Chip } from '../../kit/Chip'
 import { SortableColumnHeader } from '../../kit/SortableColumnHeader'
-import { LoadingBlock } from '../../kit/States'
+import { EmptyPanel, ErrorPanel, LoadingBlock } from '../../kit/States'
 import { TABLE_LOOK } from '../../kit/tableLooks'
 import { NativeSelect } from '../../kit/NativeSelect'
 import { Card } from '../../kit/CardSurface'
@@ -165,12 +165,7 @@ export function PipelineBatchList({
   }
 
   if (error) {
-    return (
-      <div className="card-lodge bg-parchment-100/30 dark:bg-bark-900/20 flex h-48 flex-col items-center justify-center gap-3">
-        <AlertCircle className="h-8 w-8 text-red-500" />
-        <p className="text-sm text-red-700 dark:text-red-300">Failed to load pipeline data</p>
-      </div>
-    )
+    return <ErrorPanel variant="debug" title="Failed to load pipeline data" />
   }
 
   return (
@@ -329,10 +324,11 @@ export function PipelineBatchList({
       {/* Grid-based virtualized list (not HTML table — avoids table/tbody
           display-mode foot-guns when combined with absolute-positioned rows). */}
       {visibleItems.length === 0 ? (
-        <div className="card-lodge bg-parchment-100/30 dark:bg-bark-900/20 flex h-48 flex-col items-center justify-center gap-3">
-          <Search className="text-bark-400 h-8 w-8" />
-          <p className="text-muted-foreground text-sm">No results found. Try adjusting filters.</p>
-        </div>
+        <EmptyPanel
+          variant="debugList"
+          icon={Search}
+          title="No results found. Try adjusting filters."
+        />
       ) : (
         <Card className="overflow-hidden">
           <div

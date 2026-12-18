@@ -23,7 +23,7 @@ import { PHASE_ORDER } from './types'
 import { TABLE_LOOK } from '../../kit/tableLooks'
 import { PHASE_LABELS } from './phaseDescriptions'
 import type { PersonSearchItem, OriginalRequestItem } from './types'
-import { LoadingBlock, Spinner } from '../../kit/States'
+import { LoadingBlock, Spinner, StateLine } from '../../kit/States'
 import { DialogFrame } from '../../kit/DialogFrame'
 import { NativeSelect } from '../../kit/NativeSelect'
 import { Checkbox } from '../../kit/Checkbox'
@@ -250,9 +250,7 @@ export function NewTraceModal({
             {isSearching && <LoadingBlock variant="amber">Searching...</LoadingBlock>}
 
             {isSearchError && (
-              <p className="text-sm text-red-600 dark:text-red-400">
-                Search failed. Please try again.
-              </p>
+              <StateLine tone="red600SmPaired">Search failed. Please try again.</StateLine>
             )}
 
             {searchResults?.items && !selectedPerson && (
@@ -366,15 +364,15 @@ export function NewTraceModal({
             {isBrowseLoading && <LoadingBlock variant="amber">Loading requests...</LoadingBlock>}
 
             {isBrowseError && (
-              <p className="text-sm text-red-600 dark:text-red-400">
+              <StateLine tone="red600SmPaired">
                 Failed to load requests. Please try again.
-              </p>
+              </StateLine>
             )}
 
             {!isBrowseLoading && !isBrowseError && filteredBrowseItems.length === 0 && (
-              <p className="text-bark-500 dark:text-bark-400 py-4 text-center text-sm">
+              <StateLine tone="barkSm" className="py-4 text-center">
                 No requests found matching the current filters.
-              </p>
+              </StateLine>
             )}
 
             {/* Results table */}
@@ -485,7 +483,7 @@ export function NewTraceModal({
         </div>
 
         <div className="flex items-center gap-2">
-          {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+          {error && <StateLine tone="red600SmPaired">{error}</StateLine>}
           <button
             onClick={onClose}
             className="text-bark-600 hover:text-bark-800 dark:text-bark-400 dark:hover:text-bark-200 rounded-lg px-4 py-2 text-sm font-medium transition-colors"
@@ -512,18 +510,14 @@ export function NewTraceModal({
     }
 
     if (isRequestsError) {
-      return (
-        <p className="text-sm text-red-600 dark:text-red-400">
-          Failed to load requests. Please try again.
-        </p>
-      )
+      return <StateLine tone="red600SmPaired">Failed to load requests. Please try again.</StateLine>
     }
 
     if (!requestsData?.items || requestsData.items.length === 0) {
       return (
-        <p className="text-bark-500 dark:text-bark-400 py-2 text-sm">
+        <StateLine tone="barkSm" className="py-2">
           No original requests found for this camper.
-        </p>
+        </StateLine>
       )
     }
 

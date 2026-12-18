@@ -12,7 +12,7 @@ import { formatSourceField } from '../utils/formatSourceField'
 import { formatReason } from '../utils/dispositionColors'
 import { highlightSourceText } from '../utils/highlightSourceText'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
-import { LoadingBlock } from '../kit/States'
+import { LoadingBlock, StateLine } from '../kit/States'
 import type { ChipTone } from '../kit/chipLooks'
 import { Chip } from '../kit/Chip'
 import { Card } from '../kit/CardSurface'
@@ -126,7 +126,9 @@ function RequestCard({
             const body = request.original_text || request.source_detail || request.source_fragment
             if (!body) {
               return (
-                <div className="text-muted-foreground text-sm italic">No source text captured.</div>
+                <StateLine tone="mutedSmItalic" as="div">
+                  No source text captured.
+                </StateLine>
               )
             }
             return (
@@ -337,12 +339,14 @@ export function AllCamperRequestsModal({
       <div className="px-7 pt-5 pb-6">
         {isLoading && <LoadingBlock variant="modal">Loading requests…</LoadingBlock>}
         {isError && (
-          <div className="text-destructive py-8 text-center">Failed to load requests.</div>
+          <StateLine tone="destructive" as="div" className="py-8 text-center">
+            Failed to load requests.
+          </StateLine>
         )}
         {isEmpty && (
-          <div className="text-muted-foreground py-12 text-center">
+          <StateLine tone="muted" as="div" className="py-12 text-center">
             No other requests from this camper.
-          </div>
+          </StateLine>
         )}
         {!isLoading && !isError && (nonAge.length > 0 || agePref) && (
           <div className="space-y-3">

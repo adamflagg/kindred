@@ -42,7 +42,7 @@ import type {
   BunkAssignmentsResponse,
   CampSessionsResponse,
 } from '../types/pocketbase-types'
-import { LoadingBlock, SpinnerRing } from '../kit/States'
+import { EmptyPanel, ErrorPanel, LoadingBlock, SpinnerRing } from '../kit/States'
 import { BandFigure } from '../kit/Tiles'
 import { Chip } from '../kit/Chip'
 import { Card } from '../kit/CardSurface'
@@ -625,26 +625,17 @@ export default function SessionList() {
   }
 
   if (error) {
-    return (
-      <div className="card-lodge border-destructive/50 bg-destructive/5 p-6">
-        <p className="text-destructive text-sm font-medium">
-          Failed to load sessions. Please try again.
-        </p>
-      </div>
-    )
+    return <ErrorPanel variant="lodge" title="Failed to load sessions. Please try again." />
   }
 
   if (sessions.length === 0) {
     return (
-      <div className="card-lodge flex flex-col items-center justify-center border-dashed px-8 py-16 text-center">
-        <div className="bg-muted/50 mb-4 flex h-16 w-16 items-center justify-center rounded-2xl">
-          <Tent className="text-muted-foreground h-8 w-8" />
-        </div>
-        <h2 className="font-display mb-2 text-xl font-semibold">No sessions found</h2>
-        <p className="text-muted-foreground max-w-sm">
-          Import sessions from CampMinder to get started with bunking assignments.
-        </p>
-      </div>
+      <EmptyPanel
+        variant="sessions"
+        icon={Tent}
+        title="No sessions found"
+        detail="Import sessions from CampMinder to get started with bunking assignments."
+      />
     )
   }
 

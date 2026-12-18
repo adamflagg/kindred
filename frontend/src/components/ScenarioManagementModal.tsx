@@ -11,6 +11,7 @@ import NewScenarioModal from './NewScenarioModal'
 import { Modal } from '../kit/Modal'
 import { toast } from '../kit/toast'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { EmptyPanel, StateLine } from '../kit/States'
 
 interface Scenario {
   id: string
@@ -236,15 +237,16 @@ export default function ScenarioManagementModal({
           {/* Scenarios List */}
           <div className="flex-1 space-y-3 overflow-y-auto p-6 pt-4">
             {isLoading ? (
-              <div className="text-muted-foreground py-8 text-center">Loading scenarios...</div>
+              <StateLine tone="muted" as="div" className="py-8 text-center">
+                Loading scenarios...
+              </StateLine>
             ) : scenarios.length === 0 ? (
-              <div className="py-8 text-center">
-                <FlaskConical className="text-muted-foreground mx-auto mb-3 h-12 w-12" />
-                <p className="text-muted-foreground">No draft scenarios yet</p>
-                <p className="text-muted-foreground mt-1 text-sm">
-                  Create a scenario to experiment with different bunking arrangements
-                </p>
-              </div>
+              <EmptyPanel
+                variant="scenarios"
+                icon={FlaskConical}
+                title="No draft scenarios yet"
+                detail="Create a scenario to experiment with different bunking arrangements"
+              />
             ) : (
               scenarios.map((scenario) => (
                 <div

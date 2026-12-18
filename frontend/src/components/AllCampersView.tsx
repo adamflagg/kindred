@@ -54,7 +54,7 @@ import { filterSexLabel, filterSexCsvSegment } from '../utils/filterSexFormat'
 import { Chip, ChipLink } from '../kit/Chip'
 import { CsvButton } from '../kit/CsvButton'
 import type { ChipTone } from '../kit/chipLooks'
-import { LoadingBlock, SpinnerRing } from '../kit/States'
+import { EmptyPanel, LoadingBlock, SpinnerRing } from '../kit/States'
 import { PageBandFrame } from '../kit/PageBand'
 import { Card } from '../kit/CardSurface'
 import { ToolbarRow } from '../kit/ToolbarParts'
@@ -593,25 +593,22 @@ export default function AllCampersView() {
             <SpinnerRing variant="stoneLight" size="6" />
           </div>
         ) : filteredCampers.length === 0 ? (
-          <div className="px-6 py-16 text-center">
-            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-stone-100 dark:bg-stone-800">
-              <Search className="h-8 w-8 text-stone-400 dark:text-stone-500" />
-            </div>
-            <h3 className="mb-1 text-lg font-semibold text-stone-700 dark:text-stone-200">
-              No campers found
-            </h3>
-            <p className="mb-4 text-stone-500 dark:text-stone-400">
-              Try adjusting your search or filters
-            </p>
-            {(hasActiveFilters || searchTerm) && (
-              <button
-                onClick={clearAllFilters}
-                className="text-forest-600 hover:text-forest-700 dark:text-forest-400 dark:hover:text-forest-300 font-medium"
-              >
-                Clear all filters
-              </button>
-            )}
-          </div>
+          <EmptyPanel
+            variant="campers"
+            icon={Search}
+            title="No campers found"
+            detail="Try adjusting your search or filters"
+            action={
+              (hasActiveFilters || searchTerm) && (
+                <button
+                  onClick={clearAllFilters}
+                  className="text-forest-600 hover:text-forest-700 dark:text-forest-400 dark:hover:text-forest-300 font-medium"
+                >
+                  Clear all filters
+                </button>
+              )
+            }
+          />
         ) : (
           <div ref={parentRef} className="overflow-auto" style={{ height: '600px' }}>
             <div

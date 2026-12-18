@@ -65,7 +65,7 @@ import { IconTile, ScoreFigure, ScorePanel } from '../kit/Tiles'
 import type { Session } from '../types/app-types'
 import { buildCsvContent, downloadCsv, slugify, todayIso } from '../utils/csvExport'
 import { buildMovedRows, MOVED_CSV_HEADERS } from '../utils/csvExportHelpers'
-import { SpinnerRing } from '../kit/States'
+import { SpinnerRing, StateLine } from '../kit/States'
 import { TABLE_LOOK } from '../kit/tableLooks'
 import { Chip } from '../kit/Chip'
 import { Card, MovePill } from '../kit/CardSurface'
@@ -1392,7 +1392,9 @@ function BunkComparisonCard({
           </div>
           <div className="space-y-1.5">
             {comparison.leftCampers.length === 0 ? (
-              <div className="text-muted-foreground py-2 text-sm italic">Empty</div>
+              <StateLine tone="mutedSmItalic" as="div" className="py-2">
+                Empty
+              </StateLine>
             ) : (
               comparison.leftCampers.map((camper) => (
                 <CamperPill
@@ -1415,7 +1417,9 @@ function BunkComparisonCard({
           </div>
           <div className="space-y-1.5">
             {comparison.rightCampers.length === 0 ? (
-              <div className="text-muted-foreground py-2 text-sm italic">Empty</div>
+              <StateLine tone="mutedSmItalic" as="div" className="py-2">
+                Empty
+              </StateLine>
             ) : (
               comparison.rightCampers.map((camper) => (
                 <CamperPill
