@@ -575,13 +575,13 @@ const SEARCHES: ReadonlyArray<
   [
     'kitForm',
     ['frontend/src/components/camperships/season/HistoryFilters.tsx'],
-    ['toolbar.search-kit-fixed', 'toolbar.search-pipeline'],
+    ['toolbar.search-kit-fixed', 'toolbar.search-pipeline', 'table.data-table'],
     'Camperships history search: a form carrying the grid search look',
   ],
   [
     'kitFixed',
     ['frontend/src/components/camperships/intake/FindUnlistedPanel.tsx'],
-    ['toolbar.search-kit-form', 'toolbar.search-pipeline'],
+    ['toolbar.search-kit-form', 'toolbar.search-pipeline', 'table.data-table'],
     'Camperships find-unlisted search: 220px box with the grid search look',
   ],
 ]
