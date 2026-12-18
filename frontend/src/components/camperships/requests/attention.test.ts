@@ -29,8 +29,8 @@ describe('codeWords (Decision 7)', () => {
     expect(codeWords('some_new_check')).toBe('Some new check')
   })
 
-  it('words the held full-cost award type without naming anyone: the partner’s share is not on file', () => {
-    expect(codeWords('full_cost_share_missing')).toBe("On hold: partner's share not on file")
+  it('words the held full-cost award type short, without naming anyone, so the grid column stays narrow', () => {
+    expect(codeWords('full_cost_share_missing')).toBe('Full cost share missing')
   })
 
   it('has real words, not code words, for every pill that read as one', () => {
