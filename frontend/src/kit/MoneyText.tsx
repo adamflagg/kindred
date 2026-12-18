@@ -1,4 +1,5 @@
 import { NEGATIVE_INK, POOL_NEGATIVE_INK } from './moneyInk'
+import { formatShortDate } from './dates'
 import { formatMoney, formatMoneyCompact, formatWholeMoney, isNegativeMoney } from './money'
 
 interface MoneyProps {
@@ -35,4 +36,14 @@ export function Money({ value, className, tone, whole = false }: MoneyProps) {
 /** The Remaining line's "$153k" (Decision 2). */
 export function MoneyCompact({ value, className, tone }: MoneyProps) {
   return <span className={classes(value, className, tone)}>{formatMoneyCompact(value)}</span>
+}
+
+/** D74, D54: a reversed line stays one row, its amount struck through, left out of every net. */
+export function ReversedAmount({ value, reversedOn }: { value: number; reversedOn: string }) {
+  return (
+    <span className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
+      <s className="tabular-nums">{formatMoney(value)}</s>
+      <span className="text-muted-foreground text-xs">reversed {formatShortDate(reversedOn)}</span>
+    </span>
+  )
 }

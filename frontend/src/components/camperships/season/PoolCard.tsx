@@ -1,6 +1,6 @@
 import type { ApiAidBudget } from '../../../types/api-types'
 import { FoldCard } from '../../../kit/Cards'
-import { AidMeter, type MeterSegment } from '../common/Cards'
+import { Meter, type MeterSegment } from '../../../kit/Cards'
 import type { AidView } from '../common/asOf'
 import { KIT_PILL } from '../../../kit/tokens'
 import { formatMoney } from '../../../kit/money'
@@ -84,7 +84,7 @@ export function PoolCard({
         remainingId: 'pool-remaining',
         remainingTitle: over ? OVER_WORDS : undefined,
       })}
-      bar={<AidMeter segments={segments} title={title} />}
+      bar={<Meter segments={segments} title={title} />}
     />
   )
 }

@@ -11,7 +11,7 @@ import {
   programsLinkParams,
   programsNotes,
 } from './programsModel'
-import { copyText, csvLines } from '../common/report'
+import { copyText, csvLines } from '../../../kit/report'
 import { PROGRAMS } from './programsFixtures'
 
 const ALL = { kind: 'all' } as const

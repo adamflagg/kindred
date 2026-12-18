@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
-import { FigureCards, FoldCard, SwatchLegend } from './Cards'
+import { FigureCards, FoldCard, Meter, ShareBar, SwatchLegend } from './Cards'
 import { SectionHead } from './SectionHead'
 
 const FIGS = [
@@ -132,5 +132,44 @@ describe('SectionHead (kit thead)', () => {
     await userEvent.click(button)
     expect(onToggle).toHaveBeenCalledOnce()
     expect(screen.getByText('outside grants $14,225')).toBeInTheDocument()
+  })
+})
+
+describe('Meter and ShareBar', () => {
+  it('lays rounds end to end in their own shades, with amber stripes past 100%', () => {
+    render(
+      <Meter
+        title="Camp & Quest: 98% committed"
+        segments={[
+          { tone: 'r1', left: 0, width: 60 },
+          { tone: 'r2', left: 60, width: 40 },
+          { tone: 'over', left: 70, width: 30 },
+        ]}
+      />
+    )
+    const meter = screen.getByTitle('Camp & Quest: 98% committed')
+    expect(meter.querySelectorAll('i')).toHaveLength(3)
+    expect(meter.querySelectorAll('i')[1]).toHaveStyle({ left: '60%', width: '40%' })
+    expect(meter.querySelectorAll('i')[2]?.className).toMatch(/repeating-linear-gradient/)
+  })
+
+  it('an empty meter is a bare track with its reason in the title', () => {
+    render(<Meter title="no allocation yet" segments={[]} />)
+    expect(screen.getByTitle('no allocation yet').querySelectorAll('i')).toHaveLength(0)
+  })
+
+  it('the shares bar grows one segment per part and fills each by what it committed', () => {
+    render(
+      <ShareBar
+        segments={[
+          { key: 'a', grow: 87.5, fill: 20, over: 0, tone: 'p0', title: 'Camp & Quest' },
+          { key: 'b', grow: 4.2, fill: 100, over: 25, tone: 'p1', title: 'TBM' },
+        ]}
+      />
+    )
+    const a = screen.getByTitle('Camp & Quest')
+    expect(a).toHaveStyle({ flex: '87.5 1 0' })
+    expect(a.querySelector('i')).toHaveStyle({ width: '20%' })
+    expect(screen.getByTitle('TBM').querySelectorAll('i')).toHaveLength(2)
   })
 })

@@ -3,8 +3,7 @@ import { createPortal } from 'react-dom'
 
 import { useOverlayEscape } from '../../../hooks/useOverlayEscape'
 import { useAnchoredOverlay } from '../../../kit/useAnchoredOverlay'
-import { STRIP_BADGE } from '../../../kit/kitStyles'
-import { STRIP_BADGE_ON, STRIP_FOLDED } from '../common/aidStyles'
+import { REQUEST_STRIP, STRIP_BADGE } from '../../../kit/kitStyles'
 import type { BadgeTone } from './strip'
 
 /**
@@ -52,7 +51,7 @@ export function FoldedBadges({
       <button
         ref={chipRef}
         type="button"
-        className={on ? `${STRIP_BADGE[tone]} ${STRIP_BADGE_ON}` : STRIP_BADGE[tone]}
+        className={on ? `${STRIP_BADGE[tone]} ${REQUEST_STRIP.badgeOn}` : STRIP_BADGE[tone]}
         data-state={on ? 'on' : undefined}
         onClick={() => setOpen((was) => !was)}
       >
@@ -64,7 +63,7 @@ export function FoldedBadges({
           <div
             ref={listRef}
             data-testid="strip-folded"
-            className={STRIP_FOLDED}
+            className={REQUEST_STRIP.folded}
             style={{
               top: `${String(position?.top ?? -9999)}px`,
               left: `${String(position?.left ?? -9999)}px`,

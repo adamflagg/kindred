@@ -16,7 +16,8 @@ import type { AidView } from '../common/asOf'
 import { aidCsvFilename } from '../common/csv'
 import { formatShortDate } from '../../../kit/dates'
 import { formatMoney, moneyCsv } from '../../../kit/money'
-import { BASIS_WORDS, isMixedBasis, type ReportHeading } from '../common/report'
+import { BASIS_WORDS, isMixedBasis } from './basis'
+import type { ReportHeading } from '../../../kit/report'
 import {
   countValue,
   averageValue,

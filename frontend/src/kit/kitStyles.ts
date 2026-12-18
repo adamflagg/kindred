@@ -236,7 +236,7 @@ export const HH_LOCK = 'text-muted-foreground text-[11.5px]'
 export const HH_DETAILS_BUTTON =
   'inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-[7px] border border-border bg-card px-2 py-px text-xs leading-[1.5] font-semibold text-forest-700 hover:bg-muted dark:text-forest-300'
 
-// The meter and share-bar fills (Cards.tsx; the aid meters in camperships/common use them too).
+// The meter and share-bar fills (Cards.tsx's Meter and ShareBar).
 export const TRACK = 'bg-[color-mix(in_oklab,var(--color-muted)_85%,var(--color-card))]'
 export const STRIPES =
   'bg-[repeating-linear-gradient(45deg,var(--color-amber-500)_0_3px,var(--color-amber-300)_3px_6px)]'
@@ -251,4 +251,54 @@ export const SWATCH = {
   p0: 'bg-forest-700 dark:bg-forest-400',
   p1: 'bg-forest-400 dark:bg-forest-600',
   p2: 'bg-forest-200 dark:bg-[color-mix(in_oklab,var(--color-forest-400)_42%,var(--color-card))]',
+} as const
+
+/** The binding limit's words: the line whose limit decided the amount. */
+export const BINDING_TEXT = 'font-medium text-amber-700 dark:text-amber-400'
+
+/**
+ * A closed season's "Closed N" chip (CLOSED-SEASONS-DONE, CSD-4; kit export `ClosedChip`): the strip's badge shape in
+ * stone, never a link. Stone is the kit's finished-and-quiet tone (Cancelled, reversed).
+ */
+export const STRIP_BADGE_CLOSED = `${BADGE_SHAPE} border-stone-300 bg-stone-100 text-stone-700 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-300`
+
+/** "1 · Johnson" (D32): the household chip's tones. The page-relative index is unbounded, so the fourth onward wears `neutral`. */
+export const HOUSEHOLD_CHIP = {
+  1: `${CHIP_SHAPE} bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-200`,
+  2: `${CHIP_SHAPE} bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-200`,
+  // Conformance gap 3 (owner 10-10): the kit's plain forest ok tone (KIT_OK_BG / KIT_OK_INK); emerald is retired.
+  3: `${CHIP_SHAPE} ${KIT_OK_BG} ${KIT_OK_INK}`,
+  neutral: `${CHIP_SHAPE} bg-muted text-muted-foreground`,
+} as const
+
+/**
+ * The Requests pipeline strip (design-language rule 12): one line, never wrapping: lenses | pipeline | exception badges,
+ * the trailing badges folding into +N when they do not fit (owner 2026-10-04). One flat object so kitStyles.test checks
+ * every string.
+ */
+export const REQUEST_STRIP = {
+  /** `relative` anchors the badges' measuring copy. */
+  box: 'border-border bg-card relative flex items-center gap-1 rounded-[10px] border p-[3px] whitespace-nowrap shadow-[0_1px_2px_hsl(var(--shadow-color)/0.07)]',
+  lenses: 'mr-1.5 flex gap-0.5',
+  lensIdle: `${REQ_LENS_SHAPE} text-muted-foreground border-transparent font-normal`,
+  lensOn: `${REQ_LENS_SHAPE} border-primary text-primary font-bold`,
+  pipe: 'flex',
+  /** A chevron: to do (ink), watched (muted: Waiting on the family, rv=todo), or picked (forest). */
+  segTodo: `${SEG_SHAPE} ${SEG_FILL} text-foreground font-semibold`,
+  segWatch: `${SEG_SHAPE} ${SEG_FILL} text-muted-foreground font-normal`,
+  segOn: `${SEG_SHAPE} bg-forest-700 dark:bg-forest-600 font-semibold text-white`,
+  countPlain: `${STRIP_COUNT_BASE} text-muted-foreground`,
+  /** Not reconciled's count: the amber pill, at any count (mock `.stg.amber .n`). */
+  countAmber: `${STRIP_COUNT_BASE} bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300`,
+  /** The picked stage's count: amber-400 on forest-900 in both themes (mock `.stg.on .n`). */
+  countPicked: `${STRIP_COUNT_BASE} bg-amber-400 dark:bg-amber-400 text-forest-900`,
+  countLens: `${COUNT} ml-px`,
+  exceptions: 'border-border ml-auto flex gap-1 border-l pl-2',
+  /** The badge picked: the mock's 1.5px inset ring in the badge's own ink. */
+  badgeOn: 'shadow-[inset_0_0_0_1.5px_currentColor]',
+  /** The badges' measuring copy: a 0x0 box clipping its content, so it neither shows nor widens the strip. */
+  measure: 'pointer-events-none invisible absolute top-0 left-0 h-0 w-0 overflow-hidden',
+  /** The +N chip's list of folded badges, anchored under the chip. */
+  folded:
+    'bg-popover border-border fixed z-[200] flex flex-col items-stretch gap-1 rounded-lg border p-1.5 whitespace-nowrap shadow-lg',
 } as const

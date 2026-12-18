@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { STRIP_BADGE_ON } from '../common/aidStyles'
+import { REQUEST_STRIP } from '../../../kit/kitStyles'
 import { RequestViewNav } from './RequestViewNav'
 import { BADGE_TITLES, EXCEPTION_BADGES, type RequestLens } from './strip'
 import { REQUEST_VIEWS, type RequestView, type RequestViewKey, type ViewCount } from './views'
@@ -465,7 +465,7 @@ describe('RequestViewNav: the +N overflow chip (owner 2026-10-04)', () => {
     navWidth = 1000
     strip({ stage: 'to_reverse' })
     expect(chip()).toHaveAttribute('data-state', 'on')
-    expect(chip()?.className).toContain(STRIP_BADGE_ON)
+    expect(chip()?.className).toContain(REQUEST_STRIP.badgeOn)
     fireEvent.click(chip() as HTMLElement)
     expect(
       within(screen.getByTestId('strip-folded')).getByRole('link', { name: /^To reverse/ })
@@ -476,7 +476,7 @@ describe('RequestViewNav: the +N overflow chip (owner 2026-10-04)', () => {
     navWidth = 1000
     strip({ stage: 'holds' })
     expect(chip()).not.toHaveAttribute('data-state')
-    expect(chip()?.className).not.toContain(STRIP_BADGE_ON)
+    expect(chip()?.className).not.toContain(REQUEST_STRIP.badgeOn)
   })
 
   it('tones the chip red when a folded red badge has requests', () => {

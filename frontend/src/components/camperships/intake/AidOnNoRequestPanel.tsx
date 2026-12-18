@@ -13,7 +13,7 @@ import { KIT_LINK_CELL } from '../../../kit/tokens'
 import { formatShortDate } from '../../../kit/dates'
 import { formatMoney } from '../../../kit/money'
 import { Money } from '../../../kit/MoneyText'
-import { AidHouseholdChip } from '../common/NameChips'
+import { HouseholdLinkChip } from '../../../kit/NameChips'
 import { NameWithChip } from '../../../kit/NameChips'
 import { actionColumn } from '../../../kit/RowAction'
 import { SeasonStatusContext } from '../season/seasonStatus'
@@ -62,7 +62,7 @@ function FamilyCell({ line, view }: { line: AidOnNoRequestLineOut; view: AidView
         )
       }
       chip={
-        <AidHouseholdChip
+        <HouseholdLinkChip
           label={href === null ? undefined : line.household_label}
           href={href}
           title={href === null ? undefined : `Open the ${line.household_label ?? ''} household`}

@@ -28,7 +28,8 @@ import {
   type ReportRow,
   type ReportValue,
 } from '../../../kit/report'
-import { BASIS_WORDS, type ReportHeading } from '../common/report'
+import { BASIS_WORDS } from './basis'
+import type { ReportHeading } from '../../../kit/report'
 
 const BUDGET_KEY = 'budget'
 const OUTSIDE_KEY = 'outside_awards'

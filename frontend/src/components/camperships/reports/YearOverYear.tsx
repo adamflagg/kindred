@@ -10,7 +10,7 @@ import { AidDefinitionNotes } from '../shell/AidDefinitionNotes'
 import { aidHref, type AidView } from '../common/asOf'
 import { KIT_DATE, KIT_FLABEL } from '../../../kit/tokens'
 import { formatLongDate, formatShortDate } from '../../../kit/dates'
-import { ReportTable } from '../common/ReportTable'
+import { ReportTable } from '../../../kit/ReportTable'
 import { Segmented } from '../../../kit/Segmented'
 import { Toolbar, ToolbarLabel } from '../../../kit/Toolbar'
 import {

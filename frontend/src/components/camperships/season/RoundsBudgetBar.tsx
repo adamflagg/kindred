@@ -1,6 +1,6 @@
 /**
  * Round and amber-stripe fills shared with Scenarios' spend strip. The Budget and pool bars themselves are the kit's
- * AidShareBar and AidMeter now (kit/Cards.tsx), drawn from budgetCards' budgetBar and poolBar.
+ * ShareBar and Meter now (kit/Cards.tsx), drawn from budgetCards' budgetBar and poolBar.
  */
 export const AMBER_STRIPES =
   'bg-[repeating-linear-gradient(45deg,var(--color-amber-500)_0_3px,var(--color-amber-200)_3px_6px)] dark:bg-[repeating-linear-gradient(45deg,var(--color-amber-400)_0_3px,var(--color-amber-800)_3px_6px)]'

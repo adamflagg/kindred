@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import { ID_CHIP, PILL, type PillTone } from './kitStyles'
+import { HOUSEHOLD_CHIP, ID_CHIP, PILL, STRIP_BADGE_CLOSED, type PillTone } from './kitStyles'
 
 /**
  * A chip (design-language §11): one line, always. In a narrow column it truncates, and `title`
@@ -37,4 +37,31 @@ export function CancelMark({ title }: { title: string }) {
 /** A matched CampMinder id, shown under the name it belongs to (D27; ids cost no column). */
 export function IdChip({ id }: { id: number }) {
   return <span className={ID_CHIP}>{id}</span>
+}
+
+/** The page-relative index is unbounded server-side: the fourth household onward wears the neutral chip. */
+function householdChipClass(index: number): string {
+  return index === 1 || index === 2 || index === 3 ? HOUSEHOLD_CHIP[index] : HOUSEHOLD_CHIP.neutral
+}
+
+/** "1 · Johnson" (D32), whenever more than one household is on a page. */
+export function HouseholdChip({ index, name }: { index: number; name: string }) {
+  return (
+    <span className={householdChipClass(index)}>
+      {index} · {name}
+    </span>
+  )
+}
+
+/**
+ * A closed season's count of its requests (CLOSED-SEASONS-DONE, owner ruling CSD-4; design-language "Closed
+ * seasons"): every working count reads 0, and this one stone chip says the requests are still there. Not a link:
+ * nothing about a closed season needs opening from the strip. The title (what closed means) comes from the caller.
+ */
+export function ClosedChip({ count, title }: { readonly count: number; readonly title: string }) {
+  return (
+    <span data-testid="closed-chip" className={STRIP_BADGE_CLOSED} title={title}>
+      Closed <i>{count}</i>
+    </span>
+  )
 }

@@ -1,22 +1,9 @@
 import type { MouseEvent, ReactNode } from 'react'
 import { Link } from 'react-router'
 
-import {
-  STRIP,
-  STRIP_BADGE_ON,
-  REQ_LENS,
-  STRIP_COUNT_AMBER,
-  STRIP_COUNT_LENS,
-  STRIP_COUNT_PICKED,
-  STRIP_COUNT_PLAIN,
-  STRIP_EXCEPTIONS,
-  STRIP_LENSES,
-  STRIP_MEASURE,
-  STRIP_PIPE,
-  STRIP_SEG,
-} from '../common/aidStyles'
-import { STRIP_BADGE } from '../../../kit/kitStyles'
-import { ClosedChip } from '../common/ClosedChip'
+import { REQUEST_STRIP, STRIP_BADGE } from '../../../kit/kitStyles'
+import { ClosedChip } from '../../../kit/Pills'
+import { CLOSED_CHIP_TITLE } from '../common/words'
 import { FoldedBadges } from './FoldedBadges'
 import {
   BADGE_TITLES,
@@ -62,14 +49,14 @@ function Count({
 }) {
   const className =
     kind === 'lens'
-      ? STRIP_COUNT_LENS
+      ? REQUEST_STRIP.countLens
       : count === undefined
-        ? STRIP_COUNT_PLAIN
+        ? REQUEST_STRIP.countPlain
         : kind === 'picked'
-          ? STRIP_COUNT_PICKED
+          ? REQUEST_STRIP.countPicked
           : kind === 'amber'
-            ? STRIP_COUNT_AMBER
-            : STRIP_COUNT_PLAIN
+            ? REQUEST_STRIP.countAmber
+            : REQUEST_STRIP.countPlain
   return <i className={className}>{count === undefined ? '—' : count.requests}</i>
 }
 
@@ -146,7 +133,7 @@ export function RequestViewNav({
     return to(
       key,
       hrefOf(view),
-      on ? `${STRIP_BADGE[tone]} ${STRIP_BADGE_ON}` : STRIP_BADGE[tone],
+      on ? `${STRIP_BADGE[tone]} ${REQUEST_STRIP.badgeOn}` : STRIP_BADGE[tone],
       on ? 'on' : undefined,
       <>
         {view.label} <i>{count === undefined ? '—' : count.requests}</i>
@@ -157,15 +144,15 @@ export function RequestViewNav({
 
   return (
     <div>
-      <nav ref={navRef} className={STRIP}>
-        <span ref={lensesRef} className={STRIP_LENSES} data-testid="strip-lenses">
+      <nav ref={navRef} className={REQUEST_STRIP.box}>
+        <span ref={lensesRef} className={REQUEST_STRIP.lenses} data-testid="strip-lenses">
           {LENSES.map(({ lens: key, label }) => {
             const picked = key === lens
             const filled = picked && stage === null
             return to(
               key,
               lensHrefOf(key),
-              picked ? REQ_LENS.on : REQ_LENS.idle,
+              picked ? REQUEST_STRIP.lensOn : REQUEST_STRIP.lensIdle,
               filled ? 'on' : picked ? 'lens' : undefined,
               <>
                 {label} <Count count={lensCounts?.get(key)} kind="lens" />
@@ -174,7 +161,7 @@ export function RequestViewNav({
             )
           })}
         </span>
-        <span ref={pipeRef} className={STRIP_PIPE} data-testid="strip-pipeline">
+        <span ref={pipeRef} className={REQUEST_STRIP.pipe} data-testid="strip-pipeline">
           {PIPELINE_STAGES.map((key) => {
             const view = viewOf(key)
             const on = key === stage
@@ -183,7 +170,7 @@ export function RequestViewNav({
             return to(
               key,
               hrefOf(view),
-              on ? STRIP_SEG.on : watched ? STRIP_SEG.watch : STRIP_SEG.todo,
+              on ? REQUEST_STRIP.segOn : watched ? REQUEST_STRIP.segWatch : REQUEST_STRIP.segTodo,
               on ? 'on' : undefined,
               <>
                 {view.label} <Count count={counts?.get(key)} kind={kind} />
@@ -192,9 +179,9 @@ export function RequestViewNav({
             )
           })}
         </span>
-        <span ref={groupRef} className={STRIP_EXCEPTIONS} data-testid="strip-exceptions">
+        <span ref={groupRef} className={REQUEST_STRIP.exceptions} data-testid="strip-exceptions">
           {onLine.map(badge)}
-          {closed !== null && <ClosedChip count={closed} />}
+          {closed !== null && <ClosedChip count={closed} title={CLOSED_CHIP_TITLE} />}
           {folded.length > 0 && (
             <FoldedBadges
               count={folded.length}
@@ -206,7 +193,7 @@ export function RequestViewNav({
           )}
         </span>
         {/* Every shown badge at its natural width, and the chip at its widest, for useBadgeFold. */}
-        <span ref={measureRef} className={STRIP_MEASURE}>
+        <span ref={measureRef} className={REQUEST_STRIP.measure}>
           {badges.map((key) => {
             const { view, count, tone } = said(key)
             return (

@@ -1,7 +1,7 @@
 import type { ApiAidHouseholdCard, ApiAidHouseholdPage } from '../../../types/api-types'
 import { PILL } from '../../../kit/kitStyles'
 import { Money } from '../../../kit/MoneyText'
-import { HouseholdChip } from '../common/Pills'
+import { HouseholdChip } from '../../../kit/Pills'
 import {
   cardConfirmation,
   cardContactLine,

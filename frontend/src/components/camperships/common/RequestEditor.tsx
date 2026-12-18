@@ -3,12 +3,12 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { AMBER_NOTE, FIELD, FIELD_INLINE } from '../../admin/lodging/lodgingStyles'
 import { KIT_BTN, KIT_BTN2 } from '../../../kit/tokens'
 import { EditorField } from '../../../kit/EditorLayout'
-import { STATUS_TONE } from './aidStyles'
+import { STATUS_TONE } from '../requests/statusTone'
 import { initialReason, parseMoneyInput, reasonMissing, type TextReasonPolicy } from './editor'
 import { Money } from '../../../kit/MoneyText'
-import { HouseholdChip } from './Pills'
+import { HouseholdChip } from '../../../kit/Pills'
 import { StatusPill } from '../../../kit/Pills'
-import { ReceiptSentence } from './Receipt'
+import { ReceiptSentence } from '../receipt/ReceiptSentence'
 import type { AidTraceStep } from './receiptModel'
 
 /**

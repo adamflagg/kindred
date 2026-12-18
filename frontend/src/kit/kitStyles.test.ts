@@ -106,3 +106,16 @@ describe('the opened row’s detail tint', () => {
     expect(kit.ROW_HIGHLIGHT).toContain('bg-amber-50')
   })
 })
+
+// The Requests strip moved here from camperships/common/aidStyles.ts: each key keeps its string.
+describe('REQUEST_STRIP', () => {
+  it('keeps the strip strings', () => {
+    expect(kit.REQUEST_STRIP.box).toContain('relative flex items-center gap-1 rounded-[10px]')
+    expect(kit.REQUEST_STRIP.lensOn).toContain('border-primary text-primary font-bold')
+    expect(kit.REQUEST_STRIP.segOn).toContain('bg-forest-700 dark:bg-forest-600')
+    expect(kit.REQUEST_STRIP.countAmber).toContain('bg-amber-100')
+    expect(kit.REQUEST_STRIP.badgeOn).toBe('shadow-[inset_0_0_0_1.5px_currentColor]')
+    expect(kit.REQUEST_STRIP.folded).toContain('fixed z-[200]')
+    expect(kit.BINDING_TEXT).toBe('font-medium text-amber-700 dark:text-amber-400')
+  })
+})

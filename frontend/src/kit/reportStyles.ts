@@ -47,3 +47,10 @@ export const REPORT_NOTE = 'text-muted-foreground text-xs'
 export const COUNT_LINK = 'text-primary font-medium whitespace-nowrap tabular-nums hover:underline'
 /** A divider between a table's words and its figures (the mock's `.bl`), on a header and its cells. */
 export const DIVIDER_BEFORE = KIT_RULE_GROUP
+
+/** "P" or "r" beside a table's or a season's name (§9.7: every figure prints its basis). */
+export const BASIS_BADGE =
+  'ml-1.5 inline-block cursor-help rounded-full bg-sky-100 px-2 py-px text-[11.5px] leading-4 font-semibold text-sky-800 dark:bg-sky-900/40 dark:text-sky-200'
+
+/** "Decided (not yet offered)" as ink (D130; S4-3): Statistics' decided figures. */
+export const DECIDED_INK = 'text-amber-700 dark:text-amber-400'

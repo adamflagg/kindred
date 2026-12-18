@@ -71,6 +71,10 @@ describe('the kit depends on no module', () => {
   it('reads the kit sources (the glob is not empty)', () => {
     expect(Object.keys(SOURCES)).toContain('./Picker.tsx')
     expect(Object.keys(SOURCES)).toContain('./Modal.tsx')
+    expect(Object.keys(SOURCES)).toContain('./ReportTable.tsx')
+    expect(Object.keys(SOURCES)).toContain('./WeekCard.tsx')
+    expect(Object.keys(SOURCES)).toContain('./SentenceParts.tsx')
+    expect(Object.keys(SOURCES)).toContain('./useReportExport.ts')
   })
 
   it('imports nothing from a module folder', () => {

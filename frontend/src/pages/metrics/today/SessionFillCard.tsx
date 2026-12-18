@@ -38,7 +38,7 @@ const STRIPES =
 const TD_BASE_MID = TD_LABEL.replace('align-top', 'align-middle').replace('min-w-28 ', '')
 const MUTED_CELL = `${TD_BASE_MID} text-muted-foreground text-xs whitespace-nowrap`
 
-/** The kit meter (AidMeter's track): forest to the fill, amber stripes past 100% on the bunk plan. */
+/** The kit meter (Meter's track): forest to the fill, amber stripes past 100% on the bunk plan. */
 function Meter({ enrolled, of, basis }: { enrolled: number; of: number | null; basis: FillBasis }) {
   if (!of) return <span className={`block h-2.5 rounded-full ${TRACK}`} />
   const pct = (enrolled / of) * 100

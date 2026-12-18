@@ -8,7 +8,7 @@ import type { ApiAidGridRow, ApiAidQueue } from '../../../types/api-types'
 import { formatShortDate, parseIsoDay } from '../../../kit/dates'
 import { formatGap } from '../common/money'
 import { formatMoney } from '../../../kit/money'
-import type { AttentionItem } from '../common/NeedsAttentionCell'
+import type { AttentionItem } from './NeedsAttentionCell'
 import { ROUND_STATUS_WORDS } from './stage'
 
 /** Short words per check and hold code; an unknown code reads as its own words. */

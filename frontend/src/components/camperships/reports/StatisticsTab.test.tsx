@@ -11,7 +11,6 @@ import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 
 import { KIT_RULE_GROUP } from '../../../kit/kitStyles'
-import { basisTitle } from '../common/report'
 import { PROGRAMS_TWO_POOLS } from './programsFixtures'
 import {
   STATISTICS,
@@ -126,7 +125,11 @@ describe('StatisticsTab (spec §9.2; approved final mock reports-statistics.html
       'Round 1 and appeals by tier',
       'March committee outcomes',
     ]) {
-      expect(document.querySelector(`[title="${basisTitle(name, 'P')}"]`)).toBeNull()
+      expect(
+        document.querySelector(
+          `[title="${name}: awarded figures are Posted (P), from the dashboard's Posted amounts."]`
+        )
+      ).toBeNull()
     }
     // no heading row of its own: its Copy and CSV are on the controls row
     expect(screen.queryByRole('heading', { name: 'By tier' })).toBeNull()

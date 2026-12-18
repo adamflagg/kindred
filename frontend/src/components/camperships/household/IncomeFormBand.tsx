@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 
 import { KIT_POPEN_META } from '../../../kit/tokens'
 import { KIT_BAND, KIT_BAND_EDGE } from '../../../kit/kitStyles'
-import { FormSourceMark } from '../common/Pills'
+import { FormSourceMark } from '../marks/RequestMarks'
 import { answerSetHead, type AnswerSet } from './answerSets'
 import { HH_TD } from './householdStyles'
 
