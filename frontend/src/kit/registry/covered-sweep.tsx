@@ -2,6 +2,14 @@ import { createElement } from 'react'
 
 import { BUTTON_LOOK, type ButtonLook } from '../buttonLooks'
 import { CsvButton, type CsvLook } from '../CsvButton'
+import {
+  formatCampMoment,
+  formatDateLook,
+  formatDayRange,
+  formatPrintStamp,
+  type DateLook,
+} from '../dateFormats'
+import { formatCampDateTime, formatLongDate, formatShortDate } from '../dates'
 import { DefRef, type DefRefLook } from '../DefinitionNotes'
 import { KIT_OK_INK } from '../kitStyles'
 import { formatWholeMoney } from '../money'
@@ -21,7 +29,7 @@ import { entries as seedEntries } from './seed'
 import type { KitEntry } from './types'
 
 // Registry file (kit capture 12a: button named vocabularies, csv, note; 12b: bespoke filled
-// buttons, cut, type). Specimens are functions
+// buttons, cut, type; 12c: date). Specimens are functions
 // returning elements with fictional data and no class-name attribute: class constants go through
 // createElement's props, as plans 08 and 10 do.
 
@@ -135,6 +143,36 @@ const FINAL_BASE: KitEntry[] = [
     nearest: ['type.money'],
     note: 'whole dollars with grouping, en-US',
     specimen: () => <span>{formatWholeMoney(1250)}</span>,
+  },
+  {
+    id: 'date.short-date',
+    family: 'date',
+    export: 'formatShortDate',
+    status: 'final',
+    origin: [],
+    nearest: ['date.long-date'],
+    note: 'a calendar day as "Apr 1", read from its day part',
+    specimen: () => <span>{formatShortDate('2026-07-04')}</span>,
+  },
+  {
+    id: 'date.long-date',
+    family: 'date',
+    export: 'formatLongDate',
+    status: 'final',
+    origin: [],
+    nearest: ['date.short-date'],
+    note: 'a calendar day with its year, "Apr 1, 2027"',
+    specimen: () => <span>{formatLongDate('2026-07-04')}</span>,
+  },
+  {
+    id: 'date.camp-date-time',
+    family: 'date',
+    export: 'formatCampDateTime',
+    status: 'final',
+    origin: [],
+    nearest: ['date.short-date'],
+    note: 'a stored time on camp time, 24-hour, "Apr 9 16:05"',
+    specimen: () => <span>{formatCampDateTime('2026-07-04T19:00:00Z')}</span>,
   },
 ]
 
@@ -943,6 +981,167 @@ const moneyEntries: KitEntry[] = [
   },
 ]
 
+const s = (path: string) => `frontend/src/${path}`
+const AUDIT_SENTENCES = c('admin/audit/auditSentences.ts')
+
+const DATE_META: Record<DateLook, { origin: string[]; note: string }> = {
+  localeDate: {
+    origin: [c('RequestReviewPanel.tsx'), c('SplitRequestModal.tsx'), s('utils/rawDataDates.ts')],
+    note: "the browser locale's default date, 7/4/2026 in en-US",
+  },
+  localeDateTime: {
+    origin: [c('camper/ParsedRequestsPanel.tsx'), POST_VALIDATION],
+    note: "the browser locale's default date and time",
+  },
+  localeMonthDayTime: {
+    origin: [s('pages/summer/SolverDebugPage/runTitle.ts')],
+    note: 'browser locale: short month, day, hour, 2-digit minute',
+  },
+  localeMonthDayTime2: {
+    origin: [c('pipeline-debug/PipelineRunSelector.tsx')],
+    note: 'browser locale: short month, day, 2-digit hour and minute',
+  },
+  localeMonthDayTime2Date: {
+    origin: [c('admin/SheetsTab.tsx')],
+    note: 'as localeMonthDayTime2, through toLocaleDateString',
+  },
+  localeYearMonthDayTime2: {
+    origin: [c('debug/PromptEditorTab.tsx')],
+    note: 'browser locale: year, short month, day, 2-digit hour and minute',
+  },
+  usMonthDayYearTime2Date: {
+    origin: [c('ScenarioManagementModal.tsx')],
+    note: 'en-US short month, day, year, 2-digit hour and minute',
+  },
+  usMonthDayTime: {
+    origin: [s('utils/formatTimestamp.ts')],
+    note: 'en-US short month, day, hour, 2-digit minute (the caller swaps in " at ")',
+  },
+  usMonthDay: {
+    origin: [
+      s('pages/metrics/trends/VelocityPage.tsx'),
+      s('pages/metrics/trends/CancellationVelocityPage.tsx'),
+      s('utils/chartFormatters.ts'),
+      s('hooks/useVelocityChartData.ts'),
+      c('notes/subjectNoteModel.ts'),
+    ],
+    note: 'en-US "Jul 4" in the browser zone, or a passed time zone',
+  },
+  usWeekdayMonthDay: {
+    origin: [AUDIT_SENTENCES],
+    note: 'en-US "Sat, Jul 4"',
+  },
+  usWeekdayYearMonthDay: {
+    origin: [AUDIT_SENTENCES],
+    note: 'en-US "Sat, Jul 4, 2026"',
+  },
+  usClock24: {
+    origin: [AUDIT_SENTENCES],
+    note: 'en-US 24-hour clock, 2-digit hour and minute',
+  },
+  usClock24Seconds: {
+    origin: [AUDIT_SENTENCES],
+    note: 'en-US 24-hour clock with seconds',
+  },
+  usClock: {
+    origin: [c('velocity/velocityLive.ts')],
+    note: 'en-US 12-hour clock, 2-digit minute (the caller lowercases it)',
+  },
+  usWeekdayLongMonthDay: {
+    origin: [s('hooks/useRegistrationDates.ts')],
+    note: 'en-US long weekday, short month, day',
+  },
+  usMonthDayYear: {
+    origin: [c('weekend/PrintableLodgingBoard.tsx')],
+    note: 'en-US "Jul 4, 2026" in the browser zone',
+  },
+  usLongMonthDayYear: {
+    origin: [c('PdfExport/BunkPlanReport.tsx')],
+    note: 'en-US long month, "July 4, 2026" (PDF text)',
+  },
+  fnsAgo: {
+    origin: [
+      c('User.tsx'),
+      c('ScenarioManagementModal.tsx'),
+      USERS('UserDrawer'),
+      USERS('UsersTable'),
+      c('weekend/ScenarioCompareModal.tsx'),
+      c('weekend/RefreshHousingButton.tsx'),
+    ],
+    note: 'date-fns relative time with a suffix, "3 days ago"; the kit has no designed relative format yet',
+  },
+  fnsMonthDayTime: {
+    origin: [c('admin/SyncTab.tsx'), s('layouts/AppLayout.tsx')],
+    note: 'date-fns "MMM d, h:mm a"',
+  },
+  fnsMonthDayYear: {
+    origin: [USERS('UsersTable'), USERS('UserDrawer')],
+    note: 'date-fns "MMM d, yyyy"',
+  },
+}
+
+/** Section 3: a time → formatCampDateTime; a year → formatLongDate; a month and day → formatShortDate; ago → none. */
+function dateNearest(key: DateLook): string[] {
+  if (key === 'fnsAgo') return []
+  if (/Time|Clock/.test(key)) return [finalId('formatCampDateTime')]
+  if (key.includes('Year') || key === 'localeDate') return [finalId('formatLongDate')]
+  return [finalId('formatShortDate')]
+}
+
+/** 2026-07-04 16:05 UTC: one fixed instant for every date specimen. */
+const SPECIMEN_AT = new Date(Date.UTC(2026, 6, 4, 16, 5))
+
+const dateEntries: KitEntry[] = (Object.keys(DATE_META) as DateLook[]).map((key) => ({
+  id: `date.${kebab(key)}`,
+  family: 'date',
+  export: 'formatDateLook',
+  variant: key,
+  status: 'provisional',
+  origin: DATE_META[key].origin,
+  nearest: dateNearest(key),
+  note: DATE_META[key].note,
+  specimen: () => <span>{formatDateLook(SPECIMEN_AT, key)}</span>,
+}))
+
+const movedDateEntries: KitEntry[] = [
+  {
+    id: 'date.day-range',
+    family: 'date',
+    export: 'formatDayRange',
+    status: 'provisional',
+    origin: [
+      s('pages/WeekendSessionList.tsx'),
+      LODGING('WeekendStatusPanel'),
+      s('hooks/useSessionAttributionQueue.ts'),
+    ],
+    nearest: [finalId('formatLongDate')],
+    note: 'a session\'s days as "Sep 4–7, 2026" (was weekend/sessionDates formatSessionDates)',
+    specimen: () => (
+      <span>{formatDayRange('2026-09-04 07:00:00.000Z', '2026-09-07 07:00:00.000Z')}</span>
+    ),
+  },
+  {
+    id: 'date.print-stamp',
+    family: 'date',
+    export: 'formatPrintStamp',
+    status: 'provisional',
+    origin: [c('metrics/AnalyticsPrintFrame.tsx')],
+    nearest: ['date.us-weekday-year-month-day'],
+    note: 'the printed page\'s stamp, "Thu Oct 15, 2026, 4:12 PM" on camp time (was metrics/printStamp)',
+    specimen: () => <span>{formatPrintStamp(SPECIMEN_AT)}</span>,
+  },
+  {
+    id: 'date.camp-moment',
+    family: 'date',
+    export: 'formatCampMoment',
+    status: 'provisional',
+    origin: [c('camperships/season/scenarios/controlsModel.ts')],
+    nearest: [finalId('formatCampDateTime')],
+    note: 'a stored moment on camp time, "Feb 3, 2:10 pm" (was controlsModel formatPileMoment)',
+    specimen: () => <span>{formatCampMoment('2026-07-04T19:00:00Z')}</span>,
+  },
+]
+
 export const entries: KitEntry[] = [
   ...FINAL_BASE,
   ...buttonEntries,
@@ -950,5 +1149,7 @@ export const entries: KitEntry[] = [
   ...noteEntries,
   ...textEntries,
   ...moneyEntries,
+  ...dateEntries,
+  ...movedDateEntries,
 ]
-export const captured: readonly KitFamily[] = ['csv', 'note', 'cut', 'type']
+export const captured: readonly KitFamily[] = ['csv', 'note', 'cut', 'type', 'date']

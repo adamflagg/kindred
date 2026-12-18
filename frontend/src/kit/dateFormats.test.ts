@@ -74,7 +74,6 @@ const LOOKS: Record<DateLook, Oracle> = {
   usLongMonthDayYear: (at) =>
     at.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
   fnsAgo: (at) => formatDistanceToNow(at, { addSuffix: true }),
-  fnsMonthDay: (at) => format(at, 'MMM d'),
   fnsMonthDayTime: (at) => format(at, 'MMM d, h:mm a'),
   fnsMonthDayYear: (at) => format(at, 'MMM d, yyyy'),
 }

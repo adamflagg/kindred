@@ -28,6 +28,7 @@ export type SourceMeasure =
   | 'nativeCheck'
   | 'globalButtonClass'
   | 'rawSup'
+  | 'rawDateFormat'
 export type Measure = SourceMeasure | 'provisional'
 
 export const SOURCE_MEASURES: readonly SourceMeasure[] = [
@@ -49,6 +50,7 @@ export const SOURCE_MEASURES: readonly SourceMeasure[] = [
   'nativeCheck',
   'globalButtonClass',
   'rawSup',
+  'rawDateFormat',
 ]
 
 export const MEASURES: readonly Measure[] = [...SOURCE_MEASURES, 'provisional']
@@ -73,6 +75,8 @@ export const KIT_REPLACEMENT: Readonly<Record<Measure, string>> = {
   nativeCheck: 'Checkbox / Radio (kit/Checkbox.tsx), ColorSwatchRadio, TickCheck or Toggle',
   globalButtonClass: 'KIT_BTN / KIT_BTN2 / KIT_BTN_SM / KIT_ROW_BTN (kit/tokens.ts)',
   rawSup: 'DefRef (kit/DefinitionNotes.tsx)',
+  rawDateFormat:
+    'kit/dates.ts (formatShortDate, formatLongDate, formatCampDateTime, campToday) or a captured formatDateLook key (kit/dateFormats.ts)',
   provisional: 'a final kit piece (C2 merges it or marks it final)',
 }
 
@@ -129,6 +133,8 @@ export const KIT_EXEMPT_REPLACEMENT: ExemptMap = {
   'kit/EditorLayout.tsx': { nativeCheck: 1 },
   // DefRef's own kit mark only: its captured looks' <sup> is a separate tag and stays counted.
   'kit/DefinitionNotes.tsx': { rawSup: 1 },
+  // The designed date formats' own two Intl.DateTimeFormat calls; the captured looks (kit/dateFormats.ts) stay counted.
+  'kit/dates.ts': { rawDateFormat: 2 },
 }
 
 /** INDEX 2026-12-17: final pieces' plan-00 debt; C2 pays it down. Total capped, shrink-only. */
@@ -181,6 +187,16 @@ const USES_KIT_CSV = /\b(CsvButton|useReportExport)\b/
 /** A global button class from index.css (.btn-primary and its siblings); nav-btn-icon-only is not one. */
 const GLOBAL_BUTTON_CLASS = /(?<![\w-])btn-(?:primary|secondary|ghost|accent)(?![\w-])/g
 const RAW_SUP = /<sup[\s>]/g
+/**
+ * A raw date format call: toLocaleDateString, toLocaleTimeString, an Intl.DateTimeFormat (not its
+ * Options type) or date-fns formatDistanceToNow. A numeric toLocaleString is not a date, and a date's
+ * toLocaleString cannot be told from one without types, so neither counts.
+ */
+const RAW_DATE_CALL =
+  /\.toLocale(?:Date|Time)String\(|\bIntl\.DateTimeFormat\(|(?<![\w.])formatDistanceToNow\(/g
+/** date-fns's format imported, under its own name or another (`format as fmt`): once per file. */
+const IMPORTS_FNS_FORMAT =
+  /import\s*\{[^}]*(?<![\w$])format(?![\w$])[^}]*\}\s*from\s*['"]date-fns(?:\/format)?['"]/
 /** A file that draws a chart: it imports Recharts, or anything under kit/charts/. */
 const DRAWS_CHART = /\b(?:from|import)\s*['"](?:recharts|[^'"]*\bkit\/charts\/[^'"]*)['"]/
 /** A string literal that opens with a colour: hex, hsl()/hsla() (var() inks included) or rgb()/rgba(). */
@@ -632,6 +648,8 @@ export function countHits(measure: SourceMeasure, source: string, path: string):
       return code.match(GLOBAL_BUTTON_CLASS)?.length ?? 0
     case 'rawSup':
       return jsx ? (code.match(RAW_SUP)?.length ?? 0) : 0
+    case 'rawDateFormat':
+      return (code.match(RAW_DATE_CALL)?.length ?? 0) + (IMPORTS_FNS_FORMAT.test(code) ? 1 : 0)
   }
 }
 

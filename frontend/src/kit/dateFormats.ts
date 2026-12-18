@@ -24,7 +24,6 @@ export type DateLook =
   | 'usMonthDayYear'
   | 'usLongMonthDayYear'
   | 'fnsAgo'
-  | 'fnsMonthDay'
   | 'fnsMonthDayTime'
   | 'fnsMonthDayYear'
 
@@ -36,7 +35,7 @@ type Spec =
       readonly locale: 'en-US' | undefined
       readonly options: Intl.DateTimeFormatOptions | undefined
     }
-  | { readonly kind: 'fns'; readonly pattern: 'MMM d' | 'MMM d, h:mm a' | 'MMM d, yyyy' }
+  | { readonly kind: 'fns'; readonly pattern: 'MMM d, h:mm a' | 'MMM d, yyyy' }
   | { readonly kind: 'fnsAgo' }
 
 const intl = (
@@ -97,7 +96,6 @@ const DATE_LOOK: Record<DateLook, Spec> = {
   usMonthDayYear: intl('date', 'en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
   usLongMonthDayYear: intl('date', 'en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
   fnsAgo: { kind: 'fnsAgo' },
-  fnsMonthDay: { kind: 'fns', pattern: 'MMM d' },
   fnsMonthDayTime: { kind: 'fns', pattern: 'MMM d, h:mm a' },
   fnsMonthDayYear: { kind: 'fns', pattern: 'MMM d, yyyy' },
 }

@@ -260,6 +260,10 @@
   "rawSup": {
     "kit/DefinitionNotes.tsx": 1
   },
+  "rawDateFormat": {
+    "kit/dateFormats.ts": 6,
+    "kit/WeekCard.tsx": 2
+  },
   "provisional": {
     "kit/registry/charts.tsx#chart": 24,
     "kit/registry/charts.tsx#legend": 20,
@@ -269,6 +273,7 @@
     "kit/registry/covered-sweep.tsx#button": 106,
     "kit/registry/covered-sweep.tsx#csv": 5,
     "kit/registry/covered-sweep.tsx#cut": 2,
+    "kit/registry/covered-sweep.tsx#date": 23,
     "kit/registry/covered-sweep.tsx#note": 4,
     "kit/registry/covered-sweep.tsx#type": 14,
     "kit/registry/forms.tsx#checkbox": 24,
@@ -306,6 +311,7 @@
     "chip",
     "csv",
     "cut",
+    "date",
     "dialog",
     "disclosure",
     "drawer",
