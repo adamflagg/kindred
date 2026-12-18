@@ -23,10 +23,11 @@ import { useJotformPull, useSaveJotformForm } from '../../../hooks/useJotformAdm
 import type { JotformFormRowData } from '../../../types/jotform'
 import { NativeSelect } from '../../../kit/NativeSelect'
 import { JOTFORM_ROLE_LABELS } from './jotformRoles'
-import { AMBER_NOTE, FIELD, LABEL } from './lodgingStyles'
+import { FIELD, LABEL } from './lodgingStyles'
 import { Card } from '../../../kit/CardSurface'
 import { Chip } from '../../../kit/Chip'
 import { KIT_FORM_SECTION } from '../../../kit/captionLooks'
+import { TEXT_LOOK } from '../../../kit/textLooks'
 
 type RoleMeta = NonNullable<JotformFormRowData['field_map_meta']>[string]
 
@@ -177,7 +178,7 @@ export function JotformFormCard({ row, year }: { row: JotformFormRowData; year: 
           <div className="flex flex-col gap-0.5 sm:col-span-2">
             <span className="text-foreground text-sm">{title}</span>
             {wrongYears.length > 0 && (
-              <span className={AMBER_NOTE}>
+              <span className={TEXT_LOOK.amberNote}>
                 {`This form's title says ${wrongYears.join(', ')}, not ${String(year)} — check it is this year's form.`}
               </span>
             )}

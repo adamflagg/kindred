@@ -20,9 +20,9 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import { useClickOutside } from '../../../hooks/useClickOutside'
 import type { LodgingUnitRecord } from '../../../types/lodging'
 import { eligibleAliasMembers } from './aliasMembers'
-import { GROUP_HEADING } from './lodgingStyles'
 import { Chip } from '../../../kit/Chip'
 import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
+import { TEXT_LOOK } from '../../../kit/textLooks'
 
 export interface AliasUnitPickerProps {
   /** Candidate units: this season's list, plus any out-of-season members the alias names. */
@@ -197,7 +197,7 @@ export function AliasUnitPicker({
                 return (
                   <div key={group.name} role="group" aria-label={group.name || 'No area'}>
                     <div
-                      className={`bg-muted sticky top-0 flex justify-between px-3 py-1 ${GROUP_HEADING}`}
+                      className={`bg-muted sticky top-0 flex justify-between px-3 py-1 ${TEXT_LOOK.groupHeading}`}
                     >
                       <span>{group.name || 'No area'}</span>
                       {picked > 0 && (
