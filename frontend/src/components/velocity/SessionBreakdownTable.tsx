@@ -6,6 +6,7 @@ import type { SortValue } from '../../utils/tableSort'
 import { TableSortHeader } from '../../kit/TableSortHeader'
 import { TableExportButtons } from '../metrics/TableExportButtons'
 import { TABLE_LOOK } from '../../kit/tableLooks'
+import { EmptyPanel } from '../../kit/States'
 
 const LOOK = TABLE_LOOK.report
 
@@ -34,11 +35,7 @@ export function SessionBreakdownTable({
 }: SessionBreakdownTableProps) {
   const sort = useTableSort<string>('col:0', ['col:0'])
   if (sortedBySession.length === 0) {
-    return (
-      <div className="card-lodge p-4">
-        <p className="text-muted-foreground text-sm">No session data available</p>
-      </div>
-    )
+    return <EmptyPanel variant="velocity" title="No session data available" />
   }
 
   const priorOf = (session: VelocityCurve) => sessionPriorOf(session, priorSessionMap)

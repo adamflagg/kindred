@@ -98,7 +98,7 @@ import {
 import { velocityLiveDot } from '../../../components/velocity/velocityLiveDot'
 import { SwitchButton, SWITCH_WELL } from '../../../kit/SwitchButton'
 import { ChartTooltipCard } from '../../../kit/charts/ChartTooltipCard'
-import { LoadingBlock } from '../../../kit/States'
+import { LoadingBlock, StateLine } from '../../../kit/States'
 import { NativeSelect } from '../../../kit/NativeSelect'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { Card } from '../../../kit/CardSurface'
@@ -246,9 +246,9 @@ export default function VelocityPage() {
 
   if (!data || data.combined.weekly.length === 0) {
     return (
-      <div className="text-muted-foreground flex items-center justify-center py-12">
+      <StateLine tone="muted" as="div" className="flex items-center justify-center py-12">
         No velocity data available. Enrollment snapshots or attendee dates are needed.
-      </div>
+      </StateLine>
     )
   }
 

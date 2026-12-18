@@ -22,6 +22,7 @@ import { csvFilename } from '../exportFilename'
 import { PRIORITY_DAY_PENDING, PRIORITY_DAY_PENDING_CLASS } from '../../../utils/priorityDay'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { Card } from '../../../kit/CardSurface'
+import { EmptyPanel } from '../../../kit/States'
 
 const LOOK = TABLE_LOOK.reportSticky
 
@@ -87,9 +88,7 @@ export function GeoComparisonDetailList({
           <span className="text-foreground font-medium">{CATEGORY_PLURALS[category]}</span>
           <span className="text-muted-foreground ml-2 text-sm">(0)</span>
         </div>
-        <div className="text-muted-foreground border-border border-t p-6 text-center text-sm">
-          No data to compare
-        </div>
+        <EmptyPanel variant="geoCompare" title="No data to compare" />
       </Card>
     )
   }

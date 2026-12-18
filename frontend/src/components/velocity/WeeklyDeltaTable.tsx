@@ -4,6 +4,7 @@ import { PhaseBadge } from '../../pages/metrics/trends/PhaseBadge'
 import type { SortValue } from '../../utils/tableSort'
 import { TableExportButtons } from '../metrics/TableExportButtons'
 import { TABLE_LOOK } from '../../kit/tableLooks'
+import { EmptyPanel } from '../../kit/States'
 
 const LOOK = TABLE_LOOK.report
 
@@ -32,11 +33,7 @@ export function WeeklyDeltaTable({
   exportFile,
 }: WeeklyDeltaTableProps) {
   if (weeks.length === 0) {
-    return (
-      <div className="card-lodge p-4">
-        <p className="text-muted-foreground text-sm">No weekly data available</p>
-      </div>
-    )
+    return <EmptyPanel variant="velocity" title="No weekly data available" />
   }
 
   return (

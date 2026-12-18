@@ -6,6 +6,7 @@ import { useAidDefinitions } from '../../../hooks/camperships/useAidDefinitions'
 import { useAidDevelopment } from '../../../hooks/camperships/useAidDevelopment'
 import { usePermissions } from '../../../hooks/usePermissions'
 import { QueryGuard } from '../../../kit/QueryGuard'
+import { StateLine } from '../../../kit/States'
 import { aidHref, type AidView } from '../view/asOf'
 import { KIT_FLABEL } from '../../../kit/tokens'
 import { CopyButton, CsvButton } from '../../../kit/CsvButton'
@@ -170,9 +171,9 @@ export function DevelopmentReport({ view }: { view: AidView }) {
         }}
       </QueryGuard>
       {definitions.error && definitions.entries.length === 0 ? (
-        <p className="text-muted-foreground mt-3 text-xs">
+        <StateLine tone="mutedXs" className="mt-3">
           The definitions for these figures couldn&apos;t load.
-        </p>
+        </StateLine>
       ) : (
         <DefinitionNotes notes={table?.notes ?? []} />
       )}

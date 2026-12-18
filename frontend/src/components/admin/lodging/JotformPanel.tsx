@@ -22,6 +22,7 @@ import { useJotformForms, useJotformQueue } from '../../../hooks/useJotformAdmin
 import { sessionName } from '../../../utils/sessionName'
 import { isFamilyAdultSessionType } from '../../../utils/sessionTypePredicates'
 import { QueryGuard } from '../../../kit/QueryGuard'
+import { StateLine } from '../../../kit/States'
 import { JotformFormCard } from './JotformFormCard'
 import { PageTab, PAGE_TAB_BAR } from '../../../kit/PageTab'
 import { KIT_TABBAR } from '../../../kit/tokens'
@@ -89,9 +90,9 @@ export function JotformPanel() {
           const row = rows.find((entry) => entry.session_cm_id === requested) ?? rows[0]
           if (row === undefined) {
             return (
-              <p className="text-muted-foreground text-sm">
+              <StateLine tone="mutedSm">
                 No adult weekends or Adult Reg sessions in {currentYear}.
-              </p>
+              </StateLine>
             )
           }
           return (
@@ -130,9 +131,7 @@ export function JotformPanel() {
               {isFamilyAdultSessionType(row.session_type) ? (
                 // No board to link to: the live queue (scenario '') sits here,
                 // without a Write-ins card, as nothing can be written in.
-                <Suspense
-                  fallback={<p className="text-muted-foreground text-sm">Loading filings…</p>}
-                >
+                <Suspense fallback={<StateLine tone="mutedSm">Loading filings…</StateLine>}>
                   <JotformQueue
                     year={currentYear}
                     sessionCmId={row.session_cm_id}

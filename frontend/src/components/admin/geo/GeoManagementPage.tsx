@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect } from 'react'
 import { SplitPane } from '../../../kit/SplitPane'
 import { Checkbox } from '../../../kit/Checkbox'
+import { StateLine } from '../../../kit/States'
 import { PageTab, PAGE_TAB_BAR } from '../../../kit/PageTab'
 import { IconTile } from '../../../kit/Tiles'
 import { ToolbarRow, ToolbarText } from '../../../kit/ToolbarParts'
@@ -167,11 +168,15 @@ export function GeoManagementPage() {
             {/* Collapsible sections */}
             {isLoading ? (
               <div className="flex items-center justify-center py-12">
-                <span className="text-muted-foreground text-sm">Loading gaps...</span>
+                <StateLine tone="mutedSm" as="span">
+                  Loading gaps...
+                </StateLine>
               </div>
             ) : isError ? (
               <div className="flex items-center justify-center py-12">
-                <span className="text-sm text-red-500">Failed to load gap data</span>
+                <StateLine tone="red500Sm" as="span">
+                  Failed to load gap data
+                </StateLine>
               </div>
             ) : gaps ? (
               <>

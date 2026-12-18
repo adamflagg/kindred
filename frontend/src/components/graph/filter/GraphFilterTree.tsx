@@ -22,6 +22,7 @@ import { bunkToCode, type BunkSummary } from '../graphFilter'
 import { Chip } from '../../../kit/Chip'
 import { Checkbox } from '../../../kit/Checkbox'
 import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
+import { StateLine } from '../../../kit/States'
 
 export interface GraphFilterTreeProps {
   selectedUnits: string[]
@@ -309,7 +310,9 @@ export default function GraphFilterTree({
           )
         })}
         {visibleGroups.length === 0 && (
-          <li className="text-muted-foreground px-3 py-3 text-sm">No matching units or bunks.</li>
+          <StateLine tone="mutedSm" as="li" className="px-3 py-3">
+            No matching units or bunks.
+          </StateLine>
         )}
       </ul>
 

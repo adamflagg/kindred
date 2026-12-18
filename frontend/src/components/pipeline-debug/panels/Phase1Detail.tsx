@@ -13,6 +13,7 @@ import { KeyValueRow, KeyValueGroup } from '../../../kit/KeyValue'
 import { PhaseHeader } from './PhaseHeader'
 import { DisclosureSection } from '../../../kit/Disclosure'
 import { confidenceColor } from './panelUtils'
+import { StateLine } from '../../../kit/States'
 
 interface Phase1DetailProps {
   data: Phase1Trace
@@ -104,7 +105,7 @@ export function Phase1Detail({ data, onRerunPhase, onRunFromHere, isRunning }: P
       {/* OUTPUT */}
       <KeyValueGroup label="Output">
         {data.parsed_intents.length === 0 ? (
-          <p className="text-muted-foreground text-sm italic">No intents parsed</p>
+          <StateLine tone="mutedSmItalic">No intents parsed</StateLine>
         ) : (
           data.parsed_intents.map((intent, idx) => (
             <div key={idx} className="border-border rounded-lg border p-3">

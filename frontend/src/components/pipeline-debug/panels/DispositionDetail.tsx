@@ -3,6 +3,7 @@ import { ActionButtons } from './ActionButtons'
 import { Badge } from './DataRow'
 import { KeyValueGroup } from '../../../kit/KeyValue'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
+import { StateLine } from '../../../kit/States'
 
 const LOOK = TABLE_LOOK.disposition
 
@@ -45,7 +46,7 @@ export function DispositionDetail({
 
       <KeyValueGroup label="Disposition Results">
         {brs.length === 0 ? (
-          <p className="text-muted-foreground text-sm italic">No bunk requests generated</p>
+          <StateLine tone="mutedSmItalic">No bunk requests generated</StateLine>
         ) : (
           <div className="overflow-x-auto">
             <table className={LOOK.table}>

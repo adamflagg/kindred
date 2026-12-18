@@ -77,6 +77,7 @@ import type { UnitAvailabilityWrite, WriteInEntry, WriteInRemoval } from './writ
 import { writeInEntries } from './writeIn'
 import { WriteInDetailsPanel } from './WriteInDetailsPanel'
 import { Card } from '../../kit/CardSurface'
+import { StateLine } from '../../kit/States'
 
 export interface LodgingBoardProps {
   parties: RosterPartyRow[]
@@ -791,9 +792,9 @@ export function LodgingBoard({
         <Card className="overflow-hidden">
           <div className="flex flex-col gap-5 p-3">
             {board.areas.length === 0 ? (
-              <p className="text-muted-foreground text-sm">
+              <StateLine tone="mutedSm">
                 No lodging units in the registry yet. Add them in Manage → Family Camp Lodging.
-              </p>
+              </StateLine>
             ) : (
               board.areas.map((area) => {
                 const token = tokens.get(area.key) ?? area.key

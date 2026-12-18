@@ -121,6 +121,7 @@ interface BunkGraphData {
 // (e.g. bunkSwap) can import them without depending on this component.
 import { getBunkType, extractSortKey, isAGBunkName } from '../utils/bunkNaming'
 import { Checkbox } from '../kit/Checkbox'
+import { EmptyPanel, StateLine } from '../kit/States'
 
 /**
  * Build a PocketBase filter for fetching bunks by cm_id within a specific year.
@@ -544,20 +545,23 @@ export default function BunkSocialGraphModal({
       <div className="h-[calc(100%-4rem)] overflow-y-auto p-3 sm:h-auto sm:p-4">
         {isLoading ? (
           <div className="flex h-64 items-center justify-center sm:h-96">
-            <div className="px-4 text-center text-gray-500">Loading bunk social network...</div>
+            <StateLine tone="gray" as="div" className="px-4 text-center">
+              Loading bunk social network...
+            </StateLine>
           </div>
         ) : graphData ? (
           graphData.nodes.length === 0 ? (
             <div className="flex h-64 items-center justify-center sm:h-96">
-              <div className="px-4 text-center text-gray-500">
-                <AlertTriangle className="mx-auto mb-4 h-12 w-12 text-gray-400" />
-                <h3 className="mb-2 text-lg font-medium">No Campers Found</h3>
-                <p className="text-sm">
-                  {isAGBunkName(bunkName)
+              <EmptyPanel
+                variant="bunkGraph"
+                icon={AlertTriangle}
+                title="No Campers Found"
+                detail={
+                  isAGBunkName(bunkName)
                     ? 'This AG bunk does not have any assigned campers yet.'
-                    : 'This bunk does not have any assigned campers for this session.'}
-                </p>
-              </div>
+                    : 'This bunk does not have any assigned campers for this session.'
+                }
+              />
             </div>
           ) : (
             <>
@@ -823,7 +827,9 @@ export default function BunkSocialGraphModal({
           )
         ) : (
           <div className="flex h-64 items-center justify-center sm:h-96">
-            <div className="px-4 text-center text-gray-500">No social network data available</div>
+            <StateLine tone="gray" as="div" className="px-4 text-center">
+              No social network data available
+            </StateLine>
           </div>
         )}
       </div>

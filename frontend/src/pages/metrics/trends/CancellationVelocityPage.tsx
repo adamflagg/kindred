@@ -81,7 +81,7 @@ import { LINE, genderNote } from '../../../components/metrics/genderNotes'
 import { Busy, LoadError } from '../../../kit/QueryGuard'
 import { deltaInk } from '../../../utils/deltaTokens'
 import { ChartTooltipCard } from '../../../kit/charts/ChartTooltipCard'
-import { LoadingBlock } from '../../../kit/States'
+import { LoadingBlock, StateLine } from '../../../kit/States'
 import { NativeSelect } from '../../../kit/NativeSelect'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { Card } from '../../../kit/CardSurface'
@@ -194,9 +194,9 @@ export default function CancellationVelocityPage() {
 
   if (!data || data.combined.weekly.length === 0) {
     return (
-      <div className="text-muted-foreground flex items-center justify-center py-12">
+      <StateLine tone="muted" as="div" className="flex items-center justify-center py-12">
         No cancellation velocity data available. Status history or enrollment snapshots are needed.
-      </div>
+      </StateLine>
     )
   }
 

@@ -40,6 +40,7 @@ import { isAgSession } from '../utils/sessionTypePredicates'
 import { getEffectivelyUnassignedCampers } from './bunkingBoardHelpers'
 import { getBoardBottomPaddingClass } from '../utils/bunkBoardLayout'
 import { useDismissOnDeadSpace } from '../hooks/useDismissOnDeadSpace'
+import { EmptyPanel } from '../kit/States'
 
 interface BunkingBoardByAreaProps {
   sessionId: string
@@ -627,10 +628,7 @@ export default function BunkingBoardByArea(props: BunkingBoardByAreaProps) {
             )}
             {/* Bunks Grid - 4 columns, full width */}
             {displayedBunks.length === 0 ? (
-              <div className="bg-card border-border rounded-xl border p-8 text-center">
-                <Home className="text-muted-foreground/30 mx-auto mb-3 h-12 w-12" />
-                <p className="text-muted-foreground font-medium">No bunks in this area</p>
-              </div>
+              <EmptyPanel variant="bunks" icon={Home} title="No bunks in this area" />
             ) : (
               <div
                 data-bunk-grid

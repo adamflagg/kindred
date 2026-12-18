@@ -32,6 +32,7 @@ import { QueryGuard } from '../../../kit/QueryGuard'
 import { DefinitionNotes } from '../../../kit/DefinitionNotes'
 import { describeGeoCompareBasis, samePointUnavailable } from './overviewCompareBasis'
 import { aggregateCityCountsByRegion, REGION_DISPLAY_NAMES } from '../../../utils/regionUtils'
+import { EmptyPanel } from '../../../kit/States'
 
 /** Default status filter for enrolled campers */
 const DEFAULT_STATUS_FILTER = ['enrolled']
@@ -256,16 +257,13 @@ export default function GeoAnalysis() {
 
           if (!anyData) {
             return (
-              <div className="card-lodge p-8 text-center">
-                <Globe className="text-muted-foreground mx-auto mb-4 h-12 w-12" />
-                <h2 className="text-foreground mb-2 text-lg font-semibold">No Geographic Data</h2>
-                <p className="text-muted-foreground">
-                  Geographic breakdown data is not yet available for {currentYear}.
-                </p>
-                <p className="text-muted-foreground mt-2 text-sm">
-                  Make sure person records have school and address information populated.
-                </p>
-              </div>
+              <EmptyPanel
+                variant="geo"
+                icon={Globe}
+                title="No Geographic Data"
+                detail={<>Geographic breakdown data is not yet available for {currentYear}.</>}
+                note="Make sure person records have school and address information populated."
+              />
             )
           }
 

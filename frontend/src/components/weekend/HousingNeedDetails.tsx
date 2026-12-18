@@ -53,6 +53,7 @@
  * A family's own words still come from its household row, beside them.
  */
 import { Chip } from '../../kit/Chip'
+import { StateLine } from '../../kit/States'
 import type { ChipTone } from '../../kit/chipLooks'
 import { HandHeart, HandHelping, ShieldAlert, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -424,9 +425,9 @@ export function HousingNeedDetails({
 
   if (rows.length === 0 && orphans.length === 0 && error === null && canRead && isLoading) {
     return titled(
-      <p data-testid="housing-need-loading" className="text-muted-foreground text-sm">
+      <StateLine tone="mutedSm" testId="housing-need-loading">
         Loading housing needs…
-      </p>
+      </StateLine>
     )
   }
 

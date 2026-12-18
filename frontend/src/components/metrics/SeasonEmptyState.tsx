@@ -9,6 +9,7 @@
  */
 
 import { formatPriorityDate } from '../../hooks/useRegistrationDates'
+import { EmptyPanel } from '../../kit/States'
 
 interface SeasonEmptyStateProps {
   year: number
@@ -45,18 +46,21 @@ export function SeasonEmptyState({
     : `No enrollments yet for ${year}`
   const second = priorityLine(priorityDate, today)
   return (
-    <div className="card-lodge px-6 py-8 text-center">
-      <p className="text-foreground text-base font-semibold">
-        {lead} —{' '}
-        <button
-          type="button"
-          onClick={onViewPrior}
-          className="text-primary cursor-pointer hover:underline"
-        >
-          view {prior}
-        </button>
-      </p>
-      {second && <p className="text-muted-foreground mt-1 text-sm">{second}</p>}
-    </div>
+    <EmptyPanel
+      variant="season"
+      title={
+        <>
+          {lead} —{' '}
+          <button
+            type="button"
+            onClick={onViewPrior}
+            className="text-primary cursor-pointer hover:underline"
+          >
+            view {prior}
+          </button>
+        </>
+      }
+      detail={second ?? undefined}
+    />
   )
 }

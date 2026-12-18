@@ -36,6 +36,7 @@ import type {
   JotformWriteInLinkSuggestionRow,
 } from '../../../types/jotform'
 import { QueryGuard } from '../../../kit/QueryGuard'
+import { StateLine } from '../../../kit/States'
 import { Tooltip } from '../../../kit/Tooltip'
 import { shortDate } from '../../weekend/bunkingRequest'
 import { Card } from '../../../kit/CardSurface'
@@ -437,7 +438,9 @@ function ResolvedList({
     <Card as="section" pad="4" testId={testId}>
       <h3 className={TEXT_LOOK.groupHeading}>{`${title} (${String(rows.length)})`}</h3>
       {rows.length === 0 ? (
-        <p className="text-muted-foreground mt-2 text-sm">None yet</p>
+        <StateLine tone="mutedSm" className="mt-2">
+          None yet
+        </StateLine>
       ) : (
         <ul className="divide-border/60 mt-1 divide-y">
           {rows.map((item) => {
@@ -650,9 +653,9 @@ export function JotformQueue({
                   </ul>
                 )}
                 {unmatched.length === 0 && unmapped.length === 0 && (
-                  <p className="text-muted-foreground mt-2 text-sm">
+                  <StateLine tone="mutedSm" className="mt-2">
                     Every submission is matched to a guest.
-                  </p>
+                  </StateLine>
                 )}
               </Card>
               <div className="flex flex-col gap-4">
@@ -699,7 +702,9 @@ export function JotformQueue({
                 {`Filed more than once (${String(duplicates.length)})`}
               </h3>
               {duplicates.length === 0 ? (
-                <p className="text-muted-foreground mt-2 text-sm">Nobody has filed twice.</p>
+                <StateLine tone="mutedSm" className="mt-2">
+                  Nobody has filed twice.
+                </StateLine>
               ) : (
                 <ul className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                   {duplicates.map((group) => (

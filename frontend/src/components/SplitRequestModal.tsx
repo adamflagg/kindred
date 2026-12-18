@@ -8,7 +8,7 @@ import { BunkRequestsRequestTypeOptions } from '../types/pocketbase-types'
 import { pb } from '../lib/pocketbase'
 import { useApiWithAuth } from '../hooks/useApiWithAuth'
 import { invalidateRequestQueries } from '../utils/queryKeys'
-import { LoadingBlock, Spinner } from '../kit/States'
+import { LoadingBlock, Spinner, StateLine } from '../kit/States'
 import { NativeSelect } from '../kit/NativeSelect'
 import { Chip } from '../kit/Chip'
 import { Checkbox } from '../kit/Checkbox'
@@ -440,7 +440,7 @@ function SplitRequestForm({
           )}
 
           {!isLoadingSourceLinks && sourceLinks.length === 0 && (
-            <p className="text-muted-foreground text-sm">No sources available to split.</p>
+            <StateLine tone="mutedSm">No sources available to split.</StateLine>
           )}
         </div>
 

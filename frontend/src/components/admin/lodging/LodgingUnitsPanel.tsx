@@ -43,6 +43,7 @@ import type { LodgingUnitRecord } from '../../../types/lodging'
 import { invalidateLodgingRegistryQueries } from '../../../utils/queryKeys'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { Modal } from '../../../kit/Modal'
+import { StateLine } from '../../../kit/States'
 import { UnitHead } from '../../../kit/PanelHead'
 import { LodgingAreasDrawer } from './LodgingAreasDrawer'
 import { LodgingUnitForm } from './LodgingUnitForm'
@@ -319,11 +320,11 @@ export function LodgingUnitsPanel() {
                 onCancel={editor.close}
               />
             ) : (
-              <p className="text-muted-foreground text-sm">
+              <StateLine tone="mutedSm">
                 {areasQuery.isError
                   ? 'The areas could not be loaded, so a unit cannot be edited right now.'
                   : 'Loading areas…'}
-              </p>
+              </StateLine>
             )}
           </div>
         </Modal>
@@ -354,13 +355,13 @@ export function LodgingUnitsPanel() {
             // truthy and would otherwise render a headers-only table. An
             // un-rolled year seeds no rows at all, so the fix belongs one
             // click away rather than left for staff to discover.
-            <p className="text-muted-foreground py-12 text-center text-sm">
+            <StateLine tone="mutedSm" className="py-12 text-center">
               No lodging units for this season yet. Carry them forward from last year under{' '}
               <Link to="/manage/lodging/season" className="text-primary hover:underline">
                 Season
               </Link>
               .
-            </p>
+            </StateLine>
           ) : (
             <Card pad="4" className="overflow-x-auto">
               <table className={LOOK.table}>

@@ -1,15 +1,25 @@
-import { Loader2, RefreshCw, RotateCcw } from 'lucide-react'
+import { AlertCircle, AlertTriangle, Loader2, RefreshCw, RotateCcw } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import {
+  EMPTY_PANEL,
+  ERROR_PANEL,
   LOADING_BLOCK,
   SPINNER_RING,
+  STATE_LINE,
   SPINNER_SIZE,
   SPINNER_TONE,
+  type EmptyPanelVariant,
+  type ErrorIconKind,
+  type ErrorPanelLook,
+  type ErrorPanelVariant,
   type LoadingBlockLook,
   type LoadingBlockVariant,
+  type PanelLook,
   type SpinnerRingVariant,
   type SpinnerSize,
   type SpinnerTone,
+  type StateLineTone,
 } from './stateStyles'
 
 const SPINNER_ICON = { loader: Loader2, refresh: RefreshCw, rotate: RotateCcw } as const
@@ -100,6 +110,153 @@ export function LoadingBlock({
     <Outer className={join(look.outer, className)} data-testid={testId}>
       {look.inner ? <div className={look.inner}>{body}</div> : body}
     </Outer>
+  )
+}
+
+/**
+ * A lone text line that stands in for a region (kit `state` family). The tone (colour, size,
+ * italic) is the kit's; the tag and placement (`className`: margin, padding, text-center, flex)
+ * are the caller's. `bare` renders no class attribute when there is no `className`.
+ */
+export function StateLine({
+  tone,
+  as = 'p',
+  className,
+  testId,
+  children,
+}: {
+  tone: StateLineTone
+  as?: 'p' | 'div' | 'span' | 'li'
+  className?: string | undefined
+  testId?: string
+  children: ReactNode
+}) {
+  const Tag = as
+  return (
+    <Tag className={join(STATE_LINE[tone], className) || undefined} data-testid={testId}>
+      {children}
+    </Tag>
+  )
+}
+
+/**
+ * An empty region drawn as a panel (kit `state` family): an optional icon (in a tile when the look
+ * has one), then title, detail, note, action. A look with a `body` wrapper holds title, detail,
+ * note and action inside it. No `title` look = the title is a bare text node. Variants differ by
+ * today's markup; the module passes the words, the lucide icon and any button as `action`.
+ */
+export function EmptyPanel({
+  variant,
+  icon: Icon,
+  title,
+  detail,
+  note,
+  action,
+  className,
+}: {
+  variant: EmptyPanelVariant
+  icon?: LucideIcon | undefined
+  title: ReactNode
+  detail?: ReactNode
+  note?: ReactNode
+  action?: ReactNode
+  className?: string
+}) {
+  const look: PanelLook = EMPTY_PANEL[variant]
+  const mark = Icon ? (
+    look.iconTile ? (
+      <div className={look.iconTile}>
+        <Icon className={look.icon} />
+      </div>
+    ) : (
+      <Icon className={look.icon} />
+    )
+  ) : null
+  const Title = look.title?.tag
+  const Detail = look.detail?.tag
+  const Note = look.note?.tag
+  const words = (
+    <>
+      {Title ? <Title className={look.title?.className}>{title}</Title> : title}
+      {detail != null && Detail ? (
+        <Detail className={look.detail?.className}>{detail}</Detail>
+      ) : null}
+      {note != null && Note ? <Note className={look.note?.className}>{note}</Note> : null}
+      {action}
+    </>
+  )
+  const content = (
+    <>
+      {mark}
+      {look.body ? <div className={look.body}>{words}</div> : words}
+    </>
+  )
+  const Outer = look.tag
+  return (
+    <Outer className={join(look.outer, className)}>
+      {look.inner ? <div className={look.inner}>{content}</div> : content}
+    </Outer>
+  )
+}
+
+const ERROR_ICON: Record<ErrorIconKind, LucideIcon> = {
+  circle: AlertCircle,
+  triangle: AlertTriangle,
+  refresh: RefreshCw,
+}
+
+/**
+ * A failed region drawn as a panel (kit `state` family). The variant fixes the mark (circle,
+ * triangle or refresh) and its classes; the module passes the words and any button as `action`.
+ * Slot order and the `body` wrapper follow EmptyPanel. `role` and `data` land on the outer element
+ * (`data` renders as `data-<key>`; `true` renders "true").
+ */
+export function ErrorPanel({
+  variant,
+  title,
+  detail,
+  action,
+  className,
+  role,
+  data,
+}: {
+  variant: ErrorPanelVariant
+  title: ReactNode
+  detail?: ReactNode
+  action?: ReactNode
+  className?: string
+  role?: 'alert'
+  data?: Readonly<Record<string, string | true>>
+}) {
+  const look: ErrorPanelLook = ERROR_PANEL[variant]
+  const Icon = look.iconKind ? ERROR_ICON[look.iconKind] : null
+  const Title = look.title?.tag
+  const Detail = look.detail?.tag
+  const words = (
+    <>
+      {Title ? <Title className={look.title?.className}>{title}</Title> : title}
+      {detail != null && Detail ? (
+        <Detail className={look.detail?.className}>{detail}</Detail>
+      ) : null}
+      {action}
+    </>
+  )
+  const content = (
+    <>
+      {Icon ? <Icon className={look.icon} /> : null}
+      {look.body ? <div className={look.body}>{words}</div> : words}
+    </>
+  )
+  const dataAttrs = Object.fromEntries(
+    Object.entries(data ?? {}).map(([key, value]) => [
+      `data-${key}`,
+      value === true ? 'true' : value,
+    ])
+  )
+  return (
+    <div className={join(look.outer, className)} role={role} {...dataAttrs}>
+      {look.inner ? <div className={look.inner}>{content}</div> : content}
+    </div>
   )
 }
 

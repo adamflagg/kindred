@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { AlertCircle, ArrowRight } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { pb } from '../lib/pocketbase'
 import { useAuth } from '../contexts/AuthContext'
 import { BunkRequestRow } from './BunkRequestRow'
@@ -8,7 +8,7 @@ import { AllCamperRequestsModal } from './AllCamperRequestsModal'
 import { queryKeys } from '../utils/queryKeys'
 import { Chip } from '../kit/Chip'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
-import { LoadingBlock } from '../kit/States'
+import { ErrorPanel, LoadingBlock, StateLine } from '../kit/States'
 
 interface CamperRequestSummaryProps {
   requesterCmId: number
@@ -117,10 +117,7 @@ export function CamperRequestSummary({
   if (isErrorRequests) {
     return (
       <>
-        <div className="text-destructive flex items-center gap-2 py-2 text-sm">
-          <AlertCircle className="h-4 w-4 flex-shrink-0" />
-          Failed to load requests
-        </div>
+        <ErrorPanel variant="summary" title="Failed to load requests" />
         {modalNode}
       </>
     )
@@ -129,7 +126,9 @@ export function CamperRequestSummary({
   if (isEmpty) {
     return (
       <>
-        <div className="text-muted-foreground py-2 text-sm italic">No other requests</div>
+        <StateLine tone="mutedSmItalic" as="div" className="py-2">
+          No other requests
+        </StateLine>
         {modalNode}
       </>
     )

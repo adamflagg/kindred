@@ -16,6 +16,7 @@ import {
   GitMerge,
 } from 'lucide-react'
 import { Chip } from '../../../kit/Chip'
+import { EmptyPanel, ErrorPanel, StateLine } from '../../../kit/States'
 import { SwitchButton, SWITCH_WELL } from '../../../kit/SwitchButton'
 import { ToolbarSearch } from '../../../kit/ToolbarSearch'
 import { useAllCanonicals, useCanonicalSources } from '../../../hooks/useGeoData'
@@ -140,12 +141,12 @@ export function CanonicalReferenceList({
       {/* Results */}
       {isLoading ? (
         <div className="flex items-center justify-center px-4 py-8">
-          <span className="text-muted-foreground text-sm">Loading entries...</span>
+          <StateLine tone="mutedSm" as="span">
+            Loading entries...
+          </StateLine>
         </div>
       ) : isError ? (
-        <div className="flex items-center justify-center rounded-lg border border-dashed border-red-300 bg-red-50/50 px-4 py-8 dark:border-red-800 dark:bg-red-950/20">
-          <span className="text-sm text-red-500 dark:text-red-400">Failed to load entries</span>
-        </div>
+        <ErrorPanel variant="geoDashed" title="Failed to load entries" />
       ) : results.length > 0 ? (
         <div className="space-y-1">
           {results.map((entry) => (
@@ -166,15 +167,9 @@ export function CanonicalReferenceList({
           ))}
         </div>
       ) : !hasData ? (
-        <div className="flex items-center justify-center rounded-lg border border-dashed border-stone-300 bg-stone-50/50 px-4 py-8 dark:border-stone-600 dark:bg-stone-900/20">
-          <span className="text-sm text-stone-500 dark:text-stone-400">
-            No entries for this category
-          </span>
-        </div>
+        <EmptyPanel variant="geoDashed" title="No entries for this category" />
       ) : (
-        <div className="flex items-center justify-center rounded-lg border border-dashed border-stone-300 bg-stone-50/50 px-4 py-8 dark:border-stone-600 dark:bg-stone-900/20">
-          <span className="text-sm text-stone-500 dark:text-stone-400">No results found</span>
-        </div>
+        <EmptyPanel variant="geoDashed" title="No results found" />
       )}
     </div>
   )

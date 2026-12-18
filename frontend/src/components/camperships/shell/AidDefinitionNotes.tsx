@@ -1,5 +1,6 @@
 import { useAidDefinitions } from '../../../hooks/camperships/useAidDefinitions'
 import { DefinitionNotes } from '../../../kit/DefinitionNotes'
+import { StateLine } from '../../../kit/States'
 
 /** The foot of any surface that shows money (§4.8): its numbered notes from the registry. */
 export function AidDefinitionNotes({
@@ -26,9 +27,9 @@ export function AidDefinitionNotes({
   // A failed refetch keeps the notes already loaded; the message is for when there are none.
   if (error && notes.length === 0) {
     return (
-      <p className="text-muted-foreground mt-3 text-xs">
+      <StateLine tone="mutedXs" className="mt-3">
         The definitions for these figures couldn&apos;t load.
-      </p>
+      </StateLine>
     )
   }
   if (isPending) return null

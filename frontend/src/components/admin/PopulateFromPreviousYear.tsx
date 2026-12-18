@@ -1,4 +1,4 @@
-import { Spinner } from '../../kit/States'
+import { Spinner, StateLine } from '../../kit/States'
 import { useState, useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -388,9 +388,9 @@ export function PopulateFromPreviousYear() {
       </div>
 
       {noCurrentSessions && (
-        <p className="text-muted-foreground mt-2 text-sm">
+        <StateLine tone="mutedSm" className="mt-2">
           No sessions found for {currentYear}. Run a sync to import session data first.
-        </p>
+        </StateLine>
       )}
 
       {expanded && !lineages && lineagesError && (

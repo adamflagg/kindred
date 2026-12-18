@@ -74,6 +74,7 @@
  */
 import { ColorSwatchRadio } from '../../kit/Checkbox'
 import { Chip } from '../../kit/Chip'
+import { StateLine } from '../../kit/States'
 import { Trash2, X } from 'lucide-react'
 import clsx from 'clsx'
 import { Fragment, useMemo, useRef, useState } from 'react'
@@ -262,7 +263,7 @@ function FriendGroupCard({
           only a bare label and no way to act on a member at all. */}
       <div className="mt-3 space-y-2">
         {(group.members ?? []).length === 0 ? (
-          <p className="text-muted-foreground text-sm">No households in this group yet.</p>
+          <StateLine tone="mutedSm">No households in this group yet.</StateLine>
         ) : (
           (group.members ?? []).map((member) => {
             const party = byHouseholdCmId.get(member.household_cm_id)
@@ -687,7 +688,7 @@ export function WeekendFriendGroups({
             return (
               <div className="space-y-3">
                 <h2 className="text-foreground text-base font-semibold">Friend groups</h2>
-                <p className="text-muted-foreground text-sm">
+                <StateLine tone="mutedSm">
                   {sessionType === 'adult' ? (
                     <>
                       Friend groups are authored at household grain, and this weekend enrols
@@ -699,7 +700,7 @@ export function WeekendFriendGroups({
                       once families enrol.
                     </>
                   )}
-                </p>
+                </StateLine>
               </div>
             )
           }
@@ -711,11 +712,11 @@ export function WeekendFriendGroups({
                   Friend groups ({groups.length})
                 </h2>
                 {groups.length === 0 ? (
-                  <p className="text-muted-foreground text-sm">
+                  <StateLine tone="mutedSm">
                     {canManage
                       ? 'None yet. Pick two or more families below to make one.'
                       : 'None yet.'}
-                  </p>
+                  </StateLine>
                 ) : (
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                     {groups.map((group) => (

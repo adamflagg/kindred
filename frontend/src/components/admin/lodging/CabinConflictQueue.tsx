@@ -20,6 +20,7 @@ import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import toast from '../../../kit/toast'
+import { StateLine } from '../../../kit/States'
 
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import {
@@ -92,7 +93,9 @@ export function CabinConflictQueue() {
         items.length === 0 ? (
           // QueryGuard's emptyMessage fires only on `!data`; an empty array is
           // truthy, so the settled-empty case is drawn here.
-          <p className="text-muted-foreground py-12 text-center text-sm">{NOTHING_WAITING}</p>
+          <StateLine tone="mutedSm" className="py-12 text-center">
+            {NOTHING_WAITING}
+          </StateLine>
         ) : (
           <div className="flex flex-col gap-4">
             {items.map((item) => (

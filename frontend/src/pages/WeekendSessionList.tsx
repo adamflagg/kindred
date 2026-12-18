@@ -34,6 +34,7 @@ import {
 
 import { formatDayRange } from '../kit/dateFormats'
 import { QueryGuard } from '../kit/QueryGuard'
+import { EmptyPanel } from '../kit/States'
 import { groupWeekends, splitWeekendName, weekendRef, todayKey } from '../components/weekend'
 import type { WeekendStatus } from '../components/weekend'
 import { getCampNameShort } from '../config/branding'
@@ -354,15 +355,12 @@ export default function WeekendSessionList() {
       >
         {() =>
           sessions.length === 0 ? (
-            <div className="dark:bg-card flex flex-col items-center justify-center rounded-xl border border-dashed border-stone-300 bg-white px-8 py-16 text-center dark:border-stone-600">
-              <div className="bg-muted/50 mb-4 flex h-16 w-16 items-center justify-center rounded-2xl">
-                <Home className="text-muted-foreground h-8 w-8" />
-              </div>
-              <h2 className="font-display mb-2 text-xl font-semibold">No weekends found</h2>
-              <p className="text-muted-foreground max-w-sm text-sm">
-                Family and adult weekends appear here once sessions sync from CampMinder.
-              </p>
-            </div>
+            <EmptyPanel
+              variant="weekends"
+              icon={Home}
+              title="No weekends found"
+              detail="Family and adult weekends appear here once sessions sync from CampMinder."
+            />
           ) : (
             <Card surface="stone-xl" className="overflow-hidden">
               {ordered.map(([status, group]) =>

@@ -78,7 +78,7 @@ import type {
 import type { SessionDateLookup, SessionTypeLookup } from '../../../utils/sessionUtils'
 import { CATEGORY_PALETTE, CHART_GREY } from '../../../kit/charts/chartLook'
 import { Busy, LoadError } from '../../../kit/QueryGuard'
-import { LoadingBlock } from '../../../kit/States'
+import { LoadingBlock, StateLine } from '../../../kit/States'
 import { Card } from '../../../kit/CardSurface'
 
 interface StackedChartItem {
@@ -246,9 +246,9 @@ export default function RegistrationOverview() {
 
   if (!data) {
     return (
-      <div className="text-muted-foreground flex items-center justify-center py-12">
+      <StateLine tone="muted" as="div" className="flex items-center justify-center py-12">
         No data available
-      </div>
+      </StateLine>
     )
   }
 

@@ -15,6 +15,7 @@ import { findSessionByUrlSegment } from '../../utils/sessionUtils'
 import type { Session } from '../../types/app-types'
 import { RequirePermission } from '../../components/RequirePermission'
 import { Permission } from '../../constants/permissions'
+import { ErrorPanel, StateLine } from '../../kit/States'
 
 interface CampSessionsResponse {
   id: string
@@ -104,17 +105,18 @@ function PostCheckPopoutPage() {
 
   if (!sessionIdSegment) {
     return (
-      <div className="p-6">
-        <h1 className="text-lg font-semibold">Session required</h1>
-        <p className="text-sm text-stone-600">No session segment in URL.</p>
-      </div>
+      <ErrorPanel
+        variant="popoutPlain"
+        title="Session required"
+        detail="No session segment in URL."
+      />
     )
   }
 
   if (sessionsLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center">
-        <p className="text-muted-foreground text-sm">Loading session…</p>
+        <StateLine tone="mutedSm">Loading session…</StateLine>
       </div>
     )
   }
@@ -124,25 +126,29 @@ function PostCheckPopoutPage() {
   // defaults to [] on error). frontend/CLAUDE.md: all 4 query states handled.
   if (sessionsError) {
     return (
-      <div className="p-6">
-        <h1 className="text-lg font-semibold text-red-700">Failed to load sessions</h1>
-        <p className="mt-1 text-sm text-stone-600">
-          {sessionsErrorObj instanceof Error
+      <ErrorPanel
+        variant="popout"
+        title="Failed to load sessions"
+        detail={
+          sessionsErrorObj instanceof Error
             ? sessionsErrorObj.message
-            : 'An unexpected error occurred.'}
-        </p>
-      </div>
+            : 'An unexpected error occurred.'
+        }
+      />
     )
   }
 
   if (!session) {
     return (
-      <div className="p-6">
-        <h1 className="text-lg font-semibold">Session not found</h1>
-        <p className="text-sm text-stone-600">
-          Could not resolve <code>{sessionIdSegment}</code> to a session.
-        </p>
-      </div>
+      <ErrorPanel
+        variant="popoutPlain"
+        title="Session not found"
+        detail={
+          <>
+            Could not resolve <code>{sessionIdSegment}</code> to a session.
+          </>
+        }
+      />
     )
   }
 
@@ -194,21 +200,22 @@ function PostCheckPopoutContents({
   if (postCheckQuery.isLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center">
-        <p className="text-muted-foreground text-sm">Loading post-check results…</p>
+        <StateLine tone="mutedSm">Loading post-check results…</StateLine>
       </div>
     )
   }
 
   if (postCheckQuery.isError || !postCheckQuery.data) {
     return (
-      <div className="p-6">
-        <h1 className="text-lg font-semibold text-red-700">Failed to load results</h1>
-        <p className="mt-1 text-sm text-stone-600">
-          {postCheckQuery.error instanceof Error
+      <ErrorPanel
+        variant="popout"
+        title="Failed to load results"
+        detail={
+          postCheckQuery.error instanceof Error
             ? postCheckQuery.error.message
-            : 'An unexpected error occurred.'}
-        </p>
-      </div>
+            : 'An unexpected error occurred.'
+        }
+      />
     )
   }
 

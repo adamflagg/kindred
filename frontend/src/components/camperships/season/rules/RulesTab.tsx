@@ -37,7 +37,7 @@ import { QueryGuard } from '../../../../kit/QueryGuard'
 import { aidHref } from '../../view/asOf'
 import { KIT_BTN, KIT_LINK, KIT_META, KIT_SMALL } from '../../../../kit/tokens'
 import { DefinitionNotes } from '../../../../kit/DefinitionNotes'
-import { SEASON_CARD } from '../seasonStyles'
+import { EmptyPanel } from '../../../../kit/States'
 import { ApprovePanel, SeasonNotice, UnlockPanel } from '../SeasonChrome'
 import { useSeasonChrome } from '../seasonChrome'
 import { AidDeadlineCard } from './AidDeadlineCard'
@@ -205,44 +205,46 @@ function NoRulesYet({
   const start = useAidStartRulesFromLastYear()
   const [error, setError] = useState<string | null>(null)
   return (
-    <div className={`${SEASON_CARD} text-muted-foreground space-y-2`}>
-      <p>{`No rules for ${String(year)} yet.`}</p>
-      {finance && (
-        <button
-          type="button"
-          className={KIT_BTN}
-          disabled={start.isPending}
-          onClick={() => {
-            setError(null)
-            start.mutate(undefined, {
-              onSuccess: (created) =>
-                onNotice(
-                  [
-                    `Started ${String(year)} from ${String(year - 1)}'s rules: every section is a draft until approved.`,
-                    ...(created.report.issues ?? [])
-                      .filter((issue) => issue.severity === 'warning')
-                      .map((issue) => issue.message),
-                  ].join(' ')
-                ),
-              onError: (caught) => setError(caught.message),
-            })
-          }}
-        >
-          {start.isPending ? 'Starting…' : `Start ${String(year)} from ${String(year - 1)}'s Rules`}
-        </button>
-      )}
-      {error !== null && <p className={TEXT_LOOK.amberNote}>{error}</p>}
-    </div>
+    <EmptyPanel
+      variant="seasonNone"
+      title={`No rules for ${String(year)} yet.`}
+      action={
+        <>
+          {finance && (
+            <button
+              type="button"
+              className={KIT_BTN}
+              disabled={start.isPending}
+              onClick={() => {
+                setError(null)
+                start.mutate(undefined, {
+                  onSuccess: (created) =>
+                    onNotice(
+                      [
+                        `Started ${String(year)} from ${String(year - 1)}'s rules: every section is a draft until approved.`,
+                        ...(created.report.issues ?? [])
+                          .filter((issue) => issue.severity === 'warning')
+                          .map((issue) => issue.message),
+                      ].join(' ')
+                    ),
+                  onError: (caught) => setError(caught.message),
+                })
+              }}
+            >
+              {start.isPending
+                ? 'Starting…'
+                : `Start ${String(year)} from ${String(year - 1)}'s Rules`}
+            </button>
+          )}
+          {error !== null && <p className={TEXT_LOOK.amberNote}>{error}</p>}
+        </>
+      }
+    />
   )
 }
 
 function Missing({ text, children }: { text: string; children?: ReactNode }) {
-  return (
-    <div className={`${SEASON_CARD} text-muted-foreground space-y-1 p-4`}>
-      <p>{text}</p>
-      {children}
-    </div>
-  )
+  return <EmptyPanel variant="seasonMissing" title={text} action={children} />
 }
 
 /** One section as a card shows it: its words, content (null: never approved), changes and issues. */

@@ -70,7 +70,7 @@ import type { SortColumn } from './requestSort'
 import { SortableColumnHeader, type SortDirection } from '../kit/SortableColumnHeader'
 import { DialogFrame } from '../kit/DialogFrame'
 import { Chip } from '../kit/Chip'
-import { LoadingBlock } from '../kit/States'
+import { LoadingBlock, StateLine } from '../kit/States'
 import { ToolbarRow, ToolbarText } from '../kit/ToolbarParts'
 import { ToolbarSearch } from '../kit/ToolbarSearch'
 import { SwitchButton } from '../kit/SwitchButton'
@@ -1195,13 +1195,13 @@ export default function RequestReviewPanel({
             }}
           >
             {isLoading ? (
-              <div className="text-muted-foreground flex items-center justify-center py-8">
+              <StateLine tone="muted" as="div" className="flex items-center justify-center py-8">
                 Loading requests...
-              </div>
+              </StateLine>
             ) : sortedRequests.length === 0 ? (
-              <div className="text-muted-foreground flex items-center justify-center py-8">
+              <StateLine tone="muted" as="div" className="flex items-center justify-center py-8">
                 No requests match the current filters
-              </div>
+              </StateLine>
             ) : (
               <>
                 {/* Desktop Table Layout */}

@@ -349,9 +349,9 @@ A season older than the prior season N−1 of the configured season N is closed 
 
 ## States (loading, empty, failed)
 
-**Every spinning mark, loading block and query guard comes from the kit:** `kit/States.tsx` and `kit/QueryGuard.tsx`. The `rawSpinner` ratchet holds raw spinning marks at zero outside them.
+**Every spinning mark, loading block, query guard, and every line or panel that stands in for a region that is loading, failed or empty, comes from the kit:** `kit/States.tsx` and `kit/QueryGuard.tsx`. The `rawSpinner` ratchet holds raw spinning marks at zero outside them.
 
-- Captured, provisional (C1): `Spinner`, `SpinnerRing`, `LoadingBlock`, `FullPageSpinner`, `PageSkeleton`, `QueryGuard`, `LoadError`, `Busy`; each keeps today's look until C2 settles one, so new code uses these exports rather than drawing its own.
+- Captured, provisional (C1): `Spinner`, `SpinnerRing`, `LoadingBlock`, `FullPageSpinner`, `PageSkeleton`, `QueryGuard`, `LoadError`, `Busy`, `StateLine` (one `tone` per line look), `EmptyPanel` and `ErrorPanel` (one `variant` per panel look; the module passes the icon, words and any button); each keeps today's look until C2 settles one, so new code uses these exports rather than drawing its own.
 
 ## Overlays (dialogs, popovers, toasts, drawers)
 
