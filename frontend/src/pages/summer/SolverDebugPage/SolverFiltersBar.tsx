@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import type { SolverRunsFilters } from '../../../utils/queryKeys'
+import { MenuPanel } from '../../../kit/MenuPanel'
 
 import {
   ALL_COLUMNS,
@@ -211,7 +212,7 @@ export function SolverFiltersBar({
           ⤓ Export JSON
         </button>
         {showPicker ? (
-          <div className="absolute top-[calc(100%+6px)] right-0 z-20 w-80 rounded-xl border border-gray-200 bg-white p-3 shadow-xl">
+          <MenuPanel variant="solver-columns">
             <div className="mb-2 text-xs font-semibold">Configure columns</div>
             <div className="mb-3 flex gap-1.5">
               <button
@@ -252,7 +253,7 @@ export function SolverFiltersBar({
                 </div>
               ))}
             </div>
-          </div>
+          </MenuPanel>
         ) : null}
       </div>
     </div>

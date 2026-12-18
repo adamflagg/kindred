@@ -9,6 +9,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { Wand2, ChevronDown, Zap, Flame, TreePine, Mountain } from 'lucide-react'
 import { createPortal } from 'react-dom'
+import { PopoverCard } from '../kit/PopoverCard'
 import { SpinnerRing } from '../kit/States'
 import { Chip } from '../kit/Chip'
 import type { ChipTone } from '../kit/chipLooks'
@@ -312,119 +313,117 @@ export default function OptimizeBunksButton({
       {/* Dropdown menu - rendered in portal */}
       {isOpen &&
         createPortal(
-          <div
+          <PopoverCard
+            variant="optimize-menu"
             ref={dropdownRef}
             role="listbox"
             aria-label="Optimization levels"
-            className="animate-in fade-in slide-in-from-top-2 fixed z-[9999] duration-200"
             style={{
               top: dropdownPosition.top,
               left: dropdownPosition.left,
               minWidth: dropdownPosition.width,
             }}
           >
-            <div className="bg-card border-border overflow-hidden rounded-xl border-2 shadow-lg shadow-black/10 dark:shadow-black/30">
-              {/* Header */}
-              <div className="bg-muted/50 border-border border-b px-4 py-2.5">
-                <p className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
-                  Optimization Level
-                </p>
-              </div>
+            {/* Header */}
+            <div className="bg-muted/50 border-border border-b px-4 py-2.5">
+              <p className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+                Optimization Level
+              </p>
+            </div>
 
-              {/* Options */}
-              <div className="py-1">
-                {OPTIMIZATION_LEVELS.map((level) => {
-                  const levelWarmth = warmthStyles[level.warmth]
-                  const isSelected = level.id === selectedLevelId
-                  const Icon = level.icon
+            {/* Options */}
+            <div className="py-1">
+              {OPTIMIZATION_LEVELS.map((level) => {
+                const levelWarmth = warmthStyles[level.warmth]
+                const isSelected = level.id === selectedLevelId
+                const Icon = level.icon
 
-                  return (
-                    <button
-                      key={level.id}
-                      role="option"
-                      aria-selected={isSelected}
-                      onClick={() => handleSelectLevel(level)}
-                      className={`flex w-full items-center gap-3 px-3 py-2.5 transition-all duration-150 ${isSelected ? levelWarmth.bg + ' ' + levelWarmth.ring + ' ring-1 ring-inset' : 'hover:bg-muted/50'} `}
+                return (
+                  <button
+                    key={level.id}
+                    role="option"
+                    aria-selected={isSelected}
+                    onClick={() => handleSelectLevel(level)}
+                    className={`flex w-full items-center gap-3 px-3 py-2.5 transition-all duration-150 ${isSelected ? levelWarmth.bg + ' ' + levelWarmth.ring + ' ring-1 ring-inset' : 'hover:bg-muted/50'} `}
+                  >
+                    {/* Icon with warmth-colored background */}
+                    <div
+                      className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg ${levelWarmth.iconBg} transition-all duration-200`}
                     >
-                      {/* Icon with warmth-colored background */}
-                      <div
-                        className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg ${levelWarmth.iconBg} transition-all duration-200`}
-                      >
-                        <Icon className={`h-4.5 w-4.5 ${levelWarmth.text}`} />
-                      </div>
+                      <Icon className={`h-4.5 w-4.5 ${levelWarmth.text}`} />
+                    </div>
 
-                      {/* Text content */}
-                      <div className="flex-1 text-left">
-                        <div className="flex items-center justify-between gap-2">
-                          <span
-                            className={`text-sm font-semibold ${isSelected ? levelWarmth.text : 'text-foreground'}`}
-                          >
-                            {level.name}
-                          </span>
-                          <Chip
-                            shape="r-1.5x0.5-xs+mono"
-                            tone={
-                              isSelected
-                                ? WARMTH_CHIP_TONE[level.warmth]
-                                : 'muted.muted-foreground.nodark'
-                            }
-                          >
-                            {formatTime(level.timeLimit)}
-                          </Chip>
-                        </div>
-                        <p className="text-muted-foreground mt-0.5 text-xs">{level.description}</p>
-                      </div>
-
-                      {/* Selection indicator */}
-                      {isSelected && (
+                    {/* Text content */}
+                    <div className="flex-1 text-left">
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`text-sm font-semibold ${isSelected ? levelWarmth.text : 'text-foreground'}`}
+                        >
+                          {level.name}
+                        </span>
                         <Chip
-                          as="div"
-                          shape="full-0x0-inherit+h-2+w-2"
-                          tone={WARMTH_DOT_TONE[level.warmth]}
-                          className="flex-shrink-0"
-                        />
-                      )}
-                    </button>
-                  )
-                })}
-              </div>
+                          shape="r-1.5x0.5-xs+mono"
+                          tone={
+                            isSelected
+                              ? WARMTH_CHIP_TONE[level.warmth]
+                              : 'muted.muted-foreground.nodark'
+                          }
+                        >
+                          {formatTime(level.timeLimit)}
+                        </Chip>
+                      </div>
+                      <p className="text-muted-foreground mt-0.5 text-xs">{level.description}</p>
+                    </div>
 
-              {/* Lock toggle */}
-              <div className="border-border border-t px-4 py-2.5">
-                <label className="flex cursor-pointer items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={respectLocks}
-                    onChange={(e) => onRespectLocksChange(e.target.checked)}
-                    className="accent-primary h-3.5 w-3.5 rounded"
-                  />
-                  <span className="text-muted-foreground text-xs">Respect locked assignments</span>
-                </label>
-              </div>
+                    {/* Selection indicator */}
+                    {isSelected && (
+                      <Chip
+                        as="div"
+                        shape="full-0x0-inherit+h-2+w-2"
+                        tone={WARMTH_DOT_TONE[level.warmth]}
+                        className="flex-shrink-0"
+                      />
+                    )}
+                  </button>
+                )
+              })}
+            </div>
 
-              {/* Partial re-solve scope line — only when locks are respected AND
+            {/* Lock toggle */}
+            <div className="border-border border-t px-4 py-2.5">
+              <label className="flex cursor-pointer items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={respectLocks}
+                  onChange={(e) => onRespectLocksChange(e.target.checked)}
+                  className="accent-primary h-3.5 w-3.5 rounded"
+                />
+                <span className="text-muted-foreground text-xs">Respect locked assignments</span>
+              </label>
+            </div>
+
+            {/* Partial re-solve scope line — only when locks are respected AND
                   cabins are locked. With respectLocks off the solve is a full
                   re-solve, so describing it as "Locked N · Re-solving M" would
                   misrepresent the mode.
                   Stream C: the 13-cap "Allow up to 13 per cabin" checkbox was
                   removed; the smart orchestrator auto-uses overflow only when
                   strict 12-cap is infeasible, minimally. */}
-              {respectLocks && lockedCount > 0 && (
-                <div className="border-border border-t px-4 py-2">
-                  <p className="text-muted-foreground text-xs">
-                    {`Locked ${lockedCount} · Re-solving ${unlockedCount}`}
-                  </p>
-                </div>
-              )}
-
-              {/* Footer hint */}
-              <div className="bg-muted/30 border-border border-t px-4 py-2">
-                <p className="text-muted-foreground text-center text-[10px]">
-                  Longer times explore more possibilities for better results
+            {respectLocks && lockedCount > 0 && (
+              <div className="border-border border-t px-4 py-2">
+                <p className="text-muted-foreground text-xs">
+                  {`Locked ${lockedCount} · Re-solving ${unlockedCount}`}
                 </p>
               </div>
+            )}
+
+            {/* Footer hint */}
+            <div className="bg-muted/30 border-border border-t px-4 py-2">
+              <p className="text-muted-foreground text-center text-[10px]">
+                Longer times explore more possibilities for better results
+              </p>
             </div>
-          </div>,
+          </PopoverCard>,
           document.body
         )}
     </div>

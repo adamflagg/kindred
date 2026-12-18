@@ -18,6 +18,9 @@ import type { Camper } from '../types/app-types'
 import { useBunkRequestContext, useCamperHistoryContext } from '../hooks'
 import { useLockGroupContext } from '../contexts/LockGroupContext'
 import { useOverlayEscape } from '../hooks/useOverlayEscape'
+import { MenuPanel } from '../kit/MenuPanel'
+import { menuDividerClass, menuItemClass } from '../kit/menuStyles'
+import { PopoverCard } from '../kit/PopoverCard'
 import { emptyCamperSatisfaction } from '../types/satisfaction'
 import type { CardNoteSlots } from '../types/noteSlots'
 
@@ -399,9 +402,8 @@ function CamperCard({
                 }
               }}
             />
-            <div
-              data-context-menu
-              className="card-lodge shadow-lodge-lg animate-scale-in fixed z-[9999] p-1"
+            <PopoverCard
+              variant="context-menu"
               style={{
                 left: `${Math.min(contextMenuPosition.x, window.innerWidth - 200)}px`,
                 top: `${Math.min(contextMenuPosition.y, window.innerHeight - 120)}px`,
@@ -420,10 +422,7 @@ function CamperCard({
               }}
             >
               {/* View Details - always available */}
-              <button
-                className="hover:bg-muted/50 flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm transition-colors"
-                onClick={handleViewDetails}
-              >
+              <button className={menuItemClass('context')} onClick={handleViewDetails}>
                 <Eye className="h-4 w-4" />
                 View Details
               </button>
@@ -432,9 +431,9 @@ function CamperCard({
               {/* Unassign - only for assigned campers in draft mode */}
               {isDraftMode && camper.assigned_bunk_cm_id && onUnassign && (
                 <>
-                  <div className="border-border my-1 border-t" />
+                  <div className={menuDividerClass('context')} />
                   <button
-                    className="hover:bg-muted/50 flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-amber-600 transition-colors"
+                    className={menuItemClass('context-warn')}
                     onClick={() => {
                       onUnassign(camper)
                       setShowContextMenu(false)
@@ -449,14 +448,11 @@ function CamperCard({
               {/* Friend Group Options - available in draft mode for any camper */}
               {isDraftMode && (
                 <>
-                  <div className="border-border my-1 border-t" />
+                  <div className={menuDividerClass('context')} />
 
                   {/* Add to New Friend Group - always available for unlocked campers */}
                   {lockState === 'none' && (
-                    <button
-                      className="hover:bg-muted/50 flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm transition-colors"
-                      onClick={handleAddToLockGroup}
-                    >
+                    <button className={menuItemClass('context')} onClick={handleAddToLockGroup}>
                       <UserPlus className="h-4 w-4" />
                       Add to New Group
                     </button>
@@ -483,7 +479,7 @@ function CamperCard({
                       }}
                       onMouseLeave={() => setShowGroupSubmenu(false)}
                     >
-                      <button className="hover:bg-muted/50 flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm transition-colors">
+                      <button className={menuItemClass('context-split')}>
                         <span className="flex items-center gap-2">
                           <Users className="h-4 w-4" />
                           Add to Group
@@ -493,8 +489,8 @@ function CamperCard({
 
                       {/* Group Submenu - positions above or below based on viewport space */}
                       {showGroupSubmenu && (
-                        <div
-                          className="card-lodge shadow-lodge-lg animate-scale-in absolute left-full ml-1 min-w-[160px] p-1"
+                        <MenuPanel
+                          variant="context-submenu"
                           style={{
                             transformOrigin:
                               submenuPosition === 'above' ? 'left bottom' : 'left top',
@@ -504,7 +500,7 @@ function CamperCard({
                           {groups.map((group) => (
                             <button
                               key={group.id}
-                              className="hover:bg-muted/50 flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm transition-colors"
+                              className={menuItemClass('context')}
                               onClick={() => {
                                 void addCamperToGroup(camper, group.id)
                                 setShowContextMenu(false)
@@ -517,7 +513,7 @@ function CamperCard({
                               <span className="truncate">{group.name || 'Unnamed Group'}</span>
                             </button>
                           ))}
-                        </div>
+                        </MenuPanel>
                       )}
                     </div>
                   )}
@@ -525,7 +521,7 @@ function CamperCard({
                   {/* Cancel Selection - for pending */}
                   {lockState === 'pending' && (
                     <button
-                      className="hover:bg-muted/50 flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-amber-600 transition-colors"
+                      className={menuItemClass('context-warn')}
                       onClick={handleRemoveFromLockGroup}
                     >
                       <UserMinus className="h-4 w-4" />
@@ -535,17 +531,14 @@ function CamperCard({
 
                   {/* View/Manage Friend Group - for locked campers */}
                   {lockState === 'locked' && (
-                    <button
-                      className="hover:bg-muted/50 flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm transition-colors"
-                      onClick={handleLockToggle}
-                    >
+                    <button className={menuItemClass('context')} onClick={handleLockToggle}>
                       <Lock className="h-4 w-4" style={{ color: lockGroupColor }} />
                       Manage Friend Group
                     </button>
                   )}
                 </>
               )}
-            </div>
+            </PopoverCard>
           </>,
           document.body
         )}

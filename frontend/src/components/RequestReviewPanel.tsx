@@ -67,6 +67,7 @@ import {
 } from './requestSort'
 import type { SortColumn } from './requestSort'
 import { SortableColumnHeader, type SortDirection } from '../kit/SortableColumnHeader'
+import { DialogFrame } from '../kit/DialogFrame'
 import { Chip } from '../kit/Chip'
 import { LoadingBlock } from '../kit/States'
 import { SwitchButton } from '../kit/SwitchButton'
@@ -1578,48 +1579,46 @@ export default function RequestReviewPanel({
 
         {/* Conflict Resolution Dialog */}
         {conflictingRequest && pendingUpdate && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4">
-            <div className="bg-background w-full max-w-md rounded-xl p-6 shadow-lg">
-              <div className="mb-4 flex items-center gap-3">
-                <AlertCircle className="h-6 w-6 text-amber-500" />
-                <h3 className="text-lg font-semibold">Conflict Detected</h3>
+          <DialogFrame variant="conflict">
+            <div className="mb-4 flex items-center gap-3">
+              <AlertCircle className="h-6 w-6 text-amber-500" />
+              <h3 className="text-lg font-semibold">Conflict Detected</h3>
+            </div>
+            <p className="text-muted-foreground mb-4 text-sm">
+              This change would create a duplicate request. A request for the same person already
+              exists:
+            </p>
+            <div className="bg-muted mb-4 rounded-lg p-3">
+              <div className="text-sm">
+                <span className="font-medium">Type:</span>{' '}
+                {conflictingRequest.request_type.replace('_', ' ')}
               </div>
-              <p className="text-muted-foreground mb-4 text-sm">
-                This change would create a duplicate request. A request for the same person already
-                exists:
-              </p>
-              <div className="bg-muted mb-4 rounded-lg p-3">
-                <div className="text-sm">
-                  <span className="font-medium">Type:</span>{' '}
-                  {conflictingRequest.request_type.replace('_', ' ')}
-                </div>
-                <div className="text-sm">
-                  <span className="font-medium">Source:</span> {conflictingRequest.source_field}
-                </div>
-              </div>
-              <div className="flex justify-end gap-3">
-                <button
-                  onClick={handleCancelConflict}
-                  className="border-border hover:bg-muted rounded-lg border px-4 py-2 text-sm font-medium transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleMergeConflict}
-                  className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors"
-                >
-                  <GitMerge className="h-4 w-4" />
-                  Merge Requests
-                </button>
-                <button
-                  onClick={handleProceedDespiteConflict}
-                  className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-amber-600"
-                >
-                  Create Anyway
-                </button>
+              <div className="text-sm">
+                <span className="font-medium">Source:</span> {conflictingRequest.source_field}
               </div>
             </div>
-          </div>
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={handleCancelConflict}
+                className="border-border hover:bg-muted rounded-lg border px-4 py-2 text-sm font-medium transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleMergeConflict}
+                className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors"
+              >
+                <GitMerge className="h-4 w-4" />
+                Merge Requests
+              </button>
+              <button
+                onClick={handleProceedDespiteConflict}
+                className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-amber-600"
+              >
+                Create Anyway
+              </button>
+            </div>
+          </DialogFrame>
         )}
       </Card>
 
@@ -1701,49 +1700,43 @@ export default function RequestReviewPanel({
       />
 
       {bulkConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
-          <div
-            className="absolute inset-0 bg-black/50"
-            onClick={() => setBulkConfirm(null)}
-            aria-hidden="true"
-          />
-          <div
-            ref={bulkConfirmRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="bulk-confirm-label"
-            className="bg-card border-border relative mx-4 w-full max-w-sm rounded-xl border p-6 shadow-xl"
-          >
-            <p id="bulk-confirm-label" className="text-foreground mb-5 text-base font-medium">
-              {bulkConfirm.action === 'approve'
-                ? `Confirm approving ${bulkConfirm.count} request${bulkConfirm.count === 1 ? '' : 's'}?`
-                : `Confirm declining ${bulkConfirm.count} request${bulkConfirm.count === 1 ? '' : 's'}?`}
-            </p>
-            <div className="flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setBulkConfirm(null)}
-                className="text-muted-foreground hover:bg-muted rounded-lg px-4 py-2 text-sm font-medium transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  handleBulkConfirm(bulkConfirm.action)
-                  setBulkConfirm(null)
-                }}
-                className={
-                  bulkConfirm.action === 'approve'
-                    ? 'bg-forest-600 hover:bg-forest-700 dark:bg-forest-700 dark:hover:bg-forest-600 rounded-lg px-4 py-2 text-sm font-medium text-white transition-colors'
-                    : 'rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-red-700 dark:bg-red-700 dark:hover:bg-red-600'
-                }
-              >
-                {bulkConfirm.action === 'approve' ? 'Approve' : 'Decline'}
-              </button>
-            </div>
+        <DialogFrame
+          variant="bulk"
+          onScrimClick={() => setBulkConfirm(null)}
+          cardRef={bulkConfirmRef}
+          role="dialog"
+          aria-modal
+          aria-labelledby="bulk-confirm-label"
+        >
+          <p id="bulk-confirm-label" className="text-foreground mb-5 text-base font-medium">
+            {bulkConfirm.action === 'approve'
+              ? `Confirm approving ${bulkConfirm.count} request${bulkConfirm.count === 1 ? '' : 's'}?`
+              : `Confirm declining ${bulkConfirm.count} request${bulkConfirm.count === 1 ? '' : 's'}?`}
+          </p>
+          <div className="flex justify-end gap-3">
+            <button
+              type="button"
+              onClick={() => setBulkConfirm(null)}
+              className="text-muted-foreground hover:bg-muted rounded-lg px-4 py-2 text-sm font-medium transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                handleBulkConfirm(bulkConfirm.action)
+                setBulkConfirm(null)
+              }}
+              className={
+                bulkConfirm.action === 'approve'
+                  ? 'bg-forest-600 hover:bg-forest-700 dark:bg-forest-700 dark:hover:bg-forest-600 rounded-lg px-4 py-2 text-sm font-medium text-white transition-colors'
+                  : 'rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-red-700 dark:bg-red-700 dark:hover:bg-red-600'
+              }
+            >
+              {bulkConfirm.action === 'approve' ? 'Approve' : 'Decline'}
+            </button>
           </div>
-        </div>
+        </DialogFrame>
       )}
     </>
   )

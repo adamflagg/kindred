@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { SlidersHorizontal } from 'lucide-react'
+import { MenuPanel } from '../../kit/MenuPanel'
+import { menuItemClass } from '../../kit/menuStyles'
 
 export interface GraphDisplayMenuProps {
   showBubbles: boolean
@@ -43,11 +45,8 @@ export default function GraphDisplayMenu({
         <span className="hidden sm:inline">Display</span>
       </button>
       {open && (
-        <div
-          role="menu"
-          className="border-border bg-card shadow-lodge-md absolute right-0 z-30 mt-1 w-52 overflow-hidden rounded-xl border p-2"
-        >
-          <label className="hover:bg-muted flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm">
+        <MenuPanel variant="graph-display" role="menu">
+          <label className={menuItemClass('graph-option')}>
             <input
               type="checkbox"
               className="rounded"
@@ -56,7 +55,7 @@ export default function GraphDisplayMenu({
             />
             Bunk bubbles
           </label>
-          <label className="hover:bg-muted flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm">
+          <label className={menuItemClass('graph-option')}>
             <input
               type="checkbox"
               className="rounded"
@@ -65,7 +64,7 @@ export default function GraphDisplayMenu({
             />
             Unit grouping
           </label>
-          <label className="hover:bg-muted flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm">
+          <label className={menuItemClass('graph-option')}>
             <input
               type="checkbox"
               className="rounded"
@@ -74,7 +73,7 @@ export default function GraphDisplayMenu({
             />
             Show cross-scope edges
           </label>
-        </div>
+        </MenuPanel>
       )}
     </div>
   )

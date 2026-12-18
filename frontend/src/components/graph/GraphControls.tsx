@@ -16,6 +16,8 @@ import {
   HelpCircle,
 } from 'lucide-react'
 import clsx from 'clsx'
+import { MenuPanel } from '../../kit/MenuPanel'
+import { menuItemClass } from '../../kit/menuStyles'
 import { useEffect, useRef, useState } from 'react'
 
 export interface GraphControlsProps {
@@ -169,15 +171,12 @@ function DownloadMenu({ onSelect }: { onSelect: (mode: 'fit' | 'viewport') => vo
         <Download className="h-5 w-5 sm:h-4 sm:w-4" />
       </button>
       {open && (
-        <div
-          role="menu"
-          className="border-border bg-card shadow-lodge-md absolute right-0 z-30 mt-1 w-44 overflow-hidden rounded-xl border"
-        >
+        <MenuPanel variant="graph-export" role="menu">
           <button
             type="button"
             role="menuitem"
             onClick={() => pick('fit')}
-            className="hover:bg-muted text-foreground block w-full px-3 py-2 text-left text-sm"
+            className={menuItemClass('graph-export')}
           >
             Fit to graph
           </button>
@@ -185,11 +184,11 @@ function DownloadMenu({ onSelect }: { onSelect: (mode: 'fit' | 'viewport') => vo
             type="button"
             role="menuitem"
             onClick={() => pick('viewport')}
-            className="hover:bg-muted text-foreground block w-full px-3 py-2 text-left text-sm"
+            className={menuItemClass('graph-export')}
           >
             Current view
           </button>
-        </div>
+        </MenuPanel>
       )}
     </div>
   )

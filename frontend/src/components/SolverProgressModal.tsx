@@ -7,6 +7,7 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import { createPortal } from 'react-dom'
+import { DialogFrame } from '../kit/DialogFrame'
 import {
   Flame,
   CheckCircle2,
@@ -298,242 +299,231 @@ export default function SolverProgressModal({
   if (!isOpen) return null
 
   return createPortal(
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center">
-      {/* Backdrop with blur — decorative; click-to-close (when not
-          in-progress) is a mouse convenience on top of the real close
-          control, not the only path to close. */}
+    // Backdrop with blur — decorative; click-to-close (when not
+    // in-progress) is a mouse convenience on top of the real close
+    // control, not the only path to close.
+    <DialogFrame variant="progress" onScrimClick={isInProgress ? undefined : onClose}>
+      {/* Ambient glow background */}
       <div
-        aria-hidden="true"
-        className="animate-in fade-in absolute inset-0 bg-black/40 backdrop-blur-sm duration-200"
-        onClick={isInProgress ? undefined : onClose}
+        className={`absolute inset-0 bg-gradient-to-b ${config.bgGlow} pointer-events-none to-transparent opacity-50`}
       />
 
-      {/* Modal */}
-      <div
-        className={`bg-card border-border animate-in fade-in slide-in-from-bottom-4 relative mx-4 w-full max-w-md overflow-hidden rounded-2xl border-2 shadow-2xl duration-300`}
-      >
-        {/* Ambient glow background */}
-        <div
-          className={`absolute inset-0 bg-gradient-to-b ${config.bgGlow} pointer-events-none to-transparent opacity-50`}
-        />
+      {/* Ember particles for in-progress states */}
+      {isInProgress && <EmberParticles />}
 
-        {/* Ember particles for in-progress states */}
-        {isInProgress && <EmberParticles />}
-
-        {/* Header */}
-        <div className="relative flex items-start justify-between px-6 pt-5 pb-4">
-          <div>
-            <h2 className="font-display text-foreground text-xl font-bold">{config.label}</h2>
-            <p className="text-muted-foreground mt-0.5 text-sm">{config.sublabel}</p>
-            {scenarioName && (
-              <p className="text-primary mt-1 text-xs font-medium">Scenario: {scenarioName}</p>
-            )}
-          </div>
-          <div className="flex items-center gap-1">
-            {onMinimize && isInProgress && (
-              <button
-                onClick={onMinimize}
-                className="hover:bg-muted/80 rounded-lg p-1.5 transition-colors"
-                aria-label="Minimize"
-              >
-                <Minimize2 className="text-muted-foreground h-4 w-4" />
-              </button>
-            )}
-            {!isInProgress && (
-              <button
-                onClick={onClose}
-                className="hover:bg-muted/80 rounded-lg p-1.5 transition-colors"
-                aria-label="Close"
-              >
-                <X className="text-muted-foreground h-4 w-4" />
-              </button>
-            )}
-          </div>
+      {/* Header */}
+      <div className="relative flex items-start justify-between px-6 pt-5 pb-4">
+        <div>
+          <h2 className="font-display text-foreground text-xl font-bold">{config.label}</h2>
+          <p className="text-muted-foreground mt-0.5 text-sm">{config.sublabel}</p>
+          {scenarioName && (
+            <p className="text-primary mt-1 text-xs font-medium">Scenario: {scenarioName}</p>
+          )}
         </div>
-
-        {/* Main content */}
-        <div className="relative px-6 pb-6">
-          {/* Progress visualization for in-progress states */}
-          {isInProgress && (
-            <div className="flex flex-col items-center py-6">
-              {/* Progress ring with icon */}
-              <div className="relative">
-                <ProgressRing progress={progressPercent} size={140} strokeWidth={10} />
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <div
-                    className={`flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-amber-100 to-orange-100 dark:from-amber-900/50 dark:to-orange-900/50 ${phase === 'optimizing' ? 'animate-pulse' : ''} `}
-                  >
-                    <Icon className={`h-8 w-8 ${config.color}`} />
-                  </div>
-                </div>
-              </div>
-
-              {/* Time display */}
-              <div className="mt-6 text-center">
-                <div className="flex items-center justify-center gap-2 font-mono text-2xl font-bold">
-                  <Clock className="text-muted-foreground h-5 w-5" />
-                  <span>{formatTime(elapsedSeconds)}</span>
-                </div>
-                <p className="text-muted-foreground mt-1 text-sm">
-                  {estimatedRemaining > 0
-                    ? `up to ${formatTime(estimatedRemaining)} remaining`
-                    : 'Wrapping up...'}
-                </p>
-              </div>
-
-              {/* Phase indicator dots */}
-              <div className="mt-6 flex items-center gap-2">
-                {['loading', 'searching', 'optimizing', 'finalizing'].map((p, i) => {
-                  const phases = ['loading', 'searching', 'optimizing', 'finalizing']
-                  const currentIndex = phases.indexOf(phase)
-
-                  let dotClass: string
-                  if (i === currentIndex) dotClass = 'w-8 bg-amber-500'
-                  else if (i < currentIndex) dotClass = 'w-2 bg-green-500'
-                  else dotClass = 'w-2 bg-muted'
-
-                  return (
-                    <div
-                      key={p}
-                      className={`h-2 rounded-full transition-all duration-300 ${dotClass}`}
-                    />
-                  )
-                })}
-              </div>
-            </div>
+        <div className="flex items-center gap-1">
+          {onMinimize && isInProgress && (
+            <button
+              onClick={onMinimize}
+              className="hover:bg-muted/80 rounded-lg p-1.5 transition-colors"
+              aria-label="Minimize"
+            >
+              <Minimize2 className="text-muted-foreground h-4 w-4" />
+            </button>
           )}
-
-          {/* Results display for completed state */}
-          {isComplete && stats && (
-            <div className="space-y-4 py-2">
-              {/* Success header */}
-              <div className="flex items-center justify-center gap-3 py-4">
-                <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-green-100 to-emerald-100 ring-4 ring-green-200 dark:from-green-900/50 dark:to-emerald-900/50 dark:ring-green-800">
-                  <CheckCircle2 className="h-8 w-8 text-green-600 dark:text-green-400" />
-                </div>
-              </div>
-
-              {/* Stats grid */}
-              <div className="grid grid-cols-2 gap-3">
-                <StatCard
-                  icon={Target}
-                  label="Requests Satisfied"
-                  value={`${stats.satisfied_request_count ?? stats.satisfied_constraints ?? 0}/${stats.total_requests ?? stats.total_constraints ?? 0}`}
-                  subvalue={formatPercentage(
-                    stats.satisfied_request_count ?? stats.satisfied_constraints ?? 0,
-                    stats.total_requests ?? stats.total_constraints ?? 0
-                  )}
-                  highlight
-                />
-                <StatCard
-                  icon={Clock}
-                  label="Duration"
-                  value={formatTime(stats.duration_seconds ?? elapsedSeconds)}
-                />
-                {stats.assignments_changed !== undefined && (
-                  <StatCard
-                    icon={ArrowRight}
-                    label="Campers Moved"
-                    value={stats.assignments_changed}
-                    subvalue={stats.assignments_changed === 0 ? 'No changes needed' : undefined}
-                  />
-                )}
-                {stats.new_assignments !== undefined && (
-                  <StatCard icon={Users} label="New Assignments" value={stats.new_assignments} />
-                )}
-              </div>
-
-              {/* Validation warnings */}
-              {stats.request_validation && stats.request_validation.impossible_requests > 0 && (
-                <div className="flex items-start gap-3 rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200 dark:bg-amber-950/30 dark:ring-amber-800">
-                  <AlertTriangle className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-600 dark:text-amber-400" />
-                  <div>
-                    <p className="text-sm font-medium text-amber-700 dark:text-amber-300">
-                      {stats.request_validation.impossible_requests} requests skipped
-                    </p>
-                    <p className="mt-0.5 text-xs text-amber-600 dark:text-amber-400">
-                      Open Pre-Check for the breakdown by reason
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {/* #1638 — staff separations that had to yield to protect a parent-paramount request. */}
-              {stats.staff_separation_yields && stats.staff_separation_yields.length > 0 && (
-                <div className="rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200 dark:bg-amber-950/30 dark:ring-amber-800">
-                  <div className="flex items-start gap-3">
-                    <AlertTriangle className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-600 dark:text-amber-400" />
-                    <div>
-                      <p className="text-sm font-medium text-amber-700 dark:text-amber-300">
-                        {stats.staff_separation_yields.length} staff separation
-                        {stats.staff_separation_yields.length === 1 ? '' : 's'} overridden
-                      </p>
-                      <ul className="mt-1 space-y-1 text-xs text-amber-600 dark:text-amber-400">
-                        {stats.staff_separation_yields.map((y, i) => (
-                          <li key={i}>
-                            {y.subjectName} ↔ {y.targetName} — placed together to protect{' '}
-                            {y.protectedCamperName}&apos;s only honorable parent request
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* #1638 Stream C — parent "keep-apart" overridden by a parent "bunk-with". */}
-              {stats.parent_separation_yields && stats.parent_separation_yields.length > 0 && (
-                <div className="rounded-xl bg-rose-50 p-3 ring-1 ring-rose-200 dark:bg-rose-950/30 dark:ring-rose-800">
-                  <div className="flex items-start gap-3">
-                    <ShieldAlert className="mt-0.5 h-5 w-5 flex-shrink-0 text-rose-600 dark:text-rose-400" />
-                    <div>
-                      <p className="text-sm font-medium text-rose-700 dark:text-rose-300">
-                        {stats.parent_separation_yields.length} parent &ldquo;do-not-bunk&rdquo;
-                        {stats.parent_separation_yields.length === 1 ? '' : 's'} overridden
-                      </p>
-                      <ul className="mt-1 space-y-1 text-xs text-rose-600 dark:text-rose-400">
-                        {stats.parent_separation_yields.map((y, i) => (
-                          <li key={i}>
-                            {y.subjectName} ↔ {y.targetName} — placed together to honor{' '}
-                            {y.protectedCamperName}&apos;s only parent request; {y.subjectName}
-                            &apos;s parent asked to keep them apart
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Error display for failed state */}
-          {isFailed && (
-            <div className="py-4">
-              <div className="flex items-center justify-center gap-3 py-4">
-                <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-red-100 to-rose-100 ring-4 ring-red-200 dark:from-red-900/50 dark:to-rose-900/50 dark:ring-red-800">
-                  <XCircle className="h-8 w-8 text-red-600 dark:text-red-400" />
-                </div>
-              </div>
-
-              <div className="mt-4 rounded-xl bg-red-50 p-4 ring-1 ring-red-200 dark:bg-red-950/30 dark:ring-red-800">
-                <p className="text-sm text-red-700 dark:text-red-300">{errorMessage}</p>
-                <p className="mt-2 text-xs text-red-600 dark:text-red-400">
-                  Try using &quot;Pre-Check&quot; to identify unsatisfiable constraints.
-                </p>
-              </div>
-            </div>
-          )}
-
-          {/* Action button */}
           {!isInProgress && (
-            <button onClick={onClose} className="btn-primary mt-4 w-full px-4 py-3 font-semibold">
-              {isComplete ? 'Done' : 'Close'}
+            <button
+              onClick={onClose}
+              className="hover:bg-muted/80 rounded-lg p-1.5 transition-colors"
+              aria-label="Close"
+            >
+              <X className="text-muted-foreground h-4 w-4" />
             </button>
           )}
         </div>
       </div>
-    </div>,
+
+      {/* Main content */}
+      <div className="relative px-6 pb-6">
+        {/* Progress visualization for in-progress states */}
+        {isInProgress && (
+          <div className="flex flex-col items-center py-6">
+            {/* Progress ring with icon */}
+            <div className="relative">
+              <ProgressRing progress={progressPercent} size={140} strokeWidth={10} />
+              <div className="absolute inset-0 flex items-center justify-center">
+                <div
+                  className={`flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-amber-100 to-orange-100 dark:from-amber-900/50 dark:to-orange-900/50 ${phase === 'optimizing' ? 'animate-pulse' : ''} `}
+                >
+                  <Icon className={`h-8 w-8 ${config.color}`} />
+                </div>
+              </div>
+            </div>
+
+            {/* Time display */}
+            <div className="mt-6 text-center">
+              <div className="flex items-center justify-center gap-2 font-mono text-2xl font-bold">
+                <Clock className="text-muted-foreground h-5 w-5" />
+                <span>{formatTime(elapsedSeconds)}</span>
+              </div>
+              <p className="text-muted-foreground mt-1 text-sm">
+                {estimatedRemaining > 0
+                  ? `up to ${formatTime(estimatedRemaining)} remaining`
+                  : 'Wrapping up...'}
+              </p>
+            </div>
+
+            {/* Phase indicator dots */}
+            <div className="mt-6 flex items-center gap-2">
+              {['loading', 'searching', 'optimizing', 'finalizing'].map((p, i) => {
+                const phases = ['loading', 'searching', 'optimizing', 'finalizing']
+                const currentIndex = phases.indexOf(phase)
+
+                let dotClass: string
+                if (i === currentIndex) dotClass = 'w-8 bg-amber-500'
+                else if (i < currentIndex) dotClass = 'w-2 bg-green-500'
+                else dotClass = 'w-2 bg-muted'
+
+                return (
+                  <div
+                    key={p}
+                    className={`h-2 rounded-full transition-all duration-300 ${dotClass}`}
+                  />
+                )
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Results display for completed state */}
+        {isComplete && stats && (
+          <div className="space-y-4 py-2">
+            {/* Success header */}
+            <div className="flex items-center justify-center gap-3 py-4">
+              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-green-100 to-emerald-100 ring-4 ring-green-200 dark:from-green-900/50 dark:to-emerald-900/50 dark:ring-green-800">
+                <CheckCircle2 className="h-8 w-8 text-green-600 dark:text-green-400" />
+              </div>
+            </div>
+
+            {/* Stats grid */}
+            <div className="grid grid-cols-2 gap-3">
+              <StatCard
+                icon={Target}
+                label="Requests Satisfied"
+                value={`${stats.satisfied_request_count ?? stats.satisfied_constraints ?? 0}/${stats.total_requests ?? stats.total_constraints ?? 0}`}
+                subvalue={formatPercentage(
+                  stats.satisfied_request_count ?? stats.satisfied_constraints ?? 0,
+                  stats.total_requests ?? stats.total_constraints ?? 0
+                )}
+                highlight
+              />
+              <StatCard
+                icon={Clock}
+                label="Duration"
+                value={formatTime(stats.duration_seconds ?? elapsedSeconds)}
+              />
+              {stats.assignments_changed !== undefined && (
+                <StatCard
+                  icon={ArrowRight}
+                  label="Campers Moved"
+                  value={stats.assignments_changed}
+                  subvalue={stats.assignments_changed === 0 ? 'No changes needed' : undefined}
+                />
+              )}
+              {stats.new_assignments !== undefined && (
+                <StatCard icon={Users} label="New Assignments" value={stats.new_assignments} />
+              )}
+            </div>
+
+            {/* Validation warnings */}
+            {stats.request_validation && stats.request_validation.impossible_requests > 0 && (
+              <div className="flex items-start gap-3 rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200 dark:bg-amber-950/30 dark:ring-amber-800">
+                <AlertTriangle className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-600 dark:text-amber-400" />
+                <div>
+                  <p className="text-sm font-medium text-amber-700 dark:text-amber-300">
+                    {stats.request_validation.impossible_requests} requests skipped
+                  </p>
+                  <p className="mt-0.5 text-xs text-amber-600 dark:text-amber-400">
+                    Open Pre-Check for the breakdown by reason
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* #1638 — staff separations that had to yield to protect a parent-paramount request. */}
+            {stats.staff_separation_yields && stats.staff_separation_yields.length > 0 && (
+              <div className="rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200 dark:bg-amber-950/30 dark:ring-amber-800">
+                <div className="flex items-start gap-3">
+                  <AlertTriangle className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-600 dark:text-amber-400" />
+                  <div>
+                    <p className="text-sm font-medium text-amber-700 dark:text-amber-300">
+                      {stats.staff_separation_yields.length} staff separation
+                      {stats.staff_separation_yields.length === 1 ? '' : 's'} overridden
+                    </p>
+                    <ul className="mt-1 space-y-1 text-xs text-amber-600 dark:text-amber-400">
+                      {stats.staff_separation_yields.map((y, i) => (
+                        <li key={i}>
+                          {y.subjectName} ↔ {y.targetName} — placed together to protect{' '}
+                          {y.protectedCamperName}&apos;s only honorable parent request
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* #1638 Stream C — parent "keep-apart" overridden by a parent "bunk-with". */}
+            {stats.parent_separation_yields && stats.parent_separation_yields.length > 0 && (
+              <div className="rounded-xl bg-rose-50 p-3 ring-1 ring-rose-200 dark:bg-rose-950/30 dark:ring-rose-800">
+                <div className="flex items-start gap-3">
+                  <ShieldAlert className="mt-0.5 h-5 w-5 flex-shrink-0 text-rose-600 dark:text-rose-400" />
+                  <div>
+                    <p className="text-sm font-medium text-rose-700 dark:text-rose-300">
+                      {stats.parent_separation_yields.length} parent &ldquo;do-not-bunk&rdquo;
+                      {stats.parent_separation_yields.length === 1 ? '' : 's'} overridden
+                    </p>
+                    <ul className="mt-1 space-y-1 text-xs text-rose-600 dark:text-rose-400">
+                      {stats.parent_separation_yields.map((y, i) => (
+                        <li key={i}>
+                          {y.subjectName} ↔ {y.targetName} — placed together to honor{' '}
+                          {y.protectedCamperName}&apos;s only parent request; {y.subjectName}
+                          &apos;s parent asked to keep them apart
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Error display for failed state */}
+        {isFailed && (
+          <div className="py-4">
+            <div className="flex items-center justify-center gap-3 py-4">
+              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-red-100 to-rose-100 ring-4 ring-red-200 dark:from-red-900/50 dark:to-rose-900/50 dark:ring-red-800">
+                <XCircle className="h-8 w-8 text-red-600 dark:text-red-400" />
+              </div>
+            </div>
+
+            <div className="mt-4 rounded-xl bg-red-50 p-4 ring-1 ring-red-200 dark:bg-red-950/30 dark:ring-red-800">
+              <p className="text-sm text-red-700 dark:text-red-300">{errorMessage}</p>
+              <p className="mt-2 text-xs text-red-600 dark:text-red-400">
+                Try using &quot;Pre-Check&quot; to identify unsatisfiable constraints.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Action button */}
+        {!isInProgress && (
+          <button onClick={onClose} className="btn-primary mt-4 w-full px-4 py-3 font-semibold">
+            {isComplete ? 'Done' : 'Close'}
+          </button>
+        )}
+      </div>
+    </DialogFrame>,
     document.body
   )
 }
