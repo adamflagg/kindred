@@ -54,3 +54,10 @@ def test_vault_supplied_value_is_not_written_to_env(tmp_path):
     (tmp_path / ".env").write_text("FOO=bar\n")
     _run(tmp_path, "b" * 64)
     assert "INTERNAL_API_SECRET" not in (tmp_path / ".env").read_text()
+
+
+def test_blank_line_from_env_example_is_filled_in_place(tmp_path):
+    (tmp_path / ".env").write_text("FOO=bar\nINTERNAL_API_SECRET=\nBAZ=1\n")
+    value = _run(tmp_path, None).stdout.splitlines()[-1]
+    lines = (tmp_path / ".env").read_text().splitlines()
+    assert lines == ["FOO=bar", f"INTERNAL_API_SECRET={value}", "BAZ=1"]

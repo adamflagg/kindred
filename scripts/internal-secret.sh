@@ -17,11 +17,16 @@ ensure_internal_api_secret() {
     local value
     value="$(openssl rand -hex 32)"
     local env_file="$project_root/.env"
-    # Start on a fresh line when the file lacks a trailing newline.
-    if [ -s "$env_file" ] && [ -n "$(tail -c1 "$env_file")" ]; then
-        echo >> "$env_file"
+    if [ -f "$env_file" ] && grep -qE '^INTERNAL_API_SECRET=[[:space:]]*$' "$env_file"; then
+        # A blank line (copied from .env.example): fill it in rather than leave two keys to disagree.
+        sed -i -E "s/^INTERNAL_API_SECRET=[[:space:]]*$/INTERNAL_API_SECRET=$value/" "$env_file"
+    else
+        # Start on a fresh line when the file lacks a trailing newline.
+        if [ -s "$env_file" ] && [ -n "$(tail -c1 "$env_file")" ]; then
+            echo >> "$env_file"
+        fi
+        echo "INTERNAL_API_SECRET=$value" >> "$env_file"
     fi
-    echo "INTERNAL_API_SECRET=$value" >> "$env_file"
     export INTERNAL_API_SECRET="$value"
     echo "Generated INTERNAL_API_SECRET into $env_file (add it to your vault for a stable value)" >&2
 }
