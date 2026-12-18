@@ -1,5 +1,7 @@
 import { createElement, type ReactNode } from 'react'
 
+import { ConfirmPopover } from '../ConfirmPopover'
+import { CursorCard } from '../CursorCard'
 import { DialogFrame, type DialogFrameVariant } from '../DialogFrame'
 import { MenuPanel, type MenuPanelVariant } from '../MenuPanel'
 import {
@@ -370,6 +372,51 @@ export const entries: KitEntry[] = [
     ] as const
   ).map(item),
   ...(['nav', 'context', 'view-as', 'view-as-fixed'] as const).map(divider),
+  {
+    id: 'popover.confirm',
+    family: 'popover',
+    export: 'ConfirmPopover',
+    status: 'provisional',
+    origin: [`${COMPONENTS}/ConfirmActionPopover.tsx`],
+    nearest: ['dialog.frame-bulk'],
+    note: 'anchored approve/decline confirm',
+    specimen: () =>
+      box(
+        <ConfirmPopover
+          isOpen
+          anchorRect={{ top: 8, left: 8, width: 40, height: 24 }}
+          message="Approve this request?"
+          confirmLabel="Approve"
+          tone="approve"
+          onConfirm={() => {}}
+          onCancel={() => {}}
+        />
+      ),
+  },
+  {
+    id: 'popover.cursor-card',
+    family: 'popover',
+    export: 'CursorCard',
+    status: 'provisional',
+    origin: [
+      `${COMPONENTS}/metrics/WaitlistTooltip.tsx`,
+      `${COMPONENTS}/metrics/BunkStaffTooltip.tsx`,
+    ],
+    nearest: ['popover.card-friend-group', 'popover.tooltip'],
+    note: 'follows the cursor, own clamp',
+    // Portals to the body, so the box only keeps the gallery cell from rendering empty.
+    specimen: () =>
+      box(
+        <CursorCard
+          isVisible
+          position={{ x: 40, y: 40 }}
+          estimate={{ width: 240, height: 180 }}
+          cursorGap={10}
+        >
+          <p>Emma Johnson</p>
+        </CursorCard>
+      ),
+  },
 ]
 
 export const captured: readonly KitFamily[] = []
