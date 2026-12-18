@@ -44,6 +44,7 @@ import {
   CHART_HUE,
   CHART_INK,
 } from '../../kit/charts/chartLook'
+import { ChartTooltipCard } from '../../kit/charts/ChartTooltipCard'
 
 interface RetentionRateLineProps {
   data: RetentionTrendYear[]
@@ -156,7 +157,7 @@ export function RetentionRateLine({
     if (active && payload?.length && payload[0]) {
       const item = payload[0].payload
       return (
-        <div className="bg-card border-border rounded-lg border p-3 shadow-lg">
+        <ChartTooltipCard>
           <p className="text-foreground mb-1 font-medium">{item.transition}</p>
           {item.retentionRate !== null && (
             <p className="text-muted-foreground text-sm">
@@ -175,7 +176,7 @@ export function RetentionRateLine({
           <p className="text-muted-foreground text-sm">
             Returned: {formatCount(item.returnedCount)} of {formatCount(item.baseCount)}
           </p>
-        </div>
+        </ChartTooltipCard>
       )
     }
     return null

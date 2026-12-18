@@ -5,6 +5,7 @@
  */
 
 import { formatCount, formatPercent } from '../../utils/numberFormat'
+import { ChartTooltipCard } from '../../kit/charts/ChartTooltipCard'
 
 /**
  * The layer of the donut's tooltip wrapper. The centre label (`DonutCenter`) is a sibling drawn after the chart, so
@@ -24,7 +25,7 @@ export function SliceTooltip({ active, payload, total }: SliceTooltipProps) {
   if (!item) return null
   const pct = item.percentage ?? (total !== undefined && total > 0 ? (item.value / total) * 100 : 0)
   return (
-    <div className="bg-card border-border rounded-lg border p-3 shadow-lg">
+    <ChartTooltipCard>
       <p className="text-foreground font-medium">{item.name}</p>
       <p className="text-muted-foreground text-sm">
         Count: <span className="text-foreground font-semibold">{formatCount(item.value)}</span>
@@ -32,6 +33,6 @@ export function SliceTooltip({ active, payload, total }: SliceTooltipProps) {
       <p className="text-muted-foreground text-sm">
         Percentage: <span className="text-foreground font-semibold">{formatPercent(pct)}</span>
       </p>
-    </div>
+    </ChartTooltipCard>
   )
 }

@@ -78,6 +78,7 @@ import { historyGapNotes } from '../../../components/velocity/velocityHistoryGap
 import { LINE, genderNote } from '../../../components/metrics/genderNotes'
 import { MetricsBusy, MetricsLoadError } from '../../../components/metrics/MetricsQueryGuard'
 import { deltaInk } from '../../../utils/deltaTokens'
+import { ChartTooltipCard } from '../../../kit/charts/ChartTooltipCard'
 
 /** Inverted delta color: more cancellations = red (bad), fewer = green (good). */
 function invertedDeltaColorClass(value: number | null): string {
@@ -702,7 +703,7 @@ export default function CancellationVelocityPage() {
                       ? formatDateShort(dateStr)
                       : chartData.dailyTickFormatter(dayOffset)
                     return (
-                      <div className="bg-card border-border rounded-lg border p-3 shadow-lg">
+                      <ChartTooltipCard>
                         <p className="text-foreground mb-1 font-medium">{dateLabel}</p>
                         <p className="text-muted-foreground mb-1 text-xs">
                           Day {dayOffset} (Week {weekNum})
@@ -727,7 +728,7 @@ export default function CancellationVelocityPage() {
                             </p>
                           )
                         })}
-                      </div>
+                      </ChartTooltipCard>
                     )
                   }}
                 />
@@ -871,7 +872,7 @@ export default function CancellationVelocityPage() {
                     const isPartial = row?.['is_partial'] as boolean
                     const daysInWeek = row?.['days_in_week'] as number
                     return (
-                      <div className="bg-card border-border rounded-lg border p-3 shadow-lg">
+                      <ChartTooltipCard>
                         <p className="text-foreground mb-1 font-medium">{displayLabel}</p>
                         {isPartial && (
                           <p className="mb-1 text-xs font-medium text-amber-600 dark:text-amber-400">
@@ -899,7 +900,7 @@ export default function CancellationVelocityPage() {
                             </p>
                           )
                         })}
-                      </div>
+                      </ChartTooltipCard>
                     )
                   }}
                 />

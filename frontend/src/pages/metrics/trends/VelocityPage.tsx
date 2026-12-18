@@ -94,6 +94,7 @@ import {
   storedCountWhen,
 } from '../../../components/velocity/velocityLive'
 import { velocityLiveDot } from '../../../components/velocity/velocityLiveDot'
+import { ChartTooltipCard } from '../../../kit/charts/ChartTooltipCard'
 
 type VelocityViewMode = 'gross' | 'net' | 'delta'
 
@@ -809,7 +810,7 @@ export default function VelocityPage() {
                     const isPartial = row?.['is_partial'] as boolean
                     const daysInWeek = row?.['days_in_week'] as number
                     return (
-                      <div className="bg-card border-border rounded-lg border p-3 shadow-lg">
+                      <ChartTooltipCard>
                         <p className="text-foreground mb-1 font-medium">{displayLabel}</p>
                         {weekStart && (
                           <p className="text-muted-foreground mb-1 text-xs">
@@ -842,7 +843,7 @@ export default function VelocityPage() {
                             </p>
                           )
                         })}
-                      </div>
+                      </ChartTooltipCard>
                     )
                   }}
                 />
@@ -1036,7 +1037,7 @@ export default function VelocityPage() {
                       ? formatDateShort(dateStr)
                       : chartData.dailyTickFormatter(dayOffset)
                     return (
-                      <div className="bg-card border-border rounded-lg border p-3 shadow-lg">
+                      <ChartTooltipCard>
                         <p className="text-foreground mb-1 font-medium">{dateLabel}</p>
                         <p className="text-muted-foreground mb-1 text-xs">
                           Day {dayOffset + 1} (Week {weekNum})
@@ -1061,7 +1062,7 @@ export default function VelocityPage() {
                             </p>
                           )
                         })}
-                      </div>
+                      </ChartTooltipCard>
                     )
                   }}
                 />

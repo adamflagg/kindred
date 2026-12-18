@@ -22,6 +22,7 @@ import {
   CHART_CARD,
   CHART_FOREGROUND,
 } from '../../kit/charts/chartLook'
+import { ChartTooltipCard } from '../../kit/charts/ChartTooltipCard'
 
 interface ChartData {
   name: string
@@ -102,7 +103,7 @@ export function BreakdownChart({
     if (active && payload?.length && payload[0]) {
       const item = payload[0].payload
       return (
-        <div className="bg-card border-border rounded-lg border p-3 shadow-lg">
+        <ChartTooltipCard>
           <p className="text-foreground font-medium">{item.name}</p>
           <p className="text-muted-foreground text-sm">
             Count: <span className="text-foreground font-semibold">{formatCount(item.value)}</span>
@@ -115,7 +116,7 @@ export function BreakdownChart({
               </span>
             </p>
           )}
-        </div>
+        </ChartTooltipCard>
       )
     }
     return null

@@ -28,6 +28,7 @@ import {
 } from '../../kit/genderIdentity'
 import { groupCounts } from './genderNotes'
 import { CHART_GRID, CHART_HUE, CHART_INK } from '../../kit/charts/chartLook'
+import { ChartTooltipCard } from '../../kit/charts/ChartTooltipCard'
 
 const COLORS = {
   total: CHART_HUE.green, // Primary green
@@ -166,7 +167,7 @@ export function TrendLineChart({
   }) => {
     if (active && payload?.length) {
       return (
-        <div className="bg-card border-border rounded-lg border p-3 shadow-lg">
+        <ChartTooltipCard>
           <p className="text-foreground mb-2 font-medium">{label}</p>
           {payload.map((entry, index) => (
             <p key={index} className="text-sm" style={{ color: entry.color }}>
@@ -178,7 +179,7 @@ export function TrendLineChart({
               </span>
             </p>
           ))}
-        </div>
+        </ChartTooltipCard>
       )
     }
     return null

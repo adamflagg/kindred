@@ -12,6 +12,7 @@ import { Sankey, Tooltip, ResponsiveContainer } from 'recharts'
 import type { SankeyData } from '../../utils/retentionTransforms'
 
 import { buildCmIdColorMap, resolveNodeColor, DID_NOT_RETURN_COLOR } from './sankeyColors'
+import { ChartTooltipCard } from '../../kit/charts/ChartTooltipCard'
 
 function stripSuffix(name: string): string {
   return name.replace(/ \(from\)$/, '').replace(/ \(to\)$/, '')
@@ -41,14 +42,14 @@ function SankeyTooltip({ active, payload, sankeyData }: CustomTooltipProps) {
   const value = data.value ?? 0
 
   return (
-    <div className="bg-popover text-popover-foreground rounded-md border px-3 py-2 text-sm shadow-md">
+    <ChartTooltipCard variant="popover">
       <span className="font-medium">{sourceName}</span>
       <span className="text-muted-foreground mx-1">&rarr;</span>
       <span className="font-medium">{targetName}</span>
       <span className="text-muted-foreground ml-2">
         {formatCount(value)} camper{value !== 1 ? 's' : ''}
       </span>
-    </div>
+    </ChartTooltipCard>
   )
 }
 

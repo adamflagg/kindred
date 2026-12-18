@@ -10,6 +10,7 @@ import { createPortal } from 'react-dom'
 import type { BunkStaffInfo } from '../../hooks/useBunkStaff'
 import { formatCount, formatRate } from '../../utils/numberFormat'
 import { RetiredMark } from '../../kit/RetiredMark'
+import { ChartTooltipCard } from '../../kit/charts/ChartTooltipCard'
 
 interface RetentionInfo {
   returnedCount: number
@@ -63,9 +64,9 @@ export function BunkCellTooltip({
   if (!isVisible) return null
 
   return createPortal(
-    <div
-      data-tooltip="bunk-cell"
-      className="bg-popover pointer-events-none fixed z-[100] max-w-[260px] min-w-[180px] rounded-lg border p-3 shadow-lg"
+    <ChartTooltipCard
+      variant="cursor"
+      tooltip="bunk-cell"
       style={{
         position: 'fixed',
         top: `${tooltipPosition.top}px`,
@@ -109,7 +110,7 @@ export function BunkCellTooltip({
           </ul>
         </>
       )}
-    </div>,
+    </ChartTooltipCard>,
     document.body
   )
 }

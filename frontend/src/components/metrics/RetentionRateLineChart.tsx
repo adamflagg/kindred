@@ -36,6 +36,7 @@ import { RetentionCompareHeader } from './RetentionChange'
 import { FIFTY_PERCENT_LINE, GRID_TICKS, GUTTER_TICKS } from './retentionLineData'
 import { describeRowChange } from '../../utils/retentionCompare'
 import { CHART_GRID, CHART_HUE, CHART_INK } from '../../kit/charts/chartLook'
+import { ChartTooltipCard } from '../../kit/charts/ChartTooltipCard'
 
 interface RetentionRateLineChartProps {
   data: RetentionRateBarItem[]
@@ -124,7 +125,7 @@ export function RetentionRateLineChart({
     if (active && payload?.length && payload[0]) {
       const item = payload[0].payload
       return (
-        <div className="bg-card border-border rounded-lg border p-3 shadow-lg">
+        <ChartTooltipCard>
           <p className="text-foreground font-medium">
             {tooltipLabelPrefix ? `${tooltipLabelPrefix}${item.name}` : item.name}
           </p>
@@ -144,7 +145,7 @@ export function RetentionRateLineChart({
               )}
             </p>
           )}
-        </div>
+        </ChartTooltipCard>
       )
     }
     return null

@@ -12,6 +12,7 @@ import {
 import { DivergingBar, FillMeter, RatioBar, SpendMeter, TrackBar } from '../charts/Bars'
 import { HorizontalBarChart } from '../charts/HorizontalBarChart'
 import { LiveDots, LiveLabelText } from '../charts/LiveMark'
+import { ChartTooltipCard } from '../charts/ChartTooltipCard'
 import { StackedHorizontalBarChart } from '../charts/StackedHorizontalBarChart'
 import { VerticalBarChart } from '../charts/VerticalBarChart'
 import { VerticalGroupedBarChart } from '../charts/VerticalGroupedBarChart'
@@ -557,6 +558,61 @@ export const entries: KitEntry[] = [
       <VerticalTooltipShell visible x={16} y={16} tooltipRef={tooltipRef}>
         <span>Session A: 40</span>
       </VerticalTooltipShell>
+    ),
+  },
+  {
+    id: 'chart.tooltip-card-card',
+    family: 'chart',
+    export: 'ChartTooltipCard',
+    variant: 'card',
+    status: 'provisional',
+    origin: [
+      'frontend/src/components/metrics/SliceTooltip.tsx',
+      'frontend/src/components/metrics/TrendLineChart.tsx',
+      'frontend/src/components/metrics/BreakdownChart.tsx',
+      'frontend/src/components/metrics/RetentionRateLine.tsx',
+      'frontend/src/components/metrics/RetentionRateLineChart.tsx',
+      'frontend/src/pages/metrics/trends/VelocityPage.tsx',
+      'frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx',
+    ],
+    nearest: ['chart.tooltip-shell', 'chart.tooltip-card-popover'],
+    note: 'Recharts hover card; words stay module code',
+    specimen: () => (
+      <ChartTooltipCard>
+        <p>Session A</p>
+        <p>Count: 40</p>
+      </ChartTooltipCard>
+    ),
+  },
+  {
+    id: 'chart.tooltip-card-popover',
+    family: 'chart',
+    export: 'ChartTooltipCard',
+    variant: 'popover',
+    status: 'provisional',
+    origin: ['frontend/src/components/metrics/SessionFlowSankey.tsx'],
+    nearest: ['chart.tooltip-card-card'],
+    note: 'session-flow link card: popover ink, smaller radius and shadow',
+    specimen: () => (
+      <ChartTooltipCard variant="popover">
+        <span>Session A</span> → <span>Session B</span> 30 campers
+      </ChartTooltipCard>
+    ),
+  },
+  {
+    id: 'chart.tooltip-card-cursor',
+    family: 'chart',
+    export: 'ChartTooltipCard',
+    variant: 'cursor',
+    status: 'provisional',
+    origin: ['frontend/src/components/metrics/BunkStaffTooltip.tsx'],
+    nearest: ['chart.tooltip-card-card'],
+    note: 'heatmap cell card that follows the cursor (fixed, portalled by the module)',
+    specimen: () => (
+      <ChartTooltipCard variant="cursor" tooltip="bunk-cell" style={{ position: 'relative' }}>
+        <h4>B-1</h4>
+        <p>8 of 10 returned (80.0%)</p>
+      </ChartTooltipCard>
     ),
   },
   {
