@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { Link } from 'react-router'
 import { useQuery, useQueries } from '@tanstack/react-query'
-import { format, isBefore, isAfter, isWithinInterval, startOfDay } from 'date-fns'
+import { isBefore, isAfter, isWithinInterval, startOfDay } from 'date-fns'
 import {
   Calendar,
   Users,
@@ -21,6 +21,7 @@ import { useYear } from '../hooks/useCurrentYear'
 import { DEFAULT_BUNK_CAPACITY } from '../utils/capacityConstants'
 import { filterToEnrolled } from '../utils/enrollment'
 import { getFormattedSessionName } from '../utils/sessionDisplay'
+import { formatShortDate } from '../kit/dates'
 import { getCampNameShort } from '../config/branding'
 import { isMainSession, isEmbeddedSession } from '../utils/sessionTypePredicates'
 import { liveOnly } from '../utils/retired'
@@ -241,8 +242,7 @@ function SessionRow({
           <div className="text-muted-foreground mt-0.5 flex items-center gap-1.5 text-[11px] sm:text-xs">
             <Calendar className="h-3 w-3 flex-shrink-0" />
             <span>
-              {format(new Date(session.start_date), 'MMM d')} -{' '}
-              {format(new Date(session.end_date), 'MMM d')}
+              {formatShortDate(session.start_date)} - {formatShortDate(session.end_date)}
             </span>
           </div>
 
