@@ -1,6 +1,6 @@
 // Capture proof for family `chip` (03c, commit A): admin scale chips (impact badge, "?" token).
 import { render } from '@testing-library/react'
-import { describe, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { ImpactBadge } from '../../components/admin/ConfigInputs'
 import { ScaleGuideSidebar } from '../../components/admin/ScaleGuideSidebar'
@@ -15,17 +15,32 @@ describe('chip capture 03c: admin scale', () => {
       <div>
         {types.flatMap((type) => {
           const scale = SCALE_DEFINITIONS[type]
-          return scale.levels.map((level) => (
-            <div key={`${type}-${level.label}`} data-scale={type}>
-              <ImpactBadge
-                scaleType={type}
-                value={scale.min + level.threshold * (scale.max - scale.min)}
-              />
-            </div>
-          ))
+          // Mid-point of each level's band: `min + threshold * span` lands on a boundary and
+          // float error can tip it into the next level (multiplier "Reduced" rendered "Normal").
+          return scale.levels.map((level, i) => {
+            const lower = i === 0 ? 0 : (scale.levels[i - 1]?.threshold ?? 0)
+            const upper = i === scale.levels.length - 1 ? 1 : level.threshold
+            return (
+              <div key={`${type}-${level.label}`} data-scale={type}>
+                <ImpactBadge
+                  scaleType={type}
+                  value={scale.min + ((lower + upper) / 2) * (scale.max - scale.min)}
+                />
+              </div>
+            )
+          })
         })}
       </div>
     )
+    // One badge per level, labelled with that level (guards against a value tipping a level over).
+    for (const type of types) {
+      const labels = Array.from(container.querySelectorAll(`[data-scale="${type}"]`)).map((el) =>
+        el.textContent?.trim()
+      )
+      SCALE_DEFINITIONS[type].levels.forEach((level, i) => {
+        expect(labels[i]).toContain(level.label)
+      })
+    }
     expectFixture('chip', 'impact-badge-every-level', normalisedHtml(container))
   })
 
