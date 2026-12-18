@@ -26,6 +26,8 @@ import { type ReactNode, useState } from 'react'
 import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import { isAdultSessionType } from '../../utils/sessionTypePredicates'
 import { KeyValueList, KeyValueRow } from '../../kit/KeyValue'
+import { menuItemClass } from '../../kit/menuStyles'
+import { PopoverCard } from '../../kit/PopoverCard'
 import { Tooltip } from '../../kit/Tooltip'
 import { guestsAndBeds, occupancyClaim } from './adultCapacity'
 import { namedAdults, partyIdentityLabel } from './householdIdentity'
@@ -838,7 +840,7 @@ function ClusterSummary({
                 <div
                   data-testid="map-popover-writein"
                   style={{ borderColor: hue }}
-                  className="bg-card flex w-full flex-col items-start gap-0.5 rounded-md border px-1.5 py-1 text-left"
+                  className={menuItemClass('map-writein')}
                 >
                   <span className="text-foreground text-[11px] font-semibold">
                     {writeInOccupantLabel(entry.occupant)}
@@ -855,7 +857,7 @@ function ClusterSummary({
                     onOpenParty(party)
                   }}
                   style={{ borderColor: notConsented ? CONSENT_AMBER : hue }}
-                  className="bg-card hover:bg-muted/60 flex w-full flex-col items-start gap-0.5 rounded-md border px-1.5 py-1 text-left"
+                  className={menuItemClass('map-family')}
                 >
                   <span className="flex items-center gap-1">
                     <span className="text-foreground text-[11px] font-semibold">
@@ -1071,11 +1073,7 @@ export function MapUnitPopover({
 
   const lone = units[0]
   return (
-    <div
-      data-map-popover
-      style={{ borderColor: hue }}
-      className="bg-card shadow-lodge-sm max-w-[15rem] rounded-xl border-2 p-2"
-    >
+    <PopoverCard variant="map" style={{ borderColor: hue }}>
       {units.length === 1 && lone ? (
         <DetailCard
           entry={lone}
@@ -1124,6 +1122,6 @@ export function MapUnitPopover({
           />
         </div>
       )}
-    </div>
+    </PopoverCard>
   )
 }
