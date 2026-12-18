@@ -8,7 +8,7 @@ import { PopulateFromPreviousYear } from '../../components/admin/PopulateFromPre
 import { SessionConfigTable } from '../../components/admin/SessionConfigTable'
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
-import { renderCapture } from './stateHarness'
+import { renderCapture } from '../../test/captureStateHarness'
 
 const never = () => new Promise<never>(() => {})
 const mockGetFullList = vi.hoisted(() => vi.fn())

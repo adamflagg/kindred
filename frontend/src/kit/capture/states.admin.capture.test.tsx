@@ -12,7 +12,7 @@ import { SeasonRollForwardPanel } from '../../components/admin/lodging/SeasonRol
 import { WeekendStatusPanel } from '../../components/admin/lodging/WeekendStatusPanel'
 import { expectFixture } from './fixture'
 import { normalisedHtml, normalisedOuterHtml } from './renderSnapshot'
-import { makeClient, renderCapture } from './stateHarness'
+import { makeClient, renderCapture } from '../../test/captureStateHarness'
 
 const noop = () => {}
 const never = () => new Promise<never>(() => {})

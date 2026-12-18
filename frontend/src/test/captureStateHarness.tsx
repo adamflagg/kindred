@@ -4,9 +4,9 @@ import { render, type RenderResult } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { MemoryRouter } from 'react-router'
 
-import { AuthContext } from '../../contexts/AuthContext'
-import { createMockAuthContext, createMockUser } from '../../test/test-helpers'
-import { CurrentYearContext, type CurrentYearContextType } from '../../hooks/useCurrentYear'
+import { AuthContext } from '../contexts/AuthContext'
+import { createMockAuthContext, createMockUser } from './test-helpers'
+import { CurrentYearContext, type CurrentYearContextType } from '../hooks/useCurrentYear'
 
 export const YEAR_CONTEXT: CurrentYearContextType = {
   currentYear: 2026,

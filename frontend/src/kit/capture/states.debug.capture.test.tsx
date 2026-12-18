@@ -15,7 +15,7 @@ import { RequestContext } from '../../components/pipeline-debug/sidebar/RequestC
 import type { TraceData } from '../../components/pipeline-debug/types'
 import { expectFixture } from './fixture'
 import { normalisedHtml, normalisedOuterHtml } from './renderSnapshot'
-import { renderCapture } from './stateHarness'
+import { renderCapture } from '../../test/captureStateHarness'
 
 interface QueryState {
   data: unknown

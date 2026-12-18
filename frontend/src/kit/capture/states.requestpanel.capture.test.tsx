@@ -7,7 +7,7 @@ import { describe, it, vi } from 'vitest'
 import RequestReviewPanel from '../../components/RequestReviewPanel'
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
-import { renderCapture } from './stateHarness'
+import { renderCapture } from '../../test/captureStateHarness'
 
 const requests = [
   {

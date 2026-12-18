@@ -9,7 +9,7 @@ import {
 } from '../../hooks/useMetricsSession'
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
-import { pendingClient, renderCapture } from './stateHarness'
+import { pendingClient, renderCapture } from '../../test/captureStateHarness'
 
 vi.mock('../../hooks/useApiWithAuth', () => ({
   useApiWithAuth: () => ({

@@ -17,7 +17,7 @@ import { RosterExportButton } from '../../components/weekend/RosterExportButton'
 import LoginPage from '../../pages/LoginPage'
 import { expectFixture } from './fixture'
 import { normalisedHtml, normalisedOuterHtml } from './renderSnapshot'
-import { renderCapture } from './stateHarness'
+import { renderCapture } from '../../test/captureStateHarness'
 
 const noop = () => {}
 const never = () => new Promise<never>(() => {})

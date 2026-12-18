@@ -6,7 +6,7 @@ import { describe, it, vi } from 'vitest'
 import SocialNetworkGraph from '../../components/SocialNetworkGraph'
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
-import { renderCapture } from './stateHarness'
+import { renderCapture } from '../../test/captureStateHarness'
 
 const graph = {
   nodes: [

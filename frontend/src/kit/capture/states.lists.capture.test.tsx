@@ -10,7 +10,7 @@ import SessionList from '../../components/SessionList'
 import { Route, Routes } from 'react-router'
 import { expectFixture } from './fixture'
 import { normalisedHtml, normalisedOuterHtml } from './renderSnapshot'
-import { renderCapture } from './stateHarness'
+import { renderCapture } from '../../test/captureStateHarness'
 
 const pbState = vi.hoisted(() => ({
   sessions: 'never',

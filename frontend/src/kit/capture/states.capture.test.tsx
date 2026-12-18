@@ -22,7 +22,7 @@ import { CurrentYearContext } from '../../hooks/useCurrentYear'
 import { CardState } from '../../pages/metrics/today/todayParts'
 import { expectFixture } from './fixture'
 import { normalisedHtml, normalisedOuterHtml } from './renderSnapshot'
-import { makeClient, pendingClient, renderCapture } from './stateHarness'
+import { makeClient, pendingClient, renderCapture } from '../../test/captureStateHarness'
 
 interface WorkbooksState {
   data: unknown

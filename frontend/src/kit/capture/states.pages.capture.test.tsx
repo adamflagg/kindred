@@ -8,7 +8,7 @@ import ScenarioComparisonPage from '../../pages/ScenarioComparisonPage'
 import SolverDebugPage from '../../pages/summer/SolverDebugPage'
 import { expectFixture } from './fixture'
 import { normalisedHtml, normalisedOuterHtml } from './renderSnapshot'
-import { pendingClient, renderCapture } from './stateHarness'
+import { pendingClient, renderCapture } from '../../test/captureStateHarness'
 
 vi.mock('../../hooks/useApiWithAuth', () => ({
   useApiWithAuth: () => ({
