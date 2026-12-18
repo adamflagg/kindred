@@ -1488,17 +1488,18 @@ class BunkingValidator:
         to the `(cm_id, year)` of its prior session(s). A renamed session has a new CampMinder id and CampMinder reuses
         an id for another program, so the bare id is not the answer. A session missing from the map (not a lineage:
         an AG session, say), or every session when there is no map (the lineage could not be read), compares bare ids.
-        A camper's LAST prior row is still the one compared, as before.
+        A camper's prior rows in the same session are the candidates, and the LAST of them is the one compared (a
+        program held in parts, say); a row in another session never hides one in the same session.
         """
         level_order = get_level_order()
 
         # Build bunk name lookup from bunk_cm_id
         bunk_by_cm_id = {bunk.campminder_id: bunk for bunk in bunks}
 
-        # Build prior bunk lookup: person_cm_id -> (bunk_name, session_cm_id, year)
-        prior_bunks: dict[int, tuple[str, int | None, int]] = {}
+        # Build prior bunk lookup: person_cm_id -> every prior row, in the order given
+        prior_bunks: dict[int, list[HistoricalBunkingRecord]] = defaultdict(list)
         for h in historical_bunking:
-            prior_bunks[h.person_cm_id] = (h.bunk_name, h.session_cm_id, h.year)
+            prior_bunks[h.person_cm_id].append(h)
 
         regressions = []
         progressions = 0
@@ -1513,8 +1514,6 @@ class BunkingValidator:
             if person_key not in prior_bunks:
                 continue  # New camper
 
-            prior_bunk, prior_session_cm_id, prior_year = prior_bunks[person_key]
-
             # Get current session from assignment
             current_session_cm_id_raw = assignment.session_cm_id
             # Convert to int for comparison if needed
@@ -1527,9 +1526,15 @@ class BunkingValidator:
 
             # ONLY compare same-session campers
             # Different sessions have different age ranges - G-10 in Session 4 ≠ G-10 in ToC
-            if not _same_session_last_year(current_session_cm_id, prior_session_cm_id, prior_year, prior_sessions):
+            same_session_rows = [
+                h
+                for h in prior_bunks[person_key]
+                if _same_session_last_year(current_session_cm_id, h.session_cm_id, h.year, prior_sessions)
+            ]
+            if not same_session_rows:
                 skipped_different_session += 1
                 continue
+            prior_bunk = same_session_rows[-1].bunk_name
 
             returning_count += 1
             prior_level = extract_bunk_level(prior_bunk)

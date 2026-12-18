@@ -152,6 +152,33 @@ def test_a_session_missing_from_the_map_compares_bare_ids() -> None:
     assert compared(check(9100001, 9100004, prior)) == 0
 
 
+def two_rows_last_year(prior_sessions: dict[int, frozenset[tuple[int, int]]] | None) -> Any:
+    """One camper, in B-3 now; last year in B-5 of the session's prior and then in B-1 of another session (9100009)."""
+    validator: Any = BunkingValidator()
+    return validator.validate_bunking(
+        session=SimpleNamespace(campminder_id="9100002", name="Session A"),
+        bunks=[Cabin("20005", "B-5"), Cabin("20003", "B-3"), Cabin("20001", "B-1")],
+        assignments=[Placement("5001", "20003", "9100002")],
+        persons=[Camper("5001", "Emma Johnson")],
+        requests=[],
+        historical_bunking=[
+            HistoricalBunkingRecord(person_cm_id=5001, bunk_name="B-5", year=YEAR - 1, session_cm_id=9100001),
+            HistoricalBunkingRecord(person_cm_id=5001, bunk_name="B-1", year=YEAR - 1, session_cm_id=9100009),
+        ],
+        prior_sessions=prior_sessions,
+    )
+
+
+def test_a_camper_in_two_sessions_last_year_is_compared_with_the_same_sessions_row() -> None:
+    # The other session's row comes last; it is not "the same session", so it must not hide the one that is.
+    result = two_rows_last_year({9100002: frozenset({(9100001, YEAR - 1)})})
+
+    assert compared(result) == 1
+    assert regressions(result) == 1
+    issue = next(i for i in result.issues if i.type == "level_regression")
+    assert issue.details["prior_bunk"] == "B-5"
+
+
 def test_a_prior_session_filed_in_another_year_compares() -> None:
     prior = {9100021: frozenset({(9100020, YEAR - 2)})}
 
@@ -311,3 +338,47 @@ async def test_a_prior_session_filed_in_another_year_is_read_from_that_year_and_
     # Last year's rows first, as before; the other year's rows of the prior session after them, so a camper's last
     # row (the one the check keeps) is the lineage's prior session.
     assert validate.call_args.kwargs["historical_bunking"] == [*last_year, filed_earlier[0]]
+
+
+@pytest.mark.asyncio
+async def test_last_years_parts_reach_the_validator_in_the_resolvers_order() -> None:
+    # A camper in both parts of last year's program is compared with the later part, as the solver's read does
+    # (`fetch_historical_bunking`), whatever order PocketBase returns the rows in.
+    resolver = SessionLineages(
+        [
+            LineageRow(2025, 9100010, "TLI:leaders", role="part"),
+            LineageRow(2025, 9100011, "TLI:leaders", role="part"),
+            LineageRow(2026, SESSION, "TLI:leaders"),
+        ],
+        [
+            SimpleNamespace(**{**vars(session(2025, 9100010, "tli")), "start_date": "2025-06-20"}),
+            SimpleNamespace(**{**vars(session(2025, 9100011, "tli")), "start_date": "2025-07-20"}),
+            session(2026, SESSION, "tli"),
+        ],
+    )
+    later_part = HistoricalBunkingRecord(person_cm_id=5001, bunk_name="G-3", year=2025, session_cm_id=9100011)
+    earlier_part = HistoricalBunkingRecord(person_cm_id=5001, bunk_name="G-5", year=2025, session_cm_id=9100010)
+    history = AsyncMock(return_value=[later_part, earlier_part])
+
+    validate = await _run(AsyncMock(return_value=resolver), history)
+
+    assert validate.call_args.kwargs["historical_bunking"] == [earlier_part, later_part]
+
+
+@pytest.mark.asyncio
+async def test_a_row_from_another_year_reaches_only_campers_whose_session_it_is_the_prior_of() -> None:
+    # SESSION is not a lineage (no row, kept by bare id). Another year's rows are read for a lineage prior only, so a
+    # camper in SESSION never gets one, even when CampMinder reused SESSION's id for that older prior session.
+    resolver = SessionLineages(
+        [LineageRow(2024, SESSION, "TWR:retreat"), LineageRow(2026, 9100021, "TWR:retreat", lineage_season=2025)],
+        [session(2024, SESSION, "teen"), session(2026, 9100021, "teen"), session(2026, SESSION, "ag")],
+    )
+    filed_earlier = [HistoricalBunkingRecord(person_cm_id=5001, bunk_name="G-5", year=2024, session_cm_id=SESSION)]
+
+    async def by_year(_client: Any, _campers: Any, year: int) -> list[HistoricalBunkingRecord]:
+        return {2024: filed_earlier}.get(year, [])
+
+    with patch("api.routers.validation.lineage_prior_sessions", return_value={9100021: frozenset({(SESSION, 2024)})}):
+        validate = await _run(AsyncMock(return_value=resolver), AsyncMock(side_effect=by_year))
+
+    assert validate.call_args.kwargs["historical_bunking"] in (None, [])

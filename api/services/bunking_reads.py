@@ -42,8 +42,10 @@ async def fetch_prior_year_bunking(
 
     Sorted `person,session,bunk`, the order the year-wide read returned (it
     walked the (year, person, session, bunk) unique index). That order matters:
-    `_validate_level_progression` keeps a camper's LAST row, so a camper with
-    two rows last year must be compared against the same one as before.
+    `_validate_level_progression` keeps a camper's LAST row in the same
+    session, so a camper with two such rows must be compared against the same
+    one as before (Check Bunking re-orders a lineage's parts to the resolver's
+    order on top of it).
     """
     cm_ids = sorted({int(cm_id) for cm_id in person_cm_ids if cm_id})
     if not cm_ids:

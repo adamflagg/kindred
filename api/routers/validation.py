@@ -373,12 +373,17 @@ async def validate_bunking(
         # "The same session last year" for the level-regression check is the session lineage's answer, as in the
         # solver's prior-year read. If the lineage cannot be read, every session compares by bare id, as before.
         prior_sessions: dict[int, frozenset[tuple[int, int]]] | None = None
+        # The resolver's order of each prior session (parts earliest first), so a camper in several parts is compared
+        # with the later one, as the solver's read does, not with whichever row PocketBase returned last.
+        part_order: dict[tuple[int | None, int], int] = {}
         try:
-            prior_sessions = lineage_prior_sessions(
-                await load_session_lineages(MetricsRepository(pb)),
-                ctx.year,
-                {int(a.session_cm_id) for a in assignments},
-            )
+            lineages = await load_session_lineages(MetricsRepository(pb))
+            prior_sessions = lineage_prior_sessions(lineages, ctx.year, {int(a.session_cm_id) for a in assignments})
+            part_order = {
+                (int(s.cm_id), int(s.year)): i
+                for cm_id in prior_sessions
+                for i, s in enumerate(lineages.prior(ctx.year, cm_id))
+            }
         except Exception as e:
             logger.warning(f"Session lineages unavailable, Check Bunking compares last year's bunks by bare id: {e}")
 
@@ -390,20 +395,26 @@ async def validate_bunking(
         try:
             campers = {int(a.person_cm_id) for a in assignments}
             historical_bunking = await fetch_prior_year_bunking(pb, campers, prior_year)
-            # A prior session filed in another year (a retreat filed a season late) is read from that year, and only
-            # its own rows are kept. They go after last year's rows: the check keeps a camper's last row.
-            elsewhere: dict[int, set[tuple[int, int]]] = {}
-            for pair in (p for pairs in (prior_sessions or {}).values() for p in pairs if p[1] != prior_year):
-                elsewhere.setdefault(pair[1], set()).add(pair)
-            for other_year, wanted in sorted(elsewhere.items()):
+            # A prior session filed in another year (a retreat filed a season late) is read from that year. A row of
+            # it is kept only for a camper whose own session it is the prior of: another year's row must not reach a
+            # session that compares by bare id (CampMinder reuses ids).
+            wanted_by_camper: dict[int, set[tuple[int, int]]] = {}
+            for a in assignments:
+                wanted_by_camper.setdefault(int(a.person_cm_id), set()).update(
+                    p for p in (prior_sessions or {}).get(int(a.session_cm_id), ()) if p[1] != prior_year
+                )
+            for other_year in sorted({p[1] for pairs in wanted_by_camper.values() for p in pairs}):
                 historical_bunking = [
                     *historical_bunking,
                     *(
                         h
                         for h in await fetch_prior_year_bunking(pb, campers, other_year)
-                        if (h.session_cm_id, h.year) in wanted
+                        if (h.session_cm_id, h.year) in wanted_by_camper.get(int(h.person_cm_id), set())
                     ),
                 ]
+            # The check compares a camper's LAST row in the same session: order the prior sessions' rows as the
+            # resolver does (stable, so every other row keeps its place).
+            historical_bunking.sort(key=lambda h: part_order.get((h.session_cm_id, h.year), -1))
             logger.info(f"Fetched {len(historical_bunking)} historical bunk assignments from {prior_year}")
         except Exception as e:
             logger.warning(f"Failed to fetch historical bunking data: {e}")
