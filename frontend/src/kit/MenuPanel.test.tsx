@@ -47,10 +47,6 @@ const PANELS: Array<[MenuPanelVariant, string]> = [
     'absolute top-[calc(100%+6px)] right-0 z-20 w-80 rounded-xl border border-gray-200 bg-white p-3 shadow-xl',
   ],
   [
-    'history-dates',
-    'bg-card text-foreground border-border absolute top-[calc(100%+4px)] left-0 z-[70] flex w-max flex-col rounded-[10px] border p-1.5 shadow-lg',
-  ],
-  [
     'hub-tip',
     'card-lodge shadow-lodge-lg animate-fade-in absolute bottom-full left-0 mb-2 w-64 p-3 text-sm',
   ],

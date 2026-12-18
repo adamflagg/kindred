@@ -371,12 +371,6 @@ export const entries: KitEntry[] = [
     'gray palette, bg-white with no dark partner, 6px drop'
   ),
   menu(
-    'history-dates',
-    [`${COMPONENTS}/camperships/season/HistoryFilters.tsx`],
-    ['popover.card-holders'],
-    'rounded-[10px], p-1.5, w-max, z-[70]'
-  ),
-  menu(
     'hub-tip',
     [`${COMPONENTS}/LockGroupsHub.tsx`],
     ['popover.menu-nav-left'],
