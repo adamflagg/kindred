@@ -34,6 +34,7 @@ import {
   type Band,
   type TableShape,
 } from './tierGrid'
+import { BUTTON_LOOK } from '../../../../kit/buttonLooks'
 
 const GRID = TABLE_LOOK.ruled
 
@@ -83,7 +84,7 @@ function GridCellView({
         <button
           type="button"
           aria-label="Show this table's warnings"
-          className="ml-1 cursor-pointer text-amber-600 dark:text-amber-400"
+          className={`${BUTTON_LOOK.amberGlyph} ml-1`}
           onClick={onWarn}
         >
           ⚠
@@ -94,7 +95,7 @@ function GridCellView({
           type="button"
           title={note}
           aria-label="Show where the minimum decides"
-          className={`${KIT_SMALL} ml-1 cursor-pointer`}
+          className={`${BUTTON_LOOK.smallPointer} ml-1`}
           onClick={onNote}
         >
           ⚠

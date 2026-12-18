@@ -5,7 +5,7 @@ import { useAidGrid } from '../../../hooks/camperships/useAidGrid'
 import { aidHref, type AidView } from '../view/asOf'
 import type { ApiAidHouseholdPage, ApiAidHouseholdRequest } from '../../../types/api-types'
 import { useWithdrawnPair, type DuplicatePair } from './duplicatePair'
-import { HH_LINK } from './householdStyles'
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 
 /**
  * Item 11 (owner ruling 10-05): the quick way to the other request of a duplicate pair when it is on
@@ -88,7 +88,7 @@ function ElsewhereLink({
     beforeLeave(() => void navigate(href))
   }
   return (
-    <Link to={href} onClick={onClick} className={HH_LINK}>
+    <Link to={href} onClick={onClick} className={BUTTON_LOOK.hhLink}>
       Go to the {which} Request ›
     </Link>
   )

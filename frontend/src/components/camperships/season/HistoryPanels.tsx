@@ -7,6 +7,7 @@ import { hasStatus } from '../../../services/camperships/aidApi'
 import type { ApiAidHistoryOperation, ApiAidHistoryRow } from '../../../types/api-types'
 import type { AidView } from '../view/asOf'
 import { StateLine } from '../../../kit/States'
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 import { KIT_LINK, KIT_LINK_SM, KIT_PANEL_RULE, KIT_PILL } from '../../../kit/tokens'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { formatCampDateTime } from '../../../kit/dates'
@@ -31,7 +32,6 @@ import {
 
 const FIRST = 8
 const ROWS_SHOWN = 25
-const BUTTON_LINK = `${KIT_LINK_SM} cursor-pointer`
 /** cf-pmeta: 12.5/18 muted (the opened row's meta lines). */
 const PMETA = 'text-muted-foreground text-[12.5px] leading-[18px]'
 /** cf-phead: 11/15 700 uppercase .05em. KIT_PANEL_HEAD is the household receipt's sentence-case head, shared by other surfaces. */
@@ -130,7 +130,7 @@ function CompactTable({ group }: { group: CompactGroup }) {
         </table>
       </div>
       {group.rows.length > FIRST && (
-        <button type="button" className={BUTTON_LINK} onClick={() => setAll(!all)}>
+        <button type="button" className={BUTTON_LOOK.linkSmPointer} onClick={() => setAll(!all)}>
           {all ? 'Show the first 8' : `Show all ${String(group.rows.length)}`}
         </button>
       )}
@@ -229,7 +229,7 @@ function Blocks({
       {!all && rows.length > ROWS_SHOWN && (
         <button
           type="button"
-          className={BUTTON_LINK}
+          className={BUTTON_LOOK.linkSmPointer}
           onClick={() => setAll(true)}
         >{`Show all ${String(rows.length)} rows`}</button>
       )}
@@ -257,7 +257,11 @@ function WhatChanged({ operation, view }: { operation: ApiAidHistoryOperation; v
     return (
       <StateLine tone="red700Paired">
         Its rows didn&apos;t load.{' '}
-        <button type="button" className={BUTTON_LINK} onClick={() => void detail.refetch()}>
+        <button
+          type="button"
+          className={BUTTON_LOOK.linkSmPointer}
+          onClick={() => void detail.refetch()}
+        >
           Try Again
         </button>
       </StateLine>
@@ -284,14 +288,18 @@ function WhatChanged({ operation, view }: { operation: ApiAidHistoryOperation; v
           {theirs ? (
             <>
               <Blocks rows={rest} view={view} sessions={sessions} />
-              <button type="button" className={BUTTON_LINK} onClick={() => setTheirs(false)}>
+              <button
+                type="button"
+                className={BUTTON_LOOK.linkSmPointer}
+                onClick={() => setTheirs(false)}
+              >
                 Hide their rows
               </button>
             </>
           ) : (
             <button
               type="button"
-              className={BUTTON_LINK}
+              className={BUTTON_LOOK.linkSmPointer}
               onClick={() => setTheirs(true)}
             >{`Show their ${String(rest.length)} rows`}</button>
           )}

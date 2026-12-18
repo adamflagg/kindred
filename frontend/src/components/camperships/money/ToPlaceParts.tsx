@@ -5,6 +5,7 @@ import { Does, Effects, type EffectItem } from '../../../kit/Effects'
 import type { DoesLine, EffectLine, GroupDoes } from './toPlaceModel'
 import { GROUP_CARET, GROUP_HEADING, GROUP_HEADING_ROW } from './toPlaceStyles'
 import type { NoteMark } from './useToPlaceNotes'
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 
 /**
  * A group's heading row (design-language §16, §19; mock `heading`): the heading in bold with its fold
@@ -30,7 +31,7 @@ export function GroupHeading({
       ) : (
         <button
           type="button"
-          className={`${GROUP_HEADING} cursor-pointer`}
+          className={BUTTON_LOOK.groupHeadingFold}
           title={`${folded ? 'Show' : 'Hide'} this group`}
           onClick={onToggle}
         >
