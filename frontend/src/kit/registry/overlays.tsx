@@ -1,6 +1,7 @@
 import { createElement, useState, type ReactNode } from 'react'
 
 import { AsideDrawer } from '../AsideDrawer'
+import { askConfirm } from '../confirm'
 import { ConfirmPopover } from '../ConfirmPopover'
 import { CursorCard } from '../CursorCard'
 import { DialogFrame, type DialogFrameVariant } from '../DialogFrame'
@@ -17,6 +18,8 @@ import { PullTabDrawer } from '../PullTabDrawer'
 import { SideSheet, SideSheetTitle } from '../SideSheet'
 import { SlideInPanel } from '../SlideInPanel'
 import { SlideOverFrame } from '../SlideOverFrame'
+import { toast } from '../toast'
+import { KitToaster } from '../Toaster'
 import type { KitFamily } from './families'
 import type { KitEntry } from './types'
 
@@ -403,7 +406,7 @@ export const entries: KitEntry[] = [
     export: 'ConfirmPopover',
     status: 'provisional',
     origin: [`${COMPONENTS}/ConfirmActionPopover.tsx`],
-    nearest: ['dialog.frame-bulk'],
+    nearest: ['dialog.frame-bulk', 'dialog.native-confirm'],
     note: 'anchored approve/decline confirm',
     specimen: () => (
       <OpenOnClick
@@ -419,6 +422,51 @@ export const entries: KitEntry[] = [
           />
         )}
       />
+    ),
+  },
+  {
+    id: 'dialog.native-confirm',
+    family: 'dialog',
+    export: 'askConfirm',
+    status: 'provisional',
+    origin: [`${COMPONENTS}/admin/ConfigTab.tsx`],
+    nearest: ['popover.confirm'],
+    note: 'browser-drawn confirm',
+    specimen: () => (
+      <button type="button" onClick={() => askConfirm('Clear all assignments?')}>
+        Ask
+      </button>
+    ),
+  },
+  {
+    id: 'toast.toaster',
+    family: 'toast',
+    export: 'KitToaster',
+    status: 'provisional',
+    origin: ['frontend/src/App.tsx'],
+    nearest: [],
+    note: 'toast-lodge, left rule per type',
+    specimen: () => (
+      <>
+        <KitToaster />
+        <button type="button" onClick={() => toast.success('Saved Emma Johnson')}>
+          Show toast
+        </button>
+      </>
+    ),
+  },
+  {
+    id: 'toast.fn',
+    family: 'toast',
+    export: 'toast',
+    status: 'provisional',
+    origin: [`${COMPONENTS}/FeedbackModal.tsx`],
+    nearest: ['toast.toaster'],
+    note: 'the toast function, re-exported as both `toast` and `default` (one entry: same function)',
+    specimen: () => (
+      <button type="button" onClick={() => toast('Hello Liam Garcia')}>
+        Toast
+      </button>
     ),
   },
   {
