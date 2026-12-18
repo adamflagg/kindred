@@ -688,6 +688,51 @@ const TODAY_EMPTY: Record<EmptyPanelVariant, ReactElement> = {
       <a href="/x">Go</a>
     </div>
   ),
+  pipeline: (
+    <div className="card-lodge flex flex-col items-center justify-center gap-4 p-12">
+      <Home className="text-muted-foreground h-12 w-12" />
+      <p className="text-muted-foreground text-sm">Nothing here</p>
+    </div>
+  ),
+  debugDetail: (
+    <div className="card-lodge bg-parchment-100/30 dark:bg-bark-900/20 flex h-96 items-center justify-center">
+      <div className="text-muted-foreground flex flex-col items-center gap-4">
+        <div className="bg-bark-100 dark:bg-bark-800 flex h-16 w-16 items-center justify-center rounded-2xl">
+          <Home className="text-bark-400 h-8 w-8" />
+        </div>
+        <span className="text-foreground text-sm font-semibold">Nothing here</span>
+      </div>
+    </div>
+  ),
+  debugRuns: (
+    <div className="card-lodge bg-parchment-100/30 dark:bg-bark-900/20 p-4 text-center">
+      <p className="text-muted-foreground text-sm">Nothing here</p>
+    </div>
+  ),
+  intents: (
+    <div className="text-muted-foreground dark:bg-bark-800/50 rounded-lg bg-white/50 p-3 text-sm italic">
+      Nothing here
+    </div>
+  ),
+  compare: (
+    <div className="card-lodge p-12 text-center">
+      <div className="bg-forest-100 dark:bg-forest-900/30 mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full">
+        <Home className="text-forest-500 h-10 w-10" />
+      </div>
+      <h2 className="font-display text-foreground mb-3 text-2xl font-bold">Nothing here</h2>
+      <p className="text-muted-foreground mx-auto max-w-md">Some detail</p>
+    </div>
+  ),
+  camper: (
+    <div className="card-lodge p-6">
+      <div className="text-muted-foreground text-center">Nothing here</div>
+    </div>
+  ),
+  held: (
+    <div className="border-border bg-card text-muted-foreground rounded-xl border border-dashed px-4 py-3.5 text-[13.5px] leading-normal">
+      Nothing here
+    </div>
+  ),
 }
 
 const EMPTY_PROPS: Partial<Record<EmptyPanelVariant, Partial<ComponentProps<typeof EmptyPanel>>>> =
@@ -706,6 +751,7 @@ const EMPTY_PROPS: Partial<Record<EmptyPanelVariant, Partial<ComponentProps<type
     debug: { detail: 'Some detail' },
     seasonNone: { action: <button type="button">Start</button> },
     seasonMissing: { action: <a href="/x">Go</a> },
+    compare: { detail: 'Some detail' },
   }
 
 describe('EmptyPanel', () => {
@@ -727,7 +773,19 @@ describe('EmptyPanel', () => {
 
   it('covers every variant', () => {
     expect(Object.keys(TODAY_EMPTY).sort()).toEqual(Object.keys(EMPTY_PANEL).sort())
-    expect(Object.keys(EMPTY_PANEL)).toHaveLength(25)
+    expect(Object.keys(EMPTY_PANEL)).toHaveLength(32)
+  })
+
+  it('held takes placement through className', () => {
+    expect(
+      html(<EmptyPanel variant="held" title="Nothing here" className="mx-auto my-6 max-w-5xl" />)
+    ).toBe(
+      html(
+        <div className="border-border bg-card text-muted-foreground mx-auto my-6 max-w-5xl rounded-xl border border-dashed px-4 py-3.5 text-[13.5px] leading-normal">
+          Nothing here
+        </div>
+      )
+    )
   })
 
   it('no detail renders no detail element', () => {

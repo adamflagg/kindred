@@ -5,7 +5,7 @@ const n = (x: string) => entries.filter((e) => e.export === x).length
 
 describe('state registry entries (07a)', () => {
   it('holds every state entry, all provisional in family state', () => {
-    expect(entries).toHaveLength(102)
+    expect(entries).toHaveLength(109)
     expect(entries.every((e) => e.family === 'state' && e.status === 'provisional')).toBe(true)
   })
 
@@ -15,7 +15,7 @@ describe('state registry entries (07a)', () => {
 })
 
 describe('state registry entries (07b)', () => {
-  it('has 12 line, 25 empty-panel and 19 error-panel entries', () => {
-    expect([n('StateLine'), n('EmptyPanel'), n('ErrorPanel')]).toEqual([12, 25, 19])
+  it('has 12 line, 32 empty-panel and 19 error-panel entries', () => {
+    expect([n('StateLine'), n('EmptyPanel'), n('ErrorPanel')]).toEqual([12, 32, 19])
   })
 })

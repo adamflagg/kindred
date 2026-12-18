@@ -262,7 +262,7 @@ export interface PanelLook {
   icon?: string
   body?: string
   /** No `title` look = the title is a bare text node. */
-  title?: { tag: 'h1' | 'h2' | 'h3' | 'p' | 'span'; className: string | undefined }
+  title?: { tag: 'h1' | 'h2' | 'h3' | 'p' | 'span' | 'div'; className: string | undefined }
   detail?: { tag: 'p' | 'span'; className: string }
   note?: { tag: 'p'; className: string }
 }
@@ -439,6 +439,49 @@ export const EMPTY_PANEL = {
     tag: 'div',
     outer: 'card-lodge px-3 py-2 text-sm text-muted-foreground space-y-1 p-4',
     title: { tag: 'p', className: undefined },
+  },
+  pipeline: {
+    tag: 'div',
+    outer: 'card-lodge flex flex-col items-center justify-center gap-4 p-12',
+    icon: 'text-muted-foreground h-12 w-12',
+    title: { tag: 'p', className: 'text-muted-foreground text-sm' },
+  },
+  debugDetail: {
+    tag: 'div',
+    outer:
+      'card-lodge bg-parchment-100/30 dark:bg-bark-900/20 flex h-96 items-center justify-center',
+    inner: 'text-muted-foreground flex flex-col items-center gap-4',
+    iconTile: 'bg-bark-100 dark:bg-bark-800 flex h-16 w-16 items-center justify-center rounded-2xl',
+    icon: 'text-bark-400 h-8 w-8',
+    title: { tag: 'span', className: 'text-foreground text-sm font-semibold' },
+  },
+  debugRuns: {
+    tag: 'div',
+    outer: 'card-lodge bg-parchment-100/30 dark:bg-bark-900/20 p-4 text-center',
+    title: { tag: 'p', className: 'text-muted-foreground text-sm' },
+  },
+  intents: {
+    tag: 'div',
+    outer: 'text-muted-foreground dark:bg-bark-800/50 rounded-lg bg-white/50 p-3 text-sm italic',
+  },
+  compare: {
+    tag: 'div',
+    outer: 'card-lodge p-12 text-center',
+    iconTile:
+      'bg-forest-100 dark:bg-forest-900/30 mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full',
+    icon: 'text-forest-500 h-10 w-10',
+    title: { tag: 'h2', className: 'font-display text-foreground mb-3 text-2xl font-bold' },
+    detail: { tag: 'p', className: 'text-muted-foreground mx-auto max-w-md' },
+  },
+  camper: {
+    tag: 'div',
+    outer: 'card-lodge p-6',
+    title: { tag: 'div', className: 'text-muted-foreground text-center' },
+  },
+  held: {
+    tag: 'div',
+    outer:
+      'border-border bg-card text-muted-foreground rounded-xl border border-dashed px-4 py-3.5 text-[13.5px] leading-normal',
   },
 } as const satisfies Record<string, PanelLook>
 
