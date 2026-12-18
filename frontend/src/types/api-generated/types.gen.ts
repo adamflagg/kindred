@@ -8438,10 +8438,11 @@ export type HouseholdGrantRowOut = {
  *
  * `family_name` is the card's heading (kindred#3007, owner ruling
  * 2026-12-17): the cross-year UNION of each shown year's children at that
- * year's weekend -- the `children` below -- newest year first. A sibling
+ * year's weekend -- the `children` below -- newest year first; a year with
+ * no child there is named from that year's adults instead. A sibling
  * enrolled that year only in another program does not count. The rule lives
  * in ONE place, `bunking/households/family_name.py`; the frontend prints it.
- * "" when no child carries a surname.
+ * "" when no child or adult carries a surname.
  */
 export type HouseholdJourneyResponse = {
   /**
