@@ -111,6 +111,8 @@ describe('Award Type… on a request card', () => {
     )
     const button = screen.getByRole('button', { name: 'Award Type…' })
     expect(button).toBeDisabled()
+    expect(button.className).toContain('disabled:opacity-45')
+    expect(button.className).toContain('disabled:cursor-not-allowed')
     expect(button).toHaveAttribute(
       'title',
       'Round 1 is posted: undo its Posted to change the award type'

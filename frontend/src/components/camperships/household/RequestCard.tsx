@@ -441,6 +441,9 @@ function AwardTypeLines({
   const type = row.award_type
   if (type == null) return null
   const round1 = row.rounds.find((r) => r.round === 1)
+  // Held for the partner's share: nothing is priced, so the share reads "not on file" rather than −$0. The type's
+  // extra is a rule of the season and doesn't depend on the share, so it shows whole.
+  const shareMissing = row.holds.some((h) => h.code === 'full_cost_share_missing')
   const line = 'flex justify-between gap-6 border-b border-dotted py-0.5'
   return (
     <div className="space-y-1">
@@ -452,11 +455,15 @@ function AwardTypeLines({
           </div>
           <div className={line}>
             <span>The partner’s share</span>
-            <span>{`−${formatMoney(type.outside_grants ?? 0)}`}</span>
+            <span>
+              {shareMissing ? 'not on file' : `−${formatMoney(type.outside_grants ?? 0)}`}
+            </span>
           </div>
           <div className={line}>
             <span>{`Extra in the ${type.label} award`}</span>
-            <span>{`+${formatMoney(type.extra_in_award ?? 0)}`}</span>
+            <span>
+              {`+${formatMoney(shareMissing ? type.extra_amount : (type.extra_in_award ?? 0))}`}
+            </span>
           </div>
           <div className={`${line} font-semibold`}>
             <span>Round 1</span>

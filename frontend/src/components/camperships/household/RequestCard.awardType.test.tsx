@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 
-import { gridRow } from '../requests/gridFixtures'
+import { gridRow, roundOut } from '../requests/gridFixtures'
 import { householdPage, householdRequest } from './householdFixtures'
 import { RequestCard } from './RequestCard'
 
@@ -51,6 +51,22 @@ describe('a request marked with an award type', () => {
     expect(lines.getByText(/Extra in the Full-cost type award/)).toBeInTheDocument()
     expect(lines.getByText('Family pays')).toBeInTheDocument()
     expect(lines.getByText('$0')).toBeInTheDocument()
+  })
+
+  it('says the partner’s share is not on file when held for it, and still shows the type’s real extra', () => {
+    renderCard({
+      award_type: { ...TYPED, outside_grants: 0, extra_in_award: 0, family_pays: null },
+      cost: 6800,
+      holds: [
+        { code: 'full_cost_share_missing', severity: 'hold', message: 'The share is not on file' },
+      ],
+      rounds: [roundOut(1, 'held', { ask: 1800 })],
+    })
+    const lines = within(screen.getByTestId('award-type-breakdown'))
+    expect(lines.getByText('not on file')).toBeInTheDocument()
+    expect(lines.queryByText('−$0')).toBeNull()
+    expect(lines.getByText('+$75')).toBeInTheDocument()
+    expect(lines.getAllByText('—')).toHaveLength(2)
   })
 
   it('draws nothing on a request with no type', () => {
