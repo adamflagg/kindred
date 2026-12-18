@@ -197,8 +197,9 @@ order, never the row's note or reviewed name. The server computes each key and
 position, so there is no TypeScript copy of the rule; `useSessionLineages` and
 `utils/sessionLineage.ts` only compare them. Overview's session comparison,
 Cancellations and Waitlist with Compare on, Retention's session bars, a stale
-`?session=` link and Admin › Populate from previous year read it; Velocity and
-Today read the server's own match. Cancellations and Waitlist pair one-to-one
+`?session=` link and Admin › Populate from previous year read it (its session
+fees pair through the same map as its grades and goals, over every type);
+Velocity and Today read the server's own match. Cancellations and Waitlist pair one-to-one
 (`pairSessionsOneToOne`): a row takes at most one row of the compare season, and
 a second one stays its own row, marked GONE. Velocity keeps one prior summary per
 current row and never adds two. While it loads, a page shows its loading

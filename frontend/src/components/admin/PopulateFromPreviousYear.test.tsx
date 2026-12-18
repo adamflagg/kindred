@@ -1246,7 +1246,7 @@ describe('PopulateFromPreviousYear', () => {
 
     await waitFor(() => expect(putCalls()).toHaveLength(1))
     const body = JSON.parse((putCalls()[0]![1] as RequestInit).body as string) as {
-      prices: { cm_id: number }[]
+      prices: Array<{ cm_id: number }>
     }
     expect(body.prices.map((p) => p.cm_id)).toEqual([1001, 1002])
   })
