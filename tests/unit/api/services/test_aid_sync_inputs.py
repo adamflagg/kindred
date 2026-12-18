@@ -637,6 +637,10 @@ def test_the_layer_one_tables_are_the_sync_written_inputs() -> None:
         "camp_sessions",
         "financial_aid_applications",
     )
+    # The one table the API also writes (#3048: a session's price). Safe because that write clears the aid caches
+    # itself (test_a_price_write_clears_the_aid_caches); no other API write touches a layer-one table.
+    assert layer1.API_WRITTEN_INPUT_TABLES == ("camp_sessions",)
+    assert set(layer1.API_WRITTEN_INPUT_TABLES) <= set(AID_SYNC_INPUT_TABLES)
 
 
 @pytest.mark.asyncio

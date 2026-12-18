@@ -84,6 +84,9 @@ func buildRetireTestAppSchema(t *testing.T, app core.App) {
 	sessions.Fields.Add(&core.TextField{Name: "name"})
 	sessions.Fields.Add(&core.NumberField{Name: "year", Required: true})
 	sessions.Fields.Add(&core.DateField{Name: retiredAtField})
+	for _, f := range []string{"price", "family_rate_standard", "family_rate_infant"} { // migration 1500000281
+		sessions.Fields.Add(&core.NumberField{Name: f})
+	}
 	if err := app.Save(sessions); err != nil {
 		t.Fatalf("save camp_sessions: %v", err)
 	}

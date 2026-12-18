@@ -12,7 +12,7 @@ describe('cost override reasons', () => {
       'Number of people',
       'Part of the session',
       'Discount',
-      'No catalog price',
+      'No catalog fee',
       "Family's total from the form",
     ])
     expect(costReasonLower('typed_household_total')).toBe("family's total from the form")

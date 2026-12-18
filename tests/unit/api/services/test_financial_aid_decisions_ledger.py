@@ -46,7 +46,7 @@ from tests.unit.api.services.decisions_fakes import (
     share_row,
     who_pays_tables,
 )
-from tests.unit.api.services.financial_aid_fakes import YEAR
+from tests.unit.api.services.financial_aid_fakes import YEAR, intake_rules
 from tests.unit.api.services.pb_recording import RecordingPb
 from tests.unit.api.services.test_financial_aid_decisions_service import EMMA, LIAM, _posted, _service
 from tests.unit.api.services.test_financial_aid_reconciliation import POSTED_R1, R1
@@ -973,6 +973,49 @@ async def test_a_failed_write_is_a_refusal_the_caller_can_map_not_a_bare_error()
     store.commit = boom  # type: ignore[method-assign,assignment]
     with pytest.raises(DecisionRefusedError, match="may not have been written"):
         await _service(store).ledger_ticks(YEAR)
+
+
+def _priced_only_by(tuition: dict[int, Decimal], family_rates: list[Any]) -> FakeRules:
+    """Approved rules whose session prices (the season facts, written over the document) are exactly these."""
+    rules = intake_rules()
+    return FakeRules(
+        approved(
+            rules.model_copy(
+                update={"cost": rules.cost.model_copy(update={"tuition": tuition, "family_rates": family_rates})}
+            )
+        )
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_season_with_no_session_priced_is_skipped_until_the_prices_are_carried(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """PR B's deploy window (#3048): until the carry writes camp_sessions prices, every request prices with no
+    tuition, and a minimum award for an unknown cost would lock as Posted. The tick waits for the prices."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    seed_line(store, 9001, "1600", posted=MAR8)
+    rules = _priced_only_by({}, [])
+    with caplog.at_level("INFO"):
+        out = await _service(store, rules).ledger_ticks(YEAR)
+    assert (out.ticked, out.operation_id, out.skipped) == (0, "", "2027's session prices are not carried yet")
+    assert store.operations == []
+    assert rules.lock_calls == []
+    assert "prices not carried yet: skipped" in caplog.text
+    assert "2027" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_a_season_priced_only_by_a_family_rate_still_ticks() -> None:
+    """Any priced session is enough: a season whose only price is a Family Camp rate pair ticks as before."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    seed_line(store, 9001, "1600", posted=MAR8)
+    rate = intake_rules().cost.family_rates[0] if intake_rules().cost.family_rates else None
+    assert rate is not None
+    out = await _service(store, _priced_only_by({}, [rate])).ledger_ticks(YEAR)
+    assert out.skipped == ""
 
 
 # --- final review fixes ------------------------------------------------------------------------------

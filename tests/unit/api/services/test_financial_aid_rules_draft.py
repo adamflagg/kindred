@@ -31,10 +31,11 @@ from bunking.financial_aid.change_log import AidWrite
 from bunking.financial_aid.rules import AidRules
 from bunking.financial_aid.rules.lifecycle import LockedSectionInvalidatedError
 from bunking.financial_aid.rules.schema import SECTION_NAMES
+from bunking.financial_aid.rules.season_facts import SessionPrice, with_season_facts
 from bunking.financial_aid.rules.validation import ValidationIssue, ValidationReport, validate_rules
 from tests.unit.api.services.decisions_fakes import T0
 from tests.unit.api.services.rules_fakes import FakeStore
-from tests.unit.api.services.season_facts_fakes import FakeFacts
+from tests.unit.api.services.season_facts_fakes import FakeFacts, prices_of
 from tests.unit.bunking.financial_aid.fixtures import fictional_rules, fictional_rules_json, with_lever, with_levers
 
 AT = datetime(2031, 1, 15, 18, 0, tzinfo=UTC)
@@ -1423,7 +1424,7 @@ async def test_approved_view_with_milestones_approved_still_reads_the_season_fac
 
 
 @pytest.mark.asyncio
-async def test_draft_view_never_sees_the_season_facts() -> None:
+async def test_draft_views_diff_never_sees_the_season_facts() -> None:
     """The Rules tab diffs the draft against the STORED approved document: hydrating it would show a milestones
     change nobody made."""
     facts = FakeFacts({2031: FACT_DEADLINE})
@@ -1436,4 +1437,95 @@ async def test_draft_view_never_sees_the_season_facts() -> None:
     sections = {s.section: s for s in draft.sections}
     assert sections["milestones"].changes == ()
     assert draft.version.document.milestones.application_deadline == date(2031, 2, 1)
-    assert facts.calls == []
+    # #3048 (B4): only the draft's validation report reads the facts, so its price warnings reflect the record.
+    assert set(facts.calls) == {2031}
+
+
+# --- the season's prices (#3048): validation reads the record; diffs and stored documents stay raw -------------
+
+
+def _record_without(*unpriced: int) -> FakeFacts:
+    """The season record pricing what the fixture's document prices, except `unpriced`."""
+    prices = {cm_id: p for cm_id, p in prices_of(fictional_rules()).items() if cm_id not in unpriced}
+    return FakeFacts({2031: FACT_DEADLINE}, {2031: prices})
+
+
+def _tuition_missing(report: ValidationReport) -> list[list[int]]:
+    return [w.session_cm_ids for w in report.warnings if w.code == "tuition_missing"]
+
+
+@pytest.mark.asyncio
+async def test_tuition_missing_reported_on_the_hydrated_rules() -> None:
+    """The document still prices 1000102; the season record does not. The warning reads the record, on the
+    validate read and on every save path's report, and what is stored stays the document as saved."""
+    service = FinancialAidRulesService(FakeStore(), clock=lambda: AT, facts=_record_without(1000102))
+    created = await service.create_version(fictional_rules(), actor=FINANCE)
+    assert created.document.cost.tuition[1000102] == Decimal(4000)
+    assert _tuition_missing(await service.validate(2031, 1)) == [[1000102]]
+    assert _tuition_missing((await service.draft_view(2031)).report) == [[1000102]]
+    saved = await service.save_sections(2031, 1, _minimum(fictional_rules(), "150"), actor=TREASURER)
+    assert _tuition_missing(saved.report) == [[1000102]]
+    assert saved.version.document.cost.tuition[1000102] == Decimal(4000)  # stored raw
+    _, report = await service.save(2031, 1, _minimum(fictional_rules(), "175"), actor=TREASURER)
+    assert _tuition_missing(report) == [[1000102]]
+
+
+@pytest.mark.asyncio
+async def test_a_record_that_prices_the_session_clears_the_documents_missing_tuition() -> None:
+    """The other way round: the document lacks 1000102's tuition, the record has it, so nothing is missing."""
+    tuition = {str(k): str(v) for k, v in fictional_rules().cost.tuition.items() if k != 1000102}
+    document = with_lever(fictional_rules(), "cost.tuition", tuition)
+    service = FinancialAidRulesService(FakeStore(), clock=lambda: AT, facts=_record_without())
+    await service.create_version(document, actor=FINANCE)
+    assert _tuition_missing(await service.validate(2031, 1)) == []
+    assert _tuition_missing(await _service(FakeStore()).validate_document(document)) == [[1000102]]  # no facts: raw
+
+
+@pytest.mark.asyncio
+async def test_a_save_compares_raw_documents_so_record_prices_change_no_section() -> None:
+    """The record prices 1000101 differently from the document. A save that touches only awards changes only awards:
+    the record's prices are on both sides of the before/after, and never in the stored document."""
+    prices = prices_of(fictional_rules())
+    prices[1000101] = SessionPrice(
+        cm_id=1000101, price=Decimal(2500), family_rate_standard=None, family_rate_infant=None
+    )
+    facts = FakeFacts({2031: FACT_DEADLINE}, {2031: prices})
+    service = FinancialAidRulesService(FakeStore(), clock=lambda: AT, facts=facts)
+    await service.create_version(fictional_rules(), actor=FINANCE)
+    await service.approve_sections(2031, 1, [n for n in SECTION_NAMES if n != "awards"], actor=FINANCE, note="Jan 8")
+    saved = await service.save_sections(2031, 1, _minimum(fictional_rules(), "150"), actor=TREASURER)
+    assert saved.branched_from is None
+    assert saved.version.section_status["cost"].state == "approved"
+    assert saved.version.document.cost.tuition[1000101] == Decimal(2000)
+
+
+@pytest.mark.asyncio
+async def test_approved_view_shows_the_record_prices_as_the_hydrate_writes_them() -> None:
+    """D76's cost content carries the record's tuition and Family Camp rates, the same values `with_season_facts`
+    writes for pricing (one source for both hydrates), and every other cost field as approved."""
+    facts = _record_without(1000103)
+    service = FinancialAidRulesService(FakeStore(), clock=lambda: AT, facts=facts)
+    rules = with_lever(fictional_rules(), "cost.not_running_session_cm_ids", [1000104])
+    await service.create_version(rules, actor=FINANCE)
+    await service.approve_sections(2031, 1, list(SECTION_NAMES), actor=FINANCE, note="Board, Jan 8")
+    hydrated = with_season_facts(rules, await facts.fetch(2031)).model_dump(mode="json")
+    for view in (await service.approved_view(2031), await service.approved_view(2031, 1)):
+        sections = {s.section: s.content for s in view.sections}
+        assert sections["cost"] == hydrated["cost"]
+        assert sections["milestones"] == hydrated["milestones"]
+        cost = sections["cost"]
+        assert cost is not None
+        assert "1000103" not in cost["tuition"]
+        assert cost["not_running_session_cm_ids"] == [1000104]
+
+
+@pytest.mark.asyncio
+async def test_an_unapproved_cost_section_stays_hidden_on_the_approved_read() -> None:
+    """The deadline shows with milestones approved nowhere (it has no approval step), but cost holds settings that
+    do: a cost section approved nowhere keeps no content, so the Rules page still reads it as waiting."""
+    service = FinancialAidRulesService(FakeStore(), clock=lambda: AT, facts=_record_without())
+    await service.create_version(fictional_rules(), actor=FINANCE)
+    await service.approve_sections(2031, 1, ["income"], actor=FINANCE, note="Board, Jan 8")
+    sections = {s.section: s.content for s in (await service.approved_view(2031)).sections}
+    assert sections["cost"] is None
+    assert sections["milestones"] == {"application_deadline": "2031-02-20"}

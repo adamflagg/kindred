@@ -95,7 +95,7 @@ export interface SessionLine {
   readonly amount: number | null
   /** A request status that is not active, in words ("duplicate pending"); never "active". */
   readonly note: string | null
-  /** Amber for a note that needs staff ("no price yet"), else muted. */
+  /** Amber for a note that needs staff ("no fee yet"), else muted. */
   readonly noteAmber: boolean
   /** The whole line in words: the full name, where the camper stands, and the request. */
   readonly title: string
@@ -180,7 +180,7 @@ export function sessionLines(row: FormIntakeRowOut, names: SessionIndex): Sessio
     const note =
       b !== undefined
         ? priceless
-          ? 'no price yet'
+          ? 'no fee yet'
           : (NOTE[b.status] ?? null)
         : unclear?.status === 'closed'
           ? 'closed'
@@ -208,7 +208,7 @@ export function sessionLines(row: FormIntakeRowOut, names: SessionIndex): Sessio
                     ? `${addedByWords(b, INTAKE_WORDS)}.`
                     : `A request${note === null ? '' : `, ${note}`}.`
     const price = priceless
-      ? ' No price yet: the program has no rates or tuition entered for the season, so the request waits for them.'
+      ? ' No fee yet: the program has no rates or tuition entered for the season, so the request waits for them.'
       : ''
     return {
       session_cm_id: sid,

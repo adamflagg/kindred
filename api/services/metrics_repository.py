@@ -7,6 +7,7 @@ enabling dependency injection and testability.
 from __future__ import annotations
 
 import asyncio
+from decimal import Decimal
 from itertools import batched
 from typing import TYPE_CHECKING, Any, NamedTuple
 
@@ -502,7 +503,8 @@ class MetricsRepository:
           - int  : CampMinder session cm_id  (from config_key 'session_<cm_id>')
           - str  : 'type:<name>'             (from config_key 'type_<name>', e.g. teens)
 
-        Each value is a dict with at least participant_goal and session_fee.
+        Each value is a dict with at least participant_goal. A stored ``session_fee`` is stale (the price now lives
+        on ``camp_sessions``, see ``fetch_session_prices``) and is never handed on.
         """
         try:
             records = await asyncio.to_thread(
@@ -517,6 +519,7 @@ class MetricsRepository:
                 value = getattr(r, "value", {})
                 if not isinstance(value, dict):
                     continue
+                value = {k: v for k, v in value.items() if k != "session_fee"}
                 if key.startswith("session_"):
                     try:
                         result[int(key.replace("session_", ""))] = value
@@ -530,6 +533,28 @@ class MetricsRepository:
         except Exception as e:
             logger.warning(f"Could not fetch budget config for year {year}: {e}")
             return {}
+
+    async def fetch_session_prices(self, year: int) -> dict[int, Decimal]:
+        """The price of each priced session of the year, keyed by cm_id (#3048).
+
+        PocketBase stores a blank number as 0, so a 0 (or no value) is "no price entered" and the session is
+        absent: the forecast shows no revenue for it rather than a revenue of 0. A failed read is logged and reads
+        as no prices (no revenue), as ``fetch_budget_config`` does, so the forecast still answers.
+        """
+        try:
+            records = await asyncio.to_thread(
+                self.pb.collection(CAMP_SESSIONS).get_full_list,
+                query_params={"filter": f"year = {int(year)}", "fields": "cm_id,price"},
+            )
+        except Exception as e:
+            logger.warning(f"Could not fetch session prices for year {year}: {e}")
+            return {}
+        prices: dict[int, Decimal] = {}
+        for r in records:
+            price = Decimal(str(getattr(r, "price", 0) or 0))
+            if price > 0:
+                prices[int(getattr(r, "cm_id", 0))] = price
+        return prices
 
     async def fetch_registration_dates(self, year: int, *, strict: bool = False) -> dict[str, str]:
         """Fetch registration phase dates from config table.

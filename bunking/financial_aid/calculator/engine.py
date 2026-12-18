@@ -321,7 +321,7 @@ def _tier_value[V: (R1Percent, TotalPercent)](
 
 
 def _capitalised(text: str) -> str:
-    """A cost-unknown cause (\"no tuition for session 1\") as the start of a sentence."""
+    """A cost-unknown cause (\"no fee for session 1\") as the start of a sentence."""
     return text[:1].upper() + text[1:]
 
 

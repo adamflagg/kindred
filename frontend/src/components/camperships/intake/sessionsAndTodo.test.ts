@@ -367,6 +367,19 @@ describe('Sessions (B3)', () => {
       'Session 4: enrolled. A request, from the $1,800 entered at registration.'
     )
   })
+
+  it('says "no fee yet", in amber, for a live request whose session has no fee (owner, round 5)', () => {
+    const row = {
+      ...MATEO,
+      became: [ruleMade({ request_id: 'r3', session_cm_id: QUEST, ask: 900, price_missing: true })],
+    }
+    const [quest] = sessionLines(row, names)
+    expect(quest?.note).toBe('no fee yet')
+    expect(quest?.noteAmber).toBe(true)
+    expect(quest?.title).toContain(
+      ' No fee yet: the program has no rates or tuition entered for the season'
+    )
+  })
 })
 
 describe("What to do (B3): the six rows, in the mock's words", () => {

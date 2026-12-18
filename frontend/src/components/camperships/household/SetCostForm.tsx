@@ -29,7 +29,7 @@ function rulesPrice(request: ApiAidHouseholdRequest): { amount: string; source: 
   if (cost === null || cost === undefined) return null
   return {
     amount: formatMoney(cost),
-    source: from === 'per_person' ? 'from the per-person rates' : 'the catalog price',
+    source: from === 'per_person' ? 'from the per-person fee' : 'the catalog fee',
   }
 }
 
@@ -202,7 +202,7 @@ export function ClearCostForm({ request, onDone }: FormProps) {
         <>
           <div data-testid="clear-cost-lead" className={HH_EDITOR_SIDE_LEAD}>
             {price === null ? (
-              'Back to no price yet'
+              'Back to no fee yet'
             ) : (
               <>
                 Back to <b>{price.amount}</b>, {price.source}

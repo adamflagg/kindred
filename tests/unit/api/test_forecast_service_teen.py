@@ -7,6 +7,7 @@ single-session drill-down emit no teen rows, so they're absent from both the
 rows and the total in those modes.
 """
 
+from decimal import Decimal
 from unittest.mock import AsyncMock
 
 import pytest
@@ -21,6 +22,7 @@ def repo():
     r.fetch_sessions = AsyncMock(return_value={})
     r.fetch_attendees = AsyncMock(return_value=[])
     r.fetch_budget_config = AsyncMock(return_value={})
+    r.fetch_session_prices = AsyncMock(return_value={})
     r.fetch_registration_dates = AsyncMock(return_value={})
     return r
 
@@ -81,8 +83,8 @@ async def test_scit_row_sums_cit_and_sit(service, repo):
         _summer_sessions(),
         _enrolled(),
         {
-            "type:scit": {"participant_goal": 50, "session_fee": 1500},
-            "type:tli": {"participant_goal": 40, "session_fee": 2000},
+            "type:scit": {"participant_goal": 50},
+            "type:tli": {"participant_goal": 40},
         },
     )
 
@@ -96,7 +98,6 @@ async def test_scit_row_sums_cit_and_sit(service, repo):
     assert by_type["scit"].enrolled == 3  # 2 CIT + 1 SIT
     assert by_type["scit"].session_cm_id == 0
     assert by_type["scit"].participant_goal == 50
-    assert by_type["scit"].session_fee == 1500
 
     assert by_type["tli"].session_name == "TLI"
     assert by_type["tli"].enrolled == 3
@@ -261,3 +262,105 @@ async def test_teen_rows_carry_prior_by_type(service, repo):
     assert by_type["tli"].prior_year_count == 5
     assert by_type["scit"].two_year_prior_count is None
     assert result.section_priors["teen"].prior_year_count == 11
+
+
+@pytest.mark.asyncio
+async def test_a_teen_program_with_one_shared_price(service, repo):
+    _wire(service.repository, _summer_sessions(), _enrolled(), {"type:scit": {"participant_goal": 50}})
+    repo.fetch_session_prices.return_value = {9236361: Decimal(1800), 9236368: Decimal(1800)}
+
+    result = await service.calculate_forecast(year=2026, session_types=["main", "scit", "tli"])
+    scit = next(s for s in result.sessions if s.session_type == "scit")
+
+    assert scit.price == 1800.0
+    assert scit.budget_revenue == 50 * 1800.0
+    assert scit.actual_revenue == 3 * 1800.0  # 2 CIT + 1 SIT
+
+
+@pytest.mark.asyncio
+async def test_a_teen_program_with_differing_prices_has_no_budget_revenue(service, repo):
+    _wire(service.repository, _summer_sessions(), _enrolled(), {"type:scit": {"participant_goal": 50}})
+    repo.fetch_session_prices.return_value = {9236361: Decimal(1800), 9236368: Decimal(2000)}
+
+    result = await service.calculate_forecast(year=2026, session_types=["main", "scit", "tli"])
+    scit = next(s for s in result.sessions if s.session_type == "scit")
+
+    assert scit.price is None
+    assert scit.budget_revenue is None
+    # Owner, round 5 ("treat all of the rows the same"): no budget revenue, no actual revenue, as a main row.
+    assert scit.actual_revenue is None
+    assert scit.enrolled == 3  # the counts still show
+
+
+@pytest.mark.asyncio
+async def test_a_teen_program_takes_the_fee_its_priced_sessions_share(service, repo):
+    """Owner, round 5 (scan decision 1, "sure, do the fix"): an unpriced session no longer blanks the program."""
+    _wire(service.repository, _summer_sessions(), _enrolled(), {"type:scit": {"participant_goal": 50}})
+    repo.fetch_session_prices.return_value = {9236361: Decimal(1800)}  # the SIT session has no price
+
+    result = await service.calculate_forecast(year=2026, session_types=["main", "scit", "tli"])
+    scit = next(s for s in result.sessions if s.session_type == "scit")
+
+    assert scit.price == 1800.0
+    assert scit.budget_revenue == 50 * 1800.0
+    assert scit.actual_revenue == 3 * 1800.0  # the program's fee times everyone enrolled, as a main row
+
+
+@pytest.mark.asyncio
+async def test_a_teen_program_with_no_priced_session_has_no_revenue(service, repo):
+    _wire(service.repository, _summer_sessions(), _enrolled(), {"type:scit": {"participant_goal": 50}})
+
+    result = await service.calculate_forecast(year=2026, session_types=["main", "scit", "tli"])
+    scit = next(s for s in result.sessions if s.session_type == "scit")
+
+    assert scit.price is None
+    assert scit.budget_revenue is None
+    assert scit.actual_revenue is None
+
+
+@pytest.mark.asyncio
+async def test_a_teen_row_with_a_price_and_no_goal_adds_no_revenue_to_the_grand_total(service, repo):
+    """Owner, round 5 ("6 and 5 should agree"): a row with no budget revenue leaves its actual revenue out of the
+    totals, teen rows like every other."""
+    _wire(service.repository, _summer_sessions(), _enrolled(), {})
+    repo.fetch_session_prices.return_value = {9236361: Decimal(1800), 9236368: Decimal(1800)}
+
+    result = await service.calculate_forecast(year=2026, session_types=["main", "scit", "tli"])
+    scit = next(s for s in result.sessions if s.session_type == "scit")
+
+    assert scit.price == 1800.0
+    assert scit.budget_revenue is None
+    assert scit.actual_revenue is None
+    assert result.grand_total.actual_revenue is None
+    assert result.grand_total.enrolled == 10
+
+
+@pytest.mark.asyncio
+async def test_a_teen_type_session_with_a_goal_and_a_price_stays_out_of_the_forecast(service, repo):
+    """A winter teen retreat is a `teen`-type session outside the summer window. Manage > Registration lists it with
+    its own goal and price, but the forecast reads summer sessions plus scit/tli only: it enters no row and no
+    total (ruling R6)."""
+    retreat = 1500000
+    sessions = {
+        **_summer_sessions(),
+        retreat: create_mock_session(
+            retreat, "Winter Retreat", session_type="teen", start_date="2026-12-26", end_date="2026-12-29"
+        ),
+    }
+    enrolled = [*_enrolled(), create_mock_attendee(90, retreat), create_mock_attendee(91, retreat)]
+    _wire(
+        service.repository,
+        sessions,
+        enrolled,
+        {"type:scit": {"participant_goal": 50}, f"session_{retreat}": {"participant_goal": 30}},
+    )
+    repo.fetch_session_prices.return_value = {9236361: Decimal(1800), 9236368: Decimal(1800), retreat: Decimal(900)}
+
+    result = await service.calculate_forecast(year=2026, session_types=["main", "scit", "tli"])
+
+    assert retreat not in {s.session_cm_id for s in result.sessions}
+    assert "teen" not in {s.session_type for s in result.sessions}
+    assert result.grand_total.enrolled == 10  # main 4 + SCIT 3 + TLI 3, not the retreat's 2
+    scit = next(s for s in result.sessions if s.session_type == "scit")  # in-window teen rows still appear
+    assert scit.enrolled == 3
+    assert scit.budget_revenue == 50 * 1800.0

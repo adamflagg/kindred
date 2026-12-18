@@ -224,10 +224,13 @@ def _rules_row(version: int, approved: tuple[SectionName, ...]) -> SimpleNamespa
 
 
 def _pb_with_rules(*rows: SimpleNamespace) -> MagicMock:
+    """`aid_rules` holds `rows`; every other collection (the season facts' config and camp_sessions) is empty."""
     handle = MagicMock()
     handle.get_full_list.return_value = list(rows)
+    empty = MagicMock()
+    empty.get_full_list.return_value = []
     pb = MagicMock()
-    pb.collection.return_value = handle
+    pb.collection.side_effect = lambda name: handle if name == "aid_rules" else empty
     return pb
 
 
@@ -254,11 +257,18 @@ async def test_form_intake_reads_the_deadline_from_the_season_facts() -> None:
     rules.get_full_list.return_value = [_rules_row(1, ("programs", "cost"))]
     config = MagicMock()
     config.get_full_list.return_value = [SimpleNamespace(id="cfg000000000001", value="2031-02-20")]
+    sessions = MagicMock()
+    sessions.get_full_list.return_value = [
+        SimpleNamespace(id="ses000000000001", cm_id=1000101, price=2150, family_rate_standard=0, family_rate_infant=0)
+    ]
     pb = MagicMock()
-    pb.collection.side_effect = lambda name: {"aid_rules": rules, "config": config}[name]
+    pb.collection.side_effect = lambda name: {"aid_rules": rules, "config": config, "camp_sessions": sessions}[name]
     found = await FinancialAidIntakeRepository(pb).load_intake_rules(2031)
     assert found is not None
     assert found.milestones.application_deadline == date(2031, 2, 20)
+    # #3048: and the season's session prices, wholesale: the price check reads the record, never the document.
+    assert found.cost.tuition == {1000101: Decimal(2150)}
+    assert found.cost.family_rates == []
 
 
 @pytest.mark.asyncio

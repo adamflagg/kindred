@@ -197,6 +197,25 @@ func TestAuditRowWithoutSession(t *testing.T) {
 	wantFindings(t, got, "row_without_session:9100050")
 }
 
+func TestAuditMarkerRowOnAnOutOfScopeSessionIsNotAFinding(t *testing.T) {
+	app := newLineageApp(t)
+	addCampSessions(t, app,
+		sess{year: 2027, cmID: 9100001, name: "Holder A", typ: "other", nights: 12},
+		sess{year: 2027, cmID: 9100002, name: "Holder B", typ: "other", nights: 12},
+		sess{year: 2027, cmID: 9100003, name: "Holder C", typ: "other", nights: 12},
+		sess{year: 2027, cmID: 9100004, name: "Holder D", typ: "other", nights: 12})
+	seedRow(t, app, &Row{Year: 2027, SessionCMID: 9100001, LineageKey: "ID:9100001", Role: RolePlaceholder})
+	seedRow(t, app, &Row{Year: 2027, SessionCMID: 9100002, LineageKey: "ID:9100002", Role: RoleDuplicate})
+	seedRow(t, app, &Row{Year: 2027, SessionCMID: 9100003, LineageKey: "ID:9100003", Role: RoleMember})
+	seedRow(t, app, &Row{Year: 2027, SessionCMID: 9100004, LineageKey: "ID:9100004", Role: RolePart})
+	seedRow(t, app, &Row{Year: 2027, SessionCMID: 9100050, LineageKey: "ID:9100050", Role: RolePlaceholder}) // no session
+	got, err := Audit(app, 2027)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantFindings(t, got, "row_without_session:9100003", "row_without_session:9100004", "row_without_session:9100050")
+}
+
 func TestAuditEmptyTableIsOneNotLoaded(t *testing.T) {
 	app := newLineageApp(t)
 	addCampSessions(t, app,

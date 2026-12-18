@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { SessionConfigTable } from './SessionConfigTable'
+import { queryKeys } from '../../utils/queryKeys'
 
 // Mock pocketbase client
 const { mockGetFullList, mockUpdate, mockCreate, mockCollection } = vi.hoisted(() => ({
@@ -19,6 +20,53 @@ vi.mock('../../lib/pocketbase', () => ({
 vi.mock('../../hooks/useCurrentYear', () => ({
   useCurrentYear: () => ({ currentYear: 2026 }),
 }))
+
+// Prices read and write through the season-facts endpoint (fetchWithAuth), which also says which sessions are not
+// running this year (`not_running`), so the screen reads no aid rules of its own.
+const { mockFetchWithAuth } = vi.hoisted(() => ({ mockFetchWithAuth: vi.fn() }))
+vi.mock('../../hooks/useApiWithAuth', () => ({
+  useApiWithAuth: () => ({
+    fetchWithAuth: (...args: unknown[]) => mockFetchWithAuth(...args),
+    isAuthenticated: true,
+    isAuthLoading: false,
+  }),
+}))
+
+const jsonResponse = (status: number, body: unknown): Response =>
+  ({ ok: status < 400, status, json: () => Promise.resolve(body) }) as Response
+
+interface PriceRow {
+  cm_id: number
+  price: number | null
+  family_rate_standard: number | null
+  family_rate_infant: number | null
+  not_running: boolean
+  placeholder: boolean
+  cancelled: boolean
+}
+const priceRow = (
+  cm_id: number,
+  price: number | null = null,
+  extra: { not_running?: boolean; placeholder?: boolean } = {}
+): PriceRow => ({
+  cm_id,
+  price,
+  family_rate_standard: null,
+  family_rate_infant: null,
+  not_running: extra.not_running ?? false,
+  placeholder: extra.placeholder ?? false,
+  cancelled: false,
+})
+
+/** Serve GET /api/season-facts/2026; a PUT answers with the same facts. */
+function serveFacts(facts: { locked: boolean; prices: PriceRow[] }) {
+  mockFetchWithAuth.mockImplementation(() =>
+    Promise.resolve(jsonResponse(200, { year: 2026, application_deadline: null, ...facts }))
+  )
+}
+
+const putCalls = () =>
+  mockFetchWithAuth.mock.calls.filter((c) => (c[1] as RequestInit | undefined)?.method === 'PUT')
 
 // Mock useAuth (needed by useAdminSessions auth guard)
 vi.mock('../../contexts/AuthContext', () => ({
@@ -78,6 +126,24 @@ const mockSessions = [
     year: 2026,
     parent_id: null,
   },
+  // Every running session is listed; this one is a Family Camp weekend.
+  {
+    cm_id: 4001,
+    name: 'Family Weekend',
+    session_type: 'family',
+    start_date: '2026-09-11',
+    year: 2026,
+    parent_id: null,
+  },
+  {
+    cm_id: 1004,
+    name: 'Session 4',
+    session_type: 'main',
+    start_date: '2026-07-20',
+    year: 2026,
+    parent_id: null,
+    retired_at: '2026-11-03 02:00:00.000Z',
+  },
 ]
 
 // Sample existing grade eligibility config records
@@ -102,20 +168,21 @@ const mockBudgetConfigRecords = [
     category: 'budget',
     subcategory: '2026',
     config_key: 'session_1001',
-    value: { participant_goal: 150, session_fee: 3500.0 },
+    value: { participant_goal: 150 },
   },
   {
     id: 'budget2',
     category: 'budget',
     subcategory: '2026',
     config_key: 'session_1002',
-    value: { participant_goal: 200, session_fee: 7000.0 },
+    value: { participant_goal: 200 },
   },
 ]
 
 describe('SessionConfigTable', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    serveFacts({ locked: false, prices: [priceRow(1001, 3500), priceRow(1002, 7000)] })
     mockCollection.mockReturnValue({
       getFullList: mockGetFullList,
       update: mockUpdate,
@@ -144,7 +211,7 @@ describe('SessionConfigTable', () => {
       expect(screen.getByText('Max Grade')).toBeInTheDocument()
       expect(screen.getByText('Cap. Override')).toBeInTheDocument()
       expect(screen.getByText('Participant Goal')).toBeInTheDocument()
-      expect(screen.getByText('Session Fee')).toBeInTheDocument()
+      expect(screen.getByText('Fee')).toBeInTheDocument()
     })
   })
 
@@ -164,7 +231,7 @@ describe('SessionConfigTable', () => {
     })
   })
 
-  it('renders AG sessions in a separate section', async () => {
+  it('renders AG sessions in the Summer section', async () => {
     mockGetFullList
       .mockResolvedValueOnce(mockSessions)
       .mockResolvedValueOnce(mockGradeConfigRecords)
@@ -176,7 +243,12 @@ describe('SessionConfigTable', () => {
     await waitFor(() => {
       expect(screen.getByText('AG Session 2')).toBeInTheDocument()
     })
-    expect(screen.getByText(/ag sessions/i)).toBeInTheDocument()
+    // Owner, round 5: "AG should go with summer camp not its own thing".
+    expect(screen.queryByText(/ag sessions/i)).toBeNull()
+    expect(
+      screen.getByText('Summer').compareDocumentPosition(screen.getByText('AG Session 2')) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
   })
 
   it('renders quest sessions in a separate section', async () => {
@@ -350,7 +422,7 @@ describe('SessionConfigTable', () => {
     })
 
     // In combined table: inputs[0] = threshold, then each row has
-    // capacity_override, participant_goal, session_fee.
+    // capacity_override, participant_goal, price.
     // So participant_goal for first row is inputs[2]
     const inputs = screen.getAllByRole('spinbutton')
     await user.type(inputs[2]!, '100')
@@ -465,6 +537,43 @@ describe('SessionConfigTable', () => {
     })
   })
 
+  it('a goal save keeps every other key the budget row holds (the old fee waits for the carry)', async () => {
+    const user = userEvent.setup()
+    mockGetFullList
+      .mockResolvedValueOnce(mockSessions)
+      .mockResolvedValueOnce(mockGradeConfigRecords)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        {
+          ...mockBudgetConfigRecords[0],
+          value: { participant_goal: 150, session_fee: 4100, note: 'kept' },
+        },
+        mockBudgetConfigRecords[1],
+      ])
+    mockUpdate.mockResolvedValue({})
+    mockCreate.mockResolvedValue({})
+
+    renderWithProviders(<SessionConfigTable />)
+    await waitFor(() => {
+      expect(screen.getByText('Starter Camp')).toBeInTheDocument()
+    })
+
+    const inputs = screen.getAllByRole('spinbutton')
+    await user.clear(inputs[2]!)
+    await user.type(inputs[2]!, '175')
+    await user.click(screen.getByText(/save/i))
+
+    await waitFor(() => {
+      const budgetUpdate = mockUpdate.mock.calls.find((call) => call[0] === 'budget1')
+      expect(budgetUpdate).toBeDefined()
+      expect((budgetUpdate![1] as { value: unknown }).value).toEqual({
+        participant_goal: 175,
+        session_fee: 4100,
+        note: 'kept',
+      })
+    })
+  })
+
   it('renders header and description', async () => {
     mockGetFullList
       .mockResolvedValueOnce(mockSessions)
@@ -555,6 +664,7 @@ describe('SessionConfigTable', () => {
   })
 
   it('inputs start empty by default when no config exists', async () => {
+    serveFacts({ locked: false, prices: [priceRow(1001), priceRow(1002)] }) // no price entered
     mockGetFullList
       .mockResolvedValueOnce(mockSessions)
       .mockResolvedValueOnce([]) // no grade config
@@ -766,7 +876,7 @@ describe('SessionConfigTable', () => {
         category: 'budget',
         subcategory: '2026',
         config_key: 'session_1001',
-        value: { participant_goal: 150, session_fee: 3500.0 },
+        value: { participant_goal: 150 },
       },
       mockBudgetConfigRecords[1],
     ]
@@ -934,10 +1044,12 @@ describe('SessionConfigTable', () => {
       expect(document.getElementById('col-max-grade')).toHaveTextContent('Max Grade')
       expect(document.getElementById('col-cap-override')).toHaveTextContent('Cap. Override')
       expect(document.getElementById('col-participant-goal')).toHaveTextContent('Participant Goal')
-      expect(document.getElementById('col-session-fee')).toHaveTextContent('Session Fee')
+      expect(document.getElementById('col-fee')).toHaveTextContent('Fee')
+      expect(document.getElementById('col-family-fee')).toHaveTextContent('Fee')
+      expect(document.getElementById('col-family-infant-fee')).toHaveTextContent('Infant fee')
     })
 
-    it('session name cells are row headers with id attributes', async () => {
+    it('session name cells are row headers holding the id the inputs are labelled by', async () => {
       renderWithProviders(<SessionConfigTable />)
 
       await waitFor(() => {
@@ -950,7 +1062,7 @@ describe('SessionConfigTable', () => {
       // Check that each session name cell has an id
       const tasteHeader = rowHeaders.find((h) => h.textContent === 'Starter Camp')
       expect(tasteHeader).toBeDefined()
-      expect(tasteHeader!.id).toBe('session-1001')
+      expect(tasteHeader!.querySelector('#session-1001')).toHaveTextContent('Starter Camp')
     })
 
     it('selects have aria-labelledby referencing row and column headers', async () => {
@@ -974,11 +1086,11 @@ describe('SessionConfigTable', () => {
       })
 
       const inputs = screen.getAllByRole('spinbutton')
-      // inputs[0] = threshold (has its own label), then per row: cap override, participant goal, session fee
+      // inputs[0] = threshold (has its own label), then per row: cap override, participant goal, price
       // First row (Starter Camp, cm_id=1001): inputs[1], inputs[2], inputs[3]
       expect(inputs[1]).toHaveAttribute('aria-labelledby', 'session-1001 col-cap-override')
       expect(inputs[2]).toHaveAttribute('aria-labelledby', 'session-1001 col-participant-goal')
-      expect(inputs[3]).toHaveAttribute('aria-labelledby', 'session-1001 col-session-fee')
+      expect(inputs[3]).toHaveAttribute('aria-labelledby', 'session-1001 col-fee')
     })
   })
 
@@ -994,5 +1106,186 @@ describe('SessionConfigTable', () => {
     await waitFor(() => {
       expect(screen.getByText(/failed to load/i)).toBeInTheDocument()
     })
+  })
+})
+
+// ── Prices (#3048): they live on camp_sessions and save through the season-facts endpoint ────────
+
+describe('SessionConfigTable prices', () => {
+  const loadTable = (client = createTestQueryClient()) => {
+    mockGetFullList
+      .mockResolvedValueOnce(mockSessions)
+      .mockResolvedValueOnce(mockGradeConfigRecords)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce(mockBudgetConfigRecords)
+    render(
+      <QueryClientProvider client={client}>
+        <SessionConfigTable />
+      </QueryClientProvider>
+    )
+    return client
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    serveFacts({ locked: false, prices: [priceRow(1001, 3500), priceRow(1002, 7000)] })
+    mockCollection.mockReturnValue({
+      getFullList: mockGetFullList,
+      update: mockUpdate,
+      create: mockCreate,
+    })
+    mockUpdate.mockResolvedValue({})
+    mockCreate.mockResolvedValue({})
+  })
+
+  it('edits a session price and saves it', async () => {
+    const user = userEvent.setup()
+    const client = loadTable()
+    const invalidateSpy = vi.spyOn(client, 'invalidateQueries')
+    const price = await screen.findByRole('spinbutton', { name: /^Starter Camp Fee$/ })
+    await waitFor(() => expect(price).toHaveValue(3500))
+
+    await user.clear(price)
+    await user.type(price, '3600')
+    await user.click(screen.getByText(/save config/i))
+
+    await waitFor(() => expect(putCalls()).toHaveLength(1))
+    const [url, init] = putCalls()[0] as [string, RequestInit]
+    expect(url).toBe('/api/season-facts/2026/session-prices')
+    // Only the changed row travels, in one PUT; the blank family rates stay null.
+    expect(JSON.parse(init.body as string)).toEqual({
+      prices: [{ cm_id: 1001, price: 3600, family_rate_standard: null, family_rate_infant: null }],
+    })
+    // The writer refreshes every read of a price: the screen's facts, the forecast and Today.
+    await waitFor(() => {
+      const keys = invalidateSpy.mock.calls.map((c) => c[0]?.queryKey)
+      expect(keys).toContainEqual(queryKeys.seasonFacts(2026))
+      expect(keys).toContainEqual(queryKeys.forecastRoot())
+      expect(keys).toContainEqual(queryKeys.todayRoot())
+    })
+    // The old fee is never written back into the budget config.
+    for (const [, body] of mockUpdate.mock.calls) {
+      expect(JSON.stringify(body)).not.toContain('session_fee')
+    }
+  })
+
+  it('blank price input saves as null', async () => {
+    const user = userEvent.setup()
+    loadTable()
+    const price = await screen.findByRole('spinbutton', { name: /^Session 2 Fee$/ })
+    await waitFor(() => expect(price).toHaveValue(7000))
+    await user.clear(price)
+    await user.click(screen.getByText(/save config/i))
+
+    await waitFor(() => expect(putCalls()).toHaveLength(1))
+    const body = JSON.parse((putCalls()[0]![1] as RequestInit).body as string) as {
+      prices: PriceRow[]
+    }
+    expect(body.prices).toEqual([
+      { cm_id: 1002, price: null, family_rate_standard: null, family_rate_infant: null },
+    ])
+  })
+
+  it('family camp rows show both rates and refuse one alone', async () => {
+    const user = userEvent.setup()
+    serveFacts({
+      locked: false,
+      prices: [priceRow(1001, 3500), priceRow(4001)],
+    })
+    loadTable()
+    const standard = await screen.findByRole('spinbutton', { name: /^Family Weekend Fee$/ })
+    const infant = screen.getByRole('spinbutton', { name: /^Family Weekend Infant fee$/ })
+    // A Family Camp row has the two rates and no single price.
+    expect(screen.queryByRole('spinbutton', { name: /Family Weekend.*Price/ })).toBeNull()
+    // An ordinary row has one price and no rates.
+    expect(screen.queryByRole('spinbutton', { name: /Starter Camp.*Infant fee/i })).toBeNull()
+
+    await user.type(standard, '450')
+    expect(screen.getByText(/needs a fee and an infant fee, or neither/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /save config/i })).toBeDisabled()
+    expect(putCalls()).toHaveLength(0)
+
+    await user.type(infant, '120')
+    expect(screen.queryByText(/needs a fee and an infant fee, or neither/i)).toBeNull()
+    await user.click(screen.getByRole('button', { name: /save config/i }))
+
+    await waitFor(() => expect(putCalls()).toHaveLength(1))
+    const body = JSON.parse((putCalls()[0]![1] as RequestInit).body as string) as {
+      prices: PriceRow[]
+    }
+    expect(body.prices).toEqual([
+      { cm_id: 4001, price: null, family_rate_standard: 450, family_rate_infant: 120 },
+    ])
+  })
+
+  it('refuses a negative price before saving', async () => {
+    const user = userEvent.setup()
+    loadTable()
+    const price = await screen.findByRole('spinbutton', { name: /^Starter Camp Fee$/ })
+    await waitFor(() => expect(price).toHaveValue(3500))
+    await user.clear(price)
+    await user.type(price, '-5')
+    expect(screen.getByText(/more than 0/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /save config/i })).toBeDisabled()
+  })
+
+  it('a price of 0 reads as blank: no price, and the save goes ahead (blank = 0 ruling)', async () => {
+    const user = userEvent.setup()
+    loadTable()
+    const price = await screen.findByRole('spinbutton', { name: /^Starter Camp Fee$/ })
+    await waitFor(() => expect(price).toHaveValue(3500))
+    await user.clear(price)
+    await user.type(price, '0')
+    expect(screen.queryByText(/more than 0/i)).toBeNull()
+    const save = screen.getByRole('button', { name: /save config/i })
+    expect(save).toBeEnabled()
+    await user.click(save)
+    await waitFor(() => expect(putCalls()).toHaveLength(1))
+    const body = JSON.parse((putCalls()[0]![1] as RequestInit).body as string) as {
+      prices: PriceRow[]
+    }
+    expect(body.prices).toEqual([
+      { cm_id: 1001, price: null, family_rate_standard: null, family_rate_infant: null },
+    ])
+  })
+
+  it('a locked season shows fees already set read-only', async () => {
+    const user = userEvent.setup()
+    serveFacts({ locked: true, prices: [priceRow(1001, 3500), priceRow(1002, 7000)] })
+    loadTable()
+    const price = await screen.findByRole('spinbutton', { name: /^Starter Camp Fee$/ })
+    await waitFor(() => expect(price).toHaveValue(3500))
+    expect(price).toBeDisabled()
+    expect(screen.getByText(/fees already set are read-only/i)).toBeInTheDocument()
+
+    // The registration figures never lock: a goal still edits and saves.
+    const goal = screen.getByRole('spinbutton', { name: /Starter Camp.*Participant Goal/ })
+    expect(goal).toBeEnabled()
+    await user.clear(goal)
+    await user.type(goal, '175')
+    await user.click(screen.getByText(/save config/i))
+    await waitFor(() => expect(mockUpdate).toHaveBeenCalled())
+    expect(putCalls()).toHaveLength(0)
+  })
+
+  it('lists a retired session nowhere and a holder nowhere', async () => {
+    serveFacts({
+      locked: false,
+      prices: [priceRow(1001, 3500), priceRow(4001, null, { placeholder: true })],
+    })
+    loadTable()
+    await screen.findByText('Starter Camp')
+    expect(screen.queryByText('Family Weekend')).toBeNull()
+    expect(screen.queryByText('Session 4')).toBeNull()
+  })
+
+  it('lists a running family session with its fee inputs and no grades or goal', async () => {
+    loadTable()
+    await screen.findByText('Family Weekend')
+    expect(screen.queryByRole('combobox', { name: /Family Weekend/ })).toBeNull()
+    expect(
+      screen.queryByRole('spinbutton', { name: /Family Weekend.*Participant Goal/ })
+    ).toBeNull()
+    expect(screen.getByRole('spinbutton', { name: /^Family Weekend Fee$/ })).toBeInTheDocument()
   })
 })

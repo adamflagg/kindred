@@ -8,7 +8,7 @@ const REASON_WORDS: Record<string, string> = {
   headcount: 'Number of people',
   partial_session: 'Part of the session',
   discount: 'Discount',
-  missing_catalog: 'No catalog price',
+  missing_catalog: 'No catalog fee',
   typed_household_total: "Family's total from the form",
 }
 

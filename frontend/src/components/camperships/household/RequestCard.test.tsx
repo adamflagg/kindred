@@ -700,7 +700,7 @@ describe('a C1 round on the decision panel', () => {
     const note = {
       code: 'cost_unknown',
       severity: 'warn' as const,
-      message: 'No tuition for session 1000101; the minimum award was used',
+      message: 'No fee for session 1000101; the minimum award was used',
       step: 'r1',
     }
     const set = {

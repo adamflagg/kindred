@@ -116,6 +116,10 @@ func sessionReferenced(app core.App, session *core.Record) bool {
 // findSessionReference returns "collection.field" of the first reference to session it finds, or ""
 // when nothing references it.
 func findSessionReference(app core.App, session *core.Record) (string, error) {
+	// The price first: it reads the record already in hand, so a priced orphan skips every query below.
+	if sessionIsPriced(session) {
+		return "camp_sessions.price", nil
+	}
 	collections, err := app.FindAllCollections()
 	if err != nil {
 		return "", fmt.Errorf("listing collections: %w", err)
@@ -165,6 +169,23 @@ func findSessionReference(app core.App, session *core.Record) (string, error) {
 		}
 	}
 	return "", nil
+}
+
+// sessionPriceFields are the Kindred-owned price columns on camp_sessions (#3048); the sync never
+// writes them.
+var sessionPriceFields = []string{"price", "family_rate_standard", "family_rate_infant"}
+
+// sessionIsPriced reports whether staff entered any price on the session. A priced session is
+// work nobody should lose, so it is a reference like an enrollment is. PocketBase stores a blank
+// number as 0 (the column is NOT NULL DEFAULT 0), so blank and 0 cannot be told apart: any
+// non-zero price field counts. A lone family rate counts too, though the API writes both or neither.
+func sessionIsPriced(session *core.Record) bool {
+	for _, f := range sessionPriceFields {
+		if session.GetFloat(f) != 0 {
+			return true
+		}
+	}
+	return false
 }
 
 func anyRow(app core.App, query string, params dbx.Params) (bool, error) {

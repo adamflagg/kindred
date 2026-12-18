@@ -33,6 +33,10 @@ vi.mock('../../../../hooks/usePermissions', () => ({
 }))
 let year = 2027
 vi.mock('../../../../hooks/useCurrentYear', () => ({ useYear: () => year }))
+// The Programs and costs card reads the season record's prices (read-only); these tests don't exercise them.
+vi.mock('../../../../hooks/useSeasonFacts', () => ({
+  useSeasonFacts: () => ({ data: undefined, error: null }),
+}))
 vi.mock('../../../../hooks/camperships/useAidSessionNames', () => ({
   useAidSessionNames: () => undefined,
 }))
@@ -674,7 +678,7 @@ describe('starting a season (§7.5)', () => {
               severity: 'warning',
               path: 'cost.tuition',
               message:
-                "Tuition and family-camp rates were not carried from 2026: session ids are reused across years, so enter 2027's prices",
+                "Tuition, family-camp rates and the not-running list were not carried from 2026: session ids are reused across years. Prices are not rules any more: set 2027's on Manage › Registration",
             },
           ],
         },
@@ -687,7 +691,9 @@ describe('starting a season (§7.5)', () => {
     expect(screen.getByTestId('rules-notice')).toHaveTextContent(
       /every section is a draft until approved/
     )
-    expect(screen.getByTestId('rules-notice')).toHaveTextContent(/enter 2027's prices/)
+    expect(screen.getByTestId('rules-notice')).toHaveTextContent(
+      /set 2027's on Manage › Registration/
+    )
   })
 
   it('shows the server refusal when the season already has rules', async () => {

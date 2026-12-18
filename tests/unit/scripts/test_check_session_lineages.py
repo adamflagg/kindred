@@ -98,6 +98,25 @@ def test_a_row_for_a_fold_type_session_says_it_is_not_a_lineage_type() -> None:
     assert "not a lineage type" in problems[0]
 
 
+@pytest.mark.parametrize("marker", ["placeholder", "duplicate"])
+def test_a_marker_row_on_an_out_of_scope_type_is_not_a_problem(marker: str) -> None:
+    sessions = [S(2026, 9100003, "Holder", "other")]
+    assert mod.check([row(2026, 9100003, "ID:9100003", role=marker)], sessions) == []
+
+
+@pytest.mark.parametrize("role", ["member", "part"])
+def test_a_lineage_row_on_an_out_of_scope_type_is_still_a_problem(role: str) -> None:
+    problems = mod.check([row(2026, 9100003, "SUM:ALPHA", role=role)], [S(2026, 9100003, "Holder", "other")])
+    assert len(problems) == 1
+    assert "not a lineage type" in problems[0]
+
+
+def test_a_marker_row_for_a_session_that_does_not_exist_is_still_a_problem() -> None:
+    problems = mod.check([row(2026, 9100003, "ID:9100003", role="placeholder")], [])
+    assert len(problems) == 1
+    assert "no session" in problems[0]
+
+
 def test_a_row_for_a_retired_session_says_it_is_retired() -> None:
     sessions = [S(2026, 9100002, retired_at="2026-09-01 04:00:00.000Z")]
     problems = mod.check([row(2026, 9100002, "SUM:ALPHA")], sessions)

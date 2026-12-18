@@ -76,7 +76,7 @@ from tests.unit.api.services.decisions_fakes import (
 from tests.unit.api.services.financial_aid_fakes import YEAR, intake_rules
 from tests.unit.api.services.rules_fakes import FakeStore
 from tests.unit.api.services.scenarios_fakes import FakeScenarioStore
-from tests.unit.api.services.season_facts_fakes import FakeFacts
+from tests.unit.api.services.season_facts_fakes import FakeFacts, prices_of
 from tests.unit.bunking.financial_aid.fixtures import with_lever, with_levers
 
 EMMA = "reqemma00000001"
@@ -129,7 +129,8 @@ async def _world(
         return await capture_season(season, register, FakeRules(approved()), year)
 
     store = FakeScenarioStore()
-    facts = FakeFacts({YEAR: deadline})
+    # The season record prices what the rules document prices (#3048: pricing reads the record's prices).
+    facts = FakeFacts({YEAR: deadline}, {YEAR: prices_of(document or intake_rules())})
     return World(
         FinancialAidScenariosService(store, rules, capture, curves=curves, received=received, facts=facts),
         store,

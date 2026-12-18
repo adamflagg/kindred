@@ -77,7 +77,7 @@ from tests.unit.api.services.decisions_fakes import T0, FakeDecisionsStore, Fake
 from tests.unit.api.services.financial_aid_fakes import intake_rules
 from tests.unit.api.services.rules_fakes import FakeStore
 from tests.unit.api.services.scenarios_fakes import FakeScenarioStore
-from tests.unit.api.services.season_facts_fakes import FakeFacts
+from tests.unit.api.services.season_facts_fakes import FakeFacts, prices_of
 from tests.unit.rbac.permission_personas import PERSONA_FINANCE, PERSONAS, persona_client, persona_user
 
 RULES = Permission.FINANCIAL_AID_RULES
@@ -554,7 +554,9 @@ def _real_service() -> tuple[FinancialAidScenariosService, FakeScenarioStore]:
         return await capture_season(season, register, FakeRules(approved()), year)
 
     store = FakeScenarioStore()
-    return FinancialAidScenariosService(store, rules, capture, facts=FakeFacts()), store
+    rules_doc = intake_rules()
+    facts = FakeFacts(prices={rules_doc.year: prices_of(rules_doc)})  # the record prices what the document does (#3048)
+    return FinancialAidScenariosService(store, rules, capture, facts=facts), store
 
 
 def test_freeze_then_the_workspace_through_the_real_service() -> None:

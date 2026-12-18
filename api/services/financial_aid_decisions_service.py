@@ -468,6 +468,13 @@ def hold_ungranted_offers(
         priced[rid] = price_request(items[rid], document)
 
 
+def _prices_not_carried(rules: RulesVersion) -> bool:
+    """PR B's deploy window (#3048): the season record prices no session at all (no price, no Family Camp rate pair),
+    so every request would price with no tuition until the carry writes camp_sessions. Any priced session is enough."""
+    cost = rules.document.cost
+    return not cost.tuition and not cost.family_rates
+
+
 def _ohc_both(register: Iterable[RegisterRow], rounds: Mapping[str, Mapping[int, RoundState]]) -> frozenset[str]:
     """N12 (the plan's Settlements): the requests an outside One Happy Camper grant offsets that also carry the camp's
     match (recorded, held in a lock, or a late match posted). On them the match is priced and the grant's offset left
@@ -2443,6 +2450,11 @@ class FinancialAidDecisionsService:
         Idempotent: nothing new, nothing written, and a row is never moved or deleted, so re-pricing leaves its day
         alone. Called after each intake build (the internal route); never by a read. Returns the rows appended."""
         season = await self.season(year)
+        if season.rules is not None and _prices_not_carried(season.rules):
+            # PR B's deploy window (#3048): unpriced, every request would fire the missing-cost check, and a row here is
+            # never moved or deleted, so it would keep a false first day. It waits for the carry, as the ledger tick does.
+            logger.info("Aid raised holds: prices not carried yet: skipped year=%s", year)
+            return 0
         firing = {
             request_id: codes
             for request_id, priced in season.priced.items()
@@ -4047,6 +4059,14 @@ class FinancialAidDecisionsService:
             if season.rules is None:
                 return LedgerTicksOut(
                     year=year, ticked=0, operation_id="", skipped=f"{year}'s pricing rules are not approved yet"
+                )
+            # PR B's deploy window (#3048): until the carry writes the season's camp_sessions prices, every request
+            # prices with no tuition, and a minimum award for an unknown cost would lock as Posted. A season with no
+            # session priced at all (no price, no Family Camp rate pair) waits; any priced season ticks as before.
+            if _prices_not_carried(season.rules):
+                logger.info("Aid ledger: prices not carried yet: skipped year=%s", year)
+                return LedgerTicksOut(
+                    year=year, ticked=0, operation_id="", skipped=f"{year}'s session prices are not carried yet"
                 )
             # The match job first (spec A v2, R-d, R-e, N10): what it records reprices Round 1, so the walk reads the
             # season again after it. Idempotent: a match recorded or a request made is there the next night.

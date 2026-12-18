@@ -21,6 +21,7 @@ import {
 import { useAidSessionNames } from '../../../../hooks/camperships/useAidSessionNames'
 import { useLodgingCancelledSessions } from '../../../../hooks/camperships/useLodgingCancelledSessions'
 import { useYear } from '../../../../hooks/useCurrentYear'
+import { useSeasonFacts } from '../../../../hooks/useSeasonFacts'
 import { usePermissions } from '../../../../hooks/usePermissions'
 import { hasStatus } from '../../../../services/camperships/aidApi'
 import type {
@@ -341,6 +342,8 @@ function ChaptersBody({
     (catalog ?? []).filter((s) => s.retired === true).map((s) => s.cmId)
   )
   const cancelled = useLodgingCancelledSessions(year)
+  // The season record's prices: the card and its editor show them read-only; set on Manage › Registration (#3048).
+  const seasonFacts = useSeasonFacts(year)
   const [params, setSearchParams] = useSearchParams()
   const [inView, setInView] = useState<number | null>(null)
   // The discard question lives on the chapter bar (mock P.discardAsk): the bar steps Open All / Close All aside. It
@@ -626,6 +629,8 @@ function ChaptersBody({
       <ProgramsCostsCard
         key="programs_costs"
         document={sections((section) => document_[section as keyof ApiAidRulesDocument] ?? null)}
+        prices={seasonFacts.data?.prices}
+        pricesError={seasonFacts.error?.message ?? null}
         approved={inEffectSections}
         approvedVersion={approvedVersion}
         groups={groups}
@@ -649,6 +654,7 @@ function ChaptersBody({
             <ProgramsCostsEditor
               key={`${String(year)}:programs_costs`}
               draft={draft}
+              prices={seasonFacts.data?.prices ?? []}
               groups={groups}
               sessions={catalog}
               cancelled={cancelled ?? NO_CANCELLED}

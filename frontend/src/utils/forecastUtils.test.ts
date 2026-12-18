@@ -11,7 +11,7 @@ function session(overrides: Partial<SessionForecast> = {}): SessionForecast {
     session_name: 'Session 1',
     session_type: 'main',
     participant_goal: null,
-    session_fee: null,
+    price: null,
     enrolled: 0,
     waitlisted: 0,
     pct_of_goal: null,
@@ -55,12 +55,9 @@ describe('computeSectionTotal', () => {
     expect(total.session_cm_id).toBe(0)
   })
 
-  it('sets session_fee to null (not meaningful for totals)', () => {
-    const total = computeSectionTotal(
-      [session({ session_fee: 1000 }), session({ session_fee: 2000 })],
-      'Total'
-    )
-    expect(total.session_fee).toBeNull()
+  it('sets price to null (not meaningful for totals)', () => {
+    const total = computeSectionTotal([session({ price: 1000 }), session({ price: 2000 })], 'Total')
+    expect(total.price).toBeNull()
   })
 
   // --- null-aware aggregation ---

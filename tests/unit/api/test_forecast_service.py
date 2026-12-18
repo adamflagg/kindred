@@ -9,6 +9,7 @@ These tests are written FIRST before implementation (TDD).
 
 import re
 from datetime import date
+from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock
@@ -27,14 +28,11 @@ from tests.unit.api.conftest import create_mock_attendee, create_mock_session, w
 def create_mock_budget_config(
     session_cm_id: int,
     participant_goal: int | None = None,
-    session_fee: float | None = None,
 ) -> tuple[int, dict[str, int | float]]:
     """Return (session_cm_id, config_dict) for budget config."""
     config: dict[str, int | float] = {}
     if participant_goal is not None:
         config["participant_goal"] = participant_goal
-    if session_fee is not None:
-        config["session_fee"] = session_fee
     return (session_cm_id, config)
 
 
@@ -95,6 +93,7 @@ def mock_repository():
     repo.fetch_sessions = AsyncMock(return_value={})
     repo.fetch_attendees = AsyncMock(return_value=[])
     repo.fetch_budget_config = AsyncMock(return_value={})
+    repo.fetch_session_prices = AsyncMock(return_value={})
     repo.fetch_registration_dates = AsyncMock(return_value={})
     repo.fetch_attendees_with_dates = AsyncMock(return_value=[])
     repo.has_pre_anchor_enrollments = AsyncMock(return_value=False)
@@ -184,11 +183,12 @@ class TestForecastWithBudgetConfig:
 
         budget = dict(
             [
-                create_mock_budget_config(1001, participant_goal=100, session_fee=2500.0),
-                create_mock_budget_config(1002, participant_goal=80, session_fee=3000.0),
+                create_mock_budget_config(1001, participant_goal=100),
+                create_mock_budget_config(1002, participant_goal=80),
             ]
         )
         mock_repository.fetch_budget_config.return_value = budget
+        mock_repository.fetch_session_prices.return_value = {1001: 2500.0, 1002: 3000.0}
 
         enrolled = [
             *[create_mock_attendee(i, 1001) for i in range(50)],
@@ -209,7 +209,7 @@ class TestForecastWithBudgetConfig:
         s1 = next(s for s in result.sessions if s.session_cm_id == 1001)
         assert s1.enrolled == 50
         assert s1.participant_goal == 100
-        assert s1.session_fee == 2500.0
+        assert s1.price == 2500.0
         assert s1.pct_of_goal == 50.0  # 50/100 * 100
         assert s1.budget_revenue == 250000.0  # 100 * 2500
         assert s1.actual_revenue == 125000.0  # 50 * 2500
@@ -248,7 +248,7 @@ class TestForecastWithBudgetConfig:
 
         s1 = next(s for s in result.sessions if s.session_cm_id == 1001)
         assert s1.pct_of_goal == 60.0  # 60/100 * 100
-        assert s1.session_fee is None
+        assert s1.price is None
         assert s1.budget_revenue is None
         assert s1.actual_revenue is None
         assert s1.revenue_pct is None
@@ -263,7 +263,7 @@ class TestForecastWithBudgetConfig:
         mock_repository.fetch_sessions.return_value = sessions
 
         # Only session 1001 has budget config
-        budget = dict([create_mock_budget_config(1001, participant_goal=100, session_fee=2000.0)])
+        budget = dict([create_mock_budget_config(1001, participant_goal=100)])
         mock_repository.fetch_budget_config.return_value = budget
 
         async def fetch_attendees_side_effect(year, status_filter=None, **kwargs):
@@ -275,7 +275,7 @@ class TestForecastWithBudgetConfig:
 
         s2 = next(s for s in result.sessions if s.session_cm_id == 1002)
         assert s2.participant_goal is None
-        assert s2.session_fee is None
+        assert s2.price is None
         assert s2.pct_of_goal is None
         assert s2.budget_revenue is None
         assert s2.actual_revenue is None
@@ -492,7 +492,7 @@ class TestForecastGrandTotal:
         assert gt.waitlisted == 3  # 1 + 2
 
         # Fee-related fields should be None in grand total
-        assert gt.session_fee is None
+        assert gt.price is None
         assert gt.budget_revenue is None
         assert gt.actual_revenue is None
         assert gt.revenue_pct is None
@@ -796,8 +796,9 @@ class TestForecastDeltaFields:
         }
         mock_repository.fetch_sessions.return_value = sessions
 
-        budget = dict([create_mock_budget_config(1001, participant_goal=100, session_fee=2500.0)])
+        budget = dict([create_mock_budget_config(1001, participant_goal=100)])
         mock_repository.fetch_budget_config.return_value = budget
+        mock_repository.fetch_session_prices.return_value = {1001: 2500.0}
 
         enrolled = [create_mock_attendee(i, 1001) for i in range(50)]
 
@@ -894,11 +895,12 @@ class TestForecastDeltaFields:
 
         budget = dict(
             [
-                create_mock_budget_config(1001, participant_goal=100, session_fee=2500.0),
-                create_mock_budget_config(1002, participant_goal=80, session_fee=3000.0),
+                create_mock_budget_config(1001, participant_goal=100),
+                create_mock_budget_config(1002, participant_goal=80),
             ]
         )
         mock_repository.fetch_budget_config.return_value = budget
+        mock_repository.fetch_session_prices.return_value = {1001: 2500.0, 1002: 3000.0}
 
         prior_sessions = {
             9001: create_mock_session(9001, "Session 1", year=2025),
@@ -972,8 +974,8 @@ class TestForecastPriorYearFailure:
 
         budget = dict(
             [
-                create_mock_budget_config(1001, participant_goal=100, session_fee=2500.0),
-                create_mock_budget_config(1002, participant_goal=80, session_fee=3000.0),
+                create_mock_budget_config(1001, participant_goal=100),
+                create_mock_budget_config(1002, participant_goal=80),
             ]
         )
 
@@ -994,6 +996,7 @@ class TestForecastPriorYearFailure:
         mock_repository.fetch_sessions.side_effect = fetch_sessions_side_effect
         mock_repository.fetch_attendees.side_effect = fetch_attendees_side_effect
         mock_repository.fetch_budget_config.return_value = budget
+        mock_repository.fetch_session_prices.return_value = {1001: 2500.0, 1002: 3000.0}
 
         result = await service.calculate_forecast(year=2026)
 
@@ -1041,9 +1044,8 @@ class TestForecastReconstructionLookback:
         mock_repository.fetch_registration_dates.return_value = {
             "priority_reg_date": "2025-10-15",
         }
-        mock_repository.fetch_budget_config.return_value = dict(
-            [create_mock_budget_config(1001, participant_goal=100, session_fee=1000)]
-        )
+        mock_repository.fetch_budget_config.return_value = dict([create_mock_budget_config(1001, participant_goal=100)])
+        mock_repository.fetch_session_prices.return_value = {1001: 1000.0}
 
         from types import SimpleNamespace
 
@@ -1105,9 +1107,8 @@ class TestForecastReconstructionLookback:
         mock_repository.fetch_registration_dates.return_value = {
             "priority_reg_date": "2025-10-15",
         }
-        mock_repository.fetch_budget_config.return_value = dict(
-            [create_mock_budget_config(1001, participant_goal=100, session_fee=1000)]
-        )
+        mock_repository.fetch_budget_config.return_value = dict([create_mock_budget_config(1001, participant_goal=100)])
+        mock_repository.fetch_session_prices.return_value = {1001: 1000.0}
 
         from types import SimpleNamespace
 
@@ -1140,7 +1141,7 @@ class TestForecastReconstructionLookback:
 
         session = result.sessions[0]
         assert session.participant_goal == 100
-        assert session.session_fee == 1000
+        assert session.price == 1000
 
     @pytest.mark.asyncio
     async def test_response_has_week_and_day_offset(self, service, mock_repository):
@@ -2695,3 +2696,56 @@ class TestForecastPriorOfferedButEmptyReadsZero:
         by_id = {s.session_cm_id: s for s in result.sessions}
         assert by_id[2002].prior_year_count == 0  # matched by cm_id, nobody left
         assert by_id[2003].prior_year_count == 4  # the remainder goes to the first UNMATCHED sibling
+
+
+# ============================================================================
+# Revenue reads the session's price, never the budget fee (#3048)
+# ============================================================================
+
+
+class TestForecastRevenueUsesSessionPrice:
+    @staticmethod
+    def _wire_live(mock_repository, sessions, enrolled):
+        mock_repository.fetch_sessions.return_value = sessions
+
+        async def fetch_attendees_side_effect(year, status_filter=None, **kwargs):
+            if status_filter == "waitlisted" or year != 2026:
+                return []
+            return enrolled
+
+        mock_repository.fetch_attendees.side_effect = fetch_attendees_side_effect
+
+    @pytest.mark.asyncio
+    async def test_revenue_uses_the_session_price_not_the_budget_fee(self, service, mock_repository):
+        self._wire_live(
+            mock_repository,
+            {1001: create_mock_session(1001, "Session 1")},
+            [create_mock_attendee(i, 1001) for i in range(50)],
+        )
+        # A stale fee left in the budget row must be ignored.
+        mock_repository.fetch_budget_config.return_value = {1001: {"participant_goal": 100, "session_fee": 4100}}
+        mock_repository.fetch_session_prices.return_value = {1001: Decimal(5900)}
+
+        result = await service.calculate_forecast(year=2026)
+
+        s1 = result.sessions[0]
+        assert s1.price == 5900.0
+        assert s1.budget_revenue == 100 * 5900.0
+        assert s1.actual_revenue == 50 * 5900.0
+
+    @pytest.mark.asyncio
+    async def test_a_session_with_no_price_has_no_revenue(self, service, mock_repository):
+        self._wire_live(
+            mock_repository,
+            {1001: create_mock_session(1001, "Session 1")},
+            [create_mock_attendee(i, 1001) for i in range(5)],
+        )
+        mock_repository.fetch_budget_config.return_value = {1001: {"participant_goal": 100, "session_fee": 4100}}
+        mock_repository.fetch_session_prices.return_value = {}
+
+        result = await service.calculate_forecast(year=2026)
+
+        s1 = result.sessions[0]
+        assert s1.price is None
+        assert s1.budget_revenue is None
+        assert s1.actual_revenue is None

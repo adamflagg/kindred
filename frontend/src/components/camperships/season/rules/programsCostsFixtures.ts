@@ -1,6 +1,6 @@
 import type { ApiAidGroup } from '../../../../types/api-types'
 import type { CatalogSession } from '../../../../hooks/camperships/useAidSessionCatalog'
-import type { ProgramsCostsDoc } from './programsCostsModel'
+import type { ProgramsCostsDoc, SeasonPrice } from './programsCostsModel'
 
 const s = (
   cmId: number,
@@ -94,16 +94,34 @@ export function pcDoc(): ProgramsCostsDoc {
     },
     cost: {
       tuition: {
-        '1000101': '6695.0',
-        '1000102': '4995',
-        '1000103': '6695',
-        '1000104': '1795',
-        '1000106': '6695',
-        '1000501': '3950',
+        '1000101': '6000.0',
+        '1000102': '4500',
+        '1000103': '6000',
+        '1000104': '1500',
+        '1000106': '6000',
+        '1000501': '3000',
       },
       family_rates: [{ session_cm_id: 1000201, standard: '425', infant: '0' }],
       not_running_session_cm_ids: [1000106],
       infant_age_cutoff_months: null,
     },
   }
+}
+
+/** The season-record price rows a stored document's tuition and family rates amount to (the shape `GET /api/season-facts/{year}` lists). */
+export function pricesOf(doc: ProgramsCostsDoc): SeasonPrice[] {
+  const ids = new Set<number>([
+    ...Object.keys(doc.cost.tuition ?? {}).map(Number),
+    ...(doc.cost.family_rates ?? []).map((r) => Number(r.session_cm_id)),
+  ])
+  return [...ids].map((id) => {
+    const rate = (doc.cost.family_rates ?? []).find((r) => Number(r.session_cm_id) === id)
+    const tuition = doc.cost.tuition?.[String(id)]
+    return {
+      cm_id: id,
+      price: tuition === undefined ? null : Number(tuition),
+      family_rate_standard: rate === undefined ? null : Number(rate.standard),
+      family_rate_infant: rate === undefined ? null : Number(rate.infant),
+    }
+  })
 }

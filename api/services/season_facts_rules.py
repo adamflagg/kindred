@@ -1,11 +1,12 @@
 """The rules the aid reads price with, filled from the season's facts (#3236).
 
-The season's own dates (and, later, its session prices) live in the season record, not in the versioned aid rules.
+The season's own deadline and session prices (#3048) live in the season record, not in the versioned aid rules.
 Every path that hands an `AidRules` on for pricing, reports, what-ifs or history is built with a `SeasonFactsRules`
 over its rules store: each version it answers has `with_season_facts` written over its document.
 
-Never inside the rules service's own reads: the Rules tab's draft diff, validation, approval and `lock_writes`
-compare STORED documents, and a hydrated one would show changes nobody made. Locks pass through untouched.
+Never inside the rules service's own comparisons: the Rules tab's draft diff, approval's section comparisons and
+`lock_writes` compare STORED documents, and a hydrated one would show changes nobody made. Validation reads the season
+facts through the rules service's own `facts` source, not through this wrapper. Locks pass through untouched.
 """
 
 from __future__ import annotations

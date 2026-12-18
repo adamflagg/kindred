@@ -16,7 +16,7 @@ from api.services.financial_aid_decisions_service import FinancialAidDecisionsSe
 from api.services.financial_aid_raised_holds import RAISED_HOLDS_ACTOR, RaisedHold, raised_hold_record
 from bunking.financial_aid.decisions import MANUAL_HOLD, HoldEvent
 from tests.unit.api.services.decisions_fakes import ACTOR, T0, FakeDecisionsStore, FakeRules, approved, seed_request
-from tests.unit.api.services.financial_aid_fakes import YEAR
+from tests.unit.api.services.financial_aid_fakes import YEAR, intake_rules
 from tests.unit.api.services.reports_fakes import posted
 
 pytestmark = pytest.mark.asyncio
@@ -127,3 +127,20 @@ async def test_the_same_check_on_a_later_round_gets_a_fresh_row_after_a_round_po
         ("placeholder_income", 1),
     ]
     assert await _service(store, T0 + timedelta(days=31)).record_raised_holds(YEAR) == 0
+
+
+async def test_a_season_with_no_session_priced_dates_no_hold_until_the_prices_are_carried() -> None:
+    """PR B's deploy window (#3048): until the carry writes camp_sessions prices, every request prices with no
+    tuition, so the missing-cost check fires on all of them. The record is never moved or deleted, so dating those
+    holds would leave a false first day for good. It waits for the prices, as the ledger tick does."""
+    rules = intake_rules()
+    unpriced = rules.model_copy(update={"cost": rules.cost.model_copy(update={"tuition": {}, "family_rates": []})})
+
+    async def rows(year: int) -> list[Any]:
+        return []
+
+    store = _season()
+    service = FinancialAidDecisionsService(store, FakeRules(approved(unpriced)), rows, clock=lambda: T0)
+    assert await service.record_raised_holds(YEAR) == 0
+    assert store.raised_holds == []
+    assert store.operations == []

@@ -13,7 +13,7 @@ listing NO sessions (a season nothing has synced yet) warns instead of passing.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
 
@@ -108,13 +108,17 @@ def _ag_children(context: ValidationContext | None) -> frozenset[int]:
     return frozenset(r.cm_id for r in context.sessions if r.session_type == "ag" and r.parent_id)
 
 
+def with_ag_children_of(listed: Iterable[int], sessions: Iterable[SessionRef]) -> frozenset[int]:
+    """`listed` plus the AG sessions whose parent is in it (spec §7.1: derived, never stored). The one rule for
+    "an AG session under a not-running main is not running", shared by validation and the season-facts read."""
+    listed_set = set(listed)
+    children = {r.cm_id for r in sessions if r.parent_id in listed_set and r.session_type == "ag"}
+    return frozenset(listed_set | children)
+
+
 def _not_running(rules: AidRules, context: ValidationContext | None) -> frozenset[int]:
     """Sessions finance marked not running, and the AG sessions under them (spec §7.1: derived, never stored)."""
-    listed = set(rules.cost.not_running_session_cm_ids)
-    children = {
-        r.cm_id for r in (context.sessions if context else []) if r.parent_id in listed and r.session_type == "ag"
-    }
-    return frozenset(listed | children)
+    return with_ag_children_of(rules.cost.not_running_session_cm_ids, context.sessions if context else [])
 
 
 def _retired(context: ValidationContext | None) -> frozenset[int]:
@@ -718,7 +722,7 @@ def _check_cost(rules: AidRules, context: ValidationContext | None, issues: _Iss
         # The first row of spec §9.1 that matches wins.
         if len(missing) == len(sessions):
             its = "its one running session" if len(sessions) == 1 else f"any of its {len(sessions)} running sessions"
-            code, path, message = "price_missing", "cost", f"{label}: no price yet for {its}"
+            code, path, message = "price_missing", "cost", f"{label}: no fee yet for {its}"
         elif missing_pp == missing and len(missing_pp) == len(per_person):
             its = (
                 "its one per-person session"
@@ -726,17 +730,17 @@ def _check_cost(rules: AidRules, context: ValidationContext | None, issues: _Iss
                 else f"any of its {len(per_person)} per-person sessions"
             )
             code, path = "family_rate_missing", "cost.family_rates"
-            message = f"{label}: no per-person rates for {its} ({names})"
+            message = f"{label}: no per-person fee for {its} ({names})"
         elif missing_pp == missing:
             code, path, message = (
                 "family_rate_missing",
                 "cost.family_rates",
-                f"{label}: no per-person rates for {names}",
+                f"{label}: no per-person fee for {names}",
             )
         elif not missing_pp:
-            code, path, message = "tuition_missing", "cost.tuition", f"{label}: no tuition for {names}"
+            code, path, message = "tuition_missing", "cost.tuition", f"{label}: no fee for {names}"
         else:
-            code, path, message = "price_missing", "cost", f"{label}: no price for {names}"
+            code, path, message = "price_missing", "cost", f"{label}: no fee for {names}"
         issues.warn("cost", code, path, message, missing)
     if context is not None:
         session_names = {r.cm_id: r.name for r in context.sessions if r.name}

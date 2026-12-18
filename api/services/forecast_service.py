@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import re
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 from functools import cmp_to_key
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -304,16 +305,19 @@ class ForecastService:
             enrolled_attendees: list[Any] = []
             waitlisted_attendees: list[Any] = []
             budget_config = await self.repository.fetch_budget_config(year)
+            session_prices = await self.repository.fetch_session_prices(year)
         else:
             # Live mode: fetch all current-year data in parallel
             (
                 enrolled_attendees,
                 waitlisted_attendees,
                 budget_config,
+                session_prices,
             ) = await asyncio.gather(
                 self.repository.fetch_attendees(year, expand_person=True),
                 self.repository.fetch_attendees(year, status_filter="waitlisted"),
                 self.repository.fetch_budget_config(year),
+                self.repository.fetch_session_prices(year),
             )
 
         # Fetch prior year comparison data: counts by prior session, paired with this year's rows by lineage
@@ -367,7 +371,7 @@ class ForecastService:
             # Budget config
             budget = budget_config.get(sid, {})
             participant_goal = budget.get("participant_goal")
-            session_fee = budget.get("session_fee")
+            price = float(session_prices[sid]) if sid in session_prices else None
 
             # Derived fields
             pct_of_goal = None
@@ -378,9 +382,9 @@ class ForecastService:
             actual_revenue = None
             revenue_pct = None
             revenue_delta = None
-            if participant_goal is not None and session_fee is not None:
-                budget_revenue = participant_goal * session_fee
-                actual_revenue = enrolled * session_fee
+            if participant_goal is not None and price is not None:
+                budget_revenue = participant_goal * price
+                actual_revenue = enrolled * price
                 revenue_delta = actual_revenue - budget_revenue
                 if budget_revenue > 0:
                     revenue_pct = round(actual_revenue / budget_revenue * 100, 1)
@@ -402,7 +406,7 @@ class ForecastService:
                     session_name=session_name,
                     session_type=session_type,
                     participant_goal=participant_goal,
-                    session_fee=session_fee,
+                    price=price,
                     enrolled=enrolled,
                     waitlisted=waitlisted,
                     pct_of_goal=pct_of_goal,
@@ -428,6 +432,7 @@ class ForecastService:
                     enrolled_attendees,
                     waitlisted_attendees,
                     budget_config,
+                    session_prices,
                     reconstruction=reconstruction,
                     prior_by_type=prior_by_type[0],
                     two_year_by_type=prior_by_type[1],
@@ -943,7 +948,7 @@ class ForecastService:
             session_name="Grand Total",
             session_type="total",
             participant_goal=total_goal if has_goal else None,
-            session_fee=None,
+            price=None,
             enrolled=total_enrolled,
             waitlisted=total_waitlisted if has_waitlist else None,
             pct_of_goal=pct_of_goal,
@@ -965,6 +970,7 @@ class ForecastService:
         enrolled_attendees: list[Any],
         waitlisted_attendees: list[Any],
         budget_config: dict[int | str, dict[str, Any]],
+        session_prices: dict[int, Decimal],
         *,
         reconstruction: dict[int, dict[str, int | None]] | None = None,
         prior_by_type: dict[str, int] | None = None,
@@ -973,8 +979,11 @@ class ForecastService:
         """Aggregate window-gated teen sessions into one row per teen session_type.
 
         SCIT merges CIT + SIT; TLI is its own row. Budget/goal come from the
-        per-type config key 'type:<name>'. Emitted in SUMMER_TEEN_TYPES order
-        (scit, then tli). Counts come from live attendees, or from the
+        per-type config key 'type:<name>'; the price is the sessions' own (#3048): the
+        program's price is the one its priced sessions share, else None (no session
+        priced, or the priced ones differ), which leaves both revenues blank. Revenue
+        follows the main-row rule: goal times price, and enrolled times price.
+        Emitted in SUMMER_TEEN_TYPES order (scit, then tli). Counts come from live attendees, or from the
         reconstruction in week mode (where the waitlist is unknown, None). Both
         modes carry the gender split. Prior-year counts are by TYPE: the sum of
         last year's in-scope sessions of that type, on the same basis.
@@ -1015,16 +1024,23 @@ class ForecastService:
 
             cfg = budget_config.get(teen_config_key(teen_type), {}) or {}
             participant_goal = cfg.get("participant_goal")
-            session_fee = cfg.get("session_fee")
+
+            # The program's fee: the one its priced sessions share (an unpriced session does not blank it, owner
+            # round 5); none when no session is priced or the priced ones differ.
+            program_prices = {session_prices[sid] for sid in cm_ids if sid in session_prices}
+            shared_price = next(iter(program_prices)) if len(program_prices) == 1 else None
+            price = float(shared_price) if shared_price is not None else None
 
             pct_of_goal = None
             if participant_goal and participant_goal > 0:
                 pct_of_goal = round(enrolled / participant_goal * 100, 1)
 
+            # The same rule as every other row (owner round 5: "treat all of the rows the same"): revenue needs a
+            # goal and a price, and with no budget revenue the actual revenue is left out too.
             budget_revenue = actual_revenue = revenue_delta = revenue_pct = None
-            if participant_goal is not None and session_fee is not None:
-                budget_revenue = participant_goal * session_fee
-                actual_revenue = enrolled * session_fee
+            if participant_goal is not None and price is not None:
+                budget_revenue = participant_goal * price
+                actual_revenue = enrolled * price
                 revenue_delta = actual_revenue - budget_revenue
                 if budget_revenue > 0:
                     revenue_pct = round(actual_revenue / budget_revenue * 100, 1)
@@ -1040,7 +1056,7 @@ class ForecastService:
                     session_name=teen_display_name(teen_type),
                     session_type=teen_type,
                     participant_goal=participant_goal,
-                    session_fee=session_fee,
+                    price=price,
                     enrolled=enrolled,
                     waitlisted=waitlisted,
                     pct_of_goal=pct_of_goal,

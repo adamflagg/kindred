@@ -121,7 +121,7 @@ export function LeadLine({
     const words =
       state.version === null
         ? 'No version prices the season yet: each section shows its newest approved copy.'
-        : `The approved rules: v${String(state.version)}, in effect and frozen.`
+        : `The approved rules: v${String(state.version)}, in effect.`
     return (
       <div className="flex min-w-0 flex-nowrap items-center gap-2 whitespace-nowrap">
         <span className={KIT_TOOLBAR_STATUS} title={words}>

@@ -11,6 +11,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   matchSessions,
+  type SessionPriceRow,
   shiftDateByOneYear,
   buildPreview,
   isEmptyValue,
@@ -126,6 +127,24 @@ describe('matchSessions', () => {
 
     expect(result).toHaveLength(1)
     expect(result[0]!.matchType).toBe('cm_id')
+  })
+
+  it('with sameTypeForId, an id match of another type is no match (scan decision 4)', () => {
+    const current = [makeSession(1001, 'Reused Id', 'bmitzvah', 2026)]
+    const previous = [makeSession(1001, 'Reused Id', 'adult', 2025)]
+
+    expect(matchSessions(current, previous, { sameTypeForId: true })[0]!.matchType).toBe(
+      'unmatched'
+    )
+    // Without the option (grades and goals) the id alone still matches, as before.
+    expect(matchSessions(current, previous)[0]!.matchType).toBe('cm_id')
+  })
+
+  it('with sameTypeForId, a same-type id match still wins', () => {
+    const current = [makeSession(1001, 'Renamed', 'adult', 2026)]
+    const previous = [makeSession(1001, 'Old Name', 'adult', 2025)]
+
+    expect(matchSessions(current, previous, { sameTypeForId: true })[0]!.matchType).toBe('cm_id')
   })
 
   it('matches multiple sessions correctly', () => {
@@ -257,7 +276,6 @@ describe('buildPreview', () => {
     const prevBudgetConfig = [
       makeConfig('budget', '2025', 'session_1001', {
         participant_goal: 150,
-        session_fee: 3500,
       }),
     ]
 
@@ -265,10 +283,8 @@ describe('buildPreview', () => {
 
     expect(result.budgetItems).toHaveLength(1)
     expect(result.budgetItems[0]!.sessionName).toBe('Session 1')
-    expect(result.budgetItems[0]!.previousValue).toEqual({
-      participant_goal: 150,
-      session_fee: 3500,
-    })
+    // The goal carries; the old fee never does (prices live on the sessions now).
+    expect(result.budgetItems[0]!.previousValue).toEqual({ participant_goal: 150 })
     expect(result.budgetItems[0]!.newConfigKey).toBe('session_1001')
   })
 
@@ -320,7 +336,6 @@ describe('buildPreview', () => {
     const prevBudgetConfig = [
       makeConfig('budget', '2025', 'session_1001', {
         participant_goal: 150,
-        session_fee: 3500,
       }),
     ]
 
@@ -469,16 +484,10 @@ describe('buildPreview', () => {
 
   it('sets existingRecordId for budget items with empty values', () => {
     const prevBudgetConfig = [
-      makeConfig('budget', '2025', 'session_1001', { participant_goal: 150, session_fee: 3500 }),
+      makeConfig('budget', '2025', 'session_1001', { participant_goal: 150 }),
     ]
     const curBudgetConfig = [
-      makeConfig(
-        'budget',
-        '2026',
-        'session_1001',
-        { participant_goal: null, session_fee: null },
-        'budget_rec_xyz'
-      ),
+      makeConfig('budget', '2026', 'session_1001', { participant_goal: null }, 'budget_rec_xyz'),
     ]
 
     const result = buildPreview(matches, [], [], prevBudgetConfig, [], [], curBudgetConfig, 2026)
@@ -532,11 +541,9 @@ describe('buildPreview', () => {
     const prevBudgetConfig = [
       makeConfig('budget', '2025', 'session_1001', {
         participant_goal: 150,
-        session_fee: 3500,
       }),
       makeConfig('budget', '2025', 'type_scit', {
         participant_goal: 50,
-        session_fee: 1500,
       }),
     ]
 
@@ -544,7 +551,7 @@ describe('buildPreview', () => {
 
     const teen = result.budgetItems.find((b) => b.newConfigKey === 'type_scit')
     expect(teen).toBeDefined()
-    expect(teen!.previousValue).toEqual({ participant_goal: 50, session_fee: 1500 })
+    expect(teen!.previousValue).toEqual({ participant_goal: 50 })
     expect(teen!.existingValue).toBeNull() // not yet set for the target year
   })
 
@@ -552,21 +559,15 @@ describe('buildPreview', () => {
     const prevBudgetConfig = [
       makeConfig('budget', '2025', 'type_scit', {
         participant_goal: 50,
-        session_fee: 1500,
       }),
     ]
-    const curBudgetConfig = [
-      makeConfig('budget', '2026', 'type_scit', {
-        participant_goal: 60,
-        session_fee: 1600,
-      }),
-    ]
+    const curBudgetConfig = [makeConfig('budget', '2026', 'type_scit', { participant_goal: 60 })]
 
     const result = buildPreview(matches, [], [], prevBudgetConfig, [], [], curBudgetConfig, 2026)
 
     const teen = result.budgetItems.find((b) => b.newConfigKey === 'type_scit')
     expect(teen).toBeDefined()
-    expect(teen!.existingValue).toEqual({ participant_goal: 60, session_fee: 1600 })
+    expect(teen!.existingValue).toEqual({ participant_goal: 60 })
   })
 })
 
@@ -607,5 +608,164 @@ describe('isEmptyValue', () => {
 
   it('returns false for zero', () => {
     expect(isEmptyValue(0)).toBe(false)
+  })
+})
+
+// ── Prices (#3048): carried from last year's season facts, never from budget config ──────────────
+
+describe('buildPreview budget fee', () => {
+  it('leaves a legacy session_fee behind when carrying the goal', () => {
+    const matches: SessionMatch[] = [
+      {
+        currentSession: makeSession(1001, 'Session 1', 'main', 2026),
+        previousSession: makeSession(1001, 'Session 1', 'main', 2025),
+        matchType: 'cm_id',
+      },
+    ]
+    const prev = [
+      makeConfig('budget', '2025', 'session_1001', { participant_goal: 150, session_fee: 3500 }),
+      makeConfig('budget', '2025', 'type_scit', { participant_goal: 50, session_fee: 1500 }),
+      makeConfig('budget', '2025', 'session_9999', { participant_goal: null, session_fee: 900 }),
+    ]
+    const result = buildPreview(matches, [], [], prev, [], [], [], 2026)
+    expect(result.budgetItems.map((i) => i.previousValue)).toEqual([
+      { participant_goal: 150 },
+      { participant_goal: 50 },
+    ])
+  })
+})
+
+describe('buildPreview prices', () => {
+  const price = (
+    cm_id: number,
+    p: number | null = null,
+    std: number | null = null,
+    infant: number | null = null
+  ): SessionPriceRow => ({
+    cm_id,
+    price: p,
+    family_rate_standard: std,
+    family_rate_infant: infant,
+  })
+  const matches: SessionMatch[] = [
+    {
+      currentSession: makeSession(1001, 'Session 1', 'main', 2026),
+      previousSession: makeSession(1001, 'Session 1', 'main', 2025),
+      matchType: 'cm_id',
+    },
+    {
+      currentSession: makeSession(1102, 'Session 2', 'main', 2026),
+      previousSession: makeSession(1002, 'Session 2', 'main', 2025),
+      matchType: 'alias',
+    },
+    {
+      currentSession: makeSession(9001, 'Brand New', 'main', 2026),
+      previousSession: null,
+      matchType: 'unmatched',
+    },
+  ]
+
+  it("carries last year's price by the matched session, writing to this year's cm_id", () => {
+    const result = buildPreview(matches, [], [], [], [], [], [], 2026, {
+      previous: [price(1001, 3400), price(1002, 6800), price(9001, 100)],
+      current: [price(1001), price(1102), price(9001)],
+      locked: false,
+    })
+
+    expect(result.priceItems.map((i) => [i.targetCmId, i.previous.price, i.existing])).toEqual([
+      [1001, 3400, false],
+      [1102, 6800, false],
+    ])
+    expect(result.pricesLocked).toBe(false)
+    expect(result.summary.toCreate).toBe(2)
+  })
+
+  it('carries a Family Camp pair of rates together', () => {
+    const family: SessionMatch[] = [
+      {
+        currentSession: makeSession(4001, 'Family Weekend', 'family', 2026),
+        previousSession: makeSession(4001, 'Family Weekend', 'family', 2025),
+        matchType: 'cm_id',
+      },
+    ]
+    const result = buildPreview(family, [], [], [], [], [], [], 2026, {
+      previous: [price(4001, null, 440, 110)],
+      current: [price(4001)],
+      locked: false,
+    })
+    expect(result.priceItems[0]!.previous).toEqual({
+      price: null,
+      family_rate_standard: 440,
+      family_rate_infant: 110,
+    })
+  })
+
+  it('leaves a price already set this year, and skips a session last year left blank', () => {
+    const result = buildPreview(matches, [], [], [], [], [], [], 2026, {
+      previous: [price(1001, 3400), price(1002, null)],
+      current: [price(1001, 3500), price(1102)],
+      locked: false,
+    })
+    expect(result.priceItems.map((i) => [i.targetCmId, i.existing])).toEqual([[1001, true]])
+    expect(result.summary.alreadySet).toBe(1)
+    expect(result.summary.toCreate).toBe(0)
+  })
+
+  it('imports no prices when the target season is locked', () => {
+    const result = buildPreview(matches, [], [], [], [], [], [], 2026, {
+      previous: [price(1001, 3400)],
+      current: [price(1001)],
+      locked: true,
+    })
+    expect(result.priceItems).toEqual([])
+    expect(result.pricesLocked).toBe(true)
+    expect(result.summary.toCreate).toBe(0)
+  })
+})
+
+describe('buildPreview prices are shaped by the current session type', () => {
+  const price = (
+    cm_id: number,
+    p: number | null = null,
+    std: number | null = null,
+    infant: number | null = null
+  ): SessionPriceRow => ({
+    cm_id,
+    price: p,
+    family_rate_standard: std,
+    family_rate_infant: infant,
+  })
+  const same = (cm_id: number, type: string): SessionMatch => ({
+    currentSession: makeSession(cm_id, `Session ${cm_id}`, type, 2026),
+    previousSession: makeSession(cm_id, `Session ${cm_id}`, type, 2025),
+    matchType: 'cm_id',
+  })
+  const run = (type: string, previous: SessionPriceRow) =>
+    buildPreview([same(7001, type)], [], [], [], [], [], [], 2026, {
+      previous: [previous],
+      current: [price(7001)],
+      locked: false,
+    }).priceItems
+
+  it.each(['adult', 'family_adult', 'bmitzvah', 'teen', 'scit', 'other'])(
+    'a %s target carries only the price, never rates',
+    (type) => {
+      const items = run(type, price(7001, 900, 440, 110))
+      expect(items.map((i) => i.previous)).toEqual([
+        { price: 900, family_rate_standard: null, family_rate_infant: null },
+      ])
+    }
+  )
+
+  it('a family target carries only the two rates, never a price', () => {
+    const items = run('family', price(7001, 900, 440, 110))
+    expect(items.map((i) => i.previous)).toEqual([
+      { price: null, family_rate_standard: 440, family_rate_infant: 110 },
+    ])
+  })
+
+  it('skips a family target whose last year held only a price, and another type whose last year held only rates', () => {
+    expect(run('family', price(7001, 900))).toEqual([])
+    expect(run('adult', price(7001, null, 440, 110))).toEqual([])
   })
 })

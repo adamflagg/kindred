@@ -6,10 +6,11 @@
  */
 import { ArrowRight } from 'lucide-react'
 import { Fragment, useMemo, useState, type ReactNode } from 'react'
+import { Link } from 'react-router'
 
 import type { CatalogSession } from '../../../../hooks/camperships/useAidSessionCatalog'
 import type { ApiAidGroup, ApiAidValidationIssue } from '../../../../types/api-types'
-import { KIT_CARD, KIT_META, KIT_PILL, KIT_SMALL } from '../../../../kit/tokens'
+import { KIT_CARD, KIT_LINK, KIT_META, KIT_PILL, KIT_SMALL } from '../../../../kit/tokens'
 import { ChangedSince } from './ChangedSince'
 import { SectionCardHead } from './SectionCard'
 import { MIN_COLUMN } from './programsCostsFlow'
@@ -29,6 +30,8 @@ import {
   type CardGroup,
   type CardRow,
   type ProgramsCostsDoc,
+  type SeasonPrice,
+  withSeasonPrices,
 } from './programsCostsModel'
 import { isNote, type StatusWords } from './rulesModel'
 import { Flow, FormulaLine, PerPersonHead, RowName } from './ProgramsCostsParts'
@@ -45,6 +48,13 @@ export interface ProgramsCostsCardProps {
   /** The version in effect, for "Changed since"; null on the registrar's read. */
   readonly approved: Sections | null
   readonly approvedVersion: number | null
+  /**
+   * The season record's prices (`GET /api/season-facts/{year}`): the only prices the card shows. A document's own stored
+   * tuition and family rates are inert, so these replace them (#3048). Undefined while they load: no price yet.
+   */
+  readonly prices?: readonly SeasonPrice[] | undefined
+  /** Why the prices could not be read, so the card says so rather than showing every price blank. */
+  readonly pricesError?: string | null | undefined
   readonly groups: readonly ApiAidGroup[]
   /** The season's sessions (undefined while they load) and the lodging board's cancellations. */
   readonly sessions: readonly CatalogSession[] | undefined
@@ -63,6 +73,7 @@ export interface ProgramsCostsCardProps {
 }
 
 const NO_SESSIONS: ReadonlySet<number> = new Set()
+const NO_PRICES: readonly SeasonPrice[] = []
 
 /**
  * Draft beats In effect beats Locked (spec §5.2 B). On a tie the newer stamp's section is returned whole, pill and meta
@@ -87,36 +98,29 @@ export function combinedStatus(
 function Fig({
   value,
   amber,
-  changed,
+  pending,
   wide,
 }: {
   value: string | null
   amber: boolean
-  changed: boolean
+  /** The season's prices are still loading: no figure, and never "No fee yet". */
+  pending: boolean
   wide?: boolean
 }) {
   const box = `${wide ? 'min-w-16' : 'min-w-[60px]'} shrink-0 text-right font-medium tabular-nums whitespace-nowrap`
-  if (changed) {
-    return (
-      <span className={box}>
-        <span className="rounded-[3px] bg-amber-100/70 px-[3px] font-bold text-amber-700 dark:bg-amber-900/45 dark:text-amber-300">
-          {priceWords(value)}
-        </span>
-      </span>
-    )
-  }
+  if (pending) return <span className={`${box} text-muted-foreground text-xs font-normal`}>…</span>
   return value === null ? (
     <span
       className={`${box} text-xs ${amber ? 'font-semibold text-amber-700 dark:text-amber-300' : 'text-muted-foreground font-normal'}`}
     >
-      No price yet
+      No fee yet
     </span>
   ) : (
     <span className={box}>{priceWords(value)}</span>
   )
 }
 
-/** ‹old› → ‹new›, the new one bold: a changed price under its row, and a line of Changed since. */
+/** ‹old› → ‹new›, the new one bold: a line of Changed since. */
 function OldToNew({ was, now }: { was: string; now: string }) {
   return (
     <>
@@ -126,47 +130,18 @@ function OldToNew({ was, now }: { was: string; now: string }) {
   )
 }
 
-function ReadRow({ row, was, amber }: { row: CardRow; was: CardRow | undefined; amber: boolean }) {
-  const differs = (a: string | null, b: string | null | undefined) =>
-    was !== undefined && a !== (b ?? null)
-  // Each changed price on its own line under the row (a family session has two), so the name keeps the row's width.
-  const moved: Array<{ label: string | null; was: string | null; now: string | null }> =
-    was === undefined
-      ? []
-      : row.kind === 'per_person'
-        ? [
-            { label: 'Standard', was: was.standard, now: row.standard },
-            { label: 'Infant', was: was.infant, now: row.infant },
-          ].filter((m) => m.was !== m.now)
-        : row.kind === 'typed' || row.tuition === was.tuition
-          ? []
-          : [{ label: null, was: was.tuition, now: row.tuition }]
+function ReadRow({ row, amber, pending }: { row: CardRow; amber: boolean; pending: boolean }) {
   return (
     <div data-testid={`pc-row-${String(row.session.cmId)}`} className={`${ROW} flex-wrap gap-y-0`}>
       <RowName row={row} />
       {row.kind === 'per_person' ? (
         <>
-          <Fig
-            value={row.standard}
-            amber={amber}
-            changed={differs(row.standard, was?.standard)}
-            wide
-          />
-          <Fig value={row.infant} amber={amber} changed={differs(row.infant, was?.infant)} wide />
+          <Fig value={row.standard} amber={amber} pending={pending} wide />
+          <Fig value={row.infant} amber={amber} pending={pending} wide />
         </>
       ) : row.kind === 'typed' ? null : (
-        <Fig value={row.tuition} amber={amber} changed={differs(row.tuition, was?.tuition)} />
+        <Fig value={row.tuition} amber={amber} pending={pending} />
       )}
-      {moved.map((m) => (
-        <div
-          key={m.label ?? 'tuition'}
-          data-testid="pc-change"
-          className="basis-full pl-3 text-xs text-amber-700 tabular-nums dark:text-amber-300"
-        >
-          {m.label !== null && <span className="text-muted-foreground">{`${m.label} `}</span>}
-          <OldToNew was={priceWords(m.was)} now={priceWords(m.now)} />
-        </div>
-      ))}
     </div>
   )
 }
@@ -192,10 +167,14 @@ export function ProgramsCostsCard(p: ProgramsCostsCardProps) {
   const [folds, setFolds] = useState<ReadonlySet<string>>(new Set())
   const [listed, setListed] = useState<readonly ApiAidValidationIssue[] | null>(null)
   const cancelled = p.cancelled ?? NO_SESSIONS
-  const doc = useMemo(() => docOf(p.document), [p.document])
+  const prices = p.prices ?? NO_PRICES
+  // Until the season's prices arrive nothing reads as missing: no "No fee yet", no fee pills.
+  const pricesPending = p.prices === undefined && !p.pricesError
+  const doc = useMemo(() => withSeasonPrices(docOf(p.document), prices), [p.document, prices])
+  // Both sides read the one record, so a price never reads as a change since the version in effect.
   const approvedDoc = useMemo<ProgramsCostsDoc | null>(
-    () => (p.approved === null ? null : docOf(p.approved)),
-    [p.approved]
+    () => (p.approved === null ? null : withSeasonPrices(docOf(p.approved), prices)),
+    [p.approved, prices]
   )
   const { sessions } = p
   const view = useMemo(
@@ -253,21 +232,16 @@ export function ProgramsCostsCard(p: ProgramsCostsCardProps) {
       : p.status
 
   const group = (g: CardGroup) => {
-    const pill = groupPill(g, pins)
-    const partly = pill !== 'No prices yet'
+    const pill = pricesPending ? null : groupPill(g, pins)
+    const partly = pill !== 'No fees yet'
     const hasPerPerson = g.running.some((r) => r.kind === 'per_person')
-    // SCIT shares a row only where nothing the card marks on a row (a change, a price warning) tells them apart
-    const marks = (r: CardRow) => {
-      const old = was.get(r.session.cmId)
-      return JSON.stringify([old?.tuition, old?.standard, old?.infant, pins.has(r.session.cmId)])
-    }
-    const shown = shareRows(g.running, (a, b) => marks(a) === marks(b))
+    // SCIT shares a row only where nothing the card marks on a row (a price warning) tells them apart
+    const shown = shareRows(
+      g.running,
+      (a, b) => pins.has(a.session.cmId) === pins.has(b.session.cmId)
+    )
     const items = flowItems(shown, g.subLabels, <PerPersonHead />, (row) => (
-      <ReadRow
-        row={row}
-        was={was.get(row.session.cmId)}
-        amber={pins.has(row.session.cmId) && partly}
-      />
+      <ReadRow row={row} amber={pins.has(row.session.cmId) && partly} pending={pricesPending} />
     ))
     const key = `nr:${g.pool}`
     return (
@@ -385,25 +359,34 @@ export function ProgramsCostsCard(p: ProgramsCostsCardProps) {
           onChip: () => setListed((prev) => (prev === null ? counted : null)),
         }}
       />
+      <p data-testid="pc-prices-note" className={`${KIT_SMALL} mt-1`}>
+        {p.pricesError
+          ? `Couldn't load the season's fees: ${p.pricesError}. `
+          : pricesPending
+            ? 'Fees are on their way from the season record… '
+            : 'Fees come from the season record, read-only here. '}
+        Set them on{' '}
+        <Link to="/manage/registration" className={KIT_LINK}>
+          Manage › Registration ›
+        </Link>
+      </p>
       {p.editor !== undefined ? (
         p.editor
       ) : (
         <div ref={boxRef} className="mt-1">
           <ChangedSince
             version={p.approvedVersion}
-            lines={changes
-              .filter((c) => c.price !== true)
-              .map((c) =>
-                c.was === null ? (
-                  <>
-                    {c.lead}: <b className="font-semibold">{c.now}</b>
-                  </>
-                ) : (
-                  <>
-                    {c.lead}: <OldToNew was={c.was} now={c.now} />
-                  </>
-                )
-              )}
+            lines={changes.map((c) =>
+              c.was === null ? (
+                <>
+                  {c.lead}: <b className="font-semibold">{c.now}</b>
+                </>
+              ) : (
+                <>
+                  {c.lead}: <OldToNew was={c.was} now={c.now} />
+                </>
+              )
+            )}
           />
           {view === null ? (
             <p className={`${KIT_SMALL} mt-1`}>

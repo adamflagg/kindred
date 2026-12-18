@@ -1299,6 +1299,8 @@ export type CampSessionsRecord = {
   description?: string
   end_date: IsoDateString
   end_grade_id?: number
+  family_rate_infant?: number
+  family_rate_standard?: number
   gender_id?: number
   id: string
   is_active?: boolean
@@ -1308,6 +1310,7 @@ export type CampSessionsRecord = {
   is_residential?: boolean
   name: string
   parent_id?: number
+  price?: number
   retired_at?: IsoDateString
   session_group?: RecordIdString
   session_type: CampSessionsSessionTypeOptions

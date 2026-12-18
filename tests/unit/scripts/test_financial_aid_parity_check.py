@@ -15,6 +15,7 @@ from typing import Any
 import pytest
 from openpyxl import Workbook
 
+from bunking.financial_aid.rules import AidRules
 from scripts.financial_aid.parity_check import (
     CALC_COLUMNS,
     GRANT_COLUMNS,
@@ -23,6 +24,7 @@ from scripts.financial_aid.parity_check import (
     Diagnostics,
     _required_number,
     main,
+    with_prices,
 )
 from tests.unit.bunking.financial_aid.fixtures import fictional_rules_json
 
@@ -323,3 +325,67 @@ def test_a_mismatch_on_the_unmatched_program_row_fails(tmp_path: Path, capsys: p
     out = capsys.readouterr().out
     assert re.search(r"Round 1 \(Q\)\s+2/3", out)
     assert "mismatched sheet rows: 4" in out
+
+
+# --- --prices: the season record's session prices (#3048) ----------------------------------------------------------
+
+
+def _prices_file(tmp_path: Path, session_a: float | None) -> list[str]:
+    """A prices file shaped like GET /api/season-facts/{year}'s `prices`: Session A (1000102) at `session_a`, and the
+    fixture's Family Camp rates for 1000201."""
+    prices = [
+        {"cm_id": 1000102, "price": session_a, "family_rate_standard": None, "family_rate_infant": None},
+        {"cm_id": 1000201, "price": None, "family_rate_standard": 600.0, "family_rate_infant": 300.0},
+    ]
+    (tmp_path / "prices.json").write_text(json.dumps(prices))
+    return ["--prices", str(tmp_path / "prices.json")]
+
+
+def test_prices_from_the_record_replace_the_documents_tuition(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The document prices Session A at 4,000, as the sheet does; the record prices it at 4,500, so the run prices
+    with 4,500 and reports the conflict with the sheet's catalog."""
+    _write_workbook(tmp_path / "sheet.xlsx")
+    main([*_files(tmp_path), *_prices_file(tmp_path, 4500.0), "--mode", "sheet"])
+    assert "catalog prices that differ from the rules' tuition: ['session a']" in capsys.readouterr().out
+
+
+def test_prices_matching_the_sheet_still_pass(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _write_workbook(tmp_path / "sheet.xlsx")
+    assert main([*_files(tmp_path), *_prices_file(tmp_path, 4000.0), "--mode", "sheet"]) == 0
+    out = capsys.readouterr().out
+    assert "catalog prices that differ from the rules' tuition: none" in out
+    assert "RESULT sheet-grant: PASS" in out
+
+
+def test_a_blank_record_price_leaves_the_session_unpriced(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Wholesale: the document's 4,000 does not survive a record that lists Session A blank."""
+    _write_workbook(tmp_path / "sheet.xlsx")
+    assert main([*_files(tmp_path), *_prices_file(tmp_path, None), "--mode", "sheet"]) == 1
+    assert "catalog prices that differ from the rules' tuition: ['session a']" in capsys.readouterr().out
+
+
+def test_the_prices_file_keeps_the_documents_own_deadline(tmp_path: Path) -> None:
+    rules = AidRules.model_validate(fictional_rules_json())
+    _prices_file(tmp_path, 4500.0)
+    hydrated = with_prices(rules, tmp_path / "prices.json")
+    assert hydrated.milestones.application_deadline == rules.milestones.application_deadline
+    assert hydrated.cost.tuition == {1000102: Decimal("4500.0")}
+    assert [(r.session_cm_id, r.standard, r.infant) for r in hydrated.cost.family_rates] == [
+        (1000201, Decimal("600.0"), Decimal("300.0"))
+    ]
+
+
+def test_a_zero_in_the_prices_file_is_no_price_as_the_record_stores_it(tmp_path: Path) -> None:
+    """Stored 0 is no price (the repository reads it as None): a 0 in a hand-made or raw-row file never prices at $0,
+    and a Family Camp rate with a 0 half is no rate."""
+    rules = AidRules.model_validate(fictional_rules_json())
+    prices = [
+        {"cm_id": 1000102, "price": 0, "family_rate_standard": None, "family_rate_infant": None},
+        {"cm_id": 1000201, "price": None, "family_rate_standard": 600.0, "family_rate_infant": 0},
+    ]
+    (tmp_path / "prices.json").write_text(json.dumps(prices))
+    hydrated = with_prices(rules, tmp_path / "prices.json")
+    assert hydrated.cost.tuition == {}
+    assert hydrated.cost.family_rates == []

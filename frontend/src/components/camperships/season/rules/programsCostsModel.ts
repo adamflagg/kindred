@@ -6,7 +6,7 @@
 import { sessionOrderIds, type SessionOrderInput } from '../../../../utils/sessionOrder'
 import type { CatalogSession } from '../../../../hooks/camperships/useAidSessionCatalog'
 import type { ApiAidGroup, ApiAidValidationIssue } from '../../../../types/api-types'
-import { boxText, parseSetting, type FieldSpec } from './sectionEdit'
+import { boxText, type FieldSpec } from './sectionEdit'
 
 export const NOT_OPEN = 'none'
 export type SubSection = 'summer' | 'quest' | 'teen' | 'other'
@@ -103,6 +103,37 @@ export function docOf(document: {
       { label: string }
     >,
   }
+}
+
+/** One session's price row on the season record, as `GET /api/season-facts/{year}` lists it (blank = null). */
+export interface SeasonPrice {
+  readonly cm_id: number
+  readonly price: number | null
+  readonly family_rate_standard: number | null
+  readonly family_rate_infant: number | null
+}
+
+/**
+ * The document as Camperships prices it: tuition and family rates replaced wholesale by the season record's (#3048).
+ * The server does the same (B4), so a document's own stored prices are inert and never show. A Family Camp rate
+ * needs both halves; a lone one reads as no rate. The input is not changed.
+ */
+export function withSeasonPrices(
+  doc: ProgramsCostsDoc,
+  prices: readonly SeasonPrice[]
+): ProgramsCostsDoc {
+  const tuition: Record<string, string> = {}
+  const rates: Array<{ session_cm_id: number; standard: string; infant: string }> = []
+  for (const p of prices) {
+    if (p.price !== null) tuition[String(p.cm_id)] = String(p.price)
+    if (p.family_rate_standard !== null && p.family_rate_infant !== null)
+      rates.push({
+        session_cm_id: p.cm_id,
+        standard: String(p.family_rate_standard),
+        infant: String(p.family_rate_infant),
+      })
+  }
+  return { ...doc, cost: { ...doc.cost, tuition, family_rates: rates } }
 }
 
 /** The server's `resolve_program` (lookup.py): an explicit id, then a type; then, for an AG session no program
@@ -240,8 +271,8 @@ const alike = (a: CardRow, b: CardRow) =>
 
 /**
  * The read card's rows with a group's SCIT sessions on ONE row (owner 2026-10-10, "approved to combine SCIT"): the
- * season's sessions of a shared type that read the same (`alike`, and `same` for what the card adds: a change since
- * the version in effect, a price warning). Ones that differ stay rows of their own, side by side in the session
+ * season's sessions of a shared type that read the same (`alike`, and `same` for what the card adds: a price
+ * warning). Ones that differ stay rows of their own, side by side in the session
  * order. By session type, never by id. The editor keeps every session its own row.
  */
 export function shareRows(
@@ -263,24 +294,18 @@ export function shareRows(
   return out
 }
 
-export type EditField = 't' | 's' | 'i' | 'g' | 'nr'
+export type EditField = 'g' | 'nr'
 export const editKey = (cmId: number, field: EditField) => `${String(cmId)}:${field}`
 export type Edits = ReadonlyMap<string, string>
 export type CardSection = 'programs' | 'cost'
-export type SaveResult =
-  | {
-      readonly kind: 'ok'
-      readonly contents: Readonly<Partial<Record<CardSection, Record<string, unknown>>>>
-    }
-  | { readonly kind: 'invalid'; readonly words: string; readonly boxes: readonly string[] }
+export interface SaveResult {
+  readonly kind: 'ok'
+  readonly contents: Readonly<Partial<Record<CardSection, Record<string, unknown>>>>
+}
 
 /** #3050's shared money box: whole dollars with digit grouping, cents to two places, as stored. */
 export const MONEY_BOX: FieldSpec = { kind: 'number', unit: 'money', whole: false, nullable: true }
 export const moneyText = (value: string | null) => (value === null ? '' : boxText(value, MONEY_BOX))
-
-/** The fix line's count, as the approved mock words it (programs-costs-v3: `bad.length === 1 ? 'box' : n + ' boxes'`). */
-export const fixWords = (n: number) =>
-  n === 1 ? 'Fix the box marked in red.' : `Fix the ${String(n)} boxes marked in red.`
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
@@ -352,73 +377,15 @@ export function buildContents(
     )
     if (parent !== undefined && current?.[0] !== parent[0]) place(ag.cmId, parent[0])
   }
-  // 3. Prices and Not running.
-  const bad: string[] = []
-  let pairBad = 0
-  const read = (key: string): string | null | undefined => {
-    const raw = edits.get(key)
-    if (raw === undefined) return undefined
-    const parsed = parseSetting(raw, MONEY_BOX)
-    if (parsed.kind === 'invalid') {
-      bad.push(key)
-      return undefined
-    }
-    return parsed.value as string | null
-  }
-  const tuition = new Map(Object.entries(cost.tuition ?? {}))
-  const rates = new Map(
-    (cost.family_rates ?? []).map((r) => [Number(r.session_cm_id), { ...r }] as const)
-  )
+  // 3. Not running. Prices are not edited here: they are the season record's (#3048), so the stored tuition and family
+  // rates ride through untouched and a save never marks a price changed.
   const notRunning = new Set((cost.not_running_session_cm_ids ?? []).map(Number))
   for (const row of rows) {
-    const id = row.session.cmId
-    const nr = edits.get(editKey(id, 'nr'))
-    if (nr === 'true') notRunning.add(id)
-    if (nr === 'false') notRunning.delete(id)
-    // Spec §5.2 J: a session that ends not running or not open keeps its stored price untouched. Its boxes are
-    // disabled or hidden, so a bad value typed before that must not block Save with a box nobody can see.
-    if (notRunning.has(id) || endsIn.get(id) === NOT_OPEN) continue
-    const t = read(editKey(id, 't'))
-    if (t !== undefined) {
-      if (t === null) tuition.delete(String(id))
-      else tuition.set(String(id), t)
-    }
-    const sKey = editKey(id, 's'),
-      iKey = editKey(id, 'i')
-    if (edits.has(sKey) || edits.has(iKey)) {
-      const old = rates.get(id)
-      const s = edits.has(sKey) ? read(sKey) : (old?.standard ?? null)
-      const i = edits.has(iKey) ? read(iKey) : (old?.infant ?? null)
-      if (s === undefined || i === undefined) continue // a bad box: already listed
-      if (s === null && i === null) rates.delete(id)
-      else if (s === null || i === null) {
-        pairBad += 1
-        bad.push(s === null ? sKey : iKey)
-      } else rates.set(id, { session_cm_id: id, standard: s, infant: i })
-    }
+    const nr = edits.get(editKey(row.session.cmId, 'nr'))
+    if (nr === 'true') notRunning.add(row.session.cmId)
+    if (nr === 'false') notRunning.delete(row.session.cmId)
   }
-  if (bad.length > 0) {
-    return pairBad > 0
-      ? {
-          kind: 'invalid',
-          words: `A per-person price needs both Standard and Infant ($0 is a real price). ${fixWords(bad.length)}`,
-          boxes: bad,
-        }
-      : { kind: 'invalid', words: `Type whole dollars. ${fixWords(bad.length)}`, boxes: bad }
-  }
-  // Review Focus 8: a list is written (and sorted) only when its contents changed, so an untouched stored list keeps
-  // its order, and a section is sent only when it differs from what is stored.
   const start = (id: number) => byId.get(id)?.startDate ?? ''
-  const tuitionOut = Object.fromEntries(tuition)
-  if (!same(tuitionOut, cost.tuition ?? {})) cost.tuition = tuitionOut
-  const oldRates = new Map(
-    (doc.cost.family_rates ?? []).map((r) => [Number(r.session_cm_id), r] as const)
-  )
-  if (rates.size !== oldRates.size || [...rates].some(([id, r]) => !same(r, oldRates.get(id)))) {
-    cost.family_rates = [...rates.values()].sort((a, b) =>
-      start(a.session_cm_id).localeCompare(start(b.session_cm_id))
-    )
-  }
   const oldNotRunning = new Set((doc.cost.not_running_session_cm_ids ?? []).map(Number))
   if (
     notRunning.size !== oldNotRunning.size ||
@@ -438,13 +405,11 @@ export interface ChangeLine {
   readonly lead: string
   readonly was: string | null
   readonly now: string
-  /** A price: the card says it on the row itself, so Changed since lists only moves and Not running flips. */
-  readonly price?: true
 }
 
-/** A price as a change words it, old → new: "$6,695", or "No price yet" when none is stored. */
+/** A price as the card words it: "$4,100", or "No fee yet" when none is stored. */
 export const priceWords = (value: string | null) =>
-  value === null ? 'No price yet' : `$${moneyText(value)}`
+  value === null ? 'No fee yet' : `$${moneyText(value)}`
 
 /** The group header's AG line: AG sessions are never drawn, only counted. */
 export const agWords = (n: number) =>
@@ -454,8 +419,8 @@ export const agWords = (n: number) =>
 
 const NOT_OPEN_WORDS = 'Not open to aid'
 
-/** What changed since the approved rules, in session words (spec §5.2 D): prices, then groups, then Not running.
- * Price lines carry `price: true`: the card draws them under their rows, and Changed since lists only the rest. */
+/** What changed since the approved rules, in session words (spec §5.2 D): group moves, then Not running. Never a
+ * price: both sides read the season record's prices (#3048), so a price is never a change since the version in effect. */
 export function changesSince(
   approved: ProgramsCostsDoc,
   draft: ProgramsCostsDoc,
@@ -476,36 +441,6 @@ export function changesSince(
       ? NOT_OPEN_WORDS
       : (groups.find((g) => g.pool === row.group)?.label ?? row.group)
   const lines: ChangeLine[] = []
-  for (const row of order) {
-    const old = was.get(row.session.cmId)
-    const name = row.session.name
-    if (old === undefined) continue
-    // A row the card draws says its own price change; one it doesn't (not running, not open to aid) leaves the
-    // line to Changed since, so the pill never counts a change shown nowhere.
-    const drawn: { price?: true } = row.group !== NOT_OPEN && !row.notRunning ? { price: true } : {}
-    // A program priced on the request draws no tuition, so a stored one changing is no change staff can see.
-    if (old.tuition !== row.tuition && row.kind !== 'typed')
-      lines.push({
-        lead: name,
-        was: priceWords(old.tuition),
-        now: priceWords(row.tuition),
-        ...drawn,
-      })
-    if (old.standard !== row.standard)
-      lines.push({
-        lead: `${name} standard`,
-        was: priceWords(old.standard),
-        now: priceWords(row.standard),
-        ...drawn,
-      })
-    if (old.infant !== row.infant)
-      lines.push({
-        lead: `${name} infant`,
-        was: priceWords(old.infant),
-        now: priceWords(row.infant),
-        ...drawn,
-      })
-  }
   for (const row of order) {
     const old = was.get(row.session.cmId)
     if (old !== undefined && old.group !== row.group) {
@@ -558,14 +493,14 @@ export const pricePins = (issues: readonly ApiAidValidationIssue[]): ReadonlySet
 export const noGroupPins = (issues: readonly ApiAidValidationIssue[]): ReadonlySet<number> =>
   idsOf(issues, (code) => code === 'unmapped_session')
 
-/** The group header's pill: "No prices yet" when every priced row lacks one, else "n with no price" (§5.2 I). */
+/** The group header's pill: "No fees yet" when every priced row lacks one, else "n with no fee" (§5.2 I). */
 export function groupPill(group: CardGroup, pins: ReadonlySet<number>): string | null {
   const priceable = group.running.filter((r) => r.kind !== 'typed')
   const missing = priceable.filter((r) => pins.has(r.session.cmId))
   if (missing.length === 0) return null
   return missing.length === priceable.length
-    ? 'No prices yet'
-    : `${String(missing.length)} with no price`
+    ? 'No fees yet'
+    : `${String(missing.length)} with no fee`
 }
 
 /** Drawn Not open to aid rows the server pinned: an AG session is never drawn, so it never counts (review M7). */

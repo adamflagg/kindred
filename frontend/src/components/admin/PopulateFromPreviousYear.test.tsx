@@ -33,6 +33,61 @@ vi.mock('../../lib/pocketbase', () => ({
   },
 }))
 
+// Last year's prices are read, and this year's written, through the season-facts endpoint.
+const mockFetchWithAuth = vi.fn()
+vi.mock('../../hooks/useApiWithAuth', () => ({
+  useApiWithAuth: () => ({
+    fetchWithAuth: (...args: unknown[]) => mockFetchWithAuth(...args),
+    isAuthenticated: true,
+    isAuthLoading: false,
+  }),
+}))
+
+const jsonResponse = (status: number, body: unknown): Response =>
+  ({ ok: status < 400, status, json: () => Promise.resolve(body) }) as Response
+
+const priceRow = (
+  cm_id: number,
+  price: number | null = null,
+  extra: {
+    family_rate_standard?: number | null
+    family_rate_infant?: number | null
+    not_running?: boolean
+    placeholder?: boolean
+    cancelled?: boolean
+  } = {}
+) => ({
+  cm_id,
+  price,
+  family_rate_standard: extra.family_rate_standard ?? null,
+  family_rate_infant: extra.family_rate_infant ?? null,
+  not_running: extra.not_running ?? false,
+  placeholder: extra.placeholder ?? false,
+  cancelled: extra.cancelled ?? false,
+})
+
+/** Serve GET /api/season-facts/{year}: last year priced, this year blank unless `current` says otherwise. */
+function serveFacts({
+  previous = [priceRow(1001, 3400), priceRow(1002, 6800)],
+  current = [priceRow(1001), priceRow(1002)],
+  locked = false,
+}: { previous?: unknown[]; current?: unknown[]; locked?: boolean } = {}) {
+  mockFetchWithAuth.mockImplementation((url: string) => {
+    const year = Number(/season-facts\/(\d+)/.exec(url)?.[1])
+    return Promise.resolve(
+      jsonResponse(200, {
+        year,
+        application_deadline: null,
+        locked: year === 2026 ? locked : true,
+        prices: year === 2026 ? current : previous,
+      })
+    )
+  })
+}
+
+const putCalls = () =>
+  mockFetchWithAuth.mock.calls.filter((c) => (c[1] as RequestInit | undefined)?.method === 'PUT')
+
 vi.mock('react-hot-toast', () => ({
   default: {
     success: vi.fn(),
@@ -143,6 +198,7 @@ const makePrevBudgetConfig = () => [
     category: 'budget',
     subcategory: '2025',
     config_key: 'session_1001',
+    // Last year's row still holds the old fee; import must leave it behind.
     value: { participant_goal: 150, session_fee: 3500 },
   },
 ]
@@ -160,6 +216,8 @@ function setupMocks({
   curRegDates = [] as unknown[],
   curGradeConfig = [] as unknown[],
   curBudgetConfig = [] as unknown[],
+  prevOtherSessions = [] as unknown[],
+  curOtherSessions = [] as unknown[],
 }: {
   prevSessions?: unknown[]
   curSessions?: unknown[]
@@ -169,13 +227,30 @@ function setupMocks({
   curRegDates?: unknown[]
   curGradeConfig?: unknown[]
   curBudgetConfig?: unknown[]
+  /** Sessions outside the summer and teen types (Family Camp): only the unfiltered read of a year returns them. */
+  prevOtherSessions?: unknown[]
+  curOtherSessions?: unknown[]
 } = {}) {
   mockGetFullList.mockImplementation((collection: string, options?: { filter?: string }) => {
     const filter = options?.filter ?? ''
 
     if (collection === 'camp_sessions') {
-      if (filter.includes('2025')) return Promise.resolve(prevSessions)
-      if (filter.includes('2026')) return Promise.resolve(curSessions)
+      const all = !filter.includes('session_type')
+      // A typed read returns only the other sessions whose type it names.
+      const named = (rows: unknown[]) =>
+        rows.filter((r) =>
+          filter.includes(`session_type = "${(r as { session_type: string }).session_type}"`)
+        )
+      if (filter.includes('2025'))
+        return Promise.resolve(
+          all
+            ? [...prevSessions, ...prevOtherSessions]
+            : [...prevSessions, ...named(prevOtherSessions)]
+        )
+      if (filter.includes('2026'))
+        return Promise.resolve(
+          all ? [...curSessions, ...curOtherSessions] : [...curSessions, ...named(curOtherSessions)]
+        )
       return Promise.resolve([])
     }
 
@@ -214,6 +289,7 @@ async function getComponent() {
 describe('PopulateFromPreviousYear', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    serveFacts()
   })
 
   it('renders nothing when previous year has no sessions', async () => {
@@ -383,6 +459,8 @@ describe('PopulateFromPreviousYear', () => {
     }))
 
     setupMocks({ curRegDates, curGradeConfig, curBudgetConfig })
+    // Every price last year had is already set this year.
+    serveFacts({ current: [priceRow(1001, 3500), priceRow(1002, 7000)] })
     const user = userEvent.setup()
 
     const Component = await getComponent()
@@ -828,5 +906,188 @@ describe('PopulateFromPreviousYear', () => {
     // All grade items should be marked "new" not "already set"
     const newBadges = screen.getAllByText('new')
     expect(newBadges.length).toBeGreaterThanOrEqual(2) // both sessions
+  })
+
+  it("import carries a teen-type session's grades and goal like any session row", async () => {
+    const teen = (year: number) => [
+      {
+        cm_id: 4005,
+        name: 'Winter Retreat',
+        session_type: 'teen',
+        year,
+        start_date: `${year}-12-26`,
+      },
+    ]
+    setupMocks({
+      prevOtherSessions: teen(2025),
+      curOtherSessions: teen(2026),
+      prevGradeConfig: [
+        {
+          id: 'prev_teen_grade',
+          category: 'session_availability',
+          subcategory: '2025',
+          config_key: '4005',
+          value: { min_grade: 9, max_grade: 12, capacity_override: null },
+        },
+      ],
+      prevBudgetConfig: [
+        {
+          id: 'prev_teen_budget',
+          category: 'budget',
+          subcategory: '2025',
+          config_key: 'session_4005',
+          value: { participant_goal: 40 },
+        },
+      ],
+    })
+    mockCreate.mockResolvedValue({ id: 'new_rec' })
+    const user = userEvent.setup()
+
+    const Component = await getComponent()
+    render(<Component />, { wrapper: createWrapper() })
+    await waitFor(() => expect(screen.getByText(/populate from 2025/i)).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: /preview/i }))
+    await user.click(await screen.findByRole('button', { name: /^apply/i }))
+
+    await waitFor(() =>
+      expect(mockCreate).toHaveBeenCalledWith(
+        expect.objectContaining({ config_key: '4005', category: 'session_availability' })
+      )
+    )
+    expect(mockCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ config_key: 'session_4005', category: 'budget' })
+    )
+  })
+
+  it("import carries last year's prices", async () => {
+    setupMocks()
+    mockCreate.mockResolvedValue({ id: 'new_rec' })
+    const user = userEvent.setup()
+
+    const Component = await getComponent()
+    render(<Component />, { wrapper: createWrapper() })
+    await waitFor(() => expect(screen.getByText(/populate from 2025/i)).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: /preview/i }))
+
+    expect(await screen.findByRole('heading', { name: /session fees/i })).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: /^apply/i }))
+
+    // Prices go through the endpoint, never into config rows.
+    await waitFor(() => expect(putCalls()).toHaveLength(1))
+    const [url, init] = putCalls()[0] as [string, RequestInit]
+    expect(url).toBe('/api/season-facts/2026/session-prices')
+    expect(JSON.parse(init.body as string)).toEqual({
+      prices: [
+        { cm_id: 1001, price: 3400, family_rate_standard: null, family_rate_infant: null },
+        { cm_id: 1002, price: 6800, family_rate_standard: null, family_rate_infant: null },
+      ],
+    })
+    // The budget row carries the goal and no fee.
+    const budget = mockCreate.mock.calls.find(
+      (c) => (c[0] as Record<string, unknown>)['category'] === 'budget'
+    )
+    expect(budget).toBeDefined()
+    expect((budget![0] as { value: unknown }).value).toEqual({ participant_goal: 150 })
+    expect(JSON.stringify(mockCreate.mock.calls)).not.toContain('session_fee')
+  })
+
+  it('imports no prices into a locked season, and says so', async () => {
+    setupMocks()
+    serveFacts({ locked: true })
+    mockCreate.mockResolvedValue({ id: 'new_rec' })
+    const user = userEvent.setup()
+
+    const Component = await getComponent()
+    render(<Component />, { wrapper: createWrapper() })
+    await waitFor(() => expect(screen.getByText(/populate from 2025/i)).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: /preview/i }))
+
+    expect(await screen.findByText(/session fees are locked/i)).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: /^apply/i }))
+    await waitFor(() => expect(mockCreate).toHaveBeenCalled())
+    expect(putCalls()).toHaveLength(0)
+  })
+
+  it("import carries every section's prices, shaped by the session's type, and skips a read-only or hidden target", async () => {
+    const other = (year: number) => [
+      { cm_id: 4001, name: 'Family Weekend 1', session_type: 'family', year },
+      { cm_id: 4002, name: 'Family Weekend 2', session_type: 'family', year },
+      { cm_id: 4003, name: 'Adult Weekend', session_type: 'adult', year },
+      { cm_id: 4004, name: 'Bar Mitzvah Weekend', session_type: 'bmitzvah', year },
+      { cm_id: 4005, name: 'Winter Retreat', session_type: 'teen', year },
+      { cm_id: 4006, name: 'Not Running Weekend', session_type: 'adult', year },
+      { cm_id: 4007, name: 'Cancelled Weekend', session_type: 'adult', year },
+      { cm_id: 4008, name: 'Visitor Holder', session_type: 'other', year },
+    ]
+    // Scan decision 4 (owner, approved): an id CampMinder reused for a session of another type carries no fee.
+    const reused = (year: number, session_type: string) => [
+      { cm_id: 4009, name: 'Reused Id', session_type, year },
+    ]
+    setupMocks({
+      prevOtherSessions: [...other(2025), ...reused(2025, 'adult')],
+      curOtherSessions: [...other(2026), ...reused(2026, 'bmitzvah')],
+    })
+    serveFacts({
+      previous: [
+        priceRow(1001, 3400),
+        priceRow(1002, 6800),
+        priceRow(4001, null, { family_rate_standard: 450, family_rate_infant: 120 }),
+        // A price on a family session cannot be carried (the server takes rates there): skipped.
+        priceRow(4002, 999),
+        priceRow(4003, 300),
+        priceRow(4004, 300),
+        priceRow(4005, 700),
+        priceRow(4006, 310),
+        priceRow(4007, 310),
+        priceRow(4008, 310),
+        priceRow(4009, 310),
+      ],
+      current: [
+        priceRow(1001),
+        priceRow(1002),
+        priceRow(4001),
+        priceRow(4002),
+        priceRow(4003),
+        priceRow(4004),
+        priceRow(4005),
+        priceRow(4006, null, { not_running: true }),
+        priceRow(4007, null, { cancelled: true }),
+        priceRow(4008, null, { placeholder: true }),
+        priceRow(4009),
+      ],
+    })
+    mockCreate.mockResolvedValue({ id: 'new_rec' })
+    const user = userEvent.setup()
+
+    const Component = await getComponent()
+    render(<Component />, { wrapper: createWrapper() })
+    await waitFor(() => expect(screen.getByText(/populate from 2025/i)).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: /preview/i }))
+    expect(await screen.findByRole('heading', { name: /session fees/i })).toBeInTheDocument()
+    expect(screen.getByText('Family Weekend 1')).toBeInTheDocument()
+    expect(screen.queryByText('Family Weekend 2')).toBeNull()
+    for (const name of [
+      'Not Running Weekend',
+      'Cancelled Weekend',
+      'Visitor Holder',
+      'Reused Id',
+    ]) {
+      expect(screen.queryByText(name)).toBeNull()
+    }
+    await user.click(await screen.findByRole('button', { name: /^apply/i }))
+
+    await waitFor(() => expect(putCalls()).toHaveLength(1))
+    const body = JSON.parse((putCalls()[0]![1] as RequestInit).body as string) as {
+      prices: unknown[]
+    }
+    const none = { family_rate_standard: null, family_rate_infant: null }
+    expect(body.prices).toEqual([
+      { cm_id: 1001, price: 3400, ...none },
+      { cm_id: 1002, price: 6800, ...none },
+      { cm_id: 4001, price: null, family_rate_standard: 450, family_rate_infant: 120 },
+      { cm_id: 4003, price: 300, ...none },
+      { cm_id: 4004, price: 300, ...none },
+      { cm_id: 4005, price: 700, ...none },
+    ])
   })
 })

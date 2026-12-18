@@ -49,7 +49,7 @@ export function Flow({
   )
 }
 
-/** The Per person run's head: the read view's Standard and Infant columns; the editor labels each box on its line. */
+/** The Per person run's head: the read view's Fee and Infant fee columns; the editor labels each figure on its line. */
 export const PerPersonHead = ({ editing = false }: { editing?: boolean }) => (
   <div
     className={`${KIT_META} flex justify-end gap-2 border-b border-[color-mix(in_oklab,var(--border)_55%,transparent)] font-semibold`}
@@ -57,8 +57,8 @@ export const PerPersonHead = ({ editing = false }: { editing?: boolean }) => (
     <span className="mr-auto font-normal">Per person</span>
     {!editing && (
       <>
-        <span className="min-w-16 text-right">Standard</span>
-        <span className="min-w-16 text-right">Infant</span>
+        <span className="min-w-16 text-right">Fee</span>
+        <span className="min-w-16 text-right">Infant fee</span>
       </>
     )}
   </div>
@@ -71,8 +71,8 @@ export const PerPersonHead = ({ editing = false }: { editing?: boolean }) => (
 export function FormulaLine() {
   return (
     <p className={KIT_SMALL}>
-      Per person: everyone but infants pays the standard rate, infants the infant rate · infants are
-      under <b className="text-foreground font-medium">2</b> on the session’s first day
+      Per person: everyone but infants pays the fee, infants the infant fee · infants are under{' '}
+      <b className="text-foreground font-medium">2</b> on the session’s first day
     </p>
   )
 }

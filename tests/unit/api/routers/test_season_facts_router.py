@@ -8,8 +8,9 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
+from api.routers.season_facts import _service as _production_service  # bound before the autouse stub patches it
 from api.schemas.season_facts import SeasonFactsOut
-from api.services.season_facts_service import SeasonLockedError
+from api.services.season_facts_service import PriceValidationError, SeasonLockedError
 from bunking.rbac.permissions import Permission
 from tests.unit.rbac.permission_personas import (
     PERSONA_DEVELOPMENT,
@@ -23,7 +24,7 @@ from tests.unit.rbac.permission_personas import (
     persona_client,
 )
 
-OUT = SeasonFactsOut(year=2027, application_deadline=date(2027, 3, 1), locked=False)
+OUT = SeasonFactsOut(year=2027, application_deadline=date(2027, 3, 1), locked=False, prices=[])
 BODY = {"application_deadline": "2027-03-01"}
 
 
@@ -33,6 +34,7 @@ def stub_service() -> Any:
         service = factory.return_value
         service.read = AsyncMock(return_value=OUT)
         service.set_deadline = AsyncMock(return_value=OUT)
+        service.set_prices = AsyncMock(return_value=OUT)
         yield service
 
 
@@ -72,7 +74,34 @@ def test_put_matrix_refuses_an_aid_viewer_without_registration_manage() -> None:
 def test_get_returns_the_facts() -> None:
     response = persona_client(_router(), PERSONA_REGISTRAR).get("/api/season-facts/2027")
     assert response.status_code == 200
-    assert response.json() == {"year": 2027, "application_deadline": "2027-03-01", "locked": False}
+    assert response.json() == {"year": 2027, "application_deadline": "2027-03-01", "locked": False, "prices": []}
+
+
+def test_get_serves_the_not_running_flag_per_price_row(stub_service: Any) -> None:
+    from api.schemas.season_facts import SessionPriceOut
+
+    row = SessionPriceOut(
+        cm_id=1002,
+        price=None,
+        family_rate_standard=None,
+        family_rate_infant=None,
+        not_running=True,
+        placeholder=False,
+        cancelled=True,
+    )
+    stub_service.read.return_value = OUT.model_copy(update={"prices": [row]})
+    response = persona_client(_router(), PERSONA_REGISTRAR).get("/api/season-facts/2027")
+    assert response.json()["prices"] == [
+        {
+            "cm_id": 1002,
+            "price": None,
+            "family_rate_standard": None,
+            "family_rate_infant": None,
+            "not_running": True,
+            "placeholder": False,
+            "cancelled": True,
+        }
+    ]
 
 
 def test_put_returns_200_and_passes_the_day(stub_service: Any) -> None:
@@ -93,9 +122,103 @@ def test_put_is_409_when_locked(stub_service: Any) -> None:
     stub_service.set_deadline.side_effect = SeasonLockedError(2027)
     response = persona_client(_router(), PERSONA_REGISTRAR).put("/api/season-facts/2027/aid-deadline", json=BODY)
     assert response.status_code == 409
-    assert response.json()["detail"] == "Round 1 has posted for 2027; its prices and aid deadline are locked"
+    assert (
+        response.json()["detail"] == "Round 1 has posted for 2027; its fees already set and its aid deadline are locked"
+    )
 
 
 def test_year_is_bounded() -> None:
     response = persona_client(_router(), PERSONA_REGISTRAR).get("/api/season-facts/1999")
     assert response.status_code == 422
+
+
+PRICES_URL = "/api/season-facts/2027/session-prices"
+PRICES_BODY = {
+    "prices": [
+        {"cm_id": 1001, "price": 4200, "family_rate_standard": None, "family_rate_infant": None},
+        {"cm_id": 1002, "price": None, "family_rate_standard": 900, "family_rate_infant": 300},
+    ]
+}
+
+
+def test_put_prices_is_gated_by_registration_manage() -> None:
+    from api.routers.season_facts import set_session_prices
+
+    assert_requires_permission(set_session_prices, Permission.REGISTRATION_MANAGE)
+
+
+def test_put_prices_refuses_an_aid_viewer_without_registration_manage() -> None:
+    allowed = {p for p, perms in PERSONAS.items() if Permission.REGISTRATION_MANAGE in perms}
+    assert_persona_access(_router(), "PUT", PRICES_URL, allowed=allowed, json=PRICES_BODY)
+    assert PERSONA_FINANCE in allowed  # finance holds registration.manage; a view-only persona does not
+
+
+def test_put_prices_returns_200_and_passes_decimal_prices(stub_service: Any) -> None:
+    from decimal import Decimal
+
+    from bunking.financial_aid.rules.season_facts import SessionPrice
+
+    response = persona_client(_router(), PERSONA_REGISTRAR).put(PRICES_URL, json=PRICES_BODY)
+    assert response.status_code == 200
+    assert response.json()["year"] == 2027
+    stub_service.set_prices.assert_awaited_once_with(
+        2027,
+        [
+            SessionPrice(1001, Decimal(4200), None, None),
+            SessionPrice(1002, None, Decimal(900), Decimal(300)),
+        ],
+    )
+
+
+def test_put_prices_is_409_when_locked(stub_service: Any) -> None:
+    stub_service.set_prices.side_effect = SeasonLockedError(2027)
+    response = persona_client(_router(), PERSONA_REGISTRAR).put(PRICES_URL, json=PRICES_BODY)
+    assert response.status_code == 409
+
+
+def test_put_prices_is_422_when_the_service_refuses_the_rows(stub_service: Any) -> None:
+    stub_service.set_prices.side_effect = PriceValidationError("Session 9999 has no row in 2027")
+    response = persona_client(_router(), PERSONA_REGISTRAR).put(PRICES_URL, json=PRICES_BODY)
+    assert response.status_code == 422
+    assert "9999" in response.json()["detail"]
+
+
+@pytest.mark.parametrize("bad", [0, -1, -0.01])
+def test_put_prices_is_422_for_zero_or_negative(bad: float, stub_service: Any) -> None:
+    body = {"prices": [{"cm_id": 1001, "price": bad, "family_rate_standard": None, "family_rate_infant": None}]}
+    assert persona_client(_router(), PERSONA_REGISTRAR).put(PRICES_URL, json=body).status_code == 422
+    stub_service.set_prices.assert_not_awaited()
+
+
+@pytest.mark.parametrize("field", ["price", "family_rate_standard", "family_rate_infant"])
+def test_put_prices_is_422_for_a_fee_that_is_not_whole_dollars(field: str, stub_service: Any) -> None:
+    """Owner, round 5: "everything is whole dollars, including session fees"."""
+    row: dict[str, Any] = {"cm_id": 1001, "price": None, "family_rate_standard": None, "family_rate_infant": None}
+    row[field] = 4200.5
+    assert persona_client(_router(), PERSONA_REGISTRAR).put(PRICES_URL, json={"prices": [row]}).status_code == 422
+    stub_service.set_prices.assert_not_awaited()
+
+
+def test_put_prices_takes_a_whole_dollar_sent_as_a_float(stub_service: Any) -> None:
+    from decimal import Decimal
+
+    from bunking.financial_aid.rules.season_facts import SessionPrice
+
+    body = {"prices": [{"cm_id": 1001, "price": 4200.0, "family_rate_standard": None, "family_rate_infant": None}]}
+    assert persona_client(_router(), PERSONA_REGISTRAR).put(PRICES_URL, json=body).status_code == 200
+    stub_service.set_prices.assert_awaited_once_with(2027, [SessionPrice(1001, Decimal(4200), None, None)])
+
+
+def test_put_prices_is_422_for_a_lone_family_rate(stub_service: Any) -> None:
+    stub_service.set_prices.side_effect = PriceValidationError("A Family Camp rate needs both values")
+    body = {"prices": [{"cm_id": 1002, "price": None, "family_rate_standard": 900, "family_rate_infant": None}]}
+    assert persona_client(_router(), PERSONA_REGISTRAR).put(PRICES_URL, json=body).status_code == 422
+
+
+def test_the_production_service_clears_every_server_cache_on_a_price_write() -> None:
+    """A price write clears what reads camp_sessions: the router's service carries invalidate_server_caches(None)."""
+    with patch("api.routers.season_facts.invalidate_server_caches") as clear:
+        service = _production_service()
+        assert service._invalidate is not None
+        service._invalidate()
+    clear.assert_called_once_with(None)

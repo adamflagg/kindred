@@ -22,6 +22,11 @@ It prints counts and sheet ROW NUMBERS only -- never a name, an id or an amount.
         --sheet  <main checkout>/docs/plans/campership-data/<export>.xlsx \\
         --mode both
 
+`--prices <json>` (optional) prices the run from the season record (#3048): a file shaped like
+GET /api/season-facts/{year}'s `prices` list. The rules are filled from it with `with_season_facts` before
+validation and pricing, exactly as the live season is (the document's own deadline kept); a session the file
+leaves blank is unpriced, whatever the document says. Without it, the document's own prices are used.
+
 Run it as a module from the repository root (`-m`): run by file path, Python puts
 scripts/financial_aid/ on sys.path instead of the root, and `bunking` fails to
 import `api`.
@@ -35,6 +40,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import sys
 from collections import defaultdict
 from collections.abc import Callable, Sequence
@@ -56,6 +62,7 @@ from bunking.financial_aid.calculator import (
     calculate,
 )
 from bunking.financial_aid.rules import AidRules, resolve_program, validate_rules
+from bunking.financial_aid.rules.season_facts import SeasonFacts, SessionPrice, with_season_facts
 
 Mode = Literal["sheet", "correct"]
 
@@ -507,15 +514,50 @@ def _print_diagnostics(diagnostics: Diagnostics) -> None:
     print(f"  blank required cells by column: {dict(diagnostics.blank) or 'none'}")
 
 
+class _PriceRow(BaseModel):
+    """One row of GET /api/season-facts/{year}'s `prices`: dollars, null for blank."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    cm_id: int
+    price: Decimal | None
+    family_rate_standard: Decimal | None
+    family_rate_infant: Decimal | None
+
+    @field_validator("price", "family_rate_standard", "family_rate_infant")
+    @classmethod
+    def _zero_is_no_price(cls, value: Decimal | None) -> Decimal | None:
+        """Stored 0 is no price, as the season facts repository reads it: never a $0 price."""
+        return None if value == 0 else value
+
+
+def with_prices(rules: AidRules, path: Path) -> AidRules:
+    """`rules` with the prices file's session prices written over its tuition and Family Camp rates, wholesale, and
+    its own application deadline kept (the file carries no deadline)."""
+    rows = [_PriceRow.model_validate(row) for row in json.loads(path.read_text(encoding="utf-8"))]
+    facts = SeasonFacts(
+        year=rules.year,
+        application_deadline=rules.milestones.application_deadline,
+        prices={
+            row.cm_id: SessionPrice(row.cm_id, row.price, row.family_rate_standard, row.family_rate_infant)
+            for row in rows
+        },
+    )
+    return with_season_facts(rules, facts)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Local parity check of the financial-aid calculator.")
     parser.add_argument("--rules", type=Path, required=True)
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--sheet", type=Path, required=True)
     parser.add_argument("--mode", choices=("sheet", "correct", "both"), default="both")
+    parser.add_argument("--prices", type=Path, default=None, help="the season record's prices (#3048), as JSON")
     args = parser.parse_args(argv)
 
     rules = AidRules.model_validate_json(args.rules.read_text(encoding="utf-8"))
+    if args.prices is not None:
+        rules = with_prices(rules, args.prices)
     config = ParityConfig.model_validate_json(args.config.read_text(encoding="utf-8"))
     print(f"oracle: {_describe(args.sheet)}")
     report = validate_rules(rules)

@@ -1,3 +1,4 @@
+import { useCallback } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { pb } from '../lib/pocketbase'
 import { sortSessionsByDate } from '../utils/sessionUtils'
@@ -5,42 +6,57 @@ import { queryKeys, userDataOptions } from '../utils/queryKeys'
 import { useAuth } from '../contexts/AuthContext'
 import { liveOnly } from '../utils/retired'
 import {
-  SUMMER_CAMP_TYPES,
-  TEEN_PROGRAM_TYPES,
   getSummerWindow,
-  isSummerTeenSession,
-  isTeenProgram,
+  registrationSection,
+  type RegistrationSection,
 } from '../utils/sessionTypePredicates'
 
-// Camp + quest + teen programs. Teens are window-gated below so off-season
-// scit/tli (fall Family-Camp CIT, year-round Teen Interns) never reach the table.
-const ADMIN_SESSION_TYPES = [...SUMMER_CAMP_TYPES, ...TEEN_PROGRAM_TYPES] as const
+/** A camp_sessions row as the table reads it. */
+export type AdminSession = Record<string, unknown> & {
+  cm_id: number
+  name: string
+  session_type: string
+  start_date: string
+  end_date: string
+  retired_at?: string | null
+}
 
-export function useAdminSessions(year: number) {
+/** An AdminSession with the Manage > Registration section it is listed under. */
+export type AdminSessionWithSection = AdminSession & { section: RegistrationSection }
+
+/**
+ * Every session Manage > Registration lists: all session types, live (not retired), and not hidden (`hidden`: the
+ * cm_ids the season-facts read marks `placeholder`, the holders; undefined removes none). A not-running or cancelled
+ * session is listed, read-only, by the table (owner: "hide retired, read only cancelled").
+ * Each carries its `section` (utils/sessionTypePredicates `registrationSection`).
+ *
+ * The read is the year's whole `camp_sessions` and the shaping is a `select`, so the key stays one per year.
+ */
+export function useAdminSessions(year: number, hidden?: ReadonlySet<number>) {
   const { isLoading } = useAuth()
 
-  return useQuery({
-    queryKey: queryKeys.adminSessions(year),
-    queryFn: async () => {
-      const typeFilter = ADMIN_SESSION_TYPES.map((t) => `session_type = "${t}"`).join(' || ')
-      const sessions = await pb.collection('camp_sessions').getFullList({
-        filter: `year = ${year} && (${typeFilter})`,
-        sort: 'start_date',
-      })
+  const select = useCallback(
+    (all: AdminSession[]): AdminSessionWithSection[] => {
       // The window is a fact about the season, so every main bounds it, retired or not. Only then is a session
       // CampMinder no longer returns hidden: the table offers sessions to configure (PERSON-RETIRE, OD-08 "the
       // mix"; utils/retired.ts).
-      const summerWindow = getSummerWindow(sessions)
-      const gated = liveOnly(sessions).filter(
-        (s) =>
-          !isTeenProgram(s as { session_type?: string | null }) ||
-          isSummerTeenSession(
-            s as { session_type?: string | null; start_date?: string; end_date?: string },
-            summerWindow
-          )
+      const summerWindow = getSummerWindow(all)
+      const listed = liveOnly(all).filter((s) => !hidden?.has(s.cm_id))
+      return sortSessionsByDate(
+        listed.map((s) => ({ ...s, section: registrationSection(s, summerWindow) }))
       )
-      return sortSessionsByDate(gated)
     },
+    [hidden]
+  )
+
+  return useQuery({
+    queryKey: queryKeys.adminSessions(year),
+    queryFn: async () =>
+      (await pb.collection('camp_sessions').getFullList({
+        filter: `year = ${year}`,
+        sort: 'start_date',
+      })) as unknown as AdminSession[],
+    select,
     enabled: year > 0 && !isLoading,
     ...userDataOptions,
   })

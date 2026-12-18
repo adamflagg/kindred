@@ -70,7 +70,7 @@ export function computeSectionTotal(
     session_cm_id: 0,
     session_name: label,
     session_type: 'total',
-    session_fee: null,
+    price: null,
     enrolled: totalEnrolled,
     waitlisted: hasWaitlist ? totalWaitlisted : null,
     participant_goal: hasGoal ? totalGoal : null,

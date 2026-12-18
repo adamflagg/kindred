@@ -4,7 +4,36 @@ from __future__ import annotations
 
 from datetime import date
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+
+class SessionPriceOut(BaseModel):
+    """A session's prices in dollars (a float, as every other aid schema sends money); null is blank."""
+
+    cm_id: int
+    price: float | None
+    family_rate_standard: float | None
+    family_rate_infant: float | None
+    # The server reads all three, so a registrar sees them without the aid view or lodging permissions.
+    # Not running: the latest approved aid rules list it (or its AG parent) as not running. Shown read-only.
+    not_running: bool
+    # A holder: the lineage file marks it `placeholder` or `duplicate` for the year (or its AG parent). Never shown.
+    placeholder: bool
+    # The lodging board marked the weekend cancelled (`lodging_session_status`). Shown read-only.
+    cancelled: bool
+
+
+class SessionPriceIn(BaseModel):
+    # A fee is whole dollars above 0, or blank: PocketBase stores blank as 0, so 0 itself is refused. A whole number
+    # sent as a float (4200.0) is taken; one with cents (4200.5) is refused (owner: "everything is whole dollars").
+    cm_id: int
+    price: int | None = Field(gt=0)
+    family_rate_standard: int | None = Field(gt=0)
+    family_rate_infant: int | None = Field(gt=0)
+
+
+class SessionPricesIn(BaseModel):
+    prices: list[SessionPriceIn]
 
 
 class SeasonFactsOut(BaseModel):
@@ -12,6 +41,8 @@ class SeasonFactsOut(BaseModel):
     application_deadline: date | None
     # True once the season's Round 1 has posted: the deadline is refused from then on.
     locked: bool
+    # Every camp_sessions row of the year, retired ones included, by cm_id.
+    prices: list[SessionPriceOut]
 
 
 class AidDeadlineIn(BaseModel):
