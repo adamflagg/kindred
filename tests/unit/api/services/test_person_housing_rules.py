@@ -417,6 +417,24 @@ class TestLastYearSessionCmIds:
         assert last_year_session_cm_ids(lineages, board_year=2027, board_cm_id=9100090, season=2026) is None
         assert last_year_session_cm_ids(None, board_year=2027, board_cm_id=9100090, season=2026) is None
 
+    def test_a_board_filed_a_season_late_reads_its_own_prior_run(self) -> None:
+        """A lineage row with `lineage_season` (a retreat filed one season after the season it belongs to) puts the
+        board at position 2026 while its cabin rows last season are filed in 2026: the prior run is the 2026-filed
+        retreat at position 2025, not the board itself at position 2026."""
+        sessions = [
+            _fc(2026, 9100021, "2026-01-09"),
+            _fc(2026, 9100022, "2026-06-12"),
+            _fc(2027, 9100031, "2027-01-08"),
+        ]
+        rows = [
+            LineageRow(2026, 9100021, "WR", lineage_season=2025),
+            LineageRow(2027, 9100031, "WR", lineage_season=2026),
+        ]
+        lineages = SessionLineages(rows, sessions)
+        assert last_year_session_cm_ids(lineages, board_year=2027, board_cm_id=9100031, season=2026) == frozenset(
+            {9100021}
+        )
+
     def test_a_lineage_with_no_run_last_season_is_an_empty_set(self) -> None:
         sessions = [_fc(2027, 9100011, "2027-06-04")]
         lineages = SessionLineages([LineageRow(2027, 9100011, "FC9")], sessions)

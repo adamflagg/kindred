@@ -311,6 +311,11 @@ def _repo(**overrides: Any) -> MagicMock:
         # count of 0. Deleting this line would leave those tests passing
         # against an implementation that reads the overlay twice.
         "fetch_scenario_availability": [],
+        # Session lineages PR7: the resolver's two reads, on the adult and live-housing family paths. EMPTY is the
+        # honest default (a deployment with no lineage file) and keeps the bare-id preference. Without them a bare
+        # MagicMock is un-awaitable, the load degrades silently, and every board test would run the failure path.
+        "fetch_session_lineage_rows": [],
+        "fetch_lineage_sessions": [],
     }
     defaults.update(overrides)
     for method, value in defaults.items():
@@ -10913,3 +10918,90 @@ class TestLastYearFamilyLiveCabinsByLineage:
 
     def test_without_a_resolver_the_latest_ending_weekend_wins(self) -> None:
         assert self._run(None) == {700: "Lake B"}
+
+
+class TestBuildRosterReadsTheBoardsLineage:
+    """Session lineages PR7, end to end through `build_roster`: the lineage reads reach the adult pick, and a failed
+    read degrades to the bare-id preference with one warning instead of failing the board.
+
+    Last season the guest was on two adult weekends: 9100008 (ends first) is this board's lineage, and 9100002 reuses
+    the board's own id for ANOTHER weekend. The bare id and the latest-ending fallback both pick 9100002, so only the
+    lineage reaching the pick shows 9100008's cabin."""
+
+    BOARD = _rec(
+        id="sess_lin",
+        cm_id=9100002,
+        name="Weekend A",
+        session_type="adult",
+        year=2026,
+        start_date="2026-10-10",
+        end_date="2026-10-12",
+        sort_order=1,
+    )
+    LINEAGE_WEEKEND = _rec(cm_id=9100008, end_date="2025-10-12 07:00:00.000Z")
+    REUSED_ID_WEEKEND = _rec(cm_id=9100002, end_date="2025-10-19 07:00:00.000Z")
+
+    @staticmethod
+    def _scope_session(year: int, cm_id: int, day: str) -> Any:
+        return _rec(year=year, cm_id=cm_id, name=f"Weekend {cm_id}", session_type="adult", start_date=day, end_date=day)
+
+    def _repo(self, **overrides: Any) -> MagicMock:
+        return _repo(
+            fetch_session=self.BOARD,
+            fetch_attendees_for_session=[_guest()],
+            fetch_adult_weekend_attendees=[
+                _adult_attendance(1000004, self.LINEAGE_WEEKEND),
+                _adult_attendance(1000004, self.REUSED_ID_WEEKEND),
+            ],
+            fetch_adult_cabin_values=[
+                # Written before the lineage weekend ended -> attributed to it.
+                _adult_cabin_value(1000004, "Ridge Hut", written="2025-10-05T12:00:00Z"),
+                # Written between the two -> attributed to the reused-id weekend.
+                _adult_cabin_value(1000004, "Lake Cabin", written="2025-10-15T12:00:00Z"),
+            ],
+            fetch_session_lineage_rows=[
+                _rec(year=2026, session_cm_id=9100002, lineage_key="AW:1", role="member", lineage_season=0, note=""),
+                _rec(year=2025, session_cm_id=9100008, lineage_key="AW:1", role="member", lineage_season=0, note=""),
+                _rec(year=2025, session_cm_id=9100002, lineage_key="AW:2", role="member", lineage_season=0, note=""),
+            ],
+            fetch_lineage_sessions=[
+                self._scope_session(2026, 9100002, "2026-10-10"),
+                self._scope_session(2025, 9100008, "2025-10-10"),
+                self._scope_session(2025, 9100002, "2025-10-17"),
+            ],
+            **overrides,
+        )
+
+    @pytest.mark.asyncio
+    async def test_the_adult_card_shows_the_lineage_weekends_cabin(self) -> None:
+        repo = self._repo()
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 9100002)
+
+        assert roster.parties[0].last_year_cabin == "Ridge Hut"
+        repo.fetch_session_lineage_rows.assert_awaited_once_with()
+        repo.fetch_lineage_sessions.assert_awaited_once_with()
+
+    @pytest.mark.asyncio
+    async def test_a_failed_lineage_read_keeps_the_bare_id_and_warns_once(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        repo = self._repo()
+        repo.fetch_session_lineage_rows = AsyncMock(side_effect=RuntimeError("missing collection: session_lineages"))
+
+        with caplog.at_level(logging.WARNING, logger="api.services.lodging_roster_service"):
+            roster = await LodgingRosterService(repo).build_roster(2026, 9100002)
+
+        assert roster.parties[0].last_year_cabin == "Lake Cabin"
+        warnings = [r.getMessage() for r in caplog.records if "session_lineages read failed" in r.getMessage()]
+        assert len(warnings) == 1
+
+    @pytest.mark.asyncio
+    async def test_a_family_board_before_live_housing_reads_no_lineage(self) -> None:
+        """Only the two paths that pick one of several weekends pay for the load."""
+        repo = _repo(fetch_session=FAMILY_SESSION)
+
+        await LodgingRosterService(repo).build_roster(2026, 1000001)
+
+        repo.fetch_session_lineage_rows.assert_not_called()
+        repo.fetch_lineage_sessions.assert_not_called()

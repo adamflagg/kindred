@@ -161,20 +161,19 @@ def adult_weekends_from_rows(rows: Iterable[Any]) -> list[AdultWeekend]:
 def last_year_session_cm_ids(
     lineages: SessionLineages | None, *, board_year: int, board_cm_id: int, season: int
 ) -> frozenset[int] | None:
-    """The cm_ids of the board session's own run in `season`, by lineage (session lineages PR7).
+    """The cm_ids of the board session's previous run filed in `season`, by lineage (session lineages PR7).
 
     Family Camp ids drift between seasons, so "the same id" usually misses; the lineage ("FC1 is always FC1") is the
-    stable answer. Only sessions filed in `season` count, because the cabin rows being picked from are keyed on
-    that year. A set, since a lineage-season can be several parts. None when the board is not a lineage session
-    (or no resolver is available): the caller then keeps the bare-id preference. An empty set means the board's
-    lineage did not run in `season`.
+    stable answer. The previous run is `prior`, one POSITION back from the board's own, so a board filed a season
+    late (`lineage_season`) still reads its own last run rather than itself. Only sessions filed in `season` count,
+    because the cabin rows being picked from are keyed on that year. A set, since a lineage-season can be several
+    parts. None when the board is not a lineage session (or no resolver is available): the caller then keeps the
+    bare-id preference. An empty set means the board's lineage has no run filed in `season`.
     """
     if lineages is None or lineages.lineage_of(board_year, board_cm_id) is None:
         return None
     return frozenset(
-        int(session.cm_id)
-        for session in lineages.same_session_in(board_year, board_cm_id, season)
-        if int(session.year) == season
+        int(session.cm_id) for session in lineages.prior(board_year, board_cm_id) if int(session.year) == season
     )
 
 
