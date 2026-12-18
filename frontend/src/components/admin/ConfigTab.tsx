@@ -7,6 +7,8 @@ import toast from '../../kit/toast'
 import { useSolverConfig, type ConfigSection } from '../../hooks/useSolverConfig'
 import { useUpdateSolverConfig, useResetSolverConfig } from '../../hooks/useSolverConfigMutation'
 import { SectionCard } from './SectionCard'
+import { ToolbarRow } from '../../kit/ToolbarParts'
+import { ToolbarSearch } from '../../kit/ToolbarSearch'
 import { ScaleGuideSidebar } from './ScaleGuideSidebar'
 import { CONFIG_CATEGORIES } from '../../config/manageTabs'
 import { askConfirm } from '../../kit/confirm'
@@ -204,24 +206,14 @@ export function ConfigTab() {
       <div className="min-w-0 flex-1">
         {/* Search */}
         <div className="mb-5 sm:mb-6">
-          <div className="relative">
-            <Search className="text-muted-foreground absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search settings..."
-              className="bg-muted/30 dark:bg-muted/50 border-border focus:border-forest-500 focus:ring-forest-500 w-full rounded-lg border py-3 pr-12 pl-12 text-base focus:ring-1 focus:outline-none"
-            />
-            {searchTerm && (
-              <button
-                onClick={() => setSearchTerm('')}
-                className="text-muted-foreground hover:text-foreground absolute top-1/2 right-4 -translate-y-1/2"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            )}
-          </div>
+          <ToolbarSearch
+            variant="config"
+            type="text"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Search settings..."
+            clear={searchTerm ? { onClick: () => setSearchTerm('') } : undefined}
+          />
         </div>
 
         {/* Sections */}
@@ -247,7 +239,7 @@ export function ConfigTab() {
 
       {/* Floating Action Buttons */}
       {hasChanges && (
-        <div className="animate-in slide-in-from-bottom-4 fixed right-4 bottom-4 z-50 flex items-center gap-3 duration-200 sm:right-6 sm:bottom-6">
+        <ToolbarRow variant="floatingSave">
           <button
             onClick={handleDiscard}
             className="bg-card text-muted-foreground hover:bg-muted hover:text-foreground border-border flex items-center gap-2 rounded-xl border px-5 py-3 text-base font-semibold shadow-lg transition-colors"
@@ -271,7 +263,7 @@ export function ConfigTab() {
               </>
             )}
           </button>
-        </div>
+        </ToolbarRow>
       )}
     </div>
   )

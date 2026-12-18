@@ -7,7 +7,6 @@
  * the structured entry (auditSentences.ts). No expandable rows: hovering the
  * time shows the full date, seconds and IP.
  */
-import { Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 
@@ -24,6 +23,8 @@ import { QueryGuard } from '../../../kit/QueryGuard'
 import { Modal } from '../../../kit/Modal'
 import { Pagination } from '../../../kit/Pagination'
 import { NativeSelect } from '../../../kit/NativeSelect'
+import { ToolbarRow, ToolbarText } from '../../../kit/ToolbarParts'
+import { ToolbarSearch } from '../../../kit/ToolbarSearch'
 import { SwitchButton, SWITCH_WELL } from '../../../kit/SwitchButton'
 import {
   CHIP,
@@ -33,8 +34,6 @@ import {
   NEW_VALUE_BLOCK,
   OLD_VALUE,
   OLD_VALUE_BLOCK,
-  SEARCH_INPUT,
-  TOOLBAR,
   TYPE_PILL,
   VALUE_CLAMP,
   VALUE_WRAP,
@@ -306,17 +305,14 @@ export function AuditLogTab() {
 
   return (
     <div className="space-y-2">
-      <div className={TOOLBAR}>
-        <div className="relative min-w-[220px] flex-1">
-          <Search className="text-muted-foreground absolute top-2.5 left-3 h-4 w-4" />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search a person, role, collection, record id or field…"
-            className={SEARCH_INPUT}
-          />
-        </div>
+      <ToolbarRow variant="auditCard">
+        <ToolbarSearch
+          variant="audit"
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search a person, role, collection, record id or field…"
+        />
         <div className={SWITCH_WELL['well-55']}>
           {typeButtons.map((type) => (
             <SwitchButton
@@ -354,22 +350,22 @@ export function AuditLogTab() {
             Sign-ins
           </SwitchButton>
         </div>
-      </div>
-      <p className="text-muted-foreground px-0.5 text-xs">
+      </ToolbarRow>
+      <ToolbarText variant="auditHint">
         Search matches who did it, who or what it was done to (name or email), role names,
         collection names, record ids and field names. It doesn&apos;t search the before/after
         values.
-      </p>
+      </ToolbarText>
 
       <QueryGuard isLoading={log.isLoading} error={log.error} data={log.data} label="audit log">
         {(page) => (
           <>
-            <div className="text-muted-foreground flex justify-between px-0.5 pt-2 text-sm">
+            <ToolbarRow variant="auditCountLine">
               <span>
                 {page.total} event{page.total === 1 ? '' : 's'}
               </span>
               <span>Admins only · entries can&apos;t be edited or deleted</span>
-            </div>
+            </ToolbarRow>
             <div className={LOOK.wrap}>
               {page.items.length === 0 ? (
                 <div className="text-muted-foreground p-10 text-center">No events match.</div>

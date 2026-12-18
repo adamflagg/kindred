@@ -4,6 +4,7 @@ import { Check, Plus } from 'lucide-react'
 import { usePermissions } from '../../../hooks/usePermissions'
 import { roleHolders } from './usersPageModel'
 import { RoleDrawer } from './RoleDrawer'
+import { ToolbarRow, ToolbarText } from '../../../kit/ToolbarParts'
 import { NOT_CHECKED_PILL } from './styles'
 import type { UsersPageProps } from './types'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
@@ -69,11 +70,11 @@ export function RolesMatrix({ data, registry, url }: UsersPageProps) {
 
   return (
     <div data-testid="roles-matrix">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <span className="text-muted-foreground text-sm">
+      <ToolbarRow variant="rolesHead">
+        <ToolbarText variant="mutedSm">
           {data.roles.length} roles. Roles bundle permissions; a person can hold several. Only
           admins create or edit roles.
-        </span>
+        </ToolbarText>
         {isAdmin && (
           <button
             type="button"
@@ -84,7 +85,7 @@ export function RolesMatrix({ data, registry, url }: UsersPageProps) {
             New role
           </button>
         )}
-      </div>
+      </ToolbarRow>
       <Card surface="flat" className="overflow-hidden">
         <div
           data-testid="matrix-scroll"

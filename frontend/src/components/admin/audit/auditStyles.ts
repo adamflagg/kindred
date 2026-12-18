@@ -7,12 +7,6 @@
  */
 import type { AuditType } from '../../../types/auditLog'
 
-/** SyncTab's toolbar card. */
-export const TOOLBAR =
-  'bg-card border-border shadow-lodge-sm flex flex-wrap items-center gap-2.5 rounded-xl border p-3'
-export const SEARCH_INPUT =
-  'bg-muted/40 border-border focus:ring-primary/20 w-full rounded-lg border py-2 pr-3 pl-9 text-sm focus:ring-2 focus:outline-none'
-
 /** The type pill, one colour per type (mockup v8 .c-*). */
 const PILL =
   'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap'
