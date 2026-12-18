@@ -178,9 +178,13 @@ class LodgingAttributionService:
         }
 
         wanted = {cm_id for issue in issues for cm_id in self._candidate_cm_ids(issue) if cm_id in name_by_cm_id}
-        boards = await self._weekend_boards(year, sorted(wanted), units, label_by_household_cm_id)
-
-        children_by_session = await self._children_by_session(year, sorted(wanted), ordered, households)
+        # The board reads and the family-name attendee reads are independent: run them together, so the added latency
+        # is the longer of the two, not their sum.
+        async with asyncio.TaskGroup() as tg:
+            boards_task = tg.create_task(self._weekend_boards(year, sorted(wanted), units, label_by_household_cm_id))
+            children_task = tg.create_task(self._children_by_session(year, sorted(wanted), ordered, households))
+        boards = boards_task.result()
+        children_by_session = children_task.result()
 
         rows = [
             self._row(issue, year, boards, resolver, session_cm_ids, name_by_cm_id, cm_id_by_pb_id, children_by_session)
