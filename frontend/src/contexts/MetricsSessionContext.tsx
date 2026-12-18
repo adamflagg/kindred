@@ -145,21 +145,44 @@ export function MetricsSessionProvider({ children }: { children: ReactNode }) {
   const { data: lineageMap, error: lineagesError } = useSessionLineages()
   const lineagesFailed = lineagesError !== null
 
+  // A teen program (scit/tli) is chosen by type (?view=teens&teen=<type>), never by ?session=:
+  // a picked session forces the summer camp types below, which would filter out every teen row.
+  // So a ?session= that is (or maps onto) a teen program becomes that teen view instead.
+  const teenTypeOf = useCallback(
+    (cmId: number | null): 'scit' | 'tli' | null => {
+      if (cmId === null) return null
+      return parseTeenTypeParam(sessions.find((s) => s.cm_id === cmId)?.session_type ?? null)
+    },
+    [sessions]
+  )
+
+  const showSessionOrTeenView = useCallback(
+    (cmId: number | null) => {
+      const teenType = teenTypeOf(cmId)
+      setSearchParams(
+        (prev) => {
+          const newParams = new URLSearchParams(prev)
+          if (cmId === null || teenType !== null) newParams.delete(SESSION_PARAM)
+          else newParams.set(SESSION_PARAM, cmId.toString())
+          if (teenType !== null) {
+            newParams.set(VIEW_PARAM, 'teens')
+            newParams.set(TEEN_PARAM, teenType)
+          }
+          return newParams
+        },
+        { replace: true }
+      )
+    },
+    [teenTypeOf, setSearchParams]
+  )
+
   useEffect(() => {
     if (!sessionIsStale) return
     if (!lineageMap && !lineagesFailed) return
     const mapped = lineageMap
       ? matchStaleSession(sessions, lineageMap, selectedSessionCmId, currentYear)
       : null
-    setSearchParams(
-      (prev) => {
-        const newParams = new URLSearchParams(prev)
-        if (mapped === null) newParams.delete(SESSION_PARAM)
-        else newParams.set(SESSION_PARAM, mapped.toString())
-        return newParams
-      },
-      { replace: true }
-    )
+    showSessionOrTeenView(mapped)
   }, [
     sessionIsStale,
     lineageMap,
@@ -167,8 +190,14 @@ export function MetricsSessionProvider({ children }: { children: ReactNode }) {
     selectedSessionCmId,
     sessions,
     currentYear,
-    setSearchParams,
+    showSessionOrTeenView,
   ])
+
+  // A hand-made URL can name this season's teen session in ?session= (the picker never lists one).
+  const selectedTeenSessionType = teenTypeOf(selectedSessionCmId)
+  useEffect(() => {
+    if (selectedTeenSessionType !== null) showSessionOrTeenView(selectedSessionCmId)
+  }, [selectedTeenSessionType, selectedSessionCmId, showSessionOrTeenView])
 
   // Find the selected session object
   const selectedSession = useMemo(() => {
@@ -184,6 +213,9 @@ export function MetricsSessionProvider({ children }: { children: ReactNode }) {
     // future change makes individual teen sessions cm_id-selectable, this branch
     // MUST include the teen types or it will silently zero out the selected
     // session's own attendees (session_type ∈ SUMMER_CAMP_TYPES filters them all out).
+    // A teen session in ?session= is rewritten to its teen view (effect above); until then it
+    // reads as its own type, never the summer camp types.
+    if (selectedTeenSessionType !== null) return [selectedTeenSessionType] as const
     if (selectedSessionCmId !== null) return SUMMER_CAMP_TYPES
     if (selectedTeenType) return [selectedTeenType] as const
     if (selectedDuration) return [...AT_CAMP_TYPES, ...TEEN_PROGRAM_TYPES] as const
@@ -191,7 +223,7 @@ export function MetricsSessionProvider({ children }: { children: ReactNode }) {
     if (viewMode === 'teens') return TEEN_PROGRAM_TYPES
     if (viewMode === 'quests') return QUEST_SESSION_TYPES
     return AT_CAMP_TYPES
-  }, [selectedSessionCmId, selectedTeenType, selectedDuration, viewMode])
+  }, [selectedTeenSessionType, selectedSessionCmId, selectedTeenType, selectedDuration, viewMode])
 
   const sessionTypesParam = useMemo(() => {
     return activeSessionTypes.join(',')

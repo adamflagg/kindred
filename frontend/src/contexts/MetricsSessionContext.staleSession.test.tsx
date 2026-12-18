@@ -9,6 +9,7 @@ import { MemoryRouter, useSearchParams } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MetricsSessionProvider } from './MetricsSessionContext'
 import { CurrentYearContext, type CurrentYearContextType } from '../hooks/useCurrentYear'
+import { useMetricsSession } from '../hooks/useMetricsSession'
 import { lineageMap, loadedLineages } from '../test/lineageFixtures'
 
 const sessionsState = vi.hoisted(() => ({
@@ -23,10 +24,10 @@ vi.mock('../hooks/useSessionLineages', () => ({
   useSessionLineages: () => lineagesState.value,
 }))
 
-const mk = (cm_id: number, name: string) => ({
+const mk = (cm_id: number, name: string, session_type = 'embedded') => ({
   cm_id,
   name,
-  session_type: 'embedded',
+  session_type,
   start_date: '2026-06-15',
   end_date: '2026-06-20',
 })
@@ -43,10 +44,14 @@ const MAP = lineageMap([
 
 function UrlViewer() {
   const [p] = useSearchParams()
+  const { sessionTypesParam } = useMetricsSession()
   return (
     <>
       <span data-testid="url-session">{p.get('session') ?? 'none'}</span>
       <span data-testid="url-view">{p.get('view') ?? 'none'}</span>
+      <span data-testid="url-teen">{p.get('teen') ?? 'none'}</span>
+      <span data-testid="url-compare">{p.get('compare') ?? 'none'}</span>
+      <span data-testid="active-types">{sessionTypesParam}</span>
     </>
   )
 }
@@ -145,5 +150,70 @@ describe('MetricsSessionProvider stale ?session=', () => {
     renderAt('/analytics/registration?view=quests')
     await settle()
     expect(screen.getByTestId('url-view')).toHaveTextContent('quests')
+  })
+})
+
+// A teen program (scit/tli) is chosen with ?view=teens&teen=<type>, never with ?session=: a picked
+// session forces the summer camp types, which would filter every teen row out and read 0 vs 0.
+// 2025's teen route 9100021 carries on as 2026's 9100020 (one lineage row); 9100030 is a camp
+// session renamed into 9100031.
+const TEEN_MAP = lineageMap([
+  { year: 2025, cm_id: 9100021, key: 'L:teen', type: 'tli' },
+  { year: 2026, cm_id: 9100020, key: 'L:teen', type: 'tli' },
+  { year: 2025, cm_id: 9100030, key: 'L:camp' },
+  { year: 2026, cm_id: 9100031, key: 'L:camp' },
+])
+
+describe('MetricsSessionProvider ?session= naming a teen program', () => {
+  beforeEach(() => {
+    sessionsState.value = {
+      data: [mk(9100020, 'Teen Route', 'tli'), mk(9100031, 'Session D'), mk(9100003, 'Session C')],
+      isLoading: false,
+      isPlaceholderData: false,
+    }
+    lineagesState.value = loadedLineages(TEEN_MAP)
+  })
+
+  const expectTeenView = async () => {
+    await waitFor(() => expect(screen.getByTestId('url-teen')).toHaveTextContent('tli'))
+    expect(screen.getByTestId('url-session')).toHaveTextContent('none')
+    expect(screen.getByTestId('url-view')).toHaveTextContent('teens')
+    expect(screen.getByTestId('active-types')).toHaveTextContent('tli')
+    expect(screen.getByTestId('active-types')).not.toHaveTextContent('main')
+  }
+
+  it("opens the teen view for last season's teen session, never a single-session pick", async () => {
+    renderAt('/analytics/registration?year=2026&view=teens&teen=tli&session=9100021&compare=2025')
+    await expectTeenView()
+    expect(screen.getByTestId('url-compare')).toHaveTextContent('2025')
+  })
+
+  it("opens the teen view for last season's teen session with no view param", async () => {
+    renderAt('/analytics/registration?session=9100021&compare=2025')
+    await expectTeenView()
+  })
+
+  it('turns a this-season teen session in ?session= into the teen view', async () => {
+    renderAt('/analytics/registration?session=9100020')
+    await expectTeenView()
+  })
+
+  it('still maps a stale camp session onto its renamed session', async () => {
+    renderAt('/analytics/registration?session=9100030&compare=2025')
+    await waitFor(() => expect(screen.getByTestId('url-session')).toHaveTextContent('9100031'))
+    expect(screen.getByTestId('url-teen')).toHaveTextContent('none')
+    expect(screen.getByTestId('active-types')).not.toHaveTextContent('tli')
+  })
+
+  it('still drops a stale teen session when the lineage map fails to load', async () => {
+    lineagesState.value = {
+      data: undefined,
+      isLoading: false,
+      error: new Error('boom'),
+      refetch: vi.fn(),
+    }
+    renderAt('/analytics/registration?session=9100021')
+    await waitFor(() => expect(screen.getByTestId('url-session')).toHaveTextContent('none'))
+    expect(screen.getByTestId('url-teen')).toHaveTextContent('none')
   })
 })
