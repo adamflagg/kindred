@@ -14,7 +14,36 @@ import { readStyle, typeRoles, type StyleReadout } from './readout'
 
 // Inline styles only: this folder is outside Tailwind's sources, so a utility class would render nothing.
 
+// index.css resolves each --color-* once on :root, so a nested .dark would inherit the light result.
+// Re-declaring them on the cell makes them resolve against the cell's own --background and friends.
+const SEMANTIC_TOKENS = [
+  'background',
+  'foreground',
+  'card',
+  'card-foreground',
+  'popover',
+  'popover-foreground',
+  'primary',
+  'primary-foreground',
+  'secondary',
+  'secondary-foreground',
+  'muted',
+  'muted-foreground',
+  'accent',
+  'accent-foreground',
+  'destructive',
+  'destructive-foreground',
+  'border',
+  'input',
+  'ring',
+] as const
+
+const TOKEN_STYLE = Object.fromEntries(
+  SEMANTIC_TOKENS.map((t) => [`--color-${t}`, `oklch(from hsl(var(--${t})) l c h)`])
+) as CSSProperties
+
 const CELL_STYLE: CSSProperties = {
+  ...TOKEN_STYLE,
   position: 'relative',
   // Keeps `position: fixed` pieces inside their cell.
   transform: 'translateZ(0)',

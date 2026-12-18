@@ -95,4 +95,21 @@ describe('KitGallery', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Page theme' }))
     expect(document.documentElement.classList.contains('dark')).toBe(false)
   })
+
+  it('re-resolves the semantic colour tokens on every cell, so the dark cell does not inherit the light values', () => {
+    const { container } = render(<KitGallery registry={REGISTRY} />)
+    const cells = [
+      ...container.querySelectorAll('#entry-chip\\.a .dark, #entry-chip\\.a [style*="translateZ"]'),
+    ]
+    expect(cells.length).toBeGreaterThanOrEqual(2)
+    for (const cell of cells) {
+      const style = (cell as HTMLElement).style
+      expect(style.getPropertyValue('--color-background')).toBe(
+        'oklch(from hsl(var(--background)) l c h)'
+      )
+      expect(style.getPropertyValue('--color-card-foreground')).toBe(
+        'oklch(from hsl(var(--card-foreground)) l c h)'
+      )
+    }
+  })
 })
