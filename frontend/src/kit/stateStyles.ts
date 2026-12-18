@@ -450,3 +450,152 @@ export const EMPTY_PANEL = {
 } as const satisfies Record<string, PanelLook>
 
 export type EmptyPanelVariant = keyof typeof EMPTY_PANEL
+
+/** The mark a failed panel draws (the variant fixes it): AlertCircle, AlertTriangle or RefreshCw. */
+export type ErrorIconKind = 'circle' | 'triangle' | 'refresh'
+export type ErrorPanelLook = PanelLook & { iconKind?: ErrorIconKind }
+
+const RED_BOX = 'rounded-xl border border-red-200 bg-red-50'
+const BOUNDARY_ICON = 'mt-0.5 h-6 w-6 flex-shrink-0'
+const CAMPER_FAIL = 'rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800'
+
+export const ERROR_PANEL = {
+  config: {
+    tag: 'div',
+    outer: `${RED_BOX} p-4 text-center sm:p-6 dark:border-red-800 dark:bg-red-950/30`,
+    iconKind: 'circle',
+    icon: 'mx-auto mb-2 h-6 w-6 text-red-500 sm:h-8 sm:w-8 dark:text-red-400',
+    title: { tag: 'p', className: 'text-sm text-red-700 dark:text-red-300' },
+  },
+  centerIcon: {
+    tag: 'div',
+    outer: 'flex items-center justify-center py-8 text-red-600 dark:text-red-400',
+    iconKind: 'circle',
+    icon: 'mr-2 h-5 w-5',
+    title: { tag: 'span', className: 'text-sm' },
+  },
+  debug: {
+    tag: 'div',
+    outer: `${DEBUG_PARCHMENT} flex h-48 flex-col items-center justify-center gap-3`,
+    iconKind: 'circle',
+    icon: 'h-8 w-8 text-red-500',
+    title: { tag: 'p', className: 'text-sm text-red-700 dark:text-red-300' },
+  },
+  sheets: {
+    tag: 'div',
+    outer: 'rounded-lg border border-red-200 bg-red-50 p-3 dark:border-red-800 dark:bg-red-950/30',
+    inner: 'flex items-center gap-2',
+    iconKind: 'circle',
+    icon: 'h-4 w-4 flex-shrink-0 text-red-600 dark:text-red-400',
+    title: { tag: 'p', className: 'text-sm text-red-600 dark:text-red-400' },
+  },
+  login: {
+    tag: 'div',
+    outer: `${RED_BOX} p-5 dark:border-red-800/50 dark:bg-red-900/20`,
+    inner: 'flex gap-3',
+    body: 'flex-1',
+    iconKind: 'circle',
+    icon: 'mt-0.5 h-5 w-5 flex-shrink-0 text-red-600 dark:text-red-400',
+    title: { tag: 'h3', className: 'mb-1 font-semibold text-red-800 dark:text-red-200' },
+    detail: { tag: 'p', className: 'mb-4 text-sm text-red-700 dark:text-red-300' },
+  },
+  manage: {
+    tag: 'div',
+    outer: `${RED_BOX} p-4 sm:p-6 dark:border-red-800 dark:bg-red-950/30`,
+    inner: 'flex items-start gap-3',
+    body: 'min-w-0 flex-1',
+    iconKind: 'circle',
+    icon: 'mt-0.5 h-5 w-5 flex-shrink-0 text-red-600 dark:text-red-400',
+    title: {
+      tag: 'h3',
+      className: 'font-display text-sm font-bold text-red-800 sm:text-base dark:text-red-200',
+    },
+    detail: { tag: 'p', className: 'mt-1 text-sm text-red-600 dark:text-red-400' },
+  },
+  boundary: {
+    tag: 'div',
+    outer: 'w-full max-w-md rounded-lg bg-red-50 p-6 dark:bg-red-900/20',
+    inner: 'flex items-start gap-3',
+    body: 'flex-1',
+    iconKind: 'triangle',
+    icon: `${BOUNDARY_ICON} text-red-600 dark:text-red-400`,
+    title: { tag: 'h2', className: 'mb-2 text-lg font-semibold text-red-800 dark:text-red-200' },
+    detail: { tag: 'p', className: 'mb-4 text-sm text-red-700 dark:text-red-300' },
+  },
+  update: {
+    tag: 'div',
+    outer: 'w-full max-w-md rounded-lg bg-blue-50 p-6 dark:bg-blue-900/20',
+    inner: 'flex items-start gap-3',
+    body: 'flex-1',
+    iconKind: 'refresh',
+    icon: `${BOUNDARY_ICON} text-blue-600 dark:text-blue-400`,
+    title: { tag: 'h2', className: 'mb-2 text-lg font-semibold text-blue-800 dark:text-blue-200' },
+    detail: { tag: 'p', className: 'mb-4 text-sm text-blue-700 dark:text-blue-300' },
+  },
+  lodge: {
+    tag: 'div',
+    outer: 'card-lodge border-destructive/50 bg-destructive/5 p-6',
+    title: { tag: 'p', className: 'text-destructive text-sm font-medium' },
+  },
+  groups: {
+    tag: 'div',
+    outer: 'p-6 text-center',
+    iconKind: 'triangle',
+    icon: 'text-destructive mx-auto mb-4 h-12 w-12',
+    title: { tag: 'p', className: 'text-destructive mb-2 font-medium' },
+    detail: { tag: 'p', className: 'text-muted-foreground text-sm' },
+  },
+  alert: {
+    tag: 'div',
+    outer: `flex items-center gap-2 ${RED_BOX} px-4 py-3 text-sm text-red-700`,
+    iconKind: 'circle',
+    icon: 'h-4 w-4',
+  },
+  solverRuns: {
+    tag: 'div',
+    outer: `flex items-center justify-center ${RED_BOX} py-12 text-red-700`,
+    iconKind: 'circle',
+    icon: 'mr-2 h-6 w-6',
+  },
+  summary: {
+    tag: 'div',
+    outer: 'text-destructive flex items-center gap-2 py-2 text-sm',
+    iconKind: 'circle',
+    icon: 'h-4 w-4 flex-shrink-0',
+  },
+  geoDashed: {
+    tag: 'div',
+    outer:
+      'flex items-center justify-center rounded-lg border border-dashed border-red-300 bg-red-50/50 px-4 py-8 dark:border-red-800 dark:bg-red-950/20',
+    title: { tag: 'span', className: 'text-sm text-red-500 dark:text-red-400' },
+  },
+  popout: {
+    tag: 'div',
+    outer: 'p-6',
+    title: { tag: 'h1', className: 'text-lg font-semibold text-red-700' },
+    detail: { tag: 'p', className: 'mt-1 text-sm text-stone-600' },
+  },
+  popoutPlain: {
+    tag: 'div',
+    outer: 'p-6',
+    title: { tag: 'h1', className: 'text-lg font-semibold' },
+    detail: { tag: 'p', className: 'text-sm text-stone-600' },
+  },
+  camperDetail: {
+    tag: 'div',
+    outer: `m-4 ${CAMPER_FAIL}`,
+    title: { tag: 'p', className: undefined },
+  },
+  camperDetailDocked: {
+    tag: 'div',
+    outer: `fixed inset-y-0 right-0 z-50 m-4 max-w-md ${CAMPER_FAIL}`,
+    title: { tag: 'p', className: undefined },
+  },
+  parentInput: {
+    tag: 'div',
+    outer:
+      'rounded-r-lg border-l-2 border-red-400 bg-red-50/60 px-3 py-2 text-sm text-red-900 dark:border-red-500/60 dark:bg-red-900/20 dark:text-red-200',
+  },
+} as const satisfies Record<string, ErrorPanelLook>
+
+export type ErrorPanelVariant = keyof typeof ERROR_PANEL

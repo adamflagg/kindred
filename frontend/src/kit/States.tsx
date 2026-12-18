@@ -1,14 +1,18 @@
-import { Loader2, RefreshCw, RotateCcw } from 'lucide-react'
+import { AlertCircle, AlertTriangle, Loader2, RefreshCw, RotateCcw } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import {
   EMPTY_PANEL,
+  ERROR_PANEL,
   LOADING_BLOCK,
   SPINNER_RING,
   STATE_LINE,
   SPINNER_SIZE,
   SPINNER_TONE,
   type EmptyPanelVariant,
+  type ErrorIconKind,
+  type ErrorPanelLook,
+  type ErrorPanelVariant,
   type LoadingBlockLook,
   type LoadingBlockVariant,
   type PanelLook,
@@ -192,6 +196,67 @@ export function EmptyPanel({
     <Outer className={join(look.outer, className)}>
       {look.inner ? <div className={look.inner}>{content}</div> : content}
     </Outer>
+  )
+}
+
+const ERROR_ICON: Record<ErrorIconKind, LucideIcon> = {
+  circle: AlertCircle,
+  triangle: AlertTriangle,
+  refresh: RefreshCw,
+}
+
+/**
+ * A failed region drawn as a panel (kit `state` family). The variant fixes the mark (circle,
+ * triangle or refresh) and its classes; the module passes the words and any button as `action`.
+ * Slot order and the `body` wrapper follow EmptyPanel. `role` and `data` land on the outer element
+ * (`data` renders as `data-<key>`; `true` renders "true").
+ */
+export function ErrorPanel({
+  variant,
+  title,
+  detail,
+  action,
+  className,
+  role,
+  data,
+}: {
+  variant: ErrorPanelVariant
+  title: ReactNode
+  detail?: ReactNode
+  action?: ReactNode
+  className?: string
+  role?: 'alert'
+  data?: Readonly<Record<string, string | true>>
+}) {
+  const look: ErrorPanelLook = ERROR_PANEL[variant]
+  const Icon = look.iconKind ? ERROR_ICON[look.iconKind] : null
+  const Title = look.title?.tag
+  const Detail = look.detail?.tag
+  const words = (
+    <>
+      {Title ? <Title className={look.title?.className}>{title}</Title> : title}
+      {detail != null && Detail ? (
+        <Detail className={look.detail?.className}>{detail}</Detail>
+      ) : null}
+      {action}
+    </>
+  )
+  const content = (
+    <>
+      {Icon ? <Icon className={look.icon} /> : null}
+      {look.body ? <div className={look.body}>{words}</div> : words}
+    </>
+  )
+  const dataAttrs = Object.fromEntries(
+    Object.entries(data ?? {}).map(([key, value]) => [
+      `data-${key}`,
+      value === true ? 'true' : value,
+    ])
+  )
+  return (
+    <div className={join(look.outer, className)} role={role} {...dataAttrs}>
+      {look.inner ? <div className={look.inner}>{content}</div> : content}
+    </div>
   )
 }
 

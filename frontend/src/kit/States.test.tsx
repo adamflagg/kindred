@@ -1,16 +1,18 @@
 import { render } from '@testing-library/react'
-import { Home, Loader2, RefreshCw, RotateCcw } from 'lucide-react'
+import { AlertCircle, AlertTriangle, Home, Loader2, RefreshCw, RotateCcw } from 'lucide-react'
 import type { ComponentProps, ReactElement } from 'react'
 import { describe, expect, it } from 'vitest'
 import { normalisedHtml } from './capture/renderSnapshot'
-import { EmptyPanel, LoadingBlock, Spinner, SpinnerRing, StateLine } from './States'
+import { EmptyPanel, ErrorPanel, LoadingBlock, Spinner, SpinnerRing, StateLine } from './States'
 import {
   EMPTY_PANEL,
+  ERROR_PANEL,
   LOADING_BLOCK,
   SPINNER_RING,
   SPINNER_SIZE,
   SPINNER_TONE,
   type EmptyPanelVariant,
+  type ErrorPanelVariant,
   type LoadingBlockVariant,
   type SpinnerRingVariant,
   type SpinnerSize,
@@ -716,5 +718,229 @@ describe('EmptyPanel', () => {
     )
     const ps = Array.from(container.querySelectorAll('p')).map((p) => p.textContent)
     expect(ps).toEqual(['D', 'N'])
+  })
+})
+
+// Raw markup of the first site of each ErrorPanel variant (table E), with fictional words.
+const RED_BOX = 'rounded-xl border border-red-200 bg-red-50'
+const T = 'Failed to load'
+const D = 'Some detail'
+const RETRY = <button type="button">Try again</button>
+
+const TODAY_ERROR: Record<ErrorPanelVariant, ReactElement> = {
+  config: (
+    <div className={`${RED_BOX} p-4 text-center sm:p-6 dark:border-red-800 dark:bg-red-950/30`}>
+      <AlertCircle className="mx-auto mb-2 h-6 w-6 text-red-500 sm:h-8 sm:w-8 dark:text-red-400" />
+      <p className="text-sm text-red-700 dark:text-red-300">{T}</p>
+    </div>
+  ),
+  centerIcon: (
+    <div className="flex items-center justify-center py-8 text-red-600 dark:text-red-400">
+      <AlertCircle className="mr-2 h-5 w-5" />
+      <span className="text-sm">{T}</span>
+    </div>
+  ),
+  debug: (
+    <div className="card-lodge bg-parchment-100/30 dark:bg-bark-900/20 flex h-48 flex-col items-center justify-center gap-3">
+      <AlertCircle className="h-8 w-8 text-red-500" />
+      <p className="text-sm text-red-700 dark:text-red-300">{T}</p>
+    </div>
+  ),
+  sheets: (
+    <div className="rounded-lg border border-red-200 bg-red-50 p-3 dark:border-red-800 dark:bg-red-950/30">
+      <div className="flex items-center gap-2">
+        <AlertCircle className="h-4 w-4 flex-shrink-0 text-red-600 dark:text-red-400" />
+        <p className="text-sm text-red-600 dark:text-red-400">{T}</p>
+      </div>
+    </div>
+  ),
+  login: (
+    <div className={`${RED_BOX} p-5 dark:border-red-800/50 dark:bg-red-900/20`}>
+      <div className="flex gap-3">
+        <AlertCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-red-600 dark:text-red-400" />
+        <div className="flex-1">
+          <h3 className="mb-1 font-semibold text-red-800 dark:text-red-200">{T}</h3>
+          <p className="mb-4 text-sm text-red-700 dark:text-red-300">{D}</p>
+          {RETRY}
+        </div>
+      </div>
+    </div>
+  ),
+  manage: (
+    <div className={`${RED_BOX} p-4 sm:p-6 dark:border-red-800 dark:bg-red-950/30`}>
+      <div className="flex items-start gap-3">
+        <AlertCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-red-600 dark:text-red-400" />
+        <div className="min-w-0 flex-1">
+          <h3 className="font-display text-sm font-bold text-red-800 sm:text-base dark:text-red-200">
+            {T}
+          </h3>
+          <p className="mt-1 text-sm text-red-600 dark:text-red-400">{D}</p>
+          {RETRY}
+        </div>
+      </div>
+    </div>
+  ),
+  boundary: (
+    <div className="w-full max-w-md rounded-lg bg-red-50 p-6 dark:bg-red-900/20">
+      <div className="flex items-start gap-3">
+        <AlertTriangle className="mt-0.5 h-6 w-6 flex-shrink-0 text-red-600 dark:text-red-400" />
+        <div className="flex-1">
+          <h2 className="mb-2 text-lg font-semibold text-red-800 dark:text-red-200">{T}</h2>
+          <p className="mb-4 text-sm text-red-700 dark:text-red-300">{D}</p>
+          {RETRY}
+        </div>
+      </div>
+    </div>
+  ),
+  update: (
+    <div className="w-full max-w-md rounded-lg bg-blue-50 p-6 dark:bg-blue-900/20">
+      <div className="flex items-start gap-3">
+        <RefreshCw className="mt-0.5 h-6 w-6 flex-shrink-0 text-blue-600 dark:text-blue-400" />
+        <div className="flex-1">
+          <h2 className="mb-2 text-lg font-semibold text-blue-800 dark:text-blue-200">{T}</h2>
+          <p className="mb-4 text-sm text-blue-700 dark:text-blue-300">{D}</p>
+          {RETRY}
+        </div>
+      </div>
+    </div>
+  ),
+  lodge: (
+    <div className="card-lodge border-destructive/50 bg-destructive/5 p-6">
+      <p className="text-destructive text-sm font-medium">{T}</p>
+    </div>
+  ),
+  groups: (
+    <div className="p-6 text-center" data-panel-error="true">
+      <AlertTriangle className="text-destructive mx-auto mb-4 h-12 w-12" />
+      <p className="text-destructive mb-2 font-medium">{T}</p>
+      <p className="text-muted-foreground text-sm">{D}</p>
+    </div>
+  ),
+  alert: (
+    <div
+      className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+      role="alert"
+    >
+      <AlertCircle className="h-4 w-4" />
+      {T}
+    </div>
+  ),
+  solverRuns: (
+    <div className="flex items-center justify-center rounded-xl border border-red-200 bg-red-50 py-12 text-red-700">
+      <AlertCircle className="mr-2 h-6 w-6" />
+      {T}
+    </div>
+  ),
+  summary: (
+    <div className="text-destructive flex items-center gap-2 py-2 text-sm">
+      <AlertCircle className="h-4 w-4 flex-shrink-0" />
+      {T}
+    </div>
+  ),
+  geoDashed: (
+    <div className="flex items-center justify-center rounded-lg border border-dashed border-red-300 bg-red-50/50 px-4 py-8 dark:border-red-800 dark:bg-red-950/20">
+      <span className="text-sm text-red-500 dark:text-red-400">{T}</span>
+    </div>
+  ),
+  popout: (
+    <div className="p-6">
+      <h1 className="text-lg font-semibold text-red-700">{T}</h1>
+      <p className="mt-1 text-sm text-stone-600">{D}</p>
+    </div>
+  ),
+  popoutPlain: (
+    <div className="p-6">
+      <h1 className="text-lg font-semibold">{T}</h1>
+      <p className="text-sm text-stone-600">{D}</p>
+    </div>
+  ),
+  camperDetail: (
+    <div className="m-4 rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800">
+      <p>{T}</p>
+      {RETRY}
+    </div>
+  ),
+  camperDetailDocked: (
+    <div className="fixed inset-y-0 right-0 z-50 m-4 max-w-md rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800">
+      <p>{T}</p>
+      {RETRY}
+    </div>
+  ),
+  parentInput: (
+    <div
+      data-testid="original-bunk-data-error"
+      role="alert"
+      className="rounded-r-lg border-l-2 border-red-400 bg-red-50/60 px-3 py-2 text-sm text-red-900 dark:border-red-500/60 dark:bg-red-900/20 dark:text-red-200"
+    >
+      {T}
+    </div>
+  ),
+}
+
+const NEEDS_DETAIL: ErrorPanelVariant[] = [
+  'login',
+  'manage',
+  'boundary',
+  'update',
+  'groups',
+  'popout',
+  'popoutPlain',
+]
+const NEEDS_ACTION: ErrorPanelVariant[] = [
+  'login',
+  'manage',
+  'boundary',
+  'update',
+  'camperDetail',
+  'camperDetailDocked',
+]
+const ERROR_PROPS: Partial<Record<ErrorPanelVariant, Partial<ComponentProps<typeof ErrorPanel>>>> =
+  {
+    alert: { role: 'alert' },
+    parentInput: { role: 'alert', data: { testid: 'original-bunk-data-error' } },
+    groups: { data: { 'panel-error': true } },
+  }
+
+describe('ErrorPanel', () => {
+  it.each(Object.keys(TODAY_ERROR) as ErrorPanelVariant[])(
+    "%s equals today's markup",
+    (variant) => {
+      expect(
+        html(
+          <ErrorPanel
+            variant={variant}
+            title={T}
+            detail={NEEDS_DETAIL.includes(variant) ? D : undefined}
+            action={NEEDS_ACTION.includes(variant) ? RETRY : undefined}
+            {...ERROR_PROPS[variant]}
+          />
+        )
+      ).toBe(html(TODAY_ERROR[variant]))
+    }
+  )
+
+  it('covers every variant', () => {
+    expect(Object.keys(TODAY_ERROR).sort()).toEqual(Object.keys(ERROR_PANEL).sort())
+    expect(Object.keys(ERROR_PANEL)).toHaveLength(19)
+  })
+
+  it('role="alert" renders the role attribute', () => {
+    const { container } = render(<ErrorPanel variant="alert" title={T} role="alert" />)
+    expect(container.firstElementChild?.getAttribute('role')).toBe('alert')
+  })
+
+  it('data renders data-<key> attributes', () => {
+    const { container } = render(
+      <ErrorPanel variant="groups" title={T} data={{ 'panel-error': true }} />
+    )
+    expect(container.firstElementChild?.getAttribute('data-panel-error')).toBe('true')
+  })
+
+  it('action renders inside body', () => {
+    const { container } = render(
+      <ErrorPanel variant="boundary" title={T} detail={D} action={RETRY} />
+    )
+    const body = container.querySelector('.flex-1')
+    expect(body?.lastElementChild?.tagName).toBe('BUTTON')
   })
 })
