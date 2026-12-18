@@ -114,6 +114,8 @@ export const KIT_EXEMPT_REPLACEMENT: ExemptMap = {
   'kit/confirm.ts': { windowConfirm: 1 },
   'kit/toast.ts': { toastImport: 1 },
   'kit/Toaster.tsx': { toastImport: 1 },
+  // a captured raw band (the graph head: border-b + px-4 py-2), counted at each use instead
+  'kit/ToolbarParts.tsx': { rawPageBand: 1 },
 }
 
 /** INDEX 2026-12-17: final pieces' plan-00 debt; C2 pays it down. Total capped, shrink-only. */
