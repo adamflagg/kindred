@@ -1,8 +1,18 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { Clock, MapPin } from 'lucide-react'
+import type { ReactElement } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
-import { IconTile, ScoreFigure, ScorePanel, StatTile } from './Tiles'
+import {
+  BandFigure,
+  IconTile,
+  ScoreFigure,
+  ScorePanel,
+  StatDivider,
+  StatItem,
+  StatStrip,
+  StatTile,
+} from './Tiles'
 
 function root(container: HTMLElement): HTMLElement {
   return container.firstElementChild as HTMLElement
@@ -398,5 +408,51 @@ describe('ScoreFigure', () => {
     expect(screen.getByText('v').className).toContain('text-amber-600')
     rerender(<ScoreFigure label="L" value="v" ink="bad" />)
     expect(screen.getByText('v').className).toContain('text-red-600')
+  })
+})
+
+describe('figure strip and band figure', () => {
+  it('strip is one wrapping row; ruled adds the rule and min-h-10', () => {
+    const { container } = render(<StatStrip>x</StatStrip>)
+    expect(root(container).className).toBe('flex flex-wrap items-center gap-x-6 gap-y-2 text-sm')
+    const ruled = render(<StatStrip ruled>x</StatStrip>).container
+    expect(root(ruled).className).toBe('border-border/50 border-b py-2.5')
+    expect((root(ruled).firstElementChild as HTMLElement).className).toBe(
+      'flex min-h-10 flex-wrap items-center gap-x-6 gap-y-2 text-sm'
+    )
+  })
+
+  it('item gap 1/2/3 and amber tone', () => {
+    const cls = (el: ReactElement) => root(render(el).container).className
+    expect(cls(<StatItem gap={1}>x</StatItem>)).toBe('flex items-center gap-1')
+    expect(cls(<StatItem>x</StatItem>)).toBe('flex items-center gap-2')
+    expect(cls(<StatItem gap={3}>x</StatItem>)).toBe('flex items-center gap-3')
+    expect(cls(<StatItem tone="amber">x</StatItem>)).toBe(
+      'flex items-center gap-2 text-amber-600 dark:text-amber-400'
+    )
+  })
+
+  it('divider is a sm-only bar', () => {
+    const { container } = render(<StatDivider />)
+    expect(root(container).className).toBe('text-border hidden sm:inline')
+    expect(root(container).textContent).toBe('|')
+  })
+
+  it('band figure: amber ink, responsive 10px label', () => {
+    const { container } = render(
+      <BandFigure value={4} label="campers" ink="amber" labelSize="responsive" />
+    )
+    expect(root(container).className).toBe('text-right')
+    const value = root(container).children[0] as HTMLElement
+    const label = root(container).children[1] as HTMLElement
+    expect(value.className).toBe(
+      'font-display text-xl font-bold text-amber-400 tabular-nums sm:text-2xl'
+    )
+    expect(label.className).toBe('text-forest-300 text-[10px] sm:text-xs')
+    const xs = render(<BandFigure value={4} label="parties" />).container
+    expect((root(xs).children[0] as HTMLElement).className).toBe(
+      'font-display text-xl font-bold text-white tabular-nums sm:text-2xl'
+    )
+    expect((root(xs).children[1] as HTMLElement).className).toBe('text-forest-300 text-xs')
   })
 })

@@ -444,3 +444,99 @@ export function ScoreFigure({
     </div>
   )
 }
+
+/**
+ * One-line figure strip (board header). `ruled` is the weekend variant: the same row under a
+ * bottom rule with a 40px minimum height.
+ */
+export function StatStrip({
+  ruled,
+  children,
+}: {
+  readonly ruled?: boolean
+  readonly children: ReactNode
+}) {
+  if (ruled === true) {
+    return (
+      <div className="border-border/50 border-b py-2.5">
+        <div className="flex min-h-10 flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+          {children}
+        </div>
+      </div>
+    )
+  }
+  return <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">{children}</div>
+}
+
+const STAT_ITEM_GAP = {
+  1: 'flex items-center gap-1',
+  2: 'flex items-center gap-2',
+  3: 'flex items-center gap-3',
+} as const
+
+/** One group inside a `StatStrip`; amber is the "needs attention" tone (gap 2 only). */
+export function StatItem({
+  gap = 2,
+  tone,
+  children,
+}: {
+  readonly gap?: 1 | 2 | 3
+  readonly tone?: 'amber'
+  readonly children: ReactNode
+}) {
+  return (
+    <div
+      className={
+        tone === 'amber'
+          ? 'flex items-center gap-2 text-amber-600 dark:text-amber-400'
+          : STAT_ITEM_GAP[gap]
+      }
+    >
+      {children}
+    </div>
+  )
+}
+
+/** The `|` between groups of a `StatStrip`, hidden below sm. */
+export function StatDivider() {
+  return <span className="text-border hidden sm:inline">|</span>
+}
+
+/**
+ * A figure on the forest page band: right-aligned display number over a forest-300 label.
+ * `responsive` is the summer 10px-below-sm label; `xs` is the weekend 12px label.
+ */
+export function BandFigure({
+  value,
+  label,
+  ink = 'white',
+  labelSize = 'xs',
+}: {
+  readonly value: ReactNode
+  readonly label: ReactNode
+  readonly ink?: 'white' | 'amber'
+  readonly labelSize?: 'xs' | 'responsive'
+}) {
+  return (
+    <div className="text-right">
+      <div
+        className={
+          ink === 'amber'
+            ? 'font-display text-xl font-bold text-amber-400 tabular-nums sm:text-2xl'
+            : 'font-display text-xl font-bold text-white tabular-nums sm:text-2xl'
+        }
+      >
+        {value}
+      </div>
+      <div
+        className={
+          labelSize === 'responsive'
+            ? 'text-forest-300 text-[10px] sm:text-xs'
+            : 'text-forest-300 text-xs'
+        }
+      >
+        {label}
+      </div>
+    </div>
+  )
+}
