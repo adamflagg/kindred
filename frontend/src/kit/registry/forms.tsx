@@ -1,5 +1,6 @@
 import { createElement } from 'react'
 import { Checkbox, ColorSwatchRadio, Radio, type CheckboxLook, type RadioLook } from '../Checkbox'
+import { KIT_CAPTION_LOOKS, KIT_FORM_SECTION, type CaptionLook } from '../captionLooks'
 import { KIT_FIELD_LOOKS, KIT_FIELD_MARKS, type FieldLook, type FieldMark } from '../fieldLooks'
 import { RangeField } from '../RangeField'
 import { TickCheck, TickMark } from '../Tick'
@@ -490,6 +491,100 @@ const MARKS: ReadonlyArray<readonly [FieldMark, readonly string[], readonly stri
   ],
 ]
 
+const ADM = `${C}admin/`
+const CAPTIONS: ReadonlyArray<
+  readonly [CaptionLook, readonly string[], readonly string[], string]
+> = [
+  [
+    'stack',
+    [`${ADM}geo/ResolveDialog.tsx`, `${C}FeedbackModal.tsx`],
+    ['editor.caption-stack-plain'],
+    'block caption, foreground ink (resolve dialog, feedback)',
+  ],
+  [
+    'stackPlain',
+    [
+      `${C}LockGroupPanel.tsx`,
+      `${C}MergeRequestsModal.tsx`,
+      `${C}NewScenarioModal.tsx`,
+      `${C}ScenarioEditModal.tsx`,
+      `${ADM}ProcessRequestOptions.tsx`,
+    ],
+    ['editor.caption-stack'],
+    'block caption, no ink class (inherits)',
+  ],
+  [
+    'stackBold',
+    [`${C}CreateRequestModal.tsx`],
+    ['editor.caption-stack-plain'],
+    'block caption, semibold (create request)',
+  ],
+  [
+    'stackXs',
+    [`${C}SplitRequestModal.tsx`],
+    ['editor.caption-compact'],
+    'block caption, xs (split request)',
+  ],
+  [
+    'stackIcon',
+    [`${C}FeedbackModal.tsx`],
+    ['editor.caption-stack'],
+    'caption with a leading icon (feedback)',
+  ],
+  [
+    'inline',
+    [
+      `${ADM}RegistrationDatesConfig.tsx`,
+      `${ADM}SessionConfigTable.tsx`,
+      `${C}pipeline-debug/NewTraceModal.tsx`,
+    ],
+    ['editor.caption-compact'],
+    'inline caption, sm medium',
+  ],
+  [
+    'compact',
+    [`${ADM}users/RoleDrawer.tsx`],
+    ['editor.caption-inline', 'editor.caption-stack-xs'],
+    'xs medium caption (role drawer)',
+  ],
+  [
+    'upper',
+    [`${PG}summer/SolverDebugPage/SweepPanel.tsx`],
+    ['editor.caption-compact'],
+    'uppercase tracked caption (solver sweep)',
+  ],
+  [
+    'column',
+    [`${C}weekend/AssignFamilyModal.tsx`],
+    ['editor.caption-compact'],
+    'caption that stacks its field in a column',
+  ],
+  [
+    'lodging',
+    [`${ADM}lodging/lodgingStyles.ts`],
+    ['editor.caption-stack-xs'],
+    'muted block caption, the lodging forms LABEL; toolbar.text-control-label-xs is the same face without block',
+  ],
+  [
+    'reason',
+    [`${CAMP}household/UseFormControls.tsx`],
+    ['editor.caption-set'],
+    'inline reason caption (household forms)',
+  ],
+  [
+    'set',
+    [`${CAMP}season/scenarios/SandboxTierCard.tsx`],
+    ['editor.caption-reason'],
+    'inline set caption (sandbox tiers)',
+  ],
+  [
+    'kv',
+    [`${CAMP}season/scenarios/SandboxIncomeCard.tsx`],
+    ['editor.caption-set'],
+    'key-value row caption with its rule (sandbox income)',
+  ],
+]
+
 export const entries: KitEntry[] = [
   ...BOXES.map(([look, origin, nearest, note]) =>
     make(
@@ -638,6 +733,29 @@ export const entries: KitEntry[] = [
       />
     )
   ),
+
+  ...CAPTIONS.map(([look, origin, nearest, note]) =>
+    make(
+      'editor',
+      `editor.caption-${kebab(look)}`,
+      'KIT_CAPTION_LOOKS',
+      look,
+      [...origin],
+      [...nearest],
+      note,
+      () => createElement('label', { className: KIT_CAPTION_LOOKS[look] }, 'Session name')
+    )
+  ),
+  make(
+    'editor',
+    'editor.section',
+    'KIT_FORM_SECTION',
+    undefined,
+    [`${ADM}lodging/UnitMapPositionField.tsx`, `${ADM}lodging/JotformFormCard.tsx`],
+    ['editor.caption-upper'],
+    'form section heading; first: ties the margin to the rule',
+    () => createElement('h3', { className: KIT_FORM_SECTION }, 'Map position')
+  ),
 ]
 
-export const captured: readonly KitFamily[] = ['checkbox', 'field']
+export const captured: readonly KitFamily[] = ['checkbox', 'field', 'editor']

@@ -25,6 +25,7 @@ import { CanDoArea, CanDoItem } from './CanDo'
 import { OK_TEXT, SECTION_COUNT, SECTION_HEAD, WARN_TEXT } from './styles'
 import type { UsersPageProps } from './types'
 import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
+import { KIT_CAPTION_LOOKS } from '../../../kit/captionLooks'
 
 interface RoleDrawerProps {
   /** null means creating a new role. */
@@ -398,7 +399,7 @@ function DrawerBody({
           </p>
         )}
         <div className="grid grid-cols-2 gap-3">
-          <label className="text-xs font-medium">
+          <label className={KIT_CAPTION_LOOKS.compact}>
             Name
             <input
               className={`${KIT_FIELD_LOOKS.drawer} w-full`}
@@ -410,7 +411,7 @@ function DrawerBody({
               }}
             />
           </label>
-          <div className="text-xs font-medium">
+          <div className={KIT_CAPTION_LOOKS.compact}>
             <label>
               Slug
               <input
@@ -430,7 +431,7 @@ function DrawerBody({
               </span>
             )}
           </div>
-          <label className="col-span-2 text-xs font-medium">
+          <label className={`${KIT_CAPTION_LOOKS.compact} col-span-2`}>
             Description
             <textarea
               className={`${KIT_FIELD_LOOKS.drawer} w-full`}

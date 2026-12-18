@@ -16,6 +16,7 @@ import { StatusPill } from '../../kit/Pills'
 import { isTeenProgramType, type RegistrationSection } from '../../utils/sessionTypePredicates'
 import { TABLE_LOOK } from '../../kit/tableLooks'
 import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
+import { KIT_CAPTION_LOOKS } from '../../kit/captionLooks'
 
 const LOOK = TABLE_LOOK.sessionConfig
 
@@ -704,7 +705,7 @@ export function SessionConfigTable() {
 
       {/* Threshold */}
       <div className="mb-6 flex items-center gap-3">
-        <label htmlFor="threshold" className="text-sm font-medium">
+        <label htmlFor="threshold" className={KIT_CAPTION_LOOKS.inline}>
           Limited Space Threshold (%)
         </label>
         <input

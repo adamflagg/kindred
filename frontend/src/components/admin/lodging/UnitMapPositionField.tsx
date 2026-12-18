@@ -62,7 +62,7 @@ import { hasCoordinates } from '../../weekend/mapModel'
 import { IDENTITY_VIEW, MAP_ASPECT } from '../../weekend/mapViewport'
 import { updateLodgingUnit } from '../../../services/lodgingCrud'
 import type { LodgingUnitRecord } from '../../../types/lodging'
-import { SECTION } from './lodgingStyles'
+import { KIT_FORM_SECTION } from '../../../kit/captionLooks'
 
 /**
  * Four decimals — one part in 10,000 against a 3300px render, so roughly a
@@ -267,11 +267,11 @@ export function UnitMapPositionField({ unit, onPositionSaved }: UnitMapPositionF
   }
 
   // A FRAGMENT, not a wrapper: every section of this form renders as one so
-  // its heading is a direct child of the form grid and `SECTION`'s `first:`
+  // its heading is a direct child of the form grid and `KIT_FORM_SECTION`'s `first:`
   // rules resolve against the real first section (see ./lodgingStyles).
   return (
     <>
-      <h3 className={SECTION}>Map position</h3>
+      <h3 className={KIT_FORM_SECTION}>Map position</h3>
       <div className="sm:col-span-2">
         <div
           ref={canvasRef}

@@ -28,6 +28,7 @@ import { DialogFrame } from '../../kit/DialogFrame'
 import { NativeSelect } from '../../kit/NativeSelect'
 import { Checkbox } from '../../kit/Checkbox'
 import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
+import { KIT_CAPTION_LOOKS } from '../../kit/captionLooks'
 
 const LOOK = TABLE_LOOK.trace
 
@@ -445,7 +446,7 @@ export function NewTraceModal({
       <div className="border-bark-200 dark:border-bark-700 flex items-center justify-between border-t px-6 py-4">
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2">
-            <label htmlFor="session-select" className="text-sm font-medium">
+            <label htmlFor="session-select" className={KIT_CAPTION_LOOKS.inline}>
               Session
             </label>
             <NativeSelect
@@ -463,7 +464,7 @@ export function NewTraceModal({
             </NativeSelect>
           </div>
           <div className="flex items-center gap-2">
-            <label htmlFor="stop-after-phase" className="text-sm font-medium">
+            <label htmlFor="stop-after-phase" className={KIT_CAPTION_LOOKS.inline}>
               Stop after
             </label>
             <NativeSelect

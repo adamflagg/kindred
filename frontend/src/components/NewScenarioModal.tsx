@@ -5,6 +5,7 @@ import { useYear } from '../hooks/useCurrentYear'
 import { Modal } from '../kit/Modal'
 import { Radio } from '../kit/Checkbox'
 import { KIT_FIELD_LOOKS } from '../kit/fieldLooks'
+import { KIT_CAPTION_LOOKS } from '../kit/captionLooks'
 
 interface Scenario {
   id: string
@@ -158,7 +159,7 @@ function NewScenarioForm({
     <>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label htmlFor="scenario-name" className="mb-2 block text-sm font-medium">
+          <label htmlFor="scenario-name" className={`${KIT_CAPTION_LOOKS.stackPlain} mb-2`}>
             Scenario Name
           </label>
           <input
@@ -172,7 +173,7 @@ function NewScenarioForm({
         </div>
 
         <div>
-          <label htmlFor="scenario-description" className="mb-2 block text-sm font-medium">
+          <label htmlFor="scenario-description" className={`${KIT_CAPTION_LOOKS.stackPlain} mb-2`}>
             Description (Optional)
           </label>
           <textarea
@@ -188,7 +189,7 @@ function NewScenarioForm({
         <div>
           {/* Group label for the radio set below — not a single-control
               <label>, since there's no one input to associate it with. */}
-          <span id="copy-from-label" className="mb-2 block text-sm font-medium">
+          <span id="copy-from-label" className={`${KIT_CAPTION_LOOKS.stackPlain} mb-2`}>
             Copy Assignments From
           </span>
           <div role="radiogroup" aria-labelledby="copy-from-label" className="space-y-2">

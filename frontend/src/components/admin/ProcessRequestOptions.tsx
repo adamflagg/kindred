@@ -11,6 +11,7 @@ import { queryKeys, syncDataOptions } from '../../utils/queryKeys'
 import { SOURCE_FIELD_OPTIONS } from '../../utils/sourceFieldLabels'
 import { liveOnly } from '../../utils/retired'
 import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
+import { KIT_CAPTION_LOOKS } from '../../kit/captionLooks'
 
 export interface ProcessRequestOptionsState {
   session: string
@@ -138,7 +139,7 @@ export default function ProcessRequestOptions({
         <div className="space-y-4">
           {/* Session Selector */}
           <div>
-            <label htmlFor="session-select" className="mb-1.5 block text-sm font-medium">
+            <label htmlFor="session-select" className={`${KIT_CAPTION_LOOKS.stackPlain} mb-1.5`}>
               Session
             </label>
             <NativeSelect
@@ -161,7 +162,7 @@ export default function ProcessRequestOptions({
               caption applies to a whole group of checkboxes rather than one
               associable control. */}
           <fieldset className="m-0 min-w-0 border-0 p-0">
-            <legend className="mb-1.5 block text-sm font-medium">Source Fields</legend>
+            <legend className={`${KIT_CAPTION_LOOKS.stackPlain} mb-1.5`}>Source Fields</legend>
             <p className="text-muted-foreground mb-2 text-xs">
               Filter by field type (empty = all fields)
             </p>
@@ -183,7 +184,7 @@ export default function ProcessRequestOptions({
 
           {/* Limit Input */}
           <div>
-            <label htmlFor="limit-input" className="mb-1.5 block text-sm font-medium">
+            <label htmlFor="limit-input" className={`${KIT_CAPTION_LOOKS.stackPlain} mb-1.5`}>
               Limit (optional)
             </label>
             <input
@@ -257,7 +258,7 @@ export default function ProcessRequestOptions({
               the caption applies to the pair of mutually exclusive
               checkboxes below rather than one associable control. */}
           <fieldset className="m-0 min-w-0 space-y-3 border-0 p-0">
-            <legend className="block text-sm font-medium">Logging Level</legend>
+            <legend className={KIT_CAPTION_LOOKS.stackPlain}>Logging Level</legend>
             <div className="flex gap-6">
               <label className="group flex cursor-pointer items-center gap-2">
                 <Checkbox

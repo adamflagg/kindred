@@ -28,15 +28,12 @@ import {
   type SandboxBinding,
 } from './sandboxModel'
 import { TITLE_WORDS } from './scenarioNotes'
+import { KIT_CAPTION_LOOKS } from '../../../../kit/captionLooks'
 
 const GRID = TABLE_LOOK.ruled
 
 type Tables = Readonly<Record<string, TableShape>>
 type Programs = Readonly<Record<string, { readonly equity_class?: string | null }>>
-
-/** A settings-line label (the mock's `.sc-set label`): 13px/600, the unit beside its box muted. */
-const SET_LABEL =
-  'text-foreground inline-flex items-center gap-1 text-[13px] font-semibold whitespace-nowrap'
 
 function Cell({
   part,
@@ -107,11 +104,11 @@ export function SandboxTierCard({
       </div>
       {fixFirst !== null && <p className={KIT_AMBER_NOTE}>{fixFirst}</p>}
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 pt-1 pb-1.5 tabular-nums">
-        <label className={SET_LABEL}>
+        <label className={KIT_CAPTION_LOOKS.set}>
           Start{' '}
           <SandboxBox boxKey={TIER_START} label="Start" width={84} unit="$" binding={binding} />
         </label>
-        <label className={SET_LABEL}>
+        <label className={KIT_CAPTION_LOOKS.set}>
           Band width{' '}
           <SandboxBox
             boxKey={TIER_WIDTH}
@@ -121,11 +118,11 @@ export function SandboxTierCard({
             binding={binding}
           />
         </label>
-        <label className={SET_LABEL}>
+        <label className={KIT_CAPTION_LOOKS.set}>
           Tiers{' '}
           <SandboxBox boxKey={TIER_COUNT} label="Tiers" width={48} unit={null} binding={binding} />
         </label>
-        <label className={SET_LABEL} title={TITLE_WORDS.ceiling}>
+        <label className={KIT_CAPTION_LOOKS.set} title={TITLE_WORDS.ceiling}>
           Income ceiling{' '}
           <SandboxBox
             boxKey={CEILING}
@@ -136,7 +133,7 @@ export function SandboxTierCard({
             binding={binding}
           />
         </label>
-        <label className={SET_LABEL}>
+        <label className={KIT_CAPTION_LOOKS.set}>
           Minimum award{' '}
           <SandboxBox
             boxKey={MINIMUM}

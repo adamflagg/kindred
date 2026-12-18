@@ -112,6 +112,7 @@ import { SwitchButton } from '../../kit/SwitchButton'
 import { effectiveSleeps, partySpots } from './rosterAttention'
 import { PARTY_SIZE_CHOICES, coveringWriteIns, writeInDemand } from './writeIn'
 import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
+import { KIT_CAPTION_LOOKS } from '../../kit/captionLooks'
 
 /** One adult Jotform filing a write-in can be made from (kindred#2759 follow-up). */
 export interface JotformFilingChoice {
@@ -1134,7 +1135,7 @@ export function AssignFamilyModal({
             until they had typed a non-matching name, and a filed name that
             also matched a family made it vanish (scan of kindred#2837). */}
         {filings.length > 0 && (
-          <label className="flex flex-col gap-[3px] text-xs font-medium">
+          <label className={KIT_CAPTION_LOOKS.column}>
             From Jotform
             <NativeSelect
               look="assignField"
@@ -1219,7 +1220,7 @@ export function AssignFamilyModal({
                   artifact's field rhythm. */}
               <div data-testid="write-in-fields" className="flex items-end gap-2">
                 {/* `gap-[3px]` is the artifact's `.mfield`, matching `Note`. */}
-                <label className="flex w-[5.5rem] shrink-0 flex-col gap-[3px] text-xs font-medium">
+                <label className={`${KIT_CAPTION_LOOKS.column} w-[5.5rem] shrink-0`}>
                   People
                   <NativeSelect
                     look="assignField"
@@ -1264,7 +1265,7 @@ export function AssignFamilyModal({
                     ))}
                   </NativeSelect>
                 </label>
-                <label className="flex min-w-0 flex-1 flex-col gap-[3px] text-xs font-medium">
+                <label className={`${KIT_CAPTION_LOOKS.column} min-w-0 flex-1`}>
                   Note
                   <input
                     type="text"

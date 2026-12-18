@@ -22,6 +22,7 @@ import { useAllCanonicals, useCreateOverride } from '../../../hooks/useGeoData'
 import { sourceLabel, geoSourceTone, formatLocation, type GeoCategory } from '../geoConstants'
 import type { OverrideCreateData, CanonicalEntry } from '../../../services/geoService'
 import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
+import { KIT_CAPTION_LOOKS } from '../../../kit/captionLooks'
 
 interface ResolveDialogProps {
   open: boolean
@@ -174,7 +175,7 @@ export function ResolveDialog({
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="latitude" className="text-foreground mb-1 block text-sm font-medium">
+              <label htmlFor="latitude" className={`${KIT_CAPTION_LOOKS.stack} mb-1`}>
                 Latitude
               </label>
               <input
@@ -188,7 +189,7 @@ export function ResolveDialog({
               />
             </div>
             <div>
-              <label htmlFor="longitude" className="text-foreground mb-1 block text-sm font-medium">
+              <label htmlFor="longitude" className={`${KIT_CAPTION_LOOKS.stack} mb-1`}>
                 Longitude
               </label>
               <input
@@ -328,10 +329,7 @@ export function ResolveDialog({
         /* Mode A: Create new canonical form */
         <div className="space-y-4">
           <div>
-            <label
-              htmlFor="canonical-name"
-              className="text-foreground mb-1 block text-sm font-medium"
-            >
+            <label htmlFor="canonical-name" className={`${KIT_CAPTION_LOOKS.stack} mb-1`}>
               Name
             </label>
             <input
@@ -349,7 +347,7 @@ export function ResolveDialog({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="city" className="text-foreground mb-1 block text-sm font-medium">
+              <label htmlFor="city" className={`${KIT_CAPTION_LOOKS.stack} mb-1`}>
                 City
               </label>
               <input
@@ -361,7 +359,7 @@ export function ResolveDialog({
               />
             </div>
             <div>
-              <label htmlFor="state" className="text-foreground mb-1 block text-sm font-medium">
+              <label htmlFor="state" className={`${KIT_CAPTION_LOOKS.stack} mb-1`}>
                 State
               </label>
               <input
