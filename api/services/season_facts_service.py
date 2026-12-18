@@ -9,10 +9,9 @@ from decimal import Decimal
 from typing import Any, Protocol
 
 from api.schemas.season_facts import SeasonFactsOut, SessionPriceOut
-from bunking.financial_aid.rules.lookup import resolve_program
 from bunking.financial_aid.rules.schema import AidRules
 from bunking.financial_aid.rules.season_facts import SeasonFacts, SessionPrice
-from bunking.financial_aid.rules.validation import SessionRef
+from bunking.financial_aid.rules.validation import SessionRef, ValidationContext, price_claims
 
 
 class SeasonLockedError(Exception):
@@ -64,35 +63,14 @@ async def approved_claim_rules(rules_service: Any, year: int) -> AidClaimRules |
 
 
 def _claims(claim: AidClaimRules | None, refs: Sequence[SessionRef]) -> dict[int, bool]:
-    """cm_id -> per_person for every session an approved program claims and so needs a price. The rule is
-    validation.py's `_group_sessions`: a program closed to aid or priced by typed amounts claims none, and a session
-    not running, retired, or an AG session under a parent (priced at its parent's) is left out."""
+    """cm_id -> per_person for every session the approved rules ask a price for: validation.py's own `price_claims`,
+    so the screen and the validator cannot drift."""
     if claim is None:
         return {}
-    by_id = {r.cm_id: r for r in refs}
-    retired = {r.cm_id for r in refs if r.retired_at}
-    retired |= {r.cm_id for r in refs if r.session_type == "ag" and r.parent_id in retired}
-    children = {r.cm_id for r in refs if r.session_type == "ag" and r.parent_id}
-    not_running = set(claim.not_running) | {
-        r.cm_id for r in refs if r.session_type == "ag" and r.parent_id in claim.not_running
-    }
-    skip = retired | children | not_running
-    out: dict[int, bool] = {}
-    for ref in refs:
-        if ref.cm_id in skip:
-            continue
-        parent = by_id.get(ref.parent_id) if ref.parent_id else None
-        key = resolve_program(
-            claim.rules,
-            ref.cm_id,
-            ref.session_type,
-            ag_parent=None if parent is None else (parent.cm_id, parent.session_type),
-        )
-        program = None if key is None else claim.rules.programs[key]
-        if program is None or not program.open_to_aid or program.cost_source == "typed":
-            continue
-        out[ref.cm_id] = program.cost_source == "per_person"
-    return out
+    cost = claim.rules.cost.model_copy(update={"not_running_session_cm_ids": sorted(claim.not_running)})
+    rules = claim.rules.model_copy(update={"cost": cost})
+    claims = price_claims(rules, ValidationContext(sessions=list(refs)))
+    return {cm_id: source == "per_person" for cm_id, source in claims.items()}
 
 
 class _Repository(Protocol):

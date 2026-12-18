@@ -698,6 +698,17 @@ def _group_sessions(rules: AidRules, context: ValidationContext | None) -> dict[
     return out
 
 
+def price_claims(rules: AidRules, context: ValidationContext | None = None) -> dict[int, str]:
+    """cm_id -> cost_source for every session the rules ask a price for: the very set `_check_cost` warns about when
+    a price is missing (pure; the Manage > Registration screen reads it so it cannot drift from the validator)."""
+    by_pool = _group_sessions(rules, context)
+    out: dict[int, str] = {}
+    for pool in rules.budget.pools:
+        for session, source in by_pool.get(pool, {}).items():
+            out.setdefault(session, source)
+    return out
+
+
 def _check_cost(rules: AidRules, context: ValidationContext | None, issues: _Issues) -> None:
     counts = Counter(r.session_cm_id for r in rules.cost.family_rates)
     for session, n in counts.items():
