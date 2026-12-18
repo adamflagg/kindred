@@ -27,7 +27,3 @@ export const FORM_SOURCE_WORDS: Readonly<Record<FormSource, string>> = {
   google_form: 'adult aid form',
   campminder: 'CM form',
 }
-
-/** CLOSED-SEASONS-DONE (CSD-4): the "Closed N" chip's title (ClosedChip). */
-export const CLOSED_CHIP_TITLE =
-  'Closed: this season is closed. Its requests show as they stood, and nothing in it needs doing.'

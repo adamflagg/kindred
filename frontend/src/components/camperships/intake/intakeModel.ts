@@ -7,7 +7,7 @@ import { aidHref, type AidView } from '../view/asOf'
 import { formatCampDateTime, formatShortDate } from '../../../kit/dates'
 import { formatMoney } from '../../../kit/money'
 import { aidSessionName, aidTinyName } from '../sessions/sessionShort'
-import type { FormSource, MarkOrigin } from '../common/words'
+import type { FormSource, MarkOrigin } from '../marks/words'
 import { whoWords } from '../household/historyWords'
 import { programLabel } from '../requests/programLabel'
 import type {

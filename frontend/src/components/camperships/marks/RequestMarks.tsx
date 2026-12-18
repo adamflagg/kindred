@@ -9,7 +9,7 @@ import {
   ORIGIN_WORDS,
   type FormSource,
   type MarkOrigin,
-} from '../common/words'
+} from './words'
 import { StatusPill } from '../../../kit/Pills'
 
 /**

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { originOf, originTitle } from '../intake/intakeModel'
 import { PILL } from '../../../kit/kitStyles'
 import { OriginMark } from './RequestMarks'
-import { MATCH_ORIGIN_WORD } from '../common/words'
+import { MATCH_ORIGIN_WORD } from './words'
 
 describe('the match origin', () => {
   it('is a chip of its own, outlined like added and reg. ask', () => {

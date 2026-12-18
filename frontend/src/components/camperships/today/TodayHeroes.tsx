@@ -15,7 +15,7 @@ import { HeroBar, HeroCard, HeroKeys, type HeroSegment } from '../../../kit/Hero
 import { formatMoneyCompact } from '../../../kit/money'
 import { Money } from '../../../kit/MoneyText'
 import { StatusPill } from '../../../kit/Pills'
-import { CLOSED_CHIP_TITLE } from '../common/words'
+import { CLOSED_CHIP_TITLE } from '../requests/strip'
 import {
   budgetSegments,
   developmentSegments,

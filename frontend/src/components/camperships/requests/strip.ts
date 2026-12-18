@@ -192,3 +192,7 @@ export function stripCsvName(
     lens === 'appeals' && view.key !== 'appeals' ? { ...view, slug: `${view.slug}-appeals` } : view
   return requestsCsvName(named, filters, season, asOf)
 }
+
+/** CLOSED-SEASONS-DONE (CSD-4): the "Closed N" chip's title (ClosedChip). */
+export const CLOSED_CHIP_TITLE =
+  'Closed: this season is closed. Its requests show as they stood, and nothing in it needs doing.'
