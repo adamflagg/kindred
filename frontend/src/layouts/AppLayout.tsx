@@ -469,9 +469,8 @@ export const AppLayout = () => {
                           />
                         }
                         name={
-                          // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- intentional || for display name fallback on empty string
                           (user['name'] as string) ||
-                          // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- same fallback chain
+                          // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- intentional || for display name fallback on empty string
                           (user['email'] as string).split('@')[0] ||
                           'User'
                         }
