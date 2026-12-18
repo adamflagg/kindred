@@ -54,10 +54,10 @@ vi.mock('../../contexts/LockGroupContext', () => ({
 
 const { default: LockGroupActionBar } = await import('../../components/LockGroupActionBar')
 
-function renderBar(): HTMLElement {
+function renderBar(campers: unknown[] = pendingList): HTMLElement {
   return render(
     <LockGroupActionBar
-      pendingCampers={pendingList as unknown as Camper[]}
+      pendingCampers={campers as Camper[]}
       sessionPbId="sess-1"
       scenarioId="scn-1"
       year={2026}
@@ -84,6 +84,48 @@ describe('plan 06 capture: lock-group action bar', () => {
     expectFixture(
       'toolbar',
       'lock-action-bar-add',
+      outer(need(c.querySelector('[data-panel="lock-action-bar"]'), 'lock bar'))
+    )
+  })
+
+  it('lock-action-bar-one-camper (select-at-least-2 hint)', () => {
+    mockSelectedGroupId = null
+    const c = renderBar([pendingList[0]])
+    expectFixture(
+      'toolbar',
+      'lock-action-bar-one-camper',
+      outer(need(c.querySelector('[data-panel="lock-action-bar"]'), 'lock bar'))
+    )
+  })
+
+  it('lock-action-bar-over-limit (max 12 hint)', () => {
+    mockSelectedGroupId = null
+    const many = Array.from({ length: 13 }, (_, i) => ({
+      id: `pb-${i}`,
+      person_cm_id: 1000100 + i,
+      name: `Camper ${i}`,
+      attendee_id: `att-${i}`,
+      session_cm_id: 1000,
+      gender: 'F',
+    }))
+    const c = renderBar(many)
+    expectFixture(
+      'toolbar',
+      'lock-action-bar-over-limit',
+      outer(need(c.querySelector('[data-panel="lock-action-bar"]'), 'lock bar'))
+    )
+  })
+
+  it('lock-action-bar-validation-error (error line)', () => {
+    mockSelectedGroupId = null
+    const mixed = [
+      { ...pendingList[0], session_cm_id: 1000, gender: 'F' },
+      { ...pendingList[1], session_cm_id: 1000, gender: 'M' },
+    ]
+    const c = renderBar(mixed)
+    expectFixture(
+      'toolbar',
+      'lock-action-bar-validation-error',
       outer(need(c.querySelector('[data-panel="lock-action-bar"]'), 'lock bar'))
     )
   })
