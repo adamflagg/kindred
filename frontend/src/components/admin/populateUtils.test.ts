@@ -226,6 +226,33 @@ describe('matchSessions', () => {
     expect(matchSessions(current, previous, mapOf([]))[0]!.matchType).toBe('cm_id')
   })
 
+  it('a retreat filed a season late pairs with its lineage prior, never with itself (lineage_season)', () => {
+    // Each season's retreat sits one position before its filing year; last year's is the prior position
+    const current = [makeSession(9100011, 'Retreat', 'teen', 2026)]
+    const previous = [makeSession(9100010, 'Retreat', 'teen', 2025)]
+    const map = mapOf(
+      [],
+      [
+        { year: 2026, cm_id: 9100011, key: 'TEEN:retreat', position: 2025 },
+        { year: 2025, cm_id: 9100010, key: 'TEEN:retreat', position: 2024 },
+      ]
+    )
+
+    const result = matchSessions(current, previous, map)
+    expect(result[0]!.previousSession?.cm_id).toBe(9100010)
+  })
+
+  it('a session filed a season late never pairs by its own id with another kind of session (scan decision 4 on #3549)', () => {
+    // The map returns the retreat itself at the season asked; its id alone must not reach last year's session
+    const current = [makeSession(9100012, 'Retreat', 'teen', 2026)]
+    const previous = [makeSession(9100012, 'Reused Id', 'bmitzvah', 2025)]
+    const map = mapOf(previous, [
+      { year: 2026, cm_id: 9100012, key: 'TEEN:retreat', position: 2025 },
+    ])
+
+    expect(matchSessions(current, previous, map)[0]!.matchType).toBe('unmatched')
+  })
+
   it('matches multiple sessions correctly', () => {
     const current = [
       makeSession(9100001, 'Session A', 'main', 2026),

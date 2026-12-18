@@ -5,7 +5,7 @@
  * building a preview of what config records will be created.
  */
 
-import { holdsSession, sameSessionIn, type SessionLineageMap } from '../../utils/sessionLineage'
+import { holdsSession, slotAsked, slotOf, type SessionLineageMap } from '../../utils/sessionLineage'
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -185,10 +185,22 @@ export function matchSessions(
   lineages: SessionLineageMap
 ): SessionMatch[] {
   const used = new Set<SessionData>()
-  const sameSession = (cur: SessionData, prev: SessionData): boolean =>
-    holdsSession(lineages, cur.year, cur.cm_id) && holdsSession(lineages, prev.year, prev.cm_id)
-      ? sameSessionIn(lineages, cur.year, cur.cm_id, prev.year).includes(prev.cm_id)
-      : prev.cm_id === cur.cm_id && prev.session_type === cur.session_type
+  // Last year's session is the lineage's prior position, matched by (year, cm_id): a session filed a season
+  // late (`lineage_season`) is itself at the season asked, so its bare id must not pick last year's session.
+  const priorSlot = (cur: SessionData): string | null => {
+    const position = lineages.byRef.get(`${cur.year}:${cur.cm_id}`)?.position
+    return position === undefined ? null : slotAsked(lineages, cur.year, cur.cm_id, position - 1)
+  }
+  const sameSession = (cur: SessionData, prev: SessionData): boolean => {
+    if (
+      holdsSession(lineages, cur.year, cur.cm_id) &&
+      holdsSession(lineages, prev.year, prev.cm_id)
+    ) {
+      const asked = priorSlot(cur)
+      return asked !== null && asked === slotOf(lineages, prev.year, prev.cm_id)
+    }
+    return prev.cm_id === cur.cm_id && prev.session_type === cur.session_type
+  }
   const take = (cur: SessionData, also: (prev: SessionData) => boolean) => {
     const prev = previousSessions.find((p) => !used.has(p) && also(p) && sameSession(cur, p))
     if (prev) used.add(prev)
