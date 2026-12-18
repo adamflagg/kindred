@@ -1,16 +1,16 @@
-import { ChevronDown } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 import type { AidRequestSet } from '../../../services/camperships/aidApi'
 import type { ApiAidRequestSetNote } from '../../../types/api-types'
-import { KIT_DATE, KIT_PICKER } from '../../../kit/tokens'
+import {
+  PopPickerBox,
+  PopPickerButton,
+  PopPickerFieldRow,
+  PopPickerPanel,
+  PopPickerRow,
+} from '../../../kit/PopPicker'
+import { KIT_DATE, KIT_PICKER_CHECK } from '../../../kit/tokens'
 import { formatShortDate } from '../../../kit/dates'
-
-const POPOVER =
-  'bg-card text-foreground border-border absolute top-[calc(100%+4px)] left-0 z-[70] flex w-max min-w-full flex-col rounded-[10px] border p-1 shadow-lg'
-const ROW =
-  'hover:bg-muted relative flex cursor-pointer items-center gap-1.5 rounded-md py-1 pr-2.5 pl-[22px] text-left text-[12.5px] leading-[18px] whitespace-nowrap'
-const CHECK = 'text-primary absolute left-[7px]'
 
 /** What the button reads: short, so the controls row keeps its room for Copy and Download CSV. */
 function shortWords(value: AidRequestSet): string {
@@ -79,30 +79,29 @@ export function RequestSetPicker({
     setOpen(false)
   }
   return (
-    <div ref={ref} className="relative inline-flex flex-none">
-      <button
+    <PopPickerBox look="kit" ref={ref}>
+      <PopPickerButton
+        look="kit"
         type="button"
-        className={KIT_PICKER}
         title={`Which requests count: ${fullWords(value, note)}${leftOut}`}
         aria-label={`Requests: ${shown}`}
         aria-expanded={open}
         onClick={() => setOpen((was) => !was)}
       >
-        <span className="min-w-0 truncate">{shown}</span>
-        <ChevronDown className="text-muted-foreground h-3.5 w-3.5 flex-none" aria-hidden />
-      </button>
+        {shown}
+      </PopPickerButton>
       {open && (
-        <div data-testid="request-set-popover" className={POPOVER}>
-          <button type="button" className={ROW} onClick={() => choose({ kind: 'all' })}>
-            {value.kind === 'all' && <span className={CHECK}>✓</span>}
+        <PopPickerPanel look="choices" data-testid="request-set-popover">
+          <PopPickerRow look="choice" type="button" onClick={() => choose({ kind: 'all' })}>
+            {value.kind === 'all' && <span className={KIT_PICKER_CHECK}>✓</span>}
             All requests
-          </button>
-          <button type="button" className={ROW} onClick={() => choose({ kind: 'deadline' })}>
-            {value.kind === 'deadline' && <span className={CHECK}>✓</span>}
+          </PopPickerRow>
+          <PopPickerRow look="choice" type="button" onClick={() => choose({ kind: 'deadline' })}>
+            {value.kind === 'deadline' && <span className={KIT_PICKER_CHECK}>✓</span>}
             Through the R1 deadline
-          </button>
-          <label className={`${ROW} cursor-default`}>
-            {value.kind === 'date' && <span className={CHECK}>✓</span>}
+          </PopPickerRow>
+          <PopPickerFieldRow>
+            {value.kind === 'date' && <span className={KIT_PICKER_CHECK}>✓</span>}
             Received through
             <input
               type="date"
@@ -115,9 +114,9 @@ export function RequestSetPicker({
                 onChange(next === '' ? { kind: 'all' } : { kind: 'date', date: next })
               }}
             />
-          </label>
-        </div>
+          </PopPickerFieldRow>
+        </PopPickerPanel>
       )}
-    </div>
+    </PopPickerBox>
   )
 }

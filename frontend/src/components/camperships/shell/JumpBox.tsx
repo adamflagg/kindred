@@ -9,6 +9,7 @@ import type { ApiAidJumpHousehold } from '../../../types/api-types'
 import { aidHref } from '../view/asOf'
 import { searchJumpIndex, type JumpMatch } from './jumpSearch'
 import { Keycap } from '../../../kit/Keycap'
+import { SearchDrop, SearchDropRow } from '../../../kit/SearchPanel'
 import { isPageKey } from '../../../kit/keyboard'
 
 const NO_HOUSEHOLDS: readonly ApiAidJumpHousehold[] = []
@@ -107,25 +108,23 @@ export function JumpBox() {
       />
       <Keycap variant="inField">/</Keycap>
       {open && matches.length > 0 && (
-        <ul className="card-lodge shadow-lodge-lg absolute right-0 z-50 mt-1 w-80 p-1">
+        <SearchDrop>
           {matches.map((match, index) => (
-            <li key={match.householdCmId}>
-              <button
-                type="button"
-                // mousedown, so the input's blur doesn't close the list before the click lands
-                onMouseDown={(event) => {
-                  if (event.button !== 0) return
-                  event.preventDefault()
-                  go(match)
-                }}
-                className={`w-full rounded-md px-2 py-1.5 text-left text-sm ${index === current ? 'bg-muted/60' : ''}`}
-              >
-                <span className="font-medium">{match.lead}</span>{' '}
-                <span className="text-muted-foreground text-xs">{match.detail}</span>
-              </button>
-            </li>
+            <SearchDropRow
+              key={match.householdCmId}
+              active={index === current}
+              // mousedown, so the input's blur doesn't close the list before the click lands
+              onMouseDown={(event) => {
+                if (event.button !== 0) return
+                event.preventDefault()
+                go(match)
+              }}
+            >
+              <span className="font-medium">{match.lead}</span>{' '}
+              <span className="text-muted-foreground text-xs">{match.detail}</span>
+            </SearchDropRow>
           ))}
-        </ul>
+        </SearchDrop>
       )}
     </div>
   )

@@ -1,10 +1,11 @@
-import { ChevronDown, Search } from 'lucide-react'
+import { Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 import { Picker } from '../../../kit/Picker'
+import { PopPickerBox, PopPickerButton, PopPickerPanel, PopPickerRow } from '../../../kit/PopPicker'
 import { Segmented } from '../../../kit/Segmented'
 import { Toolbar, ToolbarLabel } from '../../../kit/Toolbar'
-import { KIT_DATE, KIT_FLABEL, KIT_PICKER } from '../../../kit/tokens'
+import { KIT_DATE, KIT_FLABEL } from '../../../kit/tokens'
 import { KIT_SEARCH_INPUT } from '../../../kit/kitStyles'
 import { formatShortDate } from '../../../kit/dates'
 import type { ApiAidHistoryKindCount } from '../../../types/api-types'
@@ -114,9 +115,6 @@ function DayBox({
   )
 }
 
-const POPOVER =
-  'bg-card text-foreground border-border absolute top-[calc(100%+4px)] left-0 z-[70] flex w-max flex-col rounded-[10px] border p-1.5 shadow-lg'
-
 /** The Dates button's words (the mock): "Any date", or "Jun 1 – today", "Start – Jul 4". */
 function datesWords(since: string | null, until: string | null): string {
   if (since === null && until === null) return 'Any date'
@@ -158,35 +156,34 @@ function DatesPicker({
   }, [open])
   const words = datesWords(since, until)
   return (
-    <div ref={ref} className="relative inline-flex flex-none">
-      <button
+    <PopPickerBox look="kit" ref={ref}>
+      <PopPickerButton
+        look="kit"
         type="button"
-        className={KIT_PICKER}
         title={`Dates: ${words}`}
         aria-label={`Dates: ${words}`}
         aria-expanded={open}
         onClick={() => setOpen((was) => !was)}
       >
-        <span className="min-w-0 truncate">{words}</span>
-        <ChevronDown className="text-muted-foreground h-3.5 w-3.5 flex-none" />
-      </button>
+        {words}
+      </PopPickerButton>
       {open && (
-        <div data-testid="history-dates-popover" className={POPOVER}>
+        <PopPickerPanel look="dates" data-testid="history-dates-popover">
           <DayBox label="From" value={since} onDay={(day) => onDay('since', day)} />
           <DayBox label="Through" value={until} onDay={(day) => onDay('until', day)} />
-          <button
+          <PopPickerRow
+            look="clear"
             type="button"
-            className="text-muted-foreground hover:bg-muted border-border mt-1 cursor-pointer rounded-md border-t px-2 py-1 text-left text-[12.5px]"
             onClick={() => {
               onClear()
               setOpen(false)
             }}
           >
             Any date
-          </button>
-        </div>
+          </PopPickerRow>
+        </PopPickerPanel>
       )}
-    </div>
+    </PopPickerBox>
   )
 }
 
