@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { Clock, MapPin } from 'lucide-react'
 import { describe, expect, it, vi } from 'vitest'
 
-import { IconTile, StatTile } from './Tiles'
+import { IconTile, ScoreFigure, ScorePanel, StatTile } from './Tiles'
 
 function root(container: HTMLElement): HTMLElement {
   return container.firstElementChild as HTMLElement
@@ -321,5 +321,82 @@ describe('IconTile', () => {
       <IconTile variant="toggle" icon={MapPin} label="L" value={1} alert={null} onClick={vi.fn()} />
     )
     expect(screen.getByRole('button').hasAttribute('type')).toBe(false)
+  })
+})
+
+describe('ScorePanel', () => {
+  it('production panel is dashed amber', () => {
+    const { container } = render(
+      <ScorePanel title="Live" tone="production">
+        <i>x</i>
+      </ScorePanel>
+    )
+    expect(root(container).className).toBe(
+      'rounded-xl border-2 p-4 border-dashed border-amber-400 bg-amber-50/40 dark:bg-amber-900/20'
+    )
+    expect(screen.getByText('Live').className).toBe('mb-3 truncate text-sm font-semibold')
+    expect(screen.getByText('x').parentElement?.className).toBe('grid grid-cols-2 gap-3 text-sm')
+  })
+
+  it('bark and forest panels carry their tint', () => {
+    const { container, rerender } = render(
+      <ScorePanel title="A" tone="bark">
+        <i>x</i>
+      </ScorePanel>
+    )
+    expect(root(container).className).toBe(
+      'rounded-xl border-2 p-4 border-bark-200 bg-bark-50 dark:border-bark-700 dark:bg-bark-900/20'
+    )
+    rerender(
+      <ScorePanel title="A" tone="forest">
+        <i>x</i>
+      </ScorePanel>
+    )
+    expect(root(container).className).toBe(
+      'rounded-xl border-2 p-4 border-forest-200 bg-forest-50 dark:border-forest-700 dark:bg-forest-900/20'
+    )
+  })
+
+  it('missing panel draws the dashed muted placeholder with its words', () => {
+    const { container } = render(
+      <ScorePanel title="Left" tone="missing">
+        Not available
+      </ScorePanel>
+    )
+    expect(root(container).className).toBe('border-muted rounded-xl border-2 border-dashed p-4')
+    expect(screen.getByText('Left').className).toBe(
+      'text-muted-foreground mb-2 truncate text-sm font-medium'
+    )
+    expect(screen.getByText('Not available').className).toBe('text-muted-foreground/60 text-sm')
+  })
+})
+
+describe('ScoreFigure', () => {
+  it('figure with aside sits in a baseline row', () => {
+    render(<ScoreFigure label="Staff" value="90%" ink="good" aside="(9/10)" />)
+    const value = screen.getByText('90%')
+    expect(value.tagName).toBe('SPAN')
+    expect(value.className).toBe('text-xl font-bold text-forest-600')
+    expect(value.parentElement?.className).toBe('flex items-baseline gap-1')
+    expect(screen.getByText('(9/10)').className).toBe('text-muted-foreground text-xs')
+    expect(screen.getByText('Staff').className).toBe(
+      'text-muted-foreground text-xs tracking-wider uppercase'
+    )
+  })
+
+  it('figure without aside is a bare 20px div', () => {
+    render(<ScoreFigure label="Isolated" value={2} ink="warn" />)
+    const value = screen.getByText('2')
+    expect(value.tagName).toBe('DIV')
+    expect(value.className).toBe('text-xl font-bold text-amber-600')
+  })
+
+  it('ink good/warn/bad map to forest/amber/red 600', () => {
+    const { rerender } = render(<ScoreFigure label="L" value="v" ink="good" />)
+    expect(screen.getByText('v').className).toContain('text-forest-600')
+    rerender(<ScoreFigure label="L" value="v" ink="warn" />)
+    expect(screen.getByText('v').className).toContain('text-amber-600')
+    rerender(<ScoreFigure label="L" value="v" ink="bad" />)
+    expect(screen.getByText('v').className).toContain('text-red-600')
   })
 })

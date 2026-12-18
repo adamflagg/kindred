@@ -1,6 +1,6 @@
 import { Clock, MapPin } from 'lucide-react'
 
-import { IconTile, StatTile } from '../Tiles'
+import { IconTile, ScoreFigure, ScorePanel, StatTile } from '../Tiles'
 import type { KitFamily } from './families'
 import type { KitEntry } from './types'
 
@@ -175,6 +175,29 @@ export const entries: KitEntry[] = [
       />
     ),
     'IconTile'
+  ),
+  make(
+    'tile.score-panel',
+    'tone',
+    [SCENARIO],
+    ['tile.tinted', 'card.fold-card'],
+    'border-2 tinted panel; dashed amber = live snapshot',
+    () => (
+      <ScorePanel title="Baseline" tone="production">
+        <ScoreFigure label="Staff requests" value="90%" ink="good" aside="(9/10)" />
+        <ScoreFigure label="Isolated campers" value={2} ink="warn" />
+      </ScorePanel>
+    ),
+    'ScorePanel'
+  ),
+  make(
+    'tile.score-figure',
+    '',
+    [SCENARIO],
+    ['tile.caps'],
+    'uppercase label over a 20px threshold-inked figure',
+    () => <ScoreFigure label="Families to call" value={0} ink="good" />,
+    'ScoreFigure'
   ),
 ]
 
