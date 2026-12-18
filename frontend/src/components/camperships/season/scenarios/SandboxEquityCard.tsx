@@ -1,16 +1,5 @@
 import { KIT_AMBER_NOTE, KIT_CARD_HEADING } from '../../../../kit/tokens'
-import {
-  RG_TABLE_FIT,
-  RG_TD_GROUP_NUM,
-  RG_TD_MID,
-  RG_TD_NAME,
-  RG_TD_NUM,
-  RG_TH,
-  RG_TH_GROUP_NUM,
-  RG_TH_MID,
-  RG_TH_NUM,
-  RG_WRAP_FIT,
-} from '../rules/gridStyles'
+import { TABLE_LOOK } from '../../../../kit/tableLooks'
 import { equityClasses, equityRows } from '../rules/rulesCards'
 import { documentGroups } from '../rules/tierGrid'
 import { SandboxBox } from './SandboxBox'
@@ -24,7 +13,9 @@ import {
   type SandboxBinding,
 } from './sandboxModel'
 import { TITLE_WORDS } from './scenarioNotes'
-import { CARD_SHELL, CHECK_CHANGED, GROUP_HEAD } from './scenarioStyles'
+import { CARD_SHELL, CHECK_CHANGED } from './scenarioStyles'
+
+const GRID = TABLE_LOOK.ruled
 
 /** The kit's check (`.cf-ck`): the forest accent, 13px; greyed only without `rules`, as the boxes are. */
 const CHECK =
@@ -43,20 +34,24 @@ export function SandboxEquityCard({ binding }: { binding: SandboxBinding }) {
     <section data-card="sandbox-equity" className={CARD_SHELL}>
       <h3 className={KIT_CARD_HEADING}>Equity</h3>
       {fixFirst !== null && <p className={KIT_AMBER_NOTE}>{fixFirst}</p>}
-      <div className={RG_WRAP_FIT}>
-        <table className={RG_TABLE_FIT}>
+      <div className={GRID.wrapFit}>
+        <table className={GRID.tableFit}>
           <thead>
             <tr>
-              <th colSpan={2} className={RG_TH} />
-              <th colSpan={classes.length} className={GROUP_HEAD} title={TITLE_WORDS.equityClass}>
+              <th colSpan={2} className={GRID.th} />
+              <th
+                colSpan={classes.length}
+                className={GRID.thGroupHead}
+                title={TITLE_WORDS.equityClass}
+              >
                 Weight, by equity class
               </th>
             </tr>
             <tr>
-              <th className={RG_TH}>Criterion</th>
-              <th className={RG_TH_MID}>Enabled</th>
+              <th className={GRID.th}>Criterion</th>
+              <th className={GRID.thMid}>Enabled</th>
               {classes.map((cls, i) => (
-                <th key={cls} className={i === 0 ? RG_TH_GROUP_NUM : RG_TH_NUM}>
+                <th key={cls} className={i === 0 ? GRID.thGroupNum : GRID.thNum}>
                   {poolHeadLabel(cls, binding.typed)}
                 </th>
               ))}
@@ -71,8 +66,8 @@ export function SandboxEquityCard({ binding }: { binding: SandboxBinding }) {
                   data-enabled={row.enabled ? '' : undefined}
                   className={row.enabled ? '' : 'opacity-55'}
                 >
-                  <td className={RG_TD_NAME}>{row.label}</td>
-                  <td className={RG_TD_MID}>
+                  <td className={GRID.tdName}>{row.label}</td>
+                  <td className={GRID.tdMid}>
                     <input
                       type="checkbox"
                       aria-label={`${row.label} enabled`}
@@ -86,7 +81,7 @@ export function SandboxEquityCard({ binding }: { binding: SandboxBinding }) {
                     />
                   </td>
                   {classes.map((cls, i) => (
-                    <td key={cls} className={i === 0 ? RG_TD_GROUP_NUM : RG_TD_NUM}>
+                    <td key={cls} className={i === 0 ? GRID.tdGroupNum : GRID.tdNum}>
                       <SandboxBox
                         boxKey={weightKey(cls, row.key)}
                         label={`Weight · ${classLabel(cls, binding.typed)} · ${row.label}`}

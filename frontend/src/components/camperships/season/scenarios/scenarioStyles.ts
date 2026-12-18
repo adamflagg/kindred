@@ -1,5 +1,4 @@
 import { KIT_BAND_WARN, KIT_OK_BG, KIT_OK_INK } from '../../../../kit/tokens'
-import { RG_TH_GROUP_MID } from '../rules/gridStyles'
 
 /**
  * Season › Scenarios' own marks (scenarios-v4.html). Same rules as kitStyles.ts: every raw amber or forest colour has
@@ -34,5 +33,3 @@ export const FIT_WARN = `${FIT_LINE} border-amber-300 text-amber-900 dark:border
 /** A Sandbox card: the Rules card's shell (radius 10, padding 7px 12px 10px; the mock's `.cf-rcard`). */
 export const CARD_SHELL =
   'bg-card border-border shadow-lodge-sm rounded-[10px] border px-3 pt-[7px] pb-2.5 text-[13.5px] leading-normal'
-/** A group header over a block of the Sandbox grids (scenarios-4): the Rules grid's own, in foreground ink, as the mock. */
-export const GROUP_HEAD = RG_TH_GROUP_MID.replace('text-muted-foreground', 'text-foreground')

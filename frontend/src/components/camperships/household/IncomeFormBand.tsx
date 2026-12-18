@@ -1,10 +1,9 @@
 import type { ReactNode } from 'react'
 
 import { KIT_POPEN_META } from '../../../kit/tokens'
-import { KIT_BAND, KIT_BAND_EDGE } from '../../../kit/kitStyles'
+import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { FormSourceMark } from '../marks/RequestMarks'
 import { answerSetHead, type AnswerSet } from './answerSets'
-import { HH_TD } from './householdStyles'
 
 /**
  * The band row that opens one answer set in the household's Income table (adult aid form design GF-2 B; mock v2 step
@@ -27,7 +26,7 @@ export function IncomeFormBand({
   correct?: ReactNode
 }) {
   const head = answerSetHead(set, programs)
-  const band = `${HH_TD} ${KIT_BAND} ${KIT_BAND_EDGE} font-semibold`
+  const band = TABLE_LOOK.household.bandCell
   return (
     <tr data-answer-set={set.source}>
       <td colSpan={span} className={band}>

@@ -37,13 +37,12 @@ import {
   HH_DIFF_DEL,
   HH_EYEBROW,
   HH_FORMS_DONE,
-  HH_TD,
-  HH_TD_NUM,
   HH_NOTES_ROW,
   HH_NOTES_STACKED,
   HH_TOGGLE,
 } from './householdStyles'
-import { HH_NOTE, HH_TABLE, HH_TH, HH_TH_NUM } from '../../../kit/kitStyles'
+import { HH_NOTE, HH_TH, HH_TH_NUM } from '../../../kit/kitStyles'
+import { TABLE_LOOK } from '../../../kit/tableLooks'
 import {
   answerState,
   formColumns,
@@ -94,7 +93,7 @@ export type CorrectRender = (
  * amber tint with rounded corners, no rule and no edge inside. Chrome clips a row's background to its
  * cells' radii, so the tint stays on the row.
  */
-const BAND_ROW = 'bg-amber-50 dark:bg-amber-900/20'
+const H = TABLE_LOOK.household
 const WHY_FLAGGED = 'text-amber-800 dark:text-amber-300'
 const WHY_SETTLED = 'text-muted-foreground'
 
@@ -140,21 +139,11 @@ function LastYearLine({ page, income }: { page: ApiAidHouseholdPage; income: Api
 }
 
 /** The muted note in its own slot right of "Using" (the mock's td.un): "· on hold", "· 2 of 3 forms". */
-const NOTE_TD = 'pr-2 pl-0 text-muted-foreground text-[11.5px]'
-/**
- * A cell that wraps. Appending `whitespace-normal` to HH_TD does nothing: Tailwind emits
- * `whitespace-nowrap` after it, so HH_TD's nowrap wins and a long why line widened the table past a
- * household's half. Swap the class instead.
- */
-const WRAP_TD = HH_TD.replace('whitespace-nowrap', 'whitespace-normal')
-/** A form's header (the mock's th.fc): it may wrap ("Olivia's / form"), so a household's half fits. */
-const FORM_TH = `${HH_TH_NUM.replace('whitespace-nowrap', 'whitespace-normal')} leading-tight align-bottom`
 /**
  * The income table: separate borders, because a band's rounded corners only draw on separated cells.
  * One household (`fixed`) gets the mock's fixed grid, so no cell's content can move a column.
  */
-const answersTable = (fixed: boolean) =>
-  `${HH_TABLE.replace('border-collapse', 'border-separate')} border-spacing-0 w-full ${fixed ? 'table-fixed' : ''}`
+const answersTable = (fixed: boolean) => `${H.table} ${fixed ? 'table-fixed' : ''}`
 
 /** One form's figure in its column, struck in red once a correction used another (the weekend diff's DEL). */
 function FormFigureCell({ figure, className }: { figure: FormFigure; className: string }) {
@@ -197,11 +186,11 @@ function AnswerRows({
   const span = (columns?.length ?? 1) + 4
   const unruled = (classes: string) => `${classes} border-b-0`
   const lastRule = (classes: string) => (ruleBelow ? classes : unruled(classes))
-  const cell = why === null ? lastRule(HH_TD) : unruled(HH_TD)
-  const num = why === null ? lastRule(HH_TD_NUM) : unruled(HH_TD_NUM)
+  const cell = why === null ? lastRule(H.td) : unruled(H.td)
+  const num = why === null ? lastRule(H.tdNum) : unruled(H.tdNum)
   return (
     <>
-      <tr className={band ? BAND_ROW : ''}>
+      <tr className={band ? H.bandRow : ''}>
         <td className={`${cell} ${band ? 'rounded-tl-lg' : ''}`}>{answerWords(answer.field)}</td>
         {columns === null ? (
           <td className={num}>{answerValue(answer.field, answer.synced)}</td>
@@ -232,7 +221,7 @@ function AnswerRows({
         <td className={`${num} ${answer.corrected ? 'font-bold' : ''}`}>
           {answerValue(answer.field, answer.effective)}
         </td>
-        <td className={`${cell.replace('px-2', '')} ${NOTE_TD}`}>
+        <td className={`${cell.replace('px-2', '')} ${H.tdNote}`}>
           {note === null ? '' : `· ${note}`}
         </td>
         <td className={`${cell} ${band ? 'rounded-tr-lg' : ''}`}>
@@ -251,10 +240,10 @@ function AnswerRows({
         </td>
       </tr>
       {why !== null && (
-        <tr className={band ? BAND_ROW : ''}>
+        <tr className={band ? H.bandRow : ''}>
           <td
             colSpan={span}
-            className={`${band ? `${unruled(WRAP_TD)} rounded-b-lg ${WHY_FLAGGED}` : `${lastRule(WRAP_TD)} ${WHY_SETTLED}`} pt-0 text-[12.5px]`}
+            className={`${band ? `${unruled(H.tdWrap)} rounded-b-lg ${WHY_FLAGGED}` : `${lastRule(H.tdWrap)} ${WHY_SETTLED}`} pt-0 text-[12.5px]`}
           >
             {why}
           </td>
@@ -265,7 +254,7 @@ function AnswerRows({
         // table, which runs the tab's full width (round 3 (E)), and the box adds no width of its own
         // (0 wide, at least the cell's), so the form wraps to the answers' width.
         <tr>
-          <td colSpan={span} className={lastRule(WRAP_TD)}>
+          <td colSpan={span} className={lastRule(H.tdWrap)}>
             <div className="w-0 min-w-full">
               {correct(income, answer, { open: true, setOpen: setCorrecting })}
             </div>
@@ -357,7 +346,7 @@ function Exceptions({
                 <th className={HH_TH_NUM}>Family&apos;s answer</th>
               ) : (
                 columns.map((column) => (
-                  <th key={column.personCmId} className={FORM_TH}>
+                  <th key={column.personCmId} className={H.thForm}>
                     {column.head}
                     {/* OD-08: the form's owner CampMinder no longer returns; the form still counts. */}
                     {isRetired(column.retiredAt) && (
@@ -489,13 +478,13 @@ function OwnAnswerSetTable({
           <IncomeFormBand set={own.set} programs={programs} span={4} />
           {shown.map((answer) => (
             <tr key={answer.field}>
-              <td className={HH_TD}>{answerWords(answer.field)}</td>
-              <td className={HH_TD_NUM}>{answerValue(answer.field, answer.synced)}</td>
-              <td className={`${HH_TD_NUM} ${answer.corrected ? 'font-bold' : ''}`}>
+              <td className={H.td}>{answerWords(answer.field)}</td>
+              <td className={H.tdNum}>{answerValue(answer.field, answer.synced)}</td>
+              <td className={`${H.tdNum} ${answer.corrected ? 'font-bold' : ''}`}>
                 {answerValue(answer.field, answer.effective)}
               </td>
-              <td className={HH_TD} />
-              <td className={HH_TD}>
+              <td className={H.td} />
+              <td className={H.td}>
                 {answer.corrected && <StatusPill tone="amber">corrected</StatusPill>}
               </td>
             </tr>
@@ -683,7 +672,7 @@ export function GrantsPostingsPanel({
       {page.grants.length === 0 ? (
         <p className={HH_NOTE}>No outside grants.</p>
       ) : (
-        <table aria-label="Grants" className={`${HH_TABLE} w-full`}>
+        <table aria-label="Grants" className={H.cardTable}>
           <thead>
             <tr>
               <th className={HH_TH}>Grantor</th>
@@ -698,15 +687,15 @@ export function GrantsPostingsPanel({
             {page.grants.map((grant) => (
               <Fragment key={grantKey(grant)}>
                 <tr>
-                  <td className={HH_TD}>{grant.grantor_name === '' ? '—' : grant.grantor_name}</td>
-                  <td className={HH_TD}>
+                  <td className={H.td}>{grant.grantor_name === '' ? '—' : grant.grantor_name}</td>
+                  <td className={H.td}>
                     {grant.description === '' ? (
                       <span className={MUTED}>—</span>
                     ) : (
                       grant.description
                     )}
                   </td>
-                  <td className={HH_TD}>
+                  <td className={H.td}>
                     {grantCamper(grant)}
                     {/* OD-08: the row's camper CampMinder no longer returns; the grant itself is unchanged. */}
                     {isRetired(grant.camper_retired_at) && (
@@ -715,17 +704,17 @@ export function GrantsPostingsPanel({
                       </div>
                     )}
                   </td>
-                  <td className={HH_TD}>
+                  <td className={H.td}>
                     {grant.recorded_on ? formatShortDate(grant.recorded_on) : '—'}
                   </td>
-                  <td className={HH_TD_NUM}>
+                  <td className={H.tdNum}>
                     {grant.is_reversed ? (
                       <ReversedAmount value={grant.amount} reversedOn={grant.reversal_date} />
                     ) : (
                       <Money value={grant.amount} />
                     )}
                   </td>
-                  <td className={HH_TD}>
+                  <td className={H.td}>
                     <div className="flex items-center gap-2">
                       {/* The band counts only live, counted, outside grants with a request share (outside_grants_by_request): say which these aren't. */}
                       {grant.cancelled ? (
@@ -741,7 +730,7 @@ export function GrantsPostingsPanel({
                 </tr>
                 {grantForms !== undefined && placing === grantKey(grant) && (
                   <tr>
-                    <td colSpan={6} className={HH_TD}>
+                    <td colSpan={6} className={H.td}>
                       {grantForms.placeOnCamper(grant, placeOpening(grant))}
                     </td>
                   </tr>
@@ -755,7 +744,7 @@ export function GrantsPostingsPanel({
       {page.postings.length === 0 ? (
         <p className={HH_NOTE}>No CampMinder aid postings this season.</p>
       ) : (
-        <table aria-label="Postings" className={`${HH_TABLE} w-full`}>
+        <table aria-label="Postings" className={H.cardTable}>
           <thead>
             <tr>
               <th className={`${HH_TH} w-[110px]`}>Posted on</th>
@@ -768,15 +757,15 @@ export function GrantsPostingsPanel({
           <tbody>
             {page.postings.map((posting) => (
               <tr key={posting.transaction_cm_id}>
-                <td className={HH_TD}>{formatShortDate(posting.post_date)}</td>
-                <td className={HH_TD}>{camperName(posting.attributed_person_cm_id)}</td>
-                <td className={HH_TD}>
+                <td className={H.td}>{formatShortDate(posting.post_date)}</td>
+                <td className={H.td}>{camperName(posting.attributed_person_cm_id)}</td>
+                <td className={H.td}>
                   {posting.program_family === ''
                     ? '—'
                     : programLabel(programNames, posting.program_family)}
                 </td>
-                <td className={HH_TD}>{codeWords(posting.effective_source_key)}</td>
-                <td className={HH_TD_NUM}>
+                <td className={H.td}>{codeWords(posting.effective_source_key)}</td>
+                <td className={H.tdNum}>
                   {posting.is_reversed ? (
                     <ReversedAmount value={posting.amount} reversedOn={posting.reversal_date} />
                   ) : (

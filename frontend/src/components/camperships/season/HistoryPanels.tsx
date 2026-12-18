@@ -6,15 +6,8 @@ import { useAidSessionNames } from '../../../hooks/camperships/useAidSessionName
 import { hasStatus } from '../../../services/camperships/aidApi'
 import type { ApiAidHistoryOperation, ApiAidHistoryRow } from '../../../types/api-types'
 import type { AidView } from '../view/asOf'
-import {
-  KIT_BAND,
-  KIT_BAND_EDGE,
-  KIT_LINK,
-  KIT_LINK_SM,
-  KIT_PANEL_RULE,
-  KIT_PILL,
-  KIT_RULE,
-} from '../../../kit/tokens'
+import { KIT_LINK, KIT_LINK_SM, KIT_PANEL_RULE, KIT_PILL } from '../../../kit/tokens'
+import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { formatCampDateTime } from '../../../kit/dates'
 import { formatMoney } from '../../../kit/money'
 import {
@@ -43,10 +36,7 @@ const PMETA = 'text-muted-foreground text-[12.5px] leading-[18px]'
 /** cf-phead: 11/15 700 uppercase .05em. KIT_PANEL_HEAD is the household receipt's sentence-case head, shared by other surfaces. */
 const PHEAD =
   'text-muted-foreground text-[11px] leading-[15px] font-bold tracking-[.05em] uppercase'
-/** The compact table's cells: the kit's grid at 12.5/18, 3px 8px (hi-open table.cf-grid). */
-const COMPACT_TH = `bg-muted text-muted-foreground border-border border-b px-2 py-[3px] text-left text-xs leading-tight font-semibold whitespace-nowrap ${KIT_RULE} first:border-l-0`
-const COMPACT_TD = `border-border overflow-hidden border-b px-2 py-[3px] align-top text-ellipsis whitespace-nowrap ${KIT_RULE} first:border-l-0`
-const COMPACT_FOOT = `${KIT_BAND} ${KIT_BAND_EDGE} px-2 py-[3px] font-bold whitespace-nowrap ${KIT_RULE} first:border-l-0`
+const COMPACT = TABLE_LOOK.compact
 
 type SessionNames = ReadonlyMap<number, string> | undefined
 
@@ -64,10 +54,7 @@ function CompactTable({ group }: { group: CompactGroup }) {
   return (
     <div className="flex w-full flex-col items-start gap-0.5">
       <div className="bg-card border-border w-full overflow-hidden rounded-lg border">
-        <table
-          data-testid="compact-table"
-          className="w-full table-fixed border-separate border-spacing-0 text-[12.5px] leading-[18px]"
-        >
+        <table data-testid="compact-table" className={COMPACT.table}>
           <colgroup>
             <col style={{ width: 128 }} />
             <col style={{ width: 150 }} />
@@ -77,21 +64,21 @@ function CompactTable({ group }: { group: CompactGroup }) {
           </colgroup>
           <thead>
             <tr>
-              <th className={COMPACT_TH}>Camper</th>
-              <th className={COMPACT_TH}>Household</th>
-              <th className={COMPACT_TH}>Session</th>
+              <th className={COMPACT.th}>Camper</th>
+              <th className={COMPACT.th}>Household</th>
+              <th className={COMPACT.th}>Session</th>
               {round && (
-                <th className={COMPACT_TH} title={placements ? COUNTS_IN_HELP : undefined}>
+                <th className={COMPACT.th} title={placements ? COUNTS_IN_HELP : undefined}>
                   Round
                 </th>
               )}
-              <th className={`${COMPACT_TH} text-right`}>{group.amountLabel}</th>
+              <th className={`${COMPACT.th} text-right`}>{group.amountLabel}</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.key}>
-                <td className={COMPACT_TD} title={r.camper}>
+                <td className={COMPACT.td} title={r.camper}>
                   {r.camperHref === null ? (
                     <span className={r.householdRequest ? 'text-muted-foreground' : ''}>
                       {r.camper}
@@ -102,7 +89,7 @@ function CompactTable({ group }: { group: CompactGroup }) {
                     </Link>
                   )}
                 </td>
-                <td className={COMPACT_TD} title={r.household}>
+                <td className={COMPACT.td} title={r.household}>
                   {r.householdHref === null ? (
                     r.household
                   ) : (
@@ -111,11 +98,11 @@ function CompactTable({ group }: { group: CompactGroup }) {
                     </Link>
                   )}
                 </td>
-                <td className={COMPACT_TD} title={r.sessionFull === '' ? undefined : r.sessionFull}>
+                <td className={COMPACT.td} title={r.sessionFull === '' ? undefined : r.sessionFull}>
                   {r.session}
                 </td>
                 {round && (
-                  <td className={COMPACT_TD} title={r.roundTitle ?? undefined}>
+                  <td className={COMPACT.td} title={r.roundTitle ?? undefined}>
                     {r.roundMuted ? (
                       <span className="text-muted-foreground">{r.round}</span>
                     ) : (
@@ -123,17 +110,17 @@ function CompactTable({ group }: { group: CompactGroup }) {
                     )}
                   </td>
                 )}
-                <td className={`${COMPACT_TD} text-right tabular-nums`}>{formatMoney(r.amount)}</td>
+                <td className={`${COMPACT.td} text-right tabular-nums`}>{formatMoney(r.amount)}</td>
               </tr>
             ))}
           </tbody>
           {group.total !== null && (
             <tfoot>
               <tr>
-                <td colSpan={round ? 4 : 3} className={COMPACT_FOOT}>
+                <td colSpan={round ? 4 : 3} className={COMPACT.totalCell}>
                   {foot}
                 </td>
-                <td className={`${COMPACT_FOOT} text-right tabular-nums`}>
+                <td className={`${COMPACT.totalCell} text-right tabular-nums`}>
                   {formatMoney(group.total)}
                 </td>
               </tr>

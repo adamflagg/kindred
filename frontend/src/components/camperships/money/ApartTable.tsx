@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from 'react'
 
-import { CELL_BG, TABLE, TABLE_CARD, TD, TH } from '../../../kit/kitStyles'
+import { CELL_BG, TABLE, TABLE_CARD, TD } from '../../../kit/kitStyles'
+import { TABLE_LOOK } from '../../../kit/tableLooks'
 
 export interface ApartColumn<Row> {
   readonly key: string
@@ -45,7 +46,7 @@ export function ApartTable<Row>({
               <th
                 key={c.key}
                 title={c.help}
-                className={`${TH.replace('whitespace-normal', 'whitespace-nowrap')} ${c.align === 'right' ? 'text-right' : ''}`}
+                className={`${TABLE_LOOK.ruled.thNowrap} ${c.align === 'right' ? 'text-right' : ''}`}
               >
                 {c.header}
               </th>

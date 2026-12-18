@@ -11,12 +11,11 @@ import {
   KIT_BODY,
   KIT_BTN2,
   KIT_LINK_SM,
-  KIT_RULE,
-  KIT_RULE_GROUP,
   KIT_SMALL,
 } from '../../../../kit/tokens'
 import { DefRef } from '../../../../kit/DefinitionNotes'
-import { GROUP_ROW, TABLE_CARD, TD, TH } from '../../../../kit/kitStyles'
+import { GROUP_ROW, TABLE_CARD } from '../../../../kit/kitStyles'
+import { TABLE_LOOK } from '../../../../kit/tableLooks'
 import type { RulesVocabulary } from '../rules/rulesModel'
 import {
   columnHeads,
@@ -31,16 +30,7 @@ import { RenameBox } from './ScenarioControls'
 import { PAGE_NOTE } from './scenarioNotes'
 import { UP_INK } from './scenarioStyles'
 
-/** The kit grid (design-language §8): the header fill incl. the corner, a light rule on every column, the firmer
- * group rule before the first option column, 5px 8px cells. */
-const HEAD = `${TH.replace('text-left', 'text-right').replace('whitespace-normal', 'whitespace-nowrap')} overflow-hidden`
-const HEAD_GROUP = HEAD.replace(KIT_RULE, KIT_RULE_GROUP)
-/** The corner: the same header cell, pinned with the label column. */
-const CORNER = `${TH} sticky left-0 z-10`
-const CELL = TD.replace('align-top', 'align-middle')
-const LABEL = `${CELL.replace('overflow-hidden ', '')} bg-card sticky left-0 whitespace-normal`
-const OPTION = `${CELL} text-right whitespace-nowrap`
-const OPTION_GROUP = OPTION.replace(KIT_RULE, KIT_RULE_GROUP)
+const COMPARE = TABLE_LOOK.compare
 /** The label column's width (the mock's 300px); the option columns share the rest equally. */
 const LABEL_WIDTH = 300
 const OPTION_MIN = 170
@@ -215,7 +205,7 @@ export function CompareTable({
         className={`${TABLE_CARD} data-[stale]:opacity-60`}
       >
         <table
-          className={`${KIT_BODY} w-full table-fixed border-separate border-spacing-0 tabular-nums`}
+          className={COMPARE.table}
           style={{ minWidth: LABEL_WIDTH + heads.length * OPTION_MIN }}
         >
           <colgroup>
@@ -226,7 +216,7 @@ export function CompareTable({
           </colgroup>
           <thead>
             <tr>
-              <th className={CORNER}>
+              <th className={COMPARE.th}>
                 <span>{corner}</span>
                 <DefRef n={PAGE_NOTE.colours} />
               </th>
@@ -235,7 +225,7 @@ export function CompareTable({
                   key={head.code}
                   data-testid={`compare-head-${head.code}`}
                   title={head.title}
-                  className={c === 0 ? HEAD_GROUP : HEAD}
+                  className={c === 0 ? COMPARE.thGroup : COMPARE.thNum}
                 >
                   <div className="flex min-w-0 flex-col items-end gap-px">
                     {renaming === head.code && head.option !== null ? (
@@ -304,7 +294,10 @@ export function CompareTable({
                 </tr>
               ) : row.kind === 'note' ? (
                 <tr key={`n:${row.label}`}>
-                  <td colSpan={heads.length + 1} className={`${LABEL} text-muted-foreground`}>
+                  <td
+                    colSpan={heads.length + 1}
+                    className={`${COMPARE.tdLabel} text-muted-foreground`}
+                  >
                     {row.label}
                   </td>
                 </tr>
@@ -314,7 +307,7 @@ export function CompareTable({
                   className={row.muted ? 'text-muted-foreground' : ''}
                 >
                   <td
-                    className={`${LABEL} ${row.indent ? 'pl-5' : ''} ${row.bold ? 'font-bold' : ''}`}
+                    className={`${COMPARE.tdLabel} ${row.indent ? 'pl-5' : ''} ${row.bold ? 'font-bold' : ''}`}
                   >
                     {row.label}
                     {row.defNote !== undefined && <DefRef n={row.defNote} />}
@@ -323,7 +316,7 @@ export function CompareTable({
                     <td
                       key={`${String(c)}:${heads[c]?.code ?? ''}`}
                       title={cell.title}
-                      className={`${c === 0 ? OPTION_GROUP : OPTION} ${row.bold ? 'font-bold' : ''} ${cell.tone === 'changed' ? KIT_BAND_WARN : ''}`}
+                      className={`${c === 0 ? COMPARE.tdGroup : COMPARE.td} ${row.bold ? 'font-bold' : ''} ${cell.tone === 'changed' ? KIT_BAND_WARN : ''}`}
                     >
                       <CellView cell={cell} />
                     </td>

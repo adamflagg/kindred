@@ -1,16 +1,7 @@
 import type { ReactNode } from 'react'
 
 import { KIT_AMBER_NOTE, KIT_CARD_HEADING, KIT_SMALL } from '../../../../kit/tokens'
-import {
-  RG_TABLE_FIT,
-  RG_TD_GROUP_NUM,
-  RG_TD_NAME,
-  RG_TD_NUM,
-  RG_TH,
-  RG_TH_GROUP_NUM,
-  RG_TH_NUM,
-  RG_WRAP_FIT,
-} from '../rules/gridStyles'
+import { TABLE_LOOK } from '../../../../kit/tableLooks'
 import {
   bandsIn,
   gridCell,
@@ -36,7 +27,9 @@ import {
   type SandboxBinding,
 } from './sandboxModel'
 import { TITLE_WORDS } from './scenarioNotes'
-import { CARD_SHELL, GROUP_HEAD } from './scenarioStyles'
+import { CARD_SHELL } from './scenarioStyles'
+
+const GRID = TABLE_LOOK.ruled
 
 type Tables = Readonly<Record<string, TableShape>>
 type Programs = Readonly<Record<string, { readonly equity_class?: string | null }>>
@@ -61,7 +54,7 @@ function Cell({
   /** The first column of its block: the firmer group rule. */
   first: boolean
 }) {
-  const td = first ? RG_TD_GROUP_NUM : RG_TD_NUM
+  const td = first ? GRID.tdGroupNum : GRID.tdNum
   if (cellEditable(binding.typed, part, table)) {
     const name = `${part === 'r1' ? 'Round 1 %' : 'Round 1 + 2 cap'} · ${classLabel(table, binding.typed)} · tier ${String(tier)}`
     return (
@@ -155,27 +148,27 @@ export function SandboxTierCard({
         </label>
       </div>
       {fitAnswer}
-      <div className={RG_WRAP_FIT}>
-        <table data-testid="sandbox-grid" className={RG_TABLE_FIT}>
+      <div className={GRID.wrapFit}>
+        <table data-testid="sandbox-grid" className={GRID.tableFit}>
           <thead>
             <tr>
-              <th colSpan={2} className={RG_TH} />
-              <th colSpan={r1.length} className={GROUP_HEAD}>
+              <th colSpan={2} className={GRID.th} />
+              <th colSpan={r1.length} className={GRID.thGroupHead}>
                 Round 1 % of the cost
               </th>
-              <th colSpan={caps.length} className={GROUP_HEAD}>
+              <th colSpan={caps.length} className={GRID.thGroupHead}>
                 Round 1 + 2 cap, % of the cost
               </th>
             </tr>
             <tr>
-              <th className={RG_TH} title={TITLE_WORDS.tier}>
+              <th className={GRID.th} title={TITLE_WORDS.tier}>
                 Tier
               </th>
-              <th className={RG_TH_NUM}>Counted income</th>
+              <th className={GRID.thNum}>Counted income</th>
               {[...r1, ...caps].map((col, i) => (
                 <th
                   key={`${String(i)}:${col.table}`}
-                  className={i === 0 || i === r1.length ? RG_TH_GROUP_NUM : RG_TH_NUM}
+                  className={i === 0 || i === r1.length ? GRID.thGroupNum : GRID.thNum}
                 >
                   {col.label}
                   <span className={`${KIT_SMALL} block font-normal`}>{col.caption}</span>
@@ -188,8 +181,8 @@ export function SandboxTierCard({
               const tier = i + 1
               return (
                 <tr key={tier} data-tier={tier}>
-                  <td className={RG_TD_NAME}>{tier}</td>
-                  <td className={RG_TD_NUM}>{rangeWords(band)}</td>
+                  <td className={GRID.tdName}>{tier}</td>
+                  <td className={GRID.tdNum}>{rangeWords(band)}</td>
                   {r1.map((col, c) => (
                     <Cell
                       key={`r1:${col.table}`}

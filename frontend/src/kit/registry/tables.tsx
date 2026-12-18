@@ -263,9 +263,8 @@ export const entries: KitEntry[] = [
     ['table.data-table', 'table.compare'],
     'the kit grid re-aligned and group-ruled, Camperships cards and ledgers',
     [
-      'frontend/src/components/camperships/season/rules/gridStyles.ts',
       'frontend/src/components/camperships/season/rules/CardTables.tsx',
-      'frontend/src/components/camperships/season/scenarios/scenarioStyles.ts',
+      'frontend/src/components/camperships/season/RoundsTable.tsx',
       'frontend/src/components/camperships/money/ApartTable.tsx',
     ]
   ),

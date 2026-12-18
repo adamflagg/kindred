@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 
 import type { ApiAidFieldChange } from '../../../../types/api-types'
 import { BINDING_TEXT } from '../../../../kit/kitStyles'
-import { TD_LABEL, TH_LABEL } from '../seasonStyles'
+import { TABLE_LOOK } from '../../../../kit/tableLooks'
 import {
   formatSetting,
   isChanged,
@@ -19,8 +19,7 @@ const CHANGED = BINDING_TEXT
  * would otherwise run past its panel at 1100 and 1440; a slightly narrower padding lets Stages' eleven
  * columns fit at 1100 too.
  */
-const TH_SETTING = TH_LABEL.replace(' whitespace-nowrap', ' align-bottom').replace('px-2', 'px-1.5')
-const TD_SETTING = TD_LABEL.replace(' whitespace-nowrap', '').replace('px-2', 'px-1.5')
+const SETTINGS = TABLE_LOOK.settings
 
 /** Draws one setting's figure; the editor passes its own, which puts a box where a figure can be typed. */
 export type RenderSetting = (path: readonly string[], value: unknown) => ReactNode
@@ -95,12 +94,12 @@ function Node({ node, ...tree }: TreeProps & { node: SettingNode }) {
         {node.label}
       </div>
       <div className="overflow-x-auto">
-        <table className="border-separate border-spacing-0 text-sm">
+        <table className={SETTINGS.table}>
           <thead>
             <tr>
-              <th className={TH_SETTING} />
+              <th className={SETTINGS.th} />
               {columns.map((column) => (
-                <th key={column.key} className={TH_SETTING}>
+                <th key={column.key} className={SETTINGS.th}>
                   {column.label}
                 </th>
               ))}
@@ -109,9 +108,9 @@ function Node({ node, ...tree }: TreeProps & { node: SettingNode }) {
           <tbody>
             {node.rows.map((row) => (
               <tr key={row.key}>
-                <td className={`${TD_SETTING} font-medium`}>{row.label}</td>
+                <td className={`${SETTINGS.td} font-medium`}>{row.label}</td>
                 {columns.map((column) => (
-                  <td key={column.key} className={TD_SETTING}>
+                  <td key={column.key} className={SETTINGS.td}>
                     <Value
                       value={row.cells[column.key] ?? null}
                       path={[...node.path, row.key, column.key]}

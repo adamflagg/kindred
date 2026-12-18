@@ -65,6 +65,24 @@ const CALL_SITES: readonly CallSite[] = [
   { file: 'components/admin/users/UsersTable.tsx', looks: ['users'] },
   { file: 'components/admin/users/RolesMatrix.tsx', looks: ['rolesMatrix'] },
   { file: 'components/admin/users/PermissionsTab.tsx', looks: ['permissionsGrid'] },
+  // Camperships (Task 10)
+  { file: 'components/camperships/season/BudgetFoldLines.tsx', looks: ['ruled'] },
+  { file: 'components/camperships/season/BudgetTypeLines.tsx', looks: ['ruled'] },
+  { file: 'components/camperships/season/ForwardDemand.tsx', looks: ['ruled'] },
+  { file: 'components/camperships/season/RoundsTable.tsx', looks: ['ruled'] },
+  { file: 'components/camperships/season/rules/CardTables.tsx', looks: ['ruled'] },
+  { file: 'components/camperships/season/rules/TierGridCard.tsx', looks: ['ruled'] },
+  { file: 'components/camperships/season/scenarios/SandboxEquityCard.tsx', looks: ['ruled'] },
+  { file: 'components/camperships/season/scenarios/SandboxTierCard.tsx', looks: ['ruled'] },
+  { file: 'components/camperships/money/ApartTable.tsx', looks: ['ruled'] },
+  { file: 'components/camperships/season/rules/SectionView.tsx', looks: ['settings'] },
+  { file: 'components/camperships/season/HistoryPanels.tsx', looks: ['compact'] },
+  { file: 'components/camperships/season/HistoryTable.tsx', looks: ['history'] },
+  { file: 'components/camperships/season/scenarios/CompareTable.tsx', looks: ['compare'] },
+  { file: 'components/camperships/household/RequestCard.tsx', looks: ['share'] },
+  { file: 'components/camperships/household/DecisionPanel.tsx', looks: ['decision'] },
+  { file: 'components/camperships/household/HouseholdSections.tsx', looks: ['household'] },
+  { file: 'components/camperships/household/IncomeFormBand.tsx', looks: ['household'] },
 ]
 
 const SRC = resolve(__dirname, '../..')
