@@ -6,7 +6,7 @@
  */
 
 import { MapPin, Building2, Heart, Map } from 'lucide-react'
-import type { GeoCategoryExtended } from './GeoCategoryTabs'
+import type { GeoCategoryExtended } from './geoCategory'
 
 export interface GeoLayerTogglesProps {
   activeLayers: Set<GeoCategoryExtended>

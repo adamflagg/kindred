@@ -8,7 +8,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { GeoLayerToggles } from './GeoLayerToggles'
-import type { GeoCategoryExtended } from './GeoCategoryTabs'
+import type { GeoCategoryExtended } from './geoCategory'
 
 const defaultProps = {
   activeLayers: new Set<GeoCategoryExtended>(['city', 'school', 'synagogue', 'region']),

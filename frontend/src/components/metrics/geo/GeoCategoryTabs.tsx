@@ -6,10 +6,7 @@ import { formatCount } from '../../../utils/numberFormat'
 import clsx from 'clsx'
 import { MapPin, Building2, Heart } from 'lucide-react'
 
-export type GeoCategory = 'city' | 'school' | 'synagogue'
-
-/** Extended category type that includes region for detail lists and layer toggles */
-export type GeoCategoryExtended = GeoCategory | 'region'
+import type { GeoCategory } from './geoCategory'
 
 interface GeoCategoryTabsProps {
   activeCategory: GeoCategory

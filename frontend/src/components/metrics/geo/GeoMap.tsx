@@ -21,7 +21,7 @@ import type { DrilldownFilter } from '../../../types/metrics'
 import { getBasemapsKey } from '../../../config/branding'
 import { RegionOverlays } from './RegionOverlays'
 import { basemapTileUrl } from './basemap'
-import type { GeoCategory } from './GeoCategoryTabs'
+import type { GeoCategory } from './geoCategory'
 
 export interface GeoDataItem {
   name: string

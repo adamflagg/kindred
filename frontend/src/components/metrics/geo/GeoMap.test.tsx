@@ -67,7 +67,7 @@ import type { ReactNode } from 'react'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { GeoMap } from './GeoMap'
 import type { GeoDataItem } from './GeoMap'
-import type { GeoCategory } from './GeoCategoryTabs'
+import type { GeoCategory } from './geoCategory'
 
 const sampleData: GeoDataItem[] = [
   { name: 'San Francisco', count: 50, percentage: 33.3 },
