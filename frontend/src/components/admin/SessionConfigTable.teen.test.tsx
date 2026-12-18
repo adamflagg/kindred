@@ -164,6 +164,71 @@ describe('SessionConfigTable — teen rows', () => {
     expect(screen.getByRole('rowheader', { name: /SCIT/ })).toHaveTextContent(/prices differ/i)
   })
 
+  describe('a teen row whose member prices differ', () => {
+    const mockPrices = (citPrice: number, sitPrice: number, locked: boolean) => {
+      const price = (cm_id: number, p: number | null) => ({
+        cm_id,
+        price: p,
+        family_rate_standard: null,
+        family_rate_infant: null,
+      })
+      mockFetchWithAuth.mockImplementation(() =>
+        Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () =>
+            Promise.resolve({
+              year: 2026,
+              application_deadline: null,
+              locked,
+              prices: [price(1236361, citPrice), price(1236368, sitPrice), price(1274420, null)],
+            }),
+        })
+      )
+      mockGetFullList
+        .mockResolvedValueOnce(sessions)
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce(budget)
+    }
+    const priceGets = () =>
+      mockFetchWithAuth.mock.calls.filter(
+        (c) => (c[1] as RequestInit | undefined)?.method === 'PUT'
+      )
+
+    it('enables Save with no edit and writes the shown price to the differing session', async () => {
+      const user = userEvent.setup()
+      mockPrices(1500, 1600, false)
+      renderWithProviders(<SessionConfigTable />)
+      await screen.findByText(/prices differ/i)
+      const save = await screen.findByText(/save config/i)
+      await user.click(save)
+      await waitFor(() => {
+        const puts = priceGets()
+        expect(puts).toHaveLength(1)
+        const body = JSON.parse((puts[0]![1] as RequestInit).body as string) as {
+          prices: Array<{ cm_id: number; price: number | null }>
+        }
+        expect(body.prices.map((r) => [r.cm_id, r.price])).toEqual([[1236368, 1500]])
+      })
+    })
+
+    it('leaves Save hidden when the members agree and nothing is edited', async () => {
+      mockPrices(1500, 1500, false)
+      renderWithProviders(<SessionConfigTable />)
+      await waitFor(() => expect(screen.getByDisplayValue('1500')).toBeInTheDocument())
+      expect(screen.queryByText(/save config/i)).toBeNull()
+    })
+
+    it('does not enable Save or send a price PUT in a locked season', async () => {
+      mockPrices(1500, 1600, true)
+      renderWithProviders(<SessionConfigTable />)
+      await screen.findByText(/prices differ/i)
+      expect(screen.queryByText(/save config/i)).toBeNull()
+      expect(priceGets()).toHaveLength(0)
+    })
+  })
+
   it('shows no note when the CIT and SIT prices agree', async () => {
     mockGetFullList
       .mockResolvedValueOnce(sessions)

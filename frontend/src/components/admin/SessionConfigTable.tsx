@@ -278,6 +278,31 @@ export function SessionConfigTable() {
     setRows((prev) => prev.map((r) => (r.rowKey === rowKey ? { ...r, [field]: parsed } : r)))
   }
 
+  // Prices that differ from what is stored, as the endpoint takes them: one entry per session, all in one PUT.
+  // An edited row writes to every session it covers; a teen row whose sessions disagree writes its shown price to
+  // the sessions that differ, so saving without retyping resolves the "prices differ" note.
+  const priceChanges = useMemo(() => {
+    if (!pricesEditable) return []
+    const origRows = buildRows(sessions, gradeRecords, budgetRecords, facts)
+    return rows.flatMap((r) => {
+      const orig = origRows.find((o) => o.rowKey === r.rowKey)
+      const edited = PRICE_FIELDS.some((f) => r[f] !== orig?.[f])
+      if (!edited && !r.pricesDiffer) return []
+      return r.priceCmIds
+        .filter((cmId) => {
+          if (edited) return true
+          const stored = facts?.prices.find((p) => p.cm_id === cmId)
+          return PRICE_FIELDS.some((f) => (stored?.[f] ?? null) !== r[f])
+        })
+        .map((cmId) => ({
+          cm_id: cmId,
+          price: r.price,
+          family_rate_standard: r.family_rate_standard,
+          family_rate_infant: r.family_rate_infant,
+        }))
+    })
+  }, [pricesEditable, buildRows, sessions, gradeRecords, budgetRecords, facts, rows])
+
   const hasChanges = useMemo(() => {
     const origRows = buildRows(sessions, gradeRecords, budgetRecords, facts)
     const rowsChanged = rows.some((r) => {
@@ -292,27 +317,18 @@ export function SessionConfigTable() {
     })
     const origThreshold = thresholdRecords?.[0]?.value as number | undefined
     const thresholdChanged = threshold !== (origThreshold ?? DEFAULT_THRESHOLD)
-    return rowsChanged || thresholdChanged
-  }, [buildRows, sessions, gradeRecords, budgetRecords, facts, rows, threshold, thresholdRecords])
-
-  // Prices that changed since the facts were read, as the endpoint takes them: one entry per session, all in one PUT.
-  const priceChanges = useMemo(() => {
-    if (!pricesEditable) return []
-    const origRows = buildRows(sessions, gradeRecords, budgetRecords, facts)
-    return rows
-      .filter((r) => {
-        const orig = origRows.find((o) => o.rowKey === r.rowKey)
-        return PRICE_FIELDS.some((f) => r[f] !== orig?.[f])
-      })
-      .flatMap((r) =>
-        r.priceCmIds.map((cmId) => ({
-          cm_id: cmId,
-          price: r.price,
-          family_rate_standard: r.family_rate_standard,
-          family_rate_infant: r.family_rate_infant,
-        }))
-      )
-  }, [pricesEditable, buildRows, sessions, gradeRecords, budgetRecords, facts, rows])
+    return rowsChanged || thresholdChanged || priceChanges.length > 0
+  }, [
+    buildRows,
+    sessions,
+    gradeRecords,
+    budgetRecords,
+    facts,
+    rows,
+    threshold,
+    thresholdRecords,
+    priceChanges,
+  ])
   const hasProblems = rows.some((r) => priceProblem(r) !== null)
 
   const handleSave = async () => {
