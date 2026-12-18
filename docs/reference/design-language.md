@@ -328,6 +328,12 @@ A season older than the prior season N−1 of the configured season N is closed 
 - Captured, provisional (C1): `VerticalBarChart`, `VerticalGroupedBarChart`, `VerticalStackedBarChart`, `HorizontalBarChart`, `StackedHorizontalBarChart`, the axis, gridline, hover and tooltip parts of `kit/charts/chartUtils.ts`, `LiveDots`, `LiveLabelText`, `ChartTooltipCard`, the bars in `kit/charts/Bars.tsx` (`TrackBar`, `RatioBar`, `FillMeter`, `DivergingBar`, `SpendMeter`), `ChartLegend`, `KeyRow`, `KeySwatch`, `HeroKeyRow`, `HeroKeyButton` (`kit/Legend.tsx`), and `LegendGuideButton`, `LegendGuideEntry` (`kit/LegendGuide.tsx`); new code uses `SwatchLegend` and `HeroBar`, the final pieces, where they fit.
 - Every colour a module hands a chart comes from `kit/charts/chartLook.ts` (`CHART_HUE`, `CHART_INK`, the palettes and tones), held there by the `chartColor` ratchet. Recharts compositions stay module code that reads those values; the kit charts' own default colours are left for C2. Consolidation is C2.
 
+## States (loading, empty, failed)
+
+**Every spinning mark, loading block and query guard comes from the kit:** `kit/States.tsx` and `kit/QueryGuard.tsx`. The `rawSpinner` ratchet holds raw spinning marks at zero outside them.
+
+- Captured, provisional (C1): `Spinner`, `SpinnerRing`, `LoadingBlock`, `FullPageSpinner`, `PageSkeleton`, `QueryGuard`, `LoadError`, `Busy`; each keeps today's look until C2 settles one, so new code uses these exports rather than drawing its own.
+
 ---
 
 ## Adding to the kit
@@ -360,9 +366,10 @@ Owner rulings, 2026-12-10 (they replace the earlier "three futures" for other mo
 | `rawKbd` | each `<kbd>` | `Keycap` |
 | `rawDl` | each `<dl>` | `KeyValueList` |
 | `chartColor` | a string literal that opens with a colour (hex, `hsl(`, `rgb(`) in a file that imports Recharts or `kit/charts/` | `kit/charts/chartLook.ts` |
+| `rawSpinner` | each `animate-spin` / `spinner-lodge` | `Spinner`, `SpinnerRing`, `LoadingBlock` |
 | `provisional` | provisional registry entries, per registry file and family | a final kit piece (C2); a family's count only falls once it is captured |
 
-Raw type sizes, raw colours themselves (only their missing dark partner counts today), spacing, corners and pixel-exact values join after the look-setting pass; checkboxes, radios, toggles, confirms, toasts, charts and spinners join once the kit has them.
+Raw type sizes, raw colours themselves (only their missing dark partner counts today), spacing, corners and pixel-exact values join after the look-setting pass; checkboxes, radios, toggles, confirms, toasts and charts join once the kit has them.
 
 ### Capture and consolidation (C1/C2)
 

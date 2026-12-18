@@ -39,9 +39,8 @@ import {
 import { OutlierSection } from '../../../components/metrics/RetentionNotableOutliers'
 import { schoolChartName, sessionChartName, synagogueChartName } from '../../../utils/chartLabels'
 import type { DrilldownFilter } from '../../../types/metrics'
-import { Loader2 } from 'lucide-react'
 import { formatCount, formatPercent, formatRate } from '../../../utils/numberFormat'
-import { MetricsBusy, MetricsLoadError } from '../../../components/metrics/MetricsQueryGuard'
+import { Busy, LoadError } from '../../../kit/QueryGuard'
 import { RetentionGenderTable } from '../../../components/metrics/RetentionGenderTable'
 import { GenderFallbackLine } from '../../../components/metrics/genderIdentityNotes'
 import { genderNote } from '../../../components/metrics/genderNotes'
@@ -61,6 +60,7 @@ import {
   withPriorRates,
   type RetentionBasis,
 } from '../../../utils/retentionCompare'
+import { LoadingBlock } from '../../../kit/States'
 
 // P-20 option B (owner, 2026-10-15): the session, school and synagogue charts write
 // shorter names on the axis; a session name the angled axis would still cut off
@@ -137,16 +137,11 @@ export default function RetentionOverview() {
   }, [data?.by_prior_session])
 
   if (isLoading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="text-primary h-8 w-8 animate-spin" />
-        <span className="text-muted-foreground ml-2">Loading retention data...</span>
-      </div>
-    )
+    return <LoadingBlock variant="page">Loading retention data...</LoadingBlock>
   }
 
   if (error) {
-    return <MetricsLoadError label="retention" error={error} onRetry={() => void refetch()} />
+    return <LoadError label="retention" error={error} onRetry={() => void refetch()} />
   }
 
   if (!data) {
@@ -236,7 +231,7 @@ export default function RetentionOverview() {
   const regionOutliers = computeRetentionOutliers(regionBars, data.overall_retention_rate)
 
   return (
-    <MetricsBusy busy={isPlaceholderData || priorPlaceholder === true} what={String(currentYear)}>
+    <Busy busy={isPlaceholderData || priorPlaceholder === true} what={String(currentYear)}>
       <div className="space-y-6">
         {basis && <BasisSentence basis={basis} />}
         {unavailableText && <p className="text-muted-foreground text-sm">{unavailableText}</p>}
@@ -554,7 +549,7 @@ export default function RetentionOverview() {
         {/* Drilldown Modal */}
         <DrilldownModal />
       </div>
-    </MetricsBusy>
+    </Busy>
   )
 }
 

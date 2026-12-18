@@ -13,7 +13,6 @@ import {
   Database,
   FileText,
   FlaskConical,
-  Loader2,
   RefreshCw,
   Sparkles,
   User,
@@ -26,6 +25,7 @@ import type {
   SourceViewMode,
   ParseResultData,
 } from './types'
+import { LoadingBlock, Spinner } from '../../kit/States'
 
 interface ParseAnalysisDetailProps {
   camperName: string | null
@@ -253,14 +253,7 @@ export function ParseAnalysisDetail({
   }
 
   if (isLoading && fields.length > 0) {
-    return (
-      <div className="card-lodge bg-parchment-100/30 dark:bg-bark-900/20 flex h-96 items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <Loader2 className="text-forest-600 h-8 w-8 animate-spin" />
-          <span className="text-muted-foreground text-sm">Loading analysis...</span>
-        </div>
-      </div>
-    )
+    return <LoadingBlock variant="debugTall">Loading analysis...</LoadingBlock>
   }
 
   if (!camperName || fields.length === 0) {
@@ -325,7 +318,7 @@ export function ParseAnalysisDetail({
           >
             {isReparsing ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Spinner size="4" />
                 Reparsing...
               </>
             ) : (

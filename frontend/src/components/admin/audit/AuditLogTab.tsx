@@ -20,7 +20,7 @@ import {
   type AuditPerPage,
   type AuditQuery,
 } from '../../../types/auditLog'
-import { QueryGuard } from '../../QueryGuard'
+import { QueryGuard } from '../../../kit/QueryGuard'
 import { Modal } from '../../../kit/Modal'
 import { Pagination } from '../../../kit/Pagination'
 import {

@@ -1,6 +1,5 @@
 import { useState, useMemo, useEffect, type ReactNode } from 'react'
 import { MINUS, formatCount, formatPercent, formatSignedCount } from '../../../utils/numberFormat'
-import { Loader2 } from 'lucide-react'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { useForecast } from '../../../hooks/useForecast'
@@ -30,13 +29,14 @@ import {
   isPriorityDayOffset,
   readsThroughNextDay,
 } from '../../../utils/priorityDay'
-import { MetricsBusy, MetricsLoadError } from '../../../components/metrics/MetricsQueryGuard'
+import { Busy, LoadError } from '../../../kit/QueryGuard'
 import { deltaInk } from '../../../utils/deltaTokens'
 import { useTableSort } from '../../../hooks/useTableSort'
 import { MetricSortHeader } from '../../../components/metrics/MetricSortHeader'
 import { TableExportButtons } from '../../../components/metrics/TableExportButtons'
 import { csvFilename } from '../../../components/metrics/exportFilename'
 import type { SortValue } from '../../../utils/tableSort'
+import { LoadingBlock } from '../../../kit/States'
 
 type ForecastField =
   | 'name'
@@ -393,16 +393,11 @@ export default function ForecastPage() {
   const teenSessions = useMemo(() => (data ? data.sessions.filter(isTeenProgram) : []), [data])
 
   if (isLoading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />
-        <span className="text-muted-foreground ml-2">Loading forecast data...</span>
-      </div>
-    )
+    return <LoadingBlock variant="pageMuted">Loading forecast data...</LoadingBlock>
   }
 
   if (error) {
-    return <MetricsLoadError label="forecast" error={error} onRetry={() => void refetch()} />
+    return <LoadError label="forecast" error={error} onRetry={() => void refetch()} />
   }
 
   if (!data) return null
@@ -444,7 +439,7 @@ export default function ForecastPage() {
     data.prior_basis === 'same_point' && readsThroughNextDay(thisYearOffset, data.prior_day_offset)
 
   return (
-    <MetricsBusy busy={isPlaceholderData} what={String(currentYear)}>
+    <Busy busy={isPlaceholderData} what={String(currentYear)}>
       <div className="space-y-6">
         <div data-tour="reg-forecast-snapshot">
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
@@ -554,6 +549,6 @@ export default function ForecastPage() {
 
         {priorityDay && <DefinitionNotes notes={PRIORITY_DAY_NOTES} />}
       </div>
-    </MetricsBusy>
+    </Busy>
   )
 }

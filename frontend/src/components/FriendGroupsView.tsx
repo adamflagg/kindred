@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react'
+import { SpinnerRing } from '../kit/States'
 
 // Lazy load the heavy graph component (~500KB cytoscape)
 const SocialNetworkGraph = lazy(() => import('./SocialNetworkGraph'))
@@ -12,7 +13,7 @@ export default function FriendGroupsView({ sessionCmId }: FriendGroupsViewProps)
     <Suspense
       fallback={
         <div className="flex min-h-[400px] items-center justify-center">
-          <div className="spinner-lodge" />
+          <SpinnerRing variant="lodge" />
         </div>
       }
     >

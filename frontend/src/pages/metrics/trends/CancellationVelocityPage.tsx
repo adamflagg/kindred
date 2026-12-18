@@ -28,7 +28,6 @@ import {
   ReferenceArea,
   Brush,
 } from 'recharts'
-import { Loader2 } from 'lucide-react'
 import { useVelocity } from '../../../hooks/useVelocity'
 import { useChartZoom } from '../../../hooks/useChartZoom'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
@@ -76,9 +75,10 @@ import {
 import { VelocityGenderNotes } from '../../../components/velocity/VelocityGenderNotes'
 import { historyGapNotes } from '../../../components/velocity/velocityHistoryGap'
 import { LINE, genderNote } from '../../../components/metrics/genderNotes'
-import { MetricsBusy, MetricsLoadError } from '../../../components/metrics/MetricsQueryGuard'
+import { Busy, LoadError } from '../../../kit/QueryGuard'
 import { deltaInk } from '../../../utils/deltaTokens'
 import { ChartTooltipCard } from '../../../kit/charts/ChartTooltipCard'
+import { LoadingBlock } from '../../../kit/States'
 
 /** Inverted delta color: more cancellations = red (bad), fewer = green (good). */
 function invertedDeltaColorClass(value: number | null): string {
@@ -178,16 +178,11 @@ export default function CancellationVelocityPage() {
   const droppedYear = controls.droppedDefaultPrior
 
   if (isLoading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="text-primary h-8 w-8 animate-spin" />
-        <span className="text-muted-foreground ml-2">Loading cancellation data...</span>
-      </div>
-    )
+    return <LoadingBlock variant="page">Loading cancellation data...</LoadingBlock>
   }
 
   if (error) {
-    return <MetricsLoadError label="cancellation" error={error} onRetry={() => void refetch()} />
+    return <LoadError label="cancellation" error={error} onRetry={() => void refetch()} />
   }
 
   if (!data || data.combined.weekly.length === 0) {
@@ -435,7 +430,7 @@ export default function CancellationVelocityPage() {
   const useDailyChart = chartData.dailyChartData.length > 0
 
   return (
-    <MetricsBusy busy={isPlaceholderData} what={String(currentYear)}>
+    <Busy busy={isPlaceholderData} what={String(currentYear)}>
       <div className="space-y-6">
         {/* Controls — no extraControls (no viewMode toggle for cancellation) */}
         <div data-tour="cancel-velocity-controls" data-app-chrome>
@@ -1052,6 +1047,6 @@ export default function CancellationVelocityPage() {
           />
         </div>
       </div>
-    </MetricsBusy>
+    </Busy>
   )
 }

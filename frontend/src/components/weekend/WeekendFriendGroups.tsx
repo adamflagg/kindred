@@ -76,7 +76,7 @@ import { Trash2, X } from 'lucide-react'
 import clsx from 'clsx'
 import { Fragment, useMemo, useRef, useState } from 'react'
 
-import { QueryGuard } from '../QueryGuard'
+import { QueryGuard } from '../../kit/QueryGuard'
 import { useFriendGroupMutations, useWeekendFriendGroups } from '../../hooks/useWeekendFriendGroups'
 import { useHouseholdGroupConflictConfirm } from '../../hooks/useHouseholdGroupConflictConfirm'
 import type { FriendGroupRow, FriendGroupUpdate } from '../../types/friendGroups'

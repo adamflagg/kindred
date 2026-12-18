@@ -10,7 +10,7 @@ import { useAidProgramNames } from '../../../hooks/camperships/useAidProgramName
 import { useAidSources } from '../../../hooks/camperships/useAidSources'
 import { useYear } from '../../../hooks/useCurrentYear'
 import { usePermissions } from '../../../hooks/usePermissions'
-import { QueryGuard } from '../../QueryGuard'
+import { QueryGuard } from '../../../kit/QueryGuard'
 import type { AidView } from '../view/asOf'
 import { DataTable, type DataColumn, type TableCsvExtra } from '../../../kit/DataTable'
 import {

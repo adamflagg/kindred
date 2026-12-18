@@ -18,14 +18,15 @@
  * second way to express a state the registry already has.
  */
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
-import { Check, ChevronDown, ChevronUp, Loader2 } from 'lucide-react'
+import { Check, ChevronDown, ChevronUp } from 'lucide-react'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
 
 import { useApiWithAuth } from '../../../hooks/useApiWithAuth'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { invalidateLodgingRegistryQueries, queryKeys } from '../../../utils/queryKeys'
-import { QueryGuard } from '../../QueryGuard'
+import { QueryGuard } from '../../../kit/QueryGuard'
+import { Spinner } from '../../../kit/States'
 import { BUTTON_PRIMARY, BUTTON_SECONDARY } from './lodgingStyles'
 
 type FetchWithAuth = (url: string, options?: RequestInit) => Promise<Response>
@@ -233,7 +234,7 @@ export function SeasonRollForwardPanel() {
               >
                 {applyMutation.isPending ? (
                   <>
-                    <Loader2 className="h-4 w-4 animate-spin" /> Carrying forward…
+                    <Spinner size="4" /> Carrying forward…
                   </>
                 ) : nothingToCarry ? (
                   'Nothing to carry forward'

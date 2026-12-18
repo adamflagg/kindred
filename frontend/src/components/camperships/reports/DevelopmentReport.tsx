@@ -4,7 +4,7 @@ import { aidSection, visibleSections, visibleTabs } from '../../../config/aidNav
 import { useAidDefinitions } from '../../../hooks/camperships/useAidDefinitions'
 import { useAidDevelopment } from '../../../hooks/camperships/useAidDevelopment'
 import { usePermissions } from '../../../hooks/usePermissions'
-import { QueryGuard } from '../../QueryGuard'
+import { QueryGuard } from '../../../kit/QueryGuard'
 import { aidHref, type AidView } from '../view/asOf'
 import { KIT_FLABEL } from '../../../kit/tokens'
 import { CopyButton, CsvButton } from '../../../kit/CsvButton'

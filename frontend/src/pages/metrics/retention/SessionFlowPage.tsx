@@ -12,7 +12,7 @@ import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { useMetricsSessions } from '../../../hooks/useMetricsSessions'
 import { sessionFlowToSankeyData } from '../../../utils/retentionTransforms'
 import { SessionFlowSankey } from '../../../components/metrics/SessionFlowSankey'
-import { MetricsQueryGuard } from '../../../components/metrics/MetricsQueryGuard'
+import { QueryGuard } from '../../../kit/QueryGuard'
 import {
   buildSessionDateLookup,
   buildSessionTypeLookup,
@@ -55,7 +55,7 @@ export default function SessionFlowPage() {
 
   return (
     <div className="space-y-4">
-      <MetricsQueryGuard
+      <QueryGuard
         onRetry={() => void refetch()}
         isPlaceholderData={isPlaceholderData}
         loadingLabel={String(currentYear)}
@@ -76,7 +76,7 @@ export default function SessionFlowPage() {
             </div>
           ) : null
         }}
-      </MetricsQueryGuard>
+      </QueryGuard>
     </div>
   )
 }

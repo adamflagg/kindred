@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Loader2, Camera } from 'lucide-react'
+import { Camera } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 import { Modal } from '../kit/Modal'
@@ -8,6 +8,7 @@ import { pb } from '../lib/pocketbase'
 import { useAuth } from '../contexts/AuthContext'
 import { useDeployedVersions } from '../hooks/useDeployedVersions'
 import { queryKeys } from '../utils/queryKeys'
+import { Spinner } from '../kit/States'
 
 const MAX_SCREENSHOT_SIZE = 5 * 1024 * 1024 // 5MB
 
@@ -218,7 +219,7 @@ export function FeedbackModal({ isOpen, onClose }: FeedbackModalProps) {
       >
         {submitMutation.isPending ? (
           <>
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            <Spinner size="4" className="mr-2" />
             Submitting...
           </>
         ) : (

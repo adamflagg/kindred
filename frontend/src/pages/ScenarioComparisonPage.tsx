@@ -61,10 +61,11 @@ import {
 import { solverService } from '../services/solver'
 import type { ValidationStatistics } from '../services/solver'
 export type { ValidationStatistics } from '../services/solver'
-import { QueryGuard } from '../components/QueryGuard'
+import { QueryGuard } from '../kit/QueryGuard'
 import type { Session } from '../types/app-types'
 import { buildCsvContent, downloadCsv, slugify, todayIso } from '../utils/csvExport'
 import { buildMovedRows, MOVED_CSV_HEADERS } from '../utils/csvExportHelpers'
+import { SpinnerRing } from '../kit/States'
 
 // Expanded member type for locked_group_members with attendee.person (double-expanded).
 type ExpandedGroupMember = LockedGroupMembersResponse & {
@@ -782,7 +783,7 @@ export default function ScenarioComparisonPage() {
   if (authLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center">
-        <div className="spinner-lodge h-8 w-8" />
+        <SpinnerRing variant="lodge" size="8" />
       </div>
     )
   }

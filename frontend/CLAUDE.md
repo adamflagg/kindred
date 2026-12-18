@@ -61,7 +61,7 @@ The user base is **about ten staff** (a few per area), on laptops and desktop mo
 ## Error handling — non-negotiable
 
 - **Page-level `<ErrorBoundary>`** — every lazy-loaded route in `App.tsx` is wrapped with `<ErrorBoundary>` around `<Suspense>`. Isolates crashes to the affected page. New routes MUST follow this pattern.
-- **`<QueryGuard>`** (`components/QueryGuard.tsx`) — render-prop component for loading/error/empty/success states on React Query data. Use it in new data-fetching pages. Existing pages use inline patterns — don't refactor unless already touching them.
+- **`<QueryGuard>`** (`kit/QueryGuard.tsx`) — render-prop component for loading/error/empty/success states on React Query data. Use it in new data-fetching pages. Existing pages use inline patterns — don't refactor unless already touching them.
 - **All 4 states must be handled** — loading, error, empty, success. Never render a data-dependent component without checking query state first.
 
 ## Auth — easy to get wrong

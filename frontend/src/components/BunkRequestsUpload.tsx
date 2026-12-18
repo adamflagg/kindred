@@ -1,5 +1,5 @@
 import { type ChangeEvent, useState, useRef } from 'react'
-import { Upload, Loader2, FileText, AlertCircle, CheckCircle } from 'lucide-react'
+import { Upload, FileText, AlertCircle, CheckCircle } from 'lucide-react'
 import { useApiWithAuth } from '../hooks/useApiWithAuth'
 import { syncService, type UploadError } from '../services/sync'
 import { clearCsvUploadMarker, markCsvUploadStarted } from '../services/csvPipelineStatus'
@@ -7,6 +7,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import { useCurrentYear } from '../hooks/useCurrentYear'
 import { queryKeys } from '../utils/queryKeys'
+import { Spinner } from '../kit/States'
 
 interface BunkRequestsUploadProps {
   compact?: boolean
@@ -201,7 +202,7 @@ export default function BunkRequestsUpload({
               >
                 {uploadMutation.isPending ? (
                   <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <Spinner size="4" />
                     Uploading...
                   </>
                 ) : (

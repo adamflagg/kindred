@@ -17,6 +17,7 @@ import type { Camper, Bunk, Session } from '../types/app-types'
 import { buildCsvContent, downloadCsv, slugify, todayIso } from '../utils/csvExport'
 import { buildCamperRows, CAMPER_CSV_HEADERS } from '../utils/csvExportHelpers'
 import { filterSexLabel, filterSexCsvSegment } from '../utils/filterSexFormat'
+import { LoadingBlock } from '../kit/States'
 
 // Bunk area color based on bunk prefix with dark mode support
 function getBunkAreaColor(bunkName: string | undefined): string {
@@ -343,14 +344,7 @@ export default function CampersView({
 
         {/* Results List */}
         {!isTableVisible ? (
-          <div className="flex h-64 items-center justify-center">
-            <div className="flex flex-col items-center gap-3">
-              <div className="border-t-forest-600 dark:border-t-forest-400 h-8 w-8 animate-spin rounded-full border-4 border-stone-200 dark:border-stone-700" />
-              <p className="dark:text-muted-foreground text-sm text-stone-500">
-                Loading campers...
-              </p>
-            </div>
-          </div>
+          <LoadingBlock variant="campersAlt">Loading campers...</LoadingBlock>
         ) : filteredCampers.length === 0 ? (
           <div className="px-6 py-16 text-center">
             <div className="dark:bg-muted mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-stone-100">

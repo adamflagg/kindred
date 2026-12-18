@@ -1,5 +1,5 @@
 /**
- * MetricsQueryGuard - Loading/error/empty state handler for metrics pages.
+ * QueryGuard - Loading/error/empty state handler for any data-fetching surface (kit `state` family).
  *
  * Eliminates boilerplate loading/error/empty state patterns that were
  * repeated across 5+ metrics page components (~25 lines each).
@@ -8,15 +8,16 @@
  * retried three times by itself), and while the previous result stands in for the next one
  * (`keepPreviousData`) the old numbers dim and go inert under "Loading 2025…", so a new season's
  * label never sits over the old season's numbers unmarked. Pages that handle their states inline
- * use `MetricsLoadError` and `MetricsBusy` directly.
+ * use `LoadError` and `Busy` directly.
  */
 
 import type { ReactNode } from 'react'
-import { Loader2, AlertCircle } from 'lucide-react'
-import { KIT_BTN } from '../../kit/tokens'
+import { AlertCircle } from 'lucide-react'
+import { LoadingBlock, Spinner } from './States'
+import { KIT_BTN } from './tokens'
 
 /** The red error line, with "Try again" when the page can refetch. */
-export function MetricsLoadError({
+export function LoadError({
   label,
   error,
   onRetry,
@@ -43,7 +44,7 @@ export function MetricsLoadError({
 }
 
 /** The busy cue: while `busy`, the children dim and go inert under "Loading {what}…". */
-export function MetricsBusy({
+export function Busy({
   busy,
   what,
   children,
@@ -56,7 +57,7 @@ export function MetricsBusy({
   return (
     <div className="space-y-2">
       <p className="text-muted-foreground flex items-center gap-1.5 text-sm">
-        <Loader2 className="text-primary h-4 w-4 animate-spin" />
+        <Spinner size="4" tone="primary" />
         {what ? `Loading ${what}…` : 'Loading…'}
       </p>
       <div inert className="pointer-events-none opacity-50 transition-opacity select-none">
@@ -66,7 +67,7 @@ export function MetricsBusy({
   )
 }
 
-interface MetricsQueryGuardProps<T> {
+interface QueryGuardProps<T> {
   isLoading: boolean
   error: Error | null
   data: T | undefined
@@ -81,7 +82,7 @@ interface MetricsQueryGuardProps<T> {
   children: (data: T) => ReactNode
 }
 
-export function MetricsQueryGuard<T>({
+export function QueryGuard<T>({
   isLoading,
   error,
   data,
@@ -91,18 +92,13 @@ export function MetricsQueryGuard<T>({
   isPlaceholderData,
   loadingLabel,
   children,
-}: MetricsQueryGuardProps<T>) {
+}: QueryGuardProps<T>) {
   if (isLoading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="text-primary h-8 w-8 animate-spin" />
-        <span className="text-muted-foreground ml-2">Loading {label} data...</span>
-      </div>
-    )
+    return <LoadingBlock variant="page">Loading {label} data...</LoadingBlock>
   }
 
   if (error) {
-    return <MetricsLoadError label={label} error={error} onRetry={onRetry} />
+    return <LoadError label={label} error={error} onRetry={onRetry} />
   }
 
   if (!data) {
@@ -114,8 +110,8 @@ export function MetricsQueryGuard<T>({
   }
 
   return (
-    <MetricsBusy busy={isPlaceholderData} what={loadingLabel}>
+    <Busy busy={isPlaceholderData} what={loadingLabel}>
       {children(data)}
-    </MetricsBusy>
+    </Busy>
   )
 }

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, Grid2x2, Loader2, Save } from 'lucide-react'
+import { AlertCircle, Grid2x2, Save } from 'lucide-react'
+import { Spinner, LoadingBlock } from '../../kit/States'
 import toast from 'react-hot-toast'
 import { pb } from '../../lib/pocketbase'
 import { formatGradeOrdinal } from '../../utils/gradeUtils'
@@ -491,12 +492,7 @@ export function SessionConfigTable() {
   // The table waits for the season facts too: they say which sessions are not running, so listing before they
   // arrive would show sessions that then disappear (or, on a failed read, every session).
   if (sessionsLoading || gradeLoading || thresholdLoading || budgetLoading || factsLoading) {
-    return (
-      <div className="flex items-center justify-center py-8">
-        <Loader2 className="text-muted-foreground h-5 w-5 animate-spin" />
-        <span className="text-muted-foreground ml-2 text-sm">Loading session config...</span>
-      </div>
-    )
+    return <LoadingBlock variant="admin">Loading session config...</LoadingBlock>
   }
 
   const queryError = sessionsError ?? gradeError ?? thresholdError ?? budgetError ?? factsError
@@ -780,7 +776,7 @@ export function SessionConfigTable() {
           >
             {isSaving ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin" /> Saving...
+                <Spinner size="4" /> Saving...
               </>
             ) : (
               <>

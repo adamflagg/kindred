@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react'
 import { Link, useParams } from 'react-router'
-import { AlertCircle, Loader2, Save, RefreshCw, RotateCcw, Search, X } from 'lucide-react'
+import { AlertCircle, Save, RotateCcw, Search, X } from 'lucide-react'
+import { Spinner, SpinnerRing } from '../../kit/States'
 import toast from 'react-hot-toast'
 import { useSolverConfig, type ConfigSection } from '../../hooks/useSolverConfig'
 import { useUpdateSolverConfig, useResetSolverConfig } from '../../hooks/useSolverConfigMutation'
@@ -112,7 +113,7 @@ export function ConfigTab() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-20">
-        <div className="spinner-lodge" />
+        <SpinnerRing variant="lodge" />
       </div>
     )
   }
@@ -195,7 +196,7 @@ export function ConfigTab() {
               title="Reset all settings to factory defaults"
             >
               {resetConfig.isPending ? (
-                <RefreshCw className="h-4 w-4 animate-spin" />
+                <Spinner icon="refresh" size="4" />
               ) : (
                 <RotateCcw className="h-4 w-4" />
               )}
@@ -272,7 +273,7 @@ export function ConfigTab() {
           >
             {updateConfig.isPending ? (
               <>
-                <Loader2 className="h-5 w-5 animate-spin" /> Saving...
+                <Spinner size="5" /> Saving...
               </>
             ) : (
               <>

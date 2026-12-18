@@ -11,7 +11,7 @@
 
 import { useState, useEffect, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { X, Search, Loader2 } from 'lucide-react'
+import { X, Search } from 'lucide-react'
 import { useSearchPersons } from '../../hooks/useSearchPersons'
 import { useOriginalRequestsByCamper } from '../../hooks/useOriginalRequestsByCamper'
 import { useApiWithAuth } from '../../hooks/useApiWithAuth'
@@ -20,6 +20,7 @@ import { queryKeys, userDataOptions } from '../../utils/queryKeys'
 import { PHASE_ORDER } from './types'
 import { PHASE_LABELS } from './phaseDescriptions'
 import type { PersonSearchItem, OriginalRequestItem } from './types'
+import { LoadingBlock, Spinner } from '../../kit/States'
 
 interface NewTraceModalProps {
   isOpen: boolean
@@ -239,12 +240,7 @@ export function NewTraceModal({
               </div>
 
               {/* Search results */}
-              {isSearching && (
-                <div className="flex items-center gap-2 py-2 text-sm text-amber-600">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Searching...
-                </div>
-              )}
+              {isSearching && <LoadingBlock variant="amber">Searching...</LoadingBlock>}
 
               {isSearchError && (
                 <p className="text-sm text-red-600 dark:text-red-400">
@@ -360,12 +356,7 @@ export function NewTraceModal({
               </div>
 
               {/* Loading / Error / Empty states */}
-              {isBrowseLoading && (
-                <div className="flex items-center gap-2 py-2 text-sm text-amber-600">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Loading requests...
-                </div>
-              )}
+              {isBrowseLoading && <LoadingBlock variant="amber">Loading requests...</LoadingBlock>}
 
               {isBrowseError && (
                 <p className="text-sm text-red-600 dark:text-red-400">
@@ -505,7 +496,7 @@ export function NewTraceModal({
               disabled={selectedRequestIds.size === 0 || isRunning}
               className="flex items-center gap-2 rounded-lg bg-amber-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {isRunning && <Loader2 className="h-4 w-4 animate-spin" />}
+              {isRunning && <Spinner size="4" />}
               Run Trace
             </button>
           </div>
@@ -517,12 +508,7 @@ export function NewTraceModal({
   /** Shared renderer for the requests list with checkboxes, grouped by source. */
   function renderRequestsList() {
     if (isLoadingRequests) {
-      return (
-        <div className="flex items-center gap-2 py-2 text-sm text-amber-600">
-          <Loader2 className="h-4 w-4 animate-spin" />
-          Loading requests...
-        </div>
-      )
+      return <LoadingBlock variant="amber">Loading requests...</LoadingBlock>
     }
 
     if (isRequestsError) {

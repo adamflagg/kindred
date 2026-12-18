@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { AlertCircle, Bug, Loader2, Trees } from 'lucide-react'
+import { AlertCircle, Bug, Trees } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 
@@ -22,6 +22,7 @@ import { SolverFiltersBar } from './SolverFiltersBar'
 import { DEFAULT_VISIBLE_COLUMNS } from './solverColumns'
 import { SolverRunsTable } from './SolverRunsTable'
 import { SweepPanel, type SweepPanelPayload } from './SweepPanel'
+import { LoadingBlock } from '../../../kit/States'
 
 const COLUMNS_STORAGE_KEY = 'solver-debug.visible-columns'
 
@@ -313,10 +314,7 @@ export default function SolverDebugPage() {
       ) : null}
 
       {runs.isLoading ? (
-        <div className="text-muted-foreground flex items-center justify-center rounded-xl border border-gray-200 bg-white py-12">
-          <Loader2 className="text-primary mr-2 h-6 w-6 animate-spin" />
-          Loading solver runs…
-        </div>
+        <LoadingBlock variant="solverRuns">Loading solver runs…</LoadingBlock>
       ) : runs.isError ? (
         <div className="flex items-center justify-center rounded-xl border border-red-200 bg-red-50 py-12 text-red-700">
           <AlertCircle className="mr-2 h-6 w-6" />

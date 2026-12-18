@@ -4,14 +4,13 @@
  * Wraps content with MetricsSessionProvider for unified session filtering
  */
 import { Outlet, useLocation } from 'react-router'
-import { Loader2 } from 'lucide-react'
 import MetricsTypeTabs from '../../components/metrics/MetricsTypeTabs'
 import MetricsSubNav from '../../components/metrics/MetricsSubNav'
 import type { SubNavItem } from '../../components/metrics/MetricsSubNav'
 import { MetricsSessionProvider } from '../../contexts/MetricsSessionContext'
 import { RETENTION_SUB_NAV, REGISTRATION_SUB_NAV, TRENDS_SUB_NAV } from './metricsNav'
 import { SeasonEmptyState } from '../../components/metrics/SeasonEmptyState'
-import { MetricsLoadError } from '../../components/metrics/MetricsQueryGuard'
+import { LoadError } from '../../kit/QueryGuard'
 import { useCurrentYear } from '../../hooks/useCurrentYear'
 import { useSeasonHasRows } from '../../hooks/useSeasonHasRows'
 import { useAnalyticsFreshness } from '../../hooks/useAnalyticsFreshness'
@@ -20,6 +19,7 @@ import { useViewSeason } from '../../hooks/useViewSeason'
 import { useMetricsSession } from '../../hooks/useMetricsSession'
 import { scopeLine, scopeWords, SUMMER_ONLY } from './scopeLine'
 import { AnalyticsPrintFrame } from '../../components/metrics/AnalyticsPrintFrame'
+import { LoadingBlock } from '../../kit/States'
 
 /**
  * The page title and, under it, what the page counts (PR 4, pick 1A, replacing the subtitle):
@@ -89,14 +89,10 @@ function SeasonGatedOutlet() {
 
   // Fails closed: a count that errored shows an error, never a normal-looking page (ub:PR#3219:0).
   if (error) {
-    return <MetricsLoadError label="season" error={error} onRetry={refetch} />
+    return <LoadError label="season" error={error} onRetry={refetch} />
   }
   if (hasRows === undefined) {
-    return (
-      <div className="flex items-center justify-center py-12" data-testid="season-rows-loading">
-        <Loader2 className="text-primary h-8 w-8 animate-spin" />
-      </div>
-    )
+    return <LoadingBlock variant="page" testId="season-rows-loading" />
   }
   if (!hasRows) {
     return (

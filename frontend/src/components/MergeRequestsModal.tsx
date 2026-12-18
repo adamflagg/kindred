@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Loader2, GitMerge, AlertCircle, User, HelpCircle } from 'lucide-react'
+import { GitMerge, AlertCircle, User, HelpCircle } from 'lucide-react'
 import { formatSourceField } from '../utils/formatSourceField'
 import { Modal } from '../kit/Modal'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
@@ -8,6 +8,7 @@ import { BunkRequestsRequestTypeOptions } from '../types/pocketbase-types'
 import { pb } from '../lib/pocketbase'
 import { useApiWithAuth } from '../hooks/useApiWithAuth'
 import { invalidateRequestQueries } from '../utils/queryKeys'
+import { Spinner } from '../kit/States'
 
 interface MergeRequestsModalProps {
   isOpen: boolean
@@ -351,7 +352,7 @@ function MergeRequestsForm({ isOpen, onClose, requests, onMergeComplete }: Merge
           >
             {mergeMutation.isPending ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Spinner size="4" />
                 Merging...
               </>
             ) : (

@@ -10,7 +10,7 @@
 import { useState, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router'
 import { Link } from 'react-router'
-import { Bug, GitGraph, ArrowLeft, Loader2, Plus } from 'lucide-react'
+import { Bug, GitGraph, ArrowLeft, Plus } from 'lucide-react'
 import { DebugTabs } from '../../components/debug/DebugTabs'
 import { useYear } from '../../hooks/useCurrentYear'
 import {
@@ -20,7 +20,7 @@ import {
   PipelineDetailPanel,
   NewTraceModal,
 } from '../../components/pipeline-debug'
-import { QueryGuard } from '../../components/QueryGuard'
+import { QueryGuard } from '../../kit/QueryGuard'
 import { usePipelineRuns, useToggleRunPin } from '../../hooks/usePipelineRuns'
 import { usePipelineSummary } from '../../hooks/usePipelineSummary'
 import { usePipelineTrace } from '../../hooks/usePipelineTrace'
@@ -31,6 +31,7 @@ import {
   type PipelinePhase,
   type PipelineStage,
 } from '../../components/pipeline-debug/types'
+import { LoadingBlock } from '../../kit/States'
 
 export default function PipelineDebugPage() {
   const { traceId } = useParams<{ traceId?: string }>()
@@ -268,10 +269,7 @@ export default function PipelineDebugPage() {
 
         {/* Running indicator */}
         {runFromPhase.isPending && (
-          <div className="flex items-center gap-2 text-sm text-amber-600 dark:text-amber-400">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            Running phase...
-          </div>
+          <LoadingBlock variant="amberPaired">Running phase...</LoadingBlock>
         )}
 
         <NewTraceModal

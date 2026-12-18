@@ -7,7 +7,7 @@ import { useAidSessionNames } from '../../../hooks/camperships/useAidSessionName
 import { useAidToPlace } from '../../../hooks/camperships/useAidToPlace'
 import { usePermissions } from '../../../hooks/usePermissions'
 import type { ApiAidToPlace, ApiAidToPlaceLine } from '../../../types/api-types'
-import { QueryGuard } from '../../QueryGuard'
+import { QueryGuard } from '../../../kit/QueryGuard'
 import type { AidView } from '../view/asOf'
 import { KIT_TOOLBAR_LEAD, KIT_TOOLBAR_STATUS } from '../../../kit/tokens'
 import { CsvButton } from '../../../kit/CsvButton'

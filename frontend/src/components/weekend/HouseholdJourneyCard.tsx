@@ -43,7 +43,7 @@ import { useState } from 'react'
 
 import { useHouseholdJourney } from '../../hooks/useWeekendRoster'
 import type { HouseholdJourney, HouseholdJourneyRow } from '../../types/lodging'
-import { QueryGuard } from '../QueryGuard'
+import { QueryGuard } from '../../kit/QueryGuard'
 import { TimelineDot, TimelineRail } from '../../kit/Timeline'
 import { Tooltip } from '../../kit/Tooltip'
 import { isAttendingAdultName } from './householdIdentity'

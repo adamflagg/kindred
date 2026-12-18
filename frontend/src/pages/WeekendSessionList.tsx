@@ -32,7 +32,7 @@ import {
   Users,
 } from 'lucide-react'
 
-import { QueryGuard } from '../components/QueryGuard'
+import { QueryGuard } from '../kit/QueryGuard'
 import {
   formatSessionDates,
   groupWeekends,

@@ -100,7 +100,7 @@
     "pages/ScenarioComparisonPage.tsx": 1
   },
   "darkUnpaired": {
-    "components/admin/ConfigInputs.tsx": 6,
+    "components/admin/ConfigInputs.tsx": 5,
     "components/admin/ConfigTab.tsx": 1,
     "components/admin/geo/AddCoordsPanel.tsx": 5,
     "components/admin/geo/CanonicalReferenceList.tsx": 7,
@@ -141,9 +141,9 @@
     "components/camperships/intake/IntakeBandLink.tsx": 1,
     "components/camperships/shell/AidPageBand.tsx": 3,
     "components/camperships/today/TodayHeroes.tsx": 1,
-    "components/CampersView.tsx": 19,
+    "components/CampersView.tsx": 18,
     "components/ConfirmActionPopover.tsx": 2,
-    "components/CsvPipelineIndicator.tsx": 10,
+    "components/CsvPipelineIndicator.tsx": 8,
     "components/debug/ParseAnalysisDetail.tsx": 1,
     "components/debug/ParseAnalysisGroupedList.tsx": 2,
     "components/debug/ParseAnalysisList.tsx": 1,
@@ -164,7 +164,7 @@
     "components/notes/SubjectNotesSection.tsx": 10,
     "components/OptimizeBunksButton.tsx": 8,
     "components/PdfExport/LazyPdfExportButton.tsx": 3,
-    "components/pipeline-debug/NewTraceModal.tsx": 29,
+    "components/pipeline-debug/NewTraceModal.tsx": 26,
     "components/pipeline-debug/panels/IntentTabs.tsx": 1,
     "components/pipeline-debug/PipelineBatchList.tsx": 8,
     "components/pipeline-debug/PipelineRunSelector.tsx": 1,
@@ -199,6 +199,7 @@
     "kit/charts/chartLook.ts": 9,
     "kit/Disclosure.tsx": 14,
     "kit/kitStyles.ts": 1,
+    "kit/stateStyles.ts": 6,
     "kit/Timeline.tsx": 1,
     "layouts/AppLayout.tsx": 14,
     "pages/CamperPopout/index.tsx": 8,
@@ -211,7 +212,7 @@
     "pages/ScenarioComparisonPage.tsx": 27,
     "pages/summer/SolverDebugPage/BoundTrajectoryChart.tsx": 5,
     "pages/summer/SolverDebugPage/DrillDownDrawer.tsx": 45,
-    "pages/summer/SolverDebugPage/index.tsx": 11,
+    "pages/summer/SolverDebugPage/index.tsx": 9,
     "pages/summer/SolverDebugPage/PinnedComparisonPanel.tsx": 33,
     "pages/summer/SolverDebugPage/SolverFiltersBar.tsx": 25,
     "pages/summer/SolverDebugPage/SolverRunsTable.tsx": 58,
@@ -224,6 +225,7 @@
   "rawKbd": {},
   "rawDl": {},
   "chartColor": {},
+  "rawSpinner": {},
   "provisional": {
     "kit/registry/charts.tsx#chart": 24,
     "kit/registry/charts.tsx#legend": 20,
@@ -234,7 +236,8 @@
     "kit/registry/other.tsx#lander": 15,
     "kit/registry/other.tsx#layout": 1,
     "kit/registry/other.tsx#pager": 1,
-    "kit/registry/other.tsx#timeline": 5
+    "kit/registry/other.tsx#timeline": 5,
+    "kit/registry/states.tsx#state": 46
   },
   "capturedFamilies": [
     "avatar",

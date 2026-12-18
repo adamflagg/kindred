@@ -7,6 +7,7 @@ import { journeyCountLabel } from '../../utils/journeyCountLabel'
 import { TimelineGrid, type TimelineGridVariant } from '../../kit/Timeline'
 import { journeyDisplayState, journeyRowsFromHistory } from './journeyRowModel'
 import type { HistoricalRecord, JourneyCounts } from '../../hooks/camper/types'
+import { LoadingBlock } from '../../kit/States'
 
 interface CampJourneyTimelineProps {
   history: HistoricalRecord[]
@@ -75,10 +76,7 @@ export function CampJourneyTimeline({
         ) : displayState === 'loading' ? (
           // Only with NO rows yet: an empty history mid-load means "not here
           // yet", not "first year".
-          <div className="flex items-center justify-center py-4">
-            <div className="border-muted border-t-primary h-5 w-5 animate-spin rounded-full border-2" />
-            <span className="text-muted-foreground ml-2 text-sm">Loading...</span>
-          </div>
+          <LoadingBlock variant="panel">Loading...</LoadingBlock>
         ) : displayState === 'error' ? (
           <div className="py-4 text-center">
             <p className="text-sm text-red-500">Couldn't load past years</p>

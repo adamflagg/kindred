@@ -49,6 +49,7 @@ import {
 import { buildCsvContent, downloadCsv, todayIso } from '../utils/csvExport'
 import { buildCamperRows, CAMPER_CSV_HEADERS } from '../utils/csvExportHelpers'
 import { filterSexLabel, filterSexCsvSegment } from '../utils/filterSexFormat'
+import { LoadingBlock, SpinnerRing } from '../kit/States'
 
 // Helper function to properly case a name
 function properCase(str: string | undefined): string {
@@ -650,15 +651,10 @@ export default function AllCampersView() {
 
         {/* Results List */}
         {isLoading ? (
-          <div className="flex h-64 items-center justify-center">
-            <div className="flex flex-col items-center gap-3">
-              <div className="border-t-forest-600 dark:border-t-forest-400 h-8 w-8 animate-spin rounded-full border-4 border-stone-200 dark:border-stone-700" />
-              <p className="text-sm text-stone-500 dark:text-stone-400">Loading campers...</p>
-            </div>
-          </div>
+          <LoadingBlock variant="campers">Loading campers...</LoadingBlock>
         ) : !isTableVisible ? (
           <div className="flex h-64 items-center justify-center">
-            <div className="border-t-forest-600 dark:border-t-forest-400 h-6 w-6 animate-spin rounded-full border-3 border-stone-200 dark:border-stone-700" />
+            <SpinnerRing variant="stoneLight" size="6" />
           </div>
         ) : filteredCampers.length === 0 ? (
           <div className="px-6 py-16 text-center">

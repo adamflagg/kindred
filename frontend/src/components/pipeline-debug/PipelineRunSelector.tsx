@@ -6,8 +6,9 @@
  * Pin toggle button for the selected run.
  */
 
-import { Pin, PinOff, Loader2 } from 'lucide-react'
+import { Pin, PinOff } from 'lucide-react'
 import type { PipelineRun } from './types'
+import { Spinner } from '../../kit/States'
 
 interface PipelineRunSelectorProps {
   runs: PipelineRun[]
@@ -82,7 +83,7 @@ export function PipelineRunSelector({
             } disabled:opacity-50`}
           >
             {isPinning ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
+              <Spinner size="4" />
             ) : selectedRun.pinned ? (
               <PinOff className="h-4 w-4" />
             ) : (

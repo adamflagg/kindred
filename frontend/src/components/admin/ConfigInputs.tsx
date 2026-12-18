@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react'
 import { createPortal } from 'react-dom'
-import { Clock, CheckCircle, XCircle, Loader2, Info } from 'lucide-react'
+import { Clock, CheckCircle, XCircle, Info } from 'lucide-react'
+import { Spinner } from '../../kit/States'
 import { type SyncStatus } from '../../hooks/useSyncStatusAPI'
 import { type ScaleType, SCALE_DEFINITIONS, getImpactLevel } from '../../utils/scaleContext'
 
@@ -208,7 +209,7 @@ export const COMPONENT_MAP: Record<string, React.FC<any>> = {
 export function StatusIcon({ status }: { status: SyncStatus['status'] | 'pending' }) {
   switch (status) {
     case 'running':
-      return <Loader2 className="h-4 w-4 animate-spin text-sky-600" />
+      return <Spinner size="4" tone="sky" />
     case 'pending':
       return <Clock className="h-4 w-4 text-amber-600" />
     case 'success':

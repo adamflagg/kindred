@@ -7,7 +7,7 @@ import { useAidHistoryPages } from '../../../hooks/camperships/useAidHistoryPage
 import { useYear } from '../../../hooks/useCurrentYear'
 import { usePermissions } from '../../../hooks/usePermissions'
 import type { ApiAidHistoryPage } from '../../../types/api-types'
-import { QueryGuard } from '../../QueryGuard'
+import { QueryGuard } from '../../../kit/QueryGuard'
 import type { AidView } from '../view/asOf'
 import { KIT_BAND, KIT_BAND_EDGE, KIT_PANEL, KIT_SCROLL_BOX } from '../../../kit/tokens'
 import { DefinitionNotes } from '../../../kit/DefinitionNotes'

@@ -1,6 +1,6 @@
 import { useAuth } from '../contexts/AuthContext'
 import { usePermissions } from '../hooks/usePermissions'
-import { FullPageSpinner } from './FullPageSpinner'
+import { FullPageSpinner } from '../kit/States'
 import PermissionDeniedPage from '../pages/PermissionDeniedPage'
 
 type RequirePermissionProps = {

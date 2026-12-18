@@ -32,7 +32,8 @@ import { useNavigate, useParams } from 'react-router'
 import { WeekendLegendButton } from '../components/BunkingLegend'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { SubjectNotesScope } from '../components/notes/SubjectNotesScope'
-import { QueryGuard } from '../components/QueryGuard'
+import { QueryGuard } from '../kit/QueryGuard'
+import { SpinnerRing } from '../kit/States'
 import { TitleSwitcher } from '../kit/TitleSwitcher'
 import { Permission } from '../constants/permissions'
 import {
@@ -110,7 +111,7 @@ function TabLoadingFallback() {
       className="flex min-h-[400px] items-center justify-center"
       data-testid="lodging-view-loading"
     >
-      <div className="spinner-lodge" />
+      <SpinnerRing variant="lodge" />
     </div>
   )
 }

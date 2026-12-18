@@ -12,7 +12,7 @@
  */
 
 import { useMemo, useState } from 'react'
-import { AlertCircle, ArrowDown, ArrowUp, ArrowUpDown, Loader2, Search } from 'lucide-react'
+import { AlertCircle, ArrowDown, ArrowUp, ArrowUpDown, Search } from 'lucide-react'
 import type { PipelineSummaryItem, PipelineSummaryFilters } from './types'
 import { formatSourceField } from '../../utils/formatSourceField'
 import { getSourceFieldClasses } from '../../utils/sourceFieldColors'
@@ -23,6 +23,7 @@ import {
 } from '../../utils/dispositionColors'
 import { useVirtualTable } from '../../hooks/useVirtualTable'
 import { SortableColumnHeader } from '../../kit/SortableColumnHeader'
+import { LoadingBlock } from '../../kit/States'
 
 /** Fixed height for the virtualized scroll viewport. */
 const VIRTUAL_VIEWPORT_HEIGHT = 696
@@ -155,14 +156,7 @@ export function PipelineBatchList({
   })
 
   if (isLoading) {
-    return (
-      <div className="card-lodge bg-parchment-100/30 dark:bg-bark-900/20 flex h-64 items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <Loader2 className="text-forest-600 h-6 w-6 animate-spin" />
-          <span className="text-muted-foreground text-sm">Loading summary data...</span>
-        </div>
-      </div>
-    )
+    return <LoadingBlock variant="debug">Loading summary data...</LoadingBlock>
   }
 
   if (error) {

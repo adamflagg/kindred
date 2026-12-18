@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Loader2 } from 'lucide-react'
+
 import Modal from '../../kit/Modal'
 import { useApiWithAuth } from '../../hooks/useApiWithAuth'
 import {
@@ -8,6 +8,7 @@ import {
   type UploadChangeRow,
 } from '../../services/sessionUploadChanges'
 import { queryKeys } from '../../utils/queryKeys'
+import { LoadingBlock } from '../../kit/States'
 
 interface Props {
   /** Always-mounted by the chip (kindred#2529) so the exit fade can play. */
@@ -77,12 +78,7 @@ export default function SessionUploadChangesModal({
       size="md"
       scrollable
     >
-      {isLoading && (
-        <div className="text-muted-foreground flex items-center justify-center gap-2 py-12">
-          <Loader2 className="h-4 w-4 animate-spin" />
-          Loading…
-        </div>
-      )}
+      {isLoading && <LoadingBlock variant="modal">Loading…</LoadingBlock>}
       {isError && <p className="text-destructive py-4 text-sm">Couldn't load upload changes.</p>}
       {isEmpty && (
         <p className="text-muted-foreground py-4 text-sm">No new requests for this session.</p>

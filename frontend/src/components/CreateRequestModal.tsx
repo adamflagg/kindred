@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'react-hot-toast'
-import { Search, Loader2 } from 'lucide-react'
+import { Search } from 'lucide-react'
 import { pb } from '../lib/pocketbase'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
 import clsx from 'clsx'
 import { Modal } from '../kit/Modal'
 import { invalidateRequestQueries, queryKeys } from '../utils/queryKeys'
 import { useSessionCamperPersons } from '../hooks/useSessionCamperPersons'
+import { Spinner } from '../kit/States'
 
 interface CreateRequestModalProps {
   sessionId: number
@@ -189,7 +190,7 @@ export default function CreateRequestModal({
         }
         className="btn-primary disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
+        {isSubmitting && <Spinner size="4" />}
         Create Request
       </button>
     </div>
@@ -208,7 +209,7 @@ export default function CreateRequestModal({
       <div className="p-6">
         {campersLoading ? (
           <div className="flex items-center justify-center py-8">
-            <Loader2 className="h-6 w-6 animate-spin" />
+            <Spinner size="6" />
           </div>
         ) : campersError ? (
           <div className="text-destructive py-8 text-center text-sm">

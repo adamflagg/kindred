@@ -19,6 +19,7 @@ export type SourceMeasure =
   | 'rawKbd'
   | 'rawDl'
   | 'chartColor'
+  | 'rawSpinner'
 export type Measure = SourceMeasure | 'provisional'
 
 export const SOURCE_MEASURES: readonly SourceMeasure[] = [
@@ -31,6 +32,7 @@ export const SOURCE_MEASURES: readonly SourceMeasure[] = [
   'rawKbd',
   'rawDl',
   'chartColor',
+  'rawSpinner',
 ]
 
 export const MEASURES: readonly Measure[] = [...SOURCE_MEASURES, 'provisional']
@@ -46,6 +48,7 @@ export const KIT_REPLACEMENT: Readonly<Record<Measure, string>> = {
   rawKbd: 'Keycap',
   rawDl: 'KeyValueList',
   chartColor: 'a kit chart colour (kit/charts/chartLook.ts: CHART_HUE, CHART_INK, the palettes)',
+  rawSpinner: 'Spinner / SpinnerRing / LoadingBlock (kit/States.tsx)',
   provisional: 'a final kit piece (C2 merges it or marks it final)',
 }
 
@@ -77,6 +80,8 @@ export type ExemptMap = Readonly<Record<string, Readonly<Partial<Record<SourceMe
 export const KIT_EXEMPT_REPLACEMENT: ExemptMap = {
   'kit/DataTable.tsx': { rawTable: 2 },
   'kit/Picker.tsx': { listboxImport: 1 },
+  'kit/States.tsx': { rawSpinner: 1 },
+  'kit/stateStyles.ts': { rawSpinner: 7 },
   'kit/TitleSwitcher.tsx': { listboxImport: 1 },
   'kit/Disclosure.tsx': { nativeDetails: 3 },
   'kit/Keycap.tsx': { rawKbd: 1 },
@@ -125,6 +130,8 @@ const USES_KIT_CSV = /\b(CsvButton|useReportExport)\b/
 const DRAWS_CHART = /\b(?:from|import)\s*['"](?:recharts|[^'"]*\bkit\/charts\/[^'"]*)['"]/
 /** A string literal that opens with a colour: hex, hsl()/hsla() (var() inks included) or rgb()/rgba(). */
 const COLOUR_LITERAL = /['"`](?:#[0-9a-fA-F]{3,8}\b|hsla?\(|rgba?\()/g
+/** A spinning mark: Tailwind's animate-spin or the lodge ring class. */
+const RAW_SPINNER = /\banimate-spin\b|\bspinner-lodge\b/g
 
 /** Parse a file once; stripComments and the dark-mode count both read this tree. */
 function parse(source: string, path: string): ts.SourceFile {
@@ -448,6 +455,8 @@ export function countHits(measure: SourceMeasure, source: string, path: string):
       return jsx ? (code.match(RAW_DL)?.length ?? 0) : 0
     case 'chartColor':
       return DRAWS_CHART.test(code) ? (code.match(COLOUR_LITERAL)?.length ?? 0) : 0
+    case 'rawSpinner':
+      return code.match(RAW_SPINNER)?.length ?? 0
   }
 }
 

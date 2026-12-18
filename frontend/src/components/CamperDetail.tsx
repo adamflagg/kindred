@@ -50,6 +50,7 @@ import type {
   OriginalBunkData,
   SiblingWithEnrollment,
 } from '../hooks/camper/types'
+import { SpinnerRing } from '../kit/States'
 
 /**
  * Format pronouns display - use actual pronouns fields from V2 schema
@@ -378,7 +379,7 @@ export default function CamperDetail() {
   if (camperLoading) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <div className="border-muted border-t-primary h-8 w-8 animate-spin rounded-full border-4"></div>
+        <SpinnerRing variant="mutedHeavy" size="8" />
       </div>
     )
   }

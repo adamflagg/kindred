@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Loader2, AlertCircle, ArrowRight } from 'lucide-react'
+import { AlertCircle, ArrowRight } from 'lucide-react'
 import { pb } from '../lib/pocketbase'
 import { useAuth } from '../contexts/AuthContext'
 import { BunkRequestRow } from './BunkRequestRow'
@@ -8,6 +8,7 @@ import { AllCamperRequestsModal } from './AllCamperRequestsModal'
 import { queryKeys } from '../utils/queryKeys'
 import { CURRENT_REQUEST_BADGE_CLASSES } from '../utils/dispositionColors'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
+import { LoadingBlock } from '../kit/States'
 
 interface CamperRequestSummaryProps {
   requesterCmId: number
@@ -107,10 +108,7 @@ export function CamperRequestSummary({
   if (isLoading) {
     return (
       <>
-        <div className="flex items-center gap-2 py-4 text-sm">
-          <Loader2 className="h-4 w-4 animate-spin" />
-          <span className="text-muted-foreground">Loading requests...</span>
-        </div>
+        <LoadingBlock variant="summary">Loading requests...</LoadingBlock>
         {modalNode}
       </>
     )

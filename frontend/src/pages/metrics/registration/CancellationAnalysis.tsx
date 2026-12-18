@@ -48,7 +48,7 @@ import {
 } from '../../../utils/sessionUtils'
 import type { CancellationSessionBreakdown } from '../../../types/metrics'
 import { sessionName } from '../../../utils/sessionName'
-import { MetricsQueryGuard } from '../../../components/metrics/MetricsQueryGuard'
+import { QueryGuard } from '../../../kit/QueryGuard'
 import { DefinitionNotes, DefRef } from '../../../kit/DefinitionNotes'
 import { formatCount, formatPercent, formatSignedCount } from '../../../utils/numberFormat'
 import { CANCELLATIONS_NOTES } from '../cancelledNotes'
@@ -223,7 +223,7 @@ export default function CancellationAnalysis() {
   )
 
   return (
-    <MetricsQueryGuard
+    <QueryGuard
       onRetry={() => void refetch()}
       isPlaceholderData={busy}
       loadingLabel={String(busyYear)}
@@ -829,6 +829,6 @@ export default function CancellationAnalysis() {
           </div>
         )
       }}
-    </MetricsQueryGuard>
+    </QueryGuard>
   )
 }

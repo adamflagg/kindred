@@ -22,7 +22,6 @@ import { MetricCard } from '../../../components/metrics/MetricCard'
 import { RetentionRateLine } from '../../../components/metrics/RetentionRateLine'
 import { VerticalStackedBarChart } from '../../../kit/charts/VerticalStackedBarChart'
 import { VerticalGroupedBarChart } from '../../../kit/charts/VerticalGroupedBarChart'
-import { Loader2 } from 'lucide-react'
 import { aggregateCityEnrollmentByRegion, REGION_DISPLAY_NAMES } from '../../../utils/regionUtils'
 import { getYearColor } from '../../../utils/yearColors'
 import { trendDirection } from '../../../utils/trendDirection'
@@ -49,8 +48,9 @@ import {
 } from '../../../components/metrics/genderIdentityNotes'
 import { groupCounts } from '../../../components/metrics/genderNotes'
 import { genderGroupSegments } from '../../../components/metrics/genderColors'
-import { MetricsBusy, MetricsLoadError } from '../../../components/metrics/MetricsQueryGuard'
 import { CHART_GREY, YEAR_PALETTE } from '../../../kit/charts/chartLook'
+import { Busy, LoadError } from '../../../kit/QueryGuard'
+import { LoadingBlock } from '../../../kit/States'
 
 interface GroupedChartItem {
   name: string
@@ -229,17 +229,12 @@ export default function TrendsOverview() {
   }, [trendsData?.years, numYearsDisplay])
 
   if (isLoading || trendsLoading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="text-primary h-8 w-8 animate-spin" />
-        <span className="text-muted-foreground ml-2">Loading historical trends...</span>
-      </div>
-    )
+    return <LoadingBlock variant="page">Loading historical trends...</LoadingBlock>
   }
 
   if (error || trendsError) {
     return (
-      <MetricsLoadError
+      <LoadError
         label="historical"
         error={(error ?? trendsError) as Error}
         onRetry={() => {
@@ -327,7 +322,7 @@ export default function TrendsOverview() {
   }
 
   return (
-    <MetricsBusy busy={isPlaceholderData} what={String(currentYear)}>
+    <Busy busy={isPlaceholderData} what={String(currentYear)}>
       <div className="space-y-6">
         {/* Summary Cards */}
         <div
@@ -652,6 +647,6 @@ export default function TrendsOverview() {
             )
           })()}
       </div>
-    </MetricsBusy>
+    </Busy>
   )
 }

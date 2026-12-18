@@ -1,3 +1,4 @@
+import { Spinner } from '../kit/States'
 import { useState, useEffect, useRef } from 'react'
 import { Avatar } from '../kit/Avatar'
 import { Link, useLocation, Outlet, useNavigate } from 'react-router'
@@ -8,7 +9,6 @@ import { syncService } from '../services/sync'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   RefreshCw,
-  Loader2,
   User,
   ChevronDown,
   Sun,
@@ -734,7 +734,7 @@ export const AppLayout = () => {
                     title="Refresh bunks, plans & assignments from CampMinder"
                   >
                     {refreshBunkingMutation.isPending || bunkingRun.isRunning ? (
-                      <Loader2 className="h-4 w-4 flex-shrink-0 animate-spin" />
+                      <Spinner size="4" className="flex-shrink-0" />
                     ) : (
                       <RefreshCw className="h-4 w-4 flex-shrink-0" />
                     )}

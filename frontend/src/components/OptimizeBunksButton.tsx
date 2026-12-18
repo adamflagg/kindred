@@ -9,6 +9,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { Wand2, ChevronDown, Zap, Flame, TreePine, Mountain } from 'lucide-react'
 import { createPortal } from 'react-dom'
+import { SpinnerRing } from '../kit/States'
 
 // Optimization levels with their configurations
 export interface OptimizationLevel {
@@ -270,11 +271,7 @@ export default function OptimizeBunksButton({
           className={`btn-primary border-primary-foreground/20 flex items-center gap-1.5 rounded-none rounded-l-xl border-r px-3 py-2 text-sm disabled:cursor-not-allowed`}
           aria-label={`Optimize bunks using ${selectedLevel.name} mode (${formatTime(selectedLevel.timeLimit)})`}
         >
-          {isSolving ? (
-            <div className="border-primary-foreground h-4 w-4 animate-spin rounded-full border-2 border-t-transparent" />
-          ) : (
-            <Wand2 className="h-4 w-4" />
-          )}
+          {isSolving ? <SpinnerRing variant="onPrimary" size="4" /> : <Wand2 className="h-4 w-4" />}
           <span className="hidden sm:inline">{getButtonText()}</span>
           <span className="sm:hidden">{isSolving || isApplyingResults ? '...' : 'Go'}</span>
         </button>

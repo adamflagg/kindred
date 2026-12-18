@@ -39,6 +39,7 @@ MEASURES = (
     "rawKbd",
     "rawDl",
     "chartColor",
+    "rawSpinner",
     "provisional",
 )
 CAPTURED_KEY = "capturedFamilies"

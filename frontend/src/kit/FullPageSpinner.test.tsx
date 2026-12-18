@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { FullPageSpinner } from './FullPageSpinner'
+import { FullPageSpinner } from './States'
 
 describe('FullPageSpinner', () => {
   it('keeps role="status" — ProtectedRoute.test.tsx queries by it — but renders no sr-only "Loading" text (kindred#2348)', () => {

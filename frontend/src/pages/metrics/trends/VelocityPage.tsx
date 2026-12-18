@@ -30,7 +30,6 @@ import {
   ReferenceDot,
   Brush,
 } from 'recharts'
-import { Loader2 } from 'lucide-react'
 import { useVelocity } from '../../../hooks/useVelocity'
 import { useChartZoom } from '../../../hooks/useChartZoom'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
@@ -83,7 +82,7 @@ import { VelocityGenderNotes } from '../../../components/velocity/VelocityGender
 import { VelocityPaceCard } from '../../../components/velocity/VelocityPaceCard'
 import { useVelocityPace } from '../../../components/velocity/useVelocityPace'
 import { genderNote } from '../../../components/metrics/genderNotes'
-import { MetricsBusy, MetricsLoadError } from '../../../components/metrics/MetricsQueryGuard'
+import { Busy, LoadError } from '../../../kit/QueryGuard'
 import { DELTA_INK, deltaInk } from '../../../utils/deltaTokens'
 import { samePointUnavailableLine } from '../../../utils/samePointUnavailable'
 import { useLiveSync } from '../../../hooks/useLiveSync'
@@ -95,6 +94,7 @@ import {
 } from '../../../components/velocity/velocityLive'
 import { velocityLiveDot } from '../../../components/velocity/velocityLiveDot'
 import { ChartTooltipCard } from '../../../kit/charts/ChartTooltipCard'
+import { LoadingBlock } from '../../../kit/States'
 
 type VelocityViewMode = 'gross' | 'net' | 'delta'
 
@@ -229,16 +229,11 @@ export default function VelocityPage() {
   }, [data, comparisonYear, controls.selectedPriorYears, live])
 
   if (isLoading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="text-primary h-8 w-8 animate-spin" />
-        <span className="text-muted-foreground ml-2">Loading velocity data...</span>
-      </div>
-    )
+    return <LoadingBlock variant="page">Loading velocity data...</LoadingBlock>
   }
 
   if (error) {
-    return <MetricsLoadError label="velocity" error={error} onRetry={() => void refetch()} />
+    return <LoadError label="velocity" error={error} onRetry={() => void refetch()} />
   }
 
   if (!data || data.combined.weekly.length === 0) {
@@ -550,7 +545,7 @@ export default function VelocityPage() {
   ]
 
   return (
-    <MetricsBusy busy={isPlaceholderData} what={String(currentYear)}>
+    <Busy busy={isPlaceholderData} what={String(currentYear)}>
       <div className="space-y-6">
         {/* Controls */}
         <div data-tour="velocity-controls" data-app-chrome>
@@ -1298,6 +1293,6 @@ export default function VelocityPage() {
           />
         </div>
       </div>
-    </MetricsBusy>
+    </Busy>
   )
 }
