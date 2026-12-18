@@ -15,7 +15,7 @@ import {
 import AidTodayPage from '../../pages/camperships/AidTodayPage'
 import type { ApiAidDevelopment, ApiAidToday, ApiAidTodayWeek } from '../../types/api-types'
 import { expectFixture } from './fixture'
-import { normalisedHtml } from './renderSnapshot'
+import { normalisedHtml, normalisedOuterHtml } from './renderSnapshot'
 
 const state = vi.hoisted(() => ({ granted: [] as string[] }))
 
@@ -141,23 +141,23 @@ const page = () =>
   )
 
 describe('Camperships: the Today page', () => {
-  it('chart/today-burn-up and card/today-week-card render as captured', async () => {
+  it('chart/aid-today-burn-up and card/aid-today-week-card render as captured', async () => {
     state.granted = FINANCE
     page()
     await screen.findByText('Committed by week')
     const chart = screen.getByText('Committed by week').closest('section') as HTMLElement
     const week = screen.getByText('This week').closest('section') as HTMLElement
-    expectFixture('chart', 'today-burn-up', normalisedHtml(chart))
-    expectFixture('card', 'today-week-card', normalisedHtml(week))
+    expectFixture('chart', 'aid-today-burn-up', normalisedHtml(chart))
+    expectFixture('card', 'aid-today-week-card', normalisedOuterHtml(week))
   })
 
-  it('table/today-development renders as captured', async () => {
+  it('table/aid-today-development renders as captured', async () => {
     state.granted = DEVELOPMENT
     page()
     const heading = await screen.findByText('By program group')
     // The report table's own card: the nearest ancestor holding both the heading and a table.
     let card = heading.parentElement as HTMLElement
     while (card.querySelector('table') === null) card = card.parentElement as HTMLElement
-    expectFixture('table', 'today-development', normalisedHtml(card))
+    expectFixture('table', 'aid-today-development', normalisedHtml(card))
   })
 })

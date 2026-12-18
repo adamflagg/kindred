@@ -4,7 +4,7 @@
  * unmigrated tree. The Today page cases live in `aid-unfold.today.capture.test.tsx` (its hook mocks are file-scoped).
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactElement } from 'react'
 import { MemoryRouter } from 'react-router'
@@ -99,7 +99,7 @@ import AidFormIntakePage from '../../pages/camperships/AidFormIntakePage'
 import type { ApiAidHouseholdRequest } from '../../types/api-types'
 import type { KitFamily } from '../registry/families'
 import { expectFixture } from './fixture'
-import { normalisedHtml } from './renderSnapshot'
+import { normalisedHtml, normalisedOuterHtml } from './renderSnapshot'
 
 const state = vi.hoisted(() => ({
   granted: [] as string[],
@@ -191,7 +191,7 @@ afterEach(() => {
 })
 
 describe('Camperships: season cards (Meter, ShareBar)', () => {
-  it('chart/season-pool-card renders as captured', () => {
+  it('chart/aid-season-pool-card renders as captured', () => {
     const cards = poolCards(BUDGET, null)
     const over = poolCards(poolOverShare(), null)
     const props = (card: (typeof cards)[number], budget = BUDGET) => ({
@@ -211,20 +211,20 @@ describe('Camperships: season cards (Meter, ShareBar)', () => {
         ))}
       </MemoryRouter>
     )
-    snap('chart', 'season-pool-card', container)
+    snap('chart', 'aid-season-pool-card', container)
   })
 
-  it('chart/season-season-card-rules renders as captured', () => {
+  it('chart/aid-season-season-card-rules renders as captured', () => {
     const { container } = render(
       <MemoryRouter>
         <SeasonCard budget={BUDGET} view={LIVE} numberOf={N} preview={null} />
         <SeasonCard budget={overBudget()} view={LIVE} numberOf={N} preview={null} />
       </MemoryRouter>
     )
-    snap('chart', 'season-season-card-rules', container)
+    snap('chart', 'aid-season-season-card-rules', container)
   })
 
-  it('chart/season-season-card-norules renders as captured', () => {
+  it('chart/aid-season-season-card-norules renders as captured', () => {
     const { container } = render(
       <MemoryRouter>
         <SeasonCard
@@ -242,7 +242,7 @@ describe('Camperships: season cards (Meter, ShareBar)', () => {
         />
       </MemoryRouter>
     )
-    snap('chart', 'season-season-card-norules', container)
+    snap('chart', 'aid-season-season-card-norules', container)
   })
 })
 
@@ -257,17 +257,17 @@ describe('Camperships: reports (ReportTable, useReportExport, DECIDED_INK)', () 
     ],
   })
 
-  it('table/reports-zip-codes renders as captured', async () => {
+  it('table/aid-reports-zip-codes renders as captured', async () => {
     state.granted = ['financial_aid.summary']
     fetchWith((url) =>
       url.includes('/definitions') ? json(NOTES('reports-development-zip')) : json(ZIP)
     )
     const { container } = render(inRouter(<ZipCodes view={VIEW} />, '/aid/reports/zip-codes'))
     await screen.findByRole('table', { name: 'Every camper · Pool A' })
-    snap('table', 'reports-zip-codes', container)
+    snap('table', 'aid-reports-zip-codes', container)
   })
 
-  it('table/reports-year-over-year renders as captured', async () => {
+  it('table/aid-reports-year-over-year renders as captured', async () => {
     state.granted = ['financial_aid.view']
     fetchWith((url) =>
       url.includes('/definitions')
@@ -278,10 +278,10 @@ describe('Camperships: reports (ReportTable, useReportExport, DECIDED_INK)', () 
       inRouter(<YearOverYear view={VIEW} />, '/aid/reports/year-over-year')
     )
     await screen.findByRole('table', { name: 'Round 1 phases, year over year' })
-    snap('table', 'reports-year-over-year', container)
+    snap('table', 'aid-reports-year-over-year', container)
   })
 
-  it('table/reports-statistics-tab renders as captured', async () => {
+  it('table/aid-reports-statistics-tab renders as captured', async () => {
     state.granted = ['financial_aid.view']
     vi.setSystemTime(new Date('2027-04-10T18:00:00Z'))
     fetchWith((url) => {
@@ -309,12 +309,12 @@ describe('Camperships: reports (ReportTable, useReportExport, DECIDED_INK)', () 
     await screen.findByRole('table', { name: 'By tier' })
     expectFixture(
       'table',
-      'reports-statistics-tab',
+      'aid-reports-statistics-tab',
       `${first}\n<!-- next -->\n${normalisedHtml(decided.container)}`
     )
   })
 
-  it('table/reports-development-report renders as captured', async () => {
+  it('table/aid-reports-development-report renders as captured', async () => {
     state.granted = ['financial_aid.summary']
     vi.setSystemTime(new Date('2027-06-03T18:00:00Z'))
     fetchWith((url) => {
@@ -341,12 +341,12 @@ describe('Camperships: reports (ReportTable, useReportExport, DECIDED_INK)', () 
     await screen.findByRole('columnheader', { name: /not saved/ })
     expectFixture(
       'table',
-      'reports-development-report',
+      'aid-reports-development-report',
       `${first}\n<!-- next -->\n${normalisedHtml(container)}`
     )
   })
 
-  it('table/season-spend-table renders as captured', () => {
+  it('table/aid-season-spend-table renders as captured', () => {
     const DRAFT = results(735000, { allocated: 1000000 })
     const FROM = results(735552, { allocated: 1000000 })
     const { container } = render(
@@ -364,12 +364,12 @@ describe('Camperships: reports (ReportTable, useReportExport, DECIDED_INK)', () 
         />
       </MemoryRouter>
     )
-    snap('table', 'season-spend-table', container)
+    snap('table', 'aid-season-spend-table', container)
   })
 })
 
 describe('Camperships: household (HouseholdChip, ReversedAmount)', () => {
-  it('chip/household-household-cards renders as captured', () => {
+  it('chip/aid-household-household-cards renders as captured', () => {
     const [a, b] = SPLIT_PAGE.households
     const four = [
       { ...a!, short_name: 'Johnsons' },
@@ -383,10 +383,10 @@ describe('Camperships: household (HouseholdChip, ReversedAmount)', () => {
         <HouseholdCards page={TIED_PAGE} />
       </>
     )
-    snap('chip', 'household-household-cards', container)
+    snap('chip', 'aid-household-household-cards', container)
   })
 
-  it('chip/household-request-card renders as captured', () => {
+  it('chip/aid-household-request-card renders as captured', () => {
     const page = householdPage()
     const { container } = render(
       <MemoryRouter>
@@ -400,10 +400,10 @@ describe('Camperships: household (HouseholdChip, ReversedAmount)', () => {
         />
       </MemoryRouter>
     )
-    snap('chip', 'household-request-card', container)
+    snap('chip', 'aid-household-request-card', container)
   })
 
-  it('type/household-household-sections renders as captured', () => {
+  it('type/aid-household-household-sections renders as captured', () => {
     const page = householdPage()
     const reversed = {
       ...page,
@@ -418,10 +418,10 @@ describe('Camperships: household (HouseholdChip, ReversedAmount)', () => {
         <GrantsPostingsPanel page={reversed} programNames={{ summer: 'Summer Camp' }} />
       </MemoryRouter>
     )
-    snap('type', 'household-household-sections', container)
+    snap('type', 'aid-household-household-sections', container)
   })
 
-  it('type/household-receipt-versions renders as captured', async () => {
+  it('type/aid-household-receipt-versions renders as captured', async () => {
     const R1 = receiptOut(1, {
       kind: 'locked',
       rules_version: 1,
@@ -456,15 +456,15 @@ describe('Camperships: household (HouseholdChip, ReversedAmount)', () => {
       <Card request={householdRequest(ROW_EMMA, { receipts: [R1, R2, LIVE_R] })} />
     )
     await userEvent.click(screen.getByRole('button', { name: 'Show Details' }))
-    snap('type', 'household-receipt-versions', container)
+    snap('type', 'aid-household-receipt-versions', container)
   })
 
-  it('type/household-receipt-chip-line renders as captured', () => {
+  it('type/aid-household-receipt-chip-line renders as captured', () => {
     const { container } = render(<ReceiptChipLine trace={TRACE_CAPPED_BY_ASK} />)
-    snap('type', 'household-receipt-chip-line', container)
+    snap('type', 'aid-household-receipt-chip-line', container)
   })
 
-  it('type/household-card-editor renders as captured', () => {
+  it('type/aid-household-card-editor renders as captured', () => {
     state.preview = {
       status: 'ready',
       award: 780,
@@ -485,12 +485,12 @@ describe('Camperships: household (HouseholdChip, ReversedAmount)', () => {
         onClose={() => undefined}
       />
     )
-    snap('type', 'household-card-editor', container)
+    snap('type', 'aid-household-card-editor', container)
   })
 })
 
 describe('Camperships: intake (HouseholdLinkChip)', () => {
-  it('chip/intake-aid-on-no-request-panel renders as captured', async () => {
+  it('chip/aid-intake-aid-on-no-request-panel renders as captured', async () => {
     state.year = 2026
     state.granted = ['financial_aid.view', 'financial_aid.casework']
     fetchWith((url) => {
@@ -500,10 +500,10 @@ describe('Camperships: intake (HouseholdLinkChip)', () => {
     })
     const { container } = render(inRouter(<AidOnNoRequestPanel pool={null} />))
     await screen.findByText('Lucas Garcia')
-    snap('chip', 'intake-aid-on-no-request-panel', container)
+    snap('chip', 'aid-intake-aid-on-no-request-panel', container)
   })
 
-  it('chip/intake-intake-table renders as captured', async () => {
+  it('chip/aid-intake-intake-table renders as captured', async () => {
     state.granted = ['financial_aid.view', 'financial_aid.casework']
     const forms = {
       ...formsRead(ROWS_2027),
@@ -527,7 +527,7 @@ describe('Camperships: intake (HouseholdLinkChip)', () => {
     await screen.findByText('“Dana Okafor”')
     expectFixture(
       'chip',
-      'intake-intake-table',
+      'aid-intake-intake-table',
       `${first}\n<!-- next -->\n${normalisedHtml(link.container)}`
     )
   })
@@ -568,13 +568,13 @@ describe('Camperships: requests strip (REQUEST_STRIP, ClosedChip)', () => {
     </MemoryRouter>
   )
 
-  it('switch/requests-request-view-nav-open renders as captured', () => {
+  it('switch/aid-requests-request-view-nav-open renders as captured', () => {
     const { container } = render(nav())
     const picked = render(nav({ lens: 'all', stage: 'holds' }))
-    snap('switch', 'requests-request-view-nav-open', container, picked.container)
+    snap('switch', 'aid-requests-request-view-nav-open', container, picked.container)
   })
 
-  it('switch/requests-request-view-nav-folded renders as captured', () => {
+  it('switch/aid-requests-request-view-nav-folded renders as captured', () => {
     let navWidth = 900
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (
       this: HTMLElement
@@ -607,22 +607,26 @@ describe('Camperships: requests strip (REQUEST_STRIP, ClosedChip)', () => {
     const { container } = render(nav())
     fireEvent.click(screen.getByRole('button', { name: /^\+\d+$/ }))
     navWidth = 900
-    snap(
+    const first = `${normalisedHtml(container)}\n<!-- next -->\n${normalisedOuterHtml(screen.getByTestId('strip-folded'))}`
+    cleanup()
+    // A folded badge is the picked stage: the +N chip is ringed and the picked badge in the list carries the ring.
+    const picked = render(nav({ stage: 'to_reverse' }))
+    fireEvent.click(screen.getByRole('button', { name: /^\+\d+$/ }))
+    expectFixture(
       'switch',
-      'requests-request-view-nav-folded',
-      container,
-      screen.getByTestId('strip-folded')
+      'aid-requests-request-view-nav-folded',
+      `${first}\n<!-- next -->\n${normalisedHtml(picked.container)}\n<!-- next -->\n${normalisedOuterHtml(screen.getByTestId('strip-folded'))}`
     )
   })
 
-  it('chip/requests-request-view-nav-closed renders as captured', () => {
+  it('chip/aid-requests-request-view-nav-closed renders as captured', () => {
     const { container } = render(nav({ closed: 3 }))
-    snap('chip', 'requests-request-view-nav-closed', container)
+    snap('chip', 'aid-requests-request-view-nav-closed', container)
   })
 })
 
 describe('Camperships: money, rules and editor rows', () => {
-  it('type/money-ledger-lines renders as captured', async () => {
+  it('type/aid-money-ledger-lines renders as captured', async () => {
     state.granted = ['financial_aid.view']
     state.ledgerNotes = true
     vi.setSystemTime(new Date('2027-06-03T18:00:00Z'))
@@ -652,18 +656,18 @@ describe('Camperships: money, rules and editor rows', () => {
     )
     const panel = await screen.findByTestId('ledger-lines')
     await within(panel).findByText('reversed Mar 9')
-    snap('type', 'money-ledger-lines', container)
+    snap('type', 'aid-money-ledger-lines', container)
   })
 
-  it('type/rules-section-view renders as captured', () => {
+  it('type/aid-rules-section-view renders as captured', () => {
     const section = rulesDraft().sections.find((s) => s.section === 'award_tables')
     const { container } = render(
       <SectionView content={contentOf('award_tables')} changes={section?.changes ?? []} />
     )
-    snap('type', 'rules-section-view', container)
+    snap('type', 'aid-rules-section-view', container)
   })
 
-  it('type/requests-grid-editor-row renders as captured', () => {
+  it('type/aid-requests-grid-editor-row renders as captured', () => {
     state.preview = {
       status: 'ready',
       award: 1000,
@@ -694,7 +698,7 @@ describe('Camperships: money, rules and editor rows', () => {
         />
       </MemoryRouter>
     )
-    snap('type', 'requests-grid-editor-row', container)
+    snap('type', 'aid-requests-grid-editor-row', container)
   })
 })
 
