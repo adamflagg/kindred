@@ -35,6 +35,8 @@ import { SubjectNotesScope } from '../components/notes/SubjectNotesScope'
 import { QueryGuard } from '../kit/QueryGuard'
 import { SpinnerRing } from '../kit/States'
 import { PageTab, PAGE_TAB_BAR } from '../kit/PageTab'
+import { StickyNav } from '../kit/AppNav'
+import { SessionHead } from '../kit/SessionHead'
 import { TitleSwitcher } from '../kit/TitleSwitcher'
 import { KIT_TABBAR } from '../kit/tokens'
 import { Permission } from '../constants/permissions'
@@ -401,110 +403,97 @@ export default function WeekendRosterPage() {
           editor is under Manage. */}
       {/* Off the paper only for the Housing tab's printed board (OD-52); every
           other tab prints with its title and chrome, as it did before. */}
-      <header className={view === 'housing' ? 'mb-4 print:hidden' : 'mb-4'}>
-        <div className="card-lodge p-3 sm:p-4">
-          <div className="flex flex-wrap items-center gap-3">
-            {/* The weekend IS the title, and the title IS the switcher — the
-                same move the summer session header makes, now literally the
-                same component. */}
-            <TitleSwitcher
-              icon={Home}
-              label={
-                selectedSession
-                  ? sessionName(selectedSession.name, selectedSession.session_type, 'identity')
-                  : sessionsPending
-                    ? 'Loading weekends…'
-                    : 'Weekend not found'
-              }
-              value={selectedSession ? weekendRef(selectedSession, sessions) : ''}
-              options={switcherSessions.map((session) => ({
-                // Disambiguated against the FULL list, not `switcherSessions`
-                // — a slug's uniqueness must not shift depending on which
-                // other weekends happen to be cancelled this season.
-                value: weekendRef(session, sessions),
-                label: sessionName(session.name, session.session_type, 'identity'),
-              }))}
-              onChange={(value: string) => {
-                // CARRIES THE TAB. Switching weekends from inside one is how
-                // you compare the same view across two of them; landing back
-                // on the roster every time is what makes you use the lander
-                // instead. PUSH, unlike the tabs: the weekend is the
-                // destination, so Back belongs to it.
-                void navigate(`/weekend/${value}/${view}`)
-              }}
-              optionsClassName="min-w-[220px]"
+      <SessionHead
+        variant="weekend"
+        printHidden={view === 'housing'}
+        actions={
+          <>
+            {/* Compare sits BEFORE push: it reports and changes nothing, so it
+                    is the safe thing to reach for first, and the push is the
+                    consequential one. Each hides itself where it would mean
+                    nothing, so the group collapses to the legend button alone. */}
+            <ScenarioCompareEntry
+              year={currentYear}
+              sessionCmId={selectedCmId ?? 0}
+              scenario={scenario}
+              canManage={canManageLodging}
+              sessionType={sessionType}
             />
+            {/* No `units` prop: kindred#2589 moved the badge's count onto
+                    `usePushPreview`, so the entry no longer needs the registry
+                    handed to it. */}
+            <PushWriteInsEntry
+              year={currentYear}
+              sessionCmId={selectedCmId ?? 0}
+              scenario={scenario}
+              canManage={canManageLodging}
+              sessionType={sessionType}
+            />
+            {/* One guide for every tab — the same move summer's SessionHeader
+                    makes, mounted here rather than on the map tab alone so the
+                    others can reach it too (kindred#1997). TAB-SCOPED CONTENT
+                    since 2026-09-02: the Housing tab gets the board's own marks,
+                    because one list could not be honest about the board and the
+                    map at once — a dashed edge means an empty room on one and
+                    staff housing on the other. */}
+            <WeekendLegendButton view={view} />
+          </>
+        }
+      >
+        {/* The weekend IS the title, and the title IS the switcher — the
+              same move the summer session header makes, now literally the
+              same component. */}
+        <TitleSwitcher
+          icon={Home}
+          label={
+            selectedSession
+              ? sessionName(selectedSession.name, selectedSession.session_type, 'identity')
+              : sessionsPending
+                ? 'Loading weekends…'
+                : 'Weekend not found'
+          }
+          value={selectedSession ? weekendRef(selectedSession, sessions) : ''}
+          options={switcherSessions.map((session) => ({
+            // Disambiguated against the FULL list, not `switcherSessions`
+            // — a slug's uniqueness must not shift depending on which
+            // other weekends happen to be cancelled this season.
+            value: weekendRef(session, sessions),
+            label: sessionName(session.name, session.session_type, 'identity'),
+          }))}
+          onChange={(value: string) => {
+            // CARRIES THE TAB. Switching weekends from inside one is how
+            // you compare the same view across two of them; landing back
+            // on the roster every time is what makes you use the lander
+            // instead. PUSH, unlike the tabs: the weekend is the
+            // destination, so Back belongs to it.
+            void navigate(`/weekend/${value}/${view}`)
+          }}
+          optionsClassName="min-w-[220px]"
+        />
 
-            {selectedSession && (
-              <span
-                className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                  selectedSession.session_type === 'adult'
-                    ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300'
-                    : 'bg-forest-100 text-forest-700 dark:bg-forest-900/50 dark:text-forest-300'
-                }`}
-              >
-                {selectedSession.session_type === 'adult' ? 'Adult' : 'Family'}
-              </span>
-            )}
+        {selectedSession && (
+          <span
+            className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+              selectedSession.session_type === 'adult'
+                ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300'
+                : 'bg-forest-100 text-forest-700 dark:bg-forest-900/50 dark:text-forest-300'
+            }`}
+          >
+            {selectedSession.session_type === 'adult' ? 'Adult' : 'Family'}
+          </span>
+        )}
 
-            {/* Mode + scenario, as summer's SessionHeader stacks them. The badge
-                renders for everyone — a viewer needs to know they are looking at
-                the CampMinder mirror — while the picker itself is gated. */}
-            {selectedCmId !== null && (
-              <WeekendScenarioPicker
-                sessionCmId={selectedCmId}
-                canManage={canManageLodging}
-                scenario={scenario}
-              />
-            )}
-
-            {/* Right: the action group, pushed right by `ml-auto` — summer's
-                `SessionHeader` shape exactly, down to the legend button sitting
-                at its end rather than beside the scenario picker.
-
-                MOVED HERE OUT OF `WeekendStatsBar`'s `trailing` slot. That slot
-                was the 2026-08-24 answer to a different question ("not a toolbar
-                row of its own, and not beside the bar"), and it held for as long
-                as the bar had room. It stopped having room: kindred#2686 struck
-                the staff-housing count on 2026-09-01 precisely because the
-                figures, the attribution chip and these two controls were wrapping
-                the bar to two lines. The header is where summer puts its actions,
-                it is a row these two do not have to compete for, and putting them
-                there costs the bar nothing. */}
-            <div className="ml-auto flex items-center gap-2">
-              {/* Compare sits BEFORE push: it reports and changes nothing, so it
-                  is the safe thing to reach for first, and the push is the
-                  consequential one. Each hides itself where it would mean
-                  nothing, so the group collapses to the legend button alone. */}
-              <ScenarioCompareEntry
-                year={currentYear}
-                sessionCmId={selectedCmId ?? 0}
-                scenario={scenario}
-                canManage={canManageLodging}
-                sessionType={sessionType}
-              />
-              {/* No `units` prop: kindred#2589 moved the badge's count onto
-                  `usePushPreview`, so the entry no longer needs the registry
-                  handed to it. */}
-              <PushWriteInsEntry
-                year={currentYear}
-                sessionCmId={selectedCmId ?? 0}
-                scenario={scenario}
-                canManage={canManageLodging}
-                sessionType={sessionType}
-              />
-              {/* One guide for every tab — the same move summer's SessionHeader
-                  makes, mounted here rather than on the map tab alone so the
-                  others can reach it too (kindred#1997). TAB-SCOPED CONTENT
-                  since 2026-09-02: the Housing tab gets the board's own marks,
-                  because one list could not be honest about the board and the
-                  map at once — a dashed edge means an empty room on one and
-                  staff housing on the other. */}
-              <WeekendLegendButton view={view} />
-            </div>
-          </div>
-        </div>
-      </header>
+        {/* Mode + scenario, as summer's SessionHeader stacks them. The badge
+              renders for everyone — a viewer needs to know they are looking at
+              the CampMinder mirror — while the picker itself is gated. */}
+        {selectedCmId !== null && (
+          <WeekendScenarioPicker
+            sessionCmId={selectedCmId}
+            canManage={canManageLodging}
+            scenario={scenario}
+          />
+        )}
+      </SessionHead>
 
       <QueryGuard
         isLoading={rosterQuery.isLoading}
@@ -516,13 +505,7 @@ export default function WeekendRosterPage() {
           <>
             {/* Unified navigation region — tabs + contextual stats, sticky,
                 exactly as the summer session view stacks them. */}
-            <div
-              className={
-                view === 'housing'
-                  ? 'bg-background/95 sticky top-0 z-10 backdrop-blur-sm print:hidden'
-                  : 'bg-background/95 sticky top-0 z-10 backdrop-blur-sm'
-              }
-            >
+            <StickyNav printHidden={view === 'housing'}>
               <nav className={KIT_TABBAR} aria-label="View">
                 <div className={PAGE_TAB_BAR.row} role="tablist">
                   {TABS.map((tab) => (
@@ -590,7 +573,7 @@ export default function WeekendRosterPage() {
                   />
                 }
               />
-            </div>
+            </StickyNav>
 
             {/* FOUR STATIC PANELS (five where Requests is offered: its panel
                 exists exactly while its tab does), not one panel whose id follows `view`.

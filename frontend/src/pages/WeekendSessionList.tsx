@@ -43,6 +43,7 @@ import {
 import type { WeekendStatus } from '../components/weekend'
 import { getCampNameShort } from '../config/branding'
 import { useCurrentYear } from '../hooks/useCurrentYear'
+import { PageBand } from '../kit/PageBand'
 import { LanderFigure, LanderGroup, LanderRow, LanderStatusHead } from '../kit/Lander'
 import { RetiredMark } from '../kit/RetiredMark'
 import { BandFigure } from '../kit/Tiles'
@@ -307,26 +308,16 @@ export default function WeekendSessionList() {
 
   return (
     <div className="space-y-3 sm:space-y-4">
-      <div className="from-forest-700 to-forest-800 rounded-xl bg-gradient-to-r px-4 py-4 sm:px-6 sm:py-5">
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5 sm:gap-3">
-            <div className="rounded-lg bg-white/10 p-1.5 sm:p-2">
-              <Home className="h-5 w-5 text-amber-400 sm:h-6 sm:w-6" />
-            </div>
-            <div>
-              <h1 className="font-display text-lg font-bold text-white sm:text-xl">
-                {getCampNameShort()} Weekends
-              </h1>
-              <p className="text-forest-200 text-xs sm:text-sm">
-                {currentYear} family &amp; adult weekends
-              </p>
-            </div>
-          </div>
-
-          {/* Held back until the counts arrive. The figures are derived from
-              the response, so rendering them early states a confident "0
-              parties" about a year nobody has counted yet. */}
-          <div className="flex items-center gap-4 sm:gap-6">
+      <PageBand
+        variant="lander"
+        icon={Home}
+        title={`${getCampNameShort()} Weekends`}
+        subtitle={`${currentYear} family & adult weekends`}
+        stats={
+          <>
+            {/* Held back until the counts arrive. The figures are derived from
+                the response, so rendering them early states a confident "0
+                parties" about a year nobody has counted yet. */}
             {summaryQuery.data !== undefined && (
               <BandFigure
                 value={totalParties}
@@ -350,9 +341,9 @@ export default function WeekendSessionList() {
                 labelSize="xs"
               />
             )}
-          </div>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       <QueryGuard
         isLoading={summaryQuery.isLoading}
