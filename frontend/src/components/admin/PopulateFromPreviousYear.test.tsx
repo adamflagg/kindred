@@ -794,6 +794,31 @@ describe('PopulateFromPreviousYear', () => {
     expect(screen.getByText('alias')).toBeInTheDocument()
   })
 
+  // Owner pick B: the "(was …)" name sits on a smaller muted line under the session name, so a
+  // long old name never widens the Session column and squeezes the others.
+  const expectAliasOnSecondLine = (sessionName: string, previousName: string) => {
+    const alias = screen.getByText(`(was ${previousName})`)
+    expect(alias.tagName).toBe('DIV')
+    expect(alias).toHaveClass('text-muted-foreground', 'text-xs', 'font-normal')
+    const cell = alias.closest('td')
+    expect(cell?.firstChild?.textContent).toBe(sessionName)
+  }
+
+  it("puts a renamed session's old name on a second line in the session tables", async () => {
+    setupMocks(renamed('Session C2'))
+    mapLoaded([
+      { year: 2026, cm_id: 9100004, key: 'SUM:C' },
+      { year: 2025, cm_id: 9100005, key: 'SUM:C' },
+    ])
+
+    await openPreview()
+
+    await waitFor(() => {
+      expect(screen.getByText(/was Session C\b/)).toBeInTheDocument()
+    })
+    expectAliasOnSecondLine('Session C2', 'Session C')
+  })
+
   it('does not pair a new id with last year by name', async () => {
     setupMocks(renamed('Session C'))
     mapLoaded([
@@ -1203,6 +1228,11 @@ describe('PopulateFromPreviousYear', () => {
     await user.click(screen.getByRole('button', { name: /preview/i }))
     expect(await screen.findByRole('heading', { name: /session fees/i })).toBeInTheDocument()
     expect(screen.getByText(/was Family Weekend 1/)).toBeInTheDocument()
+    // Owner pick B: the fee table's old name sits on its own line under the session name too
+    const feeAlias = screen.getByText('(was Family Weekend 1)')
+    expect(feeAlias.tagName).toBe('DIV')
+    expect(feeAlias).toHaveClass('text-muted-foreground', 'text-xs', 'font-normal')
+    expect(feeAlias.closest('td')?.firstChild?.textContent).toBe('Family Weekend One')
     await user.click(await screen.findByRole('button', { name: /^apply/i }))
 
     await waitFor(() => expect(putCalls()).toHaveLength(1))

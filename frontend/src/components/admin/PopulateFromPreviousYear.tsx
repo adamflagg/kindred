@@ -557,9 +557,9 @@ function SessionConfigRow({ item, type }: { item: PreviewSessionItem; type: 'gra
       <td className={LOOK.tdFirst}>
         {item.sessionName}
         {item.matchType === 'alias' && item.previousSessionName && (
-          <span className="text-muted-foreground ml-1 text-xs font-normal">
+          <div className="text-muted-foreground text-xs font-normal">
             (was {item.previousSessionName})
-          </span>
+          </div>
         )}
       </td>
       <td className={LOOK.td}>
@@ -617,9 +617,9 @@ function PriceRow({ item }: { item: PreviewPriceItem }) {
       <td className={LOOK.tdFirst}>
         {item.sessionName}
         {item.matchType === 'alias' && item.previousSessionName && (
-          <span className="text-muted-foreground ml-1 text-xs font-normal">
+          <div className="text-muted-foreground text-xs font-normal">
             (was {item.previousSessionName})
-          </span>
+          </div>
         )}
       </td>
       <td className={LOOK.td}>
