@@ -162,20 +162,27 @@ const REG_DATE_LABELS: Record<string, string> = {
 
 /**
  * Three-pass session matching algorithm:
- * 1. Match by cm_id (CampMinder reuses IDs across years)
+ * 1. Match by cm_id (CampMinder reuses IDs across years); with `sameTypeForId`, only when the session type is the
+ *    same too, so an id reused for another kind of session carries nothing (fees: scan decision 4 on #3549)
  * 2. Match unmatched sessions by canonical name + session_type via alias resolution
  * 3. Remaining current sessions are marked 'unmatched'
  */
 export function matchSessions(
   currentSessions: SessionData[],
-  previousSessions: SessionData[]
+  previousSessions: SessionData[],
+  options: { sameTypeForId?: boolean } = {}
 ): SessionMatch[] {
   const results: SessionMatch[] = []
   const matchedPrevIds = new Set<number>()
 
   // Pass 1: cm_id match
   for (const cur of currentSessions) {
-    const prev = previousSessions.find((p) => p.cm_id === cur.cm_id && !matchedPrevIds.has(p.cm_id))
+    const prev = previousSessions.find(
+      (p) =>
+        p.cm_id === cur.cm_id &&
+        !matchedPrevIds.has(p.cm_id) &&
+        (!options.sameTypeForId || p.session_type === cur.session_type)
+    )
     if (prev) {
       results.push({ currentSession: cur, previousSession: prev, matchType: 'cm_id' })
       matchedPrevIds.add(prev.cm_id)

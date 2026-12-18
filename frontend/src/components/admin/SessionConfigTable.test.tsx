@@ -41,17 +41,21 @@ interface PriceRow {
   family_rate_standard: number | null
   family_rate_infant: number | null
   not_running: boolean
+  placeholder: boolean
+  cancelled: boolean
 }
 const priceRow = (
   cm_id: number,
   price: number | null = null,
-  extra: { not_running?: boolean } = {}
+  extra: { not_running?: boolean; placeholder?: boolean } = {}
 ): PriceRow => ({
   cm_id,
   price,
   family_rate_standard: null,
   family_rate_infant: null,
   not_running: extra.not_running ?? false,
+  placeholder: extra.placeholder ?? false,
+  cancelled: false,
 })
 
 /** Serve GET /api/season-facts/2026; a PUT answers with the same facts. */
@@ -207,7 +211,7 @@ describe('SessionConfigTable', () => {
       expect(screen.getByText('Max Grade')).toBeInTheDocument()
       expect(screen.getByText('Cap. Override')).toBeInTheDocument()
       expect(screen.getByText('Participant Goal')).toBeInTheDocument()
-      expect(screen.getByText('Price')).toBeInTheDocument()
+      expect(screen.getByText('Fee')).toBeInTheDocument()
     })
   })
 
@@ -227,7 +231,7 @@ describe('SessionConfigTable', () => {
     })
   })
 
-  it('renders AG sessions in a separate section', async () => {
+  it('renders AG sessions in the Summer section', async () => {
     mockGetFullList
       .mockResolvedValueOnce(mockSessions)
       .mockResolvedValueOnce(mockGradeConfigRecords)
@@ -239,7 +243,12 @@ describe('SessionConfigTable', () => {
     await waitFor(() => {
       expect(screen.getByText('AG Session 2')).toBeInTheDocument()
     })
-    expect(screen.getByText(/ag sessions/i)).toBeInTheDocument()
+    // Owner, round 5: "AG should go with summer camp not its own thing".
+    expect(screen.queryByText(/ag sessions/i)).toBeNull()
+    expect(
+      screen.getByText('Summer').compareDocumentPosition(screen.getByText('AG Session 2')) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
   })
 
   it('renders quest sessions in a separate section', async () => {
@@ -1035,12 +1044,12 @@ describe('SessionConfigTable', () => {
       expect(document.getElementById('col-max-grade')).toHaveTextContent('Max Grade')
       expect(document.getElementById('col-cap-override')).toHaveTextContent('Cap. Override')
       expect(document.getElementById('col-participant-goal')).toHaveTextContent('Participant Goal')
-      expect(document.getElementById('col-price')).toHaveTextContent('Price')
-      expect(document.getElementById('col-family-person-fee')).toHaveTextContent('Person fee')
+      expect(document.getElementById('col-fee')).toHaveTextContent('Fee')
+      expect(document.getElementById('col-family-fee')).toHaveTextContent('Fee')
       expect(document.getElementById('col-family-infant-fee')).toHaveTextContent('Infant fee')
     })
 
-    it('session name cells are row headers with id attributes', async () => {
+    it('session name cells are row headers holding the id the inputs are labelled by', async () => {
       renderWithProviders(<SessionConfigTable />)
 
       await waitFor(() => {
@@ -1053,7 +1062,7 @@ describe('SessionConfigTable', () => {
       // Check that each session name cell has an id
       const tasteHeader = rowHeaders.find((h) => h.textContent === 'Starter Camp')
       expect(tasteHeader).toBeDefined()
-      expect(tasteHeader!.id).toBe('session-1001')
+      expect(tasteHeader!.querySelector('#session-1001')).toHaveTextContent('Taste of Camp')
     })
 
     it('selects have aria-labelledby referencing row and column headers', async () => {
@@ -1081,7 +1090,7 @@ describe('SessionConfigTable', () => {
       // First row (Starter Camp, cm_id=1001): inputs[1], inputs[2], inputs[3]
       expect(inputs[1]).toHaveAttribute('aria-labelledby', 'session-1001 col-cap-override')
       expect(inputs[2]).toHaveAttribute('aria-labelledby', 'session-1001 col-participant-goal')
-      expect(inputs[3]).toHaveAttribute('aria-labelledby', 'session-1001 col-price')
+      expect(inputs[3]).toHaveAttribute('aria-labelledby', 'session-1001 col-fee')
     })
   })
 
@@ -1133,7 +1142,7 @@ describe('SessionConfigTable prices', () => {
     const user = userEvent.setup()
     const client = loadTable()
     const invalidateSpy = vi.spyOn(client, 'invalidateQueries')
-    const price = await screen.findByRole('spinbutton', { name: /Taste of Camp.*Price/ })
+    const price = await screen.findByRole('spinbutton', { name: /^Taste of Camp Fee$/ })
     await waitFor(() => expect(price).toHaveValue(3500))
 
     await user.clear(price)
@@ -1163,7 +1172,7 @@ describe('SessionConfigTable prices', () => {
   it('blank price input saves as null', async () => {
     const user = userEvent.setup()
     loadTable()
-    const price = await screen.findByRole('spinbutton', { name: /^Session 2 Price/ })
+    const price = await screen.findByRole('spinbutton', { name: /^Session 2 Fee$/ })
     await waitFor(() => expect(price).toHaveValue(7000))
     await user.clear(price)
     await user.click(screen.getByText(/save config/i))
@@ -1184,22 +1193,20 @@ describe('SessionConfigTable prices', () => {
       prices: [priceRow(1001, 3500), priceRow(4001)],
     })
     loadTable()
-    const standard = await screen.findByRole('spinbutton', { name: /Family Weekend.*Person fee/i })
-    const infant = screen.getByRole('spinbutton', { name: /Family Weekend.*Infant fee/i })
+    const standard = await screen.findByRole('spinbutton', { name: /^Family Weekend Fee$/ })
+    const infant = screen.getByRole('spinbutton', { name: /^Family Weekend Infant fee$/ })
     // A Family Camp row has the two rates and no single price.
     expect(screen.queryByRole('spinbutton', { name: /Family Weekend.*Price/ })).toBeNull()
     // An ordinary row has one price and no rates.
-    expect(
-      screen.queryByRole('spinbutton', { name: /Taste of Camp.*(Person|Infant) fee/i })
-    ).toBeNull()
+    expect(screen.queryByRole('spinbutton', { name: /Taste of Camp.*Infant fee/i })).toBeNull()
 
     await user.type(standard, '450')
-    expect(screen.getByText(/both rates, or neither/i)).toBeInTheDocument()
+    expect(screen.getByText(/needs a fee and an infant fee, or neither/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /save config/i })).toBeDisabled()
     expect(putCalls()).toHaveLength(0)
 
     await user.type(infant, '120')
-    expect(screen.queryByText(/both rates, or neither/i)).toBeNull()
+    expect(screen.queryByText(/needs a fee and an infant fee, or neither/i)).toBeNull()
     await user.click(screen.getByRole('button', { name: /save config/i }))
 
     await waitFor(() => expect(putCalls()).toHaveLength(1))
@@ -1214,7 +1221,7 @@ describe('SessionConfigTable prices', () => {
   it('refuses a negative price before saving', async () => {
     const user = userEvent.setup()
     loadTable()
-    const price = await screen.findByRole('spinbutton', { name: /Taste of Camp.*Price/ })
+    const price = await screen.findByRole('spinbutton', { name: /^Taste of Camp Fee$/ })
     await waitFor(() => expect(price).toHaveValue(3500))
     await user.clear(price)
     await user.type(price, '-5')
@@ -1225,7 +1232,7 @@ describe('SessionConfigTable prices', () => {
   it('a price of 0 reads as blank: no price, and the save goes ahead (blank = 0 ruling)', async () => {
     const user = userEvent.setup()
     loadTable()
-    const price = await screen.findByRole('spinbutton', { name: /Taste of Camp.*Price/ })
+    const price = await screen.findByRole('spinbutton', { name: /^Taste of Camp Fee$/ })
     await waitFor(() => expect(price).toHaveValue(3500))
     await user.clear(price)
     await user.type(price, '0')
@@ -1242,14 +1249,14 @@ describe('SessionConfigTable prices', () => {
     ])
   })
 
-  it('a locked season shows prices read-only', async () => {
+  it('a locked season shows fees already set read-only', async () => {
     const user = userEvent.setup()
     serveFacts({ locked: true, prices: [priceRow(1001, 3500), priceRow(1002, 7000)] })
     loadTable()
-    const price = await screen.findByRole('spinbutton', { name: /Taste of Camp.*Price/ })
+    const price = await screen.findByRole('spinbutton', { name: /^Taste of Camp Fee$/ })
     await waitFor(() => expect(price).toHaveValue(3500))
     expect(price).toBeDisabled()
-    expect(screen.getByText(/locked: round 1 has posted/i)).toBeInTheDocument()
+    expect(screen.getByText(/fees already set are read-only/i)).toBeInTheDocument()
 
     // The registration figures never lock: a goal still edits and saves.
     const goal = screen.getByRole('spinbutton', { name: /Taste of Camp.*Participant Goal/ })
@@ -1261,10 +1268,10 @@ describe('SessionConfigTable prices', () => {
     expect(putCalls()).toHaveLength(0)
   })
 
-  it('lists a retired session nowhere and a not-running session nowhere', async () => {
+  it('lists a retired session nowhere and a holder nowhere', async () => {
     serveFacts({
       locked: false,
-      prices: [priceRow(1001, 3500), priceRow(4001, null, { not_running: true })],
+      prices: [priceRow(1001, 3500), priceRow(4001, null, { placeholder: true })],
     })
     loadTable()
     await screen.findByText('Taste of Camp')
@@ -1279,8 +1286,6 @@ describe('SessionConfigTable prices', () => {
     expect(
       screen.queryByRole('spinbutton', { name: /Family Weekend.*Participant Goal/ })
     ).toBeNull()
-    expect(
-      screen.getByRole('spinbutton', { name: /Family Weekend.*Person fee/ })
-    ).toBeInTheDocument()
+    expect(screen.getByRole('spinbutton', { name: /^Family Weekend Fee$/ })).toBeInTheDocument()
   })
 })

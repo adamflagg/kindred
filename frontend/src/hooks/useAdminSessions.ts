@@ -25,13 +25,14 @@ export type AdminSession = Record<string, unknown> & {
 export type AdminSessionWithSection = AdminSession & { section: RegistrationSection }
 
 /**
- * Every session Manage > Registration lists: all session types, live (not retired), and not on the season's
- * not-running list (`notRunning`: the cm_ids the season-facts read marks `not_running`; undefined removes none).
+ * Every session Manage > Registration lists: all session types, live (not retired), and not hidden (`hidden`: the
+ * cm_ids the season-facts read marks `placeholder`, the holders; undefined removes none). A not-running or cancelled
+ * session is listed, read-only, by the table (owner: "hide retired, read only cancelled").
  * Each carries its `section` (utils/sessionTypePredicates `registrationSection`).
  *
  * The read is the year's whole `camp_sessions` and the shaping is a `select`, so the key stays one per year.
  */
-export function useAdminSessions(year: number, notRunning?: ReadonlySet<number>) {
+export function useAdminSessions(year: number, hidden?: ReadonlySet<number>) {
   const { isLoading } = useAuth()
 
   const select = useCallback(
@@ -40,12 +41,12 @@ export function useAdminSessions(year: number, notRunning?: ReadonlySet<number>)
       // CampMinder no longer returns hidden: the table offers sessions to configure (PERSON-RETIRE, OD-08 "the
       // mix"; utils/retired.ts).
       const summerWindow = getSummerWindow(all)
-      const running = liveOnly(all).filter((s) => !notRunning?.has(s.cm_id))
+      const listed = liveOnly(all).filter((s) => !hidden?.has(s.cm_id))
       return sortSessionsByDate(
-        running.map((s) => ({ ...s, section: registrationSection(s, summerWindow) }))
+        listed.map((s) => ({ ...s, section: registrationSection(s, summerWindow) }))
       )
     },
-    [notRunning]
+    [hidden]
   )
 
   return useQuery({

@@ -37,6 +37,7 @@ class FakeRepo:
         self.writes: list[tuple[int, date | None]] = []
         self.price_writes: list[tuple[int, list[SessionPrice]]] = []
         self.holders: frozenset[int] = frozenset()
+        self.cancelled: frozenset[int] = frozenset()
         # A session's type follows the shape of what it stores: rates mean Family Camp, anything else a plain session.
         self.refs: list[SessionRef] = [
             SessionRef(cm_id=p.cm_id, session_type="family" if p.family_rate_standard is not None else "main")
@@ -51,6 +52,9 @@ class FakeRepo:
 
     async def fetch_holder_cm_ids(self, year: int) -> frozenset[int]:
         return self.holders
+
+    async def fetch_cancelled_cm_ids(self, year: int) -> frozenset[int]:
+        return self.cancelled
 
     async def write_prices(self, year: int, prices: Any) -> None:
         self.price_writes.append((year, list(prices)))
@@ -95,7 +99,9 @@ async def test_set_deadline_writes_the_config_row() -> None:
 @pytest.mark.asyncio
 async def test_set_deadline_refused_once_round_one_posted() -> None:
     repo = FakeRepo(deadline=DAY, posted=True)
-    with pytest.raises(SeasonLockedError, match="Round 1 has posted for 2027; its prices and aid deadline are locked"):
+    with pytest.raises(
+        SeasonLockedError, match="Round 1 has posted for 2027; its fees already set and its aid deadline are locked"
+    ):
         await SeasonFactsService(repo).set_deadline(YEAR, date(2027, 4, 1))
     assert repo.writes == []
 
@@ -278,6 +284,8 @@ async def test_read_lists_every_session_price_with_blanks_as_none() -> None:
             family_rate_standard=None,
             family_rate_infant=None,
             not_running=False,
+            placeholder=False,
+            cancelled=False,
         ),
         SessionPriceOut(
             cm_id=1002,
@@ -285,6 +293,8 @@ async def test_read_lists_every_session_price_with_blanks_as_none() -> None:
             family_rate_standard=900.0,
             family_rate_infant=300.0,
             not_running=False,
+            placeholder=False,
+            cancelled=False,
         ),
         SessionPriceOut(
             cm_id=1003,
@@ -292,6 +302,8 @@ async def test_read_lists_every_session_price_with_blanks_as_none() -> None:
             family_rate_standard=None,
             family_rate_infant=None,
             not_running=False,
+            placeholder=False,
+            cancelled=False,
         ),
     ]
 
@@ -318,11 +330,55 @@ async def test_set_prices_refused_once_round_one_posted() -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_locked_season_refuses_a_change_to_family_rates_already_set() -> None:
+    repo = FakeRepo(prices=SESSIONS, posted=True)
+    with pytest.raises(SeasonLockedError):
+        await _service(repo).set_prices(YEAR, [_sp(1002, None, "950", "320")])
+    assert repo.price_writes == []
+
+
+@pytest.mark.asyncio
+async def test_a_locked_season_refuses_clearing_a_price_already_set() -> None:
+    repo = FakeRepo(prices=SESSIONS, posted=True)
+    with pytest.raises(SeasonLockedError):
+        await _service(repo).set_prices(YEAR, [_sp(1001)])
+    assert repo.price_writes == []
+
+
+@pytest.mark.asyncio
+async def test_a_locked_season_takes_a_first_price_on_a_session_with_none() -> None:
+    """Scan decision 3 (owner, approved): once Round 1 posts, a session with no price yet may take its first one."""
+    repo = FakeRepo(prices=SESSIONS, posted=True)
+    invalidate = MagicMock()
+    out = await _service(repo, invalidate).set_prices(YEAR, [_sp(1003, "3000")])
+    assert repo.price_writes == [(YEAR, [_sp(1003, "3000")])]
+    assert {p.cm_id: p.price for p in out.prices}[1003] == 3000.0
+    assert out.locked is True
+    invalidate.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_a_locked_season_takes_first_family_rates_on_a_family_session_with_none() -> None:
+    repo = _repo(SessionRef(cm_id=1004, session_type="family"))
+    repo.posted = True
+    await _service(repo).set_prices(YEAR, [_sp(1004, None, "500", "100")])
+    assert repo.price_writes == [(YEAR, [_sp(1004, None, "500", "100")])]
+
+
+@pytest.mark.asyncio
+async def test_a_locked_season_refuses_the_whole_write_when_one_row_is_already_priced() -> None:
+    repo = FakeRepo(prices=SESSIONS, posted=True)
+    with pytest.raises(SeasonLockedError):
+        await _service(repo).set_prices(YEAR, [_sp(1003, "3000"), _sp(1001, "4500")])
+    assert repo.price_writes == []
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(("std", "infant"), [("900", None), (None, "300")])
 async def test_a_family_rate_needs_both_values(std: str | None, infant: str | None) -> None:
     repo = FakeRepo(prices=SESSIONS)
     invalidate = MagicMock()
-    with pytest.raises(PriceValidationError, match="both"):
+    with pytest.raises(PriceValidationError, match="both the fee and the infant fee"):
         await _service(repo, invalidate).set_prices(YEAR, [_sp(1001, "4500"), _sp(1002, None, std, infant)])
     assert repo.price_writes == []
     invalidate.assert_not_called()
@@ -355,6 +411,22 @@ async def test_a_price_is_above_zero_or_blank(bad: str) -> None:
         with pytest.raises(PriceValidationError, match="above 0"):
             await _service(repo).set_prices(YEAR, [row])
     assert repo.price_writes == []
+
+
+@pytest.mark.asyncio
+async def test_a_fee_is_whole_dollars() -> None:
+    """Owner, round 5: "everything is whole dollars, including session fees"."""
+    repo = FakeRepo(prices=SESSIONS)
+    for row in (
+        _sp(1001, "4500.50"),
+        SessionPrice(cm_id=1002, price=None, family_rate_standard=D("900.5"), family_rate_infant=D("300")),
+        SessionPrice(cm_id=1002, price=None, family_rate_standard=D("900"), family_rate_infant=D("300.25")),
+    ):
+        with pytest.raises(PriceValidationError, match="whole dollars"):
+            await _service(repo).set_prices(YEAR, [row])
+    assert repo.price_writes == []
+    await _service(repo).set_prices(YEAR, [_sp(1001, "4500.00")])
+    assert len(repo.price_writes) == 1
 
 
 @pytest.mark.asyncio
@@ -473,19 +545,42 @@ async def test_a_session_on_the_approved_not_running_list_is_not_running() -> No
     assert _not_running(out) == {1001: False, 1002: True}
 
 
+def _placeholder(out: SeasonFactsOut) -> dict[int, bool]:
+    return {p.cm_id: p.placeholder for p in out.prices}
+
+
+def _cancelled(out: SeasonFactsOut) -> dict[int, bool]:
+    return {p.cm_id: p.cancelled for p in out.prices}
+
+
 @pytest.mark.asyncio
-async def test_a_session_the_year_marks_as_a_holder_is_not_running_with_no_aid_list() -> None:
+async def test_a_session_the_year_marks_as_a_holder_is_a_placeholder_not_a_not_running_session() -> None:
+    """Round 5 (owner: "hide retired, read only cancelled"): a holder is hidden, so it is flagged apart from a
+    not-running session, which shows read-only."""
     repo = _repo(SessionRef(cm_id=1001, session_type="main"), SessionRef(cm_id=1002, session_type="other"))
     repo.holders = frozenset({1002})
-    assert _not_running(await _service(repo).read(YEAR)) == {1001: False, 1002: True}
+    out = await _service(repo).read(YEAR)
+    assert _placeholder(out) == {1001: False, 1002: True}
+    assert _not_running(out) == {1001: False, 1002: False}
 
 
 @pytest.mark.asyncio
-async def test_a_holder_and_an_aid_not_running_session_are_both_not_running() -> None:
+async def test_a_holder_and_an_aid_not_running_session_are_flagged_apart() -> None:
     repo = _repo(*(SessionRef(cm_id=i, session_type="other") for i in (1001, 1002, 1003)))
     repo.holders = frozenset({1002})
     out = await _service(repo, not_running=frozenset({1003})).read(YEAR)
-    assert _not_running(out) == {1001: False, 1002: True, 1003: True}
+    assert _placeholder(out) == {1001: False, 1002: True, 1003: False}
+    assert _not_running(out) == {1001: False, 1002: False, 1003: True}
+
+
+@pytest.mark.asyncio
+async def test_a_session_the_lodging_board_cancelled_is_cancelled_and_nothing_else() -> None:
+    repo = _repo(SessionRef(cm_id=1001, session_type="family"), SessionRef(cm_id=1002, session_type="family"))
+    repo.cancelled = frozenset({1002})
+    out = await _service(repo).read(YEAR)
+    assert _cancelled(out) == {1001: False, 1002: True}
+    assert _not_running(out) == {1001: False, 1002: False}
+    assert _placeholder(out) == {1001: False, 1002: False}
 
 
 @pytest.mark.asyncio
@@ -501,17 +596,21 @@ async def test_an_ag_child_of_a_not_running_main_is_not_running() -> None:
 
 
 @pytest.mark.asyncio
-async def test_an_ag_child_of_a_holder_main_is_not_running() -> None:
+async def test_an_ag_child_of_a_holder_main_is_a_placeholder_too() -> None:
     repo = _repo(SessionRef(cm_id=1001, session_type="main"), SessionRef(cm_id=1101, session_type="ag", parent_id=1001))
     repo.holders = frozenset({1001})
-    assert _not_running(await _service(repo).read(YEAR)) == {1001: True, 1101: True}
+    out = await _service(repo).read(YEAR)
+    assert _placeholder(out) == {1001: True, 1101: True}
+    assert _not_running(out) == {1001: False, 1101: False}
 
 
 def _lineage_pb(rows: list[Any]) -> tuple[MagicMock, MagicMock]:
     pb = MagicMock()
     lineages = MagicMock()
     lineages.get_full_list.return_value = rows
-    pb.collection.side_effect = lambda name: {"session_lineages": lineages}[name]
+    sessions = MagicMock()
+    sessions.get_full_list.return_value = []
+    pb.collection.side_effect = lambda name: {"session_lineages": lineages, "camp_sessions": sessions}[name]
     return pb, lineages
 
 
@@ -520,14 +619,84 @@ def _lineage(cm_id: int, role: str) -> SimpleNamespace:
 
 
 @pytest.mark.asyncio
-async def test_the_holder_read_asks_for_the_years_placeholder_and_duplicate_rows_only() -> None:
-    pb, lineages = _lineage_pb([_lineage(9100001, "placeholder"), _lineage(9100002, "duplicate")])
+async def test_the_holder_read_takes_the_years_placeholder_and_duplicate_rows_only() -> None:
+    pb, lineages = _lineage_pb(
+        [_lineage(9100001, "placeholder"), _lineage(9100002, "duplicate"), _lineage(9100003, "member")]
+    )
     assert await SeasonFactsRepository(pb).fetch_holder_cm_ids(YEAR) == frozenset({9100001, 9100002})
     flt = lineages.get_full_list.call_args.kwargs["query_params"]["filter"]
-    assert "year = 2027" in flt
-    assert 'role = "placeholder"' in flt
-    assert 'role = "duplicate"' in flt
-    assert "member" not in flt
+    assert flt == "year <= 2027"
+
+
+# --- A holder carries forward (owner, round 5: "agreed w the carryforward") ---
+
+
+def _holder_pb(lineage_rows: list[Any], session_rows: list[Any]) -> MagicMock:
+    pb = MagicMock()
+    lineages = MagicMock()
+    lineages.get_full_list.return_value = lineage_rows
+    sessions = MagicMock()
+    sessions.get_full_list.return_value = session_rows
+    pb.collection.side_effect = lambda name: {"session_lineages": lineages, "camp_sessions": sessions}[name]
+    return pb
+
+
+def _lrow(year: int, cm_id: int, role: str) -> SimpleNamespace:
+    return SimpleNamespace(session_cm_id=cm_id, role=role, year=year)
+
+
+def _ses(year: int, cm_id: int, session_type: str) -> SimpleNamespace:
+    return SimpleNamespace(cm_id=cm_id, year=year, session_type=session_type)
+
+
+@pytest.mark.asyncio
+async def test_a_holder_last_season_is_a_holder_this_season_with_no_row_of_its_own() -> None:
+    pb = _holder_pb([_lrow(2026, 9100001, "placeholder")], [_ses(2026, 9100001, "other"), _ses(2027, 9100001, "other")])
+    assert await SeasonFactsRepository(pb).fetch_holder_cm_ids(2027) == frozenset({9100001})
+
+
+@pytest.mark.asyncio
+async def test_a_holder_carries_forward_over_two_seasons() -> None:
+    pb = _holder_pb(
+        [_lrow(2025, 9100001, "placeholder")],
+        [_ses(2025, 9100001, "other"), _ses(2026, 9100001, "other"), _ses(2027, 9100001, "other")],
+    )
+    assert await SeasonFactsRepository(pb).fetch_holder_cm_ids(2027) == frozenset({9100001})
+
+
+@pytest.mark.asyncio
+async def test_a_reused_id_of_another_type_does_not_carry_a_holder() -> None:
+    pb = _holder_pb(
+        [_lrow(2026, 9100001, "placeholder")], [_ses(2026, 9100001, "other"), _ses(2027, 9100001, "family")]
+    )
+    assert await SeasonFactsRepository(pb).fetch_holder_cm_ids(2027) == frozenset()
+
+
+@pytest.mark.asyncio
+async def test_this_seasons_own_row_wins_over_a_carried_holder() -> None:
+    pb = _holder_pb(
+        [_lrow(2026, 9100001, "placeholder"), _lrow(2027, 9100001, "member")],
+        [_ses(2026, 9100001, "other"), _ses(2027, 9100001, "other")],
+    )
+    assert await SeasonFactsRepository(pb).fetch_holder_cm_ids(2027) == frozenset()
+
+
+@pytest.mark.asyncio
+async def test_an_own_member_row_in_the_middle_season_breaks_the_chain() -> None:
+    pb = _holder_pb(
+        [_lrow(2025, 9100001, "placeholder"), _lrow(2026, 9100001, "member")],
+        [_ses(2025, 9100001, "other"), _ses(2026, 9100001, "other"), _ses(2027, 9100001, "other")],
+    )
+    assert await SeasonFactsRepository(pb).fetch_holder_cm_ids(2027) == frozenset()
+
+
+@pytest.mark.asyncio
+async def test_a_session_missing_from_the_middle_season_breaks_the_chain() -> None:
+    pb = _holder_pb(
+        [_lrow(2025, 9100001, "placeholder")],
+        [_ses(2025, 9100001, "other"), _ses(2027, 9100001, "other")],
+    )
+    assert await SeasonFactsRepository(pb).fetch_holder_cm_ids(2027) == frozenset()
 
 
 @pytest.mark.asyncio
@@ -536,6 +705,30 @@ async def test_a_failed_holder_read_raises_and_never_shows_the_holders() -> None
     lineages.get_full_list.side_effect = RuntimeError("collection missing")
     with pytest.raises(RuntimeError, match="collection missing"):
         await SeasonFactsRepository(pb).fetch_holder_cm_ids(YEAR)
+
+
+@pytest.mark.asyncio
+async def test_the_cancelled_read_asks_for_the_years_cancelled_lodging_board_rows() -> None:
+    pb = MagicMock()
+    status = MagicMock()
+    status.get_full_list.return_value = [SimpleNamespace(session_cm_id=9100003, year=YEAR, status="cancelled")]
+    pb.collection.side_effect = lambda name: {"lodging_session_status": status}[name]
+    assert await SeasonFactsRepository(pb).fetch_cancelled_cm_ids(YEAR) == frozenset({9100003})
+    flt = status.get_full_list.call_args.kwargs["query_params"]["filter"]
+    assert flt == 'year = 2027 && status = "cancelled"'
+
+
+@pytest.mark.asyncio
+async def test_a_failed_cancelled_read_fails_the_whole_read() -> None:
+    """Never a silent "nothing cancelled": that would offer a cancelled weekend's fee boxes for editing."""
+    repo = _repo(SessionRef(cm_id=1001, session_type="family"))
+
+    async def boom(year: int) -> frozenset[int]:
+        raise RuntimeError("collection missing")
+
+    repo.fetch_cancelled_cm_ids = boom  # type: ignore[method-assign]
+    with pytest.raises(RuntimeError, match="collection missing"):
+        await _service(repo).read(YEAR)
 
 
 @pytest.mark.asyncio
@@ -561,7 +754,9 @@ async def test_a_write_answers_with_the_same_flag() -> None:
 async def test_a_family_session_refuses_a_single_price() -> None:
     repo = _repo(SessionRef(cm_id=1001, session_type="family"))
     invalidate = MagicMock()
-    with pytest.raises(PriceValidationError, match=r"priced per person.*1001"):
+    with pytest.raises(
+        PriceValidationError, match=r"Family Camp takes a fee and an infant fee, not a single fee.*1001"
+    ):
         await _service(repo, invalidate).set_prices(YEAR, [_sp(1001, "900", "900", "300")])
     assert repo.price_writes == []
     invalidate.assert_not_called()
@@ -571,7 +766,7 @@ async def test_a_family_session_refuses_a_single_price() -> None:
 @pytest.mark.parametrize("session_type", ["main", "ag", "quest", "teen", "adult", "family_adult", "bmitzvah"])
 async def test_any_other_session_refuses_family_rates(session_type: str) -> None:
     repo = _repo(SessionRef(cm_id=1001, session_type=session_type))
-    with pytest.raises(PriceValidationError, match=r"Only Family Camp takes per-person rates.*1001"):
+    with pytest.raises(PriceValidationError, match=r"Only Family Camp takes an infant fee.*1001"):
         await _service(repo).set_prices(YEAR, [_sp(1001, None, "900", "300")])
     assert repo.price_writes == []
 

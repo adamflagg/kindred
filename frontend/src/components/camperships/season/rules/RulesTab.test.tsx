@@ -521,18 +521,16 @@ describe('Rules as chapters (spec §6)', () => {
     renderAt('/aid/season/rules')
     expect(screen.getByRole('link', { name: 'Draft v4' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'v3 in effect' })).toBeInTheDocument()
-    expect(screen.getByText('v3 is frozen · approving puts v4 in effect')).toBeInTheDocument()
+    expect(screen.getByText('v3 is approved · approving puts v4 in effect')).toBeInTheDocument()
     cleanup()
     renderAt('/aid/season/rules?show=approved')
-    expect(screen.getByText('frozen · edits go to draft v4')).toBeInTheDocument()
+    expect(screen.getByText('Approved · edits go to draft v4')).toBeInTheDocument()
   })
 
   it('shows the registrar the version in effect, read only: no switch, no Edit…, chapters folded', () => {
     granted = REGISTRAR
     renderAt('/aid/season/rules')
-    expect(
-      screen.getByText(/^The approved rules: v\d+, in effect and frozen\.$/)
-    ).toBeInTheDocument()
+    expect(screen.getByText(/^The approved rules: v\d+, in effect\.$/)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /^Draft v/ })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Edit…' })).toBeNull()
     expect(screen.queryByTestId('card-head-income')).toBeNull() // folded
@@ -651,7 +649,7 @@ describe('Rules as chapters (spec §6)', () => {
     expect(screen.getAllByRole('button', { name: 'Edit…' }).length).toBeGreaterThan(0)
     await userEvent.click(screen.getByRole('button', { name: 'Approve…' }))
     expect(screen.getByText('Approve or cancel first.')).toBeInTheDocument()
-    expect(screen.queryByText('v3 is frozen · approving puts v4 in effect')).toBeNull()
+    expect(screen.queryByText('v3 is approved · approving puts v4 in effect')).toBeNull()
     const lead = screen.getByTestId('lead-switch')
     expect(within(lead).getByText('v3 in effect')).toBeInTheDocument()
     expect(within(lead).queryByRole('link')).toBeNull()
@@ -663,11 +661,11 @@ describe('Rules as chapters (spec §6)', () => {
     }
   })
 
-  it('a fully approved draft reads "frozen · an edit starts v5", and offers no Approve…', () => {
+  it('a fully approved draft reads "Approved · an edit starts v5", and offers no Approve…', () => {
     granted = FINANCE
     draft = { data: fullyApproved(), isLoading: false, error: null }
     renderAt('/aid/season/rules')
-    expect(screen.getByText('frozen · an edit starts v5')).toBeInTheDocument()
+    expect(screen.getByText('Approved · an edit starts v5')).toBeInTheDocument()
     expect(
       within(screen.getByTestId('lead-switch')).getByRole('link', { name: 'Rules v4' })
     ).toBeInTheDocument()
@@ -706,8 +704,8 @@ describe('the lead line after a discard (owner 2026-10-14)', () => {
       error: null,
     }
     renderAt('/aid/season/rules')
-    expect(screen.getByText('frozen · an edit starts v5')).toBeInTheDocument()
-    expect(screen.queryByText('frozen · an edit starts v4')).toBeNull()
+    expect(screen.getByText('Approved · an edit starts v5')).toBeInTheDocument()
+    expect(screen.queryByText('Approved · an edit starts v4')).toBeNull()
   })
 })
 

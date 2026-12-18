@@ -53,6 +53,8 @@ const priceRow = (
     family_rate_standard?: number | null
     family_rate_infant?: number | null
     not_running?: boolean
+    placeholder?: boolean
+    cancelled?: boolean
   } = {}
 ) => ({
   cm_id,
@@ -60,6 +62,8 @@ const priceRow = (
   family_rate_standard: extra.family_rate_standard ?? null,
   family_rate_infant: extra.family_rate_infant ?? null,
   not_running: extra.not_running ?? false,
+  placeholder: extra.placeholder ?? false,
+  cancelled: extra.cancelled ?? false,
 })
 
 /** Serve GET /api/season-facts/{year}: last year priced, this year blank unless `current` says otherwise. */
@@ -965,7 +969,7 @@ describe('PopulateFromPreviousYear', () => {
     await waitFor(() => expect(screen.getByText(/populate from 2025/i)).toBeInTheDocument())
     await user.click(screen.getByRole('button', { name: /preview/i }))
 
-    expect(await screen.findByRole('heading', { name: /session prices/i })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /session fees/i })).toBeInTheDocument()
     await user.click(await screen.findByRole('button', { name: /^apply/i }))
 
     // Prices go through the endpoint, never into config rows.
@@ -998,22 +1002,31 @@ describe('PopulateFromPreviousYear', () => {
     await waitFor(() => expect(screen.getByText(/populate from 2025/i)).toBeInTheDocument())
     await user.click(screen.getByRole('button', { name: /preview/i }))
 
-    expect(await screen.findByText(/prices are locked/i)).toBeInTheDocument()
+    expect(await screen.findByText(/session fees are locked/i)).toBeInTheDocument()
     await user.click(await screen.findByRole('button', { name: /^apply/i }))
     await waitFor(() => expect(mockCreate).toHaveBeenCalled())
     expect(putCalls()).toHaveLength(0)
   })
 
-  it("import carries every section's prices, shaped by the session's type, and skips a not-running target", async () => {
+  it("import carries every section's prices, shaped by the session's type, and skips a read-only or hidden target", async () => {
     const other = (year: number) => [
       { cm_id: 4001, name: 'Family Weekend 1', session_type: 'family', year },
       { cm_id: 4002, name: 'Family Weekend 2', session_type: 'family', year },
       { cm_id: 4003, name: 'Adult Weekend', session_type: 'adult', year },
       { cm_id: 4004, name: 'Bar Mitzvah Weekend', session_type: 'bmitzvah', year },
       { cm_id: 4005, name: 'Winter Retreat', session_type: 'teen', year },
-      { cm_id: 4006, name: 'Cancelled Weekend', session_type: 'adult', year },
+      { cm_id: 4006, name: 'Not Running Weekend', session_type: 'adult', year },
+      { cm_id: 4007, name: 'Cancelled Weekend', session_type: 'adult', year },
+      { cm_id: 4008, name: 'Visitor Holder', session_type: 'other', year },
     ]
-    setupMocks({ prevOtherSessions: other(2025), curOtherSessions: other(2026) })
+    // Scan decision 4 (owner, approved): an id CampMinder reused for a session of another type carries no fee.
+    const reused = (year: number, session_type: string) => [
+      { cm_id: 4009, name: 'Reused Id', session_type, year },
+    ]
+    setupMocks({
+      prevOtherSessions: [...other(2025), ...reused(2025, 'adult')],
+      curOtherSessions: [...other(2026), ...reused(2026, 'bmitzvah')],
+    })
     serveFacts({
       previous: [
         priceRow(1001, 3400),
@@ -1025,6 +1038,9 @@ describe('PopulateFromPreviousYear', () => {
         priceRow(4004, 300),
         priceRow(4005, 700),
         priceRow(4006, 310),
+        priceRow(4007, 310),
+        priceRow(4008, 310),
+        priceRow(4009, 310),
       ],
       current: [
         priceRow(1001),
@@ -1035,6 +1051,9 @@ describe('PopulateFromPreviousYear', () => {
         priceRow(4004),
         priceRow(4005),
         priceRow(4006, null, { not_running: true }),
+        priceRow(4007, null, { cancelled: true }),
+        priceRow(4008, null, { placeholder: true }),
+        priceRow(4009),
       ],
     })
     mockCreate.mockResolvedValue({ id: 'new_rec' })
@@ -1044,10 +1063,17 @@ describe('PopulateFromPreviousYear', () => {
     render(<Component />, { wrapper: createWrapper() })
     await waitFor(() => expect(screen.getByText(/populate from 2025/i)).toBeInTheDocument())
     await user.click(screen.getByRole('button', { name: /preview/i }))
-    expect(await screen.findByRole('heading', { name: /session prices/i })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /session fees/i })).toBeInTheDocument()
     expect(screen.getByText('Family Weekend 1')).toBeInTheDocument()
     expect(screen.queryByText('Family Weekend 2')).toBeNull()
-    expect(screen.queryByText('Cancelled Weekend')).toBeNull()
+    for (const name of [
+      'Not Running Weekend',
+      'Cancelled Weekend',
+      'Visitor Holder',
+      'Reused Id',
+    ]) {
+      expect(screen.queryByText(name)).toBeNull()
+    }
     await user.click(await screen.findByRole('button', { name: /^apply/i }))
 
     await waitFor(() => expect(putCalls()).toHaveLength(1))

@@ -11,10 +11,11 @@ const OUT = { start_date: '2026-11-03', end_date: '2026-11-05' }
 
 describe('registrationSection (Manage > Registration sections by session type)', () => {
   const expected: Record<string, RegistrationSection> = {
-    main: 'camp',
-    embedded: 'camp',
+    // Owner, round 5: "AG should go with summer camp", under one Summer heading with main and embedded.
+    main: 'summer',
+    embedded: 'summer',
     quest: 'quest',
-    ag: 'ag',
+    ag: 'summer',
     teen: 'teen',
     family: 'family',
     adult: 'adult',

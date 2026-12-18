@@ -157,8 +157,9 @@ export function PopulateFromPreviousYear() {
     const matches = matchSessions(curSessionData, prevSessionData)
 
     // Prices live on every session, so they match over more than the summer list: last year's sessions of every
-    // type (retired or not, as a source) against this year's live sessions that are not on the not-running list,
-    // by cm_id then by canonical name and type. buildPreview shapes each carried row by the target's type.
+    // type (retired or not, as a source) against this year's live sessions that Manage › Registration lets take a
+    // fee (not a holder, not running or cancelled), by cm_id with the same type, then by canonical name and type.
+    // buildPreview shapes each carried row by the target's type.
     const sessionData = (rows: readonly unknown[]): SessionData[] =>
       rows.map((s) => {
         const rec = s as Record<string, unknown>
@@ -169,13 +170,17 @@ export function PopulateFromPreviousYear() {
           year: rec['year'] as number,
         }
       })
-    const notRunningThisYear = new Set(
-      (curFacts?.prices ?? []).filter((p) => p.not_running).map((p) => p.cm_id)
+    const noFeeThisYear = new Set(
+      (curFacts?.prices ?? [])
+        .filter((p) => p.not_running || p.cancelled || p.placeholder)
+        .map((p) => p.cm_id)
     )
     const priceTargets = sessionData(liveOnly(curAllSessions ?? [])).filter(
-      (s) => !notRunningThisYear.has(s.cm_id)
+      (s) => !noFeeThisYear.has(s.cm_id)
     )
-    const priceMatches = matchSessions(priceTargets, sessionData(prevAllSessions ?? []))
+    const priceMatches = matchSessions(priceTargets, sessionData(prevAllSessions ?? []), {
+      sameTypeForId: true,
+    })
 
     return buildPreview(
       matches,
@@ -351,7 +356,7 @@ export function PopulateFromPreviousYear() {
           <div>
             <h3 className="text-base font-semibold">Populate from {previousYear}</h3>
             <p className="text-muted-foreground text-sm">
-              Copy registration dates, grade ranges, goals, and session prices from last year as a
+              Copy registration dates, grade ranges, goals, and session fees from last year as a
               starting point.
             </p>
           </div>
@@ -428,11 +433,12 @@ export function PopulateFromPreviousYear() {
           {/* Prices */}
           {preview.pricesLocked && curFacts?.locked === true && (
             <p className="text-muted-foreground text-sm">
-              Session prices are locked: Round 1 has posted, so no prices are imported.
+              Session fees are locked: Round 1 has posted, so none are imported. A session with no
+              fee yet takes its first in the table below.
             </p>
           )}
           {preview.priceItems.length > 0 && (
-            <PreviewSection title="Session Prices">
+            <PreviewSection title="Session Fees">
               <SessionItemsTable>
                 {preview.priceItems.map((item) => (
                   <PriceRow key={item.targetCmId} item={item} />
@@ -588,7 +594,7 @@ function PriceRow({ item }: { item: PreviewPriceItem }) {
   const p = item.previous
   const value =
     p.family_rate_standard !== null || p.family_rate_infant !== null
-      ? `Standard $${String(p.family_rate_standard ?? '?')}, infant $${String(p.family_rate_infant ?? '?')}`
+      ? `Fee $${String(p.family_rate_standard ?? '?')}, infant fee $${String(p.family_rate_infant ?? '?')}`
       : `$${String(p.price ?? '?')}`
   return (
     <tr className={`border-border border-b ${item.existing ? 'opacity-50' : ''}`}>

@@ -80,7 +80,15 @@ def test_get_returns_the_facts() -> None:
 def test_get_serves_the_not_running_flag_per_price_row(stub_service: Any) -> None:
     from api.schemas.season_facts import SessionPriceOut
 
-    row = SessionPriceOut(cm_id=1002, price=None, family_rate_standard=None, family_rate_infant=None, not_running=True)
+    row = SessionPriceOut(
+        cm_id=1002,
+        price=None,
+        family_rate_standard=None,
+        family_rate_infant=None,
+        not_running=True,
+        placeholder=False,
+        cancelled=True,
+    )
     stub_service.read.return_value = OUT.model_copy(update={"prices": [row]})
     response = persona_client(_router(), PERSONA_REGISTRAR).get("/api/season-facts/2027")
     assert response.json()["prices"] == [
@@ -90,6 +98,8 @@ def test_get_serves_the_not_running_flag_per_price_row(stub_service: Any) -> Non
             "family_rate_standard": None,
             "family_rate_infant": None,
             "not_running": True,
+            "placeholder": False,
+            "cancelled": True,
         }
     ]
 
@@ -112,7 +122,9 @@ def test_put_is_409_when_locked(stub_service: Any) -> None:
     stub_service.set_deadline.side_effect = SeasonLockedError(2027)
     response = persona_client(_router(), PERSONA_REGISTRAR).put("/api/season-facts/2027/aid-deadline", json=BODY)
     assert response.status_code == 409
-    assert response.json()["detail"] == "Round 1 has posted for 2027; its prices and aid deadline are locked"
+    assert (
+        response.json()["detail"] == "Round 1 has posted for 2027; its fees already set and its aid deadline are locked"
+    )
 
 
 def test_year_is_bounded() -> None:
@@ -123,7 +135,7 @@ def test_year_is_bounded() -> None:
 PRICES_URL = "/api/season-facts/2027/session-prices"
 PRICES_BODY = {
     "prices": [
-        {"cm_id": 1001, "price": 4200.5, "family_rate_standard": None, "family_rate_infant": None},
+        {"cm_id": 1001, "price": 4200, "family_rate_standard": None, "family_rate_infant": None},
         {"cm_id": 1002, "price": None, "family_rate_standard": 900, "family_rate_infant": 300},
     ]
 }
@@ -152,7 +164,7 @@ def test_put_prices_returns_200_and_passes_decimal_prices(stub_service: Any) -> 
     stub_service.set_prices.assert_awaited_once_with(
         2027,
         [
-            SessionPrice(1001, Decimal("4200.5"), None, None),
+            SessionPrice(1001, Decimal(4200), None, None),
             SessionPrice(1002, None, Decimal(900), Decimal(300)),
         ],
     )
@@ -176,6 +188,25 @@ def test_put_prices_is_422_for_zero_or_negative(bad: float, stub_service: Any) -
     body = {"prices": [{"cm_id": 1001, "price": bad, "family_rate_standard": None, "family_rate_infant": None}]}
     assert persona_client(_router(), PERSONA_REGISTRAR).put(PRICES_URL, json=body).status_code == 422
     stub_service.set_prices.assert_not_awaited()
+
+
+@pytest.mark.parametrize("field", ["price", "family_rate_standard", "family_rate_infant"])
+def test_put_prices_is_422_for_a_fee_that_is_not_whole_dollars(field: str, stub_service: Any) -> None:
+    """Owner, round 5: "everything is whole dollars, including session fees"."""
+    row: dict[str, Any] = {"cm_id": 1001, "price": None, "family_rate_standard": None, "family_rate_infant": None}
+    row[field] = 4200.5
+    assert persona_client(_router(), PERSONA_REGISTRAR).put(PRICES_URL, json={"prices": [row]}).status_code == 422
+    stub_service.set_prices.assert_not_awaited()
+
+
+def test_put_prices_takes_a_whole_dollar_sent_as_a_float(stub_service: Any) -> None:
+    from decimal import Decimal
+
+    from bunking.financial_aid.rules.season_facts import SessionPrice
+
+    body = {"prices": [{"cm_id": 1001, "price": 4200.0, "family_rate_standard": None, "family_rate_infant": None}]}
+    assert persona_client(_router(), PERSONA_REGISTRAR).put(PRICES_URL, json=body).status_code == 200
+    stub_service.set_prices.assert_awaited_once_with(2027, [SessionPrice(1001, Decimal(4200), None, None)])
 
 
 def test_put_prices_is_422_for_a_lone_family_rate(stub_service: Any) -> None:

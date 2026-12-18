@@ -53,11 +53,11 @@ describe('useAdminSessions lists every running session with its section', () => 
       (result.current.data ?? []).map((s) => [s.cm_id, s.section])
     )
     expect(bySection).toEqual({
-      1: 'camp',
-      2: 'camp',
-      15: 'camp',
+      1: 'summer',
+      2: 'summer',
+      15: 'summer',
       3: 'quest',
-      4: 'ag',
+      4: 'summer',
       5: 'teen',
       6: 'downTheMountain',
       7: 'teen',
@@ -70,7 +70,7 @@ describe('useAdminSessions lists every running session with its section', () => 
     })
   })
 
-  it('drops the sessions in notRunning', async () => {
+  it('drops the hidden sessions (the holders)', async () => {
     const { result } = renderHook(() => useAdminSessions(2026, new Set([9, 14])), {
       wrapper: createWrapper(),
     })

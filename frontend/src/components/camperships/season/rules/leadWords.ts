@@ -17,10 +17,10 @@ export function frozenFact(
 ): string {
   if (approvedVersion === null)
     return `nothing in effect yet · approving puts v${String(draftVersion)} in effect`
-  if (approvedVersion === draftVersion) return `frozen · an edit starts v${String(nextVersion)}`
+  if (approvedVersion === draftVersion) return `Approved · an edit starts v${String(nextVersion)}`
   return show === 'draft'
-    ? `v${String(approvedVersion)} is frozen · approving puts v${String(draftVersion)} in effect`
-    : `frozen · edits go to draft v${String(draftVersion)}`
+    ? `v${String(approvedVersion)} is approved · approving puts v${String(draftVersion)} in effect`
+    : `Approved · edits go to draft v${String(draftVersion)}`
 }
 
 /**

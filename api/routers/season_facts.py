@@ -66,8 +66,8 @@ async def set_aid_deadline(
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
-def _money(value: float | None) -> Decimal | None:
-    return None if value is None else Decimal(str(value))
+def _money(value: int | None) -> Decimal | None:
+    return None if value is None else Decimal(value)
 
 
 @router.put("/{year}/session-prices", response_model=SeasonFactsOut)

@@ -980,9 +980,9 @@ class ForecastService:
 
         SCIT merges CIT + SIT; TLI is its own row. Budget/goal come from the
         per-type config key 'type:<name>'; the price is the sessions' own (#3048): the
-        program's price is the one they all share (every session priced, all equal),
-        else None, which leaves the budget revenue blank. Actual revenue sums each
-        session's enrolled count times its own price, over the sessions that have one.
+        program's price is the one its priced sessions share, else None (no session
+        priced, or the priced ones differ), which leaves both revenues blank. Revenue
+        follows the main-row rule: goal times price, and enrolled times price.
         Emitted in SUMMER_TEEN_TYPES order (scit, then tli). Counts come from live attendees, or from the
         reconstruction in week mode (where the waitlist is unknown, None). Both
         modes carry the gender split. Prior-year counts are by TYPE: the sum of
@@ -1005,8 +1005,7 @@ class ForecastService:
             waitlisted: int | None
             if reconstruction is not None:
                 rcs = [reconstruction.get(sid, {}) for sid in cm_ids]
-                enrolled_by_sid = {sid: rc.get("enrolled") or 0 for sid, rc in zip(cm_ids, rcs, strict=True)}
-                enrolled = sum(enrolled_by_sid.values())
+                enrolled = sum(rc.get("enrolled") or 0 for rc in rcs)
                 waitlisted = None
                 boys_parts = [b for rc in rcs if (b := rc.get("enrolled_boys")) is not None]
                 girls_parts = [g for rc in rcs if (g := rc.get("enrolled_girls")) is not None]
@@ -1016,8 +1015,7 @@ class ForecastService:
                 triples = [
                     self._count_attendees_with_gender_for_session(enrolled_attendees, sid, set()) for sid in cm_ids
                 ]
-                enrolled_by_sid = {sid: t[0] for sid, t in zip(cm_ids, triples, strict=True)}
-                enrolled = sum(enrolled_by_sid.values())
+                enrolled = sum(t[0] for t in triples)
                 live_boys = [t[1] for t in triples if t[1] is not None]
                 live_girls = [t[2] for t in triples if t[2] is not None]
                 enrolled_boys = sum(live_boys) if live_boys else None
@@ -1027,8 +1025,9 @@ class ForecastService:
             cfg = budget_config.get(teen_config_key(teen_type), {}) or {}
             participant_goal = cfg.get("participant_goal")
 
-            # One shared price: every session of the program priced, and all the same.
-            program_prices = {session_prices.get(sid) for sid in cm_ids}
+            # The program's fee: the one its priced sessions share (an unpriced session does not blank it, owner
+            # round 5); none when no session is priced or the priced ones differ.
+            program_prices = {session_prices[sid] for sid in cm_ids if sid in session_prices}
             shared_price = next(iter(program_prices)) if len(program_prices) == 1 else None
             price = float(shared_price) if shared_price is not None else None
 
@@ -1036,17 +1035,15 @@ class ForecastService:
             if participant_goal and participant_goal > 0:
                 pct_of_goal = round(enrolled / participant_goal * 100, 1)
 
+            # The same rule as every other row (owner round 5: "treat all of the rows the same"): revenue needs a
+            # goal and a price, and with no budget revenue the actual revenue is left out too.
             budget_revenue = actual_revenue = revenue_delta = revenue_pct = None
-            priced_enrolled = [
-                (n, float(session_prices[sid])) for sid, n in enrolled_by_sid.items() if sid in session_prices
-            ]
-            if priced_enrolled:
-                actual_revenue = sum(n * p for n, p in priced_enrolled)
             if participant_goal is not None and price is not None:
                 budget_revenue = participant_goal * price
-                revenue_delta = (actual_revenue or 0.0) - budget_revenue
+                actual_revenue = enrolled * price
+                revenue_delta = actual_revenue - budget_revenue
                 if budget_revenue > 0:
-                    revenue_pct = round((actual_revenue or 0.0) / budget_revenue * 100, 1)
+                    revenue_pct = round(actual_revenue / budget_revenue * 100, 1)
 
             participants_vs_budget = enrolled - participant_goal if participant_goal is not None else None
             prior_year_count = prior_by_type.get(teen_type)

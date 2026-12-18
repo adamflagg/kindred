@@ -160,8 +160,8 @@ describe('SessionConfigTable — teen rows', () => {
       .mockResolvedValueOnce(budget)
     renderWithProviders(<SessionConfigTable />)
 
-    expect(await screen.findByText(/prices differ/i)).toBeInTheDocument()
-    expect(screen.getByRole('rowheader', { name: /SCIT/ })).toHaveTextContent(/prices differ/i)
+    expect(await screen.findByText(/fees differ/i)).toBeInTheDocument()
+    expect(screen.getByRole('rowheader', { name: /SCIT/ })).toHaveTextContent(/fees differ/i)
   })
 
   describe('a teen row whose member prices differ', () => {
@@ -200,7 +200,7 @@ describe('SessionConfigTable — teen rows', () => {
       const user = userEvent.setup()
       mockPrices(1500, 1600, false)
       renderWithProviders(<SessionConfigTable />)
-      await screen.findByText(/prices differ/i)
+      await screen.findByText(/fees differ/i)
       const save = await screen.findByText(/save config/i)
       await user.click(save)
       await waitFor(() => {
@@ -217,7 +217,7 @@ describe('SessionConfigTable — teen rows', () => {
       const user = userEvent.setup()
       mockPrices(null, 1500, false)
       renderWithProviders(<SessionConfigTable />)
-      await screen.findByText(/prices differ/i)
+      await screen.findByText(/fees differ/i)
       expect(screen.queryByText(/save config/i)).toBeNull()
       const goal = await screen.findByRole('spinbutton', { name: /SCIT.*Goal/ })
       await user.clear(goal)
@@ -239,7 +239,7 @@ describe('SessionConfigTable — teen rows', () => {
     it('does not enable Save or send a price PUT in a locked season', async () => {
       mockPrices(1500, 1600, true)
       renderWithProviders(<SessionConfigTable />)
-      await screen.findByText(/prices differ/i)
+      await screen.findByText(/fees differ/i)
       expect(screen.queryByText(/save config/i)).toBeNull()
       expect(priceGets()).toHaveLength(0)
     })
@@ -253,7 +253,7 @@ describe('SessionConfigTable — teen rows', () => {
       .mockResolvedValueOnce(budget)
     renderWithProviders(<SessionConfigTable />)
     await waitFor(() => expect(screen.getByDisplayValue('1500')).toBeInTheDocument())
-    expect(screen.queryByText(/prices differ/i)).toBeNull()
+    expect(screen.queryByText(/fees differ/i)).toBeNull()
   })
 
   it('shows editable grade selects for teen rows', async () => {
@@ -334,7 +334,7 @@ describe('SessionConfigTable — teen rows', () => {
       .mockResolvedValueOnce(budget)
     renderWithProviders(<SessionConfigTable />)
 
-    const price = await screen.findByRole('spinbutton', { name: /SCIT.*Price/ })
+    const price = await screen.findByRole('spinbutton', { name: /SCIT.*Fee$/ })
     await waitFor(() => expect(price).toHaveValue(1500))
     await user.clear(price)
     await user.type(price, '1600')

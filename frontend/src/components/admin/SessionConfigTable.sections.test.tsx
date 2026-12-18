@@ -56,6 +56,8 @@ const sessions = [
   session(6002, 'Adult Reg', 'family_adult', '2026-09-04', '2026-09-06'),
   session(7001, 'Bar Mitzvah Weekend', 'bmitzvah', '2026-05-01', '2026-05-02'),
   session(7002, 'Hebrew School', 'hebrew', '2026-04-01', '2026-04-02'),
+  session(7003, 'Visitor Holder', 'other', '2026-06-01', '2026-08-30'),
+  session(4005, 'Family Weekend 5', 'family', '2026-10-09', '2026-10-11'),
 ]
 
 interface Row {
@@ -64,6 +66,8 @@ interface Row {
   family_rate_standard: number | null
   family_rate_infant: number | null
   not_running: boolean
+  placeholder: boolean
+  cancelled: boolean
 }
 const row = (cm_id: number, price: number | null = null, extra: Partial<Row> = {}): Row => ({
   cm_id,
@@ -71,6 +75,8 @@ const row = (cm_id: number, price: number | null = null, extra: Partial<Row> = {
   family_rate_standard: null,
   family_rate_infant: null,
   not_running: false,
+  placeholder: false,
+  cancelled: false,
   ...extra,
 })
 
@@ -85,6 +91,9 @@ function serveFacts(locked = false) {
           row(1001, 3500),
           row(4001, null, { family_rate_standard: 440, family_rate_infant: 110 }),
           row(4002, null, { not_running: true }),
+          row(4005, null, { family_rate_standard: 400, family_rate_infant: 100, cancelled: true }),
+          row(2001, 3000, { not_running: true }),
+          row(7003, null, { placeholder: true }),
           row(6001, 300),
           row(7001, 300),
         ],
@@ -131,13 +140,28 @@ describe('SessionConfigTable lists every running session, by section', () => {
     load()
     await screen.findByText('Adult Weekend')
     expect(document.querySelectorAll('table')).toHaveLength(1)
-    for (const heading of ['Family Camp', 'Adult Programs', 'Down the Mountain', 'Teen Programs']) {
-      expect(screen.getByText(heading)).toBeInTheDocument()
+    const order = [
+      'Summer',
+      'Quests',
+      'Teen Programs',
+      'Family Camp',
+      'Adult Programs',
+      'Down the Mountain',
+    ]
+    for (const heading of order) expect(screen.getByText(heading)).toBeInTheDocument()
+    for (let i = 1; i < order.length; i++) {
+      expect(follows(screen.getByText(order[i - 1]!), screen.getByText(order[i]!))).toBe(true)
     }
-    expect(document.getElementById('col-family-person-fee')).toHaveTextContent('Person fee')
-    expect(document.getElementById('col-family-infant-fee')).toHaveTextContent('Infant fee')
-    expect(document.getElementById('col-adult-person-fee')).toHaveTextContent('Person fee')
-    expect(document.getElementById('col-dtm-person-fee')).toHaveTextContent('Person fee')
+    // Owner, round 5: "just use 'fee' instead of 'price' or 'person fee'"; Family Camp shows fee and infant fee.
+    expect(document.getElementById('col-fee')).toHaveTextContent(/^Fee$/)
+    expect(document.getElementById('col-family-fee')).toHaveTextContent(/^Fee$/)
+    expect(document.getElementById('col-family-infant-fee')).toHaveTextContent(/^Infant fee$/)
+    expect(document.getElementById('col-adult-fee')).toHaveTextContent(/^Fee$/)
+    expect(document.getElementById('col-dtm-fee')).toHaveTextContent(/^Fee$/)
+    expect(screen.queryByText(/person fee/i)).toBeNull()
+    expect(screen.queryByText(/^price$/i)).toBeNull()
+    // AG is part of Summer, not a section of its own.
+    expect(screen.queryByText(/ag sessions/i)).toBeNull()
     expect(screen.queryByText(/aid program sessions/i)).toBeNull()
     expect(screen.queryByText(/priced for aid/i)).toBeNull()
     // The family columns no longer sit in the camp part.
@@ -158,12 +182,87 @@ describe('SessionConfigTable lists every running session, by section', () => {
     }
   })
 
-  it('omits a not-running session and a retired one', async () => {
+  it('omits a retired session and a holder', async () => {
     load()
     await screen.findByText('Adult Weekend')
     expect(screen.getByText('Family Weekend 1')).toBeInTheDocument()
-    expect(screen.queryByText('Family Weekend 2')).toBeNull()
     expect(screen.queryByText('Family Weekend 3')).toBeNull()
+    expect(screen.queryByText('Visitor Holder')).toBeNull()
+  })
+
+  it('shows a not-running session and a cancelled one read-only, each with its mark', async () => {
+    // Owner, round 5: "hide retired, read only cancelled"; not running reads like cancelled (it isn't retired).
+    load()
+    await screen.findByText('Adult Weekend')
+    const notRunning = screen.getByRole('rowheader', { name: /Family Weekend 2/ })
+    expect(within(notRunning).getByText('Not running')).toBeInTheDocument()
+    const cancelled = screen.getByRole('rowheader', { name: /Family Weekend 5/ })
+    expect(within(cancelled).getByText('Cancelled')).toBeInTheDocument()
+    for (const name of ['Family Weekend 2', 'Family Weekend 5']) {
+      expect(screen.getByRole('spinbutton', { name: new RegExp(`^${name} Fee$`) })).toBeDisabled()
+      expect(
+        screen.getByRole('spinbutton', { name: new RegExp(`^${name} Infant fee$`) })
+      ).toBeDisabled()
+    }
+    expect(screen.getByRole('spinbutton', { name: /^Family Weekend 5 Fee$/ })).toHaveValue(400)
+    // A not-running summer row is read-only whole: its grades, cap and goal too.
+    const ag = screen.getByRole('rowheader', { name: /AG Session 1/ })
+    expect(within(ag).getByText('Not running')).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: /AG Session 1.*Min Grade/ })).toBeDisabled()
+    expect(
+      screen.getByRole('spinbutton', { name: /AG Session 1.*Participant Goal/ })
+    ).toBeDisabled()
+    expect(screen.getByRole('spinbutton', { name: /^AG Session 1 Fee$/ })).toBeDisabled()
+    // A running row stays editable.
+    expect(screen.getByRole('spinbutton', { name: /^Family Weekend 1 Fee$/ })).toBeEnabled()
+  })
+
+  it('never writes a read-only row on Save', async () => {
+    const user = userEvent.setup()
+    load()
+    const adult = await screen.findByRole('spinbutton', { name: /^Adult Weekend Fee$/ })
+    await waitFor(() => expect(adult).toHaveValue(300))
+    await user.clear(adult)
+    await user.type(adult, '320')
+    await user.click(screen.getByRole('button', { name: /save config/i }))
+    await waitFor(() => expect(putCalls()).toHaveLength(1))
+    expect(putBody().prices.map((r) => r.cm_id)).toEqual([6001])
+    const written = [...mockCreate.mock.calls, ...mockUpdate.mock.calls].map((c) =>
+      JSON.stringify(c)
+    )
+    expect(
+      written.some((k) => k.includes('2001') || k.includes('4002') || k.includes('4005'))
+    ).toBe(false)
+  })
+
+  it('lists AG in Summer, in date order with the mains', async () => {
+    load()
+    await screen.findByText('Adult Weekend')
+    const h = (t: string) => screen.getByText(t)
+    expect(follows(h('Summer'), h('Session 1'))).toBe(true)
+    expect(follows(h('Session 1'), h('AG Session 1'))).toBe(true)
+    expect(follows(h('AG Session 1'), h('Session 2'))).toBe(true)
+    expect(follows(h('Session 2'), h('Quests'))).toBe(true)
+  })
+
+  it('centres every Summer input under its column heading', async () => {
+    load()
+    const tr = (await screen.findByRole('rowheader', { name: /^Session 1$/ })).closest('tr')!
+    const cells = [...tr.querySelectorAll('td')]
+    expect(cells).toHaveLength(5)
+    for (const td of cells) expect(td.className).toContain('text-center')
+  })
+
+  it('refuses a fee that is not whole dollars', async () => {
+    // Owner, round 5: "everything is whole dollars, including session fees".
+    const user = userEvent.setup()
+    load()
+    const adult = await screen.findByRole('spinbutton', { name: /^Adult Weekend Fee$/ })
+    await waitFor(() => expect(adult).toHaveValue(300))
+    await user.clear(adult)
+    await user.type(adult, '320.5')
+    expect(screen.getByText(/a fee is whole dollars/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /save config/i })).toBeDisabled()
   })
 
   it('puts each type under its section', async () => {
@@ -191,7 +290,7 @@ describe('SessionConfigTable lists every running session, by section', () => {
     expect(
       screen.getByRole('spinbutton', { name: /Winter Retreat.*Participant Goal/ })
     ).toBeInTheDocument()
-    expect(screen.getByRole('spinbutton', { name: /Winter Retreat.*Price/ })).toBeInTheDocument()
+    expect(screen.getByRole('spinbutton', { name: /^Winter Retreat Fee$/ })).toBeInTheDocument()
     for (const name of [
       'Family Weekend 1',
       'Adult Weekend',
@@ -208,7 +307,7 @@ describe('SessionConfigTable lists every running session, by section', () => {
     const user = userEvent.setup()
     load()
     const standard = await screen.findByRole('spinbutton', {
-      name: /Family Weekend 1.*Person fee/,
+      name: /^Family Weekend 1 Fee$/,
     })
     await waitFor(() => expect(standard).toHaveValue(440))
     await user.clear(standard)
@@ -225,18 +324,18 @@ describe('SessionConfigTable lists every running session, by section', () => {
   it('a family row refuses one rate alone', async () => {
     const user = userEvent.setup()
     load()
-    const infant = await screen.findByRole('spinbutton', { name: /Family Weekend 1.*Infant fee/ })
+    const infant = await screen.findByRole('spinbutton', { name: /^Family Weekend 1 Infant fee$/ })
     await waitFor(() => expect(infant).toHaveValue(110))
     await user.clear(infant)
-    expect(screen.getByText(/both rates, or neither/i)).toBeInTheDocument()
+    expect(screen.getByText(/needs a fee and an infant fee, or neither/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /save config/i })).toBeDisabled()
   })
 
   it('an adult row and a Down the Mountain row save a price with rates null, and write no config', async () => {
     const user = userEvent.setup()
     load()
-    const adult = await screen.findByRole('spinbutton', { name: /Adult Weekend.*Person fee/ })
-    const dtm = screen.getByRole('spinbutton', { name: /Bar Mitzvah Weekend.*Person fee/ })
+    const adult = await screen.findByRole('spinbutton', { name: /^Adult Weekend Fee$/ })
+    const dtm = screen.getByRole('spinbutton', { name: /^Bar Mitzvah Weekend Fee$/ })
     await waitFor(() => expect(adult).toHaveValue(300))
     await user.clear(adult)
     await user.type(adult, '320')
@@ -292,7 +391,7 @@ describe('SessionConfigTable lists every running session, by section', () => {
   it('an off-window scit row saves a price with rates null, and writes no type_scit config', async () => {
     const user = userEvent.setup()
     load()
-    const price = await screen.findByRole('spinbutton', { name: /Fall Teen Interns.*Person fee/ })
+    const price = await screen.findByRole('spinbutton', { name: /^Fall Teen Interns Fee$/ })
     await user.type(price, '300')
     await user.click(screen.getByRole('button', { name: /save config/i }))
     await waitFor(() => expect(putCalls()).toHaveLength(1))
@@ -331,37 +430,52 @@ describe('SessionConfigTable lists every running session, by section', () => {
     await waitFor(() => expect(mockGetFullList).toHaveBeenCalledTimes(4))
     await new Promise((r) => setTimeout(r, 50))
     expect(screen.getByText(/loading session config/i)).toBeInTheDocument()
-    expect(screen.queryByText('Family Weekend 2')).toBeNull()
+    expect(screen.queryByText('Visitor Holder')).toBeNull()
     expect(screen.queryByText('Family Weekend 1')).toBeNull()
     release(
       jsonResponse(200, {
         year: 2026,
         application_deadline: null,
         locked: false,
-        prices: [row(4002, null, { not_running: true })],
+        prices: [row(7003, null, { placeholder: true })],
       })
     )
     await screen.findByText('Family Weekend 1')
-    expect(screen.queryByText('Family Weekend 2')).toBeNull()
+    expect(screen.queryByText('Visitor Holder')).toBeNull()
   })
 
   it('shows the error state, not every session, when the season facts fail to load', async () => {
     mockFetchWithAuth.mockImplementation(() => Promise.resolve(jsonResponse(500, {})))
     load()
     expect(await screen.findByText(/failed to load session config/i)).toBeInTheDocument()
-    expect(screen.queryByText('Family Weekend 2')).toBeNull()
+    expect(screen.queryByText('Visitor Holder')).toBeNull()
     expect(screen.queryByText('Family Weekend 1')).toBeNull()
   })
 
-  it('a locked season shows every section price read-only', async () => {
+  it('a locked season shows every fee already set read-only', async () => {
     serveFacts(true)
     load()
-    const adult = await screen.findByRole('spinbutton', { name: /Adult Weekend.*Person fee/ })
+    const adult = await screen.findByRole('spinbutton', { name: /^Adult Weekend Fee$/ })
     expect(adult).toBeDisabled()
-    expect(screen.getByRole('spinbutton', { name: /Family Weekend 1.*Infant fee/ })).toBeDisabled()
-    expect(
-      screen.getByRole('spinbutton', { name: /Bar Mitzvah Weekend.*Person fee/ })
-    ).toBeDisabled()
-    expect(within(document.body).getByText(/locked: round 1 has posted/i)).toBeInTheDocument()
+    expect(screen.getByRole('spinbutton', { name: /^Family Weekend 1 Infant fee$/ })).toBeDisabled()
+    expect(screen.getByRole('spinbutton', { name: /^Bar Mitzvah Weekend Fee$/ })).toBeDisabled()
+    expect(screen.getByRole('spinbutton', { name: /^Session 1 Fee$/ })).toBeDisabled()
+    expect(within(document.body).getByText(/fees already set are read-only/i)).toBeInTheDocument()
+  })
+
+  it('a locked season leaves an empty fee box editable, and saves only that first fee', async () => {
+    // Owner, round 5 (scan decision 3, approved): a session with no fee yet can take its first after Round 1.
+    serveFacts(true)
+    const user = userEvent.setup()
+    load()
+    const hebrew = await screen.findByRole('spinbutton', { name: /^Hebrew School Fee$/ })
+    expect(hebrew).toBeEnabled()
+    expect(screen.getByRole('spinbutton', { name: /^Winter Retreat Fee$/ })).toBeEnabled()
+    await user.type(hebrew, '300')
+    await user.click(screen.getByRole('button', { name: /save config/i }))
+    await waitFor(() => expect(putCalls()).toHaveLength(1))
+    expect(putBody().prices).toEqual([
+      { cm_id: 7002, price: 300, family_rate_standard: null, family_rate_infant: null },
+    ])
   })
 })

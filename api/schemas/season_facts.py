@@ -14,18 +14,22 @@ class SessionPriceOut(BaseModel):
     price: float | None
     family_rate_standard: float | None
     family_rate_infant: float | None
-    # The session does not take a price this season: the latest approved aid rules list it as not running, or the
-    # lineage file marks it `placeholder` or `duplicate` for the year (a registrar sees it without the aid view
-    # permission, the server reads both).
+    # The server reads all three, so a registrar sees them without the aid view or lodging permissions.
+    # Not running: the latest approved aid rules list it (or its AG parent) as not running. Shown read-only.
     not_running: bool
+    # A holder: the lineage file marks it `placeholder` or `duplicate` for the year (or its AG parent). Never shown.
+    placeholder: bool
+    # The lodging board marked the weekend cancelled (`lodging_session_status`). Shown read-only.
+    cancelled: bool
 
 
 class SessionPriceIn(BaseModel):
-    # A price is above 0, or blank: PocketBase stores blank as 0, so 0 itself is refused.
+    # A fee is whole dollars above 0, or blank: PocketBase stores blank as 0, so 0 itself is refused. A whole number
+    # sent as a float (4200.0) is taken; one with cents (4200.5) is refused (owner: "everything is whole dollars").
     cm_id: int
-    price: float | None = Field(gt=0, allow_inf_nan=False)
-    family_rate_standard: float | None = Field(gt=0, allow_inf_nan=False)
-    family_rate_infant: float | None = Field(gt=0, allow_inf_nan=False)
+    price: int | None = Field(gt=0)
+    family_rate_standard: int | None = Field(gt=0)
+    family_rate_infant: int | None = Field(gt=0)
 
 
 class SessionPricesIn(BaseModel):

@@ -66,7 +66,7 @@ describe('the receipt line (owner item 13)', () => {
 
   it("gives the registrar's line the same one-row treatment", () => {
     lead({ kind: 'registrar', version: 3 })
-    const status = screen.getByText('The approved rules: v3, in effect and frozen.')
+    const status = screen.getByText('The approved rules: v3, in effect.')
     expect(status.parentElement).not.toHaveClass('flex-wrap')
     expect(status).toHaveAttribute('title')
   })
@@ -92,7 +92,7 @@ describe('the discard question, inline on the bar (mock P.discardAsk)', () => {
   it('shows the frozen fact and the folds when nothing is being asked', async () => {
     const onAll = vi.fn()
     lead(FINANCE, { onAll })
-    expect(screen.getByText('v3 is frozen · approving puts v4 in effect')).toBeInTheDocument()
+    expect(screen.getByText('v3 is approved · approving puts v4 in effect')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Open All' }))
     expect(onAll).toHaveBeenCalledWith(true)
   })

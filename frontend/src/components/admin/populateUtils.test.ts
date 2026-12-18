@@ -129,6 +129,24 @@ describe('matchSessions', () => {
     expect(result[0]!.matchType).toBe('cm_id')
   })
 
+  it('with sameTypeForId, an id match of another type is no match (scan decision 4)', () => {
+    const current = [makeSession(1001, 'Reused Id', 'bmitzvah', 2026)]
+    const previous = [makeSession(1001, 'Reused Id', 'adult', 2025)]
+
+    expect(matchSessions(current, previous, { sameTypeForId: true })[0]!.matchType).toBe(
+      'unmatched'
+    )
+    // Without the option (grades and goals) the id alone still matches, as before.
+    expect(matchSessions(current, previous)[0]!.matchType).toBe('cm_id')
+  })
+
+  it('with sameTypeForId, a same-type id match still wins', () => {
+    const current = [makeSession(1001, 'Renamed', 'adult', 2026)]
+    const previous = [makeSession(1001, 'Old Name', 'adult', 2025)]
+
+    expect(matchSessions(current, previous, { sameTypeForId: true })[0]!.matchType).toBe('cm_id')
+  })
+
   it('matches multiple sessions correctly', () => {
     const current = [
       makeSession(1001, 'Session 1', 'main', 2026),

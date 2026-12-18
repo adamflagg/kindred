@@ -18847,6 +18847,14 @@ export type SessionPriceOut = {
    * Not Running
    */
   not_running: boolean
+  /**
+   * Placeholder
+   */
+  placeholder: boolean
+  /**
+   * Cancelled
+   */
+  cancelled: boolean
 }
 
 /**

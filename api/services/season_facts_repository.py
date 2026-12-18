@@ -14,7 +14,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Any, Final
 
-from api.constants.collections import SESSION_LINEAGES
+from api.constants.collections import LODGING_SESSION_STATUS, SESSION_LINEAGES
 from api.services.financial_aid_decisions_repository import FinancialAidDecisionsRepository
 from api.services.pb_read import pb_read
 from api.utils.pb_filters import pb_escape
@@ -136,14 +136,55 @@ class SeasonFactsRepository:
         ]
 
     async def fetch_holder_cm_ids(self, year: int) -> frozenset[int]:
-        """The year's sessions the lineage file marks `placeholder` or `duplicate`: holders that never take a price.
+        """The year's holder sessions: they never take a price and Manage › Registration never lists them.
+
+        A session is a holder in a season when the lineage file marks it `placeholder` or `duplicate` for that
+        season, or, with no row of its own that season, when last season's session with the same CampMinder id and
+        the same session type was a holder (owner, round 5 on #3549: "agreed w the carryforward"). It chains: a
+        holder marked once stays one each season CampMinder keeps the id and type, until a row of its own says
+        otherwise.
 
         A failed read raises (the GET answers an error): a silent empty set would show every holder as a session
         that needs a price."""
-        roles = " || ".join(f'role = "{pb_escape(r)}"' for r in (ROLE_PLACEHOLDER, ROLE_DUPLICATE))
         rows = await pb_read(
             self.pb.collection(SESSION_LINEAGES).get_full_list,
-            query_params={"filter": f"year = {int(year)} && ({roles})"},
+            query_params={"filter": f"year <= {int(year)}"},
+        )
+        own: dict[int, dict[int, str]] = {}
+        for r in rows:
+            own.setdefault(int(r.year), {})[int(r.session_cm_id)] = str(r.role)
+        marked = {
+            y: {cm_id for cm_id, role in by_id.items() if role in (ROLE_PLACEHOLDER, ROLE_DUPLICATE)}
+            for y, by_id in own.items()
+        }
+        first = min((y for y, ids in marked.items() if ids), default=year)
+        types: dict[int, dict[int, str]] = {}
+        if first < year:
+            sessions = await pb_read(
+                self.pb.collection("camp_sessions").get_full_list,
+                query_params={"filter": f"year >= {int(first)} && year <= {int(year)}"},
+            )
+            for r in sessions:
+                types.setdefault(int(r.year), {})[int(r.cm_id)] = str(getattr(r, "session_type", "") or "")
+        holders: set[int] = set()
+        for y in range(first, year + 1):
+            this_types = types.get(y, {})
+            last_types = types.get(y - 1, {})
+            carried = {
+                cm_id
+                for cm_id in holders
+                if cm_id not in own.get(y, {}) and cm_id in this_types and this_types[cm_id] == last_types.get(cm_id)
+            }
+            holders = marked.get(y, set()) | carried
+        return frozenset(holders)
+
+    async def fetch_cancelled_cm_ids(self, year: int) -> frozenset[int]:
+        """The year's sessions the lodging board marked cancelled (`lodging_session_status`; no row means running).
+
+        A failed read raises (the GET answers an error): a silent empty set would offer a cancelled weekend's fees."""
+        rows = await pb_read(
+            self.pb.collection(LODGING_SESSION_STATUS).get_full_list,
+            query_params={"filter": f'year = {int(year)} && status = "cancelled"'},
         )
         return frozenset(int(r.session_cm_id) for r in rows)
 

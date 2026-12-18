@@ -357,9 +357,9 @@ export function isSummerTeenSession(
 // Manage > Registration sections
 // ============================================================================
 
-/** The sections Manage > Registration groups every running session into. */
+/** The sections Manage > Registration groups every running session into, in the order it lists them. */
 export type RegistrationSection =
-  'camp' | 'quest' | 'ag' | 'teen' | 'family' | 'adult' | 'downTheMountain'
+  'summer' | 'quest' | 'teen' | 'family' | 'adult' | 'downTheMountain'
 
 /**
  * The section of Manage > Registration a session belongs to. scit/tli count as Teen programs only inside the
@@ -372,13 +372,13 @@ export function registrationSection(
 ): RegistrationSection {
   const t = session.session_type as SessionTypeLiteral | null | undefined
   switch (t) {
+    // AG goes with summer camp (owner, round 5 on #3549), listed in date order with main and embedded.
     case 'main':
     case 'embedded':
-      return 'camp'
+    case 'ag':
+      return 'summer'
     case 'quest':
       return 'quest'
-    case 'ag':
-      return 'ag'
     case 'teen':
       return 'teen'
     case 'scit':

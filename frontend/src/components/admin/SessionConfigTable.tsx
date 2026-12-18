@@ -43,27 +43,56 @@ interface SessionRow {
   section: RegistrationSection
   /** A teen row whose sessions hold different stored prices: it shows the first, and a save writes it to all. */
   pricesDiffer: boolean
+  /**
+   * Shown read-only, never written on Save: the lodging board cancelled it, or the approved aid rules list it as not
+   * running (owner, round 5: "hide retired, read only cancelled"; a not-running session is not retired either).
+   */
+  readOnly: ReadOnlyReason | null
+  /** A locked season (Round 1 has posted) and the row already holds a fee: its fees are read-only. */
+  feesLocked: boolean
+}
+
+type ReadOnlyReason = 'cancelled' | 'notRunning'
+const READ_ONLY_WORDS: Record<ReadOnlyReason, [string, string]> = {
+  cancelled: ['Cancelled', 'Cancelled on the lodging board: shown read-only, and never saved.'],
+  notRunning: [
+    'Not running',
+    'The approved aid rules list this session as not running: shown read-only, and never saved.',
+  ],
 }
 
 type PriceField = 'price' | 'family_rate_standard' | 'family_rate_infant'
 const PRICE_FIELDS: readonly PriceField[] = ['price', 'family_rate_standard', 'family_rate_infant']
 
-/** What is wrong with a row's prices, in staff's words (the server refuses the same two cases). */
+/** What is wrong with a row's fees, in staff's words (the server refuses the same cases). */
 function priceProblem(row: SessionRow): string | null {
-  if (PRICE_FIELDS.some((f) => row[f] !== null && row[f] <= 0)) return 'A price must be more than 0'
+  if (PRICE_FIELDS.some((f) => row[f] !== null && row[f] <= 0)) return 'A fee must be more than 0'
+  // Owner, round 5: "everything is whole dollars, including session fees".
+  if (PRICE_FIELDS.some((f) => row[f] !== null && !Number.isInteger(row[f])))
+    return 'A fee is whole dollars'
   if ((row.family_rate_standard === null) !== (row.family_rate_infant === null))
-    return 'Family Camp needs both rates, or neither'
+    return 'Family Camp needs a fee and an infant fee, or neither'
   return null
 }
 
-/** Camp, quest, AG and teen rows carry grades, a cap and a goal as well as a price; the rest carry fees only. */
+/** Summer (main, embedded, AG), quest and teen rows carry grades, a cap and a goal as well as a fee. */
 const hasGradesAndGoal = (section: RegistrationSection) =>
-  section === 'camp' || section === 'quest' || section === 'ag' || section === 'teen'
+  section === 'summer' || section === 'quest' || section === 'teen'
+
+/** Whether a stored price row holds any fee. */
+const holdsAFee = (p: SessionPriceLike | undefined) =>
+  p !== undefined && PRICE_FIELDS.some((f) => (p[f] ?? null) !== null)
+
+interface SessionPriceLike {
+  price: number | null
+  family_rate_standard: number | null
+  family_rate_infant: number | null
+}
 
 /** A teen-program row collapsed over every session of its type (SCIT, TLI), keyed `type_<sType>`. */
 const isTypeRow = (row: { rowKey: string }) => row.rowKey.startsWith('type_')
 
-/** Columns in the table: the camp part's six (name, min grade, max grade, cap, goal, price). */
+/** Columns in the table: the graded part's six (name, min grade, max grade, cap, goal, fee). */
 const TABLE_COLUMNS = 6
 /** Cells a fee-only row leaves empty to the right of its name and `feeColumns` fee inputs, so it spans the table. */
 const feeFill = (feeColumns: number) => TABLE_COLUMNS - 1 - feeColumns
@@ -113,26 +142,26 @@ function useBudgetConfig(year: number) {
 export function SessionConfigTable() {
   const { currentYear } = useCurrentYear()
   const queryClient = useQueryClient()
-  // The season read says which sessions are not running this year (the approved aid rules' list, the AG sessions
-  // under them, and the year's lineage placeholder/duplicate holders, all read server-side),
-  // so a registrar without the aid view permission sees the same rows as finance.
+  // The season read says which sessions are holders (hidden), not running or cancelled on the lodging board (both
+  // read-only), all read server-side, so a registrar without the aid or lodging permissions sees what finance sees.
   const { data: facts, isLoading: factsLoading, error: factsError } = useSeasonFacts(currentYear)
-  const notRunningIds = useMemo(
+  const hiddenIds = useMemo(
     () =>
       facts === undefined
         ? undefined
-        : new Set(facts.prices.filter((p) => p.not_running).map((p) => p.cm_id)),
+        : new Set(facts.prices.filter((p) => p.placeholder).map((p) => p.cm_id)),
     [facts]
   )
   const {
     data: sessions,
     isLoading: sessionsLoading,
     error: sessionsError,
-  } = useAdminSessions(currentYear, notRunningIds)
+  } = useAdminSessions(currentYear, hiddenIds)
   const setPrices = useSetSessionPrices(currentYear)
-  // A locked season (Round 1 has posted) refuses prices; they show read-only. The registration figures never lock.
+  // A locked season (Round 1 has posted) keeps every fee already set read-only; a session with no fee yet can still
+  // take its first (owner, scan decision 3). The registration figures never lock.
   const pricesLocked = facts?.locked === true
-  const pricesEditable = facts !== undefined && !pricesLocked
+  const pricesEditable = facts !== undefined
   const {
     data: gradeRecords,
     isLoading: gradeLoading,
@@ -163,6 +192,13 @@ export function SessionConfigTable() {
       if (!sessionData) return []
 
       const priceOf = (cmId: number) => factsData?.prices.find((p) => p.cm_id === cmId)
+      const readOnlyOf = (cmId: number): ReadOnlyReason | null => {
+        const p = priceOf(cmId)
+        if (p?.cancelled) return 'cancelled'
+        if (p?.not_running) return 'notRunning'
+        return null
+      }
+      const locked = factsData?.locked === true
 
       const result: SessionRow[] = []
       const teenTypesSeen = new Set<string>()
@@ -178,9 +214,12 @@ export function SessionConfigTable() {
           if (teenTypesSeen.has(sType)) continue
           teenTypesSeen.add(sType)
           // CIT and SIT share one price (owner ruling): the row shows the first session's and writes to them all.
-          const members = sessionData
+          // A read-only member (not running, cancelled) is never written; the row is read-only only when all are.
+          const all = sessionData
             .filter((x) => x.session_type === sType && x.section === 'teen')
             .map((x) => x.cm_id)
+          const writable = all.filter((m) => readOnlyOf(m) === null)
+          const members = writable.length > 0 ? writable : all
           const first = priceOf(members[0] ?? cmId)
           const pricesDiffer = members.some(
             (m) => (priceOf(m)?.price ?? null) !== (first?.price ?? null)
@@ -206,6 +245,8 @@ export function SessionConfigTable() {
             priceCmIds: members,
             section,
             pricesDiffer,
+            readOnly: writable.length > 0 ? null : readOnlyOf(members[0] ?? cmId),
+            feesLocked: locked && members.some((m) => holdsAFee(priceOf(m))),
           })
           continue
         }
@@ -234,6 +275,8 @@ export function SessionConfigTable() {
           priceCmIds: [cmId],
           section,
           pricesDiffer: false,
+          readOnly: readOnlyOf(cmId),
+          feesLocked: locked && holdsAFee(own),
         })
       }
 
@@ -268,6 +311,7 @@ export function SessionConfigTable() {
     if (!pricesEditable) return []
     const origRows = buildRows(sessions, gradeRecords, budgetRecords, facts)
     return rows.flatMap((r) => {
+      if (r.readOnly !== null || r.feesLocked) return []
       const orig = origRows.find((o) => o.rowKey === r.rowKey)
       const edited = PRICE_FIELDS.some((f) => r[f] !== orig?.[f])
       if (!edited && !r.pricesDiffer) return []
@@ -325,8 +369,8 @@ export function SessionConfigTable() {
 
       // Save grade eligibility config
       for (const row of rows) {
-        // Fee-only sections never create or touch config rows.
-        if (!hasGradesAndGoal(row.section)) continue
+        // Fee-only sections never create or touch config rows, and a read-only row is never written.
+        if (!hasGradesAndGoal(row.section) || row.readOnly !== null) continue
         const gradeKey = isTypeRow(row) ? row.rowKey : String(row.cm_id)
         const existingGrade = gradeRecords?.find((r) => r.config_key === gradeKey)
 
@@ -372,7 +416,7 @@ export function SessionConfigTable() {
 
       // Save budget config
       for (const row of rows) {
-        if (!hasGradesAndGoal(row.section)) continue
+        if (!hasGradesAndGoal(row.section) || row.readOnly !== null) continue
         const budgetKey = isTypeRow(row) ? row.rowKey : `session_${row.cm_id}`
         const existingBudget = budgetRecords?.find((r) => r.config_key === budgetKey)
 
@@ -450,9 +494,8 @@ export function SessionConfigTable() {
   }
 
   const inSection = (section: RegistrationSection) => rows.filter((r) => r.section === section)
-  const mainRows = inSection('camp')
+  const summerRows = inSection('summer')
   const questRows = inSection('quest')
-  const agRows = inSection('ag')
   const teenRows = inSection('teen')
   const familyRows = inSection('family')
   const adultRows = inSection('adult')
@@ -464,9 +507,9 @@ export function SessionConfigTable() {
       <input
         type="number"
         min={0}
-        step={0.01}
+        step={1}
         value={row[field] ?? ''}
-        disabled={!pricesEditable}
+        disabled={!pricesEditable || row.readOnly !== null || row.feesLocked}
         onChange={(e) => handleChange(row.rowKey, field, e.target.value)}
         aria-labelledby={`${idBase} ${column}`}
         className="bg-muted/30 dark:bg-muted/50 border-border w-24 rounded border px-2 py-1 text-center text-sm disabled:opacity-60"
@@ -474,34 +517,50 @@ export function SessionConfigTable() {
     </div>
   )
 
+  /** The row header: the name, and any mark (read-only reason, teen fees that differ) and fee problem under it. */
+  const rowHeader = (row: SessionRow, idBase: string) => (
+    <th scope="row" className="py-2 pr-4 text-left font-medium">
+      {/* The inputs' names read the session's name alone (aria-labelledby), never its mark or problem. */}
+      <span id={idBase}>{row.name}</span>
+      {row.readOnly !== null && (
+        <span className="ml-2">
+          <StatusPill tone="muted" title={READ_ONLY_WORDS[row.readOnly][1]}>
+            {READ_ONLY_WORDS[row.readOnly][0]}
+          </StatusPill>
+        </span>
+      )}
+      {row.pricesDiffer && (
+        <div>
+          <StatusPill
+            tone="amber"
+            title="These sessions hold different fees. The row shows the first; a save writes it to them all."
+          >
+            fees differ
+          </StatusPill>
+        </div>
+      )}
+      {priceProblem(row) !== null && (
+        <p className="text-xs font-normal text-red-600 dark:text-red-400">{priceProblem(row)}</p>
+      )}
+    </th>
+  )
+
+  // Each input cell centres its box under the centred column heading.
+  const CELL = 'px-2 py-2 text-center'
+
   const renderRow = (row: SessionRow) => {
     const idBase = isTypeRow(row) ? `session-${row.rowKey}` : `session-${row.cm_id}`
+    const readOnly = row.readOnly !== null
     return (
       <tr key={row.rowKey} className="border-border border-b">
-        <th scope="row" id={idBase} className="py-2 pr-4 text-left font-medium">
-          {row.name}
-          {row.pricesDiffer && (
-            <div>
-              <StatusPill
-                tone="amber"
-                title="These sessions hold different prices. The row shows the first; a save writes it to them all."
-              >
-                prices differ
-              </StatusPill>
-            </div>
-          )}
-          {priceProblem(row) !== null && (
-            <p className="text-xs font-normal text-red-600 dark:text-red-400">
-              {priceProblem(row)}
-            </p>
-          )}
-        </th>
-        <td className="px-2 py-2">
+        {rowHeader(row, idBase)}
+        <td className={CELL}>
           <select
             value={row.min_grade ?? ''}
+            disabled={readOnly}
             onChange={(e) => handleChange(row.rowKey, 'min_grade', e.target.value)}
             aria-labelledby={`${idBase} col-min-grade`}
-            className="bg-muted/30 dark:bg-muted/50 border-border w-20 rounded border px-1 py-1 text-center text-sm"
+            className="bg-muted/30 dark:bg-muted/50 border-border w-20 rounded border px-1 py-1 text-center text-sm disabled:opacity-60"
           >
             <option value="" />
             {Array.from({ length: 11 }, (_, i) => i + 2).map((g) => (
@@ -511,12 +570,13 @@ export function SessionConfigTable() {
             ))}
           </select>
         </td>
-        <td className="px-2 py-2">
+        <td className={CELL}>
           <select
             value={row.max_grade ?? ''}
+            disabled={readOnly}
             onChange={(e) => handleChange(row.rowKey, 'max_grade', e.target.value)}
             aria-labelledby={`${idBase} col-max-grade`}
-            className="bg-muted/30 dark:bg-muted/50 border-border w-20 rounded border px-1 py-1 text-center text-sm"
+            className="bg-muted/30 dark:bg-muted/50 border-border w-20 rounded border px-1 py-1 text-center text-sm disabled:opacity-60"
           >
             <option value="" />
             {Array.from({ length: 11 }, (_, i) => i + 2).map((g) => (
@@ -526,27 +586,29 @@ export function SessionConfigTable() {
             ))}
           </select>
         </td>
-        <td className="px-2 py-2">
+        <td className={CELL}>
           <input
             type="number"
             min={0}
             value={row.capacity_override ?? ''}
+            disabled={readOnly}
             onChange={(e) => handleChange(row.rowKey, 'capacity_override', e.target.value)}
             aria-labelledby={`${idBase} col-cap-override`}
-            className="bg-muted/30 dark:bg-muted/50 border-border w-16 rounded border px-2 py-1 text-center text-sm"
+            className="bg-muted/30 dark:bg-muted/50 border-border w-16 rounded border px-2 py-1 text-center text-sm disabled:opacity-60"
           />
         </td>
-        <td className="px-2 py-2">
+        <td className={CELL}>
           <input
             type="number"
             min={0}
             value={row.participant_goal ?? ''}
+            disabled={readOnly}
             onChange={(e) => handleChange(row.rowKey, 'participant_goal', e.target.value)}
             aria-labelledby={`${idBase} col-participant-goal`}
-            className="bg-muted/30 dark:bg-muted/50 border-border w-24 rounded border px-2 py-1 text-center text-sm"
+            className="bg-muted/30 dark:bg-muted/50 border-border w-24 rounded border px-2 py-1 text-center text-sm disabled:opacity-60"
           />
         </td>
-        <td className="px-2 py-2">{priceInput(row, 'price', idBase, 'col-price')}</td>
+        <td className={CELL}>{priceInput(row, 'price', idBase, 'col-fee')}</td>
       </tr>
     )
   }
@@ -556,16 +618,9 @@ export function SessionConfigTable() {
     const idBase = `session-${row.cm_id}`
     return (
       <tr key={row.rowKey} className="border-border border-b">
-        <th scope="row" id={idBase} className="py-2 pr-4 text-left font-medium">
-          {row.name}
-          {priceProblem(row) !== null && (
-            <p className="text-xs font-normal text-red-600 dark:text-red-400">
-              {priceProblem(row)}
-            </p>
-          )}
-        </th>
+        {rowHeader(row, idBase)}
         {columns.map(([field, column]) => (
-          <td key={field} className="px-2 py-2">
+          <td key={field} className={CELL}>
             {priceInput(row, field, idBase, column)}
           </td>
         ))}
@@ -574,11 +629,20 @@ export function SessionConfigTable() {
     )
   }
 
-  const sectionHeading = (label: string) => (
-    <td className="text-muted-foreground pt-4 pb-2 text-left text-sm font-semibold uppercase">
-      {label}
-    </td>
-  )
+  const SECTION_HEADING =
+    'text-muted-foreground pt-4 pb-2 text-left text-sm font-semibold uppercase'
+  /** A graded section's heading row (Summer, Quests, Teen Programs): it spans the table under the column heads. */
+  const gradedSection = (label: string, sectionRows: SessionRow[]) =>
+    sectionRows.length > 0 && (
+      <>
+        <tr>
+          <td colSpan={TABLE_COLUMNS} className={SECTION_HEADING}>
+            {label}
+          </td>
+        </tr>
+        {sectionRows.map(renderRow)}
+      </>
+    )
   const feeHeader = (id: string, label: string) => (
     <th key={id} id={id} className="px-2 pt-4 pb-2 text-center font-medium">
       {label}
@@ -593,7 +657,7 @@ export function SessionConfigTable() {
     sectionRows.length > 0 && (
       <>
         <tr>
-          {sectionHeading(label)}
+          <td className={SECTION_HEADING}>{label}</td>
           {headers.map(([id, text]) => feeHeader(id, text))}
           <td colSpan={feeFill(headers.length)} />
         </tr>
@@ -608,14 +672,15 @@ export function SessionConfigTable() {
         <div>
           <h3 className="text-base font-semibold">Session Config — {currentYear}</h3>
           <p className="text-muted-foreground text-sm">
-            Grades and goals for camp and teens; prices for every running session.
+            Grades and goals for camp and teens; fees for every running session.
           </p>
         </div>
       </div>
 
       {pricesLocked && (
         <p className="text-muted-foreground mb-4 text-xs">
-          Locked: Round 1 has posted. Prices are read-only; goals and grades still edit.
+          Round 1 has posted: fees already set are read-only, and a session with no fee yet can take
+          its first. Goals and grades still edit.
         </p>
       )}
 
@@ -653,69 +718,38 @@ export function SessionConfigTable() {
               <th id="col-participant-goal" className="px-2 py-2 text-center font-medium">
                 Participant Goal
               </th>
-              <th id="col-price" className="px-2 py-2 text-center font-medium">
-                Price
+              <th id="col-fee" className="px-2 py-2 text-center font-medium">
+                Fee
               </th>
             </tr>
           </thead>
           <tbody>
-            {mainRows.map(renderRow)}
-            {questRows.length > 0 && (
-              <tr>
-                <td
-                  colSpan={TABLE_COLUMNS}
-                  className="text-muted-foreground pt-4 pb-2 text-sm font-semibold uppercase"
-                >
-                  Quests
-                </td>
-              </tr>
-            )}
-            {questRows.map(renderRow)}
-            {agRows.length > 0 && (
-              <tr>
-                <td
-                  colSpan={TABLE_COLUMNS}
-                  className="text-muted-foreground pt-4 pb-2 text-sm font-semibold uppercase"
-                >
-                  AG Sessions
-                </td>
-              </tr>
-            )}
-            {agRows.map(renderRow)}
-            {teenRows.length > 0 && (
-              <tr>
-                <td
-                  colSpan={TABLE_COLUMNS}
-                  className="text-muted-foreground pt-4 pb-2 text-sm font-semibold uppercase"
-                >
-                  Teen Programs
-                </td>
-              </tr>
-            )}
-            {teenRows.map(renderRow)}
+            {gradedSection('Summer', summerRows)}
+            {gradedSection('Quests', questRows)}
+            {gradedSection('Teen Programs', teenRows)}
             {feeSection(
               'Family Camp',
               familyRows,
               [
-                ['col-family-person-fee', 'Person fee'],
+                ['col-family-fee', 'Fee'],
                 ['col-family-infant-fee', 'Infant fee'],
               ],
               [
-                ['family_rate_standard', 'col-family-person-fee'],
+                ['family_rate_standard', 'col-family-fee'],
                 ['family_rate_infant', 'col-family-infant-fee'],
               ]
             )}
             {feeSection(
               'Adult Programs',
               adultRows,
-              [['col-adult-person-fee', 'Person fee']],
-              [['price', 'col-adult-person-fee']]
+              [['col-adult-fee', 'Fee']],
+              [['price', 'col-adult-fee']]
             )}
             {feeSection(
               'Down the Mountain',
               dtmRows,
-              [['col-dtm-person-fee', 'Person fee']],
-              [['price', 'col-dtm-person-fee']]
+              [['col-dtm-fee', 'Fee']],
+              [['price', 'col-dtm-fee']]
             )}
           </tbody>
         </table>
