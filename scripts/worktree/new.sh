@@ -16,6 +16,13 @@
 # there first (if the file is not tracked on the base branch it is excluded
 # instead). A guide-side failure only warns; the kindred worktree is unaffected,
 # and a half-made guide worktree is removed so a later attempt can retry.
+#
+# --guide-only (instead of --guide) pairs a guide worktree to a kindred worktree
+# that already exists: .worktrees/<feature-name>/ must be there, and the guide
+# branch takes that worktree's current branch name. It creates nothing on the
+# kindred side. Needs KINDRED_GUIDE_DIR like --guide, and fails if it is unset.
+#   KINDRED_GUIDE_DIR=/path/to/guide-checkout ./scripts/worktree/new.sh my-feature --guide-only
+#
 # cleanup.sh removes the paired guide worktree again (keeping its branch) when
 # it removes this one, if KINDRED_GUIDE_DIR is set.
 #
@@ -45,6 +52,7 @@ WORKTREES_DIR="$MAIN_REPO/.worktrees"
 # Parse arguments
 FEATURE_NAME="${1:-}"
 WITH_GUIDE=false
+GUIDE_ONLY=false
 if [ -n "$FEATURE_NAME" ]; then
     shift
 fi
@@ -56,6 +64,7 @@ esac
 for arg in "$@"; do
     case "$arg" in
         --guide) WITH_GUIDE=true ;;
+        --guide-only) GUIDE_ONLY=true ;;
         *)
             echo -e "${RED}Unknown argument: $arg${NC}"
             exit 1
@@ -63,9 +72,19 @@ for arg in "$@"; do
     esac
 done
 
+if [ "$WITH_GUIDE" = true ] && [ "$GUIDE_ONLY" = true ]; then
+    echo -e "${RED}--guide and --guide-only are mutually exclusive${NC}"
+    exit 1
+fi
+GUIDE_FLAG="--guide"
+if [ "$GUIDE_ONLY" = true ]; then
+    WITH_GUIDE=true
+    GUIDE_FLAG="--guide-only"
+fi
+
 # Fail fast, before anything is created.
 if [ "$WITH_GUIDE" = true ] && [ -z "${KINDRED_GUIDE_DIR:-}" ]; then
-    echo -e "${RED}--guide needs KINDRED_GUIDE_DIR set to your guide checkout${NC}"
+    echo -e "${RED}$GUIDE_FLAG needs KINDRED_GUIDE_DIR set to your guide checkout${NC}"
     exit 1
 fi
 if [ "$WITH_GUIDE" = true ] && ! git -C "$KINDRED_GUIDE_DIR" rev-parse --git-dir >/dev/null 2>&1; then
@@ -74,7 +93,7 @@ if [ "$WITH_GUIDE" = true ] && ! git -C "$KINDRED_GUIDE_DIR" rev-parse --git-dir
 fi
 
 if [ -z "$FEATURE_NAME" ]; then
-    echo -e "${RED}Usage: $0 <feature-name> [--guide]${NC}"
+    echo -e "${RED}Usage: $0 <feature-name> [--guide|--guide-only]${NC}"
     echo -e ""
     echo -e "Examples:"
     echo -e "  $0 fix-auth-bug"
@@ -87,6 +106,80 @@ fi
 FEATURE_NAME=$(echo "$FEATURE_NAME" | tr '[:upper:]' '[:lower:]' | tr ' _' '-' | tr -cd 'a-z0-9-')
 BRANCH_NAME="feature/$FEATURE_NAME"
 WORKTREE_DIR="$WORKTREES_DIR/$FEATURE_NAME"
+
+# Optional paired worktree in the guide checkout (--guide). Runs last so a guide
+# failure can never leave the kindred worktree half-made: it only warns.
+GUIDE_WT=""
+guide_setup() {
+    local gdir="$KINDRED_GUIDE_DIR" common exclude
+    # A different repo: an inherited GIT_DIR & co. would override every -C below.
+    unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_PREFIX
+    GUIDE_WT="$gdir/.worktrees/$FEATURE_NAME"
+    [ -e "$GUIDE_WT" ] && return 1
+    # stderr dropped: a failed fetch prints the remote URL, i.e. the repo name.
+    git -C "$gdir" fetch -q origin 2>/dev/null || return 1
+
+    # Keep the guide clone's own status clean: ignore .worktrees/ in its shared exclude.
+    common="$(git -C "$gdir" rev-parse --path-format=absolute --git-common-dir)" || return 1
+    exclude="$common/info/exclude"
+    mkdir -p "$common/info"
+    grep -qxF '.worktrees/' "$exclude" 2>/dev/null || echo '.worktrees/' >> "$exclude"
+
+    # Reuse the branch if it exists (local, then origin), else branch from origin/main.
+    if git -C "$gdir" show-ref --verify -q "refs/heads/$BRANCH_NAME"; then
+        git -C "$gdir" worktree add -q "$GUIDE_WT" "$BRANCH_NAME" || return 1
+    elif git -C "$gdir" show-ref --verify -q "refs/remotes/origin/$BRANCH_NAME"; then
+        git -C "$gdir" worktree add -q "$GUIDE_WT" -b "$BRANCH_NAME" "origin/$BRANCH_NAME" || return 1
+    else
+        git -C "$gdir" worktree add -q "$GUIDE_WT" -b "$BRANCH_NAME" origin/main || return 1
+    fi
+
+    # From here a failure would leave a half-made worktree that blocks every
+    # retry at the existence check above, so remove it (the branch is kept and
+    # reused next time).
+    if ! guide_fill "$exclude"; then
+        git -C "$gdir" worktree remove --force "$GUIDE_WT" >/dev/null 2>&1
+        return 1
+    fi
+}
+guide_fill() {
+    local exclude="$1"
+    (cd "$GUIDE_WT" && npm ci --prefer-offline >/dev/null 2>&1) || return 1
+
+    mkdir -p "$GUIDE_WT/src/data" || return 1
+    ln -sfn "$WORKTREE_DIR/scripts/guide/facts.json" "$GUIDE_WT/src/data/facts.json" || return 1
+    if git -C "$GUIDE_WT" ls-files --error-unmatch src/data/facts.json >/dev/null 2>&1; then
+        # Tracked on this branch: info/exclude cannot hide a typechange, skip-worktree can.
+        git -C "$GUIDE_WT" update-index --skip-worktree src/data/facts.json || return 1
+    else
+        # Not tracked here (e.g. a base that predates the file): exclude it instead.
+        grep -qxF 'src/data/facts.json' "$exclude" || echo 'src/data/facts.json' >> "$exclude"
+    fi
+}
+
+# --guide-only: pair a guide worktree to a Kindred worktree that already exists
+# (e.g. a PR opened without --guide). Creates nothing on the Kindred side.
+if [ "$GUIDE_ONLY" = true ]; then
+    if [ ! -d "$WORKTREE_DIR" ]; then
+        echo -e "${RED}--guide-only needs the kindred worktree $WORKTREE_DIR to exist already${NC}"
+        exit 1
+    fi
+    BRANCH_NAME="$(git -C "$WORKTREE_DIR" branch --show-current)"
+    if [ -z "$BRANCH_NAME" ]; then
+        echo -e "${RED}$WORKTREE_DIR is not on a branch; cannot name the guide branch${NC}"
+        exit 1
+    fi
+    if guide_setup; then
+        echo -e "${GREEN}Guide worktree: $GUIDE_WT (branch $BRANCH_NAME)${NC}"
+        exit 0
+    fi
+    if [ -e "$GUIDE_WT" ]; then
+        echo -e "${RED}guide worktree $GUIDE_WT already exists; nothing to do${NC}"
+    else
+        echo -e "${RED}guide worktree setup failed (fetch, worktree add or npm ci)${NC}"
+    fi
+    exit 1
+fi
 
 # Calculate a deterministic offset from the feature name. cksum gives a
 # 32-bit hash with vastly better distribution than the per-character sum
@@ -379,55 +472,6 @@ fi
 # Create logs directory for local dev
 mkdir -p "$WORKTREE_DIR/logs"
 
-# Optional paired worktree in the guide checkout (--guide). Runs last so a guide
-# failure can never leave the kindred worktree half-made: it only warns.
-GUIDE_WT=""
-guide_setup() {
-    local gdir="$KINDRED_GUIDE_DIR" common exclude
-    # A different repo: an inherited GIT_DIR & co. would override every -C below.
-    unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_PREFIX
-    GUIDE_WT="$gdir/.worktrees/$FEATURE_NAME"
-    [ -e "$GUIDE_WT" ] && return 1
-    # stderr dropped: a failed fetch prints the remote URL, i.e. the repo name.
-    git -C "$gdir" fetch -q origin 2>/dev/null || return 1
-
-    # Keep the guide clone's own status clean: ignore .worktrees/ in its shared exclude.
-    common="$(git -C "$gdir" rev-parse --path-format=absolute --git-common-dir)" || return 1
-    exclude="$common/info/exclude"
-    mkdir -p "$common/info"
-    grep -qxF '.worktrees/' "$exclude" 2>/dev/null || echo '.worktrees/' >> "$exclude"
-
-    # Reuse the branch if it exists (local, then origin), else branch from origin/main.
-    if git -C "$gdir" show-ref --verify -q "refs/heads/$BRANCH_NAME"; then
-        git -C "$gdir" worktree add -q "$GUIDE_WT" "$BRANCH_NAME" || return 1
-    elif git -C "$gdir" show-ref --verify -q "refs/remotes/origin/$BRANCH_NAME"; then
-        git -C "$gdir" worktree add -q "$GUIDE_WT" -b "$BRANCH_NAME" "origin/$BRANCH_NAME" || return 1
-    else
-        git -C "$gdir" worktree add -q "$GUIDE_WT" -b "$BRANCH_NAME" origin/main || return 1
-    fi
-
-    # From here a failure would leave a half-made worktree that blocks every
-    # retry at the existence check above, so remove it (the branch is kept and
-    # reused next time).
-    if ! guide_fill "$exclude"; then
-        git -C "$gdir" worktree remove --force "$GUIDE_WT" >/dev/null 2>&1
-        return 1
-    fi
-}
-guide_fill() {
-    local exclude="$1"
-    (cd "$GUIDE_WT" && npm ci --prefer-offline >/dev/null 2>&1) || return 1
-
-    mkdir -p "$GUIDE_WT/src/data" || return 1
-    ln -sfn "$WORKTREE_DIR/scripts/guide/facts.json" "$GUIDE_WT/src/data/facts.json" || return 1
-    if git -C "$GUIDE_WT" ls-files --error-unmatch src/data/facts.json >/dev/null 2>&1; then
-        # Tracked on this branch: info/exclude cannot hide a typechange, skip-worktree can.
-        git -C "$GUIDE_WT" update-index --skip-worktree src/data/facts.json || return 1
-    else
-        # Not tracked here (e.g. a base that predates the file): exclude it instead.
-        grep -qxF 'src/data/facts.json' "$exclude" || echo 'src/data/facts.json' >> "$exclude"
-    fi
-}
 if [ "$WITH_GUIDE" = true ]; then
     echo -e "${BLUE}Creating paired guide worktree...${NC}"
     if guide_setup; then
