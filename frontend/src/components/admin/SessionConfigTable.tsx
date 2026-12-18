@@ -293,7 +293,7 @@ export function SessionConfigTable() {
       return r.priceCmIds
         .filter((cmId) => {
           if (edited) return true
-          const stored = facts?.prices.find((p) => p.cm_id === cmId)
+          const stored = facts.prices.find((p) => p.cm_id === cmId)
           return PRICE_FIELDS.some((f) => (stored?.[f] ?? null) !== r[f])
         })
         .map((cmId) => ({
