@@ -1,12 +1,10 @@
 import { useMemo } from 'react'
-import { Link } from 'react-router'
 import { useQuery, useQueries } from '@tanstack/react-query'
 import { isBefore, isAfter, isWithinInterval, startOfDay } from 'date-fns'
 import {
   Calendar,
   Users,
   Home,
-  ChevronRight,
   Tent,
   Clock,
   AlertCircle,
@@ -22,6 +20,7 @@ import { DEFAULT_BUNK_CAPACITY } from '../utils/capacityConstants'
 import { filterToEnrolled } from '../utils/enrollment'
 import { getFormattedSessionName } from '../utils/sessionDisplay'
 import { formatShortDate } from '../kit/dates'
+import { LanderGroup, LanderRow, LanderStatusHead, type LanderTone } from '../kit/Lander'
 import { getCampNameShort } from '../config/branding'
 import { isMainSession, isEmbeddedSession } from '../utils/sessionTypePredicates'
 import { liveOnly } from '../utils/retired'
@@ -171,6 +170,48 @@ function groupSessionsByStatus(sessions: SessionWithStats[]): {
   }
 }
 
+const STATUS_HEAD: Record<SessionStatus, LanderTone & { label: string; subtitle: string }> = {
+  upcoming: {
+    label: 'Upcoming',
+    subtitle: 'Ready for bunking',
+    bg: 'bg-forest-50 dark:bg-forest-900/50',
+    border: 'border-forest-200 dark:border-forest-700',
+    text: 'text-forest-700 dark:text-forest-200',
+    iconBg: 'bg-forest-100 dark:bg-forest-700',
+  },
+  'in-progress': {
+    label: 'In Progress',
+    subtitle: 'Currently at camp',
+    bg: 'bg-green-50 dark:bg-green-900/50',
+    border: 'border-green-200 dark:border-green-700',
+    text: 'text-green-700 dark:text-green-200',
+    iconBg: 'bg-green-100 dark:bg-green-700',
+  },
+  completed: {
+    label: 'Completed',
+    subtitle: 'Session finished',
+    bg: 'bg-stone-50 dark:bg-stone-800/60',
+    border: 'border-stone-200 dark:border-stone-600',
+    text: 'text-stone-600 dark:text-stone-300',
+    iconBg: 'bg-stone-100 dark:bg-stone-700',
+  },
+}
+
+function rowLinkClass(isEmbedded: boolean, isCompleted: boolean): string {
+  return `${
+    isEmbedded
+      ? 'ml-6 border-l-2 border-amber-400/60 bg-amber-50/30 hover:border-amber-500 dark:border-amber-500/60 dark:bg-amber-900/30 dark:hover:border-amber-400'
+      : 'hover:bg-forest-50/50 dark:hover:bg-forest-800/40'
+  } ${isCompleted ? 'opacity-70 hover:opacity-100' : ''}`
+}
+
+function rowTileClass(status: SessionStatus, isEmbedded: boolean): string {
+  if (status === 'completed') return 'bg-stone-100 dark:bg-stone-700/80'
+  if (isEmbedded) return 'bg-amber-100 dark:bg-amber-800/60'
+  if (status === 'in-progress') return 'bg-green-100 dark:bg-green-800/60'
+  return 'bg-forest-100 dark:bg-forest-800/60'
+}
+
 /**
  * Compact Session Row Component with hover expansion
  */
@@ -190,168 +231,144 @@ function SessionRow({
   const isCompleted = status === 'completed'
 
   return (
-    <Link
+    <LanderRow
+      variant="summer"
       to={`/summer/session/${sessionNameToUrl(session.name)}`}
-      className={`group block transition-all duration-200 ${
-        isEmbedded
-          ? 'ml-6 border-l-2 border-amber-400/60 bg-amber-50/30 hover:border-amber-500 dark:border-amber-500/60 dark:bg-amber-900/30 dark:hover:border-amber-400'
-          : 'hover:bg-forest-50/50 dark:hover:bg-forest-800/40'
-      } ${isCompleted ? 'opacity-70 hover:opacity-100' : ''}`}
+      className={rowLinkClass(isEmbedded, isCompleted)}
+      tileClass={rowTileClass(status, isEmbedded)}
+      icon={
+        status === 'completed' ? (
+          <CheckCircle2 className="h-4 w-4 text-stone-500 sm:h-5 sm:w-5 dark:text-stone-400" />
+        ) : isEmbedded ? (
+          <Clock className="h-4 w-4 text-amber-600 sm:h-5 sm:w-5 dark:text-amber-400" />
+        ) : status === 'in-progress' ? (
+          <PlayCircle className="h-4 w-4 text-green-600 sm:h-5 sm:w-5 dark:text-green-400" />
+        ) : (
+          <Tent className="text-forest-600 dark:text-forest-400 h-4 w-4 sm:h-5 sm:w-5" />
+        )
+      }
     >
-      {/* Main Row */}
-      <div className="flex items-center gap-3 px-3 py-3 sm:gap-4 sm:px-4">
-        {/* Session Icon */}
-        <div
-          className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl sm:h-10 sm:w-10 ${
-            status === 'completed'
-              ? 'bg-stone-100 dark:bg-stone-700/80'
-              : isEmbedded
-                ? 'bg-amber-100 dark:bg-amber-800/60'
-                : status === 'in-progress'
-                  ? 'bg-green-100 dark:bg-green-800/60'
-                  : 'bg-forest-100 dark:bg-forest-800/60'
-          }`}
-        >
-          {status === 'completed' ? (
-            <CheckCircle2 className="h-4 w-4 text-stone-500 sm:h-5 sm:w-5 dark:text-stone-400" />
-          ) : isEmbedded ? (
-            <Clock className="h-4 w-4 text-amber-600 sm:h-5 sm:w-5 dark:text-amber-400" />
-          ) : status === 'in-progress' ? (
-            <PlayCircle className="h-4 w-4 text-green-600 sm:h-5 sm:w-5 dark:text-green-400" />
-          ) : (
-            <Tent className="text-forest-600 dark:text-forest-400 h-4 w-4 sm:h-5 sm:w-5" />
+      {/* Session Name & Dates */}
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <h3
+            className={`font-display group-hover:text-primary truncate font-semibold transition-colors ${
+              isEmbedded ? 'text-sm sm:text-base' : 'text-base sm:text-lg'
+            } ${isCompleted ? 'text-stone-600 dark:text-stone-400' : 'text-foreground'}`}
+          >
+            {getFormattedSessionName(session, allSessions)}
+          </h3>
+          {status === 'in-progress' && !isEmbedded && (
+            <span className="rounded-full bg-green-100 px-1.5 py-0.5 text-[10px] font-semibold text-green-700 sm:px-2 sm:text-xs dark:bg-green-900/50 dark:text-green-300">
+              LIVE
+            </span>
           )}
         </div>
+        <div className="text-muted-foreground mt-0.5 flex items-center gap-1.5 text-[11px] sm:text-xs">
+          <Calendar className="h-3 w-3 flex-shrink-0" />
+          <span>
+            {formatShortDate(session.start_date)} - {formatShortDate(session.end_date)}
+          </span>
+        </div>
 
-        {/* Session Name & Dates */}
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3
-              className={`font-display group-hover:text-primary truncate font-semibold transition-colors ${
-                isEmbedded ? 'text-sm sm:text-base' : 'text-base sm:text-lg'
-              } ${isCompleted ? 'text-stone-600 dark:text-stone-400' : 'text-foreground'}`}
-            >
-              {getFormattedSessionName(session, allSessions)}
-            </h3>
-            {status === 'in-progress' && !isEmbedded && (
-              <span className="rounded-full bg-green-100 px-1.5 py-0.5 text-[10px] font-semibold text-green-700 sm:px-2 sm:text-xs dark:bg-green-900/50 dark:text-green-300">
-                LIVE
+        {/* Mobile Stats Row */}
+        {stats && !isLoading && (
+          <div className="text-muted-foreground mt-1.5 flex items-center gap-3 text-[11px] sm:hidden">
+            <span className="flex items-center gap-1">
+              <Users className="text-primary h-3 w-3" />
+              <span className="text-foreground font-medium tabular-nums">
+                {stats.assignedCampers}
+              </span>
+              <span className="text-muted-foreground">/{stats.totalCampers}</span>
+            </span>
+            <span className="flex items-center gap-1">
+              <Home className="text-bark-500 dark:text-bark-400 h-3 w-3" />
+              <span className="tabular-nums">{stats.totalBunks}</span>
+            </span>
+            {stats.unassignedCampers > 0 && status === 'upcoming' && (
+              <span className="flex items-center gap-0.5 font-medium text-amber-600 dark:text-amber-400">
+                <AlertCircle className="h-3 w-3" />
+                {stats.unassignedCampers}
               </span>
             )}
           </div>
-          <div className="text-muted-foreground mt-0.5 flex items-center gap-1.5 text-[11px] sm:text-xs">
-            <Calendar className="h-3 w-3 flex-shrink-0" />
-            <span>
-              {formatShortDate(session.start_date)} - {formatShortDate(session.end_date)}
-            </span>
-          </div>
+        )}
+      </div>
 
-          {/* Mobile Stats Row */}
-          {stats && !isLoading && (
-            <div className="text-muted-foreground mt-1.5 flex items-center gap-3 text-[11px] sm:hidden">
-              <span className="flex items-center gap-1">
-                <Users className="text-primary h-3 w-3" />
-                <span className="text-foreground font-medium tabular-nums">
-                  {stats.assignedCampers}
-                </span>
+      {/* Stats - Desktop: three separate columns */}
+      {stats && !isLoading ? (
+        <>
+          {/* Campers column */}
+          <div className="hidden w-[200px] flex-shrink-0 items-center justify-end gap-3 text-sm sm:flex">
+            <div className="flex items-center gap-1.5">
+              <Users className="text-primary h-4 w-4 flex-shrink-0" />
+              <span className="tabular-nums">
+                <span className="font-semibold">{stats.assignedCampers}</span>
                 <span className="text-muted-foreground">/{stats.totalCampers}</span>
               </span>
-              <span className="flex items-center gap-1">
-                <Home className="text-bark-500 dark:text-bark-400 h-3 w-3" />
-                <span className="tabular-nums">{stats.totalBunks}</span>
-              </span>
-              {stats.unassignedCampers > 0 && status === 'upcoming' && (
-                <span className="flex items-center gap-0.5 font-medium text-amber-600 dark:text-amber-400">
-                  <AlertCircle className="h-3 w-3" />
-                  {stats.unassignedCampers}
-                </span>
-              )}
             </div>
-          )}
-        </div>
-
-        {/* Stats - Desktop: three separate columns */}
-        {stats && !isLoading ? (
-          <>
-            {/* Campers column */}
-            <div className="hidden w-[200px] flex-shrink-0 items-center justify-end gap-3 text-sm sm:flex">
-              <div className="flex items-center gap-1.5">
-                <Users className="text-primary h-4 w-4 flex-shrink-0" />
-                <span className="tabular-nums">
-                  <span className="font-semibold">{stats.assignedCampers}</span>
-                  <span className="text-muted-foreground">/{stats.totalCampers}</span>
-                </span>
-              </div>
-              <div className="flex items-center gap-1 text-xs">
-                <svg
-                  className="h-3.5 w-3.5 flex-shrink-0 text-blue-600 dark:text-blue-400"
-                  viewBox="0 0 24 24"
-                  fill="currentColor"
-                >
-                  <circle cx="12" cy="4" r="3" />
-                  <path d="M12 8c-2.5 0-4 1.5-4 3v5h2v6h4v-6h2v-5c0-1.5-1.5-3-4-3z" />
-                </svg>
-                <span className="text-muted-foreground tabular-nums">
-                  {stats.sexDistribution.M}
-                </span>
-                <svg
-                  className="ml-0.5 h-3.5 w-3.5 flex-shrink-0 text-pink-600 dark:text-pink-400"
-                  viewBox="0 0 24 24"
-                  fill="currentColor"
-                >
-                  <circle cx="12" cy="4" r="3" />
-                  <path d="M12 8c-3 0-5 1.5-5 3l2 7h2v4h2v-4h2l2-7c0-1.5-2-3-5-3z" />
-                </svg>
-                <span className="text-muted-foreground tabular-nums">
-                  {stats.sexDistribution.F}
-                </span>
-              </div>
+            <div className="flex items-center gap-1 text-xs">
+              <svg
+                className="h-3.5 w-3.5 flex-shrink-0 text-blue-600 dark:text-blue-400"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+              >
+                <circle cx="12" cy="4" r="3" />
+                <path d="M12 8c-2.5 0-4 1.5-4 3v5h2v6h4v-6h2v-5c0-1.5-1.5-3-4-3z" />
+              </svg>
+              <span className="text-muted-foreground tabular-nums">{stats.sexDistribution.M}</span>
+              <svg
+                className="ml-0.5 h-3.5 w-3.5 flex-shrink-0 text-pink-600 dark:text-pink-400"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+              >
+                <circle cx="12" cy="4" r="3" />
+                <path d="M12 8c-3 0-5 1.5-5 3l2 7h2v4h2v-4h2l2-7c0-1.5-2-3-5-3z" />
+              </svg>
+              <span className="text-muted-foreground tabular-nums">{stats.sexDistribution.F}</span>
             </div>
-
-            {/* Cabins column - centered */}
-            <div className="hidden w-[160px] flex-shrink-0 items-center justify-center gap-1.5 text-sm sm:flex">
-              <Home className="text-bark-500 dark:text-bark-400 h-4 w-4 flex-shrink-0" />
-              <span className="tabular-nums">{stats.totalBunks}</span>
-              <BedDouble className="text-muted-foreground h-3.5 w-3.5 flex-shrink-0" />
-              <span className="text-muted-foreground tabular-nums">{stats.totalCapacity}</span>
-            </div>
-
-            {/* New/Returning column */}
-            <div className="text-muted-foreground hidden w-[140px] flex-shrink-0 items-center justify-start gap-1 text-xs sm:flex">
-              <span className="font-medium tabular-nums">{stats.newCampers}</span>
-              <span>new</span>
-              <span className="mx-0.5">/</span>
-              <span className="font-medium tabular-nums">{stats.returningCampers}</span>
-              <span>ret</span>
-            </div>
-          </>
-        ) : isLoading ? (
-          <div className="hidden w-[500px] flex-shrink-0 items-center justify-center sm:flex">
-            <div className="spinner-lodge h-4 w-4" />
           </div>
-        ) : (
-          <div className="hidden w-[500px] flex-shrink-0 sm:block" />
-        )}
 
-        {/* Badges - Fixed width container for alignment */}
-        <div className="hidden w-[140px] items-center justify-end gap-2 sm:flex">
-          {stats && stats.unassignedCampers > 0 && status === 'upcoming' && (
-            <span className="inline-flex items-center gap-1 rounded-lg bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">
-              <AlertCircle className="h-3 w-3" />
-              {stats.unassignedCampers}
-            </span>
-          )}
-          {stats && stats.pendingReviewCount > 0 && status === 'upcoming' && (
-            <span className="inline-flex rounded-lg bg-purple-100 px-2 py-1 text-xs font-semibold text-purple-700 dark:bg-purple-900/50 dark:text-purple-300">
-              {stats.pendingReviewCount} review
-            </span>
-          )}
+          {/* Cabins column - centered */}
+          <div className="hidden w-[160px] flex-shrink-0 items-center justify-center gap-1.5 text-sm sm:flex">
+            <Home className="text-bark-500 dark:text-bark-400 h-4 w-4 flex-shrink-0" />
+            <span className="tabular-nums">{stats.totalBunks}</span>
+            <BedDouble className="text-muted-foreground h-3.5 w-3.5 flex-shrink-0" />
+            <span className="text-muted-foreground tabular-nums">{stats.totalCapacity}</span>
+          </div>
+
+          {/* New/Returning column */}
+          <div className="text-muted-foreground hidden w-[140px] flex-shrink-0 items-center justify-start gap-1 text-xs sm:flex">
+            <span className="font-medium tabular-nums">{stats.newCampers}</span>
+            <span>new</span>
+            <span className="mx-0.5">/</span>
+            <span className="font-medium tabular-nums">{stats.returningCampers}</span>
+            <span>ret</span>
+          </div>
+        </>
+      ) : isLoading ? (
+        <div className="hidden w-[500px] flex-shrink-0 items-center justify-center sm:flex">
+          <div className="spinner-lodge h-4 w-4" />
         </div>
+      ) : (
+        <div className="hidden w-[500px] flex-shrink-0 sm:block" />
+      )}
 
-        {/* Arrow */}
-        <ChevronRight className="text-muted-foreground group-hover:text-primary h-4 w-4 flex-shrink-0 transition-all group-hover:translate-x-0.5 sm:h-5 sm:w-5" />
+      {/* Badges - Fixed width container for alignment */}
+      <div className="hidden w-[140px] items-center justify-end gap-2 sm:flex">
+        {stats && stats.unassignedCampers > 0 && status === 'upcoming' && (
+          <span className="inline-flex items-center gap-1 rounded-lg bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">
+            <AlertCircle className="h-3 w-3" />
+            {stats.unassignedCampers}
+          </span>
+        )}
+        {stats && stats.pendingReviewCount > 0 && status === 'upcoming' && (
+          <span className="inline-flex rounded-lg bg-purple-100 px-2 py-1 text-xs font-semibold text-purple-700 dark:bg-purple-900/50 dark:text-purple-300">
+            {stats.pendingReviewCount} review
+          </span>
+        )}
       </div>
-    </Link>
+    </LanderRow>
   )
 }
 
@@ -368,7 +385,7 @@ function SessionGroupRows({
   status: SessionStatus
 }) {
   return (
-    <div className="border-b border-stone-200/80 last:border-b-0 dark:border-stone-700/80">
+    <LanderGroup>
       <SessionRow session={group.main} allSessions={allSessions} status={status} />
       {group.embedded.map((embedded) => (
         <SessionRow
@@ -379,7 +396,7 @@ function SessionGroupRows({
           status={status}
         />
       ))}
-    </div>
+    </LanderGroup>
   )
 }
 
@@ -395,52 +412,17 @@ function StatusSectionHeader({
   count: number
   icon: React.ComponentType<{ className?: string }>
 }) {
-  const configs = {
-    upcoming: {
-      label: 'Upcoming',
-      subtitle: 'Ready for bunking',
-      bg: 'bg-forest-50 dark:bg-forest-900/50',
-      border: 'border-forest-200 dark:border-forest-700',
-      text: 'text-forest-700 dark:text-forest-200',
-      iconBg: 'bg-forest-100 dark:bg-forest-700',
-    },
-    'in-progress': {
-      label: 'In Progress',
-      subtitle: 'Currently at camp',
-      bg: 'bg-green-50 dark:bg-green-900/50',
-      border: 'border-green-200 dark:border-green-700',
-      text: 'text-green-700 dark:text-green-200',
-      iconBg: 'bg-green-100 dark:bg-green-700',
-    },
-    completed: {
-      label: 'Completed',
-      subtitle: 'Session finished',
-      bg: 'bg-stone-50 dark:bg-stone-800/60',
-      border: 'border-stone-200 dark:border-stone-600',
-      text: 'text-stone-600 dark:text-stone-300',
-      iconBg: 'bg-stone-100 dark:bg-stone-700',
-    },
-  }
-
-  const config = configs[status]
+  const config = STATUS_HEAD[status]
 
   return (
-    <div
-      className={`flex items-center gap-2.5 px-3 py-2 sm:gap-3 sm:px-4 sm:py-2.5 ${config.bg} border-b ${config.border}`}
-    >
-      <div className={`rounded-lg p-1 sm:p-1.5 ${config.iconBg}`}>
-        <Icon className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${config.text}`} />
-      </div>
-      <div className="min-w-0 flex-1">
-        <span className={`text-xs font-semibold sm:text-sm ${config.text}`}>{config.label}</span>
-        <span className="text-muted-foreground ml-2 hidden text-xs sm:inline">
-          {config.subtitle}
-        </span>
-      </div>
-      <span className={`text-xs font-semibold sm:text-sm ${config.text} tabular-nums`}>
-        {count}
-      </span>
-    </div>
+    <LanderStatusHead
+      variant="summer"
+      tone={config}
+      icon={Icon}
+      label={config.label}
+      subtitle={config.subtitle}
+      count={count}
+    />
   )
 }
 
