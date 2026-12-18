@@ -1,6 +1,7 @@
 import { Check, Copy, X } from 'lucide-react'
 import React, { useEffect, useRef, useState } from 'react'
 
+import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { copyText } from '../../../utils/copyText'
 
 import { buildComparisonSummary, type DeltaDirection } from './buildComparisonSummary'
@@ -8,6 +9,8 @@ import { COMPARABLE_METRICS, formatMetric, getMetric, type MetricGroup } from '.
 import { pickStat } from './pickStat'
 
 import type { SolverRun } from '../../../hooks/useSolverRuns'
+
+const LOOK = TABLE_LOOK.solverPinned
 
 interface Props {
   runA: SolverRun | null
@@ -111,32 +114,29 @@ export function PinnedComparisonPanel({ runA, runB, onClear }: Props) {
           </button>
         </div>
       </div>
-      <table className="w-full text-sm" style={{ fontVariantNumeric: 'tabular-nums' }}>
-        <thead className="bg-gray-50 text-xs tracking-wide text-gray-500 uppercase">
+      <table className={LOOK.table} style={{ fontVariantNumeric: 'tabular-nums' }}>
+        <thead className={LOOK.thead}>
           <tr>
-            <th className="px-5 py-2 text-left font-medium">Metric</th>
-            <th className="px-3 py-2 text-right font-medium">
+            <th className={LOOK.th}>Metric</th>
+            <th className={LOOK.thNum}>
               <span className="mr-1 inline-block h-2 w-2 rounded-full bg-blue-600" />
               Run A · {runA.details?.git_sha?.slice(0, 7) ?? '—'}
             </th>
-            <th className="px-3 py-2 text-right font-medium">
+            <th className={LOOK.thNum}>
               <span className="mr-1 inline-block h-2 w-2 rounded-full bg-orange-700" />
               Run B · {runB.details?.git_sha?.slice(0, 7) ?? '—'}
             </th>
-            <th className="px-5 py-2 text-right font-medium">Δ</th>
+            <th className={LOOK.thEnd}>Δ</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-gray-100">
+        <tbody className={LOOK.tbody}>
           {GROUP_ORDER.map((group) => {
             const keys = byGroup[group]
             if (keys.length === 0) return null
             return (
               <React.Fragment key={group}>
-                <tr className="bg-gray-50">
-                  <td
-                    colSpan={4}
-                    className="px-5 py-1 text-xs font-semibold tracking-wide text-gray-600 uppercase"
-                  >
+                <tr className={LOOK.groupRow}>
+                  <td colSpan={4} className={LOOK.groupCell}>
                     {GROUP_LABELS[group]}
                   </td>
                 </tr>
@@ -151,20 +151,16 @@ export function PinnedComparisonPanel({ runA, runB, onClear }: Props) {
                     ? DIRECTION_CLASS[delta.direction]
                     : DIRECTION_CLASS['missing']
                   return (
-                    <tr key={key} className={`hover:bg-forest-50/30 ${rowBg}`}>
+                    <tr key={key} className={`${LOOK.row} ${rowBg}`}>
                       <td
-                        className={`px-5 py-2 text-gray-700 ${isChild ? 'pl-10' : ''} ${meta.description ? 'cursor-help' : ''}`}
+                        className={`${LOOK.td} ${isChild ? 'pl-10' : ''} ${meta.description ? 'cursor-help' : ''}`}
                         title={meta.description || undefined}
                       >
                         {meta.label}
                       </td>
-                      <td className="px-3 py-2 text-right text-gray-600">
-                        {formatMetric(key, va)}
-                      </td>
-                      <td className="px-3 py-2 text-right text-gray-600">
-                        {formatMetric(key, vb)}
-                      </td>
-                      <td className={`px-5 py-2 text-right ${directionClass}`}>
+                      <td className={LOOK.tdNum}>{formatMetric(key, va)}</td>
+                      <td className={LOOK.tdNum}>{formatMetric(key, vb)}</td>
+                      <td className={`${LOOK.tdEnd} ${directionClass}`}>
                         {delta?.delta_formatted ?? '—'}
                       </td>
                     </tr>

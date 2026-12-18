@@ -68,6 +68,9 @@ import type { Session } from '../types/app-types'
 import { buildCsvContent, downloadCsv, slugify, todayIso } from '../utils/csvExport'
 import { buildMovedRows, MOVED_CSV_HEADERS } from '../utils/csvExportHelpers'
 import { SpinnerRing } from '../kit/States'
+import { TABLE_LOOK } from '../kit/tableLooks'
+
+const LOOK = TABLE_LOOK.scenarioChanges
 
 // Expanded member type for locked_group_members with attendee.person (double-expanded).
 type ExpandedGroupMember = LockedGroupMembersResponse & {
@@ -1117,79 +1120,57 @@ export default function ScenarioComparisonPage() {
             {/* Changes Table View */}
             {viewMode === 'changes' && (
               <div className="card-lodge overflow-hidden">
-                <table className="w-full">
-                  <thead className="bg-muted/50">
+                <table className={LOOK.table}>
+                  <thead className={LOOK.thead}>
                     <tr>
-                      <th className="text-muted-foreground px-4 py-3 text-left text-xs font-semibold tracking-wider uppercase">
-                        Camper
-                      </th>
-                      <th className="text-muted-foreground px-4 py-3 text-left text-xs font-semibold tracking-wider uppercase">
-                        Grade
-                      </th>
-                      <th className="text-muted-foreground px-4 py-3 text-left text-xs font-semibold tracking-wider uppercase">
-                        Change
-                      </th>
-                      <th className="text-muted-foreground px-4 py-3 text-left text-xs font-semibold tracking-wider uppercase">
-                        From
-                      </th>
-                      <th className="text-muted-foreground px-4 py-3 text-left text-xs font-semibold tracking-wider uppercase">
-                        To
-                      </th>
+                      <th className={LOOK.th}>Camper</th>
+                      <th className={LOOK.th}>Grade</th>
+                      <th className={LOOK.th}>Change</th>
+                      <th className={LOOK.th}>From</th>
+                      <th className={LOOK.th}>To</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-border divide-y">
+                  <tbody className={LOOK.tbody}>
                     {filteredChanges.moved.map((change) => (
-                      <tr key={`moved-${change.camper.personCmId}`} className="hover:bg-muted/30">
-                        <td className="px-4 py-3 font-medium">{change.camper.name}</td>
-                        <td className="text-muted-foreground px-4 py-3 text-sm">
-                          {formatGradeOrdinal(change.camper.grade)}
-                        </td>
-                        <td className="px-4 py-3">
+                      <tr key={`moved-${change.camper.personCmId}`} className={LOOK.row}>
+                        <td className={LOOK.tdLabel}>{change.camper.name}</td>
+                        <td className={LOOK.tdMuted}>{formatGradeOrdinal(change.camper.grade)}</td>
+                        <td className={LOOK.td}>
                           <span className="inline-flex items-center gap-1.5 rounded-lg bg-amber-100 px-2 py-1 text-xs font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
                             <ArrowLeftRight className="h-3 w-3" />
                             Moved
                           </span>
                         </td>
-                        <td className="px-4 py-3 text-sm">{change.fromBunk.name}</td>
-                        <td className="px-4 py-3 text-sm">{change.toBunk.name}</td>
+                        <td className={LOOK.tdText}>{change.fromBunk.name}</td>
+                        <td className={LOOK.tdText}>{change.toBunk.name}</td>
                       </tr>
                     ))}
                     {filteredChanges.newlyAssigned.map((change) => (
-                      <tr
-                        key={`assigned-${change.camper.personCmId}`}
-                        className="hover:bg-muted/30"
-                      >
-                        <td className="px-4 py-3 font-medium">{change.camper.name}</td>
-                        <td className="text-muted-foreground px-4 py-3 text-sm">
-                          {formatGradeOrdinal(change.camper.grade)}
-                        </td>
-                        <td className="px-4 py-3">
+                      <tr key={`assigned-${change.camper.personCmId}`} className={LOOK.row}>
+                        <td className={LOOK.tdLabel}>{change.camper.name}</td>
+                        <td className={LOOK.tdMuted}>{formatGradeOrdinal(change.camper.grade)}</td>
+                        <td className={LOOK.td}>
                           <span className="bg-forest-100 dark:bg-forest-900/30 text-forest-700 dark:text-forest-400 inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium">
                             <CheckCircle2 className="h-3 w-3" />
                             Assigned
                           </span>
                         </td>
-                        <td className="text-muted-foreground px-4 py-3 text-sm">—</td>
-                        <td className="px-4 py-3 text-sm">{change.toBunk.name}</td>
+                        <td className={LOOK.tdMuted}>—</td>
+                        <td className={LOOK.tdText}>{change.toBunk.name}</td>
                       </tr>
                     ))}
                     {filteredChanges.newlyUnassigned.map((change) => (
-                      <tr
-                        key={`unassigned-${change.camper.personCmId}`}
-                        className="hover:bg-muted/30"
-                      >
-                        <td className="px-4 py-3 font-medium">{change.camper.name}</td>
-                        <td className="text-muted-foreground px-4 py-3 text-sm">
-                          {formatGradeOrdinal(change.camper.grade)}
-                        </td>
-                        <td className="px-4 py-3">
+                      <tr key={`unassigned-${change.camper.personCmId}`} className={LOOK.row}>
+                        <td className={LOOK.tdLabel}>{change.camper.name}</td>
+                        <td className={LOOK.tdMuted}>{formatGradeOrdinal(change.camper.grade)}</td>
+                        <td className={LOOK.td}>
                           <span className="bg-bark-100 dark:bg-bark-800/30 text-bark-700 dark:text-bark-400 inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium">
                             <AlertTriangle className="h-3 w-3" />
                             Unassigned
                           </span>
                         </td>
-                        <td className="px-4 py-3 text-sm">{change.fromBunk.name}</td>
-                        <td className="text-muted-foreground px-4 py-3 text-sm">—</td>
+                        <td className={LOOK.tdText}>{change.fromBunk.name}</td>
+                        <td className={LOOK.tdMuted}>—</td>
                       </tr>
                     ))}
                   </tbody>

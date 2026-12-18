@@ -24,6 +24,7 @@ import {
 import { useVirtualTable } from '../../hooks/useVirtualTable'
 import { SortableColumnHeader } from '../../kit/SortableColumnHeader'
 import { LoadingBlock } from '../../kit/States'
+import { TABLE_LOOK } from '../../kit/tableLooks'
 
 /** Fixed height for the virtualized scroll viewport. */
 const VIRTUAL_VIEWPORT_HEIGHT = 696
@@ -44,6 +45,8 @@ const SORTABLE_COLUMNS: Array<{
   { label: 'P3', field: 'phase3_triggered' },
   { label: 'Reasoning', field: 'ai_reasoning_summary', hiddenClass: 'hidden lg:block' },
 ]
+
+const LOOK = TABLE_LOOK.pipelineGrid
 
 /** Shared CSS grid template for header + rows so columns stay aligned.
  *  Small screens: 8 columns (Reasoning cell uses `hidden`, removed from flow).
@@ -339,10 +342,7 @@ export function PipelineBatchList({
             style={{ height: `${VIRTUAL_VIEWPORT_HEIGHT}px` }}
           >
             {/* Sticky header row */}
-            <div
-              role="row"
-              className={`bg-bark-50 dark:bg-bark-800/50 border-bark-200 dark:border-bark-700 sticky top-0 z-10 grid border-b ${PIPELINE_GRID_COLS}`}
-            >
+            <div role="row" className={`${LOOK.head} ${PIPELINE_GRID_COLS}`}>
               {SORTABLE_COLUMNS.map((col) => {
                 const isActive = sort?.field === col.field
                 const isDesc = isActive && sort.desc
@@ -404,29 +404,25 @@ export function PipelineBatchList({
                       height: `${virtualRow.size}px`,
                       transform: `translateY(${virtualRow.start}px)`,
                     }}
-                    className={`hover:bg-parchment-100/50 dark:hover:bg-bark-800/30 focus-visible:ring-forest-500 border-bark-100 dark:border-bark-700/50 grid cursor-pointer items-center border-b transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset ${PIPELINE_GRID_COLS}`}
+                    className={`${LOOK.row} ${PIPELINE_GRID_COLS}`}
                   >
-                    <div className="text-foreground truncate px-3 py-2 text-sm font-medium">
-                      {item.requester_name}
-                    </div>
-                    <div className="text-foreground truncate px-3 py-2 text-sm">
-                      {item.target_name}
-                    </div>
-                    <div className="px-3 py-2">
+                    <div className={LOOK.cell}>{item.requester_name}</div>
+                    <div className={LOOK.cellText}>{item.target_name}</div>
+                    <div className={LOOK.cellPlain}>
                       <span
                         className={`inline-flex rounded px-1.5 py-0.5 text-[10px] font-semibold ${getSourceFieldClasses(item.source_field)}`}
                       >
                         {formatSourceField(item.source_field)}
                       </span>
                     </div>
-                    <div className="px-3 py-2">
+                    <div className={LOOK.cellPlain}>
                       <span
                         className={`inline-flex rounded-md px-2 py-0.5 text-xs font-semibold ${getStatusClasses(item.final_status)}`}
                       >
                         {item.final_status}
                       </span>
                     </div>
-                    <div className="flex items-center gap-1 px-3 py-2">
+                    <div className={LOOK.cellFlex}>
                       {item.disposition_reason ? (
                         <span
                           className={`inline-flex rounded px-1.5 py-0.5 text-[10px] font-semibold ${getDispositionClasses(item.disposition_reason)}`}
@@ -442,24 +438,22 @@ export function PipelineBatchList({
                         </span>
                       )}
                     </div>
-                    <div className="px-3 py-2">
+                    <div className={LOOK.cellPlain}>
                       <span
                         className={`inline-flex rounded-md px-2 py-0.5 text-xs font-semibold tabular-nums ${getConfidenceClasses(item.final_confidence)}`}
                       >
                         {item.final_confidence.toFixed(2)}
                       </span>
                     </div>
-                    <div className="text-muted-foreground truncate px-3 py-2 text-xs">
-                      {item.resolution_method || '\u2014'}
-                    </div>
-                    <div className="px-3 py-2 text-xs">
+                    <div className={LOOK.cellMuted}>{item.resolution_method || '\u2014'}</div>
+                    <div className={LOOK.cellSmall}>
                       {item.phase3_triggered ? (
                         <span className="font-medium text-amber-600 dark:text-amber-400">Yes</span>
                       ) : (
                         <span className="text-muted-foreground">No</span>
                       )}
                     </div>
-                    <div className="text-muted-foreground hidden truncate px-3 py-2 text-xs lg:block">
+                    <div className={LOOK.cellMutedWide}>
                       {item.ai_reasoning_summary || '\u2014'}
                     </div>
                   </div>

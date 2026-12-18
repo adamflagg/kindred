@@ -12,7 +12,10 @@ import {
   CONFIDENCE_RESOLVED,
   MUTUAL_BADGE_CLASSES,
 } from '../utils/dispositionColors'
+import { TABLE_LOOK } from '../kit/tableLooks'
 import { formatGradeOrdinal } from '../utils/gradeUtils'
+
+const LOOK = TABLE_LOOK.requestGrid
 
 export interface RequestRowDesktopProps {
   request: BunkRequestsResponse
@@ -157,8 +160,8 @@ function RequestRowDesktop({
   )
 
   return (
-    <div className="request-table-grid">
-      <div className="flex items-center justify-center gap-1 px-3 py-3">
+    <div className={LOOK.columns}>
+      <div className={LOOK.cell}>
         <input
           type="checkbox"
           checked={isSelected}
@@ -184,7 +187,7 @@ function RequestRowDesktop({
           )}
         </button>
       </div>
-      <div className="flex min-w-0 items-center gap-1.5 px-4 py-3">
+      <div className={LOOK.cellName}>
         <button
           onClick={handleSelectRequester}
           className="hover:text-primary cursor-pointer truncate text-left font-medium transition-colors hover:underline"
@@ -201,7 +204,7 @@ function RequestRowDesktop({
         </button>
         {request.is_reciprocal && <span className={MUTUAL_BADGE_CLASSES}>mutual</span>}
       </div>
-      <div className="flex items-center px-4 py-3">
+      <div className={LOOK.cellPlain}>
         <EditableRequestTarget
           requestType={request.request_type}
           currentPersonId={request.requestee_id}
@@ -223,10 +226,10 @@ function RequestRowDesktop({
           </span>
         )}
       </div>
-      <div className="flex items-center px-4 py-3">
+      <div className={LOOK.cellPlain}>
         <EditableRequestType value={request.request_type} onChange={handleTypeChange} />
       </div>
-      <div className="flex items-center justify-center px-4 py-3">
+      <div className={LOOK.cellMid}>
         <span
           className={clsx(
             'flex items-center rounded-full px-2 py-1 text-xs font-medium',
@@ -237,7 +240,7 @@ function RequestRowDesktop({
           {(request.confidence_score * 100).toFixed(0)}%
         </span>
       </div>
-      <div className="flex flex-col items-center justify-center gap-0.5 px-4 py-3">
+      <div className={LOOK.cellStack}>
         {getStatusBadge(request.status)}
         {shouldShowReasonInStatus(request.status, request.disposition_reason) && (
           <span
@@ -248,7 +251,7 @@ function RequestRowDesktop({
           </span>
         )}
       </div>
-      <div className="flex items-center justify-end px-4 py-3">
+      <div className={LOOK.cellEnd}>
         <div className="flex min-w-[100px] items-center justify-end gap-1">
           {hasMultipleSources && (
             <button

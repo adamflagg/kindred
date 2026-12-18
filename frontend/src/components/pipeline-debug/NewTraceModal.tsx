@@ -19,9 +19,12 @@ import { useApiWithAuth } from '../../hooks/useApiWithAuth'
 import { pipelineDebugService } from '../../services/pipelineDebug'
 import { queryKeys, userDataOptions } from '../../utils/queryKeys'
 import { PHASE_ORDER } from './types'
+import { TABLE_LOOK } from '../../kit/tableLooks'
 import { PHASE_LABELS } from './phaseDescriptions'
 import type { PersonSearchItem, OriginalRequestItem } from './types'
 import { LoadingBlock, Spinner } from '../../kit/States'
+
+const LOOK = TABLE_LOOK.trace
 
 interface NewTraceModalProps {
   isOpen: boolean
@@ -371,10 +374,10 @@ export function NewTraceModal({
               {/* Results table */}
               {filteredBrowseItems.length > 0 && (
                 <div className="max-h-[300px] overflow-y-auto rounded-lg border">
-                  <table className="w-full text-sm">
-                    <thead className="bg-parchment-50 dark:bg-bark-800 sticky top-0">
-                      <tr className="text-muted-foreground border-b text-left text-xs font-medium">
-                        <th className="px-2 py-2">
+                  <table className={LOOK.table}>
+                    <thead className={LOOK.thead}>
+                      <tr className={LOOK.headRow}>
+                        <th className={LOOK.thTight}>
                           <input
                             type="checkbox"
                             checked={
@@ -386,19 +389,16 @@ export function NewTraceModal({
                             aria-label="Select all"
                           />
                         </th>
-                        <th className="px-3 py-2">Requester</th>
-                        <th className="px-3 py-2">Field</th>
-                        <th className="px-3 py-2">Content</th>
-                        <th className="px-2 py-2">Status</th>
+                        <th className={LOOK.th}>Requester</th>
+                        <th className={LOOK.th}>Field</th>
+                        <th className={LOOK.th}>Content</th>
+                        <th className={LOOK.thTight}>Status</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-bark-100 dark:divide-bark-700 divide-y">
+                    <tbody className={LOOK.tbody}>
                       {filteredBrowseItems.map((req) => (
-                        <tr
-                          key={req.id}
-                          className="hover:bg-parchment-50 dark:hover:bg-bark-800 transition-colors"
-                        >
-                          <td className="px-2 py-1.5">
+                        <tr key={req.id} className={LOOK.row}>
+                          <td className={LOOK.tdTight}>
                             <input
                               type="checkbox"
                               checked={selectedRequestIds.has(req.id)}
@@ -406,14 +406,12 @@ export function NewTraceModal({
                               className="rounded border-amber-400 text-amber-600 focus:ring-amber-500"
                             />
                           </td>
-                          <td className="px-3 py-1.5">{req.requester_name}</td>
-                          <td className="text-bark-500 dark:text-bark-400 px-3 py-1.5 text-xs">
-                            {req.source_field}
-                          </td>
-                          <td className="max-w-[200px] truncate px-3 py-1.5">
+                          <td className={LOOK.td}>{req.requester_name}</td>
+                          <td className={LOOK.tdMuted}>{req.source_field}</td>
+                          <td className={LOOK.tdCut}>
                             {req.original_text || <em className="text-bark-400">empty</em>}
                           </td>
-                          <td className="px-2 py-1.5">
+                          <td className={LOOK.tdTight}>
                             <span
                               className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${
                                 req.processed

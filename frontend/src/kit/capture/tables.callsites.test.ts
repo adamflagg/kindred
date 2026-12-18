@@ -37,6 +37,17 @@ const CALL_SITES: readonly CallSite[] = [
   { file: 'pages/metrics/registration/SessionAvailability.tsx', looks: ['availability'] },
   { file: 'pages/metrics/retention/StaffCabinAnalysisPage.tsx', looks: ['heatmapStaff'] },
   { file: 'pages/metrics/today/SessionFillCard.tsx', looks: ['reportMid'] },
+  // Summer and debug (Task 7)
+  { file: 'pages/ScenarioComparisonPage.tsx', looks: ['scenarioChanges'] },
+  { file: 'pages/summer/SolverDebugPage/SolverRunsTable.tsx', looks: ['solverRuns'] },
+  { file: 'pages/summer/SolverDebugPage/PinnedComparisonPanel.tsx', looks: ['solverPinned'] },
+  { file: 'components/SolverDiagnosticsModal.tsx', looks: ['diagnostics'] },
+  { file: 'components/SolverDebugImpossibilityModal.tsx', looks: ['diagnostics'] },
+  { file: 'components/RequestReviewPanel.tsx', looks: ['requestGrid'] },
+  { file: 'components/RequestRowDesktop.tsx', looks: ['requestGrid'] },
+  { file: 'components/pipeline-debug/NewTraceModal.tsx', looks: ['trace'] },
+  { file: 'components/pipeline-debug/PipelineBatchList.tsx', looks: ['pipelineGrid'] },
+  { file: 'components/pipeline-debug/panels/DispositionDetail.tsx', looks: ['disposition'] },
 ]
 
 const SRC = resolve(__dirname, '../..')

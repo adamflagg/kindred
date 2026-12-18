@@ -2,6 +2,9 @@ import type { DispositionTrace } from '../types'
 import { ActionButtons } from './ActionButtons'
 import { Badge } from './DataRow'
 import { KeyValueGroup } from '../../../kit/KeyValue'
+import { TABLE_LOOK } from '../../../kit/tableLooks'
+
+const LOOK = TABLE_LOOK.disposition
 
 interface DispositionDetailProps {
   data: DispositionTrace
@@ -45,32 +48,30 @@ export function DispositionDetail({
           <p className="text-muted-foreground text-sm italic">No bunk requests generated</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className={LOOK.table}>
               <thead>
-                <tr className="border-border text-muted-foreground border-b text-left text-xs font-medium">
-                  <th className="pr-3 pb-2">Target</th>
-                  <th className="pr-3 pb-2">Status</th>
-                  <th className="pr-3 pb-2">Reason</th>
-                  <th className="pr-3 pb-2">Confidence</th>
-                  <th className="pr-3 pb-2">Method</th>
+                <tr className={LOOK.headRow}>
+                  <th className={LOOK.th}>Target</th>
+                  <th className={LOOK.th}>Status</th>
+                  <th className={LOOK.th}>Reason</th>
+                  <th className={LOOK.th}>Confidence</th>
+                  <th className={LOOK.th}>Method</th>
                 </tr>
               </thead>
               <tbody>
                 {brs.map((br, idx) => (
-                  <tr key={idx} className="border-border border-b">
-                    <td className="text-foreground py-2 pr-3 font-medium">
-                      {br.requested_name ?? '—'}
-                    </td>
-                    <td className="py-2 pr-3">
+                  <tr key={idx} className={LOOK.row}>
+                    <td className={LOOK.tdLabel}>{br.requested_name ?? '—'}</td>
+                    <td className={LOOK.td}>
                       <Badge label={br.status} color={statusColor(br.status)} />
                     </td>
-                    <td className="text-muted-foreground py-2 pr-3 text-xs">
+                    <td className={LOOK.tdMuted}>
                       {br.disposition_reason !== ''
                         ? br.disposition_reason
                         : (br.declined_reason ?? '—')}
                     </td>
-                    <td className="py-2 pr-3 font-mono text-xs">{br.confidence}</td>
-                    <td className="py-2 pr-3 text-xs">{br.resolution_method}</td>
+                    <td className={LOOK.tdMono}>{br.confidence}</td>
+                    <td className={LOOK.tdSmall}>{br.resolution_method}</td>
                   </tr>
                 ))}
               </tbody>

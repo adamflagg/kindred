@@ -2,11 +2,14 @@ import { Zap } from 'lucide-react'
 import { Fragment } from 'react'
 
 import { REPO_URL } from '../../../constants/repo'
+import { TABLE_LOOK } from '../../../kit/tableLooks'
 
 import { formatMetric, getMetric } from './metricRegistry'
 import { pickStat } from './pickStat'
 
 import type { SolverRun } from '../../../hooks/useSolverRuns'
+
+const LOOK = TABLE_LOOK.solverRuns
 
 interface SolverRunsTableProps {
   runs: SolverRun[]
@@ -74,268 +77,181 @@ export function SolverRunsTable({
 
   return (
     <div className="shadow-lodge overflow-x-auto rounded-xl border border-gray-200 bg-white">
-      <table className="w-full text-sm" style={{ fontVariantNumeric: 'tabular-nums' }}>
-        <thead className="border-b border-gray-200 bg-gray-50 text-xs tracking-wide text-gray-500 uppercase">
+      <table className={LOOK.table} style={{ fontVariantNumeric: 'tabular-nums' }}>
+        <thead className={LOOK.thead}>
           <tr>
-            <th className="w-8 px-3 py-2.5 text-center">📌</th>
-            <th className="px-3 py-2.5 text-left font-medium">Time</th>
-            {showCol('source') && <th className="px-3 py-2.5 text-left font-medium">Source</th>}
-            {showCol('budget') && <th className="px-3 py-2.5 text-left font-medium">Budget</th>}
-            {showCol('status') && <th className="px-3 py-2.5 text-left font-medium">Status</th>}
+            <th className={LOOK.thPin}>📌</th>
+            <th className={LOOK.th}>Time</th>
+            {showCol('source') && <th className={LOOK.th}>Source</th>}
+            {showCol('budget') && <th className={LOOK.th}>Budget</th>}
+            {showCol('status') && <th className={LOOK.th}>Status</th>}
             {showCol('walltime_seconds') && (
-              <th
-                className="px-3 py-2.5 text-right font-medium"
-                title={getMetric('walltime_seconds').description}
-              >
+              <th className={LOOK.thNum} title={getMetric('walltime_seconds').description}>
                 Wall
               </th>
             )}
             {showCol('deterministic_time') && (
-              <th
-                className="px-3 py-2.5 text-right font-medium"
-                title={getMetric('deterministic_time').description}
-              >
+              <th className={LOOK.thNum} title={getMetric('deterministic_time').description}>
                 Det.work
               </th>
             )}
             {showCol('user_time_seconds') && (
-              <th
-                className="px-3 py-2.5 text-right font-medium"
-                title={getMetric('user_time_seconds').description}
-              >
+              <th className={LOOK.thNum} title={getMetric('user_time_seconds').description}>
                 User
               </th>
             )}
             {showCol('optimality_gap') && (
-              <th
-                className="px-3 py-2.5 text-right font-medium"
-                title={getMetric('optimality_gap').description}
-              >
+              <th className={LOOK.thNum} title={getMetric('optimality_gap').description}>
                 Gap
               </th>
             )}
             {showCol('gap_integral') && (
-              <th
-                className="px-3 py-2.5 text-right font-medium"
-                title={getMetric('gap_integral').description}
-              >
+              <th className={LOOK.thNum} title={getMetric('gap_integral').description}>
                 ∫gap
               </th>
             )}
             {showCol('num_solutions_found') && (
-              <th
-                className="px-3 py-2.5 text-right font-medium"
-                title={getMetric('num_solutions_found').description}
-              >
+              <th className={LOOK.thNum} title={getMetric('num_solutions_found').description}>
                 Sol.
               </th>
             )}
             {showCol('num_branches') && (
-              <th
-                className="px-3 py-2.5 text-right font-medium"
-                title={getMetric('num_branches').description}
-              >
+              <th className={LOOK.thNum} title={getMetric('num_branches').description}>
                 Branches
               </th>
             )}
             {showCol('num_conflicts') && (
-              <th
-                className="px-3 py-2.5 text-right font-medium"
-                title={getMetric('num_conflicts').description}
-              >
+              <th className={LOOK.thNum} title={getMetric('num_conflicts').description}>
                 Confl.
               </th>
             )}
             {showCol('model_num_variables_constraints') && (
               <th
-                className="px-3 py-2.5 text-right font-medium"
+                className={LOOK.thNum}
                 title={`${getMetric('model_num_variables').description} / ${getMetric('model_num_constraints').description}`}
               >
                 Vars / Cons
               </th>
             )}
             {showCol('num_booleans') && (
-              <th
-                className="px-3 py-2.5 text-right font-medium"
-                title={getMetric('num_booleans').description}
-              >
+              <th className={LOOK.thNum} title={getMetric('num_booleans').description}>
                 Booleans
               </th>
             )}
             {showCol('num_integer_variables') && (
-              <th
-                className="px-3 py-2.5 text-right font-medium"
-                title={getMetric('num_integer_variables').description}
-              >
+              <th className={LOOK.thNum} title={getMetric('num_integer_variables').description}>
                 Integers
               </th>
             )}
             {showCol('num_bool_or') && (
-              <th
-                className="px-3 py-2.5 text-right font-medium"
-                title={getMetric('num_bool_or').description}
-              >
+              <th className={LOOK.thNum} title={getMetric('num_bool_or').description}>
                 bool_or
               </th>
             )}
             {showCol('mp_request_rate') && (
-              <th
-                className="px-3 py-2.5 text-right font-medium"
-                title={getMetric('mp_request_rate').description}
-              >
+              <th className={LOOK.thNum} title={getMetric('mp_request_rate').description}>
                 Optimized
               </th>
             )}
             {showCol('mp_camper_rate') && (
-              <th
-                className="px-3 py-2.5 text-right font-medium"
-                title={getMetric('mp_camper_rate').description}
-              >
+              <th className={LOOK.thNum} title={getMetric('mp_camper_rate').description}>
                 Acceptable
               </th>
             )}
             {showCol('all_request_rate') && (
-              <th
-                className="px-3 py-2.5 text-right font-medium"
-                title={getMetric('all_request_rate').description}
-              >
+              <th className={LOOK.thNum} title={getMetric('all_request_rate').description}>
                 Request rate
               </th>
             )}
             {showCol('all_camper_rate') && (
-              <th
-                className="px-3 py-2.5 text-right font-medium"
-                title={getMetric('all_camper_rate').description}
-              >
+              <th className={LOOK.thNum} title={getMetric('all_camper_rate').description}>
                 Camper rate
               </th>
             )}
             {showCol('satisfied_request_count') && (
-              <th
-                className="px-3 py-2.5 text-right font-medium"
-                title={getMetric('satisfied_request_count').description}
-              >
+              <th className={LOOK.thNum} title={getMetric('satisfied_request_count').description}>
                 Req met
               </th>
             )}
             {showCol('total_requests') && (
-              <th
-                className="px-3 py-2.5 text-right font-medium"
-                title={getMetric('total_requests').description}
-              >
+              <th className={LOOK.thNum} title={getMetric('total_requests').description}>
                 Req total
               </th>
             )}
             {showCol('impossible_requests') && (
-              <th
-                className="px-3 py-2.5 text-right font-medium"
-                title={getMetric('impossible_requests').description}
-              >
+              <th className={LOOK.thNum} title={getMetric('impossible_requests').description}>
                 Impossible
               </th>
             )}
             {showCol('affected_campers') && (
-              <th
-                className="px-3 py-2.5 text-right font-medium"
-                title={getMetric('affected_campers').description}
-              >
+              <th className={LOOK.thNum} title={getMetric('affected_campers').description}>
                 Affected
               </th>
             )}
             {showCol('total_persons') && (
-              <th
-                className="px-3 py-2.5 text-right font-medium"
-                title={getMetric('total_persons').description}
-              >
+              <th className={LOOK.thNum} title={getMetric('total_persons').description}>
                 Persons
               </th>
             )}
             {showCol('total_bunks') && (
-              <th
-                className="px-3 py-2.5 text-right font-medium"
-                title={getMetric('total_bunks').description}
-              >
+              <th className={LOOK.thNum} title={getMetric('total_bunks').description}>
                 Bunks
               </th>
             )}
             {showCol('num_workers') && (
-              <th
-                className="px-3 py-2.5 text-right font-medium"
-                title={getMetric('num_workers').description}
-              >
+              <th className={LOOK.thNum} title={getMetric('num_workers').description}>
                 Workers
               </th>
             )}
             {showCol('assignments_changed') && (
-              <th
-                className="px-3 py-2.5 text-right font-medium"
-                title={getMetric('assignments_changed').description}
-              >
+              <th className={LOOK.thNum} title={getMetric('assignments_changed').description}>
                 Δ assignments
               </th>
             )}
             {showCol('new_assignments') && (
-              <th
-                className="px-3 py-2.5 text-right font-medium"
-                title={getMetric('new_assignments').description}
-              >
+              <th className={LOOK.thNum} title={getMetric('new_assignments').description}>
                 New
               </th>
             )}
             {showCol('objective_value') && (
-              <th
-                className="px-3 py-2.5 text-right font-medium"
-                title={getMetric('objective_value').description}
-              >
+              <th className={LOOK.thNum} title={getMetric('objective_value').description}>
                 Objective
               </th>
             )}
             {/* Tier 2 plateau metrics (Stream 2, Phase 2) */}
             {showCol('lp_root_gap') && (
-              <th
-                className="px-3 py-2.5 text-right font-medium"
-                title={getMetric('lp_root_gap').description}
-              >
+              <th className={LOOK.thNum} title={getMetric('lp_root_gap').description}>
                 LP root gap
               </th>
             )}
             {showCol('bound_gain_after_plateau') && (
-              <th
-                className="px-3 py-2.5 text-right font-medium"
-                title={getMetric('bound_gain_after_plateau').description}
-              >
+              <th className={LOOK.thNum} title={getMetric('bound_gain_after_plateau').description}>
                 Bound gain
               </th>
             )}
             {showCol('objective_plateau_time') && (
-              <th
-                className="px-3 py-2.5 text-right font-medium"
-                title={getMetric('objective_plateau_time').description}
-              >
+              <th className={LOOK.thNum} title={getMetric('objective_plateau_time').description}>
                 Plateau onset
               </th>
             )}
             {showCol('time_to_first_solution') && (
-              <th
-                className="px-3 py-2.5 text-right font-medium"
-                title={getMetric('time_to_first_solution').description}
-              >
+              <th className={LOOK.thNum} title={getMetric('time_to_first_solution').description}>
                 Time to 1st
               </th>
             )}
             {showCol('presolve_compression_ratio') && (
               <th
-                className="px-3 py-2.5 text-right font-medium"
+                className={LOOK.thNum}
                 title={getMetric('presolve_compression_ratio').description}
               >
                 Presolve compression
               </th>
             )}
-            {showCol('sha') && <th className="px-3 py-2.5 text-left font-medium">SHA</th>}
-            {showCol('sweep') && <th className="px-3 py-2.5 text-left font-medium">Sweep</th>}
+            {showCol('sha') && <th className={LOOK.th}>SHA</th>}
+            {showCol('sweep') && <th className={LOOK.th}>Sweep</th>}
           </tr>
         </thead>
-        <tbody className="divide-y divide-gray-100">
+        <tbody className={LOOK.tbody}>
           {runs.map((run, idx) => {
             const slot = pinSlot(run.id)
             const sha = run.details?.git_sha
@@ -346,22 +262,19 @@ export function SolverRunsTable({
             return (
               <Fragment key={run.id}>
                 {showDivider ? (
-                  <tr data-sha-divider className="bg-gray-50/60">
-                    <td
-                      colSpan={colSpan}
-                      className="px-5 py-1.5 text-center text-[11px] tracking-wide text-gray-500"
-                    >
+                  <tr data-sha-divider className={LOOK.groupRow}>
+                    <td colSpan={colSpan} className={LOOK.groupCell}>
                       — {sha ? sha.slice(0, 7) : 'unknown'} —
                     </td>
                   </tr>
                 ) : null}
                 <tr
-                  className={`hover:bg-forest-50/30 cursor-pointer ${
+                  className={`${LOOK.row} ${
                     slot === 'A' ? 'bg-blue-50/40' : slot === 'B' ? 'bg-orange-50/40' : ''
                   }`}
                   onClick={() => onRowClick(run)}
                 >
-                  <td className="px-3 py-2 text-center" onClick={(e) => e.stopPropagation()}>
+                  <td className={LOOK.tdPin} onClick={(e) => e.stopPropagation()}>
                     <button
                       aria-label={slot ? `Pin slot ${slot}` : `Pin run ${run.run_id}`}
                       onClick={() => onTogglePin(run.id)}
@@ -376,23 +289,19 @@ export function SolverRunsTable({
                       )}
                     </button>
                   </td>
-                  <td className="px-3 py-2 text-gray-700">
-                    {run.created.slice(5, 16).replace('T', ' ')}
-                  </td>
+                  <td className={LOOK.tdText}>{run.created.slice(5, 16).replace('T', ' ')}</td>
                   {showCol('source') && (
-                    <td className="px-3 py-2 whitespace-nowrap text-gray-700">
-                      {run.details?.source_label ?? '—'}
-                    </td>
+                    <td className={LOOK.tdNowrap}>{run.details?.source_label ?? '—'}</td>
                   )}
                   {showCol('budget') && (
-                    <td className="px-3 py-2 text-gray-600">
+                    <td className={LOOK.tdMuted}>
                       {run.stats?.time_budget_seconds != null
                         ? `${run.stats.time_budget_seconds}s`
                         : '—'}
                     </td>
                   )}
                   {showCol('status') && (
-                    <td className="px-3 py-2">
+                    <td className={LOOK.td}>
                       {(() => {
                         const status = effectiveStatus(run)
                         if (!status) return <span className="text-gray-400">—</span>
@@ -407,63 +316,63 @@ export function SolverRunsTable({
                     </td>
                   )}
                   {showCol('walltime_seconds') && (
-                    <td className="px-3 py-2 text-right text-gray-700">
+                    <td className={LOOK.tdNum}>
                       {formatMetric('walltime_seconds', run.stats?.walltime_seconds)}
                     </td>
                   )}
                   {showCol('deterministic_time') && (
-                    <td className="px-3 py-2 text-right text-gray-700">
+                    <td className={LOOK.tdNum}>
                       {formatMetric('deterministic_time', run.stats?.deterministic_time)}
                     </td>
                   )}
                   {showCol('user_time_seconds') && (
-                    <td className="px-3 py-2 text-right text-gray-700">
+                    <td className={LOOK.tdNum}>
                       {formatMetric('user_time_seconds', run.stats?.user_time_seconds)}
                     </td>
                   )}
                   {showCol('optimality_gap') && (
-                    <td className="px-3 py-2 text-right text-gray-700">
+                    <td className={LOOK.tdNum}>
                       {formatMetric('optimality_gap', run.stats?.optimality_gap)}
                     </td>
                   )}
                   {showCol('gap_integral') && (
-                    <td className="px-3 py-2 text-right text-gray-700">
+                    <td className={LOOK.tdNum}>
                       {formatMetric('gap_integral', run.stats?.gap_integral)}
                     </td>
                   )}
                   {showCol('num_solutions_found') && (
-                    <td className="px-3 py-2 text-right text-gray-700">
+                    <td className={LOOK.tdNum}>
                       {formatMetric('num_solutions_found', run.stats?.num_solutions_found)}
                     </td>
                   )}
                   {showCol('num_branches') && (
-                    <td className="px-3 py-2 text-right text-gray-700">
+                    <td className={LOOK.tdNum}>
                       {formatMetric('num_branches', run.stats?.num_branches)}
                     </td>
                   )}
                   {showCol('num_conflicts') && (
-                    <td className="px-3 py-2 text-right text-gray-700">
+                    <td className={LOOK.tdNum}>
                       {formatMetric('num_conflicts', run.stats?.num_conflicts)}
                     </td>
                   )}
                   {showCol('model_num_variables_constraints') && (
-                    <td className="px-3 py-2 text-right text-gray-700">
+                    <td className={LOOK.tdNum}>
                       {formatMetric('model_num_variables', run.stats?.model_num_variables)} /{' '}
                       {formatMetric('model_num_constraints', run.stats?.model_num_constraints)}
                     </td>
                   )}
                   {showCol('num_booleans') && (
-                    <td className="px-3 py-2 text-right text-gray-700">
+                    <td className={LOOK.tdNum}>
                       {formatMetric('num_booleans', run.stats?.num_booleans)}
                     </td>
                   )}
                   {showCol('num_integer_variables') && (
-                    <td className="px-3 py-2 text-right text-gray-700">
+                    <td className={LOOK.tdNum}>
                       {formatMetric('num_integer_variables', run.stats?.num_integer_variables)}
                     </td>
                   )}
                   {showCol('num_bool_or') && (
-                    <td className="px-3 py-2 text-right text-gray-700">
+                    <td className={LOOK.tdNum}>
                       {formatMetric(
                         'num_bool_or',
                         run.stats?.constraint_type_breakdown?.['bool_or'] ?? null
@@ -471,40 +380,28 @@ export function SolverRunsTable({
                     </td>
                   )}
                   {showCol('mp_request_rate') && (
-                    <td
-                      className="px-3 py-2 text-right"
-                      title={getMetric('mp_request_rate').description}
-                    >
+                    <td className={LOOK.tdFigure} title={getMetric('mp_request_rate').description}>
                       {formatMetric('mp_request_rate', pickStat(run.stats, 'mp_request_rate'))}
                     </td>
                   )}
                   {showCol('mp_camper_rate') && (
-                    <td
-                      className="px-3 py-2 text-right"
-                      title={getMetric('mp_camper_rate').description}
-                    >
+                    <td className={LOOK.tdFigure} title={getMetric('mp_camper_rate').description}>
                       {formatMetric('mp_camper_rate', pickStat(run.stats, 'mp_camper_rate'))}
                     </td>
                   )}
                   {showCol('all_request_rate') && (
-                    <td
-                      className="px-3 py-2 text-right"
-                      title={getMetric('all_request_rate').description}
-                    >
+                    <td className={LOOK.tdFigure} title={getMetric('all_request_rate').description}>
                       {formatMetric('all_request_rate', pickStat(run.stats, 'all_request_rate'))}
                     </td>
                   )}
                   {showCol('all_camper_rate') && (
-                    <td
-                      className="px-3 py-2 text-right"
-                      title={getMetric('all_camper_rate').description}
-                    >
+                    <td className={LOOK.tdFigure} title={getMetric('all_camper_rate').description}>
                       {formatMetric('all_camper_rate', pickStat(run.stats, 'all_camper_rate'))}
                     </td>
                   )}
                   {showCol('satisfied_request_count') && (
                     <td
-                      className="px-3 py-2 text-right"
+                      className={LOOK.tdFigure}
                       title={getMetric('satisfied_request_count').description}
                     >
                       {formatMetric(
@@ -514,16 +411,13 @@ export function SolverRunsTable({
                     </td>
                   )}
                   {showCol('total_requests') && (
-                    <td
-                      className="px-3 py-2 text-right"
-                      title={getMetric('total_requests').description}
-                    >
+                    <td className={LOOK.tdFigure} title={getMetric('total_requests').description}>
                       {formatMetric('total_requests', pickStat(run.stats, 'total_requests'))}
                     </td>
                   )}
                   {showCol('impossible_requests') && (
                     <td
-                      className="px-3 py-2 text-right"
+                      className={LOOK.tdFigure}
                       title={getMetric('impossible_requests').description}
                     >
                       {formatMetric(
@@ -533,40 +427,28 @@ export function SolverRunsTable({
                     </td>
                   )}
                   {showCol('affected_campers') && (
-                    <td
-                      className="px-3 py-2 text-right"
-                      title={getMetric('affected_campers').description}
-                    >
+                    <td className={LOOK.tdFigure} title={getMetric('affected_campers').description}>
                       {formatMetric('affected_campers', pickStat(run.stats, 'affected_campers'))}
                     </td>
                   )}
                   {showCol('total_persons') && (
-                    <td
-                      className="px-3 py-2 text-right"
-                      title={getMetric('total_persons').description}
-                    >
+                    <td className={LOOK.tdFigure} title={getMetric('total_persons').description}>
                       {formatMetric('total_persons', pickStat(run.stats, 'total_persons'))}
                     </td>
                   )}
                   {showCol('total_bunks') && (
-                    <td
-                      className="px-3 py-2 text-right"
-                      title={getMetric('total_bunks').description}
-                    >
+                    <td className={LOOK.tdFigure} title={getMetric('total_bunks').description}>
                       {formatMetric('total_bunks', pickStat(run.stats, 'total_bunks'))}
                     </td>
                   )}
                   {showCol('num_workers') && (
-                    <td
-                      className="px-3 py-2 text-right"
-                      title={getMetric('num_workers').description}
-                    >
+                    <td className={LOOK.tdFigure} title={getMetric('num_workers').description}>
                       {formatMetric('num_workers', pickStat(run.stats, 'num_workers'))}
                     </td>
                   )}
                   {showCol('assignments_changed') && (
                     <td
-                      className="px-3 py-2 text-right"
+                      className={LOOK.tdFigure}
                       title={getMetric('assignments_changed').description}
                     >
                       {formatMetric(
@@ -576,33 +458,24 @@ export function SolverRunsTable({
                     </td>
                   )}
                   {showCol('new_assignments') && (
-                    <td
-                      className="px-3 py-2 text-right"
-                      title={getMetric('new_assignments').description}
-                    >
+                    <td className={LOOK.tdFigure} title={getMetric('new_assignments').description}>
                       {formatMetric('new_assignments', pickStat(run.stats, 'new_assignments'))}
                     </td>
                   )}
                   {showCol('objective_value') && (
-                    <td
-                      className="px-3 py-2 text-right"
-                      title={getMetric('objective_value').description}
-                    >
+                    <td className={LOOK.tdFigure} title={getMetric('objective_value').description}>
                       {formatMetric('objective_value', pickStat(run.stats, 'objective_value'))}
                     </td>
                   )}
                   {/* Tier 2 plateau metrics (Stream 2, Phase 2) */}
                   {showCol('lp_root_gap') && (
-                    <td
-                      className="px-3 py-2 text-right"
-                      title={getMetric('lp_root_gap').description}
-                    >
+                    <td className={LOOK.tdFigure} title={getMetric('lp_root_gap').description}>
                       {formatMetric('lp_root_gap', pickStat(run.stats, 'lp_root_gap'))}
                     </td>
                   )}
                   {showCol('bound_gain_after_plateau') && (
                     <td
-                      className="px-3 py-2 text-right"
+                      className={LOOK.tdFigure}
                       title={getMetric('bound_gain_after_plateau').description}
                     >
                       {formatMetric(
@@ -613,7 +486,7 @@ export function SolverRunsTable({
                   )}
                   {showCol('objective_plateau_time') && (
                     <td
-                      className="px-3 py-2 text-right"
+                      className={LOOK.tdFigure}
                       title={getMetric('objective_plateau_time').description}
                     >
                       {formatMetric(
@@ -624,7 +497,7 @@ export function SolverRunsTable({
                   )}
                   {showCol('time_to_first_solution') && (
                     <td
-                      className="px-3 py-2 text-right"
+                      className={LOOK.tdFigure}
                       title={getMetric('time_to_first_solution').description}
                     >
                       {formatMetric(
@@ -635,7 +508,7 @@ export function SolverRunsTable({
                   )}
                   {showCol('presolve_compression_ratio') && (
                     <td
-                      className="px-3 py-2 text-right"
+                      className={LOOK.tdFigure}
                       title={getMetric('presolve_compression_ratio').description}
                     >
                       {formatMetric(
@@ -645,7 +518,7 @@ export function SolverRunsTable({
                     </td>
                   )}
                   {showCol('sha') && (
-                    <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
+                    <td className={LOOK.td} onClick={(e) => e.stopPropagation()}>
                       {sha ? (
                         <a
                           className="text-xs text-blue-600 hover:underline"
@@ -661,7 +534,7 @@ export function SolverRunsTable({
                     </td>
                   )}
                   {showCol('sweep') && (
-                    <td className="px-3 py-2">
+                    <td className={LOOK.td}>
                       {run.details?.sweep_id ? (
                         <span className="inline-flex items-center gap-1 rounded-full border border-purple-200 bg-purple-100 px-2 py-0.5 text-[10px] text-purple-800">
                           <Zap className="h-3 w-3" />{' '}
@@ -679,7 +552,7 @@ export function SolverRunsTable({
         </tbody>
       </table>
       {/* Footer: legend + Load more */}
-      <div className="flex items-center justify-between border-t border-gray-200 bg-gray-50 px-5 py-3 text-xs text-gray-500">
+      <div className={LOOK.footer}>
         <span>
           Showing {runs.length} of {totalItems ?? runs.length} runs &nbsp;·&nbsp;
           <span className="inline-flex items-center gap-0.5 rounded bg-yellow-100 px-1.5 py-0.5 text-yellow-800">
