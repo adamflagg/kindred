@@ -11,7 +11,7 @@
 
 import { useState, useCallback } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { toast } from 'react-hot-toast'
+import { toast } from '../../kit/toast'
 import {
   solverService,
   type SolverDiagnostics,
@@ -21,6 +21,7 @@ import {
 import { graphCacheService } from '../../services/GraphCacheService'
 import { queryKeys } from '../../utils/queryKeys'
 import { invalidateAssignmentDerivedQueries } from '../../utils/queryInvalidation'
+import { askConfirm } from '../../kit/confirm'
 
 /** Type for fetchWithAuth function from useApiWithAuth */
 export type FetchWithAuthFn = (
@@ -186,7 +187,7 @@ export function useSolverOperations({
             }
           } else {
             // Legacy behavior - ask to apply
-            if (confirm('Apply results? This will update all camper assignments.')) {
+            if (askConfirm('Apply results? This will update all camper assignments.')) {
               setIsApplyingResults(true)
 
               try {

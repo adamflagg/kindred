@@ -1,6 +1,6 @@
 import { useState, useCallback, useMemo } from 'react'
 import type { DragStartEvent, DragEndEvent } from '@dnd-kit/core'
-import { toast } from 'react-hot-toast'
+import { toast } from '../kit/toast'
 import { useLockGroupContext } from '../contexts/LockGroupContext'
 import type { Camper, DragItem } from '../types/app-types'
 

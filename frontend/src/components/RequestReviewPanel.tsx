@@ -4,7 +4,7 @@ import { safeSourceFromField } from '../utils/sourceFromField'
 import { invalidateRequestQueries } from '../utils/queryKeys'
 import { highlightSourceText } from '../utils/highlightSourceText'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'react-hot-toast'
+import { toast } from '../kit/toast'
 import {
   Filter,
   CheckCircle,

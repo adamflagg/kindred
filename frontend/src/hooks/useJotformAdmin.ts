@@ -6,7 +6,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useState } from 'react'
-import toast from 'react-hot-toast'
+import toast from '../kit/toast'
 
 import {
   fetchJotformForms,

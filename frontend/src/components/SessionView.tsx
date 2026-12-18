@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, Activity } from 'react'
 import { useParams, useNavigate } from 'react-router'
-import { toast } from 'react-hot-toast'
+import { toast } from '../kit/toast'
 import { socialGraphService } from '../services/socialGraph'
 import { useAuth } from '../contexts/AuthContext'
 import { useYear } from '../hooks/useCurrentYear'

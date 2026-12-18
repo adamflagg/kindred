@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'react-hot-toast'
+import { toast } from '../kit/toast'
 import { Search } from 'lucide-react'
 import { pb } from '../lib/pocketbase'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'

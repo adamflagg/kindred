@@ -1,6 +1,6 @@
 import { type ReactNode, createContext, useContext, useState, useCallback, useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'react-hot-toast'
+import { toast } from '../kit/toast'
 import { pb } from '../lib/pocketbase'
 import { useYear } from '../hooks/useCurrentYear'
 import { useScenario } from '../hooks/useScenario'

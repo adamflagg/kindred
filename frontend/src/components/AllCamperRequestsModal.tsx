@@ -1,6 +1,6 @@
 import { useCallback, useId, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'react-hot-toast'
+import { toast } from '../kit/toast'
 import { CheckCircle, XCircle } from 'lucide-react'
 import Modal from '../kit/Modal'
 import { ConfirmActionPopover } from './ConfirmActionPopover'

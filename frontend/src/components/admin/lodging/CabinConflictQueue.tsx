@@ -18,7 +18,7 @@
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import toast from 'react-hot-toast'
+import toast from '../../../kit/toast'
 
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import {

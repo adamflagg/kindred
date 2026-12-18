@@ -10,7 +10,7 @@ import {
   pointerWithin,
   rectIntersection,
 } from '@dnd-kit/core'
-import { toast } from 'react-hot-toast'
+import { toast } from '../kit/toast'
 import type { Bunk, Camper, BunkWithCampers, DragItem } from '../types/app-types'
 import BunkCard from './BunkCard'
 import BunkSwapModal from './BunkSwapModal'

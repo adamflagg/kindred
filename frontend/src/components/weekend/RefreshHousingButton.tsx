@@ -35,7 +35,7 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { RefreshCw } from 'lucide-react'
-import toast from 'react-hot-toast'
+import toast from '../../kit/toast'
 import { formatDistanceToNow } from 'date-fns'
 
 import { Modal } from '../../kit/Modal'

@@ -20,7 +20,7 @@
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
 import { Check, ChevronDown, ChevronUp } from 'lucide-react'
 import { useState } from 'react'
-import toast from 'react-hot-toast'
+import toast from '../../../kit/toast'
 
 import { useApiWithAuth } from '../../../hooks/useApiWithAuth'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'

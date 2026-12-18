@@ -38,7 +38,7 @@
  */
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
-import toast from 'react-hot-toast'
+import toast from '../kit/toast'
 
 import { setSlotMerge } from '../services/lodgingApi'
 import { invalidateLodgingRegistryQueries } from '../utils/queryKeys'

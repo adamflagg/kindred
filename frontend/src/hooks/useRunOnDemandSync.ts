@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { pb } from '../lib/pocketbase'
 import { queryKeys } from '../utils/queryKeys'
-import toast from 'react-hot-toast'
+import toast from '../kit/toast'
 import { extractErrorMessage, SYNC_STARTED_TOAST_OPTIONS } from './createSyncMutation'
 import { SYNC_TYPE_NAMES } from './useRunIndividualSync'
 import { seasonToSync } from '../utils/syncSeason'

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { CheckCircle, AlertCircle, X } from 'lucide-react'
-import toast from 'react-hot-toast'
+import toast from '../kit/toast'
 import { useCsvPipelineStatus } from '../hooks/useCsvPipelineStatus'
 import { useClickOutside } from '../hooks/useClickOutside'
 import { formatTimestamp } from '../utils/formatTimestamp'

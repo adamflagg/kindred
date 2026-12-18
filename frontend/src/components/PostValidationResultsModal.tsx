@@ -25,7 +25,7 @@ import {
 } from 'lucide-react'
 import { useNavigate, useLocation } from 'react-router'
 import { sessionNameToUrl } from '../utils/sessionUtils'
-import toast from 'react-hot-toast'
+import toast from '../kit/toast'
 import { Modal } from '../kit/Modal'
 import { TrackBar } from '../kit/charts/Bars'
 import type { TrackTone } from '../kit/charts/chartLook'

@@ -33,7 +33,7 @@ import {
   HelpCircle,
   MessageSquareWarning,
 } from 'lucide-react'
-import toast from 'react-hot-toast'
+import toast from '../kit/toast'
 import YearSelector from '../components/YearSelector'
 import CacheStatus from '../components/CacheStatus'
 import BunkRequestsUpload from '../components/BunkRequestsUpload'

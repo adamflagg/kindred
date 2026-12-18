@@ -20,6 +20,7 @@ import { Chip } from '../../kit/Chip'
 import { Keycap } from '../../kit/Keycap'
 import { LoadingBlock, Spinner } from '../../kit/States'
 import { Card } from '../../kit/CardSurface'
+import { askConfirm } from '../../kit/confirm'
 
 /**
  * Format a prompt name for display
@@ -281,7 +282,7 @@ export function PromptEditorTab() {
                     key={prompt.name}
                     onClick={() => {
                       if (hasUnsavedChanges) {
-                        const confirmSwitch = window.confirm(
+                        const confirmSwitch = askConfirm(
                           'You have unsaved changes. Are you sure you want to switch prompts?'
                         )
                         if (!confirmSwitch) return

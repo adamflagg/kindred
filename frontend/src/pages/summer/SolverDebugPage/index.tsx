@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { AlertCircle, Bug } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import toast from 'react-hot-toast'
+import toast from '../../../kit/toast'
 
 import { DebugTabs } from '../../../components/debug/DebugTabs'
 import { PageTitle, TitleTrees } from '../../../kit/PageTitle'

@@ -7,7 +7,7 @@
 
 import { useState, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import toast from 'react-hot-toast'
+import toast from '../../kit/toast'
 
 import { useYear } from '../../hooks/useCurrentYear'
 import { useApiWithAuth } from '../../hooks/useApiWithAuth'
@@ -30,6 +30,7 @@ import { ParseAnalysisFilters } from './ParseAnalysisFilters'
 import { ParseAnalysisGroupedList } from './ParseAnalysisGroupedList'
 import { ParseAnalysisDetail } from './ParseAnalysisDetail'
 import type { SourceFieldType, FieldParseResult } from './types'
+import { askConfirm } from '../../kit/confirm'
 
 interface Session {
   id: string
@@ -236,7 +237,7 @@ export function ParseAnalysisTab() {
       ? 'Are you sure you want to clear debug results for the current filtered view?'
       : 'Are you sure you want to clear ALL debug parse analysis results?'
 
-    if (!confirm(confirmMessage)) return
+    if (!askConfirm(confirmMessage)) return
 
     try {
       const result = await clearMutation.mutateAsync(scopedFilters)

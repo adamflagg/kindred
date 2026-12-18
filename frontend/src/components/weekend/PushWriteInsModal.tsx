@@ -50,7 +50,7 @@
  */
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import toast from 'react-hot-toast'
+import toast from '../../kit/toast'
 
 import { useApiWithAuth } from '../../hooks/useApiWithAuth'
 import { usePushPreview } from '../../hooks/usePushPreview'

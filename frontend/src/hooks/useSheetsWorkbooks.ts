@@ -5,7 +5,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { pb } from '../lib/pocketbase'
 import { queryKeys } from '../utils/queryKeys'
-import toast from 'react-hot-toast'
+import toast from '../kit/toast'
 
 /**
  * Workbook record from sheets_workbooks collection

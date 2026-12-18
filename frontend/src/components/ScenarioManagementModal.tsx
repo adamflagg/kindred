@@ -9,7 +9,7 @@ import { useRetainedDialog } from '../hooks/useRetainedDialog'
 import ScenarioEditModal from './ScenarioEditModal'
 import NewScenarioModal from './NewScenarioModal'
 import { Modal } from '../kit/Modal'
-import { toast } from 'react-hot-toast'
+import { toast } from '../kit/toast'
 
 interface Scenario {
   id: string

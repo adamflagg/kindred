@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import toast from 'react-hot-toast'
+import toast from '../kit/toast'
 import { useSyncStatusAPI, type SyncStatus, type SyncStatusResponse } from './useSyncStatusAPI'
 import { invalidateSyncData } from '../utils/queryClient'
 import { formatStatsText, personsSubEntityLines } from '../utils/syncStatsText'

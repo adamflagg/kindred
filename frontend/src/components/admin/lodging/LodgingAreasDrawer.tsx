@@ -18,7 +18,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, ChevronUp, Plus, X } from 'lucide-react'
 import { useState } from 'react'
-import toast from 'react-hot-toast'
+import toast from '../../../kit/toast'
 
 import { SideSheet, SideSheetTitle } from '../../../kit/SideSheet'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
@@ -31,6 +31,7 @@ import {
 } from '../../../services/lodgingCrud'
 import { invalidateLodgingRegistryQueries } from '../../../utils/queryKeys'
 import { ACTION_LINK, BUTTON_PRIMARY, FIELD_INLINE as FIELD, LABEL } from './lodgingStyles'
+import { askConfirm } from '../../../kit/confirm'
 
 function slugify(name: string): string {
   return name
@@ -175,7 +176,7 @@ export function LodgingAreasDrawer({ open, onClose }: LodgingAreasDrawerProps) {
                 // Areas must, since an area with no units is genuinely
                 // removable — and an empty area deletes silently and
                 // unrecoverably without this confirmation.
-                if (!window.confirm(`Delete the area “${area.name}”? This cannot be undone.`)) {
+                if (!askConfirm(`Delete the area “${area.name}”? This cannot be undone.`)) {
                   return
                 }
                 void run(
