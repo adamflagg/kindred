@@ -38,6 +38,7 @@ def _baseline(captured: list[str] | None = None, **measures: dict[str, int]) -> 
         "nativeCheck": {},
         "globalButtonClass": {},
         "rawSup": {},
+        "rawDateFormat": {},
         "provisional": {},
         "capturedFamilies": captured if captured is not None else [],
     }
@@ -101,7 +102,7 @@ def test_a_boolean_count_fails(tmp_path: Path) -> None:
             '{"nativeSelect": {"a.tsx": true}, "listboxImport": {}, "rawTable": {}, "csvBypass": {}, '
             '"darkUnpaired": {}, "nativeDetails": {}, "rawKbd": {}, "rawDl": {}, "chartColor": {}, "rawSpinner": {}, '
             '"rawNavLink": {}, "rawPageBand": {}, "rawCard": {}, "windowConfirm": {}, "toastImport": {}, "nativeCheck": {}, '
-            '"globalButtonClass": {}, "rawSup": {}, "provisional": {}, "capturedFamilies": []}',
+            '"globalButtonClass": {}, "rawSup": {}, "rawDateFormat": {}, "provisional": {}, "capturedFamilies": []}',
         ),
         ("base", '{"nativeSelect": {"a.tsx": true}}', _baseline()),
     ):
@@ -262,6 +263,26 @@ def test_global_button_class_and_raw_sup_join_against_a_base_that_predates_them(
     assert "::notice::kit ratchet: rawSup is new" in result.stdout
     assert "globalButtonClass=3" in result.stdout
     assert "rawSup=2" in result.stdout
+
+
+def test_measures_include_raw_date_format() -> None:
+    spec = importlib.util.spec_from_file_location("check_kit_ratchet_baseline", SCRIPT)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert "rawDateFormat" in module.MEASURES
+
+
+def test_raw_date_format_joins_against_a_base_that_predates_it(tmp_path: Path) -> None:
+    # The PR that adds it (kit capture 12c): main's baseline lacks it; the head lands it with counts.
+    base = _baseline(rawTable={"a.tsx": 1})
+    del base["rawDateFormat"]
+    head = _baseline(rawTable={"a.tsx": 1}, rawDateFormat={"kit/dateFormats.ts": 6, "b.ts": 1})
+    result = _run(tmp_path, base, head)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "::notice::kit ratchet: rawDateFormat is new" in result.stdout
+    assert "rawDateFormat=7" in result.stdout
 
 
 def test_a_head_that_drops_a_base_measure_fails(tmp_path: Path) -> None:

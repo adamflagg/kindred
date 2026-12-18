@@ -48,6 +48,7 @@ MEASURES = (
     "nativeCheck",
     "globalButtonClass",
     "rawSup",
+    "rawDateFormat",
     "provisional",
 )
 CAPTURED_KEY = "capturedFamilies"

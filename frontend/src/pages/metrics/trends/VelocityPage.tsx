@@ -13,6 +13,7 @@
  * - Week-over-week delta table with prior-year columns
  */
 
+import { formatDateLook } from '../../../kit/dateFormats'
 import { StatTile } from '../../../kit/Tiles'
 import { ChartFrame } from '../../../kit/ChartFrame'
 import { csvFilename } from '../../../components/metrics/exportFilename'
@@ -139,7 +140,7 @@ function priorYearDateLabel(
   if (!seasonStart) return null
   const d = new Date(seasonStart + 'T00:00:00')
   d.setDate(d.getDate() + (weekNum - 1) * 7)
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  return formatDateLook(d, 'usMonthDay')
 }
 
 export default function VelocityPage() {

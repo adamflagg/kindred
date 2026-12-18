@@ -12,6 +12,7 @@
  * - Phase marker bands (ReferenceArea) on daily chart; falls back to weekly on no daily data
  */
 
+import { formatDateLook } from '../../../kit/dateFormats'
 import { Chip } from '../../../kit/Chip'
 import { StatTile } from '../../../kit/Tiles'
 import { ChartFrame } from '../../../kit/ChartFrame'
@@ -101,7 +102,7 @@ function priorYearDateLabel(
   if (!seasonStart) return null
   const d = new Date(seasonStart + 'T00:00:00')
   d.setDate(d.getDate() + (weekNum - 1) * 7)
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  return formatDateLook(d, 'usMonthDay')
 }
 
 export default function CancellationVelocityPage() {

@@ -1,8 +1,8 @@
+import { formatDateLook } from '../../../kit/dateFormats'
 import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 import { useId, useState } from 'react'
 import { Chip } from '../../../kit/Chip'
 import { Check, Info, Lock } from 'lucide-react'
-import { format, formatDistanceToNow } from 'date-fns'
 import type { RecordModel } from 'pocketbase'
 import { usePermissions } from '../../../hooks/usePermissions'
 import { Permission } from '../../../constants/permissions'
@@ -231,11 +231,11 @@ function DrawerBody({
   const lastLogin = str(user['last_login'])
   const created = str(user['created'])
   const facts = [
-    lastSeen
-      ? `Active ${formatDistanceToNow(parseDate(lastSeen), { addSuffix: true })}`
-      : 'Never active',
-    lastLogin ? `signed in via Pocket ID ${format(parseDate(lastLogin), 'MMM d, yyyy')}` : '',
-    created ? `joined ${format(parseDate(created), 'MMM d, yyyy')}` : '',
+    lastSeen ? `Active ${formatDateLook(parseDate(lastSeen), 'fnsAgo')}` : 'Never active',
+    lastLogin
+      ? `signed in via Pocket ID ${formatDateLook(parseDate(lastLogin), 'fnsMonthDayYear')}`
+      : '',
+    created ? `joined ${formatDateLook(parseDate(created), 'fnsMonthDayYear')}` : '',
   ].filter(Boolean)
 
   const heldRoles = saved

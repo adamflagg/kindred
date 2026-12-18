@@ -1,6 +1,6 @@
+import { formatDateLook } from '../kit/dateFormats'
 import { useState } from 'react'
 import { Edit, Trash2, RotateCcw, Plus, FlaskConical, Package, Calendar } from 'lucide-react'
-import { formatDistanceToNow } from 'date-fns'
 import { useScenario } from '../hooks/useScenario'
 import { useYear } from '../hooks/useCurrentYear'
 import { useSyncStatusAPI } from '../hooks/useSyncStatusAPI'
@@ -119,13 +119,7 @@ export default function ScenarioManagementModal({
   const formatDate = (dateString?: string) => {
     if (!dateString) return 'Unknown'
     const date = new Date(dateString)
-    return date.toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    })
+    return formatDateLook(date, 'usMonthDayYearTime2Date')
   }
 
   const handleDelete = async (scenario: Scenario) => {
@@ -225,7 +219,7 @@ export default function ScenarioManagementModal({
                     <h3 className="font-semibold">CampMinder</h3>
                     <p className="text-muted-foreground text-sm">
                       {productionSyncedAt
-                        ? `Synced ${formatDistanceToNow(new Date(productionSyncedAt), { addSuffix: true })}`
+                        ? `Synced ${formatDateLook(new Date(productionSyncedAt), 'fnsAgo')}`
                         : 'Production bunking assignments'}
                     </p>
                   </div>

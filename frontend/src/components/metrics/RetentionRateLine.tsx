@@ -5,6 +5,7 @@
  * Uses ChartCard for standardized HTML-rendered axes with Recharts SVG content.
  */
 
+import { formatShortDate } from '../../kit/dates'
 import type { ReactNode } from 'react'
 import {
   LineChart,
@@ -62,11 +63,6 @@ interface RetentionRateLineProps {
   samePoint?: { asOf: string; noteN: number; throughNextDay: boolean; pending: boolean } | undefined
 }
 
-const MONTH_DAY = new Intl.DateTimeFormat('en-US', {
-  month: 'short',
-  day: 'numeric',
-  timeZone: 'UTC',
-})
 const FINAL_STROKE = CHART_HUE.green
 
 /**
@@ -138,7 +134,7 @@ export function RetentionRateLine({
   samePoint,
 }: RetentionRateLineProps) {
   const chartData = retentionLineData(data, samePoint !== undefined)
-  const day = samePoint ? MONTH_DAY.format(new Date(`${samePoint.asOf}T00:00:00Z`)) : ''
+  const day = samePoint ? formatShortDate(samePoint.asOf) : ''
   const liveYear = Math.max(0, ...data.map((y) => y.to_year))
   const change = samePoint ? liveChange(chartData, samePoint.pending) : null
   // no live point to draw (no same-day rate yet): no legend entry or note for it

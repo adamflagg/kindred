@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { BUTTON_LOOK } from '../buttonLooks'
 import type { CsvLook } from '../CsvButton'
+import type { DateLook } from '../dateFormats'
 import type { DefRefLook } from '../DefinitionNotes'
 import { TEXT_LOOK } from '../textLooks'
 import { captured, entries } from './covered-sweep'
@@ -16,6 +17,30 @@ const CSV_LOOKS: Record<Exclude<CsvLook, 'kit'>, true> = {
   primaryNote: true,
   hhDownload: true,
 }
+const DATE_LOOKS: Record<DateLook, true> = {
+  localeDate: true,
+  localeDateTime: true,
+  localeMonthDayTime: true,
+  localeMonthDayTime2: true,
+  localeMonthDayTime2Date: true,
+  localeYearMonthDayTime2: true,
+  usMonthDayYearTime2Date: true,
+  usMonthDayTime: true,
+  usMonthDay: true,
+  usWeekdayMonthDay: true,
+  usWeekdayYearMonthDay: true,
+  usClock24: true,
+  usClock24Seconds: true,
+  usClock: true,
+  usWeekdayLongMonthDay: true,
+  usMonthDayYear: true,
+  usLongMonthDayYear: true,
+  fnsAgo: true,
+  fnsMonthDayTime: true,
+  fnsMonthDayYear: true,
+}
+/** The whole formatters 12c moved into kit/dateFormats.ts: each is one entry with no variant. */
+const MOVED_DATE_FORMATTERS = ['formatDayRange', 'formatPrintStamp', 'formatCampMoment'] as const
 const DEF_REF_LOOKS: Record<Exclude<DefRefLook, 'kit'>, true> = {
   em80: true,
   chartTitle: true,
@@ -37,6 +62,7 @@ const SOURCES = import.meta.glob<string>(
     '!../CsvButton.tsx',
     '!../DefinitionNotes.tsx',
     '!../textLooks.ts',
+    '!../dateFormats.ts',
     '!../registry/**',
     '!../capture/**',
     '!../gallery/**',
@@ -56,7 +82,8 @@ function repoPath(key: string): string {
 
 /**
  * Each captured look a file picks, as `export:variant`: `BUTTON_LOOK.key`, `TEXT_LOOK.key`,
- * `<CsvButton look="…">`, `<DefRef look="…">`.
+ * `<CsvButton look="…">`, `<DefRef look="…">`, `formatDateLook(at, '…')`, and a call of a moved date
+ * formatter as `name:undefined` (it has no variant).
  */
 function picks(path: string, source: string): string[] {
   const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
@@ -67,6 +94,20 @@ function picks(path: string, source: string): string[] {
       if (map === 'BUTTON_LOOK' || map === 'TEXT_LOOK')
         out.push(`${map}:${node.name.getText(file)}`)
     }
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
+      const name = node.expression.text
+      const look = node.arguments[1]
+      if (name === 'formatDateLook' && look !== undefined && ts.isStringLiteral(look))
+        out.push(`${name}:${look.text}`)
+      if ((MOVED_DATE_FORMATTERS as readonly string[]).includes(name)) out.push(`${name}:undefined`)
+    }
+    // A moved formatter passed on by reference (`stamp={formatPrintStamp}`).
+    if (
+      ts.isIdentifier(node) &&
+      ts.isJsxExpression(node.parent) &&
+      (MOVED_DATE_FORMATTERS as readonly string[]).includes(node.text)
+    )
+      out.push(`${node.text}:undefined`)
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       const tag = node.tagName.getText(file)
       if (tag === 'CsvButton' || tag === 'DefRef')
@@ -92,7 +133,7 @@ const PICKS: ReadonlyArray<readonly [string, string[]]> = Object.entries(SOURCES
 const variantsOf = (exportName: string) =>
   new Set(entries.filter((e) => e.export === exportName).map((e) => e.variant))
 
-describe('covered-sweep registry (kit capture 12a, 12b)', () => {
+describe('covered-sweep registry (kit capture 12a, 12b, 12c)', () => {
   it('registers every BUTTON_LOOK key', () => {
     expect(variantsOf('BUTTON_LOOK')).toEqual(new Set(Object.keys(BUTTON_LOOK)))
   })
@@ -126,6 +167,30 @@ describe('covered-sweep registry (kit capture 12a, 12b)', () => {
     }
   })
 
+  it('registers every DateLook key and the three moved formatters', () => {
+    expect(variantsOf('formatDateLook')).toEqual(new Set(Object.keys(DATE_LOOKS)))
+    for (const e of entries.filter((x) => x.export === 'formatDateLook')) {
+      expect(e.family, e.id).toBe('date')
+      expect(e.status, e.id).toBe('provisional')
+    }
+    const moved = entries.filter((e) =>
+      (MOVED_DATE_FORMATTERS as readonly string[]).includes(e.export)
+    )
+    expect(moved.map((e) => [e.id, e.export])).toEqual([
+      ['date.day-range', 'formatDayRange'],
+      ['date.print-stamp', 'formatPrintStamp'],
+      ['date.camp-moment', 'formatCampMoment'],
+    ])
+    for (const e of moved) {
+      expect(e.family, e.id).toBe('date')
+      expect(e.status, e.id).toBe('provisional')
+      expect(e.variant, e.id).toBeUndefined()
+    }
+    expect(entries.find((e) => e.id === 'date.print-stamp')?.nearest).toEqual([
+      'date.us-weekday-year-month-day',
+    ])
+  })
+
   it('registers every captured CsvButton look', () => {
     expect(variantsOf('CsvButton')).toEqual(new Set(Object.keys(CSV_LOOKS)))
   })
@@ -151,6 +216,9 @@ describe('covered-sweep registry (kit capture 12a, 12b)', () => {
       ['type.kit-phead', 'KIT_PHEAD'],
       ['type.kit-small', 'KIT_SMALL'],
       ['type.whole-money', 'formatWholeMoney'],
+      ['date.short-date', 'formatShortDate'],
+      ['date.long-date', 'formatLongDate'],
+      ['date.camp-date-time', 'formatCampDateTime'],
     ])
     for (const e of finals) {
       expect(e.origin, e.id).toEqual([])
@@ -161,7 +229,8 @@ describe('covered-sweep registry (kit capture 12a, 12b)', () => {
   it('has every nearest id in KIT_REGISTRY', () => {
     const ids = new Set(KIT_REGISTRY.map((e) => e.id))
     for (const e of entries) {
-      expect(e.nearest.length, e.id).toBeGreaterThan(0)
+      // A relative "3 days ago" has no designed kit format yet (section 3: fnsAgo's nearest is []).
+      if (e.id !== 'date.fns-ago') expect(e.nearest.length, e.id).toBeGreaterThan(0)
       for (const n of e.nearest) expect(ids.has(n), `${e.id} -> ${n}`).toBe(true)
     }
   })
@@ -175,6 +244,10 @@ describe('covered-sweep registry (kit capture 12a, 12b)', () => {
   it('declares cut and type captured (button waits for 12d)', () => {
     expect(captured).toContain('cut')
     expect(captured).toContain('type')
+  })
+
+  it('declares date captured', () => {
+    expect(captured).toContain('date')
   })
 
   it('finds call sites (the source scan is not empty)', () => {

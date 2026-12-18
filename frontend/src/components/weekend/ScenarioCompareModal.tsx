@@ -106,8 +106,8 @@
  * reopen would keep serving the FIRST open's comparison, which defeats a
  * "check this before you trust it" screen.
  */
+import { formatDateLook } from '../../kit/dateFormats'
 import { useQuery } from '@tanstack/react-query'
-import { formatDistanceToNow } from 'date-fns'
 import { Fragment, useMemo, useState, type ReactNode } from 'react'
 
 import { useApiWithAuth } from '../../hooks/useApiWithAuth'
@@ -553,7 +553,7 @@ function CompareFooter({ syncedAt }: { syncedAt: string | undefined }) {
     <p data-testid="compare-footer" className="text-muted-foreground text-xs">
       {!syncedAt
         ? 'Compared against the CampMinder mirror — its last sync time is unknown, so anything staff changed in CampMinder may not be here yet.'
-        : `Compared against the CampMinder mirror, last synced ${formatDistanceToNow(new Date(syncedAt), { addSuffix: true })}. Anything staff changed in CampMinder since then is not here yet.`}
+        : `Compared against the CampMinder mirror, last synced ${formatDateLook(new Date(syncedAt), 'fnsAgo')}. Anything staff changed in CampMinder since then is not here yet.`}
     </p>
   )
 }

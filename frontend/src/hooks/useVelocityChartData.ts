@@ -1,3 +1,4 @@
+import { formatDateLook } from '../kit/dateFormats'
 import { useMemo } from 'react'
 import type { VelocityResponse } from '../types/velocity'
 import { buildPriorSessionMap } from './mergePriorSummaries'
@@ -309,7 +310,7 @@ export function useVelocityChartData(
     return (offset: number) => {
       const d = new Date(seasonStart)
       d.setDate(d.getDate() + offset)
-      return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+      return formatDateLook(d, 'usMonthDay')
     }
   }, [data?.season_start])
 

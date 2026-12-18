@@ -1,3 +1,4 @@
+import { formatDateLook } from '../../kit/dateFormats'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
 import { Card } from '../../kit/CardSurface'
 import { Chip } from '../../kit/Chip'
@@ -6,7 +7,6 @@ import { NativeSelect } from '../../kit/NativeSelect'
 import { Checkbox } from '../../kit/Checkbox'
 import { ToolbarDivider, ToolbarRow, ToolbarText } from '../../kit/ToolbarParts'
 import { useState, useMemo } from 'react'
-import { format } from 'date-fns'
 import { Play, Zap, RefreshCw, Settings2, X, ChevronRight, Cog } from 'lucide-react'
 import toast from '../../kit/toast'
 import { useYear } from '../../hooks/useCurrentYear'
@@ -438,7 +438,7 @@ export function SyncTab() {
               <div className="text-muted-foreground truncate text-xs sm:text-sm">
                 {status.summary.duration !== undefined && formatDuration(status.summary.duration)}
                 {status.summary.duration !== undefined && status.end_time && ' · '}
-                {status.end_time && format(new Date(status.end_time), 'MMM d, h:mm a')}
+                {status.end_time && formatDateLook(new Date(status.end_time), 'fnsMonthDayTime')}
               </div>
             </div>
           ) : (
@@ -1042,7 +1042,8 @@ export function SyncTab() {
                           {status.summary.duration !== undefined &&
                             formatDuration(status.summary.duration)}
                           {status.summary.duration !== undefined && status.end_time && ' · '}
-                          {status.end_time && format(new Date(status.end_time), 'MMM d, h:mm a')}
+                          {status.end_time &&
+                            formatDateLook(new Date(status.end_time), 'fnsMonthDayTime')}
                         </div>
                       </div>
                     ) : (

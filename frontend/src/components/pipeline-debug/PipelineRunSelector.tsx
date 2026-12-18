@@ -6,6 +6,7 @@
  * Pin toggle button for the selected run.
  */
 
+import { formatDateLook } from '../../kit/dateFormats'
 import { Pin, PinOff } from 'lucide-react'
 import type { PipelineRun } from './types'
 import { Chip } from '../../kit/Chip'
@@ -25,12 +26,7 @@ interface PipelineRunSelectorProps {
 function formatRunDate(isoDate: string): string {
   try {
     const d = new Date(isoDate)
-    return d.toLocaleString(undefined, {
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    })
+    return formatDateLook(d, 'localeMonthDayTime2')
   } catch {
     return isoDate
   }

@@ -1,3 +1,4 @@
+import { formatLongDate } from '../../../kit/dates'
 import type { DefinitionNote } from '../../../kit/DefinitionNotes'
 import type { RegistrationMetrics } from '../../../types/metrics'
 import { PRIORITY_DAY_NOTE } from '../../../utils/priorityDay'
@@ -54,16 +55,9 @@ const OVERVIEW_REBUILT: RebuiltNote = (compareYear, day) =>
 const GEO_REBUILT: RebuiltNote = (compareYear, day) =>
   `${String(compareYear)} is rebuilt from each camper's registration date: campers registered by ${day} and not cancelled by then. This season's numbers are today's.`
 
-const LONG_DATE = new Intl.DateTimeFormat('en-US', {
-  month: 'short',
-  day: 'numeric',
-  year: 'numeric',
-  timeZone: 'UTC',
-})
-
 /** "2025-03-02" → "Mar 2, 2025". A calendar date, so it is formatted in UTC and never shifts a day. */
 export function formatDay(isoDate: string): string {
-  return LONG_DATE.format(new Date(`${isoDate}T00:00:00Z`))
+  return formatLongDate(isoDate)
 }
 
 /**

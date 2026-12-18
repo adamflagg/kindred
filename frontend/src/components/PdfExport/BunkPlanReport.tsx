@@ -1,3 +1,4 @@
+import { formatDateLook } from '../../kit/dateFormats'
 import { Document, Page, Text, View, StyleSheet, Image } from '@react-pdf/renderer'
 import type {
   ImpossibilityReport,
@@ -202,11 +203,7 @@ export function BunkPlanReport({
   const mpTotal = statistics.material_parent_requests ?? 0
   const mpSatisfied = statistics.satisfied_material_parent_requests ?? 0
 
-  const generatedAt = new Date().toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  })
+  const generatedAt = formatDateLook(new Date(), 'usLongMonthDayYear')
 
   return (
     <Document>

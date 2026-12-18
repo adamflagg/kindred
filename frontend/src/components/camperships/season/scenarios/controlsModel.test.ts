@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 
 import {
   changeWords,
-  formatPileMoment,
   keepFigureWords,
   keepName,
   nextLetter,
@@ -30,7 +29,6 @@ const SNAPSHOT = {
 
 describe('the held pile (§S5 A2–A3; N5)', () => {
   it('says how many applications and as of when, on camp time', () => {
-    expect(formatPileMoment('2027-02-03T22:10:00Z')).toBe('Feb 3, 2:10 pm')
     expect(pillWords(SNAPSHOT)).toBe('180 applications · as of Feb 3, 2:10 pm')
     expect(pillWords({ ...SNAPSHOT, requests: 1 })).toBe('1 application · as of Feb 3, 2:10 pm')
   })

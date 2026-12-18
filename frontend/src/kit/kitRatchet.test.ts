@@ -30,6 +30,7 @@ const empty = (): Baseline => ({
   nativeCheck: {},
   globalButtonClass: {},
   rawSup: {},
+  rawDateFormat: {},
   provisional: {},
 })
 
@@ -856,8 +857,64 @@ describe('countHits globalButtonClass and rawSup (kit capture 12a)', () => {
     expect(KIT_REPLACEMENT.rawSup).toBe('DefRef (kit/DefinitionNotes.tsx)')
   })
 
+  it('is a source measure', () => {
+    expect(SOURCE_MEASURES).toContain('rawSup')
+    expect(MEASURES.at(-1)).toBe('provisional')
+  })
+})
+
+describe('countHits rawDateFormat (kit capture 12c)', () => {
+  it('rawDateFormat counts toLocaleDateString, toLocaleTimeString, Intl.DateTimeFormat and formatDistanceToNow calls', () => {
+    const source =
+      "const a = at.toLocaleDateString('en-US', { month: 'short' })\n" +
+      "const b = at.toLocaleTimeString('en-US')\n" +
+      "const c = new Intl.DateTimeFormat('en-US', { timeZone: zone }).format(at)\n" +
+      'const d = formatDistanceToNow(at, { addSuffix: true })'
+    expect(countHits('rawDateFormat', source, 'a.ts')).toBe(4)
+  })
+
+  it('rawDateFormat counts a date-fns format import once', () => {
+    expect(
+      countHits(
+        'rawDateFormat',
+        "import { format, isBefore } from 'date-fns'\nformat(a, 'MMM d')\nformat(b, 'MMM d')",
+        'a.ts'
+      )
+    ).toBe(1)
+    expect(countHits('rawDateFormat', "import { isBefore } from 'date-fns'", 'a.ts')).toBe(0)
+    expect(
+      countHits('rawDateFormat', "import { formatDistanceToNow } from 'date-fns'", 'a.ts')
+    ).toBe(0)
+  })
+
+  it('rawDateFormat ignores numeric toLocaleString', () => {
+    expect(countHits('rawDateFormat', "const n = total.toLocaleString('en-US')", 'a.ts')).toBe(0)
+  })
+
+  it('rawDateFormat ignores comments and the Intl options type', () => {
+    expect(
+      countHits(
+        'rawDateFormat',
+        '// at.toLocaleDateString()\nconst o: Intl.DateTimeFormatOptions = {}',
+        'a.ts'
+      )
+    ).toBe(0)
+  })
+
+  it('kit/dates.ts is exempt', () => {
+    expect(exemptHits('rawDateFormat', 'kit/dates.ts', 2)).toBe(0)
+    // the captured looks are provisional and stay counted
+    expect(exemptHits('rawDateFormat', 'kit/dateFormats.ts', 6)).toBe(6)
+  })
+
+  it('names the kit replacement', () => {
+    expect(KIT_REPLACEMENT.rawDateFormat).toBe(
+      'kit/dates.ts (formatShortDate, formatLongDate, formatCampDateTime, campToday) or a captured formatDateLook key (kit/dateFormats.ts)'
+    )
+  })
+
   it('is the last source measure', () => {
-    expect(SOURCE_MEASURES.at(-1)).toBe('rawSup')
+    expect(SOURCE_MEASURES.at(-1)).toBe('rawDateFormat')
     expect(MEASURES.at(-1)).toBe('provisional')
   })
 })

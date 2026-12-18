@@ -1,3 +1,4 @@
+import { formatDateLook } from '../kit/dateFormats'
 import { useState, useEffect, useRef } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Scissors, AlertCircle, User, HelpCircle, Star } from 'lucide-react'
@@ -389,7 +390,7 @@ function SplitRequestForm({
                       )}
                       {link.created && (
                         <span className="text-muted-foreground mt-1 block text-xs">
-                          Added: {new Date(link.created).toLocaleDateString()}
+                          Added: {formatDateLook(new Date(link.created), 'localeDate')}
                         </span>
                       )}
 
