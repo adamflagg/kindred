@@ -11,6 +11,7 @@ import { invalidateRequestQueries } from '../utils/queryKeys'
 import { Spinner } from '../kit/States'
 import { NativeSelect } from '../kit/NativeSelect'
 import { Chip } from '../kit/Chip'
+import { Radio } from '../kit/Checkbox'
 
 interface MergeRequestsModalProps {
   isOpen: boolean
@@ -244,13 +245,12 @@ function MergeRequestsForm({ isOpen, onClose, requests, onMergeComplete }: Merge
                     rendering while the card `<label>` stays the visible,
                     clickable control. Deleting the class puts a raw radio
                     button next to the card. */}
-                <input
-                  type="radio"
+                <Radio
                   name="targetRequest"
                   value={request.id}
                   checked={selectedTargetId === request.id}
                   onChange={(e) => setSelectedTargetId(e.target.value)}
-                  className="sr-only"
+                  look="hidden"
                 />
                 <div className="space-y-2">
                   <div className="flex items-center gap-2">

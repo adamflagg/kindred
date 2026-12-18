@@ -10,6 +10,7 @@
  */
 import { useEffect, useRef } from 'react'
 import { groupPermissions, type PermissionFamily } from '../utils/permissionFamilies'
+import { Checkbox } from '../kit/Checkbox'
 
 const byName = (a: string, b: string) => a.localeCompare(b)
 const rowClass = 'flex cursor-pointer items-center gap-1.5 py-0.5'
@@ -36,13 +37,7 @@ function FamilyCheckbox({
 
   return (
     <label className={`${rowClass} font-semibold`}>
-      <input
-        ref={ref}
-        type="checkbox"
-        className="accent-primary"
-        checked={all}
-        onChange={toggleFamily}
-      />
+      <Checkbox ref={ref} look="accent" checked={all} onChange={toggleFamily} />
       {family}
     </label>
   )
@@ -66,12 +61,7 @@ export function ViewAsPermissionPicker({
 
   const permRow = (perm: string, label: string) => (
     <label key={perm} className={rowClass}>
-      <input
-        type="checkbox"
-        className="accent-primary"
-        checked={selected.includes(perm)}
-        onChange={() => toggle(perm)}
-      />
+      <Checkbox look="accent" checked={selected.includes(perm)} onChange={() => toggle(perm)} />
       {label}
     </label>
   )

@@ -26,6 +26,7 @@ import type { PersonSearchItem, OriginalRequestItem } from './types'
 import { LoadingBlock, Spinner } from '../../kit/States'
 import { DialogFrame } from '../../kit/DialogFrame'
 import { NativeSelect } from '../../kit/NativeSelect'
+import { Checkbox } from '../../kit/Checkbox'
 
 const LOOK = TABLE_LOOK.trace
 
@@ -380,14 +381,13 @@ export function NewTraceModal({
                   <thead className={LOOK.thead}>
                     <tr className={LOOK.headRow}>
                       <th className={LOOK.thTight}>
-                        <input
-                          type="checkbox"
+                        <Checkbox
                           checked={
                             filteredBrowseItems.length > 0 &&
                             filteredBrowseItems.every((item) => selectedRequestIds.has(item.id))
                           }
                           onChange={handleToggleBrowseSelectAll}
-                          className="rounded border-amber-400 text-amber-600 focus:ring-amber-500"
+                          look="amber"
                           aria-label="Select all"
                         />
                       </th>
@@ -401,11 +401,10 @@ export function NewTraceModal({
                     {filteredBrowseItems.map((req) => (
                       <tr key={req.id} className={LOOK.row}>
                         <td className={LOOK.tdTight}>
-                          <input
-                            type="checkbox"
+                          <Checkbox
                             checked={selectedRequestIds.has(req.id)}
                             onChange={() => handleToggleRequest(req.id)}
-                            className="rounded border-amber-400 text-amber-600 focus:ring-amber-500"
+                            look="amber"
                           />
                         </td>
                         <td className={LOOK.td}>{req.requester_name}</td>
@@ -535,11 +534,11 @@ export function NewTraceModal({
             <ul className="space-y-1">
               {requests.map((req: OriginalRequestItem) => (
                 <li key={req.id} className="flex items-start gap-2">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={selectedRequestIds.has(req.id)}
                     onChange={() => handleToggleRequest(req.id)}
-                    className="mt-0.5 rounded border-amber-400 text-amber-600 focus:ring-amber-500"
+                    look="amber"
+                    className="mt-0.5"
                   />
                   <span className="text-sm">
                     {req.original_text || <em className="text-bark-400">empty</em>}

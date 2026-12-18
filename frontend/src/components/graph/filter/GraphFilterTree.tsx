@@ -20,6 +20,7 @@ import clsx from 'clsx'
 import { UNIT_NAMES, getUnitForBunk } from '../../../utils/unitMapping'
 import { bunkToCode, type BunkSummary } from '../graphFilter'
 import { Chip } from '../../../kit/Chip'
+import { Checkbox } from '../../../kit/Checkbox'
 
 export interface GraphFilterTreeProps {
   selectedUnits: string[]
@@ -217,12 +218,11 @@ export default function GraphFilterTree({
                   </span>
                 ) : (
                   <label className="-mx-1 -my-0.5 flex flex-1 cursor-pointer items-center gap-2 rounded px-1.5 py-0.5 hover:bg-blue-50 dark:hover:bg-blue-950/30">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       aria-label={`Select ${group.name}`}
                       checked={isUnitSelected}
                       onChange={() => onUnitToggle(group.name)}
-                      className="text-primary focus:ring-ring h-4 w-4 rounded"
+                      look="graphTree"
                     />
                     <span className="text-foreground flex-1 font-medium">{group.name}</span>
                     {isUnitSelected ? (
@@ -266,13 +266,12 @@ export default function GraphFilterTree({
                                 : undefined
                             }
                           >
-                            <input
-                              type="checkbox"
+                            <Checkbox
                               aria-label={`Select ${bunk.name}`}
                               checked={isIncluded || isBunkSelected}
                               disabled={isIncluded}
                               onChange={() => onBunkToggle(bunk)}
-                              className="text-primary h-3.5 w-3.5 rounded"
+                              look="graphLeaf"
                             />
                             <span
                               className={clsx(

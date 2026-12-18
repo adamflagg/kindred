@@ -10,6 +10,7 @@ import { invalidateRequestQueries } from '../utils/queryKeys'
 import { LoadingBlock, Spinner } from '../kit/States'
 import { NativeSelect } from '../kit/NativeSelect'
 import { Chip } from '../kit/Chip'
+import { Checkbox } from '../kit/Checkbox'
 
 interface SourceLinkData {
   original_request_id: string
@@ -338,13 +339,13 @@ function SplitRequestForm({
                   }`}
                 >
                   <div className="flex items-start gap-3">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       id={`source-${link.original_request_id}`}
                       checked={isSelected}
                       onChange={() => toggleSource(link.original_request_id)}
                       disabled={isPrimary}
-                      className={`mt-1 rounded ${isPrimary ? 'cursor-not-allowed' : ''}`}
+                      look={isPrimary ? 'roundedLocked' : 'rounded'}
+                      className="mt-1"
                     />
                     <div className="flex-1">
                       <div className="flex flex-wrap items-center gap-2">

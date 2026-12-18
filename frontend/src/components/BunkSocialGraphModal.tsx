@@ -120,6 +120,7 @@ interface BunkGraphData {
 // Bunk-naming predicates live in `utils/bunkNaming` so utility modules
 // (e.g. bunkSwap) can import them without depending on this component.
 import { getBunkType, extractSortKey, isAGBunkName } from '../utils/bunkNaming'
+import { Checkbox } from '../kit/Checkbox'
 
 /**
  * Build a PocketBase filter for fetching bunks by cm_id within a specific year.
@@ -636,11 +637,10 @@ export default function BunkSocialGraphModal({
                 {/* Cross-scope edges toggle (#1606, #1610) — moved into the
                         stat strip so it no longer consumes a dedicated row. */}
                 <label className="flex cursor-pointer items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={showCrossScopeEdges}
                     onChange={(e) => setShowCrossScopeEdges(e.target.checked)}
-                    className="rounded"
+                    look="rounded"
                     aria-label="Show requests to campers outside this bunk"
                   />
                   <span className="text-muted-foreground whitespace-nowrap">Show other bunks</span>
