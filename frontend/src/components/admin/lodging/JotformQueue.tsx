@@ -16,6 +16,7 @@
  * whose name matches is pre-selected, never linked on its own. Filers who
  * match a registration that is not enrolled are listed apart, needing nothing.
  */
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 import {
   ListPicker,
   ListPickerButton,
@@ -37,7 +38,7 @@ import type {
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { Tooltip } from '../../../kit/Tooltip'
 import { shortDate } from '../../weekend/bunkingRequest'
-import { ACTION_LINK, AMBER_NOTE, BUTTON_SECONDARY, GROUP_HEADING } from './lodgingStyles'
+import { AMBER_NOTE, GROUP_HEADING } from './lodgingStyles'
 import { Card } from '../../../kit/CardSurface'
 import { Chip } from '../../../kit/Chip'
 import type { ChipTone } from '../../../kit/chipLooks'
@@ -225,7 +226,7 @@ function UnmatchedItem({
                   {personCmId > 0 && enrolled.has(personCmId) && (
                     <button
                       type="button"
-                      className={`${ACTION_LINK} text-primary`}
+                      className={BUTTON_LOOK.actionLinkPrimary}
                       disabled={action.isPending}
                       aria-label={`Link to ${suggestion.guest_name ?? ''}`}
                       onClick={() => {
@@ -254,7 +255,7 @@ function UnmatchedItem({
                 <span>{writeInSuggestionLabel(suggestion)}</span>
                 <button
                   type="button"
-                  className={`${ACTION_LINK} text-primary`}
+                  className={BUTTON_LOOK.actionLinkPrimary}
                   disabled={action.isPending}
                   aria-label={`Link write-in ${suggestion.occupant_name}`}
                   onClick={() => {
@@ -287,7 +288,7 @@ function UnmatchedItem({
         />
         <button
           type="button"
-          className={BUTTON_SECONDARY}
+          className={BUTTON_LOOK.outlineMd}
           disabled={chosen === '' || action.isPending}
           aria-label="Link chosen guest"
           onClick={() => {
@@ -302,7 +303,7 @@ function UnmatchedItem({
         </button>
         <button
           type="button"
-          className={BUTTON_SECONDARY}
+          className={BUTTON_LOOK.outlineMd}
           disabled={action.isPending}
           onClick={() => {
             action.mutate({ kind: 'ignore', submissionId: item.submission_id })
@@ -338,7 +339,7 @@ function UnmatchedItem({
             />
             <button
               type="button"
-              className={BUTTON_SECONDARY}
+              className={BUTTON_LOOK.outlineMd}
               disabled={writeIn === undefined || action.isPending}
               aria-label="Link chosen write-in"
               onClick={() => {
@@ -457,7 +458,7 @@ function ResolvedList({
                 {undoable && (
                   <button
                     type="button"
-                    className={`${ACTION_LINK} text-primary ml-auto shrink-0`}
+                    className={`${BUTTON_LOOK.actionLinkPrimary} ml-auto shrink-0`}
                     disabled={action.isPending}
                     aria-label={`${verb} ${item.submitted_name}`}
                     onClick={() => {
@@ -507,7 +508,7 @@ function SuggestedLinks({
             </span>
             <button
               type="button"
-              className={`${ACTION_LINK} text-primary ml-auto shrink-0`}
+              className={`${BUTTON_LOOK.actionLinkPrimary} ml-auto shrink-0`}
               disabled={action.isPending}
               aria-label={`Link ${row.occupant_name} to ${row.filer_name}'s filing`}
               onClick={() => {

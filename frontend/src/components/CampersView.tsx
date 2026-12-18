@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from 'react'
 import { Link } from 'react-router'
-import { Home, X, Users, Download } from 'lucide-react'
+import { Home, X, Users } from 'lucide-react'
 import {
   ListPicker,
   ListPickerButton,
@@ -23,6 +23,7 @@ import { buildCsvContent, downloadCsv, slugify, todayIso } from '../utils/csvExp
 import { buildCamperRows, CAMPER_CSV_HEADERS } from '../utils/csvExportHelpers'
 import { filterSexLabel, filterSexCsvSegment } from '../utils/filterSexFormat'
 import { Chip } from '../kit/Chip'
+import { CsvButton } from '../kit/CsvButton'
 import type { ChipTone } from '../kit/chipLooks'
 import { LoadingBlock } from '../kit/States'
 import { PageBandFrame } from '../kit/PageBand'
@@ -298,8 +299,11 @@ export default function CampersView({
             )}
             {/* CSV export */}
             {filteredCampers.length > 0 && (
-              <button
-                onClick={() => {
+              <CsvButton
+                look="ghostLabel"
+                label="Export"
+                title="Export to CSV"
+                onDownload={() => {
                   const sessions = _session ? [_session] : []
                   const rows = buildCamperRows(filteredCampers, sessions)
                   const csv = buildCsvContent([...CAMPER_CSV_HEADERS], rows)
@@ -317,12 +321,7 @@ export default function CampersView({
                     `session-${sessionSlug}${genderPart}${bunkPart}-${todayIso()}.csv`
                   )
                 }}
-                className="btn-ghost flex items-center gap-1.5 px-2 py-1.5 text-sm"
-                title="Export to CSV"
-              >
-                <Download className="h-4 w-4" />
-                <span className="hidden sm:inline">Export</span>
-              </button>
+              />
             )}
           </div>
         </div>

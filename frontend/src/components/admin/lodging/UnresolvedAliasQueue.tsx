@@ -21,6 +21,7 @@
  * name to a unit, so offering that action against them would be a dead end.
  * They are deliberately not shown here.
  */
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, Info } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
@@ -54,7 +55,7 @@ import {
   formatAliasYears,
   freeWindowAround,
 } from './aliasRules'
-import { BUTTON_PRIMARY, BUTTON_SECONDARY, FIELD_INLINE, LABEL } from './lodgingStyles'
+import { FIELD_INLINE, LABEL } from './lodgingStyles'
 import { Card } from '../../../kit/CardSurface'
 import { KIT_FIELD_MARKS } from '../../../kit/fieldLooks'
 
@@ -103,7 +104,7 @@ export function UnresolvedAliasQueue() {
   }
 
   const notACabin = (row: LodgingIngestIssueRecord) => (
-    <button type="button" onClick={() => void handleIgnore(row)} className={BUTTON_SECONDARY}>
+    <button type="button" onClick={() => void handleIgnore(row)} className={BUTTON_LOOK.outlineMd}>
       Not a cabin
     </button>
   )
@@ -309,7 +310,7 @@ function MappingControls({
           <AliasUnitPicker units={units} selected={members} onChange={setMembers} />
         </div>
         <div className="flex gap-2">
-          <button type="button" disabled className={BUTTON_PRIMARY}>
+          <button type="button" disabled className={BUTTON_LOOK.solidMd}>
             Map to selected units
           </button>
           {secondaryAction}
@@ -386,7 +387,7 @@ function MappingControls({
             type="button"
             disabled={isSaving}
             onClick={() => void handleExtend(extendable, extendYears)}
-            className={BUTTON_PRIMARY}
+            className={BUTTON_LOOK.solidMd}
           >
             Extend that alias to cover {row.year}
           </button>
@@ -395,7 +396,7 @@ function MappingControls({
             type="button"
             disabled={isSaving || members.length === 0 || yearsInvalid || missesRowYear}
             onClick={() => void handleMap()}
-            className={BUTTON_PRIMARY}
+            className={BUTTON_LOOK.solidMd}
           >
             Map to selected units
           </button>

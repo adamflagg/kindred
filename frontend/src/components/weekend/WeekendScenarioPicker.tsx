@@ -32,6 +32,7 @@ import NewScenarioModal from '../NewScenarioModal'
 import ScenarioManagementModal from '../ScenarioManagementModal'
 import { useScenario } from '../../hooks/useScenario'
 import { useRetainedDialog } from '../../hooks/useRetainedDialog'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 /** The one deliberate wording divergence from summer (CLAUDE.md §4). */
 const EMPTY_LABEL = 'Start with an empty plan'
@@ -110,7 +111,7 @@ export function WeekendScenarioPicker({
           onClick={() => {
             setShowManageModal(true)
           }}
-          className="btn-ghost text-muted-foreground hover:text-foreground p-1.5"
+          className={BUTTON_LOOK.lodgeGhostIconMuted}
           title="Manage Scenarios"
           aria-label="Manage Scenarios"
         >

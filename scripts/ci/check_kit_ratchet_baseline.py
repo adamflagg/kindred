@@ -46,6 +46,8 @@ MEASURES = (
     "windowConfirm",
     "toastImport",
     "nativeCheck",
+    "globalButtonClass",
+    "rawSup",
     "provisional",
 )
 CAPTURED_KEY = "capturedFamilies"

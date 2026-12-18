@@ -11,6 +11,7 @@
  * renames (two different buildings once shared a name in different eras), not
  * a field staff should meet on every edit.
  */
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 import { AlertCircle, AlertTriangle } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import toast from '../../../kit/toast'
@@ -19,7 +20,7 @@ import { createLodgingAlias, updateLodgingAlias } from '../../../services/lodgin
 import type { LodgingAliasRecord, LodgingUnitRecord } from '../../../types/lodging'
 import { AliasUnitPicker } from './AliasUnitPicker'
 import { findAliasConflicts, formatAliasYears } from './aliasRules'
-import { BUTTON_PRIMARY, BUTTON_SECONDARY, FIELD, LABEL } from './lodgingStyles'
+import { FIELD, LABEL } from './lodgingStyles'
 import { KIT_FIELD_LOOKS, KIT_FIELD_MARKS } from '../../../kit/fieldLooks'
 
 export interface LodgingAliasFormProps {
@@ -194,11 +195,11 @@ export function LodgingAliasForm({
         <button
           type="submit"
           disabled={isSaving || memberUnits.length === 0 || blocked}
-          className={BUTTON_PRIMARY}
+          className={BUTTON_LOOK.solidMd}
         >
           {alias ? 'Save alias' : 'Create alias'}
         </button>
-        <button type="button" onClick={onCancel} className={BUTTON_SECONDARY}>
+        <button type="button" onClick={onCancel} className={BUTTON_LOOK.outlineMd}>
           Cancel
         </button>
       </div>

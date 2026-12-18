@@ -44,6 +44,7 @@
  *    never does.
  */
 import { Checkbox } from '../../../kit/Checkbox'
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 import { useState } from 'react'
 import toast from '../../../kit/toast'
 
@@ -63,7 +64,7 @@ import {
   storedPeerIds,
 } from './bathroomShare'
 import { amenitiesOf } from './unitAmenities'
-import { BUTTON_PRIMARY, BUTTON_SECONDARY, FIELD, LABEL } from './lodgingStyles'
+import { FIELD, LABEL } from './lodgingStyles'
 import { parseSleeps } from './sleepsValue'
 import { slugify } from './unitCode'
 import { combinedAncestor, directChildren, pinAncestor } from './unitTree'
@@ -543,10 +544,10 @@ export function LodgingUnitForm({
       </label>
 
       <div className="border-border/60 mt-1 flex flex-wrap items-center gap-3 border-t pt-3 sm:col-span-2">
-        <button type="submit" disabled={isSaving} className={BUTTON_PRIMARY}>
+        <button type="submit" disabled={isSaving} className={BUTTON_LOOK.solidMd}>
           {unit ? 'Save unit' : 'Create unit'}
         </button>
-        <button type="button" onClick={onCancel} className={BUTTON_SECONDARY}>
+        <button type="button" onClick={onCancel} className={BUTTON_LOOK.outlineMd}>
           Cancel
         </button>
         {/* Sits with the commitments, not among the ten flags it speaks for.

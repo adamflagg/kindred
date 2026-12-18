@@ -11,6 +11,7 @@ import { useDeployedVersions } from '../hooks/useDeployedVersions'
 import { queryKeys } from '../utils/queryKeys'
 import { Spinner } from '../kit/States'
 import { KIT_FIELD_LOOKS } from '../kit/fieldLooks'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 const MAX_SCREENSHOT_SIZE = 5 * 1024 * 1024 // 5MB
 
@@ -210,7 +211,7 @@ export function FeedbackModal({ isOpen, onClose }: FeedbackModalProps) {
         type="button"
         onClick={() => submitMutation.mutate()}
         disabled={!canSubmit}
-        className="btn-primary w-full disabled:cursor-not-allowed disabled:opacity-50"
+        className={`${BUTTON_LOOK.lodgePrimaryDim} w-full`}
       >
         {submitMutation.isPending ? (
           <>

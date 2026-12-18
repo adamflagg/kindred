@@ -5,6 +5,7 @@
  * All source variants will be reassigned to the target canonical.
  */
 
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 import { useState, useCallback, useMemo } from 'react'
 import { Search, MapPin } from 'lucide-react'
 import { Chip } from '../../../kit/Chip'
@@ -176,11 +177,11 @@ export function MergeDialog({ open, onClose, sourceCanonical, category, year }: 
 
         {/* Cancel + Merge */}
         <div className="border-border flex items-center justify-end gap-3 border-t pt-3">
-          <button className="btn-ghost px-4 py-2 text-sm" onClick={handleClose}>
+          <button className={BUTTON_LOOK.lodgeGhostMd} onClick={handleClose}>
             Cancel
           </button>
           <button
-            className="btn-primary px-4 py-2 text-sm"
+            className={BUTTON_LOOK.lodgePrimaryMd}
             onClick={() => void handleMerge()}
             disabled={!selectedEntry || mergeMutation.isPending}
           >

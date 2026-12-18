@@ -72,6 +72,7 @@ import { AnalyticsFreshness } from '../components/metrics/AnalyticsFreshness'
 import { FreshnessChip } from '../kit/FreshnessChip'
 import { freshnessRun } from '../utils/syncFreshness'
 import { AidSecondaryBarRight } from '../components/camperships/shell/AidSecondaryBarRight'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 /**
  * The weekend surface's freshness pair — kindred#2570 (`Bunk notes uploaded`)
@@ -706,7 +707,7 @@ export const AppLayout = () => {
                   // re-arms the button mid-run and a second press starts a
                   // second chain over the same three tables.
                   disabled={refreshBunkingMutation.isPending || bunkingRun.isRunning}
-                  className="btn-primary nav-btn-icon-only px-4 py-2"
+                  className={BUTTON_LOOK.lodgePrimaryNav}
                   title="Refresh bunks, plans & assignments from CampMinder"
                 >
                   {refreshBunkingMutation.isPending || bunkingRun.isRunning ? (

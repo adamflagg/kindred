@@ -7,6 +7,7 @@ import { Spinner } from '../kit/States'
 import { BrandedLogo } from '../components/BrandedLogo'
 import { getCampName, getPageDescription, getSsoDisplayName } from '../config/branding'
 import { Card } from '../kit/CardSurface'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 interface OAuth2Provider {
   name: string
@@ -167,7 +168,7 @@ const LoginPage = () => {
                         setError(null)
                         autoLoginAttemptedRef.current = false
                       }}
-                      className="btn-primary text-sm"
+                      className={BUTTON_LOOK.lodgePrimarySm}
                     >
                       Try Again
                     </button>

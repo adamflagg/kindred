@@ -7,6 +7,7 @@
  * the structured entry (auditSentences.ts). No expandable rows: hovering the
  * time shows the full date, seconds and IP.
  */
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 
@@ -30,7 +31,6 @@ import { ToolbarRow, ToolbarText } from '../../../kit/ToolbarParts'
 import { ToolbarSearch } from '../../../kit/ToolbarSearch'
 import { SwitchButton, SWITCH_WELL } from '../../../kit/SwitchButton'
 import {
-  LINK_BUTTON,
   MONO_NOTE,
   NEW_VALUE_BLOCK,
   OLD_VALUE_BLOCK,
@@ -118,7 +118,7 @@ function Value({
       <Chip shape="r-1.5xpx-inherit" tone={tone} className={`${VALUE_WRAP} ${VALUE_CLAMP}`}>
         {value}
       </Chip>
-      <button type="button" onClick={onShowFull} className={LINK_BUTTON}>
+      <button type="button" onClick={onShowFull} className={BUTTON_LOOK.linkXs}>
         full value
       </button>
     </div>
@@ -172,7 +172,7 @@ function BeforeAfterCells({
       <td className={`${LOOK.td} text-sm`}>
         {side('before')}
         {!expanded && changes.length > INLINE_FIELDS && (
-          <button type="button" onClick={onExpand} className={LINK_BUTTON}>
+          <button type="button" onClick={onExpand} className={BUTTON_LOOK.linkXs}>
             show all {changes.length}
           </button>
         )}

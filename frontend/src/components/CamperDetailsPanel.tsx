@@ -92,6 +92,7 @@ import { buildCamperAlerts } from '../utils/camperAlertUtils'
 import { useBunkRequestContext } from '../hooks'
 import { queryKeys } from '../utils/queryKeys'
 import { LoadingBlock, SpinnerRing } from '../kit/States'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 // Panel-augmented bunk request: extends the PB `BunkRequestsResponse` (the
 // shape `BunkRequestRow` consumes) with the same `requestedPersonName`
@@ -1372,7 +1373,7 @@ export default function CamperDetailsPanel({
           to={`/camper/${camper.person_cm_id}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="btn-secondary flex flex-1 items-center justify-center gap-1.5 py-2 text-center text-sm"
+          className={`${BUTTON_LOOK.lodgeSecondaryCentered} flex-1`}
         >
           Full Details
           <ExternalLink className="h-3 w-3 opacity-60" />
@@ -1387,7 +1388,7 @@ export default function CamperDetailsPanel({
             href={`https://system.campminder.com/ui/person/Record#${camper.person_cm_id}:${currentYear}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="btn-primary flex flex-1 items-center justify-center gap-1.5 py-2 text-sm"
+            className={`${BUTTON_LOOK.lodgePrimaryCentered} flex-1`}
           >
             <CampMinderIcon className="h-4 w-4" />
             <span>CampMinder</span>
@@ -1396,7 +1397,7 @@ export default function CamperDetailsPanel({
         )}
       </div>
       {!embedded && (
-        <button onClick={handleClose} className="btn-ghost w-full py-2 text-sm">
+        <button onClick={handleClose} className={`${BUTTON_LOOK.lodgeGhostPy2Sm} w-full`}>
           Close
         </button>
       )}

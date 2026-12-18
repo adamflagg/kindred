@@ -52,6 +52,7 @@ import { useState } from 'react'
 import { usePushPreview } from '../../hooks/usePushPreview'
 import { PushWriteInsModal } from './PushWriteInsModal'
 import { actionableRows } from './pushCounts'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 interface PushWriteInsEntryProps {
   year: number
@@ -97,9 +98,9 @@ export function PushWriteInsEntry({
         // the two surfaces' buttons are the same size and shape. This is a step
         // narrower than the `px-4` it carried in the stats bar, which was
         // aligned to summer's nav-bar "Refresh Bunking" instead.
-        className={`btn-secondary flex flex-shrink-0 items-center gap-1.5 px-3 py-2 text-sm ${
-          nothingToPush ? 'text-muted-foreground' : ''
-        }`}
+        className={`${
+          nothingToPush ? BUTTON_LOOK.lodgeSecondaryIconMuted : BUTTON_LOOK.lodgeSecondaryIcon
+        } flex-shrink-0`}
       >
         <Send className="h-4 w-4" />
         Push write-ins

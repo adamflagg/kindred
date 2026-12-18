@@ -28,6 +28,8 @@ const empty = (): Baseline => ({
   windowConfirm: {},
   toastImport: {},
   nativeCheck: {},
+  globalButtonClass: {},
+  rawSup: {},
   provisional: {},
 })
 
@@ -784,8 +786,78 @@ describe('countHits nativeCheck', () => {
     )
   })
 
+  it('is a source measure', () => {
+    expect(SOURCE_MEASURES).toContain('nativeCheck')
+    expect(MEASURES.at(-1)).toBe('provisional')
+  })
+})
+
+describe('countHits globalButtonClass and rawSup (kit capture 12a)', () => {
+  it('globalButtonClass counts each btn-* class in code', () => {
+    expect(countHits('globalButtonClass', '<button className="btn-primary px-4">', 'a.tsx')).toBe(1)
+    expect(
+      countHits(
+        'globalButtonClass',
+        "const a = 'btn-secondary'\nconst b = `btn-ghost p-2 ${c}`\nconst d = 'btn-accent'",
+        'a.ts'
+      )
+    ).toBe(3)
+  })
+
+  it('globalButtonClass ignores comments and nav-btn-icon-only', () => {
+    expect(
+      countHits(
+        'globalButtonClass',
+        '// btn-primary\n/* btn-ghost */\n<button className="nav-btn-icon-only px-4 py-2">',
+        'a.tsx'
+      )
+    ).toBe(0)
+  })
+
+  it('rawSup counts <sup> in tsx only', () => {
+    expect(countHits('rawSup', '<sup className="x">1</sup>', 'a.tsx')).toBe(1)
+    expect(countHits('rawSup', '<sup>2</sup>\n<sup\n  title="y">3</sup>', 'a.tsx')).toBe(2)
+    expect(countHits('rawSup', '<sup className="x">1</sup>', 'a.ts')).toBe(0)
+    expect(countHits('rawSup', '<super />', 'a.tsx')).toBe(0)
+  })
+
+  it('csvBypass counts a file whose CsvButton has a captured look', () => {
+    const source =
+      "import { downloadCsv } from '../utils/csvExport'\n" +
+      "import { CsvButton } from '../kit/CsvButton'\n" +
+      '<CsvButton\n  look="ghostIcon"\n  onDownload={() => downloadCsv(content, name)}\n/>'
+    expect(countHits('csvBypass', source, 'a.tsx')).toBe(1)
+  })
+
+  it('csvBypass still trusts a plain CsvButton', () => {
+    const source =
+      "import { downloadCsv } from '../utils/csvExport'\n" +
+      '<CsvButton onDownload={() => downloadCsv(content, name)} />'
+    expect(countHits('csvBypass', source, 'a.tsx')).toBe(0)
+    expect(
+      countHits('csvBypass', source.replace('<CsvButton ', '<CsvButton look="kit" '), 'a.tsx')
+    ).toBe(0)
+    // A plain kit button beside a captured one: the file uses the kit.
+    expect(
+      countHits('csvBypass', `${source}\n<CsvButton look="mutedPill" onDownload={x} />`, 'a.tsx')
+    ).toBe(0)
+  })
+
+  it("exempts only DefRef's own kit mark", () => {
+    expect(exemptHits('rawSup', 'kit/DefinitionNotes.tsx', 2)).toBe(1)
+    expect(exemptHits('globalButtonClass', 'kit/buttonLooks.ts', 3)).toBe(3)
+  })
+
+  it('names the kit replacements', () => {
+    // Never a captured BUTTON_LOOK key: those are provisional, and new code uses the final parts.
+    expect(KIT_REPLACEMENT.globalButtonClass).toBe(
+      'KIT_BTN / KIT_BTN2 / KIT_BTN_SM / KIT_ROW_BTN (kit/tokens.ts)'
+    )
+    expect(KIT_REPLACEMENT.rawSup).toBe('DefRef (kit/DefinitionNotes.tsx)')
+  })
+
   it('is the last source measure', () => {
-    expect(SOURCE_MEASURES.at(-1)).toBe('nativeCheck')
+    expect(SOURCE_MEASURES.at(-1)).toBe('rawSup')
     expect(MEASURES.at(-1)).toBe('provisional')
   })
 })

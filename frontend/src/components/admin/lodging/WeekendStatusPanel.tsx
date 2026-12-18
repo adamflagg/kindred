@@ -26,6 +26,7 @@
  * be a value addition, not a type migration); with two values a per-row button
  * is the honest control, and the day a third arrives this becomes a picker.
  */
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Ban, RotateCcw } from 'lucide-react'
 import toast from '../../../kit/toast'
@@ -38,7 +39,6 @@ import { invalidateLodgingRegistryQueries } from '../../../utils/queryKeys'
 import { formatSessionDates, sortWeekendsByDate } from '../../weekend'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { Spinner } from '../../../kit/States'
-import { ACTION_LINK } from './lodgingStyles'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { Card } from '../../../kit/CardSurface'
 import { Chip } from '../../../kit/Chip'
@@ -176,9 +176,11 @@ export function WeekendStatusPanel() {
                             aria-label={
                               isCancelled ? `Reinstate ${session.name}` : `Cancel ${session.name}`
                             }
-                            className={`${ACTION_LINK} inline-flex items-center gap-1.5 disabled:opacity-50 ${
-                              isCancelled ? 'text-primary' : 'text-amber-700 dark:text-amber-400'
-                            }`}
+                            className={
+                              isCancelled
+                                ? BUTTON_LOOK.actionLinkIconPrimary
+                                : BUTTON_LOOK.actionLinkIconAmber
+                            }
                           >
                             {pending ? (
                               <Spinner size="3.5" />

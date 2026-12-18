@@ -1,3 +1,4 @@
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 import { Card } from '../../../kit/CardSurface'
 import { useState } from 'react'
 import { Check, Plus } from 'lucide-react'
@@ -78,7 +79,7 @@ export function RolesMatrix({ data, registry, url }: UsersPageProps) {
         {isAdmin && (
           <button
             type="button"
-            className="btn-primary gap-1.5 rounded-[10px] px-3.5 py-[7px] text-[13px]"
+            className={BUTTON_LOOK.lodgePrimary13}
             onClick={() => setDrawer(null)}
           >
             <Plus className="h-3.5 w-3.5" />

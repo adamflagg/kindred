@@ -36,6 +36,7 @@ import SplitRequestModal from './SplitRequestModal'
 import { ConfirmActionPopover } from './ConfirmActionPopover'
 import { useOptimisticValidation } from '../hooks/useOptimisticValidation'
 import { useOverlayEscape } from '../hooks/useOverlayEscape'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 const LOOK = TABLE_LOOK.requestGrid
 
@@ -1009,10 +1010,7 @@ export default function RequestReviewPanel({
           />
 
           {/* Create Button */}
-          <button
-            onClick={() => createDialog.open(true)}
-            className="btn-primary flex touch-manipulation items-center gap-2 px-3 py-2 text-sm"
-          >
+          <button onClick={() => createDialog.open(true)} className={BUTTON_LOOK.lodgePrimaryTouch}>
             <Plus className="h-4 w-4" />
             <span className="hidden sm:inline">Create</span>
           </button>
@@ -1035,7 +1033,7 @@ export default function RequestReviewPanel({
                 )
               }}
               disabled={updateRequestMutation.isPending}
-              className="btn-secondary flex touch-manipulation items-center gap-1.5 px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50"
+              className={BUTTON_LOOK.lodgeSecondaryTouch}
               title={undoStack.peek()?.label ?? 'Undo last action'}
               aria-label={`Undo (${undoStack.stackSize})`}
             >

@@ -10,6 +10,7 @@ import ScenarioEditModal from './ScenarioEditModal'
 import NewScenarioModal from './NewScenarioModal'
 import { Modal } from '../kit/Modal'
 import { toast } from '../kit/toast'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 interface Scenario {
   id: string
@@ -179,7 +180,7 @@ export default function ScenarioManagementModal({
     <div className="border-border border-t p-6">
       <button
         onClick={() => newScenarioDialog.open(true)}
-        className="btn-primary flex w-full items-center justify-center gap-2 py-3"
+        className={`${BUTTON_LOOK.lodgePrimaryBlock} w-full`}
       >
         <Plus className="h-5 w-5" />
         Create New Scenario
@@ -294,14 +295,14 @@ export default function ScenarioManagementModal({
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => editDialog.open(scenario)}
-                        className="btn-ghost p-2"
+                        className={BUTTON_LOOK.lodgeGhostIcon}
                         title="Edit scenario"
                       >
                         <Edit className="h-4 w-4" />
                       </button>
                       <button
                         onClick={() => confirmDialog.open({ type: 'clear', scenario })}
-                        className="btn-ghost p-2"
+                        className={BUTTON_LOOK.lodgeGhostIcon}
                         title="Clear assignments"
                       >
                         <RotateCcw className="h-4 w-4" />
@@ -340,7 +341,7 @@ export default function ScenarioManagementModal({
             <div className="flex gap-3">
               <button
                 onClick={() => confirmDialog.close()}
-                className="btn-ghost flex-1 py-2"
+                className={`${BUTTON_LOOK.lodgeGhostPy2} flex-1`}
                 disabled={isProcessing}
               >
                 Cancel

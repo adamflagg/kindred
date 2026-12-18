@@ -15,11 +15,11 @@ import {
   CheckCircle2,
   Percent,
   Table2,
-  Download,
   type LucideIcon,
 } from 'lucide-react'
 import clsx from 'clsx'
 import { PageTab, PAGE_TAB_BAR } from '../kit/PageTab'
+import { CsvButton } from '../kit/CsvButton'
 import { PopoverCard } from '../kit/PopoverCard'
 import { SwitchButton } from '../kit/SwitchButton'
 import { BackBand } from '../kit/PageBand'
@@ -1042,8 +1042,12 @@ export default function ScenarioComparisonPage() {
                 {/* Export moved campers when on Moved filter */}
                 {(changeFilter === 'moved' || changeFilter === 'all') &&
                   filteredChanges.moved.length > 0 && (
-                    <button
-                      onClick={() => {
+                    <CsvButton
+                      look="mutedPill"
+                      className="ml-auto"
+                      label={getExportButtonLabel(changeFilter)}
+                      title={getExportButtonTitle(changeFilter)}
+                      onDownload={() => {
                         const movedEntries = filteredChanges.moved.map((change) => ({
                           personCmId: change.camper.personCmId,
                           firstName: change.camper.firstName,
@@ -1062,12 +1066,7 @@ export default function ScenarioComparisonPage() {
                           `scenario-moved-${slugify(leftScenarioName)}-vs-${slugify(rightScenarioName)}${sessionPart}-${todayIso()}.csv`
                         )
                       }}
-                      className="bg-muted/50 text-muted-foreground hover:bg-muted ml-auto flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-all"
-                      title={getExportButtonTitle(changeFilter)}
-                    >
-                      <Download className="h-4 w-4" />
-                      <span>{getExportButtonLabel(changeFilter)}</span>
-                    </button>
+                    />
                   )}
               </ToolbarRow>
             )}

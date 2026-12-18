@@ -15,6 +15,7 @@
  * centroid be dragged onto it the way `UnitMapPositionField` does for units —
  * that is what "is this family next to a bathhouse" (spec §7.2b) still needs.
  */
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 import { useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, ChevronUp, Plus, X } from 'lucide-react'
 import { useState } from 'react'
@@ -30,7 +31,7 @@ import {
   updateLodgingArea,
 } from '../../../services/lodgingCrud'
 import { invalidateLodgingRegistryQueries } from '../../../utils/queryKeys'
-import { ACTION_LINK, BUTTON_PRIMARY, FIELD_INLINE as FIELD, LABEL } from './lodgingStyles'
+import { FIELD_INLINE as FIELD, LABEL } from './lodgingStyles'
 import { askConfirm } from '../../../kit/confirm'
 
 function slugify(name: string): string {
@@ -185,7 +186,7 @@ export function LodgingAreasDrawer({ open, onClose }: LodgingAreasDrawerProps) {
                 )
               }}
               aria-label={`Delete ${area.name}`}
-              className={`text-muted-foreground hover:text-foreground ${ACTION_LINK}`}
+              className={BUTTON_LOOK.actionLinkMuted}
             >
               Delete
             </button>
@@ -237,7 +238,7 @@ export function LodgingAreasDrawer({ open, onClose }: LodgingAreasDrawerProps) {
               setDraftName('')
             }, 'Failed to create the area')
           }
-          className={BUTTON_PRIMARY}
+          className={BUTTON_LOOK.solidMd}
         >
           <Plus className="h-4 w-4" />
           Add

@@ -26,6 +26,7 @@ import OptimizeBunksButton from '../OptimizeBunksButton'
 import { Chip } from '../../kit/Chip'
 import { SessionHead } from '../../kit/SessionHead'
 import { TitleSwitcher } from '../../kit/TitleSwitcher'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 export interface SessionHeaderProps {
   /** Current session data */
@@ -144,7 +145,7 @@ export default function SessionHeader({
           {canManage && !isProductionMode && currentScenario && (
             <button
               onClick={onShowClearDialog}
-              className="btn-secondary flex items-center gap-1.5 px-3 py-2 text-sm"
+              className={BUTTON_LOOK.lodgeSecondaryIcon}
               title="Clear all bunk assignments"
             >
               <Trash2 className="h-4 w-4" />
@@ -212,7 +213,7 @@ export default function SessionHeader({
 
           <button
             onClick={onShowScenarioManagement}
-            className="btn-ghost text-muted-foreground hover:text-foreground p-1.5"
+            className={BUTTON_LOOK.lodgeGhostIconMuted}
             title="Manage Scenarios"
           >
             <Settings className="h-4 w-4" />
@@ -221,7 +222,7 @@ export default function SessionHeader({
           {scenarios.length > 0 && (
             <Link
               to={`/summer/session/${sessionNameToUrl(session.name)}/compare`}
-              className="btn-ghost text-muted-foreground hover:text-foreground p-1.5"
+              className={BUTTON_LOOK.lodgeGhostIconMuted}
               title="Compare scenarios"
             >
               <GitCompare className="h-4 w-4" />

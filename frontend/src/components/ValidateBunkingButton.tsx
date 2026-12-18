@@ -6,6 +6,7 @@ import { useApiWithAuth } from '../hooks/useApiWithAuth'
 import { solverService, type PreCheckCacheValue } from '../services/solver'
 import { queryKeys } from '../utils/queryKeys'
 import PostValidationResultsModal from './PostValidationResultsModal'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 interface ValidationResults {
   statistics: {
@@ -134,7 +135,7 @@ export default function ValidateBunkingButton({
       <button
         onClick={handleValidate}
         disabled={isValidating}
-        className={`btn-secondary flex items-center gap-1.5 disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
+        className={`${BUTTON_LOOK.lodgeSecondaryIconDim} ${className}`}
       >
         <CheckCircle className="h-4 w-4" />
         <span className="hidden sm:inline">{isValidating ? 'Checking...' : 'Check Bunking'}</span>

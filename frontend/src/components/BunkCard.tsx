@@ -2,7 +2,7 @@ import { Fragment } from 'react'
 import { useDroppable } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import clsx from 'clsx'
-import { Network, Download, ArrowLeftRight, Lock, LockOpen } from 'lucide-react'
+import { Network, ArrowLeftRight, Lock, LockOpen } from 'lucide-react'
 import type { BunkWithCampers, Camper } from '../types/app-types'
 import type { CardNoteSlots } from '../types/noteSlots'
 import CamperCard from './CamperCard'
@@ -17,6 +17,8 @@ import { BunkWarnings } from './BunkWarnings'
 import { isAgSession } from '../utils/sessionTypePredicates'
 import { buildCsvContent, downloadCsv, slugify, todayIso } from '../utils/csvExport'
 import { buildCamperRows, CAMPER_CSV_HEADERS } from '../utils/csvExportHelpers'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { CsvButton } from '../kit/CsvButton'
 
 interface BunkCardProps {
   bunk: BunkWithCampers
@@ -333,8 +335,10 @@ function BunkCard({
 
         <div className="grid grid-cols-2 gap-1">
           {bunk.campers.length > 0 && (
-            <button
-              onClick={() => {
+            <CsvButton
+              look="ghostIcon"
+              title="Export bunk to CSV"
+              onDownload={() => {
                 // Derive a session map from the campers' expand data
                 // (campers already carry their session names via expand)
                 const sessions = bunk.campers
@@ -347,16 +351,12 @@ function BunkCard({
                 const sessionPart = sessionName ? `-${slugify(sessionName)}` : ''
                 downloadCsv(csv, `bunk-${slugify(bunk.name)}${sessionPart}-${todayIso()}.csv`)
               }}
-              className="btn-ghost p-2"
-              title="Export bunk to CSV"
-            >
-              <Download className="h-4 w-4" />
-            </button>
+            />
           )}
           {onSwapClick && (
             <button
               onClick={onSwapClick}
-              className="btn-ghost p-2"
+              className={BUTTON_LOOK.lodgeGhostIcon}
               title="Swap this bunk's roster with another bunk"
               aria-label="Swap bunk"
             >
@@ -366,7 +366,7 @@ function BunkCard({
           {onShowSocialGraph && bunk.campers.length > 0 && (
             <button
               onClick={onShowSocialGraph}
-              className="btn-ghost p-2"
+              className={BUTTON_LOOK.lodgeGhostIcon}
               title="View social network"
             >
               <Network className="h-5 w-5" />
@@ -375,7 +375,7 @@ function BunkCard({
           {onToggleLock && (
             <button
               onClick={onToggleLock}
-              className="btn-ghost p-2"
+              className={BUTTON_LOOK.lodgeGhostIcon}
               title={isLocked ? 'Unlock cabin' : 'Lock cabin'}
               aria-label={isLocked ? 'Unlock cabin' : 'Lock cabin'}
               aria-pressed={!!isLocked}

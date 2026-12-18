@@ -22,11 +22,11 @@
  * spacing primitive already used everywhere else on this surface.
  */
 import { Checkbox } from '../../../kit/Checkbox'
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 import { Bath } from 'lucide-react'
 
 import type { LodgingUnitRecord } from '../../../types/lodging'
 import { normaliseBeds, totalBedCount } from '../../../types/beds'
-import { ACTION_LINK } from './lodgingStyles'
 import { AMENITY_FLAGS } from './unitAmenities'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { Chip } from '../../../kit/Chip'
@@ -137,7 +137,7 @@ export function LodgingUnitRow({
             type="button"
             onClick={onConfirm}
             aria-label={`Confirm ${unit.name}`}
-            className={`text-forest-700 dark:text-forest-300 mr-3 ${ACTION_LINK}`}
+            className={`${BUTTON_LOOK.actionLinkForest} mr-3`}
           >
             Confirm
           </button>
@@ -146,7 +146,7 @@ export function LodgingUnitRow({
           type="button"
           onClick={onEdit}
           aria-label={`Edit ${unit.name}`}
-          className={`text-primary mr-3 ${ACTION_LINK}`}
+          className={`${BUTTON_LOOK.actionLinkPrimary} mr-3`}
         >
           Edit
         </button>
@@ -155,7 +155,7 @@ export function LodgingUnitRow({
             type="button"
             onClick={onDeactivate}
             aria-label={`Deactivate ${unit.name}`}
-            className={`text-muted-foreground hover:text-foreground ${ACTION_LINK}`}
+            className={BUTTON_LOOK.actionLinkMuted}
           >
             Deactivate
           </button>

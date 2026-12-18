@@ -1,5 +1,510 @@
-import type { KitEntry } from './types'
-import type { KitFamily } from './families'
+import { createElement } from 'react'
 
-export const entries: KitEntry[] = []
-export const captured: readonly KitFamily[] = []
+import { BUTTON_LOOK, type ButtonLook } from '../buttonLooks'
+import { CsvButton, type CsvLook } from '../CsvButton'
+import { DefRef, type DefRefLook } from '../DefinitionNotes'
+import { KIT_BTN, KIT_BTN2, KIT_BTN_SM, KIT_ROW_BTN } from '../tokens'
+import type { KitFamily } from './families'
+import { entries as seedEntries } from './seed'
+import type { KitEntry } from './types'
+
+// Registry file (kit capture 12a: button named vocabularies, csv, note). Specimens are functions
+// returning elements with fictional data and no class-name attribute: class constants go through
+// createElement's props, as plans 08 and 10 do.
+
+const noop = () => {}
+
+/** A full repo path for a call site under frontend/src/components/. */
+const c = (path: string) => `frontend/src/components/${path}`
+const LODGING = (file: string) => c(`admin/lodging/${file}.tsx`)
+const USERS = (file: string) => c(`admin/users/${file}.tsx`)
+const HOUSEHOLD = (file: string) => c(`camperships/household/${file}.tsx`)
+
+const buttonSpecimen = (className: string) => () =>
+  createElement('button', { className }, 'Save Changes')
+
+/** Final entries for the existing kit button tokens this plan names as `nearest` (plan 00 seeds components only). */
+const FINAL_BASE: KitEntry[] = [
+  {
+    id: 'button.kit-btn',
+    family: 'button',
+    export: 'KIT_BTN',
+    status: 'final',
+    origin: [],
+    nearest: ['button.kit-btn2'],
+    note: 'the 26px primary button: forest fill, 12.5/600, radius 8',
+    specimen: buttonSpecimen(KIT_BTN),
+  },
+  {
+    id: 'button.kit-btn2',
+    family: 'button',
+    export: 'KIT_BTN2',
+    status: 'final',
+    origin: [],
+    nearest: ['button.kit-btn'],
+    note: 'the 26px secondary button: card white with a border',
+    specimen: buttonSpecimen(KIT_BTN2),
+  },
+  {
+    id: 'button.kit-btn-sm',
+    family: 'button',
+    export: 'KIT_BTN_SM',
+    status: 'final',
+    origin: [],
+    nearest: ['button.kit-btn2'],
+    note: "the household card's small outline button",
+    specimen: buttonSpecimen(KIT_BTN_SM),
+  },
+  {
+    id: 'button.kit-row-btn',
+    family: 'button',
+    export: 'KIT_ROW_BTN',
+    status: 'final',
+    origin: [],
+    nearest: ['button.kit-btn2'],
+    note: 'the 20px row button inside a grid cell (design language rule 20)',
+    specimen: buttonSpecimen(KIT_ROW_BTN),
+  },
+]
+
+/** The id of the entry with that export and no variant, in `seedEntries` or `FINAL_BASE`; throws if absent. */
+function finalId(exportName: string): string {
+  const found = [...seedEntries, ...FINAL_BASE].find(
+    (e) => e.export === exportName && e.variant === undefined
+  )
+  if (found === undefined) throw new Error(`no final registry entry exports ${exportName}`)
+  return found.id
+}
+
+/** `lodgePrimaryRoundedIcon` → `lodge-primary-rounded-icon`. */
+const kebab = (key: string) => key.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()
+const buttonId = (key: ButtonLook) => `button.${kebab(key)}`
+
+/** The section 3 rule for a key's nearest entries. */
+function buttonNearest(key: ButtonLook): string[] {
+  const primary = buttonId('lodgePrimary')
+  if (key === 'lodgePrimary') return [finalId('KIT_BTN')]
+  if (key.startsWith('lodgePrimary') || key.startsWith('lodgeSplit'))
+    return [primary, finalId('KIT_BTN')]
+  if (key === 'lodgeAccentIcon') return [primary, finalId('KIT_BTN')]
+  // x…Dim → x, plus the family's final token.
+  if (key === 'lodgeSecondaryDim') return [buttonId('lodgeSecondary'), finalId('KIT_BTN2')]
+  if (key === 'lodgeSecondaryIconDim') return [buttonId('lodgeSecondaryIcon'), finalId('KIT_BTN2')]
+  if (key.startsWith('lodgeSecondary') || key.startsWith('outline')) return [finalId('KIT_BTN2')]
+  if (key === 'hhButton' || key === 'candidateOutlineXs' || key === 'mutedPill')
+    return [finalId('KIT_BTN2')]
+  if (
+    key.startsWith('lodgeGhost') ||
+    key.startsWith('quiet') ||
+    key.startsWith('actionLink') ||
+    key === 'linkXs'
+  )
+    return [finalId('KIT_ROW_BTN')]
+  if (key === 'dangerSm') return [finalId('KIT_BTN'), buttonId('solidSm')]
+  return [finalId('KIT_BTN')]
+}
+
+const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
+  lodgePrimary: {
+    origin: [
+      c('BunkRequestsUpload.tsx'),
+      'frontend/src/kit/LegendGuide.tsx',
+      c('weekend/PushDecisionDeck.tsx'),
+      c('weekend/PushWriteInsModal.tsx'),
+      c('admin/SyncTab.tsx'),
+    ],
+    note: 'the bare global btn-primary',
+  },
+  lodgePrimarySm: { origin: ['frontend/src/pages/LoginPage.tsx'], note: 'btn-primary at text-sm' },
+  lodgePrimaryIcon: {
+    origin: ['frontend/src/pages/PermissionDeniedPage.tsx'],
+    note: 'btn-primary with an icon, gap-2',
+  },
+  lodgePrimaryDim: {
+    origin: [
+      c('CreateRequestModal.tsx'),
+      c('weekend/PushWriteInsModal.tsx'),
+      c('FeedbackModal.tsx'),
+    ],
+    note: 'btn-primary with the disabled cursor and 50% dim',
+  },
+  lodgePrimaryBlock: {
+    origin: [c('ScenarioManagementModal.tsx')],
+    note: 'btn-primary, centred icon row at py-3',
+  },
+  lodgePrimaryTouch: {
+    origin: [c('RequestReviewPanel.tsx')],
+    note: 'btn-primary with touch-manipulation, px-3 py-2 text-sm',
+  },
+  lodgePrimaryCentered: {
+    origin: [c('CamperDetailsPanel.tsx')],
+    note: 'btn-primary link, centred, gap-1.5 py-2 text-sm',
+  },
+  lodgePrimaryLg: {
+    origin: [c('SolverProgressModal.tsx')],
+    note: 'btn-primary at px-4 py-3, semibold',
+  },
+  lodgePrimaryMd: {
+    origin: [
+      c('admin/geo/MergeDialog.tsx'),
+      c('admin/geo/ResolveDialog.tsx'),
+      c('weekend/RefreshHousingButton.tsx'),
+    ],
+    note: 'btn-primary at px-4 py-2 text-sm',
+  },
+  lodgePrimaryNav: {
+    origin: [c('weekend/RefreshHousingButton.tsx'), 'frontend/src/layouts/AppLayout.tsx'],
+    note: 'btn-primary in the nav bar, icon-only below sm',
+  },
+  lodgePrimary13: {
+    origin: [USERS('RoleDrawer'), USERS('RolesMatrix')],
+    note: "btn-primary at 13px, radius 10: the users page's medium button",
+  },
+  lodgePrimaryCompact: {
+    origin: [c('notes/SubjectNoteEditor.tsx')],
+    note: "btn-primary forced to 12.5px: the note editor's Save",
+  },
+  lodgePrimaryRounded: {
+    origin: [c('debug/ParseAnalysisDetail.tsx')],
+    note: 'btn-primary forced to rounded-xl, dims when disabled',
+  },
+  lodgePrimaryRoundedLg: {
+    origin: [c('debug/ParseAnalysisFilters.tsx')],
+    note: 'btn-primary rounded-xl at px-5 py-2.5',
+  },
+  lodgePrimaryRoundedIcon: {
+    origin: [c('debug/PromptEditorTab.tsx')],
+    note: 'btn-primary rounded-xl with an icon (not yet saved)',
+  },
+  lodgePrimaryRoundedIconSaved: {
+    origin: [c('debug/PromptEditorTab.tsx')],
+    note: 'the rounded icon button turned forest once saved',
+  },
+  lodgeSplitMain: {
+    origin: [c('OptimizeBunksButton.tsx')],
+    note: "the split button's left half: btn-primary, square right edge",
+  },
+  lodgeSplitCaret: {
+    origin: [c('OptimizeBunksButton.tsx')],
+    note: "the split button's caret: btn-primary, square left edge",
+  },
+  lodgeSecondary: {
+    origin: [c('weekend/PushWriteInsModal.tsx'), c('admin/SyncTab.tsx')],
+    note: 'the bare global btn-secondary',
+  },
+  lodgeSecondaryDim: {
+    origin: [c('weekend/PushWriteInsModal.tsx')],
+    note: 'btn-secondary that dims when disabled',
+  },
+  lodgeSecondaryCompact: {
+    origin: [c('BunkRequestsUpload.tsx')],
+    note: "btn-secondary at px-3 py-1.5: the upload's compact trigger",
+  },
+  lodgeSecondaryNav: {
+    origin: [c('BunkRequestsUpload.tsx')],
+    note: 'btn-secondary in the nav bar, icon-only below sm',
+  },
+  lodgeSecondaryMd: {
+    origin: [c('weekend/RefreshHousingButton.tsx')],
+    note: 'btn-secondary at px-4 py-2 text-sm',
+  },
+  lodgeSecondaryIcon: {
+    origin: [
+      c('session/SessionHeader.tsx'),
+      c('weekend/ScenarioCompareEntry.tsx'),
+      c('weekend/PushWriteInsEntry.tsx'),
+    ],
+    note: 'btn-secondary with an icon at px-3 py-2 text-sm',
+  },
+  lodgeSecondaryIconMuted: {
+    origin: [c('weekend/PushWriteInsEntry.tsx')],
+    note: 'the secondary icon button in muted ink (nothing to push)',
+  },
+  lodgeSecondaryIconDim: {
+    origin: [c('ValidateBunkingButton.tsx'), c('weekend/RosterExportButton.tsx')],
+    note: 'btn-secondary with an icon that dims when disabled',
+  },
+  lodgeSecondaryTouch: {
+    origin: [c('RequestReviewPanel.tsx')],
+    note: 'btn-secondary with touch-manipulation that dims when disabled',
+  },
+  lodgeSecondaryCentered: {
+    origin: [c('CamperDetailsPanel.tsx')],
+    note: 'btn-secondary link, centred, gap-1.5 py-2 text-sm',
+  },
+  lodgeGhost: { origin: [c('CreateRequestModal.tsx')], note: 'the bare global btn-ghost' },
+  lodgeGhostSm: { origin: [c('admin/SyncTab.tsx')], note: 'btn-ghost at text-sm' },
+  lodgeGhostTall: { origin: [c('BunkRequestsUpload.tsx')], note: 'btn-ghost at py-2.5' },
+  lodgeGhostPy2: { origin: [c('ScenarioManagementModal.tsx')], note: 'btn-ghost at py-2' },
+  lodgeGhostPy2Sm: {
+    origin: [c('CamperDetailsPanel.tsx')],
+    note: 'btn-ghost at py-2 text-sm',
+  },
+  lodgeGhostPad: {
+    origin: [c('session/ClearAssignmentsDialog.tsx')],
+    note: 'btn-ghost at px-4 py-2',
+  },
+  lodgeGhostMd: {
+    origin: [c('admin/geo/MergeDialog.tsx'), c('admin/geo/ResolveDialog.tsx')],
+    note: 'btn-ghost at px-4 py-2 text-sm',
+  },
+  lodgeGhostIcon: {
+    origin: [
+      c('BunkCard.tsx'),
+      c('ScenarioManagementModal.tsx'),
+      'frontend/src/kit/LegendGuide.tsx',
+    ],
+    note: "btn-ghost at p-2, the board's icon button",
+  },
+  lodgeGhostIconXs: { origin: [c('BunkSwapModal.tsx')], note: 'btn-ghost at p-1' },
+  lodgeGhostIconMuted: {
+    origin: [c('session/SessionHeader.tsx'), c('weekend/WeekendScenarioPicker.tsx')],
+    note: 'btn-ghost icon at p-1.5 in muted ink',
+  },
+  lodgeGhostIconText: {
+    origin: [c('AllCampersView.tsx'), c('CampersView.tsx')],
+    note: "btn-ghost with an icon and a label: the campers lists' Export",
+  },
+  lodgeGhostCompact: {
+    origin: [c('notes/SubjectNoteEditor.tsx')],
+    note: "btn-ghost forced to 12.5px: the note editor's Cancel",
+  },
+  lodgeAccentIcon: {
+    origin: [c('PreValidateRequestsButton.tsx')],
+    note: 'the global btn-accent with an icon, wider gap from sm',
+  },
+  solidMd: {
+    origin: [
+      LODGING('LodgingAliasForm'),
+      LODGING('LodgingUnitsPanel'),
+      LODGING('LodgingAliasesPanel'),
+      LODGING('SeasonRollForwardPanel'),
+      LODGING('LodgingAreasDrawer'),
+      LODGING('LodgingUnitForm'),
+      LODGING('UnresolvedAliasQueue'),
+      LODGING('JotformFormCard'),
+      LODGING('UnitBulkBar'),
+      c('weekend/CabinWeekendModal.tsx'),
+    ],
+    note: "lodging admin's primary fill (was lodgingStyles BUTTON_PRIMARY)",
+  },
+  outlineMd: {
+    origin: [
+      LODGING('LodgingAliasForm'),
+      LODGING('LodgingUnitsPanel'),
+      LODGING('CabinConflictQueue'),
+      LODGING('SeasonRollForwardPanel'),
+      LODGING('JotformQueue'),
+      LODGING('LodgingUnitForm'),
+      LODGING('CabinWeekendsQueue'),
+      LODGING('UnresolvedAliasQueue'),
+      LODGING('UnitAmenityFieldset'),
+      c('weekend/CabinWeekendModal.tsx'),
+    ],
+    note: "lodging admin's outline button (was lodgingStyles BUTTON_SECONDARY)",
+  },
+  outlineMdTight: {
+    origin: [LODGING('BedInventoryEditor'), LODGING('UnitAmenityFieldset')],
+    note: 'the lodging outline button at px-2.5 py-1',
+  },
+  actionLink: {
+    origin: [LODGING('UnitAmenityFieldset'), c('camperships/requests/GridEditorRow.tsx')],
+    note: 'a text button at xs, underlined on hover (was lodgingStyles ACTION_LINK)',
+  },
+  actionLinkPrimary: {
+    origin: [LODGING('LodgingAliasesPanel'), LODGING('LodgingUnitRow'), LODGING('JotformQueue')],
+    note: 'the action link in primary ink',
+  },
+  actionLinkMuted: {
+    origin: [
+      LODGING('LodgingAliasesPanel'),
+      LODGING('LodgingUnitRow'),
+      LODGING('LodgingAreasDrawer'),
+    ],
+    note: 'the action link in muted ink',
+  },
+  actionLinkForest: {
+    origin: [LODGING('LodgingUnitRow')],
+    note: 'the action link in forest ink',
+  },
+  actionLinkIconPrimary: {
+    origin: [LODGING('WeekendStatusPanel')],
+    note: 'the action link with an icon, primary ink (reinstate)',
+  },
+  actionLinkIconAmber: {
+    origin: [LODGING('WeekendStatusPanel')],
+    note: 'the action link with an icon, amber ink (cancel)',
+  },
+  solidSm: {
+    origin: [USERS('PermissionsTab'), USERS('UserDrawer'), USERS('RoleDrawer')],
+    note: "the users page's small primary fill (was users/styles BTN_PRIMARY_SM)",
+  },
+  quietSm: {
+    origin: [USERS('PermissionsTab'), USERS('UserDrawer'), USERS('RoleDrawer')],
+    note: "the users page's small quiet button (was users/styles BTN_GHOST_SM)",
+  },
+  quietSm13: { origin: [USERS('RoleDrawer')], note: 'the small quiet button forced to 13px' },
+  dangerSm: {
+    origin: [USERS('RoleDrawer')],
+    note: 'the small primary fill forced to rose: delete a role',
+  },
+  linkXs: {
+    origin: [c('admin/audit/AuditLogTab.tsx')],
+    note: "the audit log's xs text link (was auditStyles LINK_BUTTON)",
+  },
+  hhButton: {
+    origin: [
+      c('camperships/grants/HouseholdGrantForms.tsx'),
+      HOUSEHOLD('HoldActions'),
+      HOUSEHOLD('RoundActions'),
+      HOUSEHOLD('UseFormControls'),
+      HOUSEHOLD('WorkingRequestCard'),
+      HOUSEHOLD('HouseholdTabs'),
+    ],
+    note: "the household page's outline button (was householdStyles HH_BUTTON)",
+  },
+  hhButtonPrimary: {
+    origin: [HOUSEHOLD('RoundActions')],
+    note: "the household page's forest fill (was householdStyles HH_BUTTON_PRIMARY)",
+  },
+  candidateSolidXs: {
+    origin: [LODGING('SessionAttributionRow')],
+    note: 'the suggested candidate: the lodging fill at px-3 py-1.5 text-xs',
+  },
+  candidateOutlineXs: {
+    origin: [LODGING('SessionAttributionRow')],
+    note: 'any other candidate: the lodging outline at px-3 py-1.5 text-xs',
+  },
+  mutedPill: {
+    origin: ['frontend/src/pages/ScenarioComparisonPage.tsx'],
+    note: "a muted pill with an icon: scenario compare's Export (CsvButton mutedPill)",
+  },
+  solidCsv: {
+    origin: [c('metrics/DrillDownModal.tsx')],
+    note: "a primary fill at radius md: the drill-down's Download (CsvButton primaryNote)",
+  },
+}
+
+const buttonEntries: KitEntry[] = (Object.keys(BUTTON_META) as ButtonLook[]).map((key) => ({
+  id: buttonId(key),
+  family: 'button',
+  export: 'BUTTON_LOOK',
+  variant: key,
+  status: 'provisional',
+  origin: BUTTON_META[key].origin,
+  nearest: buttonNearest(key),
+  note: BUTTON_META[key].note,
+  specimen: buttonSpecimen(BUTTON_LOOK[key]),
+}))
+
+const CSV_META: Record<
+  Exclude<CsvLook, 'kit'>,
+  { id: string; button: ButtonLook; origin: string[]; note: string }
+> = {
+  ghostLabel: {
+    id: 'csv.ghost-label',
+    button: 'lodgeGhostIconText',
+    origin: [c('AllCampersView.tsx'), c('CampersView.tsx')],
+    note: 'a ghost icon button whose Export label hides below sm',
+  },
+  ghostIcon: {
+    id: 'csv.ghost-icon',
+    button: 'lodgeGhostIcon',
+    origin: [c('BunkCard.tsx')],
+    note: "the board's ghost icon button, icon only",
+  },
+  mutedPill: {
+    id: 'csv.muted-pill',
+    button: 'mutedPill',
+    origin: ['frontend/src/pages/ScenarioComparisonPage.tsx'],
+    note: 'a muted pill with an icon and a label',
+  },
+  primaryNote: {
+    id: 'csv.primary-note',
+    button: 'solidCsv',
+    origin: [c('metrics/DrillDownModal.tsx')],
+    note: 'a primary fill carrying a footnote mark (DefRef onPrimary)',
+  },
+  hhDownload: {
+    id: 'csv.hh-download',
+    button: 'hhButton',
+    origin: [HOUSEHOLD('HouseholdTabs')],
+    note: "the household page's outline button with a small icon and a bare label",
+  },
+}
+
+const csvEntries: KitEntry[] = (Object.keys(CSV_META) as Array<Exclude<CsvLook, 'kit'>>).map(
+  (look) => ({
+    id: CSV_META[look].id,
+    family: 'csv',
+    export: 'CsvButton',
+    variant: look,
+    status: 'provisional',
+    origin: CSV_META[look].origin,
+    nearest: [finalId('CsvButton'), buttonId(CSV_META[look].button)],
+    note: CSV_META[look].note,
+    specimen: () => (
+      <CsvButton
+        look={look}
+        onDownload={noop}
+        title="Export to CSV"
+        label="Download Postings"
+        {...(look === 'primaryNote' ? { note: 2 } : {})}
+      />
+    ),
+  })
+)
+
+const NOTE_META: Record<
+  Exclude<DefRefLook, 'kit'>,
+  { id: string; origin: string[]; note: string }
+> = {
+  em80: {
+    id: 'note.em80',
+    origin: [c('metrics/genderIdentityNotes.tsx'), c('metrics/DrillDownModal.tsx')],
+    note: 'a plain sup at 0.8em',
+  },
+  chartTitle: {
+    id: 'note.chart-title',
+    origin: ['frontend/src/kit/charts/VerticalStackedBarChart.tsx'],
+    note: "a chart title's mark at 0.6em, aria-hidden",
+  },
+  onPrimary: {
+    id: 'note.on-primary',
+    origin: [c('metrics/DrillDownModal.tsx')],
+    note: 'the kit mark at 75% opacity, inside a primary fill button',
+  },
+  onForestBand: {
+    id: 'note.on-forest-band',
+    origin: [HOUSEHOLD('HouseholdTotals')],
+    note: 'a 9px bold forest-200 mark on the forest totals band',
+  },
+}
+
+const noteEntries: KitEntry[] = (Object.keys(NOTE_META) as Array<Exclude<DefRefLook, 'kit'>>).map(
+  (look) => ({
+    id: NOTE_META[look].id,
+    family: 'note',
+    export: 'DefRef',
+    variant: look,
+    status: 'provisional',
+    origin: NOTE_META[look].origin,
+    nearest: [finalId('DefRef')],
+    note: NOTE_META[look].note,
+    specimen: () =>
+      look === 'onForestBand' ? (
+        <span style={{ background: 'var(--color-forest-800)' }}>
+          Campers
+          <DefRef n={2} look={look} />
+        </span>
+      ) : (
+        <span>
+          Campers
+          <DefRef n={2} look={look} />
+        </span>
+      ),
+  })
+)
+
+export const entries: KitEntry[] = [...FINAL_BASE, ...buttonEntries, ...csvEntries, ...noteEntries]
+export const captured: readonly KitFamily[] = ['csv', 'note']

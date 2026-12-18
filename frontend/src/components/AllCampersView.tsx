@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
-import { Search, Home, X, Settings, Download } from 'lucide-react'
+import { Search, Home, X, Settings } from 'lucide-react'
 import {
   ListPicker,
   ListPickerButton,
@@ -52,6 +52,7 @@ import { buildCsvContent, downloadCsv, todayIso } from '../utils/csvExport'
 import { buildCamperRows, CAMPER_CSV_HEADERS } from '../utils/csvExportHelpers'
 import { filterSexLabel, filterSexCsvSegment } from '../utils/filterSexFormat'
 import { Chip, ChipLink } from '../kit/Chip'
+import { CsvButton } from '../kit/CsvButton'
 import type { ChipTone } from '../kit/chipLooks'
 import { LoadingBlock, SpinnerRing } from '../kit/States'
 import { PageBandFrame } from '../kit/PageBand'
@@ -568,19 +569,17 @@ export default function AllCampersView() {
             )}
             {/* CSV export — respects active filters */}
             {filteredCampers.length > 0 && (
-              <button
-                onClick={() => {
+              <CsvButton
+                look="ghostLabel"
+                label="Export"
+                title="Export to CSV"
+                onDownload={() => {
                   const rows = buildCamperRows(filteredCampers, allSessions)
                   const csv = buildCsvContent([...CAMPER_CSV_HEADERS], rows)
                   const genderPart = filterSexCsvSegment(filterSex)
                   downloadCsv(csv, `all-campers${genderPart}-${todayIso()}.csv`)
                 }}
-                className="btn-ghost flex items-center gap-1.5 px-2 py-1.5 text-sm"
-                title="Export to CSV"
-              >
-                <Download className="h-4 w-4" />
-                <span className="hidden sm:inline">Export</span>
-              </button>
+              />
             )}
           </div>
         </div>

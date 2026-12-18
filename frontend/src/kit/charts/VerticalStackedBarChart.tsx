@@ -7,6 +7,8 @@
  */
 
 import { useMemo, type ReactNode } from 'react'
+
+import { DefRef } from '../DefinitionNotes'
 import {
   calculateVerticalLayout,
   calculateColumnSizing,
@@ -158,11 +160,7 @@ export function VerticalStackedBarChart({
         title && (
           <>
             {title}
-            {titleNote !== undefined && (
-              <sup aria-hidden className="ml-0.5 text-[0.6em]">
-                {titleNote}
-              </sup>
-            )}
+            {titleNote !== undefined && <DefRef n={titleNote} look="chartTitle" />}
           </>
         )
       }

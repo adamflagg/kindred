@@ -5,6 +5,7 @@ import { isEligibleSwapTarget } from '../utils/bunkSwap'
 import { extractSortKey } from '../utils/bunkNaming'
 import { DialogFrame } from '../kit/DialogFrame'
 import { Radio } from '../kit/Checkbox'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 interface BunkSwapModalProps {
   source: BunkWithCampers
@@ -51,7 +52,12 @@ export default function BunkSwapModal({
         <h2 id="bunk-swap-title" className="text-base font-semibold">
           Swap {source.name} with…
         </h2>
-        <button type="button" onClick={onCancel} className="btn-ghost p-1" aria-label="Close">
+        <button
+          type="button"
+          onClick={onCancel}
+          className={BUTTON_LOOK.lodgeGhostIconXs}
+          aria-label="Close"
+        >
           <X className="h-4 w-4" />
         </button>
       </div>

@@ -11,6 +11,7 @@ import { Spinner } from '../kit/States'
 import { NativeSelect } from '../kit/NativeSelect'
 import { SearchResults, SearchResultsEmpty, SearchResultsRow } from '../kit/SearchPanel'
 import { KIT_FIELD_LOOKS } from '../kit/fieldLooks'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 interface CreateRequestModalProps {
   sessionId: number
@@ -179,7 +180,7 @@ export default function CreateRequestModal({
 
   const footerContent = (
     <div className="border-border flex items-center justify-end gap-3 border-t p-6">
-      <button onClick={onClose} className="btn-ghost">
+      <button onClick={onClose} className={BUTTON_LOOK.lodgeGhost}>
         Cancel
       </button>
       <button
@@ -190,7 +191,7 @@ export default function CreateRequestModal({
           !selectedRequester ||
           (requestType !== 'age_preference' && !selectedTarget)
         }
-        className="btn-primary disabled:cursor-not-allowed disabled:opacity-50"
+        className={BUTTON_LOOK.lodgePrimaryDim}
       >
         {isSubmitting && <Spinner size="4" />}
         Create Request

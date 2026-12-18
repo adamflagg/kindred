@@ -7,6 +7,7 @@ import { solverService } from '../services/solver'
 import type { ImpossibilityReport, PreCheckCacheValue } from '../services/solver'
 import { queryKeys } from '../utils/queryKeys'
 import PreValidationResultsModal from './PreValidationResultsModal'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 interface PreValidateRequestsButtonProps {
   sessionCmId: number
@@ -73,7 +74,7 @@ export default function PreValidateRequestsButton({
       <button
         onClick={handlePreValidate}
         disabled={isValidating}
-        className={`btn-accent flex items-center gap-1.5 transition-all disabled:cursor-not-allowed disabled:opacity-50 sm:gap-2 ${className}`}
+        className={`${BUTTON_LOOK.lodgeAccentIcon} ${className}`}
         title="Pre-check requests for issues before running the solver"
       >
         <ClipboardCheck className="h-4 w-4" />

@@ -27,6 +27,7 @@
  * Deactivate, never delete (spec §3.8). The Go guard in pocketbase/lodging
  * blocks deleting a referenced unit anyway, but the UI should not offer it.
  */
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 import { useQueryClient } from '@tanstack/react-query'
 import { Home, Map, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -43,7 +44,6 @@ import { invalidateLodgingRegistryQueries } from '../../../utils/queryKeys'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { Modal } from '../../../kit/Modal'
 import { UnitHead } from '../../../kit/PanelHead'
-import { BUTTON_PRIMARY, BUTTON_SECONDARY } from './lodgingStyles'
 import { LodgingAreasDrawer } from './LodgingAreasDrawer'
 import { LodgingUnitForm } from './LodgingUnitForm'
 import { UnitAreaGroup } from './UnitAreaGroup'
@@ -192,7 +192,7 @@ export function LodgingUnitsPanel() {
             onClick={() => {
               setAreasOpen(true)
             }}
-            className={BUTTON_SECONDARY}
+            className={BUTTON_LOOK.outlineMd}
           >
             <Map className="h-4 w-4" />
             Areas
@@ -202,7 +202,7 @@ export function LodgingUnitsPanel() {
             onClick={() => {
               editor.open('new')
             }}
-            className={BUTTON_PRIMARY}
+            className={BUTTON_LOOK.solidMd}
           >
             <Plus className="h-4 w-4" />
             New unit

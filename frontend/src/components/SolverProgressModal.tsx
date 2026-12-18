@@ -23,6 +23,7 @@ import {
   X,
   Minimize2,
 } from 'lucide-react'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 // Solver progress phases
 export type SolverPhase =
@@ -518,7 +519,7 @@ export default function SolverProgressModal({
 
         {/* Action button */}
         {!isInProgress && (
-          <button onClick={onClose} className="btn-primary mt-4 w-full px-4 py-3 font-semibold">
+          <button onClick={onClose} className={`${BUTTON_LOOK.lodgePrimaryLg} mt-4 w-full`}>
             {isComplete ? 'Done' : 'Close'}
           </button>
         )}
