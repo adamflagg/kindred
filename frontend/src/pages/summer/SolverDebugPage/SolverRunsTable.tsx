@@ -2,6 +2,8 @@ import { Zap } from 'lucide-react'
 import { Fragment } from 'react'
 
 import { REPO_URL } from '../../../constants/repo'
+import { Chip } from '../../../kit/Chip'
+import type { ChipTone } from '../../../kit/chipLooks'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 
 import { formatMetric, getMetric } from './metricRegistry'
@@ -34,27 +36,27 @@ function effectiveStatusLabel(status: string | undefined): string {
   return status // OR-Tools statuses already uppercase
 }
 
-function statusChipClass(status?: string): string {
+function runStatusTone(status?: string): ChipTone {
   switch (status) {
     case 'OPTIMAL':
-      return 'bg-green-100 text-green-800'
+      return 'green-100.green-800.nodark'
     case 'FEASIBLE':
-      return 'bg-yellow-100 text-yellow-800'
+      return 'yellow-100.yellow-800.nodark'
     case 'INFEASIBLE':
     case 'MODEL_INVALID':
-      return 'bg-red-100 text-red-800'
+      return 'red-100.red-800.nodark'
     case 'pending':
-      return 'bg-gray-200 text-gray-700'
+      return 'gray-200.gray-700.nodark'
     case 'started':
     case 'running':
-      return 'bg-blue-100 text-blue-800 animate-pulse'
+      return 'blue-100.blue-800.nodark.pulse'
     case 'success':
-      return 'bg-green-100 text-green-800'
+      return 'green-100.green-800.nodark'
     case 'failed':
     case 'error':
-      return 'bg-red-100 text-red-800'
+      return 'red-100.red-800.nodark'
     default:
-      return 'bg-gray-100 text-gray-700'
+      return 'gray-100.gray-700.nodark'
   }
 }
 
@@ -306,11 +308,9 @@ export function SolverRunsTable({
                         const status = effectiveStatus(run)
                         if (!status) return <span className="text-gray-400">—</span>
                         return (
-                          <span
-                            className={`rounded px-2 py-0.5 text-[11px] font-semibold ${statusChipClass(status)}`}
-                          >
+                          <Chip shape="r-2x0.5-11-sb" tone={runStatusTone(status)}>
                             {effectiveStatusLabel(status)}
-                          </span>
+                          </Chip>
                         )
                       })()}
                     </td>
@@ -536,10 +536,13 @@ export function SolverRunsTable({
                   {showCol('sweep') && (
                     <td className={LOOK.td}>
                       {run.details?.sweep_id ? (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-purple-200 bg-purple-100 px-2 py-0.5 text-[10px] text-purple-800">
+                        <Chip
+                          shape="full-2x0.5-10+f+border+gap-1"
+                          tone="purple-100.purple-800.b-purple-200.nodark"
+                        >
                           <Zap className="h-3 w-3" />{' '}
                           {run.details.sweep_label ?? run.details.sweep_id.slice(0, 8)}
-                        </span>
+                        </Chip>
                       ) : (
                         <span className="text-xs text-gray-400">— manual</span>
                       )}
@@ -555,9 +558,9 @@ export function SolverRunsTable({
       <div className={LOOK.footer}>
         <span>
           Showing {runs.length} of {totalItems ?? runs.length} runs &nbsp;·&nbsp;
-          <span className="inline-flex items-center gap-0.5 rounded bg-yellow-100 px-1.5 py-0.5 text-yellow-800">
+          <Chip shape="r-1.5x0.5-inherit+f+gap-0.5" tone="yellow-100.yellow-800.nodark">
             <Zap className="h-3 w-3" /> label
-          </span>{' '}
+          </Chip>{' '}
           = part of a multi-budget sweep · &quot;manual&quot; = single ad-hoc run
         </span>
         {hasNextPage && fetchNextPage && (

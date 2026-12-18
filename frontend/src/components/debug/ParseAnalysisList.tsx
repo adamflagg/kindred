@@ -10,7 +10,17 @@ import { Database, FlaskConical, RefreshCw, User } from 'lucide-react'
 import { formatSourceField } from './types'
 import type { OriginalRequestWithStatus } from './types'
 import { SourceField } from '../../types/sourceField'
+import { Chip } from '../../kit/Chip'
+import type { ChipTone } from '../../kit/chipLooks'
 import { LoadingBlock, Spinner } from '../../kit/States'
+
+/** Tone per source field; a field with no entry draws no colour (as before). */
+const LIST_SOURCE_TONE: Partial<Record<string, ChipTone>> = {
+  [SourceField.BUNK_REQUEST_FORM]: 'forest-100.forest-700.d-forest-900_40.forest-400',
+  [SourceField.STAFF_NOT_BUNK_WITH]: 'rose-100.rose-700.d-rose-900_40.rose-400',
+  [SourceField.BUNKING_NOTES]: 'amber-100.amber-700.d-amber-900_40.amber-400',
+  [SourceField.INTERNAL_NOTES]: 'violet-100.violet-700.d-violet-900_40.violet-400',
+}
 
 interface ParseAnalysisListProps {
   items: OriginalRequestWithStatus[]
@@ -94,27 +104,27 @@ export function ParseAnalysisList({
                     </span>
                     {/* Parse status badge */}
                     {item.has_debug_result ? (
-                      <span
-                        className="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:bg-amber-900/40 dark:text-amber-400"
+                      <Chip
+                        shape="r-1.5x0.5-10-sb+f+gap-1"
+                        tone="amber-100.amber-700.d-amber-900_40.amber-400"
                         title="Debug result available"
                       >
                         <FlaskConical className="h-2.5 w-2.5" />
-                      </span>
+                      </Chip>
                     ) : item.has_production_result ? (
-                      <span
-                        className="bg-forest-100 text-forest-700 dark:bg-forest-900/40 dark:text-forest-400 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold"
+                      <Chip
+                        shape="r-1.5x0.5-10-sb+f+gap-1"
+                        tone="forest-100.forest-700.d-forest-900_40.forest-400"
                         title="Production result available"
                       >
                         <Database className="h-2.5 w-2.5" />
-                      </span>
+                      </Chip>
                     ) : null}
                   </div>
                   <div className="mt-1 flex items-center gap-2">
-                    <span
-                      className={`inline-flex rounded-md px-2 py-0.5 text-[10px] font-semibold ${item.source_field === SourceField.BUNK_REQUEST_FORM ? 'bg-forest-100 text-forest-700 dark:bg-forest-900/40 dark:text-forest-400' : ''} ${item.source_field === SourceField.STAFF_NOT_BUNK_WITH ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-400' : ''} ${item.source_field === SourceField.BUNKING_NOTES ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400' : ''} ${item.source_field === SourceField.INTERNAL_NOTES ? 'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-400' : ''} `}
-                    >
+                    <Chip shape="md-2x0.5-10-sb+f" tone={LIST_SOURCE_TONE[item.source_field]}>
                       {sourceLabel}
-                    </span>
+                    </Chip>
                     {!hasAnyResult && (
                       <span className="text-muted-foreground text-xs italic">Not parsed</span>
                     )}

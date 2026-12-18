@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { History, AlertTriangle } from 'lucide-react'
 import type { TraceData } from '../types'
+import { Chip } from '../../../kit/Chip'
+import type { ChipTone } from '../../../kit/chipLooks'
 import { Spinner } from '../../../kit/States'
 
 interface RequestContextProps {
@@ -25,18 +27,18 @@ const FIELD_LABELS: Record<string, string> = {
   internal_notes: 'internal_notes',
 }
 
-function statusColor(status: string): string {
+function resultTone(status: string): ChipTone {
   switch (status.toUpperCase()) {
     case 'RESOLVED':
-      return 'bg-green-600 text-white'
+      return 'green-600.white.nodark'
     case 'PENDING':
-      return 'bg-amber-500 text-white'
+      return 'amber-500.white.nodark'
     case 'DECLINED':
-      return 'bg-red-600 text-white'
+      return 'red-600.white.nodark'
     case 'DEDUPED':
-      return 'bg-gray-500 text-white'
+      return 'gray-500.white.nodark'
     default:
-      return 'bg-gray-500 text-white'
+      return 'gray-500.white.nodark'
   }
 }
 
@@ -116,11 +118,9 @@ export function RequestContext({
             Result
           </p>
           <div className="mt-1 flex items-center gap-2">
-            <span
-              className={`inline-flex rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${statusColor(activeBR.status)}`}
-            >
+            <Chip shape="md-1.5x0.5-10-sb+f" tone={resultTone(activeBR.status)}>
               {activeBR.status}
-            </span>
+            </Chip>
             <span className="text-muted-foreground text-xs">{activeBR.confidence}</span>
           </div>
           {activeBR.requested_name && (

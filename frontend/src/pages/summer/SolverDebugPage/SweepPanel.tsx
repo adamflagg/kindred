@@ -1,4 +1,5 @@
 import { Zap } from 'lucide-react'
+import { ChipButton } from '../../../kit/Chip'
 import { DisclosureButton } from '../../../kit/Disclosure'
 import { useEffect, useId, useRef, useState } from 'react'
 import { NativeSelect } from '../../../kit/NativeSelect'
@@ -161,56 +162,56 @@ export function SweepPanel({
         </h3>
         <div className="flex items-center gap-2">
           {preCheckIsLoading && typeof preCheckImpossibilityCount !== 'number' ? (
-            <button
-              type="button"
+            <ChipButton
               disabled
-              className="rounded-full border border-gray-200 bg-gray-50 px-2.5 py-0.5 text-xs font-medium text-gray-500"
+              shape="full-2.5x0.5-xs-m+border"
+              tone="gray-50.gray-500.b-gray-200.nodark"
             >
               … Pre-check · checking
-            </button>
+            </ChipButton>
           ) : preCheckIsError && typeof preCheckImpossibilityCount !== 'number' ? (
-            <button
-              type="button"
+            <ChipButton
               onClick={(e) => {
                 e.stopPropagation()
                 onOpenPreCheck?.()
               }}
-              className="rounded-full border border-red-300 bg-red-50 px-2.5 py-0.5 text-xs font-medium text-red-700 hover:bg-red-100"
+              shape="full-2.5x0.5-xs-m+border"
+              tone="red-50.red-700.b-red-300.nodark.hov"
             >
               ⚠ Pre-check · failed
-            </button>
+            </ChipButton>
           ) : typeof preCheckImpossibilityCount === 'number' ? (
-            <button
-              type="button"
+            <ChipButton
               onClick={(e) => {
                 e.stopPropagation()
                 onOpenPreCheck?.()
               }}
-              className={
+              shape="full-2.5x0.5-xs-m+border"
+              tone={
                 preCheckImpossibilityCount > 0
-                  ? 'rounded-full border border-amber-400 bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-900 hover:bg-amber-200'
-                  : 'rounded-full border border-green-300 bg-green-50 px-2.5 py-0.5 text-xs font-medium text-green-800 hover:bg-green-100'
+                  ? 'amber-100.amber-900.b-amber-400.nodark.hov'
+                  : 'green-50.green-800.b-green-300.nodark.hov'
               }
             >
               {preCheckImpossibilityCount > 0
                 ? `⚠ Pre-check · ${preCheckImpossibilityCount} issues`
                 : '✓ Pre-check · no issues'}
-            </button>
+            </ChipButton>
           ) : null}
           {typeof preCheckEntirelyImpossibleCount === 'number' &&
           preCheckEntirelyImpossibleCount > 0 ? (
-            <button
-              type="button"
+            <ChipButton
               onClick={(e) => {
                 e.stopPropagation()
                 onOpenPreCheck?.()
               }}
-              className="rounded-full border border-red-400 bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-900 hover:bg-red-200"
+              shape="full-2.5x0.5-xs-m+border"
+              tone="red-100.red-900.b-red-400.nodark.hov"
             >
               {`🛑 ${preCheckEntirelyImpossibleCount} entirely-impossible MP ${
                 preCheckEntirelyImpossibleCount === 1 ? 'camper' : 'campers'
               }`}
-            </button>
+            </ChipButton>
           ) : null}
         </div>
         <DisclosureButton

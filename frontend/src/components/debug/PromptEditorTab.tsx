@@ -16,6 +16,7 @@ import { markdown } from '@codemirror/lang-markdown'
 import { oneDark } from '@codemirror/theme-one-dark'
 import { usePromptsList, usePrompt, useUpdatePrompt } from '../../hooks/useParseAnalysis'
 import { useTheme } from '../../hooks/useTheme'
+import { Chip } from '../../kit/Chip'
 import { Keycap } from '../../kit/Keycap'
 import { LoadingBlock, Spinner } from '../../kit/States'
 
@@ -341,9 +342,9 @@ export function PromptEditorTab() {
           <div className="flex items-center gap-3 text-sm">
             {selectedPromptMeta && (
               <>
-                <span className="bg-bark-100 dark:bg-bark-700 text-bark-600 dark:text-bark-300 rounded-md px-2 py-0.5 font-mono text-xs">
+                <Chip shape="md-2x0.5-xs+mono" tone="bark-100.bark-600.d-bark-700.bark-300">
                   {selectedPromptMeta.filename}
-                </span>
+                </Chip>
                 <span className="text-muted-foreground flex items-center gap-1.5">
                   <Clock className="h-3.5 w-3.5" />
                   {formatDate(promptContent?.modified_at ?? selectedPromptMeta.modified_at)}
