@@ -34,6 +34,11 @@ const mockData = {
   by_gender: [],
 }
 
+// The pages wait for the session lineage map; no comparison is drawn here, so an empty map does.
+vi.mock('../../hooks/useSessionLineages', async () => {
+  const { loadedLineages } = await import('../../test/lineageFixtures')
+  return { useSessionLineages: vi.fn(() => loadedLineages()) }
+})
 vi.mock('../../hooks/useComparisonCancellationData', () => ({
   useComparisonCancellationData: vi.fn(() => ({
     primary: { data: mockData, isLoading: false, error: null },

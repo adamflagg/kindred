@@ -12,6 +12,16 @@ import { renderCapture } from '../../test/captureStateHarness'
 
 const never = () => new Promise<never>(() => {})
 const mockGetFullList = vi.hoisted(() => vi.fn())
+// Sessions pair with last year's through the lineage map: the fixtures keep ids 1001 and 1002 in
+// both seasons, each on its id lineage.
+vi.mock('../../hooks/useSessionLineages', async () => {
+  const { lineageMap, loadedLineages } = await import('../../test/lineageFixtures')
+  const kept = [2025, 2026].flatMap((year) => [
+    { year, cm_id: 1001 },
+    { year, cm_id: 1002 },
+  ])
+  return { useSessionLineages: vi.fn(() => loadedLineages(lineageMap(kept))) }
+})
 vi.mock('../../lib/pocketbase', () => ({
   pb: {
     authStore: { token: '' },
