@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { BUTTON_LOOK, type ButtonLook } from './buttonLooks'
 
 /** Each literal is the call-site string at the capture base, verbatim (module tokens composed). Never tidy. */
-const PINNED: readonly (readonly [ButtonLook, string])[] = [
+const PINNED: ReadonlyArray<readonly [ButtonLook, string]> = [
   ['lodgePrimary', 'btn-primary'],
   ['lodgePrimarySm', 'btn-primary text-sm'],
   ['lodgePrimaryIcon', 'btn-primary flex items-center gap-2'],
