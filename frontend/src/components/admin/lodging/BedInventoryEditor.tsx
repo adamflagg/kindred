@@ -17,7 +17,8 @@ import { Plus, X } from 'lucide-react'
 import { useState } from 'react'
 
 import { BED_TYPES, bedTypeLabel, type BedInventory, type BedType } from '../../../types/beds'
-import { BUTTON_SECONDARY, FIELD_INLINE as FIELD } from './lodgingStyles'
+import { NativeSelect } from '../../../kit/NativeSelect'
+import { BUTTON_SECONDARY } from './lodgingStyles'
 
 export interface BedInventoryEditorProps {
   beds: BedInventory
@@ -100,10 +101,10 @@ export function BedInventoryEditor({ beds, onChange }: BedInventoryEditorProps) 
         {/* No standalone <label> — redundant with the select's own
             aria-label below, which is already the query handle tests use
             (kindred#2379). */}
-        <select
+        <NativeSelect
+          look="lodgingFieldSnug"
           id="bed-type-picker"
           aria-label="Add a bed type"
-          className={`${FIELD} py-1`}
           value={pending}
           onChange={(e) => {
             setPending(e.target.value as BedType)
@@ -114,7 +115,7 @@ export function BedInventoryEditor({ beds, onChange }: BedInventoryEditorProps) 
               {bed.label}
             </option>
           ))}
-        </select>
+        </NativeSelect>
         <button type="button" onClick={addBed} className={`${BUTTON_SECONDARY} px-2.5 py-1`}>
           <Plus className="h-3.5 w-3.5" />
           Add bed

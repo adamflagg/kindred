@@ -106,6 +106,7 @@ import { Pencil } from 'lucide-react'
 import { useState } from 'react'
 
 import type { BunkingRequest } from '../../types/lodging'
+import { NativeSelect } from '../../kit/NativeSelect'
 import { resolveBunkingRequestRuns } from './bunkingRequest'
 import { MarkRuns } from './MarkRun'
 import { partySizeOptions, writeInOccupantLabel, type WriteInOccupant } from './writeIn'
@@ -326,7 +327,9 @@ export function WriteInCard({
               accessibility affordance). The select's blank option reads as the
               same em dash the card draws for an unsized write-in. */}
           <div data-testid="write-in-edit-fields" className="flex items-center gap-1.5">
-            <select
+            <NativeSelect
+              look="partySize"
+              className="w-[4.25rem] shrink-0"
               aria-label="People"
               value={draftPeople}
               disabled={isSaving}
@@ -343,7 +346,6 @@ export function WriteInCard({
                 event.preventDefault()
                 trySubmit()
               }}
-              className="border-border bg-background text-foreground focus:border-primary/50 focus:ring-primary/10 w-[4.25rem] shrink-0 rounded-md border px-1.5 py-1 text-sm focus:ring-2 focus:outline-none"
             >
               <option value="">—</option>
               {partySizeOptions(occupant.partySize).map((count) => (
@@ -351,7 +353,7 @@ export function WriteInCard({
                   {count}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
             <input
               type="text"
               aria-label="Note (optional)"

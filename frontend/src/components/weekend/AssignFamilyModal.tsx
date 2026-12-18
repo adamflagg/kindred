@@ -107,6 +107,7 @@ import {
   placementCandidates,
   type PlacementCandidate,
 } from './placementCandidates'
+import { NativeSelect } from '../../kit/NativeSelect'
 import { SwitchButton } from '../../kit/SwitchButton'
 import { effectiveSleeps, partySpots } from './rosterAttention'
 import { PARTY_SIZE_CHOICES, coveringWriteIns, writeInDemand } from './writeIn'
@@ -1134,7 +1135,8 @@ export function AssignFamilyModal({
         {filings.length > 0 && (
           <label className="flex flex-col gap-[3px] text-xs font-medium">
             From Jotform
-            <select
+            <NativeSelect
+              look="assignField"
               aria-label="Jotform filing"
               value={chosenFiling}
               disabled={isSaving}
@@ -1145,7 +1147,6 @@ export function AssignFamilyModal({
                 const chosen = filings.find((f) => f.submissionId === id)
                 if (chosen !== undefined) setQuery(chosen.name)
               }}
-              className="border-border bg-background text-foreground focus:border-primary/50 focus:ring-primary/10 rounded-md border px-1.5 py-1 text-sm font-normal focus:ring-2 focus:outline-none"
             >
               <option value="">None</option>
               {filings.map((f) => (
@@ -1153,7 +1154,7 @@ export function AssignFamilyModal({
                   {f.nametag !== '' ? `${f.name} (nametag “${f.nametag}”)` : f.name}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </label>
         )}
         {/* The similar-name hint's line is ALWAYS there when the picker is,
@@ -1219,7 +1220,8 @@ export function AssignFamilyModal({
                 {/* `gap-[3px]` is the artifact's `.mfield`, matching `Note`. */}
                 <label className="flex w-[5.5rem] shrink-0 flex-col gap-[3px] text-xs font-medium">
                   People
-                  <select
+                  <NativeSelect
+                    look="assignField"
                     value={people}
                     disabled={isSaving}
                     onChange={(event) => {
@@ -1248,7 +1250,6 @@ export function AssignFamilyModal({
                     }}
                     // The SAME `.pinput` as `Note` and the search box above,
                     // minus the placeholder colour a select has no use for.
-                    className="border-border bg-background text-foreground focus:border-primary/50 focus:ring-primary/10 rounded-md border px-1.5 py-1 text-sm font-normal focus:ring-2 focus:outline-none"
                   >
                     {/* BLANK FIRST AND DEFAULT -- wholesale, the common case
                         (owner ruling 2026-08-21). The em dash is the same
@@ -1260,7 +1261,7 @@ export function AssignFamilyModal({
                         {count}
                       </option>
                     ))}
-                  </select>
+                  </NativeSelect>
                 </label>
                 <label className="flex min-w-0 flex-1 flex-col gap-[3px] text-xs font-medium">
                   Note

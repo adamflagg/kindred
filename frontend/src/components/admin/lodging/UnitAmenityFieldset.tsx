@@ -25,7 +25,8 @@ import type {
 } from '../../../types/lodging'
 import { shareabilityDrift } from './shareabilityDrift'
 import { AMENITY_FLAGS, type UnitAmenities } from './unitAmenities'
-import { ACTION_LINK, BUTTON_SECONDARY, FIELD, FIELD_INLINE, LABEL } from './lodgingStyles'
+import { NativeSelect } from '../../../kit/NativeSelect'
+import { ACTION_LINK, BUTTON_SECONDARY, FIELD, LABEL } from './lodgingStyles'
 
 /**
  * How each classification is said in a sentence, so the advisory reads as
@@ -116,8 +117,9 @@ export function UnitAmenityFieldset({
         <span className={LABEL}>Bathroom</span>
         {/* These are the STORED values. The API's `unknown` token is not one
             of them — writing it back would fail the select's validation. */}
-        <select
-          className={FIELD}
+        <NativeSelect
+          look="lodgingField"
+          className="w-full"
           value={value.bathroom}
           onChange={(e) => {
             onChange({ ...value, bathroom: e.target.value as BathroomStoredValue })
@@ -127,7 +129,7 @@ export function UnitAmenityFieldset({
           <option value="none">None (bathhouse walk)</option>
           <option value="private">Private</option>
           <option value="shared">Shared</option>
-        </select>
+        </NativeSelect>
       </label>
 
       {/* THE QUESTION A STAFFER IS ACTUALLY ANSWERING is "which other rooms
@@ -203,9 +205,9 @@ export function UnitAmenityFieldset({
                 idiom — and deliberately NOT opacity-40, which the weekend
                 board reserves for its refusal signal. */}
             <li className="inline-flex items-center gap-1.5">
-              <select
+              <NativeSelect
+                look="lodgingFieldSnugDim"
                 aria-label="Add a room that shares this bathroom"
-                className={`${FIELD_INLINE} py-1 disabled:opacity-50`}
                 value={selectedPeer}
                 disabled={nothingLeftToAdd}
                 onChange={(e) => {
@@ -221,7 +223,7 @@ export function UnitAmenityFieldset({
                     </option>
                   ))
                 )}
-              </select>
+              </NativeSelect>
               <button
                 type="button"
                 disabled={nothingLeftToAdd}
@@ -288,8 +290,9 @@ export function UnitAmenityFieldset({
 
             Wording is the staff question, not the column name: a staffer
             deciding this is asking whether two families can go in the room. */}
-        <select
-          className={FIELD}
+        <NativeSelect
+          look="lodgingField"
+          className="w-full"
           value={shareability}
           onChange={(e) => {
             onShareabilityChange(e.target.value as ShareabilityStoredValue)
@@ -298,7 +301,7 @@ export function UnitAmenityFieldset({
           <option value="">Not classified</option>
           <option value="shareable">Two or more families may share</option>
           <option value="single_party">One family only</option>
-        </select>
+        </NativeSelect>
         {/* No AT users here (frontend/CLAUDE.md "Accessibility —
             deliberately minimal"), so this stays plain text — no
             aria-live/role="status" (kindred#2379). */}

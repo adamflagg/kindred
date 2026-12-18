@@ -13,6 +13,7 @@ import type {
   LodgingAreaRecord,
   LodgingUnitRecord,
 } from '../../../types/lodging'
+import { NativeSelect } from '../../../kit/NativeSelect'
 import { FIELD, LABEL } from './lodgingStyles'
 import { slugify } from './unitCode'
 import { parentCandidates } from './unitTree'
@@ -121,8 +122,9 @@ export function UnitIdentityFields({
 
       <label className="text-sm">
         <span className={LABEL}>Area</span>
-        <select
-          className={FIELD}
+        <NativeSelect
+          look="lodgingField"
+          className="w-full"
           value={value.area}
           onChange={(e) => {
             onChange({ ...value, area: e.target.value })
@@ -133,7 +135,7 @@ export function UnitIdentityFields({
               {entry.name}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </label>
 
       <label className="text-sm">
@@ -149,8 +151,9 @@ export function UnitIdentityFields({
             parent survives that narrowing regardless — and why that has to be
             `value.parent_unit`, the LIVE selection below, not a lookup of the
             stored record (#2065). */}
-        <select
-          className={FIELD}
+        <NativeSelect
+          look="lodgingField"
+          className="w-full"
           value={value.parent_unit}
           onChange={(e) => {
             onChange({ ...value, parent_unit: e.target.value })
@@ -164,15 +167,16 @@ export function UnitIdentityFields({
               </option>
             )
           )}
-        </select>
+        </NativeSelect>
       </label>
 
       <label className="text-sm">
         <span className={LABEL}>Allocation</span>
         {/* No blank option: an empty inventory_class matches neither
             branch of the family-availability rules. */}
-        <select
-          className={FIELD}
+        <NativeSelect
+          look="lodgingField"
+          className="w-full"
           value={inventoryClass}
           onChange={(e) => {
             onInventoryClassChange(e.target.value as InventoryClassValue)
@@ -185,7 +189,7 @@ export function UnitIdentityFields({
               shared the word "held" and the stats bar already counts the two
               facts separately. */}
           <option value="staff_default">Staff housing</option>
-        </select>
+        </NativeSelect>
       </label>
     </>
   )
