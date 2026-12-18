@@ -4,6 +4,7 @@ Bunking validation system to analyze assignments and report issues.
 
 import json
 from collections import defaultdict, deque
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
@@ -64,6 +65,24 @@ class HistoricalBunkingRecord:
 
 
 logger = get_logger(__name__)
+
+
+def _same_session_last_year(
+    current_session_cm_id: int | str,
+    prior_session_cm_id: int | None,
+    prior_year: int,
+    prior_sessions: Mapping[int, Collection[tuple[int, int]]] | None,
+) -> bool:
+    """Whether a camper's prior row is in the same session as their current one (see `_validate_level_progression`)."""
+    if prior_session_cm_id is None:
+        return False
+    if (
+        prior_sessions is not None
+        and isinstance(current_session_cm_id, int)
+        and current_session_cm_id in prior_sessions
+    ):
+        return (int(prior_session_cm_id), int(prior_year)) in prior_sessions[current_session_cm_id]
+    return prior_session_cm_id == current_session_cm_id
 
 
 class NegativeRequestViolation(TypedDict):
@@ -279,6 +298,7 @@ class BunkingValidator:
         historical_bunking: list[HistoricalBunkingRecord] | None = None,
         impossible_request_ids: set[str] | None = None,
         impossible_mp_cohort: list[dict[str, Any]] | None = None,
+        prior_sessions: Mapping[int, Collection[tuple[int, int]]] | None = None,
     ) -> ValidationResult:
         """
         Perform comprehensive validation of bunking assignments.
@@ -291,6 +311,8 @@ class BunkingValidator:
             requests: All bunk requests for the session
             scenario: Optional scenario PocketBase ID to validate
             historical_bunking: Prior year bunk assignments for level regression checks
+            prior_sessions: Session cm_id -> the `(cm_id, year)` pairs that are the same session last season, from
+                the session lineage; a session missing from it (or no map at all) compares by bare id
 
         Returns:
             ValidationResult with statistics and issues
@@ -389,7 +411,7 @@ class BunkingValidator:
         # Validate level progression (regression detection) - NEW
         if historical_bunking:
             self._validate_level_progression(
-                bunks, active_assignments_by_person, person_by_id, historical_bunking, stats, issues
+                bunks, active_assignments_by_person, person_by_id, historical_bunking, stats, issues, prior_sessions
             )
 
         # Validate age/grade flow (younger kids in lower bunks) - NEW
@@ -1454,23 +1476,29 @@ class BunkingValidator:
         historical_bunking: list[HistoricalBunkingRecord],
         stats: ValidationStatistics,
         issues: list[ValidationIssue],
+        prior_sessions: Mapping[int, Collection[tuple[int, int]]] | None = None,
     ) -> None:
         """Validate that returning campers haven't regressed to lower bunk levels.
 
         IMPORTANT: Only compares campers in the SAME session as last year.
         Different sessions have different age ranges, so G-10B → G-3 when moving
         from Session 4 to ToC is expected, not a regression.
-        CampMinder reuses session IDs across years, so we can compare directly.
+
+        "The same session" is the session lineage's answer when the caller has one: `prior_sessions` maps a session
+        to the `(cm_id, year)` of its prior session(s). A renamed session has a new CampMinder id and CampMinder reuses
+        an id for another program, so the bare id is not the answer. A session missing from the map (not a lineage:
+        an AG session, say), or every session when there is no map (the lineage could not be read), compares bare ids.
+        A camper's LAST prior row is still the one compared, as before.
         """
         level_order = get_level_order()
 
         # Build bunk name lookup from bunk_cm_id
         bunk_by_cm_id = {bunk.campminder_id: bunk for bunk in bunks}
 
-        # Build prior bunk lookup: person_cm_id -> (bunk_name, session_cm_id)
-        prior_bunks: dict[int, tuple[str, int | None]] = {}
+        # Build prior bunk lookup: person_cm_id -> (bunk_name, session_cm_id, year)
+        prior_bunks: dict[int, tuple[str, int | None, int]] = {}
         for h in historical_bunking:
-            prior_bunks[h.person_cm_id] = (h.bunk_name, h.session_cm_id)
+            prior_bunks[h.person_cm_id] = (h.bunk_name, h.session_cm_id, h.year)
 
         regressions = []
         progressions = 0
@@ -1485,7 +1513,7 @@ class BunkingValidator:
             if person_key not in prior_bunks:
                 continue  # New camper
 
-            prior_bunk, prior_session_cm_id = prior_bunks[person_key]
+            prior_bunk, prior_session_cm_id, prior_year = prior_bunks[person_key]
 
             # Get current session from assignment
             current_session_cm_id_raw = assignment.session_cm_id
@@ -1499,7 +1527,7 @@ class BunkingValidator:
 
             # ONLY compare same-session campers
             # Different sessions have different age ranges - G-10 in Session 4 ≠ G-10 in ToC
-            if prior_session_cm_id is None or prior_session_cm_id != current_session_cm_id:
+            if not _same_session_last_year(current_session_cm_id, prior_session_cm_id, prior_year, prior_sessions):
                 skipped_different_session += 1
                 continue
 
