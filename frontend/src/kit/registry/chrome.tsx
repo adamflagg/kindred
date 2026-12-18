@@ -3,7 +3,9 @@ import { Bug, ClipboardList, Globe, Home, Shield, Tent, User } from 'lucide-reac
 import { BackBand, BandLink, BandText, PageBand, PageBandFrame } from '../PageBand'
 import { ModalHead, PanelHeadFrame, UnitHead } from '../PanelHead'
 import { PageTitle, TitleTrees } from '../PageTitle'
+import { PrintFrame } from '../PrintFrame'
 import { RecordCardHead, RecordHero, RecordHeroFact, RecordHeroLine } from '../RecordHero'
+import { SessionHead } from '../SessionHead'
 import type { KitFamily } from './families'
 import type { KitEntry } from './types'
 
@@ -351,6 +353,55 @@ export const entries: KitEntry[] = [
         title="Add a unit"
         subtitle="A cabin, tent, yurt or room"
       />
+    ),
+  },
+  {
+    id: 'page-head.session-head-summer',
+    family: 'page-head',
+    export: 'SessionHead',
+    variant: 'summer',
+    status: 'provisional',
+    origin: ['frontend/src/components/session/SessionHeader.tsx'],
+    nearest: ['page-head.session-head-weekend', 'page-head.title-switcher'],
+    note: 'div root, no wrap; the card-lodge wrapper is plan 02 Card territory',
+    specimen: () => (
+      <SessionHead variant="summer" actions={<span>Actions</span>}>
+        <span>Pine Session</span>
+      </SessionHead>
+    ),
+  },
+  {
+    id: 'page-head.session-head-weekend',
+    family: 'page-head',
+    export: 'SessionHead',
+    variant: 'weekend',
+    status: 'provisional',
+    origin: ['frontend/src/pages/WeekendRosterPage.tsx'],
+    nearest: ['page-head.session-head-summer'],
+    note: 'header root, flex-wrap, print:hidden on Housing',
+    specimen: () => (
+      <SessionHead variant="weekend" actions={<span>Actions</span>}>
+        <span>Fern Weekend</span>
+      </SessionHead>
+    ),
+  },
+  {
+    id: 'page-head.print-frame',
+    family: 'page-head',
+    export: 'PrintFrame',
+    status: 'provisional',
+    origin: ['frontend/src/components/metrics/AnalyticsPrintFrame.tsx'],
+    nearest: [],
+    note: 'print-only head line plus light-theme flip; the module passes its stamp formatter',
+    specimen: () => (
+      <PrintFrame
+        path="Analytics › Registration"
+        season={2026}
+        scope="Summer only"
+        stamp={(at) => at.toISOString()}
+      >
+        <span>Page body</span>
+      </PrintFrame>
     ),
   },
 ]
