@@ -139,3 +139,34 @@ describe('state lines: scenario comparison bunk card Empty', () => {
     expectFixture('state', 'scenario-comparison-page-left-empty', normalisedOuterHtml(card))
   })
 })
+
+describe('state: scenario comparison page empty states', () => {
+  it('ScenarioComparisonPage not ready', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/summer/session/1001/compare']}>
+          <Routes>
+            <Route path="/summer/session/:sessionId/compare" element={<ScenarioComparisonPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+    const title = await screen.findByText('Select Two Scenarios to Compare')
+    const box = title.closest('.card-lodge')
+    if (!box) throw new Error('empty box not found')
+    expectFixture('state', 'scenario-comparison-page-not-ready', normalisedOuterHtml(box))
+  })
+
+  it('ScenarioComparisonPage no changes', async () => {
+    const draft = COLLECTIONS['bunk_assignments_draft']
+    COLLECTIONS['bunk_assignments_draft'] = COLLECTIONS['bunk_assignments'] ?? []
+    try {
+      await renderWithDraft()
+      const el = await screen.findByText('No changes to display')
+      expectFixture('state', 'scenario-comparison-page-no-changes', normalisedOuterHtml(el))
+    } finally {
+      COLLECTIONS['bunk_assignments_draft'] = draft ?? []
+    }
+  })
+})

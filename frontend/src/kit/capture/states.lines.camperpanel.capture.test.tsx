@@ -310,4 +310,20 @@ describe('state capture: camper details panel lines', () => {
       normalisedOuterHtml(el)
     )
   })
+
+  it('CamperDetailsPanel embedded not found', async () => {
+    render(<CamperDetailsPanel camperId="100" onClose={noop} embedded />)
+    const el = await screen.findByText('Camper not found')
+    expectFixture(
+      'state',
+      'camper-details-panel-embedded-not-found',
+      normalisedOuterHtml(el.parentElement as Element)
+    )
+  })
+
+  it('CamperDetailsPanel not found', async () => {
+    render(<CamperDetailsPanel camperId="100" onClose={noop} />)
+    const el = await screen.findByText('Camper not found')
+    expectFixture('state', 'camper-details-panel-not-found', normalisedOuterHtml(el))
+  })
 })

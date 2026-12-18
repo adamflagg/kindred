@@ -88,6 +88,20 @@ describe('state capture: camper panel lines', () => {
       normalisedOuterHtml(screen.getByText('Error loading siblings').parentElement as Element)
     )
   })
+  it('SiblingsPanel empty', () => {
+    render(
+      <MemoryRouter>
+        <CurrentYearContext.Provider value={YEAR_CTX}>
+          <SiblingsPanel siblings={[]} isLoading={false} error={null} />
+        </CurrentYearContext.Provider>
+      </MemoryRouter>
+    )
+    expectFixture(
+      'state',
+      'siblings-panel-empty',
+      normalisedOuterHtml(screen.getByText('No siblings found').parentElement as Element)
+    )
+  })
   it('ParsedRequestsPanel empty', () => {
     render(<ParsedRequestsPanel requests={[]} />)
     fireEvent.click(screen.getByText('Parsed Bunk Requests'))

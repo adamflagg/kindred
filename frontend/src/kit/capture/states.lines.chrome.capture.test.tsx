@@ -9,6 +9,7 @@ import { normalisedOuterHtml } from './renderSnapshot'
 import { renderCapture } from '../../test/captureStateHarness'
 
 const perm = vi.hoisted(() => ({ throws: true }))
+const authMethods = vi.hoisted(() => ({ empty: false }))
 vi.mock('../../hooks/usePermissions', () => ({
   usePermissions: () => {
     if (perm.throws) throw new Error('Permissions unavailable')
@@ -21,7 +22,10 @@ vi.mock('../../lib/pocketbase', () => ({
     files: { getURL: vi.fn().mockReturnValue('') },
     send: () => new Promise(() => {}),
   },
-  getAuthMethods: () => Promise.reject(new Error('Boom')),
+  getAuthMethods: () =>
+    authMethods.empty
+      ? Promise.resolve({ oauth2: { providers: [] } })
+      : Promise.reject(new Error('Boom')),
 }))
 vi.mock('../../hooks/useDeployedVersions', () => ({
   useDeployedVersions: () => ({ frontend: 'v1.0.0', newest: 'v1.0.0' }),
@@ -33,6 +37,7 @@ import LoginPage from '../../pages/LoginPage'
 
 beforeEach(() => {
   perm.throws = true
+  authMethods.empty = false
 })
 
 function Bomb({ message }: { message: string }): never {
@@ -91,6 +96,16 @@ describe('state capture: boundary and layout', () => {
       'state',
       'login-page-failed',
       normalisedOuterHtml(el.closest('.rounded-xl') as Element)
+    )
+  })
+  it('LoginPage no providers', async () => {
+    authMethods.empty = true
+    renderCapture(<LoginPage />, { auth: { user: null } })
+    const el = await screen.findByText('No authentication providers configured.')
+    expectFixture(
+      'state',
+      'login-page-no-providers',
+      normalisedOuterHtml(el.parentElement as Element)
     )
   })
 })
