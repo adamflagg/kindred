@@ -4,7 +4,7 @@
 
 The rules favour density, one-row toolbars, and grids that read like a sheet. Rules or rows marked *(Camperships)* use Camperships-only kit pieces and apply to Camperships only. Each rule below names the **kit export that implements it**. Use the export. Do not restate its classes by hand.
 
-Paths starting `kit/` are in `frontend/src/kit/`; `common/`, `shell/` and other paths are relative to `frontend/src/components/camperships/` unless they say otherwise. The tokens live in `kit/tokens.ts`, which re-exports the grid colours from `kit/kitStyles.ts`. The tests next to each primitive pin the numbers quoted here.
+Paths starting `kit/` are in `frontend/src/kit/`; `shell/` and other paths are relative to `frontend/src/components/camperships/` unless they say otherwise. The tokens live in `kit/tokens.ts`, which re-exports the grid colours from `kit/kitStyles.ts`. The tests next to each primitive pin the numbers quoted here.
 
 **Kit comments cite "design-language §N".** That numbering comes from the original 24-rule working set. This document regroups those rules, as follows:
 
@@ -257,7 +257,7 @@ A season older than the prior season N−1 of the configured season N is closed 
 | Full | As that year's `camp_sessions` record stores it | Every cell's title, and household headings |
 
 - **Statistics › Session rows** show the full name when it fits on one line, and the short form otherwise (`aidCellShortName`, `reports/SessionNameCell.tsx`).
-- **Counselor and Specialist In-Training show as one "SCIT"** in Camperships only (`SCIT`, `components/camperships/common/sessionShort.ts`). The app-wide vocabulary is untouched.
+- **Counselor and Specialist In-Training show as one "SCIT"** in Camperships only (`SCIT`, `components/camperships/sessions/sessionShort.ts`). The app-wide vocabulary is untouched.
 - **A Family Camp short form never carries a subtitle**, because themes move between numbers year to year.
 - **Several sessions listed together use one order:** `orderSessions` (`utils/sessionOrder.ts`, mirrored by `bunking/session_order.py`). This applies to tables, pickers, CSVs and the Rules card, on whatever subset the page shows.
 - **Program words** are the shared family words: At Camp, Quests, Teen Programs, TBM, Family Camp and Adult Weekends, grouped under their pool (`requests/programLabel.ts`, `hooks/camperships/useAidProgramNames.ts`). Never write a program's name by hand.
@@ -338,7 +338,7 @@ Owner rulings, 2026-12-10 (they replace the earlier "three futures" for other mo
 - **Same parts and same look, everywhere.** Summer, Family Camp, Analytics, admin and Camperships all build from `frontend/src/kit/`. The look is settled once, for every module, in a look-setting pass with mocks across the modules (including a Camperships page and dark mode), then applied.
 - **A module that needs something different gets a named variant in the kit, never a module kit.** Add a prop when the difference is mostly look or options (a heading kind on a report table); add a sibling component when it behaves differently (a heatmap table beside `DataTable`). The variant lives in `src/kit/` with its tests, so every divergence is visible in one place.
 - **A module is compliant when every part of it has been decided and uses the kit.** Each UI pattern on its screens has a recorded decision naming the kit export it uses, and nothing raw stands in for one. The more that is app-wide, the better.
-- **Aid-only screen pieces are ordinary Camperships code**, built from kit parts: `components/camperships/common/` (report table, receipts, request editor, household and origin chips) and `shell/` (the aid band, tabs and notes).
+- **No module keeps a common folder** (owner 2026-12-17): every look is a kit export, even one only Camperships uses; aid words and maps stay in Camperships folders named for what they are, and `shell/` holds the aid band, tabs and notes.
 - **The kit depends on no module.** `kit/kitBoundary.guard.test.ts` fails on a kit file that imports from a module folder (`components/`, `pages/`, `layouts/`, `config/`, `hooks/`, `contexts/`, `services/`, `providers/`, `tours/` or `help/`), a dynamic `import()` included.
 
 **The ratchet.** `kit/kitRatchet.guard.test.ts` holds every app file, kit pieces included, to its count of raw parts in `kit/kit-ratchet-baseline.json`. CI (`scripts/ci/check_kit_ratchet_baseline.py`) keeps each measure's total from rising against main. A cleanup lowers the count in the same PR (`KIT_RATCHET_WRITE=1 npx vitest run src/kit/kitRatchet.guard.test.ts` rewrites it). Camperships stays at zero native selects and Listboxes. A raw part is counted only once the kit offers its replacement:

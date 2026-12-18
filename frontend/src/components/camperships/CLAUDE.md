@@ -1,6 +1,6 @@
 # frontend/src/components/camperships/
 
-Camperships (`/aid`) follows the app's **required design language**: `docs/reference/design-language.md`. Read it before you add or change any Camperships UI. It maps each rule to the kit export that implements it. The app-wide kit is `frontend/src/kit/` (primitives and tokens; `src/kit/tokens.ts` is the one type scale). Aid-only pieces built from it live in `common/` (report table, receipts, request editor, household chips), and `shell/` holds the aid band, tabs and notes.
+Camperships (`/aid`) follows the app's **required design language**: `docs/reference/design-language.md`. Read it before you add or change any Camperships UI. It maps each rule to the kit export that implements it. The app-wide kit is `frontend/src/kit/` (primitives and tokens; `src/kit/tokens.ts` is the one type scale). Camperships keeps no `common/` folder (owner 2026-12-17): its looks are kit exports (`ReportTable`, `HouseholdChip`, `HouseholdLinkChip`, `Meter`, `BurnUp`, `WeekCard`, `REQUEST_STRIP`), and its logic lives in folders named for what it is (`view/`, `sessions/`, `editor/`, `receipt/`, `marks/`, `export/`). `shell/` holds the aid band, tabs and notes.
 
 ## Rules
 
@@ -10,7 +10,7 @@ Camperships (`/aid`) follows the app's **required design language**: `docs/refer
 - **Take sizes and colours from `src/kit/tokens.ts`**, never a raw `text-*` size or a Tailwind colour where a token exists. Do not use exports marked `@deprecated`.
 - **A new pattern goes into `src/kit/` first, with tests**, and gets a rule in the design-language doc naming the export. Only then does a page use it.
 - **Match the approved mock and the design rules before calling a PR MERGE READY.** Anything with visual impact still holds for the owner's eyes before merge.
-- **Words:** "the dashboard", Title Case action buttons, sentence-case pills, CM in chips and CampMinder in sentences, and no internal ids (D123, RPT-9) in staff text. Session names come from `common/sessionShort.ts`, never a raw `session_name`.
+- **Words:** "the dashboard", Title Case action buttons, sentence-case pills, CM in chips and CampMinder in sentences, and no internal ids (D123, RPT-9) in staff text. Session names come from `sessions/sessionShort.ts`, never a raw `session_name`.
 - **Accessibility stays opt-out** (`frontend/CLAUDE.md`). A native `title` on truncated text is required. ARIA attributes are added only as test handles.
 
 ## How it relates to the rest of the app
