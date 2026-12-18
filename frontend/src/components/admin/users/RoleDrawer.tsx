@@ -31,6 +31,7 @@ import {
   WARN_TEXT,
 } from './styles'
 import type { UsersPageProps } from './types'
+import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
 
 interface RoleDrawerProps {
   /** null means creating a new role. */
@@ -388,7 +389,6 @@ function DrawerBody({
   const error = saveMutation.error ?? deleteMutation.error
   const errorVerb = deleteMutation.error && !saveMutation.error ? 'delete' : 'save'
   const busy = saveMutation.isPending || deleteMutation.isPending
-  const fieldCls = 'border-border bg-background w-full rounded-md border px-2 py-1 text-sm'
 
   return (
     <div className="flex min-h-full flex-col">
@@ -404,7 +404,7 @@ function DrawerBody({
           <label className="text-xs font-medium">
             Name
             <input
-              className={fieldCls}
+              className={`${KIT_FIELD_LOOKS.drawer} w-full`}
               value={name}
               placeholder="e.g. Office Staff"
               onChange={(e) => {
@@ -417,7 +417,7 @@ function DrawerBody({
             <label>
               Slug
               <input
-                className={`${fieldCls} disabled:bg-muted disabled:text-muted-foreground font-mono`}
+                className={`${KIT_FIELD_LOOKS.drawerMono} w-full`}
                 value={slug}
                 placeholder="health-center"
                 disabled={Boolean(role?.is_system)}
@@ -436,7 +436,7 @@ function DrawerBody({
           <label className="col-span-2 text-xs font-medium">
             Description
             <textarea
-              className={fieldCls}
+              className={`${KIT_FIELD_LOOKS.drawer} w-full`}
               rows={2}
               value={description}
               placeholder="Who this role is for"

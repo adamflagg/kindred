@@ -11,6 +11,7 @@ import { useSeasonFacts, useSetAidDeadline } from '../../hooks/useSeasonFacts'
 import { KIT_BTN, KIT_DATE_FIELD } from '../../kit/tokens'
 import { invalidateServerCaches } from '../../utils/queryClient'
 import type { ConfigRecord } from '../../types/pocketbase-types'
+import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
 
 interface RegDateConfig {
   id: string | undefined
@@ -162,7 +163,7 @@ export function RegistrationDatesConfig() {
               type="date"
               value={date.value}
               onChange={(e) => handleDateChange(date.key, e.target.value)}
-              className="bg-muted/30 dark:bg-muted/50 border-border focus:border-forest-500 focus:ring-forest-500 rounded-lg border px-3 py-2 text-sm focus:ring-1 focus:outline-none"
+              className={KIT_FIELD_LOOKS.adminMuted}
             />
             <span className="text-muted-foreground text-xs">{date.description}</span>
           </div>

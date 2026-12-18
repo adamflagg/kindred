@@ -15,6 +15,7 @@ import type { ConfigRecord } from '../../types/pocketbase-types'
 import { StatusPill } from '../../kit/Pills'
 import { isTeenProgramType, type RegistrationSection } from '../../utils/sessionTypePredicates'
 import { TABLE_LOOK } from '../../kit/tableLooks'
+import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
 
 const LOOK = TABLE_LOOK.sessionConfig
 
@@ -528,7 +529,7 @@ export function SessionConfigTable() {
         disabled={!pricesEditable || row.readOnly !== null || row.feesLocked}
         onChange={(e) => handleChange(row.rowKey, field, e.target.value)}
         aria-labelledby={`${idBase} ${column}`}
-        className="bg-muted/30 dark:bg-muted/50 border-border w-24 rounded border px-2 py-1 text-center text-sm disabled:opacity-60"
+        className={`${KIT_FIELD_LOOKS.adminCell} w-24`}
       />
     </div>
   )
@@ -612,7 +613,7 @@ export function SessionConfigTable() {
             disabled={readOnly}
             onChange={(e) => handleChange(row.rowKey, 'capacity_override', e.target.value)}
             aria-labelledby={`${idBase} col-cap-override`}
-            className="bg-muted/30 dark:bg-muted/50 border-border w-16 rounded border px-2 py-1 text-center text-sm disabled:opacity-60"
+            className={`${KIT_FIELD_LOOKS.adminCell} w-16`}
           />
         </td>
         <td className={CELL}>
@@ -623,7 +624,7 @@ export function SessionConfigTable() {
             disabled={readOnly}
             onChange={(e) => handleChange(row.rowKey, 'participant_goal', e.target.value)}
             aria-labelledby={`${idBase} col-participant-goal`}
-            className="bg-muted/30 dark:bg-muted/50 border-border w-24 rounded border px-2 py-1 text-center text-sm disabled:opacity-60"
+            className={`${KIT_FIELD_LOOKS.adminCell} w-24`}
           />
         </td>
         <td className={CELL}>{priceInput(row, 'price', idBase, 'col-fee')}</td>
@@ -713,7 +714,7 @@ export function SessionConfigTable() {
           max={100}
           value={threshold}
           onChange={(e) => setThreshold(Number(e.target.value))}
-          className="bg-muted/30 dark:bg-muted/50 border-border focus:border-forest-500 focus:ring-forest-500 w-20 rounded-lg border px-3 py-2 text-sm focus:ring-1 focus:outline-none"
+          className={`${KIT_FIELD_LOOKS.adminMuted} w-20`}
         />
       </div>
 
