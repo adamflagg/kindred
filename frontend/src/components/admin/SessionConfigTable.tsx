@@ -63,8 +63,10 @@ const hasGradesAndGoal = (section: RegistrationSection) =>
 /** A teen-program row collapsed over every session of its type (SCIT, TLI), keyed `type_<sType>`. */
 const isTypeRow = (row: { rowKey: string }) => row.rowKey.startsWith('type_')
 
-/** Columns a fee-only row leaves empty to the right of its fee inputs (the camp part has six). */
-const FEE_FILL = 3
+/** Columns in the table: the camp part's six (name, min grade, max grade, cap, goal, price). */
+const TABLE_COLUMNS = 6
+/** Cells a fee-only row leaves empty to the right of its name and `feeColumns` fee inputs, so it spans the table. */
+const feeFill = (feeColumns: number) => TABLE_COLUMNS - 1 - feeColumns
 
 const DEFAULT_THRESHOLD = 80
 
@@ -111,9 +113,10 @@ function useBudgetConfig(year: number) {
 export function SessionConfigTable() {
   const { currentYear } = useCurrentYear()
   const queryClient = useQueryClient()
-  // The season read says which sessions are not running this year (the approved aid rules' list, read server-side),
+  // The season read says which sessions are not running this year (the approved aid rules' list, the AG sessions
+  // under them, and the year's lineage placeholder/duplicate holders, all read server-side),
   // so a registrar without the aid view permission sees the same rows as finance.
-  const { data: facts, isError: factsError } = useSeasonFacts(currentYear)
+  const { data: facts, isLoading: factsLoading, error: factsError } = useSeasonFacts(currentYear)
   const notRunningIds = useMemo(
     () =>
       facts === undefined
@@ -425,7 +428,9 @@ export function SessionConfigTable() {
     }
   }
 
-  if (sessionsLoading || gradeLoading || thresholdLoading || budgetLoading) {
+  // The table waits for the season facts too: they say which sessions are not running, so listing before they
+  // arrive would show sessions that then disappear (or, on a failed read, every session).
+  if (sessionsLoading || gradeLoading || thresholdLoading || budgetLoading || factsLoading) {
     return (
       <div className="flex items-center justify-center py-8">
         <Loader2 className="text-muted-foreground h-5 w-5 animate-spin" />
@@ -434,7 +439,7 @@ export function SessionConfigTable() {
     )
   }
 
-  const queryError = sessionsError || gradeError || thresholdError || budgetError
+  const queryError = sessionsError || gradeError || thresholdError || budgetError || factsError
   if (queryError) {
     return (
       <div className="flex items-center justify-center py-8 text-red-600 dark:text-red-400">
@@ -491,58 +496,56 @@ export function SessionConfigTable() {
             </p>
           )}
         </th>
-        <>
-          <td className="px-2 py-2">
-            <select
-              value={row.min_grade ?? ''}
-              onChange={(e) => handleChange(row.rowKey, 'min_grade', e.target.value)}
-              aria-labelledby={`${idBase} col-min-grade`}
-              className="bg-muted/30 dark:bg-muted/50 border-border w-20 rounded border px-1 py-1 text-center text-sm"
-            >
-              <option value="" />
-              {Array.from({ length: 11 }, (_, i) => i + 2).map((g) => (
-                <option key={g} value={g}>
-                  {formatGradeOrdinal(g)}
-                </option>
-              ))}
-            </select>
-          </td>
-          <td className="px-2 py-2">
-            <select
-              value={row.max_grade ?? ''}
-              onChange={(e) => handleChange(row.rowKey, 'max_grade', e.target.value)}
-              aria-labelledby={`${idBase} col-max-grade`}
-              className="bg-muted/30 dark:bg-muted/50 border-border w-20 rounded border px-1 py-1 text-center text-sm"
-            >
-              <option value="" />
-              {Array.from({ length: 11 }, (_, i) => i + 2).map((g) => (
-                <option key={g} value={g}>
-                  {formatGradeOrdinal(g)}
-                </option>
-              ))}
-            </select>
-          </td>
-          <td className="px-2 py-2">
-            <input
-              type="number"
-              min={0}
-              value={row.capacity_override ?? ''}
-              onChange={(e) => handleChange(row.rowKey, 'capacity_override', e.target.value)}
-              aria-labelledby={`${idBase} col-cap-override`}
-              className="bg-muted/30 dark:bg-muted/50 border-border w-16 rounded border px-2 py-1 text-center text-sm"
-            />
-          </td>
-          <td className="px-2 py-2">
-            <input
-              type="number"
-              min={0}
-              value={row.participant_goal ?? ''}
-              onChange={(e) => handleChange(row.rowKey, 'participant_goal', e.target.value)}
-              aria-labelledby={`${idBase} col-participant-goal`}
-              className="bg-muted/30 dark:bg-muted/50 border-border w-24 rounded border px-2 py-1 text-center text-sm"
-            />
-          </td>
-        </>
+        <td className="px-2 py-2">
+          <select
+            value={row.min_grade ?? ''}
+            onChange={(e) => handleChange(row.rowKey, 'min_grade', e.target.value)}
+            aria-labelledby={`${idBase} col-min-grade`}
+            className="bg-muted/30 dark:bg-muted/50 border-border w-20 rounded border px-1 py-1 text-center text-sm"
+          >
+            <option value="" />
+            {Array.from({ length: 11 }, (_, i) => i + 2).map((g) => (
+              <option key={g} value={g}>
+                {formatGradeOrdinal(g)}
+              </option>
+            ))}
+          </select>
+        </td>
+        <td className="px-2 py-2">
+          <select
+            value={row.max_grade ?? ''}
+            onChange={(e) => handleChange(row.rowKey, 'max_grade', e.target.value)}
+            aria-labelledby={`${idBase} col-max-grade`}
+            className="bg-muted/30 dark:bg-muted/50 border-border w-20 rounded border px-1 py-1 text-center text-sm"
+          >
+            <option value="" />
+            {Array.from({ length: 11 }, (_, i) => i + 2).map((g) => (
+              <option key={g} value={g}>
+                {formatGradeOrdinal(g)}
+              </option>
+            ))}
+          </select>
+        </td>
+        <td className="px-2 py-2">
+          <input
+            type="number"
+            min={0}
+            value={row.capacity_override ?? ''}
+            onChange={(e) => handleChange(row.rowKey, 'capacity_override', e.target.value)}
+            aria-labelledby={`${idBase} col-cap-override`}
+            className="bg-muted/30 dark:bg-muted/50 border-border w-16 rounded border px-2 py-1 text-center text-sm"
+          />
+        </td>
+        <td className="px-2 py-2">
+          <input
+            type="number"
+            min={0}
+            value={row.participant_goal ?? ''}
+            onChange={(e) => handleChange(row.rowKey, 'participant_goal', e.target.value)}
+            aria-labelledby={`${idBase} col-participant-goal`}
+            className="bg-muted/30 dark:bg-muted/50 border-border w-24 rounded border px-2 py-1 text-center text-sm"
+          />
+        </td>
         <td className="px-2 py-2">{priceInput(row, 'price', idBase, 'col-price')}</td>
       </tr>
     )
@@ -566,7 +569,7 @@ export function SessionConfigTable() {
             {priceInput(row, field, idBase, column)}
           </td>
         ))}
-        <td colSpan={FEE_FILL} />
+        <td colSpan={feeFill(columns.length)} />
       </tr>
     )
   }
@@ -592,7 +595,7 @@ export function SessionConfigTable() {
         <tr>
           {sectionHeading(label)}
           {headers.map(([id, text]) => feeHeader(id, text))}
-          <td colSpan={FEE_FILL} />
+          <td colSpan={feeFill(headers.length)} />
         </tr>
         {sectionRows.map((r) => renderFeeRow(r, columns))}
       </>
@@ -614,9 +617,6 @@ export function SessionConfigTable() {
         <p className="text-muted-foreground mb-4 text-xs">
           Locked: Round 1 has posted. Prices are read-only; goals and grades still edit.
         </p>
-      )}
-      {factsError && (
-        <p className="mb-4 text-xs text-red-600 dark:text-red-400">Could not load the prices.</p>
       )}
 
       {/* Threshold */}
@@ -663,7 +663,7 @@ export function SessionConfigTable() {
             {questRows.length > 0 && (
               <tr>
                 <td
-                  colSpan={6}
+                  colSpan={TABLE_COLUMNS}
                   className="text-muted-foreground pt-4 pb-2 text-sm font-semibold uppercase"
                 >
                   Quests
@@ -674,7 +674,7 @@ export function SessionConfigTable() {
             {agRows.length > 0 && (
               <tr>
                 <td
-                  colSpan={6}
+                  colSpan={TABLE_COLUMNS}
                   className="text-muted-foreground pt-4 pb-2 text-sm font-semibold uppercase"
                 >
                   AG Sessions
@@ -685,7 +685,7 @@ export function SessionConfigTable() {
             {teenRows.length > 0 && (
               <tr>
                 <td
-                  colSpan={6}
+                  colSpan={TABLE_COLUMNS}
                   className="text-muted-foreground pt-4 pb-2 text-sm font-semibold uppercase"
                 >
                   Teen Programs

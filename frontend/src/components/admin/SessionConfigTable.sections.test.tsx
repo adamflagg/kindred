@@ -258,6 +258,87 @@ describe('SessionConfigTable lists every running session, by section', () => {
     )
   })
 
+  it('a teen-type session writes its grades under <cm_id>', async () => {
+    const user = userEvent.setup()
+    load()
+    const min = await screen.findByRole('combobox', { name: /Winter Retreat.*Min Grade/ })
+    await user.selectOptions(min, '9')
+    await user.click(screen.getByRole('button', { name: /save config/i }))
+    await waitFor(() =>
+      expect(mockCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          category: 'session_availability',
+          config_key: '5003',
+          value: expect.objectContaining({ min_grade: 9 }),
+        })
+      )
+    )
+  })
+
+  it('an off-window scit row saves a price with rates null, and writes no type_scit config', async () => {
+    const user = userEvent.setup()
+    load()
+    const price = await screen.findByRole('spinbutton', { name: /Fall Teen Interns.*Person fee/ })
+    await user.type(price, '300')
+    await user.click(screen.getByRole('button', { name: /save config/i }))
+    await waitFor(() => expect(putCalls()).toHaveLength(1))
+    expect(putBody().prices).toEqual([
+      { cm_id: 5002, price: 300, family_rate_standard: null, family_rate_infant: null },
+    ])
+    const written = [...mockCreate.mock.calls, ...mockUpdate.mock.calls].map((c) =>
+      JSON.stringify(c)
+    )
+    expect(written.some((k) => k.includes('type_scit'))).toBe(false)
+  })
+
+  it('every table row spans the same six columns', async () => {
+    load()
+    await screen.findByText('Adult Weekend')
+    const rows = [...document.querySelectorAll('tr')]
+    expect(rows.length).toBeGreaterThan(5)
+    for (const tr of rows) {
+      const cells = [...tr.children] as HTMLTableCellElement[]
+      const span = cells.reduce((n, c) => n + (c.colSpan || 1), 0)
+      // Section headings span the table, or sit in one cell with the rest filled; every row totals six.
+      expect(span).toBe(6)
+    }
+  })
+
+  it('shows the loading state until the season facts settle, then lists only running sessions', async () => {
+    let release: (r: Response) => void = () => undefined
+    mockFetchWithAuth.mockImplementation(
+      () =>
+        new Promise<Response>((resolve) => {
+          release = resolve
+        })
+    )
+    load()
+    // Every other read has settled; only the season facts are pending.
+    await waitFor(() => expect(mockGetFullList).toHaveBeenCalledTimes(4))
+    await new Promise((r) => setTimeout(r, 50))
+    expect(screen.getByText(/loading session config/i)).toBeInTheDocument()
+    expect(screen.queryByText('Family Weekend 2')).toBeNull()
+    expect(screen.queryByText('Family Weekend 1')).toBeNull()
+    release(
+      jsonResponse(200, {
+        year: 2026,
+        application_deadline: null,
+        locked: false,
+        prices: [row(4002, null, { not_running: true })],
+      })
+    )
+    await screen.findByText('Family Weekend 1')
+    expect(screen.queryByText('Family Weekend 2')).toBeNull()
+  })
+
+  it('shows the error state, not every session, when the season facts fail to load', async () => {
+    mockFetchWithAuth.mockImplementation(() => Promise.resolve(jsonResponse(500, {})))
+    load()
+    expect(await screen.findByText(/failed to load session config/i)).toBeInTheDocument()
+    expect(screen.queryByText('Family Weekend 2')).toBeNull()
+    expect(screen.queryByText('Family Weekend 1')).toBeNull()
+  })
+
   it('a locked season shows every section price read-only', async () => {
     serveFacts(true)
     load()
