@@ -13,6 +13,7 @@ from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
+from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
 
 from api.services.data_fetcher import fetch_historical_bunking
 from bunking.session_lineage import LineageRow, SessionLineages
@@ -39,6 +40,7 @@ def assignment(year: int, session_cm_id: int, person_cm_id: int, bunk: str) -> S
         expand={
             "person": SimpleNamespace(cm_id=person_cm_id),
             "bunk": SimpleNamespace(name=bunk),
+            "session": SimpleNamespace(cm_id=session_cm_id),
         },
     )
 
@@ -208,4 +210,62 @@ async def test_the_resolver_is_loaded_from_the_pocketbase_client_when_none_is_pa
 
     records = await fetch_historical_bunking(9100002, 2026, cast(Any, pb))
 
+    assert [(r.person_cm_id, r.year) for r in records] == [(5001, 2025)]
+
+
+@pytest.mark.asyncio
+async def test_a_camper_in_two_parts_last_season_gets_one_record_from_the_later_part() -> None:
+    """level_progression keeps the LAST record per camper, so several parts must not leave that to PocketBase's
+    row order: the later part (the resolver's part order) is the camper's previous bunk."""
+    early, late = session(2025, 9100010, "tli"), session(2025, 9100011, "tli")
+    early.start_date, late.start_date = "2025-06-20", "2025-07-20"
+    resolver = lineages(
+        [
+            LineageRow(2025, 9100010, "TLI:leaders", role="part"),
+            LineageRow(2025, 9100011, "TLI:leaders", role="part"),
+            LineageRow(2026, 9100012, "TLI:leaders"),
+        ],
+        [early, late, session(2026, 9100012, "tli")],
+    )
+    # PocketBase hands the later part's row back first.
+    pb = FakePB([assignment(2025, 9100011, 5001, "B-4"), assignment(2025, 9100010, 5001, "B-1")])
+
+    records = await fetch_historical_bunking(9100012, 2026, cast(Any, pb), lineages=resolver)
+
+    assert [(r.person_cm_id, r.bunk_name) for r in records] == [(5001, "B-4")]
+
+
+class LineageReadFails(FakePB):
+    """The bunk read works; the lineage read raises `error`."""
+
+    def __init__(self, assignments: list[SimpleNamespace], error: Exception) -> None:
+        super().__init__(assignments)
+        self.error = error
+        self.current = ""
+
+    def collection(self, name: str) -> LineageReadFails:
+        self.current = name
+        return self
+
+    def get_full_list(self, query_params: dict[str, Any] | None = None) -> list[Any]:
+        if self.current in ("session_lineages", "camp_sessions"):
+            raise self.error
+        assert query_params is not None
+        return FakePB.get_full_list(self, query_params)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "error",
+    [ClientResponseError("Response error. Status code:500", status=500), TypeError("float() argument must be ...")],
+    ids=["pocketbase-error", "malformed-row"],
+)
+async def test_a_lineage_read_failure_falls_back_to_the_bare_id_query(error: Exception) -> None:
+    """History is best-effort: when the lineage cannot be read, the solver keeps today's bare-id history rather
+    than losing it (or failing the run)."""
+    pb = LineageReadFails([assignment(2025, 9100001, 5001, "B-4")], error)
+
+    records = await fetch_historical_bunking(9100001, 2026, cast(Any, pb))
+
+    assert pb.filters == ["session.cm_id = 9100001 && year = 2025"]
     assert [(r.person_cm_id, r.year) for r in records] == [(5001, 2025)]

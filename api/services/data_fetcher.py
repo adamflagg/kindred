@@ -201,11 +201,15 @@ async def fetch_historical_bunking(
     """
     client = pb_client or pb
 
-    try:
-        if lineages is None:
+    if lineages is None:
+        try:
             lineages = await load_session_lineages(MetricsRepository(client))
+        except Exception as e:  # history is best-effort: keep the bare-id read rather than fail the run
+            logger.warning(f"Session lineages unavailable, reading session {session_cm_id} by bare id: {e}")
+
+    try:
         pairs: list[tuple[int, int]]
-        if lineages.lineage_of(current_year, session_cm_id) is None:
+        if lineages is None or lineages.lineage_of(current_year, session_cm_id) is None:
             pairs = [(session_cm_id, current_year - 1)]
         else:
             pairs = [(int(s.cm_id), int(s.year)) for s in lineages.prior(current_year, session_cm_id)]
@@ -216,10 +220,23 @@ async def fetch_historical_bunking(
         # Note: We use session.cm_id because session IDs are reused across years
         terms = [f"session.cm_id = {int(cm_id)} && year = {int(year)}" for cm_id, year in pairs]
         pair_filter = terms[0] if len(terms) == 1 else " || ".join(f"({term})" for term in terms)
+        # Several prior sessions are parts: expand the session so each row is ordered by its part (the resolver's
+        # order, latest last) and one camper in two parts keeps one record, the later part's. level_progression
+        # keeps the last record per camper, so this must not be left to PocketBase's row order.
+        several = len(pairs) > 1
         assignments = await asyncio.to_thread(
             client.collection("bunk_assignments").get_full_list,
-            query_params={"filter": pair_filter, "expand": "person,bunk"},
+            query_params={"filter": pair_filter, "expand": "person,bunk,session" if several else "person,bunk"},
         )
+        if several:
+            part_order = {pair: i for i, pair in enumerate(pairs)}
+
+            def _part(assignment: Any) -> int:
+                prior_session = get_session_from_expand(assignment)
+                cm_id = getattr(prior_session, "cm_id", None)
+                return part_order.get((int(cm_id or 0), int(getattr(assignment, "year", 0) or 0)), -1)
+
+            assignments = sorted(assignments, key=_part)
 
         historical_records = []
         for assignment in assignments:
@@ -241,6 +258,9 @@ async def fetch_historical_bunking(
                         year=int(getattr(assignment, "year", 0) or pairs[0][1]),
                     )
                 )
+
+        if several:
+            historical_records = list({r.person_cm_id: r for r in historical_records}.values())
 
         logger.info(
             f"Fetched {len(historical_records)} historical bunking records "
