@@ -157,7 +157,18 @@ jobs:
         fi
         paired=false
         enc=$(jq -rn --arg b "$BRANCH" '$b|@uri')
-        ahead=$(GH_TOKEN="$GUIDE_READ_TOKEN" gh api "repos/${GUIDE_REPO}/compare/main...${enc}" --jq .ahead_by 2>/dev/null) || ahead=0
+        # No guide branch is a 404, the ordinary unpaired case. Any other failure
+        # (rate limit, expired token, 5xx) fails closed like the reads above,
+        # rather than reading as "unpaired" and telling a paired feat to retype.
+        # gh's error text is never echoed: it can carry the guide repo's path.
+        if ahead=$(GH_TOKEN="$GUIDE_READ_TOKEN" gh api "repos/${GUIDE_REPO}/compare/main...${enc}" --jq .ahead_by 2>"$RUNNER_TEMP/compare.err"); then
+          :
+        elif grep -q '(HTTP 404)' "$RUNNER_TEMP/compare.err"; then
+          ahead=0
+        else
+          echo "docs impact: could not read the guide branch; re-run the failed jobs"
+          exit 1
+        fi
         case "$ahead" in ''|*[!0-9]*) ahead=0 ;; esac
         if [ "$ahead" -gt 0 ]; then paired=true; fi
         # The failing check is named `Validate PR title`; say that the docs
