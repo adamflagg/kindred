@@ -117,6 +117,8 @@ ALLOWED_ORIGINS=http://localhost:3000,http://localhost:5173
 
 `ALLOWED_ORIGINS_REGEX` is the pipe-separated, regex-escaped form Caddy uses for its own CORS matcher. Empty means CORS is off in Caddy. List explicit origins only: Caddy pairs `Allow-Credentials: true` with the reflected origin on a match, so a catch-all pattern would be a CORS vulnerability.
 
+`POCKETBASE_ALLOWED_ORIGINS` is a comma-separated list of the origins PocketBase itself answers; the binary turns it into `serve --origins=...` (the runtime image has no shell to expand it). Unset or empty keeps PocketBase's default of answering every origin. Each origin is written exactly as the browser sends it (`scheme://host[:port]`, no trailing slash), and the list is separate from `ALLOWED_ORIGINS` and `ALLOWED_ORIGINS_REGEX`. An `--origins` flag given on the command line wins; `serve` must be the first argument.
+
 There is no session-secret or session-timeout variable: PocketBase issues and expires the auth tokens.
 
 ### OAuth2/OIDC Configuration

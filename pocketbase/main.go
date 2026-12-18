@@ -405,6 +405,16 @@ func main() {
 		Priority: 999,
 	})
 
+	if origins := strings.TrimSpace(os.Getenv(allowedOriginsEnv)); origins != "" {
+		before := len(os.Args)
+		os.Args = withAllowedOrigins(os.Args, origins)
+		if len(os.Args) > before {
+			slog.Info("PocketBase origins restricted", "origins", origins)
+		} else {
+			slog.Warn(allowedOriginsEnv + " is set but was not applied (no serve command, or --origins already given)")
+		}
+	}
+
 	if err := app.Start(); err != nil {
 		slog.Error("Failed to start application", "error", err)
 		os.Exit(1)
@@ -598,4 +608,45 @@ func defaultPublicDir() string {
 	}
 
 	return filepath.Join(filepath.Dir(os.Args[0]), "pb_public")
+}
+
+// allowedOriginsEnv names the environment variable that restricts which web
+// origins PocketBase answers. The runtime image has no shell, so the container
+// ENTRYPOINT cannot expand it; the binary reads it itself.
+const allowedOriginsEnv = "POCKETBASE_ALLOWED_ORIGINS"
+
+// withAllowedOrigins returns args with PocketBase's --origins flag set from
+// value (a comma-separated origin list) when args run the serve command.
+//
+// Guarantees:
+//   - an empty or blank value returns args unchanged, so behavior with the
+//     variable unset is exactly what it was before it existed;
+//   - an --origins flag already on the command line wins;
+//   - only the serve command is touched;
+//   - the input slice is never modified.
+func withAllowedOrigins(args []string, value string) []string {
+	parts := make([]string, 0)
+	for _, p := range strings.Split(value, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			parts = append(parts, p)
+		}
+	}
+	if len(parts) == 0 || len(args) < 2 || args[1] != "serve" {
+		return args
+	}
+	// Flags go before a "--" terminator, which would otherwise turn them
+	// into positional arguments of serve.
+	end := len(args)
+	for i, a := range args[2:] {
+		if a == "--" && end == len(args) {
+			end = i + 2
+		}
+		if a == "--origins" || strings.HasPrefix(a, "--origins=") {
+			return args
+		}
+	}
+	out := make([]string, 0, len(args)+1)
+	out = append(out, args[:end]...)
+	out = append(out, "--origins="+strings.Join(parts, ","))
+	return append(out, args[end:]...)
 }
